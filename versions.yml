@@ -1,0 +1,17 @@
+# Every pinned version. Copies elsewhere must match; tests/ProLeak.Pins.Tests checks them.
+dotnet_sdk: 10.0.110
+bepinex: 5.4.23.5
+bepinex_core_nuget: 5.4.21
+python: 3.12.10
+pythonnet: 3.2.0
+yamldotnet: 18.1.0
+microsoft_csharp: 4.7.0
+refasmer: 2.0.3
+assembly_publicizer: 0.4.3
+xunit: 2.9.3
+xunit_runner: 3.1.5
+test_sdk: 18.10.1
+metadataloadcontext: 10.0.12
+pytest: 9.1.1
+game: "26.9"
+unity: 2022.3.62f2

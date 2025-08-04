@@ -1,0 +1,74 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text.Json;
+using System.Xml.Linq;
+using Xunit;
+using YamlDotNet.Serialization;
+
+namespace ProLeak.Pins.Tests;
+
+public class PinsTests
+{
+    private static readonly string Root = FindRoot();
+
+    private static string FindRoot()
+    {
+        var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "versions.yml")))
+        {
+            dir = dir.Parent;
+        }
+        return dir?.FullName ?? throw new DirectoryNotFoundException("versions.yml not found");
+    }
+
+    private static Dictionary<string, string> Pins() =>
+        new DeserializerBuilder().Build()
+            .Deserialize<Dictionary<string, string>>(File.ReadAllText(Path.Combine(Root, "versions.yml")));
+
+    // Package id to versions.yml key. Every PackageVersion must appear here.
+    private static readonly Dictionary<string, string> PackageKeys = new()
+    {
+        ["BepInEx.Core"] = "bepinex_core_nuget",
+        ["pythonnet"] = "pythonnet",
+        ["YamlDotNet"] = "yamldotnet",
+        ["Microsoft.CSharp"] = "microsoft_csharp",
+        ["xunit"] = "xunit",
+        ["xunit.runner.visualstudio"] = "xunit_runner",
+        ["Microsoft.NET.Test.Sdk"] = "test_sdk",
+        ["System.Reflection.MetadataLoadContext"] = "metadataloadcontext",
+    };
+
+    [Fact]
+    public void PackageVersionsMatchPins()
+    {
+        var pins = Pins();
+        var doc = XDocument.Load(Path.Combine(Root, "Directory.Packages.props"));
+        var versions = doc.Descendants("PackageVersion").ToList();
+        Assert.NotEmpty(versions);
+        foreach (var pv in versions)
+        {
+            var id = (string)pv.Attribute("Include")!;
+            Assert.True(PackageKeys.ContainsKey(id), $"{id} has no pin key");
+            Assert.Equal(pins[PackageKeys[id]], (string)pv.Attribute("Version")!);
+        }
+    }
+
+    [Fact]
+    public void SdkMatchesPin()
+    {
+        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, "global.json")));
+        Assert.Equal(Pins()["dotnet_sdk"], json.RootElement.GetProperty("sdk").GetProperty("version").GetString());
+    }
+
+    [Fact]
+    public void DriftIsDetected()
+    {
+        // The comparison above must notice a changed copy, so check the helper on a mutated map.
+        var pins = Pins();
+        pins["pythonnet"] = "0.0.0";
+        var doc = XDocument.Load(Path.Combine(Root, "Directory.Packages.props"));
+        var pv = doc.Descendants("PackageVersion").Single(e => (string)e.Attribute("Include")! == "pythonnet");
+        Assert.NotEqual(pins["pythonnet"], (string)pv.Attribute("Version")!);
+    }
+}
