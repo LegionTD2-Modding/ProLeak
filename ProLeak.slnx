@@ -1,8 +1,10 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/ProLeak.Core/ProLeak.Core.csproj" />
+    <Project Path="src/ProLeak.Game/ProLeak.Game.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/ProLeak.Game.Tests/ProLeak.Game.Tests.csproj" />
     <Project Path="tests/ProLeak.Pins.Tests/ProLeak.Pins.Tests.csproj" />
   </Folder>
 </Solution>

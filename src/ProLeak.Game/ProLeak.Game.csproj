@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <RootNamespace>ProLeak.Game</RootNamespace>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="BepInEx.Core" PrivateAssets="all" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp" HintPath="$(RefsDir)Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Assembly-CSharp-firstpass" HintPath="$(RefsDir)Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="Natives" HintPath="$(RefsDir)Natives.dll" Private="false" />
+    <Reference Include="GameData" HintPath="$(RefsDir)GameData.dll" Private="false" />
+    <Reference Include="CoherentUIGTNet" HintPath="$(RefsDir)CoherentUIGTNet.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(RefsDir)UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(RefsDir)UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(RefsDir)UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(RefsDir)UnityEngine.InputLegacyModule.dll" Private="false" />
+  </ItemGroup>
+</Project>
