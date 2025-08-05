@@ -1,0 +1,138 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using YamlDotNet.Core;
+using YamlDotNet.RepresentationModel;
+
+namespace ProLeak.Core.Config;
+
+public readonly struct Budget : IEquatable<Budget>
+{
+    public static readonly Budget Default = new(50, 2000);
+
+    public Budget(int handlerMs, int loadMs)
+    {
+        HandlerMs = handlerMs;
+        LoadMs = loadMs;
+    }
+
+    public int HandlerMs { get; }
+    public int LoadMs { get; }
+    public bool Equals(Budget o) => HandlerMs == o.HandlerMs && LoadMs == o.LoadMs;
+    public override bool Equals(object? obj) => obj is Budget b && Equals(b);
+    public override int GetHashCode() => (HandlerMs, LoadMs).GetHashCode();
+    public override string ToString() => $"handler {HandlerMs} ms, load {LoadMs} ms";
+}
+
+public sealed class CoreConfig
+{
+    private readonly Dictionary<string, Budget> _budgets = new(StringComparer.Ordinal);
+    private readonly List<string> _warnings = new();
+
+    public bool Dev { get; set; }
+    public string ChatPrefix { get; set; } = "!";
+    public ISet<string> Disabled { get; } = new SortedSet<string>(StringComparer.Ordinal);
+    public IReadOnlyList<string> Warnings => _warnings;
+
+    public Budget BudgetFor(string id) => _budgets.TryGetValue(id, out var b) ? b : Budget.Default;
+
+    public static CoreConfig Load(string path)
+    {
+        var c = new CoreConfig();
+        if (!File.Exists(path))
+        {
+            return c;
+        }
+        YamlMappingNode root;
+        try
+        {
+            var stream = new YamlStream();
+            stream.Load(new StringReader(File.ReadAllText(path)));
+            root = stream.Documents.FirstOrDefault()?.RootNode as YamlMappingNode ?? new YamlMappingNode();
+        }
+        catch (YamlException e)
+        {
+            c._warnings.Add($"{path}: unreadable, using defaults ({e.Message})");
+            return c;
+        }
+        foreach (var kv in root.Children)
+        {
+            var key = (kv.Key as YamlScalarNode)?.Value ?? "";
+            var scalar = (kv.Value as YamlScalarNode)?.Value;
+            switch (key)
+            {
+                case "dev":
+                    if (scalar == "true" || scalar == "false") { c.Dev = scalar == "true"; }
+                    else { c._warnings.Add("dev: expected true or false"); }
+                    break;
+                case "chat_prefix":
+                    if (!string.IsNullOrEmpty(scalar) && scalar!.Length <= 3 && !scalar.Any(char.IsWhiteSpace)) { c.ChatPrefix = scalar; }
+                    else { c._warnings.Add("chat_prefix: expected 1 to 3 non-space characters"); }
+                    break;
+                case "disabled":
+                    if (kv.Value is YamlSequenceNode seq)
+                    {
+                        foreach (var s in seq.Children.OfType<YamlScalarNode>()) { c.Disabled.Add(s.Value ?? ""); }
+                    }
+                    else { c._warnings.Add("disabled: expected a list of plugin ids"); }
+                    break;
+                case "budgets":
+                    if (kv.Value is YamlMappingNode bm)
+                    {
+                        foreach (var b in bm.Children) { c.ReadBudget((b.Key as YamlScalarNode)?.Value ?? "", b.Value); }
+                    }
+                    else { c._warnings.Add("budgets: expected a mapping"); }
+                    break;
+                default:
+                    c._warnings.Add($"{key}: unknown key, ignored");
+                    break;
+            }
+        }
+        return c;
+    }
+
+    private void ReadBudget(string id, YamlNode node)
+    {
+        int? Get(string k) =>
+            node is YamlMappingNode m && m.Children.TryGetValue(new YamlScalarNode(k), out var v) &&
+            int.TryParse((v as YamlScalarNode)?.Value, NumberStyles.None, CultureInfo.InvariantCulture, out var i) && i > 0
+                ? i : null;
+        var handler = Get("handler_ms");
+        var load = Get("load_ms");
+        if (handler == null && load == null)
+        {
+            _warnings.Add($"budgets.{id}: expected handler_ms and/or load_ms as positive integers");
+            return;
+        }
+        _budgets[id] = new Budget(handler ?? Budget.Default.HandlerMs, load ?? Budget.Default.LoadMs);
+    }
+
+    public void Save(string path)
+    {
+        var root = new YamlMappingNode
+        {
+            { "dev", Dev ? "true" : "false" },
+            { "chat_prefix", ChatPrefix },
+            { "disabled", new YamlSequenceNode(Disabled.Select(d => new YamlScalarNode(d))) },
+        };
+        if (_budgets.Count > 0)
+        {
+            var bm = new YamlMappingNode();
+            foreach (var kv in _budgets.OrderBy(k => k.Key, StringComparer.Ordinal))
+            {
+                bm.Add(kv.Key, new YamlMappingNode
+                {
+                    { "handler_ms", kv.Value.HandlerMs.ToString(CultureInfo.InvariantCulture) },
+                    { "load_ms", kv.Value.LoadMs.ToString(CultureInfo.InvariantCulture) },
+                });
+            }
+            root.Add("budgets", bm);
+        }
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        using var w = new StringWriter(CultureInfo.InvariantCulture);
+        new YamlStream(new YamlDocument(root)).Save(w, assignAnchors: false);
+        File.WriteAllText(path, w.ToString());
+    }
+}

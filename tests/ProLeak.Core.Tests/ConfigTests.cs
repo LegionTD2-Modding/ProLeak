@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using ProLeak.Core.Config;
+using ProLeak.Core.Manifest;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class ConfigTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-cfg-" + Guid.NewGuid().ToString("N"));
+
+    public ConfigTests() => Directory.CreateDirectory(_dir);
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private string Write(string name, string text)
+    {
+        var p = Path.Combine(_dir, name);
+        File.WriteAllText(p, text);
+        return p;
+    }
+
+    [Fact]
+    public void MissingCoreConfigGivesDefaults()
+    {
+        var c = CoreConfig.Load(Path.Combine(_dir, "nope.yml"));
+        Assert.False(c.Dev);
+        Assert.Equal("!", c.ChatPrefix);
+        Assert.Empty(c.Disabled);
+        Assert.Equal(Budget.Default, c.BudgetFor("any.plugin"));
+        Assert.Empty(c.Warnings);
+    }
+
+    [Fact]
+    public void CoreConfigReadsAllKeys()
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", @"
+dev: true
+chat_prefix: ""/""
+disabled: [a.b, c.d]
+budgets:
+  slow.plugin: {handler_ms: 200, load_ms: 5000}
+"));
+        Assert.True(c.Dev);
+        Assert.Equal("/", c.ChatPrefix);
+        Assert.Equal(new HashSet<string> { "a.b", "c.d" }, c.Disabled);
+        Assert.Equal(new Budget(200, 5000), c.BudgetFor("slow.plugin"));
+        Assert.Equal(Budget.Default, c.BudgetFor("other"));
+    }
+
+    [Fact]
+    public void BadCoreKeysFallBackWithWarnings()
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", "dev: maybe\nchat_prefix: \"\"\nbudgets: {p: {handler_ms: -1}}\nzzz: 1\n"));
+        Assert.False(c.Dev);
+        Assert.Equal("!", c.ChatPrefix);
+        Assert.Equal(Budget.Default, c.BudgetFor("p"));
+        Assert.Equal(4, c.Warnings.Count);
+    }
+
+    [Fact]
+    public void CoreConfigRoundTrips()
+    {
+        var p = Path.Combine(_dir, "proleak.yml");
+        var c = CoreConfig.Load(p);
+        c.Disabled.Add("x.y");
+        c.Save(p);
+        Assert.Contains("x.y", CoreConfig.Load(p).Disabled);
+    }
+
+    private static readonly IReadOnlyList<SettingSpec> Specs = new[]
+    {
+        new SettingSpec("refresh", SettingType.Int, "Refresh", 60L, 10, 600),
+        new SettingSpec("channel", SettingType.String, "Channel", ""),
+        new SettingSpec("style", SettingType.Choice, "Style", "small", values: new[] { "small", "large" }),
+    };
+
+    [Fact]
+    public void MissingSettingsFileGivesDefaults()
+    {
+        var s = PluginSettingsStore.Load(Path.Combine(_dir, "a.yml"), Specs);
+        Assert.Equal(60L, s.Values["refresh"]);
+        Assert.Equal("small", s.Values["style"]);
+        Assert.Empty(s.Warnings);
+    }
+
+    [Fact]
+    public void WrongTypedKeyFallsBackAndTheRestApplies()
+    {
+        var s = PluginSettingsStore.Load(Write("a.yml", "refresh: lots\nchannel: kidev\nstyle: huge\nold_key: 1\n"), Specs);
+        Assert.Equal(60L, s.Values["refresh"]);
+        Assert.Equal("kidev", s.Values["channel"]);
+        Assert.Equal("small", s.Values["style"]);
+        Assert.Equal(3, s.Warnings.Count);
+        Assert.Contains(s.Warnings, w => w.Contains("refresh"));
+        Assert.Contains(s.Warnings, w => w.Contains("old_key"));
+    }
+
+    [Fact]
+    public void OutOfRangeFallsBack()
+    {
+        var s = PluginSettingsStore.Load(Write("a.yml", "refresh: 5\n"), Specs);
+        Assert.Equal(60L, s.Values["refresh"]);
+        Assert.Single(s.Warnings);
+    }
+
+    [Fact]
+    public void BrokenYamlFallsBackEntirely()
+    {
+        var s = PluginSettingsStore.Load(Write("a.yml", "refresh: [\n"), Specs);
+        Assert.Equal(60L, s.Values["refresh"]);
+        Assert.Single(s.Warnings);
+    }
+
+    [Fact]
+    public void SetValidatesAndSaveRoundTrips()
+    {
+        var p = Path.Combine(_dir, "a.yml");
+        var s = PluginSettingsStore.Load(p, Specs);
+        Assert.Throws<ArgumentException>(() => PluginSettingsStore.Set(Specs, s.Values, "refresh", 1L));
+        Assert.Throws<ArgumentException>(() => PluginSettingsStore.Set(Specs, s.Values, "nope", 1L));
+        PluginSettingsStore.Set(Specs, s.Values, "refresh", 120L);
+        PluginSettingsStore.Save(p, s.Values);
+        Assert.Equal(120L, PluginSettingsStore.Load(p, Specs).Values["refresh"]);
+    }
+}
