@@ -1,0 +1,124 @@
+"""The `ev` object handlers receive."""
+import json
+
+from .errors import FieldTypeError, mapped
+
+_COMPLEX = frozenset({"Object", "List"})
+_INT64 = (-(2 ** 63), 2 ** 63 - 1)
+
+
+def _plain(v):
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    return str(v)
+
+
+class Event:
+    """One dispatch of an event, given to each handler.
+
+    Read and write the event's fields as attributes (`ev.unit`, `ev.gold = 0`); the events pages
+    list each event's fields. The object is valid only while the handler runs.
+
+    Example:
+        from proleak import on
+
+        @on("chat.send", pre=True)
+        def shout(ev):
+            if ev.text.startswith("!!"):
+                # An editable field.
+                ev.text = ev.text[2:].upper()
+    """
+
+    __slots__ = ("_ctx",)
+
+    def __init__(self, ctx):
+        object.__setattr__(self, "_ctx", ctx)
+
+    @property
+    def name(self):
+        """Event name, for example `chat.send`."""
+        return str(self._ctx.Spec.Name)
+
+    @property
+    def pre(self):
+        """True in a pre handler, False in a post handler."""
+        return str(self._ctx.Phase) == "Pre"
+
+    @property
+    def cancelled(self):
+        """True once a pre handler cancelled the event."""
+        return bool(self._ctx.Cancelled)
+
+    @property
+    def result(self):
+        """Return value of the original call (post handlers only, when there is one)."""
+        return _plain(self._ctx.Result)
+
+    @property
+    def frame(self):
+        """Unity frame number of the dispatch."""
+        return int(self._ctx.Frame)
+
+    @property
+    def net_ticks(self):
+        """Game network time of the dispatch in 100 ns ticks (0 for events that carry none)."""
+        return int(self._ctx.NetTicks)
+
+    def cancel(self):
+        """Stop the remaining pre handlers and the original call.
+
+        Example:
+            from proleak import on
+
+            @on("mercenary.buying", pre=True)
+            def no_snails(ev):
+                if ev.info.name == "Snail":
+                    # The hire is never sent.
+                    ev.cancel()
+        """
+        with mapped():
+            self._ctx.Cancel()
+
+    def fields(self):
+        """All field values as a dict (converts every field; prefer attribute reads).
+
+        Example:
+            from proleak import log, on
+
+            @on("unit.died")
+            def died(ev):
+                # Every field, by name.
+                log.debug(ev.fields())
+        """
+        return {str(f.Name): getattr(self, str(f.Name)) for f in self._ctx.Spec.Fields}
+
+    def __getattr__(self, field):
+        if field.startswith("_"):
+            raise AttributeError(field)
+        with mapped():
+            spec = self._ctx.Spec.Field(field)
+            if spec is None:
+                raise AttributeError(f"{self.name} has no field {field!r}")
+            if str(spec.Type) in _COMPLEX:
+                return json.loads(str(self._ctx.GetJson(field)))
+            return _plain(self._ctx.Get(field))
+
+    def __setattr__(self, field, value):
+        with mapped():
+            if isinstance(value, bool):
+                self._ctx.SetBool(field, value)
+            elif isinstance(value, int):
+                if not _INT64[0] <= value <= _INT64[1]:
+                    raise FieldTypeError(f"{field}: {value} does not fit in 64 bits")
+                self._ctx.SetLong(field, value)
+            elif isinstance(value, float):
+                self._ctx.SetDouble(field, value)
+            elif isinstance(value, str):
+                self._ctx.SetString(field, value)
+            elif value is None:
+                self._ctx.SetNull(field)
+            else:
+                raise FieldTypeError(f"{field}: cannot assign a {type(value).__name__}")
+
+    def __repr__(self):
+        return f"<Event {self.name} {'pre' if self.pre else 'post'}>"

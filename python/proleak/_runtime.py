@@ -1,0 +1,249 @@
+"""Call boundary between the game and plugin code. Imported and installed by the core only."""
+import builtins
+import contextvars
+import ctypes
+import importlib
+import os
+import select
+import socket
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import types
+import queue as _queue
+
+from .errors import BlockingCallOnMainThread, PluginTimeout, WrongThread
+
+current_owner = contextvars.ContextVar("proleak_owner", default=None)
+MAIN_IDENT = None
+PLUGIN_PACKAGE = "proleak_plugins"
+
+_bridge = None
+_installed = False
+_module_owner = {}      # "proleak_plugins.<module>" -> plugin id
+_entries = {}           # plugin id -> entry module
+_vendor = {}            # plugin id -> vendor dir on sys.path
+
+# Watchdog state: one deadline (perf_counter seconds) per main-thread invoke on the stack.
+_cv = threading.Condition(threading.Lock())
+_deadlines = []
+_NEVER = float("inf")
+
+
+def bridge():
+    return _bridge
+
+
+def install(bridge_obj, route_stdio=True):
+    """Called once by the core on the main thread after Python starts."""
+    global _bridge, MAIN_IDENT, _installed
+    _bridge = bridge_obj
+    if _installed:
+        return
+    MAIN_IDENT = threading.get_ident()
+    pkg = types.ModuleType(PLUGIN_PACKAGE)
+    pkg.__path__ = []
+    sys.modules.setdefault(PLUGIN_PACKAGE, pkg)
+    threading.Thread(target=_watchdog, name="proleak-watchdog", daemon=True).start()
+    _install_guards()
+    _install_import_guard()
+    if route_stdio:
+        from . import log
+        log.route_stdio()
+    _installed = True
+
+
+# ---- call boundary -------------------------------------------------------
+
+def _active_invokes():
+    """Number of invoke frames below the current one (the true nesting depth)."""
+    n = 0
+    frame = sys._getframe(2)
+    while frame is not None:
+        if frame.f_code is _INVOKE_CODE:
+            n += 1
+        frame = frame.f_back
+    return n
+
+
+def invoke(owner, budget_ms, fn, *args):
+    """Run fn(*args) as owner. On the main thread, a watchdog interrupts it past budget_ms."""
+    token = current_owner.set(owner)
+    try:
+        if threading.get_ident() != MAIN_IDENT:
+            return fn(*args)
+        depth = _active_invokes()
+        deadline = time.perf_counter() + budget_ms / 1000.0
+        with _cv:
+            # A PluginTimeout can land in a cleanup block and skip its disarm; the stack is
+            # rebuilt from the real nesting depth on every entry, so such entries never stay.
+            del _deadlines[depth:]
+            if _deadlines:
+                deadline = min(deadline, _deadlines[-1])
+            _deadlines.append(deadline)
+            _cv.notify()
+        try:
+            return fn(*args)
+        finally:
+            # Disarm under the lock: after this, the watchdog cannot fire for this call.
+            with _cv:
+                del _deadlines[depth:]
+                _cv.notify()
+    finally:
+        current_owner.reset(token)
+
+
+_INVOKE_CODE = invoke.__code__
+
+
+def handle_event(owner, budget_ms, fn, ctx):
+    from ._events import Event
+    return invoke(owner, budget_ms, fn, Event(ctx))
+
+
+def release(owner, budget_ms, fn):
+    return invoke(owner, budget_ms, fn)
+
+
+def _watchdog():
+    with _cv:
+        while True:
+            if not _deadlines or _deadlines[-1] == _NEVER:
+                _cv.wait()
+                continue
+            remaining = _deadlines[-1] - time.perf_counter()
+            if remaining > 0:
+                _cv.wait(remaining)
+                continue
+            # One interrupt per stack: disarm every level so a nested call is not hit twice.
+            for i in range(len(_deadlines)):
+                _deadlines[i] = _NEVER
+            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(MAIN_IDENT), ctypes.py_object(PluginTimeout))
+
+
+def require_main(api):
+    if threading.get_ident() != MAIN_IDENT:
+        raise WrongThread(f"{api} must be called from the game's main thread")
+
+
+def own(owner, kind, release_fn):
+    return _bridge.Own(owner, kind, release_fn)
+
+
+def report(owner, where, exc):
+    tb = "".join(traceback.format_exception(type(exc), exc, exc.__traceback__))
+    _bridge.ReportError(owner, where, tb, isinstance(exc, PluginTimeout))
+
+
+def run_reported(owner, where, fn, *args):
+    """Run a Python-scheduled callback; failures go to the owner's fault count."""
+    try:
+        return invoke(owner, _bridge.HandlerBudgetMs(owner), fn, *args)
+    except (Exception, PluginTimeout) as e:  # noqa: BLE001
+        report(owner, where, e)
+        return None
+
+
+# ownership by module
+
+def _owner_for_module(name):
+    if not name or not name.startswith(PLUGIN_PACKAGE + "."):
+        return None
+    pkg = ".".join(name.split(".")[:2])
+    return _module_owner.get(pkg)
+
+
+def owner_of(fn=None):
+    """The plugin that owns fn (by its module), else the current call's owner, else the caller's module."""
+    if fn is not None:
+        owner = _owner_for_module(getattr(fn, "__module__", None))
+        if owner:
+            return owner
+    owner = current_owner.get()
+    if owner:
+        return owner
+    frame = sys._getframe(1)
+    while frame is not None:
+        owner = _owner_for_module(frame.f_globals.get("__name__"))
+        if owner:
+            return owner
+        frame = frame.f_back
+    raise RuntimeError("the ProLeak API can only be used from a plugin")
+
+
+# ---- blocking-call guards ----------------------------------------------
+
+def _in_main_handler():
+    return bool(_deadlines) and threading.get_ident() == MAIN_IDENT
+
+
+def _guard(owner_obj, name, blocks=lambda *a, **k: True):
+    original = getattr(owner_obj, name)
+
+    def guarded(*args, **kwargs):
+        if _in_main_handler() and blocks(*args, **kwargs):
+            raise BlockingCallOnMainThread(
+                f"{getattr(owner_obj, '__name__', owner_obj)}.{name} blocks the game; use proleak.tasks.run_in_thread")
+        return original(*args, **kwargs)
+
+    guarded.__wrapped__ = original
+    setattr(owner_obj, name, guarded)
+
+
+def _socket_blocks(sock, *args, **kwargs):
+    return sock.gettimeout() != 0.0
+
+
+def _install_guards():
+    _guard(time, "sleep", lambda secs=0, *a, **k: secs > 0)
+    _guard(threading.Thread, "join")
+    _guard(threading.Event, "wait")
+    _guard(threading.Condition, "wait")
+    _guard(threading.Semaphore, "acquire", lambda self, blocking=True, timeout=None: blocking)
+    _guard(_queue.Queue, "get", lambda self, block=True, timeout=None: block)
+    _guard(_queue.Queue, "put", lambda self, item, block=True, timeout=None: block)
+    for name in ("connect", "accept", "recv", "recv_into", "recvfrom", "send", "sendall", "sendto"):
+        _guard(socket.socket, name, _socket_blocks)
+    _guard(select, "select", lambda r, w, x, timeout=None: timeout is None or timeout > 0)
+    _guard(subprocess.Popen, "wait")
+    _guard(subprocess.Popen, "communicate")
+    _guard(subprocess, "run")
+    _guard(builtins, "input")
+
+
+# ---- import guard --------------------------------------------------------
+
+_BLOCKED_ROOTS = frozenset({
+    "clr", "clr_loader", "pythonnet", "Python", "System", "Microsoft", "Mono", "UnityEngine",
+    "Unity", "Assets", "aag", "HarmonyLib", "BepInEx", "ProLeak", "Coherent", "DarkRift",
+})
+
+
+def _plugin_name(name):
+    return bool(name) and name.startswith(PLUGIN_PACKAGE + ".")
+
+
+def _refuse(name):
+    raise ImportError(f"'{name}' is not available to plugins; use proleak.advanced for .NET access")
+
+
+def _install_import_guard():
+    original_import = builtins.__import__
+    original_import_module = importlib.import_module
+
+    def guarded_import(name, globals=None, locals=None, fromlist=(), level=0):
+        if level == 0 and globals and _plugin_name(globals.get("__name__")):
+            if name.partition(".")[0] in _BLOCKED_ROOTS:
+                _refuse(name)
+        return original_import(name, globals, locals, fromlist, level)
+
+    def guarded_import_module(name, package=None):
+        caller = sys._getframe(1).f_globals.get("__name__")
+        if _plugin_name(caller) and not name.startswith(".") and name.partition(".")[0] in _BLOCKED_ROOTS:
+            _refuse(name)
+        return original_import_module(name, package)
+
+    builtins.__import__ = guarded_import
+    importlib.import_module = guarded_import_module

@@ -1,0 +1,168 @@
+"""Stand-ins for the C# side, shaped like the real bridge and EventContext."""
+import json
+import threading
+
+
+class ReadOnlyFieldException(Exception):
+    pass
+
+
+class NotCancellableException(Exception):
+    pass
+
+
+class FieldTypeException(Exception):
+    pass
+
+
+class UnknownFieldException(Exception):
+    pass
+
+
+class EventExpiredException(Exception):
+    pass
+
+
+class NotAllowedHereException(Exception):
+    pass
+
+
+class _Field:
+    def __init__(self, name, type_, editable=True):
+        self.Name = name
+        self.Type = type_
+        self.Editable = editable
+
+
+class _Spec:
+    def __init__(self, name, fields):
+        self.Name = name
+        self.Fields = fields
+
+    def Field(self, name):
+        return next((f for f in self.Fields if f.Name == name), None)
+
+
+class FakeCtx:
+    """Mimics EventContext: typed setters, Get/GetJson, Cancel, Spec."""
+
+    def __init__(self, name="chat.send", values=None, phase="Pre", cancellable=True):
+        self.values = dict(values or {"text": "hi", "count": 1, "tags": ["a"]})
+        types = {"text": "String", "count": "Integer", "tags": "List", "ratio": "Float", "flag": "Bool"}
+        self.Spec = _Spec(name, [_Field(k, types.get(k, "String"), k != "tags") for k in self.values])
+        self.Phase = phase
+        self.Cancelled = False
+        self.Result = None
+        self.Frame = 7
+        self.NetTicks = 0
+        self.IsLive = True
+        self.cancellable = cancellable
+        self.calls = []
+
+    def _live(self):
+        if not self.IsLive:
+            raise EventExpiredException(f"{self.Spec.Name}: expired")
+
+    def Get(self, field):
+        self._live()
+        if self.Spec.Field(field) is None:
+            raise UnknownFieldException(field)
+        return self.values[field]
+
+    def GetJson(self, field):
+        return json.dumps(self.Get(field))
+
+    def _set(self, kind, field, value):
+        self._live()
+        self.calls.append((kind, field, value))
+        f = self.Spec.Field(field)
+        if f is None:
+            raise UnknownFieldException(field)
+        if not f.Editable or self.Phase == "Post":
+            raise ReadOnlyFieldException(f"{field} is read-only")
+        if kind == "Long" and f.Type != "Integer":
+            raise FieldTypeException(f"{field} expects {f.Type}")
+        self.values[field] = value
+
+    def SetBool(self, f, v): self._set("Bool", f, v)
+    def SetLong(self, f, v): self._set("Long", f, v)
+    def SetDouble(self, f, v): self._set("Double", f, v)
+    def SetString(self, f, v): self._set("String", f, v)
+    def SetNull(self, f): self._set("Null", f, None)
+
+    def Cancel(self):
+        self._live()
+        if not self.cancellable:
+            raise NotCancellableException("no")
+        self.Cancelled = True
+
+
+class FakeBridge:
+    CoreVersion = "0.1.0"
+
+    def __init__(self):
+        self.logs = []
+        self.errors = []
+        self.subscriptions = {}
+        self.owned = {}
+        self.next_token = 0
+        self.needs_tick = False
+        self.kind = "menu"
+        self.settings = {}
+        self.said = []
+        self.sent = []
+        self.reloads = []
+        self.main_ident = threading.get_ident()
+        self.budget = 50
+
+    def IsMainThread(self): return threading.get_ident() == self.main_ident
+    def Frame(self): return 1
+    def Log(self, owner, level, message): self.logs.append((owner, level, message))
+
+    def _token(self):
+        self.next_token += 1
+        return self.next_token
+
+    def Subscribe(self, owner, event, pre, priority, fn):
+        t = self._token()
+        self.subscriptions[t] = (owner, event, pre, priority, fn)
+        return t
+
+    def Own(self, owner, kind, release):
+        t = self._token()
+        self.owned[t] = (owner, kind, release)
+        return t
+
+    def Release(self, token):
+        if token in self.subscriptions:
+            del self.subscriptions[token]
+        elif token in self.owned:
+            self.owned.pop(token)[2]()
+
+    def release_owner(self, owner):
+        """What OwnershipRegistry.ReleaseAll does for one owner, newest first."""
+        for t in sorted([t for t, v in self.owned.items() if v[0] == owner], reverse=True):
+            self.owned.pop(t)[2]()
+        for t in [t for t, v in self.subscriptions.items() if v[0] == owner]:
+            del self.subscriptions[t]
+
+    def ReportError(self, owner, where, tb, is_timeout): self.errors.append((owner, where, tb, is_timeout))
+    def HandlerBudgetMs(self, owner): return self.budget
+    def ServerKind(self): return self.kind
+    def Allows(self, cap): return cap == "observe" or (cap == "actions" and self.kind in ("official_casual", "local"))
+
+    def Demand(self, cap):
+        if not self.Allows(cap):
+            raise NotAllowedHereException(f"{cap} not allowed on {self.kind}")
+
+    def SetNeedsTick(self, v): self.needs_tick = v
+    def SettingsJson(self, owner): return json.dumps(self.settings.get(owner, {}))
+    def SetSettingJson(self, owner, key, value): self.settings.setdefault(owner, {})[key] = json.loads(value)
+    def DataDir(self, owner): return "/tmp/proleak-data/" + owner
+    def RequestReload(self, owner, target): self.reloads.append((owner, target))
+    def ChatPrefix(self): return "!"
+    def ChatSay(self, owner, text): self.said.append((owner, text))
+
+    def ChatSend(self, owner, text):
+        self.Demand("actions")
+        self.sent.append((owner, text))

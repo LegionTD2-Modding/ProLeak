@@ -1,0 +1,129 @@
+"""Exceptions raised by the ProLeak API."""
+import contextlib
+
+
+class ProLeakError(Exception):
+    """Base class of ProLeak API errors."""
+
+
+class ReadOnlyField(ProLeakError, AttributeError):
+    """The field cannot be written (not editable, or a post handler)."""
+
+
+class NotCancellable(ProLeakError):
+    """The event cannot be cancelled (not cancellable, or a post handler)."""
+
+
+class FieldTypeError(ProLeakError, TypeError):
+    """The value has the wrong type or range for the field."""
+
+
+class EventExpired(ProLeakError):
+    """The event was used after its dispatch ended. Keep values, not events.
+
+    Example:
+        from proleak import on
+
+        dead = []
+
+        @on("unit.died")
+        def died(ev):
+            # Keep the value: ev itself expires with the handler.
+            dead.append(ev.unit)
+    """
+
+
+class NotAllowedHere(ProLeakError, PermissionError):
+    """The current server kind does not allow this capability.
+
+    Example:
+        from proleak import chat, errors
+
+        try:
+            chat.send("gl hf")
+        except errors.NotAllowedHere:
+            chat.say("sending needs a local game")
+    """
+
+
+class UnknownEvent(ProLeakError, LookupError):
+    """The name is unknown to the event catalog."""
+
+
+class EventUnavailable(ProLeakError):
+    """The event exists but its game hook did not resolve on this game version."""
+
+
+class WrongThread(ProLeakError, RuntimeError):
+    """This API must be called from the game's main thread."""
+
+
+class BlockingCallOnMainThread(ProLeakError, RuntimeError):
+    """A blocking call was made from a main-thread handler. Use proleak.tasks."""
+
+
+class PluginTimeout(BaseException):
+    """Raised into a handler that ran past its budget.
+
+    Derives from BaseException so `except Exception` cannot swallow it.
+    """
+
+
+class PluginUnloaded(BaseException):
+    """Raised into a plugin's worker threads when the plugin unloads.
+
+    Example:
+        from proleak import errors, tasks
+
+        def count_lines(path):
+            with open(path) as big:
+                try:
+                    total = sum(1 for _ in big)
+                except errors.PluginUnloaded:
+                    # The file closes on the way out.
+                    return
+            tasks.call_soon_main(print, f"{total} lines")
+
+        tasks.run_in_thread(count_lines, "history.log")
+    """
+
+
+_DOTNET = {
+    "ReadOnlyFieldException": ReadOnlyField,
+    "NotCancellableException": NotCancellable,
+    "FieldTypeException": FieldTypeError,
+    "UnknownFieldException": AttributeError,
+    "EventExpiredException": EventExpired,
+    "NotAllowedHereException": NotAllowedHere,
+    "UnknownEventException": UnknownEvent,
+    "EventUnavailableException": EventUnavailable,
+    "WrongThreadException": WrongThread,
+}
+
+
+@contextlib.contextmanager
+def mapped():
+    """A `with` block in which an exception from the game's .NET side becomes the matching ProLeak one.
+
+    Wrap direct calls into game classes from [type][proleak.advanced.type] in it.
+
+    Example:
+        from proleak import advanced, errors, log
+
+        SfxApi = advanced.type("Assets.Api.SfxApi")
+        try:
+            with errors.mapped():
+                SfxApi.PlayUISound("goodjob")
+        except errors.ProLeakError as e:
+            log.warning(e)
+    """
+    try:
+        yield
+    except ProLeakError:
+        raise
+    except Exception as e:  # noqa: BLE001
+        target = _DOTNET.get(type(e).__name__)
+        if target is None:
+            raise
+        message = getattr(e, "Message", None) or str(e)
+        raise target(str(message)) from None
