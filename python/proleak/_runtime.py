@@ -146,6 +146,17 @@ def run_reported(owner, where, fn, *args):
         return None
 
 
+_unloaded = set()       # plugin ids whose queued callbacks must not run
+
+
+def tick(frame):
+    """Called by the core once per frame while work is pending."""
+    from . import tasks, timers
+    tasks._drain_main()
+    timers._run_due()
+    _bridge.SetNeedsTick(tasks._has_main_work() or timers._has_work())
+
+
 # ownership by module
 
 def _owner_for_module(name):
@@ -179,11 +190,16 @@ def _in_main_handler():
     return bool(_deadlines) and threading.get_ident() == MAIN_IDENT
 
 
+_THREADING_FILE = threading.__file__
+
+
 def _guard(owner_obj, name, blocks=lambda *a, **k: True):
     original = getattr(owner_obj, name)
 
     def guarded(*args, **kwargs):
-        if _in_main_handler() and blocks(*args, **kwargs):
+        # threading's own short internal waits (Thread.start waiting for the thread) pass.
+        if (_in_main_handler() and blocks(*args, **kwargs)
+                and sys._getframe(1).f_code.co_filename != _THREADING_FILE):
             raise BlockingCallOnMainThread(
                 f"{getattr(owner_obj, '__name__', owner_obj)}.{name} blocks the game; use proleak.tasks.run_in_thread")
         return original(*args, **kwargs)
@@ -196,14 +212,19 @@ def _socket_blocks(sock, *args, **kwargs):
     return sock.gettimeout() != 0.0
 
 
+def _waits(timeout):
+    return timeout is None or timeout > 0
+
+
 def _install_guards():
     _guard(time, "sleep", lambda secs=0, *a, **k: secs > 0)
-    _guard(threading.Thread, "join")
-    _guard(threading.Event, "wait")
-    _guard(threading.Condition, "wait")
-    _guard(threading.Semaphore, "acquire", lambda self, blocking=True, timeout=None: blocking)
-    _guard(_queue.Queue, "get", lambda self, block=True, timeout=None: block)
-    _guard(_queue.Queue, "put", lambda self, item, block=True, timeout=None: block)
+    _guard(threading.Thread, "join", lambda self, timeout=None: _waits(timeout))
+    _guard(threading.Event, "wait", lambda self, timeout=None: _waits(timeout))
+    _guard(threading.Condition, "wait", lambda self, timeout=None: _waits(timeout))
+    _guard(threading.Semaphore, "acquire",
+           lambda self, blocking=True, timeout=None: blocking and _waits(timeout))
+    _guard(_queue.Queue, "get", lambda self, block=True, timeout=None: block and _waits(timeout))
+    _guard(_queue.Queue, "put", lambda self, item, block=True, timeout=None: block and _waits(timeout))
     for name in ("connect", "accept", "recv", "recv_into", "recvfrom", "send", "sendall", "sendto"):
         _guard(socket.socket, name, _socket_blocks)
     _guard(select, "select", lambda r, w, x, timeout=None: timeout is None or timeout > 0)

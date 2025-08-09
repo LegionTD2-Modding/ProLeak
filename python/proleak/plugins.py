@@ -1,0 +1,27 @@
+"""The calling plugin's own lifecycle."""
+from . import _runtime
+
+
+def current():
+    """Id of the calling plugin.
+
+    Example:
+        from proleak import log, plugins
+
+        log.info(f"{plugins.current()} is loading")
+    """
+    return _runtime.owner_of()
+
+
+def reload():
+    """Reload the calling plugin at the next frame boundary. The current handler finishes first.
+
+    Example:
+        from proleak import chat, plugins
+
+        @chat.command("reload-me")
+        def again(cmd):
+            plugins.reload()
+    """
+    owner = _runtime.owner_of()
+    _runtime.bridge().RequestReload(owner, owner)

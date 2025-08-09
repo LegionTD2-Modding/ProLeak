@@ -1,3 +1,4 @@
+import concurrent.futures
 import socket
 import threading
 import time
@@ -74,6 +75,7 @@ def test_owner_is_set_during_invoke(bridge):
     lambda: threading.Event().wait(0.01),
     lambda: threading.Thread(target=lambda: None).join(),
     lambda: socket.socket().connect(("127.0.0.1", 9)),
+    lambda: concurrent.futures.Future().result(),
 ])
 def test_blocking_calls_refused_inside_main_thread_handlers(bridge, call):
     with pytest.raises(BlockingCallOnMainThread):
@@ -96,6 +98,14 @@ def test_blocking_calls_allowed_on_other_threads_and_outside_handlers(bridge):
     assert errors == []
     time.sleep(0.001)
     _runtime.invoke("p.a", 50, lambda: time.sleep(0))   # zero sleep is a yield, allowed
+
+
+def test_starting_a_thread_in_a_handler_is_allowed(bridge):
+    done = []
+    t = _runtime.invoke("p.a", 1000, lambda: threading.Thread(target=lambda: done.append(1)) )
+    _runtime.invoke("p.a", 1000, t.start)
+    t.join()
+    assert done == [1]
 
 
 def test_require_main_refuses_on_a_worker_thread(bridge):

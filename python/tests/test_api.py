@@ -1,0 +1,192 @@
+import threading
+import time
+
+import pytest
+
+from proleak import _runtime, chat, on, off, plugins, server, settings, tasks, timers
+from proleak._events import Event
+from proleak.errors import NotAllowedHere, WrongThread
+from tests.fakes import FakeCtx
+
+
+def as_plugin(owner, fn):
+    """Run fn the way load_plugin runs a module body: on the main thread, owned by `owner`."""
+    return _runtime.invoke(owner, 2000, fn)
+
+
+def test_on_subscribes_with_owner_phase_and_priority(bridge):
+    def handler(ev):
+        pass
+
+    as_plugin("p.a", lambda: on("chat.send", pre=True, priority=5)(handler))
+    owner, event, pre, priority, fn = next(iter(bridge.subscriptions.values()))
+    assert (owner, event, pre, priority, fn) == ("p.a", "chat.send", True, 5, handler)
+    off(handler)
+    assert bridge.subscriptions == {}
+
+
+def test_on_refuses_from_a_worker_thread(bridge):
+    errors = []
+
+    def worker():
+        try:
+            on("chat.send")(lambda ev: None)
+        except WrongThread as e:
+            errors.append(e)
+
+    t = threading.Thread(target=worker)
+    t.start()
+    t.join()
+    assert len(errors) == 1
+
+
+def _send(text):
+    ctx = FakeCtx(values={"text": text})
+    chat._on_send(Event(ctx))
+    return ctx
+
+
+def test_chat_command_swallows_the_message_and_gets_args(bridge):
+    got = []
+    as_plugin("p.a", lambda: chat.command("hello", lambda cmd: got.append((cmd.name, cmd.args, cmd.raw, cmd.owner))))
+    ctx = _send("!hello big world")
+    assert ctx.Cancelled
+    assert got == [("hello", ["big", "world"], "big world", "p.a")]
+
+
+def test_unknown_command_and_plain_chat_pass_through(bridge):
+    assert not _send("!nobody").Cancelled
+    assert not _send("gg wp").Cancelled
+
+
+def test_conflicting_commands_warn_and_are_reachable_by_namespace(bridge):
+    got = []
+    as_plugin("p.a", lambda: chat.command("dup", lambda cmd: got.append("a")))
+    as_plugin("p.b", lambda: chat.command("dup", lambda cmd: got.append("b")))
+    assert any("conflicts" in m for _, level, m in bridge.logs if level == "warning")
+    _send("!dup")
+    _send("!p.b:dup")
+    assert got == ["a", "b"]
+
+
+def test_command_errors_are_charged_to_the_command_owner(bridge):
+    def boom(cmd):
+        raise RuntimeError("cmd failed")
+
+    as_plugin("p.c", lambda: chat.command("boom", boom))
+    _send("!boom")
+    owner, where, tb, timeout = bridge.errors[-1]
+    assert owner == "p.c" and "cmd failed" in tb and not timeout
+
+
+def test_unload_removes_commands(bridge):
+    as_plugin("p.d", lambda: chat.command("gone", lambda cmd: None))
+    bridge.release_owner("p.d")
+    assert not _send("!gone").Cancelled
+
+
+def test_say_and_gated_send(bridge):
+    as_plugin("p.a", lambda: chat.say("local only"))
+    assert bridge.said == [("p.a", "local only")]
+    bridge.kind = "official_ranked"
+    with pytest.raises(NotAllowedHere):
+        as_plugin("p.a", lambda: chat.send("hi"))
+    bridge.kind = "local"
+    as_plugin("p.a", lambda: chat.send("hi"))
+    assert bridge.sent == [("p.a", "hi")]
+
+
+def test_timers_run_on_tick_and_stop_on_unload(bridge):
+    hits = []
+    as_plugin("p.t", lambda: timers.every(0.01, lambda: hits.append("every")))
+    as_plugin("p.t", lambda: timers.after(0.01, lambda: hits.append("after")))
+    as_plugin("p.t", lambda: timers.on_frame(lambda: hits.append("frame")))
+    assert bridge.needs_tick
+    time.sleep(0.02)
+    _runtime.tick(1)
+    assert sorted(hits) == ["after", "every", "frame"]
+    bridge.release_owner("p.t")
+    hits.clear()
+    time.sleep(0.02)
+    _runtime.tick(2)
+    assert hits == []
+    assert not bridge.needs_tick
+
+
+def test_timer_cancel(bridge):
+    hits = []
+    t = as_plugin("p.t2", lambda: timers.every(0.0, lambda: hits.append(1)))
+    t.cancel()
+    _runtime.tick(1)
+    assert hits == []
+
+
+def test_run_in_thread_attributes_owner_and_stops_on_unload(bridge):
+    fut = as_plugin("p.w", lambda: tasks.run_in_thread(lambda: _runtime.current_owner.get()))
+    assert fut.result(timeout=2) == "p.w"
+    started = threading.Event()
+
+    def forever():
+        started.set()
+        while True:
+            pass
+
+    fut = as_plugin("p.w", lambda: tasks.run_in_thread(forever))
+    started.wait(2)
+    bridge.release_owner("p.w")
+    with pytest.raises(BaseException):
+        fut.result(timeout=2)
+
+
+def test_call_soon_main_runs_on_the_next_tick_from_any_thread(bridge):
+    hits = []
+    def from_worker():
+        _runtime.current_owner.set("p.m")   # a plugin's own thread would resolve its owner by module
+        tasks.call_soon_main(lambda: hits.append(threading.get_ident()))
+
+    threading.Thread(target=from_worker).start()
+    time.sleep(0.05)
+    assert bridge.needs_tick
+    _runtime.tick(1)
+    assert hits == [threading.get_ident()]
+
+
+def test_queued_main_work_of_an_unloaded_plugin_is_dropped(bridge):
+    hits = []
+    as_plugin("p.x", lambda: tasks.call_soon_main(lambda: hits.append(1)))
+    _runtime._unloaded.add("p.x")
+    _runtime.tick(1)
+    assert hits == []
+    _runtime._unloaded.discard("p.x")
+
+
+def test_spawn_runs_coroutines_and_attributes_owner(bridge):
+    async def who():
+        return _runtime.current_owner.get()
+
+    fut = as_plugin("p.s", lambda: tasks.spawn(who()))
+    assert fut.result(timeout=2) == "p.s"
+
+
+def test_server_kind_is_live(bridge):
+    assert server.kind == "menu"
+    bridge.kind = "local"
+    assert server.kind == server.LOCAL
+    assert server.allows("actions")
+    bridge.kind = "official_ranked"
+    with pytest.raises(NotAllowedHere):
+        server.require("actions")
+    server.require("observe")
+
+
+def test_settings_read_and_write(bridge):
+    bridge.settings["p.s"] = {"refresh": 60}
+    assert as_plugin("p.s", lambda: settings.refresh) == 60
+    as_plugin("p.s", lambda: settings.set("refresh", 120))
+    assert bridge.settings["p.s"]["refresh"] == 120
+    assert as_plugin("p.s", lambda: settings.get("missing", 3)) == 3
+
+
+def test_reload_requests_self(bridge):
+    as_plugin("p.r", plugins.reload)
+    assert bridge.reloads == [("p.r", "p.r")]

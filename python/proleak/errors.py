@@ -98,6 +98,7 @@ _DOTNET = {
     "UnknownEventException": UnknownEvent,
     "EventUnavailableException": EventUnavailable,
     "WrongThreadException": WrongThread,
+    "ArgumentException": ValueError,
 }
 
 

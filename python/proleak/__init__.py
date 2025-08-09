@@ -4,6 +4,7 @@ Typical imports:
 
     from proleak import on, log, chat, timers, tasks, server, settings
 """
-from . import errors
+from . import advanced, chat, errors, log, plugins, server, settings, tasks, timers
+from ._api import off, on
 
-__all__ = ["errors"]
+__all__ = ["advanced", "chat", "errors", "log", "off", "on", "plugins", "server", "settings", "tasks", "timers"]
