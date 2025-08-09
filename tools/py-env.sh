@@ -13,3 +13,4 @@ lib="$prefix/lib/libpython${version%.*}.so"
 [ -f "$lib" ] || { echo "py-env: no shared library at $lib" >&2; exit 1; }
 echo "PROLEAK_TEST_PYTHON=$py"
 echo "PROLEAK_TEST_PYDLL=$lib"
+echo "PROLEAK_TEST_PYHOME=$prefix"

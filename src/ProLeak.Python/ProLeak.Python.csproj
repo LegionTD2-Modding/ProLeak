@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>ProLeak.Python</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="pythonnet" />
+    <PackageReference Include="Microsoft.CSharp" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ProLeak.Core/ProLeak.Core.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="ProLeak.Python.Tests" />
+  </ItemGroup>
+</Project>

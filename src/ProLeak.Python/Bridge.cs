@@ -1,0 +1,191 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+using ProLeak.Core.Config;
+using ProLeak.Core.Events;
+using ProLeak.Core.Gating;
+using ProLeak.Core.Logging;
+using ProLeak.Core.Manifest;
+using ProLeak.Core.Ownership;
+using ProLeak.Core.Text;
+using Python.Runtime;
+
+namespace ProLeak.Python;
+
+public sealed class CoreServices
+{
+    public CoreServices(EventRegistry registry, EventBus bus, Gate gate, OwnershipRegistry owners, LogHub log,
+        CoreConfig config, string dataRoot, IGameServices game,
+        Func<string, IReadOnlyList<SettingSpec>> settingSpecs, Func<string, IDictionary<string, object?>> settingValues,
+        Action<string> saveSettings, Action<string, string> requestReload,
+        Action<string, string, string, bool> reportError, Func<string, bool> isActive, string coreVersion)
+    {
+        Registry = registry; Bus = bus; Gate = gate; Owners = owners; Log = log; Config = config;
+        DataRoot = dataRoot; Game = game; SettingSpecs = settingSpecs; SettingValues = settingValues;
+        SaveSettings = saveSettings; RequestReload = requestReload; ReportError = reportError;
+        IsActive = isActive; CoreVersion = coreVersion;
+    }
+
+    public EventRegistry Registry { get; }
+    public EventBus Bus { get; }
+    public Gate Gate { get; }
+    public OwnershipRegistry Owners { get; }
+    public LogHub Log { get; }
+    public CoreConfig Config { get; }
+    public string DataRoot { get; }
+    public IGameServices Game { get; }
+    public Func<string, IReadOnlyList<SettingSpec>> SettingSpecs { get; }
+    public Func<string, IDictionary<string, object?>> SettingValues { get; }
+    public Action<string> SaveSettings { get; }
+    public Action<string, string> RequestReload { get; }
+    public Action<string, string, string, bool> ReportError { get; }
+    public Func<string, bool> IsActive { get; }
+    public string CoreVersion { get; }
+}
+
+/// <summary>The only object Python code uses to reach the core. Methods are called with the GIL held.</summary>
+public sealed class Bridge
+{
+    private readonly CoreServices _s;
+    private readonly PythonHost _host;
+
+    public Bridge(CoreServices services, PythonHost host)
+    {
+        _s = services;
+        _host = host;
+    }
+
+    public string CoreVersion => _s.CoreVersion;
+
+    public bool IsMainThread() => _host.IsMainThread;
+
+    public long Frame() => _s.Game.Frame;
+
+    public void Log(string owner, string level, string message)
+    {
+        var l = level switch
+        {
+            "debug" => LogLevel.Debug,
+            "warning" => LogLevel.Warning,
+            "error" => LogLevel.Error,
+            _ => LogLevel.Info,
+        };
+        _s.Log.Log(owner, l, message);
+    }
+
+    public long Subscribe(string owner, string eventName, bool pre, int priority, PyObject fn)
+    {
+        RequireMain("proleak.on");
+        var handler = new PythonHandler(_host, owner, priority, fn, () => _s.Config.BudgetFor(owner).HandlerMs,
+            () => _s.IsActive(owner));
+        var sub = _s.Bus.Subscribe(eventName, pre ? Phase.Pre : Phase.Post, handler);
+        return _s.Owners.Add(owner, new OwnedAction("handler", sub.Dispose));
+    }
+
+    public long Own(string owner, string kind, PyObject release)
+    {
+        var budget = _s.Config.BudgetFor(owner).LoadMs;
+        return _s.Owners.Add(owner, new OwnedAction(kind, () =>
+        {
+            using (Py.GIL())
+            {
+                try
+                {
+                    _host.Runtime.InvokeMethod("release", owner.ToPython(), budget.ToPython(), release).Dispose();
+                }
+                catch (PythonException e)
+                {
+                    throw PythonHandler.Translate(owner, e);
+                }
+            }
+        }));
+    }
+
+    public void Release(long token) => _s.Owners.Remove(token);
+
+    public void ReportError(string owner, string where, string traceback, bool isTimeout) =>
+        _s.ReportError(owner, where, traceback, isTimeout);
+
+    public int HandlerBudgetMs(string owner) => _s.Config.BudgetFor(owner).HandlerMs;
+
+    public string ServerKind() => ServerKindNames.Of(_s.Gate.Kind);
+
+    public bool Allows(string capability) => _s.Gate.Allows(CapabilityNames.Parse(capability));
+
+    public void Demand(string capability) => _s.Gate.Demand(CapabilityNames.Parse(capability));
+
+    public volatile bool NeedsTick;
+
+    public void SetNeedsTick(bool value) => NeedsTick = value;
+
+    public string SettingsJson(string owner) => Json.Write(_s.SettingValues(owner));
+
+    public void SetSettingJson(string owner, string key, string json)
+    {
+        RequireMain("settings.set");
+        var raw = ParseScalar(json);
+        PluginSettingsStore.Set(_s.SettingSpecs(owner), _s.SettingValues(owner), key, raw);
+        _s.SaveSettings(owner);
+    }
+
+    public string DataDir(string owner)
+    {
+        var dir = Path.Combine(_s.DataRoot, owner);
+        Directory.CreateDirectory(dir);
+        return dir;
+    }
+
+    public void RequestReload(string owner, string target) => _s.RequestReload(owner, target);
+
+    public string ChatPrefix() => _s.Config.ChatPrefix;
+
+    public void ChatSay(string owner, string text)
+    {
+        RequireMain("chat.say");
+        _s.Game.ChatSay(text);
+    }
+
+    public void ChatSend(string owner, string text)
+    {
+        RequireMain("chat.send");
+        _s.Gate.Demand(Capability.Actions);
+        _s.Game.ChatSend(text);
+    }
+
+    public string AdvancedType(string owner, string name)
+    {
+        RequireMain("advanced.type");
+        _s.Gate.Demand(Capability.Actions);
+        return _s.Game.AdvancedType(owner, name);
+    }
+
+    public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)
+    {
+        RequireMain("advanced.patch");
+        _s.Gate.Demand(Capability.Actions);
+        return _s.Game.AdvancedPatch(owner, target, pre, post);
+    }
+
+    private void RequireMain(string api)
+    {
+        if (!_host.IsMainThread) { throw new WrongThreadException(api); }
+    }
+
+    // Settings values arrive as JSON scalars from Python's json.dumps.
+    private static object? ParseScalar(string json)
+    {
+        var t = json.Trim();
+        if (t == "null") { return null; }
+        if (t == "true") { return true; }
+        if (t == "false") { return false; }
+        if (t.StartsWith("\"") && t.EndsWith("\"") && t.Length >= 2)
+        {
+            return System.Text.RegularExpressions.Regex.Unescape(t.Substring(1, t.Length - 2));
+        }
+        if (long.TryParse(t, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var l)) { return l; }
+        if (double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)) { return d; }
+        throw new ArgumentException("settings values must be a string, number, bool or null");
+    }
+}
