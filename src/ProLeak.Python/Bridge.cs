@@ -137,7 +137,11 @@ public sealed class Bridge
         return dir;
     }
 
-    public void RequestReload(string owner, string target) => _s.RequestReload(owner, target);
+    public void RequestReload(string owner, string target)
+    {
+        if (owner != target) { throw new ArgumentException("a plugin can only reload itself"); }
+        _s.RequestReload(owner, target);
+    }
 
     public string ChatPrefix() => _s.Config.ChatPrefix;
 

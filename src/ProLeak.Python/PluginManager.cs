@@ -1,0 +1,320 @@
+using System;
+using System.Collections.Concurrent;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ProLeak.Core.Config;
+using ProLeak.Core.Events;
+using ProLeak.Core.Logging;
+using ProLeak.Core.Manifest;
+using ProLeak.Core.Ownership;
+using ProLeak.Core.Runtime;
+using ProLeak.Core.Versioning;
+using Python.Runtime;
+
+namespace ProLeak.Python;
+
+public enum PluginState { Discovered, Loaded, Disabled, Faulted, Refused, Unavailable }
+
+public enum PluginRequestKind { Reload, Unload, Enable, Disable, Fault }
+
+public sealed class PluginInfo
+{
+    internal PluginInfo(string id, string dir)
+    {
+        Id = id;
+        Dir = dir;
+    }
+
+    public string Id { get; }
+    public string Dir { get; }
+    public PluginManifest? Manifest { get; internal set; }
+    public PluginState State { get; internal set; } = PluginState.Discovered;
+    public string Reason { get; internal set; } = "";
+    public string ModuleName { get; internal set; } = "";
+    public int LoadRank { get; internal set; } = int.MaxValue;
+    internal IDictionary<string, object?> Settings { get; set; } = new Dictionary<string, object?>();
+    internal volatile bool Active;
+}
+
+/// <summary>
+/// Discovers, orders, loads and unloads plugins. Every state change happens on the main
+/// thread; requests made during dispatch wait for <see cref="ProcessRequests"/>.
+/// </summary>
+public sealed class PluginManager : IHandlerFaults
+{
+    private readonly PythonHost _host;
+    private readonly PluginPaths _paths;
+    private readonly CoreConfig _config;
+    private readonly OwnershipRegistry _owners;
+    private readonly LogHub _log;
+    private readonly FaultTracker _faults;
+    private readonly SemVer _core;
+    private readonly Dictionary<string, PluginInfo> _plugins = new(StringComparer.Ordinal);
+    private readonly ConcurrentQueue<(PluginRequestKind Kind, string Id, string Reason)> _requests = new();
+    private int _nextRank;
+
+    public PluginManager(PythonHost host, PluginPaths paths, CoreConfig config, OwnershipRegistry owners,
+        LogHub log, FaultTracker faults, SemVer coreVersion)
+    {
+        _host = host;
+        _paths = paths;
+        _config = config;
+        _owners = owners;
+        _log = log;
+        _faults = faults;
+        _core = coreVersion;
+    }
+
+    public event Action<string, string, Exception>? HandlerFaulted;
+    public event Action<string, string, string, bool>? ErrorReported;
+    public event Action<PluginInfo>? StateChanged;
+
+    public IReadOnlyList<PluginInfo> Plugins =>
+        _plugins.Values.OrderBy(p => p.LoadRank).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
+
+    public PluginInfo? Find(string id) => _plugins.TryGetValue(id, out var p) ? p : null;
+
+    public int LoadRank(string owner) => _plugins.TryGetValue(owner, out var p) ? p.LoadRank : int.MaxValue;
+
+    /// <summary>Owners that are not plugins (the core itself) are always active.</summary>
+    public bool IsActive(string owner) => !_plugins.TryGetValue(owner, out var p) || p.Active;
+
+    public void DiscoverAndLoad()
+    {
+        Directory.CreateDirectory(_paths.Plugins);
+        var fresh = new List<PluginInfo>();
+        foreach (var dir in Directory.GetDirectories(_paths.Plugins).OrderBy(d => d, StringComparer.Ordinal))
+        {
+            var id = Path.GetFileName(dir);
+            if (_plugins.ContainsKey(id)) { continue; }
+            var info = new PluginInfo(id, dir);
+            _plugins[id] = info;
+            ReadManifest(info);
+            fresh.Add(info);
+        }
+        LoadSet(fresh.Select(p => p.Id).ToList());
+    }
+
+    private void ReadManifest(PluginInfo info)
+    {
+        info.Manifest = null;
+        var path = Path.Combine(info.Dir, "plugin.yml");
+        if (!File.Exists(path)) { Set(info, PluginState.Refused, "no plugin.yml"); return; }
+        var r = ManifestParser.Parse(File.ReadAllText(path), info.Id);
+        if (r.Manifest == null) { Set(info, PluginState.Refused, string.Join("; ", r.Errors)); return; }
+        if (!File.Exists(Path.Combine(info.Dir, r.Manifest.Entry)))
+        {
+            Set(info, PluginState.Refused, $"entry: {r.Manifest.Entry} not found");
+            return;
+        }
+        info.Manifest = r.Manifest;
+        Set(info, PluginState.Discovered, "");
+    }
+
+    /// <summary>Resolves and loads the given ids (dependencies already loaded count as available).</summary>
+    private void LoadSet(IReadOnlyCollection<string> ids)
+    {
+        var candidates = _plugins.Values
+            .Where(p => p.Manifest != null && (p.State == PluginState.Loaded || ids.Contains(p.Id)))
+            .Select(p => p.Manifest!).ToList();
+        var res = DependencyResolver.Resolve(candidates, _core);
+        foreach (var kv in res.Refused.Where(kv => ids.Contains(kv.Key)))
+        {
+            Set(_plugins[kv.Key], kv.Value.Kind == RefusalKind.CoreVersion ? PluginState.Unavailable : PluginState.Refused,
+                kv.Value.Reason);
+        }
+        foreach (var m in res.Order.Where(m => ids.Contains(m.Id)))
+        {
+            var p = _plugins[m.Id];
+            if (p.State != PluginState.Discovered) { continue; }
+            if (_config.Disabled.Contains(m.Id)) { Set(p, PluginState.Disabled, "disabled in config"); continue; }
+            var notLoaded = m.Depends.FirstOrDefault(d => Find(d.Id)?.State != PluginState.Loaded);
+            if (notLoaded != null) { Set(p, PluginState.Refused, $"depends on {notLoaded.Id}, which did not load"); continue; }
+            Load(p);
+        }
+    }
+
+    private void Load(PluginInfo p)
+    {
+        var m = p.Manifest!;
+        var module = "proleak_plugins." + p.Id.Replace('.', '_').Replace('-', '_');
+        var clash = _plugins.Values.FirstOrDefault(o => o != p && o.State == PluginState.Loaded && o.ModuleName == module);
+        if (clash != null) { Set(p, PluginState.Refused, $"module name {module} collides with {clash.Id}"); return; }
+
+        var settings = PluginSettingsStore.Load(_paths.SettingsPath(p.Id), m.Settings);
+        foreach (var w in settings.Warnings) { _log.Log(p.Id, LogLevel.Warning, "settings: " + w); }
+        p.Settings = settings.Values;
+        p.ModuleName = module;
+        p.LoadRank = ++_nextRank;
+        p.Active = true;
+        var budget = _config.BudgetFor(p.Id).LoadMs;
+        Exception? failure = null;
+        _host.Run(() =>
+        {
+            try
+            {
+                _host.Runtime.InvokeMethod("load_plugin", p.Id.ToPython(), module.ToPython(), p.Dir.ToPython(),
+                    m.Entry.ToPython(), budget.ToPython()).Dispose();
+            }
+            catch (PythonException e)
+            {
+                failure = PythonHandler.Translate(p.Id, e);
+            }
+        });
+        if (failure != null)
+        {
+            Cleanup(p);
+            Set(p, PluginState.Faulted, "load failed: " + Describe(failure));
+            _log.Log(p.Id, LogLevel.Error, Detail(failure));
+            return;
+        }
+        Set(p, PluginState.Loaded, "");
+        _log.Log(LogHub.CoreSource, LogLevel.Info, $"loaded {p.Id} {m.Version}");
+    }
+
+    private void Unload(PluginInfo p, PluginState after, string reason)
+    {
+        if (p.State != PluginState.Loaded) { Set(p, after, reason); return; }
+        foreach (var dep in DependentsLoaded(p.Id))
+        {
+            Unload(_plugins[dep], PluginState.Disabled, $"{p.Id} was unloaded");
+        }
+        p.Active = false;
+        var budget = _config.BudgetFor(p.Id).LoadMs;
+        _host.Run(() =>
+        {
+            try { _host.Runtime.InvokeMethod("unload_plugin", p.Id.ToPython(), budget.ToPython()).Dispose(); }
+            catch (PythonException e) { _log.Log(p.Id, LogLevel.Error, "on_unload: " + Detail(PythonHandler.Translate(p.Id, e))); }
+        });
+        Cleanup(p);
+        Set(p, after, reason);
+        _faults.Reset(p.Id);
+    }
+
+    private void Cleanup(PluginInfo p)
+    {
+        p.Active = false;
+        foreach (var (kind, error) in _owners.ReleaseAll(p.Id))
+        {
+            _log.Log(p.Id, LogLevel.Warning, $"releasing {kind} failed: {Describe(error)}");
+        }
+        _host.Run(() =>
+        {
+            try { _host.Runtime.InvokeMethod("purge_plugin", p.Id.ToPython()).Dispose(); }
+            catch (PythonException e) { _log.Log(p.Id, LogLevel.Error, "purge: " + Detail(PythonHandler.Translate(p.Id, e))); }
+        });
+    }
+
+    private IReadOnlyList<string> DependentsLoaded(string id) =>
+        DependencyResolver.DependentsOf(id, _plugins.Values.Where(p => p.State == PluginState.Loaded).Select(p => p.Manifest!))
+            .ToList();
+
+    public void Request(PluginRequestKind kind, string id, string reason = "") => _requests.Enqueue((kind, id, reason));
+
+    /// <summary>Applies queued requests. Main thread, outside any dispatch (the frame boundary).</summary>
+    public void ProcessRequests()
+    {
+        var n = _requests.Count;
+        while (n-- > 0 && _requests.TryDequeue(out var r))
+        {
+            if (!_plugins.TryGetValue(r.Id, out var p)) { continue; }
+            switch (r.Kind)
+            {
+                case PluginRequestKind.Fault:
+                    Unload(p, PluginState.Faulted, r.Reason);
+                    break;
+                case PluginRequestKind.Unload:
+                    Unload(p, PluginState.Disabled, r.Reason.Length > 0 ? r.Reason : "unloaded");
+                    break;
+                case PluginRequestKind.Disable:
+                    _config.Disabled.Add(p.Id);
+                    _config.Save(_paths.CoreConfigPath);
+                    Unload(p, PluginState.Disabled, "disabled");
+                    break;
+                case PluginRequestKind.Enable:
+                    _config.Disabled.Remove(p.Id);
+                    _config.Save(_paths.CoreConfigPath);
+                    ReadManifest(p);
+                    LoadSet(new[] { p.Id });
+                    break;
+                case PluginRequestKind.Reload:
+                    var dependents = DependentsLoaded(p.Id);
+                    Unload(p, PluginState.Discovered, "");
+                    ReadManifest(p);
+                    foreach (var d in dependents) { ReadManifest(_plugins[d]); }
+                    LoadSet(new[] { p.Id }.Concat(dependents).ToList());
+                    break;
+            }
+        }
+    }
+
+    public void UnloadAll()
+    {
+        foreach (var p in Plugins.Where(p => p.State == PluginState.Loaded).Reverse().ToList())
+        {
+            Unload(p, PluginState.Disabled, "game closing");
+        }
+    }
+
+    public void OnHandlerException(string owner, string eventName, Exception error)
+    {
+        HandlerFaulted?.Invoke(owner, eventName, error);
+        Charge(owner, eventName, Detail(error), error is PluginTimeoutException, Describe(error));
+    }
+
+    public void ReportError(string owner, string where, string traceback, bool isTimeout)
+    {
+        ErrorReported?.Invoke(owner, where, traceback, isTimeout);
+        var lines = traceback.TrimEnd().Split('\n');
+        Charge(owner, where, traceback, isTimeout, lines[lines.Length - 1]);
+    }
+
+    private void Charge(string owner, string where, string detail, bool timeout, string summary)
+    {
+        _log.Log(owner, LogLevel.Error, $"{where}: {detail}");
+        if (!_plugins.TryGetValue(owner, out var p) || p.State != PluginState.Loaded) { return; }
+        if (timeout)
+        {
+            p.Active = false;
+            Request(PluginRequestKind.Fault, owner, $"{where} ran past its time budget");
+        }
+        else if (_faults.Record(owner))
+        {
+            p.Active = false;
+            Request(PluginRequestKind.Fault, owner, $"5 errors within 10 s; last in {where}: {summary}");
+        }
+    }
+
+    public IReadOnlyList<SettingSpec> SettingSpecs(string id) =>
+        Find(id)?.Manifest?.Settings ?? (IReadOnlyList<SettingSpec>)Array.Empty<SettingSpec>();
+
+    public IDictionary<string, object?> SettingValues(string id) =>
+        Find(id)?.Settings ?? new Dictionary<string, object?>();
+
+    public void SaveSettings(string id)
+    {
+        var p = Find(id);
+        if (p != null) { PluginSettingsStore.Save(_paths.SettingsPath(id), p.Settings); }
+    }
+
+    private void Set(PluginInfo p, PluginState state, string reason)
+    {
+        p.State = state;
+        p.Reason = reason;
+        if (state == PluginState.Refused || state == PluginState.Unavailable || state == PluginState.Faulted)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"{p.Id}: {state.ToString().ToLowerInvariant()}: {reason}");
+        }
+        StateChanged?.Invoke(p);
+    }
+
+    private static string Describe(Exception e) => e switch
+    {
+        PluginTimeoutException => "ran past its time budget",
+        PluginErrorException pe => pe.Message.Substring(pe.Owner.Length + 2),
+        _ => e.Message,
+    };
+
+    private static string Detail(Exception e) => e is PluginErrorException pe ? pe.PythonTraceback : e.ToString();
+}

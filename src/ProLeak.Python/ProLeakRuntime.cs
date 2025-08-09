@@ -1,0 +1,88 @@
+using System;
+using ProLeak.Core.Config;
+using ProLeak.Core.Events;
+using ProLeak.Core.Gating;
+using ProLeak.Core.Logging;
+using ProLeak.Core.Ownership;
+using ProLeak.Core.Runtime;
+using ProLeak.Core.Versioning;
+using Python.Runtime;
+
+namespace ProLeak.Python;
+
+public sealed class RuntimeOptions
+{
+    public string Root { get; set; } = "";
+    public PythonOptions Python { get; set; } = new();
+    public IConnectionSource Connection { get; set; } = null!;
+    public IGameServices Game { get; set; } = new NullGameServices();
+    public LogHub Log { get; set; } = new();
+    public IClock Clock { get; set; } = new SystemClock();
+    public SemVer CoreVersion { get; set; }
+    public Action<EventRegistry>? RegisterEvents { get; set; }
+}
+
+/// <summary>Builds the core in startup order and drives it once per frame.</summary>
+public sealed class ProLeakRuntime
+{
+    private ProLeakRuntime(PluginPaths paths, CoreConfig config, EventRegistry registry, Gate gate,
+        OwnershipRegistry owners, LogHub log, PythonHost host, PluginManager plugins, EventBus bus, Bridge bridge)
+    {
+        Paths = paths; Config = config; Registry = registry; Gate = gate; Owners = owners; Log = log;
+        Host = host; Plugins = plugins; Bus = bus; Bridge = bridge;
+    }
+
+    public PluginPaths Paths { get; }
+    public CoreConfig Config { get; }
+    public EventRegistry Registry { get; }
+    public Gate Gate { get; }
+    public OwnershipRegistry Owners { get; }
+    public LogHub Log { get; }
+    public PythonHost Host { get; }
+    public PluginManager Plugins { get; }
+    public EventBus Bus { get; }
+    public Bridge Bridge { get; }
+    public MainThreadQueue MainQueue { get; } = new();
+    public long Frame { get; private set; }
+
+    /// <summary>Main thread. Everything except plugins: config, events, gate, Python, bridge.</summary>
+    public static ProLeakRuntime Create(RuntimeOptions o)
+    {
+        var paths = new PluginPaths(o.Root);
+        paths.EnsureCreated();
+        var config = CoreConfig.Load(paths.CoreConfigPath);
+        foreach (var w in config.Warnings) { o.Log.Log(LogHub.CoreSource, LogLevel.Warning, "proleak.yml: " + w); }
+        var registry = new EventRegistry();
+        o.RegisterEvents?.Invoke(registry);
+        var gate = Gate.From(o.Connection);
+        var owners = new OwnershipRegistry();
+        var host = PythonHost.Start(o.Python);
+        var plugins = new PluginManager(host, paths, config, owners, o.Log, new FaultTracker(o.Clock), o.CoreVersion);
+        var bus = new EventBus(registry, gate, plugins, plugins.LoadRank);
+        var services = new CoreServices(registry, bus, gate, owners, o.Log, config, paths.Data, o.Game,
+            plugins.SettingSpecs, plugins.SettingValues, plugins.SaveSettings,
+            (owner, target) => plugins.Request(PluginRequestKind.Reload, target, $"requested by {owner}"),
+            plugins.ReportError, plugins.IsActive, o.CoreVersion.ToString());
+        var bridge = new Bridge(services, host);
+        host.Install(bridge);
+        return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge);
+    }
+
+    public void LoadPlugins() => Plugins.DiscoverAndLoad();
+
+    /// <summary>Main thread, once per frame, outside any dispatch.</summary>
+    public void Tick(long frame)
+    {
+        Frame = frame;
+        MainQueue.Drain(e => Log.Log(LogHub.CoreSource, LogLevel.Error, "queued action: " + e));
+        Plugins.ProcessRequests();
+        if (!Bridge.NeedsTick) { return; }
+        Host.Run(() =>
+        {
+            try { Host.Runtime.InvokeMethod("tick", frame.ToPython()).Dispose(); }
+            catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "tick: " + e.Format()); }
+        });
+    }
+
+    public void Shutdown() => Plugins.UnloadAll();
+}

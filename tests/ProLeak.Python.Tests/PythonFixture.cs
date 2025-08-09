@@ -7,6 +7,7 @@ using ProLeak.Core.Gating;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Manifest;
 using ProLeak.Core.Ownership;
+using ProLeak.Core.Versioning;
 using Python.Runtime;
 using Xunit;
 
@@ -75,62 +76,55 @@ public sealed class PythonFixture : IDisposable
         Main = new MainThreadRunner();
         Conn = new Conn();
         Game = new FakeGame();
-        Ring = new MemoryRingSink(10000);
+        Ring = new MemoryRingSink(20000);
         Log = new LogHub();
         Log.AddSink(Ring);
-        Registry = new EventRegistry();
-        Registry.Register(new EventSpec("chat.send", EventOrigin.Curated, new[]
+        Root = Path.Combine(Path.GetTempPath(), "proleak-it-" + Guid.NewGuid().ToString("N"));
+        Runtime = Main.Run(() => ProLeakRuntime.Create(new RuntimeOptions
         {
-            new FieldSpec("text", FieldType.String, typeof(string), editable: true),
-            new FieldSpec("all_chat", FieldType.Bool, typeof(bool), editable: true),
-        }, cancellable: true));
-        Registry.Register(new EventSpec("test.tick", EventOrigin.Curated,
-            new[] { new FieldSpec("n", FieldType.Integer, typeof(int), editable: true) }, cancellable: true));
-        Faults = new List<(string, string, Exception)>();
-        Gate = Gate.From(Conn);
-        Bus = new EventBus(Registry, Gate, new FaultSink(this), _ => 0);
-        Owners = new OwnershipRegistry();
-        Config = new CoreConfig();
-        DataRoot = Path.Combine(Path.GetTempPath(), "proleak-data-" + Guid.NewGuid().ToString("N"));
-        Host = Main.Run(() => PythonHost.Start(new PythonOptions
-        {
-            PythonDll = dll,
-            PythonHome = Environment.GetEnvironmentVariable("PROLEAK_TEST_PYHOME"),
-            ExtraPaths = new[] { Path.Combine(AppContext.BaseDirectory, "python") },
-            RouteStdio = true,
+            Root = Root,
+            Python = new PythonOptions
+            {
+                PythonDll = dll,
+                PythonHome = Environment.GetEnvironmentVariable("PROLEAK_TEST_PYHOME"),
+                ExtraPaths = new[] { Path.Combine(AppContext.BaseDirectory, "python") },
+                RouteStdio = true,
+            },
+            Connection = Conn,
+            Game = Game,
+            Log = Log,
+            CoreVersion = SemVer.Parse("0.1.0"),
+            RegisterEvents = r =>
+            {
+                r.Register(new EventSpec("chat.send", EventOrigin.Curated, new[]
+                {
+                    new FieldSpec("text", FieldType.String, typeof(string), editable: true),
+                    new FieldSpec("all_chat", FieldType.Bool, typeof(bool), editable: true),
+                }, cancellable: true));
+                r.Register(new EventSpec("test.tick", EventOrigin.Curated,
+                    new[] { new FieldSpec("n", FieldType.Integer, typeof(int), editable: true) }, cancellable: true));
+            },
         }));
-        Services = new CoreServices(Registry, Bus, Gate, Owners, Log, Config, DataRoot, Game,
-            _ => Array.Empty<SettingSpec>(), _ => new Dictionary<string, object?>(), _ => { },
-            (_, _) => { }, (owner, where, tb, timeout) => Errors.Add((owner, where, tb, timeout)), _ => true, "0.1.0");
-        Bridge = new Bridge(Services, Host);
-        Main.Run(() => Host.Install(Bridge));
+        Runtime.Plugins.HandlerFaulted += (owner, where, e) => Faults.Add((owner, where, e));
+        Runtime.Plugins.ErrorReported += (owner, where, tb, timeout) => Errors.Add((owner, where, tb, timeout));
+        Main.Run(() => Runtime.LoadPlugins());   // nothing installed yet: the product's first start
     }
 
     public MainThreadRunner Main { get; }
-    public PythonHost Host { get; }
     public Conn Conn { get; }
     public FakeGame Game { get; }
     public MemoryRingSink Ring { get; }
     public LogHub Log { get; }
-    public EventRegistry Registry { get; }
-    public EventBus Bus { get; }
-    public Gate Gate { get; }
-    public OwnershipRegistry Owners { get; }
-    public CoreConfig Config { get; }
-    public string DataRoot { get; }
-    public CoreServices Services { get; }
-    public Bridge Bridge { get; }
-    public List<(string Owner, string Event, Exception Error)> Faults { get; }
+    public string Root { get; }
+    public ProLeakRuntime Runtime { get; }
+    public PythonHost Host => Runtime.Host;
+    public EventRegistry Registry => Runtime.Registry;
+    public EventBus Bus => Runtime.Bus;
+    public OwnershipRegistry Owners => Runtime.Owners;
+    public List<(string Owner, string Event, Exception Error)> Faults { get; } = new();
     public List<(string Owner, string Where, string Tb, bool Timeout)> Errors { get; } = new();
 
     public void Dispose() { }   // CPython cannot be restarted in-process; the test host exits instead
-
-    private sealed class FaultSink : IHandlerFaults
-    {
-        private readonly PythonFixture _f;
-        public FaultSink(PythonFixture f) => _f = f;
-        public void OnHandlerException(string owner, string eventName, Exception error) => _f.Faults.Add((owner, eventName, error));
-    }
 }
 
 [CollectionDefinition("python")]

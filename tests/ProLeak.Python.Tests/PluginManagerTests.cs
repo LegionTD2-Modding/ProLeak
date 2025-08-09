@@ -1,0 +1,281 @@
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using ProLeak.Core.Events;
+using Python.Runtime;
+using Xunit;
+
+namespace ProLeak.Python.Tests;
+
+[Collection("python")]
+public class PluginManagerTests : System.IDisposable
+{
+    private readonly PythonFixture _f;
+    private string Plugins => _f.Runtime.Paths.Plugins;
+
+    public PluginManagerTests(PythonFixture f)
+    {
+        _f = f;
+        _f.Faults.Clear();
+        _f.Errors.Clear();
+    }
+
+    private PluginInfo Load(string id)
+    {
+        _f.Main.Run(() => _f.Runtime.Plugins.DiscoverAndLoad());
+        return _f.Runtime.Plugins.Find(id)!;
+    }
+
+    // Dispatches the way the network tap does: pre, then post unless cancelled.
+    private EventContext? Chat(string text) => _f.Main.Run(() =>
+    {
+        var payload = new DictionaryPayload(new Dictionary<string, object?> { ["text"] = text, ["all_chat"] = false });
+        var ctx = _f.Bus.Pre("chat.send", payload, 1);
+        if (ctx?.Cancelled != true) { _f.Bus.Post("chat.send", payload, 1); }
+        return ctx;
+    });
+
+    // Plugins never outlive their test, so later tests see only their own handlers.
+    public void Dispose() => _f.Main.Run(() =>
+    {
+        foreach (var p in _f.Runtime.Plugins.Plugins.Where(p => p.State == PluginState.Loaded))
+        {
+            _f.Runtime.Plugins.Request(PluginRequestKind.Unload, p.Id);
+        }
+        _f.Runtime.Tick(_f.Runtime.Frame + 1);
+    });
+
+    private void Frame() => _f.Main.Run(() => _f.Runtime.Tick(_f.Runtime.Frame + 1));
+
+    private bool PyModuleLoaded(string prefix) => _f.Main.Run(() => _f.Host.Run(() =>
+        PythonEngine.Eval($"any(k.startswith('{prefix}') for k in __import__('sys').modules)").As<bool>()));
+
+    [Fact]
+    public void LoadsWithContextAndLogsUnderThePluginId()
+    {
+        var id = PluginKit.UniqueId("ctx");
+        PluginKit.Write(Plugins, id, "def on_load(ctx):\n    ctx.log.info('hello ' + ctx.id + ' ' + str(ctx.settings.n))\n",
+            "settings:\n  n: {type: int, default: 3}\n");
+        Assert.Equal(PluginState.Loaded, Load(id).State);
+        Assert.Contains(_f.Ring.Snapshot(id), r => r.Message == $"hello {id} 3");
+    }
+
+    [Fact]
+    public void InvalidManifestIsRefusedWithFieldAndReason()
+    {
+        var id = PluginKit.UniqueId("bad");
+        PluginKit.Write(Plugins, id, "", version: "one");
+        var p = Load(id);
+        Assert.Equal(PluginState.Refused, p.State);
+        Assert.Contains("version", p.Reason);
+    }
+
+    [Fact]
+    public void CoreRangeMismatchIsUnavailable()
+    {
+        var id = PluginKit.UniqueId("old");
+        PluginKit.Write(Plugins, id, "", core: ">=9.0");
+        var p = Load(id);
+        Assert.Equal(PluginState.Unavailable, p.State);
+        Assert.Contains("9.0", p.Reason);
+    }
+
+    [Fact]
+    public void ImportClrFaultsTheLoadAndOrdinaryImportsPass()
+    {
+        var bad = PluginKit.UniqueId("clr");
+        var good = PluginKit.UniqueId("json");
+        PluginKit.Write(Plugins, bad, "import clr\n");
+        PluginKit.Write(Plugins, good, "import json, collections\n");
+        var p = Load(bad);
+        Assert.Equal(PluginState.Faulted, p.State);
+        Assert.Contains("proleak.advanced", p.Reason);
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(good)!.State);
+    }
+
+    [Fact]
+    public void ExceptionInOnLoadFaultsAndReleasesEverything()
+    {
+        var id = PluginKit.UniqueId("boom");
+        PluginKit.Write(Plugins, id,
+            "from proleak import on, timers\n" +
+            "@on('chat.send')\ndef h(ev):\n    pass\n" +
+            "timers.every(1, lambda: None)\n" +
+            "def on_load(ctx):\n    raise RuntimeError('load broke')\n");
+        var p = Load(id);
+        Assert.Equal(PluginState.Faulted, p.State);
+        Assert.Contains("load broke", p.Reason);
+        Assert.Equal(0, _f.Owners.Count(id));
+        Assert.False(PyModuleLoaded(p.ModuleName));
+    }
+
+    [Fact]
+    public void SlowOnLoadIsInterruptedAndFaulted()
+    {
+        var id = PluginKit.UniqueId("slow");
+        PluginKit.Write(Plugins, id, "def on_load(ctx):\n    while True:\n        pass\n",
+            null);
+        _f.Runtime.Config.Disabled.Remove(id);
+        var p = Load(id);
+        Assert.Equal(PluginState.Faulted, p.State);
+        Assert.Contains("budget", p.Reason);
+    }
+
+    [Fact]
+    public void FiveErrorsInTenSecondsFaultAtTheFrameBoundary()
+    {
+        var id = PluginKit.UniqueId("err");
+        PluginKit.Write(Plugins, id, "from proleak import on\n@on('chat.send')\ndef h(ev):\n    raise ValueError('again')\n");
+        Load(id);
+        for (var i = 0; i < 5; i++) { Chat("x"); }
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+        Frame();
+        var p = _f.Runtime.Plugins.Find(id)!;
+        Assert.Equal(PluginState.Faulted, p.State);
+        Assert.Contains("again", p.Reason);
+        Assert.Equal(0, _f.Owners.Count(id));
+    }
+
+    [Fact]
+    public void FourErrorsDoNotFault()
+    {
+        var id = PluginKit.UniqueId("err4");
+        PluginKit.Write(Plugins, id, "from proleak import on\n@on('chat.send')\ndef h(ev):\n    raise ValueError('x')\n");
+        Load(id);
+        for (var i = 0; i < 4; i++) { Chat("x"); }
+        Frame();
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+    }
+
+    [Fact]
+    public void TimeoutStopsThePluginAtOnceAndFaultsAtTheBoundary()
+    {
+        var id = PluginKit.UniqueId("spin");
+        PluginKit.Write(Plugins, id, "from proleak import on\n@on('chat.send', pre=True)\ndef h(ev):\n    while True:\n        pass\n");
+        Load(id);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Chat("a");
+        Chat("b");   // same frame: the plugin is already inactive, so no second 50 ms stall
+        Assert.True(sw.ElapsedMilliseconds < 300, $"took {sw.ElapsedMilliseconds} ms");
+        Assert.Single(_f.Faults, x => x.Owner == id);   // the second dispatch skipped the plugin
+        Frame();
+        Assert.Equal(PluginState.Faulted, _f.Runtime.Plugins.Find(id)!.State);
+    }
+
+    [Fact]
+    public void BlockingCallInAHandlerIsRefusedAndCounted()
+    {
+        var id = PluginKit.UniqueId("sleep");
+        PluginKit.Write(Plugins, id, "import time\nfrom proleak import on\n@on('chat.send')\ndef h(ev):\n    time.sleep(1)\n");
+        Load(id);
+        var sw = System.Diagnostics.Stopwatch.StartNew();
+        Chat("x");
+        Assert.True(sw.ElapsedMilliseconds < 300);
+        Assert.Contains("BlockingCallOnMainThread", ((PluginErrorException)_f.Faults.Single(x => x.Owner == id).Error).PythonTraceback);
+    }
+
+    [Fact]
+    public void ChatCommandEndToEnd()
+    {
+        var id = PluginKit.UniqueId("cmd");
+        PluginKit.Write(Plugins, id, "from proleak import chat\n@chat.command('ping')\ndef ping(cmd):\n    cmd.reply('pong ' + ' '.join(cmd.args))\n");
+        Load(id);
+        var ctx = Chat("!ping a b")!;
+        Assert.True(ctx.Cancelled);
+        Assert.Contains("pong a b", _f.Game.Said);
+        Assert.False(Chat("gg")?.Cancelled ?? false);
+    }
+
+    [Fact]
+    public void ReloadRequestedFromOwnHandlerWaitsForTheFrameBoundary()
+    {
+        var id = PluginKit.UniqueId("rel");
+        PluginKit.Write(Plugins, id,
+            "from proleak import chat, plugins, log\n" +
+            "def on_load(ctx):\n    log.info('loaded')\n" +
+            "@chat.command('reloadme')\ndef r(cmd):\n    plugins.reload()\n    log.info('handler finished')\n");
+        Load(id);
+        Chat("!reloadme");
+        var lines = _f.Ring.Snapshot(id).Select(r => r.Message).ToList();
+        Assert.Equal(new[] { "loaded", "handler finished" }, lines);
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+        Frame();
+        Assert.Equal(2, _f.Ring.Snapshot(id).Count(r => r.Message == "loaded"));
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+    }
+
+    [Fact]
+    public void ModuleNameCollisionRefusesTheLaterOne()
+    {
+        var stem = "c" + System.Guid.NewGuid().ToString("N").Substring(0, 6);
+        PluginKit.Write(Plugins, $"{stem}.x", "");
+        PluginKit.Write(Plugins, $"{stem}-x", "");
+        _f.Main.Run(() => _f.Runtime.Plugins.DiscoverAndLoad());
+        var first = _f.Runtime.Plugins.Find($"{stem}-x")!;      // '-' sorts before '.'
+        var second = _f.Runtime.Plugins.Find($"{stem}.x")!;
+        Assert.Equal(PluginState.Loaded, first.State);
+        Assert.Equal(PluginState.Refused, second.State);
+        Assert.Contains($"{stem}-x", second.Reason);
+    }
+
+    [Fact]
+    public void DependentsUnloadFirstAndReloadAfter()
+    {
+        var a = PluginKit.UniqueId("base");
+        var b = PluginKit.UniqueId("user");
+        PluginKit.Write(Plugins, a, "from proleak import log\ndef on_unload():\n    log.info('unload')\ndef on_load(ctx):\n    log.info('load')\n");
+        PluginKit.Write(Plugins, b, "from proleak import log\ndef on_unload():\n    log.info('unload')\ndef on_load(ctx):\n    log.info('load')\n",
+            $"depends:\n  - {a} >=1.0\n");
+        Load(b);
+        var mark = _f.Ring.Snapshot().Count;
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, a));
+        Frame();
+        var seq = _f.Ring.Snapshot().Skip(mark).Where(r => r.Source == a || r.Source == b)
+            .Select(r => $"{(r.Source == a ? "a" : "b")}:{r.Message}").ToList();
+        Assert.Equal(new[] { "b:unload", "a:unload", "a:load", "b:load" }, seq);
+    }
+
+    [Fact]
+    public void DisableIsSavedAndEnableLoadsAgain()
+    {
+        var id = PluginKit.UniqueId("tog");
+        PluginKit.Write(Plugins, id, "");
+        Load(id);
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Disable, id));
+        Frame();
+        Assert.Equal(PluginState.Disabled, _f.Runtime.Plugins.Find(id)!.State);
+        Assert.Contains(id, File.ReadAllText(_f.Runtime.Paths.CoreConfigPath));
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Enable, id));
+        Frame();
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+        Assert.DoesNotContain(id, File.ReadAllText(_f.Runtime.Paths.CoreConfigPath));
+    }
+
+    [Fact]
+    public void UnloadReleasesEveryRegistrationKind()
+    {
+        var id = PluginKit.UniqueId("own");
+        PluginKit.Write(Plugins, id,
+            "import asyncio\n" +
+            "from proleak import on, chat, timers, tasks\n" +
+            "@on('chat.send')\ndef h(ev):\n    pass\n" +
+            "@chat.command('ownme')\ndef c(cmd):\n    pass\n" +
+            "timers.every(5, lambda: None)\n" +
+            "timers.on_frame(lambda: None)\n" +
+            "tasks.run_in_thread(lambda: None)\n" +
+            "async def forever():\n    await asyncio.sleep(3600)\n" +
+            "tasks.spawn(forever())\n");
+        Load(id);
+        var kinds = _f.Owners.CountByKind(id);
+        foreach (var k in new[] { "handler", "chat_command", "timer", "thread_pool", "async_task" })
+        {
+            Assert.True(kinds.ContainsKey(k), $"no {k} registered");
+        }
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Unload, id));
+        Frame();
+        Assert.Equal(0, _f.Owners.Count(id));
+        Assert.False(Chat("!ownme")?.Cancelled ?? false);
+        Frame();
+        Assert.False(_f.Runtime.Bridge.NeedsTick);
+    }
+}

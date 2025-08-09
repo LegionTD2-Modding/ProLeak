@@ -157,6 +157,73 @@ def tick(frame):
     _bridge.SetNeedsTick(tasks._has_main_work() or timers._has_work())
 
 
+class PluginContext:
+    """What `on_load(ctx)` receives."""
+
+    def __init__(self, plugin_id, directory):
+        from .log import Logger
+        from .settings import Settings
+        self.id = plugin_id
+        self.dir = directory
+        self.log = Logger(plugin_id)
+        self.settings = Settings(plugin_id)
+
+    @property
+    def data_dir(self):
+        """A folder this plugin may write to (`ProLeak/data/<id>`)."""
+        return str(_bridge.DataDir(self.id))
+
+
+def load_plugin(plugin_id, module_name, directory, entry, budget_ms):
+    if module_name in sys.modules:
+        raise RuntimeError(f"{module_name} is already loaded")
+    _unloaded.discard(plugin_id)
+    pkg = types.ModuleType(module_name)
+    pkg.__path__ = [directory]
+    pkg.__package__ = module_name
+    sys.modules[module_name] = pkg
+    _module_owner[module_name] = plugin_id
+    vendor = os.path.join(directory, "vendor")
+    if os.path.isdir(vendor):
+        sys.path.insert(0, vendor)
+        _vendor[plugin_id] = vendor
+
+    def run():
+        mod = importlib.import_module(module_name + "." + entry[:-3])
+        _entries[plugin_id] = mod
+        hook = getattr(mod, "on_load", None)
+        if callable(hook):
+            hook(PluginContext(plugin_id, directory))
+
+    invoke(plugin_id, budget_ms, run)
+
+
+def unload_plugin(plugin_id, budget_ms):
+    mod = _entries.pop(plugin_id, None)
+    hook = getattr(mod, "on_unload", None) if mod is not None else None
+    if callable(hook):
+        invoke(plugin_id, budget_ms, hook)
+
+
+def purge_plugin(plugin_id):
+    _unloaded.add(plugin_id)
+    _entries.pop(plugin_id, None)
+    for name in [m for m, o in _module_owner.items() if o == plugin_id]:
+        for key in [k for k in sys.modules if k == name or k.startswith(name + ".")]:
+            del sys.modules[key]
+        del _module_owner[name]
+    vendor = _vendor.pop(plugin_id, None)
+    if vendor:
+        while vendor in sys.path:
+            sys.path.remove(vendor)
+        prefix = os.path.normcase(os.path.abspath(vendor)) + os.sep
+        for key, mod in list(sys.modules.items()):
+            path = getattr(mod, "__file__", None)
+            if path and os.path.normcase(os.path.abspath(path)).startswith(prefix):
+                del sys.modules[key]
+    importlib.invalidate_caches()
+
+
 # ownership by module
 
 def _owner_for_module(name):
