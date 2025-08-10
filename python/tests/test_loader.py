@@ -65,3 +65,15 @@ def test_double_load_is_refused(bridge, tmp_path):
         _runtime.load_plugin("p.dbl", "proleak_plugins.p_dbl", d, "main.py", 2000)
     _runtime.unload_plugin("p.dbl", 2000)
     _runtime.purge_plugin("p.dbl")
+
+
+def test_reload_sees_an_edit_made_within_the_same_second(bridge, tmp_path):
+    d = write_plugin(tmp_path, "from proleak import log\ndef on_load(ctx):\n    log.info('v1')\n")
+    _runtime.load_plugin("p.same", "proleak_plugins.p_same", d, "main.py", 2000)
+    _runtime.unload_plugin("p.same", 2000)
+    _runtime.purge_plugin("p.same")
+    (tmp_path / "plug" / "main.py").write_text("from proleak import log\ndef on_load(ctx):\n    log.info('v2')\n")
+    _runtime.load_plugin("p.same", "proleak_plugins.p_same", d, "main.py", 2000)
+    _runtime.unload_plugin("p.same", 2000)
+    _runtime.purge_plugin("p.same")
+    assert ("p.same", "info", "v2") in bridge.logs

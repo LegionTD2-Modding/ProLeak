@@ -43,6 +43,8 @@ public sealed class ProLeakRuntime
     public EventBus Bus { get; }
     public Bridge Bridge { get; }
     public MainThreadQueue MainQueue { get; } = new();
+    private Debouncer? _devDebouncer;
+    private DevWatcher? _devWatcher;
     public long Frame { get; private set; }
 
     /// <summary>Main thread. Everything except plugins: config, events, gate, Python, bridge.</summary>
@@ -68,12 +70,29 @@ public sealed class ProLeakRuntime
         return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge);
     }
 
-    public void LoadPlugins() => Plugins.DiscoverAndLoad();
+    public void LoadPlugins()
+    {
+        Plugins.DiscoverAndLoad();
+        if (Config.Dev && _devWatcher == null)
+        {
+            _devDebouncer = new Debouncer(new SystemClock(), TimeSpan.FromMilliseconds(300));
+            _devWatcher = new DevWatcher(Paths.Plugins, _devDebouncer);
+            _devWatcher.Start();
+            Log.Log(LogHub.CoreSource, LogLevel.Info, "dev mode: plugins reload when their files change");
+        }
+    }
 
     /// <summary>Main thread, once per frame, outside any dispatch.</summary>
     public void Tick(long frame)
     {
         Frame = frame;
+        if (_devDebouncer != null)
+        {
+            foreach (var id in _devDebouncer.Due())
+            {
+                if (Plugins.Find(id)?.State == PluginState.Loaded) { Plugins.Request(PluginRequestKind.Reload, id, "files changed"); }
+            }
+        }
         MainQueue.Drain(e => Log.Log(LogHub.CoreSource, LogLevel.Error, "queued action: " + e));
         Plugins.ProcessRequests();
         if (!Bridge.NeedsTick) { return; }
@@ -84,5 +103,10 @@ public sealed class ProLeakRuntime
         });
     }
 
-    public void Shutdown() => Plugins.UnloadAll();
+    public void Shutdown()
+    {
+        _devWatcher?.Dispose();
+        _devWatcher = null;
+        Plugins.UnloadAll();
+    }
 }

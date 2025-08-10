@@ -43,6 +43,9 @@ def install(bridge_obj, route_stdio=True):
     if _installed:
         return
     MAIN_IDENT = threading.get_ident()
+    # Reloads must see edits made within the same second, which timestamp-checked .pyc
+    # files can hide; plugins always compile from source.
+    sys.dont_write_bytecode = True
     pkg = types.ModuleType(PLUGIN_PACKAGE)
     pkg.__path__ = []
     sys.modules.setdefault(PLUGIN_PACKAGE, pkg)

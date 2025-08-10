@@ -278,4 +278,25 @@ public class PluginManagerTests : System.IDisposable
         Frame();
         Assert.False(_f.Runtime.Bridge.NeedsTick);
     }
+
+    [Fact]
+    public void DevWatcherReloadsAfterQuietPeriod()
+    {
+        var id = PluginKit.UniqueId("dev");
+        var dir = PluginKit.Write(Plugins, id, "from proleak import log\ndef on_load(ctx):\n    log.info('v1')\n");
+        Load(id);
+        var clock = new ProLeak.Core.Runtime.SystemClock();
+        var deb = new ProLeak.Core.Runtime.Debouncer(clock, System.TimeSpan.FromMilliseconds(300));
+        using var w = new DevWatcher(Plugins, deb);
+        w.Start();
+        File.WriteAllText(Path.Combine(dir, "main.py"), "from proleak import log\ndef on_load(ctx):\n    log.info('v2')\n");
+        var deadline = System.DateTime.UtcNow.AddSeconds(5);
+        while (System.DateTime.UtcNow < deadline && !_f.Ring.Snapshot(id).Any(r => r.Message == "v2"))
+        {
+            foreach (var due in deb.Due()) { _f.Runtime.Plugins.Request(PluginRequestKind.Reload, due); }
+            Frame();
+            System.Threading.Thread.Sleep(50);
+        }
+        Assert.Contains(_f.Ring.Snapshot(id), r => r.Message == "v2");
+    }
 }
