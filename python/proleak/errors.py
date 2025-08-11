@@ -99,6 +99,7 @@ _DOTNET = {
     "EventUnavailableException": EventUnavailable,
     "WrongThreadException": WrongThread,
     "ArgumentException": ValueError,
+    "AdvancedRefusedException": NotAllowedHere,
 }
 
 
