@@ -8,6 +8,8 @@ messages:
   - UpdatePlayerLaneSkinMessage
   - RequestAvatarMessage
   - RequestAvatarResultMessage
+  - RefreshMonumentsMessage
+  - RefreshLoadingStickerSuffixMessage
 fields:
   - GameServerWelcomeMessage.avatars
   - GameServerWelcomeMessage.profileModifiers
@@ -20,9 +22,21 @@ fields:
   - SendEmoteMessage.animationType
   - ReceiveEmoteMessage.emoteIndex
   - ReceiveEmoteMessage.animationType
+  - SyncPlayerControllerMessage.customizationIds
+  - SendDiscordChatMessage.avatar
 types:
   - Assets.Features.Hud.LaneSkinSyncManager
   - Assets.Features.Hud.HudCustomizations
+  - Assets.Features.Hud.LaneSkinLoader
+  - Assets.Features.Hud.LaneSkinSelectionButton
+  - Assets.Features.Hud.ModPropertyLaneSkinSelected
+  - Assets.Features.Hud.SkinEntry
+  - Assets.Features.Hud.CardEquips
+  - Assets.Features.Hud.HudAvatar
+  - Assets.Features.Gameplay.UnitEquips
+  - Assets.Features.Gameplay.LoadPlayerCustomizations
+  - aag.Natives.Lib.Properties.EquipProperties
+  - aag.Natives.Lib.Collections.CosmeticBuffs
 methods:
   - aag.Natives.Lib.Properties.PlayerProperties:set_Avatar
   - aag.Natives.Lib.Properties.PlayerProperties:set_ModIoLaneSkinId
