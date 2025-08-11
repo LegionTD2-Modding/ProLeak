@@ -1,0 +1,28 @@
+# The game's cosmetic surface. Outside local servers: these fields are read-only, these
+# messages cannot be edited or cancelled, and advanced.patch / advanced.type refuse these
+# types and methods.
+messages:
+  - EquipItemViaPassMessage
+  - UnequipItemViaPassMessage
+  - SendLaneSkinMessage
+  - UpdatePlayerLaneSkinMessage
+  - RequestAvatarMessage
+  - RequestAvatarResultMessage
+fields:
+  - GameServerWelcomeMessage.avatars
+  - GameServerWelcomeMessage.profileModifiers
+  - GameServerReadyMessage.avatars
+  - RefreshLoadingStickerExtrasMessage.avatarStacks
+  - RefreshLoadingStickerExtrasMessage.guildAvatars
+  - RefreshLoadingStickerExtrasMessage.guildAvatarStacks
+  - RefreshLoadingStickerExtrasMessage.hasBigWigPass
+  - SendEmoteMessage.emoteIndex
+  - SendEmoteMessage.animationType
+  - ReceiveEmoteMessage.emoteIndex
+  - ReceiveEmoteMessage.animationType
+types:
+  - Assets.Features.Hud.LaneSkinSyncManager
+  - Assets.Features.Hud.HudCustomizations
+methods:
+  - aag.Natives.Lib.Properties.PlayerProperties:set_Avatar
+  - aag.Natives.Lib.Properties.PlayerProperties:set_ModIoLaneSkinId

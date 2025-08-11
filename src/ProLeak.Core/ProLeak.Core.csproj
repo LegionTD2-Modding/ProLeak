@@ -9,4 +9,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ProLeak.Core.Tests" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Net/cosmetics.yml" LogicalName="ProLeak.Core.Net.cosmetics.yml" />
+  </ItemGroup>
 </Project>
