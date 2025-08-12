@@ -1,4 +1,17 @@
+using System;
+using System.IO;
+using System.Linq;
 using BepInEx;
+using HarmonyLib;
+using ProLeak.Core.Curated;
+using ProLeak.Core.Hooks;
+using ProLeak.Core.Logging;
+using ProLeak.Core.Net;
+using ProLeak.Core.Versioning;
+using ProLeak.Game.Gating;
+using ProLeak.Python;
+using UnityEngine;
+using CoreLevel = ProLeak.Core.Logging.LogLevel;
 
 namespace ProLeak.Game;
 
@@ -10,8 +23,123 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     public const string Name = "ProLeak";
     public const string Version = "0.1.0";
 
+    private readonly Harmony _harmony = new(Guid);
+    private readonly LogHub _log = new();
+
+    internal ProLeakRuntime? Runtime { get; private set; }
+    internal ConnectionTracker? Tracker { get; private set; }
+    internal MemoryRingSink Ring { get; } = new(2000);
+
     private void Awake()
     {
-        Logger.LogInfo($"ProLeak {Version} starting");
+        _log.AddSink(new BepInExLogSink());
+        _log.AddSink(Ring);
+        var paths = new GamePaths(Paths.GameRootPath);
+        try
+        {
+            Directory.CreateDirectory(paths.Logs);
+            _log.AddSink(new RotatingFileSink(paths.Logs));
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"no file logs: {e.Message}");
+        }
+        try
+        {
+            Boot(paths);
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, "ProLeak failed to start; the game runs unmodified. " + e);
+            _harmony.UnpatchSelf();
+            Runtime = null;
+        }
+    }
+
+    private void Boot(GamePaths paths)
+    {
+        CheckGameVersion(paths);
+        if (!File.Exists(paths.PythonDll))
+        {
+            throw new FileNotFoundException($"{paths.PythonDll} is missing; reinstall ProLeak");
+        }
+        Tracker = new ConnectionTracker();
+        var messages = RuntimeMessages.Build(w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w));
+        var unresolved = HookTable.Unresolved(HookTable.All,
+            (type, method) => AccessTools.TypeByName(type) is { } t && AccessTools.Method(t, method) != null);
+        var services = new GameServices();
+        Runtime = ProLeakRuntime.Create(new RuntimeOptions
+        {
+            Root = paths.Root,
+            Python = new PythonOptions
+            {
+                PythonDll = paths.PythonDll,
+                PythonHome = paths.PythonDir,
+                ExtraPaths = new[] { paths.Lib },
+                RouteStdio = true,
+            },
+            Connection = Tracker.Machine,
+            Game = services,
+            Log = _log,
+            CoreVersion = SemVer.Parse(Version),
+            RegisterEvents = registry =>
+            {
+                foreach (var spec in MessageSchema.Events(messages, CosmeticTable.Default)) { registry.Register(spec); }
+                registry.Register(ChatSpecs.Send);
+                registry.Register(ChatSpecs.Received);
+                foreach (var h in unresolved)
+                {
+                    var reason = $"{h} not found in this game version";
+                    HookTable.MarkUnavailable(registry, h, reason);
+                    _log.Log(LogHub.CoreSource, CoreLevel.Warning, reason);
+                }
+            },
+        });
+        var advanced = new Advanced.AdvancedApi(Runtime);
+        services.Attach(Runtime, advanced);
+        // Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
+        Runtime.LoadPlugins();
+        var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
+        _log.Log(LogHub.CoreSource, CoreLevel.Info,
+            $"ProLeak ready: {loaded} plugin(s) loaded, {Runtime.Registry.All.Count} events");
+    }
+
+    private void CheckGameVersion(GamePaths paths)
+    {
+        using var s = typeof(ProLeakPlugin).Assembly.GetManifestResourceStream("ProLeak.Game.refs.VERSION");
+        var built = s == null ? "" : new StreamReader(s).ReadToEnd().Trim();
+        var running = File.Exists(paths.GameVersionFile) ? File.ReadAllText(paths.GameVersionFile).Trim() : "";
+        if (built != running)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning,
+                $"built for game {built}, running {running}; hooks that moved are disabled and listed above");
+        }
+    }
+
+    private void Update()
+    {
+        if (Runtime == null) { return; }
+        try
+        {
+            Tracker!.Poll();
+            Runtime.Tick(Time.frameCount);
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, "frame: " + e);
+        }
+    }
+
+    private void OnApplicationQuit() => Stop();
+
+    private void OnDestroy() => Stop();
+
+    private void Stop()
+    {
+        if (Runtime == null) { return; }
+        try { Runtime.Shutdown(); }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }
+        Runtime = null;
+        _harmony.UnpatchSelf();
     }
 }

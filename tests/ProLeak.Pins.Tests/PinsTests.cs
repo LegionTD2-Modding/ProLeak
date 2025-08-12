@@ -71,4 +71,13 @@ public class PinsTests
         var pv = doc.Descendants("PackageVersion").Single(e => (string)e.Attribute("Include")! == "pythonnet");
         Assert.NotEqual(pins["pythonnet"], (string)pv.Attribute("Version")!);
     }
+
+    [Fact]
+    public void PythonDllNameFollowsThePin()
+    {
+        var parts = Pins()["python"].Split('.');
+        var expected = $"python{parts[0]}{parts[1]}.dll";
+        var source = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "GamePaths.cs"));
+        Assert.Contains($"\"{expected}\"", source);
+    }
 }
