@@ -18,4 +18,9 @@
     <Reference Include="UnityEngine.PhysicsModule" HintPath="$(RefsDir)UnityEngine.PhysicsModule.dll" Private="false" />
     <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(RefsDir)UnityEngine.InputLegacyModule.dll" Private="false" />
   </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ProLeak.Core/ProLeak.Core.csproj" />
+    <ProjectReference Include="../ProLeak.Python/ProLeak.Python.csproj" />
+    <EmbeddedResource Include="$(RefsDir)VERSION" LogicalName="ProLeak.Game.refs.VERSION" />
+  </ItemGroup>
 </Project>
