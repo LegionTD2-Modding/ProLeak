@@ -97,7 +97,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         });
         var advanced = new Advanced.AdvancedApi(Runtime);
         services.Attach(Runtime, advanced);
-        // Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
+        Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         Runtime.LoadPlugins();
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
         _log.Log(LogHub.CoreSource, CoreLevel.Info,
