@@ -1,0 +1,35 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - uses: astral-sh/setup-uv@v6
+
+      - name: Pinned CPython for tests
+        run: tools/py-env.sh | tee -a "$GITHUB_ENV"
+
+      - name: Build
+        run: dotnet build -c Release
+
+      - name: C# tests
+        run: dotnet test -c Release --no-build
+
+      - name: Python tests
+        working-directory: python
+        run: uv run --no-project --python "$(python3 ../tools/pin.py python)" --with "pytest==$(python3 ../tools/pin.py pytest)" pytest -q
+
+      - name: ASCII only in text files
+        run: |
+          bad=$(git ls-files -z | xargs -0 grep -lIP '[^\x00-\x7F]' || true)
+          if [ -n "$bad" ]; then echo "$bad"; exit 1; fi
