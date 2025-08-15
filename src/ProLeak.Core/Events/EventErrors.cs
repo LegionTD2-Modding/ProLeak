@@ -42,3 +42,8 @@ public sealed class EventUnavailableException : EventException
 {
     public EventUnavailableException(string ev, string reason) : base($"{ev} is unavailable on this game version: {reason}") { }
 }
+
+public sealed class WrongThreadException : EventException
+{
+    public WrongThreadException(string ev) : base($"{ev}: only the thread that dispatches the event may use it") { }
+}

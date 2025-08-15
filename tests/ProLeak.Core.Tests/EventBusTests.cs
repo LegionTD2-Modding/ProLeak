@@ -304,4 +304,24 @@ public class EventBusTests
         _bus.Pre("chat.send", Chat(), 1);
         Assert.Equal(("chat.send", Phase.Pre, true, (object?)"x"), records.Single());
     }
+
+    [Fact]
+    public void WorkerThreadCannotTouchALiveEvent()
+    {
+        Exception? fromWorker = null;
+        _bus.Subscribe("chat.send", Phase.Pre, new FnHandler("a", 0, ev =>
+        {
+            var t = new System.Threading.Thread(() =>
+            {
+                try { ev.SetString("text", "from worker"); } catch (Exception e) { fromWorker = e; }
+            });
+            t.Start();
+            t.Join();
+            ev.SetString("text", "from dispatcher");   // pass: the dispatching thread
+        }));
+        var payload = Chat();
+        _bus.Pre("chat.send", payload, 1);
+        Assert.IsType<WrongThreadException>(fromWorker);
+        Assert.Equal("from dispatcher", payload.Get("text"));
+    }
 }

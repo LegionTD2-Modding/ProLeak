@@ -11,6 +11,7 @@ public sealed class EventContext
 {
     private readonly IEventPayload _payload;
     private readonly Gate _gate;
+    private readonly int _thread = System.Threading.Thread.CurrentThread.ManagedThreadId;
 
     internal EventContext(EventSpec spec, Phase phase, IEventPayload payload, Gate gate, long frame, long netTicks,
         object? result)
@@ -80,8 +81,11 @@ public sealed class EventContext
 
     internal void Expire() => IsLive = false;
 
+    // Only the dispatching thread may use the event: it is also the thread that expires it,
+    // so a check and the write that follows cannot straddle the expiry.
     private void EnsureLive()
     {
+        if (System.Threading.Thread.CurrentThread.ManagedThreadId != _thread) { throw new WrongThreadException(Spec.Name); }
         if (!IsLive) { throw new EventExpiredException(Spec.Name); }
     }
 }
