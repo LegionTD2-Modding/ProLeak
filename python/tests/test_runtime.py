@@ -43,7 +43,7 @@ def test_nested_call_keeps_the_tighter_deadline(bridge):
     assert time.perf_counter() - start < 0.5
 
 
-def test_nested_timeout_is_raised_once(bridge):
+def test_nested_timeout_charges_an_outer_call_that_keeps_running(bridge):
     def outer():
         try:
             _runtime.invoke("p.b", 10_000, spin)
@@ -54,7 +54,8 @@ def test_nested_timeout_is_raised_once(bridge):
             x += 1
         return "survived"
 
-    assert _runtime.invoke("p.a", 50, outer) == "survived"
+    with pytest.raises(PluginTimeout):
+        _runtime.invoke("p.a", 50, outer)
 
 
 def test_entries_left_by_a_skipped_disarm_are_dropped(bridge):
@@ -133,3 +134,60 @@ def test_report_sends_traceback_and_timeout_flag(bridge):
     owner, where, tb, timeout = bridge.errors[-1]
     assert (owner, where, timeout) == ("p.a", "timer", False)
     assert "ValueError: bad" in tb
+
+
+def test_handler_that_swallows_the_timeout_is_still_charged(bridge):
+    def swallow():
+        end = time.perf_counter() + 0.3
+        while time.perf_counter() < end:
+            try:
+                while True:
+                    pass
+            except BaseException:  # noqa: BLE001  (a plugin's catch-all retry loop)
+                pass
+        return "escaped"
+
+    with pytest.raises(PluginTimeout):
+        _runtime.invoke("p.a", 50, swallow)
+    assert _runtime.invoke("p.a", 50, lambda: "ok") == "ok"
+
+
+@pytest.mark.parametrize("make", [
+    lambda: threading.Lock(),
+    lambda: threading.RLock(),
+])
+def test_contended_lock_is_refused_in_main_handlers(bridge, make):
+    lock = make()
+    held = threading.Event()
+    done = threading.Event()
+
+    def holder():
+        with lock:
+            held.set()
+            done.wait(2)
+
+    t = threading.Thread(target=holder)
+    t.start()
+    held.wait(2)
+    try:
+        with pytest.raises(BlockingCallOnMainThread):
+            _runtime.invoke("p.a", 1000, lambda: lock.acquire())
+    finally:
+        done.set()
+        t.join()
+
+
+def test_uncontended_lock_passes_in_main_handlers(bridge):
+    lock = threading.Lock()
+
+    def use():
+        with lock:
+            return 1
+
+    assert _runtime.invoke("p.a", 1000, use) == 1
+
+
+def test_barrier_wait_is_refused_in_main_handlers(bridge):
+    barrier = threading.Barrier(2)
+    with pytest.raises(BlockingCallOnMainThread):
+        _runtime.invoke("p.a", 1000, barrier.wait)

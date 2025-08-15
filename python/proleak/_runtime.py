@@ -29,7 +29,9 @@ _vendor = {}            # plugin id -> vendor dir on sys.path
 # Watchdog state: one deadline (perf_counter seconds) per main-thread invoke on the stack.
 _cv = threading.Condition(threading.Lock())
 _deadlines = []
+_fired = []             # per level: True once the watchdog interrupted that call
 _NEVER = float("inf")
+_REFIRE = 0.01          # a call that swallowed the interrupt is hit again after this
 
 
 def bridge():
@@ -83,17 +85,25 @@ def invoke(owner, budget_ms, fn, *args):
             # A PluginTimeout can land in a cleanup block and skip its disarm; the stack is
             # rebuilt from the real nesting depth on every entry, so such entries never stay.
             del _deadlines[depth:]
+            del _fired[depth:]
             if _deadlines:
                 deadline = min(deadline, _deadlines[-1])
             _deadlines.append(deadline)
+            _fired.append(False)
             _cv.notify()
+        fired = False
         try:
             return fn(*args)
         finally:
             # Disarm under the lock: after this, the watchdog cannot fire for this call.
             with _cv:
+                fired = len(_fired) > depth and _fired[depth]
                 del _deadlines[depth:]
+                del _fired[depth:]
                 _cv.notify()
+            if fired:
+                # The call caught the interrupt and carried on; it still ran past its budget.
+                raise PluginTimeout()
     finally:
         current_owner.reset(token)
 
@@ -120,9 +130,11 @@ def _watchdog():
             if remaining > 0:
                 _cv.wait(remaining)
                 continue
-            # One interrupt per stack: disarm every level so a nested call is not hit twice.
+            # Every level is now over budget; keep interrupting until the stack unwinds.
+            again = time.perf_counter() + _REFIRE
             for i in range(len(_deadlines)):
-                _deadlines[i] = _NEVER
+                _deadlines[i] = again
+                _fired[i] = True
             ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(MAIN_IDENT), ctypes.py_object(PluginTimeout))
 
 
@@ -263,13 +275,21 @@ def _in_main_handler():
 _THREADING_FILE = threading.__file__
 
 
+def _inside_thread_start():
+    """True when threading's own Thread.start is waiting for its new thread (a short internal wait)."""
+    frame = sys._getframe(2)
+    while frame is not None and frame.f_code.co_filename in (_THREADING_FILE, __file__):
+        if frame.f_code.co_name == "start":
+            return True
+        frame = frame.f_back
+    return False
+
+
 def _guard(owner_obj, name, blocks=lambda *a, **k: True):
     original = getattr(owner_obj, name)
 
     def guarded(*args, **kwargs):
-        # threading's own short internal waits (Thread.start waiting for the thread) pass.
-        if (_in_main_handler() and blocks(*args, **kwargs)
-                and sys._getframe(1).f_code.co_filename != _THREADING_FILE):
+        if _in_main_handler() and blocks(*args, **kwargs) and not _inside_thread_start():
             raise BlockingCallOnMainThread(
                 f"{getattr(owner_obj, '__name__', owner_obj)}.{name} blocks the game; use proleak.tasks.run_in_thread")
         return original(*args, **kwargs)
@@ -286,7 +306,51 @@ def _waits(timeout):
     return timeout is None or timeout > 0
 
 
+class _GuardedLock:
+    """Lock wrapper: on a main-thread handler, a lock held elsewhere raises instead of blocking."""
+
+    __slots__ = ("_lock",)
+
+    def __init__(self, lock):
+        self._lock = lock
+
+    def acquire(self, blocking=True, timeout=-1):
+        if self._lock.acquire(False):
+            return True
+        if not blocking or timeout == 0:
+            return False
+        if _in_main_handler():
+            raise BlockingCallOnMainThread("waiting for a lock blocks the game; use proleak.tasks.run_in_thread")
+        return self._lock.acquire(blocking, timeout)
+
+    __enter__ = acquire
+
+    def __exit__(self, *exc):
+        self._lock.release()
+
+    def release(self):
+        self._lock.release()
+
+    def locked(self):
+        return self._lock.locked()
+
+    def __getattr__(self, name):
+        return getattr(self._lock, name)
+
+
+def _guard_lock_factory(owner_obj, name):
+    make = getattr(owner_obj, name)
+
+    def factory(*args, **kwargs):
+        return _GuardedLock(make(*args, **kwargs))
+
+    factory.__wrapped__ = make
+    setattr(owner_obj, name, factory)
+
+
 def _install_guards():
+    _guard_lock_factory(threading, "Lock")
+    _guard_lock_factory(threading, "RLock")
     _guard(time, "sleep", lambda secs=0, *a, **k: secs > 0)
     _guard(threading.Thread, "join", lambda self, timeout=None: _waits(timeout))
     _guard(threading.Event, "wait", lambda self, timeout=None: _waits(timeout))
