@@ -1,0 +1,40 @@
+# ProLeak
+
+ProLeak loads Python plugins into Legion TD 2. It runs on BepInEx 5 and embeds CPython
+3.12 through pythonnet. Plugins subscribe to game events (every network message plus
+curated chat, gameplay, unit and input events), edit or cancel them within the rules of the
+server they are on, add menus and pages to the game's UI, and log to one place.
+
+## Layout
+
+- [src/ProLeak.Core](src/ProLeak.Core): event bus, gate, manifests, logging; it references no game
+  assembly.
+- [src/ProLeak.Python](src/ProLeak.Python): CPython host, plugin manager, and the bridge Python
+  calls.
+- [src/ProLeak.Game](src/ProLeak.Game): the BepInEx plugin and its Harmony hooks.
+- [python/proleak](python/proleak): the API plugins import.
+- [ui](ui): the script ProLeak loads into the game's UI page, with its tests.
+- [tests](tests): the C# test projects and the installer test.
+- [refs](refs): what ProLeak reads from the game's assemblies (message table, fingerprints, type
+  names). [refs/stubs](refs/stubs) declares the game types and members ProLeak.Game uses, without
+  bodies.
+- [catalog/events.json](catalog/events.json): every event with its fields and rules.
+- [clients/python](clients/python): `proleak-client`, the Python package that reads the
+  leak stream.
+- [tools](tools): the game assemblies build, generated docs pages, the docs site build,
+  packaging, the approval bot and the debugging tools.
+- [install.ps1](install.ps1), [install.sh](install.sh): installers for players.
+- [docs](docs): user documentation.
+
+## Building and testing
+
+    tools/game-stubs.sh
+    dotnet build -c Release
+    eval "$(tools/py-env.sh | sed 's/^/export /')"
+    dotnet test
+    cd python && uv run --no-project --python "$(python3 ../tools/pin.py python)" --with "pytest==$(python3 ../tools/pin.py pytest)" pytest -q
+    node --test ui/tests/*.test.js
+    tests/install/test_install.sh
+
+[tools/py-env.sh](tools/py-env.sh) installs the pinned CPython with uv when it is missing.
+Every pinned version lives in [versions.yml](versions.yml).

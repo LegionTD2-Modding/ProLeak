@@ -141,5 +141,6 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }
         Runtime = null;
         _harmony.UnpatchSelf();
+        _log.Log(LogHub.CoreSource, CoreLevel.Info, "ProLeak stopped");
     }
 }
