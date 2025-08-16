@@ -88,10 +88,7 @@ public sealed class ProLeakRuntime
         Frame = frame;
         if (_devDebouncer != null)
         {
-            foreach (var id in _devDebouncer.Due())
-            {
-                if (Plugins.Find(id)?.State == PluginState.Loaded) { Plugins.Request(PluginRequestKind.Reload, id, "files changed"); }
-            }
+            Plugins.ReloadChanged(_devDebouncer.Due());
         }
         MainQueue.Drain(e => Log.Log(LogHub.CoreSource, LogLevel.Error, "queued action: " + e));
         Plugins.ProcessRequests();

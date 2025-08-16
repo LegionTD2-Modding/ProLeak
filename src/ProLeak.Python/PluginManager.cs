@@ -101,7 +101,14 @@ public sealed class PluginManager : IHandlerFaults
         info.Manifest = null;
         var path = Path.Combine(info.Dir, "plugin.yml");
         if (!File.Exists(path)) { Set(info, PluginState.Refused, "no plugin.yml"); return; }
-        var r = ManifestParser.Parse(File.ReadAllText(path), info.Id);
+        string yaml;
+        try { yaml = File.ReadAllText(path); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            Set(info, PluginState.Refused, $"plugin.yml: unreadable ({e.Message})");
+            return;
+        }
+        var r = ManifestParser.Parse(yaml, info.Id);
         if (r.Manifest == null) { Set(info, PluginState.Refused, string.Join("; ", r.Errors)); return; }
         if (!File.Exists(Path.Combine(info.Dir, r.Manifest.Entry)))
         {
@@ -211,6 +218,17 @@ public sealed class PluginManager : IHandlerFaults
             .ToList();
 
     public void Request(PluginRequestKind kind, string id, string reason = "") => _requests.Enqueue((kind, id, reason));
+
+    /// <summary>Dev mode: queue a reload for each changed plugin the user has not disabled,
+    /// so a plugin that faulted or was refused comes back once its files are fixed.</summary>
+    public void ReloadChanged(IEnumerable<string> ids)
+    {
+        foreach (var id in ids)
+        {
+            var p = Find(id);
+            if (p != null && p.State != PluginState.Disabled) { Request(PluginRequestKind.Reload, id, "files changed"); }
+        }
+    }
 
     /// <summary>Applies queued requests. Main thread, outside any dispatch (the frame boundary).</summary>
     public void ProcessRequests()

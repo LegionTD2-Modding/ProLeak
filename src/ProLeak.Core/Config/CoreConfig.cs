@@ -41,7 +41,7 @@ public sealed class CoreConfig
     public static CoreConfig Load(string path)
     {
         var c = new CoreConfig();
-        if (!File.Exists(path))
+        if (!File.Exists(path) && !Directory.Exists(path))
         {
             return c;
         }
@@ -52,7 +52,7 @@ public sealed class CoreConfig
             stream.Load(new StringReader(File.ReadAllText(path)));
             root = stream.Documents.FirstOrDefault()?.RootNode as YamlMappingNode ?? new YamlMappingNode();
         }
-        catch (YamlException e)
+        catch (Exception e) when (e is YamlException || e is IOException || e is UnauthorizedAccessException)
         {
             c._warnings.Add($"{path}: unreadable, using defaults ({e.Message})");
             return c;

@@ -27,7 +27,7 @@ public static class PluginSettingsStore
     {
         var values = specs.ToDictionary(s => s.Key, s => s.Default, StringComparer.Ordinal);
         var warnings = new List<string>();
-        if (!File.Exists(path))
+        if (!File.Exists(path) && !Directory.Exists(path))
         {
             return new SettingsLoad(values, warnings);
         }
@@ -38,7 +38,7 @@ public static class PluginSettingsStore
             stream.Load(new StringReader(File.ReadAllText(path)));
             root = stream.Documents.FirstOrDefault()?.RootNode as YamlMappingNode ?? new YamlMappingNode();
         }
-        catch (YamlException e)
+        catch (Exception e) when (e is YamlException || e is IOException || e is UnauthorizedAccessException)
         {
             warnings.Add($"{Path.GetFileName(path)}: unreadable, using defaults ({e.Message})");
             return new SettingsLoad(values, warnings);

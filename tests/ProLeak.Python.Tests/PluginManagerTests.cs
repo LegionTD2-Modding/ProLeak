@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -298,5 +299,49 @@ public class PluginManagerTests : System.IDisposable
             System.Threading.Thread.Sleep(50);
         }
         Assert.Contains(_f.Ring.Snapshot(id), r => r.Message == "v2");
+    }
+
+    [Fact]
+    public void ChangedFilesReloadAFaultedPluginOnceFixed()
+    {
+        var id = PluginKit.UniqueId("fix");
+        var dir = PluginKit.Write(Plugins, id, "this is not python\n");
+        Assert.Equal(PluginState.Faulted, Load(id).State);
+        File.WriteAllText(Path.Combine(dir, "main.py"), "from proleak import log\ndef on_load(ctx):\n    log.info('fixed')\n");
+        _f.Main.Run(() => _f.Runtime.Plugins.ReloadChanged(new[] { id }));
+        Frame();
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+        Assert.Contains(_f.Ring.Snapshot(id), r => r.Message == "fixed");
+    }
+
+    [Fact]
+    public void ChangedFilesLeaveADisabledPluginAlone()
+    {
+        var id = PluginKit.UniqueId("off");
+        PluginKit.Write(Plugins, id, "");
+        Load(id);
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Disable, id));
+        Frame();
+        _f.Main.Run(() => _f.Runtime.Plugins.ReloadChanged(new[] { id }));
+        Frame();
+        Assert.Equal(PluginState.Disabled, _f.Runtime.Plugins.Find(id)!.State);
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Enable, id));
+        Frame();
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("linux")]   // integration tests run on Linux only
+    public void UnreadableManifestRefusesOnlyThatPlugin()
+    {
+        var bad = PluginKit.UniqueId("unread");
+        var good = PluginKit.UniqueId("fine");
+        var dir = PluginKit.Write(Plugins, bad, "");
+        File.SetUnixFileMode(Path.Combine(dir, "plugin.yml"), UnixFileMode.None);   // present but unreadable
+        PluginKit.Write(Plugins, good, "");
+        var p = Load(bad);
+        Assert.Equal(PluginState.Refused, p.State);
+        Assert.Contains("plugin.yml", p.Reason);
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(good)!.State);
+        File.SetUnixFileMode(Path.Combine(dir, "plugin.yml"), UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
 }

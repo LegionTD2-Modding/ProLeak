@@ -124,4 +124,24 @@ budgets:
         PluginSettingsStore.Save(p, s.Values);
         Assert.Equal(120L, PluginSettingsStore.Load(p, Specs).Values["refresh"]);
     }
+
+    [Fact]
+    public void UnreadableCoreConfigGivesDefaultsWithAWarning()
+    {
+        var p = Path.Combine(_dir, "proleak.yml");
+        Directory.CreateDirectory(p);
+        var c = CoreConfig.Load(p);
+        Assert.Equal("!", c.ChatPrefix);
+        Assert.Single(c.Warnings);
+    }
+
+    [Fact]
+    public void UnreadableSettingsFileGivesDefaultsWithAWarning()
+    {
+        var p = Path.Combine(_dir, "a.yml");
+        Directory.CreateDirectory(p);
+        var s = PluginSettingsStore.Load(p, Specs);
+        Assert.Equal(60L, s.Values["refresh"]);
+        Assert.Single(s.Warnings);
+    }
 }
