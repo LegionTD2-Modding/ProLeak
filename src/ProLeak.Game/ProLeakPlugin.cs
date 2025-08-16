@@ -51,6 +51,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         catch (Exception e)
         {
             _log.Log(LogHub.CoreSource, CoreLevel.Error, "ProLeak failed to start; the game runs unmodified. " + e);
+            try { Runtime?.Shutdown(); }
+            catch (Exception shutdown) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + shutdown); }
+            Harmony.UnpatchID(Advanced.AdvancedApi.HarmonyId);
             _harmony.UnpatchSelf();
             Runtime = null;
         }
@@ -140,6 +143,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         try { Runtime.Shutdown(); }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }
         Runtime = null;
+        Harmony.UnpatchID(Advanced.AdvancedApi.HarmonyId);
         _harmony.UnpatchSelf();
         _log.Log(LogHub.CoreSource, CoreLevel.Info, "ProLeak stopped");
     }

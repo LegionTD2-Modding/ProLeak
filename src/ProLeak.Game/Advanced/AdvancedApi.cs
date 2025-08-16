@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using System.Threading;
 using HarmonyLib;
+using ProLeak.Core.Logging;
 using ProLeak.Core.Gating;
 using ProLeak.Core.Net;
 using ProLeak.Core.Ownership;
@@ -13,12 +15,14 @@ namespace ProLeak.Game.Advanced;
 
 internal sealed class AdvancedApi
 {
-    private const string HarmonyId = "ltd2.proleak.advanced";
+    public const string HarmonyId = "ltd2.proleak.advanced";
     private static AdvancedApi? _instance;
 
     private readonly ProLeakRuntime _rt;
     private readonly Harmony _harmony = new(HarmonyId);
-    private readonly Dictionary<MethodBase, List<Registration>> _byMethod = new();
+    private readonly object _write = new();
+    // Copy-on-write: patched methods may run on any thread, so readers never see a table being changed.
+    private Dictionary<MethodBase, Registration[]> _byMethod = new();
 
     private sealed class Registration
     {
@@ -65,32 +69,46 @@ internal sealed class AdvancedApi
         if (refusal != null) { throw new AdvancedRefusedException(refusal); }
 
         var reg = new Registration(owner, target, pre, post);
-        foreach (var m in methods)
+        lock (_write)
         {
-            if (!_byMethod.TryGetValue(m, out var list))
+            var table = new Dictionary<MethodBase, Registration[]>(_byMethod);
+            foreach (var m in methods)
             {
-                _byMethod[m] = list = new List<Registration>();
-                var returnsValue = m is MethodInfo mi && mi.ReturnType != typeof(void);
-                _harmony.Patch(m,
-                    prefix: new HarmonyMethod(typeof(AdvancedApi), nameof(Prefix)),
-                    postfix: new HarmonyMethod(typeof(AdvancedApi), returnsValue ? nameof(PostfixResult) : nameof(PostfixVoid)));
+                if (!table.TryGetValue(m, out var list))
+                {
+                    var returnsValue = m is MethodInfo mi && mi.ReturnType != typeof(void);
+                    _harmony.Patch(m,
+                        prefix: new HarmonyMethod(typeof(AdvancedApi), nameof(Prefix)),
+                        postfix: new HarmonyMethod(typeof(AdvancedApi), returnsValue ? nameof(PostfixResult) : nameof(PostfixVoid)));
+                    list = Array.Empty<Registration>();
+                }
+                table[m] = list.Concat(new[] { reg }).ToArray();
             }
-            list.Add(reg);
+            Volatile.Write(ref _byMethod, table);
         }
         return _rt.Owners.Add(owner, new OwnedAction("advanced_patch", () => Remove(reg, methods)));
     }
 
     private void Remove(Registration reg, List<MethodBase> methods)
     {
-        foreach (var m in methods)
+        lock (_write)
         {
-            if (!_byMethod.TryGetValue(m, out var list)) { continue; }
-            list.Remove(reg);
-            if (list.Count == 0)
+            var table = new Dictionary<MethodBase, Registration[]>(_byMethod);
+            foreach (var m in methods)
             {
-                _byMethod.Remove(m);
-                _harmony.Unpatch(m, HarmonyPatchType.All, HarmonyId);
+                if (!table.TryGetValue(m, out var list)) { continue; }
+                var rest = list.Where(r => r != reg).ToArray();
+                if (rest.Length == 0)
+                {
+                    table.Remove(m);
+                    _harmony.Unpatch(m, HarmonyPatchType.All, HarmonyId);
+                }
+                else
+                {
+                    table[m] = rest;
+                }
             }
+            Volatile.Write(ref _byMethod, table);
         }
         _rt.Host.Run(() =>
         {
@@ -104,17 +122,27 @@ internal sealed class AdvancedApi
         && _rt.Gate.Allows(Capability.Actions)
         && AdvancedPolicy.Refusal(m.DeclaringType!.FullName!, m.Name, _rt.Gate.Kind, CosmeticTable.Default) == null;
 
+    // Patch bodies never throw into game code: a failure of ProLeak's own turns the advanced API
+    // off and the original runs; a plugin handler's failure is the plugin's (Call).
     private static bool Prefix(MethodBase __originalMethod, object __instance, object[] __args)
     {
         var api = _instance;
-        if (api == null || !api._byMethod.TryGetValue(__originalMethod, out var list)) { return true; }
-        var runOriginal = true;
-        foreach (var reg in list.ToArray())
+        try
         {
-            if (reg.Pre == null || !api.Allowed(__originalMethod, reg)) { continue; }
-            if (api.Call(reg, reg.Pre, __instance, __args, null, withResult: false) is false) { runOriginal = false; }
+            if (api == null || !Volatile.Read(ref api._byMethod).TryGetValue(__originalMethod, out var list)) { return true; }
+            var runOriginal = true;
+            foreach (var reg in list)
+            {
+                if (reg.Pre == null || !api.Allowed(__originalMethod, reg)) { continue; }
+                if (api.Call(reg, reg.Pre, __instance, __args, null, withResult: false) is false) { runOriginal = false; }
+            }
+            return runOriginal;
         }
-        return runOriginal;
+        catch (Exception e)
+        {
+            api?._rt.Log.Log(LogHub.CoreSource, LogLevel.Error, $"advanced prefix on {__originalMethod.Name}: {e}");
+            return true;
+        }
     }
 
     private static void PostfixVoid(MethodBase __originalMethod, object __instance, object[] __args) =>
@@ -126,11 +154,18 @@ internal sealed class AdvancedApi
     private static void Post(MethodBase original, object instance, object[] args, object? result)
     {
         var api = _instance;
-        if (api == null || !api._byMethod.TryGetValue(original, out var list)) { return; }
-        foreach (var reg in list.ToArray())
+        try
         {
-            if (reg.Post == null || !api.Allowed(original, reg)) { continue; }
-            api.Call(reg, reg.Post, instance, args, result, withResult: true);
+            if (api == null || !Volatile.Read(ref api._byMethod).TryGetValue(original, out var list)) { return; }
+            foreach (var reg in list)
+            {
+                if (reg.Post == null || !api.Allowed(original, reg)) { continue; }
+                api.Call(reg, reg.Post, instance, args, result, withResult: true);
+            }
+        }
+        catch (Exception e)
+        {
+            api?._rt.Log.Log(LogHub.CoreSource, LogLevel.Error, $"advanced postfix on {original.Name}: {e}");
         }
     }
 
@@ -153,6 +188,10 @@ internal sealed class AdvancedApi
             catch (PythonException e)
             {
                 failure = PythonHandler.Translate(reg.Owner, e);
+            }
+            catch (Exception e)
+            {
+                failure = e;   // conversion of the game's arguments or result failed
             }
         });
         if (failure != null) { _rt.Plugins.OnHandlerException(reg.Owner, "advanced.patch " + reg.Target, failure); }
