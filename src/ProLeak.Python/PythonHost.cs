@@ -31,12 +31,32 @@ public sealed class PythonHost
 
     public PyObject Runtime => _runtime ?? throw new InvalidOperationException("Install has not run");
 
+    /// <summary>
+    /// pythonnet references the System.Reflection.Emit facades, which Unity's Mono does not ship;
+    /// the types live in the core library there, so answer those names with it. Never name an
+    /// Emit type here: in this netstandard2.0 assembly that would itself need the facade.
+    /// </summary>
+    public static System.Reflection.Assembly? ResolveFacade(System.Reflection.AssemblyName name) =>
+        name.Name == "System.Reflection.Emit" || name.Name == "System.Reflection.Emit.ILGeneration"
+        || name.Name == "System.Reflection.Emit.Lightweight"
+            ? typeof(System.Reflection.Emit.AssemblyBuilder).Assembly
+            : null;
+
     public static PythonHost Start(PythonOptions options)
     {
         if (_instance != null)
         {
             throw new InvalidOperationException("Python is already started in this process");
         }
+        AppDomain.CurrentDomain.AssemblyResolve += (_, e) => ResolveFacade(new System.Reflection.AssemblyName(e.Name));
+        Boot(options);
+        return _instance!;
+    }
+
+    // Separate method: pythonnet types are loaded when this is compiled, after the resolver is in place.
+    [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+    private static void Boot(PythonOptions options)
+    {
         global::Python.Runtime.Runtime.PythonDLL = options.PythonDll;
         if (options.PythonHome != null)
         {
@@ -54,7 +74,6 @@ public sealed class PythonHost
         }
         PythonEngine.BeginAllowThreads();
         _instance = host;
-        return host;
     }
 
     /// <summary>Imports proleak._runtime and installs the bridge. Called once, on the main thread.</summary>
