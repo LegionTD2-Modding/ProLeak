@@ -68,6 +68,11 @@ internal static class NetTaps
 
     [ThreadStatic] private static Receive? _current;
 
+    // Internal game types: the game's Mono refuses direct access, so these are reached by reflection.
+    private static readonly Type MultiplayerType = AccessTools.TypeByName("Assets.Services.Multiplayer");
+    private static readonly PropertyInfo? NetworkNow =
+        AccessTools.Property(AccessTools.TypeByName("Assets.Api.NetworkTimeApi"), "Now");
+
     public static void Install(Harmony harmony, ProLeakRuntime rt, IReadOnlyList<MessageInfo> messages,
         ConnectionTracker tracker, IReadOnlyCollection<HookTarget> unresolved)
     {
@@ -95,7 +100,7 @@ internal static class NetTaps
 
         if (unresolved.All(h => h.Id != "net.receive"))
         {
-            if (TryPatch(harmony, AccessTools.Method(typeof(Multiplayer), "ReceiveData"),
+            if (TryPatch(harmony, AccessTools.Method(MultiplayerType, "ReceiveData"),
                     prefix: Hm(nameof(ReceivePrefix)), finalizer: Hm(nameof(ReceiveFinalizer))))
             {
                 foreach (var m in messages)
@@ -108,7 +113,7 @@ internal static class NetTaps
                 }
                 // A handler left unpatched still has ReceiveData's finalizer behind it.
                 var sig = new[] { typeof(ushort), typeof(INetworkReader) };
-                foreach (var t in typeof(Multiplayer).Assembly.GetTypes())
+                foreach (var t in MultiplayerType.Assembly.GetTypes())
                 {
                     foreach (var method in t.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                     {
@@ -153,7 +158,7 @@ internal static class NetTaps
 
     private static long NetTicks()
     {
-        try { return NetworkTimeApi.Now.Ticks; }
+        try { return NetworkNow?.GetValue(null) is DateTime now ? now.Ticks : 0; }
         catch (Exception) { return 0; }
     }
 
