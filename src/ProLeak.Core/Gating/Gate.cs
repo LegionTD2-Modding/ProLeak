@@ -31,6 +31,8 @@ public sealed class Gate
         Capability.Observe => true,
         Capability.Actions => kind == ServerKind.OfficialCasual || kind == ServerKind.Local,
         Capability.CosmeticsModify => kind == ServerKind.Local,
+        // advanced.type hands plugins raw game classes, which can reach anything: local servers only.
+        Capability.RawAccess => kind == ServerKind.Local,
         _ => false,
     };
 }

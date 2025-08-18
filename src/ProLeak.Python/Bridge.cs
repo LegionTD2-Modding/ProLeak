@@ -161,7 +161,7 @@ public sealed class Bridge
     public string AdvancedType(string owner, string name)
     {
         RequireMain("advanced.type");
-        _s.Gate.Demand(Capability.Actions);
+        _s.Gate.Demand(Capability.RawAccess);
         return _s.Game.AdvancedType(owner, name);
     }
 

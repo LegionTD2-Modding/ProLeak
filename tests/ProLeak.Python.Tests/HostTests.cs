@@ -100,4 +100,19 @@ public class HostTests
         _f.Bus.Pre("chat.send", payload, 1);   // xUnit pool thread, the way a network thread would call
         Assert.Equal("worker", payload.Get("text"));
     }
+
+    [Fact]
+    public void AdvancedTypeWorksOnlyOnLocalServers()
+    {
+        var casual = new ProLeak.Core.Gating.ConnectionStateMachine();
+        casual.OnWelcome("MediumBots", false, null);
+        _f.Conn.Current = casual.Current;
+        Assert.Throws<ProLeak.Core.Gating.NotAllowedHereException>(() =>
+            _f.Main.Run(() => _f.Runtime.Bridge.AdvancedType("t.adv", "System.Text.StringBuilder")));
+        var local = new ProLeak.Core.Gating.ConnectionStateMachine();
+        local.OnWelcome("Custom", true, "proleak-local:1");
+        _f.Conn.Current = local.Current;
+        Assert.Equal("System.Text.StringBuilder", _f.Main.Run(() => _f.Runtime.Bridge.AdvancedType("t.adv", "System.Text.StringBuilder")));
+        _f.Conn.Current = ProLeak.Core.Gating.ConnectionSnapshot.Menu;
+    }
 }

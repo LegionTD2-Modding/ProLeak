@@ -4,7 +4,7 @@ namespace ProLeak.Core.Gating;
 
 public enum ServerKind { Menu, OfficialRanked, OfficialCasual, Local, Unknown }
 
-public enum Capability { Observe, Actions, CosmeticsModify }
+public enum Capability { Observe, Actions, CosmeticsModify, RawAccess }
 
 public static class ServerKindNames
 {
@@ -24,6 +24,7 @@ public static class CapabilityNames
     {
         Capability.Observe => "observe",
         Capability.Actions => "actions",
+        Capability.RawAccess => "raw.access",
         _ => "cosmetics.modify",
     };
 
@@ -32,6 +33,7 @@ public static class CapabilityNames
         "observe" => Capability.Observe,
         "actions" => Capability.Actions,
         "cosmetics.modify" => Capability.CosmeticsModify,
+        "raw.access" => Capability.RawAccess,
         _ => throw new ArgumentException($"unknown capability '{name}'"),
     };
 }

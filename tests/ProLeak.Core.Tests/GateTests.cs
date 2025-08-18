@@ -26,24 +26,26 @@ public class GateTests
     public static IEnumerable<object[]> AllKinds() =>
         Enum.GetValues(typeof(ServerKind)).Cast<ServerKind>().Select(k => new object[] { k });
 
+    private static readonly Capability[] Caps =
+        { Capability.Observe, Capability.Actions, Capability.CosmeticsModify, Capability.RawAccess };
+
     // Expected table, one row per kind, in the order of Caps.
     private static readonly Dictionary<ServerKind, bool[]> Table = new()
     {
-        [ServerKind.Menu] = new[] { true, false, false },
-        [ServerKind.OfficialRanked] = new[] { true, false, false },
-        [ServerKind.Unknown] = new[] { true, false, false },
-        [ServerKind.OfficialCasual] = new[] { true, true, false },
-        [ServerKind.Local] = new[] { true, true, true },
+        [ServerKind.Menu] = new[] { true, false, false, false },
+        [ServerKind.OfficialRanked] = new[] { true, false, false, false },
+        [ServerKind.Unknown] = new[] { true, false, false, false },
+        [ServerKind.OfficialCasual] = new[] { true, true, false, false },
+        [ServerKind.Local] = new[] { true, true, true, true },
     };
 
     [Theory]
     [MemberData(nameof(AllKinds))]
     public void TableMatchesSpecForEveryKindAndCapability(ServerKind kind)
     {
-        var caps = new[] { Capability.Observe, Capability.Actions, Capability.CosmeticsModify };
-        for (var i = 0; i < caps.Length; i++)
+        for (var i = 0; i < Caps.Length; i++)
         {
-            Assert.Equal(Table[kind][i], Gate.Allows(kind, caps[i]));
+            Assert.Equal(Table[kind][i], Gate.Allows(kind, Caps[i]));
         }
     }
 
@@ -51,10 +53,9 @@ public class GateTests
     [MemberData(nameof(AllKinds))]
     public void DemandRefusesExactlyWhereTheTableSaysNo(ServerKind kind)
     {
-        var caps = new[] { Capability.Observe, Capability.Actions, Capability.CosmeticsModify };
-        for (var i = 0; i < caps.Length; i++)
+        for (var i = 0; i < Caps.Length; i++)
         {
-            var cap = caps[i];
+            var cap = Caps[i];
             var gate = GateOfKind(kind);
             Assert.Equal(kind, gate.Kind);
             if (Table[kind][i])
@@ -121,6 +122,8 @@ public class GateTests
     public void CapabilityNamesParseAndRefuseUnknown()
     {
         Assert.Equal(Capability.CosmeticsModify, CapabilityNames.Parse("cosmetics.modify"));
+        Assert.Equal(Capability.RawAccess, CapabilityNames.Parse("raw.access"));
+        Assert.Equal("raw.access", CapabilityNames.Of(Capability.RawAccess));
         Assert.Throws<ArgumentException>(() => CapabilityNames.Parse("everything"));
         Assert.Equal("official_ranked", ServerKindNames.Of(ServerKind.OfficialRanked));
     }
