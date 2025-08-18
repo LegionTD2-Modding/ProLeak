@@ -11,5 +11,6 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="Net/cosmetics.yml" LogicalName="ProLeak.Core.Net.cosmetics.yml" />
+    <EmbeddedResource Include="$(RefsDir)messages.tsv" LogicalName="ProLeak.Core.Net.messages.tsv" />
   </ItemGroup>
 </Project>

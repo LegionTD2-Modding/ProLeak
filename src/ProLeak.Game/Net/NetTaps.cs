@@ -167,8 +167,10 @@ internal static class NetTaps
 
     // ---- incoming --------------------------------------------------------
 
-    private static void ReceivePrefix(byte tag, ushort subject)
+    private static void ReceivePrefix(object __instance, byte tag, ushort subject)
     {
+        try { _tracker.Attach(__instance); }
+        catch (Exception e) { Fail("connection tracking", e); }
         if (tag != MessageSchema.ServerToClientTag && tag != MessageSchema.HandshakeTag)
         {
             if (_current != null) { _current.Active = false; }

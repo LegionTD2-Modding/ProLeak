@@ -124,7 +124,6 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (Runtime == null) { return; }
         try
         {
-            Tracker!.Poll();
             Runtime.Tick(Time.frameCount);
         }
         catch (Exception e)
