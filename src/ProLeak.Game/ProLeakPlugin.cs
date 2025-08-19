@@ -103,6 +103,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         Runtime.LoadPlugins();
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
+        StartPump();
         _log.Log(LogHub.CoreSource, CoreLevel.Info,
             $"ProLeak ready: {loaded} plugin(s) loaded, {Runtime.Registry.All.Count} events");
     }
@@ -119,11 +120,25 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
     }
 
-    private void Update()
+    // The game does not keep BepInEx's manager object updating, so ProLeak drives its frame
+    // from its own hidden object that survives scene loads.
+    private void StartPump()
+    {
+        var go = new GameObject("ProLeak.Pump") { hideFlags = HideFlags.HideAndDontSave };
+        DontDestroyOnLoad(go);
+        go.AddComponent<FramePump>().Owner = this;
+    }
+
+    internal void Tick()
     {
         if (Runtime == null) { return; }
         try
         {
+            if (!_pumpSeen)
+            {
+                _pumpSeen = true;
+                _log.Log(LogHub.CoreSource, CoreLevel.Info, "frame pump running");
+            }
             Runtime.Tick(Time.frameCount);
         }
         catch (Exception e)
@@ -132,11 +147,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
     }
 
-    private void OnApplicationQuit() => Stop();
+    private bool _pumpSeen;
 
-    private void OnDestroy() => Stop();
-
-    private void Stop()
+    internal void Stop()
     {
         if (Runtime == null) { return; }
         try { Runtime.Shutdown(); }
@@ -146,4 +159,13 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _harmony.UnpatchSelf();
         _log.Log(LogHub.CoreSource, CoreLevel.Info, "ProLeak stopped");
     }
+}
+
+internal sealed class FramePump : MonoBehaviour
+{
+    internal ProLeakPlugin? Owner { get; set; }
+
+    private void Update() => Owner?.Tick();
+
+    private void OnApplicationQuit() => Owner?.Stop();
 }
