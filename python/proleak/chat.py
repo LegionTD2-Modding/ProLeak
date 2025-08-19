@@ -5,7 +5,8 @@ from . import _runtime
 from .errors import mapped
 
 _NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
-_commands = {}          # name -> [(owner, fn), ...] in registration order
+_COLOR = re.compile(r"^#?([0-9A-Fa-f]{6})$")
+_commands = {}          # name -> [(owner, fn, send), ...] in registration order
 _hook_token = None
 
 
@@ -29,7 +30,7 @@ class Command:
         self.raw = raw
         self.owner = owner
 
-    def reply(self, text):
+    def reply(self, text, color=None):
         """Answer in the player's own chat (nobody else sees it).
 
         Args:
@@ -45,10 +46,20 @@ class Command:
         """
         _runtime.require_main("chat.reply")
         with mapped():
-            _runtime.bridge().ChatSay(self.owner, str(text))
+            _runtime.bridge().ChatSay(self.owner, _colored(text, color))
 
 
-def command(name, fn=None):
+def _colored(text, color):
+    """Wrap text in the game's chat colour markup: `|c(rrggbb):text|r`."""
+    if color is None:
+        return str(text)
+    m = _COLOR.match(str(color))
+    if not m:
+        raise ValueError(f"color must be '#rrggbb', got {color!r}")
+    return f"|c({m.group(1).lower()}):{text}|r"
+
+
+def command(name, fn=None, send=False):
     """Register `<prefix>name` (prefix `!` by default).
 
     By default the message stays on this client: teammates never see it. `send=True`
@@ -93,7 +104,7 @@ def command(name, fn=None):
             _runtime.bridge().Log("core", "warning",
                                   f"chat command {prefix}{name} from {owner} conflicts with {entries[0][0]}; "
                                   f"use {prefix}{owner}:{name}")
-        entry = (owner, f)
+        entry = (owner, f, bool(send))
         entries.append(entry)
         _runtime.own(owner, "chat_command", lambda: _remove(name, entry))
         return f
@@ -128,12 +139,13 @@ def _on_send(ev):
         entries = [e for e in entries if e[0] == owner_part]
     if not entries:
         return
-    owner, fn = entries[0]
-    ev.cancel()
+    owner, fn, send = entries[0]
+    if not send:
+        ev.cancel()
     _runtime.run_reported(owner, f"chat command {name}", fn, Command(name, rest.split(), rest, owner))
 
 
-def say(text):
+def say(text, color=None):
     """Show a line in your own chat only.
 
     Args:
@@ -151,8 +163,9 @@ def say(text):
     """
     _runtime.require_main("chat.say")
     owner = _runtime.owner_of()
+    line = _colored(text, color)
     with mapped():
-        _runtime.bridge().ChatSay(owner, str(text))
+        _runtime.bridge().ChatSay(owner, line)
 
 
 def send(text):

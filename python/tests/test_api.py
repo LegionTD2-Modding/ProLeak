@@ -190,3 +190,26 @@ def test_settings_read_and_write(bridge):
 def test_reload_requests_self(bridge):
     as_plugin("p.r", plugins.reload)
     assert bridge.reloads == [("p.r", "p.r")]
+
+
+def test_command_with_send_true_reaches_the_server_and_still_runs(bridge):
+    got = []
+    as_plugin("p.a", lambda: chat.command("shout", lambda cmd: got.append(cmd.args), send=True))
+    ctx = _send("!shout hi all")
+    assert not ctx.Cancelled
+    assert got == [["hi", "all"]]
+
+
+def test_say_and_reply_color_the_line(bridge):
+    as_plugin("p.a", lambda: chat.say("started", color="#33ff33"))
+    as_plugin("p.a", lambda: chat.say("plain"))
+    assert bridge.said[-2:] == [("p.a", "|c(33ff33):started|r"), ("p.a", "plain")]
+    as_plugin("p.a", lambda: chat.command("col", lambda cmd: cmd.reply("ok", color="ffcc00")))
+    _send("!col")
+    assert bridge.said[-1] == ("p.a", "|c(ffcc00):ok|r")
+
+
+@pytest.mark.parametrize("color", ["red", "#12345", "zzzzzz", "#1234567"])
+def test_bad_colors_are_refused(bridge, color):
+    with pytest.raises(ValueError):
+        as_plugin("p.a", lambda: chat.say("x", color=color))
