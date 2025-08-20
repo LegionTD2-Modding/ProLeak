@@ -65,7 +65,8 @@ def install(bridge_obj, route_stdio=True):
 def _active_invokes():
     """Number of invoke frames below the current one (the true nesting depth)."""
     n = 0
-    frame = sys._getframe(2)
+    # invoke's caller; None when C# called invoke directly with no Python frame above it.
+    frame = sys._getframe(1).f_back
     while frame is not None:
         if frame.f_code is _INVOKE_CODE:
             n += 1

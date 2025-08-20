@@ -115,4 +115,14 @@ public class HostTests
         Assert.Equal("System.Text.StringBuilder", _f.Main.Run(() => _f.Runtime.Bridge.AdvancedType("t.adv", "System.Text.StringBuilder")));
         _f.Conn.Current = ProLeak.Core.Gating.ConnectionSnapshot.Menu;
     }
+
+    [Fact]
+    public void InvokeCalledDirectlyFromCSharpRuns()
+    {
+        // The advanced API calls _runtime.invoke with no Python frame above it.
+        var fn = Def("def h(x):\n    return x + 1\n", "h");
+        var result = _f.Main.Run(() => _f.Host.Run(() =>
+            _f.Host.Runtime.InvokeMethod("invoke", "t.direct".ToPython(), 50.ToPython(), fn, 41.ToPython()).As<int>()));
+        Assert.Equal(42, result);
+    }
 }
