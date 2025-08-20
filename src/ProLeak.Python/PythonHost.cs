@@ -39,7 +39,7 @@ public sealed class PythonHost
     public static System.Reflection.Assembly? ResolveFacade(System.Reflection.AssemblyName name) =>
         name.Name == "System.Reflection.Emit" || name.Name == "System.Reflection.Emit.ILGeneration"
         || name.Name == "System.Reflection.Emit.Lightweight"
-            ? typeof(System.Reflection.Emit.AssemblyBuilder).Assembly
+            ? typeof(object).Assembly
             : null;
 
     public static PythonHost Start(PythonOptions options)

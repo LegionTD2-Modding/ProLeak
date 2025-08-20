@@ -16,4 +16,12 @@ public class FacadeTests
     [Fact]
     public void OtherAssembliesAreLeftToTheLoader() =>
         Assert.Null(PythonHost.ResolveFacade(new AssemblyName("System.Text.Json")));
+
+    [Fact]
+    public void HostAssemblyDoesNotReferenceTheEmitFacade()
+    {
+        // On Unity's Mono the facade is missing; the resolver must not need it to run.
+        var refs = typeof(PythonHost).Assembly.GetReferencedAssemblies();
+        Assert.DoesNotContain(refs, r => r.Name != null && r.Name.StartsWith("System.Reflection.Emit"));
+    }
 }
