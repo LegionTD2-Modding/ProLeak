@@ -26,7 +26,12 @@ public sealed class FakeGame : IGameServices
     public void ChatSay(string text) => Said.Add(text);
     public void ChatSend(string text) => Sent.Add(text);
     public string AdvancedType(string owner, string name) => "System.Text.StringBuilder";
-    public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) => 1;
+    public (PyObject? Pre, PyObject? Post) LastPatch;
+    public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)
+    {
+        LastPatch = (pre, post);
+        return 1;
+    }
 }
 
 /// <summary>The game's single main thread, as a test double: one thread, run-and-wait.</summary>

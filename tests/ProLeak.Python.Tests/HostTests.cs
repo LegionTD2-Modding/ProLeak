@@ -125,4 +125,17 @@ public class HostTests
             _f.Host.Runtime.InvokeMethod("invoke", "t.direct".ToPython(), 50.ToPython(), fn, 41.ToPython()).As<int>()));
         Assert.Equal(42, result);
     }
+
+    [Fact]
+    public void PythonNoneReachesTheGameAsNoCallback()
+    {
+        var casual = new ProLeak.Core.Gating.ConnectionStateMachine();
+        casual.OnWelcome("MediumBots", false, null);
+        _f.Conn.Current = casual.Current;
+        var post = Def("def h(i, a, r):\n    pass\n", "h");
+        _f.Main.Run(() => _f.Host.Run(() => _f.Runtime.Bridge.AdvancedPatch("t.none", "A:B", PyObject.None, post)));
+        Assert.Null(_f.Game.LastPatch.Pre);
+        Assert.NotNull(_f.Game.LastPatch.Post);
+        _f.Conn.Current = ProLeak.Core.Gating.ConnectionSnapshot.Menu;
+    }
 }

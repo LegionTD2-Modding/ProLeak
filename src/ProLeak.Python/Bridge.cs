@@ -169,8 +169,11 @@ public sealed class Bridge
     {
         RequireMain("advanced.patch");
         _s.Gate.Demand(Capability.Actions);
-        return _s.Game.AdvancedPatch(owner, target, pre, post);
+        // Python's None arrives as a PyObject wrapping None, not as null.
+        return _s.Game.AdvancedPatch(owner, target, NoneToNull(pre), NoneToNull(post));
     }
+
+    private static PyObject? NoneToNull(PyObject? o) => o == null || o.IsNone() ? null : o;
 
     private void RequireMain(string api)
     {
