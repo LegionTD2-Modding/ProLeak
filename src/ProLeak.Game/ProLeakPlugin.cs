@@ -28,6 +28,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     internal ProLeakRuntime? Runtime { get; private set; }
     internal ConnectionTracker? Tracker { get; private set; }
+    internal Ui.UiHost? UiHost { get; private set; }
     internal MemoryRingSink Ring { get; } = new(2000);
 
     private void Awake()
@@ -98,6 +99,16 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 }
             },
         });
+        try
+        {
+            UiHost = new Ui.UiHost(paths.GameRoot, _harmony, _log);
+            UiHost.Install();
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, "UI disabled: " + e);
+            UiHost = null;
+        }
         var advanced = new Advanced.AdvancedApi(Runtime);
         services.Attach(Runtime, advanced);
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
@@ -140,6 +151,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, "frame pump running");
             }
             Runtime.Tick(Time.frameCount);
+            UiHost?.Flush();
         }
         catch (Exception e)
         {
@@ -157,6 +169,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Runtime = null;
         Harmony.UnpatchID(Advanced.AdvancedApi.HarmonyId);
         _harmony.UnpatchSelf();
+        UiHost?.Remove();
         _log.Log(LogHub.CoreSource, CoreLevel.Info, "ProLeak stopped");
     }
 }

@@ -1,0 +1,156 @@
+using System;
+using System.Collections.Concurrent;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using HarmonyLib;
+using ProLeak.Core.Logging;
+using ProLeak.Core.Ui;
+
+namespace ProLeak.Game.Ui;
+
+/// <summary>
+/// Puts ProLeak's scripts into the game's Coherent page and carries messages both ways.
+/// Writes files at startup; touches game objects only from the game's own callbacks.
+/// </summary>
+internal sealed class UiHost
+{
+    private const string Folder = "proleak";
+    private const string Gateway = "proleak_gateway.html";
+    private static readonly string[] Assets = { "bootstrap.js", "menu.js", "render.js", "proleak.css" };
+    private static UiHost? _instance;
+
+    private readonly string _aeon;
+    private readonly Harmony _harmony;
+    private readonly LogHub _log;
+    private readonly ConcurrentQueue<string> _outbox = new();
+    private volatile bool _ready;
+    private bool _enabled;
+
+    public UiHost(string gameRoot, Harmony harmony, LogHub log)
+    {
+        _aeon = Path.Combine(gameRoot, "Legion TD 2_Data", "uiresources", "AeonGT");
+        _harmony = harmony;
+        _log = log;
+    }
+
+    public event Action<string>? FromJs;
+
+    public void Install()
+    {
+        Remove();
+        var html = File.ReadAllText(Path.Combine(_aeon, "gateway.html"));
+        var tags = "<link rel=\"stylesheet\" href=\"proleak/proleak.css\">"
+                   + "<script src=\"proleak/menu.js\"></script>"
+                   + "<script src=\"proleak/render.js\"></script>"
+                   + "<script src=\"proleak/bootstrap.js\"></script>";
+        var injected = GatewayInjector.Inject(html, tags);
+        if (injected == null)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, "gateway.html has no </body>; the ProLeak UI is disabled");
+            return;
+        }
+        Directory.CreateDirectory(Path.Combine(_aeon, Folder));
+        foreach (var name in Assets)
+        {
+            using var s = typeof(UiHost).Assembly.GetManifestResourceStream("ProLeak.Game.ui." + name)
+                ?? throw new InvalidOperationException(name + " is not embedded");
+            using var r = new StreamReader(s);
+            File.WriteAllText(Path.Combine(_aeon, Folder, name), r.ReadToEnd());
+        }
+        File.WriteAllText(Path.Combine(_aeon, Gateway), injected);
+        _instance = this;
+        _harmony.Patch(AccessTools.Method(AccessTools.TypeByName("CoherentUIGTView"), "SendCreateView"),
+            prefix: new HarmonyMethod(typeof(UiHost), nameof(SendCreateViewPrefix)));
+        _harmony.Patch(AccessTools.Method(AccessTools.TypeByName("Assets.Controllers.HudController"), "RegisterBindings"),
+            postfix: new HarmonyMethod(typeof(UiHost), nameof(RegisterBindingsPostfix)));
+        _enabled = true;
+    }
+
+    /// <summary>Removes generated files (start and exit).</summary>
+    public void Remove()
+    {
+        try
+        {
+            var dir = Path.Combine(_aeon, Folder);
+            if (Directory.Exists(dir)) { Directory.Delete(dir, true); }
+            var page = Path.Combine(_aeon, Gateway);
+            if (File.Exists(page)) { File.Delete(page); }
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, "removing UI files: " + e.Message);
+        }
+    }
+
+    public void Send(string json)
+    {
+        if (_enabled) { _outbox.Enqueue(json); }
+    }
+
+    /// <summary>Main thread, from the frame pump.</summary>
+    public void Flush()
+    {
+        if (!_ready) { return; }
+        while (_outbox.TryDequeue(out var json))
+        {
+            try { global::Assets.Api.HudApi.TriggerHudEvent("proleak", json); }
+            catch (Exception e) { _log.Log(LogHub.CoreSource, LogLevel.Error, "UI send: " + e.Message); }
+        }
+    }
+
+    private static void SendCreateViewPrefix(ref string ___m_Page)
+    {
+        try
+        {
+            if (___m_Page != null && ___m_Page.EndsWith("/gateway.html", StringComparison.Ordinal))
+            {
+                ___m_Page = ___m_Page.Substring(0, ___m_Page.Length - "gateway.html".Length) + Gateway;
+            }
+        }
+        catch (Exception e)
+        {
+            _instance?._log.Log(LogHub.CoreSource, LogLevel.Error, "page redirect: " + e);
+        }
+    }
+
+    private static void RegisterBindingsPostfix(object __instance)
+    {
+        var host = _instance;
+        if (host == null) { return; }
+        try
+        {
+            var view = AccessTools.Field(__instance.GetType(), "view").GetValue(__instance);
+            var bind = view.GetType().GetMethods().First(m => m.Name == "BindCall" && m.GetParameters().Length == 2
+                && m.GetParameters()[1].ParameterType == typeof(Delegate));
+            bind.Invoke(view, new object[] { "ProLeakCall", (Action<string>)host.OnJs });
+        }
+        catch (Exception e)
+        {
+            host._log.Log(LogHub.CoreSource, LogLevel.Error, "UI binding: " + e);
+        }
+    }
+
+    private void OnJs(string json)
+    {
+        try
+        {
+            var m = UiProtocol.Incoming(json);
+            if (m == null)
+            {
+                _log.Log(LogHub.CoreSource, LogLevel.Warning, "UI message dropped: " + UiProtocol.LastRefusal);
+                return;
+            }
+            if (m.Op == "ready")
+            {
+                _ready = true;
+                return;
+            }
+            FromJs?.Invoke(json);
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Error, "UI message: " + e);
+        }
+    }
+}

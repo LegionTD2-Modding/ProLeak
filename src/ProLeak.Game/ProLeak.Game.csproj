@@ -24,4 +24,7 @@
     <ProjectReference Include="../ProLeak.Python/ProLeak.Python.csproj" />
     <EmbeddedResource Include="$(RefsDir)VERSION" LogicalName="ProLeak.Game.refs.VERSION" />
   </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../../ui/*.js;../../ui/*.css" LogicalName="ProLeak.Game.ui.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>
