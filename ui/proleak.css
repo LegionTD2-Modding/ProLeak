@@ -1,0 +1,17 @@
+#proleak-root { position: absolute; left: 22%; top: 12%; width: 56%; height: 74%; overflow-y: auto; z-index: 50;
+  background: rgba(10, 14, 22, 0.92); border: 1px solid rgba(255, 255, 255, 0.15); padding: 16px; display: none; }
+.proleak-title { font-size: 26px; margin-bottom: 12px; }
+.proleak-heading { font-size: 20px; margin: 10px 0 6px; }
+.proleak-text { margin: 4px 0; }
+.proleak-row { display: flex; flex-direction: row; align-items: center; }
+.proleak-row > * { margin-right: 10px; }
+.proleak-column { display: flex; flex-direction: column; }
+.proleak-button { display: inline-block; padding: 6px 14px; margin: 4px 0; cursor: pointer;
+  background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.25); }
+.proleak-button:hover { background: rgba(255, 255, 255, 0.18); }
+.proleak-emphasized { border-color: #e6b44c; }
+.proleak-tabbar { display: flex; border-bottom: 1px solid rgba(255, 255, 255, 0.2); margin-bottom: 8px; }
+.proleak-tab { padding: 6px 14px; cursor: pointer; }
+.proleak-tab.active { border-bottom: 2px solid #e6b44c; }
+.proleak-table td, .proleak-table th { padding: 2px 8px; text-align: left; }
+.proleak-error { color: #ff6666; }

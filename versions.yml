@@ -15,3 +15,4 @@ metadataloadcontext: 10.0.12
 pytest: 9.1.1
 game: "26.9"
 unity: 2022.3.62f2
+node: 22.22.0

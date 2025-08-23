@@ -19,6 +19,13 @@ jobs:
       - name: Pinned CPython for tests
         run: tools/py-env.sh | tee -a "$GITHUB_ENV"
 
+      - name: Pinned Node
+        run: echo "NODE_PIN=$(python3 tools/pin.py node)" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_PIN }}
+
       - name: Build
         run: dotnet build -c Release
 
@@ -28,6 +35,9 @@ jobs:
       - name: Python tests
         working-directory: python
         run: uv run --no-project --python "$(python3 ../tools/pin.py python)" --with "pytest==$(python3 ../tools/pin.py pytest)" pytest -q
+
+      - name: UI tests
+        run: node --test ui/tests/*.test.js
 
       - name: ASCII only in text files
         run: |
