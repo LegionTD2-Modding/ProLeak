@@ -43,6 +43,14 @@ public sealed class CoreServices
     public Action<string, string, string, bool> ReportError { get; }
     public Func<string, bool> IsActive { get; }
     public string CoreVersion { get; }
+
+    // Mods menu support, filled by the runtime after construction.
+    /// <summary>A plugin's folder, or null when no such plugin is installed.</summary>
+    public Func<IReadOnlyList<IDictionary<string, object?>>> PluginList { get; set; } =
+        () => Array.Empty<IDictionary<string, object?>>();
+    public Action<string, string> RequestPlugin { get; set; } = (_, _) => { };
+    public MemoryRingSink? Ring { get; set; }
+    public Func<string> Status { get; set; } = () => "{}";
 }
 
 /// <summary>The only object Python code uses to reach the core. Methods are called with the GIL held.</summary>
@@ -60,6 +68,23 @@ public sealed class Bridge
     public string CoreVersion => _s.CoreVersion;
 
     internal UiChannel? Ui { get; set; }
+
+    public string PluginsJson() => Json.Write(_s.PluginList());
+
+    public void SetPluginEnabled(string id, bool enabled) => _s.RequestPlugin(enabled ? "Enable" : "Disable", id);
+
+    public void ReloadPlugin(string id) => _s.RequestPlugin("Reload", id);
+
+    public string LogTail(string source, int count)
+    {
+        var records = _s.Ring?.Snapshot(source.Length == 0 ? null : source) ?? (IReadOnlyList<LogRecord>)Array.Empty<LogRecord>();
+        return Json.Write(records.Skip(Math.Max(0, records.Count - count))
+            .Select(r => $"{r.Utc:HH:mm:ss} {r.Level.ToString().ToUpperInvariant()} {r.Source}: {r.Message}").ToList());
+    }
+
+    public string StatusJson() => _s.Status();
+
+    public void SetPluginSettingJson(string id, string key, string json) => SetSettingJson(id, key, json);
 
     public void UiSend(string owner, string json)
     {

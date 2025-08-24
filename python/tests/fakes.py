@@ -115,6 +115,13 @@ class FakeBridge:
         self.main_ident = threading.get_ident()
         self.budget = 50
         self.ui = []
+        self.plugins = [
+            {"id": "a.one", "name": "One", "version": "1.0.0", "author": "x", "description": "d",
+             "state": "Loaded", "reason": "",
+             "settings": [{"key": "n", "type": "Int", "label": "N", "min": 1, "max": 9, "values": []}],
+             "values": {"n": 3}},
+            {"id": "b.broken", "state": "Refused", "reason": "version: not a version"},
+        ]
 
     def IsMainThread(self): return threading.get_ident() == self.main_ident
     def Frame(self): return 1
@@ -170,3 +177,10 @@ class FakeBridge:
 
     def UiSend(self, owner, message):
         self.ui.append((owner, json.loads(message)))
+
+    def PluginsJson(self): return json.dumps(self.plugins)
+    def SetPluginEnabled(self, pid, enabled): self.toggled = (pid, enabled)
+    def ReloadPlugin(self, pid): self.reloaded = pid
+    def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
+    def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9"})
+    def SetPluginSettingJson(self, pid, key, value): self.settings.setdefault(pid, {})[key] = json.loads(value)

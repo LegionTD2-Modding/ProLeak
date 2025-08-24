@@ -20,6 +20,8 @@ public sealed class RuntimeOptions
     public IClock Clock { get; set; } = new SystemClock();
     public SemVer CoreVersion { get; set; }
     public Action<EventRegistry>? RegisterEvents { get; set; }
+    public MemoryRingSink? Ring { get; set; }
+    public Func<string> Status { get; set; } = () => "{\"version\":\"\",\"game_built\":\"\",\"game_running\":\"\"}";
 }
 
 /// <summary>Builds the core in startup order and drives it once per frame.</summary>
@@ -66,6 +68,11 @@ public sealed class ProLeakRuntime
             plugins.SettingSpecs, plugins.SettingValues, plugins.SaveSettings,
             (owner, target) => plugins.Request(PluginRequestKind.Reload, target, $"requested by {owner}"),
             plugins.ReportError, plugins.IsActive, o.CoreVersion.ToString());
+        services.PluginList = plugins.PluginList;
+        services.RequestPlugin = (kind, id) =>
+            plugins.Request((PluginRequestKind)Enum.Parse(typeof(PluginRequestKind), kind), id, "from the Mods menu");
+        services.Ring = o.Ring;
+        services.Status = o.Status;
         var bridge = new Bridge(services, host);
         var ui = new UiChannel(host, o.Game, o.Log, plugins.IsActive, plugins.ReportError);
         bridge.Ui = ui;
@@ -76,6 +83,11 @@ public sealed class ProLeakRuntime
     public void LoadPlugins()
     {
         Plugins.DiscoverAndLoad();
+        Host.Run(() =>
+        {
+            try { Host.Runtime.InvokeMethod("install_mods_menu").Dispose(); }
+            catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
+        });
         if (Config.Dev && _devWatcher == null)
         {
             _devDebouncer = new Debouncer(new SystemClock(), TimeSpan.FromMilliseconds(300));

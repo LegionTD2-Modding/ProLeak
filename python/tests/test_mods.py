@@ -1,0 +1,55 @@
+import json
+
+from proleak import _mods, _runtime
+
+
+def sent(bridge, op):
+    return [m for _, m in bridge.ui if m["op"] == op]
+
+
+def open_mods(bridge):
+    _runtime.invoke("core", 2000, _mods.install)
+    item = [m for m in sent(bridge, "menu.add") if m["menu"] == "main"][-1]["item"]
+    assert item["label"] == "Mods" and "after" not in item
+    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
+    return sent(bridge, "page.set")[-1]
+
+
+def walk(node):
+    yield node
+    for c in node.get("children", []):
+        yield from walk(c)
+
+
+def test_mods_lists_every_plugin_with_state_and_reason(bridge):
+    pg = open_mods(bridge)
+    texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
+    assert any("One 1.0.0" in t for t in texts)
+    assert any("Refused" in t and "not a version" in t for t in texts)
+
+
+def test_disable_and_reload_buttons_call_the_core(bridge):
+    pg = open_mods(bridge)
+    buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Disable"], "kind": "click"}))
+    assert bridge.toggled == ("a.one", False)
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Reload"], "kind": "click"}))
+    assert bridge.reloaded == "a.one"
+
+
+def test_settings_form_writes_the_plugin_setting(bridge):
+    pg = open_mods(bridge)
+    buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Settings"], "kind": "click"}))
+    form = sent(bridge, "page.set")[-1]
+    slider = next(n for n in walk(form["tree"]) if n["type"] == "slider")
+    assert slider["props"]["value"] == 3 and slider["props"]["min"] == 1
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": form["id"], "wid": slider["wid"], "kind": "change", "value": 7}))
+    assert bridge.settings["a.one"]["n"] == 7
+
+
+def test_mods_menu_exists_with_zero_plugins(bridge):
+    bridge.plugins = []
+    pg = open_mods(bridge)
+    texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
+    assert any("No plugins installed" in t for t in texts)

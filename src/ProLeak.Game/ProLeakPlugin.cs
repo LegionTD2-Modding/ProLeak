@@ -85,6 +85,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Connection = Tracker.Machine,
             Game = services,
             Log = _log,
+            Ring = Ring,
+            Status = () => ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["version"] = Version, ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
+            }),
             CoreVersion = SemVer.Parse(Version),
             RegisterEvents = registry =>
             {
@@ -129,6 +134,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         using var s = typeof(ProLeakPlugin).Assembly.GetManifestResourceStream("ProLeak.Game.refs.VERSION");
         var built = s == null ? "" : new StreamReader(s).ReadToEnd().Trim();
         var running = File.Exists(paths.GameVersionFile) ? File.ReadAllText(paths.GameVersionFile).Trim() : "";
+        _gameBuilt = built;
+        _gameRunning = running;
         if (built != running)
         {
             _log.Log(LogHub.CoreSource, CoreLevel.Warning,
@@ -165,6 +172,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private bool _pumpSeen;
+    private string _gameBuilt = "";
+    private string _gameRunning = "";
 
     internal void Stop()
     {

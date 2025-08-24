@@ -253,6 +253,12 @@ def ui_event(owner, message):
     ui._dispatch(owner, msg)
 
 
+def install_mods_menu():
+    """Called once by the core after plugins load: the built-in Mods menu."""
+    from . import _mods
+    invoke("core", 2000, _mods.install)
+
+
 # ownership by module
 
 def _owner_for_module(name):

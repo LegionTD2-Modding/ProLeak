@@ -304,6 +304,30 @@ public sealed class PluginManager : IHandlerFaults
         }
     }
 
+    /// <summary>Every known plugin in the shape the Mods menu reads.</summary>
+    public IReadOnlyList<IDictionary<string, object?>> PluginList() =>
+        Plugins.Select(p =>
+        {
+            var d = new Dictionary<string, object?>
+            {
+                ["id"] = p.Id, ["state"] = p.State.ToString(), ["reason"] = p.Reason,
+            };
+            if (p.Manifest is { } m)
+            {
+                d["name"] = m.Name;
+                d["version"] = m.Version.ToString();
+                d["author"] = m.Author;
+                d["description"] = m.Description;
+                d["settings"] = m.Settings.Select(s => (object?)new Dictionary<string, object?>
+                {
+                    ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label,
+                    ["min"] = s.Min, ["max"] = s.Max, ["values"] = s.Values.ToList(),
+                }).ToList();
+                d["values"] = new Dictionary<string, object?>(p.Settings);
+            }
+            return (IDictionary<string, object?>)d;
+        }).ToList();
+
     public IReadOnlyList<SettingSpec> SettingSpecs(string id) =>
         Find(id)?.Manifest?.Settings ?? (IReadOnlyList<SettingSpec>)Array.Empty<SettingSpec>();
 
