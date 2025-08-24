@@ -3,6 +3,7 @@ import builtins
 import contextvars
 import ctypes
 import importlib
+import json
 import os
 import select
 import socket
@@ -238,6 +239,18 @@ def purge_plugin(plugin_id):
             if path and os.path.normcase(os.path.abspath(path)).startswith(prefix):
                 del sys.modules[key]
     importlib.invalidate_caches()
+
+
+def ui_event(owner, message):
+    """C# calls this for each validated message from the game page."""
+    from . import ui
+    try:
+        msg = json.loads(message)
+    except ValueError:
+        return
+    if owner in _unloaded:
+        return
+    ui._dispatch(owner, msg)
 
 
 # ownership by module

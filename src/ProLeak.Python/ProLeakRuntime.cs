@@ -42,6 +42,7 @@ public sealed class ProLeakRuntime
     public PluginManager Plugins { get; }
     public EventBus Bus { get; }
     public Bridge Bridge { get; }
+    public UiChannel Ui { get; private set; } = null!;
     public MainThreadQueue MainQueue { get; } = new();
     private Debouncer? _devDebouncer;
     private DevWatcher? _devWatcher;
@@ -66,8 +67,10 @@ public sealed class ProLeakRuntime
             (owner, target) => plugins.Request(PluginRequestKind.Reload, target, $"requested by {owner}"),
             plugins.ReportError, plugins.IsActive, o.CoreVersion.ToString());
         var bridge = new Bridge(services, host);
+        var ui = new UiChannel(host, o.Game, o.Log, plugins.IsActive, plugins.ReportError);
+        bridge.Ui = ui;
         host.Install(bridge);
-        return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge);
+        return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge) { Ui = ui };
     }
 
     public void LoadPlugins()

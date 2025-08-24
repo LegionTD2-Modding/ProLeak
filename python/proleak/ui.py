@@ -1,0 +1,620 @@
+"""Game UI: menu entries, pages built from widgets, popups and toasts, raw HTML panels, black
+boards, texts, pictures and boards on the map's ground, and the top bar's waves.
+
+Pages are drawn by the game's own React and components. Everything a plugin creates is
+removed when it unloads.
+"""
+import itertools
+import json
+
+from . import _runtime
+from .errors import mapped
+
+_seq = itertools.count(1)
+_pages = {}             # "owner/name" -> _Page
+_menus = {}             # item id -> MenuItem
+_popups = {}            # popup id -> (owner, buttons, on_result)
+
+
+def _send(owner, msg):
+    with mapped():
+        _runtime.bridge().UiSend(owner, json.dumps(msg))
+
+
+class State:
+    """A value widgets can bind to. Setting `.value` redraws the bound widgets."""
+
+    def __init__(self, value):
+        self._value = value
+        self._watchers = []     # (page, wid)
+
+    @property
+    def value(self):
+        return self._value
+
+    @value.setter
+    def value(self, v):
+        self._value = v
+        for page, wid in list(self._watchers):
+            page._update(wid, {"value": v})
+
+    def _get(self, owner):
+        return self._value
+
+    def _set(self, owner, v):
+        self._value = v
+
+
+class SettingBinding:
+    """Binds a widget to one of the plugin's settings (saved, validated against its declaration)."""
+
+    def __init__(self, key):
+        self.key = key
+        self._watchers = []
+
+    def _get(self, owner):
+        from .settings import Settings
+        return Settings(owner).get(self.key)
+
+    def _set(self, owner, v):
+        from .settings import Settings
+        Settings(owner).set(self.key, v)
+
+
+def state(value):
+    """A [State][proleak.ui.State] holding `value`.
+
+    Args:
+        value: The value it starts with.
+
+    Example:
+        from proleak import ui
+
+        speed = ui.state(2.0)
+
+        def reset():
+            # The slider follows.
+            speed.value = 2.0
+
+        @ui.page("options")
+        def options(p):
+            p.add(
+                ui.slider("Speed", 1, 5, step=0.5, bind=speed),
+                ui.button("Reset", on_click=reset),
+            )
+    """
+    return State(value)
+
+
+def setting(key):
+    """Bind a widget to the plugin setting `key`.
+
+    Args:
+        key: The setting's key, as [settings.add][proleak.settings.add] declared it.
+
+    Example:
+        from proleak import settings, ui
+
+        settings.add("enabled", True, label="Show names")
+
+        @ui.page("options")
+        def options(p):
+            p.add(ui.toggle("Show names", bind=ui.setting("enabled")))
+    """
+    return SettingBinding(key)
+
+
+class _Widget:
+    def __init__(self, type_, props=None, children=(), on_click=None, on_change=None, bind=None):
+        self.type = type_
+        self.props = dict(props or {})
+        self.children = list(children)
+        self.on_click = on_click
+        self.on_change = on_change
+        self.bind = bind
+        self.wid = None
+
+    def _serialise(self, page, owner):
+        self.wid = f"{page.id}/{next(_seq)}"
+        page._widgets[self.wid] = self
+        if self.bind is not None:
+            self.props["value"] = self.bind._get(owner)
+            self.bind._watchers.append((page, self.wid))
+            page._bound.append(self.bind)
+        node = {"type": self.type, "wid": self.wid, "props": self.props}
+        if self.children:
+            node["children"] = [c._serialise(page, owner) for c in self.children]
+        return node
+
+
+def text(s):
+    """A line of text.
+
+    Args:
+        s: The text.
+    """
+    return _Widget("text", {"text": str(s)})
+
+
+def heading(s):
+    """A section heading.
+
+    Args:
+        s: The heading's text.
+    """
+    return _Widget("heading", {"text": str(s)})
+
+
+def button(label, on_click=None, style="standard"):
+    """A button.
+
+    Args:
+        label: The button's text.
+        on_click: Called without arguments when the player clicks it.
+        style: `standard`, `emphasized` or `text` (the game's menu buttons), or `small` (a compact
+            button for lists).
+        tone: A small button's tone: `primary` (the game's gold button, for the main action),
+            `quiet` (dimmed, for secondary actions) or `danger` (red, for an action that removes
+            something). None: the plain small button.
+
+    Example:
+        from proleak import ui
+
+        def save():
+            ui.toast("Saved")
+
+        @ui.page("tools")
+        def tools(p):
+            close = lambda: ui.close("tools")
+            p.add(
+                ui.button("Save", on_click=save, style="emphasized"),
+                ui.button("Close", on_click=close, style="small", tone="quiet"),
+            )
+    """
+    if style not in ("standard", "emphasized", "text"):
+        raise ValueError(f"style must be standard, emphasized or text, got {style!r}")
+    return _Widget("button", {"label": str(label), "style": style}, on_click=on_click)
+
+
+def toggle(label, bind=None, on_change=None):
+    """An On/Off toggle, like the game options.
+
+    Args:
+        label: The text shown beside the control.
+        bind: A [state][proleak.ui.state] or [setting][proleak.ui.setting] the control shows and
+            sets. None: it holds its own value.
+        on_change: Called with the new value (True or False) when the player changes it.
+
+    Example:
+        from proleak import log, ui
+
+        @ui.page("options")
+        def options(p):
+            def changed(value):
+                log.info(f"sounds: {value}")
+
+            p.add(ui.toggle("Sounds", on_change=changed))
+    """
+    return _Widget("toggle", {"label": str(label), "value": False}, on_change=on_change, bind=bind)
+
+
+def slider(label, min, max, step=1, bind=None, on_change=None):  # noqa: A002
+    """A number slider from `min` to `max`.
+
+    Args:
+        label: The text shown beside the control.
+        min: The lowest value.
+        max: The highest value.
+        step: The step between two values.
+        bind: A [state][proleak.ui.state] or [setting][proleak.ui.setting] the control shows and
+            sets. None: it holds its own value.
+        on_change: Called with the new value (a number) when the player changes it.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("options")
+        def options(p):
+            p.add(ui.slider("Size", 0.5, 3, step=0.1, bind=ui.setting("size")))
+    """
+    return _Widget("slider", {"label": str(label), "min": min, "max": max, "step": step, "value": min},
+                   on_change=on_change, bind=bind)
+
+
+def choice(label, options, bind=None, on_change=None):
+    """A drop-down of `options`.
+
+    Args:
+        label: The text shown beside the control.
+        options: The options, as strings.
+        bind: A [state][proleak.ui.state] or [setting][proleak.ui.setting] the control shows and
+            sets. None: it holds its own value.
+        on_change: Called with the new value (the chosen option) when the player changes it.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("options")
+        def options(p):
+            def picked(mode):
+                ui.toast(f"Mode: {mode}")
+
+            p.add(ui.choice("Mode", ["fast", "full"], on_change=picked))
+    """
+    opts = [str(o) for o in options]
+    return _Widget("choice", {"label": str(label), "options": opts, "value": opts[0] if opts else ""},
+                   on_change=on_change, bind=bind)
+
+
+def input(label, bind=None, on_change=None):  # noqa: A001
+    """A one-line text field; reports on Enter or when it loses focus.
+
+    Args:
+        label: The text shown beside the control.
+        bind: A [state][proleak.ui.state] or [setting][proleak.ui.setting] the control shows and
+            sets. None: it holds its own value.
+        on_change: Called with the new value (the text) when the player changes it.
+
+    Example:
+        from proleak import chat, ui
+
+        @ui.page("options")
+        def options(p):
+            p.add(ui.input("Say", on_change=chat.say))
+    """
+    return _Widget("input", {"label": str(label), "value": ""}, on_change=on_change, bind=bind)
+
+
+def image(src):
+    """An image from the game's UI files.
+
+    Args:
+        src: A path of the game's UI files, such as `hud/img/icons/Gold.png`.
+    """
+    return _Widget("image", {"src": str(src)})
+
+
+def row(*widgets):
+    """Widgets side by side.
+
+    Args:
+        widgets: The widgets, in order.
+        align: `"start"` lines them up from the left, `"end"` against the right, `"split"` from the
+            left with the last one against the right.
+
+    Example:
+        from proleak import ui, world
+
+        @ui.page("stats")
+        def stats(p):
+            you = world.player()
+            gold = you.gold if you else 0
+            refresh = lambda: ui.refresh("stats")
+            p.add(
+                ui.row(
+                    ui.text(f"{gold} gold"),
+                    ui.button("Refresh", on_click=refresh, style="small"),
+                    align="split",
+                )
+            )
+    """
+    return _Widget("row", children=widgets)
+
+
+def column(*widgets):
+    """Widgets stacked."""
+    return _Widget("column", children=widgets)
+
+
+def table(headers, rows):
+    """A table of strings.
+
+    Args:
+        headers: The column headings.
+        rows: The rows, each a list of cells, as strings.
+
+    Example:
+        from proleak import data, ui
+
+        @ui.page("waves")
+        def waves(p):
+            rows = [[w.number, w.name, w.count] for w in data.waves()]
+            p.add(ui.table(["Wave", "Name", "Units"], rows))
+    """
+    return _Widget("table", {"headers": [str(h) for h in headers], "rows": [[str(c) for c in r] for r in rows]})
+
+
+def tab(label, *widgets):
+    """One tab of a page's `tabs` (the builder's `p.tabs(...)`).
+
+    Args:
+        label: The tab's title.
+        widgets: The tab's content.
+        unavailable: When set, the tab shows greyed out with this text as its tooltip, and cannot
+            be opened.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("stats")
+        def stats(p):
+            p.tabs(ui.tab("Waves", ui.text("Nothing leaked yet")),
+                   ui.tab("Settings", *ui.settings_form()))
+    """
+    return _Widget("tab", {"label": str(label)}, children=widgets)
+
+
+class _Page:
+    """What a page builder receives. Add widgets with `p.add(...)` or `p.tabs(...)`."""
+
+    def __init__(self, owner, name, title, builder):
+        self.owner = owner
+        self.id = f"{owner}/{name}"
+        self.title = title or name
+        self.builder = builder
+        self.is_open = False
+        self._items = []
+        self._widgets = {}
+        self._bound = []
+
+    def add(self, *widgets):
+        """Append widgets to the page.
+
+        Args:
+            widgets: The widgets, in order.
+        """
+        self._items.extend(widgets)
+
+    def tabs(self, *tabs):
+        """A tab bar of [tab][proleak.ui.tab] widgets.
+
+        Args:
+            tabs: The [tab][proleak.ui.tab] widgets, in order.
+        """
+        self._items.append(_Widget("tabs", children=tabs))
+
+    def redraw(self):
+        """Run the builder again and send the page."""
+        for b in self._bound:
+            b._watchers[:] = [w for w in b._watchers if w[0] is not self]
+        self._items, self._widgets, self._bound = [], {}, []
+        _runtime.invoke(self.owner, _runtime.bridge().HandlerBudgetMs(self.owner), self.builder, self)
+        root = _Widget("column", children=self._items)
+        tree = root._serialise(self, self.owner)
+        _send(self.owner, {"op": "page.set", "id": self.id, "title": self.title, "tree": tree})
+
+    def _update(self, wid, props):
+        if self.is_open and wid in self._widgets:
+            self._widgets[wid].props.update(props)
+            _send(self.owner, {"op": "widget.update", "page": self.id, "wid": wid, "props": props})
+
+    def _remove(self):
+        _pages.pop(self.id, None)
+        _send(self.owner, {"op": "page.remove", "id": self.id})
+
+
+def page(name, title=None):
+    """Decorator: `fn(p)` builds the page `name`. Open it with [open][proleak.ui.open] or a menu item.
+
+    Args:
+        name: The page's name within the plugin; registering it again replaces its builder.
+        title: The title the page shows. None: `name`.
+
+    Example:
+        from proleak import ui, world
+
+        @ui.page("overview", title="Overview")
+        def overview(p):
+            you = world.player()
+            p.add(ui.heading("Your lane"),
+                  ui.text(f"{you.value} value" if you else "Not in a game"),
+                  ui.button("Refresh", on_click=lambda: ui.refresh("overview")))
+
+        ui.main_menu.add("Overview", page="overview")
+    """
+    def register(fn):
+        _runtime.require_main("ui.page")
+        owner = _runtime.owner_of(fn)
+        pg = _Page(owner, name, title, fn)
+        _pages[pg.id] = pg
+        _runtime.own(owner, "ui_page", pg._remove)
+        return fn
+    return register
+
+
+def _find_page(owner, name):
+    pg = _pages.get(f"{owner}/{name}")
+    if pg is None:
+        raise KeyError(f"{owner} has no page {name!r}")
+    return pg
+
+
+def open(name):  # noqa: A001
+    """Show the page `name` of the calling plugin.
+
+    Args:
+        name: The page's name, as [page][proleak.ui.page] registered it.
+
+    Example:
+        from proleak import input, ui
+
+        @input.key("F6")
+        def show(ev):
+            ui.open("overview")
+    """
+    _runtime.require_main("ui.open")
+    pg = _find_page(_runtime.owner_of(), name)
+    pg.redraw()
+    pg.is_open = True
+    _send(pg.owner, {"op": "page.open", "id": pg.id})
+
+
+def close(name):
+    """Close the page `name` if it is open (back to the launcher).
+
+    Args:
+        name: The page's name, as [page][proleak.ui.page] registered it.
+    """
+    pg = _find_page(_runtime.owner_of(), name)
+    pg._remove()
+    _pages[pg.id] = pg
+
+
+class MenuItem:
+    """An entry in the main or in-game menu."""
+
+    def __init__(self, owner, menu, item_id, page_name, on_click):
+        self.owner = owner
+        self.menu = menu
+        self.id = item_id
+        self.page = page_name
+        self.on_click = on_click
+        self._token = None
+
+    def remove(self):
+        """Remove the entry."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+    def _release(self):
+        _menus.pop(self.id, None)
+        _send(self.owner, {"op": "menu.remove", "menu": self.menu, "id": self.id})
+
+
+class _Menu:
+    def __init__(self, key):
+        self.key = key
+
+    def add(self, label, page=None, on_click=None, after=None, before=None, huge=False, badge=None):
+        """Add an entry. By default it goes at the end, above the entries the game keeps last (the
+        main menu's promotional tile, a match's exit buttons).
+
+        Args:
+            label: The entry's text.
+            page: A page of the plugin to open when clicked; give it or `on_click`.
+            on_click: Called without arguments when clicked.
+            after: Places the entry after the game's entry of that name (at the end when there is
+                none).
+            before: Places the entry before the game's entry of that name.
+            huge: True draws it as the game's large entries.
+            badge: A short text shown small beside the label.
+
+        Example:
+            from proleak import ui
+
+            ui.main_menu.add("Overview", page="overview", badge="new")
+            ui.game_menu.add("Say hi", on_click=lambda: ui.toast("hi"))
+        """
+        _runtime.require_main("ui.menu.add")
+        if page is None and on_click is None:
+            raise ValueError("give page= or on_click=")
+        owner = _runtime.owner_of(on_click) if on_click else _runtime.owner_of()
+        item = MenuItem(owner, self.key, f"{owner}/menu/{next(_seq)}", page, on_click)
+        spec = {"id": item.id, "label": str(label), "huge": bool(huge)}
+        if after:
+            spec["after"] = str(after)
+        if before:
+            spec["before"] = str(before)
+        if badge:
+            spec["badge"] = str(badge)
+        _send(owner, {"op": "menu.add", "menu": self.key, "item": spec})
+        _menus[item.id] = item
+        item._token = _runtime.own(owner, "ui_menu", item._release)
+        return item
+
+
+main_menu = _Menu("main")
+game_menu = _Menu("game")
+
+
+def popup(title, text, buttons=("OK",), on_result=None):
+    """A modal popup.
+
+    Args:
+        title: The popup's title.
+        text: Its text.
+        buttons: The buttons' labels, in order.
+        on_result: Called with the clicked button's label. None: nothing is called.
+
+    Example:
+        from proleak import ui
+
+        def answered(label):
+            if label == "Yes":
+                ui.toast("Cleared")
+
+        ui.popup(
+            "Reset?", "Clear all names?", buttons=("Yes", "No"), on_result=answered
+        )
+    """
+    _runtime.require_main("ui.popup")
+    owner = _runtime.owner_of(on_result) if on_result else _runtime.owner_of()
+    pid = f"{owner}/popup/{next(_seq)}"
+    labels = [str(b) for b in buttons]
+    _popups[pid] = (owner, labels, on_result)
+    _send(owner, {"op": "popup", "id": pid, "title": str(title), "text": str(text), "buttons": labels})
+
+
+def toast(text, header="", seconds=4):
+    """A short notification in the corner of the screen.
+
+    Args:
+        text: The notification's text.
+        header: A title above the text; empty shows none.
+        seconds: How long it shows.
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.started")
+        def announce(ev):
+            ui.toast(ev.info.name, header=f"Wave {ev.wave}", seconds=6)
+    """
+    owner = _runtime.owner_of()
+    _send(owner, {"op": "toast", "header": str(header), "text": str(text), "seconds": seconds})
+
+
+def _dispatch(owner, msg):
+    """Called by the runtime for every message the page sends for `owner`."""
+    op = msg.get("op")
+    if op == "menu.click":
+        item = _menus.get(msg.get("id"))
+        if item is None or item.owner != owner:
+            return
+        if item.on_click:
+            _runtime.run_reported(owner, "menu click", item.on_click)
+        elif item.page:
+            _runtime.run_reported(owner, "menu click", _open_for, owner, item.page)
+    elif op == "event":
+        pg = _pages.get(msg.get("page"))
+        w = pg._widgets.get(msg.get("wid")) if pg else None
+        if w is None:
+            return
+        if msg.get("kind") == "click" and w.on_click:
+            _runtime.run_reported(owner, "ui click", w.on_click)
+        elif msg.get("kind") == "change":
+            value = msg.get("value")
+            w.props["value"] = value
+            if w.bind is not None:
+                _runtime.run_reported(owner, "ui binding", w.bind._set, owner, value)
+            if w.on_change:
+                _runtime.run_reported(owner, "ui change", w.on_change, value)
+    elif op == "popup.result":
+        entry = _popups.pop(msg.get("id"), None)
+        if entry and entry[2]:
+            labels = entry[1]
+            index = msg.get("index")
+            if isinstance(index, int) and 0 <= index < len(labels):
+                _runtime.run_reported(owner, "popup", entry[2], labels[index])
+    elif op == "page.closed":
+        pg = _pages.get(msg.get("page"))
+        if pg:
+            pg.is_open = False
+
+
+def _open_for(owner, name):
+    pg = _find_page(owner, name)
+    pg.redraw()
+    pg.is_open = True
+    _send(owner, {"op": "page.open", "id": pg.id})

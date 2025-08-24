@@ -111,6 +111,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         var advanced = new Advanced.AdvancedApi(Runtime);
         services.Attach(Runtime, advanced);
+        if (UiHost != null)
+        {
+            services.UiSink = UiHost.Send;
+            UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
+        }
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         Runtime.LoadPlugins();
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);

@@ -114,6 +114,7 @@ class FakeBridge:
         self.reloads = []
         self.main_ident = threading.get_ident()
         self.budget = 50
+        self.ui = []
 
     def IsMainThread(self): return threading.get_ident() == self.main_ident
     def Frame(self): return 1
@@ -166,3 +167,6 @@ class FakeBridge:
     def ChatSend(self, owner, text):
         self.Demand("actions")
         self.sent.append((owner, text))
+
+    def UiSend(self, owner, message):
+        self.ui.append((owner, json.loads(message)))

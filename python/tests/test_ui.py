@@ -1,0 +1,117 @@
+import json
+
+import pytest
+
+from proleak import _runtime, ui
+from proleak.errors import PluginTimeout
+
+
+def as_plugin(owner, fn):
+    return _runtime.invoke(owner, 2000, fn)
+
+
+def sent(bridge, op):
+    return [m for _, m in bridge.ui if m["op"] == op]
+
+
+def event(owner, **msg):
+    _runtime.ui_event(owner, json.dumps(msg))
+
+
+def test_menu_item_defaults_to_before_the_promo_slot_and_clicks_open_its_page(bridge):
+    as_plugin("p.ui", lambda: ui.page("home", title="Home")(lambda p: p.add(ui.text("hi"))))
+    item = as_plugin("p.ui", lambda: ui.main_menu.add("My mod", page="home"))
+    add = sent(bridge, "menu.add")[-1]
+    assert add["menu"] == "main" and add["item"]["label"] == "My mod"
+    assert "after" not in add["item"] and "before" not in add["item"]
+    event("p.ui", op="menu.click", id=add["item"]["id"])
+    assert sent(bridge, "page.set")[-1]["title"] == "Home"
+    assert sent(bridge, "page.open")[-1]["id"] == "p.ui/home"
+    item.remove()
+    assert sent(bridge, "menu.remove")[-1]["id"] == add["item"]["id"]
+
+
+def test_widgets_serialise_with_owned_ids_and_click_runs_the_callback(bridge):
+    clicks = []
+
+    def build(p):
+        p.add(ui.column(ui.heading("H"), ui.button("Go", on_click=lambda: clicks.append(1), style="emphasized")))
+
+    as_plugin("p.ui2", lambda: ui.page("pg")(build))
+    as_plugin("p.ui2", lambda: ui.open("pg"))
+    tree = sent(bridge, "page.set")[-1]["tree"]
+    btn = tree["children"][0]["children"][1]
+    assert btn["type"] == "button" and btn["props"]["style"] == "emphasized"
+    assert btn["wid"].startswith("p.ui2/pg/")
+    event("p.ui2", op="event", page="p.ui2/pg", wid=btn["wid"], kind="click")
+    assert clicks == [1]
+
+
+def test_bound_state_updates_only_the_widget(bridge):
+    hints = as_plugin("p.ui3", lambda: ui.state(True))
+    as_plugin("p.ui3", lambda: ui.page("s")(lambda p: p.add(ui.toggle("Hints", bind=hints))))
+    as_plugin("p.ui3", lambda: ui.open("s"))
+    wid = sent(bridge, "page.set")[-1]["tree"]["children"][0]["wid"]
+    pages_before = len(sent(bridge, "page.set"))
+    as_plugin("p.ui3", lambda: setattr(hints, "value", False))
+    upd = sent(bridge, "widget.update")[-1]
+    assert upd == {"op": "widget.update", "page": "p.ui3/s", "wid": wid, "props": {"value": False}}
+    assert len(sent(bridge, "page.set")) == pages_before
+    event("p.ui3", op="event", page="p.ui3/s", wid=wid, kind="change", value=True)
+    assert hints.value is True
+
+
+def test_setting_binding_reads_and_writes_the_plugin_setting(bridge):
+    bridge.settings["p.ui4"] = {"difficulty": 2}
+    as_plugin("p.ui4", lambda: ui.page("cfg")(lambda p: p.add(ui.slider("Difficulty", 1, 5, bind=ui.setting("difficulty")))))
+    as_plugin("p.ui4", lambda: ui.open("cfg"))
+    node = sent(bridge, "page.set")[-1]["tree"]["children"][0]
+    assert node["props"]["value"] == 2
+    event("p.ui4", op="event", page="p.ui4/cfg", wid=node["wid"], kind="change", value=4)
+    assert bridge.settings["p.ui4"]["difficulty"] == 4
+
+
+def test_popup_result_calls_back_with_the_label(bridge):
+    got = []
+    as_plugin("p.ui5", lambda: ui.popup("Sure?", "Really?", buttons=("Yes", "No"), on_result=got.append))
+    pop = sent(bridge, "popup")[-1]
+    event("p.ui5", op="popup.result", id=pop["id"], index=1)
+    assert got == ["No"]
+
+
+def test_unload_closes_open_page_and_removes_menu_items(bridge):
+    as_plugin("p.ui6", lambda: ui.page("x")(lambda p: p.add(ui.text("t"))))
+    as_plugin("p.ui6", lambda: ui.main_menu.add("X", page="x"))
+    as_plugin("p.ui6", lambda: ui.open("x"))
+    bridge.release_owner("p.ui6")
+    assert sent(bridge, "page.remove")[-1]["id"] == "p.ui6/x"
+    assert sent(bridge, "menu.remove")[-1]["id"].startswith("p.ui6/")
+
+
+def test_callback_error_is_charged_and_ui_keeps_working(bridge):
+    calls = []
+
+    def bad():
+        calls.append("bad")
+        raise ValueError("ui broke")
+
+    def build(p):
+        p.add(ui.button("Bad", on_click=bad), ui.button("Good", on_click=lambda: calls.append("good")))
+
+    as_plugin("p.ui7", lambda: ui.page("e")(build))
+    as_plugin("p.ui7", lambda: ui.open("e"))
+    tree = sent(bridge, "page.set")[-1]["tree"]
+    bad_wid, good_wid = tree["children"][0]["wid"], tree["children"][1]["wid"]
+    event("p.ui7", op="event", page="p.ui7/e", wid=bad_wid, kind="click")
+    assert bridge.errors[-1][0] == "p.ui7" and "ui broke" in bridge.errors[-1][2]
+    event("p.ui7", op="event", page="p.ui7/e", wid=good_wid, kind="click")
+    assert calls == ["bad", "good"]
+
+
+def test_events_for_unknown_widgets_are_ignored(bridge):
+    event("p.nobody", op="event", page="p.nobody/zz", wid="p.nobody/zz/9", kind="click")
+
+
+def test_toast(bridge):
+    as_plugin("p.ui8", lambda: ui.toast("Connected", header="ProLeak", seconds=2))
+    assert sent(bridge, "toast")[-1] == {"op": "toast", "header": "ProLeak", "text": "Connected", "seconds": 2}

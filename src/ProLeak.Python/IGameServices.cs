@@ -10,6 +10,7 @@ public interface IGameServices
     void ChatSend(string text);
     string AdvancedType(string owner, string name);
     long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post);
+    void UiSend(string json);
 }
 
 public sealed class NullGameServices : IGameServices
@@ -18,6 +19,8 @@ public sealed class NullGameServices : IGameServices
     public void ChatSay(string text) => throw new InvalidOperationException("not in game");
     public void ChatSend(string text) => throw new InvalidOperationException("not in game");
     public string AdvancedType(string owner, string name) => throw new InvalidOperationException("not in game");
+    public void UiSend(string json) { }
+
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) =>
         throw new InvalidOperationException("not in game");
 }

@@ -59,6 +59,15 @@ public sealed class Bridge
 
     public string CoreVersion => _s.CoreVersion;
 
+    internal UiChannel? Ui { get; set; }
+
+    public void UiSend(string owner, string json)
+    {
+        if (Ui == null) { throw new ArgumentException("UI is not available"); }
+        var refusal = Ui.Send(owner, json);   // null when sent
+        if (refusal != null) { throw new ArgumentException(refusal); }
+    }
+
     public bool IsMainThread() => _host.IsMainThread;
 
     public long Frame() => _s.Game.Frame;
