@@ -115,3 +115,28 @@ def test_events_for_unknown_widgets_are_ignored(bridge):
 def test_toast(bridge):
     as_plugin("p.ui8", lambda: ui.toast("Connected", header="ProLeak", seconds=2))
     assert sent(bridge, "toast")[-1] == {"op": "toast", "header": "ProLeak", "text": "Connected", "seconds": 2}
+
+
+def test_panel_and_script_messages_and_js_events(bridge, tmp_path):
+    got = []
+    as_plugin("p.pan", lambda: ui.on_js("clicked", got.append))
+    panel = as_plugin("p.pan", lambda: ui.panel("hud", "<b data-proleak-evt='clicked'>x</b>", anchor="top-left"))
+    msg = sent(bridge, "panel.set")[-1]
+    assert msg["id"] == "p.pan/panel/hud" and msg["anchor"] == "top-left"
+    event("p.pan", op="js", id=msg["id"], evt="clicked", data="v")
+    assert got == ["v"]
+    as_plugin("p.pan", lambda: panel.send("update", 5))
+    assert sent(bridge, "panel.send")[-1] == {"op": "panel.send", "id": "p.pan/panel/hud", "evt": "update", "data": 5}
+    bridge.release_owner("p.pan")
+    assert sent(bridge, "panel.remove")[-1]["id"] == "p.pan/panel/hud"
+
+
+def test_script_is_read_from_the_plugin_folder_only(bridge, tmp_path):
+    plugin_dir = tmp_path / "plug"
+    plugin_dir.mkdir()
+    (plugin_dir / "hud.js").write_text("api.send('ready', 1);")
+    _runtime._plugin_dirs["p.js"] = str(plugin_dir)
+    as_plugin("p.js", lambda: ui.script("hud.js"))
+    assert sent(bridge, "script.load")[-1]["src"] == "api.send('ready', 1);"
+    with pytest.raises(ValueError):
+        as_plugin("p.js", lambda: ui.script("../outside.js"))

@@ -607,6 +607,10 @@ def _dispatch(owner, msg):
             index = msg.get("index")
             if isinstance(index, int) and 0 <= index < len(labels):
                 _runtime.run_reported(owner, "popup", entry[2], labels[index])
+    elif op == "js":
+        fn = _js_handlers.get((owner, msg.get("evt")))
+        if fn:
+            _runtime.run_reported(owner, "ui js", fn, msg.get("data"))
     elif op == "page.closed":
         pg = _pages.get(msg.get("page"))
         if pg:
@@ -618,3 +622,124 @@ def _open_for(owner, name):
     pg.redraw()
     pg.is_open = True
     _send(owner, {"op": "page.open", "id": pg.id})
+
+
+_js_handlers = {}       # (owner, evt) -> fn
+
+
+class Panel:
+    """A raw HTML panel owned by a plugin."""
+
+    def __init__(self, owner, pid):
+        self.owner = owner
+        self.id = pid
+        self._token = None
+
+    def send(self, evt, data=None):
+        """Deliver `evt` to this plugin's scripts (`api.on(evt, fn)`) and to the panel element as a `proleak` DOM event.
+
+        Args:
+            evt: The event's name.
+            data: Data that converts to JSON, handed to the handlers.
+        """
+        _send(self.owner, {"op": "panel.send", "id": self.id, "evt": str(evt), "data": data})
+
+    def remove(self):
+        """Remove the panel now."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+
+def panel(name, html, css="", anchor="top-right"):
+    """Raw HTML in a corner of the screen. Elements with `data-proleak-evt` call [on_js][proleak.ui.on_js] handlers.
+
+    Args:
+        name: The panel's name within the plugin; the same name again updates that panel.
+        html: The panel's HTML.
+        css: CSS for the panel's HTML.
+        anchor: Where it sits: `top-left`, `top-right`, `bottom-left`, `bottom-right` or `center`.
+
+    Example:
+        from proleak import ui
+
+        html = '<b>Score</b> <button data-proleak-evt="reset">Reset</button>'
+        hud = ui.panel(
+            "score", html, css="button { color: gold; }", anchor="top-left"
+        )
+
+        @ui.on_js("reset")
+        def reset(data):
+            hud.send("score", 0)
+    """
+    _runtime.require_main("ui.panel")
+    owner = _runtime.owner_of()
+    pnl = Panel(owner, f"{owner}/panel/{name}")
+    _send(owner, {"op": "panel.set", "id": pnl.id, "html": str(html), "css": str(css), "anchor": anchor})
+    pnl._token = _runtime.own(owner, "ui_panel", lambda: _send(owner, {"op": "panel.remove", "id": pnl.id}))
+    return pnl
+
+
+def on_js(evt, fn=None):
+    """Handle `evt` sent by this plugin's panels and scripts (decorator or call).
+
+    Args:
+        evt: The event's name, as the panel's `data-proleak-evt` or a script sends it.
+        fn: Called with the event's data. None: `on_js` returns a decorator.
+
+    Example:
+        from proleak import log, ui
+
+        @ui.on_js("picked")
+        def picked(data):
+            log.info(f"the panel sent {data}")
+    """
+    def register(f):
+        owner = _runtime.owner_of(f)
+        _js_handlers[(owner, str(evt))] = f
+        _runtime.own(owner, "ui_js_handler", lambda: _js_handlers.pop((owner, str(evt)), None))
+        return f
+    return register(fn) if fn is not None else register
+
+
+class ScriptHandle:
+    """A JavaScript file loaded into the game page."""
+
+    def __init__(self, owner, sid):
+        self.owner = owner
+        self.id = sid
+        self._token = None
+
+    def remove(self):
+        """Unload the script (its onUnload callbacks run)."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+
+def script(path):
+    """Load `path` (a .js file inside the plugin folder) into the game page.
+
+    Args:
+        path: The `.js` file's path in the plugin's folder.
+
+    Example:
+        from proleak import ui
+
+        # A file of the plugin's folder.
+        overlay = ui.script("ui/overlay.js")
+    """
+    import os
+    _runtime.require_main("ui.script")
+    owner = _runtime.owner_of()
+    base = _runtime._plugin_dirs.get(owner)
+    full = os.path.realpath(os.path.join(base or "", str(path)))
+    if base is None or not full.startswith(os.path.realpath(base) + os.sep):
+        raise ValueError(f"{path!r} is not inside the plugin folder")
+    import builtins   # this module defines open() for pages
+    with builtins.open(full, encoding="utf-8") as f:
+        src = f.read()
+    handle = ScriptHandle(owner, f"{owner}/script/{next(_seq)}")
+    _send(owner, {"op": "script.load", "id": handle.id, "src": src})
+    handle._token = _runtime.own(owner, "ui_script", lambda: _send(owner, {"op": "script.unload", "id": handle.id}))
+    return handle

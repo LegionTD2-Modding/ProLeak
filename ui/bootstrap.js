@@ -1,6 +1,4 @@
 // ProLeak's side of the game page: talks to C#, adds menu entries, shows pages and popups.
-var ProLeakPanels = window.ProLeakPanels || { set: function () {}, remove: function () {}, deliver: function () {},
-  loadScript: function () {}, unloadScript: function () {} };
 (function () {
   'use strict';
   var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, view: '', panels: {}, scripts: {} };

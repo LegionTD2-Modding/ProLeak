@@ -26,6 +26,7 @@ _installed = False
 _module_owner = {}      # "proleak_plugins.<module>" -> plugin id
 _entries = {}           # plugin id -> entry module
 _vendor = {}            # plugin id -> vendor dir on sys.path
+_plugin_dirs = {}       # plugin id -> plugin folder
 
 # Watchdog state: one deadline (perf_counter seconds) per main-thread invoke on the stack.
 _cv = threading.Condition(threading.Lock())
@@ -200,6 +201,7 @@ def load_plugin(plugin_id, module_name, directory, entry, budget_ms):
     pkg.__package__ = module_name
     sys.modules[module_name] = pkg
     _module_owner[module_name] = plugin_id
+    _plugin_dirs[plugin_id] = directory
     vendor = os.path.join(directory, "vendor")
     if os.path.isdir(vendor):
         sys.path.insert(0, vendor)
@@ -225,6 +227,7 @@ def unload_plugin(plugin_id, budget_ms):
 def purge_plugin(plugin_id):
     _unloaded.add(plugin_id)
     _entries.pop(plugin_id, None)
+    _plugin_dirs.pop(plugin_id, None)
     for name in [m for m, o in _module_owner.items() if o == plugin_id]:
         for key in [k for k in sys.modules if k == name or k.startswith(name + ".")]:
             del sys.modules[key]
