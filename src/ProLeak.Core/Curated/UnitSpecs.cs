@@ -1,0 +1,24 @@
+using ProLeak.Core.Events;
+
+namespace ProLeak.Core.Curated;
+
+/// <summary>Unit lifecycle events, raised from the client's own unit callbacks.</summary>
+public static class UnitSpecs
+{
+    public static readonly EventSpec Spawned = new("unit.spawned", EventOrigin.Curated, new[]
+    {
+        new FieldSpec("unit", FieldType.Integer, typeof(int), doc: "Unit id (reused after the unit dies)."),
+        new FieldSpec("type", FieldType.String, typeof(string), doc: "Unit type id, for example pirate_skeleton_unit_id."),
+        new FieldSpec("owner", FieldType.Integer, typeof(int), doc: "Owning player slot."),
+        new FieldSpec("x", FieldType.Float, typeof(float), doc: "Map x position."),
+        new FieldSpec("z", FieldType.Float, typeof(float), doc: "Map z position."),
+    }, cancellable: false, doc: "A unit appears on the map (tower, fighter, mercenary, wave unit, king).");
+
+    public static readonly EventSpec Died = new("unit.died", EventOrigin.Curated, new[]
+    {
+        new FieldSpec("unit", FieldType.Integer, typeof(int), doc: "Unit id."),
+        new FieldSpec("killer", FieldType.Integer, typeof(int), doc: "Killing unit id."),
+        new FieldSpec("bounty", FieldType.Integer, typeof(int), doc: "Gold bounty paid."),
+        new FieldSpec("bounty_receiver", FieldType.Integer, typeof(int), doc: "Player slot that got the bounty."),
+    }, cancellable: false, doc: "A unit dies.");
+}

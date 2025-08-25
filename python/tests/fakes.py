@@ -115,6 +115,9 @@ class FakeBridge:
         self.main_ident = threading.get_ident()
         self.budget = 50
         self.ui = []
+        self.units = {}
+        self.plates = []
+        self.plates_removed = False
         self.plugins = [
             {"id": "a.one", "name": "One", "version": "1.0.0", "author": "x", "description": "d",
              "state": "Loaded", "reason": "",
@@ -184,3 +187,17 @@ class FakeBridge:
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9"})
     def SetPluginSettingJson(self, pid, key, value): self.settings.setdefault(pid, {})[key] = json.loads(value)
+
+    def UnitJson(self, i): return json.dumps(self.units.get(i))
+    def UnitsJson(self): return json.dumps(list(self.units.values()))
+    def LocalPlayer(self): return 1
+
+    def Nameplate(self, owner, unit, text, color, size):
+        self.plates.append((owner, unit, text, color, size))
+        return self.Own(owner, "nameplate", lambda: setattr(self, "plates_removed", True))
+
+    def WorldText(self, owner, x, z, text, color, size):
+        self.plates.append((owner, (x, z), text, color, size))
+        return self.Own(owner, "nameplate", lambda: setattr(self, "plates_removed", True))
+
+    def NameplateText(self, token, text): self.plate_text = (token, text)

@@ -27,6 +27,14 @@ public sealed class FakeGame : IGameServices
     public void ChatSend(string text) => Sent.Add(text);
     public string AdvancedType(string owner, string name) => "System.Text.StringBuilder";
     public readonly List<string> UiSent = new();
+    public IDictionary<string, object?>? Unit(int id) => null;
+    public IReadOnlyList<IDictionary<string, object?>> Units() => new List<IDictionary<string, object?>>();
+    public int LocalPlayer() => 1;
+    public long Nameplate(string owner, int unit, string text, string color, double size) => unit == 7 ? 70 : 0;
+    public long WorldText(string owner, double x, double z, string text, string color, double size) => 71;
+    public readonly List<long> PlatesRemoved = new();
+    public void NameplateText(long handle, string text) { }
+    public void NameplateRemove(long handle) => PlatesRemoved.Add(handle);
     public void UiSend(string json) => UiSent.Add(json);
     public (PyObject? Pre, PyObject? Post) LastPatch;
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)

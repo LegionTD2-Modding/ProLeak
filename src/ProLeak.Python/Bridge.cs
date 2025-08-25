@@ -69,6 +69,59 @@ public sealed class Bridge
 
     internal UiChannel? Ui { get; set; }
 
+    private readonly Dictionary<long, long> _plateHandles = new();
+
+    public string UnitJson(int id)
+    {
+        RequireMain("game.unit");
+        return Json.Write(_s.Game.Unit(id));
+    }
+
+    public string UnitsJson()
+    {
+        RequireMain("game.units");
+        return Json.Write(_s.Game.Units());
+    }
+
+    public int LocalPlayer()
+    {
+        RequireMain("game.local_player");
+        return _s.Game.LocalPlayer();
+    }
+
+    public long Nameplate(string owner, int unit, string text, string color, double size)
+    {
+        RequireMain("ui.nameplate");
+        var h = _s.Game.Nameplate(owner, unit, text, color, size);
+        if (h == 0) { throw new ArgumentException($"unit {unit} is not on the map"); }
+        return OwnPlate(owner, h);
+    }
+
+    public long WorldText(string owner, double x, double z, string text, string color, double size)
+    {
+        RequireMain("ui.world_text");
+        return OwnPlate(owner, _s.Game.WorldText(owner, x, z, text, color, size));
+    }
+
+    public void NameplateText(long token, string text)
+    {
+        RequireMain("ui.nameplate");
+        if (!_plateHandles.TryGetValue(token, out var h)) { throw new ArgumentException("no such nameplate"); }
+        _s.Game.NameplateText(h, text);
+    }
+
+    private long OwnPlate(string owner, long handle)
+    {
+        long token = 0;
+        token = _s.Owners.Add(owner, new OwnedAction("nameplate", () =>
+        {
+            _plateHandles.Remove(token);
+            _s.Game.NameplateRemove(handle);
+        }));
+        _plateHandles[token] = handle;
+        return token;
+    }
+
     public string PluginsJson() => Json.Write(_s.PluginList());
 
     public void SetPluginEnabled(string id, bool enabled) => _s.RequestPlugin(enabled ? "Enable" : "Disable", id);

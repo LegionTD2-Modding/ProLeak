@@ -743,3 +743,97 @@ def script(path):
     _send(owner, {"op": "script.load", "id": handle.id, "src": src})
     handle._token = _runtime.own(owner, "ui_script", lambda: _send(owner, {"op": "script.unload", "id": handle.id}))
     return handle
+
+
+class Nameplate:
+    """A label floating above a unit. Removed when the unit dies or is sold, or the plugin
+    unloads; `alive` tells whether the game still shows it.
+
+    Example:
+        from proleak import on, ui
+
+        @on("unit.built")
+        def tag(ev):
+            if ev.player.is_local:
+                plate = ui.nameplate(ev.unit, "new", color="#33ff33")
+                plate.set_style(size=1.5)
+
+        @on("wave.started")
+        def retag(ev):
+            for plate in ui.nameplates():
+                plate.set_text(f"wave {ev.wave}")
+    """
+
+    def __init__(self, token):
+        self._token = token
+
+    def set_text(self, text):
+        """Change the label.
+
+        Args:
+            text: The new text.
+        """
+        _runtime.bridge().NameplateText(self._token, str(text))
+
+    def remove(self):
+        """Remove the label now."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+
+def nameplate(unit_id, text, color=None, size=1.0):
+    """A text label above `unit_id`; one per unit for each plugin.
+
+    Calling it again for the same unit updates that label's text and style and returns it. The
+    label scales with the unit's health bar as the camera zooms. With `name_suffix`, the unit
+    fighting for a placed fighter in a wave counts as that fighter.
+
+    Args:
+        unit_id: The unit's id.
+        text: The label's text.
+        color: Its colour as `"#rrggbb"`, or a [setting][proleak.ui.setting] it follows. None:
+            white.
+        size: Its size against the default, or a [setting][proleak.ui.setting] it follows.
+        name_suffix: True also shows the text in brackets after the unit's name when the player
+            selects it.
+        spacing: The gap between the top of the health bar and the bottom of the label, in the bar's
+            own pixels (negative moves it down onto the bar), or a [setting][proleak.ui.setting] it
+            follows.
+
+    Example:
+        from proleak import on, ui
+
+        @on("unit.built")
+        def tier(ev):
+            if ev.player.is_local:
+                tier = f"T{ev.info.tier}"
+                ui.nameplate(ev.unit, tier, color="#ffd700", name_suffix=True)
+    """
+    _runtime.require_main("ui.nameplate")
+    owner = _runtime.owner_of()
+    with mapped():
+        return Nameplate(_runtime.bridge().Nameplate(owner, int(unit_id), str(text), color or "", float(size)))
+
+
+def world_text(x, z, text, color=None, size=1.0):
+    """A text label at map point `(x, z)`. Returns a [Nameplate][proleak.ui.Nameplate].
+
+    Args:
+        x: The map point's x.
+        z: The map point's z.
+        text: The label's text.
+        color: Its colour as `"#rrggbb"`. None: white.
+        size: Its size against the default.
+
+    Example:
+        from proleak import on, ui
+
+        @on("ping.received")
+        def label(ev):
+            ui.world_text(ev.x, ev.z, ev.player.name, color="#ffd700")
+    """
+    _runtime.require_main("ui.world_text")
+    owner = _runtime.owner_of()
+    with mapped():
+        return Nameplate(_runtime.bridge().WorldText(owner, float(x), float(z), str(text), color or "", float(size)))

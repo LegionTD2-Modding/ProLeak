@@ -96,6 +96,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 foreach (var spec in MessageSchema.Events(messages, CosmeticTable.Default)) { registry.Register(spec); }
                 registry.Register(ChatSpecs.Send);
                 registry.Register(ChatSpecs.Received);
+                registry.Register(UnitSpecs.Spawned);
+                registry.Register(UnitSpecs.Died);
                 foreach (var h in unresolved)
                 {
                     var reason = $"{h} not found in this game version";
@@ -116,12 +118,15 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         var advanced = new Advanced.AdvancedApi(Runtime);
         services.Attach(Runtime, advanced);
+        _plates = new Ui.Nameplates();
+        services.Plates = _plates;
         if (UiHost != null)
         {
             services.UiSink = UiHost.Send;
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
+        Hooks.UnitHooks.Install(_harmony, Runtime, _plates, unresolved);
         Runtime.LoadPlugins();
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
         StartPump();
@@ -164,6 +169,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
             Runtime.Tick(Time.frameCount);
             UiHost?.Flush();
+            _plates?.Face();
         }
         catch (Exception e)
         {
@@ -172,6 +178,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private bool _pumpSeen;
+    private Ui.Nameplates? _plates;
     private string _gameBuilt = "";
     private string _gameRunning = "";
 
