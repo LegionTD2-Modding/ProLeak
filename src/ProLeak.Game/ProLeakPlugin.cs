@@ -94,11 +94,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             RegisterEvents = registry =>
             {
                 foreach (var spec in MessageSchema.Events(messages, CosmeticTable.Default)) { registry.Register(spec); }
-                registry.Register(ChatSpecs.Send);
-                registry.Register(ChatSpecs.Received);
-                registry.Register(UnitSpecs.Spawned);
-                registry.Register(UnitSpecs.Died);
-                foreach (var spec in InputSpecs.All) { registry.Register(spec); }
+                foreach (var spec in CuratedEvents.Specs) { registry.Register(spec); }
                 foreach (var h in unresolved)
                 {
                     var reason = $"{h} not found in this game version";

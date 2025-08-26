@@ -90,10 +90,12 @@ internal static class NetTaps
             }
             if (rt.Registry.TryGet(MessageSchema.OutName(m.Type), out var outSpec)) { OutSpecs[m.Type] = outSpec; }
         }
-        foreach (var map in ChatSpecs.Mappings)
+        foreach (var map in CuratedEvents.Mappings)
         {
             if (!byName.TryGetValue(map.MessageName, out var m)) { continue; }
-            var target = map.Event == "chat.received" ? CuratedIn : CuratedOut;
+            var target = m.Tag == MessageSchema.ServerToClientTag ? CuratedIn
+                : m.Tag == MessageSchema.ClientToServerTag ? CuratedOut : null;
+            if (target == null) { continue; }
             if (!target.TryGetValue(m.Type, out var list)) { target[m.Type] = list = new List<CuratedMapping>(); }
             list.Add(map);
         }
