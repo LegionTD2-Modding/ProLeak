@@ -110,6 +110,40 @@ public sealed class Bridge
         _s.Game.NameplateText(h, text);
     }
 
+    public string CameraJson()
+    {
+        RequireMain("camera.get");
+        return _s.Game.CameraJson();
+    }
+
+    public void CameraSet(string owner, string json)
+    {
+        RequireMain("camera.set");
+        _s.Gate.Demand(Capability.Actions);
+        _s.Game.CameraSet(JsonObject.Numbers(json));
+    }
+
+    public void CameraFocus(string owner, int unit)
+    {
+        RequireMain("camera.focus_unit");
+        _s.Gate.Demand(Capability.Actions);
+        _s.Game.CameraFocus(unit);
+    }
+
+    public void CameraReset(string owner)
+    {
+        RequireMain("camera.reset");
+        _s.Gate.Demand(Capability.Actions);
+        _s.Game.CameraReset();
+    }
+
+    public long KeyWatch(string owner, string key)
+    {
+        RequireMain("input.key");
+        if (!_s.Game.KeyWatch(key)) { throw new ArgumentException($"'{key}' is not a key name (use Unity KeyCode names such as F8)"); }
+        return _s.Owners.Add(owner, new OwnedAction("key", () => _s.Game.KeyUnwatch(key)));
+    }
+
     private long OwnPlate(string owner, long handle)
     {
         long token = 0;

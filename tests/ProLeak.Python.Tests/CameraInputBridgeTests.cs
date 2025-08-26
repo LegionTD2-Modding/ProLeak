@@ -1,0 +1,41 @@
+using System;
+using ProLeak.Core.Gating;
+using Xunit;
+
+namespace ProLeak.Python.Tests;
+
+[Collection("python")]
+public class CameraInputBridgeTests
+{
+    private readonly PythonFixture _f;
+    public CameraInputBridgeTests(PythonFixture f) => _f = f;
+
+    private void Kind(string queue)
+    {
+        var m = new ConnectionStateMachine();
+        m.OnWelcome(queue, false, null);
+        _f.Conn.Current = m.Current;
+    }
+
+    [Fact]
+    public void CameraSetRefusedInRankedAndAllowedInCasual()
+    {
+        Kind("Normal");
+        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 90}")));
+        Kind("MediumBots");
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 90, \"fov\": 70.5}"));
+        Assert.Equal(90.0, _f.Game.CameraValues!["yaw"]);
+        Assert.Equal(70.5, _f.Game.CameraValues!["fov"]);
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
+    public void KeyWatchRefusesUnknownKeysAndReleasesOnUnload()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.KeyWatch("t.key", "NotAKey")));
+        _f.Main.Run(() => _f.Runtime.Bridge.KeyWatch("t.key", "F8"));
+        Assert.Contains("F8", _f.Game.Watched);
+        _f.Runtime.Owners.ReleaseAll("t.key");
+        Assert.DoesNotContain("F8", _f.Game.Watched);
+    }
+}

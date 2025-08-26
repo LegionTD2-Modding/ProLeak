@@ -39,6 +39,8 @@ public static class HookTable
         new HookTarget("net.send", "Assets.Api.NetworkApi", "SendMessage", new[] { "net.out.*", "chat.send" }),
         new HookTarget("unit.activate", "Assets.Api.UnitApi", "ForceActivateUnit", new[] { "unit.spawned" }),
         new HookTarget("unit.kill", "Assets.Api.UnitApi", "KillUnit", new[] { "unit.died" }),
+        new HookTarget("input.click", "Assets.Api.InputApi", "ClickScreen", new[] { "input.click" }),
+        new HookTarget("input.hover", "Assets.Api.SelectionApi", "HoverUnit", new[] { "input.hover" }),
     };
 
     public static IReadOnlyList<HookTarget> Unresolved(IEnumerable<HookTarget> targets, Func<string, string, bool> exists) =>

@@ -48,7 +48,8 @@ class FakeCtx:
 
     def __init__(self, name="chat.send", values=None, phase="Pre", cancellable=True):
         self.values = dict(values or {"text": "hi", "count": 1, "tags": ["a"]})
-        types = {"text": "String", "count": "Integer", "tags": "List", "ratio": "Float", "flag": "Bool"}
+        types = {"text": "String", "count": "Integer", "tags": "List", "ratio": "Float", "flag": "Bool",
+                 "key": "String", "ctrl": "Bool", "shift": "Bool", "alt": "Bool"}
         self.Spec = _Spec(name, [_Field(k, types.get(k, "String"), k != "tags") for k in self.values])
         self.Phase = phase
         self.Cancelled = False
@@ -118,6 +119,8 @@ class FakeBridge:
         self.units = {}
         self.plates = []
         self.plates_removed = False
+        self.keys = set()
+        self.camera_set = []
         self.plugins = [
             {"id": "a.one", "name": "One", "version": "1.0.0", "author": "x", "description": "d",
              "state": "Loaded", "reason": "",
@@ -201,3 +204,20 @@ class FakeBridge:
         return self.Own(owner, "nameplate", lambda: setattr(self, "plates_removed", True))
 
     def NameplateText(self, token, text): self.plate_text = (token, text)
+
+    def KeyWatch(self, owner, key):
+        self.keys.add((owner, key))
+        return self.Own(owner, "key", lambda: self.keys.discard((owner, key)))
+
+    def CameraJson(self):
+        return json.dumps({"x": 0, "y": 20, "z": 0, "yaw": 0, "pitch": 60, "fov": 60})
+
+    def CameraSet(self, owner, values):
+        self.Demand("actions")
+        self.camera_set.append(json.loads(values))
+
+    def CameraFocus(self, owner, unit):
+        self.Demand("actions")
+
+    def CameraReset(self, owner):
+        self.Demand("actions")

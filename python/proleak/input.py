@@ -1,0 +1,83 @@
+"""Mouse and keyboard hooks. Handlers observe; they cannot block the game's own input."""
+from . import _runtime
+from ._api import on
+
+
+def click(fn=None, button=0):
+    """Call `fn(ev)` on clicks of `button`. `ev` has screen and world positions and `ev.unit`, a
+    [Unit][proleak.world.Unit] (None when no unit is under the cursor).
+
+    Args:
+        fn: Called with the click's event. None: `click` returns a decorator.
+        button: The mouse button: 0 left, 1 right.
+
+    The game reports these clicks, so none come while a
+    [mouse-look view][proleak.camera.third_person] has the cursor; watch `"Mouse0"` and
+    `"Mouse1"` with [key][proleak.input.key] instead.
+
+    Example:
+        from proleak import input, log
+
+        @input.click(button=1)
+        def right_click(ev):
+            if ev.unit is not None:
+                log.info(f"{ev.unit.name} at {ev.world_x:.0f}, {ev.world_z:.0f}")
+    """
+    def register(f):
+        def handler(ev):
+            if ev.button == button:
+                f(ev)
+        handler.__module__ = getattr(f, "__module__", handler.__module__)
+        on("input.click")(handler)
+        return f
+    return register(fn) if fn is not None else register
+
+
+def hover(fn):
+    """Call `fn(ev)` when the cursor moves onto a unit (`ev.unit`).
+
+    Args:
+        fn: Called with the event; `ev.unit` is the unit under the cursor.
+
+    Example:
+        from proleak import input, ui
+
+        @input.hover
+        def health(ev):
+            if ev.unit is not None:
+                ui.nameplate(ev.unit, f"{ev.unit.hp:.0f} hp")
+    """
+    on("input.hover")(fn)
+    return fn
+
+
+def key(name, fn=None, shift=False, ctrl=False, alt=False):
+    """Call `fn(ev)` when key `name` is pressed with exactly these modifiers.
+
+    Args:
+        name: A Unity KeyCode name, such as `"F"`, `"F5"` or `"Alpha1"`; mouse buttons are
+            `"Mouse0"` (left), `"Mouse1"` (right) and `"Mouse2"` (middle).
+        fn: Called with the key's event. None: `key` returns a decorator.
+        shift: Whether Shift must be held.
+        ctrl: Whether Ctrl must be held.
+        alt: Whether Alt must be held.
+
+    Example:
+        from proleak import input, ui
+
+        @input.key("F5", shift=True)
+        def overview(ev):
+            ui.open("overview")
+    """
+    def register(f):
+        _runtime.require_main("input.key")
+        owner = _runtime.owner_of(f)
+        _runtime.bridge().KeyWatch(owner, str(name))
+
+        def handler(ev):
+            if ev.key == name and bool(ev.shift) == shift and bool(ev.ctrl) == ctrl and bool(ev.alt) == alt:
+                f(ev)
+        handler.__module__ = getattr(f, "__module__", handler.__module__)
+        on("input.key")(handler)
+        return f
+    return register(fn) if fn is not None else register

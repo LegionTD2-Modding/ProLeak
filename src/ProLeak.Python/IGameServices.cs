@@ -19,6 +19,12 @@ public interface IGameServices
     long WorldText(string owner, double x, double z, string text, string color, double size);
     void NameplateText(long handle, string text);
     void NameplateRemove(long handle);
+    string CameraJson();
+    void CameraSet(IDictionary<string, double> values);
+    void CameraFocus(int unit);
+    void CameraReset();
+    bool KeyWatch(string key);
+    void KeyUnwatch(string key);
 }
 
 public sealed class NullGameServices : IGameServices
@@ -35,6 +41,12 @@ public sealed class NullGameServices : IGameServices
     public long WorldText(string owner, double x, double z, string text, string color, double size) => throw new InvalidOperationException("not in game");
     public void NameplateText(long handle, string text) { }
     public void NameplateRemove(long handle) { }
+    public string CameraJson() => throw new InvalidOperationException("not in game");
+    public void CameraSet(IDictionary<string, double> values) => throw new InvalidOperationException("not in game");
+    public void CameraFocus(int unit) => throw new InvalidOperationException("not in game");
+    public void CameraReset() => throw new InvalidOperationException("not in game");
+    public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
+    public void KeyUnwatch(string key) { }
 
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) =>
         throw new InvalidOperationException("not in game");

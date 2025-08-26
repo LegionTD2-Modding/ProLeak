@@ -58,6 +58,47 @@ internal sealed class GameServices : IGameServices
 
     public void NameplateRemove(long handle) => Plates?.Remove(handle);
 
+    public string CameraJson()
+    {
+        var cam = UnityEngine.Camera.main;
+        if (cam == null) { return "null"; }
+        var t = cam.transform;
+        return ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["x"] = t.position.x, ["y"] = t.position.y, ["z"] = t.position.z,
+            ["yaw"] = t.eulerAngles.y, ["pitch"] = t.eulerAngles.x, ["fov"] = cam.fieldOfView,
+        });
+    }
+
+    public void CameraSet(System.Collections.Generic.IDictionary<string, double> v)
+    {
+        var cam = UnityEngine.Camera.main;
+        if (cam == null) { return; }
+        var t = cam.transform;
+        var pos = t.position;
+        var rot = t.eulerAngles;
+        float Get(string k, float fallback) => v.TryGetValue(k, out var d) ? (float)d : fallback;
+        CameraApi.SetCameraPosition(new UnityEngine.Vector3(Get("x", pos.x), Get("y", pos.y), Get("z", pos.z)));
+        CameraApi.SetCameraRotation(UnityEngine.Quaternion.Euler(Get("pitch", rot.x), Get("yaw", rot.y), rot.z));
+        if (v.TryGetValue("fov", out var fov)) { cam.fieldOfView = (float)fov; }
+    }
+
+    public void CameraFocus(int unit) => CameraApi.FocusCameraOnUnit((short)unit, true);
+
+    public void CameraReset() => CameraApi.ResetCamera();
+
+    public bool KeyWatch(string key)
+    {
+        if (!System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code)) { return false; }
+        Hooks.InputHooks.Watch(code);
+        return true;
+    }
+
+    public void KeyUnwatch(string key)
+    {
+        if (System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code)) { Hooks.InputHooks.Unwatch(code); }
+    }
+
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) =>
         (_advanced ?? throw new System.InvalidOperationException("advanced API unavailable")).Patch(owner, target, pre, post);
 }

@@ -98,6 +98,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 registry.Register(ChatSpecs.Received);
                 registry.Register(UnitSpecs.Spawned);
                 registry.Register(UnitSpecs.Died);
+                foreach (var spec in InputSpecs.All) { registry.Register(spec); }
                 foreach (var h in unresolved)
                 {
                     var reason = $"{h} not found in this game version";
@@ -127,6 +128,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         Hooks.UnitHooks.Install(_harmony, Runtime, _plates, unresolved);
+        Hooks.InputHooks.Install(_harmony, Runtime);
         Runtime.LoadPlugins();
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
         StartPump();
@@ -170,6 +172,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Runtime.Tick(Time.frameCount);
             UiHost?.Flush();
             _plates?.Face();
+            Hooks.InputHooks.Poll();
         }
         catch (Exception e)
         {

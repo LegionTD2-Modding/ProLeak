@@ -33,6 +33,19 @@ public sealed class FakeGame : IGameServices
     public long Nameplate(string owner, int unit, string text, string color, double size) => unit == 7 ? 70 : 0;
     public long WorldText(string owner, double x, double z, string text, string color, double size) => 71;
     public readonly List<long> PlatesRemoved = new();
+    public IDictionary<string, double>? CameraValues;
+    public readonly List<string> Watched = new();
+    public string CameraJson() => "{}";
+    public void CameraSet(IDictionary<string, double> values) => CameraValues = values;
+    public void CameraFocus(int unit) { }
+    public void CameraReset() { }
+    public bool KeyWatch(string key)
+    {
+        if (key != "F8") { return false; }
+        Watched.Add(key);
+        return true;
+    }
+    public void KeyUnwatch(string key) => Watched.Remove(key);
     public void NameplateText(long handle, string text) { }
     public void NameplateRemove(long handle) => PlatesRemoved.Add(handle);
     public void UiSend(string json) => UiSent.Add(json);
