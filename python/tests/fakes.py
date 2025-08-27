@@ -121,6 +121,8 @@ class FakeBridge:
         self.plates_removed = False
         self.keys = set()
         self.camera_set = []
+        self.actions = []
+        self.sounds = []
         self.plugins = [
             {"id": "a.one", "name": "One", "version": "1.0.0", "author": "x", "description": "d",
              "state": "Loaded", "reason": "",
@@ -221,3 +223,11 @@ class FakeBridge:
 
     def CameraReset(self, owner):
         self.Demand("actions")
+
+    def Action(self, owner, name, args):
+        self.Demand("actions")
+        self.actions.append((name, json.loads(args)))
+        return True
+
+    def Sound(self, kind, a, x, z):
+        self.sounds.append((kind, a))

@@ -22,6 +22,8 @@ public interface IGameServices
     string CameraJson();
     void CameraSet(IDictionary<string, double> values);
     void CameraFocus(int unit);
+    bool Action(string name, IDictionary<string, string> args);
+    void Sound(string kind, string name, float x, float z);
     void CameraReset();
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
@@ -44,6 +46,8 @@ public sealed class NullGameServices : IGameServices
     public string CameraJson() => throw new InvalidOperationException("not in game");
     public void CameraSet(IDictionary<string, double> values) => throw new InvalidOperationException("not in game");
     public void CameraFocus(int unit) => throw new InvalidOperationException("not in game");
+    public bool Action(string name, IDictionary<string, string> args) => throw new InvalidOperationException("not in game");
+    public void Sound(string kind, string name, float x, float z) => throw new InvalidOperationException("not in game");
     public void CameraReset() => throw new InvalidOperationException("not in game");
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }

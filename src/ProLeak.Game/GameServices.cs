@@ -87,6 +87,38 @@ internal sealed class GameServices : IGameServices
 
     public void CameraReset() => CameraApi.ResetCamera();
 
+    public bool Action(string name, System.Collections.Generic.IDictionary<string, string> a)
+    {
+        var inv = System.Globalization.CultureInfo.InvariantCulture;
+        return name switch
+        {
+            "build" => UnitApi.TryBuildUnitAtPoint(short.Parse(a["builder"], inv), a["type"],
+                new aag.Natives.Lib.Primitives.Point(float.Parse(a["x"], inv), float.Parse(a["z"], inv))),
+            "train" => HudApi.TryTrainUnit(short.Parse(a["unit"], inv), a["type"]),
+            "hire" => HudApi.TryHireUnit(short.Parse(a["unit"], inv), a["type"]),
+            "research" => HudApi.TryLearnResearch(a["type"], int.Parse(a["level"], inv)),
+            _ => throw new ArgumentException("unknown action " + name),
+        };
+    }
+
+    public void Sound(string kind, string name, float x, float z)
+    {
+        switch (kind)
+        {
+            case "ui":
+                SfxApi.PlayUISound(name);
+                break;
+            case "global":
+                SfxApi.PlayGlobalSound(name);
+                break;
+            case "at":
+                SfxApi.PlaySoundAtPoint(name, new aag.Natives.Lib.Primitives.Point(x, z), -1);
+                break;
+            default:
+                throw new ArgumentException("unknown sound kind " + kind);
+        }
+    }
+
     public bool KeyWatch(string key)
     {
         if (!System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code)) { return false; }

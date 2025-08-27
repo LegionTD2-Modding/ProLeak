@@ -123,6 +123,19 @@ public sealed class Bridge
         _s.Game.CameraSet(JsonObject.Numbers(json));
     }
 
+    public bool Action(string owner, string name, string json)
+    {
+        RequireMain("actions." + name);
+        _s.Gate.Demand(Capability.Actions);
+        return _s.Game.Action(name, JsonObject.Strings(json));
+    }
+
+    public void Sound(string kind, string name, double x, double z)
+    {
+        RequireMain("sfx.play_" + kind);
+        _s.Game.Sound(kind, name, (float)x, (float)z);
+    }
+
     public void CameraFocus(string owner, int unit)
     {
         RequireMain("camera.focus_unit");
