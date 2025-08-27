@@ -48,10 +48,23 @@ var ProLeakPanels = (function () {
     }
   }
 
-  function deliver(id, evt, data) {
-    var entry = scripts[id];
+  function call(entry, evt, data) {
     var fn = entry && entry.handlers[evt];
     if (fn) { fn(data); }
+  }
+
+  // A script id reaches that script. A panel id reaches every script of the same plugin
+  // and the panel element itself, as a 'proleak' DOM event with detail {evt, data}.
+  function deliver(id, evt, data) {
+    if (scripts[id]) { call(scripts[id], evt, data); return; }
+    var owner = id.split('/')[0] + '/';
+    Object.keys(scripts).forEach(function (sid) {
+      if (sid.indexOf(owner) === 0) { call(scripts[sid], evt, data); }
+    });
+    var div = panels[id];
+    if (div && typeof CustomEvent !== 'undefined') {
+      div.dispatchEvent(new CustomEvent('proleak', { detail: { evt: evt, data: data } }));
+    }
   }
 
   function unloadScript(id) {
