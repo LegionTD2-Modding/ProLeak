@@ -61,6 +61,18 @@ public class PinsTests
         Assert.Equal(Pins()["dotnet_sdk"], json.RootElement.GetProperty("sdk").GetProperty("version").GetString());
     }
 
+    [Theory]
+    [InlineData("install.sh")]
+    [InlineData("install.ps1")]
+    public void InstallersCarryThePins(string file)
+    {
+        var text = File.ReadAllText(Path.Combine(Root, file));
+        foreach (var key in new[] { "repo", "bepinex", "bepinex_sha256" })
+        {
+            Assert.Contains($"\"{Pins()[key]}\"", text);
+        }
+    }
+
     [Fact]
     public void DriftIsDetected()
     {

@@ -3,6 +3,7 @@ name: ci
 on:
   push:
   pull_request:
+  workflow_call:
 
 jobs:
   build-test:
@@ -38,6 +39,9 @@ jobs:
 
       - name: UI tests
         run: node --test ui/tests/*.test.js
+
+      - name: Installer tests
+        run: tests/install/test_install.sh
 
       - name: ASCII only in text files
         run: |
