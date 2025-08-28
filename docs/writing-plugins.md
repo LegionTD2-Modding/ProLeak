@@ -1,0 +1,304 @@
+# Plugin basics
+
+A plugin is a folder in `ProLeak/plugins/` holding a `plugin.yml` and Python files. The folder
+name is the plugin id. [Your first plugin](first-plugin.md) makes one step by step; this page
+describes each part.
+
+## plugin.yml
+
+```yaml
+# ProLeak/plugins/kidev.twitch-names/plugin.yml
+id: kidev.twitch-names
+name: Twitch names
+version: 1.2.0
+author: kidev
+description: Shows Twitch follower names above your units.
+proleak: ">=0.1,<0.2"
+entry: main.py
+depends:
+  - kidev.utils >=1.0
+update:
+  github: kidev/ltd2-twitch-names
+settings:
+  refresh_seconds: {type: int, min: 10, max: 600, default: 60, label: Refresh every}
+  channel:         {type: string, default: "", label: Channel}
+  style:           {type: choice, values: [small, large], default: small}
+```
+
+| Key | Required | Meaning |
+|---|---|---|
+| `id` | yes | Lowercase letters and digits, with single `.` or `-` between them; at most 64 characters. A plugin in the registry uses its author and its repository's name (see [Preparing a version](publishing.md#preparing-a-version)). |
+| `name` | yes | Display name. |
+| `version` | yes | Semantic version of the plugin. |
+| `author` | yes | Author name. |
+| `description` | no | One line for the Mods menu. |
+| `proleak` | yes | Range of ProLeak versions the plugin works with. Outside it the plugin is `unavailable`. |
+| `icon` | no | A PNG or JPG in the plugin's folder, such as `art/icon.png`, at most 512 KB. The Mods menu shows it on the plugin's left and the [plugin list](plugins.md) beside its name (both show ProLeak's helmet for a plugin without one); a file that is missing, larger or not a picture is left out. |
+| `entry` | no | Python file to import, `main.py` by default. |
+| `depends` | no | List of `<id> <range>`. Dependencies load first. |
+| `update` | no | `github: owner/repo`, the plugin's repository. A registry install checks it against the registry entry (see [Publishing plugins](publishing.md)). |
+| `settings` | no | Settings declared in the manifest, as an alternative to `settings.add` (see [Plugin settings](plugin-settings.md#settings-in-pluginyml)). |
+
+ProLeak validates the manifest before running any Python. An unknown key, a missing required
+key or a bad value refuses the plugin, and the Mods menu shows the key and the reason.
+
+Two plugin ids can map to the same Python module name (`a.b` and `a-b` both become
+`proleak_plugins.a_b`). The plugin later in load order is then refused, with a reason naming
+the other one.
+
+## Lifecycle
+
+ProLeak imports the entry file inside the package `proleak_plugins.<id>` (with `.` and `-` in
+the id turned into `_`), so files in the plugin folder import each other with relative imports
+(`from .waves import describe`). A `vendor/` folder inside the plugin goes on `sys.path` for
+pure-Python dependencies.
+
+```python
+def on_load(ctx):
+    ctx.log.info(f"loaded from {ctx.dir}")
+
+def on_unload():
+    pass
+```
+
+`ctx` carries `id`, `dir`, `settings`, `log` and `data_dir` (a folder the plugin may write
+to, `ProLeak/data/<id>`). Both functions are optional and have a 2 s budget.
+
+On unload ProLeak calls `on_unload()`, then removes everything the plugin registered, newest
+first: handlers, chat commands, timers, threads, UI and patches, so `on_unload` only has to
+close what the plugin opened itself, such as files. Unloading a plugin unloads its dependents
+first.
+
+The Mods menu reloads, enables and disables plugins. `proleak.plugins.reload()` reloads the
+calling plugin at the next frame boundary; the handler that called it finishes first. In dev
+mode (`dev: true` in [Settings](settings.md)) a plugin also reloads when a file in its folder
+changes.
+
+## Core settings
+
+`ProLeak/config/proleak.yml`:
+
+```yaml
+dev: false            # true: reload a plugin when a file in its folder changes
+chat_prefix: "!"      # prefix of chat commands
+disabled: []          # plugin ids that stay unloaded
+budgets:              # per-plugin time budgets
+  kidev.twitch-names: {handler_ms: 50, load_ms: 2000}
+```
+
+A value of the wrong type falls back to the default for that key, with a warning in the
+log; the rest of the file still applies. In dev mode, `authority:`, `releases:` and
+`release_key:` point installs and updates at local files
+([Testing an install locally](publishing.md#testing-an-install-locally)), and
+`local_game_elo:` sets the game Elo of a local game (started from the PROLEAK MODES screen of
+the main menu, which dev mode shows). Some game rules read it (under 2000, the Mastermind draw
+usually leaves the Crab Warlock out); unset, none of them applies. `local_map:` names the map
+that game plays, as its zip in the game's `Maps` folder is named (`legiontd2_2v2`); unset, it
+is the classic map, `legiontd2`.
+
+## Events
+
+```python
+from proleak import on
+
+@on("chat.received", pre=True, priority=10)
+def hide_spam(ev):
+    if "free gold" in ev.text:
+        ev.cancel()
+
+@on("unit.spawned")
+def spawned(ev):
+    print(ev.unit, ev.type, ev.owner)
+```
+
+Pre handlers (`pre=True`) run before the game acts and may change editable fields or cancel
+the event. Post handlers (the default) run after, see the final values, and skip cancelled
+events. Higher `priority` runs first; ties go by plugin load order. `proleak.off(fn)` removes
+the subscriptions of `fn`.
+
+The handler receives `ev`. Fields read and write as attributes; `ev.name`, `ev.pre`,
+`ev.cancelled`, `ev.frame` and `ev.net_ticks` describe the dispatch, and `ev.fields()` returns
+every field as a dict. `ev` is valid only during the call: keep the values, never the event.
+
+[Events](events/index.md) lists every event with its fields. `net.in.<Message>` and
+`net.out.<Message>` follow the game's network messages and change with game updates. The
+curated events keep their names across game updates: chat, the game and its waves, units, the
+[world](world.md) events, [purchases, signals and pings](player-actions.md), and
+input. A curated field that names a player, unit, team, legion spell or playstyle arrives as
+the [world](world.md) object.
+
+### Errors
+
+Each of them is in `proleak.errors`.
+
+| Exception | Raised when |
+|---|---|
+| `ReadOnlyField` | Writing a field that is read-only, or any field in a post handler. |
+| `NotCancellable` | Cancelling an event that cannot be cancelled, or from a post handler. |
+| `FieldTypeError` | Writing a value of the wrong type or out of range. |
+| `EventExpired` | Using `ev` after its dispatch ended. |
+| `NotAllowedHere` | The current server kind does not allow the capability (see [Rules](rules.md)). |
+| `UnknownEvent` | Subscribing to a name that is not an event. |
+| `EventUnavailable` | The event is off on this game version: its game hook is missing, or what it reads changed. |
+| `FeatureUnavailable` | A ProLeak feature (`world`, `camera`, `chat`...) is off on this game version because what it uses changed. |
+| `ActionUnavailable` | A player action's game calls changed on this game version. A `FeatureUnavailable`. |
+| `AdvancedUnavailable` | The game type an advanced call names changed on this game version. A `FeatureUnavailable`. |
+| `PostOnlyEvent` | Subscribing with `pre=True` to an event that has no pre phase. |
+| `WrongThread` | Calling a main-thread API from another thread. |
+| `BlockingCallOnMainThread` | Sleeping, waiting or blocking on a socket from a main-thread handler. |
+| `PluginTimeout` | A handler ran past its budget. Derives from `BaseException`. |
+
+## Time budgets and faults
+
+Past the budget ProLeak raises `PluginTimeout` inside the handler, lets the game continue with
+the event unchanged, and skips the plugin's code for the rest of that frame. The third time
+within 10 s, it unloads the plugin as `faulted`. A player can raise one plugin's budgets in
+[Settings](settings.md#plugin-time-limits).
+
+An exception in a handler is logged with its traceback, and the event goes on as if that
+handler had done nothing. Five exceptions from one plugin within 10 s unload it as `faulted`.
+
+A crash inside a C extension takes the game down with it. A loop that catches
+`BaseException` swallows `PluginTimeout`, and a call blocked inside native code sees the
+timeout only when it returns.
+
+## Modules
+
+### chat
+
+```python
+from proleak import chat
+
+@chat.command("hello")
+def hello(cmd):
+    cmd.reply(f"hi, args={cmd.args}", color="#33ff33")
+```
+
+A command stays on this client: teammates never see `!hello`. `send=True` lets the message
+reach the server as typed and still runs the handler. `cmd.name`, `cmd.args` and `cmd.raw`
+describe what was typed. When two plugins register the same name, the first keeps
+`!name`, and both stay reachable as `!<plugin id>:name`.
+
+`chat.say(text, color=None)` shows a line in your own chat. `chat.send(text)` sends a
+message as the player and needs `actions`. Colors are `"#rrggbb"`.
+
+### timers
+
+`timers.every(seconds, fn)`, `timers.after(seconds, fn)` and `timers.on_frame(fn)` work as
+decorators or calls and return a timer with `cancel()`. Callbacks run on the main thread.
+
+### tasks
+
+`tasks.run_in_thread(fn, *args)` runs `fn` on a worker thread and returns a
+`concurrent.futures.Future`. `tasks.call_soon_main(fn, *args)` queues `fn` for the main
+thread at the next frame and works from any thread. `tasks.spawn(coro)` runs a coroutine
+on a shared asyncio loop. Worker threads receive `PluginUnloaded` when the plugin unloads.
+
+Game APIs, `proleak.on`, `chat` and `ui` are main-thread only. `log` and `call_soon_main`
+work from any thread.
+
+### settings
+
+`ctx.settings.get(key)`, `.set(key, value)` and `.as_dict()`, or the module functions
+`settings.get`, `settings.set` and `settings.as_dict` for the calling plugin. Values are
+validated against `plugin.yml` and saved to `ProLeak/config/<id>.yml`. A hand-edited value of
+the wrong type or out of range falls back to its default with a warning, and the plugin
+still loads. Setting types are `int`, `float`, `bool`, `string`, `choice` and `color` (a
+`#rrggbb` value, shown as a color picker); `min`, `max`, `values`, `default` and `label`
+complete them.
+
+### log
+
+`log.debug`, `log.info`, `log.warning` and `log.error` write as the calling plugin to the BepInEx
+console, `ProLeak/logs/<id>.log` and the **Logs** tab of `Mods` in developer mode (warnings in
+orange, errors in red; the dropdown beside the title picks the levels). `print` and the `logging`
+module inside a plugin go to the same place.
+
+### game
+
+`game.local_player()` returns your player slot (1 to 8). `game.unit(unit_id)` returns
+`{id, type, owner, x, z, alive, placed, wave_fighter}` or `None`; `game.units()` returns every
+unit. In a wave a placed fighter sends a separate unit to fight: `wave_fighter` names that unit
+for a placed fighter, `placed` names the placed fighter for a wave fighter, and both are -1
+otherwise.
+
+### actions
+
+`actions.build(builder_unit, unit_type, x, z)`, `actions.train(unit, unit_type)`,
+`actions.hire(unit, unit_type)` and `actions.upgrade(upgrade_id, level)` act as the
+player. They need `actions` and return whether the game accepted the request; the server
+may still refuse it.
+
+### sfx
+
+Sounds play on this client only, on every server kind.
+
+### camera
+
+`camera.get()` returns `{x, y, z, yaw, pitch, fov}`, or None while the game has no camera.
+`camera.set(...)`,
+`camera.focus_unit(unit_id)`, `camera.reset()`, `camera.pov(...)`,
+`camera.third_person(...)`, `camera.split(...)` and `camera.invert()` need `actions`;
+`camera.split` also works in replays. `camera.invert()` turns the game's inverted camera on (the
+map seen from its other end, its panning turned with it) until `camera.invert(False)` or the end
+of the game.
+
+### input
+
+```python
+from proleak import input
+
+@input.key("F8", ctrl=True)
+def toggle_overlay(ev):
+    ...
+
+@input.click(button=1)
+def right_click(ev):
+    print(ev.world_x, ev.world_z, ev.unit)
+```
+
+`input.key` fires for a Unity KeyCode name with exactly the given modifiers, also while the
+chat box has focus. `input.hover(fn)` fires when the cursor moves onto a unit. `ev.unit` is a
+[world](world.md) `Unit`, or None when the cursor is over no unit. Handlers observe; the game
+still handles the input.
+
+### server
+
+`server.kind` is `menu`, `official_ranked`, `official_casual`, `local` or `unknown`.
+`server.allows(capability)` and `server.require(capability)` check a capability.
+
+### advanced
+
+`advanced.patch("Namespace.Type:Method", pre=None, post=None)` installs a Harmony patch with
+Python callbacks: `pre(instance, args)` may return `False` to skip the original, and
+`post(instance, args, result)` sees the return value. It needs `actions`, at install and at every
+call, so it works in local games only, and it refuses the types of ProLeak and its mod loader.
+
+`advanced.type("Assets.Api.UnitApi")` returns a .NET class to call directly and works on
+local servers only. Names in both follow the game and change between game versions.
+
+## Example: names above your fighters
+
+```python
+# ProLeak/plugins/kidev.twitch-names/main.py
+from proleak import game, on, ui
+
+_names = ["alice", "bob", "carol"]
+_next = 0
+
+
+def on_load(ctx):
+    ctx.log.info(f"style: {ctx.settings.get('style')}")
+
+
+@on("unit.spawned")
+def name_unit(ev):
+    global _next
+    if ev.owner != game.local_player():
+        return
+    ui.nameplate(ev.unit, _names[_next % len(_names)], color="#9146ff")
+    _next += 1
+```
+
+The nameplate sits just above the health bar, shows the name after the unit's name when the
+player selects it and takes a new color as soon as the setting changes.

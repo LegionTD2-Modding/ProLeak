@@ -5,6 +5,9 @@ ProLeak loads Python plugins into Legion TD 2. It runs on BepInEx 5 and embeds C
 curated chat, gameplay, unit and input events), edit or cancel them within the rules of the
 server they are on, add menus and pages to the game's UI, and log to one place.
 
+Installing and writing plugins: [docs](docs/README.md), published for each release at
+https://proleak.org/.
+
 ## Layout
 
 - [src/ProLeak.Core](src/ProLeak.Core): event bus, gate, manifests, logging; it references no game
