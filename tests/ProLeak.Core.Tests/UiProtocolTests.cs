@@ -23,6 +23,10 @@ public class UiProtocolTests
     [InlineData("{\"op\":\"menu.click\",\"id\":\"no-owner\"}")]
     [InlineData("{\"op\":\"menu.click\",\"id\":\"BAD ID/x\"}")]
     [InlineData("{\"op\":\"event\",\"page\":\"a.b/p\",\"wid\":\"c.d/p/1\",\"kind\":\"click\"}")]
+    [InlineData("{\"op\":\"menu.click\",\"id\":\"kidev.a/menu/1\"}\n---\n{\"op\":\"ready\"}")]
+    [InlineData("{\"op\":\"js\",\"id\":\"kidev.a/x\",\"evt\":\"e\",\"data\":!!binary aGk=}")]
+    [InlineData("{op: menu.click, id: kidev.a/menu/1}")]
+    [InlineData("{\"op\":\"menu.click\",\"id\":\"kidev.a/menu/1\",}")]
     public void RefusesMalformedOrHostileIncoming(string json) => Assert.Null(UiProtocol.Incoming(json));
 
     [Fact]
@@ -38,5 +42,21 @@ public class UiProtocolTests
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"exec\",\"id\":\"a.b/x\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"page.open\",\"id\":\"core/mods\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"toast\",\"header\":\"h\",\"text\":\"t\",\"seconds\":3}"));
+    }
+
+    [Fact]
+    public void RefusesDeepNestingBeforeParsing()
+    {
+        var deep = "{\"op\":\"js\",\"id\":\"kidev.a/x\",\"evt\":\"e\",\"data\":" + new string('[', 3000) + new string(']', 3000) + "}";
+        Assert.Null(UiProtocol.Incoming(deep));
+        Assert.Contains("nested", UiProtocol.LastRefusal);
+        Assert.NotNull(UiProtocol.CheckOutgoing("kidev.a", "{\"op\":\"toast\",\"text\":" + new string('[', 100) + new string(']', 100) + "}"));
+    }
+
+    [Fact]
+    public void AcceptsNestingUpToTheLimit()
+    {
+        var ok = "{\"op\":\"js\",\"id\":\"kidev.a/x\",\"evt\":\"e\",\"data\":" + new string('[', 60) + "1" + new string(']', 60) + "}";
+        Assert.NotNull(UiProtocol.Incoming(ok));
     }
 }

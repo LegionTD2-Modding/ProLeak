@@ -13,6 +13,8 @@ public static class JsonObject
 {
     public static IDictionary<string, string> Strings(string json)
     {
+        var shape = JsonShape.Check(json);
+        if (shape != null) { throw new ArgumentException("not JSON: " + shape); }
         try
         {
             var stream = new YamlStream();

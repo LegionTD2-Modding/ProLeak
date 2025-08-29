@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ProLeak.Core.Text;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -109,6 +110,8 @@ public static class UiProtocol
     {
         reason = "";
         if (json.Length > MaxMessageBytes) { reason = "message too large"; return null; }
+        var shape = JsonShape.Check(json);
+        if (shape != null) { reason = "not JSON: " + shape; return null; }
         try
         {
             var stream = new YamlStream();
