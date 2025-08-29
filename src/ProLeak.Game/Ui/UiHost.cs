@@ -36,6 +36,9 @@ internal sealed class UiHost
 
     public event Action<string>? FromJs;
 
+    /// <summary>The game bound its UI view: the game is running. Raised on the main thread.</summary>
+    public event Action? Bound;
+
     public void Install()
     {
         Remove();
@@ -129,6 +132,14 @@ internal sealed class UiHost
         catch (Exception e)
         {
             host._log.Log(LogHub.CoreSource, LogLevel.Error, "UI binding: " + e);
+        }
+        try
+        {
+            host.Bound?.Invoke();
+        }
+        catch (Exception e)
+        {
+            host._log.Log(LogHub.CoreSource, LogLevel.Error, "after UI binding: " + e);
         }
     }
 

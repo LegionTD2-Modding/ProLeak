@@ -16,14 +16,19 @@ internal static class InputHooks
     private static readonly ConcurrentDictionary<KeyCode, int> Watched = new();
     private static short _hovered = -1;
 
-    public static void Install(Harmony harmony, ProLeakRuntime rt)
+    public static void Attach(ProLeakRuntime rt) => _rt = rt;
+
+    public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
     {
-        _rt = rt;
-        var sel = AccessTools.TypeByName("Assets.Api.SelectionApi");
-        harmony.Patch(AccessTools.Method(sel, "HoverUnit"), postfix: new HarmonyMethod(typeof(InputHooks), nameof(Hover)));
-        harmony.Patch(AccessTools.Method(sel, "UnhoverUnit"), postfix: new HarmonyMethod(typeof(InputHooks), nameof(Unhover)));
-        harmony.Patch(AccessTools.Method(AccessTools.TypeByName("Assets.Api.InputApi"), "ClickScreen"),
-            postfix: new HarmonyMethod(typeof(InputHooks), nameof(Click)));
+        var method = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
+        var postfix = target.Id switch
+        {
+            "input.click" => nameof(Click),
+            "input.hover" => nameof(Hover),
+            "input.unhover" => nameof(Unhover),
+            _ => throw new ArgumentException("not an input hook: " + target.Id),
+        };
+        harmony.Patch(method, postfix: new HarmonyMethod(typeof(InputHooks), postfix));
     }
 
     public static long Watch(KeyCode key) => Watched.AddOrUpdate(key, 1, (_, n) => n + 1);

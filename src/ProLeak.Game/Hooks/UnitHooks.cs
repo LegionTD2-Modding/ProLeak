@@ -15,19 +15,22 @@ internal static class UnitHooks
     private static ProLeakRuntime _rt = null!;
     private static Ui.Nameplates? _plates;
 
-    public static void Install(Harmony harmony, ProLeakRuntime rt, Ui.Nameplates plates, IReadOnlyCollection<ProLeak.Core.Hooks.HookTarget> unresolved)
+    public static void Attach(ProLeakRuntime rt, Ui.Nameplates plates)
     {
         _rt = rt;
         _plates = plates;
-        var api = AccessTools.TypeByName("Assets.Api.UnitApi");
-        if (unresolved.All(h => h.Id != "unit.activate"))
+    }
+
+    public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
+    {
+        var method = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
+        var postfix = target.Id switch
         {
-            harmony.Patch(AccessTools.Method(api, "ForceActivateUnit"), postfix: new HarmonyMethod(typeof(UnitHooks), nameof(Activated)));
-        }
-        if (unresolved.All(h => h.Id != "unit.kill"))
-        {
-            harmony.Patch(AccessTools.Method(api, "KillUnit"), postfix: new HarmonyMethod(typeof(UnitHooks), nameof(Killed)));
-        }
+            "unit.activate" => nameof(Activated),
+            "unit.kill" => nameof(Killed),
+            _ => throw new ArgumentException("not a unit hook: " + target.Id),
+        };
+        harmony.Patch(method, postfix: new HarmonyMethod(typeof(UnitHooks), postfix));
     }
 
     private static void Activated(short unit, bool newUnit)

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using BepInEx;
@@ -123,13 +124,40 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
-        Hooks.UnitHooks.Install(_harmony, Runtime, _plates, unresolved);
-        Hooks.InputHooks.Install(_harmony, Runtime);
+        Hooks.UnitHooks.Attach(Runtime, _plates);
+        Hooks.InputHooks.Attach(Runtime);
+        InstallHooks(HookTable.All.Where(t => t.Id.StartsWith("unit.", StringComparison.Ordinal)), unresolved);
+        var late = HookTable.All.Where(t => t.AfterGameStart).ToList();
+        if (UiHost != null)
+        {
+            var done = false;
+            UiHost.Bound += () =>
+            {
+                if (done) { return; }
+                done = true;
+                var n = InstallHooks(late, unresolved);
+                _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} input hooks installed");
+            };
+        }
+        else
+        {
+            foreach (var t in late) { HookTable.MarkUnavailable(Runtime.Registry, t, $"{t} waits for the game UI, which is disabled"); }
+        }
         Runtime.LoadPlugins();
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
         StartPump();
         _log.Log(LogHub.CoreSource, CoreLevel.Info,
             $"ProLeak ready: {loaded} plugin(s) loaded, {Runtime.Registry.All.Count} events");
+    }
+
+    private int InstallHooks(IEnumerable<HookTarget> targets, IReadOnlyCollection<HookTarget> unresolved)
+    {
+        if (Runtime == null) { return 0; }
+        return HookInstaller.InstallEach(targets, unresolved, t =>
+        {
+            if (t.Id.StartsWith("input.", StringComparison.Ordinal)) { Hooks.InputHooks.Patch(_harmony, t); }
+            else { Hooks.UnitHooks.Patch(_harmony, t); }
+        }, Runtime.Registry, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)).Count;
     }
 
     private void CheckGameVersion(GamePaths paths)

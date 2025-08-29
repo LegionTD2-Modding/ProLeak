@@ -7,12 +7,13 @@ namespace ProLeak.Core.Hooks;
 
 public sealed class HookTarget
 {
-    public HookTarget(string id, string typeName, string methodName, IReadOnlyList<string> events)
+    public HookTarget(string id, string typeName, string methodName, IReadOnlyList<string> events, bool afterGameStart = false)
     {
         Id = id;
         TypeName = typeName;
         MethodName = methodName;
         Events = events;
+        AfterGameStart = afterGameStart;
     }
 
     public string Id { get; }
@@ -21,6 +22,12 @@ public sealed class HookTarget
 
     /// <summary>Event names or prefixes ending in '*' that depend on this target.</summary>
     public IReadOnlyList<string> Events { get; }
+
+    /// <summary>
+    /// Patch only once the game is running: patching runs the type's static initializer, and
+    /// some initializers load game resources that do not exist yet at startup.
+    /// </summary>
+    public bool AfterGameStart { get; }
 
     public bool Affects(string eventName) => Events.Any(p =>
         p.EndsWith("*", StringComparison.Ordinal)
@@ -39,8 +46,9 @@ public static class HookTable
         new HookTarget("net.send", "Assets.Api.NetworkApi", "SendMessage", new[] { "net.out.*", "chat.send" }),
         new HookTarget("unit.activate", "Assets.Api.UnitApi", "ForceActivateUnit", new[] { "unit.spawned" }),
         new HookTarget("unit.kill", "Assets.Api.UnitApi", "KillUnit", new[] { "unit.died" }),
-        new HookTarget("input.click", "Assets.Api.InputApi", "ClickScreen", new[] { "input.click" }),
-        new HookTarget("input.hover", "Assets.Api.SelectionApi", "HoverUnit", new[] { "input.hover" }),
+        new HookTarget("input.click", "Assets.Api.InputApi", "ClickScreen", new[] { "input.click" }, afterGameStart: true),
+        new HookTarget("input.hover", "Assets.Api.SelectionApi", "HoverUnit", new[] { "input.hover" }, afterGameStart: true),
+        new HookTarget("input.unhover", "Assets.Api.SelectionApi", "UnhoverUnit", new[] { "input.click" }, afterGameStart: true),
     };
 
     public static IReadOnlyList<HookTarget> Unresolved(IEnumerable<HookTarget> targets, Func<string, string, bool> exists) =>
@@ -52,5 +60,31 @@ public static class HookTable
         {
             registry.MarkUnavailable(spec.Name, reason);
         }
+    }
+}
+
+/// <summary>Installs hooks one at a time, so one that fails disables only its own events.</summary>
+public static class HookInstaller
+{
+    public static IReadOnlyList<HookTarget> InstallEach(IEnumerable<HookTarget> targets, IReadOnlyCollection<HookTarget> unresolved,
+        Action<HookTarget> install, EventRegistry registry, Action<string> warn)
+    {
+        var installed = new List<HookTarget>();
+        foreach (var t in targets)
+        {
+            if (unresolved.Any(u => u.Id == t.Id)) { continue; }
+            try
+            {
+                install(t);
+                installed.Add(t);
+            }
+            catch (Exception e)
+            {
+                var reason = $"{t} could not be patched: {e.GetBaseException().Message}";
+                HookTable.MarkUnavailable(registry, t, reason);
+                warn(reason + Environment.NewLine + e);
+            }
+        }
+        return installed;
     }
 }
