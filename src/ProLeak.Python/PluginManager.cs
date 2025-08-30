@@ -80,6 +80,9 @@ public sealed class PluginManager : IHandlerFaults
     /// <summary>Owners that are not plugins (the core itself) are always active.</summary>
     public bool IsActive(string owner) => !_plugins.TryGetValue(owner, out var p) || p.Active;
 
+    /// <summary>True only for a plugin this manager loaded and that is running now.</summary>
+    public bool IsRunning(string id) => _plugins.TryGetValue(id, out var p) && p.State == PluginState.Loaded && p.Active;
+
     public void DiscoverAndLoad()
     {
         Directory.CreateDirectory(_paths.Plugins);

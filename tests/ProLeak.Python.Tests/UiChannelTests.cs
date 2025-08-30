@@ -48,4 +48,35 @@ public class UiChannelTests
         _f.Main.Run(() => _f.Runtime.Ui.FromGame("{\"op\":\"menu.click\",\"id\":\"../../etc\"}"));
         Assert.Contains(_f.Ring.Snapshot("core"), r => r.Message.StartsWith("UI message dropped"));
     }
+
+    [Fact]
+    public void MessagesForUnknownOwnersNeverReachPython()
+    {
+        _f.Main.Run(() =>
+        {
+            using (Py.GIL())
+            {
+                PythonEngine.Exec("import proleak._runtime as r\nr._ui_calls = []\nr._real_ui_event = r.ui_event\n" +
+                                  "r.ui_event = lambda owner, message: r._ui_calls.append(owner)");
+            }
+        });
+        try
+        {
+            _f.Main.Run(() => _f.Runtime.Ui.FromGame("{\"op\":\"menu.click\",\"id\":\"nosuch.plugin/menu/1\"}"));
+            _f.Main.Run(() => _f.Runtime.Ui.FromGame("{\"op\":\"menu.click\",\"id\":\"core/menu/1\"}"));
+            var calls = _f.Main.Run(() =>
+            {
+                using (Py.GIL()) { return PythonEngine.Eval("','.join(__import__('proleak._runtime').__dict__['_runtime']._ui_calls)").ToString(); }
+            });
+            Assert.Equal("core", calls);
+            Assert.Contains(_f.Ring.Snapshot("core"), r => r.Message.Contains("nosuch.plugin"));
+        }
+        finally
+        {
+            _f.Main.Run(() =>
+            {
+                using (Py.GIL()) { PythonEngine.Exec("import proleak._runtime as r\nr.ui_event = r._real_ui_event"); }
+            });
+        }
+    }
 }

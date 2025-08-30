@@ -74,7 +74,8 @@ public sealed class ProLeakRuntime
         services.Ring = o.Ring;
         services.Status = o.Status;
         var bridge = new Bridge(services, host);
-        var ui = new UiChannel(host, o.Game, o.Log, plugins.IsActive, plugins.ReportError);
+        var ui = new UiChannel(host, o.Game, o.Log,
+            owner => owner == LogHub.CoreSource || plugins.IsRunning(owner), plugins.ReportError);
         bridge.Ui = ui;
         host.Install(bridge);
         return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge) { Ui = ui };

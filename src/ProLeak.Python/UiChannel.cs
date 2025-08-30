@@ -11,7 +11,7 @@ public sealed class UiChannel
     private readonly PythonHost _host;
     private readonly IGameServices _game;
     private readonly LogHub _log;
-    private readonly Func<string, bool> _isActive;
+    private readonly Func<string, bool> _isActive;   // core, or a loaded plugin that is running
     private readonly Action<string, string, string, bool> _reportError;
 
     public UiChannel(PythonHost host, IGameServices game, LogHub log, Func<string, bool> isActive,
@@ -42,7 +42,11 @@ public sealed class UiChannel
             _log.Log(LogHub.CoreSource, LogLevel.Warning, "UI message dropped: " + UiProtocol.LastRefusal);
             return;
         }
-        if (m.Owner.Length == 0 || !_isActive(m.Owner)) { return; }
+        if (m.Owner.Length == 0 || !_isActive(m.Owner))
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"UI message dropped: {m.Op} for {(m.Owner.Length == 0 ? "no owner" : m.Owner)}, which is not running");
+            return;
+        }
         _host.Run(() =>
         {
             try { _host.Runtime.InvokeMethod("ui_event", m.Owner.ToPython(), json.ToPython()).Dispose(); }
