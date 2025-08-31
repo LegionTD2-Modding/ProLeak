@@ -101,4 +101,14 @@ settings:
         var r = Parse($"id: {id}\n", id);
         Assert.Contains(r.Errors, e => e.Field == "id");
     }
+
+    [Fact]
+    public void TheCoreIdIsReserved()
+    {
+        var refused = Parse("id: core\nname: C\nversion: 1.0.0\nauthor: x\nproleak: \">=0.1\"\n", "core");
+        Assert.Null(refused.Manifest);
+        Assert.Contains(refused.Errors, e => e.Field == "id" && e.Reason.Contains("reserved"));
+        var allowed = Parse("id: core.tools\nname: C\nversion: 1.0.0\nauthor: x\nproleak: \">=0.1\"\n", "core.tools");
+        Assert.NotNull(allowed.Manifest);
+    }
 }

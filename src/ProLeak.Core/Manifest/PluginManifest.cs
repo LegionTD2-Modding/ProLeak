@@ -33,6 +33,8 @@ public sealed class PluginManifest
 {
     public static readonly Regex IdPattern = new("^[a-z0-9]+([.-][a-z0-9]+)*$", RegexOptions.CultureInvariant);
     public const int MaxIdLength = 64;
+    /// <summary>The id ProLeak uses for its own logs, UI and ownership.</summary>
+    public const string ReservedId = ProLeak.Core.Logging.LogHub.CoreSource;
 
     public PluginManifest(string id, string name, SemVer version, string author, string description,
         SemVerRange coreRange, string entry, IReadOnlyList<Dependency> depends, string? updateGithub,

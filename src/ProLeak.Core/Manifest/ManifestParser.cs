@@ -70,6 +70,10 @@ public static class ManifestParser
             {
                 errors.Add(new ManifestError("id", "use lowercase letters, digits, and single '.' or '-' between them"));
             }
+            else if (id == PluginManifest.ReservedId)
+            {
+                errors.Add(new ManifestError("id", $"'{id}' is reserved for ProLeak itself"));
+            }
             else if (id != folderName)
             {
                 errors.Add(new ManifestError("id", $"must equal the folder name '{folderName}'"));
