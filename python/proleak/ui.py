@@ -552,7 +552,13 @@ def popup(title, text, buttons=("OK",), on_result=None):
     owner = _runtime.owner_of(on_result) if on_result else _runtime.owner_of()
     pid = f"{owner}/popup/{next(_seq)}"
     labels = [str(b) for b in buttons]
-    _popups[pid] = (owner, labels, on_result)
+
+    def release():
+        if _popups.pop(pid, None) is not None:
+            _send(owner, {"op": "popup.remove", "id": pid})
+
+    token = _runtime.own(owner, "ui_popup", release)
+    _popups[pid] = (owner, labels, on_result, token)
     _send(owner, {"op": "popup", "id": pid, "title": str(title), "text": str(text), "buttons": labels})
 
 
@@ -602,7 +608,10 @@ def _dispatch(owner, msg):
                 _runtime.run_reported(owner, "ui change", w.on_change, value)
     elif op == "popup.result":
         entry = _popups.pop(msg.get("id"), None)
-        if entry and entry[2]:
+        if entry is None or entry[0] != owner:
+            return
+        _runtime.bridge().Release(entry[3])
+        if entry[2]:
             labels = entry[1]
             index = msg.get("index")
             if isinstance(index, int) and 0 <= index < len(labels):

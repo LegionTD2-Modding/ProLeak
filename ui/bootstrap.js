@@ -102,11 +102,18 @@
     'popup': function (m) {
       var items = (m.buttons || ['OK']).map(function (label, i) {
         return { key: 'proleak-' + i, menuId: 'proleak-' + i, displayName: label, behavior: function () {
+          P.popup = null;
           engine.trigger('hidePopup');
           send({ op: 'popup.result', id: m.id, index: i });
         } };
       });
+      P.popup = m.id;
       engine.trigger('loadPopupExplicit', m.title, m.text, null, items, false, false, null);
+    },
+    'popup.remove': function (m) {
+      if (P.popup !== m.id) { return; }
+      P.popup = null;
+      engine.trigger('hidePopup');
     },
     'toast': function (m) { engine.trigger('displayClientNotification', m.header, m.text, m.seconds); },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },

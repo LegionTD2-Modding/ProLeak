@@ -53,6 +53,7 @@ public static class UiProtocol
         ["page.remove"] = new[] { "id" },
         ["widget.update"] = new[] { "page", "wid" },
         ["popup"] = new[] { "id" },
+        ["popup.remove"] = new[] { "id" },
         ["toast"] = Array.Empty<string>(),
         ["panel.set"] = new[] { "id" },
         ["panel.remove"] = new[] { "id" },

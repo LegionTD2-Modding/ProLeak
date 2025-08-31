@@ -79,6 +79,24 @@ def test_popup_result_calls_back_with_the_label(bridge):
     assert got == ["No"]
 
 
+def test_unload_hides_a_waiting_popup_and_forgets_its_callback(bridge):
+    got = []
+    as_plugin("p.ui9", lambda: ui.popup("Sure?", "Really?", on_result=got.append))
+    pid = sent(bridge, "popup")[-1]["id"]
+    bridge.release_owner("p.ui9")
+    assert sent(bridge, "popup.remove")[-1]["id"] == pid
+    event("p.ui9", op="popup.result", id=pid, index=0)
+    assert got == []
+
+
+def test_an_answered_popup_is_not_hidden_again_on_unload(bridge):
+    as_plugin("p.ui10", lambda: ui.popup("Sure?", "Really?", on_result=lambda label: None))
+    pid = sent(bridge, "popup")[-1]["id"]
+    event("p.ui10", op="popup.result", id=pid, index=0)
+    bridge.release_owner("p.ui10")
+    assert all(m["id"] != pid for m in sent(bridge, "popup.remove"))
+
+
 def test_unload_closes_open_page_and_removes_menu_items(bridge):
     as_plugin("p.ui6", lambda: ui.page("x")(lambda p: p.add(ui.text("t"))))
     as_plugin("p.ui6", lambda: ui.main_menu.add("X", page="x"))
