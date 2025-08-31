@@ -27,4 +27,14 @@ public class NameplateRegistryTests
         Assert.True(r.Remove(a));
         Assert.False(r.Remove(a));
     }
+
+    [Fact]
+    public void ANewUnitOnAReusedIdDropsTheOldPlates()
+    {
+        var reg = new NameplateRegistry();
+        var h = reg.Add("p.a", 7, "old", "");
+        Assert.Empty(reg.OnUnitActivated(7, newUnit: false));
+        Assert.Equal(new[] { h }, reg.OnUnitActivated(7, newUnit: true));
+        Assert.Empty(reg.OwnedBy("p.a"));
+    }
 }

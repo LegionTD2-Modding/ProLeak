@@ -37,6 +37,7 @@ internal static class UnitHooks
     {
         try
         {
+            _plates?.OnUnitActivated(unit, newUnit);
             if (!newUnit || !_rt.Bus.HasHandlers("unit.spawned", Phase.Post)) { return; }
             var d = GameWorld.Describe(unit);
             if (d == null) { return; }

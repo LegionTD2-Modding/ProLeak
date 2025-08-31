@@ -42,6 +42,11 @@ internal sealed class Nameplates
         }
     }
 
+    public void OnUnitActivated(short unit, bool newUnit)
+    {
+        foreach (var h in _registry.OnUnitActivated(unit, newUnit)) { Remove(h); }
+    }
+
     public void OnUnitDied(short unit)
     {
         foreach (var h in _registry.OnUnitDied(unit)) { Remove(h); }
