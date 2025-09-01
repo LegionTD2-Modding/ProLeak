@@ -1,10 +1,10 @@
 using System;
-using System.Collections.Concurrent;
 using System.IO;
 using System.Linq;
 using System.Reflection;
 using HarmonyLib;
 using ProLeak.Core.Logging;
+using ProLeak.Core.Runtime;
 using ProLeak.Core.Ui;
 
 namespace ProLeak.Game.Ui;
@@ -23,8 +23,8 @@ internal sealed class UiHost
     private readonly string _aeon;
     private readonly Harmony _harmony;
     private readonly LogHub _log;
-    private readonly ConcurrentQueue<string> _outbox = new();
-    private volatile bool _ready;
+    private readonly UiOutbox _outbox = new(new SystemClock());
+    private bool _abandonLogged;
     private bool _enabled;
 
     public UiHost(string gameRoot, Harmony harmony, LogHub log)
@@ -89,14 +89,22 @@ internal sealed class UiHost
 
     public void Send(string json)
     {
-        if (_enabled) { _outbox.Enqueue(json); }
+        if (_enabled && !_outbox.Enqueue(json)) { LogAbandoned(); }
+    }
+
+    private void LogAbandoned()
+    {
+        if (_abandonLogged) { return; }
+        _abandonLogged = true;
+        _log.Log(LogHub.CoreSource, LogLevel.Error, "UI disabled: the game page never reported ready; UI messages are dropped");
     }
 
     /// <summary>Main thread, from the frame pump.</summary>
     public void Flush()
     {
-        if (!_ready) { return; }
-        while (_outbox.TryDequeue(out var json))
+        var batch = _outbox.Drain();
+        if (_outbox.Abandoned) { LogAbandoned(); }
+        foreach (var json in batch)
         {
             try { global::Assets.Api.HudApi.TriggerHudEvent("proleak", json); }
             catch (Exception e) { _log.Log(LogHub.CoreSource, LogLevel.Error, "UI send: " + e.Message); }
@@ -128,6 +136,7 @@ internal sealed class UiHost
             var bind = view.GetType().GetMethods().First(m => m.Name == "BindCall" && m.GetParameters().Length == 2
                 && m.GetParameters()[1].ParameterType == typeof(Delegate));
             bind.Invoke(view, new object[] { "ProLeakCall", (Action<string>)host.OnJs });
+            host._outbox.MarkBound();
         }
         catch (Exception e)
         {
@@ -155,7 +164,7 @@ internal sealed class UiHost
             }
             if (m.Op == "ready")
             {
-                _ready = true;
+                _outbox.MarkReady();
                 return;
             }
             FromJs?.Invoke(json);
