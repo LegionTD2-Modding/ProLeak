@@ -1,17 +1,19 @@
-#proleak-root { position: absolute; left: 22%; top: 12%; width: 56%; height: 74%; overflow-y: auto; z-index: 50;
-  background: rgba(10, 14, 22, 0.92); border: 1px solid rgba(255, 255, 255, 0.15); padding: 16px; display: none; }
-.proleak-title { font-size: 26px; margin-bottom: 12px; }
-.proleak-heading { font-size: 20px; margin: 10px 0 6px; }
-.proleak-text { margin: 4px 0; }
-.proleak-row { display: flex; flex-direction: row; align-items: center; }
-.proleak-row > * { margin-right: 10px; }
-.proleak-column { display: flex; flex-direction: column; }
-.proleak-button { display: inline-block; padding: 6px 14px; margin: 4px 0; cursor: pointer;
+.proleak-page { color: white; }
+.proleak-page .proleak-text { color: white; margin: 0.5vh 0; }
+.proleak-page .proleak-heading { color: white; }
+.proleak-column > * { display: block; }
+.proleak-row > * { display: inline-block; vertical-align: middle; margin-right: 1vw; }
+.proleak-stepper > * { display: inline-block; vertical-align: middle; }
+.proleak-stepper .button { min-width: 2vw; padding: 0 0.6vw; text-align: center; }
+.proleak-stepper .option-slider-value { margin: 0 0.8vw; }
+.proleak-input { color: white; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.3); padding: 0.2vh 0.4vw; }
+.proleak-button { display: inline-block; padding: 0.6vh 1vw; margin: 0.4vh 0; cursor: pointer; color: white;
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.25); }
 .proleak-button:hover { background: rgba(255, 255, 255, 0.18); }
 .proleak-emphasized { border-color: #e6b44c; }
-.proleak-tabbar { display: flex; border-bottom: 1px solid rgba(255, 255, 255, 0.2); margin-bottom: 8px; }
-.proleak-tab { padding: 6px 14px; cursor: pointer; }
+.proleak-tabbar { border-bottom: 1px solid rgba(255, 255, 255, 0.2); margin-bottom: 1vh; }
+.proleak-tab { display: inline-block; padding: 0.6vh 1vw; cursor: pointer; color: white; }
 .proleak-tab.active { border-bottom: 2px solid #e6b44c; }
-.proleak-table td, .proleak-table th { padding: 2px 8px; text-align: left; }
+.proleak-table { color: white; }
+.proleak-table td, .proleak-table th { padding: 0.2vh 0.8vw; text-align: left; }
 .proleak-error { color: #ff6666; }

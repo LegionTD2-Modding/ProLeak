@@ -37,14 +37,47 @@ test('a button falls back to ProLeak markup without the game component', () => {
   assert.strictEqual(sent.length, 1);
 });
 
-test('a toggle reports changes with the new value', () => {
+function press(el, which) { el.props.onMouseDown({ nativeEvent: { which: which || 1 } }); }
+const field = (cls) => (e) => e.props && typeof e.props.className === 'string' && e.props.className.split(' ').indexOf(cls) >= 0;
+
+test('the page uses the game options layout and leaves the title to the game frame', () => {
+  const el = page({ id: 'a.b/p', title: 'Smoke check', tree: { type: 'column', wid: 'a.b/p/0', props: {}, children: [
+    { type: 'text', wid: 'a.b/p/1', props: { text: 'hello' } }] } }, () => {}, React, {});
+  assert.strictEqual(el.type, 'ul');
+  assert.ok(field('options-container')(el));
+  assert.ok(!find(el, (e) => e.children && e.children[0] === 'Smoke check'));
+});
+
+test('a toggle is a game toggle button that flips its value', () => {
   const sent = [];
   const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'toggle', wid: 'a.b/p/2', props: { label: 'Hints', value: true } } },
     (m) => sent.push(m), React, {});
-  const input = find(el, (e) => e.type === 'input');
-  assert.strictEqual(input.props.checked, true);
-  input.props.onChange({ target: { checked: false } });
+  assert.ok(find(el, (e) => field('description')(e) && e.children[0] === 'Hints'));
+  const btn = find(el, field('toggle-button'));
+  assert.deepStrictEqual(btn.children, ['On']);
+  press(btn);
   assert.deepStrictEqual(sent, [{ op: 'event', page: 'a.b/p', wid: 'a.b/p/2', kind: 'change', value: false }]);
+});
+
+test('a choice cycles forward on left click and back on right click', () => {
+  const sent = [];
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'choice', wid: 'a.b/p/3',
+    props: { label: 'Mode', options: ['a', 'b', 'c'], value: 'a' } } }, (m) => sent.push(m), React, {});
+  const btn = find(el, field('toggle-button'));
+  assert.deepStrictEqual(btn.children, ['a']);
+  press(btn, 1);
+  press(btn, 3);
+  assert.deepStrictEqual(sent.map((m) => m.value), ['b', 'c']);
+});
+
+test('a slider steps within its range', () => {
+  const sent = [];
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'slider', wid: 'a.b/p/4',
+    props: { label: 'Hits', min: 0, max: 10, step: 2, value: 9 } } }, (m) => sent.push(m), React, {});
+  assert.ok(find(el, (e) => field('option-slider-value')(e) && e.children[0] === '9'));
+  press(find(el, field('proleak-step-up')));
+  press(find(el, field('proleak-step-down')));
+  assert.deepStrictEqual(sent.map((m) => m.value), [10, 7]);
 });
 
 test('tabs show the first tab and switch locally', () => {

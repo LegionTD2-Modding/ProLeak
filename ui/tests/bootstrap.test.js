@@ -4,11 +4,12 @@ const assert = require('node:assert');
 
 // The game page, reduced to what bootstrap.js touches. The game's own loadView listener is
 // registered first, as on the real page, and records the credits menu it would render.
-function loadBootstrap() {
+function loadBootstrap(opts) {
   const listeners = {};
   const triggered = [];
   const sent = [];
-  const rendered = [];
+  const seen = [];
+  const classes = [];
   global.window = global;
   global.engine = {
     on: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); },
@@ -18,17 +19,26 @@ function loadBootstrap() {
     },
     call: (name, json) => sent.push(JSON.parse(json)),
   };
-  const root = { style: {} };
-  global.document = { createElement: () => root, body: { appendChild: () => {} } };
-  global.React = { createElement: () => ({}) };
-  global.ReactDOM = { render: (el, node) => rendered.push(node), unmountComponentAtNode: () => true };
+  global.globalState = { currentView: '', isInGame: !!(opts && opts.inGame) };
+  global.creditsMenu = [{ menuId: 1, name: 'Main Credits' }];
+  global.getLocalizedMenuTitle = (view) => 'game:' + view;
+  global.bindings = { goBack: () => engine.trigger('loadView', 'launcher') };
+  global.React = {
+    createElement: (type, props, ...children) => ({ type, props: props || {}, children }),
+    createClass: (spec) => { classes.push(spec); return spec; },
+  };
   global.ProLeakRender = { page: () => ({}) };
   global.ProLeakMenu = require('../menu.js');
   global.ProLeakPanels = require('../panels.js');
+  engine.on('loadView', (v) => { globalState.currentView = v; seen.push([v, global.creditsMenu]); });
   delete require.cache[require.resolve('../bootstrap.js')];
   require('../bootstrap.js');
   const toPage = (m) => engine.trigger('proleak', JSON.stringify(m));
-  return { triggered, sent, rendered, root, toPage };
+  const openPage = (id, title) => {
+    toPage({ op: 'page.set', id, title, tree: { type: 'column', children: [] } });
+    toPage({ op: 'page.open', id });
+  };
+  return { triggered, sent, seen, classes, toPage, openPage };
 }
 
 test('the page reports ready once loaded', () => {
@@ -36,19 +46,37 @@ test('the page reports ready once loaded', () => {
   assert.deepStrictEqual(b.sent[0], { op: 'ready' });
 });
 
+test('a page opens inside the game credits frame with its own title', () => {
+  const b = loadBootstrap();
+  const original = global.creditsMenu;
+  b.openPage('a.b/p', 'Smoke check');
+  const [view, menu] = b.seen[b.seen.length - 1];
+  assert.strictEqual(view, 'credits');
+  assert.strictEqual(menu.length, 1);
+  assert.strictEqual(menu[0].displayName, 'Smoke check');
+  assert.strictEqual(global.creditsMenu, original);
+  assert.strictEqual(window.ProLeak.open, 'a.b/p');
+  assert.strictEqual(getLocalizedMenuTitle('credits'), 'Smoke check');
+});
+
+test('Back from a page closes it and the game credits title comes back', () => {
+  const b = loadBootstrap();
+  b.openPage('a.b/p', 'P');
+  engine.trigger('escape');
+  bindings.goBack();
+  assert.strictEqual(window.ProLeak.open, null);
+  assert.ok(b.sent.some((m) => m.op === 'page.closed' && m.page === 'a.b/p'));
+  assert.strictEqual(getLocalizedMenuTitle('credits'), 'game:credits');
+});
+
 test('ClosingAnOpenPageOnUnload', () => {
   const b = loadBootstrap();
-  b.toPage({ op: 'page.set', id: 'a.b/p', title: 'P', tree: { type: 'column', children: [] } });
-  b.toPage({ op: 'page.open', id: 'a.b/p' });
-  assert.strictEqual(window.ProLeak.open, 'a.b/p');
-  assert.strictEqual(b.root.style.display, 'block');
-
+  b.openPage('a.b/p', 'P');
   b.toPage({ op: 'page.remove', id: 'a.b/p' });
   assert.strictEqual(window.ProLeak.open, null);
-  assert.strictEqual(b.root.style.display, 'none');
   assert.deepStrictEqual(b.triggered[b.triggered.length - 1], ['loadView', 'launcher']);
-  assert.ok(!('a.b/p' in window.ProLeak.pages));
   assert.ok(b.sent.some((m) => m.op === 'page.closed' && m.page === 'a.b/p'));
+  assert.ok(!('a.b/p' in window.ProLeak.pages));
 });
 
 test('removing a page that is not open leaves the view alone', () => {
@@ -57,6 +85,28 @@ test('removing a page that is not open leaves the view alone', () => {
   const before = b.triggered.length;
   b.toPage({ op: 'page.remove', id: 'a.b/q' });
   assert.strictEqual(b.triggered.length, before + 1);   // only the 'proleak' message itself
+});
+
+test('widget updates redraw the mounted page', () => {
+  const b = loadBootstrap();
+  b.openPage('a.b/p', 'P');
+  const host = b.classes[b.classes.length - 1];
+  let draws = 0;
+  const instance = { props: { id: 'a.b/p' }, forceUpdate: () => { draws++; } };
+  host.componentDidMount.call(instance);
+  b.toPage({ op: 'widget.update', page: 'a.b/p', wid: 'x', props: { value: 1 } });
+  b.toPage({ op: 'page.set', id: 'a.b/p', title: 'P', tree: { type: 'column', wid: 'x', props: {}, children: [] } });
+  assert.strictEqual(draws, 1);
+  host.componentWillUnmount.call(instance);
+});
+
+test('a toast uses the launcher notification outside a game and the game feed inside one', () => {
+  const menu = loadBootstrap();
+  menu.toPage({ op: 'toast', header: 'H', text: 'T', seconds: 2 });
+  assert.deepStrictEqual(menu.triggered[menu.triggered.length - 1], ['displayClientNotification', 'H', 'T', 2]);
+  const game = loadBootstrap({ inGame: true });
+  game.toPage({ op: 'toast', header: 'H', text: 'T', seconds: 2 });
+  assert.deepStrictEqual(game.triggered[game.triggered.length - 1], ['displayGameText', 'H', 'T', 2000]);
 });
 
 test('a popup removed on unload is hidden only while it is the one showing', () => {

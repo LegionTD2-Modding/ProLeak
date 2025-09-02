@@ -1,8 +1,9 @@
 // ProLeak's side of the game page: talks to C#, adds menu entries, shows pages and popups.
 (function () {
   'use strict';
-  var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, view: '', panels: {}, scripts: {} };
-  var root = null;
+  var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, opening: null, host: null, view: '',
+    panels: {}, scripts: {} };
+  var Host = null;
 
   function send(msg) {
     try { engine.call('ProLeakCall', JSON.stringify(msg)); } catch (e) { /* binding not ready */ }
@@ -44,24 +45,47 @@
     }
   }
 
-  function draw() {
-    if (!P.open || !P.pages[P.open]) { return; }
-    if (!root) {
-      root = document.createElement('div');
-      root.id = 'proleak-root';
-      document.body.appendChild(root);
+  // Pages live in the game's own tabbed frame: the credits view, whose Back returns to the menu
+  // it was opened from. Opening a page swaps the credits tabs for the page during that load.
+  function hostClass() {
+    if (!Host) {
+      Host = React.createClass({
+        componentDidMount: function () { P.host = this; },
+        componentWillUnmount: function () { if (P.host === this) { P.host = null; } },
+        render: function () {
+          var pg = P.pages[this.props.id];
+          if (!pg) { return null; }
+          pg.redraw = draw;
+          return ProLeakRender.page(pg, send, React, registry());
+        },
+      });
     }
-    var pg = P.pages[P.open];
-    pg.redraw = draw;
-    root.style.display = 'block';
-    ReactDOM.render(ProLeakRender.page(pg, send, React, registry()), root);
+    return Host;
+  }
+
+  function draw() {
+    if (P.open && P.host) { P.host.forceUpdate(); }
+  }
+
+  function open(id) {
+    var pg = P.pages[id];
+    if (!pg) { return; }
+    var credits = window.creditsMenu;
+    window.creditsMenu = [{ key: 'proleak-page', menuId: 1, name: 'proleak', displayName: pg.title,
+      content: React.createElement(hostClass(), { id: id }), narrow: true }];
+    P.opening = id;
+    try {
+      engine.trigger('loadView', 'credits');
+    } finally {
+      window.creditsMenu = credits;
+      P.opening = null;
+    }
   }
 
   function close() {
     if (!P.open) { return; }
     var id = P.open;
     P.open = null;
-    if (root) { ReactDOM.unmountComponentAtNode(root); root.style.display = 'none'; }
     send({ op: 'page.closed', page: id });
   }
 
@@ -87,10 +111,12 @@
       P.pages[m.id] = { id: m.id, title: m.title, tree: m.tree, tabs: old ? old.tabs : {} };
       if (P.open === m.id) { draw(); }
     },
-    'page.open': function (m) { engine.trigger('loadView', 'proleak:' + m.id); },
+    'page.open': function (m) { open(m.id); },
     'page.remove': function (m) {
       delete P.pages[m.id];
-      if (P.open === m.id) { close(); engine.trigger('loadView', 'launcher'); }
+      if (P.open !== m.id) { return; }
+      if (window.bindings && typeof bindings.goBack === 'function') { bindings.goBack(); } else { engine.trigger('loadView', 'launcher'); }
+      close();
     },
     'widget.update': function (m) {
       var pg = P.pages[m.page];
@@ -115,7 +141,13 @@
       P.popup = null;
       engine.trigger('hidePopup');
     },
-    'toast': function (m) { engine.trigger('displayClientNotification', m.header, m.text, m.seconds); },
+    // The launcher shows client notifications; in a match only the game feed is on screen. A card
+    // kept until closed stays a day (a click closes it; the game's timer cannot wait much longer),
+    // an error card wears the game's own red and an update card a calm green.
+    'toast': function (m) {
+      if (window.globalState && globalState.isInGame) { engine.trigger('displayGameText', m.header, m.text, m.seconds * 1000); }
+      else { engine.trigger('displayClientNotification', m.header, m.text, m.seconds); }
+    },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
     'panel.send': function (m) { ProLeakPanels.deliver(m.id, m.evt, m.data); },
@@ -133,14 +165,22 @@
   engine.on('loadView', function (v) {
     v = String(v).toLowerCase();
     P.view = v;
-    if (v.indexOf('proleak:') === 0) {
-      var id = v.substring('proleak:'.length);
-      var match = Object.keys(P.pages).filter(function (k) { return k.toLowerCase() === id; })[0];
-      if (match) { P.open = match; draw(); }
-    } else {
-      close();
+    if (v === 'credits' && P.opening) {
+      if (P.open && P.open !== P.opening) { close(); }
+      P.open = P.opening;
+      return;
     }
+    close();
   });
+
+  var gameTitle = window.getLocalizedMenuTitle;
+  if (typeof gameTitle === 'function') {
+    window.getLocalizedMenuTitle = function (view) {
+      var id = P.opening || P.open;
+      if (id && P.pages[id] && String(view).toLowerCase() === 'credits') { return P.pages[id].title; }
+      return gameTitle.apply(this, arguments);
+    };
+  }
 
   wrap('getLauncherMenu', 'main');
   wrap('getInGameMenu', 'game');

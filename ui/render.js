@@ -24,6 +24,19 @@ var ProLeakRender = (function () {
       return h('div', { key: node.wid, className: 'proleak-button proleak-' + style, onClick: click }, p.label);
     }
 
+    // A labelled control, laid out like a row of the game's options screen: the subtitle sits
+    // under the label, the help in the game's "?" tooltip beside it, opening below the icon when
+    // the top of the page would cut it.
+    function field(node, control) {
+      return h('li', { key: node.wid, className: 'proleak-field' },
+        h('div', { className: 'description' }, String((node.props || {}).label || '')),
+        h('div', { className: 'value' }, control));
+    }
+
+    function text(key, fallback) {
+      return typeof registry.loc === 'function' ? registry.loc(key, fallback) : fallback;
+    }
+
     function build(node) {
       if (!node) { return null; }
       var p = node.props || {};
@@ -31,27 +44,39 @@ var ProLeakRender = (function () {
       switch (node.type) {
         case 'column': return h('div', { key: node.wid, className: 'proleak-column' }, kids());
         case 'row': return h('div', { key: node.wid, className: 'proleak-row' }, kids());
-        case 'text': return h('div', { key: node.wid, className: 'proleak-text' }, String(p.text));
-        case 'heading': return h('div', { key: node.wid, className: 'proleak-heading' }, String(p.text));
+        case 'text': return h('p', { key: node.wid, className: 'proleak-text' }, String(p.text));
+        case 'heading': return h('h1', { key: node.wid, className: 'proleak-heading' }, String(p.text));
         case 'image': return h('img', { key: node.wid, className: 'proleak-image', src: p.src });
         case 'button': return button(node);
         case 'toggle':
-          return h('label', { key: node.wid, className: 'proleak-toggle' },
-            h('input', { type: 'checkbox', checked: !!p.value,
-              onChange: function (ev) { event(node.wid, 'change', !!ev.target.checked); } }), ' ', p.label);
-        case 'slider':
-          return h('label', { key: node.wid, className: 'proleak-slider' }, p.label, ' ',
-            h('input', { type: 'range', min: p.min, max: p.max, step: p.step || 1, value: p.value,
-              onChange: function (ev) { event(node.wid, 'change', Number(ev.target.value)); } }), ' ', String(p.value));
-        case 'choice':
-          return h('label', { key: node.wid, className: 'proleak-choice' }, p.label, ' ',
-            h('select', { value: p.value, onChange: function (ev) { event(node.wid, 'change', ev.target.value); } },
-              (p.options || []).map(function (o) { return h('option', { key: o, value: o }, o); })));
+          return field(node, h('div', { className: 'toggle-button button',
+            onMouseDown: function () { event(node.wid, 'change', !p.value); } }, p.value ? text('on', 'On') : text('off', 'Off')));
+        case 'choice': {
+          var options = p.options || [];
+          var at = Math.max(0, options.indexOf(p.value));
+          return field(node, h('div', { className: 'toggle-button button',
+            onMouseDown: function (ev) {
+              if (options.length === 0) { return; }
+              var back = ev && ev.nativeEvent && ev.nativeEvent.which === 3;
+              event(node.wid, 'change', options[(at + (back ? options.length - 1 : 1)) % options.length]);
+            } }, String(options.length ? options[at] : '')));
+        }
+        case 'slider': {
+          var step = Number(p.step) || 1;
+          var value = Number(p.value) || 0;
+          var to = function (v) {
+            v = Math.min(Number(p.max), Math.max(Number(p.min), v));
+            if (v !== value) { event(node.wid, 'change', v); }
+          };
+          return field(node, h('div', { className: 'proleak-stepper' },
+            h('div', { className: 'button proleak-step-down', onMouseDown: function () { to(value - step); } }, '-'),
+            h('div', { className: 'option-slider-value' }, String(value)),
+            h('div', { className: 'button proleak-step-up', onMouseDown: function () { to(value + step); } }, '+')));
+        }
         case 'input':
-          return h('label', { key: node.wid, className: 'proleak-input' }, p.label, ' ',
-            h('input', { type: 'text', defaultValue: p.value,
-              onBlur: function (ev) { event(node.wid, 'change', ev.target.value); },
-              onKeyDown: function (ev) { if (ev.keyCode === 13) { event(node.wid, 'change', ev.target.value); } } }));
+          return field(node, h('input', { type: 'text', className: 'proleak-input', defaultValue: p.value,
+            onBlur: function (ev) { event(node.wid, 'change', ev.target.value); },
+            onKeyDown: function (ev) { if (ev.keyCode === 13) { event(node.wid, 'change', ev.target.value); } } }));
         case 'table':
           return h('table', { key: node.wid, className: 'proleak-table' },
             h('thead', null, h('tr', null, (p.headers || []).map(function (c, i) { return h('th', { key: i }, String(c)); }))),
@@ -75,8 +100,9 @@ var ProLeakRender = (function () {
       }
     }
 
-    return h('div', { className: 'proleak-page' },
-      h('div', { className: 'proleak-title' }, pg.title), build(pg.tree));
+    // The game frame around the page shows its title. A page that is one tab bar fills the frame,
+    // its bar staying put while the open tab's content scrolls.
+    return h('ul', { className: 'options-container proleak-page' }, build(pg.tree));
   }
 
   return { page: page };
