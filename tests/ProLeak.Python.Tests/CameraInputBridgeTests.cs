@@ -30,6 +30,21 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void CameraFocusAndResetRefusedInRankedAndAllowedInCasual()
+    {
+        Kind("Normal");
+        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3)));
+        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam")));
+        Assert.Equal(0, _f.Game.CameraCalls);
+        Kind("MediumBots");
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3));
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam"));
+        Assert.Equal(2, _f.Game.CameraCalls);
+        _f.Game.CameraCalls = 0;
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void KeyWatchRefusesUnknownKeysAndReleasesOnUnload()
     {
         Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.KeyWatch("t.key", "NotAKey")));

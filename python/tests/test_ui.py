@@ -106,6 +106,26 @@ def test_unload_closes_open_page_and_removes_menu_items(bridge):
     assert sent(bridge, "menu.remove")[-1]["id"].startswith("p.ui6/")
 
 
+def test_callback_past_its_budget_is_charged_as_a_timeout_and_ui_keeps_working(bridge):
+    from proleak.errors import PluginTimeout
+    calls = []
+
+    def slow():
+        raise PluginTimeout("past 50 ms")
+
+    def build(p):
+        p.add(ui.button("Slow", on_click=slow), ui.button("Good", on_click=lambda: calls.append("good")))
+
+    as_plugin("p.ui8", lambda: ui.page("t")(build))
+    as_plugin("p.ui8", lambda: ui.open("t"))
+    tree = sent(bridge, "page.set")[-1]["tree"]
+    slow_wid, good_wid = tree["children"][0]["wid"], tree["children"][1]["wid"]
+    event("p.ui8", op="event", page="p.ui8/t", wid=slow_wid, kind="click")
+    assert bridge.errors[-1][0] == "p.ui8" and bridge.errors[-1][3] is True
+    event("p.ui8", op="event", page="p.ui8/t", wid=good_wid, kind="click")
+    assert calls == ["good"]
+
+
 def test_callback_error_is_charged_and_ui_keeps_working(bridge):
     calls = []
 

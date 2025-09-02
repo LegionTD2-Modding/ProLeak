@@ -37,12 +37,13 @@ public sealed class FakeGame : IGameServices
     public readonly List<string> Watched = new();
     public string CameraJson() => "{}";
     public void CameraSet(IDictionary<string, double> values) => CameraValues = values;
-    public void CameraFocus(int unit) { }
+    public int CameraCalls;
+    public void CameraFocus(int unit) => CameraCalls++;
     public (string Name, IDictionary<string, string> Args)? LastAction;
     public (string, string)? LastSound;
     public bool Action(string name, IDictionary<string, string> args) { LastAction = (name, args); return true; }
     public void Sound(string kind, string name, float x, float z) => LastSound = (kind, name);
-    public void CameraReset() { }
+    public void CameraReset() => CameraCalls++;
     public bool KeyWatch(string key)
     {
         if (key != "F8") { return false; }
