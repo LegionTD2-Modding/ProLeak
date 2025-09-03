@@ -300,5 +300,11 @@ def name_unit(ev):
     _next += 1
 ```
 
+`unit.built` fires once for each fighter a player places, for every player. A fighter keeps
+its unit id, and so its nameplate, when it is upgraded. During a wave the placed fighter stays
+out of the fight and a separate unit fights for it; the nameplate follows that unit and comes
+back to the placed fighter after the wave. Selling the fighter removes its nameplate, and
+`unit.sold` frees the name for the next fighter.
+
 The nameplate sits just above the health bar, shows the name after the unit's name when the
 player selects it and takes a new color as soon as the setting changes.
