@@ -11,19 +11,25 @@ internal sealed class Nameplates
     private readonly NameplateRegistry _registry = new();
     private readonly Dictionary<long, GameObject> _objects = new();
 
+    // Labels stay unparented so a unit's scale never resizes them; Face() finds each unit again
+    // every frame and moves its label above it.
+    private readonly Dictionary<long, (Transform Target, float Height)> _follow = new();
+
     public long Add(string owner, short unit, string text, string color, float size)
     {
         var parent = World.GameWorld.UnitTransform(unit);
         if (parent == null) { return 0; }
         var handle = _registry.Add(owner, unit, text, color);
-        _objects[handle] = Create(parent, new Vector3(0, 1.2f, 0), text, color, size);
+        var height = TopOf(parent) + 0.4f;
+        _objects[handle] = Create(parent.position + new Vector3(0, height, 0), text, color, size);
+        _follow[handle] = (parent, height);
         return handle;
     }
 
     public long AddWorld(string owner, float x, float z, string text, string color, float size)
     {
         var handle = _registry.Add(owner, -1, text, color);
-        _objects[handle] = Create(null, new Vector3(x, 2f, z), text, color, size);
+        _objects[handle] = Create(new Vector3(x, 2f, z), text, color, size);
         return handle;
     }
 
@@ -35,6 +41,7 @@ internal sealed class Nameplates
     public void Remove(long handle)
     {
         _registry.Remove(handle);
+        _follow.Remove(handle);
         if (_objects.TryGetValue(handle, out var go))
         {
             _objects.Remove(handle);
@@ -56,18 +63,42 @@ internal sealed class Nameplates
     public void Face()
     {
         var cam = Camera.main;
-        if (cam == null) { return; }
-        foreach (var go in _objects.Values)
+        List<long>? gone = null;
+        foreach (var kv in _objects)
         {
-            if (go != null) { go.transform.rotation = cam.transform.rotation; }
+            var go = kv.Value;
+            if (go == null) { continue; }
+            if (_follow.TryGetValue(kv.Key, out var f))
+            {
+                if (f.Target == null)
+                {
+                    (gone ??= new List<long>()).Add(kv.Key);
+                    continue;
+                }
+                go.transform.position = f.Target.position + new Vector3(0, f.Height, 0);
+            }
+            if (cam != null) { go.transform.rotation = cam.transform.rotation; }
         }
+        if (gone == null) { return; }
+        foreach (var h in gone) { Remove(h); }
     }
 
-    private static GameObject Create(Transform? parent, Vector3 offset, string text, string color, float size)
+    // Height of the unit's visible top above its origin.
+    private static float TopOf(Transform unit)
+    {
+        var top = 0f;
+        foreach (var r in unit.GetComponentsInChildren<MeshRenderer>()) { top = Above(r, unit, top); }
+        foreach (var r in unit.GetComponentsInChildren<SkinnedMeshRenderer>()) { top = Above(r, unit, top); }
+        return top > 0f ? Mathf.Min(top, 6f) : 1.2f;
+    }
+
+    private static float Above(Renderer r, Transform unit, float top) =>
+        r.enabled ? Mathf.Max(top, r.bounds.max.y - unit.position.y) : top;
+
+    private static GameObject Create(Vector3 position, string text, string color, float size)
     {
         var go = new GameObject("ProLeak.Nameplate");
-        if (parent != null) { go.transform.SetParent(parent, false); }
-        go.transform.localPosition = offset;
+        go.transform.position = position;
         var tmp = go.AddComponent<TextMeshPro>();
         tmp.text = text;
         tmp.fontSize = 4f * size;
