@@ -64,13 +64,15 @@ var ProLeakRender = (function () {
         case 'slider': {
           var step = Number(p.step) || 1;
           var value = Number(p.value) || 0;
+          var decimals = (String(step).split('.')[1] || '').length;   // 0.7 + 0.1 lands on 0.8
           var to = function (v) {
+            v = Number(v.toFixed(decimals));
             v = Math.min(Number(p.max), Math.max(Number(p.min), v));
             if (v !== value) { event(node.wid, 'change', v); }
           };
           return field(node, h('div', { className: 'proleak-stepper' },
             h('div', { className: 'button proleak-step-down', onMouseDown: function () { to(value - step); } }, '-'),
-            h('div', { className: 'option-slider-value' }, String(value)),
+            h('div', { className: 'proleak-step-value' }, String(value)),
             h('div', { className: 'button proleak-step-up', onMouseDown: function () { to(value + step); } }, '+')));
         }
         case 'input':

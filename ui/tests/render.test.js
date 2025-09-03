@@ -74,7 +74,9 @@ test('a slider steps within its range', () => {
   const sent = [];
   const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'slider', wid: 'a.b/p/4',
     props: { label: 'Hits', min: 0, max: 10, step: 2, value: 9 } } }, (m) => sent.push(m), React, {});
-  assert.ok(find(el, (e) => field('option-slider-value')(e) && e.children[0] === '9'));
+  // The game styles .option-slider-value as position: absolute, which covers the buttons.
+  assert.ok(!find(el, field('option-slider-value')));
+  assert.ok(find(el, (e) => field('proleak-step-value')(e) && e.children[0] === '9'));
   press(find(el, field('proleak-step-up')));
   press(find(el, field('proleak-step-down')));
   assert.deepStrictEqual(sent.map((m) => m.value), [10, 7]);
@@ -99,4 +101,12 @@ test('tabs show the first tab and switch locally', () => {
 test('unknown widget types render as a visible error, never throw', () => {
   const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'marquee', wid: 'a.b/p/1', props: {} } }, () => {}, React, {});
   assert.ok(find(el, (e) => e.props && e.props.className === 'proleak-error'));
+});
+
+test('a fractional slider step lands on clean values', () => {
+  const sent = [];
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'slider', wid: 'a.b/p/8',
+    props: { label: 'Size', min: 0.5, max: 3, step: 0.1, value: 0.7 } } }, (m) => sent.push(m), React, {});
+  press(find(el, field('proleak-step-up')));
+  assert.deepStrictEqual(sent.map((m) => m.value), [0.8]);
 });

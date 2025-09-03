@@ -4,8 +4,8 @@
 .proleak-column > * { display: block; }
 .proleak-row > * { display: inline-block; vertical-align: middle; margin-right: 1vw; }
 .proleak-stepper > * { display: inline-block; vertical-align: middle; }
-.proleak-stepper .button { min-width: 2vw; padding: 0 0.6vw; text-align: center; }
-.proleak-stepper .option-slider-value { margin: 0 0.8vw; }
+.proleak-stepper .button { width: 60px; padding: 0.5rem 0; }
+.proleak-step-value { width: 120px; font-size: 2rem; line-height: 2rem; text-align: center; }
 .proleak-input { color: white; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.3); padding: 0.2vh 0.4vw; }
 .proleak-button { display: inline-block; padding: 0.6vh 1vw; margin: 0.4vh 0; cursor: pointer; color: white;
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.25); }
