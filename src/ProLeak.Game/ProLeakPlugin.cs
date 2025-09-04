@@ -116,7 +116,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         var advanced = new Advanced.AdvancedApi(Runtime);
         services.Attach(Runtime, advanced);
-        _plates = new Ui.Nameplates();
+        _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
         services.Plates = _plates;
         if (UiHost != null)
         {

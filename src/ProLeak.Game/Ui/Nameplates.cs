@@ -13,16 +13,35 @@ internal sealed class Nameplates
 
     // Labels stay unparented so a unit's scale never resizes them; Face() finds each unit again
     // every frame and moves its label above it.
-    private readonly Dictionary<long, (Transform Target, float Height)> _follow = new();
+    private readonly Dictionary<long, Follow> _follow = new();
+    private int _traced;
+
+    /// <summary>Receives the first few anchor lookups, so a log shows what labels follow.</summary>
+    public System.Action<string>? Trace { get; set; }
+
+    private void Note(short unit, World.AnchorKind kind, string what)
+    {
+        if (Trace == null || _traced >= 8) { return; }
+        _traced++;
+        Trace($"nameplate on unit {unit}: {what} {kind}");
+    }
+
+    private struct Follow
+    {
+        public short Unit;
+        public Transform? Anchor;
+        public float Lift;
+    }
 
     public long Add(string owner, short unit, string text, string color, float size)
     {
-        var parent = World.GameWorld.UnitTransform(unit);
-        if (parent == null) { return 0; }
+        var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
+        if (anchor == null) { return 0; }
         var handle = _registry.Add(owner, unit, text, color);
-        var height = TopOf(parent) + 0.4f;
-        _objects[handle] = Create(parent.position + new Vector3(0, height, 0), text, color, size);
-        _follow[handle] = (parent, height);
+        var lift = Lift(anchor, kind);
+        Note(unit, kind, "follows");
+        _objects[handle] = Create(anchor.position + new Vector3(0, lift, 0), text, color, size);
+        _follow[handle] = new Follow { Unit = unit, Anchor = anchor, Lift = lift };
         return handle;
     }
 
@@ -63,25 +82,37 @@ internal sealed class Nameplates
     public void Face()
     {
         var cam = Camera.main;
-        List<long>? gone = null;
         foreach (var kv in _objects)
         {
             var go = kv.Value;
             if (go == null) { continue; }
             if (_follow.TryGetValue(kv.Key, out var f))
             {
-                if (f.Target == null)
+                var anchor = World.GameWorld.LabelAnchor(f.Unit, out var kind);
+                if (anchor == null)
                 {
-                    (gone ??= new List<long>()).Add(kv.Key);
+                    if (go.activeSelf) { go.SetActive(false); }
                     continue;
                 }
-                go.transform.position = f.Target.position + new Vector3(0, f.Height, 0);
+                if (!go.activeSelf) { go.SetActive(true); }
+                if (anchor != f.Anchor)
+                {
+                    Note(f.Unit, kind, "unit visual rebuilt, now follows");
+                    f = new Follow { Unit = f.Unit, Anchor = anchor, Lift = Lift(anchor, kind) };
+                    _follow[kv.Key] = f;
+                }
+                go.transform.position = anchor.position + new Vector3(0, f.Lift, 0);
             }
             if (cam != null) { go.transform.rotation = cam.transform.rotation; }
         }
-        if (gone == null) { return; }
-        foreach (var h in gone) { Remove(h); }
     }
+
+    private static float Lift(Transform anchor, World.AnchorKind kind) => kind switch
+    {
+        World.AnchorKind.Overhead => 0.3f,
+        World.AnchorKind.Head => 0.6f,
+        _ => TopOf(anchor) + 0.4f,
+    };
 
     // Height of the unit's visible top above its origin.
     private static float TopOf(Transform unit)

@@ -39,14 +39,39 @@ internal static class GameWorld
         }
     }
 
-    public static Transform? UnitTransform(short id)
+    public static Transform? UnitTransform(short id) => LabelAnchor(id, out _);
+
+    /// <summary>
+    /// Where a label above unit <paramref name="id"/> belongs right now: its overhead point, else its
+    /// head, else its container. Null while the unit is inactive. The game can rebuild a unit's
+    /// visual, so callers look this up again rather than keep the transform.
+    /// </summary>
+    public static Transform? LabelAnchor(short id, out AnchorKind kind)
     {
+        kind = AnchorKind.Container;
         var game = Instance?.GetValue(null);
         if (game == null || Units?.GetValue(game) is not Array units || id < 0 || id >= units.Length) { return null; }
-        if (units.GetValue(id) is not Assets.States.Objects.Unit unit || !unit.Container.activeInHierarchy) { return null; }
-        var head = unit.AttachmentPoints.Head;
-        return head != null ? head : unit.Container.transform;
+        if (units.GetValue(id) is not Assets.States.Objects.Unit unit || unit.Container == null || !unit.Container.activeInHierarchy) { return null; }
+        var points = unit.AttachmentPoints;
+        if (points != null)
+        {
+            var overhead = points.Overhead;
+            if (overhead != null)
+            {
+                kind = AnchorKind.Overhead;
+                return overhead;
+            }
+            var head = points.Head;
+            if (head != null)
+            {
+                kind = AnchorKind.Head;
+                return head;
+            }
+        }
+        return unit.Container.transform;
     }
 
     public static ushort LocalPlayer() => Assets.Api.ClientApi.GetLocalPlayer();
 }
+
+internal enum AnchorKind { Overhead, Head, Container }
