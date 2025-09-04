@@ -178,3 +178,20 @@ def test_script_is_read_from_the_plugin_folder_only(bridge, tmp_path):
     assert sent(bridge, "script.load")[-1]["src"] == "api.send('ready', 1);"
     with pytest.raises(ValueError):
         as_plugin("p.js", lambda: ui.script("../outside.js"))
+
+
+def test_a_changed_value_is_shown_again_on_the_page(bridge):
+    hits = []
+
+    def build(p):
+        p.add(ui.slider("Hits", 0, 10, bind=ui.state(3)), ui.choice("Mode", ["a", "b"], on_change=hits.append))
+
+    as_plugin("p.ui11", lambda: ui.page("v")(build))
+    as_plugin("p.ui11", lambda: ui.open("v"))
+    tree = sent(bridge, "page.set")[-1]["tree"]
+    slider, choice = tree["children"][0]["wid"], tree["children"][1]["wid"]
+    event("p.ui11", op="event", page="p.ui11/v", wid=slider, kind="change", value=4)
+    event("p.ui11", op="event", page="p.ui11/v", wid=choice, kind="change", value="b")
+    updates = [(m["wid"], m["props"]["value"]) for m in sent(bridge, "widget.update")]
+    assert (slider, 4) in updates and (choice, "b") in updates
+    assert hits == ["b"]

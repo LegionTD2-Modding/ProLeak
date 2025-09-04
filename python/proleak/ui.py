@@ -601,9 +601,12 @@ def _dispatch(owner, msg):
             _runtime.run_reported(owner, "ui click", w.on_click)
         elif msg.get("kind") == "change":
             value = msg.get("value")
-            w.props["value"] = value
+            held = value
             if w.bind is not None:
                 _runtime.run_reported(owner, "ui binding", w.bind._set, owner, value)
+                held = w.bind._get(owner)
+            # The page shows what Python holds (a refused setting keeps its old value).
+            pg._update(msg.get("wid"), {"value": held})
             if w.on_change:
                 _runtime.run_reported(owner, "ui change", w.on_change, value)
     elif op == "popup.result":
