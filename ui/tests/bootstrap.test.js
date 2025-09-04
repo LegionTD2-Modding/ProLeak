@@ -117,3 +117,13 @@ test('a popup removed on unload is hidden only while it is the one showing', () 
   b.toPage({ op: 'popup.remove', id: 'a.b/popup/1' });
   assert.ok(b.triggered.some((t) => t[0] === 'hidePopup'));
 });
+
+test('menu items survive the game replacing its menu functions', () => {
+  global.getInGameMenu = () => [{ name: 'resume', displayName: 'Resume' }];
+  const b = loadBootstrap();
+  b.toPage({ op: 'menu.add', menu: 'game', item: { id: 'core/menu/1', label: 'Mods' } });
+  // forceReloadView runs the game's loadConfig again, which assigns fresh menu functions.
+  global.getInGameMenu = () => [{ name: 'resume', displayName: 'Resume' }, { name: 'quit', displayName: 'Quit' }];
+  const names = getInGameMenu().map((it) => it && it.displayName);
+  assert.deepStrictEqual(names, ['Resume', 'Quit', 'Mods']);
+});

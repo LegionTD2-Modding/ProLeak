@@ -29,14 +29,27 @@
     };
   }
 
+  // The game assigns its menu functions again whenever it reloads its config (forceReloadView),
+  // so wrap every function assigned to the name, not only the first one.
   function wrap(fnName, menu) {
-    var original = window[fnName];
-    if (typeof original !== 'function') { return; }
-    window[fnName] = function () {
-      var items = original.apply(this, arguments);
-      try { return ProLeakMenu.splice(items, P.menus[menu].map(function (it) { return gameItem(menu, it); })); }
-      catch (e) { return items; }
-    };
+    function withItems(original) {
+      return function () {
+        var items = original.apply(this, arguments);
+        try { return ProLeakMenu.splice(items, P.menus[menu].map(function (it) { return gameItem(menu, it); })); }
+        catch (e) { return items; }
+      };
+    }
+    var current = window[fnName];
+    var wrapped = typeof current === 'function' ? withItems(current) : current;
+    try {
+      Object.defineProperty(window, fnName, {
+        configurable: true,
+        get: function () { return wrapped; },
+        set: function (fn) { wrapped = typeof fn === 'function' ? withItems(fn) : fn; },
+      });
+    } catch (e) {
+      window[fnName] = wrapped;
+    }
   }
 
   function refreshMenu(menu) {
