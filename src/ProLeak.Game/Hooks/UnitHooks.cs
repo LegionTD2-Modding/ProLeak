@@ -28,6 +28,7 @@ internal static class UnitHooks
         {
             "unit.activate" => nameof(Activated),
             "unit.kill" => nameof(Killed),
+            "tower.built" => nameof(TowerPlaced),
             _ => throw new ArgumentException("not a unit hook: " + target.Id),
         };
         harmony.Patch(method, postfix: new HarmonyMethod(typeof(UnitHooks), postfix));
@@ -47,6 +48,19 @@ internal static class UnitHooks
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.spawned: " + e); }
+    }
+
+    private static void TowerPlaced(short unit, aag.Natives.Lib.Primitives.Point point, string unitType, ushort player)
+    {
+        try
+        {
+            if (!_rt.Bus.HasHandlers("tower.built", Phase.Post)) { return; }
+            _rt.Bus.Post("tower.built", new DictionaryPayload(new Dictionary<string, object?>
+            {
+                ["player"] = (int)player, ["unit"] = (int)unit, ["type"] = unitType, ["x"] = point.x, ["z"] = point.z,
+            }), _rt.Frame);
+        }
+        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.built: " + e); }
     }
 
     private static void Killed(short unit, short killer, int bounty, ushort bountyReceiver)

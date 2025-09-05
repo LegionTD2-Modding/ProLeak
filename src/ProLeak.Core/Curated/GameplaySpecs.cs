@@ -24,11 +24,11 @@ public static class GameplaySpecs
     public static readonly EventSpec WaveStarted = E("wave.started", "A new wave number is shown.",
         F("wave", FieldType.Integer, typeof(int), "Wave number."));
 
-    public static readonly EventSpec TowerBuilt = E("tower.built", "A player placed a fighter (or the placement was canceled).",
+    public static readonly EventSpec UnitTrained = E("unit.trained", "A player trained a unit at their king, such as a worker (or canceled the training).",
         F("player", FieldType.Integer, typeof(int), "Player slot."),
-        F("unit", FieldType.Integer, typeof(int), "Unit id."),
-        F("type", FieldType.String, typeof(string), "Unit type id."),
-        F("canceled", FieldType.Bool, typeof(bool), "True when the placement was canceled."));
+        F("unit", FieldType.Integer, typeof(int), "Unit id that did the training."),
+        F("type", FieldType.String, typeof(string), "Trained unit type id, for example worker_unit_id."),
+        F("canceled", FieldType.Bool, typeof(bool), "True when the training was canceled."));
 
     public static readonly EventSpec MercenaryHired = E("mercenary.hired", "A player hired a mercenary.",
         F("player", FieldType.Integer, typeof(int), "Player slot."),
@@ -46,7 +46,7 @@ public static class GameplaySpecs
 
     public static readonly IReadOnlyList<EventSpec> Specs = new[]
     {
-        GameStarted, GameEnded, WaveStarted, TowerBuilt, MercenaryHired, KingUpgraded, PlayerLeaked,
+        GameStarted, GameEnded, WaveStarted, UnitTrained, MercenaryHired, KingUpgraded, PlayerLeaked,
     };
 
     private static readonly IReadOnlyDictionary<string, object?> None = new Dictionary<string, object?>();
@@ -59,7 +59,7 @@ public static class GameplaySpecs
             new Dictionary<string, string> { ["result"] = "gameResult", ["wave"] = "wave", ["seconds"] = "gameTimeSeconds", ["game_id"] = "gameId" }, None),
         new CuratedMapping("wave.started", "SetWaveNumberMessage",
             new Dictionary<string, string> { ["wave"] = "waveNumber" }, None),
-        new CuratedMapping("tower.built", "ConfirmUnitTrainedMessage",
+        new CuratedMapping("unit.trained", "ConfirmUnitTrainedMessage",
             new Dictionary<string, string> { ["player"] = "player", ["unit"] = "unit", ["type"] = "unitType", ["canceled"] = "canceled" }, None),
         new CuratedMapping("mercenary.hired", "ConfirmUnitHiredMessage",
             new Dictionary<string, string> { ["player"] = "player", ["unit"] = "unit", ["type"] = "unitType", ["from_queue"] = "fromQueue" }, None),

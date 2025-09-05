@@ -9,7 +9,7 @@ public static class CuratedEvents
 {
     public static readonly IReadOnlyList<EventSpec> Specs = new[] { ChatSpecs.Send, ChatSpecs.Received }
         .Concat(GameplaySpecs.Specs)
-        .Concat(new[] { UnitSpecs.Spawned, UnitSpecs.Died })
+        .Concat(new[] { UnitSpecs.Spawned, UnitSpecs.Died, UnitSpecs.TowerBuilt })
         .Concat(InputSpecs.All)
         .ToList();
 

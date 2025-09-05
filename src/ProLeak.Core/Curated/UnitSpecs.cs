@@ -21,4 +21,13 @@ public static class UnitSpecs
         new FieldSpec("bounty", FieldType.Integer, typeof(int), doc: "Gold bounty paid."),
         new FieldSpec("bounty_receiver", FieldType.Integer, typeof(int), doc: "Player slot that got the bounty."),
     }, cancellable: false, doc: "A unit dies.");
+
+    public static readonly EventSpec TowerBuilt = new("tower.built", EventOrigin.Curated, new[]
+    {
+        new FieldSpec("player", FieldType.Integer, typeof(int), doc: "Player slot that placed it."),
+        new FieldSpec("unit", FieldType.Integer, typeof(int), doc: "Unit id of the placed tower. In waves its fighter is another unit."),
+        new FieldSpec("type", FieldType.String, typeof(string), doc: "Unit type id, for example mudman_unit_id."),
+        new FieldSpec("x", FieldType.Float, typeof(float), doc: "Map x position."),
+        new FieldSpec("z", FieldType.Float, typeof(float), doc: "Map z position."),
+    }, cancellable: false, doc: "A player places a fighter on their grid (any player).");
 }

@@ -62,14 +62,11 @@ public class HookTableTests
     }
 
     [Fact]
-    public void InputHooksWaitForTheGameToStart()
+    public void HooksOnStaticGameTypesWaitForTheGameToStart()
     {
         // Patching InputApi or NewTower during startup runs their type initializers before the
         // game can load its resources, which breaks the type for the whole session.
-        var input = HookTable.All.Where(h => h.Id.StartsWith("input.", StringComparison.Ordinal)).ToList();
-        Assert.Equal(new[] { "input.click", "input.hover", "input.unhover" }, input.Select(h => h.Id));
-        Assert.All(input, h => Assert.True(h.AfterGameStart, h.Id));
-        Assert.All(HookTable.All.Where(h => !h.Id.StartsWith("input.", StringComparison.Ordinal)),
-            h => Assert.False(h.AfterGameStart, h.Id));
+        var late = HookTable.All.Where(h => h.AfterGameStart).Select(h => h.Id).ToArray();
+        Assert.Equal(new[] { "tower.built", "input.click", "input.hover", "input.unhover" }, late);
     }
 }

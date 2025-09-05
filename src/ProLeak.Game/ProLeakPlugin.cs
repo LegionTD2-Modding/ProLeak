@@ -136,7 +136,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 if (done) { return; }
                 done = true;
                 var n = InstallHooks(late, unresolved);
-                _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} input hooks installed");
+                _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
             };
         }
         else
