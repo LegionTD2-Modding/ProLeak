@@ -48,6 +48,22 @@ internal static class GameWorld
     /// </summary>
     public static Transform? LabelAnchor(short id, out AnchorKind kind)
     {
+        // In the fighting phase a tower is hidden and its fighter, another unit, fights instead.
+        return AnchorOf(id, out kind) ?? AnchorOf(FighterOf(id), out kind);
+    }
+
+    /// <summary>The fighter unit a tower sends into a wave, or -1.</summary>
+    public static short FighterOf(short tower)
+    {
+        var props = Snapshot.UnitProperties;
+        if (tower < 0 || tower >= props.Length || props[tower] == null) { return -1; }
+        var fighter = props[tower].FighterUnit;
+        if (fighter <= 0 || fighter == tower || fighter >= props.Length || props[fighter] == null) { return -1; }
+        return props[fighter].SummonerTowerUnit == tower ? fighter : (short)-1;
+    }
+
+    private static Transform? AnchorOf(short id, out AnchorKind kind)
+    {
         kind = AnchorKind.Container;
         var game = Instance?.GetValue(null);
         if (game == null || Units?.GetValue(game) is not Array units || id < 0 || id >= units.Length) { return null; }
