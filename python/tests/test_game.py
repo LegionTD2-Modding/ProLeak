@@ -13,3 +13,10 @@ def test_unit_reads_and_nameplate_is_owned(bridge):
     assert bridge.plates[-1][:3] == ("p.g", 7, "kidev")
     plate.remove()
     assert bridge.plates_removed
+
+
+def test_a_nameplate_can_add_its_text_to_the_unit_name(bridge):
+    as_plugin("p.g2", lambda: ui.nameplate(7, "plain"))
+    assert bridge.plates[-1][5] is False
+    as_plugin("p.g2", lambda: ui.nameplate(7, "kidev", name_suffix=True))
+    assert bridge.plates[-1][5] is True

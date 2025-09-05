@@ -29,6 +29,7 @@ internal static class UnitHooks
             "unit.activate" => nameof(Activated),
             "unit.kill" => nameof(Killed),
             "tower.built" => nameof(TowerPlaced),
+            "hud.name" => nameof(NameShown),
             _ => throw new ArgumentException("not a unit hook: " + target.Id),
         };
         harmony.Patch(method, postfix: new HarmonyMethod(typeof(UnitHooks), postfix));
@@ -61,6 +62,16 @@ internal static class UnitHooks
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.built: " + e); }
+    }
+
+    // The target frame shows this name when the player selects a unit.
+    private static void NameShown(short unit, Assets.States.Objects.HudUnitProperties __result)
+    {
+        try
+        {
+            if (_plates != null && __result != null) { __result.name = _plates.DecorateName(__result.name ?? "", unit); }
+        }
+        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit name: " + e); }
     }
 
     private static void Killed(short unit, short killer, int bounty, ushort bountyReceiver)

@@ -67,6 +67,6 @@ public class HookTableTests
         // Patching InputApi or NewTower during startup runs their type initializers before the
         // game can load its resources, which breaks the type for the whole session.
         var late = HookTable.All.Where(h => h.AfterGameStart).Select(h => h.Id).ToArray();
-        Assert.Equal(new[] { "tower.built", "input.click", "input.hover", "input.unhover" }, late);
+        Assert.Equal(new[] { "tower.built", "hud.name", "input.click", "input.hover", "input.unhover" }, late);
     }
 }

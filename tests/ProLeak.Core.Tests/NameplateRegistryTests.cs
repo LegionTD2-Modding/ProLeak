@@ -37,4 +37,20 @@ public class NameplateRegistryTests
         Assert.Equal(new[] { h }, reg.OnUnitActivated(7, newUnit: true));
         Assert.Empty(reg.OwnedBy("p.a"));
     }
+
+    [Fact]
+    public void ANameSuffixPlateDecoratesTheUnitName()
+    {
+        var reg = new NameplateRegistry();
+        var plain = reg.Add("p.a", 5, "hp", "");
+        Assert.Equal("Mudman", reg.DecorateName("Mudman", 5, -1));
+        var tag = reg.Add("p.a", 5, "kidev", "", nameSuffix: true);
+        Assert.Equal("Mudman (kidev)", reg.DecorateName("Mudman", 5, -1));
+        reg.SetText(tag, "<b>x</b> & co");
+        Assert.Equal("Mudman (&lt;b&gt;x&lt;/b&gt; &amp; co)", reg.DecorateName("Mudman", 5, -1));
+        Assert.Equal("Mudman (&lt;b&gt;x&lt;/b&gt; &amp; co)", reg.DecorateName("Mudman", 9, 5));
+        reg.Remove(tag);
+        Assert.Equal("Mudman", reg.DecorateName("Mudman", 5, -1));
+        reg.Remove(plain);
+    }
 }

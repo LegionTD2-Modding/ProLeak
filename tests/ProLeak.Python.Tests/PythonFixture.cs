@@ -30,7 +30,7 @@ public sealed class FakeGame : IGameServices
     public IDictionary<string, object?>? Unit(int id) => null;
     public IReadOnlyList<IDictionary<string, object?>> Units() => new List<IDictionary<string, object?>>();
     public int LocalPlayer() => 1;
-    public long Nameplate(string owner, int unit, string text, string color, double size) => unit == 7 ? 70 : 0;
+    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix) => unit == 7 ? 70 : 0;
     public long WorldText(string owner, double x, double z, string text, string color, double size) => 71;
     public readonly List<long> PlatesRemoved = new();
     public IDictionary<string, double>? CameraValues;

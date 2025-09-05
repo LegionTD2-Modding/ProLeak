@@ -33,11 +33,11 @@ internal sealed class Nameplates
         public float Lift;
     }
 
-    public long Add(string owner, short unit, string text, string color, float size)
+    public long Add(string owner, short unit, string text, string color, float size, bool nameSuffix)
     {
         var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
         if (anchor == null) { return 0; }
-        var handle = _registry.Add(owner, unit, text, color);
+        var handle = _registry.Add(owner, unit, text, color, nameSuffix);
         var lift = Lift(anchor, kind);
         Note(unit, kind, "follows");
         _objects[handle] = Create(anchor.position + new Vector3(0, lift, 0), text, color, size);
@@ -54,6 +54,7 @@ internal sealed class Nameplates
 
     public void SetText(long handle, string text)
     {
+        _registry.SetText(handle, text);
         if (_objects.TryGetValue(handle, out var go) && go != null) { go.GetComponent<TextMeshPro>().text = text; }
     }
 
@@ -67,6 +68,9 @@ internal sealed class Nameplates
             if (go != null) { Object.Destroy(go); }
         }
     }
+
+    /// <summary>The selected unit's name with any name-suffix plate on it or on its tower.</summary>
+    public string DecorateName(string name, short unit) => _registry.DecorateName(name, unit, World.GameWorld.TowerOf(unit));
 
     public void OnUnitActivated(short unit, bool newUnit)
     {

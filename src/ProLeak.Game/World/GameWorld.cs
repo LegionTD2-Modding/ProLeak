@@ -62,6 +62,15 @@ internal static class GameWorld
         return props[fighter].SummonerTowerUnit == tower ? fighter : (short)-1;
     }
 
+    /// <summary>The tower a wave fighter belongs to, or -1.</summary>
+    public static short TowerOf(short fighter)
+    {
+        var props = Snapshot.UnitProperties;
+        if (fighter < 0 || fighter >= props.Length || props[fighter] == null) { return -1; }
+        var tower = props[fighter].SummonerTowerUnit;
+        return tower > 0 && tower != fighter ? tower : (short)-1;
+    }
+
     private static Transform? AnchorOf(short id, out AnchorKind kind)
     {
         kind = AnchorKind.Container;

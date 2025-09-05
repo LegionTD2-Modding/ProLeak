@@ -794,7 +794,7 @@ class Nameplate:
             _runtime.bridge().Release(token)
 
 
-def nameplate(unit_id, text, color=None, size=1.0):
+def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False):
     """A text label above `unit_id`; one per unit for each plugin.
 
     Calling it again for the same unit updates that label's text and style and returns it. The
@@ -825,7 +825,8 @@ def nameplate(unit_id, text, color=None, size=1.0):
     _runtime.require_main("ui.nameplate")
     owner = _runtime.owner_of()
     with mapped():
-        return Nameplate(_runtime.bridge().Nameplate(owner, int(unit_id), str(text), color or "", float(size)))
+        return Nameplate(_runtime.bridge().Nameplate(owner, int(unit_id), str(text), color or "", float(size),
+                                                     bool(name_suffix)))
 
 
 def world_text(x, z, text, color=None, size=1.0):
