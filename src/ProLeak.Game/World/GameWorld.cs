@@ -52,14 +52,17 @@ internal static class GameWorld
         return AnchorOf(id, out kind) ?? AnchorOf(FighterOf(id), out kind);
     }
 
+    // When a wave starts the server sends each fighter with its tower: the fighter's TowerUnit
+    // names the tower and the tower's FighterUnit names the fighter.
+
     /// <summary>The fighter unit a tower sends into a wave, or -1.</summary>
     public static short FighterOf(short tower)
     {
         var props = Snapshot.UnitProperties;
         if (tower < 0 || tower >= props.Length || props[tower] == null) { return -1; }
         var fighter = props[tower].FighterUnit;
-        if (fighter <= 0 || fighter == tower || fighter >= props.Length || props[fighter] == null) { return -1; }
-        return props[fighter].SummonerTowerUnit == tower ? fighter : (short)-1;
+        if (fighter < 0 || fighter == tower || fighter >= props.Length || props[fighter] == null) { return -1; }
+        return props[fighter].TowerUnit == tower ? fighter : (short)-1;
     }
 
     /// <summary>The tower a wave fighter belongs to, or -1.</summary>
@@ -67,8 +70,8 @@ internal static class GameWorld
     {
         var props = Snapshot.UnitProperties;
         if (fighter < 0 || fighter >= props.Length || props[fighter] == null) { return -1; }
-        var tower = props[fighter].SummonerTowerUnit;
-        return tower > 0 && tower != fighter ? tower : (short)-1;
+        var tower = props[fighter].TowerUnit;
+        return tower >= 0 && tower != fighter ? tower : (short)-1;
     }
 
     private static Transform? AnchorOf(short id, out AnchorKind kind)
