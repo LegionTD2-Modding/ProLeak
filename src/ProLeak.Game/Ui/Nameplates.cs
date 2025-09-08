@@ -31,17 +31,18 @@ internal sealed class Nameplates
         public short Unit;
         public Transform? Anchor;
         public float Lift;
+        public float Offset;
     }
 
-    public long Add(string owner, short unit, string text, string color, float size, bool nameSuffix)
+    public long Add(string owner, short unit, string text, string color, float size, bool nameSuffix, float offset)
     {
         var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
         if (anchor == null) { return 0; }
         var handle = _registry.Add(owner, unit, text, color, nameSuffix);
         var lift = Lift(anchor, kind);
         Note(unit, kind, "follows");
-        _objects[handle] = Create(anchor.position + new Vector3(0, lift, 0), text, color, size);
-        _follow[handle] = new Follow { Unit = unit, Anchor = anchor, Lift = lift };
+        _objects[handle] = Create(anchor.position + new Vector3(0, lift + offset, 0), text, color, size);
+        _follow[handle] = new Follow { Unit = unit, Anchor = anchor, Lift = lift, Offset = offset };
         return handle;
     }
 
@@ -102,10 +103,10 @@ internal sealed class Nameplates
                 if (anchor != f.Anchor)
                 {
                     Note(f.Unit, kind, "unit visual rebuilt, now follows");
-                    f = new Follow { Unit = f.Unit, Anchor = anchor, Lift = Lift(anchor, kind) };
+                    f = new Follow { Unit = f.Unit, Anchor = anchor, Lift = Lift(anchor, kind), Offset = f.Offset };
                     _follow[kv.Key] = f;
                 }
-                go.transform.position = anchor.position + new Vector3(0, f.Lift, 0);
+                go.transform.position = anchor.position + new Vector3(0, f.Lift + f.Offset, 0);
             }
             if (cam != null) { go.transform.rotation = cam.transform.rotation; }
         }
@@ -113,7 +114,7 @@ internal sealed class Nameplates
 
     private static float Lift(Transform anchor, World.AnchorKind kind) => kind switch
     {
-        World.AnchorKind.Overhead => 0.3f,
+        World.AnchorKind.Overhead => 1.0f,   // the health bar sits on the overhead point
         World.AnchorKind.Head => 0.6f,
         _ => TopOf(anchor) + 0.4f,
     };

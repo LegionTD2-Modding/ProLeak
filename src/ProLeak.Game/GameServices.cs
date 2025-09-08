@@ -48,8 +48,8 @@ internal sealed class GameServices : IGameServices
 
     public int LocalPlayer() => World.GameWorld.LocalPlayer();
 
-    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix) =>
-        Plates?.Add(owner, (short)unit, text, color, (float)size, nameSuffix) ?? 0;
+    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double offset) =>
+        Plates?.Add(owner, (short)unit, text, color, (float)size, nameSuffix, (float)offset) ?? 0;
 
     public long WorldText(string owner, double x, double z, string text, string color, double size) =>
         Plates?.AddWorld(owner, (float)x, (float)z, text, color, (float)size) ?? 0;

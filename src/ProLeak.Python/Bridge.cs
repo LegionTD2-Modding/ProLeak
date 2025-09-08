@@ -89,10 +89,10 @@ public sealed class Bridge
         return _s.Game.LocalPlayer();
     }
 
-    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix)
+    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double offset)
     {
         RequireMain("ui.nameplate");
-        var h = _s.Game.Nameplate(owner, unit, text, color, size, nameSuffix);
+        var h = _s.Game.Nameplate(owner, unit, text, color, size, nameSuffix, offset);
         if (h == 0) { throw new ArgumentException($"unit {unit} is not on the map"); }
         return OwnPlate(owner, h);
     }

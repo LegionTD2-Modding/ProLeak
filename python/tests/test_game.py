@@ -20,3 +20,10 @@ def test_a_nameplate_can_add_its_text_to_the_unit_name(bridge):
     assert bridge.plates[-1][5] is False
     as_plugin("p.g2", lambda: ui.nameplate(7, "kidev", name_suffix=True))
     assert bridge.plates[-1][5] is True
+
+
+def test_a_nameplate_offset_moves_it_from_the_default_height(bridge):
+    as_plugin("p.g3", lambda: ui.nameplate(7, "up"))
+    assert bridge.plates[-1][6] == 0.0
+    as_plugin("p.g3", lambda: ui.nameplate(7, "down", offset=-1.5))
+    assert bridge.plates[-1][6] == -1.5
