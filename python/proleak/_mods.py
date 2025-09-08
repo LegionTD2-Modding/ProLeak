@@ -38,18 +38,21 @@ def _build(p):
 def _plugin_row(pl):
     pid = pl["id"]
     if "name" not in pl:
-        return ui.column(ui.text(f"{pid}: {pl['state']}: {pl['reason']}"))
-    head = f"{pl['name']} {pl['version']} by {pl['author']}: {pl['state']}"
+        return ui.group(ui.heading(pid), ui.text(f"{pl['state']}: {pl['reason']}"))
+    state = pl["state"]
     if pl.get("reason"):
-        head += f" ({pl['reason']})"
+        state += f" ({pl['reason']})"
     enabled = pl["state"] != "Disabled"
     buttons = [
-        ui.button("Disable" if enabled else "Enable", on_click=lambda: _toggle(pid, not enabled)),
-        ui.button("Reload", on_click=lambda: _runtime.bridge().ReloadPlugin(pid)),
+        ui.button("Disable" if enabled else "Enable", on_click=lambda: _toggle(pid, not enabled), style="small"),
+        ui.button("Reload", on_click=lambda: _runtime.bridge().ReloadPlugin(pid), style="small"),
     ]
     if pl.get("settings"):
-        buttons.append(ui.button("Settings", on_click=lambda: _open_settings(pl)))
-    return ui.column(ui.text(head), ui.text(pl.get("description", "")), ui.row(*buttons))
+        buttons.append(ui.button("Settings", on_click=lambda: _open_settings(pl), style="small"))
+    return ui.group(ui.heading(f"{pl['name']} {pl['version']}"),
+                    ui.text(f"by {pl['author']}: {state}"),
+                    ui.text(pl.get("description", "")),
+                    ui.row(*buttons))
 
 
 def _toggle(pid, enabled):

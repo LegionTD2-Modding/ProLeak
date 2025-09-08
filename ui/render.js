@@ -16,6 +16,9 @@ var ProLeakRender = (function () {
       var p = node.props || {};
       var click = function () { event(node.wid, 'click'); };
       var style = p.style || 'standard';
+      if (style === 'small') {
+        return h('div', { key: node.wid, className: 'button proleak-small', onMouseDown: click }, p.label);
+      }
       var gameName = { standard: 'StandardMenuButton', emphasized: 'EmphasizedMenuButton', text: 'TextMenuButton' }[style];
       var Game = registry[gameName];
       if (typeof Game === 'function') {
@@ -44,6 +47,7 @@ var ProLeakRender = (function () {
       switch (node.type) {
         case 'column': return h('div', { key: node.wid, className: 'proleak-column' }, kids());
         case 'row': return h('div', { key: node.wid, className: 'proleak-row' }, kids());
+        case 'group': return h('li', { key: node.wid, className: 'proleak-group' }, kids());
         case 'text': return h('p', { key: node.wid, className: 'proleak-text' }, String(p.text));
         case 'heading': return h('h1', { key: node.wid, className: 'proleak-heading' }, String(p.text));
         case 'image': return h('img', { key: node.wid, className: 'proleak-image', src: p.src });

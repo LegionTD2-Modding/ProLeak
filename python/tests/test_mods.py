@@ -23,7 +23,7 @@ def walk(node):
 
 def test_mods_lists_every_plugin_with_state_and_reason(bridge):
     pg = open_mods(bridge)
-    texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
+    texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] in ("text", "heading")]
     assert any("One 1.0.0" in t for t in texts)
     assert any("Refused" in t and "not a version" in t for t in texts)
 
@@ -53,3 +53,11 @@ def test_mods_menu_exists_with_zero_plugins(bridge):
     pg = open_mods(bridge)
     texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
     assert any("No plugins installed" in t for t in texts)
+
+
+def test_each_plugin_sits_in_its_own_group_with_small_buttons(bridge):
+    pg = open_mods(bridge)
+    groups = [n for n in walk(pg["tree"]) if n["type"] == "group"]
+    assert len(groups) >= 2
+    buttons = [n for g in groups for n in walk(g) if n["type"] == "button"]
+    assert buttons and all(b["props"]["style"] == "small" for b in buttons)

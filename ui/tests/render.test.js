@@ -110,3 +110,16 @@ test('a fractional slider step lands on clean values', () => {
   press(find(el, field('proleak-step-up')));
   assert.deepStrictEqual(sent.map((m) => m.value), [0.8]);
 });
+
+test('a group is one framed row and a small button is a compact game button', () => {
+  const sent = [];
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'group', wid: 'a.b/p/1', props: {}, children: [
+    { type: 'button', wid: 'a.b/p/2', props: { label: 'Reload', style: 'small' } }] } },
+  (m) => sent.push(m), React, { StandardMenuButton: function Std() {} });
+  const group = find(el, field('proleak-group'));
+  assert.strictEqual(group.type, 'li');
+  const btn = find(group, field('proleak-small'));
+  assert.ok(field('button')(btn));
+  btn.props.onMouseDown({ nativeEvent: { which: 1 } });
+  assert.deepStrictEqual(sent, [{ op: 'event', page: 'a.b/p', wid: 'a.b/p/2', kind: 'click' }]);
+});

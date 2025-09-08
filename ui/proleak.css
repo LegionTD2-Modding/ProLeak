@@ -17,3 +17,6 @@
 .proleak-table { color: white; }
 .proleak-table td, .proleak-table th { padding: 0.2vh 0.8vw; text-align: left; }
 .proleak-error { color: #ff6666; }
+.proleak-group { display: block; }
+.proleak-group .proleak-heading { margin: 0 0 0.5vh 0; }
+.proleak-small { display: inline-block; padding: 0.4rem 1.2rem; margin: 0.6vh 0.6vw 0 0; }

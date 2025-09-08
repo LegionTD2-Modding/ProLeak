@@ -171,8 +171,8 @@ def button(label, on_click=None, style="standard"):
                 ui.button("Close", on_click=close, style="small", tone="quiet"),
             )
     """
-    if style not in ("standard", "emphasized", "text"):
-        raise ValueError(f"style must be standard, emphasized or text, got {style!r}")
+    if style not in ("standard", "emphasized", "text", "small"):
+        raise ValueError(f"style must be standard, emphasized, text or small, got {style!r}")
     return _Widget("button", {"label": str(label), "style": style}, on_click=on_click)
 
 
@@ -304,6 +304,23 @@ def row(*widgets):
 def column(*widgets):
     """Widgets stacked."""
     return _Widget("column", children=widgets)
+
+
+def group(*widgets):
+    """Widgets stacked in a framed box, one entry of a list.
+
+    Args:
+        widgets: The widgets, in order.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("history")
+        def history(p):
+            p.add(ui.group(ui.heading("Wave 5"), ui.text("Leaked 12%")),
+                  ui.group(ui.heading("Wave 6"), ui.text("Held")))
+    """
+    return _Widget("group", children=widgets)
 
 
 def table(headers, rows):
