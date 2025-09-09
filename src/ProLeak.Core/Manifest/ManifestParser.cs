@@ -198,6 +198,7 @@ public static class ManifestParser
             case "bool": type = SettingType.Bool; break;
             case "string": type = SettingType.String; break;
             case "choice": type = SettingType.Choice; break;
+            case "color": type = SettingType.Color; break;
             default: reason = "type must be int, float, bool, string or choice"; return null;
         }
         var values = new List<string>();

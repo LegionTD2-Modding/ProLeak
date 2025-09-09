@@ -79,6 +79,22 @@ var ProLeakRender = (function () {
             h('div', { className: 'proleak-step-value' }, String(value)),
             h('div', { className: 'button proleak-step-up', onMouseDown: function () { to(value + step); } }, '+')));
         }
+        case 'color': {
+          var send = function (v) {
+            v = String(v || '').trim().toLowerCase();
+            if (v.charAt(0) !== '#') { v = '#' + v; }
+            if (/^#[0-9a-f]{6}$/.test(v)) { event(node.wid, 'change', v); }
+          };
+          return field(node, h('div', { className: 'proleak-color' },
+            h('div', { className: 'proleak-color-preview', style: { background: p.value } }),
+            h('input', { type: 'text', className: 'proleak-input proleak-color-hex', defaultValue: p.value, key: p.value,
+              onBlur: function (ev) { send(ev.target.value); },
+              onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } }),
+            h('div', { className: 'proleak-palette' }, (p.palette || []).map(function (c) {
+              return h('div', { key: c, className: 'proleak-swatch' + (c === p.value ? ' selected' : ''), style: { background: c },
+                onMouseDown: function () { send(c); } });
+            }))));
+        }
         case 'input':
           return field(node, h('input', { type: 'text', className: 'proleak-input', defaultValue: p.value,
             onBlur: function (ev) { event(node.wid, 'change', ev.target.value); },

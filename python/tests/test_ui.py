@@ -195,3 +195,14 @@ def test_a_changed_value_is_shown_again_on_the_page(bridge):
     updates = [(m["wid"], m["props"]["value"]) for m in sent(bridge, "widget.update")]
     assert (slider, 4) in updates and (choice, "b") in updates
     assert hits == ["b"]
+
+
+def test_color_widget_carries_its_value_and_palette(bridge):
+    picked = []
+    as_plugin("p.ui12", lambda: ui.page("c")(lambda p: p.add(ui.color("Tag", bind=ui.state("#ff0000"), on_change=picked.append))))
+    as_plugin("p.ui12", lambda: ui.open("c"))
+    node = sent(bridge, "page.set")[-1]["tree"]["children"][0]
+    assert node["type"] == "color" and node["props"]["value"] == "#ff0000"
+    assert len(node["props"]["palette"]) >= 16
+    event("p.ui12", op="event", page="p.ui12/c", wid=node["wid"], kind="change", value="#00ff00")
+    assert picked == ["#00ff00"]

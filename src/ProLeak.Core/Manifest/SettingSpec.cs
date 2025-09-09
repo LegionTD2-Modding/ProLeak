@@ -5,7 +5,7 @@ using System.Linq;
 
 namespace ProLeak.Core.Manifest;
 
-public enum SettingType { Int, Float, Bool, String, Choice }
+public enum SettingType { Int, Float, Bool, String, Choice, Color }
 
 public sealed class SettingSpec
 {
@@ -73,6 +73,14 @@ public sealed class SettingSpec
             case SettingType.Choice:
                 if (text != null && Values.Contains(text)) { value = text; return true; }
                 reason = $"expected one of: {string.Join(", ", Values)}";
+                return false;
+            case SettingType.Color:
+                if (text != null && text.Length == 7 && text[0] == '#' && text.Skip(1).All(Uri.IsHexDigit))
+                {
+                    value = text.ToLowerInvariant();
+                    return true;
+                }
+                reason = "expected a color as #rrggbb";
                 return false;
             default:
                 reason = "unknown type";

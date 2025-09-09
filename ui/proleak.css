@@ -20,3 +20,10 @@
 .proleak-group { display: block; }
 .proleak-group .proleak-heading { margin: 0 0 0.5vh 0; }
 .proleak-small { display: inline-block; padding: 0.4rem 1.2rem; margin: 0.6vh 0.6vw 0 0; }
+.proleak-color-preview { display: inline-block; width: 2.4rem; height: 2.4rem; vertical-align: middle; margin-right: 0.6vw;
+  outline: 1px solid rgba(255, 255, 255, 0.6); }
+.proleak-color-hex { width: 7rem; vertical-align: middle; }
+.proleak-palette { margin-top: 0.6vh; }
+.proleak-swatch { display: inline-block; width: 1.6rem; height: 1.6rem; margin: 0 0.3rem 0.3rem 0; cursor: pointer;
+  outline: 1px solid rgba(255, 255, 255, 0.25); }
+.proleak-swatch.selected { outline: 2px solid white; }

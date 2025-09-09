@@ -123,3 +123,18 @@ test('a group is one framed row and a small button is a compact game button', ()
   btn.props.onMouseDown({ nativeEvent: { which: 1 } });
   assert.deepStrictEqual(sent, [{ op: 'event', page: 'a.b/p', wid: 'a.b/p/2', kind: 'click' }]);
 });
+
+test('a color picker sends a clicked swatch or a valid hex, never a bad one', () => {
+  const sent = [];
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'color', wid: 'a.b/p/1',
+    props: { label: 'Tag', value: '#33ff33', palette: ['#ff0000', '#00ff00'] } } }, (m) => sent.push(m), React, {});
+  const swatches = [];
+  (function walk(e) { if (!e || typeof e !== 'object') return; if (field('proleak-swatch')(e)) swatches.push(e); (e.children || []).forEach(walk); })(el);
+  assert.strictEqual(swatches.length, 2);
+  press(swatches[1]);
+  const hex = find(el, (e) => e.type === 'input');
+  hex.props.onKeyDown({ keyCode: 13, target: { value: 'A0B1C2' } });
+  hex.props.onKeyDown({ keyCode: 13, target: { value: 'nope' } });
+  assert.deepStrictEqual(sent.map((m) => m.value), ['#00ff00', '#a0b1c2']);
+  assert.ok(find(el, (e) => field('proleak-color-preview')(e) && e.props.style.background === '#33ff33'));
+});

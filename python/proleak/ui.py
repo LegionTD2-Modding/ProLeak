@@ -246,6 +246,33 @@ def choice(label, options, bind=None, on_change=None):
                    on_change=on_change, bind=bind)
 
 
+PALETTE = (
+    "#ffffff", "#c0c0c0", "#808080", "#000000", "#ff6666", "#ff0000", "#990000", "#ff9933",
+    "#ffcc00", "#ffff66", "#99ff33", "#33ff33", "#009933", "#33ffcc", "#66ccff", "#3399ff",
+    "#0033cc", "#9146ff", "#cc66ff", "#ff66cc", "#ff3399", "#996633", "#663300", "#e6b44c",
+)
+
+
+def color(label, bind=None, on_change=None, palette=PALETTE):
+    """A color field showing its `#rrggbb` code; clicking the code opens a color picker.
+
+    Args:
+        label: The text shown beside the control.
+        bind: A [state][proleak.ui.state] or [setting][proleak.ui.setting] the control shows and
+            sets. None: it holds its own value.
+        on_change: Called with the new value (`#rrggbb`) when the player changes it.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("options")
+        def options(p):
+            p.add(ui.color("Tint", bind=ui.setting("tint")))
+    """
+    return _Widget("color", {"label": str(label), "value": "#ffffff", "palette": [str(c) for c in palette]},
+                   on_change=on_change, bind=bind)
+
+
 def input(label, bind=None, on_change=None):  # noqa: A001
     """A one-line text field; reports on Enter or when it loses focus.
 

@@ -111,4 +111,21 @@ settings:
         var allowed = Parse("id: core.tools\nname: C\nversion: 1.0.0\nauthor: x\nproleak: \">=0.1\"\n", "core.tools");
         Assert.NotNull(allowed.Manifest);
     }
+
+    [Fact]
+    public void AColorSettingTakesOnlyHexColors()
+    {
+        var r = Parse("id: a.b\nname: A\nversion: 1.0.0\nauthor: x\nproleak: \">=0.1\"\n" +
+                      "settings:\n  tag_color: {type: color, default: \"#33ff33\", label: Tag color}\n", "a.b");
+        var spec = r.Manifest!.Settings.Single(x => x.Key == "tag_color");
+        Assert.Equal(SettingType.Color, spec.Type);
+        Assert.True(spec.TryCoerce("#A0b1C2", out var ok, out _));
+        Assert.Equal("#a0b1c2", ok);
+        Assert.False(spec.TryCoerce("red", out _, out var why));
+        Assert.Contains("#rrggbb", why);
+        Assert.False(spec.TryCoerce("#12345", out _, out _));
+        var bad = Parse("id: a.b\nname: A\nversion: 1.0.0\nauthor: x\nproleak: \">=0.1\"\n" +
+                        "settings:\n  c: {type: color, default: blue}\n", "a.b");
+        Assert.Null(bad.Manifest);
+    }
 }

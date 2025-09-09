@@ -126,8 +126,9 @@ class FakeBridge:
         self.plugins = [
             {"id": "a.one", "name": "One", "version": "1.0.0", "author": "x", "description": "d",
              "state": "Loaded", "reason": "",
-             "settings": [{"key": "n", "type": "Int", "label": "N", "min": 1, "max": 9, "values": []}],
-             "values": {"n": 3}},
+             "settings": [{"key": "n", "type": "Int", "label": "N", "min": 1, "max": 9, "values": []},
+                          {"key": "c", "type": "Color", "label": "C", "min": None, "max": None, "values": []}],
+             "values": {"n": 3, "c": "#33ff33"}},
             {"id": "b.broken", "state": "Refused", "reason": "version: not a version"},
         ]
 

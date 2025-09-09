@@ -5,7 +5,7 @@ import json
 
 from . import _runtime, ui
 
-_TYPES = {"Int": "int", "Float": "float", "Bool": "bool", "String": "string", "Choice": "choice"}
+_TYPES = {"Int": "int", "Float": "float", "Bool": "bool", "String": "string", "Choice": "choice", "Color": "color"}
 
 
 def _plugins():
@@ -91,6 +91,8 @@ def _open_settings(pl):
                                 step=1 if kind == "int" else 0.1, bind=bind))
             elif kind == "choice":
                 p.add(ui.choice(s["label"], s["values"], bind=bind))
+            elif kind == "color":
+                p.add(ui.color(s["label"], bind=bind))
             else:
                 p.add(ui.input(s["label"], bind=bind))
 

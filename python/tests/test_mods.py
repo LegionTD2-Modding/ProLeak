@@ -61,3 +61,12 @@ def test_each_plugin_sits_in_its_own_group_with_small_buttons(bridge):
     assert len(groups) >= 2
     buttons = [n for g in groups for n in walk(g) if n["type"] == "button"]
     assert buttons and all(b["props"]["style"] == "small" for b in buttons)
+
+
+def test_a_color_setting_gets_a_color_picker(bridge):
+    pg = open_mods(bridge)
+    buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Settings"], "kind": "click"}))
+    form = sent(bridge, "page.set")[-1]
+    picker = next(n for n in walk(form["tree"]) if n["type"] == "color")
+    assert picker["props"]["value"] == "#33ff33"
