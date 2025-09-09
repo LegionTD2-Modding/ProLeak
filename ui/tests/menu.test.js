@@ -37,3 +37,10 @@ test('the game array is not mutated', () => {
   splice(items, [{ item: item('x', 'Mods') }]);
   assert.strictEqual(items.length, 6);
 });
+
+test('plugin items go above the in-game Quit and Return to game buttons', () => {
+  const game = [{ name: 'ff' }, { name: 'codex' }, { name: 'options' }, { name: 'Quit' }, { name: 'Return to game' }];
+  const out = splice(game, [{ item: { name: 'proleak:core/menu/1' } }, { item: { name: 'proleak:a.b/menu/2' } }]);
+  assert.deepStrictEqual(out.map((i) => i.name),
+    ['ff', 'codex', 'options', 'proleak:core/menu/1', 'proleak:a.b/menu/2', 'Quit', 'Return to game']);
+});

@@ -32,7 +32,7 @@ def _build(p):
         about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
                              "some events may be unavailable."))
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
-    p.tabs(ui.tab("Plugins", *rows), ui.tab("Log", *log), ui.tab("About", *about))
+    p.tabs(ui.tab("Mods", *rows), ui.tab("Log", *log), ui.tab("About", *about))
 
 
 def _plugin_row(pl):

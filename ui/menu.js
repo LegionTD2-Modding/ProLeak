@@ -13,6 +13,18 @@ var ProLeakMenu = (function () {
     return -1;
   }
 
+  // Items that stay last: the launcher's promotional tile and the in-game exit buttons.
+  var EXITS = { 'Quit': true, 'Return to game': true };
+
+  function trailingStart(items) {
+    for (var j = items.length - 1; j >= 0; j--) {
+      if (isPromo(items[j])) { return j; }
+    }
+    var at = items.length;
+    while (at > 0 && (!items[at - 1] || EXITS[items[at - 1].name])) { at--; }
+    return at;
+  }
+
   function splice(items, entries) {
     var out = items.slice();
     var tail = [];
@@ -27,11 +39,7 @@ var ProLeakMenu = (function () {
       out.splice(e.after ? at + 1 + n : at, 0, e.item);
       placed[key] = n + 1;
     }
-    var promo = -1;
-    for (var j = out.length - 1; j >= 0; j--) {
-      if (isPromo(out[j])) { promo = j; break; }
-    }
-    var where = promo < 0 ? out.length : promo;
+    var where = trailingStart(out);
     Array.prototype.splice.apply(out, [where, 0].concat(tail));
     return out;
   }
