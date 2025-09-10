@@ -138,3 +138,30 @@ test('a color picker sends a clicked swatch or a valid hex, never a bad one', ()
   assert.deepStrictEqual(sent.map((m) => m.value), ['#00ff00', '#a0b1c2']);
   assert.ok(find(el, (e) => field('proleak-color-preview')(e) && e.props.style.background === '#33ff33'));
 });
+
+test('the color plane and hue strip pick a color, sent once on release', () => {
+  const sent = [];
+  const pg = { id: 'a.b/p', title: 'T', tree: { type: 'color', wid: 'a.b/p/1',
+    props: { label: 'Tag', value: '#ff0000', palette: [] } } };
+  let redraws = 0;
+  pg.redraw = () => { redraws++; };
+  const box = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
+  const at = (x, y) => ({ clientX: x, clientY: y, currentTarget: box, nativeEvent: { which: 1 } });
+  let el = page(pg, (m) => sent.push(m), React, {});
+  const plane = find(el, field('proleak-sv-hit'));
+  plane.props.onMouseDown(at(50, 0));
+  plane.props.onMouseMove(at(50, 0));
+  assert.deepStrictEqual(sent, []);                 // dragging only previews
+  assert.ok(redraws >= 1);
+  el = page(pg, (m) => sent.push(m), React, {});
+  assert.ok(find(el, (e) => field('proleak-color-preview')(e) && e.props.style.background === '#ff8080'));
+  find(el, field('proleak-sv-hit')).props.onMouseUp(at(50, 0));
+  assert.deepStrictEqual(sent.map((m) => m.value), ['#ff8080']);
+
+  delete pg.colors;                                  // a fresh picker on #ff0000
+  el = page(pg, (m) => sent.push(m), React, {});
+  const hue = find(el, field('proleak-hue-hit'));
+  hue.props.onMouseDown(at(100 / 3, 5));
+  hue.props.onMouseUp(at(100 / 3, 5));
+  assert.strictEqual(sent[sent.length - 1].value, '#00ff00');
+});

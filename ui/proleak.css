@@ -27,3 +27,14 @@
 .proleak-swatch { display: inline-block; width: 1.6rem; height: 1.6rem; margin: 0 0.3rem 0.3rem 0; cursor: pointer;
   outline: 1px solid rgba(255, 255, 255, 0.25); }
 .proleak-swatch.selected { outline: 2px solid white; }
+.proleak-sv { position: relative; width: 300px; height: 160px; margin-bottom: 0.8vh; }
+.proleak-sv-white, .proleak-sv-black, .proleak-sv-hit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.proleak-sv-white { background: linear-gradient(to right, #ffffff, rgba(255, 255, 255, 0)); }
+.proleak-sv-black { background: linear-gradient(to top, #000000, rgba(0, 0, 0, 0)); }
+.proleak-sv-dot { position: absolute; width: 10px; height: 10px; margin: -6px 0 0 -6px; border: 2px solid white;
+  border-radius: 50%; box-shadow: 0 0 2px black; }
+.proleak-hue { position: relative; width: 300px; height: 14px; margin-bottom: 0.8vh;
+  background: linear-gradient(to right, #ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000); }
+.proleak-hue-hit { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.proleak-hue-dot { position: absolute; top: -3px; width: 4px; height: 20px; margin-left: -2px; background: white;
+  box-shadow: 0 0 2px black; }

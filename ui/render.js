@@ -40,6 +40,95 @@ var ProLeakRender = (function () {
       return typeof registry.loc === 'function' ? registry.loc(key, fallback) : fallback;
     }
 
+    // A color as hue (0-360) with saturation and value (0-1).
+    function toHsv(hex) {
+      var n = parseInt(String(hex).slice(1), 16) || 0;
+      var r = (n >> 16 & 255) / 255, g = (n >> 8 & 255) / 255, b = (n & 255) / 255;
+      var max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min, hue = 0;
+      if (d > 0) {
+        if (max === r) { hue = 60 * (((g - b) / d) % 6); }
+        else if (max === g) { hue = 60 * ((b - r) / d + 2); }
+        else { hue = 60 * ((r - g) / d + 4); }
+      }
+      return { h: (hue + 360) % 360, s: max === 0 ? 0 : d / max, v: max };
+    }
+
+    function toHex(c) {
+      var f = function (k) {
+        var x = (k + c.h / 60) % 6;
+        return c.v - c.v * c.s * Math.max(0, Math.min(x, 4 - x, 1));
+      };
+      return '#' + [f(5), f(3), f(1)].map(function (x) {
+        var t = Math.round(x * 255).toString(16);
+        return t.length < 2 ? '0' + t : t;
+      }).join('');
+    }
+
+    function clamp01(x) { return Math.max(0, Math.min(1, x)); }
+
+    // The plane and the hue strip preview locally while the mouse is down and send once on release,
+    // so a drag does not save the setting on every move.
+    function colorPicker(node) {
+      var p = node.props || {};
+      pg.colors = pg.colors || {};
+      var st = pg.colors[node.wid] = pg.colors[node.wid] || {};
+      if (st.value !== p.value && !st.drag) {
+        var hsv = toHsv(p.value);
+        st.value = p.value;
+        st.h = hsv.s > 0 ? hsv.h : (st.h || 0);
+        st.s = hsv.s;
+        st.v = hsv.v;
+      }
+      var shown = toHex(st);
+      var send = function (v) {
+        v = String(v || '').trim().toLowerCase();
+        if (v.charAt(0) !== '#') { v = '#' + v; }
+        if (/^#[0-9a-f]{6}$/.test(v)) { event(node.wid, 'change', v); }
+      };
+      var redraw = function () { if (pg.redraw) { pg.redraw(); } };
+      var track = function (part) {
+        var move = function (ev) {
+          var r = ev.currentTarget.getBoundingClientRect();
+          var x = clamp01((ev.clientX - r.left) / r.width);
+          var y = clamp01((ev.clientY - r.top) / r.height);
+          if (part === 'sv') { st.s = x; st.v = 1 - y; } else { st.h = Math.min(359.999, x * 360); }
+          redraw();
+        };
+        var end = function () {
+          if (st.drag !== part) { return; }
+          st.drag = null;
+          send(toHex(st));
+        };
+        return {
+          onMouseDown: function (ev) { st.drag = part; move(ev); },
+          onMouseMove: function (ev) { if (st.drag === part) { move(ev); } },
+          onMouseUp: end,
+          onMouseLeave: end,
+        };
+      };
+      var hueColor = toHex({ h: st.h, s: 1, v: 1 });
+      var sv = track('sv');
+      var hue = track('hue');
+      sv.className = 'proleak-sv-hit';
+      hue.className = 'proleak-hue-hit';
+      return field(node, h('div', { className: 'proleak-color' },
+        h('div', { className: 'proleak-sv', style: { background: hueColor } },
+          h('div', { className: 'proleak-sv-white' }), h('div', { className: 'proleak-sv-black' }),
+          h('div', { className: 'proleak-sv-dot', style: { left: (st.s * 100) + '%', top: ((1 - st.v) * 100) + '%' } }),
+          h('div', sv)),
+        h('div', { className: 'proleak-hue' },
+          h('div', { className: 'proleak-hue-dot', style: { left: (st.h / 3.6) + '%' } }),
+          h('div', hue)),
+        h('div', { className: 'proleak-color-preview', style: { background: shown } }),
+        h('input', { type: 'text', className: 'proleak-input proleak-color-hex', defaultValue: shown, key: shown,
+          onBlur: function (ev) { send(ev.target.value); },
+          onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } }),
+        h('div', { className: 'proleak-palette' }, (p.palette || []).map(function (c) {
+          return h('div', { key: c, className: 'proleak-swatch' + (c === p.value ? ' selected' : ''), style: { background: c },
+            onMouseDown: function () { send(c); } });
+        }))));
+    }
+
     function build(node) {
       if (!node) { return null; }
       var p = node.props || {};
@@ -79,22 +168,7 @@ var ProLeakRender = (function () {
             h('div', { className: 'proleak-step-value' }, String(value)),
             h('div', { className: 'button proleak-step-up', onMouseDown: function () { to(value + step); } }, '+')));
         }
-        case 'color': {
-          var send = function (v) {
-            v = String(v || '').trim().toLowerCase();
-            if (v.charAt(0) !== '#') { v = '#' + v; }
-            if (/^#[0-9a-f]{6}$/.test(v)) { event(node.wid, 'change', v); }
-          };
-          return field(node, h('div', { className: 'proleak-color' },
-            h('div', { className: 'proleak-color-preview', style: { background: p.value } }),
-            h('input', { type: 'text', className: 'proleak-input proleak-color-hex', defaultValue: p.value, key: p.value,
-              onBlur: function (ev) { send(ev.target.value); },
-              onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } }),
-            h('div', { className: 'proleak-palette' }, (p.palette || []).map(function (c) {
-              return h('div', { key: c, className: 'proleak-swatch' + (c === p.value ? ' selected' : ''), style: { background: c },
-                onMouseDown: function () { send(c); } });
-            }))));
-        }
+        case 'color': return colorPicker(node);
         case 'input':
           return field(node, h('input', { type: 'text', className: 'proleak-input', defaultValue: p.value,
             onBlur: function (ev) { event(node.wid, 'change', ev.target.value); },
