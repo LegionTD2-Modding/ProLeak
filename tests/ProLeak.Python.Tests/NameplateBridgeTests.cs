@@ -21,4 +21,16 @@ public class NameplateBridgeTests
         Assert.Contains(70L, _f.Game.PlatesRemoved);
         Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.NameplateText(token, "late")));
     }
+
+    [Fact]
+    public void RestylingKeepsWhatIsNotGivenAndRefusesBadValues()
+    {
+        var token = _f.Main.Run(() => _f.Runtime.Bridge.Nameplate("t.np3", 7, "kidev", "", 1, false, 16));
+        _f.Main.Run(() => _f.Runtime.Bridge.NameplateStyle(token, "{\"color\": \"#FF0000\", \"spacing\": -30}"));
+        Assert.Equal((70L, "#ff0000", (double?)null, (double?)-30), _f.Game.LastStyle);
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.NameplateStyle(token, "{\"color\": \"red\"}")));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.NameplateStyle(token, "{\"size\": 0}")));
+        _f.Runtime.Owners.ReleaseAll("t.np3");
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.NameplateStyle(token, "{}")));
+    }
 }

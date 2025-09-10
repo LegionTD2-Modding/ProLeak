@@ -9,6 +9,8 @@ import json
 from . import _runtime
 from .errors import mapped
 
+_listeners = {}         # plugin id -> [fn, ...]
+
 
 class Settings:
     """Settings of one plugin (`ctx.settings` in `on_load`).
@@ -55,6 +57,7 @@ class Settings:
         _runtime.require_main("settings.set")
         with mapped():
             _runtime.bridge().SetSettingJson(self._owner, str(key), json.dumps(value))
+        _changed(self._owner, str(key))
 
     def as_dict(self):
         """All settings as a dict."""
@@ -101,3 +104,41 @@ def __getattr__(name):
     if name.startswith("_"):
         raise AttributeError(name)
     return getattr(Settings(_runtime.owner_of()), name)
+
+
+def on_change(fn):
+    """Decorator: call `fn(key, value)` after one of the calling plugin's settings changes, from
+    code or from the Mods menu.
+
+    Args:
+        fn: Called as `fn(key, value)` with the setting's key and its new value.
+
+    Example:
+        from proleak import log, settings
+
+        @settings.on_change
+        def changed(key, value):
+            log.info(f"{key} = {value!r}")
+    """
+    _runtime.require_main("settings.on_change")
+    owner = _runtime.owner_of(fn)
+    _listeners.setdefault(owner, []).append(fn)
+    _runtime.own(owner, "settings_listener", lambda: _drop(owner, fn))
+    return fn
+
+
+def _drop(owner, fn):
+    fns = _listeners.get(owner, [])
+    if fn in fns:
+        fns.remove(fn)
+    if not fns:
+        _listeners.pop(owner, None)
+
+
+def _changed(owner, key):
+    """Tell `owner`'s listeners, and its labels that follow `key`, that `key` now holds its saved value."""
+    if owner not in _listeners:
+        return
+    value = Settings(owner).get(key)
+    for fn in list(_listeners.get(owner, [])):
+        _runtime.run_reported(owner, "settings change", fn, key, value)

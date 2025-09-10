@@ -97,6 +97,12 @@ notifications in the menus and in the game's message feed during a match.
 - During a wave a placed fighter's label follows the unit that fights for it and hides as soon
   as that unit dies. A label is removed when its unit dies or is sold.
 
+The label has `unit`, `text`, `alive` (False once the game or the plugin removed it),
+`set_text(text)`, `set_style(color=None, size=None, spacing=None)` (`None` keeps the current
+value) and `remove()`. `ui.nameplates(unit=None)` lists the plugin's labels the game still
+shows, or the one on a unit. `ui.world_text(x, z, text, color=None, size=1.0)` places a label
+at a map point. Colors are `"#rrggbb"`.
+
 ## Panels and scripts
 
 Panels and scripts reach the game's page directly. They can change anything on screen,

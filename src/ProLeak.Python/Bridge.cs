@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -89,10 +90,10 @@ public sealed class Bridge
         return _s.Game.LocalPlayer();
     }
 
-    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double offset)
+    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double spacing)
     {
         RequireMain("ui.nameplate");
-        var h = _s.Game.Nameplate(owner, unit, text, color, size, nameSuffix, offset);
+        var h = _s.Game.Nameplate(owner, unit, text, color, size, nameSuffix, spacing);
         if (h == 0) { throw new ArgumentException($"unit {unit} is not on the map"); }
         return OwnPlate(owner, h);
     }
@@ -101,6 +102,39 @@ public sealed class Bridge
     {
         RequireMain("ui.world_text");
         return OwnPlate(owner, _s.Game.WorldText(owner, x, z, text, color, size));
+    }
+
+    /// <summary>Main thread. JSON object with any of color ("#rrggbb"), size (above 0), spacing (pixels).</summary>
+    public void NameplateStyle(long token, string json)
+    {
+        RequireMain("ui.nameplate");
+        if (!_plateHandles.TryGetValue(token, out var h)) { throw new ArgumentException("no such nameplate"); }
+        var style = JsonObject.Strings(json);
+        string? color = null;
+        double? size = null;
+        double? spacing = null;
+        if (style.TryGetValue("color", out var c))
+        {
+            if (c.Length != 7 || c[0] != '#' || !c.Skip(1).All(Uri.IsHexDigit)) { throw new ArgumentException("color must be #rrggbb"); }
+            color = c.ToLowerInvariant();
+        }
+        if (style.TryGetValue("size", out var s))
+        {
+            if (!double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || !(v > 0) || double.IsInfinity(v))
+            {
+                throw new ArgumentException("size must be above 0");
+            }
+            size = v;
+        }
+        if (style.TryGetValue("spacing", out var g))
+        {
+            if (!double.TryParse(g, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || double.IsNaN(v) || double.IsInfinity(v))
+            {
+                throw new ArgumentException("spacing must be a number");
+            }
+            spacing = v;
+        }
+        _s.Game.NameplateStyle(h, color, size, spacing);
     }
 
     public void NameplateText(long token, string text)

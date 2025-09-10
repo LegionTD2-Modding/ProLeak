@@ -207,6 +207,15 @@ still loads. Setting types are `int`, `float`, `bool`, `string`, `choice` and `c
 `#rrggbb` value, shown as a color picker); `min`, `max`, `values`, `default` and `label`
 complete them.
 
+```python
+@settings.on_change
+def restyle(key, value):
+    ...
+```
+
+`settings.on_change(fn)` calls `fn(key, value)` after one of the plugin's settings changes,
+from `settings.set` or from the Mods menu, so a plugin can apply it at once (in a match too).
+
 ### log
 
 `log.debug`, `log.info`, `log.warning` and `log.error` write as the calling plugin to the BepInEx

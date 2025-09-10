@@ -831,6 +831,18 @@ class Nameplate:
         """
         _runtime.bridge().NameplateText(self._token, str(text))
 
+    def set_style(self, color=None, size=None, spacing=None):
+        """Change the color, size or spacing of the label; `None` keeps the current one.
+
+        Args:
+            color: The colour as `"#rrggbb"`.
+            size: The size against the default.
+            spacing: The gap above the health bar, in the bar's own pixels.
+        """
+        style = {k: v for k, v in {"color": color, "size": size, "spacing": spacing}.items() if v is not None}
+        with mapped():
+            _runtime.bridge().NameplateStyle(self._token, json.dumps(style))
+
     def remove(self):
         """Remove the label now."""
         if self._token is not None:
@@ -838,7 +850,7 @@ class Nameplate:
             _runtime.bridge().Release(token)
 
 
-def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, offset=0.0):
+def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16):
     """A text label above `unit_id`; one per unit for each plugin.
 
     Calling it again for the same unit updates that label's text and style and returns it. The
@@ -870,7 +882,7 @@ def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, offset=0.0
     owner = _runtime.owner_of()
     with mapped():
         return Nameplate(_runtime.bridge().Nameplate(owner, int(unit_id), str(text), color or "", float(size),
-                                                     bool(name_suffix), float(offset)))
+                                                     bool(name_suffix), float(spacing)))
 
 
 def world_text(x, z, text, color=None, size=1.0):

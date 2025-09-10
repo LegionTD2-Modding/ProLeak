@@ -46,10 +46,17 @@ internal static class GameWorld
     /// head, else its container. Null while the unit is inactive. The game can rebuild a unit's
     /// visual, so callers look this up again rather than keep the transform.
     /// </summary>
-    public static Transform? LabelAnchor(short id, out AnchorKind kind)
+    public static Transform? LabelAnchor(short id, out AnchorKind kind) => LabelAnchor(id, out kind, out _);
+
+    /// <param name="shown">The unit whose anchor this is: <paramref name="id"/> or its fighter.</param>
+    public static Transform? LabelAnchor(short id, out AnchorKind kind, out short shown)
     {
+        shown = id;
+        var anchor = AnchorOf(id, out kind);
+        if (anchor != null) { return anchor; }
         // In the fighting phase a tower is hidden and its fighter, another unit, fights instead.
-        return AnchorOf(id, out kind) ?? AnchorOf(FighterOf(id), out kind);
+        shown = FighterOf(id);
+        return AnchorOf(shown, out kind);
     }
 
     // When a wave starts the server sends each fighter with its tower: the fighter's TowerUnit

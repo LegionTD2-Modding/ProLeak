@@ -198,8 +198,8 @@ class FakeBridge:
     def UnitsJson(self): return json.dumps(list(self.units.values()))
     def LocalPlayer(self): return 1
 
-    def Nameplate(self, owner, unit, text, color, size, name_suffix, offset):
-        self.plates.append((owner, unit, text, color, size, name_suffix, offset))
+    def Nameplate(self, owner, unit, text, color, size, name_suffix, spacing):
+        self.plates.append((owner, unit, text, color, size, name_suffix, spacing))
         return self.Own(owner, "nameplate", lambda: setattr(self, "plates_removed", True))
 
     def WorldText(self, owner, x, z, text, color, size):
@@ -207,6 +207,10 @@ class FakeBridge:
         return self.Own(owner, "nameplate", lambda: setattr(self, "plates_removed", True))
 
     def NameplateText(self, token, text): self.plate_text = (token, text)
+
+    def NameplateStyle(self, token, style):
+        s = json.loads(style)
+        self.plate_style = (token, s.get("color"), s.get("size"), s.get("spacing"))
 
     def KeyWatch(self, owner, key):
         self.keys.add((owner, key))

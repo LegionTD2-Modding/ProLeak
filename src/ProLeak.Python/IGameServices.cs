@@ -15,7 +15,8 @@ public interface IGameServices
     IDictionary<string, object?>? Unit(int id);
     IReadOnlyList<IDictionary<string, object?>> Units();
     int LocalPlayer();
-    long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double offset);
+    long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double spacing);
+    void NameplateStyle(long handle, string? color, double? size, double? spacing);
     long WorldText(string owner, double x, double z, string text, string color, double size);
     void NameplateText(long handle, string text);
     void NameplateRemove(long handle);
@@ -39,7 +40,8 @@ public sealed class NullGameServices : IGameServices
     public IDictionary<string, object?>? Unit(int id) => throw new InvalidOperationException("not in game");
     public IReadOnlyList<IDictionary<string, object?>> Units() => throw new InvalidOperationException("not in game");
     public int LocalPlayer() => throw new InvalidOperationException("not in game");
-    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double offset) => throw new InvalidOperationException("not in game");
+    public void NameplateStyle(long handle, string? color, double? size, double? spacing) { }
+    public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double spacing) => throw new InvalidOperationException("not in game");
     public long WorldText(string owner, double x, double z, string text, string color, double size) => throw new InvalidOperationException("not in game");
     public void NameplateText(long handle, string text) { }
     public void NameplateRemove(long handle) { }

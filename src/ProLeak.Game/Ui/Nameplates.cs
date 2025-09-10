@@ -8,12 +8,18 @@ namespace ProLeak.Game.Ui;
 /// <summary>TextMeshPro labels that follow units or sit at a map point. Main thread.</summary>
 internal sealed class Nameplates
 {
+    private const float BaseFontSize = 4f;
+
     private readonly NameplateRegistry _registry = new();
     private readonly Dictionary<long, GameObject> _objects = new();
 
     // Labels stay unparented so a unit's scale never resizes them; Face() finds each unit again
     // every frame and moves its label above it.
     private readonly Dictionary<long, Follow> _follow = new();
+
+    // Units the game killed since they were last activated: a wave fighter's label hides at once
+    // instead of waiting for the body to go.
+    private readonly HashSet<short> _dead = new();
     private int _traced;
 
     /// <summary>Receives the first few anchor lookups, so a log shows what labels follow.</summary>
@@ -31,18 +37,18 @@ internal sealed class Nameplates
         public short Unit;
         public Transform? Anchor;
         public float Lift;
-        public float Offset;
+        public float Spacing;   // screen pixels at 1080p between the anchor and the label
     }
 
-    public long Add(string owner, short unit, string text, string color, float size, bool nameSuffix, float offset)
+    public long Add(string owner, short unit, string text, string color, float size, bool nameSuffix, float spacing)
     {
         var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
         if (anchor == null) { return 0; }
         var handle = _registry.Add(owner, unit, text, color, nameSuffix);
-        var lift = Lift(anchor, kind);
         Note(unit, kind, "follows");
-        _objects[handle] = Create(anchor.position + new Vector3(0, lift + offset, 0), text, color, size);
-        _follow[handle] = new Follow { Unit = unit, Anchor = anchor, Lift = lift, Offset = offset };
+        var f = new Follow { Unit = unit, Anchor = anchor, Lift = Lift(anchor, kind), Spacing = spacing };
+        _objects[handle] = Create(Place(anchor, f, Camera.main), text, color, size);
+        _follow[handle] = f;
         return handle;
     }
 
@@ -57,6 +63,19 @@ internal sealed class Nameplates
     {
         _registry.SetText(handle, text);
         if (_objects.TryGetValue(handle, out var go) && go != null) { go.GetComponent<TextMeshPro>().text = text; }
+    }
+
+    public void SetStyle(long handle, string? color, float? size, float? spacing)
+    {
+        if (!_objects.TryGetValue(handle, out var go) || go == null) { return; }
+        var tmp = go.GetComponent<TextMeshPro>();
+        if (color != null && ColorUtility.TryParseHtmlString(color, out var c)) { tmp.color = c; }
+        if (size.HasValue) { tmp.fontSize = BaseFontSize * size.Value; }
+        if (spacing.HasValue && _follow.TryGetValue(handle, out var f))
+        {
+            f.Spacing = spacing.Value;
+            _follow[handle] = f;
+        }
     }
 
     public void Remove(long handle)
@@ -75,11 +94,13 @@ internal sealed class Nameplates
 
     public void OnUnitActivated(short unit, bool newUnit)
     {
+        _dead.Remove(unit);
         foreach (var h in _registry.OnUnitActivated(unit, newUnit)) { Remove(h); }
     }
 
     public void OnUnitDied(short unit)
     {
+        _dead.Add(unit);
         foreach (var h in _registry.OnUnitDied(unit)) { Remove(h); }
     }
 
@@ -93,8 +114,8 @@ internal sealed class Nameplates
             if (go == null) { continue; }
             if (_follow.TryGetValue(kv.Key, out var f))
             {
-                var anchor = World.GameWorld.LabelAnchor(f.Unit, out var kind);
-                if (anchor == null)
+                var anchor = World.GameWorld.LabelAnchor(f.Unit, out var kind, out var shown);
+                if (anchor == null || _dead.Contains(shown))
                 {
                     if (go.activeSelf) { go.SetActive(false); }
                     continue;
@@ -102,19 +123,32 @@ internal sealed class Nameplates
                 if (!go.activeSelf) { go.SetActive(true); }
                 if (anchor != f.Anchor)
                 {
-                    Note(f.Unit, kind, "unit visual rebuilt, now follows");
-                    f = new Follow { Unit = f.Unit, Anchor = anchor, Lift = Lift(anchor, kind), Offset = f.Offset };
+                    Note(f.Unit, kind, shown == f.Unit ? "unit visual rebuilt, now follows" : $"follows fighter {shown} at");
+                    f.Anchor = anchor;
+                    f.Lift = Lift(anchor, kind);
                     _follow[kv.Key] = f;
                 }
-                go.transform.position = anchor.position + new Vector3(0, f.Lift + f.Offset, 0);
+                go.transform.position = Place(anchor, f, cam);
             }
             if (cam != null) { go.transform.rotation = cam.transform.rotation; }
         }
     }
 
+    // The anchor point, moved by the spacing in screen pixels so the gap to the health bar looks
+    // the same for every model and zoom.
+    private static Vector3 Place(Transform anchor, Follow f, Camera? cam)
+    {
+        var at = anchor.position + new Vector3(0, f.Lift, 0);
+        if (cam == null) { return at; }
+        var screen = cam.WorldToScreenPoint(at);
+        if (screen.z <= 0f) { return at; }
+        screen.y += f.Spacing * Screen.height / 1080f;
+        return cam.ScreenToWorldPoint(screen);
+    }
+
     private static float Lift(Transform anchor, World.AnchorKind kind) => kind switch
     {
-        World.AnchorKind.Overhead => 1.0f,   // the health bar sits on the overhead point
+        World.AnchorKind.Overhead => 0f,   // the game hangs the health bar here
         World.AnchorKind.Head => 0.6f,
         _ => TopOf(anchor) + 0.4f,
     };
@@ -137,7 +171,7 @@ internal sealed class Nameplates
         go.transform.position = position;
         var tmp = go.AddComponent<TextMeshPro>();
         tmp.text = text;
-        tmp.fontSize = 4f * size;
+        tmp.fontSize = BaseFontSize * size;
         tmp.alignment = TextAlignmentOptions.Center;
         if (ColorUtility.TryParseHtmlString(string.IsNullOrEmpty(color) ? "#ffffff" : color, out var c)) { tmp.color = c; }
         return go;
