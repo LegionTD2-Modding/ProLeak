@@ -20,6 +20,7 @@ public static class UnitSpecs
         new FieldSpec("killer", FieldType.Integer, typeof(int), doc: "Killing unit id."),
         new FieldSpec("bounty", FieldType.Integer, typeof(int), doc: "Gold bounty paid."),
         new FieldSpec("bounty_receiver", FieldType.Integer, typeof(int), doc: "Player slot that got the bounty."),
+        new FieldSpec("tower", FieldType.Integer, typeof(int), doc: "For a wave fighter, the tower it fights for (the unit tower.built named); else -1."),
     }, cancellable: false, doc: "A unit dies.");
 
     public static readonly EventSpec TowerBuilt = new("tower.built", EventOrigin.Curated, new[]

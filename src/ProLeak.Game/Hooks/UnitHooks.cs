@@ -83,6 +83,7 @@ internal static class UnitHooks
             _rt.Bus.Post("unit.died", new DictionaryPayload(new Dictionary<string, object?>
             {
                 ["unit"] = (int)unit, ["killer"] = (int)killer, ["bounty"] = bounty, ["bounty_receiver"] = (int)bountyReceiver,
+                ["tower"] = (int)GameWorld.TowerOf(unit),
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.died: " + e); }
