@@ -148,7 +148,8 @@ internal sealed class Nameplates
 
     private static float Lift(Transform anchor, World.AnchorKind kind) => kind switch
     {
-        World.AnchorKind.Overhead => 0f,   // the game hangs the health bar here
+        World.AnchorKind.Lifebar => 0f,
+        World.AnchorKind.Overhead => 0.5f,
         World.AnchorKind.Head => 0.6f,
         _ => TopOf(anchor) + 0.4f,
     };

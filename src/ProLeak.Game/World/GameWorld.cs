@@ -87,6 +87,12 @@ internal static class GameWorld
         var game = Instance?.GetValue(null);
         if (game == null || Units?.GetValue(game) is not Array units || id < 0 || id >= units.Length) { return null; }
         if (units.GetValue(id) is not Assets.States.Objects.Unit unit || unit.Container == null || !unit.Container.activeInHierarchy) { return null; }
+        var bar = LifebarOf(id);
+        if (bar != null)
+        {
+            kind = AnchorKind.Lifebar;
+            return bar;
+        }
         var points = unit.AttachmentPoints;
         if (points != null)
         {
@@ -106,7 +112,31 @@ internal static class GameWorld
         return unit.Container.transform;
     }
 
+    // The game places each unit's health bar itself (head height plus a margin, set when the
+    // model is created); its object is the most exact anchor for a label above the bar. The
+    // table is private, so it is read by reflection once units exist.
+    private static System.Reflection.FieldInfo? _lifebars;
+    private static System.Reflection.FieldInfo? _lifebarObject;
+
+    private static Transform? LifebarOf(short id)
+    {
+        try
+        {
+            _lifebars ??= AccessTools.Field(AccessTools.TypeByName("Assets.Features.Gameplay.UnitLifebars"), "Lifebars");
+            if (_lifebars?.GetValue(null) is not Array bars || id < 0 || id >= bars.Length) { return null; }
+            var bar = bars.GetValue(id);
+            if (bar == null) { return null; }
+            _lifebarObject ??= AccessTools.Field(bar.GetType(), "Container");
+            var go = _lifebarObject?.GetValue(bar) as GameObject;
+            return go != null ? go.transform : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+
     public static ushort LocalPlayer() => Assets.Api.ClientApi.GetLocalPlayer();
 }
 
-internal enum AnchorKind { Overhead, Head, Container }
+internal enum AnchorKind { Lifebar, Overhead, Head, Container }
