@@ -46,7 +46,7 @@ internal sealed class Nameplates
         // unit without a model yet waits hidden and appears with it.
         if (!World.GameWorld.UnitSlot(unit)) { return 0; }
         var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
-        var handle = _registry.Add(owner, unit, text, color, nameSuffix);
+        var handle = _registry.Add(owner, unit, text, color, nameSuffix, pending: anchor == null);
         var f = new Follow { Unit = unit, Anchor = anchor, Lift = anchor != null ? Lift(anchor, kind) : 0f, Spacing = spacing };
         var go = Create(anchor != null ? Place(anchor, f, Camera.main) : Vector3.zero, text, color, size);
         if (anchor == null) { go.SetActive(false); }
