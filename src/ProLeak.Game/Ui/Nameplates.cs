@@ -42,12 +42,16 @@ internal sealed class Nameplates
 
     public long Add(string owner, short unit, string text, string color, float size, bool nameSuffix, float spacing)
     {
+        // The game announces a tower (unit.built) before it builds the model, so a label for a
+        // unit without a model yet waits hidden and appears with it.
+        if (!World.GameWorld.UnitSlot(unit)) { return 0; }
         var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
-        if (anchor == null) { return 0; }
         var handle = _registry.Add(owner, unit, text, color, nameSuffix);
-        Note(unit, kind, "follows");
-        var f = new Follow { Unit = unit, Anchor = anchor, Lift = Lift(anchor, kind), Spacing = spacing };
-        _objects[handle] = Create(Place(anchor, f, Camera.main), text, color, size);
+        var f = new Follow { Unit = unit, Anchor = anchor, Lift = anchor != null ? Lift(anchor, kind) : 0f, Spacing = spacing };
+        var go = Create(anchor != null ? Place(anchor, f, Camera.main) : Vector3.zero, text, color, size);
+        if (anchor == null) { go.SetActive(false); }
+        else { Note(unit, kind, "follows"); }
+        _objects[handle] = go;
         _follow[handle] = f;
         return handle;
     }

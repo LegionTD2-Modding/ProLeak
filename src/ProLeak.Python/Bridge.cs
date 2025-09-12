@@ -94,7 +94,7 @@ public sealed class Bridge
     {
         RequireMain("ui.nameplate");
         var h = _s.Game.Nameplate(owner, unit, text, color, size, nameSuffix, spacing);
-        if (h == 0) { throw new ArgumentException($"unit {unit} is not on the map"); }
+        if (h == 0) { throw new ArgumentException($"no unit {unit} in this game"); }
         return OwnPlate(owner, h);
     }
 

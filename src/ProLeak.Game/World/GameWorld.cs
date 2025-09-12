@@ -59,6 +59,9 @@ internal static class GameWorld
         return AnchorOf(shown, out kind);
     }
 
+    /// <summary>True for an id inside the game's unit table, whether or not its model exists yet.</summary>
+    public static bool UnitSlot(short id) => id >= 0 && id < Snapshot.UnitProperties.Length && Snapshot.UnitProperties[id] != null;
+
     // When a wave starts the server sends each fighter with its tower: the fighter's TowerUnit
     // names the tower and the tower's FighterUnit names the fighter.
 
