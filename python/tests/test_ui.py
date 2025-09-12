@@ -203,6 +203,6 @@ def test_color_widget_carries_its_value_and_palette(bridge):
     as_plugin("p.ui12", lambda: ui.open("c"))
     node = sent(bridge, "page.set")[-1]["tree"]["children"][0]
     assert node["type"] == "color" and node["props"]["value"] == "#ff0000"
-    assert len(node["props"]["palette"]) >= 16
+    assert "palette" not in node["props"]
     event("p.ui12", op="event", page="p.ui12/c", wid=node["wid"], kind="change", value="#00ff00")
     assert picked == ["#00ff00"]

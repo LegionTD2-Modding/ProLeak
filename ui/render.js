@@ -111,7 +111,12 @@ var ProLeakRender = (function () {
       var hue = track('hue');
       sv.className = 'proleak-sv-hit';
       hue.className = 'proleak-hue-hit';
-      return field(node, h('div', { className: 'proleak-color' },
+      var toggle = function () { st.open = !st.open; redraw(); };
+      var line = h('div', { className: 'proleak-color-line' },
+        h('div', { className: 'proleak-color-preview', style: { background: shown }, onMouseDown: toggle }),
+        h('div', { className: 'button proleak-small proleak-color-code', onMouseDown: toggle }, shown));
+      if (!st.open) { return field(node, line); }
+      return field(node, h('div', { className: 'proleak-color' }, line,
         h('div', { className: 'proleak-sv', style: { background: hueColor } },
           h('div', { className: 'proleak-sv-white' }), h('div', { className: 'proleak-sv-black' }),
           h('div', { className: 'proleak-sv-dot', style: { left: (st.s * 100) + '%', top: ((1 - st.v) * 100) + '%' } }),
@@ -119,14 +124,9 @@ var ProLeakRender = (function () {
         h('div', { className: 'proleak-hue' },
           h('div', { className: 'proleak-hue-dot', style: { left: (st.h / 3.6) + '%' } }),
           h('div', hue)),
-        h('div', { className: 'proleak-color-preview', style: { background: shown } }),
         h('input', { type: 'text', className: 'proleak-input proleak-color-hex', defaultValue: shown, key: shown,
           onBlur: function (ev) { send(ev.target.value); },
-          onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } }),
-        h('div', { className: 'proleak-palette' }, (p.palette || []).map(function (c) {
-          return h('div', { key: c, className: 'proleak-swatch' + (c === p.value ? ' selected' : ''), style: { background: c },
-            onMouseDown: function () { send(c); } });
-        }))));
+          onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } })));
     }
 
     function build(node) {
