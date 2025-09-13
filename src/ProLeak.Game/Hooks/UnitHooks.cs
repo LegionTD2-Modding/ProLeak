@@ -15,10 +15,17 @@ internal static class UnitHooks
     private static ProLeakRuntime _rt = null!;
     private static Ui.Nameplates? _plates;
 
-    public static void Attach(ProLeakRuntime rt, Ui.Nameplates plates)
+    private static readonly TowerLedger Towers = new();
+    private static Func<object> _game = () => Towers;
+
+    /// <param name="game">An object that changes with each game (the connection snapshot).</param>
+    /// <param name="worldChanged">Drops the world read earlier in this frame.</param>
+    /// <param name="unitEnded">Told when a unit dies or is sold, so a new unit on its id is a new one.</param>
+    public static void Attach(ProLeakRuntime rt, Ui.Nameplates plates, Func<object> game)
     {
         _rt = rt;
         _plates = plates;
+        _game = game;
     }
 
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
@@ -30,6 +37,7 @@ internal static class UnitHooks
             "unit.kill" => nameof(Killed),
             "tower.built" => nameof(TowerPlaced),
             "hud.name" => nameof(NameShown),
+            "tower.removed" => nameof(TowerRemoved),
             _ => throw new ArgumentException("not a unit hook: " + target.Id),
         };
         harmony.Patch(method, postfix: new HarmonyMethod(typeof(UnitHooks), postfix));
@@ -40,6 +48,7 @@ internal static class UnitHooks
         try
         {
             _plates?.OnUnitActivated(unit, newUnit);
+            Towers.Activated(unit, newUnit);
             if (!newUnit || !_rt.Bus.HasHandlers("unit.spawned", Phase.Post)) { return; }
             var d = GameWorld.Describe(unit);
             if (d == null) { return; }
@@ -55,6 +64,7 @@ internal static class UnitHooks
     {
         try
         {
+            if (!Towers.Announce(unit, _game())) { return; }
             if (!_rt.Bus.HasHandlers("tower.built", Phase.Post)) { return; }
             _rt.Bus.Post("tower.built", new DictionaryPayload(new Dictionary<string, object?>
             {
@@ -62,6 +72,14 @@ internal static class UnitHooks
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.built: " + e); }
+    }
+
+    // The game hid a unit for good: sold, removed, out of view, or every unit on a snapshot reset
+    // (tick -1). The same test as the game's own OnTowerRemoved picks the placed fighters.
+    private static void TowerRemoved(short arg)
+    {
+        try { Towers.Removed(arg); }
+        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.removed: " + e); }
     }
 
     // The target frame shows this name when the player selects a unit.
@@ -79,6 +97,7 @@ internal static class UnitHooks
         try
         {
             _plates?.OnUnitDied(unit);
+            Towers.Removed(unit);
             if (!_rt.Bus.HasHandlers("unit.died", Phase.Post)) { return; }
             _rt.Bus.Post("unit.died", new DictionaryPayload(new Dictionary<string, object?>
             {

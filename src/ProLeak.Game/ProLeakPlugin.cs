@@ -124,7 +124,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
-        Hooks.UnitHooks.Attach(Runtime, _plates);
+        var tracker = Tracker;
+        Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current);
         Hooks.InputHooks.Attach(Runtime);
         InstallHooks(HookTable.All.Where(t => t.Id.StartsWith("unit.", StringComparison.Ordinal)), unresolved);
         var late = HookTable.All.Where(t => t.AfterGameStart).ToList();
