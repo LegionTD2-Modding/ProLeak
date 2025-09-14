@@ -289,24 +289,33 @@ local servers only. Names in both follow the game and change between game versio
 ## Example: names above your fighters
 
 ```python
-# ProLeak/plugins/kidev.twitch-names/main.py
+# ProLeak/plugins/kidev.fighter-names/main.py
 from proleak import game, on, ui
 
 _names = ["alice", "bob", "carol"]
+_tags = {}          # tower unit -> nameplate
 _next = 0
 
 
-def on_load(ctx):
-    ctx.log.info(f"style: {ctx.settings.get('style')}")
-
-
-@on("unit.spawned")
-def name_unit(ev):
+def _take():
     global _next
-    if ev.owner != game.local_player():
-        return
-    ui.nameplate(ev.unit, _names[_next % len(_names)], color="#9146ff")
+    name = _names[_next % len(_names)]
     _next += 1
+    return name
+
+
+@on("tower.built")
+def name_fighter(ev):
+    if ev.player != game.local_player():
+        return
+    _tags[ev.unit] = ui.nameplate(ev.unit, _take(), color="#9146ff", name_suffix=True)
+
+
+@on("unit.died")
+def pass_on(ev):
+    tag = _tags.get(ev.tower)
+    if tag is not None:
+        tag.set_text(_take())
 ```
 
 `unit.built` fires once for each fighter a player places, for every player. A fighter keeps

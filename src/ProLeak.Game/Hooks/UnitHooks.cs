@@ -78,7 +78,11 @@ internal static class UnitHooks
     // (tick -1). The same test as the game's own OnTowerRemoved picks the placed fighters.
     private static void TowerRemoved(short arg)
     {
-        try { Towers.Removed(arg); }
+        try
+        {
+            Towers.Removed(arg);
+            _plates?.OnUnitDied(arg);
+        }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.removed: " + e); }
     }
 
