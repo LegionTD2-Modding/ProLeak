@@ -4,6 +4,7 @@ itself."""
 import json
 
 from . import _runtime, settings, ui
+from .errors import mapped
 
 _TYPES = {"Int": "int", "Float": "float", "Bool": "bool", "String": "string", "Choice": "choice", "Color": "color"}
 
@@ -73,7 +74,8 @@ class _PluginSetting:
         return self.value
 
     def _set(self, owner, v):
-        _runtime.bridge().SetPluginSettingJson(self.pid, self.key, json.dumps(v))
+        with mapped():
+            _runtime.bridge().SetPluginSettingJson(self.pid, self.key, json.dumps(v))
         self.value = v
         settings._changed(self.pid, self.key)
 

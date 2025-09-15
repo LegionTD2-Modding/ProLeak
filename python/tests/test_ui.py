@@ -206,3 +206,34 @@ def test_color_widget_carries_its_value_and_palette(bridge):
     assert "palette" not in node["props"]
     event("p.ui12", op="event", page="p.ui12/c", wid=node["wid"], kind="change", value="#00ff00")
     assert picked == ["#00ff00"]
+
+
+def test_close_refuses_from_a_worker_thread(bridge):
+    import threading
+    from proleak.errors import WrongThread
+    as_plugin("p.ui13", lambda: ui.page("w")(lambda p: None))
+    errors = []
+
+    def worker():
+        try:
+            ui.close("w")
+        except WrongThread as e:
+            errors.append(e)
+
+    t = threading.Thread(target=worker)
+    t.start()
+    t.join()
+    assert len(errors) == 1
+
+
+def test_a_refused_setting_is_not_charged_as_a_plugin_error(bridge):
+    def refuse(owner, key, value):
+        raise ValueError("above max 3")
+
+    bridge.SetSettingJson = refuse
+    as_plugin("p.ui14", lambda: ui.page("s")(lambda p: p.add(ui.slider("N", 0, 3, bind=ui.setting("n")))))
+    as_plugin("p.ui14", lambda: ui.open("s"))
+    wid = sent(bridge, "page.set")[-1]["tree"]["children"][0]["wid"]
+    event("p.ui14", op="event", page="p.ui14/s", wid=wid, kind="change", value=9)
+    assert bridge.errors == []
+    assert any("above max 3" in t for t in [m.get("text", "") for m in sent(bridge, "toast")])

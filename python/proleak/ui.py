@@ -491,6 +491,7 @@ def close(name):
     Args:
         name: The page's name, as [page][proleak.ui.page] registered it.
     """
+    _runtime.require_main("ui.close")
     pg = _find_page(_runtime.owner_of(), name)
     pg._remove()
     _pages[pg.id] = pg
@@ -617,6 +618,14 @@ def toast(text, header="", seconds=4):
     _send(owner, {"op": "toast", "header": str(header), "text": str(text), "seconds": seconds})
 
 
+def _bind(owner, binding, value):
+    """Store a value a player entered; a refused value is shown to the player, not charged to the plugin."""
+    try:
+        binding._set(owner, value)
+    except ValueError as e:
+        _send(owner, {"op": "toast", "header": "Not saved", "text": str(e), "seconds": 4})
+
+
 def _dispatch(owner, msg):
     """Called by the runtime for every message the page sends for `owner`."""
     op = msg.get("op")
@@ -639,7 +648,7 @@ def _dispatch(owner, msg):
             value = msg.get("value")
             held = value
             if w.bind is not None:
-                _runtime.run_reported(owner, "ui binding", w.bind._set, owner, value)
+                _runtime.run_reported(owner, "ui binding", _bind, owner, w.bind, value)
                 held = w.bind._get(owner)
             # The page shows what Python holds (a refused setting keeps its old value).
             pg._update(msg.get("wid"), {"value": held})
