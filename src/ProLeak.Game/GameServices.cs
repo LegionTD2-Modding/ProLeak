@@ -31,7 +31,19 @@ internal sealed class GameServices : IGameServices
     public void UiSend(string json) => UiSink?.Invoke(json);
 
     /// <summary>Set by the plugin at startup.</summary>
-    public Ui.Nameplates? Plates { get; set; }
+    private Ui.Nameplates? _plates;
+
+    public Ui.Nameplates? Plates
+    {
+        get => _plates;
+        set
+        {
+            _plates = value;
+            if (value != null) { value.Gone += h => NameplateGone?.Invoke(h); }
+        }
+    }
+
+    public event System.Action<long>? NameplateGone;
 
     public System.Collections.Generic.IDictionary<string, object?>? Unit(int id) => World.GameWorld.Describe((short)id);
 

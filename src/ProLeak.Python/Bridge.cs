@@ -64,6 +64,13 @@ public sealed class Bridge
     {
         _s = services;
         _host = host;
+        _s.Game.NameplateGone += OnNameplateGone;
+    }
+
+    // The game removed a nameplate (unit died, tower sold): release its token now, not at unload.
+    private void OnNameplateGone(long handle)
+    {
+        foreach (var kv in _plateHandles.Where(kv => kv.Value == handle).ToList()) { _s.Owners.Remove(kv.Key); }
     }
 
     public string CoreVersion => _s.CoreVersion;

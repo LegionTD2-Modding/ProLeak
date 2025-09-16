@@ -22,6 +22,9 @@ internal sealed class Nameplates
     private readonly HashSet<short> _dead = new();
     private int _traced;
 
+    /// <summary>Raised with each handle the game's own events removed (death, sale, a new unit on the id).</summary>
+    public event System.Action<long>? Gone;
+
     /// <summary>Receives the first few anchor lookups, so a log shows what labels follow.</summary>
     public System.Action<string>? Trace { get; set; }
 
@@ -93,29 +96,41 @@ internal sealed class Nameplates
         }
     }
 
+    private void Drop(long handle)
+    {
+        Remove(handle);
+        Gone?.Invoke(handle);
+    }
+
     /// <summary>The selected unit's name with any name-suffix plate on it or on its tower.</summary>
     public string DecorateName(string name, short unit) => _registry.DecorateName(name, unit, World.GameWorld.TowerOf(unit));
 
     public void OnUnitActivated(short unit, bool newUnit)
     {
         _dead.Remove(unit);
-        foreach (var h in _registry.OnUnitActivated(unit, newUnit)) { Remove(h); }
+        foreach (var h in _registry.OnUnitActivated(unit, newUnit)) { Drop(h); }
     }
 
     public void OnUnitDied(short unit)
     {
         _dead.Add(unit);
-        foreach (var h in _registry.OnUnitDied(unit)) { Remove(h); }
+        foreach (var h in _registry.OnUnitDied(unit)) { Drop(h); }
     }
 
     /// <summary>Moves labels above their units and turns them to the camera; called from the frame pump.</summary>
     public void Face()
     {
         var cam = Camera.main;
+        List<long>? destroyed = null;
         foreach (var kv in _objects)
         {
             var go = kv.Value;
-            if (go == null) { continue; }
+            if (go == null)
+            {
+                // Destroyed with its scene (a world-text label after a game ends).
+                (destroyed ??= new List<long>()).Add(kv.Key);
+                continue;
+            }
             if (_follow.TryGetValue(kv.Key, out var f))
             {
                 var anchor = World.GameWorld.LabelAnchor(f.Unit, out var kind, out var shown);
@@ -136,6 +151,8 @@ internal sealed class Nameplates
             }
             if (cam != null) { go.transform.rotation = cam.transform.rotation; }
         }
+        if (destroyed == null) { return; }
+        foreach (var h in destroyed) { Drop(h); }
     }
 
     // The anchor point, moved by the spacing in screen pixels so the gap to the health bar looks

@@ -7,6 +7,9 @@ namespace ProLeak.Python;
 public interface IGameServices
 {
     long Frame { get; }
+
+    /// <summary>Raised with a nameplate handle the game removed itself (its unit died or left).</summary>
+    event Action<long>? NameplateGone;
     void ChatSay(string text);
     void ChatSend(string text);
     string AdvancedType(string owner, string name);
@@ -33,6 +36,7 @@ public interface IGameServices
 public sealed class NullGameServices : IGameServices
 {
     public long Frame => 0;
+    public event Action<long>? NameplateGone { add { } remove { } }
     public void ChatSay(string text) => throw new InvalidOperationException("not in game");
     public void ChatSend(string text) => throw new InvalidOperationException("not in game");
     public string AdvancedType(string owner, string name) => throw new InvalidOperationException("not in game");
