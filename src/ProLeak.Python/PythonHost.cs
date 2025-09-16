@@ -31,6 +31,9 @@ public sealed class PythonHost
 
     public PyObject Runtime => _runtime ?? throw new InvalidOperationException("Install has not run");
 
+    /// <summary>The plugin the current call into Python runs for.</summary>
+    public CallerScope Caller { get; } = new();
+
     /// <summary>
     /// pythonnet references the System.Reflection.Emit facades, which Unity's Mono does not ship;
     /// the types live in the core library there, so answer those names with it. Never name an

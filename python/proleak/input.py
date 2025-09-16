@@ -1,6 +1,7 @@
 """Mouse and keyboard hooks. Handlers observe; they cannot block the game's own input."""
 from . import _runtime
 from ._api import on
+from .errors import mapped
 
 
 def click(fn=None, button=0):
@@ -72,7 +73,8 @@ def key(name, fn=None, shift=False, ctrl=False, alt=False):
     def register(f):
         _runtime.require_main("input.key")
         owner = _runtime.owner_of(f)
-        _runtime.bridge().KeyWatch(owner, str(name))
+        with mapped():
+            _runtime.bridge().KeyWatch(owner, str(name))
 
         def handler(ev):
             if ev.key == name and bool(ev.shift) == shift and bool(ev.ctrl) == ctrl and bool(ev.alt) == alt:

@@ -35,6 +35,7 @@ public sealed class PythonHandler : IHandler
         {
             try
             {
+                using var caller = _host.Caller.Enter(Owner);
                 _host.Runtime.InvokeMethod("handle_event", Owner.ToPython(), _budgetMs().ToPython(), _fn, ev.ToPython()).Dispose();
             }
             catch (PythonException e)

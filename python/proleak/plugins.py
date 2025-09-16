@@ -1,5 +1,6 @@
 """The calling plugin's own lifecycle."""
 from . import _runtime
+from .errors import mapped
 
 
 def current():
@@ -24,4 +25,5 @@ def reload():
             plugins.reload()
     """
     owner = _runtime.owner_of()
-    _runtime.bridge().RequestReload(owner, owner)
+    with mapped():
+        _runtime.bridge().RequestReload(owner, owner)

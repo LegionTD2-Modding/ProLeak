@@ -1,5 +1,6 @@
 """Play sounds on this client only."""
 from . import _runtime
+from .errors import mapped
 
 
 def play_ui(name):
@@ -16,7 +17,8 @@ def play_ui(name):
             sfx.play_ui("goodjob")
     """
     _runtime.require_main("sfx.play_ui")
-    _runtime.bridge().Sound("ui", str(name), 0.0, 0.0)
+    with mapped():
+        _runtime.bridge().Sound("ui", str(name), 0.0, 0.0)
 
 
 def play_global(path):
@@ -34,7 +36,8 @@ def play_global(path):
                 sfx.play_global("Sounds/Effects/GoldCoins")
     """
     _runtime.require_main("sfx.play_global")
-    _runtime.bridge().Sound("global", str(path), 0.0, 0.0)
+    with mapped():
+        _runtime.bridge().Sound("global", str(path), 0.0, 0.0)
 
 
 def play_at(path, x, z):
@@ -53,4 +56,5 @@ def play_at(path, x, z):
             sfx.play_at("Sounds/Effects/GoldCoins", ev.x, ev.z)
     """
     _runtime.require_main("sfx.play_at")
-    _runtime.bridge().Sound("at", str(path), float(x), float(z))
+    with mapped():
+        _runtime.bridge().Sound("at", str(path), float(x), float(z))

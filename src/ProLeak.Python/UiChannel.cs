@@ -49,6 +49,7 @@ public sealed class UiChannel
         }
         _host.Run(() =>
         {
+            using var caller = _host.Caller.Enter(m.Owner);
             try { _host.Runtime.InvokeMethod("ui_event", m.Owner.ToPython(), json.ToPython()).Dispose(); }
             catch (PythonException e)
             {

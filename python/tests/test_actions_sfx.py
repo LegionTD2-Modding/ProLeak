@@ -26,3 +26,21 @@ def test_sfx_plays_everywhere(bridge):
     bridge.kind = "official_ranked"
     as_plugin("p.snd", lambda: sfx.play_ui("click"))
     assert bridge.sounds[-1] == ("ui", "click")
+
+
+class ArgumentException(Exception):
+    """Stands for the .NET exception pythonnet raises."""
+
+
+def test_bridge_errors_reach_plugins_as_python_errors(bridge, monkeypatch):
+    from proleak import input as pl_input
+
+    def bad(*args):
+        raise ArgumentException("not a sound")
+
+    monkeypatch.setattr(bridge, "Sound", bad, raising=False)
+    monkeypatch.setattr(bridge, "KeyWatch", bad, raising=False)
+    with pytest.raises(ValueError):
+        as_plugin("p.snd2", lambda: sfx.play_ui("nope"))
+    with pytest.raises(ValueError):
+        as_plugin("p.snd2", lambda: pl_input.key("Nope")(lambda ev: None))

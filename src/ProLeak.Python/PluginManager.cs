@@ -162,6 +162,7 @@ public sealed class PluginManager : IHandlerFaults
         Exception? failure = null;
         _host.Run(() =>
         {
+            using var caller = _host.Caller.Enter(p.Id);
             try
             {
                 _host.Runtime.InvokeMethod("load_plugin", p.Id.ToPython(), module.ToPython(), p.Dir.ToPython(),
@@ -194,6 +195,7 @@ public sealed class PluginManager : IHandlerFaults
         var budget = _config.BudgetFor(p.Id).LoadMs;
         _host.Run(() =>
         {
+            using var caller = _host.Caller.Enter(p.Id);
             try { _host.Runtime.InvokeMethod("unload_plugin", p.Id.ToPython(), budget.ToPython()).Dispose(); }
             catch (PythonException e) { _log.Log(p.Id, LogLevel.Error, "on_unload: " + Detail(PythonHandler.Translate(p.Id, e))); }
         });

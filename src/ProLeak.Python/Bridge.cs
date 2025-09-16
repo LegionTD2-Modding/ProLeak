@@ -206,9 +206,27 @@ public sealed class Bridge
 
     public string PluginsJson() => Json.Write(_s.PluginList());
 
-    public void SetPluginEnabled(string id, bool enabled) => _s.RequestPlugin(enabled ? "Enable" : "Disable", id);
+    // Changing another plugin is for the Mods menu only, which runs as the core. Reading the list,
+    // the status and the log stays open to every plugin.
+    private void RequireModsMenu(string what)
+    {
+        if (_host.Caller.Current != LogHub.CoreSource)
+        {
+            throw new ArgumentException($"{what}: only the Mods menu can change other plugins");
+        }
+    }
 
-    public void ReloadPlugin(string id) => _s.RequestPlugin("Reload", id);
+    public void SetPluginEnabled(string id, bool enabled)
+    {
+        RequireModsMenu("SetPluginEnabled");
+        _s.RequestPlugin(enabled ? "Enable" : "Disable", id);
+    }
+
+    public void ReloadPlugin(string id)
+    {
+        RequireModsMenu("ReloadPlugin");
+        _s.RequestPlugin("Reload", id);
+    }
 
     public string LogTail(string source, int count)
     {
@@ -219,7 +237,11 @@ public sealed class Bridge
 
     public string StatusJson() => _s.Status();
 
-    public void SetPluginSettingJson(string id, string key, string json) => SetSettingJson(id, key, json);
+    public void SetPluginSettingJson(string id, string key, string json)
+    {
+        RequireModsMenu("SetPluginSettingJson");
+        SetSettingJson(id, key, json);
+    }
 
     public void UiSend(string owner, string json)
     {
@@ -260,6 +282,7 @@ public sealed class Bridge
         {
             using (Py.GIL())
             {
+                using var caller = _host.Caller.Enter(owner);
                 try
                 {
                     _host.Runtime.InvokeMethod("release", owner.ToPython(), budget.ToPython(), release).Dispose();

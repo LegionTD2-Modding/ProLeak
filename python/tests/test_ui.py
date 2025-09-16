@@ -226,11 +226,11 @@ def test_close_refuses_from_a_worker_thread(bridge):
     assert len(errors) == 1
 
 
-def test_a_refused_setting_is_not_charged_as_a_plugin_error(bridge):
+def test_a_refused_setting_is_not_charged_as_a_plugin_error(bridge, monkeypatch):
     def refuse(owner, key, value):
         raise ValueError("above max 3")
 
-    bridge.SetSettingJson = refuse
+    monkeypatch.setattr(bridge, "SetSettingJson", refuse)
     as_plugin("p.ui14", lambda: ui.page("s")(lambda p: p.add(ui.slider("N", 0, 3, bind=ui.setting("n")))))
     as_plugin("p.ui14", lambda: ui.open("s"))
     wid = sent(bridge, "page.set")[-1]["tree"]["children"][0]["wid"]
