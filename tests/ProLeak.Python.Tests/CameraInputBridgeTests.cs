@@ -53,4 +53,14 @@ public class CameraInputBridgeTests
         _f.Runtime.Owners.ReleaseAll("t.key");
         Assert.DoesNotContain("F8", _f.Game.Watched);
     }
+
+    [Fact]
+    public void KeyWatchRefusesNumbersThatWouldNameAnotherKey()
+    {
+        // KeyCode 8 is Backspace: a number must not slip through as a key name.
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.KeyWatch("t.key2", "8")));
+        Assert.DoesNotContain("8", _f.Game.Watched);
+        _f.Main.Run(() => _f.Runtime.Bridge.KeyWatch("t.key2", "F8"));
+        _f.Runtime.Owners.ReleaseAll("t.key2");
+    }
 }

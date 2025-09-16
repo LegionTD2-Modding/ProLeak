@@ -187,7 +187,8 @@ public sealed class Bridge
     public long KeyWatch(string owner, string key)
     {
         RequireMain("input.key");
-        if (!_s.Game.KeyWatch(key)) { throw new ArgumentException($"'{key}' is not a key name (use Unity KeyCode names such as F8)"); }
+        // Enum parsing also takes numbers ("8" is Backspace), so a key name must start with a letter.
+        if (key.Length == 0 || !char.IsLetter(key[0]) || !_s.Game.KeyWatch(key)) { throw new ArgumentException($"'{key}' is not a key name (use Unity KeyCode names such as F8)"); }
         return _s.Owners.Add(owner, new OwnedAction("key", () => _s.Game.KeyUnwatch(key)));
     }
 

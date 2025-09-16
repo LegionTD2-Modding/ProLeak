@@ -124,7 +124,10 @@ internal sealed class GameServices : IGameServices
 
     public bool KeyWatch(string key)
     {
-        if (!System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code)) { return false; }
+        if (!System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code) || !System.Enum.IsDefined(typeof(UnityEngine.KeyCode), code))
+        {
+            return false;
+        }
         Hooks.InputHooks.Watch(code);
         return true;
     }

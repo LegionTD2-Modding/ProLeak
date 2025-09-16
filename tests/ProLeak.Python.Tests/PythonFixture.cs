@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -48,7 +49,8 @@ public sealed class FakeGame : IGameServices
     public void CameraReset() => CameraCalls++;
     public bool KeyWatch(string key)
     {
-        if (key != "F8") { return false; }
+        // Enum.TryParse<KeyCode> takes "F8" and also any number.
+        if (key != "F8" && !key.All(char.IsDigit)) { return false; }
         Watched.Add(key);
         return true;
     }
