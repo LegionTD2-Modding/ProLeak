@@ -451,6 +451,14 @@ def page(name, title=None):
     def register(fn):
         _runtime.require_main("ui.page")
         owner = _runtime.owner_of(fn)
+        existing = _pages.get(f"{owner}/{name}")
+        if existing is not None:
+            # The same name again replaces the builder; the page and its ownership stay.
+            existing.builder = fn
+            existing.title = title or name
+            if existing.is_open:
+                existing.redraw()
+            return fn
         pg = _Page(owner, name, title, fn)
         _pages[pg.id] = pg
         _runtime.own(owner, "ui_page", pg._remove)
@@ -483,6 +491,26 @@ def open(name):  # noqa: A001
     pg.redraw()
     pg.is_open = True
     _send(pg.owner, {"op": "page.open", "id": pg.id})
+
+
+def refresh(name):
+    """Run the builder of the calling plugin's page `name` again if it is open.
+
+    Args:
+        name: The page's name, as [page][proleak.ui.page] registered it.
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.ended")
+        def update(ev):
+            # Does nothing while it is closed.
+            ui.refresh("overview")
+    """
+    _runtime.require_main("ui.refresh")
+    pg = _find_page(_runtime.owner_of(), name)
+    if pg.is_open:
+        pg.redraw()
 
 
 def close(name):
@@ -682,6 +710,7 @@ def _open_for(owner, name):
 
 
 _js_handlers = {}       # (owner, evt) -> fn
+_panels = {}            # panel id -> Panel
 
 
 class Panel:
@@ -731,9 +760,19 @@ def panel(name, html, css="", anchor="top-right"):
     """
     _runtime.require_main("ui.panel")
     owner = _runtime.owner_of()
-    pnl = Panel(owner, f"{owner}/panel/{name}")
-    _send(owner, {"op": "panel.set", "id": pnl.id, "html": str(html), "css": str(css), "anchor": anchor})
-    pnl._token = _runtime.own(owner, "ui_panel", lambda: _send(owner, {"op": "panel.remove", "id": pnl.id}))
+    pid = f"{owner}/panel/{name}"
+    pnl = _panels.get(pid)
+    _send(owner, {"op": "panel.set", "id": pid, "html": str(html), "css": str(css), "anchor": anchor})
+    if pnl is None or pnl._token is None:
+        # The same name again updates the panel in place and returns the same object.
+        pnl = Panel(owner, pid)
+        _panels[pid] = pnl
+
+        def release():
+            _panels.pop(pid, None)
+            _send(owner, {"op": "panel.remove", "id": pid})
+
+        pnl._token = _runtime.own(owner, "ui_panel", release)
     return pnl
 
 

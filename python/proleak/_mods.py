@@ -44,6 +44,12 @@ def _plugin_row(pl):
     if pl.get("reason"):
         state += f" ({pl['reason']})"
     enabled = pl["state"] != "Disabled"
+    wanted = _pending.get(pid)
+    if wanted is not None and wanted == enabled:
+        _pending.pop(pid)           # the change has landed
+    elif wanted is not None:
+        enabled = wanted
+        state = "enabling..." if wanted else "disabling..."
     buttons = [
         ui.button("Disable" if enabled else "Enable", on_click=lambda: _toggle(pid, not enabled), style="small"),
         ui.button("Reload", on_click=lambda: _runtime.bridge().ReloadPlugin(pid), style="small"),
@@ -56,9 +62,14 @@ def _plugin_row(pl):
                     ui.row(*buttons))
 
 
+_pending = {}       # plugin id -> enabled state asked for and not shown by the core yet
+
+
 def _toggle(pid, enabled):
     _runtime.bridge().SetPluginEnabled(pid, enabled)
-    ui.toast(f"{pid} will be {'enabled' if enabled else 'disabled'}", header="Mods", seconds=3)
+    # The core applies it at the next frame; show the request now.
+    _pending[pid] = enabled
+    ui.refresh("mods")
 
 
 class _PluginSetting:

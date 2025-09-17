@@ -33,6 +33,8 @@ def test_disable_and_reload_buttons_call_the_core(bridge):
     buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
     _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Disable"], "kind": "click"}))
     assert bridge.toggled == ("a.one", False)
+    pg = sent(bridge, "page.set")[-1]          # the page redraws with the request shown
+    buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
     _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Reload"], "kind": "click"}))
     assert bridge.reloaded == "a.one"
 
@@ -70,3 +72,20 @@ def test_a_color_setting_gets_a_color_picker(bridge):
     form = sent(bridge, "page.set")[-1]
     picker = next(n for n in walk(form["tree"]) if n["type"] == "color")
     assert picker["props"]["value"] == "#33ff33"
+
+
+def test_toggling_shows_the_requested_state_and_settings_reuse_their_page(bridge):
+    pg = open_mods(bridge)
+    buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Disable"], "kind": "click"}))
+    labels = [n["props"]["label"] for n in walk(sent(bridge, "page.set")[-1]["tree"]) if n["type"] == "button"]
+    assert "Enable" in labels
+    counts = []
+    for _ in range(3):
+        pg = [m for m in sent(bridge, "page.set") if m["id"] == "core/mods"][-1]
+        buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
+        _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Settings"], "kind": "click"}))
+        from proleak import ui as _ui
+        _runtime.invoke("core", 2000, lambda: _ui.open("mods"))
+        counts.append(sum(1 for o, k, _ in bridge.owned.values() if o == "core" and k == "ui_page"))
+    assert counts[0] == counts[1] == counts[2]

@@ -237,3 +237,23 @@ def test_a_refused_setting_is_not_charged_as_a_plugin_error(bridge, monkeypatch)
     event("p.ui14", op="event", page="p.ui14/s", wid=wid, kind="change", value=9)
     assert bridge.errors == []
     assert any("above max 3" in t for t in [m.get("text", "") for m in sent(bridge, "toast")])
+
+
+def _owned(bridge, owner, kind):
+    return sum(1 for o, k, _ in bridge.owned.values() if o == owner and k == kind)
+
+
+def test_registering_a_page_again_replaces_its_builder(bridge):
+    as_plugin("p.ui15", lambda: ui.page("x")(lambda p: p.add(ui.text("one"))))
+    as_plugin("p.ui15", lambda: ui.page("x")(lambda p: p.add(ui.text("two"))))
+    assert _owned(bridge, "p.ui15", "ui_page") == 1
+    as_plugin("p.ui15", lambda: ui.open("x"))
+    assert sent(bridge, "page.set")[-1]["tree"]["children"][0]["props"]["text"] == "two"
+
+
+def test_a_panel_registered_again_is_the_same_panel(bridge):
+    first = as_plugin("p.ui16", lambda: ui.panel("hud", "<b>1</b>"))
+    second = as_plugin("p.ui16", lambda: ui.panel("hud", "<b>2</b>"))
+    assert first is second
+    assert _owned(bridge, "p.ui16", "ui_panel") == 1
+    assert sent(bridge, "panel.set")[-1]["html"] == "<b>2</b>"
