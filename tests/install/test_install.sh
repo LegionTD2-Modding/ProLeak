@@ -41,7 +41,8 @@ run() {   # run sh|ps1 ARGS...
 }
 
 check() {   # check sh|ps1
-  local kind=$1 game="$work/$1/Legion TD 2"
+  # Brackets in the Steam library path must not break the PowerShell installer.
+  local kind=$1 game="$work/$1 [lib]/Legion TD 2"
   mkdir -p "$game/Legion TD 2_Data"
   touch "$game/Legion TD 2.exe"
 
@@ -75,7 +76,7 @@ check() {   # check sh|ps1
   test ! -e "$game/BepInEx/core"
   test ! -e "$game/winhttp.dll"
   test -f "$game/ProLeak/plugins/mine/plugin.yml"
-  test -f "$game/BepInEx/config/BepInEx.cfg"
+  test ! -e "$game/BepInEx/config/BepInEx.cfg"        # the installer created it
   test -f "$game/Legion TD 2.exe"
 
   run "$kind" --game "$game" --uninstall --purge >/dev/null
@@ -85,12 +86,25 @@ check() {   # check sh|ps1
 
 # BepInEx that was there first stays on uninstall, and its config gets its own value back.
 kept="$work/kept/Legion TD 2"
-mkdir -p "$kept/BepInEx/core"
+mkdir -p "$kept/BepInEx/core" "$kept/BepInEx/config"
 touch "$kept/Legion TD 2.exe" "$kept/winhttp.dll" "$kept/BepInEx/core/BepInEx.dll"
+printf '[Chainloader]\nHideManagerGameObject = false\n' > "$kept/BepInEx/config/BepInEx.cfg"
+PROLEAK_OFFLINE_DIR="$work/dist" "$root/install.sh" --game "$kept" --version 0.0.0-test >/dev/null
+grep -q "HideManagerGameObject = true" "$kept/BepInEx/config/BepInEx.cfg"
 PROLEAK_OFFLINE_DIR="$work/dist" "$root/install.sh" --game "$kept" --version 0.0.0-test >/dev/null
 "$root/install.sh" --game "$kept" --uninstall >/dev/null
 test -f "$kept/winhttp.dll"
 test -f "$kept/BepInEx/core/BepInEx.dll"
+grep -q "HideManagerGameObject = false" "$kept/BepInEx/config/BepInEx.cfg"
+
+# Without --version the installer asks GitHub for the latest release; a failed lookup says so.
+mkdir -p "$work/nonet"
+printf '#!/bin/sh\nexit 22\n' > "$work/nonet/curl"
+chmod +x "$work/nonet/curl"
+if out=$(PATH="$work/nonet:$PATH" "$root/install.sh" --game "$kept" 2>&1); then
+  echo "install without network succeeded" >&2; exit 1
+fi
+echo "$out" | grep -q "latest release"
 
 check sh
 if [ -n "$pwsh" ]; then check ps1; else echo "install test (ps1): skipped, no pwsh"; fi

@@ -47,8 +47,16 @@ if [ -z "$game" ] || [ ! -f "$game/Legion TD 2.exe" ]; then
   exit 1
 fi
 record="$game/ProLeak/.installed"
+cfg="$game/BepInEx/config/BepInEx.cfg"
+# What the installer did to BepInEx.cfg: "created" it or "flipped" HideManagerGameObject.
+cfg_record="$game/ProLeak/.installed-config"
 
 if [ $uninstall = 1 ]; then
+  case $(cat "$cfg_record" 2>/dev/null || true) in
+    created) rm -f "$cfg" ;;
+    flipped) [ -f "$cfg" ] && sed -i 's/^HideManagerGameObject = true/HideManagerGameObject = false/' "$cfg" ;;
+  esac
+  rm -f "$cfg_record"
   if [ -f "$record" ]; then
     ours_bepinex=0
     grep -qx 'winhttp.dll' "$record" && ours_bepinex=1
@@ -78,7 +86,11 @@ fetch() {
 }
 
 if [ -z "$version" ]; then
-  version=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep -oE '"tag_name": *"[^"]+"' | sed -E 's/.*"([^"]+)"$/\1/')
+  version=$(curl -fsSL "https://api.github.com/repos/$REPO/releases/latest" | grep -oE '"tag_name": *"[^"]+"' | sed -E 's/.*"([^"]+)"$/\1/') || true
+  if [ -z "$version" ]; then
+    echo "could not find the latest release of $REPO; check the network or pass --version vX.Y.Z" >&2
+    exit 1
+  fi
 fi
 v=${version#v}
 fetch "ProLeak_$v.zip" "https://github.com/$REPO/releases/download/v$v/ProLeak_$v.zip"
@@ -101,15 +113,21 @@ if [ ! -f "$game/winhttp.dll" ]; then
 elif [ -f "$record" ]; then
   grep -vE '^(BepInEx/plugins/ProLeak|ProLeak)/' "$record" > "$work/bepfiles" || true
 fi
-cfg="$game/BepInEx/config/BepInEx.cfg"
+cfg_state=$(cat "$cfg_record" 2>/dev/null || true)
 if [ -f "$cfg" ]; then
-  sed -i 's/^HideManagerGameObject = false/HideManagerGameObject = true/' "$cfg"
+  if grep -q '^HideManagerGameObject = false' "$cfg"; then
+    sed -i 's/^HideManagerGameObject = false/HideManagerGameObject = true/' "$cfg"
+    # A file this installer created stays "created" through upgrades.
+    [ "$cfg_state" = created ] || cfg_state=flipped
+  fi
 else
   mkdir -p "$(dirname "$cfg")"
   printf '[Chainloader]\nHideManagerGameObject = true\n' > "$cfg"
+  cfg_state=created
 fi
 
 mkdir -p "$game/ProLeak/plugins" "$game/ProLeak/config"
+if [ -n "$cfg_state" ]; then echo "$cfg_state" > "$cfg_record"; fi
 unzip -oq "$work/ProLeak_$v.zip" -d "$work/pkg"
 (cd "$work/pkg" && find BepInEx ProLeak -type f) > "$work/files"
 rm -rf "$game/BepInEx/plugins/ProLeak" "$game/ProLeak/lib" "$game/ProLeak/python"
