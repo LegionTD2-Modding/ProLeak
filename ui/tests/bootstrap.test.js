@@ -127,3 +127,15 @@ test('menu items survive the game replacing its menu functions', () => {
   const names = getInGameMenu().map((it) => it && it.displayName);
   assert.deepStrictEqual(names, ['Resume', 'Quit', 'Mods']);
 });
+
+test('several menu items added together reload the menu once', async () => {
+  const b = loadBootstrap();
+  engine.trigger('loadView', 'launcher');
+  const reloads = () => b.triggered.filter((t) => t[0] === 'loadView' && t[1] === 'launcher').length;
+  const before = reloads();
+  b.toPage({ op: 'menu.add', menu: 'main', item: { id: 'a.b/menu/1', label: 'One' } });
+  b.toPage({ op: 'menu.add', menu: 'main', item: { id: 'a.b/menu/2', label: 'Two' } });
+  b.toPage({ op: 'menu.add', menu: 'main', item: { id: 'a.b/menu/3', label: 'Three' } });
+  await new Promise((r) => setTimeout(r, 5));
+  assert.strictEqual(reloads() - before, 1);
+});

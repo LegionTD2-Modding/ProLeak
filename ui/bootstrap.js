@@ -52,10 +52,16 @@
     }
   }
 
+  // Menu changes arrive in batches (a plugin adding several items in one frame); reload the
+  // shown menu once for the whole batch.
+  var menuReload = null;
+
   function refreshMenu(menu) {
-    if ((menu === 'main' && P.view === 'launcher') || (menu === 'game' && P.view === 'gamemenu')) {
-      engine.trigger('loadView', P.view);
-    }
+    if (menuReload !== null) { return; }
+    menuReload = setTimeout(function () {
+      menuReload = null;
+      if ((P.view === 'launcher') || (P.view === 'gamemenu')) { engine.trigger('loadView', P.view); }
+    }, 0);
   }
 
   // Pages live in the game's own tabbed frame: the credits view, whose Back returns to the menu
