@@ -129,6 +129,50 @@ var ProLeakRender = (function () {
           onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } })));
     }
 
+    // The game's slider: the value, and a track with a round handle to drag. The track previews
+    // while the mouse is down and sends once on release, snapped to the step.
+    function slider(node) {
+      var p = node.props || {};
+      var min = Number(p.min), max = Number(p.max);
+      var step = Number(p.step) || 1;
+      var decimals = (String(step).split('.')[1] || '').length;   // 0.7 + 0.1 lands on 0.8
+      pg.sliders = pg.sliders || {};
+      var st = pg.sliders[node.wid] = pg.sliders[node.wid] || {};
+      var value = st.drag ? st.draft : (Number(p.value) || 0);
+      var clean = function (v) {
+        v = Number(v.toFixed(decimals));
+        return Math.min(max, Math.max(min, v));
+      };
+      var to = function (v) {
+        v = clean(v);
+        if (v !== (Number(p.value) || 0)) { event(node.wid, 'change', v); }
+      };
+      var move = function (ev) {
+        var r = ev.currentTarget.getBoundingClientRect();
+        var x = clamp01((ev.clientX - r.left) / r.width);
+        st.draft = clean(min + Math.round((x * (max - min)) / step) * step);
+        if (pg.redraw) { pg.redraw(); }
+      };
+      var end = function () {
+        if (!st.drag) { return; }
+        st.drag = false;
+        to(st.draft);
+      };
+      var fill = max > min ? ((value - min) / (max - min)) * 100 : 0;
+      return field(node, h('div', { className: 'proleak-slider' },
+        h('div', { className: 'proleak-stepper' },
+          h('div', { className: 'button proleak-step-down', onMouseDown: function () { to(value - step); } }, '-'),
+          h('div', { className: 'proleak-step-value' }, String(value)),
+          h('div', { className: 'button proleak-step-up', onMouseDown: function () { to(value + step); } }, '+')),
+        h('div', { className: 'proleak-track' },
+          h('div', { className: 'proleak-track-fill', style: { width: fill + '%' } }),
+          h('div', { className: 'proleak-track-hit',
+            onMouseDown: function (ev) { st.drag = true; move(ev); },
+            onMouseMove: function (ev) { if (st.drag) { move(ev); } },
+            onMouseUp: end,
+            onMouseLeave: end }))));
+    }
+
     function build(node) {
       if (!node) { return null; }
       var p = node.props || {};
@@ -154,20 +198,7 @@ var ProLeakRender = (function () {
               event(node.wid, 'change', options[(at + (back ? options.length - 1 : 1)) % options.length]);
             } }, String(options.length ? options[at] : '')));
         }
-        case 'slider': {
-          var step = Number(p.step) || 1;
-          var value = Number(p.value) || 0;
-          var decimals = (String(step).split('.')[1] || '').length;   // 0.7 + 0.1 lands on 0.8
-          var to = function (v) {
-            v = Number(v.toFixed(decimals));
-            v = Math.min(Number(p.max), Math.max(Number(p.min), v));
-            if (v !== value) { event(node.wid, 'change', v); }
-          };
-          return field(node, h('div', { className: 'proleak-stepper' },
-            h('div', { className: 'button proleak-step-down', onMouseDown: function () { to(value - step); } }, '-'),
-            h('div', { className: 'proleak-step-value' }, String(value)),
-            h('div', { className: 'button proleak-step-up', onMouseDown: function () { to(value + step); } }, '+')));
-        }
+        case 'slider': return slider(node);
         case 'color': return colorPicker(node);
         case 'input':
           return field(node, h('input', { type: 'text', className: 'proleak-input', defaultValue: p.value,

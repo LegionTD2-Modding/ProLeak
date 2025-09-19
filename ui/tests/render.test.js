@@ -173,3 +173,21 @@ test('the color plane and hue strip pick a color, sent once on release', () => {
   hue.props.onMouseUp(at(100 / 3, 5));
   assert.strictEqual(sent[sent.length - 1].value, '#00ff00');
 });
+
+test('a slider track drags to a value, snapped to the step and sent once on release', () => {
+  const sent = [];
+  const pg = { id: 'a.b/p', title: 'T', tree: { type: 'slider', wid: 'a.b/p/9',
+    props: { label: 'Size', min: 0, max: 10, step: 2, value: 4 } } };
+  pg.redraw = () => {};
+  const box = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 10 }) };
+  const at = (x) => ({ clientX: x, clientY: 5, currentTarget: box, nativeEvent: { which: 1 } });
+  let el = page(pg, (m) => sent.push(m), React, {});
+  const track = find(el, field('proleak-track-hit'));
+  track.props.onMouseDown(at(55));
+  track.props.onMouseMove(at(71));
+  assert.deepStrictEqual(sent, []);
+  el = page(pg, (m) => sent.push(m), React, {});
+  assert.ok(find(el, (e) => field('proleak-step-value')(e) && e.children[0] === '8'));
+  find(el, field('proleak-track-hit')).props.onMouseUp(at(71));
+  assert.deepStrictEqual(sent.map((m) => m.value), [8]);
+});
