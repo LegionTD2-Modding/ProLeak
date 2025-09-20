@@ -27,6 +27,8 @@ internal static class GameWorld
             ["x"] = pos.x,
             ["z"] = pos.z,
             ["alive"] = p.UnitType.Get().Length > 0 && UnitTransform(id) != null,
+            ["tower"] = (int)TowerOf(id),
+            ["fighter"] = (int)FighterOf(id),
         };
     }
 
