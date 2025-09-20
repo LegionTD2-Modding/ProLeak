@@ -360,6 +360,90 @@ def table(headers, rows):
     return _Widget("table", {"headers": [str(h) for h in headers], "rows": [[str(c) for c in r] for r in rows]})
 
 
+def entry(title, *lines, buttons=()):
+    """One entry of a list: a framed box with a heading, lines of text and small buttons.
+
+    `author` and `version` close the entry as "By author (vversion)".
+
+    Args:
+        title: The entry's heading.
+        lines: Lines of text under the heading; empty lines are left out.
+        buttons: Small buttons, as `(label, on_click)` or `(label, on_click, tone)` with `tone`
+            `primary` or `quiet`, as for [button][proleak.ui.button].
+        badge: A short status shown small beside the title. None: no badge.
+        tone: The badge's colour: `neutral`, `good` (green), `bad` (red) or `busy` (amber).
+        author: Closes the entry as "By author"; None leaves it out.
+        version: Added as "(vversion)" after the author.
+        icon: An image on the entry's left, framed; `""` keeps the empty frame (so entries with
+            and without an image line up), None leaves the entry without one.
+        corner: A short label in the entry's top right corner. None: no label.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("saves")
+        def saves(p):
+            for name in ("first", "second"):
+                load = lambda n=name: ui.toast(f"Loading {n}")
+                p.add(
+                    ui.entry(
+                        name.title(),
+                        "Saved after wave 10",
+                        badge="ok",
+                        tone="good",
+                        buttons=[("Load", load, "primary")],
+                    )
+                )
+    """
+    parts = [heading(title)] + [text(line) for line in lines if line]
+    if buttons:
+        parts.append(row(*[button(label, on_click=fn, style="small") for label, fn in buttons]))
+    return group(*parts)
+
+
+_SETTING_KINDS = {"Int": "int", "Float": "float", "Bool": "bool", "String": "string", "Choice": "choice",
+                  "Color": "color"}
+
+
+def _settings_widgets(specs, binding_for):
+    """A form for settings `specs` (as plugin.yml declares them), each bound with `binding_for(key)`."""
+    widgets = []
+    for s in specs:
+        bind = binding_for(s["key"])
+        kind = _SETTING_KINDS.get(s["type"], "string")
+        if kind == "bool":
+            widgets.append(toggle(s["label"], bind=bind))
+        elif kind in ("int", "float"):
+            low = s.get("min") if s.get("min") is not None else 0
+            high = s.get("max") if s.get("max") is not None else 100
+            widgets.append(slider(s["label"], low, high, step=1 if kind == "int" else 0.1, bind=bind))
+        elif kind == "choice":
+            widgets.append(choice(s["label"], s["values"], bind=bind))
+        elif kind == "color":
+            widgets.append(color(s["label"], bind=bind))
+        else:
+            widgets.append(input(s["label"], bind=bind))
+    return widgets
+
+
+def settings_form():
+    """Widgets for every setting the calling plugin declares (`settings.add` or plugin.yml), the
+    same form the Mods menu shows. Changes are validated and saved like `settings.set`.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("settings", title="My plugin")
+        def settings_page(p):
+            p.add(ui.heading("Settings"), *ui.settings_form())
+    """
+    owner = _runtime.owner_of()
+    for pl in json.loads(str(_runtime.bridge().PluginsJson())):
+        if pl.get("id") == owner:
+            return _settings_widgets(pl.get("settings", []), setting)
+    return []
+
+
 def tab(label, *widgets):
     """One tab of a page's `tabs` (the builder's `p.tabs(...)`).
 

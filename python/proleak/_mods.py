@@ -6,9 +6,6 @@ import json
 from . import _runtime, settings, ui
 from .errors import mapped
 
-_TYPES = {"Int": "int", "Float": "float", "Bool": "bool", "String": "string", "Choice": "choice", "Color": "color"}
-
-
 def _plugins():
     return json.loads(str(_runtime.bridge().PluginsJson()))
 
@@ -39,7 +36,7 @@ def _build(p):
 def _plugin_row(pl):
     pid = pl["id"]
     if "name" not in pl:
-        return ui.group(ui.heading(pid), ui.text(f"{pl['state']}: {pl['reason']}"))
+        return ui.entry(pid, f"{pl['state']}: {pl['reason']}")
     state = pl["state"]
     if pl.get("reason"):
         state += f" ({pl['reason']})"
@@ -51,15 +48,13 @@ def _plugin_row(pl):
         enabled = wanted
         state = "enabling..." if wanted else "disabling..."
     buttons = [
-        ui.button("Disable" if enabled else "Enable", on_click=lambda: _toggle(pid, not enabled), style="small"),
-        ui.button("Reload", on_click=lambda: _runtime.bridge().ReloadPlugin(pid), style="small"),
+        ("Disable" if enabled else "Enable", lambda: _toggle(pid, not enabled)),
+        ("Reload", lambda: _runtime.bridge().ReloadPlugin(pid)),
     ]
     if pl.get("settings"):
-        buttons.append(ui.button("Settings", on_click=lambda: _open_settings(pl), style="small"))
-    return ui.group(ui.heading(f"{pl['name']} {pl['version']}"),
-                    ui.text(f"by {pl['author']}: {state}"),
-                    ui.text(pl.get("description", "")),
-                    ui.row(*buttons))
+        buttons.append(("Settings", lambda: _open_settings(pl)))
+    return ui.entry(f"{pl['name']} {pl['version']}", f"by {pl['author']}: {state}", pl.get("description", ""),
+                    buttons=buttons)
 
 
 _pending = {}       # plugin id -> enabled state asked for and not shown by the core yet
@@ -95,20 +90,8 @@ def _open_settings(pl):
     name = f"mods.settings.{pl['id']}"
 
     def build(p):
-        for s in pl["settings"]:
-            bind = _PluginSetting(pl["id"], s["key"], pl["values"].get(s["key"]))
-            kind = _TYPES.get(s["type"], "string")
-            if kind == "bool":
-                p.add(ui.toggle(s["label"], bind=bind))
-            elif kind in ("int", "float"):
-                p.add(ui.slider(s["label"], s.get("min") or 0, s.get("max") or 100,
-                                step=1 if kind == "int" else 0.1, bind=bind))
-            elif kind == "choice":
-                p.add(ui.choice(s["label"], s["values"], bind=bind))
-            elif kind == "color":
-                p.add(ui.color(s["label"], bind=bind))
-            else:
-                p.add(ui.input(s["label"], bind=bind))
+        p.add(*ui._settings_widgets(pl["settings"],
+                                    lambda key: _PluginSetting(pl["id"], key, pl["values"].get(key))))
 
     ui.page(name, title=f"{pl['name']} settings")(build)
     ui.open(name)

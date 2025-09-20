@@ -257,3 +257,23 @@ def test_a_panel_registered_again_is_the_same_panel(bridge):
     assert first is second
     assert _owned(bridge, "p.ui16", "ui_panel") == 1
     assert sent(bridge, "panel.set")[-1]["html"] == "<b>2</b>"
+
+
+def test_an_entry_is_a_framed_row_with_title_lines_and_small_buttons(bridge):
+    clicked = []
+    node = ui.entry("Smoke check 0.1.0", "by kidev: Loaded", "Logs a line per feature.",
+                    buttons=[("Reload", lambda: clicked.append(1))])
+    assert node.type == "group"
+    assert [c.type for c in node.children] == ["heading", "text", "text", "row"]
+    button = node.children[3].children[0]
+    assert button.props == {"label": "Reload", "style": "small"}
+    button.on_click()
+    assert clicked == [1]
+
+
+def test_settings_form_builds_the_plugins_own_settings(bridge):
+    bridge.plugins[0]["id"] = "p.f1"
+    bridge.settings["p.f1"] = {"n": 3, "c": "#33ff33"}
+    widgets = as_plugin("p.f1", ui.settings_form)
+    assert [w.type for w in widgets] == ["slider", "color"]
+    assert widgets[0].props["label"] == "N"
