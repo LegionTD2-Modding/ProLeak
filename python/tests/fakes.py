@@ -208,6 +208,12 @@ class FakeBridge:
 
     def NameplateText(self, token, text): self.plate_text = (token, text)
 
+    def NameplateAlive(self, token): return token in self.owned
+
+    def drop_plate(self, token):
+        """The game removed the label (its unit died)."""
+        self.owned.pop(token, None)
+
     def NameplateStyle(self, token, style):
         s = json.loads(style)
         self.plate_style = (token, s.get("color"), s.get("size"), s.get("spacing"))

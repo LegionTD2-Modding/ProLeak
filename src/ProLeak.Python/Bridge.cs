@@ -144,6 +144,9 @@ public sealed class Bridge
         _s.Game.NameplateStyle(h, color, size, spacing);
     }
 
+    /// <summary>False once the game or the plugin removed the nameplate.</summary>
+    public bool NameplateAlive(long token) => _plateHandles.ContainsKey(token);
+
     public void NameplateText(long token, string text)
     {
         RequireMain("ui.nameplate");

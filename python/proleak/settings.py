@@ -137,8 +137,8 @@ def _drop(owner, fn):
 
 def _changed(owner, key):
     """Tell `owner`'s listeners, and its labels that follow `key`, that `key` now holds its saved value."""
-    if owner not in _listeners:
-        return
+    from . import ui
     value = Settings(owner).get(key)
+    ui._setting_changed(owner, key, value)
     for fn in list(_listeners.get(owner, [])):
         _runtime.run_reported(owner, "settings change", fn, key, value)

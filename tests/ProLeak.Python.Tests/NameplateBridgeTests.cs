@@ -39,8 +39,10 @@ public class NameplateBridgeTests
     {
         var token = _f.Main.Run(() => _f.Runtime.Bridge.Nameplate("t.np4", 7, "kidev", "", 1, false, 16));
         Assert.Equal(1, _f.Runtime.Owners.Count("t.np4"));
+        Assert.True(_f.Runtime.Bridge.NameplateAlive(token));
         _f.Game.DropPlate(70);                                     // the unit died
         Assert.Equal(0, _f.Runtime.Owners.Count("t.np4"));
+        Assert.False(_f.Runtime.Bridge.NameplateAlive(token));
         Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.NameplateText(token, "late")));
     }
 }

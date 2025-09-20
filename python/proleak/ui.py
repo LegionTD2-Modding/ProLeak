@@ -860,8 +860,17 @@ class Nameplate:
                 plate.set_text(f"wave {ev.wave}")
     """
 
-    def __init__(self, token):
+    def __init__(self, token, owner=None, unit=None, text=""):
         self._token = token
+        self.owner = owner
+        self.unit = unit
+        self.text = str(text)
+        self._bound = {}        # style name -> setting key it follows
+
+    @property
+    def alive(self):
+        """False once the game or the plugin removed the label."""
+        return self._token is not None and bool(_runtime.bridge().NameplateAlive(self._token))
 
     def set_text(self, text):
         """Change the label.
@@ -869,7 +878,9 @@ class Nameplate:
         Args:
             text: The new text.
         """
-        _runtime.bridge().NameplateText(self._token, str(text))
+        with mapped():
+            _runtime.bridge().NameplateText(self._token, str(text))
+        self.text = str(text)
 
     def set_style(self, color=None, size=None, spacing=None):
         """Change the color, size or spacing of the label; `None` keeps the current one.
@@ -885,9 +896,22 @@ class Nameplate:
 
     def remove(self):
         """Remove the label now."""
+        if _tags.get((self.owner, self.unit)) is self:
+            del _tags[(self.owner, self.unit)]
         if self._token is not None:
             token, self._token = self._token, None
             _runtime.bridge().Release(token)
+
+
+_tags = {}              # (owner, unit) -> Nameplate
+
+
+def _style_value(owner, value, name, bound):
+    """A style argument's value; a `ui.setting(key)` gives the setting's value and is followed."""
+    if isinstance(value, SettingBinding):
+        bound[name] = value.key
+        return value._get(owner)
+    return value
 
 
 def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16):
@@ -920,9 +944,64 @@ def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16
     """
     _runtime.require_main("ui.nameplate")
     owner = _runtime.owner_of()
+    unit = int(unit_id)
+    bound = {}
+    color = _style_value(owner, color, "color", bound)
+    size = _style_value(owner, size, "size", bound)
+    spacing = _style_value(owner, spacing, "spacing", bound)
+    existing = _tags.get((owner, unit))
+    if existing is not None and existing.alive:
+        if str(text) != existing.text:
+            existing.set_text(text)
+        existing.set_style(color=color, size=size, spacing=spacing)
+        existing._bound = bound
+        return existing
     with mapped():
-        return Nameplate(_runtime.bridge().Nameplate(owner, int(unit_id), str(text), color or "", float(size),
-                                                     bool(name_suffix), float(spacing)))
+        token = _runtime.bridge().Nameplate(owner, unit, str(text), color or "", float(size),
+                                            bool(name_suffix), float(spacing))
+    plate = Nameplate(token, owner, unit, text)
+    plate._bound = bound
+    _tags[(owner, unit)] = plate
+    return plate
+
+
+def nameplates():
+    """The calling plugin's labels the game still shows, or only the one on `unit`.
+
+    Args:
+        unit: A unit's id. None: every label of the plugin.
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.ended")
+        def clear(ev):
+            for plate in ui.nameplates():
+                plate.remove()
+    """
+    owner = _runtime.owner_of()
+    live = []
+    for key, plate in list(_tags.items()):
+        if key[0] != owner:
+            continue
+        if plate.alive:
+            live.append(plate)
+        else:
+            del _tags[key]
+    return live
+
+
+def _setting_changed(owner, key, value):
+    """Restyle the labels that follow setting `key` of `owner`."""
+    for tag_key, plate in list(_tags.items()):
+        if tag_key[0] != owner:
+            continue
+        if not plate.alive:
+            del _tags[tag_key]
+            continue
+        style = {name: value for name, k in plate._bound.items() if k == key}
+        if style:
+            _runtime.run_reported(owner, "nameplate setting", lambda p=plate, st=style: p.set_style(**st))
 
 
 def world_text(x, z, text, color=None, size=1.0):
@@ -945,4 +1024,5 @@ def world_text(x, z, text, color=None, size=1.0):
     _runtime.require_main("ui.world_text")
     owner = _runtime.owner_of()
     with mapped():
-        return Nameplate(_runtime.bridge().WorldText(owner, float(x), float(z), str(text), color or "", float(size)))
+        return Nameplate(_runtime.bridge().WorldText(owner, float(x), float(z), str(text), color or "", float(size)),
+                         owner, None, text)
