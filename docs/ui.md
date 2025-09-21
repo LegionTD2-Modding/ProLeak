@@ -63,6 +63,11 @@ builder again.
 | `table(headers, rows)` | lists of strings | |
 | `tab(label, *widgets, unavailable="")` | one tab for `p.tabs`; with `unavailable` set, the tab shows greyed out with that text as its tooltip and cannot be opened | |
 
+`ui.settings_form()` returns the widgets for every setting the plugin declares (with
+`settings.add` or in `plugin.yml`), the same form the Mods menu shows, ready to add to a page.
+A plugin needs no page for its settings: the Mods menu gives every plugin with settings a
+**Settings** button.
+
 `bind` connects an input widget to a value:
 
 - `ui.state(value)` holds a value in memory. Setting `state.value` redraws the widgets bound to
@@ -85,6 +90,19 @@ ui.toast("Names loaded", header="Overlay", seconds=4)
 notifications in the menus and in the game's message feed during a match.
 
 ## Nameplates and world text
+
+```python
+@on("tower.built")
+def tag(ev):
+    if ev.player == game.local_player():
+        ui.nameplate(ev.unit, "alice", color=ui.setting("tag_color"), size=ui.setting("tag_size"),
+                     name_suffix=True)
+```
+
+`ui.nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16)` floats a
+label above a unit's health bar. `unit_id` takes an id or a [world](world.md) `Unit`. Each
+plugin has one label per unit: calling it again for the same unit updates that label and
+returns it.
 
 - The label behaves like part of the unit's health bar: the game scales the bar as the camera
   zooms, and the label and its gap scale with it. `spacing` is the gap between the top of the

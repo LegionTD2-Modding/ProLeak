@@ -33,3 +33,10 @@ def test_tags_report_their_unit_and_whether_the_game_still_has_them(bridge):
     assert as_plugin("p.n4", ui.nameplates) == []
     again = as_plugin("p.n4", lambda: ui.nameplate(7, "b"))
     assert again is not plate                    # a new tag for the new unit
+
+
+def test_nameplates_can_be_filtered_by_unit(bridge):
+    a = as_plugin("p.n5", lambda: ui.nameplate(7, "a"))
+    as_plugin("p.n5", lambda: ui.nameplate(9, "b"))
+    assert as_plugin("p.n5", lambda: ui.nameplates(unit=7)) == [a]
+    assert as_plugin("p.n5", lambda: ui.nameplates(unit=8)) == []

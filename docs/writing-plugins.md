@@ -293,7 +293,6 @@ local servers only. Names in both follow the game and change between game versio
 from proleak import game, on, ui
 
 _names = ["alice", "bob", "carol"]
-_tags = {}          # tower unit -> nameplate
 _next = 0
 
 
@@ -306,17 +305,18 @@ def _take():
 
 @on("tower.built")
 def name_fighter(ev):
-    if ev.player != game.local_player():
-        return
-    _tags[ev.unit] = ui.nameplate(ev.unit, _take(), color="#9146ff", name_suffix=True)
+    if ev.player == game.local_player():
+        ui.nameplate(ev.unit, _take(), color=ui.setting("tag_color"), name_suffix=True)
 
 
 @on("unit.died")
 def pass_on(ev):
-    tag = _tags.get(ev.tower)
-    if tag is not None:
+    for tag in ui.nameplates(unit=ev.tower):
         tag.set_text(_take())
 ```
+
+with `tag_color: {type: color, default: "#9146ff", label: Tag color}` under `settings:` in
+`plugin.yml`.
 
 `unit.built` fires once for each fighter a player places, for every player. A fighter keeps
 its unit id, and so its nameplate, when it is upgraded. During a wave the placed fighter stays

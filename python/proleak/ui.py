@@ -1049,7 +1049,7 @@ def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16
     return plate
 
 
-def nameplates():
+def nameplates(unit=None):
     """The calling plugin's labels the game still shows, or only the one on `unit`.
 
     Args:
@@ -1066,7 +1066,7 @@ def nameplates():
     owner = _runtime.owner_of()
     live = []
     for key, plate in list(_tags.items()):
-        if key[0] != owner:
+        if key[0] != owner or (unit is not None and key[1] != int(unit)):
             continue
         if plate.alive:
             live.append(plate)
