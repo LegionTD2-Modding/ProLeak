@@ -1,0 +1,127 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ProLeak.Core.Text;
+
+namespace ProLeak.Core.World;
+
+/// <summary>One unit as the game held it in one frame.</summary>
+public sealed class UnitState
+{
+    public short Id { get; set; }
+    public string Type { get; set; } = "";
+    public ushort Owner { get; set; }
+    public string Class { get; set; } = "";
+    public float Hp { get; set; }
+    public float MaxHp { get; set; }
+    public float Mana { get; set; }
+    public float MaxMana { get; set; }
+    public float X { get; set; }
+    public float Z { get; set; }
+    public bool Alive { get; set; }
+
+    /// <summary>
+    /// The frame this id was first seen alive after being dead or absent. A new unit on a reused id
+    /// gets a new generation; an upgrade (same unit, new type) keeps it.
+    /// </summary>
+    public long Generation { get; set; }
+
+    public short Tower { get; set; } = -1;
+    public short Fighter { get; set; } = -1;
+    public short Target { get; set; } = -1;
+    public IReadOnlyList<short> TargetedBy { get; set; } = Array.Empty<short>();
+    public IReadOnlyList<string> Upgrades { get; set; } = Array.Empty<string>();
+    public IReadOnlyList<string> Researches { get; set; } = Array.Empty<string>();
+    public IReadOnlyList<string> Abilities { get; set; } = Array.Empty<string>();
+    public IReadOnlyDictionary<string, int> Buffs { get; set; } = new Dictionary<string, int>();
+
+    internal Dictionary<string, object?> ToMap() => new()
+    {
+        ["id"] = Id, ["type"] = Type, ["owner"] = Owner, ["class"] = Class,
+        ["hp"] = Finite(Hp), ["max_hp"] = Finite(MaxHp), ["mana"] = Finite(Mana), ["max_mana"] = Finite(MaxMana),
+        ["x"] = Finite(X), ["z"] = Finite(Z), ["alive"] = Alive, ["generation"] = Generation,
+        ["tower"] = Tower, ["fighter"] = Fighter, ["target"] = Target, ["targeted_by"] = TargetedBy,
+        ["upgrades"] = Upgrades, ["researches"] = Researches, ["abilities"] = Abilities, ["buffs"] = Buffs,
+    };
+
+    internal static double Finite(float v) => float.IsNaN(v) || float.IsInfinity(v) ? 0 : v;
+}
+
+/// <summary>One player as the game held it in one frame.</summary>
+public sealed class PlayerState
+{
+    public ushort Slot { get; set; }
+    public string Name { get; set; } = "";
+    public int Team { get; set; }
+    public int Gold { get; set; }
+    public int Mythium { get; set; }
+    public int Income { get; set; }
+    public float Workers { get; set; }
+    public int Food { get; set; }
+    public int FoodCap { get; set; }
+    public int Value { get; set; }
+    public bool Connected { get; set; }
+    public bool Afk { get; set; }
+    public ushort Attacking { get; set; }
+    public ushort Defending { get; set; }
+    public string Legion { get; set; } = "";
+    public string Mastermind { get; set; } = "";
+    public string Spell { get; set; } = "";
+    public IReadOnlyList<string> Rolls { get; set; } = Array.Empty<string>();
+    public IReadOnlyDictionary<string, int> KingUpgrades { get; set; } = new Dictionary<string, int>();
+    public IReadOnlyDictionary<int, IReadOnlyList<string>> MercsSent { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
+    public IReadOnlyDictionary<int, IReadOnlyList<string>> MercsReceived { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
+    public IReadOnlyDictionary<int, float> Leaked { get; set; } = new Dictionary<int, float>();
+    public IReadOnlyList<short> Selected { get; set; } = Array.Empty<short>();
+
+    /// <summary>The lane rectangle: x0, z0, x1, z1.</summary>
+    public IReadOnlyList<float> Lane { get; set; } = Array.Empty<float>();
+
+    internal Dictionary<string, object?> ToMap() => new()
+    {
+        ["slot"] = Slot, ["name"] = Name, ["team"] = Team, ["gold"] = Gold, ["mythium"] = Mythium, ["income"] = Income,
+        ["workers"] = UnitState.Finite(Workers), ["food"] = Food, ["food_cap"] = FoodCap, ["value"] = Value,
+        ["connected"] = Connected, ["afk"] = Afk, ["attacking"] = Attacking, ["defending"] = Defending,
+        ["legion"] = Legion, ["mastermind"] = Mastermind, ["spell"] = Spell, ["rolls"] = Rolls,
+        ["king_upgrades"] = KingUpgrades,
+        ["mercs_sent"] = ByWave(MercsSent), ["mercs_received"] = ByWave(MercsReceived),
+        ["leaked"] = Leaked.ToDictionary(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture),
+            kv => (object?)UnitState.Finite(kv.Value)),
+        ["selected"] = Selected, ["lane"] = Lane.Select(UnitState.Finite).ToList(),
+    };
+
+    private static Dictionary<string, object?> ByWave(IReadOnlyDictionary<int, IReadOnlyList<string>> lists) =>
+        lists.ToDictionary(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => (object?)kv.Value);
+}
+
+/// <summary>A team and its king.</summary>
+public sealed class TeamState
+{
+    public int Id { get; set; }
+    public IReadOnlyList<ushort> Players { get; set; } = Array.Empty<ushort>();
+    public short King { get; set; } = -1;
+
+    internal Dictionary<string, object?> ToMap() => new() { ["id"] = Id, ["players"] = Players, ["king"] = King };
+}
+
+/// <summary>Everything the world API reads in one frame.</summary>
+public sealed class WorldFrame
+{
+    public long Frame { get; set; }
+    public int Wave { get; set; }
+
+    /// <summary>"build", "fight" or "none".</summary>
+    public string Phase { get; set; } = "none";
+
+    public IReadOnlyList<PlayerState> Players { get; set; } = Array.Empty<PlayerState>();
+    public IReadOnlyList<TeamState> Teams { get; set; } = Array.Empty<TeamState>();
+    public IReadOnlyList<UnitState> Units { get; set; } = Array.Empty<UnitState>();
+
+    public string ToJson() => Json.Write(new Dictionary<string, object?>
+    {
+        ["frame"] = Frame, ["wave"] = Wave, ["phase"] = Phase,
+        ["players"] = Players.Select(p => p.ToMap()).ToList(),
+        ["teams"] = Teams.Select(t => t.ToMap()).ToList(),
+        ["units"] = Units.Select(u => u.ToMap()).ToList(),
+    });
+}
