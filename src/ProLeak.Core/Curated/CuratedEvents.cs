@@ -11,6 +11,7 @@ public static class CuratedEvents
         .Concat(GameplaySpecs.Specs)
         .Concat(new[] { UnitSpecs.Spawned, UnitSpecs.Died, UnitSpecs.TowerBuilt })
         .Concat(InputSpecs.All)
+        .Concat(WorldSpecs.All)
         .ToList();
 
     public static readonly IReadOnlyList<CuratedMapping> Mappings = ChatSpecs.Mappings.Concat(GameplaySpecs.Mappings).ToList();

@@ -1,0 +1,139 @@
+using System.Collections.Generic;
+using System.Linq;
+using ProLeak.Core.World;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class WorldDiffTests
+{
+    private static PlayerState P(ushort slot, int team = 0) => new() { Slot = slot, Team = team, Connected = true, Attacking = (ushort)(slot + 4) };
+
+    private static UnitState U(short id, string type, ushort owner = 1, string cls = "ai_fighter", float hp = 100, long gen = 1) =>
+        new() { Id = id, Type = type, Owner = owner, Class = cls, Hp = hp, MaxHp = 100, Alive = true, Generation = gen };
+
+    private static WorldFrame F(string phase = "build", int wave = 1, PlayerState[]? players = null, UnitState[]? units = null,
+        TeamState[]? teams = null) => new()
+    {
+        Phase = phase, Wave = wave,
+        Players = players ?? new[] { P(1) },
+        Units = units ?? new UnitState[0],
+        Teams = teams ?? new[] { new TeamState { Id = 0, Players = new ushort[] { 1 }, King = -1 } },
+    };
+
+    private static List<string> Names(WorldFrame? before, WorldFrame now) =>
+        WorldDiff.Compare(before, now).Select(e => e.Event).ToList();
+
+    private static IReadOnlyDictionary<string, object?> Only(WorldFrame? before, WorldFrame now, string name) =>
+        WorldDiff.Compare(before, now).Single(e => e.Event == name).Fields;
+
+    [Fact]
+    public void FirstFrameIsABaseline() =>
+        Assert.Empty(Names(null, F("fight", 5, units: new[] { U(2, "king", cls: "ai_king", hp: 10) })));
+
+    [Fact]
+    public void AnUnchangedFrameFiresNothing() => Assert.Empty(Names(F(), F()));
+
+    [Fact]
+    public void WaveEndsWhenFightTurnsToBuild()
+    {
+        Assert.Equal(3, Only(F("fight", 3), F("build", 4), "wave.ended")["wave"]);
+        Assert.Equal("build", Only(F("fight", 3), F("build", 4), "phase.changed")["phase"]);
+        Assert.DoesNotContain("wave.ended", Names(F("build", 3), F("fight", 3)));
+    }
+
+    [Fact]
+    public void TowerTypeChangeIsAnUpgrade()
+    {
+        var f = Only(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { U(6, "golem_unit_id") }), "tower.upgraded");
+        Assert.Equal(("mudman_unit_id", "golem_unit_id", 1, 6),
+            ((string)f["old_type"]!, (string)f["new_type"]!, (int)f["player"]!, (int)f["unit"]!));
+    }
+
+    [Fact]
+    public void ReusedIdIsNotAnUpgrade() =>
+        Assert.DoesNotContain("tower.upgraded",
+            Names(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { U(6, "golem_unit_id", gen: 9) })));
+
+    [Fact]
+    public void KingHpDropIsDamageAndZeroIsDeath()
+    {
+        var teams = new[] { new TeamState { Id = 0, Players = new ushort[] { 1 }, King = 2 } };
+        WorldFrame K(float hp) => F(teams: teams, units: new[] { U(2, "king_unit_id", owner: 9, cls: "ai_king", hp: hp) });
+        var d = Only(K(100), K(70), "king.damaged");
+        Assert.Equal((30.0, 70.0, 0), ((double)(float)d["amount"]!, (double)(float)d["hp"]!, (int)d["team"]!));
+        Assert.Empty(Names(K(70), K(90)));                                   // regeneration is no event
+        Assert.Contains("king.died", Names(K(10), K(0)));
+        Assert.DoesNotContain("king.died", Names(K(0), K(0)));
+    }
+
+    [Fact]
+    public void TeamLeakSumsItsPlayers()
+    {
+        var teams = new[] { new TeamState { Id = 0, Players = new ushort[] { 1, 2 } } };
+        PlayerState L(ushort slot, float pct) { var p = P(slot); p.Leaked = new Dictionary<int, float> { [4] = pct }; return p; }
+        var before = F(wave: 4, teams: teams, players: new[] { P(1), P(2) });
+        var after = F(wave: 4, teams: teams, players: new[] { L(1, 20), L(2, 10) });
+        var f = Only(before, after, "team.leaked");
+        Assert.Equal((0, 4, 30f), ((int)f["team"]!, (int)f["wave"]!, (float)f["percent"]!));
+        Assert.Equal(new[] { 1, 2 }, (IEnumerable<int>)f["players"]!);
+        Assert.DoesNotContain("team.leaked", Names(after, after));
+    }
+
+    [Fact]
+    public void NewSendListEntriesAreSends()
+    {
+        PlayerState S(params string[] sent) { var p = P(1); p.MercsSent = new Dictionary<int, IReadOnlyList<string>> { [2] = sent }; return p; }
+        var events = WorldDiff.Compare(F(players: new[] { S("snail_unit_id") }), F(players: new[] { S("snail_unit_id", "snail_unit_id", "robo_unit_id") }))
+            .Where(e => e.Event == "mercenary.sent").ToList();
+        Assert.Equal(new[] { "snail_unit_id", "robo_unit_id" }, events.Select(e => (string)e.Fields["type"]!));
+        Assert.All(events, e => Assert.Equal(5, e.Fields["target"]));
+    }
+
+    [Fact]
+    public void SpellChoiceFindsTheFighterThatGotItsAbility()
+    {
+        PlayerState Sp(string spell) { var p = P(1); p.Spell = spell; return p; }
+        var fighterBefore = U(6, "mudman_unit_id");
+        var fighterAfter = U(6, "mudman_unit_id");
+        fighterAfter.Abilities = new[] { "divine_blessing_ability" };
+        var f = WorldDiff.Compare(F(players: new[] { Sp("") }, units: new[] { fighterBefore }),
+                F(players: new[] { Sp("divine_blessing_powerup_id") }, units: new[] { fighterAfter }),
+                spell => spell == "divine_blessing_powerup_id" ? "divine_blessing_ability" : null)
+            .Single(e => e.Event == "spell.chosen").Fields;
+        Assert.Equal(("divine_blessing_powerup_id", 6), ((string)f["spell"]!, (int)f["unit"]!));
+        var eco = Only(F(players: new[] { Sp("") }), F(players: new[] { Sp("allowance_powerup_id") }), "spell.chosen");
+        Assert.Equal(-1, eco["unit"]);
+    }
+
+    [Fact]
+    public void MastermindRerollAndConnectionChangesFire()
+    {
+        PlayerState M(string mm, string[] rolls, bool connected = true, bool afk = false)
+        {
+            var p = P(1); p.Mastermind = mm; p.Rolls = rolls; p.Connected = connected; p.Afk = afk; return p;
+        }
+        var a = new[] { "a_unit_id" };
+        var b = new[] { "b_unit_id" };
+        Assert.Equal("greed", Only(F(players: new[] { M("", a) }), F(players: new[] { M("greed", a) }), "mastermind.chosen")["mastermind"]);
+        var r = Only(F(players: new[] { M("greed", a) }), F(players: new[] { M("greed", b) }), "roll.rerolled");
+        Assert.Equal(a, (IEnumerable<string>)r["old"]!);
+        Assert.Equal(b, (IEnumerable<string>)r["new"]!);
+        Assert.DoesNotContain("roll.rerolled", Names(F(players: new[] { M("greed", new string[0]) }), F(players: new[] { M("greed", a) })));
+        Assert.Contains("player.disconnected", Names(F(players: new[] { M("", a) }), F(players: new[] { M("", a, connected: false) })));
+        Assert.Contains("player.reconnected", Names(F(players: new[] { M("", a, connected: false) }), F(players: new[] { M("", a) })));
+        Assert.Contains("player.afk", Names(F(players: new[] { M("", a) }), F(players: new[] { M("", a, afk: true) })));
+    }
+
+    [Fact]
+    public void EveryDiffEventHasASpec()
+    {
+        var names = ProLeak.Core.Curated.WorldSpecs.All.Select(s => s.Name).ToHashSet();
+        foreach (var e in new[] { "wave.ended", "phase.changed", "tower.upgraded", "team.leaked", "king.damaged", "king.died",
+                     "mercenary.sent", "spell.chosen", "mastermind.chosen", "roll.rerolled", "player.disconnected",
+                     "player.reconnected", "player.afk" })
+        {
+            Assert.Contains(e, names);
+        }
+    }
+}
