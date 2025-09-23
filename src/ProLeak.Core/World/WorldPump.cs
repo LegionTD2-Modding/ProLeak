@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ProLeak.Core.Curated;
+using ProLeak.Core.Events;
+
+namespace ProLeak.Core.World;
+
+/// <summary>
+/// Reads the game world when someone needs it: once per frame for plugins that read it, and for
+/// the frame-diff events while one of them has a subscriber. A plugin that needs less than every
+/// unit reads less: the header (the wave, the phase, the players and teams) or one unit. The
+/// frame-diff events read the header alone unless one of <see cref="UnitEvents"/> has a
+/// subscriber. Main thread.
+/// </summary>
+public sealed class WorldPump
+{
+    private readonly Func<WorldFrame?> _read;
+    private readonly EventBus _bus;
+    private readonly Func<long> _frame;
+    private readonly Func<string, string?>? _spellAbility;
+    private WorldFrame? _current;
+    private long _currentFrame = -1;
+    private WorldFrame? _previous;
+
+    /// <param name="read">Reads the game world now; null when no game is running.</param>
+    /// <param name="upgradesInto">True when the first unit type upgrades into the second (from the game data).</param>
+    /// <param name="readHeader">Reads the world without its units (the teams' kings aside); null: the whole world.</param>
+    /// <param name="readUnit">Reads one unit, null when no unit stands on that id; null: from the whole world.</param>
+    public WorldPump(Func<WorldFrame?> read, EventBus bus, Func<long> frame, Func<string, string?>? spellAbility = null)
+    {
+        _read = read;
+        _bus = bus;
+        _frame = frame;
+        _spellAbility = spellAbility;
+    }
+
+    private WorldFrame? Current()
+    {
+        var frame = _frame();
+        if (frame != _currentFrame)
+        {
+            _current = _read();
+            _currentFrame = frame;
+        }
+        return _current;
+    }
+
+    /// <summary>This frame's world as JSON, or null when no game is running.</summary>
+    public string? Json() => Current()?.ToJson();
+
+    public void Tick()
+    {
+        if (!WorldSpecs.All.Any(s => _bus.HasHandlers(s.Name, Phase.Post)))
+        {
+            _previous = null;           // the next subscriber starts from a fresh baseline
+            return;
+        }
+        var now = Current();
+        if (now == null)
+        {
+            _previous = null;
+            return;
+        }
+        foreach (var (name, fields) in WorldDiff.Compare(_previous, now, _spellAbility))
+        {
+            if (_bus.HasHandlers(name, Phase.Post))
+            {
+                _bus.Post(name, new DictionaryPayload(fields.ToDictionary(kv => kv.Key, kv => kv.Value)), _frame());
+            }
+        }
+        _previous = now;
+    }
+
+    /// <summary>A new game or a reconnect: the next frame is a baseline.</summary>
+    public void Reset() => _previous = null;
+}
