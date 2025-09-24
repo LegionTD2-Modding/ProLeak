@@ -10,6 +10,9 @@ public interface IGameServices
 
     /// <summary>Raised with a nameplate handle the game removed itself (its unit died or left).</summary>
     event Action<long>? NameplateGone;
+
+    /// <summary>This frame's game world as JSON (see WorldFrame), or null when no game is running.</summary>
+    string? WorldJson();
     void ChatSay(string text);
     void ChatSend(string text);
     string AdvancedType(string owner, string name);
@@ -37,6 +40,7 @@ public sealed class NullGameServices : IGameServices
 {
     public long Frame => 0;
     public event Action<long>? NameplateGone { add { } remove { } }
+    public string? WorldJson() => null;
     public void ChatSay(string text) => throw new InvalidOperationException("not in game");
     public void ChatSend(string text) => throw new InvalidOperationException("not in game");
     public string AdvancedType(string owner, string name) => throw new InvalidOperationException("not in game");

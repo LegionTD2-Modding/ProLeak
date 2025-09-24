@@ -123,6 +123,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             services.UiSink = UiHost.Send;
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
+        var reader = new World.SnapshotReader();
+        _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount);
+        services.WorldSource = _world;
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         var tracker = Tracker;
         Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current);
@@ -197,6 +200,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Runtime.Tick(Time.frameCount);
             UiHost?.Flush();
             _plates?.Face();
+            TickWorld();
             Hooks.InputHooks.Poll();
         }
         catch (Exception e)
@@ -206,6 +210,22 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private bool _pumpSeen;
+    private ProLeak.Core.World.WorldPump? _world;
+    private object? _worldConnection;
+
+    // A new game or a reconnect makes the next frame a baseline for the frame-diff events and
+    // starts every unit afresh. A fault here stays out of the rest of the frame.
+    private void TickWorld()
+    {
+        if (_world == null || Tracker == null) { return; }
+        var connection = Tracker.Machine.Current;
+        if (!ReferenceEquals(connection, _worldConnection))
+        {
+            _worldConnection = connection;
+            _world.Reset();
+        }
+        _world.Tick();
+    }
     private Ui.Nameplates? _plates;
     private string _gameBuilt = "";
     private string _gameRunning = "";

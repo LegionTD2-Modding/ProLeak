@@ -45,6 +45,10 @@ internal sealed class GameServices : IGameServices
 
     public event System.Action<long>? NameplateGone;
 
+    public ProLeak.Core.World.WorldPump? WorldSource { get; set; }
+
+    public string? WorldJson() => WorldSource?.Json();
+
     public System.Collections.Generic.IDictionary<string, object?>? Unit(int id) => World.GameWorld.Describe((short)id);
 
     public System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IDictionary<string, object?>> Units()

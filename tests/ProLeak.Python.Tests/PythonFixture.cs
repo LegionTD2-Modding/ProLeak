@@ -34,6 +34,8 @@ public sealed class FakeGame : IGameServices
     public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double spacing) => unit == 7 ? 70 : 0;
     public (long, string?, double?, double?) LastStyle;
     public event Action<long>? NameplateGone;
+    public string? World;
+    public string? WorldJson() => World;
     public void DropPlate(long handle) => NameplateGone?.Invoke(handle);
     public void NameplateStyle(long handle, string? color, double? size, double? spacing) => LastStyle = (handle, color, size, spacing);
     public long WorldText(string owner, double x, double z, string text, string color, double size) => 71;

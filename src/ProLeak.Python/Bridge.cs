@@ -144,6 +144,13 @@ public sealed class Bridge
         _s.Game.NameplateStyle(h, color, size, spacing);
     }
 
+    /// <summary>Main thread. This frame's world as JSON, "null" outside a game.</summary>
+    public string WorldJson()
+    {
+        RequireMain("world");
+        return _s.Game.WorldJson() ?? "null";
+    }
+
     /// <summary>False once the game or the plugin removed the nameplate.</summary>
     public bool NameplateAlive(long token) => _plateHandles.ContainsKey(token);
 
