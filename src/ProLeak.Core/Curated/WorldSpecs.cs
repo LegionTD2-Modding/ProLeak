@@ -6,7 +6,7 @@ namespace ProLeak.Core.Curated;
 /// <summary>Events found by comparing one frame of the game world with the frame before.</summary>
 public static class WorldSpecs
 {
-    private static FieldSpec F(string name, FieldType type, System.Type clr, string doc) => new(name, type, clr, doc: doc);
+    private static FieldSpec F(string name, FieldType type, System.Type clr, string doc) => CuratedFields.Field(name, type, clr, doc);
 
     private static EventSpec E(string name, string doc, params FieldSpec[] fields) =>
         new(name, EventOrigin.Curated, fields, cancellable: false, doc: doc);

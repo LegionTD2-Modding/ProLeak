@@ -9,7 +9,7 @@ public enum FieldType { Bool, Integer, Float, String, Enum, Object, List }
 public sealed class FieldSpec
 {
     public FieldSpec(string name, FieldType type, Type clrType, bool editable = false, bool cosmetic = false,
-        IReadOnlyList<string>? enumNames = null, string doc = "")
+        IReadOnlyList<string>? enumNames = null, string doc = "", string refers = "")
     {
         if (editable && (type == FieldType.Object || type == FieldType.List))
         {
@@ -22,7 +22,15 @@ public sealed class FieldSpec
         Cosmetic = cosmetic;
         EnumNames = enumNames ?? Array.Empty<string>();
         Doc = doc;
+        Refers = refers;
     }
+
+    /// <summary>
+    /// What the value names, so the Python side can hand an object: "player" (a slot), "unit" (an
+    /// id), "team", "spell", "mastermind" (ids), "unit_type" or "wave" (kept as is, with
+    /// <c>ev.info</c> giving the data record); empty for plain values.
+    /// </summary>
+    public string Refers { get; }
 
     public string Name { get; }
     public FieldType Type { get; }

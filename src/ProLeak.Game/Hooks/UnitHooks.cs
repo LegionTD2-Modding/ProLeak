@@ -82,6 +82,12 @@ internal static class UnitHooks
         {
             Towers.Removed(arg);
             _plates?.OnUnitDied(arg);
+            if (!_rt.Bus.HasHandlers("tower.sold", Phase.Post)) { return; }
+            var d = GameWorld.Describe(arg);
+            _rt.Bus.Post("tower.sold", new DictionaryPayload(new Dictionary<string, object?>
+            {
+                ["player"] = d?["owner"] ?? -1, ["unit"] = (int)arg, ["type"] = d?["type"] ?? "",
+            }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.removed: " + e); }
     }
@@ -102,6 +108,16 @@ internal static class UnitHooks
         {
             _plates?.OnUnitDied(unit);
             Towers.Removed(unit);
+            var tower = GameWorld.TowerOf(unit);
+            if (tower >= 0 && _rt.Bus.HasHandlers("fighter.died", Phase.Post))
+            {
+                var t = GameWorld.Describe(tower);
+                _rt.Bus.Post("fighter.died", new DictionaryPayload(new Dictionary<string, object?>
+                {
+                    ["unit"] = (int)unit, ["tower"] = (int)tower, ["player"] = t?["owner"] ?? -1,
+                    ["wave"] = Assets.Api.HudApi.GetWaveNumber(),
+                }), _rt.Frame);
+            }
             if (!_rt.Bus.HasHandlers("unit.died", Phase.Post)) { return; }
             _rt.Bus.Post("unit.died", new DictionaryPayload(new Dictionary<string, object?>
             {

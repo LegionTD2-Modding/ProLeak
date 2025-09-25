@@ -6,6 +6,17 @@ import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
+# What a handler gets for a field that names something (FieldSpec.Refers).
+_REFERS = {
+    "player": "Handed as a `world.Player`.",
+    "unit": "Handed as a `world.Unit`.",
+    "team": "Handed as a `world.Team`.",
+    "spell": "Handed as a `data.SpellInfo`.",
+    "mastermind": "Handed as a `data.MastermindInfo`.",
+    "unit_type": "`ev.info` gives its `data.UnitInfo`.",
+    "wave": "`ev.info` gives its `data.WaveInfo`.",
+}
+
 
 def event(e):
     flags = ["cancellable" if e["cancellable"] else "not cancellable"]
@@ -23,6 +34,8 @@ def event(e):
                 notes += " Cosmetic."
             if f["enum"]:
                 notes += " One of: " + ", ".join(f["enum"]) + "."
+            if f.get("refers"):
+                notes += " " + _REFERS[f["refers"]]
             out.append(f"| `{f['name']}` | {f['type']} | {'yes' if f['editable'] else 'no'} | {notes} |")
         out.append("")
     return out

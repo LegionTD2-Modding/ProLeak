@@ -28,10 +28,11 @@ class NotAllowedHereException(Exception):
 
 
 class _Field:
-    def __init__(self, name, type_, editable=True):
+    def __init__(self, name, type_, editable=True, refers=""):
         self.Name = name
         self.Type = type_
         self.Editable = editable
+        self.Refers = refers
 
 
 class _Spec:
@@ -46,11 +47,13 @@ class _Spec:
 class FakeCtx:
     """Mimics EventContext: typed setters, Get/GetJson, Cancel, Spec."""
 
-    def __init__(self, name="chat.send", values=None, phase="Pre", cancellable=True):
+    def __init__(self, name="chat.send", values=None, phase="Pre", cancellable=True, refers=None, types=None):
         self.values = dict(values or {"text": "hi", "count": 1, "tags": ["a"]})
-        types = {"text": "String", "count": "Integer", "tags": "List", "ratio": "Float", "flag": "Bool",
+        kinds = {"text": "String", "count": "Integer", "tags": "List", "ratio": "Float", "flag": "Bool",
                  "key": "String", "ctrl": "Bool", "shift": "Bool", "alt": "Bool"}
-        self.Spec = _Spec(name, [_Field(k, types.get(k, "String"), k != "tags") for k in self.values])
+        kinds.update(types or {})
+        refers = refers or {}
+        self.Spec = _Spec(name, [_Field(k, kinds.get(k, "String"), k != "tags", refers.get(k, "")) for k in self.values])
         self.Phase = phase
         self.Cancelled = False
         self.Result = None

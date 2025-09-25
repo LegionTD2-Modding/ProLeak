@@ -280,10 +280,17 @@ class Unit:
         return next((p.lane for p in players() if p.lane.contains(s["x"], s["z"])), None)
 
     def __eq__(self, other):
+        if isinstance(other, int) and not isinstance(other, bool):
+            return self.id == other                 # unit == 6 compares the id
         return isinstance(other, Unit) and (other.id, other._generation) == (self.id, self._generation)
 
     def __hash__(self):
-        return hash((self.id, self._generation))
+        return hash(self.id)
+
+    def __int__(self):
+        return self.id
+
+    __index__ = __int__
 
     def __repr__(self):
         return f"Unit({self.id})"
@@ -517,10 +524,17 @@ class Player:
         return [u for u in (unit(i) for i in self._state()["selected"]) if u is not None]
 
     def __eq__(self, other):
+        if isinstance(other, int) and not isinstance(other, bool):
+            return self.slot == other               # ev.player == game.local_player() compares slots
         return isinstance(other, Player) and other.slot == self.slot
 
     def __hash__(self):
         return hash(self.slot)
+
+    def __int__(self):
+        return self.slot
+
+    __index__ = __int__
 
     def __repr__(self):
         return f"Player({self.slot})"

@@ -7,6 +7,29 @@ _COMPLEX = frozenset({"Object", "List"})
 _INT64 = (-(2 ** 63), 2 ** 63 - 1)
 
 
+def _wrap(refers, value):
+    """A curated field's value as the object it names (see FieldSpec.Refers)."""
+    if not refers or value is None:
+        return value
+    if isinstance(value, list):
+        return [_wrap(refers, v) for v in value]
+    from . import data, world
+    if refers == "player":
+        return world.player(value) if isinstance(value, int) and value >= 0 else None
+    if refers == "unit":
+        if not isinstance(value, int) or value < 0:
+            return None
+        # A unit that already left the world (it just died) is still a handle with its id.
+        return world.unit(value) or world.Unit(value, None)
+    if refers == "team":
+        return world.Team(value) if isinstance(value, int) and value >= 0 else None
+    if refers == "spell":
+        return data.spell(value) if value else None
+    if refers == "mastermind":
+        return data.mastermind(value) if value else None
+    return value
+
+
 def _plain(v):
     if v is None or isinstance(v, (bool, int, float, str)):
         return v
@@ -92,6 +115,18 @@ class Event:
         """
         return {str(f.Name): getattr(self, str(f.Name)) for f in self._ctx.Spec.Fields}
 
+    @property
+    def info(self):
+        """The game data record of the event's unit type or wave field, or None."""
+        from . import data
+        for f in self._ctx.Spec.Fields:
+            refers = str(getattr(f, "Refers", "") or "")
+            if refers == "unit_type":
+                return data.unit(getattr(self, str(f.Name)))
+            if refers == "wave":
+                return data.wave(getattr(self, str(f.Name)))
+        return None
+
     def __getattr__(self, field):
         if field.startswith("_"):
             raise AttributeError(field)
@@ -100,8 +135,10 @@ class Event:
             if spec is None:
                 raise AttributeError(f"{self.name} has no field {field!r}")
             if str(spec.Type) in _COMPLEX:
-                return json.loads(str(self._ctx.GetJson(field)))
-            return _plain(self._ctx.Get(field))
+                value = json.loads(str(self._ctx.GetJson(field)))
+            else:
+                value = _plain(self._ctx.Get(field))
+        return _wrap(str(getattr(spec, "Refers", "") or ""), value)
 
     def __setattr__(self, field, value):
         with mapped():

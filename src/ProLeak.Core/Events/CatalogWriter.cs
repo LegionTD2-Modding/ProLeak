@@ -32,6 +32,7 @@ public static class CatalogWriter
                     ["editable"] = f.Editable,
                     ["cosmetic"] = f.Cosmetic,
                     ["enum"] = f.EnumNames.ToList(),
+                    ["refers"] = f.Refers,
                     ["doc"] = f.Doc,
                 }).ToList(),
             };

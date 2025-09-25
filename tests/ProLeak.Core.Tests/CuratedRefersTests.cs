@@ -1,0 +1,34 @@
+using System.Linq;
+using ProLeak.Core.Curated;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class CuratedRefersTests
+{
+    private static string RefersOf(string ev, string field) =>
+        CuratedEvents.Specs.Single(s => s.Name == ev).Fields.Single(f => f.Name == field).Refers;
+
+    [Theory]
+    [InlineData("tower.built", "player", "player")]
+    [InlineData("tower.built", "unit", "unit")]
+    [InlineData("tower.built", "type", "unit_type")]
+    [InlineData("tower.sold", "unit", "unit")]
+    [InlineData("unit.died", "killer", "unit")]
+    [InlineData("unit.died", "tower", "unit")]
+    [InlineData("fighter.died", "player", "player")]
+    [InlineData("wave.started", "wave", "wave")]
+    [InlineData("team.leaked", "team", "team")]
+    [InlineData("team.leaked", "players", "player")]
+    [InlineData("king.damaged", "king", "unit")]
+    [InlineData("mercenary.sent", "target", "player")]
+    [InlineData("mercenary.sent", "type", "unit_type")]
+    [InlineData("spell.chosen", "spell", "spell")]
+    [InlineData("mastermind.chosen", "mastermind", "mastermind")]
+    [InlineData("player.afk", "player", "player")]
+    public void CuratedFieldsNameWhatTheyReferTo(string ev, string field, string refers) =>
+        Assert.Equal(refers, RefersOf(ev, field));
+
+    [Fact]
+    public void PlainFieldsReferToNothing() => Assert.Equal("", RefersOf("king.damaged", "amount"));
+}
