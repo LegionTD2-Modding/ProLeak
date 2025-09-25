@@ -69,6 +69,20 @@ class PluginTimeout(BaseException):
     """
 
 
+class UnitGone(ProLeakError):
+    """The unit died, or its id now belongs to another unit. Ask `world.unit(id)` again.
+
+    Example:
+        from proleak import errors
+
+        def health(unit):
+            try:
+                return unit.hp
+            except errors.UnitGone:
+                return 0.0
+    """
+
+
 class PluginUnloaded(BaseException):
     """Raised into a plugin's worker threads when the plugin unloads.
 

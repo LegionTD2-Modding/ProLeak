@@ -10,8 +10,9 @@ _runtime.install(_BRIDGE, route_stdio=False)
 
 @pytest.fixture
 def bridge():
-    from proleak import _mods, data
+    from proleak import _mods, data, world
     _BRIDGE.__init__()
     _mods._pending.clear()
     data._clear()
+    world._clear()
     return _BRIDGE

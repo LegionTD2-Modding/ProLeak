@@ -123,6 +123,10 @@ class FakeBridge:
         self.camera_set = []
         self.actions = []
         self.tables = {}
+        self.world = None
+        self.world_calls = 0
+        self.frame = 1
+        self.local = 1
         self.data_calls = 0
         self.sounds = []
         self.plugins = [
@@ -135,7 +139,7 @@ class FakeBridge:
         ]
 
     def IsMainThread(self): return threading.get_ident() == self.main_ident
-    def Frame(self): return 1
+    def Frame(self): return self.frame
     def Log(self, owner, level, message): self.logs.append((owner, level, message))
 
     def _token(self):
@@ -198,7 +202,7 @@ class FakeBridge:
 
     def UnitJson(self, i): return json.dumps(self.units.get(i))
     def UnitsJson(self): return json.dumps(list(self.units.values()))
-    def LocalPlayer(self): return 1
+    def LocalPlayer(self): return self.local
 
     def Nameplate(self, owner, unit, text, color, size, name_suffix, spacing):
         self.plates.append((owner, unit, text, color, size, name_suffix, spacing))
@@ -211,6 +215,10 @@ class FakeBridge:
     def NameplateText(self, token, text): self.plate_text = (token, text)
 
     def NameplateAlive(self, token): return token in self.owned
+
+    def WorldJson(self):
+        self.world_calls += 1
+        return self.world if self.world is not None else "null"
 
     def DataIdsJson(self, module):
         self.data_calls += 1

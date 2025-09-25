@@ -1,0 +1,119 @@
+import json
+
+import pytest
+
+from proleak import _runtime, world
+from proleak.errors import UnitGone
+from tests import worlddata
+from tests.gamedata import TABLES
+
+
+def as_plugin(fn):
+    return _runtime.invoke("p.w", 2000, fn)
+
+
+@pytest.fixture
+def game(bridge):
+    bridge.tables = TABLES
+    bridge.world = json.dumps(worlddata.frame())
+    bridge.local = 1
+    return bridge
+
+
+def test_me_players_teams(game):
+    me = as_plugin(world.me)
+    assert (me.slot, me.name, me.is_me) == (1, "Kidev", True)
+    assert [p.slot for p in as_plugin(world.players)] == [1, 5]
+    west, east = as_plugin(world.teams)
+    assert [p.slot for p in west.players] == [1] and west.king.id == 2
+    assert me.team.id == 0 and me.teammates == []
+    assert me.attacking.slot == 5 and me.defending.slot == 5
+    assert as_plugin(lambda: (world.wave, world.phase)) == (3, "build")
+    assert as_plugin(lambda: world.player(9)) is None
+
+
+def test_player_members(game):
+    me = as_plugin(world.me)
+    assert (me.gold, me.mythium, me.income, me.workers, me.food, me.food_cap, me.value) == (120, 40, 22, 3.0, 5, 15, 300)
+    assert me.legion.name == "Element"
+    assert me.spell.name == "Divine Blessing"
+    assert as_plugin(lambda: world.player(5)).mastermind.name == "Greed"
+    assert [u.name for u in me.rolls] == ["Peewee"]
+    assert me.king_upgrades == {"attack": 2, "regen": 0, "spell": 1}
+    assert [u.name for u in me.mercenaries_sent()] == ["Snail"]
+    assert [u.name for u in as_plugin(lambda: world.player(5)).mercenaries_received(wave=2)] == ["Snail"]
+    assert me.leaked(wave=2) == 12.5 and me.leaked(wave=9) == 0.0
+    assert [u.id for u in me.workers_units()] == [8]
+    assert me.lane.contains(5, 5) and not me.lane.contains(25, 5)
+
+
+def test_unit_members_and_info_shortcuts(game):
+    u = as_plugin(lambda: world.unit(6))
+    assert (u.type, u.kind, u.name, u.legion, u.tier, u.role) == ("peewee_unit_id", "fighter", "Peewee", "Element", 2, "dps")
+    assert (u.hp, u.max_hp, u.x, u.z, u.alive) == (40.0, 100.0, 5.0, 5.0, True)
+    assert u.owner.slot == 1 and u.buffs == {"hero_aura_buff": 1}
+    assert u.spell.name == "Divine Blessing"
+    assert u.target.id == 40 and [t.id for t in as_plugin(lambda: world.unit(40)).targeted_by] == [6]
+    assert [e.name for e in u.evolves_to] == ["Veteran"]
+    assert u.area.owner.slot == 1
+    assert as_plugin(lambda: world.unit(7)).spell is None
+
+
+def test_filters(game):
+    me = as_plugin(world.me)
+    ids = lambda units: sorted(u.id for u in units)
+    assert ids(me.fighters()) == [6, 7]
+    assert ids(me.fighters(legion="element")) == [6]
+    assert ids(me.fighters(legion="Grove")) == [7]
+    assert ids(me.fighters(name="PEEWEE")) == [6]
+    assert ids(me.fighters(tier=1)) == [7]
+    assert ids(me.fighters(role="tank")) == [7]
+    assert ids(me.fighters(spell="Divine Blessing")) == [6]
+    assert ids(as_plugin(lambda: world.units(owner=5))) == [9]
+    assert ids(as_plugin(lambda: world.units(owner=world.player(5)))) == [9]
+    assert ids(as_plugin(lambda: world.units(near=(5, 5, 1.5)))) == [6, 7]
+    assert ids(me.fighters(where=lambda u: u.hp < 50)) == [6]
+    assert ids(as_plugin(lambda: world.units(wave=True))) == [40]
+    assert ids(as_plugin(lambda: world.units(kind="king"))) == [2, 3]
+
+
+def test_buff_carriers(game):
+    assert sorted(u.id for u in as_plugin(lambda: world.units(buff="hero_aura_buff"))) == [6, 7]
+
+
+def test_reused_id_raises_unit_gone(game):
+    u = as_plugin(lambda: world.unit(6))
+    game.frame = 2
+    reused = worlddata.frame(frame=2)
+    reused["units"][2]["generation"] = 7          # a new unit on id 6
+    game.world = json.dumps(reused)
+    assert not u.valid
+    with pytest.raises(UnitGone):
+        u.hp
+    assert as_plugin(lambda: world.unit(6)).valid       # a fresh handle sees the new unit
+
+
+def test_world_reads_once_per_frame(game):
+    before = game.world_calls
+    for _ in range(200):
+        as_plugin(lambda: [u.hp for u in world.units()])
+    assert game.world_calls - before == 1
+    game.frame = 2
+    as_plugin(world.me)
+    assert game.world_calls - before == 2
+
+
+def test_selected_only_for_me(game):
+    assert [u.id for u in as_plugin(world.me).selected()] == [6]
+    assert as_plugin(lambda: world.player(5)).selected() == []
+
+
+def test_area_contains_and_units(game):
+    lane = as_plugin(world.me).lane
+    assert sorted(u.id for u in lane.units(kind="fighter")) == [6, 7]
+
+
+def test_no_game_means_no_world(bridge):
+    bridge.world = None
+    assert as_plugin(world.me) is None
+    assert as_plugin(world.players) == [] and as_plugin(world.units) == []
