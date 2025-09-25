@@ -144,6 +144,20 @@ public sealed class Bridge
         _s.Game.NameplateStyle(h, color, size, spacing);
     }
 
+    /// <summary>Main thread. A whole game data module (units, legions, waves, ...) keyed by entity id.</summary>
+    public string DataIdsJson(string module)
+    {
+        RequireMain("data");
+        return _s.Game.DataIdsJson(module);
+    }
+
+    /// <summary>Main thread. One game data record, or "null".</summary>
+    public string DataJson(string module, string entity)
+    {
+        RequireMain("data");
+        return _s.Game.DataJson(module, entity);
+    }
+
     /// <summary>Main thread. This frame's world as JSON, "null" outside a game.</summary>
     public string WorldJson()
     {

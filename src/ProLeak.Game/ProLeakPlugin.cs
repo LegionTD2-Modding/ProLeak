@@ -124,7 +124,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         var reader = new World.SnapshotReader();
-        _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount);
+        _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount,
+            spell => services.Data.Field("powerups", spell, "powerupfighterability") is { Length: > 0 } a ? a : null);
         services.WorldSource = _world;
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         var tracker = Tracker;

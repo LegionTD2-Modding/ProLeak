@@ -1,0 +1,56 @@
+from proleak import data
+from tests.gamedata import TABLES
+
+
+def test_unit_info_fields_and_evolutions(bridge):
+    bridge.tables = TABLES
+    p = data.unit("peewee_unit_id")
+    assert (p.name, p.legion, p.tier, p.role, p.unit_class) == ("Peewee", "element_legion_id", 2, "dps", "fighter")
+    assert (p.gold_cost, p.value, p.attack_type, p.armor_type) == (50, 50, "Magic", "Swift")
+    assert [u.name for u in p.evolves_to] == ["Veteran"]
+    assert [u.name for u in data.unit("veteran_unit_id").evolves_from] == ["Peewee"]
+    assert data.unit("nope_unit_id") is None
+
+
+def test_lookups_are_cached_for_the_session(bridge):
+    bridge.tables = TABLES
+    data.unit("mudman_unit_id")
+    calls = bridge.data_calls
+    data.unit("mudman_unit_id")
+    data.unit("mudman_unit_id")
+    assert bridge.data_calls == calls
+
+
+def test_data_before_tables_load_is_empty(bridge):
+    bridge.tables = {}
+    assert data.unit("peewee_unit_id") is None
+    assert data.waves() == [] and data.legions() == []
+    bridge.tables = TABLES                       # the tables load later; nothing empty was cached
+    assert data.unit("peewee_unit_id").name == "Peewee"
+
+
+def test_mercenaries_and_waves_in_order(bridge):
+    bridge.tables = TABLES
+    assert [w.name for w in data.waves()] == ["Crab", "Wale"]
+    w1 = data.wave(1)
+    assert (w1.number, w1.unit.name, w1.count, w1.recommended_value) == (1, "Crab", 12, 250)
+    assert [(m.name, m.mythium_cost, m.income) for m in data.mercenaries()] == [("Snail", 20, 6)]
+
+
+def test_legions_spells_masterminds_kings(bridge):
+    bridge.tables = TABLES
+    element = data.legion("Element")
+    assert element.id == "element_legion_id"
+    assert sorted(u.name for u in element.fighters()) == ["Peewee", "Veteran"]
+    spell = data.spell("Divine Blessing")
+    assert spell.targets_fighter and not data.spell("allowance_powerup_id").targets_fighter
+    assert [m.name for m in data.masterminds()] == ["Greed"]
+    assert [k.id for k in data.king_upgrades()] == ["attack", "regen", "spell"]
+
+
+def test_filters_on_data_units(bridge):
+    bridge.tables = TABLES
+    assert sorted(u.name for u in data.units(legion="element")) == ["Peewee", "Veteran"]
+    assert [u.name for u in data.units(name="peewee")] == ["Peewee"]
+    assert [u.name for u in data.units(role="tank")] == ["Mudman"]
+    assert [u.name for u in data.units(kind="fighter", where=lambda u: u.gold_cost > 60)] == ["Veteran"]

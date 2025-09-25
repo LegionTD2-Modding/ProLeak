@@ -1,0 +1,30 @@
+"""A small slice of the game's data tables, as DataCatalog returns them: field -> raw string or list."""
+
+TABLES = {
+    "units": {
+        "peewee_unit_id": {"name": "Peewee", "legion": "element_legion_id", "infotier": "2", "inforole": "dps",
+                           "unitclass": "ai_fighter", "goldcost": "50", "mythiumcost": "0", "foodcost": "1",
+                           "totalvalue": "50", "incomebonus": "0", "attacktype": "Magic", "armortype": "Swift",
+                           "upgradesto": ["veteran_unit_id"], "upgradesfrom": [], "abilities": []},
+        "veteran_unit_id": {"name": "Veteran", "legion": "element_legion_id", "infotier": "2", "inforole": "dps",
+                            "unitclass": "ai_fighter", "goldcost": "90", "totalvalue": "140", "attacktype": "Magic",
+                            "armortype": "Swift", "upgradesto": [], "upgradesfrom": ["peewee_unit_id"], "abilities": []},
+        "mudman_unit_id": {"name": "Mudman", "legion": "grove_legion_id", "infotier": "1", "inforole": "tank",
+                           "unitclass": "ai_fighter", "goldcost": "30", "totalvalue": "30", "attacktype": "Impact",
+                           "armortype": "Fortified", "upgradesto": [], "upgradesfrom": [], "abilities": ["harden_ability_id"]},
+        "snail_unit_id": {"name": "Snail", "unitclass": "ai_attacker", "mythiumcost": "20", "incomebonus": "6",
+                          "attacktype": "Pierce", "armortype": "Swift"},
+        "crab_unit_id": {"name": "Crab", "unitclass": "ai_creature", "attacktype": "Impact", "armortype": "Natural"},
+        "wale_unit_id": {"name": "Wale", "unitclass": "ai_creature"},
+    },
+    "legions": {"element_legion_id": {"name": "Element"}, "grove_legion_id": {"name": "Grove"}},
+    "waves": {"level2_wave_id": {"levelnum": "2", "name": "Wale", "unit": "wale_unit_id", "amount": "12", "recommendedvalue": "350"},
+              "level1_wave_id": {"levelnum": "1", "name": "Crab", "unit": "crab_unit_id", "amount": "12", "recommendedvalue": "250"}},
+    "powerups": {"divine_blessing_powerup_id": {"name": "Divine Blessing", "description": "+2400 health",
+                                                "powerupcategory": "fighter", "powerupfighterability": "divine_blessing_ability"},
+                 "allowance_powerup_id": {"name": "Allowance", "description": "+100 gold", "powerupcategory": "economy"}},
+    "masterminds": {"greed_mastermind_id": {"name": "Greed", "description": "+5 Income"}},
+    "researches": {"king_attack_research_id": {"name": "Upgrade King Attack"},
+                   "king_regen_research_id": {"name": "Upgrade King Regen"},
+                   "king_spell_research_id": {"name": "Upgrade King Spell"}},
+}

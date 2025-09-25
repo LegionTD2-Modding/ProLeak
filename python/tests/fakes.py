@@ -122,6 +122,8 @@ class FakeBridge:
         self.keys = set()
         self.camera_set = []
         self.actions = []
+        self.tables = {}
+        self.data_calls = 0
         self.sounds = []
         self.plugins = [
             {"id": "a.one", "name": "One", "version": "1.0.0", "author": "x", "description": "d",
@@ -209,6 +211,15 @@ class FakeBridge:
     def NameplateText(self, token, text): self.plate_text = (token, text)
 
     def NameplateAlive(self, token): return token in self.owned
+
+    def DataIdsJson(self, module):
+        self.data_calls += 1
+        return json.dumps(sorted(self.tables.get(module, {})))
+
+    def DataJson(self, module, entity):
+        self.data_calls += 1
+        record = self.tables.get(module, {}).get(entity)
+        return json.dumps(record) if record is not None else "null"
 
     def drop_plate(self, token):
         """The game removed the label (its unit died)."""

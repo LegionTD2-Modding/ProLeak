@@ -12,6 +12,15 @@ public class WorldBridgeTests
     public WorldBridgeTests(PythonFixture f) => _f = f;
 
     [Fact]
+    public void GameDataComesFromTheGameOnTheMainThread()
+    {
+        Assert.Equal("[\"peewee_unit_id\"]", _f.Main.Run(() => _f.Runtime.Bridge.DataIdsJson("units")));
+        Assert.Equal("{\"name\":\"Peewee\"}", _f.Main.Run(() => _f.Runtime.Bridge.DataJson("units", "peewee_unit_id")));
+        Assert.Equal("null", _f.Main.Run(() => _f.Runtime.Bridge.DataJson("units", "nope")));
+        Assert.Throws<WrongThreadException>(() => Task.Run(() => _f.Runtime.Bridge.DataJson("units", "x")).GetAwaiter().GetResult());
+    }
+
+    [Fact]
     public void WorldJsonComesFromTheGameOnTheMainThread()
     {
         _f.Game.World = "{\"frame\":3}";

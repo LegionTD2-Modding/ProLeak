@@ -1,0 +1,85 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using aag.GameData.Reader;
+using HarmonyLib;
+using ProLeak.Core.Text;
+
+namespace ProLeak.Game.World;
+
+/// <summary>
+/// Reads the game's data tables (units, legions, waves, powerups, masterminds, researches, ...).
+/// The table keeps its entries in a private dictionary keyed by (module, entity, field); the index
+/// of entities and fields is rebuilt when the table changes size. Main thread.
+/// </summary>
+internal sealed class DataCatalog
+{
+    // Fields that hold lists; every other field is one value, even when its text has commas.
+    private static readonly HashSet<string> ListFields = new(StringComparer.Ordinal)
+    {
+        "upgradesto", "upgradesfrom", "abilities", "unitssold", "buffs", "subpowerups",
+    };
+
+    private int _indexedKeys = -1;
+    private readonly Dictionary<string, Dictionary<string, List<string>>> _index = new(StringComparer.Ordinal);
+
+    private FieldTable? Table() => ReaderApi.Loaded ? ReaderApi.GetDataTable() : null;
+
+    private void Index(FieldTable table)
+    {
+        var count = table.GetKeyCount();
+        if (count == _indexedKeys) { return; }
+        _index.Clear();
+        if (AccessTools.Field(typeof(FieldTable), "dict")?.GetValue(table) is IDictionary dict)
+        {
+            foreach (var key in dict.Keys.OfType<FieldKey>())
+            {
+                if (!_index.TryGetValue(key.module, out var entities))
+                {
+                    _index[key.module] = entities = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+                }
+                if (!entities.TryGetValue(key.entity, out var fields)) { entities[key.entity] = fields = new List<string>(); }
+                fields.Add(key.field);
+            }
+        }
+        _indexedKeys = count;
+    }
+
+    /// <summary>
+    /// Every entity of a module with all its fields, as one JSON object keyed by entity id; "{}"
+    /// before the tables load. Built once per table size, so a plugin reading the whole module
+    /// costs one call.
+    /// </summary>
+    public string IdsJson(string module)
+    {
+        var table = Table();
+        if (table == null) { return "[]"; }
+        Index(table);
+        return Json.Write(_index.TryGetValue(module, out var entities) ? entities.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList() : new List<string>());
+    }
+
+    // An empty cell holds a null string, which the game's own ToString cannot print.
+    public string RecordJson(string module, string entity)
+    {
+        var table = Table();
+        if (table == null) { return "null"; }
+        Index(table);
+        if (!_index.TryGetValue(module, out var entities) || !entities.TryGetValue(entity, out var fields)) { return "null"; }
+        var record = new Dictionary<string, object?>(StringComparer.Ordinal);
+        foreach (var field in fields)
+        {
+            var value = table.Get(module, entity, field);
+            record[field] = ListFields.Contains(field) ? value.ToStringList() : value.ToString();
+        }
+        return Json.Write(record);
+    }
+
+    /// <summary>One field as text, or null.</summary>
+    public string? Field(string module, string entity, string field)
+    {
+        var table = Table();
+        if (table == null || !table.ContainsKey(module, entity, field)) { return null; }
+        return table.Get(module, entity, field).ToString();
+    }
+}
