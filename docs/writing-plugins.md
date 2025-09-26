@@ -223,6 +223,12 @@ console, `ProLeak/logs/<id>.log` and the **Logs** tab of `Mods` in developer mod
 orange, errors in red; the dropdown beside the title picks the levels). `print` and the `logging`
 module inside a plugin go to the same place.
 
+### world and data
+
+`world` reads players, teams, units, the wave and the phase as objects; `data` reads unit
+types, legions, waves, mercenaries, legion spells and playstyles from the game's tables. See
+[World and game data](world.md).
+
 ### game
 
 `game.local_player()` returns your player slot (1 to 8). `game.unit(unit_id)` returns
@@ -290,7 +296,7 @@ local servers only. Names in both follow the game and change between game versio
 
 ```python
 # ProLeak/plugins/kidev.fighter-names/main.py
-from proleak import game, on, ui
+from proleak import on, ui
 
 _names = ["alice", "bob", "carol"]
 _next = 0
@@ -305,12 +311,14 @@ def _take():
 
 @on("tower.built")
 def name_fighter(ev):
-    if ev.player == game.local_player():
+    if ev.player.is_me:
         ui.nameplate(ev.unit, _take(), color=ui.setting("tag_color"), name_suffix=True)
 
 
-@on("unit.died")
+@on("fighter.died")
 def pass_on(ev):
+    if ev.tower is None:
+        return
     for tag in ui.nameplates(unit=ev.tower):
         tag.set_text(_take())
 ```
