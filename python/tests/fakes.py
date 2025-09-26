@@ -129,6 +129,7 @@ class FakeBridge:
         self.world = None
         self.world_calls = 0
         self.frame = 1
+        self.world_epoch = 0
         self.local = 1
         self.data_calls = 0
         self.sounds = []
@@ -143,6 +144,7 @@ class FakeBridge:
 
     def IsMainThread(self): return threading.get_ident() == self.main_ident
     def Frame(self): return self.frame
+    def WorldStamp(self): return self.frame * 1024 + self.world_epoch
     def Log(self, owner, level, message): self.logs.append((owner, level, message))
 
     def _token(self):

@@ -25,6 +25,19 @@ public class HookTableTests
     }
 
     [Fact]
+    public void UnresolvedUnitHooksMarkEveryEventTheyPost()
+    {
+        var reg = new EventRegistry();
+        foreach (var n in new[] { "unit.died", "fighter.died", "tower.sold", "unit.spawned" }) { reg.Register(Spec(n)); }
+        HookTable.MarkUnavailable(reg, HookTable.All.Single(h => h.Id == "unit.kill"), "gone");
+        HookTable.MarkUnavailable(reg, HookTable.All.Single(h => h.Id == "tower.removed"), "gone");
+        Assert.Equal("gone", reg.UnavailableReason("unit.died"));
+        Assert.Equal("gone", reg.UnavailableReason("fighter.died"));
+        Assert.Equal("gone", reg.UnavailableReason("tower.sold"));
+        Assert.Null(reg.UnavailableReason("unit.spawned"));
+    }
+
+    [Fact]
     public void UnresolvedListsMissingTargets()
     {
         var missing = HookTable.Unresolved(HookTable.All, (type, method) => method != "SendMessage");

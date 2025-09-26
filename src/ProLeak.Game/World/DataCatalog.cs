@@ -21,7 +21,13 @@ internal sealed class DataCatalog
         "upgradesto", "upgradesfrom", "abilities", "unitssold", "buffs", "subpowerups",
     };
 
+    private static readonly System.Reflection.FieldInfo? EntriesField = AccessTools.Field(typeof(FieldTable), "dict");
+
     private int _indexedKeys = -1;
+    private bool _warned;
+
+    /// <summary>Told once when the table no longer keeps its entries where the index reads them.</summary>
+    public Action<string>? Warn { get; set; }
     private readonly Dictionary<string, Dictionary<string, List<string>>> _index = new(StringComparer.Ordinal);
 
     private FieldTable? Table() => ReaderApi.Loaded ? ReaderApi.GetDataTable() : null;
@@ -31,17 +37,23 @@ internal sealed class DataCatalog
         var count = table.GetKeyCount();
         if (count == _indexedKeys) { return; }
         _index.Clear();
-        if (AccessTools.Field(typeof(FieldTable), "dict")?.GetValue(table) is IDictionary dict)
+        if (EntriesField?.GetValue(table) is not IDictionary dict)
         {
-            foreach (var key in dict.Keys.OfType<FieldKey>())
+            if (!_warned)
             {
-                if (!_index.TryGetValue(key.module, out var entities))
-                {
-                    _index[key.module] = entities = new Dictionary<string, List<string>>(StringComparer.Ordinal);
-                }
-                if (!entities.TryGetValue(key.entity, out var fields)) { entities[key.entity] = fields = new List<string>(); }
-                fields.Add(key.field);
+                _warned = true;
+                Warn?.Invoke("game data: FieldTable.dict not found; proleak.data lookups return nothing");
             }
+            return;                         // left unindexed, so the next request tries again
+        }
+        foreach (var key in dict.Keys.OfType<FieldKey>())
+        {
+            if (!_index.TryGetValue(key.module, out var entities))
+            {
+                _index[key.module] = entities = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+            }
+            if (!entities.TryGetValue(key.entity, out var fields)) { entities[key.entity] = fields = new List<string>(); }
+            fields.Add(key.field);
         }
         _indexedKeys = count;
     }

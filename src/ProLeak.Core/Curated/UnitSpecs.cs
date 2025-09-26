@@ -37,7 +37,7 @@ public static class UnitSpecs
         CuratedFields.Field("player", FieldType.Integer, typeof(int), doc: "Owner slot."),
         CuratedFields.Field("unit", FieldType.Integer, typeof(int), doc: "Unit id of the tower."),
         CuratedFields.Field("type", FieldType.String, typeof(string), doc: "Unit type id."),
-    }, cancellable: false, doc: "A placed fighter was sold or removed from the grid.");
+    }, cancellable: false, doc: "A placed fighter of yours or a teammate's left the grid: sold, or removed by the game.");
 
     public static readonly EventSpec FighterDied = new("fighter.died", EventOrigin.Curated, new[]
     {

@@ -165,6 +165,12 @@ public sealed class Bridge
         return _s.Game.WorldJson() ?? "null";
     }
 
+    public long WorldStamp()
+    {
+        RequireMain("world");
+        return _s.Game.WorldStamp();
+    }
+
     /// <summary>False once the game or the plugin removed the nameplate.</summary>
     public bool NameplateAlive(long token) => _plateHandles.ContainsKey(token);
 

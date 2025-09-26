@@ -103,6 +103,29 @@ def test_world_reads_once_per_frame(game):
     assert game.world_calls - before == 2
 
 
+def test_a_unit_that_appears_mid_frame_is_seen(game):
+    assert as_plugin(lambda: world.unit(30)) is None
+    added = worlddata.frame()
+    added["units"].append(dict(added["units"][2], id=30, generation=40))
+    game.world = json.dumps(added)
+    game.world_epoch += 1                 # a unit hook dropped the frame read earlier
+    u = as_plugin(lambda: world.unit(30))
+    assert u is not None and u.valid and u.hp == added["units"][2]["hp"]
+
+
+def test_unit_lookup_takes_a_unit(game):
+    u = as_plugin(lambda: world.unit(6))
+    assert as_plugin(lambda: world.unit(u)) == u
+
+
+def test_hidden_tower(game):
+    hidden = worlddata.frame()
+    hidden["units"][2]["hidden"] = True
+    game.world = json.dumps(hidden)
+    game.world_epoch += 1
+    assert as_plugin(lambda: world.unit(6)).hidden
+
+
 def test_selected_only_for_me(game):
     assert [u.id for u in as_plugin(world.me).selected()] == [6]
     assert as_plugin(lambda: world.player(5)).selected() == []

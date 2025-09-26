@@ -76,6 +76,28 @@ public class WorldPumpTests
     }
 
     [Fact]
+    public void InvalidateReadsAgainInTheSameFrame()
+    {
+        var pump = Pump();
+        var before = pump.Stamp();
+        pump.Json();
+        Assert.Equal(before, pump.Stamp());
+        pump.Invalidate();                 // a unit appeared or died after this frame's read
+        Assert.NotEqual(before, pump.Stamp());
+        pump.Json();
+        Assert.Equal(2, _reads);
+    }
+
+    [Fact]
+    public void TheStampMovesWithTheFrame()
+    {
+        var pump = Pump();
+        var before = pump.Stamp();
+        _frame++;
+        Assert.NotEqual(before, pump.Stamp());
+    }
+
+    [Fact]
     public void NoGameMeansNoFrame()
     {
         var pump = new WorldPump(() => { _reads++; return null; }, _bus, () => _frame);

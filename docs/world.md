@@ -7,13 +7,12 @@ server kind. A plugin changes the game only through [`actions`](modules.md#actio
 as a player can.
 
 ```python
-from proleak import data, log, on, world
+from proleak import log, on, world
 
-@on("wave.started")
+@on("wave.ended")
 def report(ev):
     me = world.me()
-    log.info(f"wave {world.wave} ({world.wave_info.name}): {len(me.fighters())} fighters, "
-             f"king at {me.team.king.hp:.0f}")
+    log.info(f"wave {ev.wave} done: {len(me.fighters())} fighters, king at {me.team.king.hp:.0f}")
 ```
 
 ## Reading the world

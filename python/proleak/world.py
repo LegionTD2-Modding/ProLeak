@@ -11,7 +11,7 @@ import math
 from . import _runtime, data
 from .errors import UnitGone
 
-_cache = {"frame": None, "world": None, "units": {}, "players": {}}
+_cache = {"stamp": None, "world": None, "units": {}, "players": {}}
 
 _KINDS = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "creature",
           "ai_worker": "worker", "ai_king": "king"}
@@ -19,17 +19,17 @@ _KINDS = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "c
 
 def _clear():
     """Forget the cached frame (tests)."""
-    _cache.update(frame=None, world=None, units={}, players={})
+    _cache.update(stamp=None, world=None, units={}, players={})
 
 
 def _world():
     """This frame's world without its units (the wave, the phase, the players and teams), or None
     outside a game."""
     _runtime.require_main("world")
-    frame = _runtime.bridge().Frame()
-    if _cache["frame"] != frame:
+    stamp = _runtime.bridge().WorldStamp()
+    if _cache["stamp"] != stamp:
         raw = json.loads(str(_runtime.bridge().WorldJson()))
-        _cache.update(frame=frame, world=raw,
+        _cache.update(stamp=stamp, world=raw,
                       units={u["id"]: u for u in (raw or {}).get("units", [])},
                       players={p["slot"]: p for p in (raw or {}).get("players", [])})
     return _cache["world"]
@@ -224,6 +224,11 @@ class Unit:
     def alive(self):
         """True while the unit is alive."""
         return self._state()["alive"]
+
+    @property
+    def hidden(self):
+        """True for a placed fighter the game hides while its wave fighter fights."""
+        return bool(self._state().get("hidden", False))
 
     @property
     def upgrades(self):
@@ -657,7 +662,7 @@ def unit(unit_id):
             u = world.unit(int(cmd.args[0]))
             cmd.reply(f"{u.name}: {u.hp:.0f} hp" if u else "no such unit")
     """
-    if unit_id is None or unit_id < 0:
+    if unit_id is None or int(unit_id) < 0:
         return None
     s = _unit_state(int(unit_id))
     return Unit(s["id"], s["generation"]) if s is not None else None

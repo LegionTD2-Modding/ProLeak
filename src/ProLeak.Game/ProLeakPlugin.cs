@@ -123,13 +123,16 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             services.UiSink = UiHost.Send;
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
+        services.Data.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
         var reader = new World.SnapshotReader();
+        _reader = reader;
         _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount,
             spell => services.Data.Field("powerups", spell, "powerupfighterability") is { Length: > 0 } a ? a : null);
         services.WorldSource = _world;
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         var tracker = Tracker;
-        Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current);
+        var world = _world;
+        Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current, world.Invalidate);
         Hooks.InputHooks.Attach(Runtime);
         InstallHooks(HookTable.All.Where(t => t.Id.StartsWith("unit.", StringComparison.Ordinal)), unresolved);
         var late = HookTable.All.Where(t => t.AfterGameStart).ToList();
@@ -212,20 +215,33 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     private bool _pumpSeen;
     private ProLeak.Core.World.WorldPump? _world;
+    private World.SnapshotReader? _reader;
     private object? _worldConnection;
+    private int _worldFaults;
 
     // A new game or a reconnect makes the next frame a baseline for the frame-diff events and
     // starts every unit afresh. A fault here stays out of the rest of the frame.
     private void TickWorld()
     {
-        if (_world == null || Tracker == null) { return; }
-        var connection = Tracker.Machine.Current;
-        if (!ReferenceEquals(connection, _worldConnection))
+        if (_world == null || _reader == null || Tracker == null) { return; }
+        try
         {
-            _worldConnection = connection;
-            _world.Reset();
+            var connection = Tracker.Machine.Current;
+            if (!ReferenceEquals(connection, _worldConnection))
+            {
+                _worldConnection = connection;
+                _world.Reset();
+                _reader.Reset();
+            }
+            _reader.Track();
+            _world.Tick();
+            _worldFaults = 0;
         }
-        _world.Tick();
+        catch (Exception e)
+        {
+            // Logged on the first fault and every 600th after it, so a broken read cannot flood the log.
+            if (_worldFaults++ % 600 == 0) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "world: " + e); }
+        }
     }
     private Ui.Nameplates? _plates;
     private string _gameBuilt = "";

@@ -29,4 +29,12 @@ public class WorldBridgeTests
         Assert.Equal("null", _f.Main.Run(() => _f.Runtime.Bridge.WorldJson()));
         Assert.Throws<WrongThreadException>(() => Task.Run(() => _f.Runtime.Bridge.WorldJson()).GetAwaiter().GetResult());
     }
+
+    [Fact]
+    public void WorldStampComesFromTheGameOnTheMainThread()
+    {
+        _f.Game.Stamp = 4096;
+        Assert.Equal(4096, _f.Main.Run(() => _f.Runtime.Bridge.WorldStamp()));
+        Assert.Throws<WrongThreadException>(() => Task.Run(() => _f.Runtime.Bridge.WorldStamp()).GetAwaiter().GetResult());
+    }
 }

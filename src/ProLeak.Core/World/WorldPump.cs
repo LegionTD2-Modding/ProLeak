@@ -21,6 +21,7 @@ public sealed class WorldPump
     private readonly Func<string, string?>? _spellAbility;
     private WorldFrame? _current;
     private long _currentFrame = -1;
+    private long _epoch;
     private WorldFrame? _previous;
 
     /// <param name="read">Reads the game world now; null when no game is running.</param>
@@ -44,6 +45,19 @@ public sealed class WorldPump
             _currentFrame = frame;
         }
         return _current;
+    }
+
+    /// <summary>
+    /// Changes whenever <see cref="Json"/> would read the world again: each frame, and after
+    /// <see cref="Invalidate"/>. Callers that cache the JSON compare stamps.
+    /// </summary>
+    public long Stamp() => _frame() * 1024 + (_epoch & 1023);
+
+    /// <summary>A unit appeared or died after this frame's read: the next request reads again.</summary>
+    public void Invalidate()
+    {
+        _epoch++;
+        _currentFrame = -1;
     }
 
     /// <summary>This frame's world as JSON, or null when no game is running.</summary>

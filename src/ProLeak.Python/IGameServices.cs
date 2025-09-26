@@ -14,6 +14,9 @@ public interface IGameServices
     /// <summary>This frame's game world as JSON (see WorldFrame), or null when no game is running.</summary>
     string? WorldJson();
 
+    /// <summary>Changes whenever <see cref="WorldJson"/> would return a newer world.</summary>
+    long WorldStamp();
+
     /// <summary>The entity ids of a game data module as a JSON array.</summary>
     string DataIdsJson(string module);
 
@@ -47,6 +50,7 @@ public sealed class NullGameServices : IGameServices
     public long Frame => 0;
     public event Action<long>? NameplateGone { add { } remove { } }
     public string? WorldJson() => null;
+    public long WorldStamp() => 0;
     public string DataIdsJson(string module) => "[]";
     public string DataJson(string module, string entity) => "null";
     public void ChatSay(string text) => throw new InvalidOperationException("not in game");

@@ -31,7 +31,7 @@ public class WorldFrameTests
             new UnitState
             {
                 Id = 6, Type = "mudman_unit_id", Owner = 1, Class = "ai_fighter", Hp = 50, MaxHp = 100, X = 1.5f, Z = 2,
-                Alive = true, Generation = 4, Buffs = new Dictionary<string, int> { ["hero_aura_buff"] = 1 },
+                Alive = true, Hidden = true, Generation = 4, Buffs = new Dictionary<string, int> { ["hero_aura_buff"] = 1 },
             },
         },
     };
@@ -43,7 +43,7 @@ public class WorldFrameTests
         Assert.Null(JsonShape.Check(json));
         foreach (var key in new[] { "\"frame\":10", "\"wave\":3", "\"phase\":\"fight\"", "\"food_cap\":15", "\"king_upgrades\":{\"attack\":2}",
                      "\"mercs_sent\":{\"2\":[\"snail_unit_id\"]}", "\"leaked\":{\"2\":12.5}", "\"lane\":[0,1,10,20]",
-                     "\"max_hp\":100", "\"buffs\":{\"hero_aura_buff\":1}", "\"tower\":-1", "\"generation\":4", "\"king\":2" })
+                     "\"max_hp\":100", "\"buffs\":{\"hero_aura_buff\":1}", "\"tower\":-1", "\"generation\":4", "\"king\":2", "\"hidden\":true" })
         {
             Assert.Contains(key, json);
         }

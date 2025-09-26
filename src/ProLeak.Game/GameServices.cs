@@ -48,6 +48,7 @@ internal sealed class GameServices : IGameServices
     public ProLeak.Core.World.WorldPump? WorldSource { get; set; }
 
     public string? WorldJson() => WorldSource?.Json();
+    public long WorldStamp() => WorldSource?.Stamp() ?? 0;
 
     public World.DataCatalog Data { get; } = new();
 

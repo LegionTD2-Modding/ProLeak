@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using aag.Natives;
 using aag.Natives.Api;
+using aag.Natives.Lib.Properties;
 using HarmonyLib;
 using ProLeak.Core.World;
 
@@ -21,15 +22,60 @@ internal sealed class SnapshotReader
     // Globals and Game are internal game types with static initializers; reached by reflection, never at startup.
     private static readonly Type? GlobalsType = AccessTools.TypeByName("Assets.Features.Globals");
     private static readonly Type? GameType = AccessTools.TypeByName("Assets.Services.Game");
+    private static readonly System.Reflection.FieldInfo? LaneRegion = GlobalsType == null ? null : AccessTools.Field(GlobalsType, "LaneRegion");
+    private static readonly System.Reflection.PropertyInfo? GameInstance = GameType == null ? null : AccessTools.Property(GameType, "Z");
+    private static readonly System.Reflection.FieldInfo? SelectedField = GameType == null ? null : AccessTools.Field(GameType, "SelectedUnits");
+    private static readonly System.Reflection.PropertyInfo? SelectedProperty = GameType == null ? null : AccessTools.Property(GameType, "SelectedUnits");
 
-    private readonly Dictionary<short, long> _aliveSince = new();
+    private UnitGenerations? _generations;
+    private bool _seeding = true;
     private readonly Dictionary<string, string> _classes = new();
+
+    /// <summary>A new game or a reconnect: every unit seen from now on is new.</summary>
+    public void Reset()
+    {
+        _generations?.Reset();
+        _seeding = true;
+    }
+
+    /// <summary>
+    /// Updates which ids hold a unit. Runs every frame of a game, read or not, so a unit that dies
+    /// and a new one on the same id never share a generation.
+    /// </summary>
+    public void Track()
+    {
+        if (PlayerApi.GetPlayingPlayers() is { Count: > 0 }) { Scan(); }
+    }
+
+    private void Scan()
+    {
+        var props = Snapshot.UnitProperties;
+        _generations ??= new UnitGenerations(props.Length);
+        for (short id = 0; id < props.Length; id++)
+        {
+            _generations.Observe(id, Present(props[id], id));
+        }
+        _seeding = false;
+    }
+
+    // Active, or a tower the game hid for the wave (its fighter fights in its place).
+    private bool Present(UnitProperties? p, short id)
+    {
+        if (p == null) { return false; }
+        if (Snapshot.CachedActive[id]) { return (p.UnitType.Get() ?? "").Length > 0; }
+        // Only a unit already present can turn into a hidden tower, except on the first scan of a
+        // game, which may start in the middle of a wave.
+        return (_seeding || _generations!.Present(id)) && Hidden(p) && (p.UnitType.Get() ?? "").Length > 0;
+    }
+
+    private static bool Hidden(UnitProperties p) => (p.Flags.Get() & TargetFilter.Hidden) != 0;
 
     public WorldFrame? Read(long frame)
     {
         var playing = PlayerApi.GetPlayingPlayers();
         if (playing == null || playing.Count == 0) { return null; }
-        var units = ReadUnits(frame);
+        Scan();
+        var units = ReadUnits();
         var teams = Teams(playing, units);
         var me = Assets.Api.ClientApi.GetLocalPlayer();
         var selected = Selected();
@@ -37,40 +83,26 @@ internal sealed class SnapshotReader
         {
             Frame = frame,
             Wave = Assets.Api.HudApi.GetWaveNumber(),
-            Phase = Snapshot.Phase switch
-            {
-                ServerMatchPhase.Intermission => "build",
-                ServerMatchPhase.WaveInProgress => "fight",
-                ServerMatchPhase.Spawning => "fight",
-                _ => "none",
-            },
+            // The client never receives the server's match phase; the game sets this flag on the
+            // spawning event (and on the day theme sent after a reconnect) and clears it at intermission.
+            Phase = VisibilityApi.CachedIsBattlePhase ? "fight" : "build",
             Players = playing.Select(p => ReadPlayer(p, teams, p == me ? selected : Array.Empty<short>())).ToList(),
             Teams = teams,
             Units = units,
         };
     }
 
-    private List<UnitState> ReadUnits(long frame)
+    private List<UnitState> ReadUnits()
     {
         var list = new List<UnitState>();
         var props = Snapshot.UnitProperties;
         var t = Snapshot.RenderTime;
         for (short id = 0; id < props.Length; id++)
         {
+            if (!_generations!.Present(id)) { continue; }
             var p = props[id];
-            var type = p?.UnitType.Get() ?? "";
-            var alive = p != null && type.Length > 0 && Snapshot.CachedActive[id];
-            if (!alive)
-            {
-                _aliveSince.Remove(id);
-                continue;
-            }
-            if (!_aliveSince.TryGetValue(id, out var since))
-            {
-                since = frame;
-                _aliveSince[id] = since;
-            }
-            var pos = p!.Position.CurrentPosition;
+            var type = p.UnitType.Get() ?? "";
+            var pos = p.Position.CurrentPosition;
             list.Add(new UnitState
             {
                 Id = id,
@@ -84,9 +116,10 @@ internal sealed class SnapshotReader
                 X = pos.x,
                 Z = pos.z,
                 Alive = Snapshot.CachedAlive[id],
-                Generation = since,
-                Tower = p.TowerUnit,
-                Fighter = p.FighterUnit,
+                Hidden = !Snapshot.CachedActive[id],
+                Generation = _generations!.Of(id),
+                Tower = GameWorld.TowerOf(id),
+                Fighter = GameWorld.FighterOf(id),
                 Target = p.AttackTarget.Get(),
                 TargetedBy = p.AttackTargetedBy.Get()?.ToList() ?? new List<short>(),
                 Upgrades = p.Upgrades?.ToList() ?? new List<string>(),
@@ -143,7 +176,7 @@ internal sealed class SnapshotReader
             Attacking = p.DefenderPlayer.Get(),
             Defending = p.AttackerPlayer.Get(),
             Legion = legion,
-            Mastermind = legion.IndexOf("mastermind", StringComparison.Ordinal) >= 0 ? p.ChosenVariant.ToString() : "",
+            Mastermind = GameIds.Mastermind(p.ChosenVariant.ToString()),
             Spell = p.PowerupSelected.Get() ?? "",
             Rolls = p.Rolls.Get()?.ToList() ?? new List<string>(),
             KingUpgrades = Enumerable.Range(0, KingResearches.Length)
@@ -161,7 +194,7 @@ internal sealed class SnapshotReader
 
     private static IReadOnlyList<float> Lane(ushort slot)
     {
-        if (GlobalsType == null || AccessTools.Field(GlobalsType, "LaneRegion")?.GetValue(null) is not Array regions
+        if (LaneRegion?.GetValue(null) is not Array regions
             || slot >= regions.Length || regions.GetValue(slot) is not aag.Natives.Lib.Primitives.Region region)
         {
             return Array.Empty<float>();
@@ -172,10 +205,9 @@ internal sealed class SnapshotReader
 
     private static IReadOnlyList<short> Selected()
     {
-        var game = GameType == null ? null : AccessTools.Property(GameType, "Z")?.GetValue(null);
+        var game = GameInstance?.GetValue(null);
         if (game == null) { return Array.Empty<short>(); }
-        var member = (object?)AccessTools.Field(GameType, "SelectedUnits")?.GetValue(game)
-                     ?? AccessTools.Property(GameType, "SelectedUnits")?.GetValue(game);
+        var member = SelectedField?.GetValue(game) ?? SelectedProperty?.GetValue(game);
         return member is IEnumerable items ? items.OfType<short>().ToList() : Array.Empty<short>();
     }
 }

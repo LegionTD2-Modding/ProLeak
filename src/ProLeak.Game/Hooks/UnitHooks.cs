@@ -5,6 +5,7 @@ using HarmonyLib;
 using ProLeak.Core.Curated;
 using ProLeak.Core.Events;
 using ProLeak.Core.Logging;
+using ProLeak.Core.World;
 using ProLeak.Game.World;
 using ProLeak.Python;
 
@@ -17,15 +18,17 @@ internal static class UnitHooks
 
     private static readonly TowerLedger Towers = new();
     private static Func<object> _game = () => Towers;
+    private static Action _worldChanged = () => { };
 
     /// <param name="game">An object that changes with each game (the connection snapshot).</param>
     /// <param name="worldChanged">Drops the world read earlier in this frame.</param>
     /// <param name="unitEnded">Told when a unit dies or is sold, so a new unit on its id is a new one.</param>
-    public static void Attach(ProLeakRuntime rt, Ui.Nameplates plates, Func<object> game)
+    public static void Attach(ProLeakRuntime rt, Ui.Nameplates plates, Func<object> game, Action worldChanged)
     {
         _rt = rt;
         _plates = plates;
         _game = game;
+        _worldChanged = worldChanged;
     }
 
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
@@ -49,6 +52,7 @@ internal static class UnitHooks
         {
             _plates?.OnUnitActivated(unit, newUnit);
             Towers.Activated(unit, newUnit);
+            if (newUnit) { _worldChanged(); }
             if (!newUnit || !_rt.Bus.HasHandlers("unit.spawned", Phase.Post)) { return; }
             var d = GameWorld.Describe(unit);
             if (d == null) { return; }
@@ -65,6 +69,7 @@ internal static class UnitHooks
         try
         {
             if (!Towers.Announce(unit, _game())) { return; }
+            _worldChanged();
             if (!_rt.Bus.HasHandlers("tower.built", Phase.Post)) { return; }
             _rt.Bus.Post("tower.built", new DictionaryPayload(new Dictionary<string, object?>
             {
@@ -76,17 +81,28 @@ internal static class UnitHooks
 
     // The game hid a unit for good: sold, removed, out of view, or every unit on a snapshot reset
     // (tick -1). The same test as the game's own OnTowerRemoved picks the placed fighters.
-    private static void TowerRemoved(short arg)
+    private static void TowerRemoved(short unit, long tick)
     {
         try
         {
-            Towers.Removed(arg);
-            _plates?.OnUnitDied(arg);
+            if (!GameWorld.UnitSlot(unit)) { return; }
+            var p = aag.Natives.Snapshot.UnitProperties[unit];
+            var type = p.UnitType.Get() ?? "";
+            if (type.Length == 0 || (p.Flags.Get() & aag.Natives.TargetFilter.Building) == 0
+                || aag.Natives.Api.MapApi.Get("units", type, "unitclass") != "ai_fighter")
+            {
+                return;
+            }
+            Towers.Removed(unit);
+            _plates?.OnUnitDied(unit);
+            _worldChanged();
             if (!_rt.Bus.HasHandlers("tower.sold", Phase.Post)) { return; }
-            var d = GameWorld.Describe(arg);
+            var owner = p.Owner.Get();
+            var me = Assets.Api.ClientApi.GetLocalPlayer();
+            if (!GameIds.IsSale(tick, owner == me || aag.Natives.Api.PlayerApi.IsPlayerAlly(me, owner))) { return; }
             _rt.Bus.Post("tower.sold", new DictionaryPayload(new Dictionary<string, object?>
             {
-                ["player"] = d?["owner"] ?? -1, ["unit"] = (int)arg, ["type"] = d?["type"] ?? "",
+                ["player"] = (int)owner, ["unit"] = (int)unit, ["type"] = type,
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.removed: " + e); }
@@ -108,6 +124,7 @@ internal static class UnitHooks
         {
             _plates?.OnUnitDied(unit);
             Towers.Removed(unit);
+            _worldChanged();
             var tower = GameWorld.TowerOf(unit);
             if (tower >= 0 && _rt.Bus.HasHandlers("fighter.died", Phase.Post))
             {

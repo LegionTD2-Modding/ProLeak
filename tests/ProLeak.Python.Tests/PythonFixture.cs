@@ -36,6 +36,8 @@ public sealed class FakeGame : IGameServices
     public event Action<long>? NameplateGone;
     public string? World;
     public string? WorldJson() => World;
+    public long Stamp { get; set; } = 1;
+    public long WorldStamp() => Stamp;
     public string DataIdsJson(string module) => module == "units" ? "[\"peewee_unit_id\"]" : "[]";
     public string DataJson(string module, string entity) => entity == "peewee_unit_id" ? "{\"name\":\"Peewee\"}" : "null";
     public void DropPlate(long handle) => NameplateGone?.Invoke(handle);

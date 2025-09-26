@@ -51,6 +51,16 @@ public class WorldDiffTests
     }
 
     [Fact]
+    public void OnlyALivingPlacedFighterUpgrades()
+    {
+        Assert.DoesNotContain("tower.upgraded",
+            Names(F(units: new[] { U(6, "a_unit_id", cls: "ai_worker") }), F(units: new[] { U(6, "b_unit_id", cls: "ai_worker") })));
+        var dead = U(6, "golem_unit_id");
+        dead.Alive = false;
+        Assert.DoesNotContain("tower.upgraded", Names(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { dead })));
+    }
+
+    [Fact]
     public void ReusedIdIsNotAnUpgrade() =>
         Assert.DoesNotContain("tower.upgraded",
             Names(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { U(6, "golem_unit_id", gen: 9) })));
