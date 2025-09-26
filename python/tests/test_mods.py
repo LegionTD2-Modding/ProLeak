@@ -25,7 +25,7 @@ def test_mods_lists_every_plugin_with_state_and_reason(bridge):
     pg = open_mods(bridge)
     texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] in ("text", "heading")]
     assert any("One 1.0.0" in t for t in texts)
-    assert any("Refused" in t and "not a version" in t for t in texts)
+    assert any("not a version" in t for t in texts)
 
 
 def test_disable_and_reload_buttons_call_the_core(bridge):
@@ -89,3 +89,37 @@ def test_toggling_shows_the_requested_state_and_settings_reuse_their_page(bridge
         _runtime.invoke("core", 2000, lambda: _ui.open("mods"))
         counts.append(sum(1 for o, k, _ in bridge.owned.values() if o == "core" and k == "ui_page"))
     assert counts[0] == counts[1] == counts[2]
+
+
+def badges(pg):
+    return {n["props"]["text"]: (n["props"].get("badge"), n["props"].get("tone"))
+            for n in walk(pg["tree"]) if n["type"] == "heading"}
+
+
+def test_the_state_is_a_badge_beside_the_title(bridge):
+    pg = open_mods(bridge)
+    b = badges(pg)
+    assert b["One 1.0.0"] == ("Loaded", "good")
+    assert b["b.broken"] == ("Refused", "bad")
+
+
+def test_a_landed_change_redraws_the_page(bridge):
+    pg = open_mods(bridge)
+    buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Disable"], "kind": "click"}))
+    assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Disabling...", "busy")
+    bridge.plugins[0]["state"] = "Disabled"          # the core applied it at the frame boundary
+    _runtime.mods_changed()
+    pg = sent(bridge, "page.set")[-1]
+    assert badges(pg)["One 1.0.0"] == ("Disabled", "bad")
+    assert "Enable" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "button"]
+
+
+def test_reload_shows_until_it_lands(bridge):
+    pg = open_mods(bridge)
+    buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Reload"], "kind": "click"}))
+    assert bridge.reloaded == "a.one"
+    assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Reloading...", "busy")
+    _runtime.mods_changed()
+    assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Loaded", "good")

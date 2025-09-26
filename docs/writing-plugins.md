@@ -299,28 +299,22 @@ local servers only. Names in both follow the game and change between game versio
 from proleak import on, ui
 
 _names = ["alice", "bob", "carol"]
-_next = 0
-
-
-def _take():
-    global _next
-    name = _names[_next % len(_names)]
-    _next += 1
-    return name
+_carried = {}           # unit id -> name
 
 
 @on("tower.built")
 def name_fighter(ev):
-    if ev.player.is_me:
-        ui.nameplate(ev.unit, _take(), color=ui.setting("tag_color"), name_suffix=True)
-
-
-@on("fighter.died")
-def pass_on(ev):
-    if ev.tower is None:
+    if not ev.player.is_me:
         return
-    for tag in ui.nameplates(unit=ev.tower):
-        tag.set_text(_take())
+    free = [n for n in _names if n not in _carried.values()]
+    if free:
+        _carried[ev.unit.id] = free[0]
+        ui.nameplate(ev.unit, free[0], color=ui.setting("tag_color"), name_suffix=True)
+
+
+@on("tower.sold")
+def free_name(ev):
+    _carried.pop(ev.unit.id, None)
 ```
 
 with `tag_color: {type: color, default: "#9146ff", label: Tag color}` under `settings:` in

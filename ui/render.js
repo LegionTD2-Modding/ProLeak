@@ -182,7 +182,9 @@ var ProLeakRender = (function () {
         case 'row': return h('div', { key: node.wid, className: 'proleak-row' }, kids());
         case 'group': return h('li', { key: node.wid, className: 'proleak-group' }, kids());
         case 'text': return h('p', { key: node.wid, className: 'proleak-text' }, String(p.text));
-        case 'heading': return h('h1', { key: node.wid, className: 'proleak-heading' }, String(p.text));
+        case 'heading':
+          return h('h1', { key: node.wid, className: 'proleak-heading' }, String(p.text),
+            p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null);
         case 'image': return h('img', { key: node.wid, className: 'proleak-image', src: p.src });
         case 'button': return button(node);
         case 'toggle':

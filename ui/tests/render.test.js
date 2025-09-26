@@ -191,3 +191,20 @@ test('a slider track drags to a value, snapped to the step and sent once on rele
   find(el, field('proleak-track-hit')).props.onMouseUp(at(71));
   assert.deepStrictEqual(sent.map((m) => m.value), [8]);
 });
+
+test('a heading badge sits beside the title with its tone', () => {
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'heading', wid: 'a.b/p/1',
+    props: { text: 'Smoke 0.1.0', badge: 'Loaded', tone: 'good' } } }, () => {}, React, {});
+  const h1 = find(el, field('proleak-heading'));
+  assert.strictEqual(h1.children[0], 'Smoke 0.1.0');
+  const badge = find(h1, field('proleak-badge'));
+  assert.deepStrictEqual(badge.children, ['Loaded']);
+  assert.ok(field('proleak-badge-good')(badge));
+});
+
+test('a heading without a badge is plain text', () => {
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'heading', wid: 'a.b/p/1', props: { text: 'Plain' } } },
+    () => {}, React, {});
+  const h1 = find(el, field('proleak-heading'));
+  assert.deepStrictEqual(h1.children, ['Plain']);
+});

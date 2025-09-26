@@ -29,6 +29,7 @@ internal sealed class DataCatalog
     /// <summary>Told once when the table no longer keeps its entries where the index reads them.</summary>
     public Action<string>? Warn { get; set; }
     private readonly Dictionary<string, Dictionary<string, List<string>>> _index = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _modules = new(StringComparer.Ordinal);
 
     private FieldTable? Table() => ReaderApi.Loaded ? ReaderApi.GetDataTable() : null;
 
@@ -37,6 +38,7 @@ internal sealed class DataCatalog
         var count = table.GetKeyCount();
         if (count == _indexedKeys) { return; }
         _index.Clear();
+        _modules.Clear();
         if (EntriesField?.GetValue(table) is not IDictionary dict)
         {
             if (!_warned)
@@ -63,35 +65,42 @@ internal sealed class DataCatalog
     /// before the tables load. Built once per table size, so a plugin reading the whole module
     /// costs one call.
     /// </summary>
-    public string IdsJson(string module)
+    public string ModuleJson(string module)
     {
         var table = Table();
-        if (table == null) { return "[]"; }
+        if (table == null) { return "{}"; }
         Index(table);
-        return Json.Write(_index.TryGetValue(module, out var entities) ? entities.Keys.OrderBy(k => k, StringComparer.Ordinal).ToList() : new List<string>());
+        if (_modules.TryGetValue(module, out var cached)) { return cached; }
+        var records = new SortedDictionary<string, object?>(StringComparer.Ordinal);
+        if (_index.TryGetValue(module, out var entities))
+        {
+            foreach (var kv in entities)
+            {
+                var record = new Dictionary<string, object?>(StringComparer.Ordinal);
+                foreach (var field in kv.Value)
+                {
+                    var value = table.Get(module, kv.Key, field);
+                    record[field] = ListFields.Contains(field) ? (object)ListOf(value) : TextOf(value);
+                }
+                records[kv.Key] = record;
+            }
+        }
+        var json = Json.Write(records);
+        _modules[module] = json;
+        return json;
     }
 
     // An empty cell holds a null string, which the game's own ToString cannot print.
-    public string RecordJson(string module, string entity)
-    {
-        var table = Table();
-        if (table == null) { return "null"; }
-        Index(table);
-        if (!_index.TryGetValue(module, out var entities) || !entities.TryGetValue(entity, out var fields)) { return "null"; }
-        var record = new Dictionary<string, object?>(StringComparer.Ordinal);
-        foreach (var field in fields)
-        {
-            var value = table.Get(module, entity, field);
-            record[field] = ListFields.Contains(field) ? value.ToStringList() : value.ToString();
-        }
-        return Json.Write(record);
-    }
+    private static string TextOf(FieldValue? value) => value?.Value ?? "";
+
+    private static List<string> ListOf(FieldValue? value) =>
+        string.IsNullOrEmpty(value?.Value) ? new List<string>() : value!.ToStringList();
 
     /// <summary>One field as text, or null.</summary>
     public string? Field(string module, string entity, string field)
     {
         var table = Table();
         if (table == null || !table.ContainsKey(module, entity, field)) { return null; }
-        return table.Get(module, entity, field).ToString();
+        return TextOf(table.Get(module, entity, field));
     }
 }

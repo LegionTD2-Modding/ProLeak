@@ -190,6 +190,9 @@ unit is read each frame:
 The comparison runs only while a plugin listens to one of these events. The first frame of a
 game, and the first after a reconnect, sets the baseline and fires nothing.
 
+`mercenary.sent` fires when a wave starts; `mercenary.hired` fires the moment a player hires
+one.
+
 `unit.sold` (`player`, `unit`, `type`) fires when a placed fighter of yours or a teammate's
 leaves the grid, sold or removed by the game. The client cannot tell an enemy's sale from its
 lane going out of view, so enemy fighters are left out. `fighter.died` (`unit`, `placed`,

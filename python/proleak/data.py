@@ -8,8 +8,7 @@ import json
 
 from . import _runtime
 
-_records = {}           # (module, id) -> raw fields
-_ids = {}               # module -> [id]
+_modules = {}           # module -> {entity id: raw fields}
 
 _CLASSES = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "creature",
             "ai_worker": "worker", "ai_king": "king"}
@@ -19,27 +18,25 @@ _KING_UPGRADES = (("attack", "king_attack_research_id"), ("regen", "king_regen_r
 
 def _clear():
     """Forget cached records (tests)."""
-    _records.clear()
-    _ids.clear()
+    _modules.clear()
+
+
+def _module(module):
+    """Every record of `module`, read in one call and kept for the session."""
+    if module not in _modules:
+        records = json.loads(str(_runtime.bridge().DataModuleJson(module)))
+        if not records:
+            return {}               # not loaded yet: ask again next time
+        _modules[module] = records
+    return _modules[module]
 
 
 def _raw(module, entity):
-    key = (module, entity)
-    if key not in _records:
-        record = json.loads(str(_runtime.bridge().DataJson(module, entity)))
-        if record is None:
-            return None             # not loaded yet, or no such entity: ask again next time
-        _records[key] = record
-    return _records[key]
+    return _module(module).get(entity)
 
 
 def _list(module):
-    if module not in _ids:
-        ids = json.loads(str(_runtime.bridge().DataIdsJson(module)))
-        if not ids:
-            return []
-        _ids[module] = ids
-    return _ids[module]
+    return sorted(_module(module))
 
 
 def _int(value, default=0):

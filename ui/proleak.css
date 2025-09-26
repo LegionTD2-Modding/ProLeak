@@ -19,6 +19,12 @@
 .proleak-error { color: #ff6666; }
 .proleak-group { display: block; }
 .proleak-group .proleak-heading { margin: 0 0 0.5vh 0; }
+.proleak-badge { display: inline-block; vertical-align: middle; margin-left: 0.8vw; padding: 0.1rem 0.6rem;
+  font-size: 1.2rem; line-height: 1.6rem; border: 1px solid currentColor; border-radius: 0.3rem; }
+.proleak-badge-neutral { color: #c8c8c8; }
+.proleak-badge-good { color: #5ad15a; }
+.proleak-badge-bad { color: #ff5c5c; }
+.proleak-badge-busy { color: #e6b44c; }
 .proleak-small { display: inline-block; padding: 0.4rem 1.2rem; margin: 0.6vh 0.6vw 0 0; }
 .proleak-color-preview { display: inline-block; width: 2.4rem; height: 2.4rem; vertical-align: middle; margin-right: 0.6vw;
   outline: 1px solid rgba(255, 255, 255, 0.6); }

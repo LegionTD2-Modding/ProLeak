@@ -262,6 +262,13 @@ def install_mods_menu():
     invoke("core", 2000, _mods.install)
 
 
+def mods_changed():
+    """Called by the core at the frame boundary after a plugin's state changed."""
+    from . import _mods
+    if _mods.installed:
+        invoke("core", 2000, _mods.changed)
+
+
 # ownership by module
 
 def _owner_for_module(name):

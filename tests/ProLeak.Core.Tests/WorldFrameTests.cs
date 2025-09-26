@@ -50,6 +50,22 @@ public class WorldFrameTests
     }
 
     [Fact]
+    public void SentMercenariesAreWhatTheAttackedPlayerReceived()
+    {
+        // The client only receives each player's incoming mercenaries.
+        var west = new PlayerState { Slot = 1, Attacking = 5 };
+        var east = new PlayerState
+        {
+            Slot = 5, Attacking = 1,
+            MercsReceived = new Dictionary<int, IReadOnlyList<string>> { [3] = new[] { "snail_unit_id" } },
+        };
+        var f = new WorldFrame { Players = new[] { west, east } };
+        f.FillSentFromReceived();
+        Assert.Equal(new[] { "snail_unit_id" }, west.MercsSent[3]);
+        Assert.Empty(east.MercsSent);
+    }
+
+    [Fact]
     public void NonFiniteNumbersBecomeZero()
     {
         var f = Sample();

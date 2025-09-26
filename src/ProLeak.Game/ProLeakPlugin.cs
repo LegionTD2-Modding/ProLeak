@@ -124,7 +124,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         services.Data.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
-        var reader = new World.SnapshotReader();
+        var connection = Tracker;
+        var reader = new World.SnapshotReader(() => connection.Machine.Current is { InGameServer: true, Welcomed: true });
         _reader = reader;
         _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount,
             spell => services.Data.Field("powerups", spell, "powerupfighterability") is { Length: > 0 } a ? a : null);

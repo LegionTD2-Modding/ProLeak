@@ -23,17 +23,14 @@ public sealed class NameplateRegistry
         public short Unit { get; }
         public string Text { get; set; }
         public bool NameSuffix { get; }
-
-        /// <summary>Made before the unit appeared; its first activation adopts it.</summary>
-        public bool Pending { get; set; }
     }
 
-    public long Add(string owner, short unit, string text, string style, bool nameSuffix = false, bool pending = false)
+    public long Add(string owner, short unit, string text, string style, bool nameSuffix = false)
     {
         lock (_lock)
         {
             var h = ++_next;
-            _plates[h] = new Plate(owner, unit, text, nameSuffix) { Pending = pending };
+            _plates[h] = new Plate(owner, unit, text, nameSuffix);
             return h;
         }
     }
@@ -74,27 +71,6 @@ public sealed class NameplateRegistry
         lock (_lock)
         {
             var gone = _plates.Where(kv => kv.Value.Unit == unit).Select(kv => kv.Key).ToList();
-            foreach (var h in gone) { _plates.Remove(h); }
-            return gone;
-        }
-    }
-
-    /// <summary>A new unit on an id drops plates left from the unit that held it before.</summary>
-    /// <remarks>
-    /// A plate made before its unit appeared (tower.built comes before the game activates the tower)
-    /// stays through that first activation. Any other plate on the id belonged to an earlier unit.
-    /// </remarks>
-    public IReadOnlyList<long> OnUnitActivated(short unit, bool newUnit)
-    {
-        if (!newUnit) { return System.Array.Empty<long>(); }
-        lock (_lock)
-        {
-            var gone = new List<long>();
-            foreach (var kv in _plates.Where(kv => kv.Value.Unit == unit).ToList())
-            {
-                if (kv.Value.Pending) { kv.Value.Pending = false; }
-                else { gone.Add(kv.Key); }
-            }
             foreach (var h in gone) { _plates.Remove(h); }
             return gone;
         }

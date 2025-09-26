@@ -14,10 +14,9 @@ public class WorldBridgeTests
     [Fact]
     public void GameDataComesFromTheGameOnTheMainThread()
     {
-        Assert.Equal("[\"peewee_unit_id\"]", _f.Main.Run(() => _f.Runtime.Bridge.DataIdsJson("units")));
-        Assert.Equal("{\"name\":\"Peewee\"}", _f.Main.Run(() => _f.Runtime.Bridge.DataJson("units", "peewee_unit_id")));
-        Assert.Equal("null", _f.Main.Run(() => _f.Runtime.Bridge.DataJson("units", "nope")));
-        Assert.Throws<WrongThreadException>(() => Task.Run(() => _f.Runtime.Bridge.DataJson("units", "x")).GetAwaiter().GetResult());
+        Assert.Equal("{\"peewee_unit_id\":{\"name\":\"Peewee\"}}", _f.Main.Run(() => _f.Runtime.Bridge.DataModuleJson("units")));
+        Assert.Equal("{}", _f.Main.Run(() => _f.Runtime.Bridge.DataModuleJson("legions")));
+        Assert.Throws<WrongThreadException>(() => Task.Run(() => _f.Runtime.Bridge.DataModuleJson("units")).GetAwaiter().GetResult());
     }
 
     [Fact]

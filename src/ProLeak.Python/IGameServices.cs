@@ -17,11 +17,8 @@ public interface IGameServices
     /// <summary>Changes whenever <see cref="WorldJson"/> would return a newer world.</summary>
     long WorldStamp();
 
-    /// <summary>The entity ids of a game data module as a JSON array.</summary>
-    string DataIdsJson(string module);
-
-    /// <summary>Every field of one game data entity as a JSON object, or "null".</summary>
-    string DataJson(string module, string entity);
+    /// <summary>Every entity of a game data module with its fields, keyed by entity id; "{}" before the tables load.</summary>
+    string DataModuleJson(string module);
     void ChatSay(string text);
     void ChatSend(string text);
     string AdvancedType(string owner, string name);
@@ -51,8 +48,7 @@ public sealed class NullGameServices : IGameServices
     public event Action<long>? NameplateGone { add { } remove { } }
     public string? WorldJson() => null;
     public long WorldStamp() => 0;
-    public string DataIdsJson(string module) => "[]";
-    public string DataJson(string module, string entity) => "null";
+    public string DataModuleJson(string module) => "{}";
     public void ChatSay(string text) => throw new InvalidOperationException("not in game");
     public void ChatSend(string text) => throw new InvalidOperationException("not in game");
     public string AdvancedType(string owner, string name) => throw new InvalidOperationException("not in game");

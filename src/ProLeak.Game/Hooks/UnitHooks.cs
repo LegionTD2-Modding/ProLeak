@@ -50,8 +50,7 @@ internal static class UnitHooks
     {
         try
         {
-            _plates?.OnUnitActivated(unit, newUnit);
-            Towers.Activated(unit, newUnit);
+            _plates?.OnUnitActivated(unit);
             if (newUnit) { _worldChanged(); }
             if (!newUnit || !_rt.Bus.HasHandlers("unit.spawned", Phase.Post)) { return; }
             var d = GameWorld.Describe(unit);
@@ -86,6 +85,12 @@ internal static class UnitHooks
         try
         {
             if (!GameWorld.UnitSlot(unit)) { return; }
+            if (tick < 0)
+            {
+                // A snapshot reset ends every unit, tagged or not.
+                Towers.Removed(unit);
+                _plates?.OnUnitDied(unit);
+            }
             var p = aag.Natives.Snapshot.UnitProperties[unit];
             var type = p.UnitType.Get() ?? "";
             if (type.Length == 0 || (p.Flags.Get() & aag.Natives.TargetFilter.Building) == 0

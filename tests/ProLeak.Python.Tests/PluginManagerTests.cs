@@ -253,6 +253,36 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void AStateChangeTellsTheModsMenuOnce()
+    {
+        var id = PluginKit.UniqueId("seen");
+        PluginKit.Write(Plugins, id, "");
+        Load(id);
+        Frame();                            // the load itself is a change; let it land first
+        int Calls() => _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Eval("__import__('sys').modules['proleak._runtime']._mods_calls").As<int>()));
+        _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
+            "import proleak._runtime as r\nr._mods_calls = 0\nr._mods_real = r.mods_changed\n" +
+            "def _count():\n    r._mods_calls += 1\nr.mods_changed = _count\n")));
+        try
+        {
+            Frame();
+            Assert.Equal(0, Calls());
+            _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Disable, id));
+            Frame();
+            Assert.Equal(1, Calls());
+            Frame();
+            Assert.Equal(1, Calls());
+        }
+        finally
+        {
+            _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
+                "import proleak._runtime as r\nr.mods_changed = r._mods_real\n")));
+            _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Enable, id));
+            Frame();
+        }
+    }
+
+    [Fact]
     public void UnloadReleasesEveryRegistrationKind()
     {
         var id = PluginKit.UniqueId("own");

@@ -38,8 +38,7 @@ public sealed class FakeGame : IGameServices
     public string? WorldJson() => World;
     public long Stamp { get; set; } = 1;
     public long WorldStamp() => Stamp;
-    public string DataIdsJson(string module) => module == "units" ? "[\"peewee_unit_id\"]" : "[]";
-    public string DataJson(string module, string entity) => entity == "peewee_unit_id" ? "{\"name\":\"Peewee\"}" : "null";
+    public string DataModuleJson(string module) => module == "units" ? "{\"peewee_unit_id\":{\"name\":\"Peewee\"}}" : "{}";
     public void DropPlate(long handle) => NameplateGone?.Invoke(handle);
     public void NameplateStyle(long handle, string? color, double? size, double? spacing) => LastStyle = (handle, color, size, spacing);
     public long WorldText(string owner, double x, double z, string text, string color, double size) => 71;

@@ -21,6 +21,15 @@ def test_lookups_are_cached_for_the_session(bridge):
     assert bridge.data_calls == calls
 
 
+def test_a_module_loads_in_one_call(bridge):
+    bridge.tables = TABLES
+    calls = bridge.data_calls
+    data.units()
+    data.mercenaries()
+    data.legion("Element").fighters()
+    assert bridge.data_calls - calls == 2          # units and legions, once each
+
+
 def test_data_before_tables_load_is_empty(bridge):
     bridge.tables = {}
     assert data.unit("peewee_unit_id") is None

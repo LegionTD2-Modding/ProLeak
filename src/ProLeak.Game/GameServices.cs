@@ -52,9 +52,7 @@ internal sealed class GameServices : IGameServices
 
     public World.DataCatalog Data { get; } = new();
 
-    public string DataIdsJson(string module) => Data.IdsJson(module);
-
-    public string DataJson(string module, string entity) => Data.RecordJson(module, entity);
+    public string DataModuleJson(string module) => Data.ModuleJson(module);
 
     public System.Collections.Generic.IDictionary<string, object?>? Unit(int id) => World.GameWorld.Describe((short)id);
 

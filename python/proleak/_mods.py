@@ -10,8 +10,13 @@ def _plugins():
     return json.loads(str(_runtime.bridge().PluginsJson()))
 
 
+installed = False
+
+
 def install():
     """Called once by the core, as owner `core`, after plugins load."""
+    global installed
+    installed = True
     ui.main_menu.add("Mods", page="mods")
     ui.game_menu.add("Mods", page="mods")
     ui.page("mods", title="Mods")(_build)
@@ -33,31 +38,50 @@ def _build(p):
     p.tabs(ui.tab("Mods", *rows), ui.tab("Log", *log), ui.tab("About", *about))
 
 
+_BADGES = {"Loaded": ("Loaded", "good"), "Disabled": ("Disabled", "bad"), "Faulted": ("Faulted", "bad"),
+           "Refused": ("Refused", "bad"), "Unavailable": ("Unavailable", "bad")}
+
+
 def _plugin_row(pl):
     pid = pl["id"]
+    badge, tone = _BADGES.get(pl["state"], (pl["state"], "neutral"))
+    reason = pl.get("reason", "")
     if "name" not in pl:
-        return ui.entry(pid, f"{pl['state']}: {pl['reason']}")
-    state = pl["state"]
-    if pl.get("reason"):
-        state += f" ({pl['reason']})"
+        return ui.entry(pid, reason, badge=badge, tone=tone)
     enabled = pl["state"] != "Disabled"
     wanted = _pending.get(pid)
     if wanted is not None and wanted == enabled:
         _pending.pop(pid)           # the change has landed
     elif wanted is not None:
         enabled = wanted
-        state = "enabling..." if wanted else "disabling..."
+        badge, tone = ("Enabling..." if wanted else "Disabling..."), "busy"
+        reason = ""
+    elif pid in _reloading:
+        badge, tone, reason = "Reloading...", "busy", ""
     buttons = [
         ("Disable" if enabled else "Enable", lambda: _toggle(pid, not enabled)),
-        ("Reload", lambda: _runtime.bridge().ReloadPlugin(pid)),
+        ("Reload", lambda: _reload(pid)),
     ]
     if pl.get("settings"):
         buttons.append(("Settings", lambda: _open_settings(pl)))
-    return ui.entry(f"{pl['name']} {pl['version']}", f"by {pl['author']}: {state}", pl.get("description", ""),
-                    buttons=buttons)
+    return ui.entry(f"{pl['name']} {pl['version']}", f"by {pl['author']}", reason, pl.get("description", ""),
+                    buttons=buttons, badge=badge, tone=tone)
+
+
+def changed():
+    """The core changed a plugin's state, or read a recording asked for: show it, and go on watching."""
+    _reloading.clear()
+    ui.refresh("mods")
 
 
 _pending = {}       # plugin id -> enabled state asked for and not shown by the core yet
+_reloading = set()  # plugin ids asked to reload; the core reloads them at the next frame
+
+
+def _reload(pid):
+    _runtime.bridge().ReloadPlugin(pid)
+    _reloading.add(pid)
+    ui.refresh("mods")
 
 
 def _toggle(pid, enabled):

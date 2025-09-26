@@ -49,7 +49,7 @@ internal sealed class Nameplates
         // unit without a model yet waits hidden and appears with it.
         if (!World.GameWorld.UnitSlot(unit)) { return 0; }
         var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
-        var handle = _registry.Add(owner, unit, text, color, nameSuffix, pending: anchor == null);
+        var handle = _registry.Add(owner, unit, text, color, nameSuffix);
         var f = new Follow { Unit = unit, Anchor = anchor, Lift = anchor != null ? Lift(anchor, kind) : 0f, Spacing = spacing };
         var go = Create(anchor != null ? Place(anchor, f, Camera.main) : Vector3.zero, text, color, size);
         if (anchor == null) { go.SetActive(false); }
@@ -105,10 +105,11 @@ internal sealed class Nameplates
     /// <summary>The selected unit's name with any name-suffix plate on it or on its tower.</summary>
     public string DecorateName(string name, short unit) => _registry.DecorateName(name, unit, World.GameWorld.TowerOf(unit));
 
-    public void OnUnitActivated(short unit, bool newUnit)
+    // The game also activates a unit as "new" when it upgrades and on every visibility resync, so
+    // activation never removes a label: only a death or a removal does.
+    public void OnUnitActivated(short unit)
     {
         _dead.Remove(unit);
-        foreach (var h in _registry.OnUnitActivated(unit, newUnit)) { Drop(h); }
     }
 
     public void OnUnitDied(short unit)

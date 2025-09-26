@@ -32,7 +32,10 @@ public sealed class ProLeakRuntime
     {
         Paths = paths; Config = config; Registry = registry; Gate = gate; Owners = owners; Log = log;
         Host = host; Plugins = plugins; Bus = bus; Bridge = bridge;
+        plugins.StateChanged += _ => _pluginsChanged = true;
     }
+
+    private bool _pluginsChanged;
 
     public PluginPaths Paths { get; }
     public CoreConfig Config { get; }
@@ -108,6 +111,16 @@ public sealed class ProLeakRuntime
         }
         MainQueue.Drain(e => Log.Log(LogHub.CoreSource, LogLevel.Error, "queued action: " + e));
         Plugins.ProcessRequests();
+        if (_pluginsChanged)
+        {
+            // Told once per frame, after every request has landed.
+            _pluginsChanged = false;
+            Host.Run(() =>
+            {
+                try { Host.Runtime.InvokeMethod("mods_changed").Dispose(); }
+                catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
+            });
+        }
         if (!Bridge.NeedsTick) { return; }
         Host.Run(() =>
         {

@@ -10,7 +10,7 @@ namespace ProLeak.Core.Curated;
 public sealed class TowerLedger
 {
     private readonly object _lock = new();
-    private readonly Dictionary<short, bool> _towers = new();   // unit -> activated since announced
+    private readonly HashSet<short> _towers = new();
     private object? _game;
 
     /// <summary>True when this is a new tower; <paramref name="game"/> changes with each game.</summary>
@@ -23,21 +23,7 @@ public sealed class TowerLedger
                 _towers.Clear();
                 _game = game;
             }
-            if (_towers.ContainsKey(unit)) { return false; }
-            _towers[unit] = false;
-            return true;
-        }
-    }
-
-    public void Activated(short unit, bool newUnit)
-    {
-        if (!newUnit) { return; }
-        lock (_lock)
-        {
-            if (!_towers.TryGetValue(unit, out var activated)) { return; }
-            // The first activation creates the announced tower; a later one is a different unit.
-            if (activated) { _towers.Remove(unit); }
-            else { _towers[unit] = true; }
+            return _towers.Add(unit);
         }
     }
 

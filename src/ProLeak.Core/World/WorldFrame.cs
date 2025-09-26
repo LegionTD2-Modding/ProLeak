@@ -120,6 +120,19 @@ public sealed class WorldFrame
     public IReadOnlyList<TeamState> Teams { get; set; } = Array.Empty<TeamState>();
     public IReadOnlyList<UnitState> Units { get; set; } = Array.Empty<UnitState>();
 
+    /// <summary>
+    /// Sets each player's sent mercenaries to what the player they attack received: the client is
+    /// told only what each player receives.
+    /// </summary>
+    public void FillSentFromReceived()
+    {
+        foreach (var p in Players)
+        {
+            var target = Players.FirstOrDefault(t => t.Slot == p.Attacking && t.Slot != p.Slot);
+            p.MercsSent = target?.MercsReceived ?? new Dictionary<int, IReadOnlyList<string>>();
+        }
+    }
+
     public string ToJson() => Json.Write(new Dictionary<string, object?>
     {
         ["frame"] = Frame, ["wave"] = Wave, ["phase"] = Phase,

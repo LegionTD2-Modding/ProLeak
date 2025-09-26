@@ -27,9 +27,25 @@ internal sealed class SnapshotReader
     private static readonly System.Reflection.FieldInfo? SelectedField = GameType == null ? null : AccessTools.Field(GameType, "SelectedUnits");
     private static readonly System.Reflection.PropertyInfo? SelectedProperty = GameType == null ? null : AccessTools.Property(GameType, "SelectedUnits");
 
+    private readonly Func<bool> _inGame;
+    private readonly QuietProbe _probe = new(2);
     private UnitGenerations? _generations;
     private bool _seeding = true;
     private readonly Dictionary<string, string> _classes = new();
+
+    /// <param name="inGame">True while connected to a game server.</param>
+    public SnapshotReader(Func<bool> inGame) => _inGame = inGame;
+
+    // The game's playing players, or null outside a match (asked sparingly, see QuietProbe).
+    private IList<ushort>? Playing()
+    {
+        var now = UnityEngine.Time.realtimeSinceStartup;
+        if (!_probe.MayAsk(_inGame(), now)) { return null; }
+        var playing = PlayerApi.GetPlayingPlayers();
+        var empty = playing == null || playing.Count == 0;
+        _probe.Answered(empty, now);
+        return empty ? null : playing;
+    }
 
     /// <summary>A new game or a reconnect: every unit seen from now on is new.</summary>
     public void Reset()
@@ -44,7 +60,7 @@ internal sealed class SnapshotReader
     /// </summary>
     public void Track()
     {
-        if (PlayerApi.GetPlayingPlayers() is { Count: > 0 }) { Scan(); }
+        if (Playing() != null) { Scan(); }
     }
 
     private void Scan()
@@ -72,14 +88,14 @@ internal sealed class SnapshotReader
 
     public WorldFrame? Read(long frame)
     {
-        var playing = PlayerApi.GetPlayingPlayers();
-        if (playing == null || playing.Count == 0) { return null; }
+        var playing = Playing();
+        if (playing == null) { return null; }
         Scan();
         var units = ReadUnits();
         var teams = Teams(playing, units);
         var me = Assets.Api.ClientApi.GetLocalPlayer();
         var selected = Selected();
-        return new WorldFrame
+        var world = new WorldFrame
         {
             Frame = frame,
             Wave = Assets.Api.HudApi.GetWaveNumber(),
@@ -90,6 +106,8 @@ internal sealed class SnapshotReader
             Teams = teams,
             Units = units,
         };
+        world.FillSentFromReceived();
+        return world;
     }
 
     private List<UnitState> ReadUnits()
@@ -181,7 +199,6 @@ internal sealed class SnapshotReader
             Rolls = p.Rolls.Get()?.ToList() ?? new List<string>(),
             KingUpgrades = Enumerable.Range(0, KingResearches.Length)
                 .ToDictionary(i => KingUpgradeNames[i], i => PlayerApi.GetResearchLevel(slot, KingResearches[i])),
-            MercsSent = ByWave(p.MercenariesSentPerWave),
             MercsReceived = ByWave(p.MercenariesReceivedPerWave),
             Leaked = p.LeakedPercentPerWave.ToDictionary(kv => kv.Key, kv => kv.Value),
             Selected = selected,

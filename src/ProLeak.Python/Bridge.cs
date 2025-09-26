@@ -145,17 +145,10 @@ public sealed class Bridge
     }
 
     /// <summary>Main thread. A whole game data module (units, legions, waves, ...) keyed by entity id.</summary>
-    public string DataIdsJson(string module)
+    public string DataModuleJson(string module)
     {
         RequireMain("data");
-        return _s.Game.DataIdsJson(module);
-    }
-
-    /// <summary>Main thread. One game data record, or "null".</summary>
-    public string DataJson(string module, string entity)
-    {
-        RequireMain("data");
-        return _s.Game.DataJson(module, entity);
+        return _s.Game.DataModuleJson(module);
     }
 
     /// <summary>Main thread. This frame's world as JSON, "null" outside a game.</summary>

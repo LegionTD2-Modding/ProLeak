@@ -225,14 +225,9 @@ class FakeBridge:
         self.world_calls += 1
         return self.world if self.world is not None else "null"
 
-    def DataIdsJson(self, module):
+    def DataModuleJson(self, module):
         self.data_calls += 1
-        return json.dumps(sorted(self.tables.get(module, {})))
-
-    def DataJson(self, module, entity):
-        self.data_calls += 1
-        record = self.tables.get(module, {}).get(entity)
-        return json.dumps(record) if record is not None else "null"
+        return json.dumps(self.tables.get(module, {}))
 
     def drop_plate(self, token):
         """The game removed the label (its unit died)."""

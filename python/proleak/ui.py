@@ -360,7 +360,10 @@ def table(headers, rows):
     return _Widget("table", {"headers": [str(h) for h in headers], "rows": [[str(c) for c in r] for r in rows]})
 
 
-def entry(title, *lines, buttons=()):
+_TONES = ("neutral", "good", "bad", "busy")
+
+
+def entry(title, *lines, buttons=(), badge=None, tone="neutral"):
     """One entry of a list: a framed box with a heading, lines of text and small buttons.
 
     `author` and `version` close the entry as "By author (vversion)".
@@ -395,7 +398,12 @@ def entry(title, *lines, buttons=()):
                     )
                 )
     """
-    parts = [heading(title)] + [text(line) for line in lines if line]
+    if tone not in _TONES:
+        raise ValueError(f"tone must be one of {', '.join(_TONES)}, got {tone!r}")
+    head = heading(title)
+    if badge:
+        head.props.update(badge=str(badge), tone=tone)
+    parts = [head] + [text(line) for line in lines if line]
     if buttons:
         parts.append(row(*[button(label, on_click=fn, style="small") for label, fn in buttons]))
     return group(*parts)
