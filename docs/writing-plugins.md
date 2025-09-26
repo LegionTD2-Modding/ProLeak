@@ -116,6 +116,13 @@ the event. Post handlers (the default) run after, see the final values, and skip
 events. Higher `priority` runs first; ties go by plugin load order. `proleak.off(fn)` removes
 the subscriptions of `fn`.
 
+Events raised from the game's own callbacks or from comparing one frame with the next have no
+pre phase: the game has already acted when ProLeak sees them. These are the `unit.*` events
+other than `unit.selling`, `unit.downgrading` and `unit.trained`, the `input.*` events,
+`fighter.died`, the [world](world.md) events and `purchase.failed`. Subscribing to one with
+`pre=True` raises `PostOnlyEvent`.
+[Events](events/index.md) gives the phases of each event.
+
 The handler receives `ev`. Fields read and write as attributes; `ev.name`, `ev.pre`,
 `ev.cancelled`, `ev.frame` and `ev.net_ticks` describe the dispatch, and `ev.fields()` returns
 every field as a dict. `ev` is valid only during the call: keep the values, never the event.

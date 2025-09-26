@@ -1,0 +1,22 @@
+using System;
+
+namespace ProLeak.Core.Curated;
+
+/// <summary>
+/// What curated events need from the running game but cannot read from a message. The game layer
+/// sets these at startup; the defaults answer as if no game were running.
+/// </summary>
+public static class GameLookups
+{
+    /// <summary>The slot of the player this client controls, or -1.</summary>
+    public static Func<int> LocalPlayer { get; set; } = () => -1;
+
+    /// <summary>The level a research reaches if bought now (its current level plus one).</summary>
+    public static Func<string, int> NextLevel { get; set; } = _ => 0;
+
+    /// <summary>
+    /// The unit type or research a description key belongs to, as ("units" or "researches", id), or
+    /// null. Signals name what they are about by its description key only.
+    /// </summary>
+    public static Func<string, (string Module, string Id)?> ByDescription { get; set; } = _ => null;
+}

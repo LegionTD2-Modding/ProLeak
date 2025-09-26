@@ -80,6 +80,14 @@ public static class WorldDiff
                     .Select(u => u.Id).DefaultIfEmpty((short)-1).First();
                 Add("spell.chosen", new() { ["player"] = (int)p.Slot, ["spell"] = p.Spell, ["unit"] = (int)unit });
             }
+            foreach (var kv in p.KingUpgrades)
+            {
+                o.KingUpgrades.TryGetValue(kv.Key, out var was);
+                if (kv.Value > was)
+                {
+                    Add("king.upgraded", new() { ["player"] = (int)p.Slot, ["team"] = p.Team, ["upgrade"] = kv.Key, ["level"] = kv.Value });
+                }
+            }
             if (p.Mastermind != o.Mastermind && p.Mastermind.Length > 0)
             {
                 Add("mastermind.chosen", new() { ["player"] = (int)p.Slot, ["mastermind"] = p.Mastermind });

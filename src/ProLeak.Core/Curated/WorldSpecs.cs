@@ -9,7 +9,7 @@ public static class WorldSpecs
     private static FieldSpec F(string name, FieldType type, System.Type clr, string doc) => CuratedFields.Field(name, type, clr, doc);
 
     private static EventSpec E(string name, string doc, params FieldSpec[] fields) =>
-        new(name, EventOrigin.Curated, fields, cancellable: false, doc: doc);
+        new(name, EventOrigin.Curated, fields, cancellable: false, doc: doc, postOnly: true);
 
     private static FieldSpec Player(string doc = "Player slot.") => F("player", FieldType.Integer, typeof(int), doc);
 
@@ -63,6 +63,12 @@ public static class WorldSpecs
         F("old", FieldType.List, typeof(IReadOnlyList<string>), "Unit types before."),
         F("new", FieldType.List, typeof(IReadOnlyList<string>), "Unit types after."));
 
+    public static readonly EventSpec KingUpgraded = E("king.upgraded", "A player bought a king upgrade.",
+        Player(),
+        F("team", FieldType.Integer, typeof(int), "Team id of the king."),
+        F("upgrade", FieldType.String, typeof(string), "\"attack\", \"regen\" or \"spell\"."),
+        F("level", FieldType.Integer, typeof(int), "Level after the upgrade."));
+
     public static readonly EventSpec PlayerDisconnected = E("player.disconnected", "A player lost the connection.", Player());
     public static readonly EventSpec PlayerReconnected = E("player.reconnected", "A player came back.", Player());
     public static readonly EventSpec PlayerAfk = E("player.afk", "A player was marked away from keyboard.", Player());
@@ -70,6 +76,6 @@ public static class WorldSpecs
     public static readonly IReadOnlyList<EventSpec> All = new[]
     {
         WaveEnded, PhaseChanged, TowerUpgraded, TeamLeaked, KingDamaged, KingDied, MercenarySent, SpellChosen,
-        MastermindChosen, RollRerolled, PlayerDisconnected, PlayerReconnected, PlayerAfk,
+        MastermindChosen, RollRerolled, KingUpgraded, PlayerDisconnected, PlayerReconnected, PlayerAfk,
     };
 }

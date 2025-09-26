@@ -124,6 +124,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         services.Data.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
+        GameLookups.LocalPlayer = () => Assets.Api.ClientApi.GetLocalPlayer();
+        GameLookups.NextLevel = research =>
+            aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].GetResearchLevel(research) + 1;
+        GameLookups.ByDescription = services.Data.ByDescription;
         var connection = Tracker;
         var reader = new World.SnapshotReader(() => connection.Machine.Current is { InGameServer: true, Welcomed: true });
         _reader = reader;
@@ -146,6 +150,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 done = true;
                 var n = InstallHooks(late, unresolved);
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
+                try { Hooks.PurchaseHooks.Attach(Runtime); }
+                catch (Exception e)
+                {
+                    Runtime.Registry.MarkUnavailable("purchase.failed", "the game's purchase checks could not be watched: " + e.Message);
+                    _log.Log(LogHub.CoreSource, CoreLevel.Warning, "purchase.failed: " + e);
+                }
             };
         }
         else

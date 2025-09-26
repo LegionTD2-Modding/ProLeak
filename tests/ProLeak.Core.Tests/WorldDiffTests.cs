@@ -61,6 +61,18 @@ public class WorldDiffTests
     }
 
     [Fact]
+    public void ABoughtKingUpgradeNamesTheUpgradeAndLevel()
+    {
+        var before = P(1);
+        before.KingUpgrades = new Dictionary<string, int> { ["attack"] = 1, ["regen"] = 0 };
+        var after = P(1);
+        after.KingUpgrades = new Dictionary<string, int> { ["attack"] = 2, ["regen"] = 0 };
+        var f = Only(F(players: new[] { before }), F(players: new[] { after }), "king.upgraded");
+        Assert.Equal((1, 0, "attack", 2), ((int)f["player"]!, (int)f["team"]!, (string)f["upgrade"]!, (int)f["level"]!));
+        Assert.DoesNotContain("king.upgraded", Names(F(players: new[] { after }), F(players: new[] { after })));
+    }
+
+    [Fact]
     public void ReusedIdIsNotAnUpgrade() =>
         Assert.DoesNotContain("tower.upgraded",
             Names(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { U(6, "golem_unit_id", gen: 9) })));

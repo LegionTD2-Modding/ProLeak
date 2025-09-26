@@ -13,7 +13,7 @@ public sealed class EventSpec
 
     public EventSpec(string name, EventOrigin origin, IReadOnlyList<FieldSpec> fields, bool cancellable,
         Capability editCapability = Capability.Observe, Capability cancelCapability = Capability.Observe,
-        bool cosmetic = false, string doc = "")
+        bool cosmetic = false, string doc = "", bool postOnly = false)
     {
         Name = name;
         Origin = origin;
@@ -23,6 +23,7 @@ public sealed class EventSpec
         CancelCapability = cancelCapability;
         Cosmetic = cosmetic;
         Doc = doc;
+        PostOnly = postOnly;
         _byName = fields.ToDictionary(f => f.Name, StringComparer.Ordinal);
     }
 
@@ -36,6 +37,9 @@ public sealed class EventSpec
     /// <summary>Whole event is cosmetic: every edit and cancel needs CosmeticsModify.</summary>
     public bool Cosmetic { get; }
     public string Doc { get; }
+
+    /// <summary>Raised after the game acts only (from a hook or the frame diff): no pre phase.</summary>
+    public bool PostOnly { get; }
 
     public FieldSpec? Field(string name) => _byName.TryGetValue(name, out var f) ? f : null;
 }

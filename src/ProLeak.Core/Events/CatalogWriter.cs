@@ -21,6 +21,7 @@ public static class CatalogWriter
                 ["name"] = s.Name,
                 ["origin"] = s.Origin.ToString().ToLowerInvariant(),
                 ["cancellable"] = s.Cancellable,
+                ["post_only"] = s.PostOnly,
                 ["edit_capability"] = CapabilityNames.Of(s.EditCapability),
                 ["cancel_capability"] = CapabilityNames.Of(s.CancelCapability),
                 ["cosmetic"] = s.Cosmetic,

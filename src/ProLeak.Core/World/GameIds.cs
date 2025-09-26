@@ -9,17 +9,20 @@ public static class GameIds
     /// The masterminds data entity of a chosen playstyle (the game's MastermindVariant name), or
     /// "" when none is chosen yet. The game builds it the same way: snake case plus "_mastermind_id".
     /// </summary>
-    public static string Mastermind(string variant)
+    public static string Mastermind(string variant) =>
+        variant.Length == 0 || variant == "None" ? "" : Snake(variant) + "_mastermind_id";
+
+    /// <summary>A game enum name in snake case, as the game spells its ids: OnMyWay becomes on_my_way.</summary>
+    public static string Snake(string name)
     {
-        if (variant.Length == 0 || variant == "None") { return ""; }
         var sb = new StringBuilder();
-        for (var i = 0; i < variant.Length; i++)
+        for (var i = 0; i < name.Length; i++)
         {
-            var c = variant[i];
+            var c = name[i];
             if (i > 0 && c >= 'A' && c <= 'Z') { sb.Append('_'); }
             sb.Append(char.ToLowerInvariant(c));
         }
-        return sb.Append("_mastermind_id").ToString();
+        return sb.ToString();
     }
 
     /// <summary>

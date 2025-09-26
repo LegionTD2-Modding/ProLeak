@@ -49,6 +49,8 @@ public class EventBusTests
             cancellable: true, editCapability: Capability.Actions, cancelCapability: Capability.Actions));
         _registry.Register(new EventSpec("unit.spawned", EventOrigin.Curated,
             new[] { new FieldSpec("id", FieldType.Integer, typeof(int)) }, cancellable: false));
+        _registry.Register(new EventSpec("wave.ended", EventOrigin.Curated,
+            new[] { new FieldSpec("wave", FieldType.Integer, typeof(int)) }, cancellable: false, postOnly: true));
         _bus = new EventBus(_registry, Gate.From(_conn), _faults, o => _rank.TryGetValue(o, out var r) ? r : 99);
     }
 
@@ -275,6 +277,15 @@ public class EventBusTests
         _registry.MarkUnavailable("unit.spawned", "target Assets.Api.UnitApi:Spawn not found");
         var e = Assert.Throws<EventUnavailableException>(() => _bus.Subscribe("unit.spawned", Phase.Post, new FnHandler("a", 0, _ => { })));
         Assert.Contains("UnitApi:Spawn", e.Message);
+    }
+
+    [Fact]
+    public void APostOnlyEventRefusesAPreHandler()
+    {
+        var e = Assert.Throws<PostOnlyEventException>(() => _bus.Subscribe("wave.ended", Phase.Pre, new FnHandler("a", 0, _ => { })));
+        Assert.Contains("wave.ended", e.Message);
+        using var post = _bus.Subscribe("wave.ended", Phase.Post, new FnHandler("a", 0, _ => { }));
+        using var pre = _bus.Subscribe("unit.spawned", Phase.Pre, new FnHandler("a", 0, _ => { }));
     }
 
     [Fact]

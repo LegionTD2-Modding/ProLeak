@@ -43,6 +43,11 @@ public sealed class EventUnavailableException : EventException
     public EventUnavailableException(string ev, string reason) : base($"{ev} is unavailable on this game version: {reason}") { }
 }
 
+public sealed class PostOnlyEventException : EventException
+{
+    public PostOnlyEventException(string ev) : base($"{ev} is raised after the game acts only; subscribe without pre=True") { }
+}
+
 public sealed class WrongThreadException : EventException
 {
     public WrongThreadException(string ev) : base($"{ev}: only the thread that dispatches the event may use it") { }

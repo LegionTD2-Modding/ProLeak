@@ -36,9 +36,6 @@ public static class GameplaySpecs
         F("type", FieldType.String, typeof(string), "Mercenary type id."),
         F("from_queue", FieldType.Bool, typeof(bool), "True when sent from the queue."));
 
-    public static readonly EventSpec KingUpgraded = E("king.upgraded", "A player upgraded their king.",
-        F("player", FieldType.Integer, typeof(int), "Player slot."));
-
     public static readonly EventSpec PlayerLeaked = E("player.leaked", "A player's leak share for a wave is known.",
         F("player", FieldType.Integer, typeof(int), "Player slot."),
         F("wave", FieldType.Integer, typeof(int), "Wave number."),
@@ -46,7 +43,7 @@ public static class GameplaySpecs
 
     public static readonly IReadOnlyList<EventSpec> Specs = new[]
     {
-        GameStarted, GameEnded, WaveStarted, UnitTrained, MercenaryHired, KingUpgraded, PlayerLeaked,
+        GameStarted, GameEnded, WaveStarted, UnitTrained, MercenaryHired, PlayerLeaked,
     };
 
     private static readonly IReadOnlyDictionary<string, object?> None = new Dictionary<string, object?>();
@@ -63,8 +60,6 @@ public static class GameplaySpecs
             new Dictionary<string, string> { ["player"] = "player", ["unit"] = "unit", ["type"] = "unitType", ["canceled"] = "canceled" }, None),
         new CuratedMapping("mercenary.hired", "ConfirmUnitHiredMessage",
             new Dictionary<string, string> { ["player"] = "player", ["unit"] = "unit", ["type"] = "unitType", ["from_queue"] = "fromQueue" }, None),
-        new CuratedMapping("king.upgraded", "UpdateKingStacksMessage",
-            new Dictionary<string, string> { ["player"] = "triggeringPlayer" }, None),
         new CuratedMapping("player.leaked", "UpdatePlayerLeakedPercentOnWaveMessage",
             new Dictionary<string, string> { ["player"] = "player", ["wave"] = "waveNumber", ["percent"] = "percent" }, None),
     };

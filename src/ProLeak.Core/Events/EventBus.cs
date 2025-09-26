@@ -55,9 +55,10 @@ public sealed class EventBus
 
     public IDisposable Subscribe(string eventName, Phase phase, IHandler handler)
     {
-        if (!_registry.TryGet(eventName, out _)) { throw new UnknownEventException(eventName); }
+        if (!_registry.TryGet(eventName, out var spec)) { throw new UnknownEventException(eventName); }
         var reason = _registry.UnavailableReason(eventName);
         if (reason != null) { throw new EventUnavailableException(eventName, reason); }
+        if (phase == Phase.Pre && spec.PostOnly) { throw new PostOnlyEventException(eventName); }
 
         Entry entry;
         lock (_write)

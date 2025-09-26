@@ -27,6 +27,10 @@ class NotAllowedHereException(Exception):
     pass
 
 
+class PostOnlyEventException(Exception):
+    pass
+
+
 class _Field:
     def __init__(self, name, type_, editable=True, refers=""):
         self.Name = name
@@ -151,7 +155,11 @@ class FakeBridge:
         self.next_token += 1
         return self.next_token
 
+    post_only = {"wave.ended", "unit.died"}
+
     def Subscribe(self, owner, event, pre, priority, fn):
+        if pre and event in self.post_only:
+            raise PostOnlyEventException(f"{event} is raised after the game acts only; subscribe without pre=True")
         t = self._token()
         self.subscriptions[t] = (owner, event, pre, priority, fn)
         return t

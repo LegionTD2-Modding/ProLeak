@@ -19,8 +19,15 @@ _REFERS = {
 
 
 def event(e):
-    flags = ["cancellable" if e["cancellable"] else "not cancellable"]
-    if e["edit_capability"] != "observe":
+    if e.get("post_only"):
+        flags = ["raised after the game acts only (no `pre=True`)"]
+    else:
+        flags = ["before and after the game acts (`pre=True` for before)"]
+    if e["cancellable"]:
+        flags.append("cancellable" if e["cancel_capability"] == "observe" else f"cancelling needs `{e['cancel_capability']}`")
+    else:
+        flags.append("not cancellable")
+    if e["edit_capability"] != "observe" and any(f["editable"] for f in e["fields"]):
         flags.append(f"edits need `{e['edit_capability']}`")
     if e["cosmetic"]:
         flags.append("cosmetic (local servers only)")

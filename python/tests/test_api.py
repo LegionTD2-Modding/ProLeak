@@ -5,7 +5,7 @@ import pytest
 
 from proleak import _runtime, chat, on, off, plugins, server, settings, tasks, timers
 from proleak._events import Event
-from proleak.errors import NotAllowedHere, WrongThread
+from proleak.errors import NotAllowedHere, PostOnlyEvent, WrongThread
 from tests.fakes import FakeCtx
 
 
@@ -23,6 +23,16 @@ def test_on_subscribes_with_owner_phase_and_priority(bridge):
     assert (owner, event, pre, priority, fn) == ("p.a", "chat.send", True, 5, handler)
     off(handler)
     assert bridge.subscriptions == {}
+
+
+def test_pre_on_an_after_only_event_is_refused(bridge):
+    def handler(ev):
+        pass
+
+    with pytest.raises(PostOnlyEvent, match="wave.ended"):
+        as_plugin("p.a", lambda: on("wave.ended", pre=True)(handler))
+    as_plugin("p.a", lambda: on("wave.ended")(handler))
+    assert [e for _, e, *_ in bridge.subscriptions.values()] == ["wave.ended"]
 
 
 def test_on_refuses_from_a_worker_thread(bridge):

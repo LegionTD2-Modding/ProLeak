@@ -65,4 +65,19 @@ public class PayloadTests
         Assert.Equal("z", inner.Get("message"));
         Assert.Throws<ReadOnlyFieldException>(() => p.Set("channel", "game"));
     }
+
+    [Fact]
+    public void AMappingPicksItsMessagesAndComputesReadOnlyFields()
+    {
+        var m = new ProLeak.Core.Curated.CuratedMapping("ping.sending", "SendMapPingMessage",
+            new Dictionary<string, string>(), new Dictionary<string, object?>(),
+            new Dictionary<string, System.Func<IEventPayload, object?>> { ["kind"] = q => ((string)q.Get("pingType")!).ToLowerInvariant() },
+            q => (string?)q.Get("pingType") != "None");
+        var warning = new DictionaryPayload(new Dictionary<string, object?> { ["pingType"] = "Warning" });
+        Assert.True(m.Applies(warning));
+        Assert.False(m.Applies(new DictionaryPayload(new Dictionary<string, object?> { ["pingType"] = "None" })));
+        var p = m.Wrap(warning);
+        Assert.Equal("warning", p.Get("kind"));
+        Assert.Throws<ReadOnlyFieldException>(() => p.Set("kind", "help"));
+    }
 }

@@ -30,6 +30,7 @@ internal sealed class DataCatalog
     public Action<string>? Warn { get; set; }
     private readonly Dictionary<string, Dictionary<string, List<string>>> _index = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _modules = new(StringComparer.Ordinal);
+    private Dictionary<string, (string, string)>? _byDescription;
 
     private FieldTable? Table() => ReaderApi.Loaded ? ReaderApi.GetDataTable() : null;
 
@@ -39,6 +40,7 @@ internal sealed class DataCatalog
         if (count == _indexedKeys) { return; }
         _index.Clear();
         _modules.Clear();
+        _byDescription = null;
         if (EntriesField?.GetValue(table) is not IDictionary dict)
         {
             if (!_warned)
@@ -95,6 +97,32 @@ internal sealed class DataCatalog
 
     private static List<string> ListOf(FieldValue? value) =>
         string.IsNullOrEmpty(value?.Value) ? new List<string>() : value!.ToStringList();
+
+    /// <summary>
+    /// The unit type or research whose description key is <paramref name="description"/>, as
+    /// ("units" or "researches", id), or null. Signals to teammates name what they are about this way.
+    /// </summary>
+    public (string Module, string Id)? ByDescription(string description)
+    {
+        var table = Table();
+        if (table == null) { return null; }
+        Index(table);
+        if (_byDescription == null)
+        {
+            _byDescription = new Dictionary<string, (string, string)>(StringComparer.Ordinal);
+            foreach (var module in new[] { "units", "researches" })
+            {
+                if (!_index.TryGetValue(module, out var entities)) { continue; }
+                foreach (var kv in entities)
+                {
+                    if (!kv.Value.Contains("description")) { continue; }
+                    var key = TextOf(table.Get(module, kv.Key, "description"));
+                    if (key.Length > 0 && !_byDescription.ContainsKey(key)) { _byDescription[key] = (module, kv.Key); }
+                }
+            }
+        }
+        return _byDescription.TryGetValue(description, out var hit) ? hit : null;
+    }
 
     /// <summary>One field as text, or null.</summary>
     public string? Field(string module, string entity, string field)

@@ -54,6 +54,10 @@ class EventUnavailable(ProLeakError):
     """The event exists but its game hook did not resolve on this game version."""
 
 
+class PostOnlyEvent(ProLeakError, ValueError):
+    """The event is raised after the game acts only; it has no `pre=True` phase."""
+
+
 class WrongThread(ProLeakError, RuntimeError):
     """This API must be called from the game's main thread."""
 
@@ -111,6 +115,7 @@ _DOTNET = {
     "NotAllowedHereException": NotAllowedHere,
     "UnknownEventException": UnknownEvent,
     "EventUnavailableException": EventUnavailable,
+    "PostOnlyEventException": PostOnlyEvent,
     "WrongThreadException": WrongThread,
     "ArgumentException": ValueError,
     "AdvancedRefusedException": NotAllowedHere,

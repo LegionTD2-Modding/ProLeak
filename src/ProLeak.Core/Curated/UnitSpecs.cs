@@ -12,7 +12,7 @@ public static class UnitSpecs
         CuratedFields.Field("owner", FieldType.Integer, typeof(int), doc: "Owning player slot."),
         CuratedFields.Field("x", FieldType.Float, typeof(float), doc: "Map x position."),
         CuratedFields.Field("z", FieldType.Float, typeof(float), doc: "Map z position."),
-    }, cancellable: false, doc: "A unit appears on the map (tower, fighter, mercenary, wave unit, king).");
+    }, cancellable: false, postOnly: true, doc: "A unit appears on the map (tower, fighter, mercenary, wave unit, king).");
 
     public static readonly EventSpec Died = new("unit.died", EventOrigin.Curated, new[]
     {
@@ -21,7 +21,7 @@ public static class UnitSpecs
         CuratedFields.Field("bounty", FieldType.Integer, typeof(int), doc: "Gold bounty paid."),
         CuratedFields.Field("bounty_receiver", FieldType.Integer, typeof(int), doc: "Player slot that got the bounty."),
         CuratedFields.Field("tower", FieldType.Integer, typeof(int), doc: "For a wave fighter, the tower it fights for (the unit tower.built named); else -1."),
-    }, cancellable: false, doc: "A unit dies.");
+    }, cancellable: false, postOnly: true, doc: "A unit dies.");
 
     public static readonly EventSpec TowerBuilt = new("tower.built", EventOrigin.Curated, new[]
     {
@@ -30,14 +30,14 @@ public static class UnitSpecs
         CuratedFields.Field("type", FieldType.String, typeof(string), doc: "Unit type id, for example mudman_unit_id."),
         CuratedFields.Field("x", FieldType.Float, typeof(float), doc: "Map x position."),
         CuratedFields.Field("z", FieldType.Float, typeof(float), doc: "Map z position."),
-    }, cancellable: false, doc: "A player places a fighter on their grid (any player).");
+    }, cancellable: false, postOnly: true, doc: "A player places a fighter on their grid (any player).");
 
     public static readonly EventSpec TowerSold = new("tower.sold", EventOrigin.Curated, new[]
     {
         CuratedFields.Field("player", FieldType.Integer, typeof(int), doc: "Owner slot."),
         CuratedFields.Field("unit", FieldType.Integer, typeof(int), doc: "Unit id of the tower."),
         CuratedFields.Field("type", FieldType.String, typeof(string), doc: "Unit type id."),
-    }, cancellable: false, doc: "A placed fighter of yours or a teammate's left the grid: sold, or removed by the game.");
+    }, cancellable: false, postOnly: true, doc: "A placed fighter of yours or a teammate's left the grid: sold, or removed by the game.");
 
     public static readonly EventSpec FighterDied = new("fighter.died", EventOrigin.Curated, new[]
     {
@@ -45,5 +45,5 @@ public static class UnitSpecs
         CuratedFields.Field("tower", FieldType.Integer, typeof(int), doc: "The placed fighter it fought for."),
         CuratedFields.Field("player", FieldType.Integer, typeof(int), doc: "Owner slot."),
         CuratedFields.Field("wave", FieldType.Integer, typeof(int), doc: "Wave."),
-    }, cancellable: false, doc: "A fighter died during a wave (it comes back for the next one).");
+    }, cancellable: false, postOnly: true, doc: "A fighter died during a wave (it comes back for the next one).");
 }

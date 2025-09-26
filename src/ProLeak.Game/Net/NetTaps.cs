@@ -216,7 +216,8 @@ internal static class NetTaps
         {
             foreach (var map in maps)
             {
-                var mapped = new MappedPayload(r.Payload, map.Map, map.Constants);
+                if (!map.Applies(r.Payload)) { continue; }
+                var mapped = map.Wrap(r.Payload);
                 if (_bus.Pre(map.Event, mapped, frame, r.NetTicks)?.Cancelled == true)
                 {
                     r.Cancelled = true;
@@ -285,7 +286,8 @@ internal static class NetTaps
         {
             foreach (var map in maps)
             {
-                var mapped = new MappedPayload(payload, map.Map, map.Constants);
+                if (!map.Applies(payload)) { continue; }
+                var mapped = map.Wrap(payload);
                 if (_bus.Pre(map.Event, mapped, frame, net)?.Cancelled == true) { return false; }
                 posts.Add((map.Event, mapped));
             }
