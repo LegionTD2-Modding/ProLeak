@@ -63,3 +63,15 @@ def test_filters_on_data_units(bridge):
     assert [u.name for u in data.units(name="peewee")] == ["Peewee"]
     assert [u.name for u in data.units(role="tank")] == ["Mudman"]
     assert [u.name for u in data.units(kind="fighter", where=lambda u: u.gold_cost > 60)] == ["Veteran"]
+
+
+def test_warm_reads_the_modules_before_any_plugin_asks(bridge):
+    bridge.tables = TABLES
+    from proleak import _runtime
+    _runtime.warm_data()
+    calls = bridge.data_calls
+    data.units()
+    data.legions()
+    data.waves()
+    data.spells()
+    assert bridge.data_calls == calls

@@ -31,6 +31,12 @@ def _module(module):
     return _modules[module]
 
 
+def _warm():
+    """Read the modules plugins use most, so their first lookup costs nothing."""
+    for module in ("units", "legions", "waves", "powerups", "masterminds", "researches"):
+        _module(module)
+
+
 def _raw(module, entity):
     return _module(module).get(entity)
 

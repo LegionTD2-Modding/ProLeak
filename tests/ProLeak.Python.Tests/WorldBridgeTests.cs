@@ -1,6 +1,7 @@
 using System;
 using System.Threading.Tasks;
 using ProLeak.Core.Events;
+using Python.Runtime;
 using Xunit;
 
 namespace ProLeak.Python.Tests;
@@ -28,6 +29,10 @@ public class WorldBridgeTests
         Assert.Equal("null", _f.Main.Run(() => _f.Runtime.Bridge.WorldJson()));
         Assert.Throws<WrongThreadException>(() => Task.Run(() => _f.Runtime.Bridge.WorldJson()).GetAwaiter().GetResult());
     }
+
+    [Fact]
+    public void TheCoreCanWarmTheGameData() =>
+        _f.Main.Run(() => _f.Host.Run(() => _f.Host.Runtime.InvokeMethod("warm_data").Dispose()));
 
     [Fact]
     public void WorldStampComesFromTheGameOnTheMainThread()

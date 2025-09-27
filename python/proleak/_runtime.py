@@ -262,6 +262,12 @@ def install_mods_menu():
     invoke("core", 2000, _mods.install)
 
 
+def warm_data():
+    """Called by the core once the game's data tables have loaded: read them before any plugin asks."""
+    from . import data
+    invoke("core", 10000, data._warm)
+
+
 def mods_changed():
     """Called by the core at the frame boundary after a plugin's state changed."""
     from . import _mods

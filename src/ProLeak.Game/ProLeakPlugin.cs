@@ -124,6 +124,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         services.Data.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
+        services.Slow = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, "slow: " + m);
+        _services = services;
         GameLookups.LocalPlayer = () => Assets.Api.ClientApi.GetLocalPlayer();
         GameLookups.NextLevel = research =>
             aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].GetResearchLevel(research) + 1;
@@ -148,6 +150,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             {
                 if (done) { return; }
                 done = true;
+                _uiBound = true;
                 var n = InstallHooks(late, unresolved);
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
                 try { Hooks.PurchaseHooks.Attach(Runtime); }
@@ -215,6 +218,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Runtime.Tick(Time.frameCount);
             UiHost?.Flush();
             _plates?.Face();
+            WarmData();
             TickWorld();
             Hooks.InputHooks.Poll();
         }
@@ -225,6 +229,29 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private bool _pumpSeen;
+    private GameServices? _services;
+    private bool _uiBound;
+    private bool _dataWarm;
+
+    // The game's data tables load early in the main menu. Reading them is ProLeak's cost, so it
+    // happens here, at a frame boundary, before any plugin handler asks.
+    private void WarmData()
+    {
+        if (_dataWarm || !_uiBound || _services == null || Runtime == null || !aag.GameData.Reader.ReaderApi.Loaded) { return; }
+        _dataWarm = true;
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        foreach (var module in new[] { "units", "legions", "waves", "powerups", "masterminds", "researches" })
+        {
+            _services.Data.ModuleJson(module);
+        }
+        Runtime.Host.Run(() =>
+        {
+            try { Runtime.Host.Runtime.InvokeMethod("warm_data").Dispose(); }
+            catch (global::Python.Runtime.PythonException e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "game data: " + e.Format()); }
+        });
+        var ms = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game data loaded in {ms:F0} ms");
+    }
     private ProLeak.Core.World.WorldPump? _world;
     private World.SnapshotReader? _reader;
     private object? _worldConnection;

@@ -18,6 +18,20 @@ internal sealed class GameServices : IGameServices
 
     public long Frame => _runtime?.Frame ?? 0;
 
+    /// <summary>Told about a ProLeak call that took longer than <see cref="SlowMs"/>.</summary>
+    public Action<string>? Slow { get; set; }
+
+    private const double SlowMs = 10;
+
+    private T Timed<T>(string what, Func<T> call)
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var result = call();
+        var ms = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (ms > SlowMs) { Slow?.Invoke($"{what} took {ms:F0} ms"); }
+        return result;
+    }
+
     public void ChatSay(string text) => HudApi.WriteGameChatOutput(text);
 
     public void ChatSend(string text) => HudApi.SendInGameChatMessage(text);
@@ -47,12 +61,12 @@ internal sealed class GameServices : IGameServices
 
     public ProLeak.Core.World.WorldPump? WorldSource { get; set; }
 
-    public string? WorldJson() => WorldSource?.Json();
+    public string? WorldJson() => Timed("world read", () => WorldSource?.Json());
     public long WorldStamp() => WorldSource?.Stamp() ?? 0;
 
     public World.DataCatalog Data { get; } = new();
 
-    public string DataModuleJson(string module) => Data.ModuleJson(module);
+    public string DataModuleJson(string module) => Timed($"game data {module}", () => Data.ModuleJson(module));
 
     public System.Collections.Generic.IDictionary<string, object?>? Unit(int id) => World.GameWorld.Describe((short)id);
 
@@ -70,7 +84,7 @@ internal sealed class GameServices : IGameServices
     public int LocalPlayer() => World.GameWorld.LocalPlayer();
 
     public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double spacing) =>
-        Plates?.Add(owner, (short)unit, text, color, (float)size, nameSuffix, (float)spacing) ?? 0;
+        Timed($"nameplate on unit {unit}", () => Plates?.Add(owner, (short)unit, text, color, (float)size, nameSuffix, (float)spacing) ?? 0);
 
     public void NameplateStyle(long handle, string? color, double? size, double? spacing) =>
         Plates?.SetStyle(handle, color, size.HasValue ? (float)size.Value : null, spacing.HasValue ? (float)spacing.Value : null);
