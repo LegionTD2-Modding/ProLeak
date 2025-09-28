@@ -23,6 +23,9 @@ public sealed class UnitState
     /// <summary>A placed fighter the game hides while its wave fighter fights.</summary>
     public bool Hidden { get; set; }
 
+    /// <summary>The legion spell placed on this fighter (it carries the spell's hero ability), or "".</summary>
+    public string Spell { get; set; } = "";
+
     /// <summary>
     /// The frame this id was first seen alive after being dead or absent. A new unit on a reused id
     /// gets a new generation; an upgrade (same unit, new type) keeps it.
@@ -42,7 +45,7 @@ public sealed class UnitState
     {
         ["id"] = Id, ["type"] = Type, ["owner"] = Owner, ["class"] = Class,
         ["hp"] = Finite(Hp), ["max_hp"] = Finite(MaxHp), ["mana"] = Finite(Mana), ["max_mana"] = Finite(MaxMana),
-        ["x"] = Finite(X), ["z"] = Finite(Z), ["alive"] = Alive, ["hidden"] = Hidden, ["generation"] = Generation,
+        ["x"] = Finite(X), ["z"] = Finite(Z), ["alive"] = Alive, ["hidden"] = Hidden, ["spell"] = Spell, ["generation"] = Generation,
         ["tower"] = Tower, ["fighter"] = Fighter, ["target"] = Target, ["targeted_by"] = TargetedBy,
         ["upgrades"] = Upgrades, ["researches"] = Researches, ["abilities"] = Abilities, ["buffs"] = Buffs,
     };

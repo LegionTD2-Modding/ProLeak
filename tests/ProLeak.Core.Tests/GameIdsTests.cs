@@ -17,6 +17,22 @@ public class GameIdsTests
     [InlineData("")]
     public void NoPlaystyleYetIsEmpty(string variant) => Assert.Equal("", GameIds.Mastermind(variant));
 
+    [Theory]
+    [InlineData(1, 6, 6)]          // set by the server
+    [InlineData(1, 65535, 5)]      // not set yet: the game's own fallback
+    [InlineData(1, 0, 5)]
+    [InlineData(5, 65535, 2)]
+    [InlineData(6, 65535, 1)]
+    public void ThePlayerAttackedIsTheServersOrTheGamesFallback(int player, int set, int attacked) =>
+        Assert.Equal(attacked, GameIds.Attacked((ushort)player, (ushort)set));
+
+    [Theory]
+    [InlineData(5, 65535, 1)]      // 1 sends to 5
+    [InlineData(1, 65535, 6)]      // 6 sends to 1
+    [InlineData(2, 3, 3)]
+    public void ThePlayerAttackingIsTheServersOrTheInverseOfTheFallback(int player, int set, int attacker) =>
+        Assert.Equal(attacker, GameIds.Attacker((ushort)player, (ushort)set));
+
     [Fact]
     public void ARealRemovalOfAFriendlyTowerIsASale() => Assert.True(GameIds.IsSale(tick: 1200, friendly: true));
 

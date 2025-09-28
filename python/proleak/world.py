@@ -253,10 +253,8 @@ class Unit:
     @property
     def spell(self):
         """The [SpellInfo][proleak.data.SpellInfo] of the legion spell placed on this fighter, or None."""
-        abilities = set(self._state()["abilities"])
-        if not abilities:
-            return None
-        return next((s for s in data.spells() if s.ability and s.ability in abilities), None)
+        placed = self._state().get("spell", "")
+        return data.spell(placed) if placed else None
 
     @property
     def target(self):
@@ -741,7 +739,7 @@ def units(kind=None, type=None, name=None, legion=None, tier=None, role=None, sp
             continue
         if armor_type is not None and not _match(u.armor_type, armor_type):
             continue
-        if spell is not None and (spell_info is None or spell_info.ability not in s["abilities"]):
+        if spell is not None and (spell_info is None or s.get("spell") != spell_info.id):
             continue
         if where is not None and not where(u):
             continue

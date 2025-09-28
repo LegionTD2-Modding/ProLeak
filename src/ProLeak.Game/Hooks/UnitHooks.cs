@@ -19,12 +19,14 @@ internal static class UnitHooks
     private static readonly TowerLedger Towers = new();
     private static Func<object> _game = () => Towers;
     private static Action _worldChanged = () => { };
+    private static Action<short> _unitEnded = _ => { };
 
     /// <param name="game">An object that changes with each game (the connection snapshot).</param>
     /// <param name="worldChanged">Drops the world read earlier in this frame.</param>
     /// <param name="unitEnded">Told when a unit dies or is sold, so a new unit on its id is a new one.</param>
-    public static void Attach(ProLeakRuntime rt, Ui.Nameplates plates, Func<object> game, Action worldChanged)
+    public static void Attach(ProLeakRuntime rt, Ui.Nameplates plates, Func<object> game, Action worldChanged, Action<short> unitEnded)
     {
+        _unitEnded = unitEnded;
         _rt = rt;
         _plates = plates;
         _game = game;
@@ -88,6 +90,7 @@ internal static class UnitHooks
             if (tick < 0)
             {
                 // A snapshot reset ends every unit, tagged or not.
+                _unitEnded(unit);
                 Towers.Removed(unit);
                 _plates?.OnUnitDied(unit);
             }
@@ -100,6 +103,7 @@ internal static class UnitHooks
             }
             Towers.Removed(unit);
             _plates?.OnUnitDied(unit);
+            _unitEnded(unit);
             _worldChanged();
             if (!_rt.Bus.HasHandlers("tower.sold", Phase.Post)) { return; }
             var owner = p.Owner.Get();
@@ -129,6 +133,7 @@ internal static class UnitHooks
         {
             _plates?.OnUnitDied(unit);
             Towers.Removed(unit);
+            _unitEnded(unit);
             _worldChanged();
             var tower = GameWorld.TowerOf(unit);
             if (tower >= 0 && _rt.Bus.HasHandlers("fighter.died", Phase.Post))

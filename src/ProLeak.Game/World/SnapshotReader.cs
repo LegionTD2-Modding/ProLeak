@@ -28,13 +28,25 @@ internal sealed class SnapshotReader
     private static readonly System.Reflection.PropertyInfo? SelectedProperty = GameType == null ? null : AccessTools.Property(GameType, "SelectedUnits");
 
     private readonly Func<bool> _inGame;
+    private readonly Func<string, string, bool> _related;
+    private readonly Func<string, IReadOnlyCollection<string>> _spellMarks;
     private readonly QuietProbe _probe = new(2);
     private UnitGenerations? _generations;
     private bool _seeding = true;
     private readonly Dictionary<string, string> _classes = new();
 
     /// <param name="inGame">True while connected to a game server.</param>
-    public SnapshotReader(Func<bool> inGame) => _inGame = inGame;
+    /// <param name="related">True when two unit types are one unit before and after an upgrade or downgrade.</param>
+    /// <param name="spellMarks">The abilities a legion spell puts on the fighter it is placed on.</param>
+    public SnapshotReader(Func<bool> inGame, Func<string, string, bool> related, Func<string, IReadOnlyCollection<string>> spellMarks)
+    {
+        _inGame = inGame;
+        _related = related;
+        _spellMarks = spellMarks;
+    }
+
+    /// <summary>The unit on <paramref name="id"/> died or was sold; called from the unit hooks.</summary>
+    public void End(short id) => _generations?.End(id);
 
     // The game's playing players, or null outside a match (asked sparingly, see QuietProbe).
     private IList<ushort>? Playing()
@@ -66,10 +78,13 @@ internal sealed class SnapshotReader
     private void Scan()
     {
         var props = Snapshot.UnitProperties;
-        _generations ??= new UnitGenerations(props.Length);
+        _generations ??= new UnitGenerations(props.Length, graceFrames: 60, related: _related);
+        var frame = UnityEngine.Time.frameCount;
         for (short id = 0; id < props.Length; id++)
         {
-            _generations.Observe(id, Present(props[id], id));
+            var p = props[id];
+            var present = Present(p, id);
+            _generations.Observe(id, present, present ? p!.UnitType.Get() ?? "" : "", frame);
         }
         _seeding = false;
     }
@@ -107,7 +122,23 @@ internal sealed class SnapshotReader
             Units = units,
         };
         world.FillSentFromReceived();
+        MarkSpells(world);
         return world;
+    }
+
+    // A placed legion spell shows as the spell's hero abilities on one of its owner's fighters.
+    private void MarkSpells(WorldFrame world)
+    {
+        foreach (var p in world.Players)
+        {
+            if (p.Spell.Length == 0) { continue; }
+            var marks = _spellMarks(p.Spell);
+            if (marks.Count == 0) { continue; }
+            foreach (var u in world.Units)
+            {
+                if (u.Owner == p.Slot && u.Abilities.Any(marks.Contains)) { u.Spell = p.Spell; }
+            }
+        }
     }
 
     private List<UnitState> ReadUnits()
@@ -134,7 +165,9 @@ internal sealed class SnapshotReader
                 X = pos.x,
                 Z = pos.z,
                 Alive = Snapshot.CachedAlive[id],
-                Hidden = !Snapshot.CachedActive[id],
+                // The game hides a tower while its fighter fights; the client may keep it active,
+                // so the fighter's back-link counts too.
+                Hidden = !Snapshot.CachedActive[id] || Hidden(p) || GameWorld.FighterOf(id) >= 0,
                 Generation = _generations!.Of(id),
                 Tower = GameWorld.TowerOf(id),
                 Fighter = GameWorld.FighterOf(id),
@@ -175,7 +208,10 @@ internal sealed class SnapshotReader
     private static PlayerState ReadPlayer(ushort slot, List<TeamState> teams, IReadOnlyList<short> selected)
     {
         var p = Snapshot.PlayerProperties[slot];
-        var legion = p.LegionUnitType.Get() ?? "";
+        // The player's legion is a builder unit; its data names the legion.
+        var builder = p.LegionUnitType.Get() ?? "";
+        string named = builder.Length > 0 ? MapApi.Get("units", builder, "legion") ?? "" : "";
+        var legion = named.Length > 0 ? named : builder;
         var lane = Lane(slot);
         return new PlayerState
         {
@@ -191,8 +227,8 @@ internal sealed class SnapshotReader
             Value = p.Value.Get(),
             Connected = p.IsConnected.Get(),
             Afk = p.Afk.Get(),
-            Attacking = p.DefenderPlayer.Get(),
-            Defending = p.AttackerPlayer.Get(),
+            Attacking = GameIds.Attacked(slot, p.DefenderPlayer.Get()),
+            Defending = GameIds.Attacker(slot, p.AttackerPlayer.Get()),
             Legion = legion,
             Mastermind = GameIds.Mastermind(p.ChosenVariant.ToString()),
             Spell = p.PowerupSelected.Get() ?? "",

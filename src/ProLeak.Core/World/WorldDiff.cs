@@ -11,7 +11,7 @@ public static class WorldDiff
     /// <param name="upgradesInto">True when the first unit type upgrades into the second; without it every
     /// change of a placed fighter's type counts as an upgrade.</param>
     public static IReadOnlyList<(string Event, IReadOnlyDictionary<string, object?> Fields)> Compare(
-        WorldFrame? before, WorldFrame now, Func<string, string?>? spellAbility = null)
+        WorldFrame? before, WorldFrame now, Func<string, string, bool>? upgradesInto = null)
     {
         var events = new List<(string, IReadOnlyDictionary<string, object?>)>();
         if (before == null) { return events; }
@@ -27,10 +27,16 @@ public static class WorldDiff
         var newUnits = now.Units.ToDictionary(u => u.Id);
         foreach (var u in now.Units)
         {
-            if (oldUnits.TryGetValue(u.Id, out var o) && o.Generation == u.Generation && o.Type != u.Type
-                && u.Alive && u.Class == "ai_fighter")
+            if (!oldUnits.TryGetValue(u.Id, out var o) || o.Generation != u.Generation) { continue; }
+            if (o.Type != u.Type && u.Alive && u.Class == "ai_fighter")
             {
-                Add("tower.upgraded", new() { ["player"] = (int)u.Owner, ["unit"] = (int)u.Id, ["old_type"] = o.Type, ["new_type"] = u.Type });
+                var down = upgradesInto != null && upgradesInto(u.Type, o.Type) && !upgradesInto(o.Type, u.Type);
+                Add(down ? "tower.downgraded" : "tower.upgraded",
+                    new() { ["player"] = (int)u.Owner, ["unit"] = (int)u.Id, ["old_type"] = o.Type, ["new_type"] = u.Type });
+            }
+            if (u.Spell.Length > 0 && o.Spell != u.Spell)
+            {
+                Add("spell.placed", new() { ["player"] = (int)u.Owner, ["spell"] = u.Spell, ["unit"] = (int)u.Id });
             }
         }
 
@@ -73,12 +79,7 @@ public static class WorldDiff
             }
             if (p.Spell != o.Spell && p.Spell.Length > 0)
             {
-                var ability = spellAbility?.Invoke(p.Spell);
-                var unit = ability == null ? (short)-1 : now.Units
-                    .Where(u => u.Owner == p.Slot && u.Abilities.Contains(ability)
-                                && !(oldUnits.TryGetValue(u.Id, out var ou) && ou.Abilities.Contains(ability)))
-                    .Select(u => u.Id).DefaultIfEmpty((short)-1).First();
-                Add("spell.chosen", new() { ["player"] = (int)p.Slot, ["spell"] = p.Spell, ["unit"] = (int)unit });
+                Add("spell.chosen", new() { ["player"] = (int)p.Slot, ["spell"] = p.Spell });
             }
             foreach (var kv in p.KingUpgrades)
             {

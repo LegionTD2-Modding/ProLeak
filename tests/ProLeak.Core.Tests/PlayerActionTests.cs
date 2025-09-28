@@ -13,6 +13,7 @@ public class PlayerActionTests : IDisposable
     {
         GameLookups.LocalPlayer = () => 3;
         GameLookups.NextLevel = r => r == "king_regen_research_id" ? 4 : 0;
+        GameLookups.SpellOfAbility = a => a == "titan_ability_id" ? "titan_powerup_id" : null;
         GameLookups.ByDescription = d => d switch
         {
             "snail_description" => ("units", "snail_unit_id"),
@@ -25,6 +26,7 @@ public class PlayerActionTests : IDisposable
     {
         GameLookups.LocalPlayer = () => -1;
         GameLookups.NextLevel = _ => 0;
+        GameLookups.SpellOfAbility = _ => null;
         GameLookups.ByDescription = _ => null;
     }
 
@@ -134,6 +136,68 @@ public class PlayerActionTests : IDisposable
     {
         var s = Signal.Parse("{\"apexId\":\"wants_to_research\",\"customStringDynamicOverrides\":[\"i.png\",\"|proper(king_attack_description)\",\"\"]}")!;
         Assert.Equal(("", "king_attack_research_id", 0), (s.UnitType, s.Research, s.Amount));
+    }
+
+    private static Dictionary<string, object?> Order(string order, string ability, params short[] units) => new()
+    {
+        ["tick"] = 1L, ["orderString"] = order, ["units"] = units.Select(u => (object?)u).ToList(), ["abilityType"] = ability,
+    };
+
+    [Theory]
+    [InlineData("Sell", "sell_ability_id", "tower.selling")]
+    [InlineData("Cancel", "downgrade_ability_id", "tower.downgrading")]
+    [InlineData("Hero", "titan_ability_id", "spell.placing")]
+    [InlineData("Titan", "x_ability_id", "ability.using")]
+    public void EachAbilityOrderRaisesOneEvent(string order, string ability, string ev)
+    {
+        var e = Raised("AbilityCommandMessage", Order(order, ability, 6, 7));
+        Assert.Equal(new[] { ev }, e.Keys);
+        Assert.Equal(3, e[ev].Get("player"));
+    }
+
+    [Fact]
+    public void SellingAndDowngradingNameTheirTowers()
+    {
+        var p = Raised("AbilityCommandMessage", Order("Cancel", "downgrade_ability_id", 6, 7))["tower.downgrading"];
+        Assert.Equal(new short[] { 6, 7 }, ((IEnumerable<object?>)p.Get("units")!).Cast<short>());
+    }
+
+    [Fact]
+    public void PlacingASpellNamesTheSpellAndTheFighter()
+    {
+        var p = Raised("AbilityCommandMessage", Order("Hero", "titan_ability_id", 6))["spell.placing"];
+        Assert.Equal(("titan_powerup_id", (short)6), ((string)p.Get("spell")!, (short)p.Get("unit")!));
+    }
+
+    [Fact]
+    public void AnyOtherAbilityNamesItsOrder()
+    {
+        var p = Raised("AbilityCommandMessage", Order("SearchForTreasure", "treasure_ability_id", 6))["ability.using"];
+        Assert.Equal(("search_for_treasure", "treasure_ability_id"), ((string)p.Get("order")!, (string)p.Get("ability")!));
+    }
+
+    [Fact]
+    public void ARerollIsItsOwnEvent()
+    {
+        var e = Raised("ResearchMessage", new() { ["tick"] = 1L, ["researchType"] = "reroll_research_id", ["level"] = 1 });
+        Assert.Equal(new[] { "roll.rerolling" }, e.Keys);
+    }
+
+    [Fact]
+    public void ChoosingASpellOrAPlaystyle()
+    {
+        var spell = Raised("ChoosePowerupMessage", new() { ["powerupType"] = "titan_powerup_id", ["isSubpowerup"] = false })["spell.choosing"];
+        Assert.Equal("titan_powerup_id", spell.Get("spell"));
+        var mm = Raised("ChooseMastermindVariantMessage", new() { ["variant"] = "LockIn" })["mastermind.choosing"];
+        Assert.Equal("lock_in_mastermind_id", mm.Get("mastermind"));
+    }
+
+    [Fact]
+    public void YourOwnPingComingBackIsNotReceived()
+    {
+        var point = new Dictionary<string, object?> { ["x"] = 1f, ["z"] = 2f };
+        Assert.Empty(Raised("MapPingMessage", new() { ["player"] = (ushort)3, ["pingType"] = "Regular", ["point"] = point }));
+        Assert.Single(Raised("MapPingMessage", new() { ["player"] = (ushort)2, ["pingType"] = "Regular", ["point"] = point }));
     }
 
     [Theory]

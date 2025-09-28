@@ -51,6 +51,19 @@ public class WorldDiffTests
     }
 
     [Fact]
+    public void GoingBackDownTheChainIsADowngrade()
+    {
+        static bool Into(string from, string to) => (from, to) == ("mudman_unit_id", "golem_unit_id");
+        var before = F(units: new[] { U(6, "golem_unit_id") });
+        var after = F(units: new[] { U(6, "mudman_unit_id") });
+        var events = WorldDiff.Compare(before, after, upgradesInto: Into);
+        var e = Assert.Single(events);
+        Assert.Equal("tower.downgraded", e.Event);
+        Assert.Equal(("golem_unit_id", "mudman_unit_id"), ((string)e.Fields["old_type"]!, (string)e.Fields["new_type"]!));
+        Assert.Equal("tower.upgraded", Assert.Single(WorldDiff.Compare(after, before, upgradesInto: Into)).Event);
+    }
+
+    [Fact]
     public void OnlyALivingPlacedFighterUpgrades()
     {
         Assert.DoesNotContain("tower.upgraded",
@@ -113,19 +126,18 @@ public class WorldDiffTests
     }
 
     [Fact]
-    public void SpellChoiceFindsTheFighterThatGotItsAbility()
+    public void ChoosingASpellAndPlacingItAreTwoEvents()
     {
         PlayerState Sp(string spell) { var p = P(1); p.Spell = spell; return p; }
-        var fighterBefore = U(6, "mudman_unit_id");
-        var fighterAfter = U(6, "mudman_unit_id");
-        fighterAfter.Abilities = new[] { "divine_blessing_ability" };
-        var f = WorldDiff.Compare(F(players: new[] { Sp("") }, units: new[] { fighterBefore }),
-                F(players: new[] { Sp("divine_blessing_powerup_id") }, units: new[] { fighterAfter }),
-                spell => spell == "divine_blessing_powerup_id" ? "divine_blessing_ability" : null)
-            .Single(e => e.Event == "spell.chosen").Fields;
-        Assert.Equal(("divine_blessing_powerup_id", 6), ((string)f["spell"]!, (int)f["unit"]!));
-        var eco = Only(F(players: new[] { Sp("") }), F(players: new[] { Sp("allowance_powerup_id") }), "spell.chosen");
-        Assert.Equal(-1, eco["unit"]);
+        var chosen = Only(F(players: new[] { Sp("") }), F(players: new[] { Sp("titan_powerup_id") }), "spell.chosen");
+        Assert.Equal("titan_powerup_id", chosen["spell"]);
+        var before = U(6, "mudman_unit_id");
+        var hero = U(6, "mudman_unit_id");
+        hero.Spell = "titan_powerup_id";             // the reader saw the spell's hero ability on it
+        var placed = Only(F(players: new[] { Sp("titan_powerup_id") }, units: new[] { before }),
+            F(players: new[] { Sp("titan_powerup_id") }, units: new[] { hero }), "spell.placed");
+        Assert.Equal((1, "titan_powerup_id", 6), ((int)placed["player"]!, (string)placed["spell"]!, (int)placed["unit"]!));
+        Assert.DoesNotContain("spell.placed", Names(F(units: new[] { hero }), F(units: new[] { hero })));
     }
 
     [Fact]
@@ -152,7 +164,7 @@ public class WorldDiffTests
     {
         var names = ProLeak.Core.Curated.WorldSpecs.All.Select(s => s.Name).ToHashSet();
         foreach (var e in new[] { "wave.ended", "phase.changed", "tower.upgraded", "team.leaked", "king.damaged", "king.died",
-                     "mercenary.sent", "spell.chosen", "mastermind.chosen", "roll.rerolled", "player.disconnected",
+                     "mercenary.sent", "spell.chosen", "spell.placed", "tower.downgraded", "mastermind.chosen", "roll.rerolled", "player.disconnected",
                      "player.reconnected", "player.afk" })
         {
             Assert.Contains(e, names);

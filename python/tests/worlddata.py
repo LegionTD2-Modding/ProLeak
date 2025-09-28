@@ -3,7 +3,7 @@ import copy
 
 _UNIT = {"owner": 0, "class": "", "hp": 100.0, "max_hp": 100.0, "mana": 0.0, "max_mana": 0.0, "x": 0.0, "z": 0.0,
          "alive": True, "generation": 1, "tower": -1, "fighter": -1, "target": -1, "targeted_by": [],
-         "upgrades": [], "researches": [], "abilities": [], "buffs": {}}
+         "upgrades": [], "researches": [], "abilities": [], "buffs": {}, "hidden": False, "spell": ""}
 
 
 def _u(**kw):
@@ -32,7 +32,8 @@ FRAME = {
         _u(id=2, type="earthking_unit_id", owner=11, **{"class": "ai_king"}, hp=900.0, max_hp=1000.0),
         _u(id=3, type="skyking_unit_id", owner=12, **{"class": "ai_king"}),
         _u(id=6, type="peewee_unit_id", owner=1, **{"class": "ai_fighter"}, hp=40.0, x=5.0, z=5.0,
-           abilities=["divine_blessing_ability"], buffs={"hero_aura_buff": 1}, target=40),
+           abilities=["divine_blessing_effect_ability"], spell="divine_blessing_powerup_id", buffs={"hero_aura_buff": 1},
+           target=40),
         _u(id=7, type="mudman_unit_id", owner=1, **{"class": "ai_fighter"}, x=6.0, z=5.0, buffs={"hero_aura_buff": 2}),
         _u(id=8, type="worker_unit_id", owner=1, **{"class": "ai_worker"}),
         _u(id=9, type="mudman_unit_id", owner=5, **{"class": "ai_fighter"}, x=25.0, z=5.0),

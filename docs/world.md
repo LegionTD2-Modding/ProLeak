@@ -211,9 +211,9 @@ peewees = me.fighters(name="Peewee")
 The fighter carrying your legion spell:
 
 ```python
-@on("spell.chosen")
+@on("spell.placed")
 def mark(ev):
-    if ev.player.is_me and ev.unit is not None:
+    if ev.player.is_me:
         ui.nameplate(ev.unit, ev.spell.name, color="#ffd700")
 ```
 

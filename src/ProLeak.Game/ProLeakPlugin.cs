@@ -130,16 +130,18 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         GameLookups.NextLevel = research =>
             aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].GetResearchLevel(research) + 1;
         GameLookups.ByDescription = services.Data.ByDescription;
+        GameLookups.SpellOfAbility = services.Data.SpellOfAbility;
         var connection = Tracker;
-        var reader = new World.SnapshotReader(() => connection.Machine.Current is { InGameServer: true, Welcomed: true });
+        var reader = new World.SnapshotReader(() => connection.Machine.Current is { InGameServer: true, Welcomed: true },
+            services.Data.UpgradeRelated, services.Data.SpellMarks);
         _reader = reader;
         _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount,
-            spell => services.Data.Field("powerups", spell, "powerupfighterability") is { Length: > 0 } a ? a : null);
+            services.Data.UpgradesInto);
         services.WorldSource = _world;
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         var tracker = Tracker;
         var world = _world;
-        Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current, world.Invalidate);
+        Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current, world.Invalidate, reader.End);
         Hooks.InputHooks.Attach(Runtime);
         InstallHooks(HookTable.All.Where(t => t.Id.StartsWith("unit.", StringComparison.Ordinal)), unresolved);
         var late = HookTable.All.Where(t => t.AfterGameStart).ToList();

@@ -75,3 +75,10 @@ def test_warm_reads_the_modules_before_any_plugin_asks(bridge):
     data.waves()
     data.spells()
     assert bridge.data_calls == calls
+
+
+def test_waves_leave_out_the_template_and_legions_say_if_playable(bridge):
+    bridge.tables = TABLES
+    assert [w.number for w in data.waves()] == [1, 2]
+    assert data.wave(0) is None
+    assert [lg.name for lg in data.legions() if lg.playable] == ["Element", "Grove"]

@@ -18,7 +18,7 @@ public sealed class WorldPump
     private readonly Func<WorldFrame?> _read;
     private readonly EventBus _bus;
     private readonly Func<long> _frame;
-    private readonly Func<string, string?>? _spellAbility;
+    private readonly Func<string, string, bool>? _upgradesInto;
     private WorldFrame? _current;
     private long _currentFrame = -1;
     private long _epoch;
@@ -28,12 +28,12 @@ public sealed class WorldPump
     /// <param name="upgradesInto">True when the first unit type upgrades into the second (from the game data).</param>
     /// <param name="readHeader">Reads the world without its units (the teams' kings aside); null: the whole world.</param>
     /// <param name="readUnit">Reads one unit, null when no unit stands on that id; null: from the whole world.</param>
-    public WorldPump(Func<WorldFrame?> read, EventBus bus, Func<long> frame, Func<string, string?>? spellAbility = null)
+    public WorldPump(Func<WorldFrame?> read, EventBus bus, Func<long> frame, Func<string, string, bool>? upgradesInto = null)
     {
         _read = read;
         _bus = bus;
         _frame = frame;
-        _spellAbility = spellAbility;
+        _upgradesInto = upgradesInto;
     }
 
     private WorldFrame? Current()
@@ -76,7 +76,7 @@ public sealed class WorldPump
             _previous = null;
             return;
         }
-        foreach (var (name, fields) in WorldDiff.Compare(_previous, now, _spellAbility))
+        foreach (var (name, fields) in WorldDiff.Compare(_previous, now, _upgradesInto))
         {
             if (_bus.HasHandlers(name, Phase.Post))
             {

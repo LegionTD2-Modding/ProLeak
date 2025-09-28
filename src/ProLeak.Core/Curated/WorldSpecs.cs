@@ -51,8 +51,7 @@ public static class WorldSpecs
 
     public static readonly EventSpec SpellChosen = E("spell.chosen", "A player chose a legion spell.",
         Player(),
-        F("spell", FieldType.String, typeof(string), "Legion spell id."),
-        F("unit", FieldType.Integer, typeof(int), "The fighter that received it, or -1."));
+        F("spell", FieldType.String, typeof(string), "Legion spell id; spell.placed follows when it goes on a fighter."));
 
     public static readonly EventSpec MastermindChosen = E("mastermind.chosen", "A player chose a Mastermind playstyle.",
         Player(),
@@ -69,6 +68,17 @@ public static class WorldSpecs
         F("upgrade", FieldType.String, typeof(string), "\"attack\", \"regen\" or \"spell\"."),
         F("level", FieldType.Integer, typeof(int), "Level after the upgrade."));
 
+    public static readonly EventSpec TowerDowngraded = E("tower.downgraded", "A placed fighter was taken back down its upgrade chain.",
+        Player(),
+        F("unit", FieldType.Integer, typeof(int), "Unit id (kept by the downgrade)."),
+        F("old_type", FieldType.String, typeof(string), "Unit type before."),
+        F("new_type", FieldType.String, typeof(string), "Unit type after."));
+
+    public static readonly EventSpec SpellPlaced = E("spell.placed", "A player put their legion spell on a fighter.",
+        Player(),
+        F("spell", FieldType.String, typeof(string), "Legion spell id."),
+        F("unit", FieldType.Integer, typeof(int), "The fighter that carries it."));
+
     public static readonly EventSpec PlayerDisconnected = E("player.disconnected", "A player lost the connection.", Player());
     public static readonly EventSpec PlayerReconnected = E("player.reconnected", "A player came back.", Player());
     public static readonly EventSpec PlayerAfk = E("player.afk", "A player was marked away from keyboard.", Player());
@@ -76,6 +86,6 @@ public static class WorldSpecs
     public static readonly IReadOnlyList<EventSpec> All = new[]
     {
         WaveEnded, PhaseChanged, TowerUpgraded, TeamLeaked, KingDamaged, KingDied, MercenarySent, SpellChosen,
-        MastermindChosen, RollRerolled, KingUpgraded, PlayerDisconnected, PlayerReconnected, PlayerAfk,
+        MastermindChosen, RollRerolled, KingUpgraded, TowerDowngraded, SpellPlaced, PlayerDisconnected, PlayerReconnected, PlayerAfk,
     };
 }

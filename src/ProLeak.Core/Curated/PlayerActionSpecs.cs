@@ -53,6 +53,40 @@ public static class PlayerActionSpecs
         F("research", FieldType.String, typeof(string), "Research id."),
         F("level", FieldType.Integer, typeof(int), "Level after the purchase."));
 
+    private static FieldSpec Units(string doc) => F("units", FieldType.List, typeof(IReadOnlyList<int>), doc);
+
+    public static readonly EventSpec TowerSelling = Out("tower.selling", "This player sells placed fighters.",
+        Me(), Units("The fighters sold."));
+
+    public static readonly EventSpec TowerDowngrading = Out("tower.downgrading",
+        "This player takes placed fighters back down their upgrade chain (the Downgrade button), for a refund of the last step.",
+        Me(), Units("The fighters downgraded."));
+
+    public static readonly EventSpec SpellPlacing = Out("spell.placing", "This player puts the chosen legion spell on a fighter.",
+        Me(),
+        F("spell", FieldType.String, typeof(string), "Legion spell id."),
+        F("unit", FieldType.Integer, typeof(int), "The fighter."));
+
+    public static readonly EventSpec AbilityUsing = Out("ability.using",
+        "This player orders units to use an ability other than selling, downgrading or placing the legion spell.",
+        Me(),
+        F("order", FieldType.String, typeof(string), "The game's order name in snake case, for example search_for_treasure."),
+        F("ability", FieldType.String, typeof(string), "Ability id."),
+        Units("The units ordered."));
+
+    public static readonly EventSpec RollRerolling = Out("roll.rerolling", "This player rerolls their fighter choices (Mastermind).",
+        Me(),
+        F("research", FieldType.String, typeof(string), "The reroll research id."),
+        F("level", FieldType.Integer, typeof(int), "How many rerolls after this one."));
+
+    public static readonly EventSpec SpellChoosing = Out("spell.choosing", "This player chooses a legion spell.",
+        Me(),
+        F("spell", FieldType.String, typeof(string), "Legion spell id."),
+        F("sub_spell", FieldType.Bool, typeof(bool), "True for the second choice of a spell that offers one."));
+
+    public static readonly EventSpec MastermindChoosing = Out("mastermind.choosing", "This player chooses a Mastermind playstyle.",
+        Me(), F("mastermind", FieldType.String, typeof(string), "Playstyle id."));
+
     public static readonly EventSpec PurchaseCancelled = Out("purchase.cancelled",
         "This player takes a queued purchase back out of the queue, or cancels a worker in training.",
         Me(),
@@ -120,6 +154,7 @@ public static class PlayerActionSpecs
     public static readonly IReadOnlyList<EventSpec> All = new[]
     {
         MercenaryBuying, WorkerBuying, KingUpgrading, ResearchBuying, PurchaseCancelled, PurchaseFailed,
+        TowerSelling, TowerDowngrading, SpellPlacing, AbilityUsing, RollRerolling, SpellChoosing, MastermindChoosing,
         SendModeChanging, SendModeChanged, SignalSending, SignalReceived, PingSending, PingReceived, EmoteSending, EmoteReceived,
     };
 
@@ -182,6 +217,18 @@ public static class PlayerActionSpecs
 
     private static bool IsKing(string research) => research.StartsWith("king_", StringComparison.Ordinal);
 
+    private static bool IsReroll(string research) => research.IndexOf("reroll", StringComparison.Ordinal) >= 0;
+
+    private static string Order(IEventPayload m) => Text(m, "orderString");
+
+    private static readonly string[] OwnOrders = { "Sell", "Cancel", "Hero" };
+
+    private static object? FirstUnit(IEventPayload m) =>
+        m.Get("units") is IEnumerable<object?> units ? System.Linq.Enumerable.FirstOrDefault(units) ?? -1 : -1;
+
+    private static bool FromOther(IEventPayload m) =>
+        m.Get("player") is { } p && Convert.ToInt32(p, System.Globalization.CultureInfo.InvariantCulture) != GameLookups.LocalPlayer();
+
     /// <summary>"attack" for king_attack_research_id; "" for anything else.</summary>
     public static string KingUpgradeOf(string research)
     {
@@ -228,7 +275,22 @@ public static class PlayerActionSpecs
                 ("level", m => GameLookups.NextLevel(Text(m, "id")))),
             m => Queue(m, "QueueKingUpgrade", false)),
         new CuratedMapping("research.buying", "ResearchMessage", M(("research", "researchType"), ("level", "level")),
-            NoConstants, D(("player", LocalPlayer)), m => !IsKing(Text(m, "researchType"))),
+            NoConstants, D(("player", LocalPlayer)), m => !IsKing(Text(m, "researchType")) && !IsReroll(Text(m, "researchType"))),
+        new CuratedMapping("roll.rerolling", "ResearchMessage", M(("research", "researchType"), ("level", "level")),
+            NoConstants, D(("player", LocalPlayer)), m => IsReroll(Text(m, "researchType"))),
+        new CuratedMapping("tower.selling", "AbilityCommandMessage", M(("units", "units")), NoConstants,
+            D(("player", LocalPlayer)), m => Order(m) == "Sell"),
+        new CuratedMapping("tower.downgrading", "AbilityCommandMessage", M(("units", "units")), NoConstants,
+            D(("player", LocalPlayer)), m => Order(m) == "Cancel"),
+        new CuratedMapping("spell.placing", "AbilityCommandMessage", M(), NoConstants,
+            D(("player", LocalPlayer), ("spell", m => GameLookups.SpellOfAbility(Text(m, "abilityType")) ?? ""), ("unit", FirstUnit)),
+            m => Order(m) == "Hero"),
+        new CuratedMapping("ability.using", "AbilityCommandMessage", M(("ability", "abilityType"), ("units", "units")), NoConstants,
+            D(("player", LocalPlayer), ("order", m => GameIds.Snake(Order(m)))), m => Array.IndexOf(OwnOrders, Order(m)) < 0),
+        new CuratedMapping("spell.choosing", "ChoosePowerupMessage", M(("spell", "powerupType"), ("sub_spell", "isSubpowerup")),
+            NoConstants, D(("player", LocalPlayer))),
+        new CuratedMapping("mastermind.choosing", "ChooseMastermindVariantMessage", M(), NoConstants,
+            D(("player", LocalPlayer), ("mastermind", m => GameIds.Mastermind(Text(m, "variant"))))),
         new CuratedMapping("purchase.cancelled", "QueueActionMessage", M(("builder", "sourceUnit")), NoConstants,
             D(("player", LocalPlayer),
                 ("kind", m => Text(m, "queueActionType") switch { "QueueMercenary" => "mercenary", "QueueWorker" => "worker", _ => "king_upgrade" }),
@@ -246,7 +308,7 @@ public static class PlayerActionSpecs
             m => Signal.IsSignal(m.Get("message"))),
         new CuratedMapping("ping.sending", "SendMapPingMessage", M(), NoConstants,
             D(("player", LocalPlayer), ("kind", PingDerived["kind"]), ("x", PingDerived["x"]), ("z", PingDerived["z"]))),
-        new CuratedMapping("ping.received", "MapPingMessage", M(("player", "player")), NoConstants, PingDerived),
+        new CuratedMapping("ping.received", "MapPingMessage", M(("player", "player")), NoConstants, PingDerived, FromOther),
         new CuratedMapping("emote.sending", "SendEmoteMessage", M(("emote", "emoteIndex")), NoConstants, D(("player", LocalPlayer))),
         new CuratedMapping("emote.received", "ReceiveEmoteMessage", M(("player", "player"), ("emote", "emoteIndex")), NoConstants),
     };

@@ -18,7 +18,7 @@ internal sealed class DataCatalog
     // Fields that hold lists; every other field is one value, even when its text has commas.
     private static readonly HashSet<string> ListFields = new(StringComparer.Ordinal)
     {
-        "upgradesto", "upgradesfrom", "abilities", "unitssold", "buffs", "subpowerups",
+        "upgradesto", "upgradesfrom", "abilities", "unitssold", "buffs", "subpowerups", "linkedabilities",
     };
 
     private static readonly System.Reflection.FieldInfo? EntriesField = AccessTools.Field(typeof(FieldTable), "dict");
@@ -123,6 +123,61 @@ internal sealed class DataCatalog
         }
         return _byDescription.TryGetValue(description, out var hit) ? hit : null;
     }
+
+    /// <summary>
+    /// True when <paramref name="a"/> and <paramref name="b"/> are the same unit before and after an
+    /// upgrade or a downgrade: the same type, or one step along the upgrade chain either way.
+    /// </summary>
+    public bool UpgradeRelated(string a, string b)
+    {
+        if (a == b) { return true; }
+        var table = Table();
+        if (table == null || a.Length == 0 || b.Length == 0) { return false; }
+        return Steps(table, a, "upgradesto").Contains(b) || Steps(table, a, "upgradesfrom").Contains(b);
+    }
+
+    private readonly Dictionary<string, IReadOnlyCollection<string>> _spellMarks = new(StringComparer.Ordinal);
+
+    /// <summary>The legion spell whose fighter ability is <paramref name="ability"/>, or null.</summary>
+    public string? SpellOfAbility(string ability)
+    {
+        var table = Table();
+        if (table == null || ability.Length == 0) { return null; }
+        Index(table);
+        if (!_index.TryGetValue("powerups", out var spells)) { return null; }
+        foreach (var spell in spells.Keys)
+        {
+            if (Field("powerups", spell, "powerupfighterability") == ability) { return spell; }
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// The abilities legion spell <paramref name="spell"/> puts on the fighter it is placed on: the
+    /// linked abilities of the spell's fighter ability. Empty for a spell that goes on no fighter.
+    /// </summary>
+    public IReadOnlyCollection<string> SpellMarks(string spell)
+    {
+        if (_spellMarks.TryGetValue(spell, out var known)) { return known; }
+        var table = Table();
+        if (table == null) { return Array.Empty<string>(); }
+        var ability = Field("powerups", spell, "powerupfighterability") ?? "";
+        var marks = ability.Length > 0 && table.ContainsKey("abilities", ability, "linkedabilities")
+            ? new HashSet<string>(ListOf(table.Get("abilities", ability, "linkedabilities")), StringComparer.Ordinal)
+            : new HashSet<string>(StringComparer.Ordinal);
+        _spellMarks[spell] = marks;
+        return marks;
+    }
+
+    /// <summary>True when <paramref name="to"/> is one of the types <paramref name="from"/> upgrades into.</summary>
+    public bool UpgradesInto(string from, string to)
+    {
+        var table = Table();
+        return table != null && from.Length > 0 && Steps(table, from, "upgradesto").Contains(to);
+    }
+
+    private static List<string> Steps(FieldTable table, string unit, string field) =>
+        table.ContainsKey("units", unit, field) ? ListOf(table.Get("units", unit, field)) : new List<string>();
 
     /// <summary>One field as text, or null.</summary>
     public string? Field(string module, string entity, string field)

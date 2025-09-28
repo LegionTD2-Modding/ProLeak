@@ -110,6 +110,7 @@ class LegionInfo:
     def __init__(self, legion_id, raw):
         self.id = legion_id
         self.name = raw.get("name", legion_id)
+        self.playable = raw.get("playable", "") == "playable_yes"
 
     def fighters(self):
         """Every fighter of this legion, base units and upgrades."""
@@ -277,7 +278,7 @@ def waves():
             log.info(f"{w.number}: {w.name}, {w.count} x {w.unit.name}")
     """
     found = [WaveInfo(_raw("waves", i)) for i in _list("waves") if _raw("waves", i) is not None]
-    return sorted(found, key=lambda w: w.number)
+    return sorted((w for w in found if w.number >= 1), key=lambda w: w.number)
 
 
 def wave(number):
