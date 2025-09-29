@@ -13,6 +13,12 @@ public static class GameIds
     public static string Mastermind(string variant) =>
         variant.Length == 0 || variant == "None" ? "" : Snake(variant) + "_mastermind_id";
 
+    /// <summary>
+    /// Whether a unit present in the world is alive. The client never fills the game's alive cache,
+    /// so this reads the Dead flag and the unit's health; a unit without health (a builder) is alive.
+    /// </summary>
+    public static bool Alive(bool dead, float hp, float maxHp) => !dead && (hp > 0 || maxHp <= 0);
+
     // The game's own table for a player whose opponent the server has not set yet.
     private static readonly ushort[] Fallback = { 0, 5, 6, 7, 8, 2, 1, 4, 3 };
 

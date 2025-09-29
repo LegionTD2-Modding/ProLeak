@@ -131,6 +131,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].GetResearchLevel(research) + 1;
         GameLookups.ByDescription = services.Data.ByDescription;
         GameLookups.SpellOfAbility = services.Data.SpellOfAbility;
+        GameLookups.ChosenSpell = () =>
+            aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].PowerupSelected.Get() ?? "";
         var connection = Tracker;
         var reader = new World.SnapshotReader(() => connection.Machine.Current is { InGameServer: true, Welcomed: true },
             services.Data.UpgradeRelated, services.Data.SpellMarks);

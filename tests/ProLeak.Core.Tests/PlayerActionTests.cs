@@ -13,7 +13,8 @@ public class PlayerActionTests : IDisposable
     {
         GameLookups.LocalPlayer = () => 3;
         GameLookups.NextLevel = r => r == "king_regen_research_id" ? 4 : 0;
-        GameLookups.SpellOfAbility = a => a == "titan_ability_id" ? "titan_powerup_id" : null;
+        GameLookups.SpellOfAbility = a => a is "titan_ability_id" or "pulverizer_ability_id" ? a.Replace("_ability_id", "_powerup_id") : null;
+        GameLookups.ChosenSpell = () => "pulverizer_powerup_id";
         GameLookups.ByDescription = d => d switch
         {
             "snail_description" => ("units", "snail_unit_id"),
@@ -27,6 +28,7 @@ public class PlayerActionTests : IDisposable
         GameLookups.LocalPlayer = () => -1;
         GameLookups.NextLevel = _ => 0;
         GameLookups.SpellOfAbility = _ => null;
+        GameLookups.ChosenSpell = () => "";
         GameLookups.ByDescription = _ => null;
     }
 
@@ -148,6 +150,8 @@ public class PlayerActionTests : IDisposable
     [InlineData("Cancel", "downgrade_ability_id", "tower.downgrading")]
     [InlineData("Hero", "titan_ability_id", "spell.placing")]
     [InlineData("Titan", "x_ability_id", "ability.using")]
+    [InlineData("Pulverizer", "pulverizer_ability_id", "spell.placing")]
+    [InlineData("UndoSpell", "undo_spell_ability_id", "spell.undoing")]
     public void EachAbilityOrderRaisesOneEvent(string order, string ability, string ev)
     {
         var e = Raised("AbilityCommandMessage", Order(order, ability, 6, 7));
@@ -167,6 +171,27 @@ public class PlayerActionTests : IDisposable
     {
         var p = Raised("AbilityCommandMessage", Order("Hero", "titan_ability_id", 6))["spell.placing"];
         Assert.Equal(("titan_powerup_id", (short)6), ((string)p.Get("spell")!, (short)p.Get("unit")!));
+    }
+
+    [Fact]
+    public void ASpellWithItsOwnOrderIsStillAPlacement()
+    {
+        var p = Raised("AbilityCommandMessage", Order("Pulverizer", "pulverizer_ability_id", 8))["spell.placing"];
+        Assert.Equal(("pulverizer_powerup_id", (short)8), ((string)p.Get("spell")!, (short)p.Get("unit")!));
+    }
+
+    [Fact]
+    public void UndoingASpellNamesTheChosenSpell()
+    {
+        var p = Raised("AbilityCommandMessage", Order("UndoSpell", "undo_spell_ability_id", 8))["spell.undoing"];
+        Assert.Equal(("pulverizer_powerup_id", (short)8), ((string)p.Get("spell")!, (short)p.Get("unit")!));
+    }
+
+    [Fact]
+    public void WaveZeroIsNoWave()
+    {
+        Assert.Empty(Raised("SetWaveNumberMessage", new() { ["waveNumber"] = 0 }));
+        Assert.Single(Raised("SetWaveNumberMessage", new() { ["waveNumber"] = 1 }));
     }
 
     [Fact]

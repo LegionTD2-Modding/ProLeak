@@ -33,6 +33,14 @@ public class GameIdsTests
     public void ThePlayerAttackingIsTheServersOrTheInverseOfTheFallback(int player, int set, int attacker) =>
         Assert.Equal(attacker, GameIds.Attacker((ushort)player, (ushort)set));
 
+    [Theory]
+    [InlineData(false, 50f, 100f, true)]
+    [InlineData(true, 50f, 100f, false)]       // the game marked it dead
+    [InlineData(false, 0f, 100f, false)]       // no health left
+    [InlineData(false, 0f, 0f, true)]          // a unit without health (a builder)
+    public void AUnitIsAliveUntilTheGameMarksItDeadOrItsHealthRunsOut(bool dead, float hp, float maxHp, bool alive) =>
+        Assert.Equal(alive, GameIds.Alive(dead, hp, maxHp));
+
     [Fact]
     public void ARealRemovalOfAFriendlyTowerIsASale() => Assert.True(GameIds.IsSale(tick: 1200, friendly: true));
 

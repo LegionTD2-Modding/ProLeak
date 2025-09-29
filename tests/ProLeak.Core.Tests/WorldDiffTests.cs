@@ -138,6 +138,8 @@ public class WorldDiffTests
             F(players: new[] { Sp("titan_powerup_id") }, units: new[] { hero }), "spell.placed");
         Assert.Equal((1, "titan_powerup_id", 6), ((int)placed["player"]!, (string)placed["spell"]!, (int)placed["unit"]!));
         Assert.DoesNotContain("spell.placed", Names(F(units: new[] { hero }), F(units: new[] { hero })));
+        var removed = Only(F(units: new[] { hero }), F(units: new[] { before }), "spell.removed");
+        Assert.Equal(("titan_powerup_id", 6), ((string)removed["spell"]!, (int)removed["unit"]!));
     }
 
     [Fact]
@@ -164,7 +166,7 @@ public class WorldDiffTests
     {
         var names = ProLeak.Core.Curated.WorldSpecs.All.Select(s => s.Name).ToHashSet();
         foreach (var e in new[] { "wave.ended", "phase.changed", "tower.upgraded", "team.leaked", "king.damaged", "king.died",
-                     "mercenary.sent", "spell.chosen", "spell.placed", "tower.downgraded", "mastermind.chosen", "roll.rerolled", "player.disconnected",
+                     "mercenary.sent", "spell.chosen", "spell.placed", "spell.removed", "tower.downgraded", "mastermind.chosen", "roll.rerolled", "player.disconnected",
                      "player.reconnected", "player.afk" })
         {
             Assert.Contains(e, names);

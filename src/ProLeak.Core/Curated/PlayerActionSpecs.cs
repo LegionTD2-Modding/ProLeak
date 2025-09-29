@@ -67,8 +67,14 @@ public static class PlayerActionSpecs
         F("spell", FieldType.String, typeof(string), "Legion spell id."),
         F("unit", FieldType.Integer, typeof(int), "The fighter."));
 
+    public static readonly EventSpec SpellUndoing = Out("spell.undoing",
+        "This player takes the legion spell back off its fighter (possible during the build phase it was placed in).",
+        Me(),
+        F("spell", FieldType.String, typeof(string), "Legion spell id."),
+        F("unit", FieldType.Integer, typeof(int), "The fighter."));
+
     public static readonly EventSpec AbilityUsing = Out("ability.using",
-        "This player orders units to use an ability other than selling, downgrading or placing the legion spell.",
+        "This player orders units to use an ability other than selling, downgrading, or placing or undoing the legion spell.",
         Me(),
         F("order", FieldType.String, typeof(string), "The game's order name in snake case, for example search_for_treasure."),
         F("ability", FieldType.String, typeof(string), "Ability id."),
@@ -154,7 +160,7 @@ public static class PlayerActionSpecs
     public static readonly IReadOnlyList<EventSpec> All = new[]
     {
         MercenaryBuying, WorkerBuying, KingUpgrading, ResearchBuying, PurchaseCancelled, PurchaseFailed,
-        TowerSelling, TowerDowngrading, SpellPlacing, AbilityUsing, RollRerolling, SpellChoosing, MastermindChoosing,
+        TowerSelling, TowerDowngrading, SpellPlacing, SpellUndoing, AbilityUsing, RollRerolling, SpellChoosing, MastermindChoosing,
         SendModeChanging, SendModeChanged, SignalSending, SignalReceived, PingSending, PingReceived, EmoteSending, EmoteReceived,
     };
 
@@ -221,7 +227,13 @@ public static class PlayerActionSpecs
 
     private static string Order(IEventPayload m) => Text(m, "orderString");
 
-    private static readonly string[] OwnOrders = { "Sell", "Cancel", "Hero" };
+    // A spell goes on a fighter through its own ability: order Hero for some spells, the spell's
+    // own order (Pulverizer, Titan, ...) for others.
+    private static bool PlacesSpell(IEventPayload m) =>
+        Order(m) == "Hero" || GameLookups.SpellOfAbility(Text(m, "abilityType")) != null;
+
+    private static bool OwnOrder(IEventPayload m) =>
+        Order(m) is "Sell" or "Cancel" or "UndoSpell" || PlacesSpell(m);
 
     private static object? FirstUnit(IEventPayload m) =>
         m.Get("units") is IEnumerable<object?> units ? System.Linq.Enumerable.FirstOrDefault(units) ?? -1 : -1;
@@ -283,10 +295,14 @@ public static class PlayerActionSpecs
         new CuratedMapping("tower.downgrading", "AbilityCommandMessage", M(("units", "units")), NoConstants,
             D(("player", LocalPlayer)), m => Order(m) == "Cancel"),
         new CuratedMapping("spell.placing", "AbilityCommandMessage", M(), NoConstants,
-            D(("player", LocalPlayer), ("spell", m => GameLookups.SpellOfAbility(Text(m, "abilityType")) ?? ""), ("unit", FirstUnit)),
-            m => Order(m) == "Hero"),
+            D(("player", LocalPlayer), ("spell", m => GameLookups.SpellOfAbility(Text(m, "abilityType")) ?? GameLookups.ChosenSpell()),
+                ("unit", FirstUnit)),
+            PlacesSpell),
+        new CuratedMapping("spell.undoing", "AbilityCommandMessage", M(), NoConstants,
+            D(("player", LocalPlayer), ("spell", _ => GameLookups.ChosenSpell()), ("unit", FirstUnit)),
+            m => Order(m) == "UndoSpell"),
         new CuratedMapping("ability.using", "AbilityCommandMessage", M(("ability", "abilityType"), ("units", "units")), NoConstants,
-            D(("player", LocalPlayer), ("order", m => GameIds.Snake(Order(m)))), m => Array.IndexOf(OwnOrders, Order(m)) < 0),
+            D(("player", LocalPlayer), ("order", m => GameIds.Snake(Order(m)))), m => !OwnOrder(m)),
         new CuratedMapping("spell.choosing", "ChoosePowerupMessage", M(("spell", "powerupType"), ("sub_spell", "isSubpowerup")),
             NoConstants, D(("player", LocalPlayer))),
         new CuratedMapping("mastermind.choosing", "ChooseMastermindVariantMessage", M(), NoConstants,

@@ -68,6 +68,9 @@ A `Player` compares equal to its slot number and converts with `int()`, so
 `Team` has `id`, `players`, `king` (a `Unit`) and `leaked(wave=None)`, the sum of its players'
 leak percent.
 
+A leak percent is the bounty that reached the king as a share of the wave's bounty. Leaked
+mercenaries count too, so it can pass 100.
+
 ## Units
 
 | Member | Meaning |

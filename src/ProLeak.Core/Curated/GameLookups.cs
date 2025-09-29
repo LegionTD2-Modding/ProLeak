@@ -14,6 +14,9 @@ public static class GameLookups
     /// <summary>The level a research reaches if bought now (its current level plus one).</summary>
     public static Func<string, int> NextLevel { get; set; } = _ => 0;
 
+    /// <summary>The legion spell this player has chosen, or "".</summary>
+    public static Func<string> ChosenSpell { get; set; } = () => "";
+
     /// <summary>The legion spell whose fighter ability is <c>ability</c>, or null.</summary>
     public static Func<string, string?> SpellOfAbility { get; set; } = _ => null;
 

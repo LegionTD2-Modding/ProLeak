@@ -34,6 +34,10 @@ public static class WorldDiff
                 Add(down ? "tower.downgraded" : "tower.upgraded",
                     new() { ["player"] = (int)u.Owner, ["unit"] = (int)u.Id, ["old_type"] = o.Type, ["new_type"] = u.Type });
             }
+            if (o.Spell.Length > 0 && o.Spell != u.Spell)
+            {
+                Add("spell.removed", new() { ["player"] = (int)u.Owner, ["spell"] = o.Spell, ["unit"] = (int)u.Id });
+            }
             if (u.Spell.Length > 0 && o.Spell != u.Spell)
             {
                 Add("spell.placed", new() { ["player"] = (int)u.Owner, ["spell"] = u.Spell, ["unit"] = (int)u.Id });

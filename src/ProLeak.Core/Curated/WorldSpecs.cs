@@ -79,6 +79,11 @@ public static class WorldSpecs
         F("spell", FieldType.String, typeof(string), "Legion spell id."),
         F("unit", FieldType.Integer, typeof(int), "The fighter that carries it."));
 
+    public static readonly EventSpec SpellRemoved = E("spell.removed", "A player took their legion spell back off a fighter.",
+        Player(),
+        F("spell", FieldType.String, typeof(string), "Legion spell id."),
+        F("unit", FieldType.Integer, typeof(int), "The fighter that carried it."));
+
     public static readonly EventSpec PlayerDisconnected = E("player.disconnected", "A player lost the connection.", Player());
     public static readonly EventSpec PlayerReconnected = E("player.reconnected", "A player came back.", Player());
     public static readonly EventSpec PlayerAfk = E("player.afk", "A player was marked away from keyboard.", Player());
@@ -86,6 +91,6 @@ public static class WorldSpecs
     public static readonly IReadOnlyList<EventSpec> All = new[]
     {
         WaveEnded, PhaseChanged, TowerUpgraded, TeamLeaked, KingDamaged, KingDied, MercenarySent, SpellChosen,
-        MastermindChosen, RollRerolled, KingUpgraded, TowerDowngraded, SpellPlaced, PlayerDisconnected, PlayerReconnected, PlayerAfk,
+        MastermindChosen, RollRerolled, KingUpgraded, TowerDowngraded, SpellPlaced, SpellRemoved, PlayerDisconnected, PlayerReconnected, PlayerAfk,
     };
 }

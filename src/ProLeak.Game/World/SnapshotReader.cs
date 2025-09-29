@@ -164,7 +164,7 @@ internal sealed class SnapshotReader
                 MaxMana = p.Mana.GetMaxLife(t),
                 X = pos.x,
                 Z = pos.z,
-                Alive = Snapshot.CachedAlive[id],
+                Alive = GameIds.Alive((p.Flags.Get() & TargetFilter.Dead) != 0, p.Hp.GetLife(t), p.Hp.GetMaxLife(t)),
                 // The game hides a tower while its fighter fights; the client may keep it active,
                 // so the fighter's back-link counts too.
                 Hidden = !Snapshot.CachedActive[id] || Hidden(p) || GameWorld.FighterOf(id) >= 0,
