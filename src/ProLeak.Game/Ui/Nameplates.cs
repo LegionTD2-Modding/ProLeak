@@ -39,9 +39,14 @@ internal sealed class Nameplates
     {
         public short Unit;
         public Transform? Anchor;
+        public World.AnchorKind Kind;
         public float Lift;
-        public float Spacing;   // screen pixels at 1080p between the anchor and the label
+        public float Spacing;   // screen pixels at 1080p between the top of the health bar and the label
+        public RectTransform[]? Bar;
+        public TextMeshPro? Text;
     }
+
+    private static readonly Vector3[] Corners = new Vector3[4];
 
     public long Add(string owner, short unit, string text, string color, float size, bool nameSuffix, float spacing)
     {
@@ -50,10 +55,13 @@ internal sealed class Nameplates
         if (!World.GameWorld.UnitSlot(unit)) { return 0; }
         var anchor = World.GameWorld.LabelAnchor(unit, out var kind);
         var handle = _registry.Add(owner, unit, text, color, nameSuffix);
-        var f = new Follow { Unit = unit, Anchor = anchor, Lift = anchor != null ? Lift(anchor, kind) : 0f, Spacing = spacing };
-        var go = Create(anchor != null ? Place(anchor, f, Camera.main) : Vector3.zero, text, color, size);
+        var f = new Follow { Unit = unit, Anchor = anchor, Kind = kind, Lift = anchor != null ? Lift(anchor, kind) : 0f, Spacing = spacing };
+        if (anchor != null) { f.Bar = BarOf(anchor, kind); }
+        var go = Create(Vector3.zero, text, color, size);
+        f.Text = go.GetComponent<TextMeshPro>();
+        if (anchor != null) { go.transform.position = Place(anchor, f, Camera.main, f.Text); }
         if (anchor == null) { go.SetActive(false); }
-        else { Note(unit, kind, "follows"); }
+        else { Note(unit, kind, f.Bar != null ? $"measures {f.Bar.Length} health bar parts, follows" : "follows"); }
         _objects[handle] = go;
         _follow[handle] = f;
         return handle;
@@ -145,10 +153,12 @@ internal sealed class Nameplates
                 {
                     Note(f.Unit, kind, shown == f.Unit ? "unit visual rebuilt, now follows" : $"follows fighter {shown} at");
                     f.Anchor = anchor;
+                    f.Kind = kind;
                     f.Lift = Lift(anchor, kind);
+                    f.Bar = BarOf(anchor, kind);
                     _follow[kv.Key] = f;
                 }
-                go.transform.position = Place(anchor, f, cam);
+                go.transform.position = Place(anchor, f, cam, f.Text);
             }
             if (cam != null) { go.transform.rotation = cam.transform.rotation; }
         }
@@ -156,16 +166,52 @@ internal sealed class Nameplates
         foreach (var h in destroyed) { Drop(h); }
     }
 
-    // The anchor point, moved by the spacing in screen pixels so the gap to the health bar looks
-    // the same for every model and zoom.
-    private static Vector3 Place(Transform anchor, Follow f, Camera? cam)
+    // The health bar is drawn on a world canvas the game scales with the camera height. The label
+    // takes the same scale and sits the spacing (in the canvas's pixels) above the bar's top edge,
+    // so it grows and shrinks with the bar as if it were part of it.
+    private static Vector3 Place(Transform anchor, Follow f, Camera? cam, TextMeshPro? text)
     {
         var at = anchor.position + new Vector3(0, f.Lift, 0);
         if (cam == null) { return at; }
         var screen = cam.WorldToScreenPoint(at);
         if (screen.z <= 0f) { return at; }
-        screen.y += f.Spacing * Screen.height / 1080f;
+        var top = BarTop(f.Bar, cam, screen.y);
+        var half = text != null ? HalfHeight(text, cam, at, screen.y) : 0f;
+        screen.y = (float)NameplateLayout.LabelCentreY(top, f.Spacing, Screen.height, half);
         return cam.ScreenToWorldPoint(screen);
+    }
+
+    // The visible parts of a health bar (the bar and its frame), or null for other anchors.
+    private static RectTransform[]? BarOf(Transform anchor, World.AnchorKind kind)
+    {
+        if (kind != World.AnchorKind.Lifebar) { return null; }
+        var rects = new List<RectTransform>();
+        foreach (var r in anchor.GetComponentsInChildren<RectTransform>(true))
+        {
+            if (r.transform != anchor) { rects.Add(r); }
+        }
+        return rects.ToArray();
+    }
+
+    // The highest screen y of the bar's shown parts, or the anchor's own y without them.
+    private static float BarTop(RectTransform[]? bar, Camera cam, float anchorY)
+    {
+        if (bar == null) { return anchorY; }
+        var top = float.NegativeInfinity;
+        foreach (var r in bar)
+        {
+            if (r == null || !r.gameObject.activeInHierarchy) { continue; }
+            r.GetWorldCorners(Corners);
+            foreach (var c in Corners) { top = Mathf.Max(top, cam.WorldToScreenPoint(c).y); }
+        }
+        return float.IsNegativeInfinity(top) ? anchorY : top;
+    }
+
+    // Half the label's height on screen; it faces the camera, so its height runs along the camera's up.
+    private static float HalfHeight(TextMeshPro text, Camera cam, Vector3 at, float atY)
+    {
+        var half = text.bounds.extents.y * text.transform.lossyScale.y;
+        return cam.WorldToScreenPoint(at + cam.transform.up * half).y - atY;
     }
 
     private static float Lift(Transform anchor, World.AnchorKind kind) => kind switch
