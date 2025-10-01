@@ -38,3 +38,54 @@ def test_nameplate_spacing_and_restyle(bridge):
     assert bridge.plates[-1][6] == -30
     as_plugin("p.s4", lambda: plate.set_style(color="#ff0000", size=2))
     assert bridge.plate_style[1:] == ("#ff0000", 2.0, None)
+
+
+def test_add_declares_a_typed_setting_and_hands_it_back(bridge):
+    tint = as_plugin("p.d1", lambda: settings.add("tint", "#33ff33", type="color", label="Tint"))
+    assert bridge.defined["p.d1"]["tint"] == ("color", "Tint", '"#33ff33"', None, None, [])
+    assert tint.value == "#33ff33"
+    as_plugin("p.d1", lambda: setattr(tint, "value", "#ff0000"))
+    assert as_plugin("p.d1", lambda: settings.get("tint")) == "#ff0000"
+    assert tint.value == "#ff0000"
+
+
+def test_add_takes_the_type_from_the_default(bridge):
+    as_plugin("p.d2", lambda: [settings.add("on", True), settings.add("n", 3, min=1, max=9), settings.add("r", 0.5),
+                               settings.add("name", "kidev"), settings.add("mode", "a", choices=["a", "b"])])
+    d = bridge.defined["p.d2"]
+    assert [d[k][0] for k in ("on", "n", "r", "name", "mode")] == ["bool", "int", "float", "string", "choice"]
+    assert d["n"][3:5] == (1, 9) and d["mode"][5] == ["a", "b"]
+
+
+def test_a_setting_keeps_its_saved_value(bridge):
+    bridge.settings["p.d3"] = {"size": 7}                # saved in an earlier session
+    size = as_plugin("p.d3", lambda: settings.add("size", 1))
+    assert size.value == 7
+
+
+def test_a_handle_hears_only_its_own_changes(bridge):
+    seen = []
+    a = as_plugin("p.d4", lambda: settings.add("a", 1))
+    as_plugin("p.d4", lambda: settings.add("b", 1))
+    as_plugin("p.d4", lambda: a.on_change(seen.append))
+    as_plugin("p.d4", lambda: settings.set("b", 2))
+    as_plugin("p.d4", lambda: settings.set("a", 5))
+    assert seen == [5]
+
+
+def test_a_handle_styles_a_nameplate(bridge):
+    color = as_plugin("p.d5", lambda: settings.add("tag_color", "#33ff33", type="color"))
+    as_plugin("p.d5", lambda: ui.nameplate(7, "t", color=color))
+    assert bridge.plates[-1][3] == "#33ff33"
+    as_plugin("p.d5", lambda: setattr(color, "value", "#0000ff"))
+    assert bridge.plate_style[1] == "#0000ff"
+
+
+def test_add_refuses_what_it_cannot_store(bridge):
+    import pytest
+    with pytest.raises(ValueError):
+        as_plugin("p.d6", lambda: settings.add("x", [1, 2]))
+    with pytest.raises(ValueError):
+        as_plugin("p.d6", lambda: settings.add("x", "a", type="choice"))
+    with pytest.raises(ValueError):
+        as_plugin("p.d6", lambda: settings.add("x", 1, type="vector"))

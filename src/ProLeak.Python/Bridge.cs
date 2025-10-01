@@ -52,6 +52,7 @@ public sealed class CoreServices
     public Action<string, string> RequestPlugin { get; set; } = (_, _) => { };
     public MemoryRingSink? Ring { get; set; }
     public Func<string> Status { get; set; } = () => "{}";
+    public Action<string, SettingSpec> DefineSetting { get; set; } = (_, _) => { };
 }
 
 /// <summary>The only object Python code uses to reach the core. Methods are called with the GIL held.</summary>
@@ -343,6 +344,27 @@ public sealed class Bridge
     public void SetNeedsTick(bool value) => NeedsTick = value;
 
     public string SettingsJson(string owner) => Json.Write(_s.SettingValues(owner));
+
+    /// <summary>
+    /// Declares a setting from a plugin's code. <paramref name="min"/> and <paramref name="max"/> are
+    /// NaN when unbounded; <paramref name="choices"/> holds one choice per line.
+    /// </summary>
+    public void DefineSetting(string owner, string key, string type, string label, string defaultJson, double min, double max, string choices)
+    {
+        RequireMain("settings.add");
+        if (!System.Text.RegularExpressions.Regex.IsMatch(key, "^[a-z][a-z0-9_]*$"))
+        {
+            throw new ArgumentException($"setting key '{key}' must be lowercase letters, digits and underscores");
+        }
+        if (!Enum.TryParse<SettingType>(type, ignoreCase: true, out var kind) || !Enum.IsDefined(typeof(SettingType), kind))
+        {
+            throw new ArgumentException($"setting type '{type}' must be int, float, bool, string, choice or color");
+        }
+        var values = choices.Length == 0 ? Array.Empty<string>() : choices.Split('\n');
+        if (kind == SettingType.Choice && values.Length == 0) { throw new ArgumentException($"{key}: a choice setting needs choices"); }
+        _s.DefineSetting(owner, new SettingSpec(key, kind, label.Length > 0 ? label : key, ParseScalar(defaultJson),
+            double.IsNaN(min) ? null : min, double.IsNaN(max) ? null : max, values));
+    }
 
     public void SetSettingJson(string owner, string key, string json)
     {

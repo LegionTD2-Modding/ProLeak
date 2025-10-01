@@ -206,22 +206,44 @@ work from any thread.
 
 ### settings
 
-`ctx.settings.get(key)`, `.set(key, value)` and `.as_dict()`, or the module functions
-`settings.get`, `settings.set` and `settings.as_dict` for the calling plugin. Values are
-validated against `plugin.yml` and saved to `ProLeak/config/<id>.yml`. A hand-edited value of
-the wrong type or out of range falls back to its default with a warning, and the plugin
-still loads. Setting types are `int`, `float`, `bool`, `string`, `choice` and `color` (a
-`#rrggbb` value, shown as a color picker); `min`, `max`, `values`, `default` and `label`
-complete them.
-
 ```python
-@settings.on_change
-def restyle(key, value):
+from proleak import settings
+
+refresh = settings.add("refresh_seconds", 60, min=10, max=600, label="Refresh every")
+channel = settings.add("channel", "", label="Channel")
+style = settings.add("style", "small", choices=["small", "large"])
+tint = settings.add("tint", "#9146ff", type="color", label="Tint")
+
+@refresh.on_change
+def reschedule(value):
     ...
 ```
 
-`settings.on_change(fn)` calls `fn(key, value)` after one of the plugin's settings changes,
-from `settings.set` or from the Mods menu, so a plugin can apply it at once (in a match too).
+`settings.add(key, default, type=None, label=None, hint=None, min=None, max=None, choices=None)`
+declares a setting and returns it. The type follows the default (`bool`, `int`, `float` or
+text) unless `type` is `"color"` (a `#rrggbb` value, shown as a color picker) or `"choice"`;
+`choices` lists the values of a choice, and `min` and `max` bound a number. `hint` is a line of
+extra information the form shows under the label, in smaller grey text. Declare settings when the
+plugin loads, in the module body or `on_load`.
+
+ProLeak saves the values to `ProLeak/config/<id>.yml` and keeps a saved value when the plugin
+declares the setting again in a later session. A plugin with at least one setting gets a
+Settings button in the Mods menu, with a form ProLeak builds from the declarations; a plugin
+without settings gets none.
+
+`setting.value` reads the saved value, and assigning to it validates and saves a new one
+(`ValueError` when it is out of range). `setting.on_change(fn)` calls `fn(value)` after the
+setting changes, from code or from the Mods menu, so a plugin can apply it at once (in a match
+too). Pass the setting itself where the UI takes a value, such as
+`ui.nameplate(unit, name, color=tint)` or a widget's `bind=`, and it follows every change.
+
+Settings can also be declared in `plugin.yml` under `settings:`, as in the manifest above, with
+the same `type`, `default`, `label`, `subtitle`, `help`, `min`, `max` and `values` (the
+choices). A multi-select default there is a YAML list (`default: [left]`).
+`settings.get(key)`, `settings.set(key, value)`, `settings.as_dict()` and `ctx.settings` work
+for both kinds, and `settings.on_change(fn)` calls `fn(key, value)` after any of the plugin's
+settings changes. A hand-edited value of the wrong type or out of range falls back to its
+default with a warning, and the plugin still loads.
 
 ### log
 
@@ -303,8 +325,9 @@ local servers only. Names in both follow the game and change between game versio
 
 ```python
 # ProLeak/plugins/kidev.fighter-names/main.py
-from proleak import on, ui
+from proleak import on, settings, ui
 
+tag_color = settings.add("tag_color", "#9146ff", type="color", label="Tag color")
 _names = ["alice", "bob", "carol"]
 _carried = {}           # unit id -> name
 
@@ -316,16 +339,13 @@ def name_fighter(ev):
     free = [n for n in _names if n not in _carried.values()]
     if free:
         _carried[ev.unit.id] = free[0]
-        ui.nameplate(ev.unit, free[0], color=ui.setting("tag_color"), name_suffix=True)
+        ui.nameplate(ev.unit, free[0], color=tag_color, name_suffix=True)
 
 
 @on("tower.sold")
 def free_name(ev):
     _carried.pop(ev.unit.id, None)
 ```
-
-with `tag_color: {type: color, default: "#9146ff", label: Tag color}` under `settings:` in
-`plugin.yml`.
 
 `unit.built` fires once for each fighter a player places, for every player. A fighter keeps
 its unit id, and so its nameplate, when it is upgraded. During a wave the placed fighter stays

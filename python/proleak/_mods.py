@@ -30,7 +30,7 @@ def _build(p):
         rows.append(ui.text("No plugins installed. Put plugins in the ProLeak/plugins folder."))
     for pl in plugins:
         rows.append(_plugin_row(pl))
-    about = [ui.text(f"ProLeak {status['version']}")]
+    about = [ui.text(f"ProLeak {status['version']} by kidev")]
     if status["game_built"] != status["game_running"]:
         about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
                              "some events may be unavailable."))

@@ -8,6 +8,7 @@ import json
 
 from . import _runtime
 from .errors import mapped
+from .ui import SettingBinding
 
 _listeners = {}         # plugin id -> [fn, ...]
 
@@ -62,6 +63,144 @@ class Settings:
     def as_dict(self):
         """All settings as a dict."""
         return self._values()
+
+
+_TYPES = ("int", "float", "bool", "string", "choice", "color")
+
+
+class Setting(SettingBinding):
+    """One setting the plugin declared with [add][proleak.settings.add].
+
+    `value` reads the saved value and, when assigned, validates and saves a new one. Pass the
+    setting itself where the UI takes a value, such as a widget's `bind=`, and the UI follows
+    every change.
+
+    Example:
+        from proleak import on, settings, ui
+
+        tint = settings.add("tint", "#9146ff", type="color", label="Tint")
+
+        @on("unit.built")
+        def tag(ev):
+            if ev.player.is_local:
+                # Follows the setting.
+                ui.nameplate(ev.unit, ev.info.name, color=tint)
+    """
+
+    def __init__(self, owner, key):
+        super().__init__(key)
+        self._owner = owner
+
+    @property
+    def value(self):
+        return Settings(self._owner).get(self.key)
+
+    @value.setter
+    def value(self, v):
+        Settings(self._owner).set(self.key, v)
+
+    def on_change(self, fn):
+        """Decorator: call `fn(value)` after this setting changes, from code or the Mods menu.
+
+        Args:
+            fn: Called as `fn(value)` with the new value.
+
+        Example:
+            from proleak import log, settings
+
+            volume = settings.add("volume", 0.5, min=0.0, max=1.0)
+
+            @volume.on_change
+            def changed(value):
+                log.info(f"volume is now {value}")
+        """
+        key = self.key
+
+        def listener(changed_key, value):
+            if changed_key == key:
+                fn(value)
+
+        _runtime.require_main("Setting.on_change")
+        _listen(self._owner, listener)
+        return fn
+
+    def __repr__(self):
+        return f"Setting({self.key!r}, {self.value!r})"
+
+
+def _kind(default, type, choices):  # noqa: A002
+    if type is not None:
+        if type not in _TYPES:
+            raise ValueError(f"type must be one of {', '.join(_TYPES)}, got {type!r}")
+        return type
+    if choices is not None:
+        return "choice"
+    if isinstance(default, bool):
+        return "bool"
+    if isinstance(default, int):
+        return "int"
+    if isinstance(default, float):
+        return "float"
+    if isinstance(default, str):
+        return "string"
+    raise ValueError(f"cannot store a {default.__class__.__name__}: use a bool, int, float or str default")
+
+
+def add(key, default, *, type=None, label=None, min=None, max=None, choices=None):  # noqa: A002
+    """Declare a setting of the calling plugin and return it as a [Setting][proleak.settings.Setting].
+
+    The type follows `default` (`bool`, `int`, `float` or text) unless `type` says one of:
+
+    - `"color"`: a color as `"#rrggbb"`.
+    - `"choice"`: one of `choices`.
+    - `"multi"`: a list of any of `choices` (a list default with `choices` implies it). The value
+      lists the chosen items in the order of `choices`; a choice cannot contain a comma.
+    - `"key"`: a key name as Unity spells it (`"V"`, `"F12"`, `"PageUp"`), set in the form by
+      pressing the key.
+
+    The value saved in an earlier session is kept when it is still valid. Declaring a setting gives
+    the plugin a Settings form in the Mods menu. Declare settings when the plugin loads (module
+    body or `on_load`).
+
+    Args:
+        key: The setting's key: lowercase letters, digits and `_`, starting with a letter.
+        default: The value until the player changes it; its type sets the setting's type unless
+            `type` names one.
+        type: `"color"`, `"choice"`, `"multi"` or `"key"`. None: the type of `default`.
+        label: The name the settings form shows. None: the key.
+        subtitle: A short line the form shows under the label.
+        help: Longer text the form shows in a "?" box beside the label.
+        min: The lowest number allowed. None: no bound.
+        max: The highest number allowed. None: no bound.
+        choices: The values a `"choice"` or `"multi"` setting offers, in the order the form lists
+            them.
+
+    Example:
+        from proleak import settings
+
+        refresh = settings.add(
+            "refresh_seconds", 60, min=10, max=600,
+            label="Refresh every", subtitle="In seconds",
+        )
+        style = settings.add("style", "small", choices=["small", "large"])
+        lanes = settings.add(
+            "lanes", ["left"], choices=["left", "middle", "right"], label="Lanes"
+        )
+        tint = settings.add("tint", "#9146ff", type="color", label="Tint")
+        show = settings.add("show_key", "F6", type="key", label="Show key")
+    """
+    _runtime.require_main("settings.add")
+    owner = _runtime.owner_of()
+    kind = _kind(default, type, choices)
+    if kind == "choice" and not choices:
+        raise ValueError(f"{key}: a choice setting needs choices")
+    nan = float("nan")
+    with mapped():
+        _runtime.bridge().DefineSetting(owner, str(key), kind, str(label or ""), json.dumps(default),
+                                        float(min) if min is not None else nan,
+                                        float(max) if max is not None else nan,
+                                        "\n".join(str(c) for c in choices or ()))
+    return Setting(owner, str(key))
 
 
 def get(key, default=None):
@@ -121,10 +260,13 @@ def on_change(fn):
             log.info(f"{key} = {value!r}")
     """
     _runtime.require_main("settings.on_change")
-    owner = _runtime.owner_of(fn)
+    _listen(_runtime.owner_of(fn), fn)
+    return fn
+
+
+def _listen(owner, fn):
     _listeners.setdefault(owner, []).append(fn)
     _runtime.own(owner, "settings_listener", lambda: _drop(owner, fn))
-    return fn
 
 
 def _drop(owner, fn):

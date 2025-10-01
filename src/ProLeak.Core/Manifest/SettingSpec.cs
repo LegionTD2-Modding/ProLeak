@@ -29,6 +29,14 @@ public sealed class SettingSpec
     public double? Max { get; }
     public IReadOnlyList<string> Values { get; }
 
+    /// <summary>
+    /// True when <paramref name="other"/> declares the same setting: key, type, label, subtitle,
+    /// help, range, choices and default.
+    /// </summary>
+    public bool SameAs(SettingSpec other) =>
+        Key == other.Key && Type == other.Type && Label == other.Label && Min == other.Min && Max == other.Max
+        && Values.SequenceEqual(other.Values) && Equals(Default?.ToString(), other.Default?.ToString());
+
     /// <summary>Converts a YAML scalar or a stored value to this setting's type.</summary>
     public bool TryCoerce(object? raw, out object? value, out string reason)
     {

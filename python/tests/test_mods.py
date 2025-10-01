@@ -123,3 +123,22 @@ def test_reload_shows_until_it_lands(bridge):
     assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Reloading...", "busy")
     _runtime.mods_changed()
     assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Loaded", "good")
+
+
+def test_about_names_the_author(bridge):
+    pg = open_mods(bridge)
+    texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
+    assert any(t.startswith("ProLeak ") and t.endswith(" by kidev") for t in texts)
+
+
+def test_only_a_plugin_with_settings_has_a_settings_button(bridge):
+    bridge.plugins = [dict(bridge.plugins[0]), dict(bridge.plugins[0], id="c.plain", name="Plain", settings=[], values={})]
+    pg = open_mods(bridge)
+    groups = [g for g in walk(pg["tree"]) if g["type"] == "group"]
+
+    def labels(group):
+        return [n["props"]["label"] for n in walk(group) if n["type"] == "button"]
+
+    by_title = {next(n["props"]["text"] for n in walk(g) if n["type"] == "heading"): labels(g) for g in groups}
+    assert "Settings" in by_title["One 1.0.0"]
+    assert "Settings" not in by_title["Plain 1.0.0"]

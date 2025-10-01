@@ -92,16 +92,19 @@ notifications in the menus and in the game's message feed during a match.
 ## Nameplates and world text
 
 ```python
+tag_color = settings.add("tag_color", "#33ff33", type="color", label="Tag color")
+tag_size = settings.add("tag_size", 1.0, min=0.5, max=3, label="Tag size")
+
 @on("tower.built")
 def tag(ev):
     if ev.player.is_me:
-        ui.nameplate(ev.unit, "alice", color=ui.setting("tag_color"), size=ui.setting("tag_size"),
-                     name_suffix=True)
+        ui.nameplate(ev.unit, "alice", color=tag_color, size=tag_size, name_suffix=True)
 ```
 
 `ui.nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16)` floats a
-label above a unit's health bar. `unit_id` takes an id or a [world](world.md) `Unit`. Each plugin has one label per unit: calling it again for the
-same unit updates that label and returns it.
+label above a unit's health bar. `unit_id` takes an id or a [world](world.md) `Unit`. Each
+plugin has one label per unit: calling it again for the same unit updates that label and
+returns it.
 
 - The label behaves like part of the unit's health bar: the game scales the bar as the camera
   zooms, and the label and its gap scale with it. `spacing` is the gap between the top of the

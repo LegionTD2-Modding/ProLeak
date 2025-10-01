@@ -34,6 +34,13 @@ public sealed class PluginInfo
     public string ModuleName { get; internal set; } = "";
     public int LoadRank { get; internal set; } = int.MaxValue;
     internal IDictionary<string, object?> Settings { get; set; } = new Dictionary<string, object?>();
+
+    /// <summary>Settings the plugin declared from its code since it last loaded.</summary>
+    internal List<SettingSpec> Declared { get; } = new();
+
+    /// <summary>Saved values of settings not declared (yet) this session; kept in the file.</summary>
+    internal IDictionary<string, string?> Undeclared { get; set; } = new Dictionary<string, string?>();
+
     internal volatile bool Active;
 }
 
@@ -155,6 +162,8 @@ public sealed class PluginManager : IHandlerFaults
         var settings = PluginSettingsStore.Load(_paths.SettingsPath(p.Id), m.Settings);
         foreach (var w in settings.Warnings) { _log.Log(p.Id, LogLevel.Warning, "settings: " + w); }
         p.Settings = settings.Values;
+        p.Undeclared = settings.Unknown;
+        p.Declared.Clear();
         p.ModuleName = module;
         p.LoadRank = ++_nextRank;
         p.Active = true;
@@ -323,7 +332,7 @@ public sealed class PluginManager : IHandlerFaults
                 d["version"] = m.Version.ToString();
                 d["author"] = m.Author;
                 d["description"] = m.Description;
-                d["settings"] = m.Settings.Select(s => (object?)new Dictionary<string, object?>
+                d["settings"] = SettingSpecs(p.Id).Select(s => (object?)new Dictionary<string, object?>
                 {
                     ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label,
                     ["min"] = s.Min, ["max"] = s.Max, ["values"] = s.Values.ToList(),
@@ -333,8 +342,21 @@ public sealed class PluginManager : IHandlerFaults
             return (IDictionary<string, object?>)d;
         }).ToList();
 
-    public IReadOnlyList<SettingSpec> SettingSpecs(string id) =>
-        Find(id)?.Manifest?.Settings ?? (IReadOnlyList<SettingSpec>)Array.Empty<SettingSpec>();
+    /// <summary>The settings of plugin <paramref name="id"/>: those in plugin.yml, then those declared from its code.</summary>
+    public IReadOnlyList<SettingSpec> SettingSpecs(string id)
+    {
+        var p = Find(id);
+        if (p?.Manifest == null) { return Array.Empty<SettingSpec>(); }
+        return p.Declared.Count == 0 ? p.Manifest.Settings : p.Manifest.Settings.Concat(p.Declared).ToList();
+    }
+
+    /// <summary>Declares a setting from plugin <paramref name="id"/>'s code; see <see cref="PluginSettingsStore.Define"/>.</summary>
+    public void DefineSetting(string id, SettingSpec spec)
+    {
+        var p = Find(id) ?? throw new ArgumentException($"no plugin {id}");
+        var warning = PluginSettingsStore.Define(p.Declared, p.Manifest?.Settings ?? Array.Empty<SettingSpec>(), p.Settings, p.Undeclared, spec);
+        if (warning != null) { _log.Log(id, LogLevel.Warning, "settings: " + warning); }
+    }
 
     public IDictionary<string, object?> SettingValues(string id) =>
         Find(id)?.Settings ?? new Dictionary<string, object?>();
@@ -342,7 +364,7 @@ public sealed class PluginManager : IHandlerFaults
     public void SaveSettings(string id)
     {
         var p = Find(id);
-        if (p != null) { PluginSettingsStore.Save(_paths.SettingsPath(id), p.Settings); }
+        if (p != null) { PluginSettingsStore.Save(_paths.SettingsPath(id), p.Settings, p.Undeclared); }
     }
 
     private void Set(PluginInfo p, PluginState state, string reason)

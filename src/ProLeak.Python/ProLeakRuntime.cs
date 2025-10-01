@@ -72,6 +72,7 @@ public sealed class ProLeakRuntime
             (owner, target) => plugins.Request(PluginRequestKind.Reload, target, $"requested by {owner}"),
             plugins.ReportError, plugins.IsActive, o.CoreVersion.ToString());
         services.PluginList = plugins.PluginList;
+        services.DefineSetting = plugins.DefineSetting;
         services.RequestPlugin = (kind, id) =>
             plugins.Request((PluginRequestKind)Enum.Parse(typeof(PluginRequestKind), kind), id, "from the Mods menu");
         services.Ring = o.Ring;

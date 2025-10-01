@@ -62,6 +62,34 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void ASettingDeclaredInCodeIsListedSavedAndReloaded()
+    {
+        var id = PluginKit.UniqueId("decl");
+        PluginKit.Write(Plugins, id,
+            "from proleak import settings\n" +
+            "tint = settings.add('tint', '#33ff33', type='color', label='Tint')\n" +
+            "size = settings.add('size', 2, min=1, max=9)\n");
+        Load(id);
+        var specs = _f.Runtime.Plugins.SettingSpecs(id).Select(s => s.Key).ToList();
+        Assert.Equal(new[] { "tint", "size" }, specs);
+        Assert.Contains(_f.Runtime.Plugins.PluginList(), p => (string)p["id"]! == id && ((System.Collections.IList)p["settings"]!).Count == 2);
+        _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "size", "7"));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "size", "12")));
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
+        Frame();
+        Assert.Equal(7L, _f.Runtime.Plugins.SettingValues(id)["size"]);     // kept across the reload
+    }
+
+    [Fact]
+    public void APluginWithoutSettingsListsNone()
+    {
+        var id = PluginKit.UniqueId("bare");
+        PluginKit.Write(Plugins, id, "");
+        Load(id);
+        Assert.Contains(_f.Runtime.Plugins.PluginList(), p => (string)p["id"]! == id && ((System.Collections.IList)p["settings"]!).Count == 0);
+    }
+
+    [Fact]
     public void InvalidManifestIsRefusedWithFieldAndReason()
     {
         var id = PluginKit.UniqueId("bad");

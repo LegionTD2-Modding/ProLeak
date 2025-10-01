@@ -92,9 +92,60 @@ budgets:
         Assert.Equal(60L, s.Values["refresh"]);
         Assert.Equal("kidev", s.Values["channel"]);
         Assert.Equal("small", s.Values["style"]);
-        Assert.Equal(3, s.Warnings.Count);
+        Assert.Equal(2, s.Warnings.Count);
         Assert.Contains(s.Warnings, w => w.Contains("refresh"));
-        Assert.Contains(s.Warnings, w => w.Contains("old_key"));
+        Assert.Equal("1", s.Unknown["old_key"]);        // kept for a setting declared from code
+    }
+
+    private static readonly SettingSpec Tint = new("tint", SettingType.Color, "Tint", "#ffffff");
+
+    [Fact]
+    public void ASettingDeclaredFromCodeTakesItsSavedValue()
+    {
+        var s = PluginSettingsStore.Load(Write("a.yml", "tint: \"#ff0000\"\n"), Specs);
+        var declared = new List<SettingSpec>();
+        Assert.Null(PluginSettingsStore.Define(declared, Specs, s.Values, s.Unknown, Tint));
+        Assert.Equal("#ff0000", s.Values["tint"]);
+        Assert.False(s.Unknown.ContainsKey("tint"));
+        Assert.Single(declared);
+    }
+
+    [Fact]
+    public void ASettingDeclaredFromCodeWithABadSavedValueTakesItsDefault()
+    {
+        var s = PluginSettingsStore.Load(Write("a.yml", "tint: blue\n"), Specs);
+        var warning = PluginSettingsStore.Define(new List<SettingSpec>(), Specs, s.Values, s.Unknown, Tint);
+        Assert.Contains("tint", warning);
+        Assert.Equal("#ffffff", s.Values["tint"]);
+    }
+
+    [Fact]
+    public void DeclaringTheSameSettingAgainIsFineAndAClashIsRefused()
+    {
+        var s = PluginSettingsStore.Load(Path.Combine(_dir, "a.yml"), Specs);
+        var declared = new List<SettingSpec>();
+        PluginSettingsStore.Define(declared, Specs, s.Values, s.Unknown, Tint);
+        Assert.Null(PluginSettingsStore.Define(declared, Specs, s.Values, s.Unknown, new SettingSpec("tint", SettingType.Color, "Tint", "#ffffff")));
+        Assert.Single(declared);
+        Assert.Throws<ArgumentException>(() => PluginSettingsStore.Define(declared, Specs, s.Values, s.Unknown,
+            new SettingSpec("tint", SettingType.Int, "Tint", 1L)));
+        Assert.Throws<ArgumentException>(() => PluginSettingsStore.Define(declared, Specs, s.Values, s.Unknown,
+            new SettingSpec("refresh", SettingType.Int, "Refresh", 60L)));      // plugin.yml has it
+    }
+
+    [Fact]
+    public void ADefaultThatDoesNotFitItsTypeIsRefused() =>
+        Assert.Throws<ArgumentException>(() => PluginSettingsStore.Define(new List<SettingSpec>(), Specs,
+            new Dictionary<string, object?>(), new Dictionary<string, string?>(), new SettingSpec("n", SettingType.Int, "N", 500L, 0, 10)));
+
+    [Fact]
+    public void SavedValuesOfSettingsNotDeclaredYetSurviveASave()
+    {
+        var p = Write("a.yml", "later: 7\n");
+        var s = PluginSettingsStore.Load(p, Specs);
+        PluginSettingsStore.Set(Specs, s.Values, "refresh", 120L);
+        PluginSettingsStore.Save(p, s.Values, s.Unknown);
+        Assert.Equal("7", PluginSettingsStore.Load(p, Specs).Unknown["later"]);
     }
 
     [Fact]
