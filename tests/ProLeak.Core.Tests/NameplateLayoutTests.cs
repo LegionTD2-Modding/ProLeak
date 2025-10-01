@@ -6,20 +6,29 @@ namespace ProLeak.Core.Tests;
 public class NameplateLayoutTests
 {
     [Fact]
-    public void TheGapToTheBarStaysTheSameWhenTheBarGrows()
+    public void AtTheStartingZoomTheLabelKeepsItsSize() =>
+        Assert.Equal(1, NameplateLayout.LabelScale(NameplateLayout.ReferenceCanvasScale), 6);
+
+    [Fact]
+    public void TheLabelGrowsAndShrinksWithTheBar()
     {
-        // Zooming in makes the bar taller on screen: its top edge moves up, and the label with it.
-        var normal = NameplateLayout.LabelCentreY(barTopY: 500, spacing: 10, screenHeight: 1080, labelHalfHeight: 12);
-        var zoomed = NameplateLayout.LabelCentreY(barTopY: 540, spacing: 10, screenHeight: 1080, labelHalfHeight: 24);
-        Assert.Equal(10, normal - 12 - 500);       // label bottom - bar top
-        Assert.Equal(10, zoomed - 24 - 540);
+        // Zooming out raises the bar canvas's scale; the label follows it in the same ratio.
+        Assert.Equal(2.5, NameplateLayout.LabelScale(0.05), 6);
+        Assert.Equal(0.6, NameplateLayout.LabelScale(0.012), 6);
     }
 
     [Fact]
-    public void SpacingScalesWithTheScreen() =>
-        Assert.Equal(20, NameplateLayout.LabelCentreY(0, 10, 2160, 0));
+    public void TheGapIsInHealthBarPixels()
+    {
+        // The gap above the bar scales with the canvas, like the bar itself.
+        Assert.Equal(6 * 0.02 + 0.1, NameplateLayout.CentreAboveBar(6, 0.02, 0.1), 6);
+        Assert.Equal(6 * 0.05 + 0.25, NameplateLayout.CentreAboveBar(6, 0.05, 0.25), 6);
+    }
 
     [Fact]
-    public void ANegativeSpacingPutsTheLabelOnTheBar() =>
-        Assert.True(NameplateLayout.LabelCentreY(500, -30, 1080, 10) < 500);
+    public void ANegativeSpacingMovesTheLabelOntoTheBar() =>
+        Assert.True(NameplateLayout.CentreAboveBar(-30, 0.02, 0.1) < 0);
+
+    [Fact]
+    public void WithoutABarCanvasTheLabelKeepsItsSize() => Assert.Equal(1, NameplateLayout.LabelScale(0), 6);
 }

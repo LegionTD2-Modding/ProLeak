@@ -41,7 +41,7 @@ internal sealed class Nameplates
         public Transform? Anchor;
         public World.AnchorKind Kind;
         public float Lift;
-        public float Spacing;   // screen pixels at 1080p between the top of the health bar and the label
+        public float Spacing;   // health bar pixels between the top of the bar and the label
         public RectTransform[]? Bar;
         public TextMeshPro? Text;
     }
@@ -173,12 +173,13 @@ internal sealed class Nameplates
     {
         var at = anchor.position + new Vector3(0, f.Lift, 0);
         if (cam == null) { return at; }
-        var screen = cam.WorldToScreenPoint(at);
-        if (screen.z <= 0f) { return at; }
-        var top = BarTop(f.Bar, cam, screen.y);
-        var half = text != null ? HalfHeight(text, cam, at, screen.y) : 0f;
-        screen.y = (float)NameplateLayout.LabelCentreY(top, f.Spacing, Screen.height, half);
-        return cam.ScreenToWorldPoint(screen);
+        var up = cam.transform.up;
+        var canvas = f.Bar != null ? anchor.lossyScale.y : 0f;
+        var scale = (float)NameplateLayout.LabelScale(canvas);
+        if (text != null) { text.transform.localScale = new Vector3(scale, scale, scale); }
+        var half = text != null ? text.bounds.extents.y * scale : 0f;
+        var above = NameplateLayout.CentreAboveBar(f.Spacing, canvas > 0 ? canvas : NameplateLayout.ReferenceCanvasScale, half);
+        return BarTop(f.Bar, at, up) + up * (float)above;
     }
 
     // The visible parts of a health bar (the bar and its frame), or null for other anchors.
@@ -193,25 +194,19 @@ internal sealed class Nameplates
         return rects.ToArray();
     }
 
-    // The highest screen y of the bar's shown parts, or the anchor's own y without them.
-    private static float BarTop(RectTransform[]? bar, Camera cam, float anchorY)
+    // The point on the bar's top edge above the anchor, along the camera's up; the anchor itself
+    // when there is no bar.
+    private static Vector3 BarTop(RectTransform[]? bar, Vector3 at, Vector3 up)
     {
-        if (bar == null) { return anchorY; }
+        if (bar == null) { return at; }
         var top = float.NegativeInfinity;
         foreach (var r in bar)
         {
             if (r == null || !r.gameObject.activeInHierarchy) { continue; }
             r.GetWorldCorners(Corners);
-            foreach (var c in Corners) { top = Mathf.Max(top, cam.WorldToScreenPoint(c).y); }
+            foreach (var c in Corners) { top = Mathf.Max(top, Vector3.Dot(c - at, up)); }
         }
-        return float.IsNegativeInfinity(top) ? anchorY : top;
-    }
-
-    // Half the label's height on screen; it faces the camera, so its height runs along the camera's up.
-    private static float HalfHeight(TextMeshPro text, Camera cam, Vector3 at, float atY)
-    {
-        var half = text.bounds.extents.y * text.transform.lossyScale.y;
-        return cam.WorldToScreenPoint(at + cam.transform.up * half).y - atY;
+        return float.IsNegativeInfinity(top) ? at : at + up * top;
     }
 
     private static float Lift(Transform anchor, World.AnchorKind kind) => kind switch
