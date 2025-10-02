@@ -209,7 +209,8 @@ work from any thread.
 ```python
 from proleak import settings
 
-refresh = settings.add("refresh_seconds", 60, min=10, max=600, label="Refresh every")
+refresh = settings.add("refresh_seconds", 60, min=10, max=600, label="Refresh every",
+                       hint="In seconds")
 channel = settings.add("channel", "", label="Channel")
 style = settings.add("style", "small", choices=["small", "large"])
 tint = settings.add("tint", "#9146ff", type="color", label="Tint")

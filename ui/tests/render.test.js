@@ -208,3 +208,13 @@ test('a heading without a badge is plain text', () => {
   const h1 = find(el, field('proleak-heading'));
   assert.deepStrictEqual(h1.children, ['Plain']);
 });
+
+test('a field shows its hint under the label, and no hint line without one', () => {
+  const withHint = page({ id: 'a.b/p', title: 'T', tree: { type: 'input', wid: 'a.b/p/1',
+    props: { label: 'Tag names', hint: 'Comma separated', value: '' } } }, () => {}, React, {});
+  const hint = find(withHint, field('proleak-hint'));
+  assert.deepStrictEqual(hint.children, ['Comma separated']);
+  const plain = page({ id: 'a.b/p', title: 'T', tree: { type: 'input', wid: 'a.b/p/1', props: { label: 'N', value: '' } } },
+    () => {}, React, {});
+  assert.strictEqual(find(plain, field('proleak-hint')), null);
+});

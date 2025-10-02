@@ -146,7 +146,7 @@ def _kind(default, type, choices):  # noqa: A002
     raise ValueError(f"cannot store a {default.__class__.__name__}: use a bool, int, float or str default")
 
 
-def add(key, default, *, type=None, label=None, min=None, max=None, choices=None):  # noqa: A002
+def add(key, default, *, type=None, label=None, hint=None, min=None, max=None, choices=None):  # noqa: A002
     """Declare a setting of the calling plugin and return it as a [Setting][proleak.settings.Setting].
 
     The type follows `default` (`bool`, `int`, `float` or text) unless `type` says one of:
@@ -196,7 +196,7 @@ def add(key, default, *, type=None, label=None, min=None, max=None, choices=None
         raise ValueError(f"{key}: a choice setting needs choices")
     nan = float("nan")
     with mapped():
-        _runtime.bridge().DefineSetting(owner, str(key), kind, str(label or ""), json.dumps(default),
+        _runtime.bridge().DefineSetting(owner, str(key), kind, str(label or ""), str(hint or ""), json.dumps(default),
                                         float(min) if min is not None else nan,
                                         float(max) if max is not None else nan,
                                         "\n".join(str(c) for c in choices or ()))

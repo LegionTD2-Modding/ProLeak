@@ -334,7 +334,7 @@ public sealed class PluginManager : IHandlerFaults
                 d["description"] = m.Description;
                 d["settings"] = SettingSpecs(p.Id).Select(s => (object?)new Dictionary<string, object?>
                 {
-                    ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label,
+                    ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label, ["hint"] = s.Hint,
                     ["min"] = s.Min, ["max"] = s.Max, ["values"] = s.Values.ToList(),
                 }).ToList();
                 d["values"] = new Dictionary<string, object?>(p.Settings);

@@ -10,8 +10,9 @@ public enum SettingType { Int, Float, Bool, String, Choice, Color }
 public sealed class SettingSpec
 {
     public SettingSpec(string key, SettingType type, string label, object? @default,
-        double? min = null, double? max = null, IReadOnlyList<string>? values = null)
+        double? min = null, double? max = null, IReadOnlyList<string>? values = null, string hint = "")
     {
+        Hint = hint;
         Key = key;
         Type = type;
         Label = label;
@@ -29,12 +30,15 @@ public sealed class SettingSpec
     public double? Max { get; }
     public IReadOnlyList<string> Values { get; }
 
+    /// <summary>A short line shown under the label in the settings form, or "".</summary>
+    public string Hint { get; }
+
     /// <summary>
     /// True when <paramref name="other"/> declares the same setting: key, type, label, subtitle,
     /// help, range, choices and default.
     /// </summary>
     public bool SameAs(SettingSpec other) =>
-        Key == other.Key && Type == other.Type && Label == other.Label && Min == other.Min && Max == other.Max
+        Key == other.Key && Type == other.Type && Label == other.Label && Hint == other.Hint && Min == other.Min && Max == other.Max
         && Values.SequenceEqual(other.Values) && Equals(Default?.ToString(), other.Default?.ToString());
 
     /// <summary>Converts a YAML scalar or a stored value to this setting's type.</summary>

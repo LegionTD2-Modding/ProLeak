@@ -32,7 +32,8 @@ var ProLeakRender = (function () {
     // the top of the page would cut it.
     function field(node, control) {
       return h('li', { key: node.wid, className: 'proleak-field' },
-        h('div', { className: 'description' }, String((node.props || {}).label || '')),
+        h('div', { className: 'description' }, String((node.props || {}).label || ''),
+          (node.props || {}).hint ? h('div', { className: 'proleak-hint' }, String(node.props.hint)) : null),
         h('div', { className: 'value' }, control));
     }
 

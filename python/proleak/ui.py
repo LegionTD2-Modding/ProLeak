@@ -431,6 +431,8 @@ def _settings_widgets(specs, binding_for):
             widgets.append(color(s["label"], bind=bind))
         else:
             widgets.append(input(s["label"], bind=bind))
+        if s.get("hint"):
+            widgets[-1].props["hint"] = str(s["hint"])
     return widgets
 
 

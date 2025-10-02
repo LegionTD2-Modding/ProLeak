@@ -215,6 +215,6 @@ public static class ManifestParser
         var rawDefault = Get("default");
         if (rawDefault == null) { reason = "default is required"; return null; }
         if (!probe.TryCoerce(rawDefault, out var def, out var why)) { reason = "default: " + why; return null; }
-        return new SettingSpec(key, type, probe.Label, def, min, max, values);
+        return new SettingSpec(key, type, probe.Label, def, min, max, values, Get("hint") ?? "");
     }
 }

@@ -42,7 +42,7 @@ def test_nameplate_spacing_and_restyle(bridge):
 
 def test_add_declares_a_typed_setting_and_hands_it_back(bridge):
     tint = as_plugin("p.d1", lambda: settings.add("tint", "#33ff33", type="color", label="Tint"))
-    assert bridge.defined["p.d1"]["tint"] == ("color", "Tint", '"#33ff33"', None, None, [])
+    assert bridge.defined["p.d1"]["tint"] == ("color", "Tint", '"#33ff33"', None, None, [], "")
     assert tint.value == "#33ff33"
     as_plugin("p.d1", lambda: setattr(tint, "value", "#ff0000"))
     assert as_plugin("p.d1", lambda: settings.get("tint")) == "#ff0000"
@@ -89,3 +89,12 @@ def test_add_refuses_what_it_cannot_store(bridge):
         as_plugin("p.d6", lambda: settings.add("x", "a", type="choice"))
     with pytest.raises(ValueError):
         as_plugin("p.d6", lambda: settings.add("x", 1, type="vector"))
+
+
+def test_a_hint_shows_under_its_setting_in_the_form(bridge):
+    as_plugin("p.h1", lambda: settings.add("names", "a, b", label="Tag names", hint="Comma separated"))
+    assert bridge.defined["p.h1"]["names"][6] == "Comma separated"
+    widgets = ui._settings_widgets([{"key": "names", "type": "String", "label": "Tag names", "hint": "Comma separated"},
+                                    {"key": "n", "type": "Int", "label": "N", "min": 1, "max": 9}], ui.setting)
+    assert widgets[0].props.get("hint") == "Comma separated"
+    assert "hint" not in widgets[1].props

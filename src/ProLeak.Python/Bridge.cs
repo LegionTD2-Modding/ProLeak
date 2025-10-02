@@ -349,7 +349,8 @@ public sealed class Bridge
     /// Declares a setting from a plugin's code. <paramref name="min"/> and <paramref name="max"/> are
     /// NaN when unbounded; <paramref name="choices"/> holds one choice per line.
     /// </summary>
-    public void DefineSetting(string owner, string key, string type, string label, string defaultJson, double min, double max, string choices)
+    public void DefineSetting(string owner, string key, string type, string label, string hint, string defaultJson,
+        double min, double max, string choices)
     {
         RequireMain("settings.add");
         if (!System.Text.RegularExpressions.Regex.IsMatch(key, "^[a-z][a-z0-9_]*$"))
@@ -363,7 +364,7 @@ public sealed class Bridge
         var values = choices.Length == 0 ? Array.Empty<string>() : choices.Split('\n');
         if (kind == SettingType.Choice && values.Length == 0) { throw new ArgumentException($"{key}: a choice setting needs choices"); }
         _s.DefineSetting(owner, new SettingSpec(key, kind, label.Length > 0 ? label : key, ParseScalar(defaultJson),
-            double.IsNaN(min) ? null : min, double.IsNaN(max) ? null : max, values));
+            double.IsNaN(min) ? null : min, double.IsNaN(max) ? null : max, values, hint));
     }
 
     public void SetSettingJson(string owner, string key, string json)
