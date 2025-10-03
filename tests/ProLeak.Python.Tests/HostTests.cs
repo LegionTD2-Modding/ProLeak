@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Diagnostics;
 using ProLeak.Core.Events;
 using Python.Runtime;
@@ -137,5 +139,23 @@ public class HostTests
         Assert.Null(_f.Game.LastPatch.Pre);
         Assert.NotNull(_f.Game.LastPatch.Post);
         _f.Conn.Current = ProLeak.Core.Gating.ConnectionSnapshot.Menu;
+    }
+
+    // The engine's handler on the process-exit event (the AppDomain keeps the delegate).
+    private static bool EngineHandlesProcessExit()
+    {
+        var field = typeof(AppDomain).GetField("ProcessExit", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+        var handlers = (field?.GetValue(AppDomain.CurrentDomain) as Delegate)?.GetInvocationList() ?? Array.Empty<Delegate>();
+        return handlers.Any(d => d.Method.DeclaringType == typeof(PythonEngine) && d.Method.Name == "OnProcessExit");
+    }
+
+    [Fact]
+    public void ProcessExitSkipsTheEnginesShutdownOnceAsked()
+    {
+        // The test process then exits without the engine's shutdown, which nothing in it needs.
+        Assert.True(EngineHandlesProcessExit());
+        Assert.True(PythonHost.SkipShutdownAtExit());
+        Assert.False(EngineHandlesProcessExit());
+        Assert.False(PythonHost.SkipShutdownAtExit());          // nothing left to remove
     }
 }

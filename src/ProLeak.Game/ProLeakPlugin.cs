@@ -289,16 +289,21 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private string _gameBuilt = "";
     private string _gameRunning = "";
 
+    // The game is quitting: plugins unload (their on_unload runs), then the process ends. Patches
+    // stay, and the Python engine's own shutdown is skipped, since both only slow the exit down.
     internal void Stop()
     {
         if (Runtime == null) { return; }
+        var started = System.Diagnostics.Stopwatch.StartNew();
         try { Runtime.Shutdown(); }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }
         Runtime = null;
-        Harmony.UnpatchID(Advanced.AdvancedApi.HarmonyId);
-        _harmony.UnpatchSelf();
-        UiHost?.Remove();
-        _log.Log(LogHub.CoreSource, CoreLevel.Info, "ProLeak stopped");
+        var plugins = started.ElapsedMilliseconds;
+        var skipped = false;
+        try { skipped = PythonHost.SkipShutdownAtExit(); }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, "Python exit: " + e); }
+        _log.Log(LogHub.CoreSource, CoreLevel.Info,
+            $"ProLeak stopped in {started.ElapsedMilliseconds} ms (plugins {plugins} ms; Python exit shutdown {(skipped ? "skipped" : "left in place")})");
     }
 }
 

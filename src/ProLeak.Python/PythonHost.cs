@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using System.Threading;
 using Python.Runtime;
 
@@ -44,6 +45,38 @@ public sealed class PythonHost
         || name.Name == "System.Reflection.Emit.Lightweight"
             ? typeof(object).Assembly
             : null;
+
+    /// <summary>
+    /// Keeps the process from running the Python engine's shutdown when it exits. That shutdown
+    /// collects garbage over and over and holds the game's exit for seconds; by the time the game
+    /// quits, every plugin has unloaded and nothing needs it. Call it after the plugins unload.
+    /// Returns false when the engine had no exit handler left to remove.
+    /// </summary>
+    public static bool SkipShutdownAtExit()
+    {
+        var removed = false;
+        foreach (var (handler, ev) in new[] { ("OnProcessExit", "ProcessExit"), ("OnDomainUnload", "DomainUnload") })
+        {
+            var method = typeof(PythonEngine).GetMethod(handler, BindingFlags.NonPublic | BindingFlags.Static);
+            var e = typeof(AppDomain).GetEvent(ev);
+            if (method == null || e?.EventHandlerType == null) { continue; }
+            var before = Subscribed(ev);
+            e.RemoveEventHandler(AppDomain.CurrentDomain, Delegate.CreateDelegate(e.EventHandlerType, method));
+            removed |= before < 0 || before != Subscribed(ev);
+        }
+        return removed;
+    }
+
+    // How many handlers .NET or Mono holds for one of the AppDomain's exit events, or -1 when the
+    // runtime keeps them where this cannot see.
+    private static int Subscribed(string ev)
+    {
+        const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
+        var field = (FieldInfo?)typeof(AppContext).GetField(ev, Flags) ?? typeof(AppDomain).GetField(ev, Flags);
+        if (field == null) { return -1; }
+        var target = field.IsStatic ? null : AppDomain.CurrentDomain;
+        return (field.GetValue(target) as Delegate)?.GetInvocationList().Length ?? 0;
+    }
 
     public static PythonHost Start(PythonOptions options)
     {
