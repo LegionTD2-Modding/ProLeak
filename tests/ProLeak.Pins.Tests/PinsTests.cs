@@ -92,4 +92,21 @@ public class PinsTests
         var source = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "GamePaths.cs"));
         Assert.Contains($"\"{expected}\"", source);
     }
+
+    // The docs toolchain is read from versions.yml at run time; no script keeps its own copy.
+    [Theory]
+    [InlineData("mkdocs")]
+    [InlineData("mkdocs_material")]
+    [InlineData("mkdocstrings")]
+    [InlineData("mkdocstrings_python")]
+    public void DocsScriptReadsTheDocsPins(string key)
+    {
+        Assert.True(Pins().ContainsKey(key), $"versions.yml has no {key}");
+        var script = File.ReadAllText(Path.Combine(Root, "tools", "docs.sh"));
+        Assert.Contains($"$(pin {key})", script);
+        foreach (var file in new[] { "mkdocs.yml", Path.Combine(".github", "workflows", "ci.yml"), Path.Combine(".github", "workflows", "release.yml") })
+        {
+            Assert.DoesNotContain(Pins()[key], File.ReadAllText(Path.Combine(Root, file)));
+        }
+    }
 }
