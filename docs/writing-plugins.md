@@ -171,6 +171,8 @@ timeout only when it returns.
 
 ## Modules
 
+The [API reference](api/index.md) lists every function and class with its docstring.
+
 ### chat
 
 ```python

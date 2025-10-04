@@ -37,6 +37,18 @@ markdown_extensions:
   - pymdownx.superfences
 plugins:
   - search
+  - mkdocstrings:
+      handlers:
+        python:
+          paths: [python]
+          options:
+            docstring_style: null
+            show_source: false
+            members_order: source
+            filters: ["!^_"]
+            separate_signature: true
+            show_signature_annotations: false
+            heading_level: 2
 nav:
   - Home: README.md
   - Using ProLeak:
@@ -49,4 +61,23 @@ nav:
       - World and game data: world.md
       - Purchases, signals and pings: player-actions.md
   - Reference:
+      - API:
+          - api/index.md
+          - actions: api/actions.md
+          - advanced: api/advanced.md
+          - camera: api/camera.md
+          - chat: api/chat.md
+          - data: api/data.md
+          - errors: api/errors.md
+          - game: api/game.md
+          - input: api/input.md
+          - log: api/log.md
+          - plugins: api/plugins.md
+          - server: api/server.md
+          - settings: api/settings.md
+          - sfx: api/sfx.md
+          - tasks: api/tasks.md
+          - timers: api/timers.md
+          - ui: api/ui.md
+          - world: api/world.md
       - Events: events.md

@@ -1,0 +1,47 @@
+#!/usr/bin/env python3
+"""Writes docs/api/*.md from proleak.__all__ and removes the pages of modules that are gone."""
+import inspect
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "python"))
+OUT = ROOT / "docs" / "api"
+
+
+def pages():
+    import proleak
+
+    modules = [n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))]
+    index = ["# API reference", "",
+             "Generated from the docstrings by [tools/gen_api_pages.py](../../tools/gen_api_pages.py).", "",
+             "| Module | |", "|---|---|"]
+    for name in modules:
+        first = (inspect.getdoc(getattr(proleak, name)) or "").splitlines()[0].replace("|", "\\|")
+        index.append(f"| [`proleak.{name}`]({name}.md) | {first} |")
+    # These live in private modules: the package only re-exports on and off.
+    index += ["", "## Event handlers", ""]
+    for name in ("on", "off"):
+        index += [f"::: proleak._api.{name}", "    options:", "      show_root_heading: true",
+                  "      show_root_full_path: false", "      heading_level: 3", ""]
+    out = {"index.md": "\n".join(index)}
+    for name in modules:
+        out[f"{name}.md"] = f"# proleak.{name}\n\n::: proleak.{name}\n    options:\n      show_root_heading: false\n"
+    return out
+
+
+if __name__ == "__main__":
+    check = len(sys.argv) > 1 and sys.argv[1] == "--check"
+    expected = pages()
+    stale = []
+    for name, text in expected.items():
+        path = OUT / name
+        if check:
+            if not path.exists() or path.read_text() != text:
+                stale.append(name)
+        else:
+            OUT.mkdir(parents=True, exist_ok=True)
+            path.write_text(text)
+    extra = sorted(p.name for p in OUT.glob("*.md") if p.name not in expected) if OUT.exists() else []
+    if check and (stale or extra):
+        sys.exit(f"stale API pages: {stale + extra}; run tools/gen_api_pages.py")

@@ -1,0 +1,25 @@
+import importlib.util
+import pathlib
+
+import proleak
+
+_root = pathlib.Path(__file__).resolve().parents[2]
+_spec = importlib.util.spec_from_file_location("gen_api_pages", _root / "tools" / "gen_api_pages.py")
+gen = importlib.util.module_from_spec(_spec)
+_spec.loader.exec_module(gen)
+
+
+def test_every_public_module_has_a_page():
+    modules = [n for n in proleak.__all__ if n not in ("on", "off")]
+    assert sorted(gen.pages()) == sorted(["index.md"] + [f"{n}.md" for n in modules])
+
+
+def test_the_index_lists_each_module_and_documents_on_and_off():
+    index = gen.pages()["index.md"]
+    assert "[`proleak.world`](world.md)" in index
+    assert "::: proleak._api.on" in index and "::: proleak._api.off" in index
+
+
+def test_the_committed_pages_are_current():
+    for name, text in gen.pages().items():
+        assert (_root / "docs" / "api" / name).read_text() == text, name
