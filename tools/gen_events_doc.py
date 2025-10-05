@@ -32,7 +32,7 @@ def event(e):
     if e["cosmetic"]:
         flags.append("cosmetic (local servers only)")
     line = "; ".join(flags) + "."
-    out = [f"### {e['name']}", "", e["doc"], "", line[0].upper() + line[1:], ""]
+    out = [f"## {e['name']}", "", e["doc"], "", line[0].upper() + line[1:], ""]
     if e["fields"]:
         out += ["| Field | Type | Editable | Notes |", "|---|---|---|---|"]
         for f in e["fields"]:
@@ -48,27 +48,46 @@ def event(e):
     return out
 
 
+_SOURCE = ("Generated from [catalog/events.json](../../catalog/events.json) by "
+           "[tools/gen_events_doc.py](../../tools/gen_events_doc.py).")
+
+_GROUPS = (
+    ("curated.md", "Curated events", "Curated events keep their names across game updates.",
+     lambda e: e["origin"] == "curated"),
+    ("net-in.md", "Incoming network events",
+     "One event per message the server sends; names follow the game's message classes.",
+     lambda e: e["name"].startswith("net.in.")),
+    ("net-out.md", "Outgoing network events",
+     "One event per message the client sends; names follow the game's message classes.",
+     lambda e: e["name"].startswith("net.out.")),
+)
+
+
 def render(events):
-    out = ["# Events", "",
-           "Generated from [catalog/events.json](../catalog/events.json) by "
-           "[tools/gen_events_doc.py](../tools/gen_events_doc.py). Curated events keep their names "
-           "across game updates; `net.*` events follow the game's message classes.", ""]
-    groups = (
-        ("Curated events", [e for e in events if e["origin"] == "curated"]),
-        ("Incoming network events", [e for e in events if e["name"].startswith("net.in.")]),
-        ("Outgoing network events", [e for e in events if e["name"].startswith("net.out.")]),
-    )
-    for title, group in groups:
-        out += [f"## {title}", ""]
+    pages = {}
+    index = ["# Events", "", _SOURCE, "",
+             "Each event lists its phases (before and after the game acts, or after only), whether "
+             "it can be cancelled and what that needs, and its fields.", ""]
+    for name, title, about, keep in _GROUPS:
+        group = [e for e in events if keep(e)]
+        index.append(f"- [{title}]({name}): {len(group)} events. {about}")
+        out = [f"# {title}", "", about, "", _SOURCE, ""]
         for e in group:
             out += event(e)
-    return "\n".join(out).rstrip("\n") + "\n"
+        pages[name] = "\n".join(out).rstrip("\n") + "\n"
+    pages["index.md"] = "\n".join(index) + "\n"
+    return pages
 
 
 if __name__ == "__main__":
     events = json.loads((ROOT / "catalog" / "events.json").read_text())
-    text = render(events)
-    target = ROOT / "docs" / "events.md"
+    pages = render(events)
+    target = ROOT / "docs" / "events"
     if len(sys.argv) > 1 and sys.argv[1] == "--check":
-        sys.exit(0 if target.exists() and target.read_text() == text else 1)
-    target.write_text(text)
+        stale = [n for n, t in pages.items() if not (target / n).exists() or (target / n).read_text() != t]
+        extra = sorted(p.name for p in target.glob("*.md") if p.name not in pages) if target.exists() else []
+        sys.exit(1 if stale or extra or (ROOT / "docs" / "events.md").exists() else 0)
+    target.mkdir(exist_ok=True)
+    for name, text in pages.items():
+        (target / name).write_text(text)
+    (ROOT / "docs" / "events.md").unlink(missing_ok=True)

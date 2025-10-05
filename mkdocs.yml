@@ -80,4 +80,8 @@ nav:
           - timers: api/timers.md
           - ui: api/ui.md
           - world: api/world.md
-      - Events: events.md
+      - Events:
+          - events/index.md
+          - Curated: events/curated.md
+          - Incoming network: events/net-in.md
+          - Outgoing network: events/net-out.md
