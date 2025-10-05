@@ -39,5 +39,10 @@ https://proleak.org/.
     node --test ui/tests/*.test.js
     tests/install/test_install.sh
 
+The documentation site builds from [docs](docs) and [mkdocs.yml](mkdocs.yml):
+
+    tools/docs.sh build      # strict, into site/
+    tools/docs.sh serve      # live preview
+
 [tools/py-env.sh](tools/py-env.sh) installs the pinned CPython with uv when it is missing.
 Every pinned version lives in [versions.yml](versions.yml).
