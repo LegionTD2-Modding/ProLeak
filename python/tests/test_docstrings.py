@@ -1,5 +1,6 @@
 import importlib
 import inspect
+import pathlib
 import re
 
 import proleak
@@ -45,10 +46,17 @@ def all_docstrings():
                         yield f"{modname}.{name}.{member}", inspect.getdoc(value) or ""
 
 
+_RENDERED_PRIVATE = {"proleak._api.on", "proleak._api.off"}     # rendered on the API index
+
+
 def resolves(dotted):
+    """True when ``dotted`` names a public object the API reference renders."""
     parts = dotted.split(".")
-    obj = importlib.import_module(parts[0])
+    if any(p.startswith("_") for p in parts) and dotted not in _RENDERED_PRIVATE:
+        return False
+    parent = obj = importlib.import_module(parts[0])
     for i, part in enumerate(parts[1:], start=1):
+        parent = obj
         if hasattr(obj, part):
             obj = getattr(obj, part)
         else:
@@ -56,7 +64,17 @@ def resolves(dotted):
                 obj = importlib.import_module(".".join(parts[: i + 1]))
             except ImportError:
                 return False
+    if inspect.ismodule(obj):
+        return obj.__name__ == dotted
+    if inspect.ismodule(parent):
+        return getattr(obj, "__module__", parent.__name__) == parent.__name__
     return True
+
+
+def test_a_reference_must_name_a_rendered_public_object():
+    assert resolves("proleak.world.Unit") and resolves("proleak._api.on")
+    assert not resolves("proleak.ui._Page")              # private: the site has no page for it
+    assert not resolves("proleak.tasks.threading")       # imported, not defined there
 
 
 def test_docstrings_use_markdown_not_sphinx_markup():
@@ -64,5 +82,8 @@ def test_docstrings_use_markdown_not_sphinx_markup():
 
 
 def test_every_cross_reference_names_something():
-    broken = [(name, ref) for name, doc in all_docstrings() for ref in _REF.findall(doc) if not resolves(ref)]
+    # Read the sources, so the docstrings of private classes are checked too.
+    root = pathlib.Path(proleak.__file__).parent
+    broken = [(path.name, ref) for path in sorted(root.glob("*.py"))
+              for ref in _REF.findall(path.read_text()) if not resolves(ref)]
     assert broken == []

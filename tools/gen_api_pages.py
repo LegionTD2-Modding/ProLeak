@@ -17,8 +17,9 @@ def pages():
              "Generated from the docstrings by [tools/gen_api_pages.py](../../tools/gen_api_pages.py).", "",
              "| Module | |", "|---|---|"]
     for name in modules:
-        first = (inspect.getdoc(getattr(proleak, name)) or "").splitlines()[0].replace("|", "\\|")
-        index.append(f"| [`proleak.{name}`]({name}.md) | {first} |")
+        summary = " ".join((inspect.getdoc(getattr(proleak, name)) or "").split("\n\n")[0].split())
+        summary = summary.replace("|", "\\|")
+        index.append(f"| [`proleak.{name}`]({name}.md) | {summary} |")
     # These live in private modules: the package only re-exports on and off.
     index += ["", "## Event handlers", ""]
     for name in ("on", "off"):

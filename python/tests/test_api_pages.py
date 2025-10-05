@@ -23,3 +23,8 @@ def test_the_index_lists_each_module_and_documents_on_and_off():
 def test_the_committed_pages_are_current():
     for name, text in gen.pages().items():
         assert (_root / "docs" / "api" / name).read_text() == text, name
+
+
+def test_a_module_summary_is_its_whole_first_paragraph():
+    row = next(line for line in gen.pages()["index.md"].splitlines() if "(settings.md)" in line)
+    assert row.endswith("editable from the plugin's Settings form in the Mods menu. |")

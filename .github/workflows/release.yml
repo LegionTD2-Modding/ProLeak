@@ -29,8 +29,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/ProLeak_*.zip dist/SHA256SUMS --title "ProLeak $GITHUB_REF_NAME" --generate-notes
 
+  # Needs the repository's Pages source set to GitHub Actions and a v* tag rule on the
+  # github-pages environment so a tag may deploy.
   docs:
     needs: test
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -42,7 +47,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
 
       - name: Build the site at this tag
         env:

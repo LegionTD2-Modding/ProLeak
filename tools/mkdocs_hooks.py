@@ -1,6 +1,7 @@
 """MkDocs hook: a link that leaves docs/ points at the file on GitHub, at the ref being built, the
 API pages are rendered from the docstrings (tools/apidoc.py), and the site's logo comes from the
 game UI's (ui/)."""
+import logging
 import os
 import pathlib
 import posixpath
@@ -8,6 +9,8 @@ import re
 
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
+# MkDocs counts warnings from its own loggers, so strict mode fails on them.
+_LOG = logging.getLogger("mkdocs.plugins.proleak_links")
 
 
 def rewrite(markdown, page_path, repo, ref):
@@ -25,6 +28,8 @@ def rewrite(markdown, page_path, repo, ref):
         resolved = posixpath.normpath(posixpath.join("docs", base, path))
         if resolved == "docs" or resolved.startswith("docs/"):
             return match.group(0)
+        if not (_ROOT / resolved).exists():
+            _LOG.warning("%s links to %s, which is not in the repository", page_path, resolved)
         url = f"https://github.com/{repo}/blob/{ref}/{resolved}"
         return f"]({url}#{anchor})" if anchor else f"]({url})"
 
