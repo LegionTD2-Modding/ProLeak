@@ -1,0 +1,508 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Text;
+using ProLeak.Core.Manifest;
+using ProLeak.Core.Text;
+using ProLeak.Core.Versioning;
+
+namespace ProLeak.Core.Distribution;
+
+/// <summary>Downloads a URL. <paramref name="done"/> runs on the main thread with the bytes or an error.</summary>
+public interface IFetch
+{
+    void Fetch(string url, long maxBytes, Action<byte[]?, string?> done);
+}
+
+/// <summary>Swaps a plugin's files while it is unloaded and reports whether the new files loaded.</summary>
+public interface IPluginHost
+{
+    /// <summary>
+    /// Unloads plugin <paramref name="id"/> if loaded, runs <paramref name="swap"/>, loads it.
+    /// When it does not load, unloads it, runs <paramref name="rollback"/>, loads the old files
+    /// again and calls <paramref name="done"/> with the reason; otherwise with null.
+    /// </summary>
+    void Replace(string id, Action swap, Action rollback, Action<string?> done);
+}
+
+public sealed class DistributorOptions
+{
+    /// <summary>The game folder: the parent of <c>BepInEx</c> and <c>ProLeak</c>.</summary>
+    public string GameRoot { get; set; } = "";
+    public SemVer CoreVersion { get; set; }
+    /// <summary>The GitHub repo ProLeak's own releases come from.</summary>
+    public string CoreRepo { get; set; } = "";
+    public string AuthorityUrl { get; set; } = "";
+    /// <summary>Accepts <c>file://</c> URLs (dev mode only).</summary>
+    public bool AllowFile { get; set; }
+    /// <summary>A local folder of <c>&lt;owner&gt;/&lt;name&gt;/release.json</c> files read instead of GitHub (dev mode only).</summary>
+    public string? ReleasesOverride { get; set; }
+    public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
+    public Action<string> Log { get; set; } = _ => { };
+}
+
+/// <summary>
+/// Finds, installs and updates registry plugins and ProLeak itself, and in developer mode imports
+/// plugin folders and offers their newer GitHub releases. Every method runs on the main thread;
+/// network answers arrive there through <see cref="IFetch"/>.
+/// </summary>
+public sealed class Distributor
+{
+    public const long MaxCoreBytes = 64L * 1024 * 1024;
+    private const long MaxTextBytes = 1024 * 1024;
+    private static readonly TimeSpan CacheFor = TimeSpan.FromHours(1);
+
+    private sealed class Lookup
+    {
+        public Release? Release;
+        public string? Reason;
+    }
+
+    private sealed class Installed
+    {
+        public SemVer? Version;
+        public PluginSource? Source;
+    }
+
+    private readonly DistributorOptions _opt;
+    private readonly IFetch _fetch;
+    private readonly IPluginHost _host;
+    private readonly PluginFolders _folders;
+    private readonly string _cachePath;
+    private Dictionary<string, (DateTime At, string Body)>? _cache;
+
+    private IReadOnlyList<RegistryEntry>? _entries;
+    private string? _registryError;
+    private bool _checking;
+    private readonly Dictionary<string, Lookup> _lookups = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _looking = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _busy = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
+    private Dictionary<string, Installed> _installed = new(StringComparer.Ordinal);
+
+    private Release? _coreRelease;
+    private string _coreState = "idle";
+    private string? _coreError;
+
+    public Distributor(DistributorOptions options, IFetch fetch, IPluginHost host)
+    {
+        _opt = options;
+        _fetch = fetch;
+        _host = host;
+        _folders = new PluginFolders(Path.Combine(options.GameRoot, "ProLeak"));
+        _cachePath = Path.Combine(options.GameRoot, "ProLeak", "cache", "registry.json");
+    }
+
+    /// <summary>Raised on the main thread whenever <see cref="StatusJson"/> would change.</summary>
+    public event Action? Changed;
+
+    public static string ReleaseUrl(string repo, string? releasesOverride = null) =>
+        releasesOverride == null ? $"https://api.github.com/repos/{repo}/releases/latest" : FileUrl(releasesOverride, repo, "release.json");
+
+    public static string ManifestUrl(string repo, string tag, string? releasesOverride = null) =>
+        releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{tag}/plugin.yml" : FileUrl(releasesOverride, repo, "plugin.yml");
+
+    private static string FileUrl(string folder, string repo, string file)
+    {
+        var path = folder.Replace('\\', '/').TrimEnd('/');
+        if (!path.StartsWith("/", StringComparison.Ordinal)) { path = "/" + path; }
+        return $"file://{path}/{repo}/{file}";
+    }
+
+    /// <summary>Reads the registry and checks installed registry plugins and ProLeak for newer releases.</summary>
+    public void Start()
+    {
+        Rescan();
+        _checking = true;
+        Raise();
+        Get(_opt.AuthorityUrl, true, MaxTextBytes, (text, error) =>
+        {
+            if (text == null) { RegistryFailed($"the plugin registry could not be reached ({error})"); return; }
+            var (url, bad) = Authority.Parse(text, _opt.AllowFile);
+            if (url == null) { RegistryFailed($"the plugin registry is invalid: {bad}"); return; }
+            Get(url, true, MaxTextBytes, (regText, regError) =>
+            {
+                if (regText == null) { RegistryFailed($"the plugin registry could not be reached ({regError})"); return; }
+                var (entries, regBad) = Registry.Parse(regText);
+                if (regBad != null) { RegistryFailed($"the plugin registry is invalid: {regBad}"); return; }
+                _entries = entries;
+                _registryError = null;
+                _checking = false;
+                foreach (var e in entries.Where(e => FromRegistry(e.Id))) { Look(e); }
+                Raise();
+            });
+        });
+        CheckCore();
+    }
+
+    /// <summary>Looks up the latest release of every registry plugin without a current lookup, and of every developer-mode import.</summary>
+    public void Browse()
+    {
+        if (_entries == null) { return; }
+        foreach (var e in _entries.Where(e => !_lookups.ContainsKey(e.Id))) { Look(e); }
+    }
+
+    /// <summary>Installs (or updates) a registry plugin. Null when started, else why it cannot be.</summary>
+    public string? Install(string id) => Begin(id, mustBeInstalled: false);
+
+    /// <summary>
+    /// Updates an installed registry plugin, or a developer-mode import to its newer GitHub
+    /// release. Null when started, else why it cannot be.
+    /// </summary>
+    public string? Update(string id) => Begin(id, mustBeInstalled: true);
+
+    /// <summary>Replaces ProLeak's files with its latest release. Null when started, else why it cannot be.</summary>
+    public string? UpdateCore()
+    {
+        if (_coreState == "restart") { return "restart the game to finish the ProLeak update"; }
+        if (_coreState == "updating") { return "busy: ProLeak is already updating"; }
+        var release = _coreRelease;
+        if (release == null) { return "no newer ProLeak release"; }
+        var name = CoreAsset(release);
+        _coreState = "updating";
+        _coreError = null;
+        Raise();
+        Get(release.Asset("SHA256SUMS")!, false, MaxTextBytes, (sums, error) =>
+        {
+            if (sums == null) { CoreFailed($"download failed: {error}"); return; }
+            _fetch.Fetch(release.Asset(name)!, MaxCoreBytes, (zip, zipError) =>
+            {
+                if (zip == null) { CoreFailed($"download failed: {zipError}"); return; }
+                if (!Sha256Sums.Matches(sums, name, zip)) { CoreFailed($"checksum mismatch for {name}"); return; }
+                ApplyCore(release, zip);
+            });
+        });
+        return null;
+    }
+
+    public string StatusJson()
+    {
+        var registry = new List<object?>();
+        foreach (var e in _entries ?? Array.Empty<RegistryEntry>())
+        {
+            _lookups.TryGetValue(e.Id, out var look);
+            _installed.TryGetValue(e.Id, out var inst);
+            registry.Add(new Dictionary<string, object?>
+            {
+                ["id"] = e.Id,
+                ["repo"] = e.Repo,
+                ["description"] = e.Description,
+                ["latest"] = look?.Release?.Version.ToString(),
+                ["reason"] = look?.Reason,
+                ["installed"] = inst?.Version?.ToString(),
+                ["from_registry"] = FromRegistry(e.Id),
+                ["busy"] = _busy.Contains(e.Id),
+                ["error"] = _errors.TryGetValue(e.Id, out var err) ? err : null,
+            });
+        }
+        var plugins = new Dictionary<string, object?>();
+        foreach (var kv in _installed)
+        {
+            plugins[kv.Key] = new Dictionary<string, object?>
+            {
+                ["from_registry"] = FromRegistry(kv.Key),
+                ["update"] = UpdateFor(kv.Key)?.ToString(),
+                ["busy"] = _busy.Contains(kv.Key),
+                ["error"] = _errors.TryGetValue(kv.Key, out var err) ? err : null,
+            };
+        }
+        return Json.Write(new Dictionary<string, object?>
+        {
+            ["checking"] = _checking,
+            ["error"] = _registryError,
+            ["registry"] = registry,
+            ["plugins"] = plugins,
+            ["core"] = new Dictionary<string, object?>
+            {
+                ["current"] = _opt.CoreVersion.ToString(),
+                ["latest"] = _coreRelease?.Version.ToString(),
+                ["notes"] = _coreRelease?.HtmlUrl,
+                ["state"] = _coreState,
+                ["error"] = _coreError,
+            },
+        });
+    }
+
+    private string? Begin(string id, bool mustBeInstalled)
+    {
+        if (_entries == null) { return _registryError ?? "the plugin registry is not loaded yet"; }
+        var entry = _entries.FirstOrDefault(e => e.Id == id);
+        if (entry.Id == null) { return $"{id} is not in the registry"; }
+        if (_busy.Contains(id)) { return $"busy: {id} is already being installed"; }
+        Rescan();
+        if (_installed.TryGetValue(id, out var inst))
+        {
+            if (inst.Source == null) { return $"a plugin with the id {id} is already installed by hand"; }
+            if (!FromRegistry(id)) { return $"{id} was installed from another repo ({inst.Source.Repo})"; }
+        }
+        else if (mustBeInstalled) { return $"{id} is not installed"; }
+        if (_lookups.TryGetValue(id, out var look) && look.Reason != null) { return look.Reason; }
+        _busy.Add(id);
+        _errors.Remove(id);
+        Raise();
+        Get(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
+        {
+            if (text == null) { PluginFailed(id, $"release lookup failed ({error})"); return; }
+            var (release, bad) = Release.Parse(text, _opt.AllowFile);
+            if (release == null) { PluginFailed(id, bad!); return; }
+            _fetch.Fetch(release.ZipballUrl, Archive.MaxBytes, (zip, zipError) =>
+            {
+                if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }
+                Stage(entry, release, zip);
+            });
+        });
+        return null;
+    }
+
+    private void Stage(RegistryEntry entry, Release release, byte[] zip)
+    {
+        var id = entry.Id;
+        string staging;
+        try
+        {
+            staging = _folders.PrepareStaging(id);
+            var result = Archive.Extract(new MemoryStream(zip, false), staging, true, Archive.PluginFiles, Archive.MaxEntries, Archive.MaxBytes);
+            if (!result.Ok) { PluginFailed(id, result.Error!); return; }
+            if (result.Skipped.Count > 0)
+            {
+                _opt.Log($"{id} {release.Tag}: skipped files a plugin may not contain: {string.Join(", ", result.Skipped)}");
+            }
+            var ymlPath = Path.Combine(staging, "plugin.yml");
+            var yml = File.Exists(ymlPath) ? File.ReadAllText(ymlPath) : null;
+            var (_, reason) = InstallCheck.Check(yml, entry, release, _opt.CoreVersion);
+            if (reason != null)
+            {
+                Directory.Delete(staging, true);
+                PluginFailed(id, reason);
+                return;
+            }
+            PluginFolders.WriteSource(staging, entry.Repo, release.Tag, _opt.Clock());
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            PluginFailed(id, e.Message);
+            return;
+        }
+        _host.Replace(id, () => _folders.Swap(id), () => _folders.Rollback(id), error =>
+        {
+            if (error == null)
+            {
+                _folders.Commit(id);
+                _opt.Log($"installed {id} {release.Tag} from {entry.Repo}");
+            }
+            else
+            {
+                _errors[id] = error;
+                _opt.Log($"{id} {release.Tag} did not load, kept the previous files: {error}");
+            }
+            _busy.Remove(id);
+            Rescan();
+            Raise();
+        });
+    }
+
+    private void ApplyCore(Release release, byte[] zip)
+    {
+        var update = Path.Combine(_opt.GameRoot, "ProLeak", "update");
+        var staged = Path.Combine(update, release.Version.ToString());
+        try
+        {
+            if (Directory.Exists(update)) { Directory.Delete(update, true); }
+            Directory.CreateDirectory(update);
+            var result = Archive.Extract(new MemoryStream(zip, false), staged, false, SelfUpdate.Managed, Archive.MaxEntries, 4 * MaxCoreBytes);
+            if (!result.Ok)
+            {
+                Directory.Delete(update, true);
+                CoreFailed(result.Error!);
+                return;
+            }
+            var error = SelfUpdate.Apply(SelfUpdate.Plan(staged, _opt.GameRoot), staged, _opt.GameRoot);
+            if (error != null)
+            {
+                Directory.Delete(update, true);
+                CoreFailed(error);
+                return;
+            }
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            CoreFailed(e.Message);
+            return;
+        }
+        _coreState = "restart";
+        _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
+        Raise();
+    }
+
+    private void CheckCore()
+    {
+        Get(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
+        {
+            if (text == null) { _opt.Log($"ProLeak release check failed ({error})"); return; }
+            var (release, bad) = Release.Parse(text, _opt.AllowFile);
+            if (release == null) { _opt.Log($"ProLeak release check: {bad}"); return; }
+            if (release.Version <= _opt.CoreVersion) { return; }
+            if (release.Asset(CoreAsset(release)) == null || release.Asset("SHA256SUMS") == null)
+            {
+                _opt.Log($"ProLeak {release.Tag} has no {CoreAsset(release)} and SHA256SUMS; not offered");
+                return;
+            }
+            _coreRelease = release;
+            Raise();
+        });
+    }
+
+    private static string CoreAsset(Release release) => $"ProLeak_{release.Version}.zip";
+
+    private void Look(RegistryEntry entry)
+    {
+        if (!_looking.Add(entry.Id)) { return; }
+        Get(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
+        {
+            if (text == null) { Looked(entry, null, $"release lookup failed ({error})"); return; }
+            var (release, bad) = Release.Parse(text, _opt.AllowFile);
+            if (release == null) { Looked(entry, null, bad); return; }
+            Get(ManifestUrl(entry.Repo, release.Tag, _opt.ReleasesOverride), true, MaxTextBytes, (yml, ymlError) =>
+            {
+                var reason = yml == null ? $"plugin.yml lookup failed ({ymlError})" : InstallCheck.Check(yml, entry, release, _opt.CoreVersion).Reason;
+                Looked(entry, release, reason);
+            });
+        });
+    }
+
+    private void Looked(RegistryEntry entry, Release? release, string? reason)
+    {
+        _looking.Remove(entry.Id);
+        _lookups[entry.Id] = new Lookup { Release = release, Reason = reason };
+        Raise();
+    }
+
+    private bool FromRegistry(string id)
+    {
+        if (_entries == null || !_installed.TryGetValue(id, out var inst) || inst.Source == null) { return false; }
+        var entry = _entries.FirstOrDefault(e => e.Id == id);
+        return entry.Id != null && string.Equals(inst.Source.Repo, entry.Repo, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private SemVer? UpdateFor(string id)
+    {
+        if (!FromRegistry(id) || !_lookups.TryGetValue(id, out var look) || look.Release == null || look.Reason != null) { return null; }
+        var installed = _installed[id].Version;
+        return installed == null || look.Release.Version > installed.Value ? look.Release.Version : null;
+    }
+
+    private void Rescan()
+    {
+        var found = new Dictionary<string, Installed>(StringComparer.Ordinal);
+        var root = Path.Combine(_opt.GameRoot, "ProLeak", "plugins");
+        if (Directory.Exists(root))
+        {
+            foreach (var dir in Directory.GetDirectories(root))
+            {
+                var id = Path.GetFileName(dir);
+                var yml = Path.Combine(dir, "plugin.yml");
+                SemVer? version = null;
+                if (File.Exists(yml)) { version = ManifestParser.Parse(File.ReadAllText(yml), id).Manifest?.Version; }
+                found[id] = new Installed { Version = version, Source = _folders.ReadSource(id) };
+            }
+        }
+        _installed = found;
+    }
+
+    private void RegistryFailed(string message)
+    {
+        _registryError = message;
+        _checking = false;
+        _opt.Log(message);
+        Raise();
+    }
+
+    private void PluginFailed(string id, string message)
+    {
+        _errors[id] = message;
+        _busy.Remove(id);
+        _opt.Log($"{id}: {message}");
+        Raise();
+    }
+
+    private void CoreFailed(string message)
+    {
+        _coreState = "failed";
+        _coreError = message;
+        _opt.Log($"ProLeak update failed: {message}");
+        Raise();
+    }
+
+    private void Raise() => Changed?.Invoke();
+
+    private void Get(string url, bool cacheable, long maxBytes, Action<string?, string?> done)
+    {
+        var now = _opt.Clock();
+        if (cacheable && Cache().TryGetValue(url, out var hit) && now - hit.At < CacheFor && now >= hit.At)
+        {
+            done(hit.Body, null);
+            return;
+        }
+        _fetch.Fetch(url, maxBytes, (data, error) =>
+        {
+            if (data == null) { done(null, error); return; }
+            var text = Encoding.UTF8.GetString(data);
+            if (cacheable)
+            {
+                Cache()[url] = (_opt.Clock(), text);
+                SaveCache();
+            }
+            done(text, null);
+        });
+    }
+
+    private Dictionary<string, (DateTime At, string Body)> Cache()
+    {
+        if (_cache != null) { return _cache; }
+        _cache = new Dictionary<string, (DateTime, string)>(StringComparer.Ordinal);
+        try
+        {
+            if (File.Exists(_cachePath) && JsonTree.Parse(File.ReadAllText(_cachePath)) is IReadOnlyDictionary<string, object?> root)
+            {
+                foreach (var kv in root)
+                {
+                    if (kv.Value is IReadOnlyDictionary<string, object?> e && JsonTree.Str(e, "body") is string body &&
+                        DateTime.TryParse(JsonTree.Str(e, "at"), CultureInfo.InvariantCulture,
+                            DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at))
+                    {
+                        _cache[kv.Key] = (at, body);
+                    }
+                }
+            }
+        }
+        catch (Exception e) when (e is ArgumentException || e is IOException)
+        {
+            _opt.Log($"ignored an unreadable cache: {e.Message}");
+        }
+        return _cache;
+    }
+
+    private void SaveCache()
+    {
+        var data = new Dictionary<string, object?>();
+        foreach (var kv in _cache!)
+        {
+            data[kv.Key] = new Dictionary<string, object?>
+            {
+                ["at"] = kv.Value.At.ToString("o", CultureInfo.InvariantCulture),
+                ["body"] = kv.Value.Body,
+            };
+        }
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(_cachePath)!);
+            File.WriteAllText(_cachePath, Json.Write(data));
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            _opt.Log($"could not write the cache: {e.Message}");
+        }
+    }
+}

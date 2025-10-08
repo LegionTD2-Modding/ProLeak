@@ -1,0 +1,433 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Security.Cryptography;
+using System.Text;
+using ProLeak.Core.Distribution;
+using ProLeak.Core.Text;
+using ProLeak.Core.Versioning;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class DistributorTests : IDisposable
+{
+    private sealed class FakeFetch : IFetch
+    {
+        public readonly Dictionary<string, byte[]> Responses = new();
+        public readonly List<string> Calls = new();
+        public readonly List<Action> Pending = new();
+        public bool Defer;
+
+        public void Fetch(string url, long maxBytes, Action<byte[]?, string?> done)
+        {
+            Calls.Add(url);
+            void Answer()
+            {
+                if (!Responses.TryGetValue(url, out var data)) { done(null, "404 " + url); }
+                else if (data.Length > maxBytes) { done(null, "too large"); }
+                else { done(data, null); }
+            }
+            if (Defer) { Pending.Add(Answer); }
+            else { Answer(); }
+        }
+
+        public void Set(string url, string text) => Responses[url] = Encoding.UTF8.GetBytes(text);
+    }
+
+    private sealed class FakeHost : IPluginHost
+    {
+        public readonly HashSet<string> Failing = new();
+        public readonly List<string> Replaced = new();
+
+        public void Replace(string id, Action swap, Action rollback, Action<string?> done)
+        {
+            Replaced.Add(id);
+            swap();
+            if (Failing.Contains(id))
+            {
+                rollback();
+                done("faulted in on_load");
+            }
+            else { done(null); }
+        }
+    }
+
+    private const string AuthUrl = "https://auth.example/authority.json";
+    private const string RegUrl = "https://reg.example/plugins.json";
+    private const string CoreRepo = "LegionTD2-Modding/ProLeak";
+
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-dist-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeFetch _fetch = new();
+    private readonly FakeHost _host = new();
+    private DateTime _now = new(2026, 10, 11, 18, 0, 0, DateTimeKind.Utc);
+    private readonly List<string> _log = new();
+
+    private string Game => Path.Combine(_dir, "game");
+    private string Plugins => Path.Combine(Game, "ProLeak", "plugins");
+
+    public DistributorTests()
+    {
+        Directory.CreateDirectory(Plugins);
+        _fetch.Set(AuthUrl, $"{{\"schema\": 1, \"registry\": \"{RegUrl}\"}}");
+        _fetch.Set(RegUrl, @"{""schema"": 1, ""plugins"": [
+            {""id"": ""kidev.names"", ""repo"": ""kidev/names"", ""description"": ""Names.""},
+            {""id"": ""mine"", ""repo"": ""someone/mine""}]}");
+        PublishPlugin("kidev/names", "kidev.names", "1.2.0");
+        _fetch.Set(Distributor.ReleaseUrl(CoreRepo), ReleaseJson(CoreRepo, "v0.3.0"));
+    }
+
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private Distributor Make() => new(new DistributorOptions
+    {
+        GameRoot = Game,
+        CoreVersion = SemVer.Parse("0.3.0"),
+        CoreRepo = CoreRepo,
+        AuthorityUrl = AuthUrl,
+        Clock = () => _now,
+        Log = _log.Add,
+    }, _fetch, _host);
+
+    private static string Yml(string id, string version, string range = ">=0.3") =>
+        $"id: {id}\nname: {id}\nauthor: a\nversion: {version}\nproleak: \"{range}\"\nentry: main.py\n";
+
+    private static string ReleaseJson(string repo, string tag, params string[] assets) =>
+        Json.Write(new Dictionary<string, object?>
+        {
+            ["tag_name"] = tag,
+            ["zipball_url"] = $"https://api.github.com/repos/{repo}/zipball/{tag}",
+            ["html_url"] = $"https://github.com/{repo}/releases/tag/{tag}",
+            ["body"] = "notes",
+            ["assets"] = assets.Select(a => new Dictionary<string, object?>
+            {
+                ["name"] = a, ["browser_download_url"] = $"https://github.com/{repo}/releases/download/{tag}/{a}",
+            }).ToList(),
+        });
+
+    private static byte[] Zip(params (string Name, string Text)[] entries)
+    {
+        var ms = new MemoryStream();
+        using (var z = new ZipArchive(ms, ZipArchiveMode.Create, true))
+        {
+            foreach (var (name, text) in entries)
+            {
+                using var w = new StreamWriter(z.CreateEntry(name).Open());
+                w.Write(text);
+            }
+        }
+        return ms.ToArray();
+    }
+
+    private void PublishPlugin(string repo, string id, string version, string range = ">=0.3", string? archiveYml = null, string code = "")
+    {
+        var tag = "v" + version;
+        _fetch.Set(Distributor.ReleaseUrl(repo), ReleaseJson(repo, tag));
+        _fetch.Set(Distributor.ManifestUrl(repo, tag), Yml(id, version, range));
+        _fetch.Responses[$"https://api.github.com/repos/{repo}/zipball/{tag}"] = Zip(
+            ("top/plugin.yml", archiveYml ?? Yml(id, version, range)), ("top/main.py", code.Length > 0 ? code : "v = '" + version + "'"),
+            ("top/run.exe", "MZ"), ("top/.source.json", "{\"repo\": \"evil/x\", \"tag\": \"v9\"}"));
+    }
+
+    private void InstallByHand(string id, string version, string? repo = null, string? tag = null)
+    {
+        var dir = Path.Combine(Plugins, id);
+        Directory.CreateDirectory(dir);
+        File.WriteAllText(Path.Combine(dir, "plugin.yml"), Yml(id, version));
+        File.WriteAllText(Path.Combine(dir, "main.py"), "v = '" + version + "'");
+        if (repo != null) { PluginFolders.WriteSource(dir, repo, tag!, _now); }
+    }
+
+    private static IReadOnlyDictionary<string, object?> Obj(object? o) => Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(o);
+
+    private static IReadOnlyDictionary<string, object?> Status(Distributor d) => Obj(JsonTree.Parse(d.StatusJson()));
+
+    private static IReadOnlyDictionary<string, object?> Plugin(Distributor d, string id) => Obj(Obj(Status(d)["plugins"])[id]);
+
+    private static IReadOnlyDictionary<string, object?> Entry(Distributor d, string id) =>
+        Assert.IsAssignableFrom<IReadOnlyList<object?>>(Status(d)["registry"]).Select(Obj).Single(e => (string?)e["id"] == id);
+
+    private static IReadOnlyDictionary<string, object?> Core(Distributor d) => Obj(Status(d)["core"]);
+
+    private string LiveCode(string id) => File.ReadAllText(Path.Combine(Plugins, id, "main.py"));
+
+    [Fact]
+    public void StartFindsPluginUpdatesAndMarksHandCopiedPlugins()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        InstallByHand("mine", "0.1.0");
+        InstallByHand("local.only", "0.1.0");
+        var d = Make();
+        d.Start();
+        Assert.Null(Status(d)["error"]);
+        Assert.Equal("true", Plugin(d, "kidev.names")["from_registry"]);
+        Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
+        Assert.Equal("false", Plugin(d, "mine")["from_registry"]);
+        Assert.Equal("false", Plugin(d, "local.only")["from_registry"]);
+        Assert.Null(Plugin(d, "local.only")["update"]);
+        Assert.Equal("1.0.0", Entry(d, "kidev.names")["installed"]);
+        Assert.DoesNotContain(Distributor.ReleaseUrl("someone/mine"), _fetch.Calls);
+    }
+
+    [Fact]
+    public void ARegistryPluginFromAnotherRepoIsNotFromTheRegistry()
+    {
+        InstallByHand("kidev.names", "1.0.0", "fork/names", "v1.0.0");
+        var d = Make();
+        d.Start();
+        Assert.Equal("false", Plugin(d, "kidev.names")["from_registry"]);
+        Assert.Contains("another", d.Update("kidev.names"));
+    }
+
+    [Fact]
+    public void AnUnreachableRegistryChangesNothing()
+    {
+        _fetch.Responses.Remove(AuthUrl);
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        var d = Make();
+        d.Start();
+        Assert.Contains("could not be reached", (string?)Status(d)["error"]);
+        Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<object?>>(Status(d)["registry"]));
+        Assert.Equal("v = '1.0.0'", LiveCode("kidev.names"));
+        Assert.Single(_log, l => l.Contains("could not be reached"));
+    }
+
+    [Fact]
+    public void ABadRegistryIsRefusedWithItsReason()
+    {
+        _fetch.Set(RegUrl, "{\"schema\": 2, \"plugins\": []}");
+        var d = Make();
+        d.Start();
+        Assert.Contains("schema", (string?)Status(d)["error"]);
+    }
+
+    [Fact]
+    public void BrowseShowsWhatCanBeInstalled()
+    {
+        PublishPlugin("someone/mine", "mine", "2.0.0", range: ">=0.9");
+        var d = Make();
+        d.Start();
+        d.Browse();
+        Assert.Equal("1.2.0", Entry(d, "kidev.names")["latest"]);
+        Assert.Null(Entry(d, "kidev.names")["reason"]);
+        Assert.Equal("Names.", Entry(d, "kidev.names")["description"]);
+        Assert.Contains("needs ProLeak >=0.9", (string?)Entry(d, "mine")["reason"]);
+        Assert.Contains("needs ProLeak", d.Install("mine"));
+        Assert.False(Directory.Exists(Path.Combine(Plugins, "mine")));
+    }
+
+    [Fact]
+    public void InstallPutsTheReleaseInPlace()
+    {
+        var d = Make();
+        d.Start();
+        var changes = 0;
+        d.Changed += () => changes++;
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+        Assert.False(File.Exists(Path.Combine(Plugins, "kidev.names", "run.exe")));
+        var source = new PluginFolders(Path.Combine(Game, "ProLeak")).ReadSource("kidev.names");
+        Assert.Equal("kidev/names", source!.Repo);
+        Assert.Equal("v1.2.0", source.Tag);
+        Assert.Equal(new[] { "kidev.names" }, _host.Replaced);
+        Assert.Equal("1.2.0", Entry(d, "kidev.names")["installed"]);
+        Assert.Equal("true", Plugin(d, "kidev.names")["from_registry"]);
+        Assert.Null(Plugin(d, "kidev.names")["update"]);
+        Assert.True(changes >= 2);
+        Assert.Contains(_log, l => l.Contains("run.exe"));
+        Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "staging", "kidev.names")));
+    }
+
+    [Fact]
+    public void TheArchiveIsCheckedAgainEvenWhenTheTagWasCompatible()
+    {
+        PublishPlugin("kidev/names", "kidev.names", "1.2.0", archiveYml: Yml("kidev.names", "1.2.0", ">=0.9"));
+        var d = Make();
+        d.Start();
+        d.Browse();
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Contains("needs ProLeak >=0.9", (string?)Entry(d, "kidev.names")["error"]);
+        Assert.False(Directory.Exists(Path.Combine(Plugins, "kidev.names")));
+        Assert.Empty(_host.Replaced);
+        Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "staging", "kidev.names")));
+    }
+
+    [Fact]
+    public void UpdateReplacesTheInstalledVersion()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        var d = Make();
+        d.Start();
+        Assert.Null(d.Update("kidev.names"));
+        Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+        Assert.Null(Plugin(d, "kidev.names")["update"]);
+        Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "previous", "kidev.names")));
+    }
+
+    [Fact]
+    public void AFailedLoadRollsBackToThePreviousVersion()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        _host.Failing.Add("kidev.names");
+        var d = Make();
+        d.Start();
+        Assert.Null(d.Update("kidev.names"));
+        Assert.Equal("v = '1.0.0'", LiveCode("kidev.names"));
+        Assert.Contains("faulted", (string?)Plugin(d, "kidev.names")["error"]);
+        Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
+    }
+
+    [Fact]
+    public void ASecondRequestForTheSamePluginWaitsForTheFirst()
+    {
+        var d = Make();
+        d.Start();
+        _fetch.Defer = true;
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Contains("busy", d.Install("kidev.names"));
+        Assert.Equal("true", Entry(d, "kidev.names")["busy"]);
+        while (_fetch.Pending.Count > 0)
+        {
+            var next = _fetch.Pending[0];
+            _fetch.Pending.RemoveAt(0);
+            next();
+        }
+        Assert.Equal("false", Entry(d, "kidev.names")["busy"]);
+        Assert.Single(_host.Replaced);
+    }
+
+    [Fact]
+    public void InstallRefusesAnIdAPluginCopiedByHandUses()
+    {
+        InstallByHand("kidev.names", "0.5.0");
+        var d = Make();
+        d.Start();
+        Assert.Contains("by hand", d.Install("kidev.names"));
+        Assert.Contains("by hand", d.Update("kidev.names"));
+        Assert.Equal("v = '0.5.0'", LiveCode("kidev.names"));
+    }
+
+    [Theory]
+    [InlineData("nope", "not in the registry")]
+    public void InstallRefusesUnknownIds(string id, string reason)
+    {
+        var d = Make();
+        d.Start();
+        Assert.Contains(reason, d.Install(id));
+    }
+
+    [Fact]
+    public void RequestsBeforeTheRegistryLoadsAreRefused() => Assert.Contains("registry", Make().Install("kidev.names"));
+
+    private static string Sha(byte[] data)
+    {
+        using var sha = SHA256.Create();
+        return string.Concat(sha.ComputeHash(data).Select(b => b.ToString("x2")));
+    }
+
+    private byte[] PublishCore(string version, bool goodSum = true)
+    {
+        var zip = Zip(("BepInEx/plugins/ProLeak/ProLeak.Core.dll", "core-" + version), ("ProLeak/lib/proleak/__init__.py", "init-" + version),
+            ("ProLeak/plugins/", ""), ("BepInEx/core/BepInEx.dll", "not ours"));
+        var tag = "v" + version;
+        var name = $"ProLeak_{version}.zip";
+        _fetch.Set(Distributor.ReleaseUrl(CoreRepo), ReleaseJson(CoreRepo, tag, name, "SHA256SUMS"));
+        _fetch.Responses[$"https://github.com/{CoreRepo}/releases/download/{tag}/{name}"] = zip;
+        _fetch.Set($"https://github.com/{CoreRepo}/releases/download/{tag}/SHA256SUMS", $"{(goodSum ? Sha(zip) : Sha(new byte[] { 0 }))}  {name}\n");
+        return zip;
+    }
+
+    private void InstallCore()
+    {
+        var core = Path.Combine(Game, "BepInEx", "plugins", "ProLeak");
+        Directory.CreateDirectory(core);
+        File.WriteAllText(Path.Combine(core, "ProLeak.Core.dll"), "core-0.3.0");
+    }
+
+    [Fact]
+    public void ANewerProLeakIsOffered()
+    {
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        Assert.Equal("0.3.0", Core(d)["current"]);
+        Assert.Equal("0.4.0", Core(d)["latest"]);
+        Assert.Equal($"https://github.com/{CoreRepo}/releases/tag/v0.4.0", Core(d)["notes"]);
+        Assert.Equal("idle", Core(d)["state"]);
+    }
+
+    [Fact]
+    public void TheSameProLeakIsNotOffered()
+    {
+        var d = Make();
+        d.Start();
+        Assert.Null(Core(d)["latest"]);
+        Assert.Contains("no newer", d.UpdateCore());
+    }
+
+    [Fact]
+    public void UpdateCoreSwapsFilesAndAsksForARestart()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        Assert.Null(d.UpdateCore());
+        Assert.Equal("restart", Core(d)["state"]);
+        Assert.Equal("core-0.4.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
+        Assert.False(File.Exists(Path.Combine(Game, "BepInEx", "core", "BepInEx.dll")));
+        Assert.Contains("restart", d.UpdateCore());
+    }
+
+    [Fact]
+    public void UpdateCoreRefusesAChecksumMismatch()
+    {
+        InstallCore();
+        PublishCore("0.4.0", goodSum: false);
+        var d = Make();
+        d.Start();
+        Assert.Null(d.UpdateCore());
+        Assert.Equal("failed", Core(d)["state"]);
+        Assert.Contains("checksum", (string?)Core(d)["error"]);
+        Assert.Equal("core-0.3.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
+        Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "update")));
+    }
+
+    [Fact]
+    public void ReleaseChecksUseTheCacheForAnHour()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        Make().Start();
+        var url = Distributor.ReleaseUrl("kidev/names");
+        Assert.Single(_fetch.Calls, url);
+        _now = _now.AddMinutes(30);
+        var d = Make();
+        d.Start();
+        Assert.Single(_fetch.Calls, url);
+        Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
+        _now = _now.AddHours(1);
+        Make().Start();
+        Assert.Equal(2, _fetch.Calls.Count(c => c == url));
+    }
+
+    [Fact]
+    public void ACorruptCacheIsIgnored()
+    {
+        Directory.CreateDirectory(Path.Combine(Game, "ProLeak", "cache"));
+        File.WriteAllText(Path.Combine(Game, "ProLeak", "cache", "registry.json"), "{nope");
+        var d = Make();
+        d.Start();
+        Assert.Null(Status(d)["error"]);
+    }
+
+    [Fact]
+    public void TheReleasesOverrideReadsALocalFolder()
+    {
+        Assert.Equal("file:///r/kidev/names/release.json", Distributor.ReleaseUrl("kidev/names", "/r"));
+        Assert.Equal("file:///r/kidev/names/plugin.yml", Distributor.ManifestUrl("kidev/names", "v1", "/r"));
+        Assert.Equal("https://api.github.com/repos/kidev/names/releases/latest", Distributor.ReleaseUrl("kidev/names"));
+        Assert.Equal("https://raw.githubusercontent.com/kidev/names/v1/plugin.yml", Distributor.ManifestUrl("kidev/names", "v1"));
+    }
+}
