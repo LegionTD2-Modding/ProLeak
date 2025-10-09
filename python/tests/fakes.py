@@ -146,6 +146,10 @@ class FakeBridge:
              "values": {"n": 3, "c": "#33ff33"}},
             {"id": "b.broken", "state": "Refused", "reason": "version: not a version"},
         ]
+        self.distribution = None
+        self.installs = []
+        self.install_answer = None
+        self.browsed = 0
 
     def IsMainThread(self): return threading.get_ident() == self.main_ident
     def Frame(self): return self.frame
@@ -218,6 +222,21 @@ class FakeBridge:
     def ReloadPlugin(self, pid): self.reloaded = pid
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9"})
+    def DistributionJson(self): return json.dumps(self.distribution)
+    def BrowsePlugins(self): self.browsed += 1
+
+    def InstallPlugin(self, pid):
+        self.installs.append(("install", pid))
+        return self.install_answer
+
+    def UpdatePlugin(self, pid):
+        self.installs.append(("update", pid))
+        return self.install_answer
+
+    def UpdateProLeak(self):
+        self.installs.append(("core", None))
+        return self.install_answer
+
     def SetPluginSettingJson(self, pid, key, value): self.settings.setdefault(pid, {})[key] = json.loads(value)
 
     def UnitJson(self, i): return json.dumps(self.units.get(i))

@@ -10,6 +10,10 @@ def _plugins():
     return json.loads(str(_runtime.bridge().PluginsJson()))
 
 
+def _distribution():
+    return json.loads(str(_runtime.bridge().DistributionJson()))
+
+
 installed = False
 
 
@@ -25,25 +29,101 @@ def install():
 def _build(p):
     plugins = _plugins()
     status = json.loads(str(_runtime.bridge().StatusJson()))
+    dist = _distribution()
+    if dist is not None:
+        _runtime.bridge().BrowsePlugins()
     rows = []
     if not plugins:
-        rows.append(ui.text("No plugins installed. Put plugins in the ProLeak/plugins folder."))
+        rows.append(ui.text("No plugins installed. Put plugins in the ProLeak/plugins folder, "
+                            "or install them from the Browse tab."))
     for pl in plugins:
-        rows.append(_plugin_row(pl))
+        rows.append(_plugin_row(pl, dist))
     about = [ui.text(f"ProLeak {status['version']} by kidev")]
     if status["game_built"] != status["game_running"]:
         about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
                              "some events may be unavailable."))
+    about.extend(_core_update(dist))
+    p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
-    p.tabs(ui.tab("Mods", *rows), ui.tab("Log", *log), ui.tab("About", *about))
+    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Log", *log), ui.tab("About", *about))
+
+
+def _title(dist):
+    core = (dist or {}).get("core") or {}
+    if core.get("state") == "restart":
+        return "Mods (restart to finish the update)"
+    if core.get("latest"):
+        return f"Mods (ProLeak {core['latest']} available)"
+    return "Mods"
+
+
+def _core_update(dist):
+    core = (dist or {}).get("core") or {}
+    if not core.get("latest"):
+        return []
+    state = core.get("state")
+    if state == "restart":
+        return [ui.text(f"ProLeak {core['latest']} is installed. Restart the game to finish the update.")]
+    parts = [ui.text(f"ProLeak {core['latest']} is available.")]
+    if core.get("notes"):
+        parts.append(ui.text(f"Release notes: {core['notes']}"))
+    if state == "updating":
+        parts.append(ui.text("Updating ProLeak..."))
+        return parts
+    if state == "failed":
+        parts.append(ui.text(f"Update failed: {core.get('error')}"))
+    note = _refused.get("core")
+    if note:
+        parts.append(ui.text(note))
+    parts.append(ui.row(ui.button("Update ProLeak", on_click=_update_core, style="small")))
+    return parts
+
+
+def _browse(dist):
+    if dist is None:
+        return [ui.text("Installing plugins is not available.")]
+    if dist.get("error"):
+        return [ui.text(dist["error"])]
+    if dist.get("checking"):
+        return [ui.text("Reading the plugin registry...")]
+    entries = dist.get("registry") or []
+    if not entries:
+        return [ui.text("The plugin registry lists no plugins yet.")]
+    return [_registry_row(e) for e in entries]
+
+
+def _registry_row(e):
+    pid = e["id"]
+    lines = [e.get("description", "")]
+    buttons = []
+    badge, tone = None, "neutral"
+    if e.get("busy"):
+        badge, tone = "Installing...", "busy"
+    elif e.get("installed") and e.get("from_registry"):
+        badge, tone = f"Installed {e['installed']}", "good"
+    elif e.get("installed"):
+        lines.append("A plugin with this id is already installed by hand.")
+    elif e.get("reason"):
+        lines.append(e["reason"])
+    elif e.get("latest"):
+        buttons.append((f"Install {e['latest']}", lambda: _install(pid)))
+    else:
+        lines.append("Looking up the latest release...")
+    if e.get("error"):
+        lines.append(f"Install failed: {e['error']}")
+    if _refused.get(pid):
+        lines.append(_refused[pid])
+    return ui.entry(pid, *lines, buttons=buttons, badge=badge, tone=tone)
 
 
 _BADGES = {"Loaded": ("Loaded", "good"), "Disabled": ("Disabled", "bad"), "Faulted": ("Faulted", "bad"),
            "Refused": ("Refused", "bad"), "Unavailable": ("Unavailable", "bad")}
 
 
-def _plugin_row(pl):
+def _plugin_row(pl, dist=None):
     pid = pl["id"]
+    known = dist is not None and not dist.get("error") and not dist.get("checking")
+    source = ((dist or {}).get("plugins") or {}).get(pid) or {}
     badge, tone = _BADGES.get(pl["state"], (pl["state"], "neutral"))
     reason = pl.get("reason", "")
     if "name" not in pl:
@@ -58,24 +138,57 @@ def _plugin_row(pl):
         reason = ""
     elif pid in _reloading:
         badge, tone, reason = "Reloading...", "busy", ""
+    elif source.get("busy"):
+        badge, tone = "Updating...", "busy"
     buttons = [
         ("Disable" if enabled else "Enable", lambda: _toggle(pid, not enabled)),
         ("Reload", lambda: _reload(pid)),
     ]
     if pl.get("settings"):
         buttons.append(("Settings", lambda: _open_settings(pl)))
-    return ui.entry(f"{pl['name']} {pl['version']}", f"by {pl['author']}", reason, pl.get("description", ""),
-                    buttons=buttons, badge=badge, tone=tone)
+    update = source.get("update")
+    if update and not source.get("busy"):
+        buttons.append((f"Update to {update}", lambda: _update(pid)))
+    lines = [f"by {pl['author']}", reason, pl.get("description", "")]
+    if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry"):
+        lines.append("Not from the registry")
+    if source.get("error"):
+        lines.append(f"Update failed: {source['error']}")
+    if _refused.get(pid):
+        lines.append(_refused[pid])
+    return ui.entry(f"{pl['name']} {pl['version']}", *lines, buttons=buttons, badge=badge, tone=tone)
 
 
 def changed():
     """The core changed a plugin's state, or read a recording asked for: show it, and go on watching."""
     _reloading.clear()
+    _refused.clear()
     ui.refresh("mods")
 
 
 _pending = {}       # plugin id -> enabled state asked for and not shown by the core yet
 _reloading = set()  # plugin ids asked to reload; the core reloads them at the next frame
+_refused = {}       # plugin id (or "core") -> why the last install or update could not start
+
+
+def _start(key, answer):
+    if answer is not None:
+        _refused[key] = str(answer)
+    else:
+        _refused.pop(key, None)
+    ui.refresh("mods")
+
+
+def _install(pid):
+    _start(pid, _runtime.bridge().InstallPlugin(pid))
+
+
+def _update(pid):
+    _start(pid, _runtime.bridge().UpdatePlugin(pid))
+
+
+def _update_core():
+    _start("core", _runtime.bridge().UpdateProLeak())
 
 
 def _reload(pid):

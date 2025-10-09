@@ -142,3 +142,163 @@ def test_only_a_plugin_with_settings_has_a_settings_button(bridge):
     by_title = {next(n["props"]["text"] for n in walk(g) if n["type"] == "heading"): labels(g) for g in groups}
     assert "Settings" in by_title["One 1.0.0"]
     assert "Settings" not in by_title["Plain 1.0.0"]
+
+
+def distribution(**over):
+    d = {
+        "checking": False, "error": None,
+        "registry": [
+            {"id": "kidev.names", "repo": "kidev/names", "description": "Names above units.", "latest": "1.2.0",
+             "reason": None, "installed": None, "from_registry": False, "busy": False, "error": None},
+            {"id": "kidev.future", "repo": "kidev/future", "description": "Needs a newer core.", "latest": "2.0.0",
+             "reason": "needs ProLeak >=0.9", "installed": None, "from_registry": False, "busy": False, "error": None},
+        ],
+        "plugins": {"a.one": {"from_registry": True, "update": None, "busy": False, "error": None}},
+        "core": {"current": "0.1.0", "latest": None, "notes": None, "state": "idle", "error": None},
+    }
+    d.update(over)
+    return d
+
+
+def group_of(pg, title):
+    for g in walk(pg["tree"]):
+        if g["type"] == "group" and any(n["type"] == "heading" and n["props"]["text"] == title for n in walk(g)):
+            return g
+    raise AssertionError(f"no entry titled {title}")
+
+
+def texts_in(node):
+    return [n["props"].get("text", "") for n in walk(node) if n["type"] in ("text", "heading")]
+
+
+def click(pg, label):
+    wid = next(n["wid"] for n in walk(pg["tree"]) if n["type"] == "button" and n["props"]["label"] == label)
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": wid, "kind": "click"}))
+    return sent(bridge_of(), "page.set")[-1]
+
+
+def bridge_of():
+    return _runtime.bridge()
+
+
+def tab_labels(pg):
+    return [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
+
+
+def test_browse_lists_registry_plugins_with_install_or_the_reason(bridge):
+    bridge.distribution = distribution()
+    pg = open_mods(bridge)
+    assert "Browse" in tab_labels(pg)
+    assert bridge.browsed >= 1
+    names = group_of(pg, "kidev.names")
+    assert "Names above units." in texts_in(names)
+    assert [n["props"]["label"] for n in walk(names) if n["type"] == "button"] == ["Install 1.2.0"]
+    future = group_of(pg, "kidev.future")
+    assert any("needs ProLeak >=0.9" in t for t in texts_in(future))
+    assert not [n for n in walk(future) if n["type"] == "button"]
+    click(pg, "Install 1.2.0")
+    assert bridge.installs == [("install", "kidev.names")]
+
+
+def test_an_install_in_progress_and_an_installed_plugin_show_their_state(bridge):
+    d = distribution()
+    d["registry"][0].update(busy=True)
+    d["registry"][1].update(installed="2.0.0", from_registry=True, reason=None)
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    assert badges(pg)["kidev.names"] == ("Installing...", "busy")
+    assert badges(pg)["kidev.future"] == ("Installed 2.0.0", "good")
+    assert not [n for n in walk(group_of(pg, "kidev.future")) if n["type"] == "button"]
+
+
+def test_a_refused_install_says_why(bridge):
+    bridge.distribution = distribution()
+    bridge.install_answer = "a plugin with the id kidev.names is already installed by hand"
+    pg = open_mods(bridge)
+    pg = click(pg, "Install 1.2.0")
+    assert any("already installed by hand" in t for t in texts_in(group_of(pg, "kidev.names")))
+
+
+def test_a_failed_install_shows_the_error(bridge):
+    d = distribution()
+    d["registry"][0].update(error="tag v1.2.0 does not match plugin.yml 1.1.0")
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    assert any("does not match" in t for t in texts_in(group_of(pg, "kidev.names")))
+
+
+def test_browse_says_when_the_registry_cannot_be_reached(bridge):
+    bridge.distribution = distribution(registry=[], error="the plugin registry could not be reached (offline)")
+    pg = open_mods(bridge)
+    assert any("could not be reached" in t for t in texts_in(pg["tree"]))
+
+
+def test_browse_without_distribution_says_so(bridge):
+    pg = open_mods(bridge)
+    assert any("not available" in t for t in texts_in(pg["tree"]))
+
+
+def test_an_installed_registry_plugin_offers_its_update(bridge):
+    d = distribution()
+    d["plugins"]["a.one"].update(update="1.1.0")
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    click(pg, "Update to 1.1.0")
+    assert bridge.installs == [("update", "a.one")]
+
+
+def test_a_plugin_update_in_progress_and_its_failure_show(bridge):
+    d = distribution()
+    d["plugins"]["a.one"].update(busy=True)
+    bridge.distribution = d
+    assert badges(open_mods(bridge))["One 1.0.0"] == ("Updating...", "busy")
+    d["plugins"]["a.one"].update(busy=False, error="faulted in on_load")
+    _runtime.mods_changed()
+    pg = sent(bridge, "page.set")[-1]
+    assert any("Update failed: faulted in on_load" in t for t in texts_in(group_of(pg, "One 1.0.0")))
+
+
+def test_a_hand_copied_plugin_is_marked_once_the_registry_is_known(bridge):
+    d = distribution()
+    d["plugins"]["a.one"].update(from_registry=False)
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    assert "Not from the registry" in texts_in(group_of(pg, "One 1.0.0"))
+    bridge.distribution = distribution(registry=[], error="offline")
+    bridge.distribution["plugins"]["a.one"]["from_registry"] = False
+    _runtime.mods_changed()
+    pg = sent(bridge, "page.set")[-1]
+    assert "Not from the registry" not in texts_in(group_of(pg, "One 1.0.0"))
+
+
+def test_a_newer_proleak_is_announced_and_installed_in_one_click(bridge):
+    bridge.distribution = distribution(core={"current": "0.1.0", "latest": "0.4.0", "state": "idle", "error": None,
+                                              "notes": "https://github.com/LegionTD2-Modding/ProLeak/releases/tag/v0.4.0"})
+    pg = open_mods(bridge)
+    assert pg["title"] == "Mods (ProLeak 0.4.0 available)"
+    assert any(t.endswith("/releases/tag/v0.4.0") for t in texts_in(pg["tree"]))
+    click(pg, "Update ProLeak")
+    assert bridge.installs == [("core", None)]
+
+
+def test_the_proleak_update_states(bridge):
+    core = {"current": "0.1.0", "latest": "0.4.0", "notes": None, "state": "updating", "error": None}
+    bridge.distribution = distribution(core=core)
+    pg = open_mods(bridge)
+    assert any("Updating ProLeak" in t for t in texts_in(pg["tree"]))
+    assert "Update ProLeak" not in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "button"]
+    core.update(state="restart")
+    _runtime.mods_changed()
+    pg = sent(bridge, "page.set")[-1]
+    assert any("Restart the game to finish the update" in t for t in texts_in(pg["tree"]))
+    assert pg["title"] == "Mods (restart to finish the update)"
+    core.update(state="failed", error="checksum mismatch for ProLeak_0.4.0.zip")
+    _runtime.mods_changed()
+    pg = sent(bridge, "page.set")[-1]
+    assert any("checksum mismatch" in t for t in texts_in(pg["tree"]))
+    assert "Update ProLeak" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "button"]
+
+
+def test_without_a_newer_proleak_the_title_stays_plain(bridge):
+    bridge.distribution = distribution()
+    assert open_mods(bridge)["title"] == "Mods"
