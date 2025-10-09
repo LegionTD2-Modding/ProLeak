@@ -1,5 +1,6 @@
 using System;
 using ProLeak.Core.Config;
+using ProLeak.Core.Distribution;
 using ProLeak.Core.Events;
 using ProLeak.Core.Gating;
 using ProLeak.Core.Logging;
@@ -28,14 +29,16 @@ public sealed class RuntimeOptions
 public sealed class ProLeakRuntime
 {
     private ProLeakRuntime(PluginPaths paths, CoreConfig config, EventRegistry registry, Gate gate,
-        OwnershipRegistry owners, LogHub log, PythonHost host, PluginManager plugins, EventBus bus, Bridge bridge)
+        OwnershipRegistry owners, LogHub log, PythonHost host, PluginManager plugins, EventBus bus, Bridge bridge,
+        CoreServices services)
     {
         Paths = paths; Config = config; Registry = registry; Gate = gate; Owners = owners; Log = log;
-        Host = host; Plugins = plugins; Bus = bus; Bridge = bridge;
+        Host = host; Plugins = plugins; Bus = bus; Bridge = bridge; _services = services;
         plugins.StateChanged += _ => _pluginsChanged = true;
     }
 
     private bool _pluginsChanged;
+    private readonly CoreServices _services;
 
     public PluginPaths Paths { get; }
     public CoreConfig Config { get; }
@@ -82,7 +85,7 @@ public sealed class ProLeakRuntime
             owner => owner == LogHub.CoreSource || plugins.IsRunning(owner), plugins.ReportError);
         bridge.Ui = ui;
         host.Install(bridge);
-        return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge) { Ui = ui };
+        return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge, services) { Ui = ui };
     }
 
     public void LoadPlugins()
@@ -100,6 +103,13 @@ public sealed class ProLeakRuntime
             _devWatcher.Start();
             Log.Log(LogHub.CoreSource, LogLevel.Info, "dev mode: plugins reload when their files change");
         }
+    }
+
+    /// <summary>Main thread. Gives the Mods menu the distributor; its changes refresh the menu at the next frame.</summary>
+    public void AttachDistribution(Distributor distribution)
+    {
+        _services.Distribution = distribution;
+        distribution.Changed += () => _pluginsChanged = true;
     }
 
     /// <summary>Main thread, once per frame, outside any dispatch.</summary>

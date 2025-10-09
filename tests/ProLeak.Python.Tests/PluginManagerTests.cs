@@ -264,6 +264,82 @@ public class PluginManagerTests : System.IDisposable
         Assert.Equal(new[] { "b:unload", "a:unload", "a:load", "b:load" }, seq);
     }
 
+    // Stages a version beside plugins/ the way the distributor does, then replaces through the manager.
+    private string? Replace(string id, string main, string version)
+    {
+        var folders = new ProLeak.Core.Distribution.PluginFolders(_f.Runtime.Paths.Root);
+        var staging = folders.PrepareStaging(id);
+        PluginKit.Write(Path.GetDirectoryName(staging)!, id, main, version: version);
+        string? result = "not called";
+        _f.Main.Run(() => _f.Runtime.Plugins.Replace(id, () => folders.Swap(id), () => folders.Rollback(id), r => result = r));
+        Assert.Equal("not called", result);   // applied at the frame boundary
+        Frame();
+        if (result == null) { folders.Commit(id); }
+        return result;
+    }
+
+    [Fact]
+    public void ReplaceInstallsAndLoadsANewPlugin()
+    {
+        var id = PluginKit.UniqueId("fresh");
+        Assert.Null(Replace(id, "from proleak import log\ndef on_load(ctx):\n    log.info('v2')\n", "2.0.0"));
+        var p = _f.Runtime.Plugins.Find(id)!;
+        Assert.Equal(PluginState.Loaded, p.State);
+        Assert.Equal("2.0.0", p.Manifest!.Version.ToString());
+    }
+
+    [Fact]
+    public void ReplaceUpdatesALoadedPlugin()
+    {
+        var id = PluginKit.UniqueId("upd");
+        PluginKit.Write(Plugins, id, "");
+        Load(id);
+        Assert.Null(Replace(id, "", "1.1.0"));
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+        Assert.Equal("1.1.0", _f.Runtime.Plugins.Find(id)!.Manifest!.Version.ToString());
+    }
+
+    [Fact]
+    public void AReplacementThatFaultsRollsBackAndTheOldVersionLoadsAgain()
+    {
+        var id = PluginKit.UniqueId("rb");
+        PluginKit.Write(Plugins, id, "from proleak import log\ndef on_load(ctx):\n    log.info('old loaded')\n");
+        Load(id);
+        var reason = Replace(id, "def on_load(ctx):\n    raise RuntimeError('new broke')\n", "2.0.0");
+        Assert.Contains("new broke", reason);
+        var p = _f.Runtime.Plugins.Find(id)!;
+        Assert.Equal(PluginState.Loaded, p.State);
+        Assert.Equal("1.0.0", p.Manifest!.Version.ToString());
+        Assert.Contains("old loaded", File.ReadAllText(Path.Combine(Plugins, id, "main.py")));
+        Assert.Equal(2, _f.Ring.Snapshot(id).Count(r => r.Message == "old loaded"));
+    }
+
+    [Fact]
+    public void AFreshInstallThatFaultsLeavesNoPlugin()
+    {
+        var id = PluginKit.UniqueId("gone");
+        Assert.Contains("broke", Replace(id, "raise RuntimeError('broke')\n", "1.0.0"));
+        Assert.Null(_f.Runtime.Plugins.Find(id));
+        Assert.False(Directory.Exists(Path.Combine(Plugins, id)));
+    }
+
+    [Fact]
+    public void AReplacementForAnotherCoreVersionRollsBack()
+    {
+        var id = PluginKit.UniqueId("core");
+        PluginKit.Write(Plugins, id, "");
+        Load(id);
+        var folders = new ProLeak.Core.Distribution.PluginFolders(_f.Runtime.Paths.Root);
+        var staging = folders.PrepareStaging(id);
+        PluginKit.Write(Path.GetDirectoryName(staging)!, id, "", version: "3.0.0", core: ">=9.0");
+        string? result = "not called";
+        _f.Main.Run(() => _f.Runtime.Plugins.Replace(id, () => folders.Swap(id), () => folders.Rollback(id), r => result = r));
+        Frame();
+        Assert.Contains("9.0", result);
+        Assert.Equal("1.0.0", _f.Runtime.Plugins.Find(id)!.Manifest!.Version.ToString());
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+    }
+
     [Fact]
     public void DisableIsSavedAndEnableLoadsAgain()
     {

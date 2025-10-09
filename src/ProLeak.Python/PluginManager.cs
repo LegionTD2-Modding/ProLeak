@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ProLeak.Core.Config;
+using ProLeak.Core.Distribution;
 using ProLeak.Core.Events;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Manifest;
@@ -48,7 +49,7 @@ public sealed class PluginInfo
 /// Discovers, orders, loads and unloads plugins. Every state change happens on the main
 /// thread; requests made during dispatch wait for <see cref="ProcessRequests"/>.
 /// </summary>
-public sealed class PluginManager : IHandlerFaults
+public sealed class PluginManager : IHandlerFaults, IPluginHost
 {
     private readonly PythonHost _host;
     private readonly PluginPaths _paths;
@@ -59,6 +60,7 @@ public sealed class PluginManager : IHandlerFaults
     private readonly SemVer _core;
     private readonly Dictionary<string, PluginInfo> _plugins = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<(PluginRequestKind Kind, string Id, string Reason)> _requests = new();
+    private readonly ConcurrentQueue<(string Id, Action Swap, Action Rollback, Action<string?> Done)> _replacements = new();
     private int _nextRank;
 
     public PluginManager(PythonHost host, PluginPaths paths, CoreConfig config, OwnershipRegistry owners,
@@ -244,6 +246,10 @@ public sealed class PluginManager : IHandlerFaults
         }
     }
 
+    /// <summary>Queues a file swap for <paramref name="id"/>, applied at the frame boundary (see <see cref="IPluginHost"/>).</summary>
+    public void Replace(string id, Action swap, Action rollback, Action<string?> done) =>
+        _replacements.Enqueue((id, swap, rollback, done));
+
     /// <summary>Applies queued requests. Main thread, outside any dispatch (the frame boundary).</summary>
     public void ProcessRequests()
     {
@@ -279,6 +285,56 @@ public sealed class PluginManager : IHandlerFaults
                     break;
             }
         }
+        while (_replacements.TryDequeue(out var r)) { r.Done(ApplyReplacement(r.Id, r.Swap, r.Rollback)); }
+    }
+
+    // Swaps the files of one plugin and loads them; puts the old files back when they do not load.
+    private string? ApplyReplacement(string id, Action swap, Action rollback)
+    {
+        var existed = _plugins.TryGetValue(id, out var found);
+        var p = found ?? new PluginInfo(id, Path.Combine(_paths.Plugins, id));
+        var dependents = existed ? DependentsLoaded(id) : Array.Empty<string>();
+        if (existed) { Unload(p, PluginState.Discovered, ""); }
+        else { _plugins[id] = p; }
+        string? reason = null;
+        try
+        {
+            swap();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            reason = "could not move the new files in: " + e.Message;
+        }
+        if (reason == null)
+        {
+            ReadManifest(p);
+            foreach (var d in dependents) { ReadManifest(_plugins[d]); }
+            LoadSet(new[] { id }.Concat(dependents).ToList());
+            if (p.State == PluginState.Loaded || p.State == PluginState.Disabled) { return null; }
+            reason = p.Reason;
+            foreach (var d in DependentsLoaded(id)) { Unload(_plugins[d], PluginState.Discovered, ""); }
+            Unload(p, PluginState.Discovered, "");
+        }
+        try
+        {
+            rollback();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Error, $"{id}: could not restore the previous files: {e.Message}");
+        }
+        if (existed)
+        {
+            ReadManifest(p);
+            foreach (var d in dependents) { ReadManifest(_plugins[d]); }
+            LoadSet(new[] { id }.Concat(dependents).ToList());
+        }
+        else
+        {
+            Set(p, PluginState.Refused, reason);
+            _plugins.Remove(id);
+        }
+        return reason;
     }
 
     public void UnloadAll()

@@ -5,6 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 using ProLeak.Core.Config;
+using ProLeak.Core.Distribution;
 using ProLeak.Core.Events;
 using ProLeak.Core.Gating;
 using ProLeak.Core.Logging;
@@ -53,6 +54,7 @@ public sealed class CoreServices
     public MemoryRingSink? Ring { get; set; }
     public Func<string> Status { get; set; } = () => "{}";
     public Action<string, SettingSpec> DefineSetting { get; set; } = (_, _) => { };
+    public Distributor? Distribution { get; set; }
 }
 
 /// <summary>The only object Python code uses to reach the core. Methods are called with the GIL held.</summary>
@@ -258,6 +260,36 @@ public sealed class Bridge
         RequireModsMenu("ReloadPlugin");
         _s.RequestPlugin("Reload", id);
     }
+
+    /// <summary>Registry plugins, available updates and ProLeak's own update state, as JSON (null before startup).</summary>
+    public string DistributionJson() => _s.Distribution?.StatusJson() ?? "null";
+
+    public void BrowsePlugins()
+    {
+        RequireModsMenu("BrowsePlugins");
+        _s.Distribution?.Browse();
+    }
+
+    // Each returns null once the work has started, else why it cannot start.
+    public string? InstallPlugin(string id)
+    {
+        RequireModsMenu("InstallPlugin");
+        return _s.Distribution == null ? NoDistribution : _s.Distribution.Install(id);
+    }
+
+    public string? UpdatePlugin(string id)
+    {
+        RequireModsMenu("UpdatePlugin");
+        return _s.Distribution == null ? NoDistribution : _s.Distribution.Update(id);
+    }
+
+    public string? UpdateProLeak()
+    {
+        RequireModsMenu("UpdateProLeak");
+        return _s.Distribution == null ? NoDistribution : _s.Distribution.UpdateCore();
+    }
+
+    private const string NoDistribution = "installing and updating is not available";
 
     public string LogTail(string source, int count)
     {

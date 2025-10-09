@@ -74,4 +74,37 @@ public class ModsBridgeTests
             });
         }
     }
+
+    private sealed class Offline : ProLeak.Core.Distribution.IFetch
+    {
+        public void Fetch(string url, long maxBytes, System.Action<byte[]?, string?> done) => done(null, "offline");
+    }
+
+    [Fact]
+    public void DistributionCallsAreForTheModsMenuOnly()
+    {
+        var d = new ProLeak.Core.Distribution.Distributor(new ProLeak.Core.Distribution.DistributorOptions
+        {
+            GameRoot = System.IO.Path.GetDirectoryName(_f.Runtime.Paths.Root)!,
+            CoreVersion = ProLeak.Core.Versioning.SemVer.Parse("0.1.0"),
+            CoreRepo = "a/b",
+            AuthorityUrl = "https://example.invalid/authority.json",
+        }, new Offline(), _f.Runtime.Plugins);
+        _f.Main.Run(() => _f.Runtime.AttachDistribution(d));
+        _f.Main.Run(() => d.Start());
+        Assert.Contains("could not be reached", _f.Runtime.Bridge.DistributionJson());
+        Assert.Throws<System.ArgumentException>(() => _f.Runtime.Bridge.InstallPlugin("x"));
+        Assert.Throws<System.ArgumentException>(() => _f.Runtime.Bridge.UpdatePlugin("x"));
+        Assert.Throws<System.ArgumentException>(() => _f.Runtime.Bridge.UpdateProLeak());
+        Assert.Throws<System.ArgumentException>(() => _f.Runtime.Bridge.BrowsePlugins());
+        var answers = _f.Main.Run(() => _f.Host.Run(() =>
+        {
+            using var caller = _f.Host.Caller.Enter(ProLeak.Core.Logging.LogHub.CoreSource);
+            _f.Runtime.Bridge.BrowsePlugins();
+            return new[] { _f.Runtime.Bridge.InstallPlugin("x"), _f.Runtime.Bridge.UpdatePlugin("x"), _f.Runtime.Bridge.UpdateProLeak() };
+        }));
+        Assert.Contains("could not be reached", answers[0]);
+        Assert.Contains("could not be reached", answers[1]);
+        Assert.Contains("no newer", answers[2]);
+    }
 }
