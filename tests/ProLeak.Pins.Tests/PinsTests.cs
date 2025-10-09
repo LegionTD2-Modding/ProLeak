@@ -85,6 +85,13 @@ public class PinsTests
     }
 
     [Fact]
+    public void UpdatesComeFromThePinnedRepo()
+    {
+        var source = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs"));
+        Assert.Contains($"Repo = \"{Pins()["repo"]}\";", source);
+    }
+
+    [Fact]
     public void PythonDllNameFollowsThePin()
     {
         var parts = Pins()["python"].Split('.');

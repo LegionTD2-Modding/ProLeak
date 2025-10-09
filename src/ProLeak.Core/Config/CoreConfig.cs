@@ -35,6 +35,15 @@ public sealed class CoreConfig
     public string ChatPrefix { get; set; } = "!";
     public ISet<string> Disabled { get; } = new SortedSet<string>(StringComparer.Ordinal);
     public IReadOnlyList<string> Warnings => _warnings;
+    /// <summary>The <c>authority:</c> key as written; see <see cref="AuthorityOverride"/>.</summary>
+    public string? Authority { get; set; }
+    /// <summary>The <c>releases:</c> key as written; see <see cref="ReleasesOverride"/>.</summary>
+    public string? Releases { get; set; }
+
+    /// <summary>An authority URL used instead of the official one (dev mode only; may be <c>file://</c>).</summary>
+    public string? AuthorityOverride => Dev ? Authority : null;
+    /// <summary>A local folder standing in for GitHub releases (dev mode only).</summary>
+    public string? ReleasesOverride => Dev ? Releases : null;
 
     public Budget BudgetFor(string id) => _budgets.TryGetValue(id, out var b) ? b : Budget.Default;
 
@@ -85,10 +94,21 @@ public sealed class CoreConfig
                     }
                     else { c._warnings.Add("budgets: expected a mapping"); }
                     break;
+                case "authority":
+                case "releases":
+                    if (string.IsNullOrEmpty(scalar)) { c._warnings.Add($"{key}: expected a URL or a folder"); }
+                    else if (key == "authority") { c.Authority = scalar; }
+                    else { c.Releases = scalar; }
+                    break;
                 default:
                     c._warnings.Add($"{key}: unknown key, ignored");
                     break;
             }
+        }
+        if (!c.Dev)
+        {
+            if (c.Authority != null) { c._warnings.Add("authority: only read in dev mode, ignored"); }
+            if (c.Releases != null) { c._warnings.Add("releases: only read in dev mode, ignored"); }
         }
         return c;
     }
@@ -130,6 +150,8 @@ public sealed class CoreConfig
             }
             root.Add("budgets", bm);
         }
+        if (Authority != null) { root.Add("authority", Authority); }
+        if (Releases != null) { root.Add("releases", Releases); }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         using var w = new StringWriter(CultureInfo.InvariantCulture);
         new YamlStream(new YamlDocument(root)).Save(w, assignAnchors: false);

@@ -8,6 +8,7 @@ using ProLeak.Core.Curated;
 using ProLeak.Core.Hooks;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Net;
+using ProLeak.Core.Distribution;
 using ProLeak.Core.Versioning;
 using ProLeak.Game.Gating;
 using ProLeak.Python;
@@ -23,6 +24,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     public const string Guid = "ltd2.proleak";
     public const string Name = "ProLeak";
     public const string Version = "0.1.0";
+    /// <summary>The GitHub repo ProLeak's releases and plugin registry come from.</summary>
+    public const string Repo = "LegionTD2-Modding/ProLeak";
+
+    /// <summary>The version this build was released as; <see cref="Version"/> is only BepInEx's plugin version.</summary>
+    internal static readonly SemVer CoreVersion = BuildVersion.Of(typeof(ProLeakPlugin).Assembly);
 
     private readonly Harmony _harmony = new(Guid);
     private readonly LogHub _log = new();
@@ -64,6 +70,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private void Boot(GamePaths paths)
     {
         CheckGameVersion(paths);
+        FinishPendingUpdates(paths);
         if (!File.Exists(paths.PythonDll))
         {
             throw new FileNotFoundException($"{paths.PythonDll} is missing; reinstall ProLeak");
@@ -89,9 +96,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ring = Ring,
             Status = () => ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
             {
-                ["version"] = Version, ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
+                ["version"] = CoreVersion.ToString(), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
             }),
-            CoreVersion = SemVer.Parse(Version),
+            CoreVersion = CoreVersion,
             RegisterEvents = registry =>
             {
                 foreach (var spec in MessageSchema.Events(messages, CosmeticTable.Default)) { registry.Register(spec); }
@@ -170,10 +177,45 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             foreach (var t in late) { HookTable.MarkUnavailable(Runtime.Registry, t, $"{t} waits for the game UI, which is disabled"); }
         }
         Runtime.LoadPlugins();
+        StartDistribution(paths);
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
         StartPump();
         _log.Log(LogHub.CoreSource, CoreLevel.Info,
             $"ProLeak ready: {loaded} plugin(s) loaded, {Runtime.Registry.All.Count} events");
+    }
+
+    // Before anything else loads: finish or undo a ProLeak update and a plugin swap the last run
+    // left. A rolled-back ProLeak update leaves this process holding the new assemblies, so it stops.
+    private void FinishPendingUpdates(GamePaths paths)
+    {
+        try
+        {
+            var note = SelfUpdate.CleanupAtStartup(paths.GameRoot);
+            if (note != null) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, note); }
+            new PluginFolders(paths.Root).RecoverAtStartup();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "update cleanup: " + e.Message);
+        }
+    }
+
+    private void StartDistribution(GamePaths paths)
+    {
+        var runtime = Runtime!;
+        var config = runtime.Config;
+        var distributor = new Distributor(new DistributorOptions
+        {
+            GameRoot = paths.GameRoot,
+            CoreVersion = CoreVersion,
+            CoreRepo = Repo,
+            AuthorityUrl = config.AuthorityOverride ?? Authority.RawUrl(Repo, "registry/authority.json"),
+            AllowFile = config.Dev,
+            ReleasesOverride = config.ReleasesOverride,
+            Log = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
+        }, new Distribution.HttpFetch(runtime.MainQueue, $"ProLeak/{CoreVersion}"), runtime.Plugins);
+        runtime.AttachDistribution(distributor);
+        distributor.Start();
     }
 
     private int InstallHooks(IEnumerable<HookTarget> targets, IReadOnlyCollection<HookTarget> unresolved)

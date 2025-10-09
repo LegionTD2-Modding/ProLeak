@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ProLeak.Core.Config;
 using ProLeak.Core.Manifest;
 using Xunit;
@@ -67,6 +68,44 @@ budgets:
         c.Disabled.Add("x.y");
         c.Save(p);
         Assert.Contains("x.y", CoreConfig.Load(p).Disabled);
+    }
+
+    [Fact]
+    public void DistributionOverridesApplyInDevMode()
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", "dev: true\nauthority: file:///tmp/a.json\nreleases: /tmp/releases\n"));
+        Assert.Empty(c.Warnings);
+        Assert.Equal("file:///tmp/a.json", c.AuthorityOverride);
+        Assert.Equal("/tmp/releases", c.ReleasesOverride);
+    }
+
+    [Fact]
+    public void DistributionOverridesAreIgnoredOutsideDevMode()
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", "authority: file:///tmp/a.json\nreleases: /tmp/releases\ndev: false\n"));
+        Assert.Null(c.AuthorityOverride);
+        Assert.Null(c.ReleasesOverride);
+        Assert.Equal(2, c.Warnings.Count(w => w.Contains("dev mode")));
+    }
+
+    [Fact]
+    public void DistributionOverridesSurviveASave()
+    {
+        var p = Write("proleak.yml", "dev: true\nauthority: file:///tmp/a.json\nreleases: /tmp/releases\n");
+        var c = CoreConfig.Load(p);
+        c.Disabled.Add("x.y");
+        c.Save(p);
+        var again = CoreConfig.Load(p);
+        Assert.Equal("file:///tmp/a.json", again.AuthorityOverride);
+        Assert.Equal("/tmp/releases", again.ReleasesOverride);
+        Assert.DoesNotContain("authority", File.ReadAllText(Write("plain.yml", "")) + SaveFresh());
+    }
+
+    private string SaveFresh()
+    {
+        var p = Path.Combine(_dir, "fresh.yml");
+        CoreConfig.Load(p).Save(p);
+        return File.ReadAllText(p);
     }
 
     private static readonly IReadOnlyList<SettingSpec> Specs = new[]
