@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
+using ProLeak.Core.Text;
 using ProLeak.Core.Versioning;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
@@ -19,8 +20,13 @@ public static class ManifestParser
 
     private static readonly Regex EntryPattern = new("^[A-Za-z0-9_]+\\.py$", RegexOptions.CultureInvariant);
 
+    /// <summary>The largest <c>plugin.yml</c> read, in characters.</summary>
+    public const int MaxBytes = 64 * 1024;
+
     public static ManifestResult Parse(string yaml, string folderName)
     {
+        var shape = YamlShape.Check(yaml, MaxBytes);
+        if (shape != null) { return new ManifestResult(null, new[] { new ManifestError("(yaml)", shape) }); }
         var errors = new List<ManifestError>();
         YamlMappingNode root;
         try

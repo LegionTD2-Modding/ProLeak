@@ -129,4 +129,36 @@ settings:
                         "settings:\n  c: {type: color, default: blue}\n", "a.b");
         Assert.Null(bad.Manifest);
     }
+
+    [Fact]
+    public void DeeplyNestedYamlIsRefusedBeforeParsing()
+    {
+        var yaml = "id: a\nsettings: " + new string('[', 200) + new string(']', 200) + "\n";
+        var r = Parse(yaml, "a");
+        Assert.Null(r.Manifest);
+        Assert.Contains("nested", Assert.Single(r.Errors).Reason);
+    }
+
+    [Fact]
+    public void BracketsInQuotesAndCommentsDoNotCount()
+    {
+        var deep = new string('[', 200);
+        var yaml = Good.Replace("description: Shows Twitch follower names above your units.",
+            $"description: \"{deep}\"  # {deep}");
+        Assert.Empty(Parse(yaml).Errors);
+    }
+
+    [Fact]
+    public void AnApostropheInPlainTextCannotHideNesting()
+    {
+        var yaml = "id: a\nauthor: O'Brien\nsettings: " + new string('[', 200) + "\n";
+        Assert.Contains("nested", Assert.Single(Parse(yaml, "a").Errors).Reason);
+    }
+
+    [Fact]
+    public void AnOversizedManifestIsRefused()
+    {
+        var r = Parse(Good + "# " + new string('x', ManifestParser.MaxBytes) + "\n");
+        Assert.Contains("larger", Assert.Single(r.Errors).Reason);
+    }
 }

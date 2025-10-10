@@ -365,7 +365,7 @@ public sealed class Distributor
             if (text == null) { Looked(entry, null, $"release lookup failed ({error})"); return; }
             var (release, bad) = Release.Parse(text, _opt.AllowFile);
             if (release == null) { Looked(entry, null, bad); return; }
-            Get(ManifestUrl(entry.Repo, release.Tag, _opt.ReleasesOverride), true, MaxTextBytes, (yml, ymlError) =>
+            Get(ManifestUrl(entry.Repo, release.Tag, _opt.ReleasesOverride), true, ManifestParser.MaxBytes, (yml, ymlError) =>
             {
                 var reason = yml == null ? $"plugin.yml lookup failed ({ymlError})" : InstallCheck.Check(yml, entry, release, _opt.CoreVersion).Reason;
                 Looked(entry, release, reason);
