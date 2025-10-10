@@ -60,6 +60,7 @@ nav:
       - UI: ui.md
       - World and game data: world.md
       - Purchases, signals and pings: player-actions.md
+      - Publishing plugins: publishing.md
   - Reference:
       - API:
           - api/index.md

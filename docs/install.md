@@ -26,6 +26,22 @@ The override makes Proton load BepInEx's `winhttp.dll` instead of its own.
 | `-Uninstall` | `--uninstall` | Remove the files the installer put in place. |
 | `-Purge` | `--purge` | With uninstall: remove the whole `ProLeak` folder too. |
 
+## Updates
+
+Each start of the game checks GitHub for a newer ProLeak release and for newer releases of the
+plugins installed from the registry, and applies them before the main menu. A ProLeak update runs
+from the next start: until then the Mods menu title reads "Mods (restart to finish the update)".
+When an update fails, the title reads "Mods (ProLeak x.y.z available)", and the menu's last tab
+(the ProLeak logo, at the right end of the tabs) shows the address of the release notes, the
+error and an **Update ProLeak** button to try again.
+
+The update checks that the release is signed with a ProLeak release key and that every
+download matches its sum, and refuses it otherwise. It replaces only ProLeak's own files:
+your plugins, settings, data and logs stay as they are. If it fails halfway, it puts every
+file back.
+
+Plugin updates are covered in [Publishing plugins](publishing.md#updates).
+
 ## What goes where
 
     <game>/
