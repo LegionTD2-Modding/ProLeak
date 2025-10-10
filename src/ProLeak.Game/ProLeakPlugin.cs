@@ -181,7 +181,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
         StartPump();
         _log.Log(LogHub.CoreSource, CoreLevel.Info,
-            $"ProLeak ready: {loaded} plugin(s) loaded, {Runtime.Registry.All.Count} events");
+            $"ProLeak ready ({CoreVersion}): {loaded} plugin(s) loaded, {Runtime.Registry.All.Count} events");
     }
 
     // Before anything else loads: finish or undo a ProLeak update and a plugin swap the last run

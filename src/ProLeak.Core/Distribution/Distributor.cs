@@ -129,6 +129,7 @@ public sealed class Distributor
                 if (regBad != null) { RegistryFailed($"the plugin registry is invalid: {regBad}"); return; }
                 _entries = entries;
                 _registryError = null;
+                _opt.Log($"plugin registry: {entries.Count} plugins");
                 _checking = false;
                 foreach (var e in entries.Where(e => FromRegistry(e.Id))) { Look(e); }
                 Raise();
@@ -439,6 +440,8 @@ public sealed class Distributor
 
     private void Get(string url, bool cacheable, long maxBytes, Action<string?, string?> done)
     {
+        // Local files (the dev override) are read every time, so an edited fixture shows at once.
+        cacheable = cacheable && !url.StartsWith("file://", StringComparison.Ordinal);
         var now = _opt.Clock();
         if (cacheable && Cache().TryGetValue(url, out var hit) && now - hit.At < CacheFor && now >= hit.At)
         {

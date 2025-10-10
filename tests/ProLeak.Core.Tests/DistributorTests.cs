@@ -169,6 +169,7 @@ public class DistributorTests : IDisposable
         Assert.Null(Plugin(d, "local.only")["update"]);
         Assert.Equal("1.0.0", Entry(d, "kidev.names")["installed"]);
         Assert.DoesNotContain(Distributor.ReleaseUrl("someone/mine"), _fetch.Calls);
+        Assert.Contains("plugin registry: 2 plugins", _log);
     }
 
     [Fact]
@@ -409,6 +410,23 @@ public class DistributorTests : IDisposable
         Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
         _now = _now.AddHours(1);
         Make().Start();
+        Assert.Equal(2, _fetch.Calls.Count(c => c == url));
+    }
+
+    [Fact]
+    public void LocalFilesAreReadEveryTime()
+    {
+        var url = Distributor.ReleaseUrl("kidev/names", "/r");
+        _fetch.Set(url, ReleaseJson("kidev/names", "v1.2.0"));
+        _fetch.Set(RegUrl, @"{""schema"": 1, ""plugins"": [{""id"": ""kidev.names"", ""repo"": ""kidev/names""}]}");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        Distributor Local() => new(new DistributorOptions
+        {
+            GameRoot = Game, CoreVersion = SemVer.Parse("0.3.0"), CoreRepo = CoreRepo, AuthorityUrl = AuthUrl,
+            AllowFile = true, ReleasesOverride = "/r", Clock = () => _now, Log = _log.Add,
+        }, _fetch, _host);
+        Local().Start();
+        Local().Start();
         Assert.Equal(2, _fetch.Calls.Count(c => c == url));
     }
 
