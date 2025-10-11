@@ -36,6 +36,8 @@ public sealed class PluginFolders
     public string Live(string id) => Path.Combine(_root, "plugins", id);
     public string Staging(string id) => Path.Combine(_root, "staging", id);
     public string Previous(string id) => Path.Combine(_root, "previous", id);
+    /// <summary>Present from the start of a swap until its load is confirmed or undone.</summary>
+    public string Pending(string id) => Path.Combine(_root, "swapping", id);
 
     /// <summary>An empty, absent staging folder for <paramref name="id"/>, its parent created.</summary>
     public string PrepareStaging(string id)
@@ -52,6 +54,8 @@ public sealed class PluginFolders
     /// </summary>
     public void Swap(string id)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(Pending(id))!);
+        File.WriteAllText(Pending(id), "");
         DeleteDir(Previous(id));
         if (Directory.Exists(Live(id)))
         {
@@ -68,12 +72,16 @@ public sealed class PluginFolders
     /// </summary>
     public void Rollback(string id)
     {
-        DeleteDir(Live(id));
-        if (Directory.Exists(Previous(id))) { Directory.Move(Previous(id), Live(id)); }
+        Undo(id);
+        DeleteFile(Pending(id));
     }
 
     /// <summary>Confirms the swap once the new version loaded, then drops the previous version.</summary>
-    public void Commit(string id) => DeleteDir(Previous(id));
+    public void Commit(string id)
+    {
+        DeleteFile(Pending(id));
+        DeleteDir(Previous(id));
+    }
 
     /// <summary>
     /// Undoes every swap the last run never confirmed (the game quit, or the new version took the
@@ -81,6 +89,12 @@ public sealed class PluginFolders
     /// </summary>
     public void RecoverAtStartup()
     {
+        var pending = Path.Combine(_root, "swapping");
+        if (Directory.Exists(pending))
+        {
+            foreach (var mark in Directory.GetFiles(pending)) { Undo(Path.GetFileName(mark)); }
+            DeleteDir(pending);
+        }
         var previous = Path.Combine(_root, "previous");
         if (Directory.Exists(previous))
         {
@@ -93,6 +107,13 @@ public sealed class PluginFolders
             DeleteDir(previous);
         }
         DeleteDir(Path.Combine(_root, "staging"));
+    }
+
+    private void Undo(string id)
+    {
+        var movedIn = !Directory.Exists(Staging(id));
+        if (movedIn) { DeleteDir(Live(id)); }
+        if (!Directory.Exists(Live(id)) && Directory.Exists(Previous(id))) { Directory.Move(Previous(id), Live(id)); }
     }
 
     /// <summary>Records a registry install in <paramref name="dir"/>, replacing any file the archive shipped.</summary>
@@ -128,5 +149,10 @@ public sealed class PluginFolders
     private static void DeleteDir(string dir)
     {
         if (Directory.Exists(dir)) { Directory.Delete(dir, true); }
+    }
+
+    private static void DeleteFile(string path)
+    {
+        if (File.Exists(path)) { File.Delete(path); }
     }
 }

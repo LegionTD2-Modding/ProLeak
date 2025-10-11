@@ -94,11 +94,19 @@ public class PluginFoldersTests : IDisposable
         Assert.False(Directory.Exists(_f.Previous("a")));
     }
 
+    // The state Swap leaves when the game dies between moving the live folder out and the new one in.
+    private void HalfSwapped(string id)
+    {
+        Put(_f.Previous(id), "old");
+        Put(_f.Staging(id), "new");
+        Directory.CreateDirectory(Path.GetDirectoryName(_f.Pending(id))!);
+        File.WriteAllText(_f.Pending(id), "");
+    }
+
     [Fact]
     public void RecoveryRestoresAPreviousWhoseLiveFolderIsMissing()
     {
-        Put(_f.Previous("a"), "old");
-        Put(_f.Staging("a"), "new");
+        HalfSwapped("a");
         _f.RecoverAtStartup();
         Assert.Equal("old", Read(_f.Live("a")));
         Assert.False(Directory.Exists(_f.Previous("a")));
@@ -106,13 +114,57 @@ public class PluginFoldersTests : IDisposable
     }
 
     [Fact]
-    public void RecoveryKeepsALiveFolderAndDropsItsPrevious()
+    public void RecoveryRestoresAnUpdateThatNeverConfirmedItsLoad()
+    {
+        Put(_f.Live("a"), "old");
+        Put(_f.Staging("a"), "new");
+        _f.Swap("a");
+        _f.RecoverAtStartup();
+        Assert.Equal("old", Read(_f.Live("a")));
+        Assert.False(Directory.Exists(_f.Previous("a")));
+        Assert.False(File.Exists(_f.Pending("a")));
+    }
+
+    [Fact]
+    public void RecoveryRemovesAFreshInstallThatNeverConfirmedItsLoad()
+    {
+        Put(_f.Staging("a"), "new");
+        _f.Swap("a");
+        _f.RecoverAtStartup();
+        Assert.False(Directory.Exists(_f.Live("a")));
+    }
+
+    [Fact]
+    public void RecoveryKeepsACommittedUpdate()
+    {
+        Put(_f.Live("a"), "old");
+        Put(_f.Staging("a"), "new");
+        _f.Swap("a");
+        _f.Commit("a");
+        _f.RecoverAtStartup();
+        Assert.Equal("new", Read(_f.Live("a")));
+    }
+
+    [Fact]
+    public void RecoveryDropsAPreviousACommitCouldNotDelete()
     {
         Put(_f.Live("a"), "new");
         Put(_f.Previous("a"), "old");
         _f.RecoverAtStartup();
         Assert.Equal("new", Read(_f.Live("a")));
         Assert.False(Directory.Exists(_f.Previous("a")));
+    }
+
+    [Fact]
+    public void ASwapThatFailsBeforeMovingKeepsTheWorkingPlugin()
+    {
+        Put(_f.Live("a"), "old");
+        Put(_f.Staging("a"), "new");
+        File.WriteAllText(Path.Combine(_root, "previous"), "a file where the folder goes");
+        Assert.ThrowsAny<IOException>(() => _f.Swap("a"));
+        _f.Rollback("a");
+        Assert.Equal("old", Read(_f.Live("a")));
+        Assert.False(File.Exists(_f.Pending("a")));
     }
 
     [Fact]
