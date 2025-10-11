@@ -41,11 +41,13 @@ public class DistributorTests : IDisposable
     {
         public readonly HashSet<string> Failing = new();
         public readonly List<string> Replaced = new();
+        public Action OnSwapped = () => { };
 
         public void Replace(string id, Action swap, Action rollback, Action<string?> done)
         {
             Replaced.Add(id);
             swap();
+            OnSwapped();
             if (Failing.Contains(id))
             {
                 rollback();
@@ -308,6 +310,29 @@ public class DistributorTests : IDisposable
         Assert.Contains("by hand", d.Install("kidev.names"));
         Assert.Contains("by hand", d.Update("kidev.names"));
         Assert.Equal("v = '0.5.0'", LiveCode("kidev.names"));
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
+    public void AnInstallThatCannotCleanUpStillFinishes()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        File.WriteAllText(Path.Combine(Plugins, "kidev.names", "keep.txt"), "x");
+        var d = Make();
+        d.Start();
+        var locked = Path.Combine(Game, "ProLeak", "previous", "kidev.names");
+        _host.OnSwapped = () => File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        try
+        {
+            Assert.Null(d.Update("kidev.names"));
+            Assert.Equal("false", Plugin(d, "kidev.names")["busy"]);
+            Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+            Assert.Contains(_log, l => l.Contains("previous"));
+        }
+        finally
+        {
+            File.SetUnixFileMode(locked, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+        }
     }
 
     [Theory]

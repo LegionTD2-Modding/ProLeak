@@ -281,26 +281,36 @@ public sealed class Distributor
             }
             PluginFolders.WriteSource(staging, entry.Repo, release.Tag, _opt.Clock());
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
         {
             PluginFailed(id, e.Message);
             return;
         }
         _host.Replace(id, () => _folders.Swap(id), () => _folders.Rollback(id), error =>
         {
-            if (error == null)
+            try
             {
-                _folders.Commit(id);
-                _opt.Log($"installed {id} {release.Tag} from {entry.Repo}");
+                if (error == null)
+                {
+                    _opt.Log($"installed {id} {release.Tag} from {entry.Repo}");
+                    _folders.Commit(id);
+                }
+                else
+                {
+                    _errors[id] = error;
+                    _opt.Log($"{id} {release.Tag} did not load, kept the previous files: {error}");
+                }
             }
-            else
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {
-                _errors[id] = error;
-                _opt.Log($"{id} {release.Tag} did not load, kept the previous files: {error}");
+                _opt.Log($"{id}: could not delete the previous version yet, the next start does ({e.Message})");
             }
-            _busy.Remove(id);
-            Rescan();
-            Raise();
+            finally
+            {
+                _busy.Remove(id);
+                Rescan();
+                Raise();
+            }
         });
     }
 
@@ -327,7 +337,7 @@ public sealed class Distributor
                 return;
             }
         }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
         {
             CoreFailed(e.Message);
             return;

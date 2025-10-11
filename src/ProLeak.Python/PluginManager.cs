@@ -285,7 +285,18 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                     break;
             }
         }
-        while (_replacements.TryDequeue(out var r)) { r.Done(ApplyReplacement(r.Id, r.Swap, r.Rollback)); }
+        while (_replacements.TryDequeue(out var r))
+        {
+            var result = ApplyReplacement(r.Id, r.Swap, r.Rollback);
+            try
+            {
+                r.Done(result);
+            }
+            catch (Exception e)
+            {
+                _log.Log(LogHub.CoreSource, LogLevel.Error, $"{r.Id}: after replacing its files: {e}");
+            }
+        }
     }
 
     // Swaps the files of one plugin and loads them; puts the old files back when they do not load.

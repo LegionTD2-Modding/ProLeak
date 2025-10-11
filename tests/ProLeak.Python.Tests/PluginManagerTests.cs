@@ -324,6 +324,27 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void AFailingDoneCallbackDoesNotStopTheNextReplacement()
+    {
+        var a = PluginKit.UniqueId("cb1");
+        var b = PluginKit.UniqueId("cb2");
+        var folders = new ProLeak.Core.Distribution.PluginFolders(_f.Runtime.Paths.Root);
+        foreach (var id in new[] { a, b })
+        {
+            PluginKit.Write(Path.GetDirectoryName(folders.PrepareStaging(id))!, id, "");
+        }
+        string? second = "not called";
+        _f.Main.Run(() =>
+        {
+            _f.Runtime.Plugins.Replace(a, () => folders.Swap(a), () => folders.Rollback(a), _ => throw new InvalidOperationException("callback broke"));
+            _f.Runtime.Plugins.Replace(b, () => folders.Swap(b), () => folders.Rollback(b), r => second = r);
+        });
+        Frame();
+        Assert.Null(second);
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(b)!.State);
+    }
+
+    [Fact]
     public void AReplacementForAnotherCoreVersionRollsBack()
     {
         var id = PluginKit.UniqueId("core");

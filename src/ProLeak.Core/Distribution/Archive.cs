@@ -71,7 +71,8 @@ public static class Archive
             {
                 error = Write(plan, dest, maxBytes);
             }
-            catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException)
+            catch (Exception e) when (e is IOException || e is InvalidDataException || e is UnauthorizedAccessException ||
+                e is ArgumentException || e is NotSupportedException)
             {
                 error = "extract failed: " + e.Message;
             }
@@ -106,6 +107,10 @@ public static class Archive
             {
                 return $"absolute path in archive: {e.FullName}";
             }
+            if (name.Any(ch => ch < ' ' || "<>\"|?*".IndexOf(ch) >= 0))
+            {
+                return $"bad archive path: {Printable(e.FullName)}";
+            }
             var parts = name.Split('/');
             if (parts.Any(p => p == "..")) { return $"'..' in archive path: {e.FullName}"; }
             if (IsLink(e)) { return $"link in archive: {e.FullName}"; }
@@ -128,6 +133,9 @@ public static class Archive
         }
         return null;
     }
+
+    private static string Printable(string name) =>
+        new string(name.Select(ch => ch < ' ' ? '?' : ch).ToArray());
 
     private static bool IsLink(ZipArchiveEntry e)
     {

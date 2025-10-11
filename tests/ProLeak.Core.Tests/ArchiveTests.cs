@@ -77,6 +77,19 @@ public class ArchiveTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_dir, "evil.py")));
     }
 
+    [Theory]
+    [InlineData("top/a\0b.py")]
+    [InlineData("top/a|b.py")]
+    [InlineData("top/a\u0001b.py")]
+    [InlineData("top/a<b.py")]
+    public void RefusesNamesNoFileSystemTakesAndWritesNothing(string name)
+    {
+        var r = Extract(Zip(("top/a.py", "1"), (name, "2")));
+        Assert.False(r.Ok);
+        Assert.Contains("bad archive path", r.Error);
+        Assert.False(Directory.Exists(Dest));
+    }
+
     [Fact]
     public void RefusesTooManyEntries()
     {
