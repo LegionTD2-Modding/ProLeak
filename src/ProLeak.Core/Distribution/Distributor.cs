@@ -53,12 +53,17 @@ public sealed class Distributor
     public const long MaxCoreBytes = 64L * 1024 * 1024;
     private const long MaxTextBytes = 1024 * 1024;
     private static readonly TimeSpan CacheFor = TimeSpan.FromHours(1);
+    private static readonly TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(1);
 
     private sealed class Lookup
     {
         public Release? Release;
         public string? Reason;
+        public DateTime At;
     }
+
+    // A lookup holds for the hour the cache does; one that never read a plugin.yml, for a minute.
+    private bool Current(Lookup look) => _opt.Clock() - look.At < (look.Release != null ? CacheFor : RetryFailedAfter);
 
     private sealed class Installed
     {
@@ -142,7 +147,7 @@ public sealed class Distributor
     public void Browse()
     {
         if (_entries == null) { return; }
-        foreach (var e in _entries.Where(e => !_lookups.ContainsKey(e.Id))) { Look(e); }
+        foreach (var e in _entries.Where(e => !_lookups.TryGetValue(e.Id, out var look) || !Current(look))) { Look(e); }
     }
 
     /// <summary>Installs (or updates) a registry plugin. Null when started, else why it cannot be.</summary>
@@ -239,7 +244,10 @@ public sealed class Distributor
             if (!FromRegistry(id)) { return $"{id} was installed from another repo ({inst.Source.Repo})"; }
         }
         else if (mustBeInstalled) { return $"{id} is not installed"; }
-        if (_lookups.TryGetValue(id, out var look) && look.Reason != null) { return look.Reason; }
+        if (_lookups.TryGetValue(id, out var look) && look.Release != null && look.Reason != null && Current(look))
+        {
+            return look.Reason;
+        }
         _busy.Add(id);
         _errors.Remove(id);
         Raise();
@@ -386,7 +394,7 @@ public sealed class Distributor
     private void Looked(RegistryEntry entry, Release? release, string? reason)
     {
         _looking.Remove(entry.Id);
-        _lookups[entry.Id] = new Lookup { Release = release, Reason = reason };
+        _lookups[entry.Id] = new Lookup { Release = release, Reason = reason, At = _opt.Clock() };
         Raise();
     }
 

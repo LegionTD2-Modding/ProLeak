@@ -222,6 +222,52 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
+    public void AFailedLookupIsTriedAgain()
+    {
+        var url = Distributor.ReleaseUrl("kidev/names");
+        var release = _fetch.Responses[url];
+        _fetch.Responses.Remove(url);
+        var d = Make();
+        d.Start();
+        d.Browse();
+        Assert.Contains("lookup failed", (string?)Entry(d, "kidev.names")["reason"]);
+        d.Browse();
+        Assert.Single(_fetch.Calls, url);                     // not again while the page redraws
+        _fetch.Responses[url] = release;
+        _now = _now.AddMinutes(2);
+        d.Browse();
+        Assert.Equal("1.2.0", Entry(d, "kidev.names")["latest"]);
+    }
+
+    [Fact]
+    public void InstallFetchesAgainAfterAFailedLookup()
+    {
+        var url = Distributor.ReleaseUrl("kidev/names");
+        var release = _fetch.Responses[url];
+        _fetch.Responses.Remove(url);
+        var d = Make();
+        d.Start();
+        d.Browse();
+        _fetch.Responses[url] = release;
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+    }
+
+    [Fact]
+    public void ALookupOlderThanAnHourIsRefreshed()
+    {
+        var d = Make();
+        d.Start();
+        d.Browse();
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
+        d.Browse();
+        Assert.Equal("1.2.0", Entry(d, "kidev.names")["latest"]);
+        _now = _now.AddHours(2);
+        d.Browse();
+        Assert.Equal("1.3.0", Entry(d, "kidev.names")["latest"]);
+    }
+
+    [Fact]
     public void InstallPutsTheReleaseInPlace()
     {
         var d = Make();
