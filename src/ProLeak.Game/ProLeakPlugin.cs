@@ -188,16 +188,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     // left. A rolled-back ProLeak update leaves this process holding the new assemblies, so it stops.
     private void FinishPendingUpdates(GamePaths paths)
     {
-        try
-        {
-            var note = SelfUpdate.CleanupAtStartup(paths.GameRoot);
-            if (note != null) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, note); }
-            new PluginFolders(paths.Root).RecoverAtStartup();
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-        {
-            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "update cleanup: " + e.Message);
-        }
+        var cleanup = StartupCleanup.Run(paths.GameRoot);
+        foreach (var w in cleanup.Warnings) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, w); }
+        if (!cleanup.MayStart) { throw new InvalidOperationException(cleanup.Note); }
     }
 
     private void StartDistribution(GamePaths paths)
