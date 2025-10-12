@@ -13,6 +13,7 @@ namespace ProLeak.Game.Distribution;
 /// </summary>
 internal sealed class HttpFetch : IFetch
 {
+    private static readonly TimeSpan Idle = TimeSpan.FromSeconds(30);
     private readonly HttpClient _client;
     private readonly MainThreadQueue _main;
 
@@ -58,14 +59,6 @@ internal sealed class HttpFetch : IFetch
         }
         if (response.Content.Headers.ContentLength > maxBytes) { throw new InvalidDataException($"larger than {maxBytes} bytes"); }
         using var input = await response.Content.ReadAsStreamAsync();
-        using var output = new MemoryStream();
-        var buffer = new byte[81920];
-        int n;
-        while ((n = await input.ReadAsync(buffer, 0, buffer.Length)) > 0)
-        {
-            if (output.Length + n > maxBytes) { throw new InvalidDataException($"larger than {maxBytes} bytes"); }
-            output.Write(buffer, 0, n);
-        }
-        return output.ToArray();
+        return await Downloads.ReadAllAsync(input, maxBytes, Idle);
     }
 }
