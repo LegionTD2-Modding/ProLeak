@@ -39,7 +39,7 @@ public static class JsonTree
                 var d = new Dictionary<string, object?>(StringComparer.Ordinal);
                 foreach (var kv in m.Children)
                 {
-                    d[((YamlScalarNode)kv.Key).Value ?? ""] = Convert(kv.Value);
+                    d[(kv.Key as YamlScalarNode)?.Value ?? ""] = Convert(kv.Value);
                 }
                 return d;
             case YamlSequenceNode s:

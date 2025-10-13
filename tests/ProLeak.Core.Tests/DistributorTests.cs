@@ -149,7 +149,7 @@ public class DistributorTests : IDisposable
     private static IReadOnlyDictionary<string, object?> Plugin(Distributor d, string id) => Obj(Obj(Status(d)["plugins"])[id]);
 
     private static IReadOnlyDictionary<string, object?> Entry(Distributor d, string id) =>
-        Assert.IsAssignableFrom<IReadOnlyList<object?>>(Status(d)["registry"]).Select(Obj).Single(e => (string?)e["id"] == id);
+        Assert.IsAssignableFrom<IReadOnlyList<object?>>(Status(d)["registry"]).Select(Obj).Single(e => e["id"] as string == id);
 
     private static IReadOnlyDictionary<string, object?> Core(Distributor d) => Obj(Status(d)["core"]);
 
@@ -191,7 +191,7 @@ public class DistributorTests : IDisposable
         InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
         var d = Make();
         d.Start();
-        Assert.Contains("could not be reached", (string?)Status(d)["error"]);
+        Assert.Contains("could not be reached", Status(d)["error"] as string);
         Assert.Empty(Assert.IsAssignableFrom<IReadOnlyList<object?>>(Status(d)["registry"]));
         Assert.Equal("v = '1.0.0'", LiveCode("kidev.names"));
         Assert.Single(_log, l => l.Contains("could not be reached"));
@@ -203,7 +203,7 @@ public class DistributorTests : IDisposable
         _fetch.Set(RegUrl, "{\"schema\": 2, \"plugins\": []}");
         var d = Make();
         d.Start();
-        Assert.Contains("schema", (string?)Status(d)["error"]);
+        Assert.Contains("schema", Status(d)["error"] as string);
     }
 
     [Fact]
@@ -216,7 +216,7 @@ public class DistributorTests : IDisposable
         Assert.Equal("1.2.0", Entry(d, "kidev.names")["latest"]);
         Assert.Null(Entry(d, "kidev.names")["reason"]);
         Assert.Equal("Names.", Entry(d, "kidev.names")["description"]);
-        Assert.Contains("needs ProLeak >=0.9", (string?)Entry(d, "mine")["reason"]);
+        Assert.Contains("needs ProLeak >=0.9", Entry(d, "mine")["reason"] as string);
         Assert.Contains("needs ProLeak", d.Install("mine"));
         Assert.False(Directory.Exists(Path.Combine(Plugins, "mine")));
     }
@@ -230,7 +230,7 @@ public class DistributorTests : IDisposable
         var d = Make();
         d.Start();
         d.Browse();
-        Assert.Contains("lookup failed", (string?)Entry(d, "kidev.names")["reason"]);
+        Assert.Contains("lookup failed", Entry(d, "kidev.names")["reason"] as string);
         d.Browse();
         Assert.Single(_fetch.Calls, url);                     // not again while the page redraws
         _fetch.Responses[url] = release;
@@ -297,7 +297,7 @@ public class DistributorTests : IDisposable
         d.Start();
         d.Browse();
         Assert.Null(d.Install("kidev.names"));
-        Assert.Contains("needs ProLeak >=0.9", (string?)Entry(d, "kidev.names")["error"]);
+        Assert.Contains("needs ProLeak >=0.9", Entry(d, "kidev.names")["error"] as string);
         Assert.False(Directory.Exists(Path.Combine(Plugins, "kidev.names")));
         Assert.Empty(_host.Replaced);
         Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "staging", "kidev.names")));
@@ -324,7 +324,7 @@ public class DistributorTests : IDisposable
         d.Start();
         Assert.Null(d.Update("kidev.names"));
         Assert.Equal("v = '1.0.0'", LiveCode("kidev.names"));
-        Assert.Contains("faulted", (string?)Plugin(d, "kidev.names")["error"]);
+        Assert.Contains("faulted", Plugin(d, "kidev.names")["error"] as string);
         Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
     }
 
@@ -345,6 +345,41 @@ public class DistributorTests : IDisposable
         }
         Assert.Equal("false", Entry(d, "kidev.names")["busy"]);
         Assert.Single(_host.Replaced);
+        _fetch.Defer = false;
+        Assert.Null(d.Install("kidev.names"));            // free again once the first finished
+        Assert.Equal(2, _host.Replaced.Count);
+    }
+
+    [Fact]
+    public void ASecondProLeakUpdateWaitsForTheFirst()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        _fetch.Defer = true;
+        Assert.Null(d.UpdateCore());
+        Assert.Contains("busy", d.UpdateCore());
+        Assert.Equal("updating", Core(d)["state"]);
+    }
+
+    [Fact]
+    public void UpdateNeedsTheInstalledPlugin()
+    {
+        var d = Make();
+        d.Start();
+        Assert.Contains("not installed", d.Update("kidev.names"));
+        Assert.Empty(_host.Replaced);
+    }
+
+    [Fact]
+    public void InstallRefusesAPluginFromAnotherRepo()
+    {
+        InstallByHand("kidev.names", "1.0.0", "fork/names", "v1.0.0");
+        var d = Make();
+        d.Start();
+        Assert.Contains("another repo", d.Install("kidev.names"));
+        Assert.Equal("v = '1.0.0'", LiveCode("kidev.names"));
     }
 
     [Fact]
@@ -462,7 +497,7 @@ public class DistributorTests : IDisposable
         d.Start();
         Assert.Null(d.UpdateCore());
         Assert.Equal("failed", Core(d)["state"]);
-        Assert.Contains("checksum", (string?)Core(d)["error"]);
+        Assert.Contains("checksum", Core(d)["error"] as string);
         Assert.Equal("core-0.3.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
         Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "update")));
     }
