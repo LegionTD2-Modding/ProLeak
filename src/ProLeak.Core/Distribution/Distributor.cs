@@ -127,11 +127,13 @@ public sealed class Distributor
             if (text == null) { RegistryFailed($"the plugin registry could not be reached ({error})"); return; }
             var (url, bad) = Authority.Parse(text, _opt.AllowFile);
             if (url == null) { RegistryFailed($"the plugin registry is invalid: {bad}"); return; }
+            Remember(_opt.AuthorityUrl, text);
             Get(url, true, MaxTextBytes, (regText, regError) =>
             {
                 if (regText == null) { RegistryFailed($"the plugin registry could not be reached ({regError})"); return; }
                 var (entries, regBad) = Registry.Parse(regText);
                 if (regBad != null) { RegistryFailed($"the plugin registry is invalid: {regBad}"); return; }
+                Remember(url, regText);
                 _entries = entries;
                 _registryError = null;
                 _opt.Log($"plugin registry: {entries.Count} plugins");
@@ -256,6 +258,7 @@ public sealed class Distributor
             if (text == null) { PluginFailed(id, $"release lookup failed ({error})"); return; }
             var (release, bad) = Release.Parse(text, _opt.AllowFile);
             if (release == null) { PluginFailed(id, bad!); return; }
+            Remember(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), text);
             _fetch.Fetch(release.ZipballUrl, Archive.MaxBytes, (zip, zipError) =>
             {
                 if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }
@@ -362,6 +365,7 @@ public sealed class Distributor
             if (text == null) { _opt.Log($"ProLeak release check failed ({error})"); return; }
             var (release, bad) = Release.Parse(text, _opt.AllowFile);
             if (release == null) { _opt.Log($"ProLeak release check: {bad}"); return; }
+            Remember(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), text);
             if (release.Version <= _opt.CoreVersion) { return; }
             if (release.Asset(CoreAsset(release)) == null || release.Asset("SHA256SUMS") == null)
             {
@@ -383,8 +387,11 @@ public sealed class Distributor
             if (text == null) { Looked(entry, null, $"release lookup failed ({error})"); return; }
             var (release, bad) = Release.Parse(text, _opt.AllowFile);
             if (release == null) { Looked(entry, null, bad); return; }
-            Get(ManifestUrl(entry.Repo, release.Tag, _opt.ReleasesOverride), true, ManifestParser.MaxBytes, (yml, ymlError) =>
+            Remember(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), text);
+            var manifestUrl = ManifestUrl(entry.Repo, release.Tag, _opt.ReleasesOverride);
+            Get(manifestUrl, true, ManifestParser.MaxBytes, (yml, ymlError) =>
             {
+                if (yml != null && ManifestParser.Parse(yml, entry.Id).Manifest != null) { Remember(manifestUrl, yml); }
                 var reason = yml == null ? $"plugin.yml lookup failed ({ymlError})" : InstallCheck.Check(yml, entry, release, _opt.CoreVersion).Reason;
                 Looked(entry, release, reason);
             });
@@ -466,17 +473,16 @@ public sealed class Distributor
             done(hit.Body, null);
             return;
         }
-        _fetch.Fetch(url, maxBytes, (data, error) =>
-        {
-            if (data == null) { done(null, error); return; }
-            var text = Encoding.UTF8.GetString(data);
-            if (cacheable)
-            {
-                Cache()[url] = (_opt.Clock(), text);
-                SaveCache();
-            }
-            done(text, null);
-        });
+        _fetch.Fetch(url, maxBytes, (data, error) => done(data == null ? null : Encoding.UTF8.GetString(data), error));
+    }
+
+    // Caches an answer once its caller has parsed it, so a bad answer is fetched again next time.
+    private void Remember(string url, string text)
+    {
+        if (url.StartsWith("file://", StringComparison.Ordinal)) { return; }
+        if (Cache().TryGetValue(url, out var hit) && hit.Body == text && _opt.Clock() - hit.At < CacheFor) { return; }
+        Cache()[url] = (_opt.Clock(), text);
+        SaveCache();
     }
 
     private Dictionary<string, (DateTime At, string Body)> Cache()
@@ -508,7 +514,8 @@ public sealed class Distributor
     private void SaveCache()
     {
         var data = new Dictionary<string, object?>();
-        foreach (var kv in _cache!)
+        var now = _opt.Clock();
+        foreach (var kv in _cache!.Where(kv => now - kv.Value.At < CacheFor))
         {
             data[kv.Key] = new Dictionary<string, object?>
             {

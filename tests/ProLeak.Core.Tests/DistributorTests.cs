@@ -537,6 +537,31 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
+    public void AnInvalidAnswerIsNotCached()
+    {
+        _fetch.Set(RegUrl, "<html>sign in to the wifi</html>");
+        Make().Start();
+        _fetch.Set(RegUrl, @"{""schema"": 1, ""plugins"": []}");
+        var d = Make();
+        d.Start();
+        Assert.Null(Status(d)["error"]);
+        Assert.Equal(2, _fetch.Calls.Count(c => c == RegUrl));
+    }
+
+    [Fact]
+    public void ExpiredCacheEntriesAreDropped()
+    {
+        _fetch.Set("https://raw.githubusercontent.com/kidev/names/v0.9.0/plugin.yml", "old");
+        Make().Start();
+        var cache = Path.Combine(Game, "ProLeak", "cache", "registry.json");
+        Assert.Contains(AuthUrl, File.ReadAllText(cache));
+        _now = _now.AddHours(2);
+        _fetch.Responses.Remove(AuthUrl);
+        Make().Start();
+        Assert.DoesNotContain(AuthUrl, File.ReadAllText(cache));
+    }
+
+    [Fact]
     public void ACorruptCacheIsIgnored()
     {
         Directory.CreateDirectory(Path.Combine(Game, "ProLeak", "cache"));
