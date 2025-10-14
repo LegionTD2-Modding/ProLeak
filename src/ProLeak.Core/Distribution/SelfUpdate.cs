@@ -55,7 +55,12 @@ public static class SelfUpdate
             {
                 var target = Full(gameRoot, rel);
                 var staged = Full(stagedRoot, rel);
-                if (!File.Exists(staged)) { throw new FileNotFoundException("missing from the release: " + rel); }
+                if (!File.Exists(staged))
+                {
+                    Restore(gameRoot, stagedRoot, done);
+                    File.Delete(marker);
+                    return "missing from the release: " + rel;
+                }
                 Directory.CreateDirectory(Path.GetDirectoryName(target)!);
                 if (File.Exists(target + ".old")) { File.Delete(target + ".old"); }
                 if (File.Exists(target)) { File.Move(target, target + ".old"); }

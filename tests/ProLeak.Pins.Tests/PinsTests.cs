@@ -48,9 +48,9 @@ public class PinsTests
         Assert.NotEmpty(versions);
         foreach (var pv in versions)
         {
-            var id = (string)pv.Attribute("Include")!;
+            var id = pv.Attribute("Include")!.Value;
             Assert.True(PackageKeys.ContainsKey(id), $"{id} has no pin key");
-            Assert.Equal(pins[PackageKeys[id]], (string)pv.Attribute("Version")!);
+            Assert.Equal(pins[PackageKeys[id]], pv.Attribute("Version")!.Value);
         }
     }
 
@@ -80,8 +80,8 @@ public class PinsTests
         var pins = Pins();
         pins["pythonnet"] = "0.0.0";
         var doc = XDocument.Load(Path.Combine(Root, "Directory.Packages.props"));
-        var pv = doc.Descendants("PackageVersion").Single(e => (string)e.Attribute("Include")! == "pythonnet");
-        Assert.NotEqual(pins["pythonnet"], (string)pv.Attribute("Version")!);
+        var pv = doc.Descendants("PackageVersion").Single(e => e.Attribute("Include")!.Value == "pythonnet");
+        Assert.NotEqual(pins["pythonnet"], pv.Attribute("Version")!.Value);
     }
 
     [Fact]

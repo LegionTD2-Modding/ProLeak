@@ -72,7 +72,7 @@ public class PluginManagerTests : System.IDisposable
         Load(id);
         var specs = _f.Runtime.Plugins.SettingSpecs(id).Select(s => s.Key).ToList();
         Assert.Equal(new[] { "tint", "size" }, specs);
-        Assert.Contains(_f.Runtime.Plugins.PluginList(), p => (string)p["id"]! == id && ((System.Collections.IList)p["settings"]!).Count == 2);
+        Assert.Contains(_f.Runtime.Plugins.PluginList(), p => p["id"] as string == id && (p["settings"] as System.Collections.IList)!.Count == 2);
         _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "size", "7"));
         Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "size", "12")));
         _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
@@ -86,7 +86,7 @@ public class PluginManagerTests : System.IDisposable
         var id = PluginKit.UniqueId("bare");
         PluginKit.Write(Plugins, id, "");
         Load(id);
-        Assert.Contains(_f.Runtime.Plugins.PluginList(), p => (string)p["id"]! == id && ((System.Collections.IList)p["settings"]!).Count == 0);
+        Assert.Contains(_f.Runtime.Plugins.PluginList(), p => p["id"] as string == id && (p["settings"] as System.Collections.IList)!.Count == 0);
     }
 
     [Fact]
@@ -342,6 +342,20 @@ public class PluginManagerTests : System.IDisposable
         Frame();
         Assert.Null(second);
         Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(b)!.State);
+    }
+
+    [Fact]
+    public void ADependentThatNoLongerLoadsIsReported()
+    {
+        var a = PluginKit.UniqueId("dep");
+        var b = PluginKit.UniqueId("user");
+        PluginKit.Write(Plugins, a, "");
+        PluginKit.Write(Plugins, b, "", $"depends:\n  - {a} >=1.0\n");
+        Load(b);
+        Assert.Null(Replace(a, "", "0.5.0"));
+        Assert.NotEqual(PluginState.Loaded, _f.Runtime.Plugins.Find(b)!.State);
+        Assert.Contains(_f.Ring.Snapshot(ProLeak.Core.Logging.LogHub.CoreSource),
+            r => r.Message.Contains(b) && r.Message.Contains($"after {a} was replaced"));
     }
 
     [Fact]

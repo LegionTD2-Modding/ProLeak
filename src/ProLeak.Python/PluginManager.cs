@@ -321,7 +321,14 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             ReadManifest(p);
             foreach (var d in dependents) { ReadManifest(_plugins[d]); }
             LoadSet(new[] { id }.Concat(dependents).ToList());
-            if (p.State == PluginState.Loaded || p.State == PluginState.Disabled) { return null; }
+            if (p.State == PluginState.Loaded || p.State == PluginState.Disabled)
+            {
+                foreach (var d in dependents.Select(d => _plugins[d]).Where(d => d.State != PluginState.Loaded))
+                {
+                    _log.Log(LogHub.CoreSource, LogLevel.Warning, $"{d.Id} did not load after {id} was replaced: {d.Reason}");
+                }
+                return null;
+            }
             reason = p.Reason;
             foreach (var d in DependentsLoaded(id)) { Unload(_plugins[d], PluginState.Discovered, ""); }
             Unload(p, PluginState.Discovered, "");
@@ -399,14 +406,15 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                 d["version"] = m.Version.ToString();
                 d["author"] = m.Author;
                 d["description"] = m.Description;
-                d["settings"] = SettingSpecs(p.Id).Select(s => (object?)new Dictionary<string, object?>
+                d["settings"] = SettingSpecs(p.Id).Select<SettingSpec, object?>(s => new Dictionary<string, object?>
                 {
                     ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label, ["hint"] = s.Hint,
                     ["min"] = s.Min, ["max"] = s.Max, ["values"] = s.Values.ToList(),
                 }).ToList();
                 d["values"] = new Dictionary<string, object?>(p.Settings);
             }
-            return (IDictionary<string, object?>)d;
+            IDictionary<string, object?> row = d;
+            return row;
         }).ToList();
 
     /// <summary>The settings of plugin <paramref name="id"/>: those in plugin.yml, then those declared from its code.</summary>

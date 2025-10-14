@@ -200,7 +200,7 @@ public sealed class Bridge
     public void Sound(string kind, string name, double x, double z)
     {
         RequireMain("sfx.play_" + kind);
-        _s.Game.Sound(kind, name, (float)x, (float)z);
+        _s.Game.Sound(kind, name, Convert.ToSingle(x), Convert.ToSingle(z));
     }
 
     public void CameraFocus(string owner, int unit)
@@ -293,7 +293,7 @@ public sealed class Bridge
 
     public string LogTail(string source, int count)
     {
-        var records = _s.Ring?.Snapshot(source.Length == 0 ? null : source) ?? (IReadOnlyList<LogRecord>)Array.Empty<LogRecord>();
+        var records = _s.Ring?.Snapshot(source.Length == 0 ? null : source) ?? Array.Empty<LogRecord>();
         return Json.Write(records.Skip(Math.Max(0, records.Count - count))
             .Select(r => $"{r.Utc:HH:mm:ss} {r.Level.ToString().ToUpperInvariant()} {r.Source}: {r.Message}").ToList());
     }

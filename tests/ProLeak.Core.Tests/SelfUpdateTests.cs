@@ -84,7 +84,7 @@ public class SelfUpdateTests : IDisposable
         var plan = SelfUpdate.Plan(Staged, Game).ToList();
         plan.Insert(2, "ProLeak/lib/proleak/missing.py");
         var error = SelfUpdate.Apply(plan, Staged, Game);
-        Assert.NotNull(error);
+        Assert.Contains("missing from the release", error);
         Assert.Equal("core-old", Read("BepInEx/plugins/ProLeak/ProLeak.Core.dll"));
         Assert.Equal("init-old", Read("ProLeak/lib/proleak/__init__.py"));
         Assert.False(Has("ProLeak/lib/proleak/world.py"));
