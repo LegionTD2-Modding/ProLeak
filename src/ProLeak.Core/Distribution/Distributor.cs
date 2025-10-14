@@ -239,6 +239,7 @@ public sealed class Distributor
         var entry = _entries.FirstOrDefault(e => e.Id == id);
         if (entry.Id == null) { return $"{id} is not in the registry"; }
         if (_busy.Contains(id)) { return $"busy: {id} is already being installed"; }
+        if (_coreState == "restart") { return "restart the game to finish the ProLeak update first"; }
         Rescan();
         if (_installed.TryGetValue(id, out var inst))
         {
@@ -246,9 +247,11 @@ public sealed class Distributor
             if (!FromRegistry(id)) { return $"{id} was installed from another repo ({inst.Source.Repo})"; }
         }
         else if (mustBeInstalled) { return $"{id} is not installed"; }
-        if (_lookups.TryGetValue(id, out var look) && look.Release != null && look.Reason != null && Current(look))
+        var installed = inst?.Version;
+        if (_lookups.TryGetValue(id, out var look) && look.Release != null && Current(look))
         {
-            return look.Reason;
+            if (installed != null && look.Release.Version <= installed.Value) { return $"{id} {installed} is already installed"; }
+            if (look.Reason != null) { return look.Reason; }
         }
         _busy.Add(id);
         _errors.Remove(id);
@@ -259,6 +262,11 @@ public sealed class Distributor
             var (release, bad) = Release.Parse(text, _opt.AllowFile);
             if (release == null) { PluginFailed(id, bad!); return; }
             Remember(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), text);
+            if (installed != null && release.Version <= installed.Value)
+            {
+                PluginFailed(id, $"{id} {installed} is already installed");
+                return;
+            }
             _fetch.Fetch(release.ZipballUrl, Archive.MaxBytes, (zip, zipError) =>
             {
                 if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }

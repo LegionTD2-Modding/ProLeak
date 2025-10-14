@@ -347,7 +347,7 @@ public class DistributorTests : IDisposable
         Assert.Single(_host.Replaced);
         _fetch.Defer = false;
         Assert.Null(d.Install("kidev.names"));            // free again once the first finished
-        Assert.Equal(2, _host.Replaced.Count);
+        Assert.Contains("already installed", Entry(d, "kidev.names")["error"] as string);
     }
 
     [Fact]
@@ -559,6 +559,52 @@ public class DistributorTests : IDisposable
         _fetch.Responses.Remove(AuthUrl);
         Make().Start();
         Assert.DoesNotContain(AuthUrl, File.ReadAllText(cache));
+    }
+
+    [Fact]
+    public void PluginInstallsWaitForTheRestartAfterAProLeakUpdate()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        Assert.Null(d.UpdateCore());
+        Assert.Contains("restart", d.Install("kidev.names"));
+        Assert.Empty(_host.Replaced);
+    }
+
+    [Fact]
+    public void AnUpToDatePluginIsNotReinstalled()
+    {
+        InstallByHand("kidev.names", "1.2.0", "kidev/names", "v1.2.0");
+        var d = Make();
+        d.Start();
+        Assert.Contains("already installed", d.Install("kidev.names"));
+        Assert.Contains("already installed", d.Update("kidev.names"));
+        Assert.Empty(_host.Replaced);
+    }
+
+    [Fact]
+    public void AnOlderLatestReleaseIsNotADowngrade()
+    {
+        InstallByHand("kidev.names", "1.5.0", "kidev/names", "v1.5.0");
+        var d = Make();
+        d.Start();
+        Assert.Null(Plugin(d, "kidev.names")["update"]);
+        Assert.Contains("1.5.0 is already installed", d.Update("kidev.names"));
+        Assert.Equal("v = '1.5.0'", LiveCode("kidev.names"));
+    }
+
+    [Fact]
+    public void ANewerReleaseFoundOnlyAtInstallTimeStillInstalls()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        var d = Make();
+        d.Start();
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
+        _now = _now.AddHours(2);
+        Assert.Null(d.Update("kidev.names"));
+        Assert.Equal("v = '1.3.0'", LiveCode("kidev.names"));
     }
 
     [Fact]
