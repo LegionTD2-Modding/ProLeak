@@ -206,7 +206,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             AllowFile = config.Dev,
             ReleasesOverride = config.ReleasesOverride,
             Log = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
-        }, new Distribution.HttpFetch(runtime.MainQueue, $"ProLeak/{CoreVersion}"), runtime.Plugins);
+        }, new Distribution.HttpFetch(runtime.MainQueue, $"ProLeak/{CoreVersion}"), runtime.Plugins,
+            new Distribution.ThreadPoolWorker(runtime.MainQueue));
         runtime.AttachDistribution(distributor);
         distributor.Start();
     }

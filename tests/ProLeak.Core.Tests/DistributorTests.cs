@@ -57,6 +57,25 @@ public class DistributorTests : IDisposable
         }
     }
 
+    // Runs jobs at once, or holds them until Pump when Defer is set (a worker thread that has not finished).
+    private sealed class FakeWorker : IWorker
+    {
+        public readonly List<Action> Held = new();
+        public bool Defer;
+
+        public void Run<T>(Func<T> work, Action<T> done)
+        {
+            if (Defer) { Held.Add(() => done(work())); }
+            else { done(work()); }
+        }
+
+        public void Pump()
+        {
+            foreach (var job in Held.ToList()) { job(); }
+            Held.Clear();
+        }
+    }
+
     private const string AuthUrl = "https://auth.example/authority.json";
     private const string RegUrl = "https://reg.example/plugins.json";
     private const string CoreRepo = "LegionTD2-Modding/ProLeak";
@@ -64,6 +83,7 @@ public class DistributorTests : IDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-dist-" + Guid.NewGuid().ToString("N"));
     private readonly FakeFetch _fetch = new();
     private readonly FakeHost _host = new();
+    private readonly FakeWorker _worker = new();
     private DateTime _now = new(2026, 10, 11, 18, 0, 0, DateTimeKind.Utc);
     private readonly List<string> _log = new();
 
@@ -91,7 +111,7 @@ public class DistributorTests : IDisposable
         AuthorityUrl = AuthUrl,
         Clock = () => _now,
         Log = _log.Add,
-    }, _fetch, _host);
+    }, _fetch, _host, _worker);
 
     private static string Yml(string id, string version, string range = ">=0.3") =>
         $"id: {id}\nname: {id}\nauthor: a\nversion: {version}\nproleak: \"{range}\"\nentry: main.py\n";
@@ -530,7 +550,7 @@ public class DistributorTests : IDisposable
         {
             GameRoot = Game, CoreVersion = SemVer.Parse("0.3.0"), CoreRepo = CoreRepo, AuthorityUrl = AuthUrl,
             AllowFile = true, ReleasesOverride = "/r", Clock = () => _now, Log = _log.Add,
-        }, _fetch, _host);
+        }, _fetch, _host, _worker);
         Local().Start();
         Local().Start();
         Assert.Equal(2, _fetch.Calls.Count(c => c == url));
@@ -605,6 +625,47 @@ public class DistributorTests : IDisposable
         _now = _now.AddHours(2);
         Assert.Null(d.Update("kidev.names"));
         Assert.Equal("v = '1.3.0'", LiveCode("kidev.names"));
+    }
+
+    [Fact]
+    public void APluginInstallUnpacksOffTheMainThread()
+    {
+        var d = Make();
+        d.Start();
+        _worker.Defer = true;
+        Assert.Null(d.Install("kidev.names"));
+        Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "staging", "kidev.names")));
+        Assert.Empty(_host.Replaced);
+        Assert.Single(_worker.Held);
+        _worker.Pump();
+        Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+    }
+
+    [Fact]
+    public void AProLeakUpdateHashesAndSwapsOffTheMainThread()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        _worker.Defer = true;
+        Assert.Null(d.UpdateCore());
+        Assert.Equal("core-0.3.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
+        Assert.Equal("updating", Core(d)["state"]);
+        _worker.Pump();
+        Assert.Equal("restart", Core(d)["state"]);
+        Assert.Equal("core-0.4.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
+    }
+
+    [Fact]
+    public void AnUnexpectedErrorOnTheWorkerEndsTheInstall()
+    {
+        var d = Make();
+        d.Start();
+        File.WriteAllText(Path.Combine(Game, "ProLeak", "staging"), "a file where the folder goes");
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Equal("false", Entry(d, "kidev.names")["busy"]);
+        Assert.NotNull(Entry(d, "kidev.names")["error"]);
     }
 
     [Fact]

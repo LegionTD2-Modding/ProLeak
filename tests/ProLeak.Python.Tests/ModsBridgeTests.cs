@@ -75,6 +75,11 @@ public class ModsBridgeTests
         }
     }
 
+    private sealed class Inline : ProLeak.Core.Distribution.IWorker
+    {
+        public void Run<T>(System.Func<T> work, System.Action<T> done) => done(work());
+    }
+
     private sealed class Offline : ProLeak.Core.Distribution.IFetch
     {
         public void Fetch(string url, long maxBytes, System.Action<byte[]?, string?> done) => done(null, "offline");
@@ -89,7 +94,7 @@ public class ModsBridgeTests
             CoreVersion = ProLeak.Core.Versioning.SemVer.Parse("0.1.0"),
             CoreRepo = "a/b",
             AuthorityUrl = "https://example.invalid/authority.json",
-        }, new Offline(), _f.Runtime.Plugins);
+        }, new Offline(), _f.Runtime.Plugins, new Inline());
         _f.Main.Run(() => _f.Runtime.AttachDistribution(d));
         _f.Main.Run(() => d.Start());
         Assert.Contains("could not be reached", _f.Runtime.Bridge.DistributionJson());

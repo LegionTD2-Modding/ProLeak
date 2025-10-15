@@ -16,6 +16,15 @@ public interface IFetch
     void Fetch(string url, long maxBytes, Action<byte[]?, string?> done);
 }
 
+/// <summary>
+/// Runs file and hashing work away from the main thread. <paramref name="done"/> runs on the main
+/// thread with the result. <c>work</c> must not touch state the main thread uses.
+/// </summary>
+public interface IWorker
+{
+    void Run<T>(Func<T> work, Action<T> done);
+}
+
 /// <summary>Swaps a plugin's files while it is unloaded and reports whether the new files loaded.</summary>
 public interface IPluginHost
 {
@@ -74,6 +83,7 @@ public sealed class Distributor
     private readonly DistributorOptions _opt;
     private readonly IFetch _fetch;
     private readonly IPluginHost _host;
+    private readonly IWorker _worker;
     private readonly PluginFolders _folders;
     private readonly string _cachePath;
     private Dictionary<string, (DateTime At, string Body)>? _cache;
@@ -91,11 +101,12 @@ public sealed class Distributor
     private string _coreState = "idle";
     private string? _coreError;
 
-    public Distributor(DistributorOptions options, IFetch fetch, IPluginHost host)
+    public Distributor(DistributorOptions options, IFetch fetch, IPluginHost host, IWorker worker)
     {
         _opt = options;
         _fetch = fetch;
         _host = host;
+        _worker = worker;
         _folders = new PluginFolders(Path.Combine(options.GameRoot, "ProLeak"));
         _cachePath = Path.Combine(options.GameRoot, "ProLeak", "cache", "registry.json");
     }
@@ -178,8 +189,15 @@ public sealed class Distributor
             _fetch.Fetch(release.Asset(name)!, MaxCoreBytes, (zip, zipError) =>
             {
                 if (zip == null) { CoreFailed($"download failed: {zipError}"); return; }
-                if (!Sha256Sums.Matches(sums, name, zip)) { CoreFailed($"checksum mismatch for {name}"); return; }
-                ApplyCore(release, zip);
+                var gameRoot = _opt.GameRoot;
+                Off(() => Sha256Sums.Matches(sums, name, zip) ? ApplyCore(gameRoot, release, zip) : $"checksum mismatch for {name}",
+                    error =>
+                    {
+                        if (error != null) { CoreFailed(error); return; }
+                        _coreState = "restart";
+                        _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
+                        Raise();
+                    });
             });
         });
         return null;
@@ -276,35 +294,50 @@ public sealed class Distributor
         return null;
     }
 
+    private sealed class Staged
+    {
+        public string? Error;
+        public IReadOnlyList<string> Skipped = Array.Empty<string>();
+    }
+
     private void Stage(RegistryEntry entry, Release release, byte[] zip)
     {
         var id = entry.Id;
-        string staging;
-        try
+        var folders = _folders;
+        var core = _opt.CoreVersion;
+        var now = _opt.Clock();
+        Off(() => Unpack(folders, entry, release, zip, core, now), e => new Staged { Error = e }, staged =>
         {
-            staging = _folders.PrepareStaging(id);
-            var result = Archive.Extract(new MemoryStream(zip, false), staging, true, Archive.PluginFiles, Archive.MaxEntries, Archive.MaxBytes);
-            if (!result.Ok) { PluginFailed(id, result.Error!); return; }
-            if (result.Skipped.Count > 0)
+            if (staged.Skipped.Count > 0)
             {
-                _opt.Log($"{id} {release.Tag}: skipped files a plugin may not contain: {string.Join(", ", result.Skipped)}");
+                _opt.Log($"{id} {release.Tag}: skipped files a plugin may not contain: {string.Join(", ", staged.Skipped)}");
             }
-            var ymlPath = Path.Combine(staging, "plugin.yml");
-            var yml = File.Exists(ymlPath) ? File.ReadAllText(ymlPath) : null;
-            var (_, reason) = InstallCheck.Check(yml, entry, release, _opt.CoreVersion);
-            if (reason != null)
-            {
-                Directory.Delete(staging, true);
-                PluginFailed(id, reason);
-                return;
-            }
-            PluginFolders.WriteSource(staging, entry.Repo, release.Tag, _opt.Clock());
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
+            if (staged.Error != null) { PluginFailed(id, staged.Error); return; }
+            Swap(entry, release);
+        });
+    }
+
+    // Worker thread: extracts the archive into staging and checks what it holds.
+    private static Staged Unpack(PluginFolders folders, RegistryEntry entry, Release release, byte[] zip, SemVer core, DateTime now)
+    {
+        var staging = folders.PrepareStaging(entry.Id);
+        var result = Archive.Extract(new MemoryStream(zip, false), staging, true, Archive.PluginFiles, Archive.MaxEntries, Archive.MaxBytes);
+        if (!result.Ok) { return new Staged { Error = result.Error }; }
+        var ymlPath = Path.Combine(staging, "plugin.yml");
+        var yml = File.Exists(ymlPath) ? File.ReadAllText(ymlPath) : null;
+        var (_, reason) = InstallCheck.Check(yml, entry, release, core);
+        if (reason != null)
         {
-            PluginFailed(id, e.Message);
-            return;
+            Directory.Delete(staging, true);
+            return new Staged { Error = reason, Skipped = result.Skipped };
         }
+        PluginFolders.WriteSource(staging, entry.Repo, release.Tag, now);
+        return new Staged { Skipped = result.Skipped };
+    }
+
+    private void Swap(RegistryEntry entry, Release release)
+    {
+        var id = entry.Id;
         _host.Replace(id, () => _folders.Swap(id), () => _folders.Rollback(id), error =>
         {
             try
@@ -333,38 +366,36 @@ public sealed class Distributor
         });
     }
 
-    private void ApplyCore(Release release, byte[] zip)
+    // Worker thread: extracts the verified release and swaps ProLeak's files. Null on success.
+    private static string? ApplyCore(string gameRoot, Release release, byte[] zip)
     {
-        var update = Path.Combine(_opt.GameRoot, "ProLeak", "update");
+        var update = Path.Combine(gameRoot, "ProLeak", "update");
         var staged = Path.Combine(update, release.Version.ToString());
-        try
-        {
-            if (Directory.Exists(update)) { Directory.Delete(update, true); }
-            Directory.CreateDirectory(update);
-            var result = Archive.Extract(new MemoryStream(zip, false), staged, false, SelfUpdate.Managed, Archive.MaxEntries, 4 * MaxCoreBytes);
-            if (!result.Ok)
-            {
-                Directory.Delete(update, true);
-                CoreFailed(result.Error!);
-                return;
-            }
-            var error = SelfUpdate.Apply(SelfUpdate.Plan(staged, _opt.GameRoot), staged, _opt.GameRoot);
-            if (error != null)
-            {
-                Directory.Delete(update, true);
-                CoreFailed(error);
-                return;
-            }
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is ArgumentException)
-        {
-            CoreFailed(e.Message);
-            return;
-        }
-        _coreState = "restart";
-        _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
-        Raise();
+        if (Directory.Exists(update)) { Directory.Delete(update, true); }
+        Directory.CreateDirectory(update);
+        var result = Archive.Extract(new MemoryStream(zip, false), staged, false, SelfUpdate.Managed, Archive.MaxEntries, 4 * MaxCoreBytes);
+        var error = result.Ok ? SelfUpdate.Apply(SelfUpdate.Plan(staged, gameRoot), staged, gameRoot) : result.Error;
+        if (error != null) { Directory.Delete(update, true); }
+        return error;
     }
+
+    // Runs work on the worker; any exception it throws becomes an error result on the main thread.
+    private void Off<T>(Func<T> work, Func<string, T> failed, Action<T> done)
+    {
+        _worker.Run(() =>
+        {
+            try
+            {
+                return work();
+            }
+            catch (Exception e)
+            {
+                return failed(e.Message);
+            }
+        }, done);
+    }
+
+    private void Off(Func<string?> work, Action<string?> done) => Off(work, e => e, done);
 
     private void CheckCore()
     {
