@@ -12,5 +12,6 @@
   <ItemGroup>
     <EmbeddedResource Include="Net/cosmetics.yml" LogicalName="ProLeak.Core.Net.cosmetics.yml" />
     <EmbeddedResource Include="$(RefsDir)messages.tsv" LogicalName="ProLeak.Core.Net.messages.tsv" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../keys/*.pem" LogicalName="ProLeak.Core.keys.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

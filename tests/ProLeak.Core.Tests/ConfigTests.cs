@@ -73,31 +73,34 @@ budgets:
     [Fact]
     public void DistributionOverridesApplyInDevMode()
     {
-        var c = CoreConfig.Load(Write("proleak.yml", "dev: true\nauthority: file:///tmp/a.json\nreleases: /tmp/releases\n"));
+        var c = CoreConfig.Load(Write("proleak.yml", "dev: true\nauthority: file:///tmp/a.json\nreleases: /tmp/releases\nrelease_key: /tmp/dev.pem\n"));
         Assert.Empty(c.Warnings);
         Assert.Equal("file:///tmp/a.json", c.AuthorityOverride);
         Assert.Equal("/tmp/releases", c.ReleasesOverride);
+        Assert.Equal("/tmp/dev.pem", c.ReleaseKeyOverride);
     }
 
     [Fact]
     public void DistributionOverridesAreIgnoredOutsideDevMode()
     {
-        var c = CoreConfig.Load(Write("proleak.yml", "authority: file:///tmp/a.json\nreleases: /tmp/releases\ndev: false\n"));
+        var c = CoreConfig.Load(Write("proleak.yml", "authority: file:///tmp/a.json\nreleases: /tmp/releases\nrelease_key: /tmp/dev.pem\ndev: false\n"));
         Assert.Null(c.AuthorityOverride);
         Assert.Null(c.ReleasesOverride);
-        Assert.Equal(2, c.Warnings.Count(w => w.Contains("dev mode")));
+        Assert.Null(c.ReleaseKeyOverride);
+        Assert.Equal(3, c.Warnings.Count(w => w.Contains("dev mode")));
     }
 
     [Fact]
     public void DistributionOverridesSurviveASave()
     {
-        var p = Write("proleak.yml", "dev: true\nauthority: file:///tmp/a.json\nreleases: /tmp/releases\n");
+        var p = Write("proleak.yml", "dev: true\nauthority: file:///tmp/a.json\nreleases: /tmp/releases\nrelease_key: /tmp/dev.pem\n");
         var c = CoreConfig.Load(p);
         c.Disabled.Add("x.y");
         c.Save(p);
         var again = CoreConfig.Load(p);
         Assert.Equal("file:///tmp/a.json", again.AuthorityOverride);
         Assert.Equal("/tmp/releases", again.ReleasesOverride);
+        Assert.Equal("/tmp/dev.pem", again.ReleaseKeyOverride);
         Assert.DoesNotContain("authority", File.ReadAllText(Write("plain.yml", "")) + SaveFresh());
     }
 

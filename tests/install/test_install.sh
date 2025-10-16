@@ -8,7 +8,18 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 pwsh=${PWSH:-$(command -v pwsh || true)}
 
-"$root/tools/package.sh" 0.0.0-test "$work/dist" >/dev/null
+# Signed with a throwaway key; verify-release accepts its public key and refuses another.
+mkdir -p "$work/key" "$work/other"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$work/key/private.pem" 2>/dev/null
+openssl pkey -in "$work/key/private.pem" -pubout -out "$work/key/release.pem"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 2>/dev/null | openssl pkey -pubout -out "$work/other/release.pem"
+PROLEAK_SIGNING_KEY="$work/key/private.pem" "$root/tools/package.sh" 0.0.0-test "$work/dist" >/dev/null
+rm "$work/key/private.pem"
+"$root/tools/verify-release.sh" "$work/dist" "$work/key" >/dev/null
+if "$root/tools/verify-release.sh" "$work/dist" "$work/other" >/dev/null 2>&1; then
+  echo "verify-release accepted a stranger's key" >&2; exit 1
+fi
+echo "signing test: PASS"
 bep=$(python3 "$root/tools/pin.py" bepinex)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/proleak"
 bepzip="$cache/BepInEx_win_x64_$bep.zip"

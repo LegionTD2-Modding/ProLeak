@@ -92,6 +92,18 @@ public class PinsTests
     }
 
     [Fact]
+    public void ReleasesAreSignedAndCheckedBeforePublishing()
+    {
+        var release = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "release.yml"));
+        Assert.Contains("secrets.PROLEAK_RELEASE_KEY", release);
+        Assert.Contains("PROLEAK_SIGNING_KEY=", release);
+        Assert.Contains("tools/verify-release.sh dist", release);
+        Assert.Contains("dist/SHA256SUMS.sig", release);
+        Assert.True(release.IndexOf("tools/verify-release.sh dist", System.StringComparison.Ordinal) <
+            release.IndexOf("gh release create", System.StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void PythonDllNameFollowsThePin()
     {
         var parts = Pins()["python"].Split('.');

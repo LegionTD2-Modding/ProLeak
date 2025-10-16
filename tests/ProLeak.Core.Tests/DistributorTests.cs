@@ -76,6 +76,11 @@ public class DistributorTests : IDisposable
         }
     }
 
+    private static readonly RSA Signer = RSA.Create(3072);
+    private static readonly ReleaseKey SignerKey = ReleaseKeys.Parse(
+        "-----BEGIN PUBLIC KEY-----\n" + Convert.ToBase64String(Signer.ExportSubjectPublicKeyInfo()) + "\n-----END PUBLIC KEY-----\n");
+    private IReadOnlyList<ReleaseKey> _keys = new[] { SignerKey };
+
     private const string AuthUrl = "https://auth.example/authority.json";
     private const string RegUrl = "https://reg.example/plugins.json";
     private const string CoreRepo = "LegionTD2-Modding/ProLeak";
@@ -109,6 +114,7 @@ public class DistributorTests : IDisposable
         CoreVersion = SemVer.Parse("0.3.0"),
         CoreRepo = CoreRepo,
         AuthorityUrl = AuthUrl,
+        TrustedKeys = _keys,
         Clock = () => _now,
         Log = _log.Add,
     }, _fetch, _host, _worker);
@@ -454,15 +460,19 @@ public class DistributorTests : IDisposable
         return string.Concat(sha.ComputeHash(data).Select(b => b.ToString("x2")));
     }
 
-    private byte[] PublishCore(string version, bool goodSum = true)
+    private byte[] PublishCore(string version, bool goodSum = true, RSA? signer = null, bool signed = true)
     {
         var zip = Zip(("BepInEx/plugins/ProLeak/ProLeak.Core.dll", "core-" + version), ("ProLeak/lib/proleak/__init__.py", "init-" + version),
             ("ProLeak/plugins/", ""), ("BepInEx/core/BepInEx.dll", "not ours"));
         var tag = "v" + version;
         var name = $"ProLeak_{version}.zip";
-        _fetch.Set(Distributor.ReleaseUrl(CoreRepo), ReleaseJson(CoreRepo, tag, name, "SHA256SUMS"));
+        var assets = signed ? new[] { name, "SHA256SUMS", "SHA256SUMS.sig" } : new[] { name, "SHA256SUMS" };
+        _fetch.Set(Distributor.ReleaseUrl(CoreRepo), ReleaseJson(CoreRepo, tag, assets));
         _fetch.Responses[$"https://github.com/{CoreRepo}/releases/download/{tag}/{name}"] = zip;
-        _fetch.Set($"https://github.com/{CoreRepo}/releases/download/{tag}/SHA256SUMS", $"{(goodSum ? Sha(zip) : Sha(new byte[] { 0 }))}  {name}\n");
+        var sums = Encoding.UTF8.GetBytes($"{(goodSum ? Sha(zip) : Sha(new byte[] { 0 }))}  {name}\n");
+        _fetch.Responses[$"https://github.com/{CoreRepo}/releases/download/{tag}/SHA256SUMS"] = sums;
+        _fetch.Responses[$"https://github.com/{CoreRepo}/releases/download/{tag}/SHA256SUMS.sig"] =
+            (signer ?? Signer).SignData(sums, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1);
         return zip;
     }
 
@@ -520,6 +530,44 @@ public class DistributorTests : IDisposable
         Assert.Contains("checksum", Core(d)["error"] as string);
         Assert.Equal("core-0.3.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
         Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "update")));
+    }
+
+    [Fact]
+    public void AProLeakReleaseSignedByAnotherKeyIsRefused()
+    {
+        InstallCore();
+        using var stranger = RSA.Create(3072);
+        PublishCore("0.4.0", signer: stranger);
+        var d = Make();
+        d.Start();
+        Assert.Null(d.UpdateCore());
+        Assert.Equal("failed", Core(d)["state"]);
+        Assert.Contains("signature", Core(d)["error"] as string);
+        Assert.Equal("core-0.3.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
+        Assert.DoesNotContain(_fetch.Calls, c => c.EndsWith("ProLeak_0.4.0.zip", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnUnsignedProLeakReleaseIsNotOffered()
+    {
+        PublishCore("0.4.0", signed: false);
+        var d = Make();
+        d.Start();
+        Assert.Null(Core(d)["latest"]);
+        Assert.Contains(_log, l => l.Contains("SHA256SUMS.sig"));
+    }
+
+    [Fact]
+    public void ABuildWithoutReleaseKeysCannotUpdateItself()
+    {
+        _keys = Array.Empty<ReleaseKey>();
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        Assert.Equal("0.4.0", Core(d)["latest"]);
+        Assert.Contains("installer", d.UpdateCore());
+        Assert.DoesNotContain(_fetch.Calls, c => c.Contains("/releases/download/"));
     }
 
     [Fact]

@@ -48,6 +48,8 @@ public sealed class DistributorOptions
     public bool AllowFile { get; set; }
     /// <summary>A local folder of <c>&lt;owner&gt;/&lt;name&gt;/release.json</c> files read instead of GitHub (dev mode only).</summary>
     public string? ReleasesOverride { get; set; }
+    /// <summary>The keys a ProLeak release's <c>SHA256SUMS.sig</c> must come from.</summary>
+    public IReadOnlyList<ReleaseKey> TrustedKeys { get; set; } = Array.Empty<ReleaseKey>();
     public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
     public Action<string> Log { get; set; } = _ => { };
 }
@@ -179,29 +181,49 @@ public sealed class Distributor
         if (_coreState == "updating") { return "busy: ProLeak is already updating"; }
         var release = _coreRelease;
         if (release == null) { return "no newer ProLeak release"; }
+        if (_opt.TrustedKeys.Count == 0)
+        {
+            return "this ProLeak build has no release key to check updates with; update with the installer";
+        }
         var name = CoreAsset(release);
         _coreState = "updating";
         _coreError = null;
         Raise();
-        Get(release.Asset("SHA256SUMS")!, false, MaxTextBytes, (sums, error) =>
+        _fetch.Fetch(release.Asset("SHA256SUMS")!, MaxTextBytes, (sumsData, error) =>
         {
-            if (sums == null) { CoreFailed($"download failed: {error}"); return; }
-            _fetch.Fetch(release.Asset(name)!, MaxCoreBytes, (zip, zipError) =>
+            if (sumsData == null) { CoreFailed($"download failed: {error}"); return; }
+            _fetch.Fetch(release.Asset("SHA256SUMS.sig")!, MaxTextBytes, (signature, sigError) =>
             {
-                if (zip == null) { CoreFailed($"download failed: {zipError}"); return; }
-                var gameRoot = _opt.GameRoot;
-                Off(() => Sha256Sums.Matches(sums, name, zip) ? ApplyCore(gameRoot, release, zip) : $"checksum mismatch for {name}",
-                    error =>
-                    {
-                        if (error != null) { CoreFailed(error); return; }
-                        _coreState = "restart";
-                        _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
-                        Raise();
-                    });
+                if (signature == null) { CoreFailed($"download failed: {sigError}"); return; }
+                if (!ReleaseKeys.Verify(sumsData, signature, _opt.TrustedKeys))
+                {
+                    CoreFailed("SHA256SUMS does not carry a valid signature from a ProLeak release key");
+                    return;
+                }
+                FetchCore(release, name, Encoding.UTF8.GetString(sumsData));
             });
         });
         return null;
     }
+
+    // The signature covered SHA256SUMS; the zip must match the line SHA256SUMS gives it.
+    private void FetchCore(Release release, string name, string sums)
+    {
+        _fetch.Fetch(release.Asset(name)!, MaxCoreBytes, (zip, zipError) =>
+        {
+            if (zip == null) { CoreFailed($"download failed: {zipError}"); return; }
+            var gameRoot = _opt.GameRoot;
+            Off(() => Sha256Sums.Matches(sums, name, zip) ? ApplyCore(gameRoot, release, zip) : $"checksum mismatch for {name}",
+                error =>
+                {
+                    if (error != null) { CoreFailed(error); return; }
+                    _coreState = "restart";
+                    _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
+                    Raise();
+                });
+        });
+    }
+
 
     public string StatusJson()
     {
@@ -406,9 +428,9 @@ public sealed class Distributor
             if (release == null) { _opt.Log($"ProLeak release check: {bad}"); return; }
             Remember(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), text);
             if (release.Version <= _opt.CoreVersion) { return; }
-            if (release.Asset(CoreAsset(release)) == null || release.Asset("SHA256SUMS") == null)
+            if (release.Asset(CoreAsset(release)) == null || release.Asset("SHA256SUMS") == null || release.Asset("SHA256SUMS.sig") == null)
             {
-                _opt.Log($"ProLeak {release.Tag} has no {CoreAsset(release)} and SHA256SUMS; not offered");
+                _opt.Log($"ProLeak {release.Tag} lacks {CoreAsset(release)}, SHA256SUMS or SHA256SUMS.sig; not offered");
                 return;
             }
             _coreRelease = release;

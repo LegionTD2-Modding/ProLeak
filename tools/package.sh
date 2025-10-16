@@ -34,4 +34,7 @@ cp "$root/install.sh" "$root/install.ps1" "$stage/"
 rm -f "$out/ProLeak_$version.zip"
 (cd "$stage" && zip -qr "$out/ProLeak_$version.zip" .)
 (cd "$out" && sha256sum "ProLeak_$version.zip" > SHA256SUMS)
+if [ -n "${PROLEAK_SIGNING_KEY:-}" ]; then
+  openssl dgst -sha256 -sign "$PROLEAK_SIGNING_KEY" -out "$out/SHA256SUMS.sig" "$out/SHA256SUMS"
+fi
 echo "package: $out/ProLeak_$version.zip"

@@ -205,6 +205,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             AuthorityUrl = config.AuthorityOverride ?? Authority.RawUrl(Repo, "registry/authority.json"),
             AllowFile = config.Dev,
             ReleasesOverride = config.ReleasesOverride,
+            TrustedKeys = ReleaseKeys.Trusted(config.ReleaseKeyOverride, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)),
             Log = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
         }, new Distribution.HttpFetch(runtime.MainQueue, $"ProLeak/{CoreVersion}"), runtime.Plugins,
             new Distribution.ThreadPoolWorker(runtime.MainQueue));
