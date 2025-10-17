@@ -74,6 +74,7 @@ instead of GitHub:
 dev: true
 authority: file:///home/me/registry/authority.json
 releases: /home/me/releases
+release_key: /home/me/test-release.pem
 ```
 
 `authority` names the file that holds the registry's URL, in the same format as
