@@ -40,9 +40,9 @@ internal static class UnitHooks
         {
             "unit.activate" => nameof(Activated),
             "unit.kill" => nameof(Killed),
-            "tower.built" => nameof(TowerPlaced),
+            "unit.built" => nameof(TowerPlaced),
             "hud.name" => nameof(NameShown),
-            "tower.removed" => nameof(TowerRemoved),
+            "unit.removed" => nameof(TowerRemoved),
             _ => throw new ArgumentException("not a unit hook: " + target.Id),
         };
         harmony.Patch(method, postfix: new HarmonyMethod(typeof(UnitHooks), postfix));
@@ -71,13 +71,13 @@ internal static class UnitHooks
         {
             if (!Towers.Announce(unit, _game())) { return; }
             _worldChanged();
-            if (!_rt.Bus.HasHandlers("tower.built", Phase.Post)) { return; }
-            _rt.Bus.Post("tower.built", new DictionaryPayload(new Dictionary<string, object?>
+            if (!_rt.Bus.HasHandlers("unit.built", Phase.Post)) { return; }
+            _rt.Bus.Post("unit.built", new DictionaryPayload(new Dictionary<string, object?>
             {
                 ["player"] = (int)player, ["unit"] = (int)unit, ["type"] = unitType, ["x"] = point.x, ["z"] = point.z,
             }), _rt.Frame);
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.built: " + e); }
+        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.built: " + e); }
     }
 
     // The game hid a unit for good: sold, removed, out of view, or every unit on a snapshot reset
@@ -105,16 +105,16 @@ internal static class UnitHooks
             _plates?.OnUnitDied(unit);
             _unitEnded(unit);
             _worldChanged();
-            if (!_rt.Bus.HasHandlers("tower.sold", Phase.Post)) { return; }
+            if (!_rt.Bus.HasHandlers("unit.sold", Phase.Post)) { return; }
             var owner = p.Owner.Get();
             var me = Assets.Api.ClientApi.GetLocalPlayer();
             if (!GameIds.IsSale(tick, owner == me || aag.Natives.Api.PlayerApi.IsPlayerAlly(me, owner))) { return; }
-            _rt.Bus.Post("tower.sold", new DictionaryPayload(new Dictionary<string, object?>
+            _rt.Bus.Post("unit.sold", new DictionaryPayload(new Dictionary<string, object?>
             {
                 ["player"] = (int)owner, ["unit"] = (int)unit, ["type"] = type,
             }), _rt.Frame);
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "tower.removed: " + e); }
+        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.removed: " + e); }
     }
 
     // The target frame shows this name when the player selects a unit.
@@ -141,7 +141,7 @@ internal static class UnitHooks
                 var t = GameWorld.Describe(tower);
                 _rt.Bus.Post("fighter.died", new DictionaryPayload(new Dictionary<string, object?>
                 {
-                    ["unit"] = (int)unit, ["tower"] = (int)tower, ["player"] = t?["owner"] ?? -1,
+                    ["unit"] = (int)unit, ["placed"] = (int)tower, ["player"] = t?["owner"] ?? -1,
                     ["wave"] = Assets.Api.HudApi.GetWaveNumber(),
                 }), _rt.Frame);
             }
@@ -149,7 +149,7 @@ internal static class UnitHooks
             _rt.Bus.Post("unit.died", new DictionaryPayload(new Dictionary<string, object?>
             {
                 ["unit"] = (int)unit, ["killer"] = (int)killer, ["bounty"] = bounty, ["bounty_receiver"] = (int)bountyReceiver,
-                ["tower"] = (int)GameWorld.TowerOf(unit),
+                ["placed"] = (int)GameWorld.TowerOf(unit),
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.died: " + e); }

@@ -28,12 +28,12 @@ public class HookTableTests
     public void UnresolvedUnitHooksMarkEveryEventTheyPost()
     {
         var reg = new EventRegistry();
-        foreach (var n in new[] { "unit.died", "fighter.died", "tower.sold", "unit.spawned" }) { reg.Register(Spec(n)); }
+        foreach (var n in new[] { "unit.died", "fighter.died", "unit.sold", "unit.spawned" }) { reg.Register(Spec(n)); }
         HookTable.MarkUnavailable(reg, HookTable.All.Single(h => h.Id == "unit.kill"), "gone");
-        HookTable.MarkUnavailable(reg, HookTable.All.Single(h => h.Id == "tower.removed"), "gone");
+        HookTable.MarkUnavailable(reg, HookTable.All.Single(h => h.Id == "unit.removed"), "gone");
         Assert.Equal("gone", reg.UnavailableReason("unit.died"));
         Assert.Equal("gone", reg.UnavailableReason("fighter.died"));
-        Assert.Equal("gone", reg.UnavailableReason("tower.sold"));
+        Assert.Equal("gone", reg.UnavailableReason("unit.sold"));
         Assert.Null(reg.UnavailableReason("unit.spawned"));
     }
 
@@ -52,7 +52,7 @@ public class HookTableTests
         foreach (var n in new[] { "unit.spawned", "unit.died" }) { reg.Register(Spec(n)); }
         var warnings = new System.Collections.Generic.List<string>();
         var installed = HookInstaller.InstallEach(
-            HookTable.All.Where(h => h.Id.StartsWith("unit.", StringComparison.Ordinal)),
+            HookTable.UnitHooksAtStartup,
             Array.Empty<HookTarget>(),
             t => { if (t.Id == "unit.activate") { throw new InvalidOperationException("type initializer failed"); } },
             reg, warnings.Add);
@@ -67,11 +67,17 @@ public class HookTableTests
     {
         var reg = new EventRegistry();
         var calls = new System.Collections.Generic.List<string>();
-        var units = HookTable.All.Where(h => h.Id.StartsWith("unit.", StringComparison.Ordinal)).ToList();
+        var units = HookTable.UnitHooksAtStartup.ToList();
         var installed = HookInstaller.InstallEach(units, units.Where(h => h.Id == "unit.kill").ToList(),
             t => calls.Add(t.Id), reg, _ => { });
         Assert.Equal(new[] { "unit.activate" }, calls);
         Assert.Equal(new[] { "unit.activate" }, installed.Select(h => h.Id));
+    }
+
+    [Fact]
+    public void TheStartupUnitHooksLeaveOutTheLateOnes()
+    {
+        Assert.Equal(new[] { "unit.activate", "unit.kill" }, HookTable.UnitHooksAtStartup.Select(h => h.Id).OrderBy(i => i, StringComparer.Ordinal));
     }
 
     [Fact]
@@ -80,6 +86,6 @@ public class HookTableTests
         // Patching InputApi or NewTower during startup runs their type initializers before the
         // game can load its resources, which breaks the type for the whole session.
         var late = HookTable.All.Where(h => h.AfterGameStart).Select(h => h.Id).ToArray();
-        Assert.Equal(new[] { "tower.built", "tower.removed", "hud.name", "input.click", "input.hover", "input.unhover" }, late);
+        Assert.Equal(new[] { "unit.built", "unit.removed", "hud.name", "input.click", "input.hover", "input.unhover" }, late);
     }
 }

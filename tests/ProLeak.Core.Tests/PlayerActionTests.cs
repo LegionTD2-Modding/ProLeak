@@ -146,8 +146,8 @@ public class PlayerActionTests : IDisposable
     };
 
     [Theory]
-    [InlineData("Sell", "sell_ability_id", "tower.selling")]
-    [InlineData("Cancel", "downgrade_ability_id", "tower.downgrading")]
+    [InlineData("Sell", "sell_ability_id", "unit.selling")]
+    [InlineData("Cancel", "downgrade_ability_id", "unit.downgrading")]
     [InlineData("Hero", "titan_ability_id", "spell.placing")]
     [InlineData("Titan", "x_ability_id", "ability.using")]
     [InlineData("Pulverizer", "pulverizer_ability_id", "spell.placing")]
@@ -162,7 +162,7 @@ public class PlayerActionTests : IDisposable
     [Fact]
     public void SellingAndDowngradingNameTheirTowers()
     {
-        var p = Raised("AbilityCommandMessage", Order("Cancel", "downgrade_ability_id", 6, 7))["tower.downgrading"];
+        var p = Raised("AbilityCommandMessage", Order("Cancel", "downgrade_ability_id", 6, 7))["unit.downgrading"];
         Assert.Equal(new short[] { 6, 7 }, ((IEnumerable<object?>)p.Get("units")!).Cast<short>());
     }
 

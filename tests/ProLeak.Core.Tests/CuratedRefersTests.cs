@@ -10,12 +10,12 @@ public class CuratedRefersTests
         CuratedEvents.Specs.Single(s => s.Name == ev).Fields.Single(f => f.Name == field).Refers;
 
     [Theory]
-    [InlineData("tower.built", "player", "player")]
-    [InlineData("tower.built", "unit", "unit")]
-    [InlineData("tower.built", "type", "unit_type")]
-    [InlineData("tower.sold", "unit", "unit")]
+    [InlineData("unit.built", "player", "player")]
+    [InlineData("unit.built", "unit", "unit")]
+    [InlineData("unit.built", "type", "unit_type")]
+    [InlineData("unit.sold", "unit", "unit")]
     [InlineData("unit.died", "killer", "unit")]
-    [InlineData("unit.died", "tower", "unit")]
+    [InlineData("unit.died", "placed", "unit")]
     [InlineData("fighter.died", "player", "player")]
     [InlineData("wave.started", "wave", "wave")]
     [InlineData("team.leaked", "team", "team")]

@@ -12,7 +12,7 @@ EVENTS = json.loads((_root / "catalog" / "events.json").read_text())
 def test_the_events_split_into_an_overview_and_three_pages():
     pages = gen.render(EVENTS)
     assert sorted(pages) == ["curated.md", "index.md", "net-in.md", "net-out.md"]
-    assert "## tower.built" in pages["curated.md"] and "## tower.built" not in pages["net-in.md"]
+    assert "## unit.built" in pages["curated.md"] and "## unit.built" not in pages["net-in.md"]
     assert all(e["name"] not in pages["curated.md"] for e in EVENTS if e["name"].startswith("net.out."))
     for page in ("curated.md", "net-in.md", "net-out.md"):
         assert f"({page})" in pages["index.md"]

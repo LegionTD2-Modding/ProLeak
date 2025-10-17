@@ -46,7 +46,7 @@ public sealed class UnitState
         ["id"] = Id, ["type"] = Type, ["owner"] = Owner, ["class"] = Class,
         ["hp"] = Finite(Hp), ["max_hp"] = Finite(MaxHp), ["mana"] = Finite(Mana), ["max_mana"] = Finite(MaxMana),
         ["x"] = Finite(X), ["z"] = Finite(Z), ["alive"] = Alive, ["hidden"] = Hidden, ["spell"] = Spell, ["generation"] = Generation,
-        ["tower"] = Tower, ["fighter"] = Fighter, ["target"] = Target, ["targeted_by"] = TargetedBy,
+        ["placed"] = Tower, ["wave_fighter"] = Fighter, ["target"] = Target, ["targeted_by"] = TargetedBy,
         ["upgrades"] = Upgrades, ["researches"] = Researches, ["abilities"] = Abilities, ["buffs"] = Buffs,
     };
 

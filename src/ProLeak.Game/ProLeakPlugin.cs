@@ -152,7 +152,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var world = _world;
         Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current, world.Invalidate, reader.End);
         Hooks.InputHooks.Attach(Runtime);
-        InstallHooks(HookTable.All.Where(t => t.Id.StartsWith("unit.", StringComparison.Ordinal)), unresolved);
+        InstallHooks(HookTable.UnitHooksAtStartup, unresolved);
         var late = HookTable.All.Where(t => t.AfterGameStart).ToList();
         if (UiHost != null)
         {

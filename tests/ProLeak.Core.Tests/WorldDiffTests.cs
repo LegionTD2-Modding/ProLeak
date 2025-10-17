@@ -45,7 +45,7 @@ public class WorldDiffTests
     [Fact]
     public void TowerTypeChangeIsAnUpgrade()
     {
-        var f = Only(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { U(6, "golem_unit_id") }), "tower.upgraded");
+        var f = Only(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { U(6, "golem_unit_id") }), "unit.upgraded");
         Assert.Equal(("mudman_unit_id", "golem_unit_id", 1, 6),
             ((string)f["old_type"]!, (string)f["new_type"]!, (int)f["player"]!, (int)f["unit"]!));
     }
@@ -58,19 +58,19 @@ public class WorldDiffTests
         var after = F(units: new[] { U(6, "mudman_unit_id") });
         var events = WorldDiff.Compare(before, after, upgradesInto: Into);
         var e = Assert.Single(events);
-        Assert.Equal("tower.downgraded", e.Event);
+        Assert.Equal("unit.downgraded", e.Event);
         Assert.Equal(("golem_unit_id", "mudman_unit_id"), ((string)e.Fields["old_type"]!, (string)e.Fields["new_type"]!));
-        Assert.Equal("tower.upgraded", Assert.Single(WorldDiff.Compare(after, before, upgradesInto: Into)).Event);
+        Assert.Equal("unit.upgraded", Assert.Single(WorldDiff.Compare(after, before, upgradesInto: Into)).Event);
     }
 
     [Fact]
     public void OnlyALivingPlacedFighterUpgrades()
     {
-        Assert.DoesNotContain("tower.upgraded",
+        Assert.DoesNotContain("unit.upgraded",
             Names(F(units: new[] { U(6, "a_unit_id", cls: "ai_worker") }), F(units: new[] { U(6, "b_unit_id", cls: "ai_worker") })));
         var dead = U(6, "golem_unit_id");
         dead.Alive = false;
-        Assert.DoesNotContain("tower.upgraded", Names(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { dead })));
+        Assert.DoesNotContain("unit.upgraded", Names(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { dead })));
     }
 
     [Fact]
@@ -87,7 +87,7 @@ public class WorldDiffTests
 
     [Fact]
     public void ReusedIdIsNotAnUpgrade() =>
-        Assert.DoesNotContain("tower.upgraded",
+        Assert.DoesNotContain("unit.upgraded",
             Names(F(units: new[] { U(6, "mudman_unit_id") }), F(units: new[] { U(6, "golem_unit_id", gen: 9) })));
 
     [Fact]
@@ -165,8 +165,8 @@ public class WorldDiffTests
     public void EveryDiffEventHasASpec()
     {
         var names = ProLeak.Core.Curated.WorldSpecs.All.Select(s => s.Name).ToHashSet();
-        foreach (var e in new[] { "wave.ended", "phase.changed", "tower.upgraded", "team.leaked", "king.damaged", "king.died",
-                     "mercenary.sent", "spell.chosen", "spell.placed", "spell.removed", "tower.downgraded", "mastermind.chosen", "roll.rerolled", "player.disconnected",
+        foreach (var e in new[] { "wave.ended", "phase.changed", "unit.upgraded", "team.leaked", "king.damaged", "king.died",
+                     "mercenary.sent", "spell.chosen", "spell.placed", "spell.removed", "unit.downgraded", "mastermind.chosen", "roll.rerolled", "player.disconnected",
                      "player.reconnected", "player.afk" })
         {
             Assert.Contains(e, names);

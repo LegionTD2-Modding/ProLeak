@@ -31,7 +31,7 @@ public static class WorldDiff
             if (o.Type != u.Type && u.Alive && u.Class == "ai_fighter")
             {
                 var down = upgradesInto != null && upgradesInto(u.Type, o.Type) && !upgradesInto(o.Type, u.Type);
-                Add(down ? "tower.downgraded" : "tower.upgraded",
+                Add(down ? "unit.downgraded" : "unit.upgraded",
                     new() { ["player"] = (int)u.Owner, ["unit"] = (int)u.Id, ["old_type"] = o.Type, ["new_type"] = u.Type });
             }
             if (o.Spell.Length > 0 && o.Spell != u.Spell)

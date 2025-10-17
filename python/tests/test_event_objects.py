@@ -16,7 +16,7 @@ def test_event_fields_become_objects(bridge):
     bridge.world = json.dumps(worlddata.frame())
 
     def check():
-        ev = _ev("tower.built", {"player": 1, "unit": 6, "type": "peewee_unit_id", "x": 5.0},
+        ev = _ev("unit.built", {"player": 1, "unit": 6, "type": "peewee_unit_id", "x": 5.0},
                  {"player": "player", "unit": "unit", "type": "unit_type"},
                  {"player": "Integer", "unit": "Integer", "x": "Float"})
         assert ev.player.name == "Kidev" and ev.player.is_me and ev.player == 1

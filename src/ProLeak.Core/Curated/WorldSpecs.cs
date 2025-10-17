@@ -20,7 +20,7 @@ public static class WorldSpecs
         F("phase", FieldType.String, typeof(string), "\"build\" or \"fight\"."),
         F("wave", FieldType.Integer, typeof(int), "Current wave."));
 
-    public static readonly EventSpec TowerUpgraded = E("tower.upgraded", "A placed fighter upgraded into another unit.",
+    public static readonly EventSpec TowerUpgraded = E("unit.upgraded", "A placed fighter upgraded into another unit.",
         Player("Owner slot."),
         F("unit", FieldType.Integer, typeof(int), "Unit id (kept by the upgrade)."),
         F("old_type", FieldType.String, typeof(string), "Unit type before."),
@@ -68,7 +68,7 @@ public static class WorldSpecs
         F("upgrade", FieldType.String, typeof(string), "\"attack\", \"regen\" or \"spell\"."),
         F("level", FieldType.Integer, typeof(int), "Level after the upgrade."));
 
-    public static readonly EventSpec TowerDowngraded = E("tower.downgraded", "A placed fighter was taken back down its upgrade chain.",
+    public static readonly EventSpec TowerDowngraded = E("unit.downgraded", "A placed fighter was taken back down its upgrade chain.",
         Player(),
         F("unit", FieldType.Integer, typeof(int), "Unit id (kept by the downgrade)."),
         F("old_type", FieldType.String, typeof(string), "Unit type before."),

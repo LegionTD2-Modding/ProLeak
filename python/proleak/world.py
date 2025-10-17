@@ -137,7 +137,7 @@ class Unit:
         """`fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`."""
         s = self._state()
         kind = _KINDS.get(s["class"], "other")
-        return "wave_fighter" if kind == "fighter" and s["tower"] >= 0 else kind
+        return "wave_fighter" if kind == "fighter" and s["placed"] >= 0 else kind
 
     @property
     def info(self):
@@ -267,14 +267,14 @@ class Unit:
         return [u for u in (unit(i) for i in self._state()["targeted_by"]) if u is not None]
 
     @property
-    def tower(self):
+    def placed(self):
         """For a wave fighter, the placed fighter it fights for; else None."""
-        return unit(self._state()["tower"])
+        return unit(self._state()["placed"])
 
     @property
-    def fighter(self):
+    def wave_fighter(self):
         """For a placed fighter, the unit that fights for it during a wave; else None."""
-        return unit(self._state()["fighter"])
+        return unit(self._state()["wave_fighter"])
 
     @property
     def area(self):

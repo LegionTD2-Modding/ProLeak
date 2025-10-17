@@ -2,7 +2,7 @@
 import copy
 
 _UNIT = {"owner": 0, "class": "", "hp": 100.0, "max_hp": 100.0, "mana": 0.0, "max_mana": 0.0, "x": 0.0, "z": 0.0,
-         "alive": True, "generation": 1, "tower": -1, "fighter": -1, "target": -1, "targeted_by": [],
+         "alive": True, "generation": 1, "placed": -1, "wave_fighter": -1, "target": -1, "targeted_by": [],
          "upgrades": [], "researches": [], "abilities": [], "buffs": {}, "hidden": False, "spell": ""}
 
 

@@ -55,10 +55,10 @@ public static class PlayerActionSpecs
 
     private static FieldSpec Units(string doc) => F("units", FieldType.List, typeof(IReadOnlyList<int>), doc);
 
-    public static readonly EventSpec TowerSelling = Out("tower.selling", "This player sells placed fighters.",
+    public static readonly EventSpec TowerSelling = Out("unit.selling", "This player sells placed fighters.",
         Me(), Units("The fighters sold."));
 
-    public static readonly EventSpec TowerDowngrading = Out("tower.downgrading",
+    public static readonly EventSpec TowerDowngrading = Out("unit.downgrading",
         "This player takes placed fighters back down their upgrade chain (the Downgrade button), for a refund of the last step.",
         Me(), Units("The fighters downgraded."));
 
@@ -290,9 +290,9 @@ public static class PlayerActionSpecs
             NoConstants, D(("player", LocalPlayer)), m => !IsKing(Text(m, "researchType")) && !IsReroll(Text(m, "researchType"))),
         new CuratedMapping("roll.rerolling", "ResearchMessage", M(("research", "researchType"), ("level", "level")),
             NoConstants, D(("player", LocalPlayer)), m => IsReroll(Text(m, "researchType"))),
-        new CuratedMapping("tower.selling", "AbilityCommandMessage", M(("units", "units")), NoConstants,
+        new CuratedMapping("unit.selling", "AbilityCommandMessage", M(("units", "units")), NoConstants,
             D(("player", LocalPlayer)), m => Order(m) == "Sell"),
-        new CuratedMapping("tower.downgrading", "AbilityCommandMessage", M(("units", "units")), NoConstants,
+        new CuratedMapping("unit.downgrading", "AbilityCommandMessage", M(("units", "units")), NoConstants,
             D(("player", LocalPlayer)), m => Order(m) == "Cancel"),
         new CuratedMapping("spell.placing", "AbilityCommandMessage", M(), NoConstants,
             D(("player", LocalPlayer), ("spell", m => GameLookups.SpellOfAbility(Text(m, "abilityType")) ?? GameLookups.ChosenSpell()),

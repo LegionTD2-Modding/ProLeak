@@ -335,7 +335,7 @@ _names = ["alice", "bob", "carol"]
 _carried = {}           # unit id -> name
 
 
-@on("tower.built")
+@on("unit.built")
 def name_fighter(ev):
     if not ev.player.is_me:
         return
@@ -345,7 +345,7 @@ def name_fighter(ev):
         ui.nameplate(ev.unit, free[0], color=tag_color, name_suffix=True)
 
 
-@on("tower.sold")
+@on("unit.sold")
 def free_name(ev):
     _carried.pop(ev.unit.id, None)
 ```

@@ -43,7 +43,7 @@ public class WorldFrameTests
         Assert.Null(JsonShape.Check(json));
         foreach (var key in new[] { "\"frame\":10", "\"wave\":3", "\"phase\":\"fight\"", "\"food_cap\":15", "\"king_upgrades\":{\"attack\":2}",
                      "\"mercs_sent\":{\"2\":[\"snail_unit_id\"]}", "\"leaked\":{\"2\":12.5}", "\"lane\":[0,1,10,20]",
-                     "\"max_hp\":100", "\"buffs\":{\"hero_aura_buff\":1}", "\"tower\":-1", "\"generation\":4", "\"king\":2", "\"hidden\":true" })
+                     "\"max_hp\":100", "\"buffs\":{\"hero_aura_buff\":1}", "\"placed\":-1", "\"generation\":4", "\"king\":2", "\"hidden\":true" })
         {
             Assert.Contains(key, json);
         }

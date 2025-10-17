@@ -95,7 +95,7 @@ notifications in the menus and in the game's message feed during a match.
 tag_color = settings.add("tag_color", "#33ff33", type="color", label="Tag color")
 tag_size = settings.add("tag_size", 1.0, min=0.5, max=3, label="Tag size")
 
-@on("tower.built")
+@on("unit.built")
 def tag(ev):
     if ev.player.is_me:
         ui.nameplate(ev.unit, "alice", color=tag_color, size=tag_size, name_suffix=True)

@@ -46,13 +46,17 @@ public static class HookTable
         new HookTarget("net.send", "Assets.Api.NetworkApi", "SendMessage", new[] { "net.out.*", "chat.send" }),
         new HookTarget("unit.activate", "Assets.Api.UnitApi", "ForceActivateUnit", new[] { "unit.spawned" }),
         new HookTarget("unit.kill", "Assets.Api.UnitApi", "KillUnit", new[] { "unit.died", "fighter.died" }),
-        new HookTarget("tower.built", "Assets.Features.NewTower", "ShowTowerOnScoreboard", new[] { "tower.built" }, afterGameStart: true),
-        new HookTarget("tower.removed", "Assets.Api.UnitApi", "ForceHideUnit", new[] { "tower.sold" }, afterGameStart: true),
+        new HookTarget("unit.built", "Assets.Features.NewTower", "ShowTowerOnScoreboard", new[] { "unit.built" }, afterGameStart: true),
+        new HookTarget("unit.removed", "Assets.Api.UnitApi", "ForceHideUnit", new[] { "unit.sold" }, afterGameStart: true),
         new HookTarget("hud.name", "Assets.States.Objects.HudUnitProperties", "Create", System.Array.Empty<string>(), afterGameStart: true),
         new HookTarget("input.click", "Assets.Api.InputApi", "ClickScreen", new[] { "input.click" }, afterGameStart: true),
         new HookTarget("input.hover", "Assets.Api.SelectionApi", "HoverUnit", new[] { "input.hover" }, afterGameStart: true),
         new HookTarget("input.unhover", "Assets.Api.SelectionApi", "UnhoverUnit", new[] { "input.click" }, afterGameStart: true),
     };
+
+    /// <summary>The unit hooks installed while the game starts; the rest wait for the game UI.</summary>
+    public static IEnumerable<HookTarget> UnitHooksAtStartup =>
+        All.Where(t => !t.AfterGameStart && t.Id.StartsWith("unit.", StringComparison.Ordinal));
 
     public static IReadOnlyList<HookTarget> Unresolved(IEnumerable<HookTarget> targets, Func<string, string, bool> exists) =>
         targets.Where(t => !exists(t.TypeName, t.MethodName)).ToList();
