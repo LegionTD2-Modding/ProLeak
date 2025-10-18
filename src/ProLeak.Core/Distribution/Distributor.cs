@@ -179,6 +179,7 @@ public sealed class Distributor
     {
         if (_coreState == "restart") { return "restart the game to finish the ProLeak update"; }
         if (_coreState == "updating") { return "busy: ProLeak is already updating"; }
+        if (_busy.Count > 0) { return "busy: a plugin is being installed; update ProLeak when it is done"; }
         var release = _coreRelease;
         if (release == null) { return "no newer ProLeak release"; }
         if (_opt.TrustedKeys.Count == 0)
@@ -280,6 +281,7 @@ public sealed class Distributor
         if (entry.Id == null) { return $"{id} is not in the registry"; }
         if (_busy.Contains(id)) { return $"busy: {id} is already being installed"; }
         if (_coreState == "restart") { return "restart the game to finish the ProLeak update first"; }
+        if (_coreState == "updating") { return "busy: ProLeak is updating; try again when it is done"; }
         Rescan();
         if (_installed.TryGetValue(id, out var inst))
         {

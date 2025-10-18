@@ -642,6 +642,35 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
+    public void PluginInstallsWaitWhileProLeakUpdates()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        _worker.Defer = true;
+        Assert.Null(d.UpdateCore());
+        Assert.Contains("ProLeak is updating", d.Install("kidev.names"));
+        _worker.Pump();
+        Assert.Empty(_host.Replaced);
+    }
+
+    [Fact]
+    public void AProLeakUpdateWaitsForPluginInstalls()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        _worker.Defer = true;
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Contains("plugin", d.UpdateCore());
+        _worker.Pump();
+        Assert.Equal(new[] { "kidev.names" }, _host.Replaced);
+        Assert.Null(d.UpdateCore());                          // free once the install finished
+    }
+
+    [Fact]
     public void AnUpToDatePluginIsNotReinstalled()
     {
         InstallByHand("kidev.names", "1.2.0", "kidev/names", "v1.2.0");
