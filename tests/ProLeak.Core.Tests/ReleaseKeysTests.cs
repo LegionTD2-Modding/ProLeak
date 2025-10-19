@@ -64,6 +64,60 @@ public class ReleaseKeysTests : IDisposable
         Assert.Throws<ArgumentException>(() => ReleaseKeys.Parse(ecPem));
     }
 
+    private static byte[] Tlv(byte tag, byte[] value)
+    {
+        var len = value.Length < 0x80 ? new[] { Convert.ToByte(value.Length) }
+            : new byte[] { 0x82, Convert.ToByte(value.Length >> 8), Convert.ToByte(value.Length & 0xFF) };
+        var r = new byte[1 + len.Length + value.Length];
+        r[0] = tag;
+        len.CopyTo(r, 1);
+        value.CopyTo(r, 1 + len.Length);
+        return r;
+    }
+
+    private static byte[] Cat(params byte[][] parts)
+    {
+        var r = new System.Collections.Generic.List<byte>();
+        foreach (var p in parts) { r.AddRange(p); }
+        return r.ToArray();
+    }
+
+    private static string RawPem(byte[] modulus, byte[] exponent, byte[]? trailing = null)
+    {
+        var oid = new byte[] { 0x06, 0x09, 0x2A, 0x86, 0x48, 0x86, 0xF7, 0x0D, 0x01, 0x01, 0x01, 0x05, 0x00 };
+        var rsa = Tlv(0x30, Cat(Tlv(0x02, Cat(new byte[] { 0 }, modulus)), Tlv(0x02, exponent)));
+        var spki = Tlv(0x30, Cat(Tlv(0x30, oid), Tlv(0x03, Cat(new byte[] { 0 }, rsa))));
+        return "-----BEGIN PUBLIC KEY-----\n" + Convert.ToBase64String(Cat(spki, trailing ?? Array.Empty<byte>())) + "\n-----END PUBLIC KEY-----\n";
+    }
+
+    private static byte[] Modulus(int bits)
+    {
+        var m = new byte[(bits + 7) / 8];
+        new Random(1).NextBytes(m);
+        m[0] = Convert.ToByte(1 << ((bits - 1) % 8));
+        m[m.Length - 1] |= 1;
+        return m;
+    }
+
+    [Fact]
+    public void AWellFormedRawKeyParses() => Assert.Equal(3072, ReleaseKeys.Parse(RawPem(Modulus(3072), new byte[] { 1, 0, 1 })).Bits);
+
+    [Fact]
+    public void AWeakExponentIsRefused()
+    {
+        Assert.Throws<ArgumentException>(() => ReleaseKeys.Parse(RawPem(Modulus(3072), new byte[] { 1 })));
+        Assert.Throws<ArgumentException>(() => ReleaseKeys.Parse(RawPem(Modulus(3072), new byte[] { 3 })));
+        Assert.Throws<ArgumentException>(() => ReleaseKeys.Parse(RawPem(Modulus(3072), Array.Empty<byte>())));
+    }
+
+    [Fact]
+    public void AModulusShortOfTheFloorByAFewBitsIsRefused() =>
+        Assert.Throws<ArgumentException>(() => ReleaseKeys.Parse(RawPem(Modulus(3065), new byte[] { 1, 0, 1 })));
+
+    [Fact]
+    public void BytesAfterTheKeyAreRefused() =>
+        Assert.Throws<ArgumentException>(() => ReleaseKeys.Parse(RawPem(Modulus(3072), new byte[] { 1, 0, 1 }, new byte[] { 0, 0 })));
+
     private string Run(string args)
     {
         var start = new ProcessStartInfo("openssl", args) { WorkingDirectory = _dir, RedirectStandardError = true, UseShellExecute = false };

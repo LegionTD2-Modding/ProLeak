@@ -18,7 +18,18 @@ public sealed class ReleaseKey
 
     internal byte[] Modulus { get; }
     internal byte[] Exponent { get; }
-    public int Bits => Modulus.Length * 8;
+
+    /// <summary>The exact size of the modulus, in bits.</summary>
+    public int Bits
+    {
+        get
+        {
+            if (Modulus.Length == 0) { return 0; }
+            var top = 0;
+            for (int b = Modulus[0]; b != 0; b >>= 1) { top++; }
+            return (Modulus.Length - 1) * 8 + top;
+        }
+    }
 }
 
 /// <summary>
@@ -86,13 +97,19 @@ public static class ReleaseKeys
         }
         var r = new Der(der);
         var spki = r.Sequence();
+        r.End();
         var algorithm = spki.Sequence();
         if (!algorithm.Take(0x06).SequenceEqual(RsaOid)) { throw new ArgumentException("not an RSA key"); }
         var bits = spki.Take(0x03);
+        spki.End();
         if (bits.Length < 1 || bits[0] != 0) { throw new ArgumentException("malformed key"); }
-        var rsa = new Der(bits.Skip(1).ToArray()).Sequence();
+        var outer = new Der(bits.Skip(1).ToArray());
+        var rsa = outer.Sequence();
+        outer.End();
         var modulus = Unsigned(rsa.Take(0x02));
         var exponent = Unsigned(rsa.Take(0x02));
+        rsa.End();
+        if (!exponent.SequenceEqual(new byte[] { 0x01, 0x00, 0x01 })) { throw new ArgumentException("RSA exponent must be 65537"); }
         var key = new ReleaseKey(modulus, exponent);
         if (key.Bits < MinBits) { throw new ArgumentException($"RSA key of {key.Bits} bits; at least {MinBits} needed"); }
         return key;
@@ -104,9 +121,9 @@ public static class ReleaseKeys
         foreach (var key in keys)
         {
             using var rsa = RSA.Create();
-            rsa.ImportParameters(new RSAParameters { Modulus = key.Modulus, Exponent = key.Exponent });
             try
             {
+                rsa.ImportParameters(new RSAParameters { Modulus = key.Modulus, Exponent = key.Exponent });
                 if (rsa.VerifyData(data, signature, HashAlgorithmName.SHA256, RSASignaturePadding.Pkcs1)) { return true; }
             }
             catch (CryptographicException)
@@ -133,6 +150,11 @@ public static class ReleaseKeys
         public Der(byte[] data) => _data = data;
 
         public Der Sequence() => new(Take(0x30));
+
+        public void End()
+        {
+            if (_pos != _data.Length) { throw new ArgumentException("malformed key"); }
+        }
 
         public byte[] Take(byte tag)
         {
