@@ -19,6 +19,32 @@ rm "$work/key/private.pem"
 if "$root/tools/verify-release.sh" "$work/dist" "$work/other" >/dev/null 2>&1; then
   echo "verify-release accepted a stranger's key" >&2; exit 1
 fi
+mkdir -p "$work/withpriv"
+cp "$work/key/release.pem" "$work/withpriv/"
+openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$work/withpriv/oops.pem" 2>/dev/null
+if "$root/tools/verify-release.sh" "$work/dist" "$work/withpriv" >/dev/null 2>&1; then
+  echo "verify-release accepted a key folder holding a private key" >&2; exit 1
+fi
+# release-key.sh: keeps the private key out of the repository and never overwrites a public key.
+"$root/tools/release-key.sh" "$work/gen/private.pem" "$work/gen/keys" >/dev/null
+test -f "$work/gen/private.pem"
+ls "$work/gen/keys/"release-*.pem >/dev/null
+if "$root/tools/release-key.sh" "$work/gen/private2.pem" "$work/gen/keys" >/dev/null 2>&1; then
+  echo "release-key overwrote a public key" >&2; exit 1
+fi
+if "$root/tools/release-key.sh" "$root/private.pem" "$work/gen/keys2" >/dev/null 2>&1; then
+  rm -f "$root/private.pem"; echo "release-key wrote a private key into the repository" >&2; exit 1
+fi
+# The build refuses a private key in keys/, so one can never be embedded.
+madekeys=0; [ -d "$root/keys" ] || madekeys=1
+mkdir -p "$root/keys"
+cp "$work/withpriv/oops.pem" "$root/keys/zz-install-test.pem"
+trap 'rm -f "$root/keys/zz-install-test.pem"; [ "$madekeys" = 1 ] && rmdir "$root/keys"; rm -rf "$work"' EXIT
+if dotnet build -c Release "$root/src/ProLeak.Core/ProLeak.Core.csproj" >/dev/null 2>&1; then
+  echo "the build embedded a private key" >&2; exit 1
+fi
+rm -f "$root/keys/zz-install-test.pem"; [ "$madekeys" = 1 ] && rmdir "$root/keys"
+trap 'rm -rf "$work"' EXIT
 echo "signing test: PASS"
 bep=$(python3 "$root/tools/pin.py" bepinex)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/proleak"

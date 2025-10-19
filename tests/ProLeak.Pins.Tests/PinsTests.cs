@@ -96,7 +96,11 @@ public class PinsTests
     {
         var release = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "release.yml"));
         Assert.Contains("secrets.PROLEAK_RELEASE_KEY", release);
-        Assert.Contains("PROLEAK_SIGNING_KEY=", release);
+        var signing = release.Split(new[] { "\n      - " }, System.StringSplitOptions.None)
+            .Single(step => step.Contains("secrets.PROLEAK_RELEASE_KEY"));
+        Assert.Contains("openssl dgst -sha256 -sign", signing);
+        Assert.DoesNotContain("package.sh", signing);
+        Assert.DoesNotContain("dotnet", signing);
         Assert.Contains("tools/verify-release.sh dist", release);
         Assert.Contains("dist/SHA256SUMS.sig", release);
         Assert.True(release.IndexOf("tools/verify-release.sh dist", System.StringComparison.Ordinal) <

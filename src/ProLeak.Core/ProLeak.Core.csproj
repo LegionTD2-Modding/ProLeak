@@ -14,4 +14,11 @@
     <EmbeddedResource Include="$(RefsDir)messages.tsv" LogicalName="ProLeak.Core.Net.messages.tsv" />
     <EmbeddedResource Include="$(MSBuildThisFileDirectory)../../keys/*.pem" LogicalName="ProLeak.Core.keys.%(Filename)%(Extension)" />
   </ItemGroup>
+  <Target Name="RefusePrivateReleaseKeys" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <ReleaseKeyFile Include="$(MSBuildThisFileDirectory)../../keys/*.pem" />
+    </ItemGroup>
+    <Error Condition="'%(ReleaseKeyFile.FullPath)' != '' And $([System.IO.File]::ReadAllText('%(ReleaseKeyFile.FullPath)').Contains('PRIVATE KEY'))"
+           Text="%(ReleaseKeyFile.Identity) holds a private key; keys/ takes public keys only" />
+  </Target>
 </Project>

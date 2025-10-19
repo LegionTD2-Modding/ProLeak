@@ -4,10 +4,15 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 private=${1:-${XDG_CONFIG_HOME:-$HOME/.config}/proleak/release-key.pem}
+keys=${2:-$root/keys}
+public="$keys/release-$(date -u +%Y-%m-%d).pem"
+mkdir -p "$(dirname "$private")" "$keys"
+case "$(cd "$(dirname "$private")" && pwd)/" in
+  "$root"/*) echo "release-key: $private is inside the repository; keep the private key elsewhere" >&2; exit 1 ;;
+esac
 [ -e "$private" ] && { echo "release-key: $private exists; refusing to overwrite it" >&2; exit 1; }
-mkdir -p "$(dirname "$private")" "$root/keys"
+[ -e "$public" ] && { echo "release-key: $public exists; refusing to overwrite it" >&2; exit 1; }
 (umask 077 && openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:3072 -out "$private")
-public="$root/keys/release-$(date -u +%Y-%m-%d).pem"
 openssl pkey -in "$private" -pubout -out "$public"
 echo "release-key: private key $private"
 echo "release-key: public key $public (commit it)"

@@ -21,7 +21,10 @@ jobs:
         with:
           global-json-file: global.json
 
-      - name: Package and sign
+      - name: Package
+        run: tools/package.sh "${GITHUB_REF_NAME#v}" dist
+
+      - name: Sign
         env:
           PROLEAK_RELEASE_KEY: ${{ secrets.PROLEAK_RELEASE_KEY }}
         run: |
@@ -29,7 +32,7 @@ jobs:
           key=$(mktemp)
           trap 'rm -f "$key"' EXIT
           printf '%s\n' "$PROLEAK_RELEASE_KEY" > "$key"
-          PROLEAK_SIGNING_KEY="$key" tools/package.sh "${GITHUB_REF_NAME#v}" dist
+          openssl dgst -sha256 -sign "$key" -out dist/SHA256SUMS.sig dist/SHA256SUMS
 
       - name: Check the signature against the committed keys
         run: tools/verify-release.sh dist
