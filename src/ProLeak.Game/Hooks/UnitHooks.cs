@@ -141,15 +141,15 @@ internal static class UnitHooks
                 var t = GameWorld.Describe(tower);
                 _rt.Bus.Post("fighter.died", new DictionaryPayload(new Dictionary<string, object?>
                 {
-                    ["unit"] = (int)unit, ["placed"] = (int)tower, ["player"] = t?["owner"] ?? -1,
+                    ["unit"] = Convert.ToInt32(unit), ["placed"] = Convert.ToInt32(tower), ["player"] = t?["owner"] ?? -1,
                     ["wave"] = Assets.Api.HudApi.GetWaveNumber(),
                 }), _rt.Frame);
             }
             if (!_rt.Bus.HasHandlers("unit.died", Phase.Post)) { return; }
             _rt.Bus.Post("unit.died", new DictionaryPayload(new Dictionary<string, object?>
             {
-                ["unit"] = (int)unit, ["killer"] = (int)killer, ["bounty"] = bounty, ["bounty_receiver"] = (int)bountyReceiver,
-                ["placed"] = (int)GameWorld.TowerOf(unit),
+                ["unit"] = Convert.ToInt32(unit), ["killer"] = Convert.ToInt32(killer), ["bounty"] = bounty,
+                ["bounty_receiver"] = Convert.ToInt32(bountyReceiver), ["placed"] = Convert.ToInt32(GameWorld.TowerOf(unit)),
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.died: " + e); }

@@ -21,14 +21,14 @@ internal static class GameWorld
         var pos = p.Position.CurrentPosition;
         return new Dictionary<string, object?>
         {
-            ["id"] = (int)id,
+            ["id"] = Convert.ToInt32(id),
             ["type"] = p.UnitType.Get(),
-            ["owner"] = (int)p.Owner.Get(),
+            ["owner"] = Convert.ToInt32(p.Owner.Get()),
             ["x"] = pos.x,
             ["z"] = pos.z,
             ["alive"] = p.UnitType.Get().Length > 0 && UnitTransform(id) != null,
-            ["placed"] = (int)TowerOf(id),
-            ["wave_fighter"] = (int)FighterOf(id),
+            ["placed"] = Convert.ToInt32(TowerOf(id)),
+            ["wave_fighter"] = Convert.ToInt32(FighterOf(id)),
         };
     }
 
