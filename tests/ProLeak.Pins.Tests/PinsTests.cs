@@ -107,6 +107,40 @@ public class PinsTests
             release.IndexOf("gh release create", System.StringComparison.Ordinal));
     }
 
+    // A conversion is Convert.ToX, `as`, a pattern or a typed variable; the cast operator is not used.
+    private static readonly System.Text.RegularExpressions.Regex Cast = new(
+        @"(?<![\w>\]])\((?:[A-Z][\w.]*|string|int|uint|long|ulong|short|ushort|byte|sbyte|float|double|decimal|bool|char|object)(?:<[^()]*>)?\??\)\s*(?=[\w(@""!-])");
+
+    [Fact]
+    public void NoCStyleCasts()
+    {
+        var found = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(Root, "*.cs", SearchOption.AllDirectories)
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                                 !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
+                                 !f.Contains($"{Path.DirectorySeparatorChar}refs{Path.DirectorySeparatorChar}")))
+        {
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var code = lines[i].TrimStart();
+                if (code.StartsWith("//", System.StringComparison.Ordinal) || code.StartsWith("*", System.StringComparison.Ordinal) ||
+                    code.Contains("(Cast, ")) { continue; }
+                if (Cast.IsMatch(lines[i])) { found.Add($"{Path.GetRelativePath(Root, file)}:{i + 1}: {code}"); }
+            }
+        }
+        Assert.True(found.Count == 0, string.Join("\n", found));
+    }
+
+    [Fact]
+    public void ACastIsSeen()
+    {
+        Assert.Matches(Cast, "var n = (int)x;");
+        Assert.Matches(Cast, "Use((string?)ev.Get(\"text\"));");
+        Assert.DoesNotMatch(Cast, "var n = Convert.ToInt32(x);");
+        Assert.DoesNotMatch(Cast, "Method(int a)");
+    }
+
     [Fact]
     public void PythonDllNameFollowsThePin()
     {

@@ -9,6 +9,9 @@ namespace ProLeak.Game.World;
 /// <summary>Reads the client's units. Game thread only; never called during startup.</summary>
 internal static class GameWorld
 {
+    /// <summary>The id the game uses for no unit.</summary>
+    public const short NoUnit = -1;
+
     private static readonly Type? GameType = AccessTools.TypeByName("Assets.Services.Game");
     private static readonly System.Reflection.PropertyInfo? Instance = GameType == null ? null : AccessTools.Property(GameType, "Z");
     private static readonly System.Reflection.FieldInfo? Units = GameType == null ? null : AccessTools.Field(GameType, "Units");
@@ -74,7 +77,7 @@ internal static class GameWorld
         if (tower < 0 || tower >= props.Length || props[tower] == null) { return -1; }
         var fighter = props[tower].FighterUnit;
         if (fighter < 0 || fighter == tower || fighter >= props.Length || props[fighter] == null) { return -1; }
-        return props[fighter].TowerUnit == tower ? fighter : (short)-1;
+        return props[fighter].TowerUnit == tower ? fighter : NoUnit;
     }
 
     /// <summary>The tower a wave fighter belongs to, or -1.</summary>
@@ -83,7 +86,7 @@ internal static class GameWorld
         var props = Snapshot.UnitProperties;
         if (fighter < 0 || fighter >= props.Length || props[fighter] == null) { return -1; }
         var tower = props[fighter].TowerUnit;
-        return tower >= 0 && tower != fighter ? tower : (short)-1;
+        return tower >= 0 && tower != fighter ? tower : NoUnit;
     }
 
     private static Transform? AnchorOf(short id, out AnchorKind kind)

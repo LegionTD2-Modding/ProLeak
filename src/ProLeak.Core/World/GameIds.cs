@@ -22,18 +22,20 @@ public static class GameIds
     // The game's own table for a player whose opponent the server has not set yet.
     private static readonly ushort[] Fallback = { 0, 5, 6, 7, 8, 2, 1, 4, 3 };
 
+    private const ushort NoPlayer = 0;
+
     private static bool Unset(ushort slot) => slot == 0 || slot == ushort.MaxValue;
 
     /// <summary>The player <paramref name="player"/> sends mercenaries to (the game's DefenderPlayer).</summary>
     public static ushort Attacked(ushort player, ushort set) =>
-        !Unset(set) ? set : player < Fallback.Length ? Fallback[player] : (ushort)0;
+        !Unset(set) ? set : player < Fallback.Length ? Fallback[player] : NoPlayer;
 
     /// <summary>The player who sends mercenaries to <paramref name="player"/> (the game's AttackerPlayer).</summary>
     public static ushort Attacker(ushort player, ushort set)
     {
         if (!Unset(set)) { return set; }
         var i = Array.IndexOf(Fallback, player);
-        return i > 0 ? (ushort)i : (ushort)0;
+        return i > 0 ? Convert.ToUInt16(i) : NoPlayer;
     }
 
     /// <summary>A game enum name in snake case, as the game spells its ids: OnMyWay becomes on_my_way.</summary>

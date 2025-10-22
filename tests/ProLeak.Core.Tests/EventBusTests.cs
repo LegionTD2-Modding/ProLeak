@@ -56,7 +56,7 @@ public class EventBusTests
 
     private static DictionaryPayload Chat() => new(new Dictionary<string, object?>
     {
-        ["text"] = "gg ez", ["all_chat"] = false, ["count"] = (ushort)1, ["ratio"] = 0.5f,
+        ["text"] = "gg ez", ["all_chat"] = false, ["count"] = Convert.ToUInt16(1), ["ratio"] = 0.5f,
         ["color"] = Color.Red, ["skin"] = "default", ["sender"] = 3,
     });
 
@@ -99,7 +99,7 @@ public class EventBusTests
         var payload = Chat();
         string? seen = null;
         _bus.Subscribe("chat.send", Phase.Pre, new FnHandler("a", 10, ev => ev.SetString("text", "well played")));
-        _bus.Subscribe("chat.send", Phase.Pre, new FnHandler("b", 0, ev => seen = (string?)ev.Get("text")));
+        _bus.Subscribe("chat.send", Phase.Pre, new FnHandler("b", 0, ev => seen = (ev.Get("text") as string)));
         _bus.Pre("chat.send", payload, 1);
         Assert.Equal("well played", seen);
         Assert.Equal("well played", payload.Get("text"));
@@ -175,13 +175,18 @@ public class EventBusTests
         Assert.Empty(_faults.Items);
     }
 
+    public static readonly IEnumerable<object?[]> Conversions = new[]
+    {
+        new object?[] { "count", 7L, Convert.ToUInt16(7) },
+        new object?[] { "ratio", 2L, 2f },
+        new object?[] { "ratio", 0.25, 0.25f },
+        new object?[] { "color", "Blue", "Blue" },
+        new object?[] { "color", 1L, "Blue" },
+        new object?[] { "text", null, null },
+    };
+
     [Theory]
-    [InlineData("count", 7L, (ushort)7)]
-    [InlineData("ratio", 2L, 2f)]
-    [InlineData("ratio", 0.25, 0.25f)]
-    [InlineData("color", "Blue", "Blue")]
-    [InlineData("color", 1L, "Blue")]
-    [InlineData("text", null, null)]
+    [MemberData(nameof(Conversions))]
     public void RightTypesAreConverted(string field, object? value, object? stored)
     {
         _bus.Subscribe("chat.send", Phase.Pre, new FnHandler("a", 0, ev => ev.Set(field, value)));
@@ -313,7 +318,8 @@ public class EventBusTests
         _bus.Completed = ev => records.Add((ev.Spec.Name, ev.Phase, ev.Cancelled, ev.Snapshot()["text"]));
         _bus.Subscribe("chat.send", Phase.Pre, new FnHandler("a", 0, ev => { ev.SetString("text", "x"); ev.Cancel(); }));
         _bus.Pre("chat.send", Chat(), 1);
-        Assert.Equal(("chat.send", Phase.Pre, true, (object?)"x"), records.Single());
+        object? text = "x";
+        Assert.Equal(("chat.send", Phase.Pre, true, text), records.Single());
     }
 
     [Fact]

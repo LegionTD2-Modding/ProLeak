@@ -12,6 +12,9 @@ public class ArchiveTests : IDisposable
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-zip-" + Guid.NewGuid().ToString("N"));
     private string Dest => Path.Combine(_dir, "out");
 
+    // 0xA1FF0000 as a signed int: a Unix symlink mode (0xA1FF) in the high 16 bits.
+    private const int SymlinkAttributes = -1577123840;
+
     public ArchiveTests() => Directory.CreateDirectory(_dir);
     public void Dispose() => Directory.Delete(_dir, true);
 
@@ -119,7 +122,7 @@ public class ArchiveTests : IDisposable
     [Fact]
     public void RefusesLinks()
     {
-        var r = Extract(Zip(e => e.ExternalAttributes = unchecked((int)0xA1FF0000), ("top/link.py", "/etc/passwd")));
+        var r = Extract(Zip(e => e.ExternalAttributes = SymlinkAttributes, ("top/link.py", "/etc/passwd")));
         Assert.False(r.Ok);
         Assert.Contains("link", r.Error);
         Assert.False(Directory.Exists(Dest));

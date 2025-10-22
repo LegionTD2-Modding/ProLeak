@@ -77,7 +77,8 @@ public sealed class ProLeakRuntime
         services.PluginList = plugins.PluginList;
         services.DefineSetting = plugins.DefineSetting;
         services.RequestPlugin = (kind, id) =>
-            plugins.Request((PluginRequestKind)Enum.Parse(typeof(PluginRequestKind), kind), id, "from the Mods menu");
+            plugins.Request(Enum.TryParse(kind, out PluginRequestKind parsed) ? parsed : throw new ArgumentException($"unknown plugin request {kind}"),
+                id, "from the Mods menu");
         services.Ring = o.Ring;
         services.Status = o.Status;
         var bridge = new Bridge(services, host);

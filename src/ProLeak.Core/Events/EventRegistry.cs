@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ProLeak.Core.Events;
 
@@ -19,7 +20,7 @@ public sealed class EventRegistry
 
     public bool TryGet(string name, out EventSpec spec) => _specs.TryGetValue(name, out spec!);
 
-    public IReadOnlyCollection<EventSpec> All => (IReadOnlyCollection<EventSpec>)_specs.Values;
+    public IReadOnlyCollection<EventSpec> All => _specs.Values.ToList();
 
     public void MarkUnavailable(string name, string reason) => _unavailable[name] = reason;
 

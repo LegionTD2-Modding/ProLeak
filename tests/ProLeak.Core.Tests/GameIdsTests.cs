@@ -1,3 +1,4 @@
+using System;
 using ProLeak.Core.World;
 using Xunit;
 
@@ -24,14 +25,14 @@ public class GameIdsTests
     [InlineData(5, 65535, 2)]
     [InlineData(6, 65535, 1)]
     public void ThePlayerAttackedIsTheServersOrTheGamesFallback(int player, int set, int attacked) =>
-        Assert.Equal(attacked, GameIds.Attacked((ushort)player, (ushort)set));
+        Assert.Equal(attacked, GameIds.Attacked(Convert.ToUInt16(player), Convert.ToUInt16(set)));
 
     [Theory]
     [InlineData(5, 65535, 1)]      // 1 sends to 5
     [InlineData(1, 65535, 6)]      // 6 sends to 1
     [InlineData(2, 3, 3)]
     public void ThePlayerAttackingIsTheServersOrTheInverseOfTheFallback(int player, int set, int attacker) =>
-        Assert.Equal(attacker, GameIds.Attacker((ushort)player, (ushort)set));
+        Assert.Equal(attacker, GameIds.Attacker(Convert.ToUInt16(player), Convert.ToUInt16(set)));
 
     [Theory]
     [InlineData(false, 50f, 100f, true)]

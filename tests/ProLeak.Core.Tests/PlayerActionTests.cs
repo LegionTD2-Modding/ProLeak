@@ -42,15 +42,15 @@ public class PlayerActionTests : IDisposable
 
     private static Dictionary<string, object?> Queue(string kind, string id, bool cancel) => new()
     {
-        ["sourceUnit"] = (short)4, ["queueActionType"] = kind, ["id"] = id, ["isCancel"] = cancel, ["forceSendMercenariesImmediately"] = false,
+        ["sourceUnit"] = Convert.ToInt16(4), ["queueActionType"] = kind, ["id"] = id, ["isCancel"] = cancel, ["forceSendMercenariesImmediately"] = false,
     };
 
     [Fact]
     public void HiringAMercenary()
     {
-        var e = Raised("HireMessage", new() { ["tick"] = 1L, ["builder"] = (short)4, ["unitType"] = "snail_unit_id", ["sentFromQueue"] = false });
+        var e = Raised("HireMessage", new() { ["tick"] = 1L, ["builder"] = Convert.ToInt16(4), ["unitType"] = "snail_unit_id", ["sentFromQueue"] = false });
         var p = Assert.Single(e).Value;
-        Assert.Equal(("snail_unit_id", (short)4, false, false, 3), ((string)p.Get("type")!, (short)p.Get("builder")!, (bool)p.Get("queued")!, (bool)p.Get("from_queue")!, (int)p.Get("player")!));
+        Assert.Equal(("snail_unit_id", Convert.ToInt16(4), false, false, 3), (Assert.IsType<string>(p.Get("type")), Assert.IsType<short>(p.Get("builder")), Assert.IsType<bool>(p.Get("queued")), Assert.IsType<bool>(p.Get("from_queue")), Assert.IsType<int>(p.Get("player"))));
     }
 
     [Theory]
@@ -61,14 +61,14 @@ public class PlayerActionTests : IDisposable
     {
         var e = Raised("QueueActionMessage", Queue(kind, id, cancel: false));
         Assert.Equal(new[] { ev }, e.Keys);
-        Assert.True((bool)e[ev].Get("queued")!);
+        Assert.True(Assert.IsType<bool>(e[ev].Get("queued")));
     }
 
     [Fact]
     public void AQueuedKingUpgradeNamesTheLevelItReaches()
     {
         var p = Raised("QueueActionMessage", Queue("QueueKingUpgrade", "king_regen_research_id", false))["king.upgrading"];
-        Assert.Equal(("regen", 4), ((string)p.Get("upgrade")!, (int)p.Get("level")!));
+        Assert.Equal(("regen", 4), (Assert.IsType<string>(p.Get("upgrade")), Assert.IsType<int>(p.Get("level"))));
     }
 
     [Theory]
@@ -79,7 +79,7 @@ public class PlayerActionTests : IDisposable
         var e = Raised("QueueActionMessage", Queue(kind, id, cancel: true));
         var p = Assert.Single(e, kv => kv.Key == "purchase.cancelled").Value;
         Assert.Single(e);
-        Assert.Equal((evKind, type, research), ((string)p.Get("kind")!, (string)p.Get("type")!, (string)p.Get("research")!));
+        Assert.Equal((evKind, type, research), (Assert.IsType<string>(p.Get("kind")), Assert.IsType<string>(p.Get("type")), Assert.IsType<string>(p.Get("research"))));
     }
 
     [Fact]
@@ -102,7 +102,7 @@ public class PlayerActionTests : IDisposable
     [Fact]
     public void TheServerConfirmsASendMode()
     {
-        var p = Raised("RefreshAutoSendMercsMessage", new() { ["player"] = (ushort)5, ["sendDecision"] = 3, ["sendPreview"] = new List<object?> { "snail_unit_id" } })["send_mode.changed"];
+        var p = Raised("RefreshAutoSendMercsMessage", new() { ["player"] = Convert.ToUInt16(5), ["sendDecision"] = 3, ["sendPreview"] = new List<object?> { "snail_unit_id" } })["send_mode.changed"];
         Assert.Equal("power", p.Get("mode"));
     }
 
@@ -110,8 +110,8 @@ public class PlayerActionTests : IDisposable
     public void APingNamesItsKindAndPlace()
     {
         var point = new Dictionary<string, object?> { ["x"] = 12.5f, ["z"] = 80f };
-        var p = Raised("MapPingMessage", new() { ["player"] = (ushort)2, ["pingType"] = "OnMyWay", ["point"] = point })["ping.received"];
-        Assert.Equal(("on_my_way", 12.5f, 80f), ((string)p.Get("kind")!, (float)p.Get("x")!, (float)p.Get("z")!));
+        var p = Raised("MapPingMessage", new() { ["player"] = Convert.ToUInt16(2), ["pingType"] = "OnMyWay", ["point"] = point })["ping.received"];
+        Assert.Equal(("on_my_way", 12.5f, 80f), (Assert.IsType<string>(p.Get("kind")), Assert.IsType<float>(p.Get("x")), Assert.IsType<float>(p.Get("z"))));
     }
 
     private const string Wants = "{\"apexId\":\"wants_to_hire_need_mythium\",\"customStringDynamicOverrides\":[\"icons/snail.png\",\"|proper(snail_description)\",\"20\"]}";
@@ -130,7 +130,7 @@ public class PlayerActionTests : IDisposable
     {
         var p = Raised("UpdateChatTimelineMessage", new() { ["message"] = Wants, ["player"] = 2, ["allChat"] = false, ["timestamp"] = 1L })["signal.received"];
         Assert.Equal(("wants_to_hire_need_mythium", "snail_unit_id", "", 20, 2),
-            ((string)p.Get("key")!, (string)p.Get("type")!, (string)p.Get("research")!, (int)p.Get("amount")!, (int)p.Get("player")!));
+            (Assert.IsType<string>(p.Get("key")), Assert.IsType<string>(p.Get("type")), Assert.IsType<string>(p.Get("research")), Assert.IsType<int>(p.Get("amount")), Assert.IsType<int>(p.Get("player"))));
     }
 
     [Fact]
@@ -142,7 +142,7 @@ public class PlayerActionTests : IDisposable
 
     private static Dictionary<string, object?> Order(string order, string ability, params short[] units) => new()
     {
-        ["tick"] = 1L, ["orderString"] = order, ["units"] = units.Select(u => (object?)u).ToList(), ["abilityType"] = ability,
+        ["tick"] = 1L, ["orderString"] = order, ["units"] = units.Cast<object?>().ToList(), ["abilityType"] = ability,
     };
 
     [Theory]
@@ -163,28 +163,28 @@ public class PlayerActionTests : IDisposable
     public void SellingAndDowngradingNameTheirTowers()
     {
         var p = Raised("AbilityCommandMessage", Order("Cancel", "downgrade_ability_id", 6, 7))["unit.downgrading"];
-        Assert.Equal(new short[] { 6, 7 }, ((IEnumerable<object?>)p.Get("units")!).Cast<short>());
+        Assert.Equal(new short[] { 6, 7 }, (Assert.IsAssignableFrom<IEnumerable<object?>>(p.Get("units"))).Cast<short>());
     }
 
     [Fact]
     public void PlacingASpellNamesTheSpellAndTheFighter()
     {
         var p = Raised("AbilityCommandMessage", Order("Hero", "titan_ability_id", 6))["spell.placing"];
-        Assert.Equal(("titan_powerup_id", (short)6), ((string)p.Get("spell")!, (short)p.Get("unit")!));
+        Assert.Equal(("titan_powerup_id", Convert.ToInt16(6)), (Assert.IsType<string>(p.Get("spell")), Assert.IsType<short>(p.Get("unit"))));
     }
 
     [Fact]
     public void ASpellWithItsOwnOrderIsStillAPlacement()
     {
         var p = Raised("AbilityCommandMessage", Order("Pulverizer", "pulverizer_ability_id", 8))["spell.placing"];
-        Assert.Equal(("pulverizer_powerup_id", (short)8), ((string)p.Get("spell")!, (short)p.Get("unit")!));
+        Assert.Equal(("pulverizer_powerup_id", Convert.ToInt16(8)), (Assert.IsType<string>(p.Get("spell")), Assert.IsType<short>(p.Get("unit"))));
     }
 
     [Fact]
     public void UndoingASpellNamesTheChosenSpell()
     {
         var p = Raised("AbilityCommandMessage", Order("UndoSpell", "undo_spell_ability_id", 8))["spell.undoing"];
-        Assert.Equal(("pulverizer_powerup_id", (short)8), ((string)p.Get("spell")!, (short)p.Get("unit")!));
+        Assert.Equal(("pulverizer_powerup_id", Convert.ToInt16(8)), (Assert.IsType<string>(p.Get("spell")), Assert.IsType<short>(p.Get("unit"))));
     }
 
     [Fact]
@@ -198,7 +198,7 @@ public class PlayerActionTests : IDisposable
     public void AnyOtherAbilityNamesItsOrder()
     {
         var p = Raised("AbilityCommandMessage", Order("SearchForTreasure", "treasure_ability_id", 6))["ability.using"];
-        Assert.Equal(("search_for_treasure", "treasure_ability_id"), ((string)p.Get("order")!, (string)p.Get("ability")!));
+        Assert.Equal(("search_for_treasure", "treasure_ability_id"), (Assert.IsType<string>(p.Get("order")), Assert.IsType<string>(p.Get("ability"))));
     }
 
     [Fact]
@@ -221,8 +221,8 @@ public class PlayerActionTests : IDisposable
     public void YourOwnPingComingBackIsNotReceived()
     {
         var point = new Dictionary<string, object?> { ["x"] = 1f, ["z"] = 2f };
-        Assert.Empty(Raised("MapPingMessage", new() { ["player"] = (ushort)3, ["pingType"] = "Regular", ["point"] = point }));
-        Assert.Single(Raised("MapPingMessage", new() { ["player"] = (ushort)2, ["pingType"] = "Regular", ["point"] = point }));
+        Assert.Empty(Raised("MapPingMessage", new() { ["player"] = Convert.ToUInt16(3), ["pingType"] = "Regular", ["point"] = point }));
+        Assert.Single(Raised("MapPingMessage", new() { ["player"] = Convert.ToUInt16(2), ["pingType"] = "Regular", ["point"] = point }));
     }
 
     [Theory]

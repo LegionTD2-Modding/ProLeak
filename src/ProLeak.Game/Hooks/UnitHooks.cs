@@ -74,7 +74,7 @@ internal static class UnitHooks
             if (!_rt.Bus.HasHandlers("unit.built", Phase.Post)) { return; }
             _rt.Bus.Post("unit.built", new DictionaryPayload(new Dictionary<string, object?>
             {
-                ["player"] = (int)player, ["unit"] = (int)unit, ["type"] = unitType, ["x"] = point.x, ["z"] = point.z,
+                ["player"] = Convert.ToInt32(player), ["unit"] = Convert.ToInt32(unit), ["type"] = unitType, ["x"] = point.x, ["z"] = point.z,
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.built: " + e); }
@@ -111,7 +111,7 @@ internal static class UnitHooks
             if (!GameIds.IsSale(tick, owner == me || aag.Natives.Api.PlayerApi.IsPlayerAlly(me, owner))) { return; }
             _rt.Bus.Post("unit.sold", new DictionaryPayload(new Dictionary<string, object?>
             {
-                ["player"] = (int)owner, ["unit"] = (int)unit, ["type"] = type,
+                ["player"] = Convert.ToInt32(owner), ["unit"] = Convert.ToInt32(unit), ["type"] = type,
             }), _rt.Frame);
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.removed: " + e); }

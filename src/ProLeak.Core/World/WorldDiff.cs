@@ -32,15 +32,15 @@ public static class WorldDiff
             {
                 var down = upgradesInto != null && upgradesInto(u.Type, o.Type) && !upgradesInto(o.Type, u.Type);
                 Add(down ? "unit.downgraded" : "unit.upgraded",
-                    new() { ["player"] = (int)u.Owner, ["unit"] = (int)u.Id, ["old_type"] = o.Type, ["new_type"] = u.Type });
+                    new() { ["player"] = Convert.ToInt32(u.Owner), ["unit"] = Convert.ToInt32(u.Id), ["old_type"] = o.Type, ["new_type"] = u.Type });
             }
             if (o.Spell.Length > 0 && o.Spell != u.Spell)
             {
-                Add("spell.removed", new() { ["player"] = (int)u.Owner, ["spell"] = o.Spell, ["unit"] = (int)u.Id });
+                Add("spell.removed", new() { ["player"] = Convert.ToInt32(u.Owner), ["spell"] = o.Spell, ["unit"] = Convert.ToInt32(u.Id) });
             }
             if (u.Spell.Length > 0 && o.Spell != u.Spell)
             {
-                Add("spell.placed", new() { ["player"] = (int)u.Owner, ["spell"] = u.Spell, ["unit"] = (int)u.Id });
+                Add("spell.placed", new() { ["player"] = Convert.ToInt32(u.Owner), ["spell"] = u.Spell, ["unit"] = Convert.ToInt32(u.Id) });
             }
         }
 
@@ -53,7 +53,7 @@ public static class WorldDiff
             {
                 Add("team.leaked", new()
                 {
-                    ["team"] = t.Id, ["wave"] = now.Wave, ["percent"] = nowSum, ["players"] = t.Players.Select(p => (int)p).ToList(),
+                    ["team"] = t.Id, ["wave"] = now.Wave, ["percent"] = nowSum, ["players"] = t.Players.Select(p => Convert.ToInt32(p)).ToList(),
                 });
             }
             if (t.King >= 0 && newUnits.TryGetValue(t.King, out var king) && oldUnits.TryGetValue(t.King, out var oldKing))
@@ -62,10 +62,10 @@ public static class WorldDiff
                 {
                     Add("king.damaged", new()
                     {
-                        ["king"] = (int)king.Id, ["team"] = t.Id, ["amount"] = oldKing.Hp - king.Hp, ["hp"] = king.Hp, ["max_hp"] = king.MaxHp,
+                        ["king"] = Convert.ToInt32(king.Id), ["team"] = t.Id, ["amount"] = oldKing.Hp - king.Hp, ["hp"] = king.Hp, ["max_hp"] = king.MaxHp,
                     });
                 }
-                if (king.Hp <= 0 && oldKing.Hp > 0) { Add("king.died", new() { ["king"] = (int)king.Id, ["team"] = t.Id }); }
+                if (king.Hp <= 0 && oldKing.Hp > 0) { Add("king.died", new() { ["king"] = Convert.ToInt32(king.Id), ["team"] = t.Id }); }
             }
         }
 
@@ -78,32 +78,32 @@ public static class WorldDiff
                 var seen = oldList?.Count ?? 0;
                 foreach (var type in kv.Value.Skip(seen))
                 {
-                    Add("mercenary.sent", new() { ["player"] = (int)p.Slot, ["target"] = (int)p.Attacking, ["type"] = type, ["wave"] = kv.Key });
+                    Add("mercenary.sent", new() { ["player"] = Convert.ToInt32(p.Slot), ["target"] = Convert.ToInt32(p.Attacking), ["type"] = type, ["wave"] = kv.Key });
                 }
             }
             if (p.Spell != o.Spell && p.Spell.Length > 0)
             {
-                Add("spell.chosen", new() { ["player"] = (int)p.Slot, ["spell"] = p.Spell });
+                Add("spell.chosen", new() { ["player"] = Convert.ToInt32(p.Slot), ["spell"] = p.Spell });
             }
             foreach (var kv in p.KingUpgrades)
             {
                 o.KingUpgrades.TryGetValue(kv.Key, out var was);
                 if (kv.Value > was)
                 {
-                    Add("king.upgraded", new() { ["player"] = (int)p.Slot, ["team"] = p.Team, ["upgrade"] = kv.Key, ["level"] = kv.Value });
+                    Add("king.upgraded", new() { ["player"] = Convert.ToInt32(p.Slot), ["team"] = p.Team, ["upgrade"] = kv.Key, ["level"] = kv.Value });
                 }
             }
             if (p.Mastermind != o.Mastermind && p.Mastermind.Length > 0)
             {
-                Add("mastermind.chosen", new() { ["player"] = (int)p.Slot, ["mastermind"] = p.Mastermind });
+                Add("mastermind.chosen", new() { ["player"] = Convert.ToInt32(p.Slot), ["mastermind"] = p.Mastermind });
             }
             if (o.Rolls.Count > 0 && p.Rolls.Count > 0 && !o.Rolls.SequenceEqual(p.Rolls))
             {
-                Add("roll.rerolled", new() { ["player"] = (int)p.Slot, ["old"] = o.Rolls.ToList(), ["new"] = p.Rolls.ToList() });
+                Add("roll.rerolled", new() { ["player"] = Convert.ToInt32(p.Slot), ["old"] = o.Rolls.ToList(), ["new"] = p.Rolls.ToList() });
             }
-            if (o.Connected && !p.Connected) { Add("player.disconnected", new() { ["player"] = (int)p.Slot }); }
-            if (!o.Connected && p.Connected) { Add("player.reconnected", new() { ["player"] = (int)p.Slot }); }
-            if (!o.Afk && p.Afk) { Add("player.afk", new() { ["player"] = (int)p.Slot }); }
+            if (o.Connected && !p.Connected) { Add("player.disconnected", new() { ["player"] = Convert.ToInt32(p.Slot) }); }
+            if (!o.Connected && p.Connected) { Add("player.reconnected", new() { ["player"] = Convert.ToInt32(p.Slot) }); }
+            if (!o.Afk && p.Afk) { Add("player.afk", new() { ["player"] = Convert.ToInt32(p.Slot) }); }
         }
         return events;
     }

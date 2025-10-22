@@ -24,7 +24,7 @@ public sealed class MemoryRingSink : ILogSink
     {
         lock (_lock)
         {
-            var count = (int)System.Math.Min(_written, _items.Length);
+            var count = System.Convert.ToInt32(System.Math.Min(_written, _items.Length));
             var start = _written - count;
             var list = new List<LogRecord>(count);
             for (var i = start; i < _written; i++) { list.Add(_items[i % _items.Length]); }

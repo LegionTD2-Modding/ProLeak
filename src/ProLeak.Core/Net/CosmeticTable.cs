@@ -35,7 +35,7 @@ public sealed class CosmeticTable
     {
         var stream = new YamlStream();
         stream.Load(new StringReader(yaml));
-        var root = (YamlMappingNode)stream.Documents[0].RootNode;
+        var root = stream.Documents[0].RootNode as YamlMappingNode ?? throw new InvalidDataException("cosmetics.yml: the top level must be a mapping");
         ISet<string> List(string key)
         {
             if (!root.Children.TryGetValue(new YamlScalarNode(key), out var node)) { return new HashSet<string>(StringComparer.Ordinal); }

@@ -68,7 +68,11 @@ internal sealed class GameServices : IGameServices
 
     public string DataModuleJson(string module) => Timed($"game data {module}", () => Data.ModuleJson(module));
 
-    public System.Collections.Generic.IDictionary<string, object?>? Unit(int id) => World.GameWorld.Describe((short)id);
+    // Unit ids are shorts in the game; an id outside that range names no unit.
+    private static short UnitId(int id) =>
+        id < short.MinValue || id > short.MaxValue ? World.GameWorld.NoUnit : Convert.ToInt16(id);
+
+    public System.Collections.Generic.IDictionary<string, object?>? Unit(int id) => World.GameWorld.Describe(UnitId(id));
 
     public System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IDictionary<string, object?>> Units()
     {
@@ -84,13 +88,13 @@ internal sealed class GameServices : IGameServices
     public int LocalPlayer() => World.GameWorld.LocalPlayer();
 
     public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double spacing) =>
-        Timed($"nameplate on unit {unit}", () => Plates?.Add(owner, (short)unit, text, color, (float)size, nameSuffix, (float)spacing) ?? 0);
+        Timed($"nameplate on unit {unit}", () => Plates?.Add(owner, UnitId(unit), text, color, Convert.ToSingle(size), nameSuffix, Convert.ToSingle(spacing)) ?? 0);
 
     public void NameplateStyle(long handle, string? color, double? size, double? spacing) =>
-        Plates?.SetStyle(handle, color, size.HasValue ? (float)size.Value : null, spacing.HasValue ? (float)spacing.Value : null);
+        Plates?.SetStyle(handle, color, size.HasValue ? Convert.ToSingle(size.Value) : null, spacing.HasValue ? Convert.ToSingle(spacing.Value) : null);
 
     public long WorldText(string owner, double x, double z, string text, string color, double size) =>
-        Plates?.AddWorld(owner, (float)x, (float)z, text, color, (float)size) ?? 0;
+        Plates?.AddWorld(owner, Convert.ToSingle(x), Convert.ToSingle(z), text, color, Convert.ToSingle(size)) ?? 0;
 
     public void NameplateText(long handle, string text) => Plates?.SetText(handle, text);
 
@@ -115,13 +119,13 @@ internal sealed class GameServices : IGameServices
         var t = cam.transform;
         var pos = t.position;
         var rot = t.eulerAngles;
-        float Get(string k, float fallback) => v.TryGetValue(k, out var d) ? (float)d : fallback;
+        float Get(string k, float fallback) => v.TryGetValue(k, out var d) ? Convert.ToSingle(d) : fallback;
         CameraApi.SetCameraPosition(new UnityEngine.Vector3(Get("x", pos.x), Get("y", pos.y), Get("z", pos.z)));
         CameraApi.SetCameraRotation(UnityEngine.Quaternion.Euler(Get("pitch", rot.x), Get("yaw", rot.y), rot.z));
-        if (v.TryGetValue("fov", out var fov)) { cam.fieldOfView = (float)fov; }
+        if (v.TryGetValue("fov", out var fov)) { cam.fieldOfView = Convert.ToSingle(fov); }
     }
 
-    public void CameraFocus(int unit) => CameraApi.FocusCameraOnUnit((short)unit, true);
+    public void CameraFocus(int unit) => CameraApi.FocusCameraOnUnit(UnitId(unit), true);
 
     public void CameraReset() => CameraApi.ResetCamera();
 

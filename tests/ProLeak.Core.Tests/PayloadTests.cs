@@ -30,11 +30,11 @@ public class PayloadTests
         var p = new ObjectPayload(first, Spec());
         Assert.Null(p.Edits);
         p.Set("message", "b");
-        p.Set("count", (ushort)4);
+        p.Set("count", Convert.ToUInt16(4));
         Assert.Equal("b", first.message);
         var second = new TestOutMessage { message = "a" };
         p.ApplyEditsTo(second);
-        Assert.Equal(("b", (ushort)4), (second.message, second.count));
+        Assert.Equal(("b", Convert.ToUInt16(4)), (second.message, second.count));
     }
 
     [Fact]
@@ -42,7 +42,7 @@ public class PayloadTests
     {
         var a = new Node { v = 1 };
         a.next = a;
-        var plain = (Dictionary<string, object?>)PlainValue.Of(a)!;
+        var plain = Assert.IsType<Dictionary<string, object?>>(PlainValue.Of(a));
         Assert.Equal("<cycle>", plain["next"]);
         Node deep = new() { v = 0 };
         var cur = deep;
@@ -71,8 +71,8 @@ public class PayloadTests
     {
         var m = new ProLeak.Core.Curated.CuratedMapping("ping.sending", "SendMapPingMessage",
             new Dictionary<string, string>(), new Dictionary<string, object?>(),
-            new Dictionary<string, System.Func<IEventPayload, object?>> { ["kind"] = q => ((string)q.Get("pingType")!).ToLowerInvariant() },
-            q => (string?)q.Get("pingType") != "None");
+            new Dictionary<string, System.Func<IEventPayload, object?>> { ["kind"] = q => (Assert.IsType<string>(q.Get("pingType"))).ToLowerInvariant() },
+            q => (q.Get("pingType") as string) != "None");
         var warning = new DictionaryPayload(new Dictionary<string, object?> { ["pingType"] = "Warning" });
         Assert.True(m.Applies(warning));
         Assert.False(m.Applies(new DictionaryPayload(new Dictionary<string, object?> { ["pingType"] = "None" })));

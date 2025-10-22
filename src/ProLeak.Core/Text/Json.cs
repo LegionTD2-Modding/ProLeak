@@ -89,7 +89,7 @@ public static class Json
                 case '\r': sb.Append("\\r"); break;
                 case '\t': sb.Append("\\t"); break;
                 default:
-                    if (c < 0x20) { sb.Append("\\u").Append(((int)c).ToString("x4", CultureInfo.InvariantCulture)); }
+                    if (c < 0x20) { sb.Append("\\u").Append(Convert.ToInt32(c).ToString("x4", CultureInfo.InvariantCulture)); }
                     else { sb.Append(c); }
                     break;
             }

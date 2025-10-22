@@ -41,7 +41,7 @@ internal static class InputHooks
     private static void Hover(short unit)
     {
         _hovered = unit;
-        Post("input.hover", new Dictionary<string, object?> { ["unit"] = (int)unit });
+        Post("input.hover", new Dictionary<string, object?> { ["unit"] = Convert.ToInt32(unit) });
     }
 
     private static void Unhover(short unit)
@@ -55,7 +55,7 @@ internal static class InputHooks
         try
         {
             var clickType = __args[0];
-            var screenPosition = (Vector3)__args[1];
+            if (!(__args[1] is Vector3 screenPosition)) { return; }
             if (!_rt.Bus.HasHandlers("input.click", Phase.Post)) { return; }
             float wx = float.NaN, wz = float.NaN;
             var cam = Camera.main;
@@ -67,7 +67,7 @@ internal static class InputHooks
             Post("input.click", new Dictionary<string, object?>
             {
                 ["button"] = Convert.ToInt32(clickType), ["screen_x"] = screenPosition.x, ["screen_y"] = screenPosition.y,
-                ["world_x"] = wx, ["world_z"] = wz, ["unit"] = (int)_hovered,
+                ["world_x"] = wx, ["world_z"] = wz, ["unit"] = Convert.ToInt32(_hovered),
             });
         }
         catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "input.click: " + e); }

@@ -135,7 +135,7 @@ internal sealed class UiHost
             var view = AccessTools.Field(__instance.GetType(), "view").GetValue(__instance);
             var bind = view.GetType().GetMethods().First(m => m.Name == "BindCall" && m.GetParameters().Length == 2
                 && m.GetParameters()[1].ParameterType == typeof(Delegate));
-            bind.Invoke(view, new object[] { "ProLeakCall", (Action<string>)host.OnJs });
+            bind.Invoke(view, new object[] { "ProLeakCall", new Action<string>(host.OnJs) });
             host._outbox.MarkBound();
         }
         catch (Exception e)

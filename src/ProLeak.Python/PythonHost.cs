@@ -72,7 +72,7 @@ public sealed class PythonHost
     private static int Subscribed(string ev)
     {
         const BindingFlags Flags = BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Instance;
-        var field = (FieldInfo?)typeof(AppContext).GetField(ev, Flags) ?? typeof(AppDomain).GetField(ev, Flags);
+        var field = typeof(AppContext).GetField(ev, Flags) ?? typeof(AppDomain).GetField(ev, Flags);
         if (field == null) { return -1; }
         var target = field.IsStatic ? null : AppDomain.CurrentDomain;
         return (field.GetValue(target) as Delegate)?.GetInvocationList().Length ?? 0;

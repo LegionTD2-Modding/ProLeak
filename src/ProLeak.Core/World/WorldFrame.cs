@@ -92,12 +92,14 @@ public sealed class PlayerState
         ["king_upgrades"] = KingUpgrades,
         ["mercs_sent"] = ByWave(MercsSent), ["mercs_received"] = ByWave(MercsReceived),
         ["leaked"] = Leaked.ToDictionary(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture),
-            kv => (object?)UnitState.Finite(kv.Value)),
+            kv => Boxed(UnitState.Finite(kv.Value))),
         ["selected"] = Selected, ["lane"] = Lane.Select(UnitState.Finite).ToList(),
     };
 
     private static Dictionary<string, object?> ByWave(IReadOnlyDictionary<int, IReadOnlyList<string>> lists) =>
-        lists.ToDictionary(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => (object?)kv.Value);
+        lists.ToDictionary(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => Boxed(kv.Value));
+
+    private static object? Boxed<T>(T value) => value;
 }
 
 /// <summary>A team and its king.</summary>

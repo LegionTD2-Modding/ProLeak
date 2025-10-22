@@ -200,7 +200,7 @@ public class PluginManagerTests : System.IDisposable
         var sw = System.Diagnostics.Stopwatch.StartNew();
         Chat("x");
         Assert.True(sw.ElapsedMilliseconds < 300);
-        Assert.Contains("BlockingCallOnMainThread", ((PluginErrorException)_f.Faults.Single(x => x.Owner == id).Error).PythonTraceback);
+        Assert.Contains("BlockingCallOnMainThread", Assert.IsType<PluginErrorException>(_f.Faults.Single(x => x.Owner == id).Error).PythonTraceback);
     }
 
     [Fact]

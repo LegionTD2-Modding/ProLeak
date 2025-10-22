@@ -34,7 +34,7 @@ internal static class PurchaseHooks
             if (!_rt.Bus.HasHandlers("purchase.failed", Phase.Post)) { return; }
             _rt.Bus.Post("purchase.failed", new DictionaryPayload(new Dictionary<string, object?>
             {
-                ["player"] = (int)Assets.Api.ClientApi.GetLocalPlayer(), ["kind"] = kind, ["type"] = type, ["research"] = research,
+                ["player"] = Convert.ToInt32(Assets.Api.ClientApi.GetLocalPlayer()), ["kind"] = kind, ["type"] = type, ["research"] = research,
                 ["reason"] = PlayerActionSpecs.FailureReason(requirement.ToString()),
             }), _rt.Frame);
         }

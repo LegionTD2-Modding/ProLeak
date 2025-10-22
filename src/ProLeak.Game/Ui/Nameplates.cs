@@ -175,11 +175,11 @@ internal sealed class Nameplates
         if (cam == null) { return at; }
         var up = cam.transform.up;
         var canvas = f.Bar != null ? anchor.lossyScale.y : 0f;
-        var scale = (float)NameplateLayout.LabelScale(canvas);
+        var scale = System.Convert.ToSingle(NameplateLayout.LabelScale(canvas));
         if (text != null) { text.transform.localScale = new Vector3(scale, scale, scale); }
         var half = text != null ? text.bounds.extents.y * scale : 0f;
         var above = NameplateLayout.CentreAboveBar(f.Spacing, canvas > 0 ? canvas : NameplateLayout.ReferenceCanvasScale, half);
-        return BarTop(f.Bar, at, up) + up * (float)above;
+        return BarTop(f.Bar, at, up) + up * System.Convert.ToSingle(above);
     }
 
     // The visible parts of a health bar (the bar and its frame), or null for other anchors.

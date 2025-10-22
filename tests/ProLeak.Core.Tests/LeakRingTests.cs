@@ -79,6 +79,7 @@ public class LeakRingTests
         bus.Subscribe("chat.send", Phase.Pre, new FnHandler("a", 0, ev => { ev.SetString("text", "edited"); ev.Cancel(); }));
         bus.Pre("chat.send", new DictionaryPayload(new Dictionary<string, object?> { ["text"] = "orig" }), 5, netTicks: 77);
         Assert.True(ring.TryRead(out var r));
-        Assert.Equal(("chat.send", "pre", true, (object?)"edited", 5L, 77L), (r.Name, r.Phase, r.Cancelled, r.Fields["text"], r.Frame, r.NetTicks));
+        object? text = "edited";
+        Assert.Equal(("chat.send", "pre", true, text, 5L, 77L), (r.Name, r.Phase, r.Cancelled, r.Fields["text"], r.Frame, r.NetTicks));
     }
 }

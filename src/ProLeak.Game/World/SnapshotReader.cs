@@ -200,7 +200,7 @@ internal sealed class SnapshotReader
             if (teams.Any(t => t.Players.Contains(p))) { continue; }
             var members = playing.Where(o => o == p || PlayerApi.IsPlayerAlly(p, o)).ToList();
             var king = units.FirstOrDefault(u => u.Class == "ai_king" && members.Any(m => m == u.Owner || PlayerApi.IsPlayerAlly(m, u.Owner)));
-            teams.Add(new TeamState { Id = teams.Count, Players = members, King = king?.Id ?? (short)-1 });
+            teams.Add(new TeamState { Id = teams.Count, Players = members, King = king?.Id ?? GameWorld.NoUnit });
         }
         return teams;
     }
@@ -243,7 +243,7 @@ internal sealed class SnapshotReader
     }
 
     private static Dictionary<int, IReadOnlyList<string>> ByWave(Dictionary<int, List<string>> lists) =>
-        lists.ToDictionary(kv => kv.Key, kv => (IReadOnlyList<string>)kv.Value.ToList());
+        lists.ToDictionary<KeyValuePair<int, List<string>>, int, IReadOnlyList<string>>(kv => kv.Key, kv => kv.Value.ToList());
 
     private static IReadOnlyList<float> Lane(ushort slot)
     {

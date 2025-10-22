@@ -267,7 +267,11 @@ public static class PlayerActionSpecs
         ("type", m => Signal.Parse(m.Get("message"))?.UnitType ?? ""),
         ("research", m => Signal.Parse(m.Get("message"))?.Research ?? ""),
         ("amount", m => Signal.Parse(m.Get("message"))?.Amount ?? 0),
-        ("args", m => (object?)Signal.Parse(m.Get("message"))?.Args ?? Array.Empty<string>()));
+        ("args", m =>
+        {
+            object? args = Signal.Parse(m.Get("message"))?.Args;
+            return args ?? Array.Empty<string>();
+        }));
 
     public static readonly IReadOnlyList<CuratedMapping> Mappings = new[]
     {

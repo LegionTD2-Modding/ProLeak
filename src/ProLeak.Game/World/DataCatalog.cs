@@ -82,7 +82,8 @@ internal sealed class DataCatalog
                 foreach (var field in kv.Value)
                 {
                     var value = table.Get(module, kv.Key, field);
-                    record[field] = ListFields.Contains(field) ? (object)ListOf(value) : TextOf(value);
+                    if (ListFields.Contains(field)) { record[field] = ListOf(value); }
+                    else { record[field] = TextOf(value); }
                 }
                 records[kv.Key] = record;
             }
