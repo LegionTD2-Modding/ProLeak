@@ -75,6 +75,8 @@ def test_filters(game):
     assert ids(me.fighters(where=lambda u: u.hp < 50)) == [6]
     assert ids(as_plugin(lambda: world.units(wave=True))) == [40]
     assert ids(as_plugin(lambda: world.units(kind="king"))) == [2, 3]
+    assert ids(as_plugin(lambda: world.units(kind="wave"))) == [40]
+    assert as_plugin(lambda: world.unit(40).kind) == "wave"
 
 
 def test_buff_carriers(game):

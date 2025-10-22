@@ -13,7 +13,7 @@ from .errors import UnitGone
 
 _cache = {"stamp": None, "world": None, "units": {}, "players": {}}
 
-_KINDS = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "creature",
+_KINDS = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "wave",
           "ai_worker": "worker", "ai_king": "king"}
 
 

@@ -10,7 +10,7 @@ from . import _runtime
 
 _modules = {}           # module -> {entity id: raw fields}
 
-_CLASSES = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "creature",
+_CLASSES = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "wave",
             "ai_worker": "worker", "ai_king": "king"}
 _KING_UPGRADES = (("attack", "king_attack_research_id"), ("regen", "king_regen_research_id"),
                   ("spell", "king_spell_research_id"))

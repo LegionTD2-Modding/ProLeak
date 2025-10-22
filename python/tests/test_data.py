@@ -10,6 +10,7 @@ def test_unit_info_fields_and_evolutions(bridge):
     assert [u.name for u in p.evolves_to] == ["Veteran"]
     assert [u.name for u in data.unit("veteran_unit_id").evolves_from] == ["Peewee"]
     assert data.unit("nope_unit_id") is None
+    assert data.unit("crab_unit_id").unit_class == "wave"
 
 
 def test_lookups_are_cached_for_the_session(bridge):
