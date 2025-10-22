@@ -10,6 +10,8 @@ public interface IGameServices
 
     /// <summary>Raised with a nameplate handle the game removed itself (its unit died or left).</summary>
     event Action<long>? NameplateGone;
+    /// <summary>A unit view ended by itself: its unit died or left the game.</summary>
+    event Action<long>? PovGone;
 
     /// <summary>This frame's game world as JSON (see WorldFrame), or null when no game is running.</summary>
     string? WorldJson();
@@ -38,6 +40,13 @@ public interface IGameServices
     bool Action(string name, IDictionary<string, string> args);
     void Sound(string kind, string name, float x, float z);
     void CameraReset();
+    /// <summary>Starts a unit view (first or third person) on <paramref name="unit"/>; 0 when there is no such unit.</summary>
+    long PovStart(int unit, ProLeak.Core.World.PovView view);
+    void PovSet(long handle, ProLeak.Core.World.PovView view);
+    /// <summary>Ends the view and puts the camera back; a handle already ended is ignored.</summary>
+    void PovEnd(long handle);
+    /// <summary>JSON <c>{unit, type, anchor}</c>: the unit the camera rides now and where it sits.</summary>
+    string PovJson(long handle);
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
 }
@@ -46,6 +55,7 @@ public sealed class NullGameServices : IGameServices
 {
     public long Frame => 0;
     public event Action<long>? NameplateGone { add { } remove { } }
+    public event Action<long>? PovGone { add { } remove { } }
     public string? WorldJson() => null;
     public long WorldStamp() => 0;
     public string DataModuleJson(string module) => "{}";
@@ -67,6 +77,10 @@ public sealed class NullGameServices : IGameServices
     public bool Action(string name, IDictionary<string, string> args) => throw new InvalidOperationException("not in game");
     public void Sound(string kind, string name, float x, float z) => throw new InvalidOperationException("not in game");
     public void CameraReset() => throw new InvalidOperationException("not in game");
+    public long PovStart(int unit, ProLeak.Core.World.PovView view) => throw new InvalidOperationException("not in game");
+    public void PovSet(long handle, ProLeak.Core.World.PovView view) { }
+    public void PovEnd(long handle) { }
+    public string PovJson(long handle) => "null";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
 

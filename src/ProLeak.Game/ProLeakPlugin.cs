@@ -125,6 +125,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         services.Attach(Runtime, advanced);
         _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
         services.Plates = _plates;
+        services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
         if (UiHost != null)
         {
             services.UiSink = UiHost.Send;

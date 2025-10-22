@@ -27,6 +27,10 @@ class NotAllowedHereException(Exception):
     pass
 
 
+class ArgumentException(Exception):
+    pass
+
+
 class PostOnlyEventException(Exception):
     pass
 
@@ -129,6 +133,8 @@ class FakeBridge:
         self.plates_removed = False
         self.keys = set()
         self.camera_set = []
+        self.pov = None
+        self.pov_view = None
         self.actions = []
         self.tables = {}
         self.world = None
@@ -281,6 +287,36 @@ class FakeBridge:
     def CameraSet(self, owner, values):
         self.Demand("actions")
         self.camera_set.append(json.loads(values))
+
+    def Pov(self, owner, unit, view):
+        """Unit 7 exists; one view at a time, as the core keeps it."""
+        self.Demand("actions")
+        if self.pov and self.pov[1] != owner:
+            raise ArgumentException(f"camera.pov: {self.pov[1]} holds the first-person view")
+        if self.pov:
+            self.owned.pop(self.pov[0])[2]()
+        if int(unit) != 7:
+            raise ArgumentException(f"no unit {unit} in this game")
+        self.pov_view = json.loads(view)
+        token = self.Own(owner, "pov", lambda: setattr(self, "pov", None))
+        self.pov = (token, owner)
+        return token
+
+    def PovSet(self, token, view):
+        if not self.pov or self.pov[0] != token:
+            raise ArgumentException("this first-person view has ended")
+        self.pov_view = json.loads(view)
+
+    def PovEnd(self, token):
+        if token in self.owned:
+            self.owned.pop(token)[2]()
+
+    def PovAlive(self, token): return bool(self.pov) and self.pov[0] == token
+
+    def PovJson(self, token):
+        if not self.PovAlive(token):
+            raise ArgumentException("this first-person view has ended")
+        return json.dumps({"unit": 7, "type": "peewee_unit_id", "anchor": "head"})
 
     def CameraFocus(self, owner, unit):
         self.Demand("actions")

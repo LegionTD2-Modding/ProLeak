@@ -59,6 +59,21 @@ internal sealed class GameServices : IGameServices
 
     public event System.Action<long>? NameplateGone;
 
+    /// <summary>Set by the plugin at startup.</summary>
+    private Ui.PovCamera? _pov;
+
+    public Ui.PovCamera? Pov
+    {
+        get => _pov;
+        set
+        {
+            _pov = value;
+            if (value != null) { value.Gone += h => PovGone?.Invoke(h); }
+        }
+    }
+
+    public event System.Action<long>? PovGone;
+
     public ProLeak.Core.World.WorldPump? WorldSource { get; set; }
 
     public string? WorldJson() => Timed("world read", () => WorldSource?.Json());
@@ -128,6 +143,14 @@ internal sealed class GameServices : IGameServices
     public void CameraFocus(int unit) => CameraApi.FocusCameraOnUnit(UnitId(unit), true);
 
     public void CameraReset() => CameraApi.ResetCamera();
+
+    public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
+
+    public void PovSet(long handle, ProLeak.Core.World.PovView view) => Pov?.Set(handle, view);
+
+    public void PovEnd(long handle) => Pov?.End(handle);
+
+    public string PovJson(long handle) => Pov?.Json(handle) ?? "null";
 
     public bool Action(string name, System.Collections.Generic.IDictionary<string, string> a)
     {

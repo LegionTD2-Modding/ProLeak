@@ -64,6 +64,20 @@ public sealed class FakeGame : IGameServices
     public void KeyUnwatch(string key) => Watched.Remove(key);
     public void NameplateText(long handle, string text) { }
     public void NameplateRemove(long handle) => PlatesRemoved.Add(handle);
+    public ProLeak.Core.World.PovView? PovView;
+    public long PovHandle;
+    public readonly List<long> PovsEnded = new();
+    public event Action<long>? PovGone;
+    public long PovStart(int unit, ProLeak.Core.World.PovView view)
+    {
+        if (unit != 7) { return 0; }
+        PovView = view;
+        return PovHandle = PovHandle + 80;
+    }
+    public void PovSet(long handle, ProLeak.Core.World.PovView view) => PovView = view;
+    public void PovEnd(long handle) => PovsEnded.Add(handle);
+    public string PovJson(long handle) => "{\"unit\":7,\"anchor\":\"head\",\"type\":\"peewee_unit_id\"}";
+    public void DropPov(long handle) => PovGone?.Invoke(handle);
     public void UiSend(string json) => UiSent.Add(json);
     public (PyObject? Pre, PyObject? Post) LastPatch;
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)

@@ -89,12 +89,23 @@ internal static class GameWorld
         return tower >= 0 && tower != fighter ? tower : NoUnit;
     }
 
-    private static Transform? AnchorOf(short id, out AnchorKind kind)
+    /// <summary>The game's object for unit <paramref name="id"/> while its model is shown, else null.</summary>
+    public static Assets.States.Objects.Unit? UnitObject(short id)
     {
-        kind = AnchorKind.Container;
         var game = Instance?.GetValue(null);
         if (game == null || Units?.GetValue(game) is not Array units || id < 0 || id >= units.Length) { return null; }
         if (units.GetValue(id) is not Assets.States.Objects.Unit unit || unit.Container == null || !unit.Container.activeInHierarchy) { return null; }
+        return unit;
+    }
+
+    /// <summary>The unit type in slot <paramref name="id"/>, or "" when the slot holds no unit.</summary>
+    public static string TypeOf(short id) => UnitSlot(id) ? Snapshot.UnitProperties[id].UnitType.Get() ?? "" : "";
+
+    private static Transform? AnchorOf(short id, out AnchorKind kind)
+    {
+        kind = AnchorKind.Container;
+        var unit = UnitObject(id);
+        if (unit == null) { return null; }
         var bar = LifebarOf(id);
         if (bar != null)
         {

@@ -30,3 +30,48 @@ def test_camera_set_needs_actions(bridge):
     as_plugin("p.c", lambda: camera.set(yaw=90))
     assert bridge.camera_set[-1]["yaw"] == 90
     assert as_plugin("p.c", camera.get)["fov"] == 60
+
+
+def test_pov_needs_actions_and_a_unit(bridge):
+    bridge.kind = "official_ranked"
+    with pytest.raises(NotAllowedHere):
+        as_plugin("p.v", lambda: camera.pov(7))
+    bridge.kind = "official_casual"
+    with pytest.raises(ValueError):
+        as_plugin("p.v", lambda: camera.pov(3))
+    view = as_plugin("p.v", lambda: camera.pov(7, offset=(0.1, -0.2, 0.3), pitch=12, show_unit=True))
+    assert bridge.pov_view == {"right": 0.1, "up": -0.2, "forward": 0.3, "pitch": 12.0, "show_unit": True}
+    assert view.alive and view.anchor == "head" and view.type == "peewee_unit_id"
+
+
+def test_pov_offset_changes_while_it_lasts(bridge):
+    bridge.kind = "official_casual"
+    view = as_plugin("p.v", lambda: camera.pov(7))
+    assert view.offset == (0.0, 0.0, 0.0)
+    as_plugin("p.v", lambda: setattr(view, "offset", (0, 0.5, 0)))
+    as_plugin("p.v", lambda: setattr(view, "pitch", -10))
+    assert bridge.pov_view == {"right": 0.0, "up": 0.5, "forward": 0.0, "pitch": -10.0, "show_unit": False}
+    assert view.offset == (0.0, 0.5, 0.0)
+    with pytest.raises(ValueError):
+        as_plugin("p.v", lambda: setattr(view, "offset", (1, 2)))
+
+
+def test_pov_ends_by_hand_or_with_the_plugin(bridge):
+    bridge.kind = "official_casual"
+    view = as_plugin("p.v", lambda: camera.pov(7))
+    as_plugin("p.v", view.end)
+    assert not view.alive
+    as_plugin("p.v", view.end)                           # ending twice is fine
+    with pytest.raises(ValueError):
+        as_plugin("p.v", lambda: setattr(view, "offset", (0, 1, 0)))
+    view = as_plugin("p.v", lambda: camera.pov(7))
+    bridge.release_owner("p.v")
+    assert not view.alive
+
+
+def test_pov_is_held_by_one_plugin_at_a_time(bridge):
+    bridge.kind = "official_casual"
+    as_plugin("p.v", lambda: camera.pov(7))
+    with pytest.raises(ValueError, match="p.v"):
+        as_plugin("p.w", lambda: camera.pov(7))
+    bridge.release_owner("p.v")

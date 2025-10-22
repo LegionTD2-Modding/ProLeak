@@ -68,6 +68,7 @@ public sealed class Bridge
         _s = services;
         _host = host;
         _s.Game.NameplateGone += OnNameplateGone;
+        _s.Game.PovGone += OnPovGone;
     }
 
     // The game removed a nameplate (unit died, tower sold): release its token now, not at unload.
@@ -215,6 +216,62 @@ public sealed class Bridge
         RequireMain("camera.reset");
         _s.Gate.Demand(Capability.Actions);
         _s.Game.CameraReset();
+    }
+
+    // One unit view at a time, held by one plugin through an owned token.
+    private (long Token, long Handle, string Owner)? _pov;
+
+    private static ProLeak.Core.World.PovView View(string json)
+    {
+        var (view, error) = ProLeak.Core.World.PovView.Parse(json);
+        return view ?? throw new ArgumentException("camera.pov: " + error);
+    }
+
+    /// <summary>Main thread. Starts a unit view on <paramref name="unit"/> for <paramref name="owner"/>.</summary>
+    public long Pov(string owner, int unit, string json)
+    {
+        RequireMain("camera.pov");
+        _s.Gate.Demand(Capability.Actions);
+        var view = View(json);
+        if (_pov is { } held)
+        {
+            if (held.Owner != owner) { throw new ArgumentException($"camera.pov: {held.Owner} holds the first-person view"); }
+            _s.Owners.Remove(held.Token);
+        }
+        var handle = _s.Game.PovStart(unit, view);
+        if (handle == 0) { throw new ArgumentException($"no unit {unit} in this game"); }
+        long token = 0;
+        token = _s.Owners.Add(owner, new OwnedAction("pov", () =>
+        {
+            if (_pov?.Token == token) { _pov = null; }
+            _s.Game.PovEnd(handle);
+        }));
+        _pov = (token, handle, owner);
+        return token;
+    }
+
+    public void PovSet(long token, string json)
+    {
+        RequireMain("camera.pov");
+        _s.Game.PovSet(PovHandle(token), View(json));
+    }
+
+    public void PovEnd(long token)
+    {
+        RequireMain("camera.pov");
+        _s.Owners.Remove(token);
+    }
+
+    public bool PovAlive(long token) => _pov?.Token == token;
+
+    public string PovJson(long token) => _s.Game.PovJson(PovHandle(token));
+
+    private long PovHandle(long token) =>
+        _pov is { } held && held.Token == token ? held.Handle : throw new ArgumentException("this first-person view has ended");
+
+    private void OnPovGone(long handle)
+    {
+        if (_pov is { } held && held.Handle == handle) { _s.Owners.Remove(held.Token); }
     }
 
     public long KeyWatch(string owner, string key)

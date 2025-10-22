@@ -290,6 +290,37 @@ Sounds play on this client only, on every server kind.
 map seen from its other end, its panning turned with it) until `camera.invert(False)` or the end
 of the game.
 
+`camera.pov(unit, offset=(0, 0, 0), pitch=0, show_unit=False, look=None)` rides a unit in first
+person.
+The camera sits at the unit's head, or the top of its model, moved by `offset`
+(`(right, up, forward)` in the unit's own frame) and looks where the unit faces. It returns a
+`Pov`, whose `offset`, `pitch`, `show_unit` and `look` can change while it lasts. With
+`look=(horizontal, vertical)` the player looks around by dragging with the middle mouse button,
+inside those angles in degrees (90 is 45 each way, 0 turns an axis off). In first person the
+unit's own health bar is hidden and ground rings lie flat:
+
+```python
+from proleak import camera, input, world
+
+view = None
+
+@input.key("V")
+def toggle(ev):
+    global view
+    if view is not None and view.alive:
+        view.end()
+        return
+    selected = world.me().selected()
+    if selected:
+        view = camera.pov(selected[0], offset=(0, 0.2, 0.1))
+```
+
+One plugin holds the view at a time, in either mode. It ends with `view.end()`, when its unit
+leaves the game, or when the plugin unloads; the camera then goes back to where it was, with
+any pan or zoom the game made under the view undone. A camera jump the player makes (a click on
+the minimap, a camera shortcut such as a lane or king key, a camera bookmark) also ends it, and
+the jump then happens from the normal camera; `view.alive` turns false as for any other end.
+
 ### input
 
 ```python
