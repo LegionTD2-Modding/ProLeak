@@ -96,6 +96,7 @@ check() {   # check sh|ps1
   test -f "$game/BepInEx/core/BepInEx.dll"
   test -f "$game/BepInEx/plugins/ProLeak/ProLeak.Game.dll"
   test -f "$game/ProLeak/lib/proleak/__init__.py"
+  test -f "$game/ProLeak/LICENSE"
   test -f "$game/ProLeak/python/python312._pth"
   grep -q "HideManagerGameObject = true" "$game/BepInEx/config/BepInEx.cfg"
   mkdir -p "$game/ProLeak/plugins/mine" && touch "$game/ProLeak/plugins/mine/plugin.yml"

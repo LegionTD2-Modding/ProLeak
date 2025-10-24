@@ -46,3 +46,7 @@ The documentation site builds from [docs](docs) and [mkdocs.yml](mkdocs.yml):
 
 [tools/py-env.sh](tools/py-env.sh) installs the pinned CPython with uv when it is missing.
 Every pinned version lives in [versions.yml](versions.yml).
+
+## License
+
+GNU Affero General Public License v3.0; see [LICENSE](LICENSE).

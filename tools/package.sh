@@ -30,6 +30,7 @@ echo "$py_sha  $zip" | sha256sum -c - >/dev/null || { echo "package: checksum mi
 unzip -q "$zip" -d "$stage/ProLeak/python"
 printf 'python%s.zip\r\n.\r\n..\\lib\r\n' "$tag" > "$stage/ProLeak/python/python$tag._pth"
 cp "$root/install.sh" "$root/install.ps1" "$stage/"
+cp "$root/LICENSE" "$stage/ProLeak/LICENSE"
 
 rm -f "$out/ProLeak_$version.zip"
 (cd "$stage" && zip -qr "$out/ProLeak_$version.zip" .)
