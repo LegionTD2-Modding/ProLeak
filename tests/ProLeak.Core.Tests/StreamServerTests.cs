@@ -1,0 +1,274 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Text;
+using System.Threading;
+using System.Threading.Tasks;
+using ProLeak.Core.Leak;
+using ProLeak.Core.Streaming;
+using ProLeak.Core.Text;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class StreamServerTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-stream-" + Guid.NewGuid().ToString("N"));
+    private readonly LeakRing _ring = new(4096);
+    private readonly StreamServer _server;
+    private readonly List<string> _log = new();
+
+    public StreamServerTests()
+    {
+        Directory.CreateDirectory(_dir);
+        _server = new StreamServer(new StreamOptions
+        {
+            Port = 0,
+            Origins = new[] { "null" },
+            TokenFile = Path.Combine(_dir, "stream.json"),
+            Events = new[] { "wave.started", "unit.built", "unit.died" },
+            Version = "0.1.0",
+            MaxClients = 2,
+            HandshakeTimeout = TimeSpan.FromMilliseconds(300),
+            Stall = TimeSpan.FromMilliseconds(500),
+            Log = m => { lock (_log) { _log.Add(m); } },
+        }, _ring);
+        Assert.Null(_server.Start());
+    }
+
+    public void Dispose()
+    {
+        _server.Stop();
+        Directory.Delete(_dir, true);
+    }
+
+    private (int Port, string Token) Discover()
+    {
+        var obj = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(JsonTree.Parse(File.ReadAllText(Path.Combine(_dir, "stream.json"))));
+        return (int.Parse(Assert.IsType<string>(obj["port"])), Assert.IsType<string>(obj["token"]));
+    }
+
+    private static string RawHandshake(int port, string path, string? origin = null)
+    {
+        using var tcp = new TcpClient("127.0.0.1", port);
+        var s = tcp.GetStream();
+        var req = $"GET {path} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n" +
+                  (origin == null ? "" : $"Origin: {origin}\r\n") + "\r\n";
+        var bytes = Encoding.ASCII.GetBytes(req);
+        s.Write(bytes, 0, bytes.Length);
+        var buffer = new byte[1024];
+        s.ReadTimeout = 2000;
+        var n = s.Read(buffer, 0, buffer.Length);
+        return Encoding.ASCII.GetString(buffer, 0, n).Split('\r')[0];
+    }
+
+    private async Task<ClientWebSocket> Connect(string? origin = null)
+    {
+        var (port, token) = Discover();
+        var ws = new ClientWebSocket();
+        if (origin != null) { ws.Options.SetRequestHeader("Origin", origin); }
+        await ws.ConnectAsync(new Uri($"ws://127.0.0.1:{port}/?token={token}"), CancellationToken.None);
+        return ws;
+    }
+
+    private static async Task<string> Receive(ClientWebSocket ws, int timeoutMs = 3000)
+    {
+        using var cts = new CancellationTokenSource(timeoutMs);
+        var buffer = new byte[1 << 20];
+        var r = await ws.ReceiveAsync(buffer, cts.Token);
+        return Encoding.UTF8.GetString(buffer, 0, r.Count);
+    }
+
+    private static Task Send(ClientWebSocket ws, string text) =>
+        ws.SendAsync(Encoding.UTF8.GetBytes(text), WebSocketMessageType.Text, true, CancellationToken.None);
+
+    private void Emit(string name, int n = 1)
+    {
+        for (var i = 0; i < n; i++)
+        {
+            if (_server.Wants(name))
+            {
+                _ring.Write(new LeakRecord("event", name, "post", false, new Dictionary<string, object?> { ["unit"] = i }, DateTime.UtcNow.Ticks, 5, 0));
+            }
+        }
+    }
+
+    [Fact]
+    public void TheTokenFileNamesThePortAndAFreshToken()
+    {
+        var (port, token) = Discover();
+        Assert.Equal(_server.Port, port);
+        Assert.Matches("^[0-9a-f]{32}$", token);
+    }
+
+    [Fact]
+    public void AWrongOrMissingTokenIsRefused()
+    {
+        var (port, token) = Discover();
+        Assert.Equal("HTTP/1.1 403 Forbidden", RawHandshake(port, "/?token=" + new string('0', 32)));
+        Assert.Equal("HTTP/1.1 403 Forbidden", RawHandshake(port, "/"));
+        Assert.Equal("HTTP/1.1 101 Switching Protocols", RawHandshake(port, "/?token=" + token));
+    }
+
+    [Fact]
+    public void AnUnlistedOriginIsRefusedAndAListedOneAccepted()
+    {
+        var (port, token) = Discover();
+        Assert.Equal("HTTP/1.1 403 Forbidden", RawHandshake(port, "/?token=" + token, "https://evil.example"));
+        Assert.Equal("HTTP/1.1 101 Switching Protocols", RawHandshake(port, "/?token=" + token, "null"));
+    }
+
+    [Fact]
+    public async Task HelloThenOnlyTheSubscribedEvents()
+    {
+        using var ws = await Connect();
+        var hello = await Receive(ws);
+        Assert.Contains("\"type\":\"hello\"", hello);
+        Assert.Contains("\"unit.built\"", hello);
+        Assert.False(_server.Wants("unit.built"));                       // nothing reaches the ring before a subscribe
+        await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"unit.*\"]}");
+        await WaitFor(() => _server.Wants("unit.built"));
+        Assert.False(_server.Wants("wave.started"));
+        Emit("wave.started");
+        Emit("unit.built");
+        var msg = await Receive(ws);
+        Assert.Contains("\"type\":\"event\"", msg);
+        Assert.Contains("\"name\":\"unit.built\"", msg);
+        Assert.Contains("\"fields\":{\"unit\":0}", msg);
+    }
+
+    [Fact]
+    public async Task ABadSubscribeGetsAnErrorAndTheConnectionStays()
+    {
+        using var ws = await Connect();
+        await Receive(ws);
+        await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"net.*\"]}");
+        Assert.Contains("network events are not streamed", await Receive(ws));
+        await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
+        await WaitFor(() => _server.Wants("unit.built"));
+        Assert.Equal(WebSocketState.Open, ws.State);
+    }
+
+    [Fact]
+    public async Task TheLogChannelIsSentToClientsThatAskForIt()
+    {
+        using var ws = await Connect();
+        await Receive(ws);
+        Assert.False(_server.WantsLog);
+        await Send(ws, "{\"type\": \"subscribe\", \"events\": [], \"log\": true}");
+        await WaitFor(() => _server.WantsLog);
+        _ring.Write(new LeakRecord("log", "kidev.unit-tags", "info", false, new Dictionary<string, object?> { ["message"] = "hi" }, DateTime.UtcNow.Ticks, 1, 0));
+        var msg = await Receive(ws);
+        Assert.Contains("\"type\":\"log\"", msg);
+        Assert.Contains("\"source\":\"kidev.unit-tags\"", msg);
+        Assert.Contains("\"message\":\"hi\"", msg);
+    }
+
+    [Fact]
+    public async Task ClientsBeyondTheLimitAreRefused()
+    {
+        using var a = await Connect();
+        using var b = await Connect();
+        await WaitFor(() => _server.Clients == 2);
+        var (port, token) = Discover();
+        Assert.Equal("HTTP/1.1 503 Service Unavailable", RawHandshake(port, "/?token=" + token));
+        await a.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+        await WaitFor(() => _server.Clients == 1);
+        using var c = await Connect();
+        Assert.Equal(WebSocketState.Open, c.State);
+    }
+
+    [Fact]
+    public void AHalfHandshakeIsDroppedAfterTheDeadline()
+    {
+        var (port, _) = Discover();
+        using var tcp = new TcpClient("127.0.0.1", port);
+        var s = tcp.GetStream();
+        var bytes = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\n");
+        s.Write(bytes, 0, bytes.Length);
+        s.ReadTimeout = 3000;
+        var reply = new StringBuilder();
+        var buffer = new byte[256];
+        int n;
+        while ((n = s.Read(buffer, 0, buffer.Length)) > 0) { reply.Append(Encoding.ASCII.GetString(buffer, 0, n)); }
+        Assert.StartsWith("HTTP/1.1 400", reply.ToString());           // refused, then the server hung up
+    }
+
+    [Fact]
+    public async Task AClientThatStopsReadingIsCutOff()
+    {
+        var (port, token) = Discover();
+        using var tcp = new TcpClient { ReceiveBufferSize = 4096 };
+        tcp.Connect("127.0.0.1", port);
+        var s = tcp.GetStream();
+        var req = Encoding.ASCII.GetBytes($"GET /?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a2V5a2V5a2V5a2V5a2V5aw==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+        s.Write(req, 0, req.Length);
+        var sub = MaskedText("{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
+        s.Write(sub, 0, sub.Length);
+        await WaitFor(() => _server.Wants("unit.built"));
+        var big = new string('x', 60_000);
+        var deadline = DateTime.UtcNow.AddSeconds(20);
+        while (_server.Clients > 0 && DateTime.UtcNow < deadline)
+        {
+            _ring.Write(new LeakRecord("event", "unit.built", "post", false, new Dictionary<string, object?> { ["pad"] = big }, DateTime.UtcNow.Ticks, 1, 0));
+            await Task.Delay(1);
+        }
+        Assert.Equal(0, _server.Clients);
+        lock (_log) { Assert.Contains(_log, l => l.Contains("stopped reading")); }
+    }
+
+    [Fact]
+    public async Task StoppingClosesEveryClientAndRemovesTheTokenFile()
+    {
+        using var ws = await Connect();
+        await Receive(ws);
+        _server.Stop();
+        Assert.False(File.Exists(Path.Combine(_dir, "stream.json")));
+        Assert.Equal(0, _server.Clients);
+        var buffer = new byte[64];
+        using var cts = new CancellationTokenSource(3000);
+        try
+        {
+            var r = await ws.ReceiveAsync(buffer, cts.Token);
+            Assert.Equal(WebSocketMessageType.Close, r.MessageType);
+        }
+        catch (WebSocketException)
+        {
+            // the socket closed without a close frame: also stopped
+        }
+        Assert.False(_server.Wants("unit.built"));
+    }
+
+    [Fact]
+    public void ABusyPortIsReportedAndLeavesNoTokenFile()
+    {
+        var other = new StreamServer(new StreamOptions
+        {
+            Port = _server.Port, TokenFile = Path.Combine(_dir, "other.json"), Events = new[] { "unit.built" }, Version = "0.1.0",
+        }, new LeakRing(16));
+        Assert.Contains("port", other.Start());
+        Assert.False(File.Exists(Path.Combine(_dir, "other.json")));
+        other.Stop();
+    }
+
+    private static byte[] MaskedText(string text)
+    {
+        var payload = Encoding.UTF8.GetBytes(text);
+        var frame = new List<byte> { 0x81, Convert.ToByte(0x80 | payload.Length), 0, 0, 0, 0 };
+        frame.AddRange(payload);
+        return frame.ToArray();
+    }
+
+    private static async Task WaitFor(Func<bool> condition)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!condition())
+        {
+            Assert.True(DateTime.UtcNow < deadline, "timed out");
+            await Task.Delay(10);
+        }
+    }
+}
