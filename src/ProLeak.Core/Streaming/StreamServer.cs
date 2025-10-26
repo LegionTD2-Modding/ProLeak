@@ -263,18 +263,17 @@ public sealed class StreamServer
             int n;
             try
             {
-                n = stream.Read(buffer, length, buffer.Length - length);
+                n = stream.Read(buffer, length, 1);
             }
             catch (IOException)
             {
                 return null;
             }
             if (n <= 0) { return null; }
-            length += n;
-            var text = Encoding.ASCII.GetString(buffer, 0, length);
-            if (text.Contains("\r\n\r\n"))
+            length++;
+            if (length >= 4 && buffer[length - 4] == '\r' && buffer[length - 3] == '\n' && buffer[length - 2] == '\r' && buffer[length - 1] == '\n')
             {
-                var (request, _) = Handshake.Parse(text);
+                var (request, _) = Handshake.Parse(Encoding.ASCII.GetString(buffer, 0, length));
                 return request;
             }
         }

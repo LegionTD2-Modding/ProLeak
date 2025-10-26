@@ -198,6 +198,18 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
+    public async Task AFrameSentWithTheHandshakeIsNotLost()
+    {
+        var (port, token) = Discover();
+        using var tcp = new TcpClient("127.0.0.1", port);
+        var s = tcp.GetStream();
+        var bytes = Encoding.ASCII.GetBytes($"GET /?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a2V5a2V5a2V5a2V5a2V5aw==\r\nSec-WebSocket-Version: 13\r\n\r\n")
+            .Concat(MaskedText("{\"type\": \"subscribe\", \"events\": [\"unit.died\"]}")).ToArray();
+        s.Write(bytes, 0, bytes.Length);                                    // one write: both arrive together
+        await WaitFor(() => _server.Wants("unit.died"));
+    }
+
+    [Fact]
     public async Task AClientThatStopsReadingIsCutOff()
     {
         var (port, token) = Discover();
