@@ -166,7 +166,13 @@ public sealed class StreamServer
         var dir = Path.GetDirectoryName(_opt.TokenFile);
         if (!string.IsNullOrEmpty(dir)) { Directory.CreateDirectory(dir); }
         var tmp = _opt.TokenFile + ".tmp";
-        File.WriteAllText(tmp, Json.Write(new Dictionary<string, object?> { ["port"] = Port, ["token"] = _token }));
+        if (File.Exists(tmp)) { File.Delete(tmp); }
+        // CreateNew: a file planted at this path between the delete and the write is refused.
+        using (var file = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+        using (var writer = new StreamWriter(file, new UTF8Encoding(false)))
+        {
+            writer.Write(Json.Write(new Dictionary<string, object?> { ["port"] = Port, ["token"] = _token }));
+        }
         if (File.Exists(_opt.TokenFile)) { File.Delete(_opt.TokenFile); }
         File.Move(tmp, _opt.TokenFile);
     }

@@ -46,6 +46,13 @@ public sealed class CoreConfig
     public string? ReleasesOverride => Dev ? Releases : null;
     /// <summary>The <c>release_key:</c> key as written; see <see cref="ReleaseKeyOverride"/>.</summary>
     public string? ReleaseKey { get; set; }
+
+    /// <summary>Whether the leak stream listens (<c>stream:</c>).</summary>
+    public bool Stream { get; set; }
+    /// <summary>The leak stream's port on 127.0.0.1 (<c>stream_port:</c>).</summary>
+    public int StreamPort { get; set; } = 47600;
+    /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
+    public IList<string> StreamOrigins { get; } = new List<string>();
     /// <summary>A PEM public key trusted for ProLeak updates besides the built-in ones (dev mode only).</summary>
     public string? ReleaseKeyOverride => Dev ? ReleaseKey : null;
 
@@ -97,6 +104,24 @@ public sealed class CoreConfig
                         foreach (var b in bm.Children) { c.ReadBudget((b.Key as YamlScalarNode)?.Value ?? "", b.Value); }
                     }
                     else { c._warnings.Add("budgets: expected a mapping"); }
+                    break;
+                case "stream":
+                    if (scalar == "true" || scalar == "false") { c.Stream = scalar == "true"; }
+                    else { c._warnings.Add("stream: expected true or false"); }
+                    break;
+                case "stream_port":
+                    if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var port) && port >= 1024 && port <= 65535)
+                    {
+                        c.StreamPort = port;
+                    }
+                    else { c._warnings.Add("stream_port: expected a port from 1024 to 65535"); }
+                    break;
+                case "stream_origins":
+                    if (kv.Value is YamlSequenceNode origins)
+                    {
+                        foreach (var o in origins.Children.OfType<YamlScalarNode>()) { c.StreamOrigins.Add(o.Value ?? ""); }
+                    }
+                    else { c._warnings.Add("stream_origins: expected a list of origins"); }
                     break;
                 case "authority":
                 case "releases":
@@ -157,6 +182,9 @@ public sealed class CoreConfig
             }
             root.Add("budgets", bm);
         }
+        if (Stream) { root.Add("stream", "true"); }
+        if (StreamPort != 47600) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
+        if (StreamOrigins.Count > 0) { root.Add("stream_origins", new YamlSequenceNode(StreamOrigins.Select(o => new YamlScalarNode(o)))); }
         if (Authority != null) { root.Add("authority", Authority); }
         if (Releases != null) { root.Add("releases", Releases); }
         if (ReleaseKey != null) { root.Add("release_key", ReleaseKey); }

@@ -111,6 +111,45 @@ budgets:
         return File.ReadAllText(p);
     }
 
+    [Fact]
+    public void TheStreamIsOffOnTheDefaultPort()
+    {
+        var c = CoreConfig.Load(Path.Combine(_dir, "none.yml"));
+        Assert.False(c.Stream);
+        Assert.Equal(47600, c.StreamPort);
+        Assert.Empty(c.StreamOrigins);
+    }
+
+    [Fact]
+    public void StreamKeysAreReadAndSaved()
+    {
+        var p = Write("proleak.yml", "stream: true\nstream_port: 50000\nstream_origins: [\"null\", \"http://localhost:8080\"]\n");
+        var c = CoreConfig.Load(p);
+        Assert.Empty(c.Warnings);
+        Assert.True(c.Stream);
+        Assert.Equal(50000, c.StreamPort);
+        Assert.Equal(new[] { "null", "http://localhost:8080" }, c.StreamOrigins);
+        c.Stream = false;
+        c.Save(p);
+        var again = CoreConfig.Load(p);
+        Assert.False(again.Stream);
+        Assert.Equal(50000, again.StreamPort);
+        Assert.Equal(new[] { "null", "http://localhost:8080" }, again.StreamOrigins);
+    }
+
+    [Theory]
+    [InlineData("stream: maybe\n", "stream")]
+    [InlineData("stream_port: 80\n", "stream_port")]
+    [InlineData("stream_port: 70000\n", "stream_port")]
+    [InlineData("stream_origins: \"null\"\n", "stream_origins")]
+    public void BadStreamKeysFallBackWithAWarning(string yaml, string key)
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", yaml));
+        Assert.False(c.Stream);
+        Assert.Equal(47600, c.StreamPort);
+        Assert.Contains(c.Warnings, w => w.StartsWith(key, StringComparison.Ordinal));
+    }
+
     private static readonly IReadOnlyList<SettingSpec> Specs = new[]
     {
         new SettingSpec("refresh", SettingType.Int, "Refresh", 60L, 10, 600),
