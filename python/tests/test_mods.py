@@ -302,3 +302,21 @@ def test_the_proleak_update_states(bridge):
 def test_without_a_newer_proleak_the_title_stays_plain(bridge):
     bridge.distribution = distribution()
     assert open_mods(bridge)["title"] == "Mods"
+
+
+def test_about_shows_the_stream_and_turns_it_on(bridge):
+    pg = open_mods(bridge)
+    assert any(t == "Stream: off" for t in texts_in(pg["tree"]))
+    pg = click(pg, "Turn the stream on")
+    assert bridge.stream["running"]
+    assert any(t == "Stream: listening on 127.0.0.1:47600, 0 clients" for t in texts_in(pg["tree"]))
+    click(pg, "Turn the stream off")
+    assert not bridge.stream["running"]
+
+
+def test_a_stream_that_cannot_start_says_why(bridge):
+    bridge.stream_answer = "stream: port 47600 is in use (address in use)"
+    bridge.stream["error"] = bridge.stream_answer
+    pg = open_mods(bridge)
+    pg = click(pg, "Turn the stream on")
+    assert any("is in use" in t for t in texts_in(pg["tree"]))

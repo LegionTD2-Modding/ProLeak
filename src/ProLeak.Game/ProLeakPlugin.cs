@@ -178,6 +178,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             foreach (var t in late) { HookTable.MarkUnavailable(Runtime.Registry, t, $"{t} waits for the game UI, which is disabled"); }
         }
         Runtime.LoadPlugins();
+        Runtime.Stream.StartFromConfig();
         StartDistribution(paths);
         var loaded = Runtime.Plugins.Plugins.Count(p => p.State == PluginState.Loaded);
         StartPump();

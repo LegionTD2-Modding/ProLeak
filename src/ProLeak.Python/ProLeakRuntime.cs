@@ -50,6 +50,7 @@ public sealed class ProLeakRuntime
     public PluginManager Plugins { get; }
     public EventBus Bus { get; }
     public Bridge Bridge { get; }
+    public StreamControl Stream { get; private set; } = null!;
     public UiChannel Ui { get; private set; } = null!;
     public MainThreadQueue MainQueue { get; } = new();
     private Debouncer? _devDebouncer;
@@ -86,7 +87,11 @@ public sealed class ProLeakRuntime
             owner => owner == LogHub.CoreSource || plugins.IsRunning(owner), plugins.ReportError);
         bridge.Ui = ui;
         host.Install(bridge);
-        return new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge, services) { Ui = ui };
+        var runtime = new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge, services) { Ui = ui };
+        runtime.Stream = new StreamControl(config, paths.CoreConfigPath, paths.Data, registry, bus, o.Log, () => runtime.Frame,
+            o.CoreVersion.ToString());
+        services.Stream = runtime.Stream;
+        return runtime;
     }
 
     public void LoadPlugins()
@@ -143,6 +148,7 @@ public sealed class ProLeakRuntime
 
     public void Shutdown()
     {
+        Stream.Stop();
         _devWatcher?.Dispose();
         _devWatcher = null;
         Plugins.UnloadAll();

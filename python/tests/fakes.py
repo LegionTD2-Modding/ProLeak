@@ -153,6 +153,8 @@ class FakeBridge:
             {"id": "b.broken", "state": "Refused", "reason": "version: not a version"},
         ]
         self.distribution = None
+        self.stream = {"enabled": False, "running": False, "port": 47600, "clients": 0, "error": None}
+        self.stream_answer = None
         self.installs = []
         self.install_answer = None
         self.browsed = 0
@@ -229,6 +231,12 @@ class FakeBridge:
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9"})
     def DistributionJson(self): return json.dumps(self.distribution)
+    def StreamStatusJson(self): return json.dumps(self.stream)
+
+    def SetStream(self, on):
+        if self.stream_answer is None:
+            self.stream.update(enabled=on, running=on)
+        return self.stream_answer
     def BrowsePlugins(self): self.browsed += 1
 
     def InstallPlugin(self, pid):

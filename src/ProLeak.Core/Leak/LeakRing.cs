@@ -81,21 +81,29 @@ public static class LeakTap
         };
     }
 
-    public static ILogSink LogSink(LeakRing ring, Func<long> frame) => new RingLogSink(ring, frame);
+    public static ILogSink LogSink(LeakRing ring, Func<long> frame) => new RingLogSink(ring, frame, () => true);
+
+    /// <summary>A sink that writes to the ring only while <paramref name="wanted"/> says someone reads the log.</summary>
+    public static ILogSink LogSink(LeakRing ring, Func<long> frame, Func<bool> wanted) => new RingLogSink(ring, frame, wanted);
 
     private sealed class RingLogSink : ILogSink
     {
         private readonly LeakRing _ring;
         private readonly Func<long> _frame;
+        private readonly Func<bool> _wanted;
 
-        public RingLogSink(LeakRing ring, Func<long> frame)
+        public RingLogSink(LeakRing ring, Func<long> frame, Func<bool> wanted)
         {
             _ring = ring;
             _frame = frame;
+            _wanted = wanted;
         }
 
-        public void Write(in LogRecord r) =>
+        public void Write(in LogRecord r)
+        {
+            if (!_wanted()) { return; }
             _ring.Write(new LeakRecord("log", r.Source, r.Level.ToString().ToLowerInvariant(), false,
                 new Dictionary<string, object?> { ["message"] = r.Message }, r.Utc.Ticks, _frame(), 0));
+        }
     }
 }

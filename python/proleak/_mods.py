@@ -43,6 +43,7 @@ def _build(p):
         about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
                              "some events may be unavailable."))
     about.extend(_core_update(dist))
+    about.extend(_stream())
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
     p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Log", *log), ui.tab("About", *about))
@@ -77,6 +78,29 @@ def _core_update(dist):
         parts.append(ui.text(note))
     parts.append(ui.row(ui.button("Update ProLeak", on_click=_update_core, style="small")))
     return parts
+
+
+def _stream():
+    status = json.loads(str(_runtime.bridge().StreamStatusJson()))
+    if status is None:
+        return []
+    if status.get("running"):
+        clients = status.get("clients", 0)
+        line = f"Stream: listening on 127.0.0.1:{status['port']}, {clients} client{'' if clients == 1 else 's'}"
+        button = ("Turn the stream off", lambda: _set_stream(False))
+    else:
+        line = "Stream: off"
+        button = ("Turn the stream on", lambda: _set_stream(True))
+    parts = [ui.text(line)]
+    if status.get("error"):
+        parts.append(ui.text(status["error"]))
+    parts.append(ui.row(ui.button(button[0], on_click=button[1], style="small")))
+    return parts
+
+
+def _set_stream(on):
+    _runtime.bridge().SetStream(on)
+    ui.refresh("mods")
 
 
 def _browse(dist):

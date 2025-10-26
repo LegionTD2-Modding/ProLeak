@@ -55,6 +55,7 @@ public sealed class CoreServices
     public Func<string> Status { get; set; } = () => "{}";
     public Action<string, SettingSpec> DefineSetting { get; set; } = (_, _) => { };
     public Distributor? Distribution { get; set; }
+    public StreamControl? Stream { get; set; }
 }
 
 /// <summary>The only object Python code uses to reach the core. Methods are called with the GIL held.</summary>
@@ -347,6 +348,16 @@ public sealed class Bridge
     }
 
     private const string NoDistribution = "installing and updating is not available";
+
+    /// <summary>The leak stream's state, as JSON <c>{enabled, running, port, clients, error}</c>.</summary>
+    public string StreamStatusJson() => _s.Stream?.StatusJson() ?? "null";
+
+    /// <summary>Turns the leak stream on or off and saves it. Null, or why it could not start.</summary>
+    public string? SetStream(bool on)
+    {
+        RequireModsMenu("SetStream");
+        return _s.Stream == null ? "the stream is not available" : _s.Stream.Set(on);
+    }
 
     public string LogTail(string source, int count)
     {
