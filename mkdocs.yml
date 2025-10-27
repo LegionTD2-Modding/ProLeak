@@ -61,6 +61,7 @@ nav:
       - World and game data: world.md
       - Purchases, signals and pings: player-actions.md
       - Publishing plugins: publishing.md
+      - Streaming events: streaming.md
   - Reference:
       - API:
           - api/index.md
