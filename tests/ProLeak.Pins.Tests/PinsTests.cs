@@ -142,6 +142,16 @@ public class PinsTests
     }
 
     [Fact]
+    public void TheStreamClientCarriesThePins()
+    {
+        var project = File.ReadAllText(Path.Combine(Root, "clients", "python", "pyproject.toml"));
+        Assert.Contains($"\"websockets=={Pins()["websockets"]}\"", project);
+        Assert.Contains($"\"hatchling=={Pins()["hatchling"]}\"", project);
+        var ci = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "ci.yml"));
+        Assert.Contains("$(python3 ../../tools/pin.py websockets)", ci);
+    }
+
+    [Fact]
     public void PythonDllNameFollowsThePin()
     {
         var parts = Pins()["python"].Split('.');

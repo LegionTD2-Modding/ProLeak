@@ -37,6 +37,10 @@ jobs:
         working-directory: python
         run: uv run --no-project --python "$(python3 ../tools/pin.py python)" --with "pytest==$(python3 ../tools/pin.py pytest)" pytest -q
 
+      - name: Stream client tests
+        working-directory: clients/python
+        run: uv run --no-project --python "$(python3 ../../tools/pin.py python)" --with "pytest==$(python3 ../../tools/pin.py pytest)" --with "websockets==$(python3 ../../tools/pin.py websockets)" python -m pytest -q tests
+
       - name: UI tests
         run: node --test ui/tests/*.test.js
 

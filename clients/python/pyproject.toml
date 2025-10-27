@@ -1,0 +1,15 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "proleak-client"
+version = "0.1.0"
+description = "Receive Legion TD 2 events from ProLeak's leak stream."
+readme = "README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.10"
+dependencies = ["websockets==15.0.1"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["proleak_client"]
