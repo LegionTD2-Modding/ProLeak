@@ -53,6 +53,13 @@ public sealed class EventBus
 
     public Action<EventContext>? Completed { get; set; }
 
+    /// <summary>
+    /// Events something outside the plugins watches through <see cref="Completed"/> (the event
+    /// stream). An observed event counts as handled in the post phase, so producers build it and
+    /// <see cref="Post"/> dispatches it with no handler. Called on the game thread; must not block.
+    /// </summary>
+    public Func<string, bool>? Observed { get; set; }
+
     public IDisposable Subscribe(string eventName, Phase phase, IHandler handler)
     {
         if (!_registry.TryGet(eventName, out var spec)) { throw new UnknownEventException(eventName); }
@@ -80,7 +87,8 @@ public sealed class EventBus
     }
 
     public bool HasHandlers(string eventName, Phase phase) =>
-        Volatile.Read(ref _handlers).TryGetValue((eventName, phase), out var list) && list.Length > 0;
+        (Volatile.Read(ref _handlers).TryGetValue((eventName, phase), out var list) && list.Length > 0) ||
+        (phase == Phase.Post && Observed?.Invoke(eventName) == true);
 
     public bool PrefixActive(string prefix)
     {
@@ -107,7 +115,8 @@ public sealed class EventBus
     {
         if (!Volatile.Read(ref _handlers).TryGetValue((eventName, Phase.Post), out var list) || list.Length == 0)
         {
-            return;
+            if (Observed?.Invoke(eventName) != true) { return; }
+            list = Array.Empty<Entry>();
         }
         var ctx = new EventContext(Spec(eventName), Phase.Post, payload, _gate, frame, netTicks, result);
         foreach (var e in list) { Invoke(e.Handler, ctx); }

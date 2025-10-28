@@ -71,8 +71,13 @@ public sealed class LeakRing
 
 public static class LeakTap
 {
+    /// <summary>
+    /// Writes each completed dispatch of a wanted event to the ring. Wanted events are also marked
+    /// observed on the bus, so they are raised even when no plugin handles them.
+    /// </summary>
     public static void Attach(EventBus bus, LeakRing ring, Func<string, bool> wants)
     {
+        bus.Observed = wants;
         bus.Completed = ctx =>
         {
             if (!wants(ctx.Spec.Name)) { return; }

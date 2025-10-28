@@ -341,4 +341,20 @@ public class EventBusTests
         Assert.IsType<WrongThreadException>(fromWorker);
         Assert.Equal("from dispatcher", payload.Get("text"));
     }
+
+    [Fact]
+    public void AnObservedEventIsDispatchedWithoutHandlers()
+    {
+        var seen = new List<string>();
+        _bus.Completed = ctx => seen.Add($"{ctx.Spec.Name}:{ctx.Phase}");
+        Assert.False(_bus.HasHandlers("chat.send", Phase.Post));
+        _bus.Post("chat.send", Chat(), 1);
+        Assert.Empty(seen);                                          // nobody listens: nothing is built
+        _bus.Observed = name => name == "chat.send";
+        Assert.True(_bus.HasHandlers("chat.send", Phase.Post));
+        Assert.False(_bus.HasHandlers("chat.send", Phase.Pre));      // observers get the post phase
+        Assert.Null(_bus.Pre("chat.send", Chat(), 1));
+        _bus.Post("chat.send", Chat(), 1);
+        Assert.Equal(new[] { "chat.send:Post" }, seen);
+    }
 }

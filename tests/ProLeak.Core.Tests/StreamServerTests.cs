@@ -141,6 +141,37 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
+    public async Task AnEventNoPluginHandlesStillReachesTheStream()
+    {
+        var registry = new ProLeak.Core.Events.EventRegistry();
+        registry.Register(new ProLeak.Core.Events.EventSpec("unit.built", ProLeak.Core.Events.EventOrigin.Curated, new[]
+        {
+            new ProLeak.Core.Events.FieldSpec("unit", ProLeak.Core.Events.FieldType.Integer, typeof(int)),
+        }, cancellable: false, postOnly: true));
+        var bus = new ProLeak.Core.Events.EventBus(registry, ProLeak.Core.Gating.Gate.From(new FixedConnection()), new NoFaults(), _ => 0);
+        LeakTap.Attach(bus, _ring, _server.Wants);
+        using var ws = await Connect();
+        await Receive(ws);
+        Assert.False(bus.HasHandlers("unit.built", ProLeak.Core.Events.Phase.Post));
+        await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
+        await WaitFor(() => bus.HasHandlers("unit.built", ProLeak.Core.Events.Phase.Post));
+        bus.Post("unit.built", new ProLeak.Core.Events.DictionaryPayload(new Dictionary<string, object?> { ["unit"] = 6 }), 9);
+        var msg = await Receive(ws);
+        Assert.Contains("\"name\":\"unit.built\"", msg);
+        Assert.Contains("\"fields\":{\"unit\":6}", msg);
+    }
+
+    private sealed class FixedConnection : ProLeak.Core.Gating.IConnectionSource
+    {
+        public ProLeak.Core.Gating.ConnectionSnapshot Current => ProLeak.Core.Gating.ConnectionSnapshot.Menu;
+    }
+
+    private sealed class NoFaults : ProLeak.Core.Events.IHandlerFaults
+    {
+        public void OnHandlerException(string owner, string eventName, Exception error) { }
+    }
+
+    [Fact]
     public async Task ABadSubscribeGetsAnErrorAndTheConnectionStays()
     {
         using var ws = await Connect();
