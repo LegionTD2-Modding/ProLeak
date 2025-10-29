@@ -50,7 +50,7 @@ public sealed class CoreConfig
     /// <summary>Whether the leak stream listens (<c>stream:</c>).</summary>
     public bool Stream { get; set; }
     /// <summary>The leak stream's port on 127.0.0.1 (<c>stream_port:</c>).</summary>
-    public int StreamPort { get; set; } = 47600;
+    public int StreamPort { get; set; } = Streaming.StreamOptions.DefaultPort;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
     /// <summary>A PEM public key trusted for ProLeak updates besides the built-in ones (dev mode only).</summary>
@@ -120,6 +120,7 @@ public sealed class CoreConfig
                     if (kv.Value is YamlSequenceNode origins)
                     {
                         foreach (var o in origins.Children.OfType<YamlScalarNode>()) { c.StreamOrigins.Add(o.Value ?? ""); }
+                        if (origins.Children.Any(o => o is not YamlScalarNode)) { c._warnings.Add("stream_origins: only plain text origins are read"); }
                     }
                     else { c._warnings.Add("stream_origins: expected a list of origins"); }
                     break;
@@ -183,7 +184,7 @@ public sealed class CoreConfig
             root.Add("budgets", bm);
         }
         if (Stream) { root.Add("stream", "true"); }
-        if (StreamPort != 47600) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
+        if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
         if (StreamOrigins.Count > 0) { root.Add("stream_origins", new YamlSequenceNode(StreamOrigins.Select(o => new YamlScalarNode(o)))); }
         if (Authority != null) { root.Add("authority", Authority); }
         if (Releases != null) { root.Add("releases", Releases); }

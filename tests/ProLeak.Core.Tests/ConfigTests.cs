@@ -116,7 +116,8 @@ budgets:
     {
         var c = CoreConfig.Load(Path.Combine(_dir, "none.yml"));
         Assert.False(c.Stream);
-        Assert.Equal(47600, c.StreamPort);
+        Assert.Equal(ProLeak.Core.Streaming.StreamOptions.DefaultPort, c.StreamPort);
+        Assert.Equal(47600, ProLeak.Core.Streaming.StreamOptions.DefaultPort);
         Assert.Empty(c.StreamOrigins);
     }
 
@@ -142,6 +143,7 @@ budgets:
     [InlineData("stream_port: 80\n", "stream_port")]
     [InlineData("stream_port: 70000\n", "stream_port")]
     [InlineData("stream_origins: \"null\"\n", "stream_origins")]
+    [InlineData("stream_origins: [\"null\", [nested]]\n", "stream_origins")]
     public void BadStreamKeysFallBackWithAWarning(string yaml, string key)
     {
         var c = CoreConfig.Load(Write("proleak.yml", yaml));

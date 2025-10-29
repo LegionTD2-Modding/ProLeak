@@ -82,4 +82,18 @@ public class LeakRingTests
         object? text = "edited";
         Assert.Equal(("chat.send", "pre", true, text, 5L, 77L), (r.Name, r.Phase, r.Cancelled, r.Fields["text"], r.Frame, r.NetTicks));
     }
+
+    [Fact]
+    public void TheLogSinkWritesOnlyWhileSomeoneReadsTheLog()
+    {
+        var ring = new LeakRing(16);
+        var wanted = false;
+        var sink = LeakTap.LogSink(ring, () => 3, () => wanted);
+        sink.Write(new ProLeak.Core.Logging.LogRecord(System.DateTime.UtcNow, "core", ProLeak.Core.Logging.LogLevel.Info, "unread"));
+        Assert.False(ring.TryRead(out _));
+        wanted = true;
+        sink.Write(new ProLeak.Core.Logging.LogRecord(System.DateTime.UtcNow, "core", ProLeak.Core.Logging.LogLevel.Info, "read"));
+        Assert.True(ring.TryRead(out var r));
+        Assert.Equal("read", r.Fields["message"]);
+    }
 }

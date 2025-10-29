@@ -16,8 +16,10 @@ namespace ProLeak.Core.Streaming;
 
 public sealed class StreamOptions
 {
+    public const int DefaultPort = 47600;
+
     /// <summary>The port on 127.0.0.1; 0 picks a free one.</summary>
-    public int Port { get; set; } = 47600;
+    public int Port { get; set; } = DefaultPort;
     /// <summary>Browser origins allowed besides none.</summary>
     public IReadOnlyCollection<string> Origins { get; set; } = Array.Empty<string>();
     /// <summary>Where <c>{port, token}</c> is written while the server listens.</summary>
