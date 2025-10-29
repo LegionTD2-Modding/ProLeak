@@ -14,6 +14,9 @@ public sealed class Subscription
 {
     public static readonly Subscription None = new(Array.Empty<string[]>(), false);
 
+    /// <summary>The most distinct patterns one subscription may hold.</summary>
+    public const int MaxPatterns = 64;
+
     private readonly IReadOnlyList<string[]> _patterns;
 
     private Subscription(IReadOnlyList<string[]> patterns, bool log)
@@ -23,6 +26,9 @@ public sealed class Subscription
     }
 
     public bool Log { get; }
+
+    /// <summary>True when the client asked for nothing: no pattern and no log.</summary>
+    public bool IsEmpty => _patterns.Count == 0 && !Log;
 
     public static bool IsNetwork(string name) => name.StartsWith("net.", StringComparison.Ordinal);
 
@@ -73,9 +79,11 @@ public sealed class Subscription
         }
         var names = known.Where(n => !IsNetwork(n)).ToList();
         var patterns = new List<string[]>();
-        foreach (var item in list)
+        if (list.Any(i => i is not string)) { return (null, "events must be a list of patterns"); }
+        var texts = list.OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        if (texts.Count > MaxPatterns) { return (null, $"at most {MaxPatterns} patterns"); }
+        foreach (var text in texts)
         {
-            if (item is not string text) { return (null, "events must be a list of patterns"); }
             var pattern = text.Split('.');
             if (pattern.Any(p => p.Length == 0 || (p.Contains("*") && p != "*"))) { return (null, $"{text}: * stands for whole name parts only"); }
             if (IsNetwork(text) || pattern[0] == "net") { return (null, $"{text}: network events are not streamed"); }

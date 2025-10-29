@@ -55,7 +55,10 @@ public sealed class StreamServer
         public NetworkStream Stream { get; }
         public ClientQueue Queue { get; }
         public volatile Subscription Sub = Subscription.None;
-        public volatile bool Closed;
+        private int _closed;
+        public bool Closed => Volatile.Read(ref _closed) != 0;
+        /// <summary>True for the one caller that closes the client.</summary>
+        public bool MarkClosed() => Interlocked.Exchange(ref _closed, 1) == 0;
         public string Name => Tcp.Client?.RemoteEndPoint?.ToString() ?? "client";
     }
 
@@ -63,6 +66,8 @@ public sealed class StreamServer
     private readonly LeakRing _ring;
     private readonly object _lock = new();
     private readonly List<Client> _clients = new();
+    private readonly HashSet<TcpClient> _handshaking = new();
+    private readonly object _recompute = new();
     private TcpListener? _listener;
     private Thread? _accept;
     private Thread? _drain;
@@ -137,8 +142,15 @@ public sealed class StreamServer
         _running = false;
         _listener?.Stop();
         List<Client> all;
-        lock (_lock) { all = _clients.ToList(); }
-        foreach (var c in all) { Close(c, sendClose: true); }
+        List<TcpClient> pending;
+        lock (_lock)
+        {
+            all = _clients.ToList();
+            pending = _handshaking.ToList();
+        }
+        // Shut the sockets down without writing: a write could block the calling (main) thread.
+        foreach (var c in all) { Close(c); }
+        foreach (var tcp in pending) { tcp.Close(); }
         _accept?.Join(2000);
         _drain?.Join(2000);
         lock (_lock) { _clients.Clear(); }
@@ -167,14 +179,22 @@ public sealed class StreamServer
         if (!string.IsNullOrEmpty(dir)) { Directory.CreateDirectory(dir); }
         var tmp = _opt.TokenFile + ".tmp";
         if (File.Exists(tmp)) { File.Delete(tmp); }
-        // CreateNew: a file planted at this path between the delete and the write is refused.
-        using (var file = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-        using (var writer = new StreamWriter(file, new UTF8Encoding(false)))
+        try
         {
-            writer.Write(Json.Write(new Dictionary<string, object?> { ["port"] = Port, ["token"] = _token }));
+            // CreateNew: a file planted at this path between the delete and the write is refused.
+            using (var file = new FileStream(tmp, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+            using (var writer = new StreamWriter(file, new UTF8Encoding(false)))
+            {
+                writer.Write(Json.Write(new Dictionary<string, object?> { ["port"] = Port, ["token"] = _token }));
+            }
+            if (File.Exists(_opt.TokenFile)) { File.Delete(_opt.TokenFile); }
+            File.Move(tmp, _opt.TokenFile);
         }
-        if (File.Exists(_opt.TokenFile)) { File.Delete(_opt.TokenFile); }
-        File.Move(tmp, _opt.TokenFile);
+        catch (Exception) when (File.Exists(tmp))
+        {
+            File.Delete(tmp);                    // never leave the live token behind
+            throw;
+        }
     }
 
     private void AcceptLoop()
@@ -203,6 +223,16 @@ public sealed class StreamServer
     private void Serve(TcpClient tcp)
     {
         Client? client = null;
+        lock (_lock)
+        {
+            if (!_running)
+            {
+                tcp.Close();
+                Interlocked.Decrement(ref _pending);
+                return;
+            }
+            _handshaking.Add(tcp);
+        }
         try
         {
             var stream = tcp.GetStream();
@@ -237,12 +267,13 @@ public sealed class StreamServer
         }
         catch (Exception e) when (e is IOException || e is SocketException || e is ObjectDisposedException || e is InvalidOperationException)
         {
-            if (client != null) { Close(client, sendClose: false); }
+            if (client != null) { Close(client); }
             else { tcp.Close(); }
             return;
         }
         finally
         {
+            lock (_lock) { _handshaking.Remove(tcp); }
             Interlocked.Decrement(ref _pending);
         }
         ReadLoop(client);
@@ -312,9 +343,10 @@ public sealed class StreamServer
             if (error == Frames.Closed) { break; }
             if (frame == null)
             {
+                // The writer sends the error, then the close frame, then hangs up.
                 Error(client, error ?? "bad frame");
-                client.Queue.AddFrame(Frames.Control(Opcode.Close, Array.Empty<byte>()));
-                break;
+                client.Queue.AddClose();
+                return;
             }
             switch (frame.Opcode)
             {
@@ -328,16 +360,14 @@ public sealed class StreamServer
                     }
                     break;
                 case Opcode.Ping:
-                    client.Queue.AddFrame(Frames.Control(Opcode.Pong, frame.Payload));
+                    client.Queue.AddPong(frame.Payload);
                     break;
                 case Opcode.Close:
-                    client.Queue.AddFrame(Frames.Control(Opcode.Close, Array.Empty<byte>()));
-                    Thread.Sleep(50);
-                    Close(client, sendClose: false);
+                    client.Queue.AddClose();
                     return;
             }
         }
-        Close(client, sendClose: false);
+        Close(client);
     }
 
     private static void Error(Client client, string message) =>
@@ -355,16 +385,21 @@ public sealed class StreamServer
             try
             {
                 Write(client.Stream, frame);
+                if (frame[0] == 0x88)
+                {
+                    Close(client);
+                    return;
+                }
             }
             catch (IOException e) when (e.InnerException is SocketException { SocketErrorCode: SocketError.TimedOut } || e.InnerException is SocketException { SocketErrorCode: SocketError.WouldBlock })
             {
                 _opt.Log($"stream: {client.Name} stopped reading for {_opt.Stall.TotalSeconds} s; disconnected");
-                Close(client, sendClose: false);
+                Close(client);
                 return;
             }
             catch (Exception e) when (e is IOException || e is ObjectDisposedException || e is InvalidOperationException)
             {
-                Close(client, sendClose: false);
+                Close(client);
                 return;
             }
         }
@@ -372,32 +407,32 @@ public sealed class StreamServer
 
     private static void Write(NetworkStream stream, byte[] bytes) => stream.Write(bytes, 0, bytes.Length);
 
-    private void Close(Client client, bool sendClose)
+    private void Close(Client client)
     {
-        if (client.Closed) { return; }
-        client.Closed = true;
-        if (sendClose)
+        if (!client.MarkClosed()) { return; }
+        try
         {
-            try
-            {
-                Write(client.Stream, Frames.Control(Opcode.Close, Array.Empty<byte>()));
-            }
-            catch (Exception e) when (e is IOException || e is ObjectDisposedException || e is InvalidOperationException)
-            {
-                // already gone
-            }
+            client.Tcp.Client?.Shutdown(SocketShutdown.Both);
+        }
+        catch (Exception e) when (e is SocketException || e is ObjectDisposedException)
+        {
+            // already gone
         }
         client.Tcp.Close();
         lock (_lock) { _clients.Remove(client); }
         Recompute();
     }
 
+    // Serialised, so a slower computation from an older state never overwrites a newer one.
     private void Recompute()
     {
-        List<Client> all;
-        lock (_lock) { all = _clients.ToList(); }
-        _wanted = new HashSet<string>(_opt.Events.Where(n => all.Any(c => c.Sub.Matches(n))), StringComparer.Ordinal);
-        _wantsLog = all.Any(c => c.Sub.Log);
+        lock (_recompute)
+        {
+            List<Client> all;
+            lock (_lock) { all = _clients.Where(c => !c.Closed).ToList(); }
+            _wanted = new HashSet<string>(_opt.Events.Where(n => all.Any(c => c.Sub.Matches(n))), StringComparer.Ordinal);
+            _wantsLog = all.Any(c => c.Sub.Log);
+        }
     }
 
     private void DrainLoop()
@@ -410,7 +445,7 @@ public sealed class StreamServer
             lock (_lock) { all = _clients.ToList(); }
             if (dropped > seenDropped)
             {
-                foreach (var c in all) { c.Queue.AddDropped(dropped - seenDropped); }
+                foreach (var c in all.Where(c => !c.Sub.IsEmpty)) { c.Queue.AddDropped(dropped - seenDropped); }
                 seenDropped = dropped;
             }
             var any = false;
@@ -420,8 +455,8 @@ public sealed class StreamServer
                 var log = record.Channel == "log";
                 var targets = all.Where(c => !c.Closed && (log ? c.Sub.Log : c.Sub.Matches(record.Name))).ToList();
                 if (targets.Count == 0) { continue; }
-                var json = log ? LogJson(record) : EventJson(record);
-                foreach (var c in targets) { c.Queue.Add(json); }
+                var frame = Frames.Text(log ? LogJson(record) : EventJson(record));
+                foreach (var c in targets) { c.Queue.Add(frame); }
             }
             if (!any) { Thread.Sleep(5); }
         }

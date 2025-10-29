@@ -1,3 +1,4 @@
+using System.Linq;
 using ProLeak.Core.Streaming;
 using Xunit;
 
@@ -57,5 +58,25 @@ public class StreamSubscriptionTests
         var (sub, error) = Subscription.Parse(json, Known);
         Assert.Null(sub);
         Assert.Contains(reason, error);
+    }
+
+    [Fact]
+    public void PatternsAreCappedAndDeduplicated()
+    {
+        var many = string.Join(", ", System.Linq.Enumerable.Repeat("\"wave.*\"", 500));
+        Assert.NotNull(Subscription.Parse($"{{\"type\": \"subscribe\", \"events\": [{many}]}}", Known).Subscription);
+        var distinct = System.Linq.Enumerable.Range(0, Subscription.MaxPatterns + 1).Select(i => $"\"wave.started.{i}\"");
+        var (sub, error) = Subscription.Parse($"{{\"type\": \"subscribe\", \"events\": [{string.Join(", ", distinct)}]}}", Known);
+        Assert.Null(sub);
+        Assert.Contains($"at most {Subscription.MaxPatterns}", error);
+    }
+
+    [Fact]
+    public void OnlyANonEmptySubscriptionCountsAsListening()
+    {
+        Assert.True(Subscription.None.IsEmpty);
+        Assert.True(Sub("{\"type\": \"subscribe\", \"events\": []}").IsEmpty);
+        Assert.False(Sub("{\"type\": \"subscribe\", \"events\": [], \"log\": true}").IsEmpty);
+        Assert.False(Sub("{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}").IsEmpty);
     }
 }

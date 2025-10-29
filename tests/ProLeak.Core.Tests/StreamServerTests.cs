@@ -297,6 +297,165 @@ public class StreamServerTests : IDisposable
         other.Stop();
     }
 
+    private StreamServer Extra(string file, StreamOptions? tweak = null, LeakRing? ring = null)
+    {
+        var o = tweak ?? new StreamOptions();
+        o.Port = 0;
+        o.TokenFile = Path.Combine(_dir, file);
+        o.Events = new[] { "unit.built", "unit.died" };
+        o.Version = "0.1.0";
+        var server = new StreamServer(o, ring ?? new LeakRing(16));
+        return server;
+    }
+
+    private static string Token(string file)
+    {
+        var obj = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(JsonTree.Parse(File.ReadAllText(file)));
+        return Assert.IsType<string>(obj["token"]);
+    }
+
+    [Fact]
+    public async Task RingLossesAreReportedOnlyToClientsThatSubscribed()
+    {
+        var ring = new LeakRing(8);
+        var server = Extra("lossy.json", null, ring);
+        Assert.Null(server.Start());
+        try
+        {
+            var token = Token(Path.Combine(_dir, "lossy.json"));
+            async Task<ClientWebSocket> Open()
+            {
+                var ws = new ClientWebSocket();
+                await ws.ConnectAsync(new Uri($"ws://127.0.0.1:{server.Port}/?token={token}"), CancellationToken.None);
+                await Receive(ws);
+                return ws;
+            }
+            using var listening = await Open();
+            using var idle = await Open();
+            await Send(listening, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
+            await WaitFor(() => server.Wants("unit.built"));
+            for (var i = 0; i < 20_000; i++)
+            {
+                ring.Write(new LeakRecord("event", "unit.built", "post", false, new Dictionary<string, object?>(), DateTime.UtcNow.Ticks, 1, 0));
+            }
+            var seen = new List<string>();
+            while (!seen.Any(m => m.Contains("\"dropped\""))) { seen.Add(await Receive(listening)); }
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Receive(idle, 500));
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task ABinaryFrameEndsTheConnectionAfterAnError()
+    {
+        using var ws = await Connect();
+        await Receive(ws);
+        await ws.SendAsync(new byte[] { 1, 2 }, WebSocketMessageType.Binary, true, CancellationToken.None);
+        Assert.Contains("binary frames are not supported", await Receive(ws));
+        await WaitFor(() => _server.Clients == 0);
+    }
+
+    [Fact]
+    public void HandshakesBeyondThePendingLimitAreDroppedAtOnce()
+    {
+        var server = Extra("pending.json", new StreamOptions { MaxPending = 1, HandshakeTimeout = TimeSpan.FromSeconds(2) });
+        Assert.Null(server.Start());
+        try
+        {
+            using var first = new TcpClient("127.0.0.1", server.Port);         // holds the only pending slot
+            Thread.Sleep(100);
+            using var second = new TcpClient("127.0.0.1", server.Port);
+            var s = second.GetStream();
+            s.ReadTimeout = 1000;
+            var watch = System.Diagnostics.Stopwatch.StartNew();
+            Assert.Equal(0, s.Read(new byte[8], 0, 8));
+            Assert.True(watch.ElapsedMilliseconds < 900, "the second handshake should be refused at once");
+            first.Close();
+            Thread.Sleep(2500);                                                 // the first one's deadline passes
+            Assert.Equal("HTTP/1.1 101 Switching Protocols", RawHandshake(server.Port, "/?token=" + Token(Path.Combine(_dir, "pending.json"))));
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+
+    [Fact]
+    public void StoppingEndsHandshakesInProgress()
+    {
+        var server = Extra("slow.json", new StreamOptions { HandshakeTimeout = TimeSpan.FromSeconds(20) });
+        Assert.Null(server.Start());
+        using var tcp = new TcpClient("127.0.0.1", server.Port);
+        var s = tcp.GetStream();
+        var bytes = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\n");
+        s.Write(bytes, 0, bytes.Length);
+        Thread.Sleep(100);
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        server.Stop();
+        s.ReadTimeout = 5000;
+        try
+        {
+            while (s.Read(new byte[64], 0, 64) > 0) { }
+        }
+        catch (IOException)
+        {
+            // reset by the server: also ended
+        }
+        Assert.True(watch.ElapsedMilliseconds < 3000, "a stop should not wait for the handshake deadline");
+    }
+
+    [Fact]
+    public void AFailedTokenFileWriteLeavesNoTemporaryFile()
+    {
+        var path = Path.Combine(_dir, "blocked.json");
+        Directory.CreateDirectory(path);                                       // a folder where the file goes
+        var server = Extra("blocked.json");
+        Assert.Contains("cannot write", server.Start());
+        Assert.False(File.Exists(path + ".tmp"));
+        Assert.False(server.Running);
+    }
+
+    [Fact]
+    public async Task InterestFollowsTheLastSubscriptionUnderChurn()
+    {
+        var server = Extra("churn.json", new StreamOptions { MaxClients = 48 });
+        Assert.Null(server.Start());
+        try
+        {
+            var token = Token(Path.Combine(_dir, "churn.json"));
+            async Task<ClientWebSocket> Open()
+            {
+                var ws = new ClientWebSocket();
+                await ws.ConnectAsync(new Uri($"ws://127.0.0.1:{server.Port}/?token={token}"), CancellationToken.None);
+                await Receive(ws);
+                return ws;
+            }
+            using var steady = await Open();
+            var tasks = new List<Task>();
+            for (var i = 0; i < 40; i++)
+            {
+                tasks.Add(Task.Run(async () =>
+                {
+                    using var brief = await Open();
+                    await Send(brief, "{\"type\": \"subscribe\", \"events\": [\"unit.died\"]}");
+                    await brief.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
+                }));
+                await Send(steady, i % 2 == 0 ? "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}" : "{\"type\": \"subscribe\", \"events\": []}");
+            }
+            await Send(steady, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
+            await Task.WhenAll(tasks);
+            await WaitFor(() => server.Clients == 1);
+            await WaitFor(() => server.Wants("unit.built") && !server.Wants("unit.died"));
+        }
+        finally
+        {
+            server.Stop();
+        }
+    }
+
     private static byte[] MaskedText(string text)
     {
         var payload = Encoding.UTF8.GetBytes(text);

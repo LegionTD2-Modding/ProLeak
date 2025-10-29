@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using ProLeak.Core.Text;
@@ -12,32 +13,55 @@ namespace ProLeak.Core.Streaming;
 /// </summary>
 public sealed class ClientQueue
 {
+    public const long DefaultMaxBytes = 4L * 1024 * 1024;
+
     private readonly int _limit;
+    private readonly long _maxBytes;
     private readonly object _lock = new();
     private readonly Queue<byte[]> _messages = new();
-    private readonly Queue<byte[]> _control = new();
     private readonly SemaphoreSlim _ready = new(0);
+    private byte[]? _pong;
+    private long _bytes;
     private long _dropped;
+    private bool _closing;
+    private bool _closed;
 
-    public ClientQueue(int limit) => _limit = limit;
+    public ClientQueue(int limit, long maxBytes = DefaultMaxBytes)
+    {
+        _limit = limit;
+        _maxBytes = maxBytes;
+    }
 
-    public void Add(string json)
+    public void Add(string json) => Add(Frames.Text(json));
+
+    /// <summary>Queues a text frame built once for every client that gets it.</summary>
+    public void Add(byte[] frame)
     {
         lock (_lock)
         {
-            if (_messages.Count >= _limit)
+            if (_closing) { return; }
+            if (_messages.Count >= _limit || _bytes + frame.Length > _maxBytes)
             {
                 _dropped++;
                 return;
             }
-            _messages.Enqueue(Frames.Text(json));
+            _messages.Enqueue(frame);
+            _bytes += frame.Length;
         }
         _ready.Release();
     }
 
-    public void AddFrame(byte[] frame)
+    /// <summary>Answers a ping; only the latest unanswered ping is answered (RFC 6455 5.5.3).</summary>
+    public void AddPong(byte[] payload)
     {
-        lock (_lock) { _control.Enqueue(frame); }
+        lock (_lock) { _pong = Frames.Control(Opcode.Pong, payload); }
+        _ready.Release();
+    }
+
+    /// <summary>Sends a close frame once what is already waiting has gone.</summary>
+    public void AddClose()
+    {
+        lock (_lock) { _closing = true; }
         _ready.Release();
     }
 
@@ -53,9 +77,15 @@ public sealed class ClientQueue
     {
         lock (_lock)
         {
-            if (_control.Count > 0)
+            if (_closed)
             {
-                frame = _control.Dequeue();
+                frame = null!;
+                return false;
+            }
+            if (_pong != null)
+            {
+                frame = _pong;
+                _pong = null;
                 return true;
             }
             if (_dropped > 0)
@@ -67,6 +97,13 @@ public sealed class ClientQueue
             if (_messages.Count > 0)
             {
                 frame = _messages.Dequeue();
+                _bytes -= frame.Length;
+                return true;
+            }
+            if (_closing)
+            {
+                _closed = true;
+                frame = Frames.Control(Opcode.Close, Array.Empty<byte>());
                 return true;
             }
         }
