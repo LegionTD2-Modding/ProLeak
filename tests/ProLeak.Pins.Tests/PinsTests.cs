@@ -109,7 +109,7 @@ public class PinsTests
 
     // A conversion is Convert.ToX, `as`, a pattern or a typed variable; the cast operator is not used.
     private static readonly System.Text.RegularExpressions.Regex Cast = new(
-        @"(?<![\w>\]])\((?:[A-Z][\w.]*|string|int|uint|long|ulong|short|ushort|byte|sbyte|float|double|decimal|bool|char|object)(?:<[^()]*>)?\??\)\s*(?=[\w(@""!-])");
+        @"(?<![\w>\]])(?<!catch )\((?:[A-Z][\w.]*|string|int|uint|long|ulong|short|ushort|byte|sbyte|float|double|decimal|bool|char|object)(?:<[^()]*>)?\??\)\s*(?=[\w(@""!-])");
 
     [Fact]
     public void NoCStyleCasts()
@@ -139,6 +139,7 @@ public class PinsTests
         Assert.Matches(Cast, "Use((string?)ev.Get(\"text\"));");
         Assert.DoesNotMatch(Cast, "var n = Convert.ToInt32(x);");
         Assert.DoesNotMatch(Cast, "Method(int a)");
+        Assert.DoesNotMatch(Cast, "catch (Exception) when (File.Exists(tmp))");
     }
 
     [Fact]
