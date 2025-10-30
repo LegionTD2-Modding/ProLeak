@@ -114,3 +114,56 @@ def test_the_game_folder_comes_from_the_environment(tmp_path, monkeypatch):
     write_game(tmp_path, 47600)
     monkeypatch.setenv("PROLEAK_GAME", str(tmp_path))
     assert proleak_client.find() == (47600, TOKEN)
+
+
+def serve_with(handler):
+    return serve(handler, "127.0.0.1", 0)
+
+
+def test_a_server_that_hangs_up_before_its_greeting_is_unavailable():
+    async def handler(ws):
+        await ws.close(1011)
+
+    async def main():
+        async with serve_with(handler) as server:
+            port = server.sockets[0].getsockname()[1]
+            async with proleak_client.connect(port=port, token=TOKEN):
+                pass
+
+    with pytest.raises(StreamUnavailable, match="greeting"):
+        run(main())
+
+
+def test_a_lost_connection_is_an_error_and_a_clean_close_ends_the_iteration():
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "hello", "events": []}))
+        await ws.recv()
+        await ws.close(1011 if "lose" in ws.request.path else 1000)
+
+    async def main(path_hint):
+        async with serve_with(handler) as server:
+            port = server.sockets[0].getsockname()[1]
+            async with proleak_client.connect(port=port, token=TOKEN + path_hint) as client:
+                await client.subscribe([])
+                return [m async for m in client]
+
+    assert run(main("")) == []
+    with pytest.raises(StreamUnavailable, match="lost"):
+        run(main("&lose"))
+
+
+def test_large_messages_arrive():
+    big = "x" * (3 * 1024 * 1024)
+
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "hello", "events": []}))
+        await ws.send(json.dumps({"type": "log", "message": big}))
+
+    async def main():
+        async with serve_with(handler) as server:
+            port = server.sockets[0].getsockname()[1]
+            async with proleak_client.connect(port=port, token=TOKEN) as client:
+                async for m in client:
+                    return m
+
+    assert run(main())["message"] == big

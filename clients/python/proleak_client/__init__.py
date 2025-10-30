@@ -18,7 +18,7 @@ import os
 import pathlib
 
 from websockets.asyncio.client import connect as _ws_connect
-from websockets.exceptions import ConnectionClosed, InvalidStatus
+from websockets.exceptions import ConnectionClosed, ConnectionClosedOK, InvalidStatus
 
 __all__ = ["StreamClient", "StreamUnavailable", "connect", "find"]
 
@@ -67,10 +67,14 @@ class StreamClient:
         return self
 
     async def __anext__(self):
+        """The next message. The iteration ends when the stream closes cleanly (the game quit or
+        the stream was turned off); a connection lost any other way raises StreamUnavailable."""
         try:
             return json.loads(await self._ws.recv())
-        except ConnectionClosed:
+        except ConnectionClosedOK:
             raise StopAsyncIteration from None
+        except ConnectionClosed as e:
+            raise StreamUnavailable(f"the connection to the stream was lost ({e})") from None
 
     async def close(self):
         await self._ws.close()
@@ -88,13 +92,18 @@ class connect:  # noqa: N801  (used as `async with connect() as client`)
     async def __aenter__(self):
         port, token = (self._port, self._token) if self._port is not None else find(self._game_dir)
         try:
-            ws = await _ws_connect(f"ws://127.0.0.1:{port}/?token={token}", open_timeout=5)
+            # ProLeak bounds what it sends per client; a long log line may exceed websockets' 1 MiB default.
+            ws = await _ws_connect(f"ws://127.0.0.1:{port}/?token={token}", open_timeout=5, max_size=None)
         except InvalidStatus as e:
             raise StreamUnavailable(f"the stream refused the connection (HTTP {e.response.status_code}); "
                                     "the token changes at every game start, so read it again") from None
         except OSError as e:
             raise StreamUnavailable(f"nothing listens on 127.0.0.1:{port} ({e})") from None
-        hello = json.loads(await ws.recv())
+        try:
+            hello = json.loads(await ws.recv())
+        except ConnectionClosed as e:
+            await ws.close()
+            raise StreamUnavailable(f"the stream closed before its greeting ({e})") from None
         self._client = StreamClient(ws, hello)
         return self._client
 

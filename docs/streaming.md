@@ -66,6 +66,9 @@ Then the server sends:
 | `dropped` | `count`: messages this client missed since the last report |
 | `error` | `message`: why a request was refused. After a refused subscription the connection stays open; after a malformed frame (binary, fragmented, or larger than 64 KB) it closes |
 
+Each event arrives once for its post phase, and also for its pre phase when a plugin handles
+that phase. A subscription takes at most 64 patterns.
+
 A client that reads slowly loses messages rather than holding the game back, and gets a
 `dropped` message before the next one it receives. A client that accepts no data for 10 s is
 disconnected.
