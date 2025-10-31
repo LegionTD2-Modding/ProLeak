@@ -138,7 +138,23 @@ budgets:
         Assert.Equal(new[] { "null", "http://localhost:8080" }, again.StreamOrigins);
     }
 
+    [Fact]
+    public void TheStreamTokenIsKeptBetweenSessions()
+    {
+        var token = new string('a', 32);
+        var p = Write("proleak.yml", $"stream_token: {token}\n");
+        var c = CoreConfig.Load(p);
+        Assert.Empty(c.Warnings);
+        Assert.Equal(token, c.StreamToken);
+        c.StreamToken = new string('b', 32);
+        c.Save(p);
+        Assert.Equal(new string('b', 32), CoreConfig.Load(p).StreamToken);
+        Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).StreamToken);
+    }
+
     [Theory]
+    [InlineData("stream_token: short\n", "stream_token")]
+    [InlineData("stream_token: ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ\n", "stream_token")]
     [InlineData("stream: maybe\n", "stream")]
     [InlineData("stream_port: 80\n", "stream_port")]
     [InlineData("stream_port: 70000\n", "stream_port")]

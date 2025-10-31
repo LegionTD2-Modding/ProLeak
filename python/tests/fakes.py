@@ -233,6 +233,10 @@ class FakeBridge:
     def DistributionJson(self): return json.dumps(self.distribution)
     def StreamStatusJson(self): return json.dumps(self.stream)
 
+    def RenewStreamToken(self):
+        self.renewed = getattr(self, "renewed", 0) + 1
+        return None
+
     def SetStream(self, on):
         if self.stream_answer is None:
             self.stream.update(enabled=on, running=on)

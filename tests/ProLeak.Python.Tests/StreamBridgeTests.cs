@@ -72,4 +72,34 @@ public class StreamBridgeTests : IDisposable
         Assert.Null(AsCore(() => _f.Runtime.Bridge.SetStream(true)));
         Assert.False(_f.Runtime.Stream.Wants("chat.send"));
     }
+
+    private string TokenNow() =>
+        Assert.IsType<string>(Assert.IsAssignableFrom<System.Collections.Generic.IReadOnlyDictionary<string, object?>>(
+            ProLeak.Core.Text.JsonTree.Parse(File.ReadAllText(TokenFile)))["token"]);
+
+    [Fact]
+    public void TheTokenIsKeptAcrossRestartsOfTheStream()
+    {
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.SetStream(true)));
+        var first = TokenNow();
+        Assert.Equal(first, _f.Runtime.Config.StreamToken);
+        Assert.Contains($"stream_token: {first}", File.ReadAllText(_f.Runtime.Paths.CoreConfigPath));
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.SetStream(false)));
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.SetStream(true)));
+        Assert.Equal(first, TokenNow());
+    }
+
+    [Fact]
+    public void OnlyTheModsMenuRenewsTheToken()
+    {
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.SetStream(true)));
+        var first = TokenNow();
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.RenewStreamToken());
+        Assert.Equal(first, TokenNow());
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.RenewStreamToken()));
+        var second = TokenNow();
+        Assert.NotEqual(first, second);
+        Assert.Equal(second, _f.Runtime.Config.StreamToken);
+        Assert.Contains($"stream_token: {second}", File.ReadAllText(_f.Runtime.Paths.CoreConfigPath));
+    }
 }

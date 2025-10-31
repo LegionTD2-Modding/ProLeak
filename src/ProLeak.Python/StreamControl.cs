@@ -68,6 +68,28 @@ public sealed class StreamControl
         _error = null;
     }
 
+    /// <summary>
+    /// Replaces the token with a fresh one and saves it; a running stream disconnects the clients
+    /// that used the old token. Null, or why it failed.
+    /// </summary>
+    public string? Renew()
+    {
+        _config.StreamToken = StreamServer.NewToken();
+        _config.Save(_configPath);
+        return _server?.SetToken(_config.StreamToken);
+    }
+
+    // The token lives in the config, so overlays keep working across game starts until it is renewed.
+    private string Token()
+    {
+        if (_config.StreamToken == null)
+        {
+            _config.StreamToken = StreamServer.NewToken();
+            _config.Save(_configPath);
+        }
+        return _config.StreamToken;
+    }
+
     private string? Start()
     {
         if (_server?.Running == true) { return null; }
@@ -77,6 +99,7 @@ public sealed class StreamControl
             Port = _config.StreamPort,
             Origins = _config.StreamOrigins.ToList(),
             TokenFile = _tokenFile,
+            Token = Token(),
             Events = events,
             Version = _version,
             Log = m => _log.Log(LogHub.CoreSource, LogLevel.Info, m),

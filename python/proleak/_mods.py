@@ -94,12 +94,26 @@ def _stream():
     parts = [ui.text(line)]
     if status.get("error"):
         parts.append(ui.text(status["error"]))
-    parts.append(ui.row(ui.button(button[0], on_click=button[1], style="small")))
+    if _renewed:
+        parts.append(ui.text("New token: clients must use it from now on (ProLeak/data/stream.json)."))
+    buttons = [ui.button(button[0], on_click=button[1], style="small")]
+    if status.get("running"):
+        buttons.append(ui.button("New token", on_click=_renew_token, style="small"))
+    parts.append(ui.row(*buttons))
     return parts
+
+
+_renewed = False
 
 
 def _set_stream(on):
     _runtime.bridge().SetStream(on)
+    ui.refresh("mods")
+
+
+def _renew_token():
+    global _renewed
+    _renewed = _runtime.bridge().RenewStreamToken() is None
     ui.refresh("mods")
 
 

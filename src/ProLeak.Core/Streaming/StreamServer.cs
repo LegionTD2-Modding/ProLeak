@@ -22,6 +22,8 @@ public sealed class StreamOptions
     public int Port { get; set; } = DefaultPort;
     /// <summary>Browser origins allowed besides none.</summary>
     public IReadOnlyCollection<string> Origins { get; set; } = Array.Empty<string>();
+    /// <summary>The token clients must present: 32 lowercase hex characters (see <see cref="StreamServer.NewToken"/>).</summary>
+    public string Token { get; set; } = "";
     /// <summary>Where <c>{port, token}</c> is written while the server listens.</summary>
     public string TokenFile { get; set; } = "";
     /// <summary>The events clients may subscribe to.</summary>
@@ -76,7 +78,7 @@ public sealed class StreamServer
     private volatile bool _running;
     private volatile HashSet<string> _wanted = new(StringComparer.Ordinal);
     private volatile bool _wantsLog;
-    private string _token = "";
+    private volatile string _token = "";
     private int _pending;
 
     public StreamServer(StreamOptions options, LeakRing ring)
@@ -86,6 +88,8 @@ public sealed class StreamServer
     }
 
     public int Port { get; private set; }
+
+    public StreamOptions Options => _opt;
 
     public int Clients
     {
@@ -107,6 +111,7 @@ public sealed class StreamServer
     public string? Start()
     {
         if (_running) { return null; }
+        if (!ValidToken(_opt.Token)) { return "stream: the token must be 32 hex characters"; }
         var listener = new TcpListener(IPAddress.Loopback, _opt.Port);
         try
         {
@@ -118,7 +123,7 @@ public sealed class StreamServer
         }
         _listener = listener;
         Port = (listener.LocalEndpoint as IPEndPoint)?.Port ?? _opt.Port;
-        _token = NewToken();
+        _token = _opt.Token;
         try
         {
             WriteTokenFile();
@@ -168,7 +173,35 @@ public sealed class StreamServer
         _opt.Log("stream: stopped");
     }
 
-    private static string NewToken()
+    public static bool ValidToken(string? token) =>
+        token != null && token.Length == 32 && token.All(c => (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'));
+
+    /// <summary>
+    /// Replaces the token: the token file is rewritten and every connected client, which proved the
+    /// old token, is disconnected. Null, or why the token was refused.
+    /// </summary>
+    public string? SetToken(string token)
+    {
+        if (!ValidToken(token)) { return "stream: the token must be 32 hex characters"; }
+        _opt.Token = token;
+        if (!_running) { return null; }
+        _token = token;
+        try
+        {
+            WriteTokenFile();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            _opt.Log($"stream: cannot write {_opt.TokenFile} ({e.Message})");
+        }
+        List<Client> all;
+        lock (_lock) { all = _clients.ToList(); }
+        foreach (var c in all) { Close(c); }
+        return null;
+    }
+
+    /// <summary>A fresh token: 128 random bits as 32 hex characters.</summary>
+    public static string NewToken()
     {
         var bytes = new byte[16];
         using (var rng = RandomNumberGenerator.Create()) { rng.GetBytes(bytes); }

@@ -96,7 +96,7 @@ class connect:  # noqa: N801  (used as `async with connect() as client`)
             ws = await _ws_connect(f"ws://127.0.0.1:{port}/?token={token}", open_timeout=5, max_size=None)
         except InvalidStatus as e:
             raise StreamUnavailable(f"the stream refused the connection (HTTP {e.response.status_code}); "
-                                    "the token changes at every game start, so read it again") from None
+                                    "the token may have been renewed in the Mods menu, so read it again") from None
         except OSError as e:
             raise StreamUnavailable(f"nothing listens on 127.0.0.1:{port} ({e})") from None
         try:

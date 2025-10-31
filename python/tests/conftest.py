@@ -15,6 +15,7 @@ def bridge():
     _mods._pending.clear()
     _mods._reloading.clear()
     _mods._refused.clear()
+    _mods._renewed = False
     data._clear()
     world._clear()
     return _BRIDGE

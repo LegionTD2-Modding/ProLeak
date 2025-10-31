@@ -51,6 +51,8 @@ public sealed class CoreConfig
     public bool Stream { get; set; }
     /// <summary>The leak stream's port on 127.0.0.1 (<c>stream_port:</c>).</summary>
     public int StreamPort { get; set; } = Streaming.StreamOptions.DefaultPort;
+    /// <summary>The leak stream's token (<c>stream_token:</c>), kept until renewed in the Mods menu.</summary>
+    public string? StreamToken { get; set; }
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
     /// <summary>A PEM public key trusted for ProLeak updates besides the built-in ones (dev mode only).</summary>
@@ -115,6 +117,10 @@ public sealed class CoreConfig
                         c.StreamPort = port;
                     }
                     else { c._warnings.Add("stream_port: expected a port from 1024 to 65535"); }
+                    break;
+                case "stream_token":
+                    if (Streaming.StreamServer.ValidToken(scalar)) { c.StreamToken = scalar; }
+                    else { c._warnings.Add("stream_token: expected 32 hex characters; a new token is made"); }
                     break;
                 case "stream_origins":
                     if (kv.Value is YamlSequenceNode origins)
@@ -185,6 +191,7 @@ public sealed class CoreConfig
         }
         if (Stream) { root.Add("stream", "true"); }
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
+        if (StreamToken != null) { root.Add("stream_token", StreamToken); }
         if (StreamOrigins.Count > 0) { root.Add("stream_origins", new YamlSequenceNode(StreamOrigins.Select(o => new YamlScalarNode(o)))); }
         if (Authority != null) { root.Add("authority", Authority); }
         if (Releases != null) { root.Add("releases", Releases); }

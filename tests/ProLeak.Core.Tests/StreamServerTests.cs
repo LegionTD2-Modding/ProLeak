@@ -20,6 +20,7 @@ public class StreamServerTests : IDisposable
     private readonly LeakRing _ring = new(4096);
     private readonly StreamServer _server;
     private readonly List<string> _log = new();
+    private static readonly string Token0 = StreamServer.NewToken();
 
     public StreamServerTests()
     {
@@ -31,6 +32,7 @@ public class StreamServerTests : IDisposable
             TokenFile = Path.Combine(_dir, "stream.json"),
             Events = new[] { "wave.started", "unit.built", "unit.died" },
             Version = "0.1.0",
+            Token = Token0,
             MaxClients = 2,
             HandshakeTimeout = TimeSpan.FromMilliseconds(300),
             Stall = TimeSpan.FromMilliseconds(500),
@@ -97,11 +99,45 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public void TheTokenFileNamesThePortAndAFreshToken()
+    public void TheTokenFileNamesThePortAndTheGivenToken()
     {
         var (port, token) = Discover();
         Assert.Equal(_server.Port, port);
-        Assert.Matches("^[0-9a-f]{32}$", token);
+        Assert.Equal(Token0, token);
+    }
+
+    [Fact]
+    public void AServerWithoutAProperTokenDoesNotStart()
+    {
+        var bad = Extra("bad.json");
+        bad.Options.Token = "short";
+        Assert.Contains("token", bad.Start());
+        Assert.False(bad.Running);
+        Assert.False(File.Exists(Path.Combine(_dir, "bad.json")));
+        Assert.Contains("token", _server.SetToken("nope"));
+        Assert.Equal(Token0, Discover().Token);
+    }
+
+    [Fact]
+    public void NewTokensAreRandomHex()
+    {
+        var a = StreamServer.NewToken();
+        Assert.Matches("^[0-9a-f]{32}$", a);
+        Assert.NotEqual(a, StreamServer.NewToken());
+    }
+
+    [Fact]
+    public async Task ANewTokenCutsTheOldClientsAndRefusesTheOldToken()
+    {
+        using var ws = await Connect();
+        await Receive(ws);
+        var (port, old) = Discover();
+        var renewed = StreamServer.NewToken();
+        Assert.Null(_server.SetToken(renewed));
+        await WaitFor(() => _server.Clients == 0);
+        Assert.Equal(renewed, Discover().Token);
+        Assert.Equal("HTTP/1.1 403 Forbidden", RawHandshake(port, "/?token=" + old));
+        Assert.Equal("HTTP/1.1 101 Switching Protocols", RawHandshake(port, "/?token=" + renewed));
     }
 
     [Fact]
@@ -291,6 +327,7 @@ public class StreamServerTests : IDisposable
         var other = new StreamServer(new StreamOptions
         {
             Port = _server.Port, TokenFile = Path.Combine(_dir, "other.json"), Events = new[] { "unit.built" }, Version = "0.1.0",
+            Token = StreamServer.NewToken(),
         }, new LeakRing(16));
         Assert.Contains("port", other.Start());
         Assert.False(File.Exists(Path.Combine(_dir, "other.json")));
@@ -304,6 +341,7 @@ public class StreamServerTests : IDisposable
         o.TokenFile = Path.Combine(_dir, file);
         o.Events = new[] { "unit.built", "unit.died" };
         o.Version = "0.1.0";
+        o.Token = StreamServer.NewToken();
         var server = new StreamServer(o, ring ?? new LeakRing(16));
         return server;
     }

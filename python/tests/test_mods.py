@@ -320,3 +320,13 @@ def test_a_stream_that_cannot_start_says_why(bridge):
     pg = open_mods(bridge)
     pg = click(pg, "Turn the stream on")
     assert any("is in use" in t for t in texts_in(pg["tree"]))
+
+
+def test_a_running_stream_offers_a_new_token(bridge):
+    pg = open_mods(bridge)
+    labels = [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "button"]
+    assert "New token" not in labels                          # nothing to renew while it is off
+    pg = click(pg, "Turn the stream on")
+    pg = click(pg, "New token")
+    assert bridge.renewed == 1
+    assert any("New token: clients must use it" in t for t in texts_in(pg["tree"]))

@@ -352,6 +352,13 @@ public sealed class Bridge
     /// <summary>The leak stream's state, as JSON <c>{enabled, running, port, clients, error}</c>.</summary>
     public string StreamStatusJson() => _s.Stream?.StatusJson() ?? "null";
 
+    /// <summary>Replaces the stream token; clients holding the old one are disconnected.</summary>
+    public string? RenewStreamToken()
+    {
+        RequireModsMenu("RenewStreamToken");
+        return _s.Stream == null ? "the stream is not available" : _s.Stream.Renew();
+    }
+
     /// <summary>Turns the leak stream on or off and saves it. Null, or why it could not start.</summary>
     public string? SetStream(bool on)
     {
