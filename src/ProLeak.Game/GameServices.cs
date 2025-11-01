@@ -144,6 +144,11 @@ internal sealed class GameServices : IGameServices
 
     public void CameraReset() => CameraApi.ResetCamera();
 
+    /// <summary>Set by the plugin at startup.</summary>
+    public LocalServer.LocalHost? Local { get; set; }
+
+    public string? PlayLocally() => Local?.Play() ?? "the local server is not available";
+
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
 
     public void PovSet(long handle, ProLeak.Core.World.PovView view) => Pov?.Set(handle, view);

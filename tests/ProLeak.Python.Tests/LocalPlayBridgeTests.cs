@@ -1,0 +1,42 @@
+using System;
+using Xunit;
+
+namespace ProLeak.Python.Tests;
+
+[Collection("python")]
+public class LocalPlayBridgeTests : IDisposable
+{
+    private readonly PythonFixture _f;
+
+    public LocalPlayBridgeTests(PythonFixture f)
+    {
+        _f = f;
+        _f.Game.LocalPlays = 0;
+    }
+
+    public void Dispose() => _f.Runtime.Config.Dev = false;
+
+    private string? AsCore(Func<string?> call) => _f.Main.Run(() => _f.Host.Run(() =>
+    {
+        using var caller = _f.Host.Caller.Enter(ProLeak.Core.Logging.LogHub.CoreSource);
+        return call();
+    }));
+
+    [Fact]
+    public void OnlyTheModsMenuStartsALocalGame()
+    {
+        _f.Runtime.Config.Dev = true;
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.PlayLocally());
+        Assert.Equal(0, _f.Game.LocalPlays);
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayLocally()));
+        Assert.Equal(1, _f.Game.LocalPlays);
+    }
+
+    [Fact]
+    public void LocalGamesNeedDevModeWhileTheyAreBeingBuilt()
+    {
+        _f.Runtime.Config.Dev = false;
+        Assert.Contains("dev", AsCore(() => _f.Runtime.Bridge.PlayLocally()));
+        Assert.Equal(0, _f.Game.LocalPlays);
+    }
+}

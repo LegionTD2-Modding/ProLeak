@@ -349,6 +349,14 @@ public sealed class Bridge
 
     private const string NoDistribution = "installing and updating is not available";
 
+    /// <summary>Starts a solo game on ProLeak's local server (dev mode while it is being built).</summary>
+    public string? PlayLocally()
+    {
+        RequireModsMenu("PlayLocally");
+        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
+        return _s.Game.PlayLocally();
+    }
+
     /// <summary>The leak stream's state, as JSON <c>{enabled, running, port, clients, error}</c>.</summary>
     public string StreamStatusJson() => _s.Stream?.StatusJson() ?? "null";
 

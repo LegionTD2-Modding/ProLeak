@@ -330,3 +330,27 @@ def test_a_running_stream_offers_a_new_token(bridge):
     pg = click(pg, "New token")
     assert bridge.renewed == 1
     assert any("New token: clients must use it" in t for t in texts_in(pg["tree"]))
+
+
+def main_items(bridge):
+    return [m["item"] for m in sent(bridge, "menu.add") if m["menu"] == "main"]
+
+
+def test_play_locally_shows_only_in_dev_mode(bridge):
+    _runtime.invoke("core", 2000, _mods.install)
+    assert "Play locally" not in [i["label"] for i in main_items(bridge)]
+    bridge.ui.clear()
+    bridge.dev = True
+    _runtime.invoke("core", 2000, _mods.install)
+    item = next(i for i in main_items(bridge) if i["label"] == "Play locally")
+    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
+    assert bridge.local_plays == 1
+
+
+def test_a_local_game_that_cannot_start_says_why(bridge):
+    bridge.dev = True
+    bridge.local_answer = "a local game is already running"
+    _runtime.invoke("core", 2000, _mods.install)
+    item = next(i for i in main_items(bridge) if i["label"] == "Play locally")
+    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
+    assert any(m["op"] == "toast" and "already running" in m["text"] for _, m in bridge.ui)

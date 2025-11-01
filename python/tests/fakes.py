@@ -155,6 +155,8 @@ class FakeBridge:
         self.distribution = None
         self.stream = {"enabled": False, "running": False, "port": 47600, "clients": 0, "error": None}
         self.stream_answer = None
+        self.dev = False
+        self.local_answer = None
         self.installs = []
         self.install_answer = None
         self.browsed = 0
@@ -229,7 +231,11 @@ class FakeBridge:
     def SetPluginEnabled(self, pid, enabled): self.toggled = (pid, enabled)
     def ReloadPlugin(self, pid): self.reloaded = pid
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
-    def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9"})
+    def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev})
+
+    def PlayLocally(self):
+        self.local_plays = getattr(self, "local_plays", 0) + 1
+        return self.local_answer
     def DistributionJson(self): return json.dumps(self.distribution)
     def StreamStatusJson(self): return json.dumps(self.stream)
 

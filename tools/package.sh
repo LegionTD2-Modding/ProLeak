@@ -18,7 +18,7 @@ out=$(cd "$out" && pwd)
 dotnet build -c Release -p:Version="$version" "$root/src/ProLeak.Game/ProLeak.Game.csproj" >/dev/null
 bin="$root/src/ProLeak.Game/bin/Release/netstandard2.1"
 mkdir -p "$stage/BepInEx/plugins/ProLeak" "$stage/ProLeak/lib" "$stage/ProLeak/plugins" "$stage/ProLeak/python"
-for dll in ProLeak.Core ProLeak.Game ProLeak.Python Python.Runtime YamlDotNet Microsoft.CSharp; do
+for dll in ProLeak.Core ProLeak.Game ProLeak.Python ProLeak.Server Python.Runtime YamlDotNet Microsoft.CSharp; do
   cp "$bin/$dll.dll" "$stage/BepInEx/plugins/ProLeak/"
 done
 cp -r "$root/python/proleak" "$stage/ProLeak/lib/"

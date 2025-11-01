@@ -97,6 +97,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Status = () => ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
             {
                 ["version"] = CoreVersion.ToString(), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
+                ["dev"] = Runtime?.Config.Dev == true,
             }),
             CoreVersion = CoreVersion,
             RegisterEvents = registry =>
@@ -126,6 +127,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
         services.Plates = _plates;
         services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
+        _local = new LocalServer.LocalHost(_log, Runtime.MainQueue, CoreVersion.ToString());
+        services.Local = _local;
         if (UiHost != null)
         {
             services.UiSink = UiHost.Send;
@@ -264,6 +267,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             WarmData();
             TickWorld();
             Hooks.InputHooks.Poll();
+            _local?.Tick();
         }
         catch (Exception e)
         {
@@ -272,6 +276,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private bool _pumpSeen;
+    private LocalServer.LocalHost? _local;
     private GameServices? _services;
     private bool _uiBound;
     private bool _dataWarm;
@@ -333,6 +338,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     internal void Stop()
     {
         if (Runtime == null) { return; }
+        _local?.Stop();
         var started = System.Diagnostics.Stopwatch.StartNew();
         try { Runtime.Shutdown(); }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }

@@ -1,0 +1,272 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Net;
+using System.Net.Sockets;
+using System.Reflection;
+using Assets.Api;
+using HarmonyLib;
+using ProLeak.Core.Logging;
+using ProLeak.Core.Runtime;
+using ProLeak.Server;
+using aag.Natives;
+using aag.Natives.Lib.Matchmaking.Common;
+using aag.Natives.Lib.Networking.Common;
+using aag.Natives.Lib.Networking.Messages;
+using aag.Natives.Lib.Networking.Wrappers;
+
+namespace ProLeak.Game.LocalServer;
+
+/// <summary>
+/// Hosts a <see cref="LocalMatch"/> in the game process on the client's own DarkRift 1 server
+/// wrapper, bound to a free loopback port. Network callbacks arrive on DarkRift's threads and are
+/// handed to the main thread; the match only ever runs there.
+/// </summary>
+internal sealed class LocalHost
+{
+    private readonly LogHub _log;
+    private readonly MainThreadQueue _main;
+    private readonly string _version;
+    private DarkRift1NetworkServer? _server;
+    private LocalMatch? _match;
+    private Stopwatch _clock = new();
+
+    public LocalHost(LogHub log, MainThreadQueue main, string version)
+    {
+        _log = log;
+        _main = main;
+        _version = version;
+    }
+
+    /// <summary>The running host, if any.</summary>
+    public static LocalHost? Active { get; private set; }
+
+    public ushort Port { get; private set; }
+
+    public bool Running => _server != null;
+
+    /// <summary>True when the client's game server is this host.</summary>
+    public bool Serves(string? hostname) => Running && hostname == "127.0.0.1";
+
+    /// <summary>
+    /// Starts a local game: the game is prepared away from the frame and the client sent to it;
+    /// the logo shows once the client opens its loading screen. Null, or why it cannot start.
+    /// </summary>
+    public string? Play()
+    {
+        if (Running || Active != null) { return "a local game is already running"; }
+        var connect = Client.Connect;
+        if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
+        Port = FreePort();
+        var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
+        _match = new LocalMatch(new MatchOptions
+        {
+            GameId = gameId, TitleId = ConfigApi.TitleId, Version = _version, TcpPort = Port, UdpPort = Port,
+            StartedUtc = DateTime.UtcNow,
+        });
+        _clock = Stopwatch.StartNew();
+        var server = new DarkRift1NetworkServer();
+        server.OnConnected += (id, ip) => _main.Enqueue(() => Apply(_match?.Connected(id)));
+        server.OnDisconnected += (id, ip) => _main.Enqueue(() => Left(id));
+        server.Listen(Received);
+        server.StartServer(Port);
+        _server = server;
+        Active = this;
+        Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
+        try
+        {
+            connect("127.0.0.1", Port);
+        }
+        catch (Exception e)
+        {
+            Stop();
+            return "could not send the client to the local server: " + e.Message;
+        }
+        return null;
+    }
+
+    /// <summary>Main thread, each frame: deadlines in the match.</summary>
+    public void Tick()
+    {
+        if (_match != null) { Apply(_match.Tick(_clock.Elapsed)); }
+    }
+
+    public void Stop()
+    {
+        if (_server == null) { return; }
+        _server = null;
+        _match = null;
+        Active = null;
+        try
+        {
+            Client.CloseServer?.Invoke();
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL stop: " + e.Message);
+        }
+        Info("LOCAL stopped");
+    }
+
+    private void Left(ushort connection)
+    {
+        Info($"LOCAL client {connection} left");
+        _match?.Disconnected(connection);
+        if (_match?.State == MatchState.Closed) { Stop(); }
+    }
+
+    // A DarkRift thread. Messages are decoded here, while the reader is valid, and handled on the main thread.
+    private void Received(ushort sender, byte tag, ushort subject, INetworkReader reader)
+    {
+        _main.Enqueue(() => Info($"LOCAL in {NameOf(tag, subject)} from {sender}"));
+        if (tag == 0 && subject == 3)
+        {
+            var m = new AuthenticateSessionTicketMessage();
+            m.DeserializePayload(ref reader);
+            m.sessionTicket = null;                       // a PlayFab credential: never kept or logged
+            var playFabId = m.playFabId ?? "";
+            var spectate = m.isSpectate;
+            _main.Enqueue(() => Apply(_match?.Authenticate(sender, playFabId, ConfigApi.SavedUsername ?? "Player", spectate)));
+        }
+    }
+
+    private static string NameOf(byte tag, ushort subject)
+    {
+        if (tag == 0 && subject < Constants.Handshakes_Names.Length) { return "handshake " + Constants.Handshakes_Names[subject]; }
+        if (tag == 1 && subject < Constants.ClientToServerMessages_Names.Length) { return Constants.ClientToServerMessages_Names[subject]; }
+        return $"tag {tag} subject {subject}";
+    }
+
+    private void Apply(IReadOnlyList<object>? outputs)
+    {
+        if (outputs == null || _server == null) { return; }
+        foreach (var o in outputs)
+        {
+            switch (o)
+            {
+                case InitOut i:
+                    Send(new InitMessage { gameId = i.GameId, connectionId = i.Connection, titleId = i.TitleId }, i.Connection);
+                    break;
+                case AuthenticatedOut a:
+                    Send(new AuthenticatedMessage { authenticated = a.Authenticated }, a.Connection);
+                    break;
+                case WelcomeOut w:
+                    Send(Welcome(w), w.Connection);
+                    break;
+                case BootOut b:
+                    Info($"LOCAL turning away client {b.Connection}");
+                    _server.Boot(b.Connection);
+                    break;
+            }
+        }
+        if (_match?.State == MatchState.Closed) { Stop(); }
+    }
+
+    private void Send(GenericMessage message, ushort connection)
+    {
+        if (_server == null) { return; }
+        var writer = _server.CreateWriter(message);
+        message.SerializePayload(ref writer);
+        _server.SendMessage(message.Tag, message.Subject, writer, connection);
+        Info($"LOCAL out {message.GetType().Name} to {connection}");
+    }
+
+    private static GameServerWelcomeMessage Welcome(WelcomeOut w)
+    {
+        var slots = Constants.Max_Connected_Players;
+        var ids = new string[slots];
+        var names = new string[slots];
+        var avatars = new string[slots];
+        for (var i = 0; i < slots; i++)
+        {
+            ids[i] = "";
+            names[i] = "";
+            avatars[i] = "";
+        }
+        ids[w.Slot] = w.PlayFabId;
+        names[w.Slot] = w.DisplayName;
+        return new GameServerWelcomeMessage
+        {
+            connectionId = w.Connection,
+            matchInfo = new Match { QueueType = QueueType.Custom },
+            GameStartTime = w.StartedUtc.Ticks,
+            GameVersionString = "ProLeak local server",
+            hostname = "127.0.0.1",
+            tcpPort = w.TcpPort,
+            udpPort = w.UdpPort,
+            slotIds = ids,
+            displayNames = names,
+            totalXps = new int[slots],
+            ratings = new float[slots],
+            avatars = avatars,
+            profileModifiers = new LoadingScreenProfileModifier[slots],
+            isReconnect = false,
+            isSpectate = false,
+            hexGameId = w.GameId,
+            debugInfo = "",
+            buildId = w.BuildId,
+            serverId = w.GameId,
+            startedTicks = w.StartedUtc.Ticks,
+            missionId = "",
+            incomeBonuses = new int[slots],
+        };
+    }
+
+    private static ushort FreePort()
+    {
+        var probe = new TcpListener(IPAddress.Loopback, 0);
+        probe.Start();
+        var port = (probe.LocalEndpoint as IPEndPoint)?.Port ?? 0;
+        probe.Stop();
+        return Convert.ToUInt16(port);
+    }
+
+    private void Info(string message) => _log.Log(LogHub.CoreSource, LogLevel.Info, message);
+
+    /// <summary>
+    /// The client members the host needs that the stripped references do not expose: the client's
+    /// <c>Multiplayer.Z.Connect</c>, <c>PlayFabApi.ToPortList</c> and DarkRift 1's server close.
+    /// Null when this game version lacks them.
+    /// </summary>
+    private static class Client
+    {
+        private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static |
+                                         BindingFlags.Instance | BindingFlags.FlattenHierarchy;
+
+        public static readonly Action<string, ushort>? Connect = MakeConnect();
+        public static readonly Action? CloseServer = MakeClose();
+
+        /// <summary>The host the client's game connection last aimed at.</summary>
+        public static string? LastHostname()
+        {
+            var multiplayer = Multiplayer();
+            return multiplayer?.GetType().GetProperty("LastHostname", All)?.GetValue(multiplayer) as string;
+        }
+
+        private static object? Multiplayer() =>
+            AccessTools.TypeByName("Assets.Services.Multiplayer")?.GetProperty("Z", All)?.GetValue(null);
+
+        private static Action<string, ushort>? MakeConnect()
+        {
+            var type = AccessTools.TypeByName("Assets.Services.Multiplayer");
+            var connect = type == null ? null : AccessTools.Method(type, "Connect");
+            var toPorts = AccessTools.Method(typeof(PlayFabApi), "ToPortList");
+            if (connect == null || toPorts == null) { return null; }
+            return (host, port) =>
+            {
+                var ports = toPorts.Invoke(null, new object[] { Convert.ToInt32(port), Convert.ToInt32(port) });
+                connect.Invoke(Multiplayer(), new[] { host, ports, LegionTD2ServerType.GameServer });
+            };
+        }
+
+        private static Action? MakeClose()
+        {
+            var close = AccessTools.TypeByName("DarkRift1.DarkRiftServer")?.GetMethod("Close", new[] { typeof(bool) });
+            if (close == null) { return null; }
+            return () => close.Invoke(null, new object[] { false });
+        }
+    }
+
+    /// <summary>True when the client's current game server is this running host.</summary>
+    public static bool ServesTheClient() => Active?.Serves(Client.LastHostname()) == true;
+}

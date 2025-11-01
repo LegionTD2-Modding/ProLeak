@@ -47,6 +47,11 @@ public interface IGameServices
     void PovEnd(long handle);
     /// <summary>JSON <c>{unit, type, anchor}</c>: the unit the camera rides now and where it sits.</summary>
     string PovJson(long handle);
+    /// <summary>
+    /// Starts a solo game on ProLeak's local server with these settings and sends the client to
+    /// it. Null, or why not.
+    /// </summary>
+    string? PlayLocally();
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
 }
@@ -81,6 +86,7 @@ public sealed class NullGameServices : IGameServices
     public void PovSet(long handle, ProLeak.Core.World.PovView view) { }
     public void PovEnd(long handle) { }
     public string PovJson(long handle) => "null";
+    public string? PlayLocally() => "not in game";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
 

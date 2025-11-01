@@ -23,7 +23,15 @@ def install():
     installed = True
     ui.main_menu.add("Mods", page="mods")
     ui.game_menu.add("Mods", page="mods")
+    if json.loads(str(_runtime.bridge().StatusJson())).get("dev"):
+        ui.main_menu.add("Play locally", on_click=_play_locally)
     ui.page("mods", title="Mods")(_build)
+
+
+def _play_locally():
+    problem = _runtime.bridge().PlayLocally()
+    if problem is not None:
+        ui.toast(str(problem), header="Play locally")
 
 
 def _build(p):

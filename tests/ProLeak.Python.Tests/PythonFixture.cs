@@ -78,6 +78,12 @@ public sealed class FakeGame : IGameServices
     public void PovEnd(long handle) => PovsEnded.Add(handle);
     public string PovJson(long handle) => "{\"unit\":7,\"anchor\":\"head\",\"type\":\"peewee_unit_id\"}";
     public void DropPov(long handle) => PovGone?.Invoke(handle);
+    public int LocalPlays;
+    public string? PlayLocally()
+    {
+        LocalPlays++;
+        return null;
+    }
     public void UiSend(string json) => UiSent.Add(json);
     public (PyObject? Pre, PyObject? Post) LastPatch;
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)

@@ -36,7 +36,8 @@ internal sealed class ConnectionTracker
                 Machine.OnGameServerReady();
                 break;
             case GameServerWelcomeMessage w:
-                Machine.OnWelcome(w.matchInfo?.QueueType.ToString() ?? "None", ConfigApi.EnableDirectConnection, w.buildId);
+                Machine.OnWelcome(w.matchInfo?.QueueType.ToString() ?? "None",
+                    ConfigApi.EnableDirectConnection || LocalServer.LocalHost.ServesTheClient(), w.buildId);
                 break;
         }
     }
