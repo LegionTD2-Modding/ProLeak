@@ -197,8 +197,6 @@ public sealed class CoreConfig
         if (Releases != null) { root.Add("releases", Releases); }
         if (ReleaseKey != null) { root.Add("release_key", ReleaseKey); }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        using var w = new StringWriter(CultureInfo.InvariantCulture);
-        new YamlStream(new YamlDocument(root)).Save(w, assignAnchors: false);
-        File.WriteAllText(path, w.ToString());
+        File.WriteAllText(path, YamlText.Write(root));
     }
 }

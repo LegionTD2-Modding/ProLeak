@@ -132,8 +132,6 @@ public static class PluginSettingsStore
             root.Add(kv.Key, new YamlScalarNode(text) { Style = kv.Value is string ? ScalarStyle.DoubleQuoted : ScalarStyle.Plain });
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
-        using var w = new StringWriter(CultureInfo.InvariantCulture);
-        new YamlStream(new YamlDocument(root)).Save(w, assignAnchors: false);
-        File.WriteAllText(path, w.ToString());
+        File.WriteAllText(path, YamlText.Write(root));
     }
 }

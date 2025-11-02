@@ -112,6 +112,28 @@ budgets:
     }
 
     [Fact]
+    public void ASettingAddedAfterASaveIsRead()
+    {
+        var p = Path.Combine(_dir, "a.b.yml");
+        PluginSettingsStore.Save(p, new Dictionary<string, object?> { ["refresh"] = 60L });
+        Assert.DoesNotContain("\n...", File.ReadAllText(p));
+        File.AppendAllText(p, "channel: \"kidev\"\n");
+        Assert.Equal("kidev", PluginSettingsStore.Load(p, Specs).Values["channel"]);
+    }
+
+    [Fact]
+    public void ALineAddedAfterASaveIsRead()
+    {
+        var p = Path.Combine(_dir, "proleak.yml");
+        CoreConfig.Load(p).Save(p);
+        Assert.DoesNotContain("\n...", File.ReadAllText(p));
+        File.AppendAllText(p, "stream: true\n");          // a key the saved file does not hold yet
+        var c = CoreConfig.Load(p);
+        Assert.True(c.Stream);
+        Assert.Empty(c.Warnings);
+    }
+
+    [Fact]
     public void TheStreamIsOffOnTheDefaultPort()
     {
         var c = CoreConfig.Load(Path.Combine(_dir, "none.yml"));
