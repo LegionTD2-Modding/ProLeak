@@ -242,7 +242,6 @@ aag.Natives.Lib.Networking.Messages.SelectMessage	1	5
 aag.Natives.Lib.Networking.Messages.SelfMatchFoundActionMessage	1	112
 aag.Natives.Lib.Networking.Messages.SendBotCommandMessage	1	54
 aag.Natives.Lib.Networking.Messages.SendChatRoomChatMessage	1	20
-aag.Natives.Lib.Networking.Messages.SendCountryFlagMessage	1	121
 aag.Natives.Lib.Networking.Messages.SendDiscordChatMessage	1	104
 aag.Natives.Lib.Networking.Messages.SendEmoteMessage	1	106
 aag.Natives.Lib.Networking.Messages.SendEnableDoubleDownMessage	1	124

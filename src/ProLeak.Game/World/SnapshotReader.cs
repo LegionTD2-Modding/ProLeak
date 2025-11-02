@@ -25,7 +25,9 @@ internal sealed class SnapshotReader
     private static readonly System.Reflection.FieldInfo? LaneRegion = GlobalsType == null ? null : AccessTools.Field(GlobalsType, "LaneRegion");
     private static readonly System.Reflection.PropertyInfo? GameInstance = GameType == null ? null : AccessTools.Property(GameType, "Z");
     private static readonly System.Reflection.FieldInfo? SelectedField = GameType == null ? null : AccessTools.Field(GameType, "SelectedUnits");
-    private static readonly System.Reflection.PropertyInfo? SelectedProperty = GameType == null ? null : AccessTools.Property(GameType, "SelectedUnits");
+    // Looked up only when the field is missing, so a game that has the field logs no lookup warning.
+    private static readonly System.Reflection.PropertyInfo? SelectedProperty =
+        GameType == null || SelectedField != null ? null : AccessTools.Property(GameType, "SelectedUnits");
 
     private readonly Func<bool> _inGame;
     private readonly Func<string, string, bool> _related;
