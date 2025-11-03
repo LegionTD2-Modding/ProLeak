@@ -57,12 +57,14 @@ internal sealed class LocalHost
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
+        var playFabId = ConfigApi.PlayFabId;
+        if (string.IsNullOrEmpty(playFabId)) { return "log in to Legion TD 2 first"; }
         Port = FreePort();
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
         _match = new LocalMatch(new MatchOptions
         {
-            GameId = gameId, TitleId = ConfigApi.TitleId, Version = _version, TcpPort = Port, UdpPort = Port,
-            StartedUtc = DateTime.UtcNow,
+            GameId = gameId, Version = _version, TcpPort = Port, UdpPort = Port, StartedUtc = DateTime.UtcNow,
+            PlayFabId = playFabId, DisplayName = ConfigApi.SavedUsername ?? "Player",
         });
         _clock = Stopwatch.StartNew();
         var server = new DarkRift1NetworkServer();
@@ -73,16 +75,22 @@ internal sealed class LocalHost
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
+        _main.Enqueue(() => Join(connect, server));
+        return null;
+    }
+
+    private void Join(Action<string, ushort> connect, DarkRift1NetworkServer server)
+    {
+        if (_server != server) { return; }
         try
         {
             connect("127.0.0.1", Port);
         }
         catch (Exception e)
         {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not send the client to the local server: " + e.Message);
             Stop();
-            return "could not send the client to the local server: " + e.Message;
         }
-        return null;
     }
 
     /// <summary>Main thread, each frame: deadlines in the match.</summary>
@@ -126,7 +134,11 @@ internal sealed class LocalHost
             m.sessionTicket = null;                       // a PlayFab credential: never kept or logged
             var playFabId = m.playFabId ?? "";
             var spectate = m.isSpectate;
-            _main.Enqueue(() => Apply(_match?.Authenticate(sender, playFabId, ConfigApi.SavedUsername ?? "Player", spectate)));
+            _main.Enqueue(() => Apply(_match?.Authenticate(sender, playFabId, spectate)));
+        }
+        else if (tag == 0 && subject == 7)
+        {
+            _main.Enqueue(() => Apply(_match?.RequestWelcome(sender)));
         }
     }
 
@@ -144,9 +156,6 @@ internal sealed class LocalHost
         {
             switch (o)
             {
-                case InitOut i:
-                    Send(new InitMessage { gameId = i.GameId, connectionId = i.Connection, titleId = i.TitleId }, i.Connection);
-                    break;
                 case AuthenticatedOut a:
                     Send(new AuthenticatedMessage { authenticated = a.Authenticated }, a.Connection);
                     break;
@@ -173,22 +182,20 @@ internal sealed class LocalHost
 
     private static GameServerWelcomeMessage Welcome(WelcomeOut w)
     {
-        var slots = Constants.Max_Connected_Players;
-        var ids = new string[slots];
-        var names = new string[slots];
-        var avatars = new string[slots];
-        for (var i = 0; i < slots; i++)
+        var ids = new List<string>(w.SlotIds).ToArray();
+        var names = new string[ids.Length];
+        var avatars = new string[ids.Length];
+        for (var i = 0; i < ids.Length; i++)
         {
-            ids[i] = "";
             names[i] = "";
             avatars[i] = "";
         }
-        ids[w.Slot] = w.PlayFabId;
         names[w.Slot] = w.DisplayName;
+        var me = MatchedPlayer.Create(w.PlayFabId, w.DisplayName);
         return new GameServerWelcomeMessage
         {
             connectionId = w.Connection,
-            matchInfo = new Match { QueueType = QueueType.Custom },
+            matchInfo = new Match(new Team(new Party(me)), new Team(), QueueType.Custom),
             GameStartTime = w.StartedUtc.Ticks,
             GameVersionString = "ProLeak local server",
             hostname = "127.0.0.1",
@@ -196,10 +203,10 @@ internal sealed class LocalHost
             udpPort = w.UdpPort,
             slotIds = ids,
             displayNames = names,
-            totalXps = new int[slots],
-            ratings = new float[slots],
+            totalXps = new int[ids.Length],
+            ratings = new float[ids.Length],
             avatars = avatars,
-            profileModifiers = new LoadingScreenProfileModifier[slots],
+            profileModifiers = new LoadingScreenProfileModifier[ids.Length],
             isReconnect = false,
             isSpectate = false,
             hexGameId = w.GameId,
@@ -208,7 +215,7 @@ internal sealed class LocalHost
             serverId = w.GameId,
             startedTicks = w.StartedUtc.Ticks,
             missionId = "",
-            incomeBonuses = new int[slots],
+            incomeBonuses = new int[Constants.Max_Connected_Players],
         };
     }
 
