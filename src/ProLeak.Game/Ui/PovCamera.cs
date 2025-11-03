@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using Assets.Features.Gameplay;
+using HarmonyLib;
 using ProLeak.Core.World;
 using ProLeak.Game.World;
 using UnityEngine;
@@ -25,11 +28,21 @@ internal sealed class PovCamera
         public Vector3 SavedPosition;
         public Quaternion SavedRotation;
         public float SavedNear;
+        public short BarHidden = -1;
+        public float BillboardsAt = float.NegativeInfinity;
+        public BillBoard[] Billboards = Array.Empty<BillBoard>();
         public readonly List<Renderer> Hidden = new();
     }
 
     // Close enough to sit at a unit's head without cutting into what is in front of it.
     private const float NearClip = 0.05f;
+
+    // Ground markers (selection rings) turn to face the camera every frame; from above that leaves
+    // them close to flat, from a unit's head it stands them up. During a view they lie flat.
+    private static readonly Quaternion Flat = Quaternion.Euler(90, 0, 0);
+    private const float BillboardRefreshSeconds = 1;
+
+    private static readonly MethodInfo? RefreshLifebars = AccessTools.Method(typeof(UnitLifebars), "RefreshLifebars");
 
     private readonly Action<string> _warn;
     private Active? _active;
@@ -54,7 +67,7 @@ internal sealed class PovCamera
         _active = new Active
         {
             Handle = ++_next, Unit = unit, View = view,
-            SavedPosition = t.position, SavedRotation = t.rotation, SavedNear = cam.nearClipPlane,
+            SavedPosition = t.localPosition, SavedRotation = t.localRotation, SavedNear = cam.nearClipPlane,
         };
         return _active.Handle;
     }
@@ -118,6 +131,7 @@ internal sealed class PovCamera
         if (shown != a.Shown)
         {
             ShowAgain(a);
+            ShowBar(a);
             a.Shown = shown;
         }
         var renderers = Renderers(unit);
@@ -138,6 +152,11 @@ internal sealed class PovCamera
         var (x, y, z) = PovPose.Position(anchor.x, anchor.y, anchor.z, yaw, a.View.Offset);
         cam.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(a.View.Pitch, yaw, 0));
         cam.nearClipPlane = NearClip;
+        // The unit's own health bar sits at the camera. Its canvas is switched off, which the game
+        // never touches (it shows and hides the bar's object instead).
+        UnitLifebars.HideLifebars(shown);
+        a.BarHidden = shown;
+        LayFlat(a);
         if (a.View.ShowUnit)
         {
             ShowAgain(a);
@@ -167,6 +186,27 @@ internal sealed class PovCamera
         return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
     }
 
+    private static void LayFlat(Active a)
+    {
+        var now = Time.unscaledTime;
+        if (now - a.BillboardsAt >= BillboardRefreshSeconds)
+        {
+            a.BillboardsAt = now;
+            a.Billboards = UnityEngine.Object.FindObjectsOfType<BillBoard>();
+        }
+        foreach (var b in a.Billboards)
+        {
+            if (b != null && b.isActiveAndEnabled) { b.transform.rotation = Flat; }
+        }
+    }
+
+    private static void ShowBar(Active a)
+    {
+        if (a.BarHidden < 0) { return; }
+        RefreshLifebars?.Invoke(null, new object[] { a.BarHidden });
+        a.BarHidden = -1;
+    }
+
     private static void ShowAgain(Active a)
     {
         foreach (var r in a.Hidden.Where(r => r != null)) { r.enabled = true; }
@@ -179,9 +219,11 @@ internal sealed class PovCamera
         if (a == null) { return; }
         _active = null;
         ShowAgain(a);
+        ShowBar(a);
         var cam = Camera.main;
         if (cam == null) { return; }
-        cam.transform.SetPositionAndRotation(a.SavedPosition, a.SavedRotation);
+        cam.transform.localPosition = a.SavedPosition;
+        cam.transform.localRotation = a.SavedRotation;
         cam.nearClipPlane = a.SavedNear;
     }
 }
