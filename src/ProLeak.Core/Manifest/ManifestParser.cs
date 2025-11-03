@@ -36,7 +36,8 @@ public static class ManifestParser
             root = stream.Documents.FirstOrDefault()?.RootNode as YamlMappingNode
                 ?? throw new YamlException("top level must be a mapping");
         }
-        catch (YamlException e)
+        // YamlDotNet throws InvalidOperationException on some malformed flow mappings.
+        catch (Exception e) when (e is YamlException || e is InvalidOperationException)
         {
             return new ManifestResult(null, new[] { new ManifestError("(yaml)", e.Message) });
         }

@@ -74,7 +74,7 @@ public sealed class CoreConfig
             stream.Load(new StringReader(File.ReadAllText(path)));
             root = stream.Documents.FirstOrDefault()?.RootNode as YamlMappingNode ?? new YamlMappingNode();
         }
-        catch (Exception e) when (e is YamlException || e is IOException || e is UnauthorizedAccessException)
+        catch (Exception e) when (e is YamlException || e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException)
         {
             c._warnings.Add($"{path}: unreadable, using defaults ({e.Message})");
             return c;

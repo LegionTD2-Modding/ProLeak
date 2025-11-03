@@ -43,7 +43,7 @@ public static class PluginSettingsStore
             stream.Load(new StringReader(File.ReadAllText(path)));
             root = stream.Documents.FirstOrDefault()?.RootNode as YamlMappingNode ?? new YamlMappingNode();
         }
-        catch (Exception e) when (e is YamlException || e is IOException || e is UnauthorizedAccessException)
+        catch (Exception e) when (e is YamlException || e is InvalidOperationException || e is IOException || e is UnauthorizedAccessException)
         {
             warnings.Add($"{Path.GetFileName(path)}: unreadable, using defaults ({e.Message})");
             return new SettingsLoad(values, warnings);
