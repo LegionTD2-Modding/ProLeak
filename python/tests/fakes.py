@@ -209,10 +209,11 @@ class FakeBridge:
     def SetNeedsTick(self, v): self.needs_tick = v
     def SettingsJson(self, owner): return json.dumps(self.settings.get(owner, {}))
 
-    def DefineSetting(self, owner, key, type_, label, hint, default_json, min_, max_, choices):
+    def DefineSetting(self, owner, key, type_, label, subtitle, help_, default_json, min_, max_, choices):
         import math
         bounds = tuple(None if math.isnan(v) else v for v in (min_, max_))
-        self.defined.setdefault(owner, {})[key] = (type_, label, default_json) + bounds + (choices.split("\n") if choices else [], hint)
+        self.defined.setdefault(owner, {})[key] = ((type_, label, default_json) + bounds
+                                                   + (choices.split("\n") if choices else [], subtitle, help_))
         self.settings.setdefault(owner, {}).setdefault(key, json.loads(default_json))
     def SetSettingJson(self, owner, key, value): self.settings.setdefault(owner, {})[key] = json.loads(value)
     def DataDir(self, owner): return "/tmp/proleak-data/" + owner

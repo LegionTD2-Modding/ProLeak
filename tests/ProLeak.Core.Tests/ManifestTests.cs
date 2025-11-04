@@ -20,7 +20,7 @@ update:
   github: kidev/ltd2-twitch-names
 settings:
   refresh_seconds: {type: int, min: 10, max: 600, default: 60, label: Refresh every}
-  channel:         {type: string, default: """", label: Channel, hint: The Twitch channel name}
+  channel:         {type: string, default: """", label: Channel, subtitle: The Twitch channel name, help: Without the leading hash sign}
   style:           {type: choice, values: [small, large], default: small}
 ";
 
@@ -40,7 +40,8 @@ settings:
         Assert.Equal("kidev/ltd2-twitch-names", m.UpdateGithub);
         Assert.Equal(new[] { "refresh_seconds", "channel", "style" }, m.Settings.Select(s => s.Key));
         Assert.Equal(60L, m.Settings[0].Default);
-        Assert.Equal(("", "The Twitch channel name"), (m.Settings[0].Hint, m.Settings[1].Hint));
+        Assert.Equal(("", "The Twitch channel name"), (m.Settings[0].Subtitle, m.Settings[1].Subtitle));
+        Assert.Equal(("", "Without the leading hash sign"), (m.Settings[0].Help, m.Settings[1].Help));
     }
 
     [Fact]

@@ -122,14 +122,9 @@ public static class PluginSettingsStore
         }
         foreach (var kv in all.OrderBy(k => k.Key, StringComparer.Ordinal))
         {
-            var text = kv.Value switch
-            {
-                null => "",
-                bool b => b ? "true" : "false",
-                IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
-                _ => kv.Value.ToString() ?? "",
-            };
-            root.Add(kv.Key, new YamlScalarNode(text) { Style = kv.Value is string ? ScalarStyle.DoubleQuoted : ScalarStyle.Plain });
+            var text = SettingSpec.Text(kv.Value);
+            var quoted = kv.Value is string || kv.Value is IEnumerable<string>;
+            root.Add(kv.Key, new YamlScalarNode(text) { Style = quoted ? ScalarStyle.DoubleQuoted : ScalarStyle.Plain });
         }
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         File.WriteAllText(path, YamlText.Write(root));

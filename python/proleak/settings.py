@@ -65,7 +65,7 @@ class Settings:
         return self._values()
 
 
-_TYPES = ("int", "float", "bool", "string", "choice", "color")
+_TYPES = ("int", "float", "bool", "string", "choice", "color", "multi", "key")
 
 
 class Setting(SettingBinding):
@@ -134,7 +134,7 @@ def _kind(default, type, choices):  # noqa: A002
             raise ValueError(f"type must be one of {', '.join(_TYPES)}, got {type!r}")
         return type
     if choices is not None:
-        return "choice"
+        return "multi" if isinstance(default, (list, tuple)) else "choice"
     if isinstance(default, bool):
         return "bool"
     if isinstance(default, int):
@@ -143,10 +143,12 @@ def _kind(default, type, choices):  # noqa: A002
         return "float"
     if isinstance(default, str):
         return "string"
-    raise ValueError(f"cannot store a {default.__class__.__name__}: use a bool, int, float or str default")
+    raise ValueError(f"cannot store a {default.__class__.__name__}: use a bool, int, float or str default "
+                     "(a list for a multi-select)")
 
 
-def add(key, default, *, type=None, label=None, hint=None, min=None, max=None, choices=None):  # noqa: A002
+def add(key, default, *, type=None, label=None, subtitle=None, help=None, min=None, max=None,  # noqa: A002
+        choices=None):
     """Declare a setting of the calling plugin and return it as a [Setting][proleak.settings.Setting].
 
     The type follows `default` (`bool`, `int`, `float` or text) unless `type` says one of:
@@ -192,11 +194,14 @@ def add(key, default, *, type=None, label=None, hint=None, min=None, max=None, c
     _runtime.require_main("settings.add")
     owner = _runtime.owner_of()
     kind = _kind(default, type, choices)
-    if kind == "choice" and not choices:
-        raise ValueError(f"{key}: a choice setting needs choices")
+    if kind in ("choice", "multi") and not choices:
+        raise ValueError(f"{key}: a {kind} setting needs choices")
+    if isinstance(default, tuple):
+        default = list(default)
     nan = float("nan")
     with mapped():
-        _runtime.bridge().DefineSetting(owner, str(key), kind, str(label or ""), str(hint or ""), json.dumps(default),
+        _runtime.bridge().DefineSetting(owner, str(key), kind, str(label or ""), str(subtitle or ""), str(help or ""),
+                                        json.dumps(default),
                                         float(min) if min is not None else nan,
                                         float(max) if max is not None else nan,
                                         "\n".join(str(c) for c in choices or ()))

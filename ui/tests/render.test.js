@@ -59,29 +59,6 @@ test('a toggle is a game toggle button that flips its value', () => {
   assert.deepStrictEqual(sent, [{ op: 'event', page: 'a.b/p', wid: 'a.b/p/2', kind: 'change', value: false }]);
 });
 
-test('a choice cycles forward on left click and back on right click', () => {
-  const sent = [];
-  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'choice', wid: 'a.b/p/3',
-    props: { label: 'Mode', options: ['a', 'b', 'c'], value: 'a' } } }, (m) => sent.push(m), React, {});
-  const btn = find(el, field('toggle-button'));
-  assert.deepStrictEqual(btn.children, ['a']);
-  press(btn, 1);
-  press(btn, 3);
-  assert.deepStrictEqual(sent.map((m) => m.value), ['b', 'c']);
-});
-
-test('a slider steps within its range', () => {
-  const sent = [];
-  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'slider', wid: 'a.b/p/4',
-    props: { label: 'Hits', min: 0, max: 10, step: 2, value: 9 } } }, (m) => sent.push(m), React, {});
-  // The game styles .option-slider-value as position: absolute, which covers the buttons.
-  assert.ok(!find(el, field('option-slider-value')));
-  assert.ok(find(el, (e) => field('proleak-step-value')(e) && e.children[0] === '9'));
-  press(find(el, field('proleak-step-up')));
-  press(find(el, field('proleak-step-down')));
-  assert.deepStrictEqual(sent.map((m) => m.value), [10, 7]);
-});
-
 test('tabs show the first tab and switch locally', () => {
   const pg = { id: 'a.b/p', title: 'T', tree: { type: 'tabs', wid: 'a.b/p/3', props: {}, children: [
     { type: 'tab', wid: 'a.b/p/4', props: { label: 'One' }, children: [{ type: 'text', wid: 'a.b/p/5', props: { text: 'first' } }] },
@@ -103,14 +80,6 @@ test('unknown widget types render as a visible error, never throw', () => {
   assert.ok(find(el, (e) => e.props && e.props.className === 'proleak-error'));
 });
 
-test('a fractional slider step lands on clean values', () => {
-  const sent = [];
-  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'slider', wid: 'a.b/p/8',
-    props: { label: 'Size', min: 0.5, max: 3, step: 0.1, value: 0.7 } } }, (m) => sent.push(m), React, {});
-  press(find(el, field('proleak-step-up')));
-  assert.deepStrictEqual(sent.map((m) => m.value), [0.8]);
-});
-
 test('a group is one framed row and a small button is a compact game button', () => {
   const sent = [];
   const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'group', wid: 'a.b/p/1', props: {}, children: [
@@ -124,28 +93,6 @@ test('a group is one framed row and a small button is a compact game button', ()
   assert.deepStrictEqual(sent, [{ op: 'event', page: 'a.b/p', wid: 'a.b/p/2', kind: 'click' }]);
 });
 
-test('a color field is one line until its code is clicked; it sends only a valid hex', () => {
-  const sent = [];
-  const pg = { id: 'a.b/p', title: 'T', tree: { type: 'color', wid: 'a.b/p/1', props: { label: 'Tag', value: '#33ff33' } } };
-  pg.redraw = () => {};
-  let el = page(pg, (m) => sent.push(m), React, {});
-  assert.ok(!find(el, field('proleak-sv-hit')));
-  assert.ok(!find(el, field('proleak-swatch')));
-  const code = find(el, field('proleak-color-code'));
-  assert.deepStrictEqual(code.children, ['#33ff33']);
-  assert.ok(find(el, (e) => field('proleak-color-preview')(e) && e.props.style.background === '#33ff33'));
-  press(code);
-  el = page(pg, (m) => sent.push(m), React, {});
-  assert.ok(find(el, field('proleak-sv-hit')));
-  const hex = find(el, (e) => e.type === 'input');
-  hex.props.onKeyDown({ keyCode: 13, target: { value: 'A0B1C2' } });
-  hex.props.onKeyDown({ keyCode: 13, target: { value: 'nope' } });
-  assert.deepStrictEqual(sent.map((m) => m.value), ['#a0b1c2']);
-  press(find(el, field('proleak-color-code')));
-  el = page(pg, (m) => sent.push(m), React, {});
-  assert.ok(!find(el, field('proleak-sv-hit')));
-});
-
 test('the color plane and hue strip pick a color, sent once on release', () => {
   const sent = [];
   const pg = { id: 'a.b/p', title: 'T', tree: { type: 'color', wid: 'a.b/p/1',
@@ -154,7 +101,7 @@ test('the color plane and hue strip pick a color, sent once on release', () => {
   pg.redraw = () => { redraws++; };
   const box = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 100 }) };
   const at = (x, y) => ({ clientX: x, clientY: y, currentTarget: box, nativeEvent: { which: 1 } });
-  pg.colors = { 'a.b/p/1': { open: true } };
+  pg.popup = 'a.b/p/1';
   let el = page(pg, (m) => sent.push(m), React, {});
   const plane = find(el, field('proleak-sv-hit'));
   plane.props.onMouseDown(at(50, 0));
@@ -166,30 +113,13 @@ test('the color plane and hue strip pick a color, sent once on release', () => {
   find(el, field('proleak-sv-hit')).props.onMouseUp(at(50, 0));
   assert.deepStrictEqual(sent.map((m) => m.value), ['#ff8080']);
 
-  pg.colors = { 'a.b/p/1': { open: true } };         // a fresh picker on #ff0000
+  pg.colors = {};                                    // a fresh picker on #ff0000
+  pg.popup = 'a.b/p/1';
   el = page(pg, (m) => sent.push(m), React, {});
   const hue = find(el, field('proleak-hue-hit'));
   hue.props.onMouseDown(at(100 / 3, 5));
   hue.props.onMouseUp(at(100 / 3, 5));
   assert.strictEqual(sent[sent.length - 1].value, '#00ff00');
-});
-
-test('a slider track drags to a value, snapped to the step and sent once on release', () => {
-  const sent = [];
-  const pg = { id: 'a.b/p', title: 'T', tree: { type: 'slider', wid: 'a.b/p/9',
-    props: { label: 'Size', min: 0, max: 10, step: 2, value: 4 } } };
-  pg.redraw = () => {};
-  const box = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 10 }) };
-  const at = (x) => ({ clientX: x, clientY: 5, currentTarget: box, nativeEvent: { which: 1 } });
-  let el = page(pg, (m) => sent.push(m), React, {});
-  const track = find(el, field('proleak-track-hit'));
-  track.props.onMouseDown(at(55));
-  track.props.onMouseMove(at(71));
-  assert.deepStrictEqual(sent, []);
-  el = page(pg, (m) => sent.push(m), React, {});
-  assert.ok(find(el, (e) => field('proleak-step-value')(e) && e.children[0] === '8'));
-  find(el, field('proleak-track-hit')).props.onMouseUp(at(71));
-  assert.deepStrictEqual(sent.map((m) => m.value), [8]);
 });
 
 test('a heading badge sits beside the title with its tone', () => {
@@ -209,12 +139,158 @@ test('a heading without a badge is plain text', () => {
   assert.deepStrictEqual(h1.children, ['Plain']);
 });
 
-test('a field shows its hint under the label, and no hint line without one', () => {
-  const withHint = page({ id: 'a.b/p', title: 'T', tree: { type: 'input', wid: 'a.b/p/1',
-    props: { label: 'Tag names', hint: 'Comma separated', value: '' } } }, () => {}, React, {});
-  const hint = find(withHint, field('proleak-hint'));
-  assert.deepStrictEqual(hint.children, ['Comma separated']);
-  const plain = page({ id: 'a.b/p', title: 'T', tree: { type: 'input', wid: 'a.b/p/1', props: { label: 'N', value: '' } } },
-    () => {}, React, {});
-  assert.strictEqual(find(plain, field('proleak-hint')), null);
+function render(tree, sent, pg) {
+  pg = pg || { id: 'a.b/p', title: 'T', tree };
+  pg.tree = tree;
+  pg.redraw = pg.redraw || (() => {});
+  return { pg, el: page(pg, (m) => sent.push(m), React, {}) };
+}
+
+test('a field shows its subtitle under the label and its help in a "?" box', () => {
+  const { el } = render({ type: 'input', wid: 'a.b/p/1',
+    props: { label: 'Tag names', subtitle: 'Comma separated', help: 'One name per fighter', value: '' } }, []);
+  assert.deepStrictEqual(find(el, field('proleak-subtitle')).children, ['Comma separated']);
+  const box = find(el, field('proleak-help'));
+  assert.ok(field('simple-tooltip')(box));
+  assert.deepStrictEqual(find(box, field('tooltiptext')).children, ['One name per fighter']);
+  const { el: plain } = render({ type: 'input', wid: 'a.b/p/1', props: { label: 'N', value: '' } }, []);
+  assert.strictEqual(find(plain, field('proleak-subtitle')), null);
+  assert.strictEqual(find(plain, field('proleak-help')), null);
+});
+
+test('a slider is the game slider: a value and a track with a round handle', () => {
+  const { el } = render({ type: 'slider', wid: 'a.b/p/4', props: { label: 'Hits', min: 0, max: 10, step: 2, value: 4 } }, []);
+  assert.deepStrictEqual(find(el, field('option-slider-value')).children, ['4']);
+  const handle = find(el, field('rangeSlider__handle'));
+  assert.strictEqual(handle.props.style.left, 'calc(40% - 20px)');
+  assert.strictEqual(find(el, field('rangeSlider__fill')).props.style.width, '40%');
+  assert.strictEqual(find(el, field('proleak-step-up')), null);
+});
+
+test('a slider drags to a value, snapped to the step and sent once on release', () => {
+  const sent = [];
+  const tree = { type: 'slider', wid: 'a.b/p/9', props: { label: 'Size', min: 0, max: 10, step: 2, value: 4 } };
+  const box = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 10 }) };
+  const at = (x) => ({ clientX: x, clientY: 5, currentTarget: box, nativeEvent: { which: 1 } });
+  let { pg, el } = render(tree, sent);
+  const track = find(el, field('proleak-track-hit'));
+  track.props.onMouseDown(at(55));
+  track.props.onMouseMove(at(71));
+  assert.deepStrictEqual(sent, []);
+  el = render(tree, sent, pg).el;
+  assert.deepStrictEqual(find(el, field('option-slider-value')).children, ['8']);
+  find(el, field('proleak-track-hit')).props.onMouseUp(at(71));
+  assert.deepStrictEqual(sent.map((m) => m.value), [8]);
+});
+
+test('a fractional slider lands on clean values', () => {
+  const sent = [];
+  const tree = { type: 'slider', wid: 'a.b/p/8', props: { label: 'Size', min: 0.5, max: 3, step: 0.1, value: 0.7 } };
+  const box = { getBoundingClientRect: () => ({ left: 0, top: 0, width: 250, height: 10 }) };
+  const { el } = render(tree, sent);
+  const track = find(el, field('proleak-track-hit'));
+  track.props.onMouseDown({ clientX: 30, clientY: 5, currentTarget: box, nativeEvent: { which: 1 } });
+  track.props.onMouseUp({ clientX: 30, clientY: 5, currentTarget: box, nativeEvent: { which: 1 } });
+  assert.deepStrictEqual(sent.map((m) => m.value), [0.8]);
+});
+
+test('right click puts a control back to its default', () => {
+  const sent = [];
+  const { el } = render({ type: 'slider', wid: 'a.b/p/4', props: { label: 'Hits', min: 0, max: 10, value: 4, default: 2 } }, sent);
+  press(find(el, field('option-slider-value')), 3);
+  const { el: t } = render({ type: 'toggle', wid: 'a.b/p/5', props: { label: 'On', value: false, default: true } }, sent);
+  press(find(t, field('toggle-button')), 3);
+  const { el: none } = render({ type: 'toggle', wid: 'a.b/p/6', props: { label: 'On', value: false } }, sent);
+  press(find(none, field('toggle-button')), 3);
+  assert.deepStrictEqual(sent.map((m) => m.value), [2, true]);
+});
+
+test('a toggle that is off has the game look of an off option', () => {
+  const { el } = render({ type: 'toggle', wid: 'a.b/p/5', props: { label: 'On', value: false } }, []);
+  assert.strictEqual(find(el, field('toggle-button')).props.style.background, '#909090');
+});
+
+test('a choice is a game dropdown that opens, picks and closes', () => {
+  const sent = [];
+  const tree = { type: 'choice', wid: 'a.b/p/3', props: { label: 'Mode', options: ['a', 'b', 'c'], value: 'a' } };
+  let { pg, el } = render(tree, sent);
+  assert.ok(field('hidden')(find(el, field('dropdown-panel'))));
+  press(find(el, field('dropdown-button')));
+  el = render(tree, sent, pg).el;
+  const panel = find(el, field('dropdown-panel'));
+  assert.ok(!field('hidden')(panel));
+  const items = panel.children;
+  assert.ok(field('selected')(items[0]));
+  press(items[1]);
+  assert.deepStrictEqual(sent.map((m) => m.value), ['b']);
+  el = render(tree, sent, pg).el;
+  assert.ok(field('hidden')(find(el, field('dropdown-panel'))));
+});
+
+test('clicking outside an open dropdown closes it', () => {
+  const tree = { type: 'choice', wid: 'a.b/p/3', props: { label: 'Mode', options: ['a', 'b'], value: 'a' } };
+  let { pg, el } = render(tree, []);
+  press(find(el, field('dropdown-button')));
+  el = render(tree, [], pg).el;
+  press(find(el, field('hide-popup-backer')));
+  el = render(tree, [], pg).el;
+  assert.ok(field('hidden')(find(el, field('dropdown-panel'))));
+});
+
+test('a multi-select ticks items in and out and keeps them in option order', () => {
+  const sent = [];
+  const tree = { type: 'multi', wid: 'a.b/p/7', props: { label: 'Lanes', options: ['left', 'middle', 'right'], value: ['right'] } };
+  let { pg, el } = render(tree, sent);
+  assert.ok(find(find(el, field('dropdown-button')), (e) => e.children && e.children[0] === 'right'));
+  press(find(el, field('dropdown-button')));
+  el = render(tree, sent, pg).el;
+  const items = find(el, field('dropdown-panel')).children;
+  assert.ok(field('selected')(items[2]));
+  press(items[0]);
+  press(items[2]);
+  assert.deepStrictEqual(sent.map((m) => m.value), [['left', 'right'], []]);
+  el = render(tree, sent, pg).el;
+  assert.ok(!field('hidden')(find(el, field('dropdown-panel'))));    // stays open for more ticks
+});
+
+test('a key binding listens after a click, takes the next key and Escape cancels', () => {
+  const sent = [];
+  const tree = { type: 'key', wid: 'a.b/p/2', props: { label: 'View key', value: 'Alpha1' } };
+  let { pg, el } = render(tree, sent);
+  const btn = find(el, field('toggle-button'));
+  assert.strictEqual(btn.children[0], '1');
+  assert.ok(field('simple-tooltip')(btn));
+  press(btn);
+  el = render(tree, sent, pg).el;
+  assert.ok(field('proleak-listening')(find(el, field('toggle-button'))));
+  pg.keyDown({ keyCode: 27 });
+  assert.deepStrictEqual(sent, []);
+  press(find(render(tree, sent, pg).el, field('toggle-button')));
+  pg.keyDown({ keyCode: 33 });
+  press(find(render(tree, sent, pg).el, field('toggle-button')));
+  pg.keyDown({ keyCode: 112 });
+  press(find(render(tree, sent, pg).el, field('toggle-button')));
+  pg.keyDown({ keyCode: 50 });
+  assert.deepStrictEqual(sent.map((m) => m.value), ['PageUp', 'F1', 'Alpha2']);
+  pg.keyDown({ keyCode: 70 });                                       // not listening any more
+  assert.strictEqual(sent.length, 3);
+});
+
+test('the color picker opens as a popup and leaves its line as it is', () => {
+  const sent = [];
+  const tree = { type: 'color', wid: 'a.b/p/1', props: { label: 'Tag', value: '#33ff33' } };
+  let { pg, el } = render(tree, sent);
+  assert.strictEqual(find(el, field('proleak-color-popup')), null);
+  press(find(el, field('proleak-color-code')));
+  el = render(tree, sent, pg).el;
+  const popup = find(el, field('proleak-color-popup'));
+  assert.ok(find(popup, field('proleak-sv-hit')));
+  assert.ok(find(el, field('proleak-color-line')));
+  const hex = find(popup, (e) => e.type === 'input');
+  hex.props.onKeyDown({ keyCode: 13, target: { value: 'A0B1C2' } });
+  hex.props.onKeyDown({ keyCode: 13, target: { value: 'nope' } });
+  assert.deepStrictEqual(sent.map((m) => m.value), ['#a0b1c2']);
+  press(find(el, field('hide-popup-backer')));
+  el = render(tree, sent, pg).el;
+  assert.strictEqual(find(el, field('proleak-color-popup')), null);
 });

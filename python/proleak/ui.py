@@ -246,6 +246,50 @@ def choice(label, options, bind=None, on_change=None):
                    on_change=on_change, bind=bind)
 
 
+def multi(label, options, bind=None, on_change=None):
+    """A drop-down where any number of `options` can be ticked; its value is the list of ticked
+    options.
+
+    Args:
+        label: The text shown beside the control.
+        options: The options, as strings.
+        bind: A [state][proleak.ui.state] or [setting][proleak.ui.setting] the control shows and
+            sets. None: it holds its own value.
+        on_change: Called with the new value (the list of ticked options) when the player changes
+            it.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("options")
+        def options(p):
+            lanes = ui.setting("lanes")
+            p.add(ui.multi("Lanes", ["left", "middle", "right"], bind=lanes))
+    """
+    return _Widget("multi", {"label": str(label), "options": [str(o) for o in options], "value": []},
+                   on_change=on_change, bind=bind)
+
+
+def key(label, bind=None, on_change=None):
+    """A key binding: click it, then press a key; its value is the key's Unity name (`"V"`,
+    `"F12"`). Escape cancels.
+
+    Args:
+        label: The text shown beside the control.
+        bind: A [state][proleak.ui.state] or [setting][proleak.ui.setting] the control shows and
+            sets. None: it holds its own value.
+        on_change: Called with the new value (the key's Unity name) when the player changes it.
+
+    Example:
+        from proleak import ui
+
+        @ui.page("options")
+        def options(p):
+            p.add(ui.key("Show key", bind=ui.setting("show_key")))
+    """
+    return _Widget("key", {"label": str(label), "value": ""}, on_change=on_change, bind=bind)
+
+
 def color(label, bind=None, on_change=None):
     """A color field showing its `#rrggbb` code; clicking the code opens a color picker.
 
@@ -410,7 +454,7 @@ def entry(title, *lines, buttons=(), badge=None, tone="neutral"):
 
 
 _SETTING_KINDS = {"Int": "int", "Float": "float", "Bool": "bool", "String": "string", "Choice": "choice",
-                  "Color": "color"}
+                  "Color": "color", "Multi": "multi", "Key": "key"}
 
 
 def _settings_widgets(specs, binding_for):
@@ -427,12 +471,19 @@ def _settings_widgets(specs, binding_for):
             widgets.append(slider(s["label"], low, high, step=1 if kind == "int" else 0.1, bind=bind))
         elif kind == "choice":
             widgets.append(choice(s["label"], s["values"], bind=bind))
+        elif kind == "multi":
+            widgets.append(multi(s["label"], s["values"], bind=bind))
+        elif kind == "key":
+            widgets.append(key(s["label"], bind=bind))
         elif kind == "color":
             widgets.append(color(s["label"], bind=bind))
         else:
             widgets.append(input(s["label"], bind=bind))
-        if s.get("hint"):
-            widgets[-1].props["hint"] = str(s["hint"])
+        for extra in ("subtitle", "help"):
+            if s.get(extra):
+                widgets[-1].props[extra] = str(s[extra])
+        if s.get("default") is not None:
+            widgets[-1].props["default"] = s["default"]
     return widgets
 
 

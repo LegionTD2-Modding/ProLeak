@@ -464,8 +464,8 @@ public sealed class Bridge
     /// Declares a setting from a plugin's code. <paramref name="min"/> and <paramref name="max"/> are
     /// NaN when unbounded; <paramref name="choices"/> holds one choice per line.
     /// </summary>
-    public void DefineSetting(string owner, string key, string type, string label, string hint, string defaultJson,
-        double min, double max, string choices)
+    public void DefineSetting(string owner, string key, string type, string label, string subtitle, string help,
+        string defaultJson, double min, double max, string choices)
     {
         RequireMain("settings.add");
         if (!System.Text.RegularExpressions.Regex.IsMatch(key, "^[a-z][a-z0-9_]*$"))
@@ -474,12 +474,19 @@ public sealed class Bridge
         }
         if (!Enum.TryParse<SettingType>(type, ignoreCase: true, out var kind) || !Enum.IsDefined(typeof(SettingType), kind))
         {
-            throw new ArgumentException($"setting type '{type}' must be int, float, bool, string, choice or color");
+            throw new ArgumentException($"setting type '{type}' must be int, float, bool, string, choice, color, multi or key");
         }
         var values = choices.Length == 0 ? Array.Empty<string>() : choices.Split('\n');
-        if (kind == SettingType.Choice && values.Length == 0) { throw new ArgumentException($"{key}: a choice setting needs choices"); }
+        if ((kind == SettingType.Choice || kind == SettingType.Multi) && values.Length == 0)
+        {
+            throw new ArgumentException($"{key}: a {type} setting needs choices");
+        }
+        if (kind == SettingType.Multi && values.Any(v => v.Contains(",")))
+        {
+            throw new ArgumentException($"{key}: multi choices cannot contain a comma");
+        }
         _s.DefineSetting(owner, new SettingSpec(key, kind, label.Length > 0 ? label : key, ParseScalar(defaultJson),
-            double.IsNaN(min) ? null : min, double.IsNaN(max) ? null : max, values, hint));
+            double.IsNaN(min) ? null : min, double.IsNaN(max) ? null : max, values, subtitle, help));
     }
 
     public void SetSettingJson(string owner, string key, string json)
@@ -551,8 +558,9 @@ public sealed class Bridge
         {
             return System.Text.RegularExpressions.Regex.Unescape(t.Substring(1, t.Length - 2));
         }
+        if (t.StartsWith("[")) { return JsonTree.Parse(t); }
         if (long.TryParse(t, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var l)) { return l; }
         if (double.TryParse(t, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d)) { return d; }
-        throw new ArgumentException("settings values must be a string, number, bool or null");
+        throw new ArgumentException("settings values must be a string, number, bool, list or null");
     }
 }

@@ -42,7 +42,7 @@ def test_nameplate_spacing_and_restyle(bridge):
 
 def test_add_declares_a_typed_setting_and_hands_it_back(bridge):
     tint = as_plugin("p.d1", lambda: settings.add("tint", "#33ff33", type="color", label="Tint"))
-    assert bridge.defined["p.d1"]["tint"] == ("color", "Tint", '"#33ff33"', None, None, [], "")
+    assert bridge.defined["p.d1"]["tint"] == ("color", "Tint", '"#33ff33"', None, None, [], "", "")
     assert tint.value == "#33ff33"
     as_plugin("p.d1", lambda: setattr(tint, "value", "#ff0000"))
     assert as_plugin("p.d1", lambda: settings.get("tint")) == "#ff0000"
@@ -91,10 +91,35 @@ def test_add_refuses_what_it_cannot_store(bridge):
         as_plugin("p.d6", lambda: settings.add("x", 1, type="vector"))
 
 
-def test_a_hint_shows_under_its_setting_in_the_form(bridge):
-    as_plugin("p.h1", lambda: settings.add("names", "a, b", label="Tag names", hint="Comma separated"))
-    assert bridge.defined["p.h1"]["names"][6] == "Comma separated"
-    widgets = ui._settings_widgets([{"key": "names", "type": "String", "label": "Tag names", "hint": "Comma separated"},
+def test_a_subtitle_and_help_reach_the_form(bridge):
+    as_plugin("p.h1", lambda: settings.add("names", "a, b", label="Tag names", subtitle="Comma separated",
+                                           help="One name per fighter, in the order they are placed"))
+    assert bridge.defined["p.h1"]["names"][6:8] == ("Comma separated", "One name per fighter, in the order they are placed")
+    widgets = ui._settings_widgets([{"key": "names", "type": "String", "label": "Tag names", "subtitle": "Comma separated",
+                                     "help": "One name each"},
                                     {"key": "n", "type": "Int", "label": "N", "min": 1, "max": 9}], ui.setting)
-    assert widgets[0].props.get("hint") == "Comma separated"
-    assert "hint" not in widgets[1].props
+    assert (widgets[0].props.get("subtitle"), widgets[0].props.get("help")) == ("Comma separated", "One name each")
+    assert "subtitle" not in widgets[1].props and "help" not in widgets[1].props
+
+
+def test_a_list_default_with_choices_is_a_multi_select(bridge):
+    as_plugin("p.m1", lambda: settings.add("lanes", ("left",), choices=["left", "right"]))
+    assert bridge.defined["p.m1"]["lanes"][0:3] == ("multi", "", '["left"]')
+    import pytest
+    with pytest.raises(ValueError):
+        as_plugin("p.m1", lambda: settings.add("none", [], type="multi"))
+
+
+def test_the_form_shows_a_multi_select_and_a_key(bridge):
+    widgets = ui._settings_widgets([{"key": "lanes", "type": "Multi", "label": "Lanes", "values": ["left", "right"]},
+                                    {"key": "k", "type": "Key", "label": "View key"},
+                                    {"key": "c", "type": "Choice", "label": "C", "values": ["a", "b"]}], ui.setting)
+    assert [w.type for w in widgets] == ["multi", "key", "choice"]
+    assert widgets[0].props["options"] == ["left", "right"]
+
+
+def test_the_form_knows_each_default_for_a_right_click_reset(bridge):
+    widgets = ui._settings_widgets([{"key": "n", "type": "Int", "label": "N", "min": 1, "max": 9, "default": 3},
+                                    {"key": "s", "type": "String", "label": "S"}], ui.setting)
+    assert widgets[0].props["default"] == 3
+    assert "default" not in widgets[1].props

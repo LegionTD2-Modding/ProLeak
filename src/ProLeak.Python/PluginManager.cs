@@ -408,7 +408,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                 d["description"] = m.Description;
                 d["settings"] = SettingSpecs(p.Id).Select<SettingSpec, object?>(s => new Dictionary<string, object?>
                 {
-                    ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label, ["hint"] = s.Hint,
+                    ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label, ["subtitle"] = s.Subtitle, ["help"] = s.Help, ["default"] = s.Default,
                     ["min"] = s.Min, ["max"] = s.Max, ["values"] = s.Values.ToList(),
                 }).ToList();
                 d["values"] = new Dictionary<string, object?>(p.Settings);

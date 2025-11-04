@@ -206,7 +206,9 @@ public static class ManifestParser
             case "string": type = SettingType.String; break;
             case "choice": type = SettingType.Choice; break;
             case "color": type = SettingType.Color; break;
-            default: reason = "type must be int, float, bool, string or choice"; return null;
+            case "multi": type = SettingType.Multi; break;
+            case "key": type = SettingType.Key; break;
+            default: reason = "type must be int, float, bool, string, choice, color, multi or key"; return null;
         }
         var values = new List<string>();
         if (m.Children.TryGetValue(new YamlScalarNode("values"), out var vn) && vn is YamlSequenceNode vs)
@@ -214,14 +216,20 @@ public static class ManifestParser
             values.AddRange(vs.Children.OfType<YamlScalarNode>().Select(s => s.Value ?? ""));
         }
         if (type == SettingType.Choice && values.Count == 0) { reason = "choice needs values"; return null; }
+        if (type == SettingType.Multi && values.Count == 0) { reason = "multi needs values"; return null; }
+        if (type == SettingType.Multi && values.Any(v => v.Contains(","))) { reason = "multi values cannot contain a comma"; return null; }
         var min = Num("min");
         var max = Num("max");
         if (min.HasValue && max.HasValue && min > max) { reason = "min is above max"; return null; }
 
         var probe = new SettingSpec(key, type, Get("label") ?? key, null, min, max, values);
-        var rawDefault = Get("default");
+        object? rawDefault = Get("default");
+        if (m.Children.TryGetValue(new YamlScalarNode("default"), out var dn) && dn is YamlSequenceNode ds)
+        {
+            rawDefault = ds.Children.Select(c => (c as YamlScalarNode)?.Value).ToList();
+        }
         if (rawDefault == null) { reason = "default is required"; return null; }
         if (!probe.TryCoerce(rawDefault, out var def, out var why)) { reason = "default: " + why; return null; }
-        return new SettingSpec(key, type, probe.Label, def, min, max, values, Get("hint") ?? "");
+        return new SettingSpec(key, type, probe.Label, def, min, max, values, Get("subtitle") ?? "", Get("help") ?? "");
     }
 }

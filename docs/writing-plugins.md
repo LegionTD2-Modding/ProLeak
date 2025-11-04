@@ -212,22 +212,35 @@ work from any thread.
 from proleak import settings
 
 refresh = settings.add("refresh_seconds", 60, min=10, max=600, label="Refresh every",
-                       hint="In seconds")
-channel = settings.add("channel", "", label="Channel")
+                       subtitle="In seconds")
+channel = settings.add("channel", "", label="Channel",
+                       help="The channel name as it appears in its address, without the hash sign")
 style = settings.add("style", "small", choices=["small", "large"])
+lanes = settings.add("lanes", ["left"], choices=["left", "middle", "right"], label="Lanes")
 tint = settings.add("tint", "#9146ff", type="color", label="Tint")
+key = settings.add("show_key", "F6", type="key", label="Show key")
 
 @refresh.on_change
 def reschedule(value):
     ...
 ```
 
-`settings.add(key, default, type=None, label=None, hint=None, min=None, max=None, choices=None)`
+`settings.add(key, default, type=None, label=None, subtitle=None, help=None, min=None, max=None, choices=None)`
 declares a setting and returns it. The type follows the default (`bool`, `int`, `float` or
-text) unless `type` is `"color"` (a `#rrggbb` value, shown as a color picker) or `"choice"`;
-`choices` lists the values of a choice, and `min` and `max` bound a number. `hint` is a line of
-extra information the form shows under the label, in smaller grey text. Declare settings when the
-plugin loads, in the module body or `on_load`.
+text) unless `type` names one of these:
+
+| `type` | Value | Form control |
+|---|---|---|
+| `"choice"` | one of `choices` | a drop-down |
+| `"multi"` | a list of any of `choices`, in their order | a drop-down with ticks |
+| `"color"` | `#rrggbb` | a color picker |
+| `"key"` | a Unity key name (`V`, `F12`, `PageUp`, `Mouse1`) | a hotkey button: click it, press a key or a mouse button |
+
+A `choices` list with a list default makes a `"multi"`; its choices cannot contain a comma.
+`min` and `max` bound a number. `subtitle` is a short line the form shows under the label, in
+smaller grey text; `help` is longer text shown in a "?" box beside the label. In the form, a
+right click on a control puts it back to its default. Declare settings when the plugin loads,
+in the module body or `on_load`.
 
 ProLeak saves the values to `ProLeak/config/<id>.yml` and keeps a saved value when the plugin
 declares the setting again in a later session. A plugin with at least one setting gets a

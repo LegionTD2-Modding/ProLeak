@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ProLeak.Core.Events;
+using ProLeak.Core.Manifest;
 using Python.Runtime;
 using Xunit;
 
@@ -78,6 +79,26 @@ public class PluginManagerTests : System.IDisposable
         _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
         Frame();
         Assert.Equal(7L, _f.Runtime.Plugins.SettingValues(id)["size"]);     // kept across the reload
+    }
+
+    [Fact]
+    public void MultiSelectAndKeySettingsAreSetFromPython()
+    {
+        var id = PluginKit.UniqueId("kinds");
+        PluginKit.Write(Plugins, id,
+            "from proleak import settings\n" +
+            "lanes = settings.add('lanes', ['left'], type='multi', choices=['left', 'right'], label='Lanes',\n" +
+            "                     subtitle='Where tags show', help='Pick any number of lanes')\n" +
+            "key = settings.add('view_key', 'V', type='key', label='View key')\n");
+        Load(id);
+        var lanes = _f.Runtime.Plugins.SettingSpecs(id).Single(s => s.Key == "lanes");
+        Assert.Equal((SettingType.Multi, "Where tags show", "Pick any number of lanes"), (lanes.Type, lanes.Subtitle, lanes.Help));
+        _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "lanes", "[\"right\", \"left\"]"));
+        Assert.Equal(new[] { "left", "right" }, Assert.IsAssignableFrom<IReadOnlyList<string>>(_f.Runtime.Plugins.SettingValues(id)["lanes"]));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "lanes", "[\"up\"]")));
+        _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "view_key", "\"F12\""));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.SetSettingJson(id, "view_key", "\"Page Up\"")));
+        Assert.Contains("[\"left\",\"right\"]", _f.Runtime.Bridge.SettingsJson(id).Replace(" ", ""));
     }
 
     [Fact]

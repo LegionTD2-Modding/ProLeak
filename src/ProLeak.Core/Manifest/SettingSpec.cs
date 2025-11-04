@@ -2,17 +2,19 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace ProLeak.Core.Manifest;
 
-public enum SettingType { Int, Float, Bool, String, Choice, Color }
+public enum SettingType { Int, Float, Bool, String, Choice, Color, Multi, Key }
 
 public sealed class SettingSpec
 {
     public SettingSpec(string key, SettingType type, string label, object? @default,
-        double? min = null, double? max = null, IReadOnlyList<string>? values = null, string hint = "")
+        double? min = null, double? max = null, IReadOnlyList<string>? values = null, string subtitle = "", string help = "")
     {
-        Hint = hint;
+        Subtitle = subtitle;
+        Help = help;
         Key = key;
         Type = type;
         Label = label;
@@ -31,15 +33,32 @@ public sealed class SettingSpec
     public IReadOnlyList<string> Values { get; }
 
     /// <summary>A short line shown under the label in the settings form, or "".</summary>
-    public string Hint { get; }
+    public string Subtitle { get; }
+
+    /// <summary>Longer help shown in a "?" box beside the label, or "".</summary>
+    public string Help { get; }
 
     /// <summary>
     /// True when <paramref name="other"/> declares the same setting: key, type, label, subtitle,
     /// help, range, choices and default.
     /// </summary>
     public bool SameAs(SettingSpec other) =>
-        Key == other.Key && Type == other.Type && Label == other.Label && Hint == other.Hint && Min == other.Min && Max == other.Max
-        && Values.SequenceEqual(other.Values) && Equals(Default?.ToString(), other.Default?.ToString());
+        Key == other.Key && Type == other.Type && Label == other.Label && Subtitle == other.Subtitle && Help == other.Help
+        && Min == other.Min && Max == other.Max && Values.SequenceEqual(other.Values) && Text(Default) == Text(other.Default);
+
+    /// <summary>A value as the settings file stores it; a multi-select is its items separated by commas.</summary>
+    public static string Text(object? value) => value switch
+    {
+        null => "",
+        string s => s,
+        bool b => b ? "true" : "false",
+        IFormattable f => f.ToString(null, CultureInfo.InvariantCulture),
+        IEnumerable<string> list => string.Join(",", list),
+        _ => value.ToString() ?? "",
+    };
+
+    // Unity's key names: letters and digits, starting with a letter (A, F12, Alpha1, PageUp).
+    private static readonly Regex KeyName = new("^[A-Za-z][A-Za-z0-9]*$", RegexOptions.CultureInvariant);
 
     /// <summary>Converts a YAML scalar or a stored value to this setting's type.</summary>
     public bool TryCoerce(object? raw, out object? value, out string reason)
@@ -94,10 +113,57 @@ public sealed class SettingSpec
                 }
                 reason = "expected a color as #rrggbb";
                 return false;
+            case SettingType.Key:
+                if (text != null && KeyName.IsMatch(text)) { value = text; return true; }
+                reason = "expected a key name such as V, F12 or PageUp";
+                return false;
+            case SettingType.Multi:
+                return TryCoerceMulti(raw, out value, out reason);
             default:
                 reason = "unknown type";
                 return false;
         }
+    }
+
+    private bool TryCoerceMulti(object? raw, out object? value, out string reason)
+    {
+        value = null;
+        reason = "";
+        IEnumerable<string?> items;
+        switch (raw)
+        {
+            case string line:
+                items = line.Length == 0 ? Array.Empty<string>() : line.Split(',').Select(i => i.Trim());
+                break;
+            case System.Collections.IEnumerable list:
+                var texts = new List<string?>();
+                foreach (var item in list)
+                {
+                    if (item is not string t)
+                    {
+                        reason = $"expected a list of: {string.Join(", ", Values)}";
+                        return false;
+                    }
+                    texts.Add(t);
+                }
+                items = texts;
+                break;
+            default:
+                reason = $"expected a list of: {string.Join(", ", Values)}";
+                return false;
+        }
+        var chosen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var item in items)
+        {
+            if (item == null || !Values.Contains(item))
+            {
+                reason = $"expected only items of: {string.Join(", ", Values)}";
+                return false;
+            }
+            chosen.Add(item);
+        }
+        value = Values.Where(chosen.Contains).ToList();
+        return true;
     }
 
     private bool InRange(double v, out string reason)

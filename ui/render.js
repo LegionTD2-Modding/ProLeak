@@ -31,10 +31,132 @@ var ProLeakRender = (function () {
     // under the label, the help in the game's "?" tooltip beside it, opening below the icon when
     // the top of the page would cut it.
     function field(node, control) {
+      var p = node.props || {};
       return h('li', { key: node.wid, className: 'proleak-field' },
-        h('div', { className: 'description' }, String((node.props || {}).label || ''),
-          (node.props || {}).hint ? h('div', { className: 'proleak-hint' }, String(node.props.hint)) : null),
+        h('div', { className: 'description' }, String(p.label || ''),
+          p.help ? h('span', { className: 'simple-tooltip proleak-help' }, '?',
+            h('span', { className: 'tooltiptext' }, String(p.help))) : null,
+          p.subtitle ? h('div', { className: 'proleak-subtitle' }, String(p.subtitle)) : null),
         h('div', { className: 'value' }, control));
+    }
+
+    function redraw() { if (pg.redraw) { pg.redraw(); } }
+
+    function rightClick(ev) { return !!(ev && ev.nativeEvent && ev.nativeEvent.which === 3); }
+
+    // Right click puts a control back to its default, as in the game's options.
+    function resetOnRightClick(node, ev) {
+      var p = node.props || {};
+      if (!rightClick(ev)) { return false; }
+      if (p['default'] !== undefined && p['default'] !== null) { event(node.wid, 'change', p['default']); }
+      return true;
+    }
+
+    // One open popup (dropdown, color picker) at a time; clicking outside it closes it.
+    function popup(wid) { return pg.popup === wid; }
+    function openPopup(wid) { pg.popup = wid; redraw(); }
+    function closePopup() { pg.popup = null; redraw(); }
+    function backer(wid) {
+      return h('div', { className: 'hide-popup-backer fixed' + (popup(wid) ? '' : ' hidden'),
+        onMouseDown: closePopup });
+    }
+
+    // The game's dropdown. With `multi`, items tick in and out and the panel stays open.
+    function dropdown(node, multi) {
+      var p = node.props || {};
+      var options = p.options || [];
+      var chosen = multi ? (p.value || []) : [p.value];
+      var label = multi ? (chosen.length ? chosen.join(', ') : text('none', 'None')) : String(p.value === undefined ? '' : p.value);
+      var pick = function (item) {
+        if (!multi) {
+          pg.popup = null;
+          event(node.wid, 'change', item);
+          redraw();
+          return;
+        }
+        var on = chosen.indexOf(item) < 0;
+        event(node.wid, 'change', options.filter(function (o) { return o === item ? on : chosen.indexOf(o) >= 0; }));
+      };
+      return field(node, h('div', { className: 'proleak-dropdown' },
+        backer(node.wid),
+        h('div', { className: 'dropdown-button button', onMouseDown: function (ev) {
+          if (resetOnRightClick(node, ev)) { return; }
+          openPopup(node.wid);
+        } },
+          h('span', null, label),
+          h('span', { className: 'proleak-dropdown-arrow' }, h('img', { src: 'hud/img/small-icons/sort-triangle.png' }))),
+        h('div', { className: 'dropdown-panel' + (popup(node.wid) ? '' : ' hidden') },
+          options.map(function (item) {
+            var on = chosen.indexOf(item) >= 0;
+            return h('div', { key: item, className: 'dropdown-item' + (on ? ' selected' : ''),
+              onMouseDown: function () { pick(item); } },
+              multi ? h('span', { className: 'proleak-tick' }, on ? '\u2713' : '') : null, String(item));
+          }))));
+    }
+
+    // Unity's names for the keys a browser reports, by key code.
+    var KEYS = { 8: 'Backspace', 9: 'Tab', 13: 'Return', 32: 'Space', 33: 'PageUp', 34: 'PageDown', 35: 'End', 36: 'Home',
+      37: 'LeftArrow', 38: 'UpArrow', 39: 'RightArrow', 40: 'DownArrow', 45: 'Insert', 46: 'Delete', 186: 'Semicolon',
+      187: 'Equals', 188: 'Comma', 189: 'Minus', 190: 'Period', 191: 'Slash', 192: 'BackQuote', 219: 'LeftBracket',
+      220: 'Backslash', 221: 'RightBracket', 222: 'Quote' };
+
+    function unityKey(ev) {
+      var c = ev.keyCode;
+      if (c >= 65 && c <= 90) { return String.fromCharCode(c); }
+      if (c >= 48 && c <= 57) { return 'Alpha' + (c - 48); }
+      if (c >= 96 && c <= 105) { return 'Keypad' + (c - 96); }
+      if (c >= 112 && c <= 123) { return 'F' + (c - 111); }
+      if (c === 16) { return ev.location === 2 ? 'RightShift' : 'LeftShift'; }
+      if (c === 17) { return ev.location === 2 ? 'RightControl' : 'LeftControl'; }
+      if (c === 18) { return ev.location === 2 ? 'RightAlt' : 'LeftAlt'; }
+      return KEYS[c] || null;
+    }
+
+    // The names the game's hotkey list shows.
+    function keyLabel(name) {
+      var n = String(name || '');
+      if (n.indexOf('Alpha') === 0) { return n.substring(5); }
+      var friendly = { UpArrow: 'Up', DownArrow: 'Down', LeftArrow: 'Left', RightArrow: 'Right', LeftBracket: '[', RightBracket: ']' };
+      return friendly[n] || n;
+    }
+
+    // The next key pressed while a binding listens is its new value; Escape cancels.
+    pg.keyDown = function (ev) {
+      var wid = pg.listening;
+      if (!wid) { return; }
+      pg.listening = null;
+      var name = ev.keyCode === 27 ? null : unityKey(ev);
+      if (name) { event(wid, 'change', name); }
+      if (ev.preventDefault) { ev.preventDefault(); }
+      redraw();
+    };
+    if (!pg.keyListener && typeof window !== 'undefined' && window.addEventListener) {
+      pg.keyListener = true;
+      window.addEventListener('keydown', function (ev) { if (pg.keyDown) { pg.keyDown(ev); } }, true);
+    }
+
+    function keyBinding(node) {
+      var p = node.props || {};
+      var listening = pg.listening === node.wid;
+      return field(node, h('div', { className: 'toggle-button button simple-tooltip' + (listening ? ' proleak-listening' : ''),
+        onMouseDown: function (ev) {
+          if (resetOnRightClick(node, ev)) { return; }
+          pg.listening = node.wid;
+          redraw();
+        } },
+        listening ? text('press_a_key', 'Press a key') : keyLabel(p.value),
+        h('span', { className: 'tooltiptext proleak-key-tip' },
+          text('proleak_key_tip', 'Left-click, then press a key. Escape cancels. Right-click resets.'))));
+    }
+
+    function toggle(node) {
+      var p = node.props || {};
+      return field(node, h('div', { className: 'toggle-button button',
+        style: p.value ? {} : { background: '#909090', outline: '1px solid white' },
+        onMouseDown: function (ev) {
+          if (resetOnRightClick(node, ev)) { return; }
+          event(node.wid, 'change', !p.value);
+        } }, p.value ? text('on', 'On') : text('off', 'Off')));
     }
 
     function text(key, fallback) {
@@ -86,7 +208,6 @@ var ProLeakRender = (function () {
         if (v.charAt(0) !== '#') { v = '#' + v; }
         if (/^#[0-9a-f]{6}$/.test(v)) { event(node.wid, 'change', v); }
       };
-      var redraw = function () { if (pg.redraw) { pg.redraw(); } };
       var track = function (part) {
         var move = function (ev) {
           var r = ev.currentTarget.getBoundingClientRect();
@@ -112,12 +233,17 @@ var ProLeakRender = (function () {
       var hue = track('hue');
       sv.className = 'proleak-sv-hit';
       hue.className = 'proleak-hue-hit';
-      var toggle = function () { st.open = !st.open; redraw(); };
+      var open = function (ev) {
+        if (resetOnRightClick(node, ev)) { return; }
+        if (popup(node.wid)) { closePopup(); } else { openPopup(node.wid); }
+      };
       var line = h('div', { className: 'proleak-color-line' },
-        h('div', { className: 'proleak-color-preview', style: { background: shown }, onMouseDown: toggle }),
-        h('div', { className: 'button proleak-small proleak-color-code', onMouseDown: toggle }, shown));
-      if (!st.open) { return field(node, line); }
-      return field(node, h('div', { className: 'proleak-color' }, line,
+        h('div', { className: 'proleak-color-preview', style: { background: shown }, onMouseDown: open }),
+        h('div', { className: 'button proleak-small proleak-color-code', onMouseDown: open }, shown));
+      if (!popup(node.wid)) { return field(node, h('div', { className: 'proleak-color' }, line)); }
+      // The picker floats over the rows below, like the game's tooltips, so the row keeps its height.
+      return field(node, h('div', { className: 'proleak-color' }, backer(node.wid), line,
+        h('div', { className: 'proleak-color-popup' },
         h('div', { className: 'proleak-sv', style: { background: hueColor } },
           h('div', { className: 'proleak-sv-white' }), h('div', { className: 'proleak-sv-black' }),
           h('div', { className: 'proleak-sv-dot', style: { left: (st.s * 100) + '%', top: ((1 - st.v) * 100) + '%' } }),
@@ -127,7 +253,7 @@ var ProLeakRender = (function () {
           h('div', hue)),
         h('input', { type: 'text', className: 'proleak-input proleak-color-hex', defaultValue: shown, key: shown,
           onBlur: function (ev) { send(ev.target.value); },
-          onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } })));
+          onKeyDown: function (ev) { if (ev.keyCode === 13) { send(ev.target.value); } } }))));
     }
 
     // The game's slider: the value, and a track with a round handle to drag. The track previews
@@ -144,34 +270,33 @@ var ProLeakRender = (function () {
         v = Number(v.toFixed(decimals));
         return Math.min(max, Math.max(min, v));
       };
-      var to = function (v) {
-        v = clean(v);
-        if (v !== (Number(p.value) || 0)) { event(node.wid, 'change', v); }
-      };
       var move = function (ev) {
         var r = ev.currentTarget.getBoundingClientRect();
         var x = clamp01((ev.clientX - r.left) / r.width);
         st.draft = clean(min + Math.round((x * (max - min)) / step) * step);
-        if (pg.redraw) { pg.redraw(); }
+        redraw();
       };
       var end = function () {
         if (!st.drag) { return; }
         st.drag = false;
-        to(st.draft);
+        if (st.draft !== (Number(p.value) || 0)) { event(node.wid, 'change', st.draft); }
       };
       var fill = max > min ? ((value - min) / (max - min)) * 100 : 0;
       return field(node, h('div', { className: 'proleak-slider' },
-        h('div', { className: 'proleak-stepper' },
-          h('div', { className: 'button proleak-step-down', onMouseDown: function () { to(value - step); } }, '-'),
-          h('div', { className: 'proleak-step-value' }, String(value)),
-          h('div', { className: 'button proleak-step-up', onMouseDown: function () { to(value + step); } }, '+')),
-        h('div', { className: 'proleak-track' },
-          h('div', { className: 'proleak-track-fill', style: { width: fill + '%' } }),
-          h('div', { className: 'proleak-track-hit',
-            onMouseDown: function (ev) { st.drag = true; move(ev); },
-            onMouseMove: function (ev) { if (st.drag) { move(ev); } },
-            onMouseUp: end,
-            onMouseLeave: end }))));
+        h('div', { className: 'option-slider-value', onMouseDown: function (ev) { resetOnRightClick(node, ev); } }, String(value)),
+        h('div', { className: 'option-slider' },
+          h('div', { className: 'rangeSlider rangeSlider__horizontal' },
+            h('div', { className: 'rangeSlider__fill rangeSlider__fill__horizontal', style: { width: fill + '%' } }),
+            h('div', { className: 'rangeSlider__handle rangeSlider__handle__horizontal', style: { left: 'calc(' + fill + '% - 20px)' } }),
+            h('div', { className: 'proleak-track-hit',
+              onMouseDown: function (ev) {
+                if (resetOnRightClick(node, ev)) { return; }
+                st.drag = true;
+                move(ev);
+              },
+              onMouseMove: function (ev) { if (st.drag) { move(ev); } },
+              onMouseUp: end,
+              onMouseLeave: end })))));
     }
 
     function build(node) {
@@ -188,19 +313,10 @@ var ProLeakRender = (function () {
             p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null);
         case 'image': return h('img', { key: node.wid, className: 'proleak-image', src: p.src });
         case 'button': return button(node);
-        case 'toggle':
-          return field(node, h('div', { className: 'toggle-button button',
-            onMouseDown: function () { event(node.wid, 'change', !p.value); } }, p.value ? text('on', 'On') : text('off', 'Off')));
-        case 'choice': {
-          var options = p.options || [];
-          var at = Math.max(0, options.indexOf(p.value));
-          return field(node, h('div', { className: 'toggle-button button',
-            onMouseDown: function (ev) {
-              if (options.length === 0) { return; }
-              var back = ev && ev.nativeEvent && ev.nativeEvent.which === 3;
-              event(node.wid, 'change', options[(at + (back ? options.length - 1 : 1)) % options.length]);
-            } }, String(options.length ? options[at] : '')));
-        }
+        case 'toggle': return toggle(node);
+        case 'choice': return dropdown(node, false);
+        case 'multi': return dropdown(node, true);
+        case 'key': return keyBinding(node);
         case 'slider': return slider(node);
         case 'color': return colorPicker(node);
         case 'input':
