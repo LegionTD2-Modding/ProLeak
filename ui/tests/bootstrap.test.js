@@ -139,3 +139,26 @@ test('several menu items added together reload the menu once', async () => {
   await new Promise((r) => setTimeout(r, 5));
   assert.strictEqual(reloads() - before, 1);
 });
+
+test('a unit menu opens in the game context menu where the click was, and a pick is reported', () => {
+  const b = loadBootstrap({ inGame: true });
+  const calls = [];
+  global.innerWidth = 1000;
+  global.innerHeight = 500;
+  global.openContextMenu = (target, header, getActions, left, top, flipY) => calls.push({ header, actions: getActions(), left, top, flipY });
+  b.toPage({ op: 'unitmenu.open', id: 'core/unitmenu/3', header: 'Mudman', x: 0.25, y: 0.75,
+    items: [{ id: 'core/unitmenu/1', label: 'First <b>person</b>' }, { id: 'core/unitmenu/2', label: 'Third person' }] });
+  assert.strictEqual(calls.length, 1);
+  const menu = calls[0];
+  assert.deepStrictEqual([menu.header, menu.left, menu.top], ['Mudman', 250, 125]);
+  assert.deepStrictEqual(menu.actions.map((a) => a.displayName), ['First &lt;b&gt;person&lt;/b&gt;', 'Third person']);
+  menu.actions[1].behavior();
+  assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'unitmenu.pick', id: 'core/unitmenu/2' });
+});
+
+test('without the game context menu a unit menu is skipped, never thrown', () => {
+  const b = loadBootstrap({ inGame: true });
+  delete global.openContextMenu;
+  b.toPage({ op: 'unitmenu.open', id: 'core/unitmenu/3', header: 'Mudman', x: 0.5, y: 0.5, items: [] });
+  assert.ok(true);
+});

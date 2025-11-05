@@ -21,6 +21,24 @@ By default the item goes at the end of the list, above the game's own last
 entries (Quit and Return to game in a match). `after="<name>"` and `before="<name>"` place it
 next to the game item with that name, or at the end when there is none.
 
+### Unit menu
+
+```python
+from proleak import camera, ui
+
+ui.unit_menu.add("First person", lambda unit: camera.pov(unit))
+ui.unit_menu.add("Follow", lambda unit: camera.third_person(unit),
+                 when=lambda unit: unit.owner is not None and unit.owner.is_me)
+```
+
+`ui.unit_menu.add(label, on_click, when=None, alt=False)` adds an entry to a menu that opens on
+++right-button++ on a unit. `on_click(unit)` gets the [world](world.md) `Unit` clicked, and
+`when(unit)` decides whether the entry shows for it. With `alt=True` the entry shows on
+++alt+right-button++ only. The call returns an item with `remove()`.
+
+When at least one entry shows, the menu replaces the game's ping wheel for that click. A
+right-click on the ground still opens the wheel.
+
 ## Pages
 
 ```python

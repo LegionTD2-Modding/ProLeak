@@ -256,6 +256,12 @@ def ui_event(owner, message):
     ui._dispatch(owner, msg)
 
 
+def unit_menu_open(unit, x, y):
+    """C# calls this when a right-click on a unit opens the unit menu."""
+    from . import ui
+    ui._unit_menu_open(int(unit), float(x), float(y))
+
+
 def install_mods_menu():
     """Called once by the core after plugins load: the built-in Mods menu."""
     from . import _mods

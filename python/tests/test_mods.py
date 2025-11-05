@@ -354,3 +354,13 @@ def test_a_local_game_that_cannot_start_says_why(bridge):
     item = next(i for i in main_items(bridge) if i["label"] == "Play locally")
     _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
     assert any(m["op"] == "toast" and "already running" in m["text"] for _, m in bridge.ui)
+
+
+def test_about_sets_whether_the_unit_menu_needs_alt(bridge):
+    pg = open_mods(bridge)
+    assert any(t.startswith("Unit menu: right-click on a unit") for t in texts_in(pg["tree"]))
+    pg = click(pg, "Require Alt")
+    assert bridge.unit_menu_alt
+    assert any(t.startswith("Unit menu: Alt + right-click on a unit") for t in texts_in(pg["tree"]))
+    click(pg, "Plain right-click")
+    assert not bridge.unit_menu_alt

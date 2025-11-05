@@ -40,6 +40,23 @@ public sealed class ProLeakRuntime
     private bool _pluginsChanged;
     private readonly CoreServices _services;
 
+    /// <summary>Decides which right-clicks open the unit menu.</summary>
+    public ProLeak.Core.Ui.UnitMenuGate UnitMenu => _services.UnitMenu;
+
+    /// <summary>
+    /// Main thread. A right-click (with Alt when <paramref name="alt"/>) opened the unit menu on
+    /// <paramref name="unit"/>, at (<paramref name="x"/>, <paramref name="y"/>) as fractions of the
+    /// screen from its bottom left.
+    /// </summary>
+    public void OpenUnitMenu(short unit, float x, float y)
+    {
+        Host.Run(() =>
+        {
+            try { Host.Runtime.InvokeMethod("unit_menu_open", unit.ToPython(), x.ToPython(), y.ToPython()).Dispose(); }
+            catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "unit menu: " + e.Format()); }
+        });
+    }
+
     public PluginPaths Paths { get; }
     public CoreConfig Config { get; }
     public EventRegistry Registry { get; }
@@ -82,6 +99,8 @@ public sealed class ProLeakRuntime
                 id, "from the Mods menu");
         services.Ring = o.Ring;
         services.Status = o.Status;
+        services.UnitMenu.RequireAlt = config.UnitMenuAlt;
+        services.SaveConfig = () => config.Save(paths.CoreConfigPath);
         var bridge = new Bridge(services, host);
         var ui = new UiChannel(host, o.Game, o.Log,
             owner => owner == LogHub.CoreSource || plugins.IsRunning(owner), plugins.ReportError);

@@ -56,6 +56,8 @@ public sealed class CoreServices
     public Action<string, SettingSpec> DefineSetting { get; set; } = (_, _) => { };
     public Distributor? Distribution { get; set; }
     public StreamControl? Stream { get; set; }
+    public ProLeak.Core.Ui.UnitMenuGate UnitMenu { get; } = new();
+    public Action SaveConfig { get; set; } = () => { };
 }
 
 /// <summary>The only object Python code uses to reach the core. Methods are called with the GIL held.</summary>
@@ -355,6 +357,28 @@ public sealed class Bridge
         RequireModsMenu("PlayLocally");
         if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
         return _s.Game.PlayLocally();
+    }
+
+    /// <summary>
+    /// Main thread. Whether any plugin has a unit menu entry (Alt + right-click on a unit opens the
+    /// menu), and whether any entry shows on a plain right-click.
+    /// </summary>
+    public void SetUnitMenuWanted(bool wanted)
+    {
+        RequireMain("ui.unit_menu");
+        _s.UnitMenu.Wanted = wanted;
+    }
+
+    /// <summary>Whether only Alt + right-click opens the unit menu.</summary>
+    public bool UnitMenuAlt() => _s.UnitMenu.RequireAlt;
+
+    /// <summary>Sets whether only Alt + right-click opens the unit menu, and saves it.</summary>
+    public void SetUnitMenuAlt(bool on)
+    {
+        RequireModsMenu("SetUnitMenuAlt");
+        _s.UnitMenu.RequireAlt = on;
+        _s.Config.UnitMenuAlt = on;
+        _s.SaveConfig();
     }
 
     /// <summary>The leak stream's state, as JSON <c>{enabled, running, port, clients, error}</c>.</summary>

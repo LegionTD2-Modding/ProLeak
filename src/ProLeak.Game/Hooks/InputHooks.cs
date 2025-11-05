@@ -20,6 +20,14 @@ internal static class InputHooks
 
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
     {
+        if (target.Id == "input.unitmenu")
+        {
+            // The overload the two-argument one calls.
+            var toggle = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName,
+                new[] { typeof(bool), typeof(aag.Natives.Lib.Primitives.Point), typeof(bool) });
+            harmony.Patch(toggle, prefix: new HarmonyMethod(typeof(InputHooks), nameof(PingWheel)));
+            return;
+        }
         var method = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
         var postfix = target.Id switch
         {
@@ -36,6 +44,27 @@ internal static class InputHooks
     public static void Unwatch(KeyCode key)
     {
         if (Watched.AddOrUpdate(key, 0, (_, n) => n - 1) <= 0) { Watched.TryRemove(key, out _); }
+    }
+
+    // A right-click on a unit the unit menu takes skips the game's ping wheel, and its close.
+    private static bool PingWheel(bool enabled)
+    {
+        try
+        {
+            var alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            if (_rt.UnitMenu.PingWheel(enabled, _hovered, alt, out var unit)) { return true; }
+            if (unit >= 0)
+            {
+                var m = Input.mousePosition;
+                _rt.OpenUnitMenu(unit, m.x / Screen.width, m.y / Screen.height);
+            }
+            return false;
+        }
+        catch (Exception e)
+        {
+            _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit menu: " + e);
+            return true;
+        }
     }
 
     private static void Hover(short unit)

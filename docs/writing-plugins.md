@@ -84,6 +84,7 @@ chat_prefix: "!"      # prefix of chat commands
 disabled: []          # plugin ids that stay unloaded
 budgets:              # per-plugin time budgets
   kidev.twitch-names: {handler_ms: 50, load_ms: 2000}
+unit_menu_alt: false  # true: only Alt + right-click opens the unit menu
 ```
 
 A value of the wrong type falls back to the default for that key, with a warning in the

@@ -47,6 +47,8 @@ public sealed class CoreConfig
     /// <summary>The <c>release_key:</c> key as written; see <see cref="ReleaseKeyOverride"/>.</summary>
     public string? ReleaseKey { get; set; }
 
+    /// <summary>Whether only Alt + right-click opens the unit menu (<c>unit_menu_alt:</c>).</summary>
+    public bool UnitMenuAlt { get; set; }
     /// <summary>Whether the leak stream listens (<c>stream:</c>).</summary>
     public bool Stream { get; set; }
     /// <summary>The leak stream's port on 127.0.0.1 (<c>stream_port:</c>).</summary>
@@ -106,6 +108,10 @@ public sealed class CoreConfig
                         foreach (var b in bm.Children) { c.ReadBudget((b.Key as YamlScalarNode)?.Value ?? "", b.Value); }
                     }
                     else { c._warnings.Add("budgets: expected a mapping"); }
+                    break;
+                case "unit_menu_alt":
+                    if (scalar == "true" || scalar == "false") { c.UnitMenuAlt = scalar == "true"; }
+                    else { c._warnings.Add("unit_menu_alt: expected true or false"); }
                     break;
                 case "stream":
                     if (scalar == "true" || scalar == "false") { c.Stream = scalar == "true"; }
@@ -189,6 +195,7 @@ public sealed class CoreConfig
             }
             root.Add("budgets", bm);
         }
+        if (UnitMenuAlt) { root.Add("unit_menu_alt", "true"); }
         if (Stream) { root.Add("stream", "true"); }
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
         if (StreamToken != null) { root.Add("stream_token", StreamToken); }

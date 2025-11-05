@@ -119,6 +119,10 @@
     return null;
   }
 
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   var ops = {
     'menu.add': function (m) { P.menus[m.menu].push(m.item); refreshMenu(m.menu); },
     'menu.remove': function (m) {
@@ -166,6 +170,17 @@
     'toast': function (m) {
       if (window.globalState && globalState.isInGame) { engine.trigger('displayGameText', m.header, m.text, m.seconds * 1000); }
       else { engine.trigger('displayClientNotification', m.header, m.text, m.seconds); }
+    },
+    // The game's own right-click menu, where the click was: x and y are fractions of the screen
+    // from its bottom left. Labels are plain text; the game's menu reads HTML.
+    'unitmenu.open': function (m) {
+      if (typeof window.openContextMenu !== 'function') { return; }
+      var actions = (m.items || []).map(function (it) {
+        return { menuId: it.id, displayName: escapeHtml(it.label),
+          behavior: function () { send({ op: 'unitmenu.pick', id: it.id }); } };
+      });
+      window.openContextMenu('', m.header, function () { return actions; },
+        Math.round(m.x * window.innerWidth), Math.round((1 - m.y) * window.innerHeight), false);
     },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },

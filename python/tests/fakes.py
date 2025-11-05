@@ -225,6 +225,8 @@ class FakeBridge:
         self.Demand("actions")
         self.sent.append((owner, text))
 
+    def SetUnitMenuWanted(self, wanted): self.unit_menu_wanted = bool(wanted)
+
     def UiSend(self, owner, message):
         self.ui.append((owner, json.loads(message)))
 
@@ -243,6 +245,9 @@ class FakeBridge:
     def RenewStreamToken(self):
         self.renewed = getattr(self, "renewed", 0) + 1
         return None
+
+    def UnitMenuAlt(self): return getattr(self, "unit_menu_alt", False)
+    def SetUnitMenuAlt(self, on): self.unit_menu_alt = bool(on)
 
     def SetStream(self, on):
         if self.stream_answer is None:

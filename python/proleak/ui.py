@@ -14,6 +14,8 @@ _seq = itertools.count(1)
 _pages = {}             # "owner/name" -> _Page
 _menus = {}             # item id -> MenuItem
 _popups = {}            # popup id -> (owner, buttons, on_result)
+_unit_items = {}        # unit menu entry id -> UnitMenuItem
+_shown = {}             # id of an entry in the open unit menu -> (entry id, unit id)
 
 
 def _send(owner, msg):
@@ -738,6 +740,103 @@ main_menu = _Menu("main")
 game_menu = _Menu("game")
 
 
+class UnitMenuItem:
+    """An entry in the menu a right-click on a unit opens."""
+
+    def __init__(self, owner, item_id, label, on_click, when):
+        self.owner = owner
+        self.id = item_id
+        self.label = label
+        self.on_click = on_click
+        self.when = when
+        self._token = None
+
+    def remove(self):
+        """Remove the entry."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+
+class _UnitMenu:
+    def add(self, label, on_click, when=None):
+        """Add an entry to the menu a right-click on a unit opens, and return it as a
+        [UnitMenuItem][proleak.ui.UnitMenuItem].
+
+        An entry whose `when` raises is left out; set `item.alt` to change `alt` later. A
+        right-click on a unit opens the menu, in place of the game's ping wheel, when at least one
+        entry shows for that click.
+
+        Args:
+            label: The entry's text.
+            on_click: Called with the [Unit][proleak.world.Unit] the menu was opened on.
+            when: Called with the unit; the entry shows when it returns True. None: always.
+            alt: True shows the entry only on Alt + right-click.
+
+        Example:
+            from proleak import camera, ui
+
+            ui.unit_menu.add("First person", lambda unit: camera.pov(unit))
+            def mine(unit):
+                return unit.owner is not None and unit.owner.is_local
+
+
+            follow = ui.unit_menu.add(
+                "Follow", lambda unit: camera.third_person(unit), when=mine
+            )
+            # Alt + right-click only.
+            follow.alt = True
+        """
+        _runtime.require_main("ui.unit_menu.add")
+        owner = _runtime.owner_of(on_click)
+        item = UnitMenuItem(owner, f"{owner}/unitmenu/{next(_seq)}", str(label), on_click, when)
+
+        def release():
+            if _unit_items.pop(item.id, None) is not None:
+                _menu_wanted()
+
+        item._token = _runtime.own(owner, "ui_unit_menu", release)
+        _unit_items[item.id] = item
+        _menu_wanted()
+        return item
+
+
+unit_menu = _UnitMenu()
+
+
+def _menu_wanted():
+    _runtime.bridge().SetUnitMenuWanted(bool(_unit_items))
+
+
+def _unit_menu_open(unit_id, x, y):
+    """A right-click (Alt + right-click when `alt`) on `unit_id` at `(x, y)` (fractions of the
+    screen from its bottom left)."""
+    from . import world
+    _shown.clear()
+    unit = world.unit(unit_id)
+    if unit is None:
+        return
+    items = []
+    for item in list(_unit_items.values()):
+        if item.when is not None and not _runtime.run_reported(item.owner, "unit menu filter", item.when, unit):
+            continue
+        shown_id = f"core/unitmenu/{next(_seq)}"
+        _shown[shown_id] = (item.id, unit_id)
+        items.append({"id": shown_id, "label": item.label})
+    if items:
+        _send("core", {"op": "unitmenu.open", "id": f"core/unitmenu/{next(_seq)}", "header": unit.name,
+                       "x": float(x), "y": float(y), "items": items})
+
+
+def _unit_menu_pick(shown_id):
+    from . import world
+    shown = _shown.pop(shown_id, None)
+    item = _unit_items.get(shown[0]) if shown else None
+    unit = world.unit(shown[1]) if shown else None
+    if item is not None and unit is not None:
+        _runtime.run_reported(item.owner, "unit menu", item.on_click, unit)
+
+
 def popup(title, text, buttons=("OK",), on_result=None):
     """A modal popup.
 
@@ -841,6 +940,9 @@ def _dispatch(owner, msg):
         fn = _js_handlers.get((owner, msg.get("evt")))
         if fn:
             _runtime.run_reported(owner, "ui js", fn, msg.get("data"))
+    elif op == "unitmenu.pick":
+        if owner == "core":
+            _unit_menu_pick(msg.get("id"))
     elif op == "page.closed":
         pg = _pages.get(msg.get("page"))
         if pg:

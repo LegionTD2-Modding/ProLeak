@@ -51,6 +51,7 @@ def _build(p):
         about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
                              "some events may be unavailable."))
     about.extend(_core_update(dist))
+    about.extend(_unit_menu())
     about.extend(_stream())
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
@@ -86,6 +87,22 @@ def _core_update(dist):
         parts.append(ui.text(note))
     parts.append(ui.row(ui.button("Update ProLeak", on_click=_update_core, style="small")))
     return parts
+
+
+def _unit_menu():
+    alt = bool(_runtime.bridge().UnitMenuAlt())
+    if alt:
+        line = "Unit menu: Alt + right-click on a unit. A plain right-click opens the ping wheel."
+        button = ("Plain right-click", lambda: _set_unit_menu_alt(False))
+    else:
+        line = "Unit menu: right-click on a unit, where plugins add entries. It replaces the ping wheel on that unit."
+        button = ("Require Alt", lambda: _set_unit_menu_alt(True))
+    return [ui.text(line), ui.row(ui.button(button[0], on_click=button[1], style="small"))]
+
+
+def _set_unit_menu_alt(on):
+    _runtime.bridge().SetUnitMenuAlt(on)
+    ui.refresh("mods")
 
 
 def _stream():

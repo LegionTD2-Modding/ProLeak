@@ -9,6 +9,7 @@ public class UiProtocolTests
     [InlineData("{\"op\":\"menu.click\",\"id\":\"kidev.a/menu/1\"}", "menu.click", "kidev.a")]
     [InlineData("{\"op\":\"event\",\"page\":\"core/mods\",\"wid\":\"core/mods/3\",\"kind\":\"click\"}", "event", "core")]
     [InlineData("{\"op\":\"ready\"}", "ready", "")]
+    [InlineData("{\"op\":\"unitmenu.pick\",\"id\":\"core/unitmenu/4\"}", "unitmenu.pick", "core")]
     public void AcceptsKnownMessagesAndFindsTheOwner(string json, string op, string owner)
     {
         var m = UiProtocol.Incoming(json)!;
@@ -42,6 +43,14 @@ public class UiProtocolTests
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"exec\",\"id\":\"a.b/x\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"page.open\",\"id\":\"core/mods\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"toast\",\"header\":\"h\",\"text\":\"t\",\"seconds\":3}"));
+    }
+
+    [Fact]
+    public void OnlyTheCoreOpensTheUnitMenu()
+    {
+        const string Menu = "{\"op\":\"unitmenu.open\",\"id\":\"core/unitmenu/2\",\"header\":\"Peewee\",\"x\":0.5,\"y\":0.5,\"items\":[]}";
+        Assert.Null(UiProtocol.CheckOutgoing("core", Menu));
+        Assert.NotNull(UiProtocol.CheckOutgoing("a.b", Menu));
     }
 
     [Fact]
