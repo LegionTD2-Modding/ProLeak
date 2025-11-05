@@ -236,7 +236,7 @@ public sealed class Bridge
         var view = View(json);
         if (_pov is { } held)
         {
-            if (held.Owner != owner) { throw new ArgumentException($"camera.pov: {held.Owner} holds the first-person view"); }
+            if (held.Owner != owner) { throw new ArgumentException($"camera.pov: {held.Owner} holds the camera view"); }
             _s.Owners.Remove(held.Token);
         }
         var handle = _s.Game.PovStart(unit, view);
@@ -268,7 +268,7 @@ public sealed class Bridge
     public string PovJson(long token) => _s.Game.PovJson(PovHandle(token));
 
     private long PovHandle(long token) =>
-        _pov is { } held && held.Token == token ? held.Handle : throw new ArgumentException("this first-person view has ended");
+        _pov is { } held && held.Token == token ? held.Handle : throw new ArgumentException("this camera view has ended");
 
     private void OnPovGone(long handle)
     {

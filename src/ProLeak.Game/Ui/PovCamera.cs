@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using Assets.Api;
 using Assets.Features.Gameplay;
 using HarmonyLib;
 using ProLeak.Core.World;
@@ -28,6 +29,10 @@ internal sealed class PovCamera
         public Vector3 SavedPosition;
         public Quaternion SavedRotation;
         public float SavedNear;
+        public Vector3 SavedTarget;
+        public float Yaw = float.NaN;
+        public float Pitch;
+        public float Distance;
         public short BarHidden = -1;
         public float BillboardsAt = float.NegativeInfinity;
         public BillBoard[] Billboards = Array.Empty<BillBoard>();
@@ -41,6 +46,9 @@ internal sealed class PovCamera
     // them close to flat, from a unit's head it stands them up. During a view they lie flat.
     private static readonly Quaternion Flat = Quaternion.Euler(90, 0, 0);
     private const float BillboardRefreshSeconds = 1;
+
+    // Degrees the third-person camera turns per unit of mouse movement while the middle button is held.
+    private const float OrbitSensitivity = 3;
 
     private static readonly MethodInfo? RefreshLifebars = AccessTools.Method(typeof(UnitLifebars), "RefreshLifebars");
 
@@ -68,13 +76,24 @@ internal sealed class PovCamera
         {
             Handle = ++_next, Unit = unit, View = view,
             SavedPosition = t.localPosition, SavedRotation = t.localRotation, SavedNear = cam.nearClipPlane,
+            SavedTarget = GameCamera.CameraPosition,
         };
+        Seed(_active, view);
         return _active.Handle;
     }
 
     public void Set(long handle, PovView view)
     {
-        if (_active != null && _active.Handle == handle) { _active.View = view; }
+        if (_active == null || _active.Handle != handle) { return; }
+        _active.View = view;
+        Seed(_active, view);
+    }
+
+    private static void Seed(Active a, PovView view)
+    {
+        a.Yaw = view.Yaw ?? float.NaN;          // NaN: behind the unit, once it is placed
+        a.Pitch = view.Pitch;
+        a.Distance = view.Distance;
     }
 
     public void End(long handle)
@@ -90,6 +109,8 @@ internal sealed class PovCamera
         return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
             ["unit"] = Convert.ToInt32(shown), ["type"] = GameWorld.TypeOf(a.Unit), ["anchor"] = a.Anchor,
+            ["mode"] = a.View.Mode == PovMode.Third ? "third" : "first",
+            ["yaw"] = float.IsNaN(a.Yaw) ? null : a.Yaw, ["pitch"] = a.Pitch, ["distance"] = a.Distance,
         });
     }
 
@@ -148,14 +169,24 @@ internal sealed class PovCamera
             a.Anchor = "top";
         }
         var body = unit.Model != null ? unit.Model.transform : unit.Container.transform;
-        var yaw = body.eulerAngles.y;
-        var (x, y, z) = PovPose.Position(anchor.x, anchor.y, anchor.z, yaw, a.View.Offset);
-        cam.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(a.View.Pitch, yaw, 0));
+        var facing = body.eulerAngles.y;
+        if (a.View.Mode == PovMode.Third)
+        {
+            if (float.IsNaN(a.Yaw)) { a.Yaw = facing; }
+            if (a.View.Orbit) { Turn(a); }
+            var (ox, oy, oz) = PovPose.Orbit(anchor.x, anchor.y, anchor.z, a.Yaw, a.Pitch, a.Distance);
+            cam.transform.SetPositionAndRotation(new Vector3(ox, oy, oz), Quaternion.Euler(a.Pitch, a.Yaw, 0));
+        }
+        else
+        {
+            var (x, y, z) = PovPose.Position(anchor.x, anchor.y, anchor.z, facing, a.View.Offset);
+            cam.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(a.View.Pitch, facing, 0));
+            // The unit's own health bar sits at the camera. Its canvas is switched off, which the game
+            // never touches (it shows and hides the bar's object instead).
+            UnitLifebars.HideLifebars(shown);
+            a.BarHidden = shown;
+        }
         cam.nearClipPlane = NearClip;
-        // The unit's own health bar sits at the camera. Its canvas is switched off, which the game
-        // never touches (it shows and hides the bar's object instead).
-        UnitLifebars.HideLifebars(shown);
-        a.BarHidden = shown;
         LayFlat(a);
         if (a.View.ShowUnit)
         {
@@ -184,6 +215,21 @@ internal sealed class PovCamera
         var bounds = renderers[0].bounds;
         foreach (var r in renderers.Skip(1)) { bounds.Encapsulate(r.bounds); }
         return new Vector3(bounds.center.x, bounds.max.y, bounds.center.z);
+    }
+
+    // A middle-button drag turns the camera around the unit; the wheel moves it closer or further.
+    private static void Turn(Active a)
+    {
+        var dx = 0f;
+        var dy = 0f;
+        if (Input.GetMouseButton(2))
+        {
+            dx = Input.GetAxis("Mouse X") * OrbitSensitivity;
+            dy = -Input.GetAxis("Mouse Y") * OrbitSensitivity;
+        }
+        var wheel = Input.mouseScrollDelta.y;
+        if (dx == 0 && dy == 0 && wheel == 0) { return; }
+        (a.Yaw, a.Pitch, a.Distance) = PovOrbit.Turn(a.Yaw, a.Pitch, a.Distance, dx, dy, wheel);
     }
 
     private static void LayFlat(Active a)
@@ -224,6 +270,8 @@ internal sealed class PovCamera
         if (cam == null) { return; }
         cam.transform.localPosition = a.SavedPosition;
         cam.transform.localRotation = a.SavedRotation;
+        // The game may have panned or zoomed under the view (the wheel, a middle-button drag): put it back.
+        CameraApi.SetCameraPosition(a.SavedTarget);
         cam.nearClipPlane = a.SavedNear;
     }
 }

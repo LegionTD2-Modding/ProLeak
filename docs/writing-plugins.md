@@ -328,6 +328,13 @@ def toggle(ev):
         view = camera.pov(selected[0], offset=(0, 0.2, 0.1))
 ```
 
+`camera.third_person(unit, distance=6, yaw=None, pitch=25, show_unit=True, orbit=True)` follows
+a unit from `distance` world units away, looking at its head `pitch` degrees down; `yaw=None`
+starts behind the unit. With `orbit=True` a middle-button drag turns the camera around the unit
+and the mouse wheel moves it closer or further. The returned `Pov` reads back `yaw`, `pitch`
+and `distance` as the player left them, and they can be set too. `view.mode` is `"first"` or
+`"third"`; `offset` belongs to first person, `distance` and `yaw` to third.
+
 One plugin holds the view at a time, in either mode. It ends with `view.end()`, when its unit
 leaves the game, or when the plugin unloads; the camera then goes back to where it was, with
 any pan or zoom the game made under the view undone. A camera jump the player makes (a click on

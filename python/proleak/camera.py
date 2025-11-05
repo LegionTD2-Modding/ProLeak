@@ -65,12 +65,32 @@ def reset():
         _runtime.bridge().CameraReset(_runtime.owner_of())
 
 
-def _view(offset, pitch, show_unit):
+def _offset(offset):
     try:
         right, up, forward = (float(v) for v in offset)
     except (TypeError, ValueError):
         raise ValueError("offset must be three numbers: (right, up, forward)") from None
-    return json.dumps({"right": right, "up": up, "forward": forward, "pitch": float(pitch), "show_unit": bool(show_unit)})
+    return right, up, forward
+
+
+def _first_view(offset, pitch, show_unit):
+    right, up, forward = _offset(offset)
+    return {"right": right, "up": up, "forward": forward, "pitch": float(pitch), "show_unit": bool(show_unit)}
+
+
+def _third_view(distance, yaw, pitch, show_unit, orbit):
+    view = {"mode": "third", "distance": float(distance)}
+    if yaw is not None:
+        view["yaw"] = float(yaw)
+    view.update(pitch=float(pitch), show_unit=bool(show_unit), orbit=bool(orbit))
+    return view
+
+
+def _start(unit, view):
+    _runtime.require_main("camera.pov")
+    with mapped():
+        token = _runtime.bridge().Pov(_runtime.owner_of(), int(getattr(unit, "id", unit)), json.dumps(view))
+    return Pov(token, view)
 
 
 def pov(unit, offset=(0.0, 0.0, 0.0), pitch=0.0, show_unit=False):
@@ -115,11 +135,46 @@ def pov(unit, offset=(0.0, 0.0, 0.0), pitch=0.0, show_unit=False):
                     picked[0], offset=(0, 0.5, 0), pitch=10, look=(90, 60)
                 )
     """
-    _runtime.require_main("camera.pov")
-    view = _view(offset, pitch, show_unit)
-    with mapped():
-        token = _runtime.bridge().Pov(_runtime.owner_of(), int(getattr(unit, "id", unit)), view)
-    return Pov(token, offset, pitch, show_unit)
+    return _start(unit, _first_view(offset, pitch, show_unit))
+
+
+def third_person(unit, distance=6.0, yaw=None, pitch=25.0, show_unit=True, orbit=True):
+    """Follow `unit` from behind and above; returns a [Pov][proleak.camera.Pov].
+
+    The camera looks at the unit's head (or the top of its model). With `orbit`, read the view's
+    `yaw`, `pitch` and `distance` to keep where the player left it. The view is held and ends as
+    [pov][proleak.camera.pov] describes.
+
+    Args:
+        unit: The unit, as a [Unit][proleak.world.Unit] or its id.
+        distance: How far the camera is from the unit's head, in world units.
+        yaw: The direction the camera faces, in degrees (Unity's convention: 0 looks along +z).
+            None: behind the unit.
+        pitch: How far the camera looks down, in degrees.
+        show_unit: Whether the unit's model stays visible.
+        orbit: Whether the player can turn the camera around the unit (middle mouse button) and move
+            it closer or further (wheel).
+        mouse_look: Whether the mouse turns the camera with no button held. The cursor is hidden
+            at the screen's centre under a crosshair, [mouse][proleak.camera.mouse] reads the
+            centre, and the game's own hotkeys and clicks on the world wait, so
+            [input.key][proleak.input.key] and [input.held][proleak.input.held] (mouse buttons
+            included) are the plugin's controls. A menu, the chat or a popup frees the cursor while
+            it is open.
+        game_keys: Whether the game's own hotkeys work during the view. False: they wait while
+            no menu, chat or popup is open, and [input.key][proleak.input.key] is the plugin's
+            control; the cursor and the game's clicks on the world stay, so the player still
+            selects units.
+
+    Example:
+        from proleak import camera, ui
+
+        def follow(unit):
+            camera.third_person(unit, distance=8, pitch=30)
+
+
+        ui.unit_menu.add("Follow", follow)
+    """
+    return _start(unit, _third_view(distance, yaw, pitch, show_unit, orbit))
 
 
 class Pov:
@@ -138,45 +193,89 @@ class Pov:
         ui.unit_menu.add("Follow from afar", from_afar)
     """
 
-    def __init__(self, token, offset, pitch, show_unit):
+    def __init__(self, token, view):
         self._token = token
-        self._offset = tuple(float(v) for v in offset)
-        self._pitch = float(pitch)
-        self._show_unit = bool(show_unit)
+        self._view = dict(view)
 
-    def _apply(self, offset, pitch, show_unit):
+    @property
+    def mode(self):
+        """`"first"` or `"third"`."""
+        return self._view.get("mode", "first")
+
+    def _third(self, name):
+        if self.mode != "third":
+            raise ValueError(f"{name} applies to the third person view only")
+
+    def _first(self, name):
+        if self.mode != "first":
+            raise ValueError(f"{name} applies to the first person view only")
+
+    def _apply(self, **changes):
         _runtime.require_main("camera.pov")
-        view = _view(offset, pitch, show_unit)
+        if self.mode == "third":
+            state = self._state()               # keep where the mouse left the camera
+            current = {"distance": state["distance"], "yaw": state["yaw"], "pitch": state["pitch"],
+                       "show_unit": self._view["show_unit"], "orbit": self._view["orbit"]}
+            current.update(changes)
+            view = _third_view(**current)
+        else:
+            current = {"offset": self.offset, "pitch": self._view["pitch"], "show_unit": self._view["show_unit"]}
+            current.update(changes)
+            view = _first_view(**current)
         with mapped():
-            _runtime.bridge().PovSet(self._token, view)
-        self._offset, self._pitch, self._show_unit = tuple(float(v) for v in offset), float(pitch), bool(show_unit)
+            _runtime.bridge().PovSet(self._token, json.dumps(view))
+        self._view = view
 
     @property
     def offset(self):
         """First person: `(right, up, forward)` from the anchor, in the unit's frame."""
-        return self._offset
+        self._first("offset")
+        return (self._view["right"], self._view["up"], self._view["forward"])
 
     @offset.setter
     def offset(self, value):
-        self._apply(value, self._pitch, self._show_unit)
+        self._first("offset")
+        self._apply(offset=value)
 
     @property
     def pitch(self):
         """Degrees the camera looks down (negative: up)."""
-        return self._pitch
+        return self._state()["pitch"] if self.mode == "third" else self._view["pitch"]
 
     @pitch.setter
     def pitch(self, value):
-        self._apply(self._offset, value, self._show_unit)
+        self._apply(pitch=value)
+
+    @property
+    def distance(self):
+        """Third person: how far the camera is from the unit."""
+        self._third("distance")
+        return self._state()["distance"]
+
+    @distance.setter
+    def distance(self, value):
+        self._third("distance")
+        self._apply(distance=value)
+
+    @property
+    def yaw(self):
+        """Third person: the direction the camera faces, or `None` until it is first placed."""
+        self._third("yaw")
+        return self._state()["yaw"]
+
+    @yaw.setter
+    def yaw(self, value):
+        self._third("yaw")
+        self._apply(yaw=value)
 
     @property
     def show_unit(self):
         """Whether the unit's model stays visible."""
-        return self._show_unit
+        return self._view["show_unit"]
 
     @show_unit.setter
     def show_unit(self, value):
-        self._apply(self._offset, self._pitch, value)
+        self._apply(show_unit=value)
 
     @property
     def alive(self):

@@ -311,20 +311,22 @@ class FakeBridge:
         """Unit 7 exists; one view at a time, as the core keeps it."""
         self.Demand("actions")
         if self.pov and self.pov[1] != owner:
-            raise ArgumentException(f"camera.pov: {self.pov[1]} holds the first-person view")
+            raise ArgumentException(f"camera.pov: {self.pov[1]} holds the camera view")
         if self.pov:
             self.owned.pop(self.pov[0])[2]()
         if int(unit) != 7:
             raise ArgumentException(f"no unit {unit} in this game")
         self.pov_view = json.loads(view)
+        self.pov_orbit = {}                     # what the mouse changed, as the core reports it
         token = self.Own(owner, "pov", lambda: setattr(self, "pov", None))
         self.pov = (token, owner)
         return token
 
     def PovSet(self, token, view):
         if not self.pov or self.pov[0] != token:
-            raise ArgumentException("this first-person view has ended")
+            raise ArgumentException("this camera view has ended")
         self.pov_view = json.loads(view)
+        self.pov_orbit = {}
 
     def PovEnd(self, token):
         if token in self.owned:
@@ -334,8 +336,13 @@ class FakeBridge:
 
     def PovJson(self, token):
         if not self.PovAlive(token):
-            raise ArgumentException("this first-person view has ended")
-        return json.dumps({"unit": 7, "type": "peewee_unit_id", "anchor": "head"})
+            raise ArgumentException("this camera view has ended")
+        v = self.pov_view
+        third = v.get("mode") == "third"
+        return json.dumps({"unit": 7, "type": "peewee_unit_id", "anchor": "head", "mode": "third" if third else "first",
+                           "yaw": self.pov_orbit.get("yaw", v.get("yaw")) if third else None,
+                           "pitch": self.pov_orbit.get("pitch", v.get("pitch", 0.0)),
+                           "distance": self.pov_orbit.get("distance", v.get("distance", 6.0))})
 
     def CameraFocus(self, owner, unit):
         self.Demand("actions")

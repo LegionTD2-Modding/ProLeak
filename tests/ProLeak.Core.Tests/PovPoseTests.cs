@@ -63,4 +63,70 @@ public class PovPoseTests
         Assert.Null(view);
         Assert.Contains(reason, error);
     }
+
+    [Fact]
+    public void AnOrbitSitsBehindItsAnchorAtTheDistance()
+    {
+        var (x, y, z) = PovPose.Orbit(1, 2, 3, 0, 0, 5);
+        Near(1, x);
+        Near(2, y);
+        Near(-2, z);                                     // yaw 0 looks along +z, so the camera is at -z
+        (x, y, z) = PovPose.Orbit(0, 0, 0, 90, 0, 5);
+        Near(-5, x);
+        Near(0, z);
+    }
+
+    [Fact]
+    public void LookingDownRaisesTheOrbit()
+    {
+        var (x, y, z) = PovPose.Orbit(0, 0, 0, 0, 30, 2);
+        Near(0, x);
+        Near(1, y);                                      // sin 30 * 2
+        Near(Convert.ToSingle(-Math.Sqrt(3)), z);
+    }
+
+    [Fact]
+    public void TurningWrapsTheYawAndClampsPitchAndDistance()
+    {
+        var t = PovOrbit.Turn(350, 10, 5, 20, 0, 0);
+        Near(10, t.Yaw);
+        t = PovOrbit.Turn(0, 80, 5, 0, 30, 0);
+        Near(PovOrbit.MaxPitch, t.Pitch);
+        t = PovOrbit.Turn(0, 0, 5, 0, -200, 0);
+        Near(PovOrbit.MinPitch, t.Pitch);
+        t = PovOrbit.Turn(0, 0, 2, 0, 0, 10);
+        Near(PovOrbit.MinDistance, t.Distance);         // the wheel forward comes closer
+        t = PovOrbit.Turn(0, 0, 49, 0, 0, -10);
+        Near(PovView.MaxDistance, t.Distance);
+    }
+
+    [Fact]
+    public void AThirdPersonViewParses()
+    {
+        var (view, error) = PovView.Parse("{\"mode\": \"third\", \"distance\": 8, \"yaw\": 45, \"pitch\": 30, \"orbit\": false}");
+        Assert.Null(error);
+        Assert.Equal(PovMode.Third, view!.Mode);
+        Near(8, view.Distance);
+        Near(45, view.Yaw!.Value);
+        Assert.False(view.Orbit);
+        var (plain, _) = PovView.Parse("{\"mode\": \"third\"}");
+        Assert.Equal((PovView.DefaultDistance, true), (plain!.Distance, plain.Orbit));
+        Assert.Null(plain.Yaw);
+        Assert.Equal(PovMode.First, PovView.Parse("{}").View!.Mode);
+    }
+
+    [Theory]
+    [InlineData("{\"mode\": \"side\"}", "mode")]
+    [InlineData("{\"mode\": \"third\", \"distance\": 0.5}", "distance")]
+    [InlineData("{\"mode\": \"third\", \"distance\": 51}", "distance")]
+    [InlineData("{\"mode\": \"third\", \"yaw\": 400}", "yaw")]
+    [InlineData("{\"mode\": \"third\", \"orbit\": 1}", "orbit")]
+    [InlineData("{\"distance\": 5}", "third")]
+    [InlineData("{\"orbit\": true}", "third")]
+    public void BadThirdPersonViewsAreRefused(string json, string reason)
+    {
+        var (view, error) = PovView.Parse(json);
+        Assert.Null(view);
+        Assert.Contains(reason, error);
+    }
 }

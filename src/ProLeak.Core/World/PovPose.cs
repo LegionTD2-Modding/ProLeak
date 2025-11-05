@@ -41,24 +41,84 @@ public static class PovPose
         var z = anchorZ - offset.Right * sin + offset.Forward * cos;
         return (Convert.ToSingle(x), anchorY + offset.Up, Convert.ToSingle(z));
     }
+
+    /// <summary>
+    /// A third-person camera: <paramref name="distance"/> back from the anchor along a view that
+    /// faces <paramref name="yawDegrees"/> and looks <paramref name="pitchDegrees"/> down, so the
+    /// camera, turned to that yaw and pitch, looks at the anchor.
+    /// </summary>
+    public static (float X, float Y, float Z) Orbit(float anchorX, float anchorY, float anchorZ, float yawDegrees, float pitchDegrees,
+        float distance)
+    {
+        var yaw = yawDegrees * Math.PI / 180.0;
+        var pitch = pitchDegrees * Math.PI / 180.0;
+        var flat = Math.Cos(pitch) * distance;
+        return (Convert.ToSingle(anchorX - Math.Sin(yaw) * flat), Convert.ToSingle(anchorY + Math.Sin(pitch) * distance),
+            Convert.ToSingle(anchorZ - Math.Cos(yaw) * flat));
+    }
 }
+
+/// <summary>Turning a third-person view with the mouse.</summary>
+public static class PovOrbit
+{
+    public const float MinPitch = -30;
+    public const float MaxPitch = 85;
+    public const float MinDistance = 1;
+
+    // Each wheel notch forward brings the camera this much closer, so zooming feels the same near and far.
+    private const double WheelFactor = 0.9;
+
+    /// <summary>
+    /// The view after the mouse moved: <paramref name="yawDelta"/> and <paramref name="pitchDelta"/>
+    /// in degrees, <paramref name="wheel"/> in notches (forward is positive and comes closer).
+    /// </summary>
+    public static (float Yaw, float Pitch, float Distance) Turn(float yaw, float pitch, float distance, float yawDelta, float pitchDelta,
+        float wheel)
+    {
+        var y = (yaw + yawDelta) % 360;
+        if (y < 0) { y += 360; }
+        var p = Math.Max(MinPitch, Math.Min(MaxPitch, pitch + pitchDelta));
+        var d = Convert.ToSingle(distance * Math.Pow(WheelFactor, wheel));
+        return (y, p, Math.Max(MinDistance, Math.Min(PovView.MaxDistance, d)));
+    }
+}
+
+public enum PovMode { First, Third }
 
 /// <summary>The settings of a unit view, as plugins pass them.</summary>
 public sealed class PovView
 {
     public const float MaxOffset = 50;
     public const float MaxPitch = 90;
+    public const float MaxDistance = 50;
+    public const float MaxYaw = 360;
+    public const float DefaultDistance = 6;
 
-    private PovView(PovOffset offset, float pitch, bool showUnit)
+    private PovView(PovMode mode, PovOffset offset, float pitch, bool showUnit, float distance, float? yaw, bool orbit)
     {
+        Mode = mode;
         Offset = offset;
         Pitch = pitch;
         ShowUnit = showUnit;
+        Distance = distance;
+        Yaw = yaw;
+        Orbit = orbit;
     }
 
+    public PovMode Mode { get; }
     public PovOffset Offset { get; }
+    /// <summary>Degrees the camera looks down.</summary>
     public float Pitch { get; }
     public bool ShowUnit { get; }
+
+    /// <summary>Third person: how far the camera is from the anchor.</summary>
+    public float Distance { get; }
+
+    /// <summary>Third person: the direction the camera faces, or null to start behind the unit.</summary>
+    public float? Yaw { get; }
+
+    /// <summary>Third person: whether a middle-button drag turns the camera and the wheel moves it.</summary>
+    public bool Orbit { get; }
 
     /// <summary>
     /// The view in a JSON object with any of <c>mode</c> (<c>first</c> or <c>third</c>),
@@ -80,36 +140,58 @@ public sealed class PovView
             return (null, e.Message);
         }
         if (root is not IReadOnlyDictionary<string, object?> obj) { return (null, "the view must be a JSON object"); }
-        float right = 0, up = 0, forward = 0, pitch = 0;
+        float right = 0, up = 0, forward = 0, pitch = 0, distance = DefaultDistance;
+        float? yaw = null;
         var show = false;
+        var orbit = true;
+        var mode = PovMode.First;
+        var thirdOnly = new List<string>();
         foreach (var kv in obj)
         {
             var text = kv.Value as string;
             switch (kv.Key)
             {
+                case "mode":
+                    if (text == "first") { mode = PovMode.First; }
+                    else if (text == "third") { mode = PovMode.Third; }
+                    else { return (null, "mode must be first or third"); }
+                    break;
                 case "right":
                 case "up":
                 case "forward":
                 case "pitch":
-                    var limit = kv.Key == "pitch" ? MaxPitch : MaxOffset;
-                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || double.IsNaN(v) || Math.Abs(v) > limit)
+                case "distance":
+                case "yaw":
+                    var (low, high) = kv.Key switch
                     {
-                        return (null, $"{kv.Key} must be a number from -{limit} to {limit}");
+                        "pitch" => (-MaxPitch, MaxPitch),
+                        "distance" => (PovOrbit.MinDistance, MaxDistance),
+                        "yaw" => (-MaxYaw, MaxYaw),
+                        _ => (-MaxOffset, MaxOffset),
+                    };
+                    if (!double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out var v) || double.IsNaN(v) || v < low || v > high)
+                    {
+                        return (null, $"{kv.Key} must be a number from {low.ToString(CultureInfo.InvariantCulture)} to {high.ToString(CultureInfo.InvariantCulture)}");
                     }
                     var f = Convert.ToSingle(v);
                     if (kv.Key == "right") { right = f; }
                     else if (kv.Key == "up") { up = f; }
                     else if (kv.Key == "forward") { forward = f; }
-                    else { pitch = f; }
+                    else if (kv.Key == "pitch") { pitch = f; }
+                    else if (kv.Key == "distance") { distance = f; thirdOnly.Add(kv.Key); }
+                    else { yaw = f; thirdOnly.Add(kv.Key); }
                     break;
                 case "show_unit":
-                    if (text != "true" && text != "false") { return (null, "show_unit must be true or false"); }
-                    show = text == "true";
+                case "orbit":
+                    if (text != "true" && text != "false") { return (null, $"{kv.Key} must be true or false"); }
+                    if (kv.Key == "show_unit") { show = text == "true"; }
+                    else { orbit = text == "true"; thirdOnly.Add(kv.Key); }
                     break;
                 default:
                     return (null, $"unknown view key {kv.Key}");
             }
         }
-        return (new PovView(new PovOffset(right, up, forward), pitch, show), null);
+        if (mode == PovMode.First && thirdOnly.Count > 0) { return (null, $"{thirdOnly[0]} applies to the third person view only"); }
+        return (new PovView(mode, new PovOffset(right, up, forward), pitch, show, distance, yaw, orbit), null);
     }
 }

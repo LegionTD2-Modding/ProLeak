@@ -75,3 +75,26 @@ def test_pov_is_held_by_one_plugin_at_a_time(bridge):
     with pytest.raises(ValueError, match="p.v"):
         as_plugin("p.w", lambda: camera.pov(7))
     bridge.release_owner("p.v")
+
+
+def test_third_person_orbits_the_unit(bridge):
+    bridge.kind = "official_casual"
+    view = as_plugin("p.v", lambda: camera.third_person(7, distance=8, pitch=30))
+    assert bridge.pov_view == {"mode": "third", "distance": 8.0, "pitch": 30.0, "show_unit": True, "orbit": True}
+    assert view.mode == "third" and view.yaw is None
+    bridge.pov_orbit = {"yaw": 90.0, "distance": 4.0}          # the player turned it with the mouse
+    assert (view.yaw, view.distance) == (90.0, 4.0)
+    as_plugin("p.v", lambda: setattr(view, "pitch", 10))
+    assert bridge.pov_view == {"mode": "third", "distance": 4.0, "yaw": 90.0, "pitch": 10.0, "show_unit": True,
+                               "orbit": True}
+
+
+def test_offsets_belong_to_first_person_and_distance_to_third(bridge):
+    bridge.kind = "official_casual"
+    third = as_plugin("p.v", lambda: camera.third_person(7))
+    with pytest.raises(ValueError, match="first person"):
+        as_plugin("p.v", lambda: setattr(third, "offset", (0, 1, 0)))
+    first = as_plugin("p.v", lambda: camera.pov(7))
+    with pytest.raises(ValueError, match="third person"):
+        as_plugin("p.v", lambda: setattr(first, "distance", 3))
+    assert first.mode == "first"
