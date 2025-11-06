@@ -34,7 +34,8 @@ var ProLeakRender = (function () {
       var p = node.props || {};
       return h('li', { key: node.wid, className: 'proleak-field' },
         h('div', { className: 'description' }, String(p.label || ''),
-          p.help ? h('span', { className: 'simple-tooltip proleak-help' }, '?',
+          p.help ? h('div', { className: 'simple-tooltip proleak-help' },
+            h('img', { src: 'hud/img/small-icons/help.png', style: { width: '16px', marginLeft: '8px' } }),
             h('span', { className: 'tooltiptext' }, String(p.help))) : null,
           p.subtitle ? h('div', { className: 'proleak-subtitle' }, String(p.subtitle)) : null),
         h('div', { className: 'value' }, control));

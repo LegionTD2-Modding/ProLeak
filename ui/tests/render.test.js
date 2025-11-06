@@ -152,6 +152,9 @@ test('a field shows its subtitle under the label and its help in a "?" box', () 
   assert.deepStrictEqual(find(el, field('proleak-subtitle')).children, ['Comma separated']);
   const box = find(el, field('proleak-help'));
   assert.ok(field('simple-tooltip')(box));
+  assert.strictEqual(box.type, 'div');
+  const icon = find(box, (e) => e.type === 'img');
+  assert.strictEqual(icon.props.src, 'hud/img/small-icons/help.png');
   assert.deepStrictEqual(find(box, field('tooltiptext')).children, ['One name per fighter']);
   const { el: plain } = render({ type: 'input', wid: 'a.b/p/1', props: { label: 'N', value: '' } }, []);
   assert.strictEqual(find(plain, field('proleak-subtitle')), null);

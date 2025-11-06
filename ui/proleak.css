@@ -17,8 +17,6 @@
 .proleak-group { display: block; }
 .proleak-group .proleak-heading { margin: 0 0 0.5vh 0; }
 .proleak-subtitle { font-size: 0.75em; line-height: 1.3; margin-top: 0.3vh; color: rgba(255, 255, 255, 0.5); }
-.proleak-help { width: 1.6rem; height: 1.6rem; margin-left: 0.6vw; vertical-align: middle; text-align: center; font-size: 1.2rem;
-  line-height: 1.6rem; border: 1px solid rgba(255, 255, 255, 0.6); border-radius: 50%; cursor: help; }
 .proleak-help .tooltiptext { width: 320px; font-size: 1.2rem; }
 .proleak-dropdown { position: relative; }
 .proleak-dropdown-arrow { float: right; width: 0; }
