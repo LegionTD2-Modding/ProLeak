@@ -78,7 +78,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Tracker = new ConnectionTracker();
         var messages = RuntimeMessages.Build(w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w));
         var unresolved = HookTable.Unresolved(HookTable.All,
-            (type, method) => AccessTools.TypeByName(type) is { } t && AccessTools.Method(t, method) != null);
+            (type, method) => HookTable.Exists(AccessTools.TypeByName(type), method));
         var services = new GameServices();
         Runtime = ProLeakRuntime.Create(new RuntimeOptions
         {

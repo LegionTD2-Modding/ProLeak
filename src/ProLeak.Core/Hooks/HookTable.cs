@@ -59,6 +59,14 @@ public static class HookTable
     public static IEnumerable<HookTarget> UnitHooksAtStartup =>
         All.Where(t => !t.AfterGameStart && t.Id.StartsWith("unit.", StringComparison.Ordinal));
 
+    /// <summary>
+    /// True when <paramref name="type"/> has a method named <paramref name="method"/>, overloads
+    /// included (a lookup that wants a single match throws on those).
+    /// </summary>
+    public static bool Exists(Type? type, string method) =>
+        type != null && type.GetMethods(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic |
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Static).Any(m => m.Name == method);
+
     public static IReadOnlyList<HookTarget> Unresolved(IEnumerable<HookTarget> targets, Func<string, string, bool> exists) =>
         targets.Where(t => !exists(t.TypeName, t.MethodName)).ToList();
 
