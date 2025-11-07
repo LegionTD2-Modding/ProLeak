@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using Assets.Api;
 using Assets.Features.Gameplay;
 using HarmonyLib;
@@ -19,6 +18,16 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal sealed class PovCamera
 {
+    // Another camera drawing the same view as the game camera (an overlay for some layers): it
+    // takes the view's pose too, or it keeps drawing what it holds from the top-down pose.
+    private sealed class Follower
+    {
+        public Camera Camera = null!;
+        public Vector3 SavedPosition;
+        public Quaternion SavedRotation;
+        public float SavedNear;
+    }
+
     private sealed class Active
     {
         public long Handle;
@@ -33,7 +42,8 @@ internal sealed class PovCamera
         public float Yaw = float.NaN;
         public float Pitch;
         public float Distance;
-        public short BarHidden = -1;
+        public Behaviour? BarHidden;
+        public readonly List<Follower> Followers = new();
         public float BillboardsAt = float.NegativeInfinity;
         public BillBoard[] Billboards = Array.Empty<BillBoard>();
         public readonly List<Renderer> Hidden = new();
@@ -50,15 +60,16 @@ internal sealed class PovCamera
     // Degrees the third-person camera turns per unit of mouse movement while the middle button is held.
     private const float OrbitSensitivity = 3;
 
-    private static readonly MethodInfo? RefreshLifebars = AccessTools.Method(typeof(UnitLifebars), "RefreshLifebars");
 
     private readonly Action<string> _warn;
+    private readonly Action<string> _info;
     private Active? _active;
     private long _next;
 
-    public PovCamera(Action<string> warn)
+    public PovCamera(Action<string> warn, Action<string> info)
     {
         _warn = warn;
+        _info = info;
         Camera.onPreCull += OnPreCull;
     }
 
@@ -79,7 +90,25 @@ internal sealed class PovCamera
             SavedTarget = GameCamera.CameraPosition,
         };
         Seed(_active, view);
+        FindFollowers(_active, cam);
         return _active.Handle;
+    }
+
+    private void FindFollowers(Active a, Camera main)
+    {
+        var lines = new List<string>();
+        foreach (var c in Camera.allCameras)
+        {
+            var t = c.transform;
+            var same = c != main && (t.position - main.transform.position).sqrMagnitude < 1e-4f &&
+                Quaternion.Angle(t.rotation, main.transform.rotation) < 0.01f;
+            lines.Add($"{c.name} depth {c.depth} mask 0x{c.cullingMask:x} parent {(t.parent != null ? t.parent.name : "-")}{(c == main ? " (main)" : "")}{(same ? " (follows)" : "")}");
+            if (same)
+            {
+                a.Followers.Add(new Follower { Camera = c, SavedPosition = t.localPosition, SavedRotation = t.localRotation, SavedNear = c.nearClipPlane });
+            }
+        }
+        _info("unit view cameras: " + string.Join("; ", lines));
     }
 
     public void Set(long handle, PovView view)
@@ -183,10 +212,19 @@ internal sealed class PovCamera
             cam.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(a.View.Pitch, facing, 0));
             // The unit's own health bar sits at the camera. Its canvas is switched off, which the game
             // never touches (it shows and hides the bar's object instead).
-            UnitLifebars.HideLifebars(shown);
-            a.BarHidden = shown;
+            if (a.BarHidden == null && GameWorld.LifebarOf(shown)?.GetComponent("Canvas") is Behaviour bar && bar.enabled)
+            {
+                bar.enabled = false;
+                a.BarHidden = bar;
+            }
         }
         cam.nearClipPlane = NearClip;
+        foreach (var f in a.Followers)
+        {
+            if (f.Camera == null) { continue; }
+            f.Camera.transform.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
+            f.Camera.nearClipPlane = NearClip;
+        }
         LayFlat(a);
         if (a.View.ShowUnit)
         {
@@ -248,9 +286,8 @@ internal sealed class PovCamera
 
     private static void ShowBar(Active a)
     {
-        if (a.BarHidden < 0) { return; }
-        RefreshLifebars?.Invoke(null, new object[] { a.BarHidden });
-        a.BarHidden = -1;
+        if (a.BarHidden != null) { a.BarHidden.enabled = true; }
+        a.BarHidden = null;
     }
 
     private static void ShowAgain(Active a)
@@ -270,6 +307,13 @@ internal sealed class PovCamera
         if (cam == null) { return; }
         cam.transform.localPosition = a.SavedPosition;
         cam.transform.localRotation = a.SavedRotation;
+        foreach (var f in a.Followers)
+        {
+            if (f.Camera == null) { continue; }
+            f.Camera.transform.localPosition = f.SavedPosition;
+            f.Camera.transform.localRotation = f.SavedRotation;
+            f.Camera.nearClipPlane = f.SavedNear;
+        }
         // The game may have panned or zoomed under the view (the wheel, a middle-button drag): put it back.
         CameraApi.SetCameraPosition(a.SavedTarget);
         cam.nearClipPlane = a.SavedNear;

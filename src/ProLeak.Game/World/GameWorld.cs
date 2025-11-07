@@ -137,7 +137,7 @@ internal static class GameWorld
     private static System.Reflection.FieldInfo? _lifebars;
     private static System.Reflection.FieldInfo? _lifebarObject;
 
-    private static Transform? LifebarOf(short id)
+    internal static Transform? LifebarOf(short id)
     {
         try
         {
