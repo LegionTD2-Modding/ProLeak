@@ -13,7 +13,7 @@ public sealed class UnitMenuGate
     public bool Wanted { get; set; }
 
     /// <summary>True while at least one entry shows on a plain right-click.</summary>
-    public bool RequireAlt { get; set; }
+    public bool Plain { get; set; }
 
     /// <summary>
     /// Called as the game opens (<paramref name="enabled"/>) or closes the ping wheel with
@@ -27,7 +27,7 @@ public sealed class UnitMenuGate
         {
             // A close that never came (focus lost mid-click) must not swallow this wheel's close.
             _claimed = false;
-            if (!Wanted || hovered < 0 || (RequireAlt && !altHeld)) { return true; }
+            if (hovered < 0 || !(altHeld ? Wanted : Plain)) { return true; }
             _claimed = true;
             open = hovered;
             return false;

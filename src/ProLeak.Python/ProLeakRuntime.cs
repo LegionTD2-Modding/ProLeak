@@ -48,11 +48,11 @@ public sealed class ProLeakRuntime
     /// <paramref name="unit"/>, at (<paramref name="x"/>, <paramref name="y"/>) as fractions of the
     /// screen from its bottom left.
     /// </summary>
-    public void OpenUnitMenu(short unit, float x, float y)
+    public void OpenUnitMenu(short unit, float x, float y, bool alt)
     {
         Host.Run(() =>
         {
-            try { Host.Runtime.InvokeMethod("unit_menu_open", unit.ToPython(), x.ToPython(), y.ToPython()).Dispose(); }
+            try { Host.Runtime.InvokeMethod("unit_menu_open", unit.ToPython(), x.ToPython(), y.ToPython(), alt.ToPython()).Dispose(); }
             catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "unit menu: " + e.Format()); }
         });
     }
@@ -99,8 +99,6 @@ public sealed class ProLeakRuntime
                 id, "from the Mods menu");
         services.Ring = o.Ring;
         services.Status = o.Status;
-        services.UnitMenu.RequireAlt = config.UnitMenuAlt;
-        services.SaveConfig = () => config.Save(paths.CoreConfigPath);
         var bridge = new Bridge(services, host);
         var ui = new UiChannel(host, o.Game, o.Log,
             owner => owner == LogHub.CoreSource || plugins.IsRunning(owner), plugins.ReportError);

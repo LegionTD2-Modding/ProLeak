@@ -161,20 +161,6 @@ budgets:
     }
 
     [Fact]
-    public void TheUnitMenuNeedsNoAltUntilSetAndTheChoiceIsSaved()
-    {
-        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).UnitMenuAlt);
-        var p = Write("proleak.yml", "unit_menu_alt: true\n");
-        var c = CoreConfig.Load(p);
-        Assert.Empty(c.Warnings);
-        Assert.True(c.UnitMenuAlt);
-        c.UnitMenuAlt = false;
-        c.Save(p);
-        Assert.False(CoreConfig.Load(p).UnitMenuAlt);
-        Assert.NotEmpty(CoreConfig.Load(Write("bad.yml", "unit_menu_alt: maybe\n")).Warnings);
-    }
-
-    [Fact]
     public void TheStreamTokenIsKeptBetweenSessions()
     {
         var token = new string('a', 32);

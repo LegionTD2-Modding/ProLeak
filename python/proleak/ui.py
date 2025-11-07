@@ -743,13 +743,25 @@ game_menu = _Menu("game")
 class UnitMenuItem:
     """An entry in the menu a right-click on a unit opens."""
 
-    def __init__(self, owner, item_id, label, on_click, when):
+    def __init__(self, owner, item_id, label, on_click, when, alt):
         self.owner = owner
         self.id = item_id
         self.label = label
         self.on_click = on_click
         self.when = when
+        self._alt = bool(alt)
         self._token = None
+
+    @property
+    def alt(self):
+        """True: the entry shows only on Alt + right-click."""
+        return self._alt
+
+    @alt.setter
+    def alt(self, value):
+        self._alt = bool(value)
+        if self.id in _unit_items:
+            _menu_wanted()
 
     def remove(self):
         """Remove the entry."""
@@ -759,7 +771,7 @@ class UnitMenuItem:
 
 
 class _UnitMenu:
-    def add(self, label, on_click, when=None):
+    def add(self, label, on_click, when=None, alt=False):
         """Add an entry to the menu a right-click on a unit opens, and return it as a
         [UnitMenuItem][proleak.ui.UnitMenuItem].
 
@@ -789,7 +801,7 @@ class _UnitMenu:
         """
         _runtime.require_main("ui.unit_menu.add")
         owner = _runtime.owner_of(on_click)
-        item = UnitMenuItem(owner, f"{owner}/unitmenu/{next(_seq)}", str(label), on_click, when)
+        item = UnitMenuItem(owner, f"{owner}/unitmenu/{next(_seq)}", str(label), on_click, when, alt)
 
         def release():
             if _unit_items.pop(item.id, None) is not None:
@@ -805,10 +817,10 @@ unit_menu = _UnitMenu()
 
 
 def _menu_wanted():
-    _runtime.bridge().SetUnitMenuWanted(bool(_unit_items))
+    _runtime.bridge().SetUnitMenuWanted(bool(_unit_items), any(not i.alt for i in _unit_items.values()))
 
 
-def _unit_menu_open(unit_id, x, y):
+def _unit_menu_open(unit_id, x, y, alt):
     """A right-click (Alt + right-click when `alt`) on `unit_id` at `(x, y)` (fractions of the
     screen from its bottom left)."""
     from . import world
@@ -818,6 +830,8 @@ def _unit_menu_open(unit_id, x, y):
         return
     items = []
     for item in list(_unit_items.values()):
+        if item.alt and not alt:
+            continue
         if item.when is not None and not _runtime.run_reported(item.owner, "unit menu filter", item.when, unit):
             continue
         shown_id = f"core/unitmenu/{next(_seq)}"

@@ -56,7 +56,7 @@ internal static class InputHooks
             if (unit >= 0)
             {
                 var m = Input.mousePosition;
-                _rt.OpenUnitMenu(unit, m.x / Screen.width, m.y / Screen.height);
+                _rt.OpenUnitMenu(unit, m.x / Screen.width, m.y / Screen.height, alt);
             }
             return false;
         }

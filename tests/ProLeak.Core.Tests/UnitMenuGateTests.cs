@@ -8,12 +8,12 @@ public class UnitMenuGateTests
     private const short Unit = 42;
     private const short NoUnit = -1;
 
-    private static UnitMenuGate Wanted(bool requireAlt = false) => new() { Wanted = true, RequireAlt = requireAlt };
+    private static UnitMenuGate Gate(bool any, bool plain) => new() { Wanted = any, Plain = plain };
 
     [Fact]
     public void ARightClickOnAUnitOpensTheMenuInsteadOfThePingWheel()
     {
-        var g = Wanted();
+        var g = Gate(any: true, plain: true);
         Assert.False(g.PingWheel(true, Unit, false, out var open));
         Assert.Equal(Unit, open);
         Assert.False(g.PingWheel(false, Unit, false, out open));     // its release sends no ping
@@ -24,24 +24,24 @@ public class UnitMenuGateTests
     public void WithoutEntriesThePingWheelRuns()
     {
         var g = new UnitMenuGate();
-        Assert.True(g.PingWheel(true, Unit, false, out var open));
+        Assert.True(g.PingWheel(true, Unit, true, out var open));
         Assert.Equal(NoUnit, open);
-        Assert.True(g.PingWheel(false, Unit, false, out _));
+        Assert.True(g.PingWheel(false, Unit, true, out _));
     }
 
     [Fact]
     public void ARightClickOnTheGroundPings()
     {
-        var g = Wanted();
+        var g = Gate(any: true, plain: true);
         Assert.True(g.PingWheel(true, NoUnit, false, out var open));
         Assert.Equal(NoUnit, open);
         Assert.True(g.PingWheel(false, NoUnit, false, out _));
     }
 
     [Fact]
-    public void RequiringAltLeavesAPlainRightClickToThePingWheel()
+    public void WhenEveryEntryWantsAltAPlainRightClickPings()
     {
-        var g = Wanted(requireAlt: true);
+        var g = Gate(any: true, plain: false);
         Assert.True(g.PingWheel(true, Unit, false, out _));
         Assert.True(g.PingWheel(false, Unit, false, out _));
         Assert.False(g.PingWheel(true, Unit, true, out var open));
@@ -51,7 +51,7 @@ public class UnitMenuGateTests
     [Fact]
     public void ALostReleaseDoesNotSwallowTheNextPing()
     {
-        var g = Wanted();
+        var g = Gate(any: true, plain: true);
         g.PingWheel(true, Unit, false, out _);                        // its release never came
         Assert.True(g.PingWheel(true, NoUnit, false, out _));
         Assert.True(g.PingWheel(false, NoUnit, false, out _));        // this wheel closes as usual
