@@ -30,8 +30,7 @@ def install():
 
 def _play_locally():
     problem = _runtime.bridge().PlayLocally()
-    if problem is not None:
-        ui.toast(str(problem), header="Play locally")
+    ui.toast(str(problem) if problem is not None else "Starting a local game...", header="Play locally")
 
 
 def _build(p):

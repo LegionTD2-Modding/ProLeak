@@ -54,11 +54,26 @@ internal sealed class LocalHost
     /// </summary>
     public string? Play()
     {
+        if (Running || Active != null || _starting) { return "a local game is already running"; }
+        var playFabId = ConfigApi.PlayFabId;
+        if (string.IsNullOrEmpty(playFabId)) { return "log in to Legion TD 2 first"; }
+        _starting = true;
+        _main.Enqueue(() =>
+        {
+            _starting = false;
+            var problem = Start(playFabId);
+            if (problem != null) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem); }
+        });
+        return null;
+    }
+
+    private bool _starting;
+
+    private string? Start(string playFabId)
+    {
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
-        var playFabId = ConfigApi.PlayFabId;
-        if (string.IsNullOrEmpty(playFabId)) { return "log in to Legion TD 2 first"; }
         Port = FreePort();
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
         _match = new LocalMatch(new MatchOptions
