@@ -30,7 +30,7 @@ def install():
 
 def _play_locally():
     problem = _runtime.bridge().PlayLocally()
-    ui.toast(str(problem) if problem is not None else "Starting a local game...", header="Play locally")
+    ui.toast(ui._sentence(problem) if problem is not None else "Starting a local game...", header="Play locally")
 
 
 def _build(p):
@@ -100,7 +100,7 @@ def _stream():
         button = ("Turn the stream on", lambda: _set_stream(True))
     parts = [ui.text(line)]
     if status.get("error"):
-        parts.append(ui.text(status["error"]))
+        parts.append(ui.text(ui._sentence(status["error"])))
     if _renewed:
         parts.append(ui.text("New token: clients must use it from now on (ProLeak/data/stream.json)."))
     buttons = [ui.button(button[0], on_click=button[1], style="small")]
@@ -128,7 +128,7 @@ def _browse(dist):
     if dist is None:
         return [ui.text("Installing plugins is not available.")]
     if dist.get("error"):
-        return [ui.text(dist["error"])]
+        return [ui.text(ui._sentence(dist["error"]))]
     if dist.get("checking"):
         return [ui.text("Reading the plugin registry...")]
     entries = dist.get("registry") or []
@@ -149,7 +149,7 @@ def _registry_row(e):
     elif e.get("installed"):
         lines.append("A plugin with this id is already installed by hand.")
     elif e.get("reason"):
-        lines.append(e["reason"])
+        lines.append(ui._sentence(e["reason"]))
     elif e.get("latest"):
         buttons.append((f"Install {e['latest']}", lambda: _install(pid)))
     else:
@@ -170,7 +170,7 @@ def _plugin_row(pl, dist=None):
     known = dist is not None and not dist.get("error") and not dist.get("checking")
     source = ((dist or {}).get("plugins") or {}).get(pid) or {}
     badge, tone = _BADGES.get(pl["state"], (pl["state"], "neutral"))
-    reason = pl.get("reason", "")
+    reason = ui._sentence(pl.get("reason", ""))
     if "name" not in pl:
         return ui.entry(pid, reason, badge=badge, tone=tone)
     enabled = pl["state"] != "Disabled"
@@ -194,7 +194,7 @@ def _plugin_row(pl, dist=None):
     update = source.get("update")
     if update and not source.get("busy"):
         buttons.append((f"Update to {update}", lambda: _update(pid)))
-    lines = [f"by {pl['author']}", reason, pl.get("description", "")]
+    lines = [f"By {pl['author']}", reason, pl.get("description", "")]
     if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry"):
         lines.append("Not from the registry")
     if source.get("error"):
@@ -218,7 +218,7 @@ _refused = {}       # plugin id (or "core") -> why the last install or update co
 
 def _start(key, answer):
     if answer is not None:
-        _refused[key] = str(answer)
+        _refused[key] = ui._sentence(answer)
     else:
         _refused.pop(key, None)
     ui.refresh("mods")

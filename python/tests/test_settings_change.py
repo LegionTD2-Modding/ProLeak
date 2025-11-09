@@ -123,3 +123,21 @@ def test_the_form_knows_each_default_for_a_right_click_reset(bridge):
                                     {"key": "s", "type": "String", "label": "S"}], ui.setting)
     assert widgets[0].props["default"] == 3
     assert "default" not in widgets[1].props
+
+
+def test_a_refused_value_is_shown_as_a_sentence(bridge, monkeypatch):
+    as_plugin("p.s1", lambda: settings.add("n", 3, min=1, max=9))
+
+    def refuse(owner, key, value):
+        raise ValueError("n: above max 9")
+
+    monkeypatch.setattr(bridge, "SetSettingJson", refuse)
+    ui._bind("p.s1", ui.setting("n"), 12)
+    toast = [m for owner, m in bridge.ui if m.get("op") == "toast"][-1]
+    assert toast["text"] == "N: above max 9"
+
+
+def test_sentence_capitalizes_only_the_first_letter():
+    assert ui._sentence("the stream is not available") == "The stream is not available"
+    assert ui._sentence("") == ""
+    assert ui._sentence("ProLeak 0.2.0") == "ProLeak 0.2.0"

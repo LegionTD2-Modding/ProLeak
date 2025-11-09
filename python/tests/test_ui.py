@@ -236,7 +236,7 @@ def test_a_refused_setting_is_not_charged_as_a_plugin_error(bridge, monkeypatch)
     wid = sent(bridge, "page.set")[-1]["tree"]["children"][0]["wid"]
     event("p.ui14", op="event", page="p.ui14/s", wid=wid, kind="change", value=9)
     assert bridge.errors == []
-    assert any("above max 3" in t for t in [m.get("text", "") for m in sent(bridge, "toast")])
+    assert any(t == "Above max 3" for t in [m.get("text", "") for m in sent(bridge, "toast")])
 
 
 def _owned(bridge, owner, kind):

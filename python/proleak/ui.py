@@ -904,12 +904,18 @@ def toast(text, header="", seconds=4):
     _send(owner, {"op": "toast", "header": str(header), "text": str(text), "seconds": seconds})
 
 
+def _sentence(text):
+    """ProLeak's own messages, as the player reads them: starting with a capital letter."""
+    text = str(text)
+    return text[:1].upper() + text[1:]
+
+
 def _bind(owner, binding, value):
     """Store a value a player entered; a refused value is shown to the player, not charged to the plugin."""
     try:
         binding._set(owner, value)
     except ValueError as e:
-        _send(owner, {"op": "toast", "header": "Not saved", "text": str(e), "seconds": 4})
+        _send(owner, {"op": "toast", "header": "Not saved", "text": _sentence(e), "seconds": 4})
 
 
 def _dispatch(owner, msg):

@@ -194,7 +194,7 @@ def test_browse_lists_registry_plugins_with_install_or_the_reason(bridge):
     assert "Names above units." in texts_in(names)
     assert [n["props"]["label"] for n in walk(names) if n["type"] == "button"] == ["Install 1.2.0"]
     future = group_of(pg, "kidev.future")
-    assert any("needs ProLeak >=0.9" in t for t in texts_in(future))
+    assert any("Needs ProLeak >=0.9" in t for t in texts_in(future))
     assert not [n for n in walk(future) if n["type"] == "button"]
     click(pg, "Install 1.2.0")
     assert bridge.installs == [("install", "kidev.names")]
