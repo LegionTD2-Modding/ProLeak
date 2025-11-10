@@ -284,6 +284,19 @@ internal sealed class PovCamera
         }
     }
 
+    /// <summary>
+    /// Main thread. A killed unit ends the view riding it, and the camera goes back to the top-down
+    /// view; a wave copy cleared at the end of its wave is not killed and the view stays.
+    /// </summary>
+    public void UnitDied(short unit)
+    {
+        var a = _active;
+        if (a == null || (unit != a.Shown && unit != a.Unit)) { return; }
+        var handle = a.Handle;
+        Restore();
+        Gone?.Invoke(handle);
+    }
+
     /// <summary>True while a unit view holds the camera: the game's own camera moves wait.</summary>
     public bool Holding => _active != null;
 

@@ -21,6 +21,9 @@ internal static class UnitHooks
     private static Action _worldChanged = () => { };
     private static Action<short> _unitEnded = _ => { };
 
+    /// <summary>A unit was killed (not merely removed at the end of a wave).</summary>
+    public static Action<short> Died { get; set; } = _ => { };
+
     /// <param name="game">An object that changes with each game (the connection snapshot).</param>
     /// <param name="worldChanged">Drops the world read earlier in this frame.</param>
     /// <param name="unitEnded">Told when a unit dies or is sold, so a new unit on its id is a new one.</param>
@@ -132,6 +135,7 @@ internal static class UnitHooks
         try
         {
             _plates?.OnUnitDied(unit);
+            Died(unit);
             Towers.Removed(unit);
             _unitEnded(unit);
             _worldChanged();
