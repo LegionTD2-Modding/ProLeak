@@ -39,6 +39,9 @@ internal sealed class PovCamera
         public Quaternion SavedRotation;
         public float SavedNear;
         public Vector3 SavedTarget;
+        public Vector3 LastPosition;
+        public Quaternion LastRotation;
+        public bool Placed;
         public float Yaw = float.NaN;
         public float Pitch;
         public float Distance;
@@ -85,7 +88,8 @@ internal sealed class PovCamera
         var t = cam.transform;
         _active = new Active
         {
-            Handle = ++_next, Unit = unit, View = view,
+            // A wave copy stands for its placed fighter, which outlives it.
+            Handle = ++_next, Unit = GameWorld.TowerOf(unit) >= 0 ? GameWorld.TowerOf(unit) : unit, View = view,
             SavedPosition = t.localPosition, SavedRotation = t.localRotation, SavedNear = cam.nearClipPlane,
             SavedTarget = GameCamera.CameraPosition,
         };
@@ -162,20 +166,21 @@ internal sealed class PovCamera
 
     private void Place(Active a, Camera cam)
     {
-        // A placed fighter hides during a wave while another unit fights for it: ride that one.
-        var shown = a.Unit;
-        var unit = GameWorld.UnitObject(shown);
+        var shown = PovTarget.Ride(a.Unit, GameWorld.TowerOf, GameWorld.FighterOf, GameWorld.IsAlive);
+        var unit = shown == PovTarget.Hold ? null : GameWorld.UnitObject(shown);
         if (unit == null)
         {
-            shown = GameWorld.FighterOf(a.Unit);
-            unit = shown >= 0 ? GameWorld.UnitObject(shown) : null;
-        }
-        if (unit == null)
-        {
-            if (GameWorld.TypeOf(a.Unit).Length > 0) { return; }     // still in the game, between models
-            var handle = a.Handle;
-            Restore();
-            Gone?.Invoke(handle);
+            if (GameWorld.TypeOf(a.Unit).Length == 0)
+            {
+                var handle = a.Handle;
+                Restore();
+                Gone?.Invoke(handle);
+                return;
+            }
+            // Dead, or between a wave and the next: stay where the view was. The game moves the
+            // camera's parent, so the pose is set again each frame.
+            if (a.Placed) { Pose(a, cam, a.LastPosition, a.LastRotation); }
+            LayFlat(a);
             return;
         }
         if (shown != a.Shown)
@@ -218,13 +223,10 @@ internal sealed class PovCamera
                 a.BarHidden = bar;
             }
         }
-        cam.nearClipPlane = NearClip;
-        foreach (var f in a.Followers)
-        {
-            if (f.Camera == null) { continue; }
-            f.Camera.transform.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
-            f.Camera.nearClipPlane = NearClip;
-        }
+        Pose(a, cam, cam.transform.position, cam.transform.rotation);
+        a.LastPosition = cam.transform.position;
+        a.LastRotation = cam.transform.rotation;
+        a.Placed = true;
         LayFlat(a);
         if (a.View.ShowUnit)
         {
@@ -269,6 +271,21 @@ internal sealed class PovCamera
         if (dx == 0 && dy == 0 && wheel == 0) { return; }
         (a.Yaw, a.Pitch, a.Distance) = PovOrbit.Turn(a.Yaw, a.Pitch, a.Distance, dx, dy, wheel);
     }
+
+    private static void Pose(Active a, Camera cam, Vector3 position, Quaternion rotation)
+    {
+        cam.transform.SetPositionAndRotation(position, rotation);
+        cam.nearClipPlane = NearClip;
+        foreach (var f in a.Followers)
+        {
+            if (f.Camera == null) { continue; }
+            f.Camera.transform.SetPositionAndRotation(position, rotation);
+            f.Camera.nearClipPlane = NearClip;
+        }
+    }
+
+    /// <summary>True while a unit view holds the camera: the game's own camera moves wait.</summary>
+    public bool Holding => _active != null;
 
     private static void LayFlat(Active a)
     {

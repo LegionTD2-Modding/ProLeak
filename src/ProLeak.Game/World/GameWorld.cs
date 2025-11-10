@@ -98,6 +98,15 @@ internal static class GameWorld
         return unit;
     }
 
+    /// <summary>True when the unit in slot <paramref name="id"/> is alive and on screen.</summary>
+    public static bool IsAlive(short id)
+    {
+        if (!UnitSlot(id) || UnitObject(id) == null) { return false; }
+        var p = Snapshot.UnitProperties[id];
+        var t = Snapshot.RenderTime;
+        return ProLeak.Core.World.GameIds.Alive((p.Flags.Get() & TargetFilter.Dead) != 0, p.Hp.GetLife(t), p.Hp.GetMaxLife(t));
+    }
+
     /// <summary>The unit type in slot <paramref name="id"/>, or "" when the slot holds no unit.</summary>
     public static string TypeOf(short id) => UnitSlot(id) ? Snapshot.UnitProperties[id].UnitType.Get() ?? "" : "";
 

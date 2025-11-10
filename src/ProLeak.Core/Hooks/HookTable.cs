@@ -53,6 +53,7 @@ public static class HookTable
         new HookTarget("input.hover", "Assets.Api.SelectionApi", "HoverUnit", new[] { "input.hover" }, afterGameStart: true),
         new HookTarget("input.unhover", "Assets.Api.SelectionApi", "UnhoverUnit", new[] { "input.click" }, afterGameStart: true),
         new HookTarget("input.unitmenu", "Assets.Api.HudApi", "EnablePingChooser", Array.Empty<string>(), afterGameStart: true),
+        new HookTarget("input.cameramove", "Assets.Api.CameraApi", "MoveCamera", Array.Empty<string>(), afterGameStart: true),
     };
 
     /// <summary>The unit hooks installed while the game starts; the rest wait for the game UI.</summary>

@@ -18,6 +18,9 @@ internal static class InputHooks
 
     public static void Attach(ProLeakRuntime rt) => _rt = rt;
 
+    /// <summary>True while a unit view holds the camera.</summary>
+    public static Func<bool> ViewHolds { get; set; } = () => false;
+
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
     {
         if (target.Id == "input.unitmenu")
@@ -26,6 +29,12 @@ internal static class InputHooks
             var toggle = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName,
                 new[] { typeof(bool), typeof(aag.Natives.Lib.Primitives.Point), typeof(bool) });
             harmony.Patch(toggle, prefix: new HarmonyMethod(typeof(InputHooks), nameof(PingWheel)));
+            return;
+        }
+        if (target.Id == "input.cameramove")
+        {
+            var move = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
+            harmony.Patch(move, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraMove)));
             return;
         }
         var method = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
@@ -44,6 +53,21 @@ internal static class InputHooks
     public static void Unwatch(KeyCode key)
     {
         if (Watched.AddOrUpdate(key, 0, (_, n) => n - 1) <= 0) { Watched.TryRemove(key, out _); }
+    }
+
+    // The game's zoom and keyboard pan move its camera anchor, which also sizes pings and markers;
+    // during a unit view they wait (the view has its own wheel).
+    private static bool CameraMove()
+    {
+        try
+        {
+            return !ViewHolds();
+        }
+        catch (Exception e)
+        {
+            _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "camera move: " + e);
+            return true;
+        }
     }
 
     // A right-click on a unit the unit menu takes skips the game's ping wheel, and its close.
