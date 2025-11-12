@@ -194,14 +194,15 @@ def _plugin_row(pl, dist=None):
     update = source.get("update")
     if update and not source.get("busy"):
         buttons.append((f"Update to {update}", lambda: _update(pid)))
-    lines = [f"By {pl['author']}", reason, pl.get("description", "")]
+    lines = [reason, pl.get("description", "")]
     if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry"):
         lines.append("Not from the registry")
     if source.get("error"):
         lines.append(f"Update failed: {source['error']}")
     if _refused.get(pid):
         lines.append(_refused[pid])
-    return ui.entry(f"{pl['name']} {pl['version']}", *lines, buttons=buttons, badge=badge, tone=tone)
+    return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone,
+                    meta=(f"By {pl['author']}", f"Version {pl['version']}"))
 
 
 def changed():

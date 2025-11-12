@@ -24,8 +24,16 @@ def walk(node):
 def test_mods_lists_every_plugin_with_state_and_reason(bridge):
     pg = open_mods(bridge)
     texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] in ("text", "heading")]
-    assert any("One 1.0.0" in t for t in texts)
+    assert "One" in texts
     assert any("not a version" in t for t in texts)
+
+
+def test_a_plugin_row_shows_author_and_version_on_one_line_under_the_title(bridge):
+    pg = open_mods(bridge)
+    one = group_of(pg, "One")
+    meta = next(n for n in walk(one) if n["type"] == "meta")
+    assert meta["props"]["items"][1] == "Version 1.0.0"
+    assert meta["props"]["items"][0].startswith("By ")
 
 
 def test_disable_and_reload_buttons_call_the_core(bridge):
@@ -99,7 +107,7 @@ def badges(pg):
 def test_the_state_is_a_badge_beside_the_title(bridge):
     pg = open_mods(bridge)
     b = badges(pg)
-    assert b["One 1.0.0"] == ("Loaded", "good")
+    assert b["One"] == ("Loaded", "good")
     assert b["b.broken"] == ("Refused", "bad")
 
 
@@ -107,11 +115,11 @@ def test_a_landed_change_redraws_the_page(bridge):
     pg = open_mods(bridge)
     buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
     _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Disable"], "kind": "click"}))
-    assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Disabling...", "busy")
+    assert badges(sent(bridge, "page.set")[-1])["One"] == ("Disabling...", "busy")
     bridge.plugins[0]["state"] = "Disabled"          # the core applied it at the frame boundary
     _runtime.mods_changed()
     pg = sent(bridge, "page.set")[-1]
-    assert badges(pg)["One 1.0.0"] == ("Disabled", "bad")
+    assert badges(pg)["One"] == ("Disabled", "bad")
     assert "Enable" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "button"]
 
 
@@ -120,9 +128,9 @@ def test_reload_shows_until_it_lands(bridge):
     buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
     _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Reload"], "kind": "click"}))
     assert bridge.reloaded == "a.one"
-    assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Reloading...", "busy")
+    assert badges(sent(bridge, "page.set")[-1])["One"] == ("Reloading...", "busy")
     _runtime.mods_changed()
-    assert badges(sent(bridge, "page.set")[-1])["One 1.0.0"] == ("Loaded", "good")
+    assert badges(sent(bridge, "page.set")[-1])["One"] == ("Loaded", "good")
 
 
 def test_about_names_the_author(bridge):
@@ -140,8 +148,8 @@ def test_only_a_plugin_with_settings_has_a_settings_button(bridge):
         return [n["props"]["label"] for n in walk(group) if n["type"] == "button"]
 
     by_title = {next(n["props"]["text"] for n in walk(g) if n["type"] == "heading"): labels(g) for g in groups}
-    assert "Settings" in by_title["One 1.0.0"]
-    assert "Settings" not in by_title["Plain 1.0.0"]
+    assert "Settings" in by_title["One"]
+    assert "Settings" not in by_title["Plain"]
 
 
 def distribution(**over):
@@ -251,11 +259,11 @@ def test_a_plugin_update_in_progress_and_its_failure_show(bridge):
     d = distribution()
     d["plugins"]["a.one"].update(busy=True)
     bridge.distribution = d
-    assert badges(open_mods(bridge))["One 1.0.0"] == ("Updating...", "busy")
+    assert badges(open_mods(bridge))["One"] == ("Updating...", "busy")
     d["plugins"]["a.one"].update(busy=False, error="faulted in on_load")
     _runtime.mods_changed()
     pg = sent(bridge, "page.set")[-1]
-    assert any("Update failed: faulted in on_load" in t for t in texts_in(group_of(pg, "One 1.0.0")))
+    assert any("Update failed: faulted in on_load" in t for t in texts_in(group_of(pg, "One")))
 
 
 def test_a_hand_copied_plugin_is_marked_once_the_registry_is_known(bridge):
@@ -263,12 +271,12 @@ def test_a_hand_copied_plugin_is_marked_once_the_registry_is_known(bridge):
     d["plugins"]["a.one"].update(from_registry=False)
     bridge.distribution = d
     pg = open_mods(bridge)
-    assert "Not from the registry" in texts_in(group_of(pg, "One 1.0.0"))
+    assert "Not from the registry" in texts_in(group_of(pg, "One"))
     bridge.distribution = distribution(registry=[], error="offline")
     bridge.distribution["plugins"]["a.one"]["from_registry"] = False
     _runtime.mods_changed()
     pg = sent(bridge, "page.set")[-1]
-    assert "Not from the registry" not in texts_in(group_of(pg, "One 1.0.0"))
+    assert "Not from the registry" not in texts_in(group_of(pg, "One"))
 
 
 def test_a_newer_proleak_is_announced_and_installed_in_one_click(bridge):

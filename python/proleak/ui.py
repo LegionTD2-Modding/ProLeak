@@ -409,7 +409,7 @@ def table(headers, rows):
 _TONES = ("neutral", "good", "bad", "busy")
 
 
-def entry(title, *lines, buttons=(), badge=None, tone="neutral"):
+def entry(title, *lines, buttons=(), badge=None, tone="neutral", meta=()):
     """One entry of a list: a framed box with a heading, lines of text and small buttons.
 
     `author` and `version` close the entry as "By author (vversion)".
@@ -449,7 +449,11 @@ def entry(title, *lines, buttons=(), badge=None, tone="neutral"):
     head = heading(title)
     if badge:
         head.props.update(badge=str(badge), tone=tone)
-    parts = [head] + [text(line) for line in lines if line]
+    parts = [head]
+    facts = [str(m) for m in meta if m]
+    if facts:
+        parts.append(_Widget("meta", {"items": facts}))
+    parts += [text(line) for line in lines if line]
     if buttons:
         parts.append(row(*[button(label, on_click=fn, style="small") for label, fn in buttons]))
     return group(*parts)

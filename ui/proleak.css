@@ -1,5 +1,7 @@
 .proleak-page { color: white; }
 .proleak-page .proleak-text { color: white; margin: 0.5vh 0; }
+.proleak-meta { margin: 0.3vh 0 0.6vh 0; }
+.proleak-meta-item { display: inline-block; margin-right: 1.2vw; color: #e6b44c; text-shadow: 1px 1px 3px black; }
 .proleak-page .proleak-heading { color: white; }
 .proleak-column > * { display: block; }
 .proleak-row > * { display: inline-block; vertical-align: middle; margin-right: 1vw; }
@@ -16,6 +18,8 @@
 .proleak-error { color: #ff6666; }
 .proleak-group { display: block; }
 .proleak-group .proleak-heading { margin: 0 0 0.5vh 0; }
+/* The label (with its subtitle) and the control sit centred on each other, whatever the control. */
+.proleak-field .description, .proleak-field .value { vertical-align: middle; }
 .proleak-subtitle { font-size: 0.75em; line-height: 1.3; margin-top: 0.3vh; color: rgba(255, 255, 255, 0.5); }
 .proleak-help .tooltiptext { width: 320px; font-size: 1.2rem; }
 .proleak-dropdown { position: relative; }

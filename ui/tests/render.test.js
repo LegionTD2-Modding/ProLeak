@@ -297,3 +297,11 @@ test('the color picker opens as a popup and leaves its line as it is', () => {
   el = render(tree, sent, pg).el;
   assert.strictEqual(find(el, field('proleak-color-popup')), null);
 });
+
+
+test('an entry meta line shows each fact in its own highlighted span', () => {
+  const { el } = render({ type: 'meta', wid: 'a.b/p/1', props: { items: ['By kidev', 'Version 0.2.0'] } }, []);
+  const line = find(el, field('proleak-meta'));
+  assert.deepStrictEqual(line.children.map((c) => [c.props.className, c.children[0]]),
+    [['proleak-meta-item', 'By kidev'], ['proleak-meta-item', 'Version 0.2.0']]);
+});
