@@ -166,6 +166,14 @@ internal sealed class PovCamera
 
     private void Place(Active a, Camera cam)
     {
+        // The ridden unit died: the view ends (a wave copy cleared at the end of its wave is not
+        // marked dead, and the view follows the placed fighter again).
+        if (a.Shown >= 0 && GameWorld.MarkedDead(a.Shown))
+        {
+            _info($"unit view ended: unit {a.Shown} is dead");
+            End(a);
+            return;
+        }
         var shown = PovTarget.Ride(a.Unit, GameWorld.TowerOf, GameWorld.FighterOf, GameWorld.IsAlive);
         var unit = shown == PovTarget.Hold ? null : GameWorld.UnitObject(shown);
         if (unit == null)
@@ -292,6 +300,12 @@ internal sealed class PovCamera
     {
         var a = _active;
         if (a == null || (unit != a.Shown && unit != a.Unit)) { return; }
+        _info($"unit view ended: unit {unit} was killed");
+        End(a);
+    }
+
+    private void End(Active a)
+    {
         var handle = a.Handle;
         Restore();
         Gone?.Invoke(handle);

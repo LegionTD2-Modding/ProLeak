@@ -98,6 +98,9 @@ internal static class GameWorld
         return unit;
     }
 
+    /// <summary>True when the game has marked the unit in slot <paramref name="id"/> dead.</summary>
+    public static bool MarkedDead(short id) => UnitSlot(id) && (Snapshot.UnitProperties[id].Flags.Get() & TargetFilter.Dead) != 0;
+
     /// <summary>True when the unit in slot <paramref name="id"/> is alive and on screen.</summary>
     public static bool IsAlive(short id)
     {
