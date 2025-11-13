@@ -299,9 +299,21 @@ test('the color picker opens as a popup and leaves its line as it is', () => {
 });
 
 
-test('an entry meta line shows each fact in its own highlighted span', () => {
-  const { el } = render({ type: 'meta', wid: 'a.b/p/1', props: { items: ['By kidev', 'Version 0.2.0'] } }, []);
-  const line = find(el, field('proleak-meta'));
-  assert.deepStrictEqual(line.children.map((c) => [c.props.className, c.children[0]]),
-    [['proleak-meta-item', 'By kidev'], ['proleak-meta-item', 'Version 0.2.0']]);
+test('a byline reads "By author (vversion)" with the author in gold', () => {
+  const { el } = render({ type: 'byline', wid: 'a.b/p/1', props: { author: 'kidev', version: '0.2.0' } }, []);
+  const line = find(el, field('proleak-byline'));
+  assert.strictEqual(line.children[0].children[0], 'By kidev');
+  assert.ok(field('proleak-byline-author')(line.children[0]));
+  assert.strictEqual(line.children[1], ' ');
+  assert.strictEqual(line.children[2].children[0], '(v0.2.0)');
+  const { el: bare } = render({ type: 'byline', wid: 'a.b/p/1', props: { author: 'kidev' } }, []);
+  assert.strictEqual(find(bare, field('proleak-byline')).children.length, 1);
+});
+
+test('a small button shows its tone', () => {
+  const tones = ['primary', 'quiet', undefined].map((tone) => {
+    const { el } = render({ type: 'button', wid: 'a.b/p/1', props: { label: 'Go', style: 'small', tone } }, []);
+    return find(el, field('proleak-small')).props.className;
+  });
+  assert.deepStrictEqual(tones, ['button proleak-small em', 'button proleak-small proleak-quiet', 'button proleak-small']);
 });

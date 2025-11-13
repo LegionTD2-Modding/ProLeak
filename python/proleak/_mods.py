@@ -50,10 +50,10 @@ def _build(p):
         about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
                              "some events may be unavailable."))
     about.extend(_core_update(dist))
-    about.extend(_stream())
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
-    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Log", *log), ui.tab("About", *about))
+    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Stream", *_stream()), ui.tab("Log", *log),
+           ui.tab("About", *about))
 
 
 def _title(dist):
@@ -90,24 +90,22 @@ def _core_update(dist):
 def _stream():
     status = json.loads(str(_runtime.bridge().StreamStatusJson()))
     if status is None:
-        return []
-    if status.get("running"):
+        return [ui.text("The stream is not available.")]
+    running = status.get("running")
+    lines = ["Sends game events and the log to programs on this computer, such as an OBS overlay or a bot."]
+    if running:
         clients = status.get("clients", 0)
-        line = f"Stream: listening on 127.0.0.1:{status['port']}, {clients} client{'' if clients == 1 else 's'}"
-        button = ("Turn the stream off", lambda: _set_stream(False))
-    else:
-        line = "Stream: off"
-        button = ("Turn the stream on", lambda: _set_stream(True))
-    parts = [ui.text(line)]
+        lines.append(f"127.0.0.1:{status['port']}, {clients} client{'' if clients == 1 else 's'}")
     if status.get("error"):
-        parts.append(ui.text(ui._sentence(status["error"])))
+        lines.append(ui._sentence(status["error"]))
     if _renewed:
-        parts.append(ui.text("New token: clients must use it from now on (ProLeak/data/stream.json)."))
-    buttons = [ui.button(button[0], on_click=button[1], style="small")]
-    if status.get("running"):
-        buttons.append(ui.button("New token", on_click=_renew_token, style="small"))
-    parts.append(ui.row(*buttons))
-    return parts
+        lines.append("New token: clients must use it from now on (ProLeak/data/stream.json).")
+    buttons = [("Turn off", lambda: _set_stream(False), "primary") if running
+               else ("Turn on", lambda: _set_stream(True), "primary")]
+    if running:
+        buttons.append(("New token", _renew_token, "quiet"))
+    badge, tone = ("Listening", "good") if running else ("Off", "neutral")
+    return [ui.entry("Stream", *lines, buttons=buttons, badge=badge, tone=tone)]
 
 
 _renewed = False
@@ -185,12 +183,13 @@ def _plugin_row(pl, dist=None):
         badge, tone, reason = "Reloading...", "busy", ""
     elif source.get("busy"):
         badge, tone = "Updating...", "busy"
-    buttons = [
-        ("Disable" if enabled else "Enable", lambda: _toggle(pid, not enabled)),
-        ("Reload", lambda: _reload(pid)),
-    ]
+    buttons = []
     if pl.get("settings"):
-        buttons.append(("Settings", lambda: _open_settings(pl)))
+        buttons.append(("Settings", lambda: _open_settings(pl), "primary"))
+    buttons += [
+        ("Disable" if enabled else "Enable", lambda: _toggle(pid, not enabled), "quiet"),
+        ("Reload", lambda: _reload(pid), "quiet"),
+    ]
     update = source.get("update")
     if update and not source.get("busy"):
         buttons.append((f"Update to {update}", lambda: _update(pid)))
@@ -201,8 +200,8 @@ def _plugin_row(pl, dist=None):
         lines.append(f"Update failed: {source['error']}")
     if _refused.get(pid):
         lines.append(_refused[pid])
-    return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone,
-                    meta=(f"By {pl['author']}", f"Version {pl['version']}"))
+    return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"],
+                    version=pl["version"])
 
 
 def changed():

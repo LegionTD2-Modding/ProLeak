@@ -17,7 +17,8 @@ var ProLeakRender = (function () {
       var click = function () { event(node.wid, 'click'); };
       var style = p.style || 'standard';
       if (style === 'small') {
-        return h('div', { key: node.wid, className: 'button proleak-small', onMouseDown: click }, p.label);
+        var tone = { primary: ' em', quiet: ' proleak-quiet' }[p.tone] || '';
+        return h('div', { key: node.wid, className: 'button proleak-small' + tone, onMouseDown: click }, p.label);
       }
       var gameName = { standard: 'StandardMenuButton', emphasized: 'EmphasizedMenuButton', text: 'TextMenuButton' }[style];
       var Game = registry[gameName];
@@ -309,10 +310,11 @@ var ProLeakRender = (function () {
         case 'row': return h('div', { key: node.wid, className: 'proleak-row' }, kids());
         case 'group': return h('li', { key: node.wid, className: 'proleak-group' }, kids());
         case 'text': return h('p', { key: node.wid, className: 'proleak-text' }, String(p.text));
-        case 'meta':
-          return h('p', { key: node.wid, className: 'proleak-meta' }, (p.items || []).map(function (it, i) {
-            return h('span', { key: i, className: 'proleak-meta-item' }, String(it));
-          }));
+        case 'byline':
+          return h('p', { key: node.wid, className: 'proleak-byline' },
+            h('span', { className: 'proleak-byline-author' }, 'By ' + String(p.author)),
+            p.version ? ' ' : null,
+            p.version ? h('span', { className: 'proleak-byline-version' }, '(v' + String(p.version) + ')') : null);
         case 'heading':
           return h('h1', { key: node.wid, className: 'proleak-heading' }, String(p.text),
             p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null);

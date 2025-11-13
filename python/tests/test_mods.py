@@ -28,12 +28,20 @@ def test_mods_lists_every_plugin_with_state_and_reason(bridge):
     assert any("not a version" in t for t in texts)
 
 
-def test_a_plugin_row_shows_author_and_version_on_one_line_under_the_title(bridge):
+def test_a_plugin_row_ends_with_its_author_and_version(bridge):
     pg = open_mods(bridge)
     one = group_of(pg, "One")
-    meta = next(n for n in walk(one) if n["type"] == "meta")
-    assert meta["props"]["items"][1] == "Version 1.0.0"
-    assert meta["props"]["items"][0].startswith("By ")
+    parts = [n for n in walk(one) if n["type"] in ("text", "byline")]
+    byline = parts[-1]
+    assert byline["type"] == "byline"
+    assert byline["props"]["version"] == "1.0.0" and byline["props"]["author"]
+
+
+def test_settings_is_the_main_button_and_the_others_are_quiet(bridge):
+    pg = open_mods(bridge)
+    tones = {n["props"]["label"]: n["props"].get("tone") for n in walk(group_of(pg, "One")) if n["type"] == "button"}
+    assert tones["Settings"] == "primary"
+    assert tones["Disable"] == tones["Reload"] == "quiet"
 
 
 def test_disable_and_reload_buttons_call_the_core(bridge):
@@ -312,13 +320,21 @@ def test_without_a_newer_proleak_the_title_stays_plain(bridge):
     assert open_mods(bridge)["title"] == "Mods"
 
 
-def test_about_shows_the_stream_and_turns_it_on(bridge):
+def tab(pg, label):
+    return next(n for n in walk(pg["tree"]) if n["type"] == "tab" and n["props"]["label"] == label)
+
+
+def test_the_stream_has_its_own_tab_and_turns_on_and_off(bridge):
     pg = open_mods(bridge)
-    assert any(t == "Stream: off" for t in texts_in(pg["tree"]))
-    pg = click(pg, "Turn the stream on")
+    assert "Stream" in tab_labels(pg)
+    assert not any(t.startswith("Stream") for t in texts_in(tab(pg, "About")))
+    stream = tab(pg, "Stream")
+    assert badges({"tree": stream})["Stream"] == ("Off", "neutral")
+    pg = click(pg, "Turn on")
     assert bridge.stream["running"]
-    assert any(t == "Stream: listening on 127.0.0.1:47600, 0 clients" for t in texts_in(pg["tree"]))
-    click(pg, "Turn the stream off")
+    assert badges({"tree": tab(pg, "Stream")})["Stream"] == ("Listening", "good")
+    assert "127.0.0.1:47600, 0 clients" in texts_in(tab(pg, "Stream"))
+    click(pg, "Turn off")
     assert not bridge.stream["running"]
 
 
@@ -326,18 +342,18 @@ def test_a_stream_that_cannot_start_says_why(bridge):
     bridge.stream_answer = "stream: port 47600 is in use (address in use)"
     bridge.stream["error"] = bridge.stream_answer
     pg = open_mods(bridge)
-    pg = click(pg, "Turn the stream on")
-    assert any("is in use" in t for t in texts_in(pg["tree"]))
+    pg = click(pg, "Turn on")
+    assert any(t.startswith("Stream: port 47600 is in use") for t in texts_in(tab(pg, "Stream")))
 
 
 def test_a_running_stream_offers_a_new_token(bridge):
     pg = open_mods(bridge)
-    labels = [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "button"]
+    labels = [n["props"]["label"] for n in walk(tab(pg, "Stream")) if n["type"] == "button"]
     assert "New token" not in labels                          # nothing to renew while it is off
-    pg = click(pg, "Turn the stream on")
+    pg = click(pg, "Turn on")
     pg = click(pg, "New token")
     assert bridge.renewed == 1
-    assert any("New token: clients must use it" in t for t in texts_in(pg["tree"]))
+    assert any("New token: clients must use it" in t for t in texts_in(tab(pg, "Stream")))
 
 
 def main_items(bridge):

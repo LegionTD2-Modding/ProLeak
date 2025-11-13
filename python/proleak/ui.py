@@ -147,7 +147,7 @@ def heading(s):
     return _Widget("heading", {"text": str(s)})
 
 
-def button(label, on_click=None, style="standard"):
+def button(label, on_click=None, style="standard", tone=None):
     """A button.
 
     Args:
@@ -175,7 +175,12 @@ def button(label, on_click=None, style="standard"):
     """
     if style not in ("standard", "emphasized", "text", "small"):
         raise ValueError(f"style must be standard, emphasized, text or small, got {style!r}")
-    return _Widget("button", {"label": str(label), "style": style}, on_click=on_click)
+    if tone not in (None, "primary", "quiet") or (tone is not None and style != "small"):
+        raise ValueError(f"tone must be primary or quiet, on a small button, got {tone!r}")
+    props = {"label": str(label), "style": style}
+    if tone:
+        props["tone"] = tone
+    return _Widget("button", props, on_click=on_click)
 
 
 def toggle(label, bind=None, on_change=None):
@@ -409,7 +414,7 @@ def table(headers, rows):
 _TONES = ("neutral", "good", "bad", "busy")
 
 
-def entry(title, *lines, buttons=(), badge=None, tone="neutral", meta=()):
+def entry(title, *lines, buttons=(), badge=None, tone="neutral", author=None, version=None):
     """One entry of a list: a framed box with a heading, lines of text and small buttons.
 
     `author` and `version` close the entry as "By author (vversion)".
@@ -449,13 +454,15 @@ def entry(title, *lines, buttons=(), badge=None, tone="neutral", meta=()):
     head = heading(title)
     if badge:
         head.props.update(badge=str(badge), tone=tone)
-    parts = [head]
-    facts = [str(m) for m in meta if m]
-    if facts:
-        parts.append(_Widget("meta", {"items": facts}))
-    parts += [text(line) for line in lines if line]
+    parts = [head] + [text(line) for line in lines if line]
+    if author:
+        byline = {"author": str(author)}
+        if version:
+            byline["version"] = str(version)
+        parts.append(_Widget("byline", byline))
     if buttons:
-        parts.append(row(*[button(label, on_click=fn, style="small") for label, fn in buttons]))
+        parts.append(row(*[button(b[0], on_click=b[1], style="small", tone=b[2] if len(b) > 2 else None)
+                           for b in buttons]))
     return group(*parts)
 
 
