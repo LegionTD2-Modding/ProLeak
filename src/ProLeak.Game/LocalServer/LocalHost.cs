@@ -155,6 +155,17 @@ internal sealed class LocalHost
         {
             _main.Enqueue(() => Apply(_match?.RequestWelcome(sender)));
         }
+        else if (tag == 1 && subject == 51)
+        {
+            var m = new SendRefreshLoadingProgressMessage();
+            m.DeserializePayload(ref reader);
+            var progress = m.progress;
+            _main.Enqueue(() => Apply(_match?.LoadingProgress(sender, progress)));
+        }
+        else if (tag == 1 && subject == 14)
+        {
+            _main.Enqueue(() => Apply(_match?.DoneLoading(sender)));
+        }
     }
 
     private static string NameOf(byte tag, ushort subject)
@@ -176,6 +187,25 @@ internal sealed class LocalHost
                     break;
                 case WelcomeOut w:
                     Send(Welcome(w), w.Connection);
+                    break;
+                case ReadyOut r:
+                    Send(new MatchmakingPlayerReadyMessage { readyPlayers = r.Ready, expectedPlayers = r.Expected }, r.Connection);
+                    break;
+                case AllReadyOut all:
+                    Send(new MatchmakingPlayerAllReadyMessage { expectedPlayers = all.Expected }, all.Connection);
+                    break;
+                case MapOut map:
+                    Send(new MapMessage { mapName = map.MapName, hash64 = "", player = Convert.ToUInt16(map.Slot) }, map.Connection);
+                    break;
+                case ProgressOut p:
+                    Send(new RefreshLoadingProgressMessage { player = Convert.ToUInt16(p.Slot), progress = p.Progress }, p.Connection);
+                    break;
+                case StartedOut st:
+                    Send(new GameStartedMessage
+                    {
+                        tick = st.Tick, showPregame = st.ShowPregame, missionId = "",
+                        settings = new aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties(),
+                    }, st.Connection);
                     break;
                 case BootOut b:
                     Info($"LOCAL turning away client {b.Connection}");
