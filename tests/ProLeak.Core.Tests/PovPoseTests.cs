@@ -129,4 +129,38 @@ public class PovPoseTests
         Assert.Null(view);
         Assert.Contains(reason, error);
     }
+
+    [Fact]
+    public void LookingAroundStaysInsideTheCone()
+    {
+        var (yaw, pitch) = PovLook.Turn(0, 0, 30, -10, 90, 90);
+        Near(30, yaw);
+        Near(-10, pitch);
+        (yaw, pitch) = PovLook.Turn(40, 40, 30, 30, 90, 90);
+        Near(45, yaw);                                   // half of the 90 degree range each way
+        Near(45, pitch);
+        (yaw, pitch) = PovLook.Turn(0, 0, -100, -100, 60, 0);
+        Near(-30, yaw);
+        Near(0, pitch);                                  // a range of 0 turns that axis off
+    }
+
+    [Fact]
+    public void AFirstPersonViewTakesLookRanges()
+    {
+        var (view, error) = PovView.Parse("{\"look_h\": 90, \"look_v\": 60}");
+        Assert.Null(error);
+        Assert.Equal((90f, 60f), (view!.LookH, view.LookV));
+        Assert.Equal((0f, 0f), (PovView.Parse("{}").View!.LookH, PovView.Parse("{}").View!.LookV));
+    }
+
+    [Theory]
+    [InlineData("{\"look_h\": 181}", "look_h")]
+    [InlineData("{\"look_v\": -1}", "look_v")]
+    [InlineData("{\"mode\": \"third\", \"look_h\": 90}", "first person")]
+    public void BadLookRangesAreRefused(string json, string reason)
+    {
+        var (view, error) = PovView.Parse(json);
+        Assert.Null(view);
+        Assert.Contains(reason, error);
+    }
 }

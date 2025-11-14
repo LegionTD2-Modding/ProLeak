@@ -73,9 +73,16 @@ def _offset(offset):
     return right, up, forward
 
 
-def _first_view(offset, pitch, show_unit):
+def _first_view(offset, pitch, show_unit, look=None):
     right, up, forward = _offset(offset)
-    return {"right": right, "up": up, "forward": forward, "pitch": float(pitch), "show_unit": bool(show_unit)}
+    view = {"right": right, "up": up, "forward": forward, "pitch": float(pitch), "show_unit": bool(show_unit)}
+    if look is not None:
+        try:
+            horizontal, vertical = (float(v) for v in look)
+        except (TypeError, ValueError):
+            raise ValueError("look must be two numbers: (horizontal, vertical) in degrees") from None
+        view.update(look_h=horizontal, look_v=vertical)
+    return view
 
 
 def _third_view(distance, yaw, pitch, show_unit, orbit):
@@ -93,7 +100,7 @@ def _start(unit, view):
     return Pov(token, view)
 
 
-def pov(unit, offset=(0.0, 0.0, 0.0), pitch=0.0, show_unit=False):
+def pov(unit, offset=(0.0, 0.0, 0.0), pitch=0.0, show_unit=False, look=None):
     """Ride `unit` in first person; returns a [Pov][proleak.camera.Pov].
 
     The camera sits at the unit's head (or the top of its model when it has no head point),
@@ -135,7 +142,7 @@ def pov(unit, offset=(0.0, 0.0, 0.0), pitch=0.0, show_unit=False):
                     picked[0], offset=(0, 0.5, 0), pitch=10, look=(90, 60)
                 )
     """
-    return _start(unit, _first_view(offset, pitch, show_unit))
+    return _start(unit, _first_view(offset, pitch, show_unit, look))
 
 
 def third_person(unit, distance=6.0, yaw=None, pitch=25.0, show_unit=True, orbit=True):
@@ -219,7 +226,8 @@ class Pov:
             current.update(changes)
             view = _third_view(**current)
         else:
-            current = {"offset": self.offset, "pitch": self._view["pitch"], "show_unit": self._view["show_unit"]}
+            current = {"offset": self.offset, "pitch": self._view["pitch"], "show_unit": self._view["show_unit"],
+                       "look": self.look if "look_h" in self._view else None}
             current.update(changes)
             view = _first_view(**current)
         with mapped():
@@ -236,6 +244,17 @@ class Pov:
     def offset(self, value):
         self._first("offset")
         self._apply(offset=value)
+
+    @property
+    def look(self):
+        """First person: `(horizontal, vertical)` look ranges in degrees, or None when off."""
+        self._first("look")
+        return (self._view["look_h"], self._view["look_v"]) if "look_h" in self._view else None
+
+    @look.setter
+    def look(self, value):
+        self._first("look")
+        self._apply(look=value)
 
     @property
     def pitch(self):

@@ -98,3 +98,17 @@ def test_offsets_belong_to_first_person_and_distance_to_third(bridge):
     with pytest.raises(ValueError, match="third person"):
         as_plugin("p.v", lambda: setattr(first, "distance", 3))
     assert first.mode == "first"
+
+
+def test_first_person_can_look_around_in_a_cone(bridge):
+    bridge.kind = "official_casual"
+    view = as_plugin("p.v", lambda: camera.pov(7, look=(90, 60)))
+    assert (bridge.pov_view["look_h"], bridge.pov_view["look_v"]) == (90.0, 60.0)
+    assert view.look == (90.0, 60.0)
+    as_plugin("p.v", lambda: setattr(view, "look", (120, 0)))
+    assert (bridge.pov_view["look_h"], bridge.pov_view["look_v"]) == (120.0, 0.0)
+    with pytest.raises(ValueError):
+        as_plugin("p.v", lambda: setattr(view, "look", (1,)))
+    third = as_plugin("p.v", lambda: camera.third_person(7))
+    with pytest.raises(ValueError, match="first person"):
+        as_plugin("p.v", lambda: setattr(third, "look", (90, 90)))

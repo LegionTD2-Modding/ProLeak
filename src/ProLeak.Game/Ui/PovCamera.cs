@@ -45,6 +45,8 @@ internal sealed class PovCamera
         public float Yaw = float.NaN;
         public float Pitch;
         public float Distance;
+        public float LookYaw;
+        public float LookPitch;
         public Behaviour? BarHidden;
         public readonly List<Follower> Followers = new();
         public float BillboardsAt = float.NegativeInfinity;
@@ -120,6 +122,7 @@ internal sealed class PovCamera
         if (_active == null || _active.Handle != handle) { return; }
         _active.View = view;
         Seed(_active, view);
+        (_active.LookYaw, _active.LookPitch) = PovLook.Turn(_active.LookYaw, _active.LookPitch, 0, 0, view.LookH, view.LookV);
     }
 
     private static void Seed(Active a, PovView view)
@@ -222,7 +225,8 @@ internal sealed class PovCamera
         else
         {
             var (x, y, z) = PovPose.Position(anchor.x, anchor.y, anchor.z, facing, a.View.Offset);
-            cam.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(a.View.Pitch, facing, 0));
+            if (a.View.LookH > 0 || a.View.LookV > 0) { Look(a); }
+            cam.transform.SetPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(a.View.Pitch + a.LookPitch, facing + a.LookYaw, 0));
             // The unit's own health bar sits at the camera. Its canvas is switched off, which the game
             // never touches (it shows and hides the bar's object instead).
             if (a.BarHidden == null && GameWorld.LifebarOf(shown)?.GetComponent("Canvas") is Behaviour bar && bar.enabled)
@@ -313,6 +317,16 @@ internal sealed class PovCamera
 
     /// <summary>True while a unit view holds the camera: the game's own camera moves wait.</summary>
     public bool Holding => _active != null;
+
+    // First person: a middle-button drag looks around, inside the view's cone.
+    private static void Look(Active a)
+    {
+        if (!Input.GetMouseButton(2)) { return; }
+        var dx = Input.GetAxis("Mouse X") * OrbitSensitivity;
+        var dy = -Input.GetAxis("Mouse Y") * OrbitSensitivity;
+        if (dx == 0 && dy == 0) { return; }
+        (a.LookYaw, a.LookPitch) = PovLook.Turn(a.LookYaw, a.LookPitch, dx, dy, a.View.LookH, a.View.LookV);
+    }
 
     private static void LayFlat(Active a)
     {

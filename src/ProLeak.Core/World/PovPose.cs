@@ -83,6 +83,22 @@ public static class PovOrbit
     }
 }
 
+/// <summary>Looking around in first person, inside a cone around where the unit faces.</summary>
+public static class PovLook
+{
+    public const float MaxRange = 180;
+
+    /// <summary>
+    /// The look offset after the mouse moved: <paramref name="yaw"/> and <paramref name="pitch"/>
+    /// in degrees from the unit's facing, each kept within half of its range
+    /// (<paramref name="rangeH"/>, <paramref name="rangeV"/>) either way.
+    /// </summary>
+    public static (float Yaw, float Pitch) Turn(float yaw, float pitch, float yawDelta, float pitchDelta, float rangeH, float rangeV) =>
+        (Clamp(yaw + yawDelta, rangeH / 2), Clamp(pitch + pitchDelta, rangeV / 2));
+
+    private static float Clamp(float v, float half) => Math.Max(-half, Math.Min(half, v));
+}
+
 public enum PovMode { First, Third }
 
 /// <summary>The settings of a unit view, as plugins pass them.</summary>
@@ -94,8 +110,11 @@ public sealed class PovView
     public const float MaxYaw = 360;
     public const float DefaultDistance = 6;
 
-    private PovView(PovMode mode, PovOffset offset, float pitch, bool showUnit, float distance, float? yaw, bool orbit)
+    private PovView(PovMode mode, PovOffset offset, float pitch, bool showUnit, float distance, float? yaw, bool orbit,
+        float lookH, float lookV)
     {
+        LookH = lookH;
+        LookV = lookV;
         Mode = mode;
         Offset = offset;
         Pitch = pitch;
@@ -120,6 +139,12 @@ public sealed class PovView
     /// <summary>Third person: whether a middle-button drag turns the camera and the wheel moves it.</summary>
     public bool Orbit { get; }
 
+    /// <summary>First person: the horizontal angle, in degrees, a middle-button drag looks across (0: off).</summary>
+    public float LookH { get; }
+
+    /// <summary>First person: the vertical angle, in degrees, a middle-button drag looks across (0: off).</summary>
+    public float LookV { get; }
+
     /// <summary>
     /// The view in a JSON object with any of <c>mode</c> (<c>first</c> or <c>third</c>),
     /// <c>right</c>, <c>up</c>, <c>forward</c> (at most <see cref="MaxOffset"/> each way),
@@ -140,12 +165,13 @@ public sealed class PovView
             return (null, e.Message);
         }
         if (root is not IReadOnlyDictionary<string, object?> obj) { return (null, "the view must be a JSON object"); }
-        float right = 0, up = 0, forward = 0, pitch = 0, distance = DefaultDistance;
+        float right = 0, up = 0, forward = 0, pitch = 0, distance = DefaultDistance, lookH = 0, lookV = 0;
         float? yaw = null;
         var show = false;
         var orbit = true;
         var mode = PovMode.First;
         var thirdOnly = new List<string>();
+        var firstOnly = new List<string>();
         foreach (var kv in obj)
         {
             var text = kv.Value as string;
@@ -162,9 +188,12 @@ public sealed class PovView
                 case "pitch":
                 case "distance":
                 case "yaw":
+                case "look_h":
+                case "look_v":
                     var (low, high) = kv.Key switch
                     {
                         "pitch" => (-MaxPitch, MaxPitch),
+                        "look_h" or "look_v" => (0f, PovLook.MaxRange),
                         "distance" => (PovOrbit.MinDistance, MaxDistance),
                         "yaw" => (-MaxYaw, MaxYaw),
                         _ => (-MaxOffset, MaxOffset),
@@ -179,6 +208,8 @@ public sealed class PovView
                     else if (kv.Key == "forward") { forward = f; }
                     else if (kv.Key == "pitch") { pitch = f; }
                     else if (kv.Key == "distance") { distance = f; thirdOnly.Add(kv.Key); }
+                    else if (kv.Key == "look_h") { lookH = f; firstOnly.Add(kv.Key); }
+                    else if (kv.Key == "look_v") { lookV = f; firstOnly.Add(kv.Key); }
                     else { yaw = f; thirdOnly.Add(kv.Key); }
                     break;
                 case "show_unit":
@@ -192,6 +223,7 @@ public sealed class PovView
             }
         }
         if (mode == PovMode.First && thirdOnly.Count > 0) { return (null, $"{thirdOnly[0]} applies to the third person view only"); }
-        return (new PovView(mode, new PovOffset(right, up, forward), pitch, show, distance, yaw, orbit), null);
+        if (mode == PovMode.Third && firstOnly.Count > 0) { return (null, $"{firstOnly[0]} applies to the first person view only"); }
+        return (new PovView(mode, new PovOffset(right, up, forward), pitch, show, distance, yaw, orbit, lookH, lookV), null);
     }
 }
