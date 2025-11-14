@@ -80,6 +80,10 @@ internal sealed class LocalHost
         {
             GameId = gameId, Version = _version, TcpPort = Port, UdpPort = Port, StartedUtc = DateTime.UtcNow,
             PlayFabId = playFabId, DisplayName = ConfigApi.SavedUsername ?? "Player",
+            // The map's own starting resources, read from the install; food, income and the first
+            // build phase are ProLeak's values until the map's rules run.
+            StartingGold = MapDefault("startinggold"), StartingMythium = MapDefault("startingmythium"),
+            StartingWorkers = Constants.StartingWorkers, FoodCap = 15, Income = 0, BuildSeconds = 60,
         });
         _clock = Stopwatch.StartNew();
         var server = new DarkRift1NetworkServer();
@@ -166,6 +170,17 @@ internal sealed class LocalHost
         {
             _main.Enqueue(() => Apply(_match?.DoneLoading(sender)));
         }
+        else if (tag == 1 && subject == 13)
+        {
+            _main.Enqueue(() => Apply(_match?.FinishedLoading(sender)));
+        }
+        else if (tag == 1 && subject == 15)
+        {
+            var m = new AckServerTimeMessage();
+            m.DeserializePayload(ref reader);
+            var tick = m.tick;
+            _main.Enqueue(() => Apply(_match?.AckTime(sender, tick)));
+        }
     }
 
     private static string NameOf(byte tag, ushort subject)
@@ -200,6 +215,30 @@ internal sealed class LocalHost
                 case ProgressOut p:
                     Send(new RefreshLoadingProgressMessage { player = Convert.ToUInt16(p.Slot), progress = p.Progress }, p.Connection);
                     break;
+                case ServerTimeOut t:
+                    Send(new SendServerTimeMessage { currentTime = t.CurrentTime }, t.Connection);
+                    break;
+                case AckAckOut ack:
+                    Send(new AckAckServerTimeMessage { currentTime = ack.CurrentTime, rtt = ack.Rtt }, ack.Connection, quiet: true);
+                    break;
+                case HeartbeatOut beat:
+                    Send(new SyncTimeHeartbeatMessage { currentTime = beat.CurrentTime, forced = false }, beat.Connection, quiet: true);
+                    break;
+                case ControllerOut c:
+                    Send(new SyncPlayerControllerMessage
+                    {
+                        tick = c.Tick, player = Convert.ToUInt16(c.Slot), controller = c.PlayFabId, name = c.Name, muted = false,
+                    }, c.Connection);
+                    break;
+                case PlayerStateOut ps:
+                    Send(PlayerState(ps), ps.Connection);
+                    break;
+                case WaveNumberOut wn:
+                    Send(new SetWaveNumberMessage { waveNumber = wn.Wave }, wn.Connection);
+                    break;
+                case WaveTimeOut wt:
+                    Send(new SetWaveTimeMessage { endTick = wt.EndTick, isPaused = wt.Paused }, wt.Connection);
+                    break;
                 case StartedOut st:
                     Send(new GameStartedMessage
                     {
@@ -216,14 +255,22 @@ internal sealed class LocalHost
         if (_match?.State == MatchState.Closed) { Stop(); }
     }
 
-    private void Send(GenericMessage message, ushort connection)
+    private void Send(GenericMessage message, ushort connection, bool quiet = false)
     {
         if (_server == null) { return; }
         var writer = _server.CreateWriter(message);
         message.SerializePayload(ref writer);
         _server.SendMessage(message.Tag, message.Subject, writer, connection);
-        Info($"LOCAL out {message.GetType().Name} to {connection}");
+        if (!quiet) { Info($"LOCAL out {message.GetType().Name} to {connection}"); }
     }
+
+    private static ForceSyncPlayerMessage PlayerState(PlayerStateOut p) => new()
+    {
+        tick = p.Tick, player = Convert.ToUInt16(p.Slot), name = p.Name, controller = p.PlayFabId, image = "",
+        gold = p.Gold, mythium = p.Mythium, foodUsed = 0, foodCap = p.FoodCap, income = p.Income, workers = p.Workers,
+        value = 0, isConnected = true, defenderPlayer = 0, attackerPlayer = 0, powerupChoices = new List<string>(),
+        powerupSelected = "", rolls = new List<string>(), legionUnitType = "", partyMembers = new List<string>(),
+    };
 
     private static GameServerWelcomeMessage Welcome(WelcomeOut w)
     {
@@ -262,6 +309,14 @@ internal sealed class LocalHost
             missionId = "",
             incomeBonuses = new int[Constants.Max_Connected_Players],
         };
+    }
+
+    private int MapDefault(string field)
+    {
+        var text = aag.Natives.Api.MapApi.GetDefaultValue(field)?.ToString();
+        if (int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v)) { return v; }
+        _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL the map has no {field} default ({text ?? "none"}); using 0");
+        return 0;
     }
 
     private static ushort FreePort()
