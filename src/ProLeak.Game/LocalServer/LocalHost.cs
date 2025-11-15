@@ -258,10 +258,33 @@ internal sealed class LocalHost
     private void Send(GenericMessage message, ushort connection, bool quiet = false)
     {
         if (_server == null) { return; }
-        var writer = _server.CreateWriter(message);
-        message.SerializePayload(ref writer);
-        _server.SendMessage(message.Tag, message.Subject, writer, connection);
+        FillNullStrings(message);
+        try
+        {
+            var writer = _server.CreateWriter(message);
+            message.SerializePayload(ref writer);
+            _server.SendMessage(message.Tag, message.Subject, writer, connection);
+        }
+        catch (Exception e)
+        {
+            // One message that cannot be written must not hold back the rest of its batch.
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send {message.GetType().Name}: {e.Message}");
+            return;
+        }
         if (!quiet) { Info($"LOCAL out {message.GetType().Name} to {connection}"); }
+    }
+
+    // The game's writer refuses a null string; an empty one reads the same to the client.
+    private void FillNullStrings(GenericMessage message)
+    {
+        foreach (var field in message.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+        {
+            if (field.FieldType == typeof(string) && field.GetValue(message) == null)
+            {
+                field.SetValue(message, "");
+                Info($"LOCAL {message.GetType().Name}.{field.Name} was null; sent empty");
+            }
+        }
     }
 
     private static ForceSyncPlayerMessage PlayerState(PlayerStateOut p) => new()
