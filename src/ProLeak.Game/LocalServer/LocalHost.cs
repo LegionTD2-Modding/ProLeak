@@ -236,6 +236,9 @@ internal sealed class LocalHost
                 case WaveNumberOut wn:
                     Send(new SetWaveNumberMessage { waveNumber = wn.Wave }, wn.Connection);
                     break;
+                case MinimapOut mm:
+                    Send(new SetMinimapImageMessage { minimapPath = mm.Image }, mm.Connection);
+                    break;
                 case WaveTimeOut wt:
                     Send(new SetWaveTimeMessage { endTick = wt.EndTick, isPaused = wt.Paused }, wt.Connection);
                     break;
