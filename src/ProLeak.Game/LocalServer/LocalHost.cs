@@ -313,7 +313,7 @@ internal sealed class LocalHost
         return new GameServerWelcomeMessage
         {
             connectionId = w.Connection,
-            matchInfo = new Match(new Team(new Party(me)), new Team(), QueueType.Custom),
+            matchInfo = new Match(new Team(new Party(me)), new Team(new Party(MatchedPlayer.Create(WelcomeOut.Closed))), QueueType.Custom),
             GameStartTime = w.StartedUtc.Ticks,
             GameVersionString = "ProLeak local server",
             hostname = "127.0.0.1",
