@@ -146,7 +146,7 @@ internal sealed class LocalHost
     private void Received(ushort sender, byte tag, ushort subject, INetworkReader reader)
     {
         _main.Enqueue(() => Info($"LOCAL in {NameOf(tag, subject)} from {sender}"));
-        if (tag == 0 && subject == 3)
+        if (Is(tag, subject, Ticket))
         {
             var m = new AuthenticateSessionTicketMessage();
             m.DeserializePayload(ref reader);
@@ -155,26 +155,26 @@ internal sealed class LocalHost
             var spectate = m.isSpectate;
             _main.Enqueue(() => Apply(_match?.Authenticate(sender, playFabId, spectate)));
         }
-        else if (tag == 0 && subject == 7)
+        else if (tag == HandshakeTag && subject == RequestWelcome)
         {
             _main.Enqueue(() => Apply(_match?.RequestWelcome(sender)));
         }
-        else if (tag == 1 && subject == 51)
+        else if (Is(tag, subject, Progress))
         {
             var m = new SendRefreshLoadingProgressMessage();
             m.DeserializePayload(ref reader);
             var progress = m.progress;
             _main.Enqueue(() => Apply(_match?.LoadingProgress(sender, progress)));
         }
-        else if (tag == 1 && subject == 14)
+        else if (Is(tag, subject, DoneLoading))
         {
             _main.Enqueue(() => Apply(_match?.DoneLoading(sender)));
         }
-        else if (tag == 1 && subject == 13)
+        else if (Is(tag, subject, FinishedLoading))
         {
             _main.Enqueue(() => Apply(_match?.FinishedLoading(sender)));
         }
-        else if (tag == 1 && subject == 15)
+        else if (Is(tag, subject, AckTime))
         {
             var m = new AckServerTimeMessage();
             m.DeserializePayload(ref reader);
@@ -182,6 +182,17 @@ internal sealed class LocalHost
             _main.Enqueue(() => Apply(_match?.AckTime(sender, tick)));
         }
     }
+
+    // The client messages the host reads, numbered by the game's own message classes.
+    private static readonly GenericMessage Ticket = new AuthenticateSessionTicketMessage();
+    private static readonly GenericMessage Progress = new SendRefreshLoadingProgressMessage();
+    private static readonly GenericMessage DoneLoading = new DoneLoadingGameMessage();
+    private static readonly GenericMessage FinishedLoading = new FinishedLoadingScreenMessage();
+    private static readonly GenericMessage AckTime = new AckServerTimeMessage();
+    private static readonly byte HandshakeTag = Ticket.Tag;
+    private static readonly ushort RequestWelcome = Convert.ToUInt16(Handshakes.RequestGameServerWelcome);
+
+    private static bool Is(byte tag, ushort subject, GenericMessage m) => tag == m.Tag && subject == m.Subject;
 
     private static string NameOf(byte tag, ushort subject)
     {
