@@ -51,12 +51,17 @@ public static class GameplaySpecs
     public static readonly IReadOnlyList<CuratedMapping> Mappings = new[]
     {
         new CuratedMapping("game.started", "GameStartedMessage",
-            new Dictionary<string, string> { ["tick"] = "tick", ["mission_id"] = "missionId" }, None),
+            new Dictionary<string, string> { ["tick"] = "tick", ["mission_id"] = "missionId" }, None,
+            when: m =>
+            {
+                WaveChanges.Reset();
+                return true;
+            }),
         new CuratedMapping("game.ended", "PostGameStatsMessage",
             new Dictionary<string, string> { ["result"] = "gameResult", ["wave"] = "wave", ["seconds"] = "gameTimeSeconds", ["game_id"] = "gameId" }, None),
         new CuratedMapping("wave.started", "SetWaveNumberMessage",
             new Dictionary<string, string> { ["wave"] = "waveNumber" }, None,
-            when: m => System.Convert.ToInt64(m.Get("waveNumber") ?? 0, System.Globalization.CultureInfo.InvariantCulture) >= 1),
+            when: m => WaveChanges.IsNew(System.Convert.ToInt64(m.Get("waveNumber") ?? 0, System.Globalization.CultureInfo.InvariantCulture))),
         new CuratedMapping("unit.trained", "ConfirmUnitTrainedMessage",
             new Dictionary<string, string> { ["player"] = "player", ["unit"] = "unit", ["type"] = "unitType", ["canceled"] = "canceled" }, None),
         new CuratedMapping("mercenary.hired", "ConfirmUnitHiredMessage",

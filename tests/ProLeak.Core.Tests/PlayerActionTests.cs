@@ -7,6 +7,7 @@ using Xunit;
 
 namespace ProLeak.Core.Tests;
 
+[Collection("curated state")]
 public class PlayerActionTests : IDisposable
 {
     public PlayerActionTests()
@@ -190,6 +191,7 @@ public class PlayerActionTests : IDisposable
     [Fact]
     public void WaveZeroIsNoWave()
     {
+        ProLeak.Core.Curated.WaveChanges.Reset();
         Assert.Empty(Raised("SetWaveNumberMessage", new() { ["waveNumber"] = 0 }));
         Assert.Single(Raised("SetWaveNumberMessage", new() { ["waveNumber"] = 1 }));
     }
