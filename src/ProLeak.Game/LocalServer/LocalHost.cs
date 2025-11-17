@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Linq;
 using System.Net;
 using System.Net.Sockets;
 using System.Reflection;
@@ -10,6 +11,8 @@ using ProLeak.Core.Logging;
 using ProLeak.Core.Runtime;
 using ProLeak.Server;
 using aag.Natives;
+using aag.Natives.Lib.Primitives;
+using aag.Natives.Api;
 using aag.Natives.Lib.Matchmaking.Common;
 using aag.Natives.Lib.Networking.Common;
 using aag.Natives.Lib.Networking.Messages;
@@ -74,6 +77,7 @@ internal sealed class LocalHost
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
+        var start = SquareApi.GetRegion("Lane1").Area.Center;
         Port = FreePort();
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
         _match = new LocalMatch(new MatchOptions
@@ -84,6 +88,7 @@ internal sealed class LocalHost
             // build phase are ProLeak's values until the map's rules run.
             StartingGold = MapDefault("startinggold"), StartingMythium = MapDefault("startingmythium"),
             StartingWorkers = Constants.StartingWorkers, FoodCap = 15, Income = 0, BuildSeconds = 60,
+            BuilderTypes = Constants.Builder_Types.ToList(), StartX = start.x, StartZ = start.z,
         });
         _clock = Stopwatch.StartNew();
         var server = new DarkRift1NetworkServer();
@@ -174,6 +179,13 @@ internal sealed class LocalHost
         {
             _main.Enqueue(() => Apply(_match?.FinishedLoading(sender)));
         }
+        else if (Is(tag, subject, GameChat))
+        {
+            var m = new SendGameChatMessage();
+            m.DeserializePayload(ref reader);
+            var text = m.message ?? "";
+            _main.Enqueue(() => Apply(_match?.Chat(sender, text)));
+        }
         else if (Is(tag, subject, AckTime))
         {
             var m = new AckServerTimeMessage();
@@ -189,6 +201,7 @@ internal sealed class LocalHost
     private static readonly GenericMessage DoneLoading = new DoneLoadingGameMessage();
     private static readonly GenericMessage FinishedLoading = new FinishedLoadingScreenMessage();
     private static readonly GenericMessage AckTime = new AckServerTimeMessage();
+    private static readonly GenericMessage GameChat = new SendGameChatMessage();
     private static readonly byte HandshakeTag = Ticket.Tag;
     private static readonly ushort RequestWelcome = Convert.ToUInt16(Handshakes.RequestGameServerWelcome);
 
@@ -247,6 +260,15 @@ internal sealed class LocalHost
                 case WaveNumberOut wn:
                     Send(new SetWaveNumberMessage { waveNumber = wn.Wave }, wn.Connection);
                     break;
+                case UnitOut u:
+                    SendUnit(u);
+                    break;
+                case LegionOut lg:
+                    Send(new UpdatePlayerLegionUnitTypeMessage { tick = lg.Tick, player = Convert.ToUInt16(lg.Slot), value = lg.UnitType }, lg.Connection);
+                    break;
+                case HudSourceOut hs:
+                    Send(new SetHudSourceMessage { tick = hs.Tick, section = HudSection.Dashboard, unit = hs.Unit }, hs.Connection);
+                    break;
                 case MinimapOut mm:
                     Send(new SetMinimapImageMessage { minimapPath = mm.Image }, mm.Connection);
                     break;
@@ -300,6 +322,88 @@ internal sealed class LocalHost
             }
         }
     }
+
+    // One unit in a ForceSyncUnitBatch, field by field in the order the client reads it
+    // (ReadForceSyncUnit): the game's own writer reads server tables this process does not have.
+    // Stats come from the map's unit table in the install.
+    private void SendUnit(UnitOut u)
+    {
+        if (_server == null) { return; }
+        var batch = new ForceSyncUnitBatchMessage();
+        try
+        {
+            var w = _server.CreateWriter(batch);
+            var at = new aag.Natives.Lib.Primitives.Point(u.X, u.Z);
+            var life = UnitStat(u.UnitType, "hp");
+            var mana = UnitStat(u.UnitType, "mp");
+            var flags = UnitText(u.UnitType, "flags").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            var owner = Convert.ToUInt16(u.Owner);
+            w.Write(u.Tick);
+            w.Write(1);                                   // one unit in the batch
+            w.Write(u.Tick);
+            w.Write(u.Unit);
+            w.Write(u.IsNew);
+            w.Write(at);
+            w.Write(default(Velocity));
+            w.Write(default(AngleValue));
+            w.Write(MapApi.SerializeUnitType(u.UnitType));
+            w.Write(owner);
+            w.Write(owner);                               // color: the owner's
+            w.Write(life);
+            w.Write(0f);
+            w.Write(life);
+            w.Write(mana);
+            w.Write(0f);
+            w.Write(mana);
+            w.Write(default(MoveSpeed));
+            w.Write(0);
+            w.Write(0f);
+            w.Write(0f);
+            w.Write(0f);
+            w.Write(0f);
+            w.Write(0);
+            w.Write(NoUnit);                              // attack target
+            w.Write(Array.Empty<short>());                // targeted by
+            w.Write(MapApi.GetTargetFilter(flags));
+            w.Write(Array.Empty<ushort>());               // extra abilities
+            w.Write(Array.Empty<ushort>());               // extra buffs
+            w.Write(string.Join(",", UnitList(u.UnitType, "buildings")));
+            w.Write("");                                  // units trained
+            w.Write(0f);
+            w.Write(Array.Empty<string>());               // training queue
+            w.Write("");                                  // units sold
+            w.Write(Array.Empty<int>());
+            w.Write(Array.Empty<float>());
+            w.Write(UnitStat(u.UnitType, "modelscale", 1f));
+            w.Write(NoUnit);                              // tower unit
+            w.Write(NoUnit);                              // summoner tower unit
+            w.Write(default(AttackRange));
+            w.Write(at);                                  // creation position
+            w.Write(0);
+            w.Write(0);
+            _server.SendMessage(batch.Tag, batch.Subject, w, u.Connection);
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send unit {u.Unit} ({u.UnitType}): {e.Message}");
+            return;
+        }
+        Info($"LOCAL out unit {u.Unit} {u.UnitType} at {u.X:0.0},{u.Z:0.0} to {u.Connection}");
+    }
+
+    private const short NoUnit = -1;
+
+    private static string UnitText(string type, string field) => MapApi.Get("units", type, field)?.ToString() ?? "";
+
+    private static float UnitStat(string type, string field, float fallback = 0f) =>
+        float.TryParse(UnitText(type, field), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+            out var v) ? v : fallback;
+
+    // An id field reads as "unit_id:::a,unit_id:::b" or "a,b"; the ids are the parts after the last ":::".
+    private static IEnumerable<string> UnitList(string type, string field) =>
+        UnitText(type, field).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+            .Select(item => item.Substring(item.LastIndexOf(":::", StringComparison.Ordinal) + 1).TrimStart(':').Trim())
+            .Where(item => item.Length > 0);
 
     private static ForceSyncPlayerMessage PlayerState(PlayerStateOut p) => new()
     {
