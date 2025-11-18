@@ -47,6 +47,15 @@ public sealed class CoreConfig
     /// <summary>The <c>release_key:</c> key as written; see <see cref="ReleaseKeyOverride"/>.</summary>
     public string? ReleaseKey { get; set; }
 
+    /// <summary>
+    /// Captures every game in full detail (both sides' messages) to a file (<c>capture:</c>, the
+    /// Mods menu's Record debug games); on unless turned off, in developer mode only.
+    /// </summary>
+    public bool Capture { get; set; }
+
+    /// <summary>True when the capture runs: asked for, in dev mode.</summary>
+    public bool CaptureEnabled => Dev && Capture;
+
     /// <summary>Whether the leak stream listens (<c>stream:</c>).</summary>
     public bool Stream { get; set; }
     /// <summary>The leak stream's port on 127.0.0.1 (<c>stream_port:</c>).</summary>
@@ -106,6 +115,10 @@ public sealed class CoreConfig
                         foreach (var b in bm.Children) { c.ReadBudget((b.Key as YamlScalarNode)?.Value ?? "", b.Value); }
                     }
                     else { c._warnings.Add("budgets: expected a mapping"); }
+                    break;
+                case "capture":
+                    if (scalar == "true" || scalar == "false") { c.Capture = scalar == "true"; }
+                    else { c._warnings.Add("capture: expected true or false"); }
                     break;
                 case "stream":
                     if (scalar == "true" || scalar == "false") { c.Stream = scalar == "true"; }
@@ -189,6 +202,7 @@ public sealed class CoreConfig
             }
             root.Add("budgets", bm);
         }
+        if (Capture) { root.Add("capture", "true"); }
         if (Stream) { root.Add("stream", "true"); }
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
         if (StreamToken != null) { root.Add("stream_token", StreamToken); }

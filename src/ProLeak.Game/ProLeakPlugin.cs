@@ -155,6 +155,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             services.Data.UpgradesInto);
         services.WorldSource = _world;
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
+        StartCapture(paths);
         var tracker = Tracker;
         var world = _world;
         Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current, world.Invalidate, reader.End);
@@ -229,6 +230,37 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             if (t.Id.StartsWith("input.", StringComparison.Ordinal)) { Hooks.InputHooks.Patch(_harmony, t); }
             else { Hooks.UnitHooks.Patch(_harmony, t); }
         }, Runtime.Registry, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)).Count;
+    }
+
+    private CaptureLog? _capture;
+
+    // With capture: true in dev mode, every message the game server sends is written to
+    // ProLeak/captures, one JSON line each: a record of what an official server does.
+    private void StartCapture(GamePaths paths)
+    {
+        if (Runtime == null || !Runtime.Config.CaptureEnabled) { return; }
+        var file = Path.Combine(paths.Root, "captures", DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".jsonl");
+        var log = new CaptureLog(file);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _capture = log;
+        Net.NetTaps.Capture = m =>
+        {
+            try
+            {
+                // The header object, then the message spliced in as its last member.
+                var head = ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+                {
+                    ["t"] = clock.ElapsedMilliseconds, ["frame"] = Runtime.Frame, ["tag"] = Convert.ToInt32(m.Tag),
+                    ["subject"] = Convert.ToInt32(m.Subject), ["name"] = m.GetType().Name,
+                });
+                log.Add(head.Substring(0, head.Length - 1) + ",\"msg\":" + ProLeak.Core.Text.ObjectJson.Write(m) + "}");
+            }
+            catch (Exception e)
+            {
+                _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"capture {m.GetType().Name}: {e.Message}");
+            }
+        };
+        _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing server messages to " + file);
     }
 
     private void CheckGameVersion(GamePaths paths)
@@ -342,6 +374,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     {
         if (Runtime == null) { return; }
         _local?.Stop();
+        Net.NetTaps.Capture = null;
+        _capture?.Stop();
         var started = System.Diagnostics.Stopwatch.StartNew();
         try { Runtime.Shutdown(); }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }

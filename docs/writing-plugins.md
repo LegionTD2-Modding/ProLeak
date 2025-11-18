@@ -96,6 +96,11 @@ usually leaves the Crab Warlock out); unset, none of them applies. `local_map:` 
 that game plays, as its zip in the game's `Maps` folder is named (`legiontd2_2v2`); unset, it
 is the classic map, `legiontd2`.
 
+In dev mode, `capture: true` writes every message the game server sends to
+`ProLeak/captures/<date>-<time>.jsonl`, one JSON object per line (`t` in milliseconds since the
+game started, `frame`, `tag`, `subject`, `name` and the decoded `msg`). A game of thirty waves
+makes a file of several hundred megabytes; the option is off unless set.
+
 ## Events
 
 ```python

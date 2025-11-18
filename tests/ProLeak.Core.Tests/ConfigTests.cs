@@ -161,6 +161,19 @@ budgets:
     }
 
     [Fact]
+    public void CaptureRunsOnlyInDevMode()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).CaptureEnabled);
+        Assert.False(CoreConfig.Load(Write("capture.yml", "capture: true\n")).CaptureEnabled);
+        var c = CoreConfig.Load(Write("dev.yml", "dev: true\ncapture: true\n"));
+        Assert.Empty(c.Warnings);
+        Assert.True(c.CaptureEnabled);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "saved.yml")).CaptureEnabled);
+        Assert.NotEmpty(CoreConfig.Load(Write("bad.yml", "capture: often\n")).Warnings);
+    }
+
+    [Fact]
     public void TheStreamTokenIsKeptBetweenSessions()
     {
         var token = new string('a', 32);
