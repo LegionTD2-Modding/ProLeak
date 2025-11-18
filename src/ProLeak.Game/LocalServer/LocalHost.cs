@@ -77,7 +77,6 @@ internal sealed class LocalHost
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
-        var start = SquareApi.GetRegion("Lane1").Area.Center;
         Port = FreePort();
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
         _match = new LocalMatch(new MatchOptions
@@ -88,7 +87,7 @@ internal sealed class LocalHost
             // build phase are ProLeak's values until the map's rules run.
             StartingGold = MapDefault("startinggold"), StartingMythium = MapDefault("startingmythium"),
             StartingWorkers = Constants.StartingWorkers, FoodCap = 15, Income = 0, BuildSeconds = 60,
-            BuilderTypes = Constants.Builder_Types.ToList(), StartX = start.x, StartZ = start.z,
+            BuilderTypes = Constants.Builder_Types.ToList(),
         });
         _clock = Stopwatch.StartNew();
         var server = new DarkRift1NetworkServer();
@@ -177,7 +176,15 @@ internal sealed class LocalHost
         }
         else if (Is(tag, subject, FinishedLoading))
         {
-            _main.Enqueue(() => Apply(_match?.FinishedLoading(sender)));
+            _main.Enqueue(() =>
+            {
+                // The game's map, regions included, is loaded once the client says so: the builder
+                // starts at the lane centre, waves come from the spawn and leave at the lane end.
+                var start = SquareApi.GetRegion("Lane1").Area.Center;
+                _match?.PlaceStart(start.x, start.z);
+                Info($"LOCAL lane start {start.x:0.0},{start.z:0.0}");
+                Apply(_match?.FinishedLoading(sender));
+            });
         }
         else if (Is(tag, subject, GameChat))
         {
