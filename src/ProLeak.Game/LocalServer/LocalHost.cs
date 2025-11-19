@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.IO;
 using System.Linq;
 using System.Net;
 using System.Net.Sockets;
@@ -10,6 +11,7 @@ using HarmonyLib;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Runtime;
 using ProLeak.Server;
+using ProLeak.Server.Data;
 using aag.Natives;
 using aag.Natives.Lib.Primitives;
 using aag.Natives.Api;
@@ -32,6 +34,7 @@ internal sealed class LocalHost
     private readonly string _version;
     private DarkRift1NetworkServer? _server;
     private LocalMatch? _match;
+    private MapData? _map;
     private Stopwatch _clock = new();
 
     public LocalHost(LogHub log, MainThreadQueue main, string version)
@@ -77,23 +80,33 @@ internal sealed class LocalHost
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
-        var waveUnit = Ids("waves", FirstWave, "unit").FirstOrDefault() ?? "";
+        MapData map;
+        MatchOptions o;
+        try
+        {
+            map = MapData.Load(MapPath);
+            o = MatchOptions.FromMap(map);
+        }
+        catch (MapDataException e)
+        {
+            return e.Message;
+        }
         Port = FreePort();
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
-        _match = new LocalMatch(new MatchOptions
-        {
-            GameId = gameId, Version = _version, TcpPort = Port, UdpPort = Port, StartedUtc = DateTime.UtcNow,
-            PlayFabId = playFabId, DisplayName = ConfigApi.SavedUsername ?? "Player",
-            // The map's own starting resources, read from the install; food, income and the first
-            // build phase are ProLeak's values until the map's rules run.
-            StartingGold = MapDefault("startinggold"), StartingMythium = MapDefault("startingmythium"),
-            StartingWorkers = Constants.StartingWorkers, FoodCap = 15, Income = 0,
-            BuilderTypes = Constants.Builder_Types.ToList(),
-            // Wave 1 and its build phase, from the map's wave table.
-            BuildSeconds = Convert.ToInt32(Stat("waves", FirstWave, "preparetime")), WaveUnit = waveUnit,
-            WaveAmount = Convert.ToInt32(Stat("waves", FirstWave, "amount")),
-            WaveSpeed = Stat("units", waveUnit, "mspd") * 0.01f * Constants.Speed_Coefficient * WalkFactor,
-        });
+        o.GameId = gameId;
+        o.Version = _version;
+        o.TcpPort = Port;
+        o.UdpPort = Port;
+        o.StartedUtc = DateTime.UtcNow;
+        o.PlayFabId = playFabId;
+        o.DisplayName = ConfigApi.SavedUsername ?? "Player";
+        // Food and income are ProLeak's values until the economy runs.
+        o.StartingWorkers = Constants.StartingWorkers;
+        o.FoodCap = 15;
+        o.Income = 0;
+        o.BuilderTypes = Constants.Builder_Types.ToList();
+        _map = map;
+        _match = new LocalMatch(o);
         _clock = Stopwatch.StartNew();
         var server = new DarkRift1NetworkServer();
         server.OnConnected += (id, ip) => _main.Enqueue(() => Apply(_match?.Connected(id)));
@@ -103,7 +116,7 @@ internal sealed class LocalHost
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
-        Info($"LOCAL wave 1: {waveUnit} x{Stat("waves", FirstWave, "amount")} after {Stat("waves", FirstWave, "preparetime")} s");
+        Info($"LOCAL wave 1: {o.WaveUnit} x{o.WaveAmount} after {o.BuildSeconds} s; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}");
         _main.Enqueue(() => Join(connect, server));
         return null;
     }
@@ -133,6 +146,7 @@ internal sealed class LocalHost
         if (_server == null) { return; }
         _server = null;
         _match = null;
+        _map = null;
         Active = null;
         try
         {
@@ -182,17 +196,7 @@ internal sealed class LocalHost
         }
         else if (Is(tag, subject, FinishedLoading))
         {
-            _main.Enqueue(() =>
-            {
-                // The game's map, regions included, is loaded once the client says so: the builder
-                // starts at the lane centre, waves come from the spawn and leave at the lane end.
-                var lane = SquareApi.GetRegion("Lane1").Area.Center;
-                var spawn = SquareApi.GetRegion("Spawn1_Inner").Area.Center;
-                var end = SquareApi.GetRegion("Lane1End").Area.Center;
-                _match?.PlaceLane(lane.x, lane.z, spawn.z, end.z);
-                Info($"LOCAL lane {lane.x:0.0},{lane.z:0.0} spawn z {spawn.z:0.0} end z {end.z:0.0}");
-                Apply(_match?.FinishedLoading(sender));
-            });
+            _main.Enqueue(() => Apply(_match?.FinishedLoading(sender)));
         }
         else if (Is(tag, subject, GameChat))
         {
@@ -346,15 +350,13 @@ internal sealed class LocalHost
     // Stats come from the map's unit table in the install.
     private void SendUnit(UnitOut u)
     {
-        if (_server == null) { return; }
+        if (_server == null || _map == null) { return; }
         var batch = new ForceSyncUnitBatchMessage();
         try
         {
             var w = _server.CreateWriter(batch);
             var at = new aag.Natives.Lib.Primitives.Point(u.X, u.Z);
-            var life = Stat("units", u.UnitType, "hp");
-            var mana = Stat("units", u.UnitType, "mp");
-            var flags = Text("units", u.UnitType, "flags").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            var stats = _map.Unit(u.UnitType);
             var owner = Convert.ToUInt16(u.Owner);
             w.Write(u.Tick);
             w.Write(1);                                   // one unit in the batch
@@ -367,13 +369,13 @@ internal sealed class LocalHost
             w.Write(MapApi.SerializeUnitType(u.UnitType));
             w.Write(owner);
             w.Write(owner);                               // color: the owner's
-            w.Write(life);
+            w.Write(stats.Life);
             w.Write(0f);
-            w.Write(life);
-            w.Write(mana);
+            w.Write(stats.Life);
+            w.Write(stats.Mana);
             w.Write(0f);
-            w.Write(mana);
-            w.Write(new MoveSpeed(Convert.ToInt32(Stat("units", u.UnitType, "mspd"))));
+            w.Write(stats.Mana);
+            w.Write(new MoveSpeed(stats.MoveSpeed));
             w.Write(0);
             w.Write(0f);
             w.Write(0f);
@@ -382,7 +384,7 @@ internal sealed class LocalHost
             w.Write(0);
             w.Write(NoUnit);                              // attack target
             w.Write(Array.Empty<short>());                // targeted by
-            w.Write(MapApi.GetTargetFilter(flags));
+            w.Write(MapApi.GetTargetFilter(stats.Flags.ToArray()));
             w.Write(Array.Empty<ushort>());               // extra abilities
             w.Write(Array.Empty<ushort>());               // extra buffs
             w.Write("");                                  // buildings built: the type's own list fills the build bar
@@ -414,22 +416,10 @@ internal sealed class LocalHost
 
     private const short NoUnit = -1;
 
-    private const string FirstWave = "level1_wave_id";
-    // Units on the move walk at their top speed (MoveSpeed.GetMaxSpeed), as captured.
-    private const float WalkFactor = 1.5f;
     private static readonly AngleValue Facing = new(270f);
 
-    private static string Text(string table, string id, string field) => MapApi.Get(table, id, field)?.ToString() ?? "";
-
-    private static float Stat(string table, string id, string field, float fallback = 0f) =>
-        float.TryParse(Text(table, id, field), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
-            out var v) ? v : fallback;
-
-    // An id field reads as "unit_id:::a,unit_id:::b" or "a,b"; the ids are the parts after the last ":::".
-    private static IEnumerable<string> Ids(string table, string id, string field) =>
-        Text(table, id, field).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
-            .Select(item => item.Substring(item.LastIndexOf(":::", StringComparison.Ordinal) + 1).TrimStart(':').Trim())
-            .Where(item => item.Length > 0);
+    // The map the client loads, in the install the game runs from.
+    private static string MapPath => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps", "legiontd2.zip");
 
     private static ForceSyncPlayerMessage PlayerState(PlayerStateOut p) => new()
     {
@@ -476,14 +466,6 @@ internal sealed class LocalHost
             missionId = "",
             incomeBonuses = new int[Constants.Max_Connected_Players],
         };
-    }
-
-    private int MapDefault(string field)
-    {
-        var text = aag.Natives.Api.MapApi.GetDefaultValue(field)?.ToString();
-        if (int.TryParse(text, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var v)) { return v; }
-        _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL the map has no {field} default ({text ?? "none"}); using 0");
-        return 0;
     }
 
     private static ushort FreePort()
