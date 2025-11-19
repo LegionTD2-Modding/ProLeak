@@ -77,6 +77,7 @@ internal sealed class LocalHost
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
+        var waveUnit = Ids("waves", FirstWave, "unit").FirstOrDefault() ?? "";
         Port = FreePort();
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
         _match = new LocalMatch(new MatchOptions
@@ -86,8 +87,12 @@ internal sealed class LocalHost
             // The map's own starting resources, read from the install; food, income and the first
             // build phase are ProLeak's values until the map's rules run.
             StartingGold = MapDefault("startinggold"), StartingMythium = MapDefault("startingmythium"),
-            StartingWorkers = Constants.StartingWorkers, FoodCap = 15, Income = 0, BuildSeconds = 60,
+            StartingWorkers = Constants.StartingWorkers, FoodCap = 15, Income = 0,
             BuilderTypes = Constants.Builder_Types.ToList(),
+            // Wave 1 and its build phase, from the map's wave table.
+            BuildSeconds = Convert.ToInt32(Stat("waves", FirstWave, "preparetime")), WaveUnit = waveUnit,
+            WaveAmount = Convert.ToInt32(Stat("waves", FirstWave, "amount")),
+            WaveSpeed = Stat("units", waveUnit, "mspd") * 0.01f * Constants.Speed_Coefficient * WalkFactor,
         });
         _clock = Stopwatch.StartNew();
         var server = new DarkRift1NetworkServer();
@@ -98,6 +103,7 @@ internal sealed class LocalHost
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
+        Info($"LOCAL wave 1: {waveUnit} x{Stat("waves", FirstWave, "amount")} after {Stat("waves", FirstWave, "preparetime")} s");
         _main.Enqueue(() => Join(connect, server));
         return null;
     }
@@ -180,9 +186,11 @@ internal sealed class LocalHost
             {
                 // The game's map, regions included, is loaded once the client says so: the builder
                 // starts at the lane centre, waves come from the spawn and leave at the lane end.
-                var start = SquareApi.GetRegion("Lane1").Area.Center;
-                _match?.PlaceStart(start.x, start.z);
-                Info($"LOCAL lane start {start.x:0.0},{start.z:0.0}");
+                var lane = SquareApi.GetRegion("Lane1").Area.Center;
+                var spawn = SquareApi.GetRegion("Spawn1_Inner").Area.Center;
+                var end = SquareApi.GetRegion("Lane1End").Area.Center;
+                _match?.PlaceLane(lane.x, lane.z, spawn.z, end.z);
+                Info($"LOCAL lane {lane.x:0.0},{lane.z:0.0} spawn z {spawn.z:0.0} end z {end.z:0.0}");
                 Apply(_match?.FinishedLoading(sender));
             });
         }
@@ -276,6 +284,9 @@ internal sealed class LocalHost
                 case HudSourceOut hs:
                     Send(new SetHudSourceMessage { tick = hs.Tick, section = HudSection.Dashboard, unit = hs.Unit }, hs.Connection);
                     break;
+                case HideOut h:
+                    Send(new ForceHideUnitMessage { tick = h.Tick, unit = h.Unit }, h.Connection, quiet: true);
+                    break;
                 case MinimapOut mm:
                     Send(new SetMinimapImageMessage { minimapPath = mm.Image }, mm.Connection);
                     break;
@@ -341,9 +352,9 @@ internal sealed class LocalHost
         {
             var w = _server.CreateWriter(batch);
             var at = new aag.Natives.Lib.Primitives.Point(u.X, u.Z);
-            var life = UnitStat(u.UnitType, "hp");
-            var mana = UnitStat(u.UnitType, "mp");
-            var flags = UnitText(u.UnitType, "flags").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
+            var life = Stat("units", u.UnitType, "hp");
+            var mana = Stat("units", u.UnitType, "mp");
+            var flags = Text("units", u.UnitType, "flags").Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries);
             var owner = Convert.ToUInt16(u.Owner);
             w.Write(u.Tick);
             w.Write(1);                                   // one unit in the batch
@@ -351,8 +362,8 @@ internal sealed class LocalHost
             w.Write(u.Unit);
             w.Write(u.IsNew);
             w.Write(at);
-            w.Write(default(Velocity));
-            w.Write(default(AngleValue));
+            w.Write(new Velocity(u.VelocityX, u.VelocityZ));
+            w.Write(Facing);
             w.Write(MapApi.SerializeUnitType(u.UnitType));
             w.Write(owner);
             w.Write(owner);                               // color: the owner's
@@ -362,7 +373,7 @@ internal sealed class LocalHost
             w.Write(mana);
             w.Write(0f);
             w.Write(mana);
-            w.Write(default(MoveSpeed));
+            w.Write(new MoveSpeed(Convert.ToInt32(Stat("units", u.UnitType, "mspd"))));
             w.Write(0);
             w.Write(0f);
             w.Write(0f);
@@ -374,14 +385,14 @@ internal sealed class LocalHost
             w.Write(MapApi.GetTargetFilter(flags));
             w.Write(Array.Empty<ushort>());               // extra abilities
             w.Write(Array.Empty<ushort>());               // extra buffs
-            w.Write(string.Join(",", UnitList(u.UnitType, "buildings")));
+            w.Write("");                                  // buildings built: the type's own list fills the build bar
             w.Write("");                                  // units trained
             w.Write(0f);
             w.Write(Array.Empty<string>());               // training queue
             w.Write("");                                  // units sold
             w.Write(Array.Empty<int>());
             w.Write(Array.Empty<float>());
-            w.Write(UnitStat(u.UnitType, "modelscale", 1f));
+            w.Write(1f);                                  // model scale: the type's own scale applies
             w.Write(NoUnit);                              // tower unit
             w.Write(NoUnit);                              // summoner tower unit
             w.Write(default(AttackRange));
@@ -395,20 +406,28 @@ internal sealed class LocalHost
             _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send unit {u.Unit} ({u.UnitType}): {e.Message}");
             return;
         }
-        Info($"LOCAL out unit {u.Unit} {u.UnitType} at {u.X:0.0},{u.Z:0.0} to {u.Connection}");
+        if (u.Unit <= LocalMatch.BuilderUnit + 2)               // the builder and the first wave pair
+        {
+            Info($"LOCAL out unit {u.Unit} {u.UnitType} at {u.X:0.0},{u.Z:0.0} moving {u.VelocityX:0.00},{u.VelocityZ:0.00} to {u.Connection}");
+        }
     }
 
     private const short NoUnit = -1;
 
-    private static string UnitText(string type, string field) => MapApi.Get("units", type, field)?.ToString() ?? "";
+    private const string FirstWave = "level1_wave_id";
+    // Units on the move walk at their top speed (MoveSpeed.GetMaxSpeed), as captured.
+    private const float WalkFactor = 1.5f;
+    private static readonly AngleValue Facing = new(270f);
 
-    private static float UnitStat(string type, string field, float fallback = 0f) =>
-        float.TryParse(UnitText(type, field), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
+    private static string Text(string table, string id, string field) => MapApi.Get(table, id, field)?.ToString() ?? "";
+
+    private static float Stat(string table, string id, string field, float fallback = 0f) =>
+        float.TryParse(Text(table, id, field), System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture,
             out var v) ? v : fallback;
 
     // An id field reads as "unit_id:::a,unit_id:::b" or "a,b"; the ids are the parts after the last ":::".
-    private static IEnumerable<string> UnitList(string type, string field) =>
-        UnitText(type, field).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
+    private static IEnumerable<string> Ids(string table, string id, string field) =>
+        Text(table, id, field).Split(new[] { ',' }, StringSplitOptions.RemoveEmptyEntries)
             .Select(item => item.Substring(item.LastIndexOf(":::", StringComparison.Ordinal) + 1).TrimStart(':').Trim())
             .Where(item => item.Length > 0);
 
