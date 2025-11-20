@@ -96,10 +96,22 @@ usually leaves the Crab Warlock out); unset, none of them applies. `local_map:` 
 that game plays, as its zip in the game's `Maps` folder is named (`legiontd2_2v2`); unset, it
 is the classic map, `legiontd2`.
 
-In dev mode, `capture: true` writes every message the game server sends to
-`ProLeak/captures/<date>-<time>.jsonl`, one JSON object per line (`t` in milliseconds since the
-game started, `frame`, `tag`, `subject`, `name` and the decoded `msg`). A game of thirty waves
-makes a file of several hundred megabytes; the option is off unless set.
+In dev mode, `capture: true` records each game to
+`ProLeak/captures/<date>-<time>-<game id>.jsonl`, one JSON object per line:
+
+- a `header` line: game version, map, queue type, the local player's slot, the slot ids, the
+  ProLeak version, whether the game ran on the local server, and the builder of each legion;
+- one line per message, from the server or the client: `t` (milliseconds since the server's
+  welcome), `frame`, `tick` (the client's estimate of the server clock), `from` (`server` or
+  `client`), `tag`, `subject`, `name` and the decoded `msg` (empty for the session ticket the
+  client sends, which is a credential);
+- a `footer` line when the player leaves the game, the connection ends or the game quits: the
+  result, the highest wave and the number of lines dropped. A file without one was cut short.
+
+A thirty-wave game makes a file of about 50 MB. Captures hold account ids and player names;
+[`tools/scrub-capture.py`](https://github.com/LegionTD2-Modding/ProLeak/blob/main/tools/scrub-capture.py)
+replaces them with placeholders (`P1`, `name1`) and can cut a tick range, before a capture or a
+slice of one is shared. The option is off unless set.
 
 ## Events
 

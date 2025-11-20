@@ -13,6 +13,9 @@ internal sealed class ConnectionTracker
 
     public ConnectionStateMachine Machine { get; } = new();
 
+    /// <summary>The game connection ended.</summary>
+    public event System.Action? Disconnected;
+
     /// <summary>
     /// Called with the game's Multiplayer instance from the receive hook. Taking it from the
     /// game's own call (rather than reading Multiplayer.Z) never runs game initialisers early.
@@ -21,7 +24,11 @@ internal sealed class ConnectionTracker
     {
         if (ReferenceEquals(multiplayer, _attached)) { return; }
         _attached = multiplayer;
-        Subscribe(multiplayer, "OnDisconnectedFromServer", Machine.OnDisconnected);
+        Subscribe(multiplayer, "OnDisconnectedFromServer", () =>
+        {
+            Machine.OnDisconnected();
+            Disconnected?.Invoke();
+        });
         Subscribe(multiplayer, "OnConnectionEstablished", Machine.OnConnectionEstablished);
     }
 

@@ -29,7 +29,7 @@ internal static class NetTaps
     /// Set while a capture runs: sees every message the server sends, as decoded, and every message
     /// the client sends once the pre handlers let it go.
     /// </summary>
-    public static Action<GenericMessage>? Capture { get; set; }
+    public static Action<GenericMessage, CaptureSide>? Capture { get; set; }
     private static EventBus _bus = null!;
     private static ConnectionTracker _tracker = null!;
     private static readonly Dictionary<Type, EventSpec> InSpecs = new();
@@ -210,7 +210,7 @@ internal static class NetTaps
         }
         r.Dispatched = true;
         _tracker.OnMessage(__instance);
-        Capture?.Invoke(__instance);
+        Capture?.Invoke(__instance, CaptureSide.Server);
         CuratedIn.TryGetValue(type, out var maps);
         if (!_bus.PrefixActive("net.in.") && !CuratedActive(maps)) { return; }
         if (!InSpecs.TryGetValue(type, out var spec)) { return; }
@@ -268,13 +268,16 @@ internal static class NetTaps
 
     private static bool SendPrefix(GenericMessage m, out SendState? __state)
     {
-        try { return SendCore(m, out __state); }
+        bool send;
+        try { send = SendCore(m, out __state); }
         catch (Exception e)
         {
             Fail("send " + m.GetType().Name, e);
             __state = null;
-            return true;
+            send = true;
         }
+        if (send) { Capture?.Invoke(m, CaptureSide.Client); }
+        return send;
     }
 
     private static bool SendCore(GenericMessage m, out SendState? __state)

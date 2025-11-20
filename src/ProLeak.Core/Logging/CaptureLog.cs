@@ -47,7 +47,7 @@ public sealed class CaptureLog
     /// Writes what is waiting, then <paramref name="footer"/> of the dropped count when given, else
     /// the dropped count if any, and closes the file.
     /// </summary>
-    public void Stop()
+    public void Stop(Func<long, string>? footer = null)
     {
         if (Interlocked.Exchange(ref _stopped, 1) != 0) { return; }
         _lines.CompleteAdding();
@@ -56,7 +56,8 @@ public sealed class CaptureLog
         _file = null;
         if (file == null) { return; }
         var dropped = Interlocked.Read(ref _dropped);
-        if (dropped > 0) { file.WriteLine("{\"dropped\":" + dropped.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}"); }
+        if (footer != null) { file.WriteLine(footer(dropped)); }
+        else if (dropped > 0) { file.WriteLine("{\"dropped\":" + dropped.ToString(System.Globalization.CultureInfo.InvariantCulture) + "}"); }
         file.Dispose();
     }
 

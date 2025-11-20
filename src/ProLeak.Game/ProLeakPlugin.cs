@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using Assets.Api;
 using BepInEx;
 using HarmonyLib;
 using ProLeak.Core.Curated;
@@ -13,6 +14,7 @@ using ProLeak.Core.Versioning;
 using ProLeak.Game.Gating;
 using ProLeak.Python;
 using UnityEngine;
+using aag.Natives.Lib.Networking.Messages;
 using CoreLevel = ProLeak.Core.Logging.LogLevel;
 
 namespace ProLeak.Game;
@@ -232,35 +234,61 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }, Runtime.Registry, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)).Count;
     }
 
-    private CaptureLog? _capture;
+    private CaptureSession? _capture;
 
-    // With capture: true in dev mode, every message the game server sends is written to
-    // ProLeak/captures, one JSON line each: a record of what an official server does.
+    // In developer mode, unless capture: false (the Mods menu's Record debug games), each game is
+    // written to ProLeak/captures as one file (capture format 2): what the server sends and what
+    // the client sends, from the welcome to the disconnect. The setting is read as each game starts.
     private void StartCapture(GamePaths paths)
     {
-        if (Runtime == null || !Runtime.Config.CaptureEnabled) { return; }
-        var file = Path.Combine(paths.Root, "captures", DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + ".jsonl");
-        var log = new CaptureLog(file);
+        if (Runtime == null || Tracker == null || !Runtime.Config.CaptureEnabled) { return; }
+        var folder = Path.Combine(paths.Root, "captures");
+        var session = new CaptureSession();
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        _capture = log;
-        Net.NetTaps.Capture = m =>
+        var runtime = Runtime;
+        _capture = session;
+        Tracker.Disconnected += session.End;
+        Net.NetTaps.Capture = (m, from) =>
         {
             try
             {
-                // The header object, then the message spliced in as its last member.
-                var head = ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+                if (from == CaptureSide.Server)
                 {
-                    ["t"] = clock.ElapsedMilliseconds, ["frame"] = Runtime.Frame, ["tag"] = Convert.ToInt32(m.Tag),
-                    ["subject"] = Convert.ToInt32(m.Subject), ["name"] = m.GetType().Name,
-                });
-                log.Add(head.Substring(0, head.Length - 1) + ",\"msg\":" + ProLeak.Core.Text.ObjectJson.Write(m) + "}");
+                    switch (m)
+                    {
+                        case GameServerWelcomeMessage w:
+                            clock.Restart();
+                            var file = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + w.hexGameId + ".jsonl");
+                            var ids = w.slotIds ?? Array.Empty<string>();
+                            session.Welcome(file, new CaptureHeader
+                            {
+                                GameVersion = _gameRunning, Queue = w.matchInfo?.QueueType.ToString() ?? "", SlotIds = ids,
+                                Slot = Array.IndexOf(ids, ConfigApi.PlayFabId), ProLeakVersion = CoreVersion.ToString(),
+                                Local = LocalServer.LocalHost.ServesTheClient(),
+                            });
+                            _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing this game to " + file);
+                            break;
+                        case MapMessage map:
+                            session.Map(map.mapName ?? "");
+                            break;
+                        case SetWaveNumberMessage wave:
+                            session.Wave(wave.waveNumber);
+                            break;
+                        case PostGameStatsMessage stats:
+                            session.Result(stats.gameResult.ToString());
+                            break;
+                    }
+                }
+                if (session.FilePath == null) { return; }                // outside a game
+                session.Add(CaptureFormat.Message(clock.ElapsedMilliseconds, runtime.Frame, aag.Natives.Snapshot.CurrentTime, from,
+                    Convert.ToInt32(m.Tag), Convert.ToInt32(m.Subject), m.GetType().Name, ProLeak.Core.Text.ObjectJson.Write(m)));
             }
             catch (Exception e)
             {
                 _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"capture {m.GetType().Name}: {e.Message}");
             }
         };
-        _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing server messages to " + file);
+        _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing games to " + folder);
     }
 
     private void CheckGameVersion(GamePaths paths)
@@ -375,7 +403,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (Runtime == null) { return; }
         _local?.Stop();
         Net.NetTaps.Capture = null;
-        _capture?.Stop();
+        _capture?.End();
         var started = System.Diagnostics.Stopwatch.StartNew();
         try { Runtime.Shutdown(); }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }
