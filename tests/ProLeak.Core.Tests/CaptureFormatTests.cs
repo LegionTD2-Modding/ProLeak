@@ -21,7 +21,7 @@ public class CaptureFormatTests : IDisposable
     private static CaptureHeader Header() => new()
     {
         GameVersion = "26.10", Queue = "Custom", Slot = 1, SlotIds = new[] { "", "ABCDEF0123456789", "" },
-        ProLeakVersion = "0.2.0", Local = false,
+        ProLeakVersion = "0.2.0", Local = false, BuilderTypes = new[] { "element_builder_unit_id", "forsaken_builder_unit_id" },
     };
 
     private static string Msg(long t, CaptureSide from, string name, string json = "{\"a\":1}") =>
@@ -47,6 +47,7 @@ public class CaptureFormatTests : IDisposable
         Assert.Equal((2, "26.10", "legiontd2", "Custom", 1), (r.Header.Format, r.Header.GameVersion, r.Header.Map, r.Header.Queue, r.Header.Slot));
         Assert.Equal(new[] { "", "ABCDEF0123456789", "" }, r.Header.SlotIds);
         Assert.Equal("0.2.0", r.Header.ProLeakVersion);
+        Assert.Equal(new[] { "element_builder_unit_id", "forsaken_builder_unit_id" }, r.Header.BuilderTypes);
         var lines = r.Lines().ToList();
         Assert.Equal(new[] { CaptureSide.Server, CaptureSide.Client }, lines.Select(l => l.From));
         Assert.Equal((9L, 0L, 1009L, 2, 74, "SendGameChatMessage"), (lines[1].T, lines[1].Frame, lines[1].Tick, lines[1].Tag, lines[1].Subject, lines[1].Name));

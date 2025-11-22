@@ -265,6 +265,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                                 GameVersion = _gameRunning, Queue = w.matchInfo?.QueueType.ToString() ?? "", SlotIds = ids,
                                 Slot = Array.IndexOf(ids, ConfigApi.PlayFabId), ProLeakVersion = CoreVersion.ToString(),
                                 Local = LocalServer.LocalHost.ServesTheClient(),
+                                BuilderTypes = aag.Natives.Constants.Builder_Types.ToList(),
                             });
                             _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing this game to " + file);
                             break;

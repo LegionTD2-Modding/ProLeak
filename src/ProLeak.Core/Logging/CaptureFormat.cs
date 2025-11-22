@@ -29,6 +29,8 @@ public sealed class CaptureHeader
     public string ProLeakVersion { get; set; } = "";
     /// <summary>The game ran on ProLeak's local server.</summary>
     public bool Local { get; set; }
+    /// <summary>The builder unit type of each legion, in the order <c>-builder N</c> counts them.</summary>
+    public IReadOnlyList<string> BuilderTypes { get; set; } = Array.Empty<string>();
 }
 
 /// <summary>The last line of a complete capture, from ProLeak's view of the game.</summary>
@@ -79,6 +81,7 @@ public static class CaptureFormat
         {
             ["format"] = h.Format, ["game_version"] = h.GameVersion, ["map"] = h.Map, ["queue"] = h.Queue,
             ["slot"] = h.Slot, ["slot_ids"] = h.SlotIds.ToList(), ["proleak_version"] = h.ProLeakVersion, ["local"] = h.Local,
+            ["builder_types"] = h.BuilderTypes.ToList(),
         },
     });
 
@@ -233,9 +236,8 @@ public sealed class CaptureReader
         {
             Format = format, GameVersion = JsonTree.Str(fields, "game_version") ?? "", Map = JsonTree.Str(fields, "map") ?? "",
             Queue = JsonTree.Str(fields, "queue") ?? "", Slot = Int(fields, "slot"),
-            SlotIds = fields.TryGetValue("slot_ids", out var ids) && ids is IReadOnlyList<object?> list
-                ? list.Select(i => i as string ?? "").ToList()
-                : Array.Empty<string>(),
+            SlotIds = Strings(fields, "slot_ids"),
+            BuilderTypes = Strings(fields, "builder_types"),
             ProLeakVersion = JsonTree.Str(fields, "proleak_version") ?? "",
             Local = JsonTree.Str(fields, "local") == "true",
         });
@@ -271,6 +273,9 @@ public sealed class CaptureReader
             };
         }
     }
+
+    private static IReadOnlyList<string> Strings(IReadOnlyDictionary<string, object?> o, string key) =>
+        o.TryGetValue(key, out var v) && v is IReadOnlyList<object?> list ? list.Select(i => i as string ?? "").ToList() : Array.Empty<string>();
 
     private static IReadOnlyDictionary<string, object?>? Object(string line)
     {
