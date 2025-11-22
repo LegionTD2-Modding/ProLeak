@@ -219,3 +219,37 @@ public class CaptureSessionTests : IDisposable
         Assert.Null(s.FilePath);
     }
 }
+
+public class AuthenticateSessionTicketMessage
+{
+    public string playFabId = "ABCDEF0123456789";
+    public string sessionTicket = "TICKET-SECRET";
+}
+
+public class MapMessage
+{
+    public string mapName = "legiontd2";
+}
+
+public class CaptureWithholdingTests
+{
+    [Fact]
+    public void TheSessionTicketMessageIsWithheld()
+    {
+        var line = CaptureFormat.Message(1, 0, 0, CaptureSide.Client, 1, 3, new AuthenticateSessionTicketMessage());
+        Assert.DoesNotContain("TICKET-SECRET", line);
+        var r = CaptureReader.Open(new StringReader(CaptureFormat.Header(new CaptureHeader()) + "\n" + line));
+        var read = Assert.Single(r.Lines());
+        Assert.Equal("AuthenticateSessionTicketMessage", read.Name);
+        Assert.Empty(read.Message!);
+    }
+
+    [Fact]
+    public void OtherMessagesAreWrittenWhole()
+    {
+        var line = CaptureFormat.Message(1, 0, 0, CaptureSide.Server, 2, 74, new MapMessage());
+        var r = CaptureReader.Open(new StringReader(CaptureFormat.Header(new CaptureHeader()) + "\n" + line));
+        var read = Assert.Single(r.Lines());
+        Assert.Equal(("MapMessage", "legiontd2"), (read.Name, read.Message!["mapName"]));
+    }
+}

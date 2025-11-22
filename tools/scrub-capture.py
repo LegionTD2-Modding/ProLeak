@@ -22,6 +22,7 @@ NAME_LISTS = {"displayNames", "subscribersDisplayNames", "occupants"}
 NAME_KEYS = {"DisplayName", "displayName", "playerName"}
 PLAYER_MESSAGES = {"SyncPlayerControllerMessage", "ForceSyncPlayerMessage", "PostGameStatsMessage"}
 DROPPED_PREFIX = "RefreshChatRoom"
+SECRET_KEYS = {"sessionTicket"}
 
 
 class ScrubError(Exception):
@@ -97,7 +98,7 @@ def _collect(o, table, player, key=None):
 
 def _rewrite(o, table):
     if isinstance(o, dict):
-        return {table.key(k): _rewrite(v, table) for k, v in o.items()}
+        return {table.key(k): "" if k in SECRET_KEYS else _rewrite(v, table) for k, v in o.items()}
     if isinstance(o, list):
         return [_rewrite(v, table) for v in o]
     if isinstance(o, str):

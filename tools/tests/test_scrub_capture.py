@@ -106,3 +106,11 @@ def test_a_file_round_trip(tmp_path):
     text = dst.read_text(encoding="utf-8")
     assert ME not in text and "kidev" not in text
     assert len(text.splitlines()) == 5                    # header, ticks 10 to 30, footer
+
+
+def test_a_session_ticket_is_emptied():
+    lines = capture()
+    lines.insert(2, line("AuthenticateSessionTicketMessage", {"playFabId": ME, "sessionTicket": "TICKET-SECRET"}, side="client"))
+    out, _ = scrub_capture.scrub_lines(lines)
+    assert "TICKET-SECRET" not in "\n".join(out)
+    assert json.loads(out[2])["msg"] == {"playFabId": "P1", "sessionTicket": ""}

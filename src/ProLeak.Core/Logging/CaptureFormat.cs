@@ -92,6 +92,20 @@ public static class CaptureFormat
         return head.Substring(0, head.Length - 1) + ",\"msg\":" + messageJson + "}";
     }
 
+    // Messages whose fields are never written: the session ticket is a PlayFab credential.
+    private static readonly HashSet<string> Withheld = new(StringComparer.Ordinal) { "AuthenticateSessionTicketMessage" };
+
+    /// <summary>
+    /// A message line for a decoded message, its fields written by <see cref="ObjectJson"/>. A
+    /// message that carries a credential (the session ticket, and anything the client sends with
+    /// the handshake tag, whatever its name) is written with no fields.
+    /// </summary>
+    public static string Message(long t, long frame, long tick, CaptureSide from, int tag, int subject, object message)
+    {
+        var name = message.GetType().Name;
+        return Message(t, frame, tick, from, tag, subject, name, Withheld.Contains(name) ? "{}" : ObjectJson.Write(message));
+    }
+
     public static string Footer(CaptureFooter f) => Json.Write(new Dictionary<string, object?>
     {
         ["footer"] = new Dictionary<string, object?> { ["result"] = f.Result, ["waves"] = f.Waves, ["dropped"] = f.Dropped },
