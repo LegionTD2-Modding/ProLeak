@@ -330,6 +330,26 @@ public sealed class CaptureSession
     public void Result(string result) => Current()?.Result(result);
     public void Add(string line) => Current()?.Add(line);
 
+    // The player left: the quit is the game's last line.
+    private const string Quit = "VoluntarilyQuitMessage";
+    // The client is back on the login server: the game is over and this line is not part of it.
+    private const string Login = "ClientConnectedToLoginMessage";
+
+    /// <summary>
+    /// A message line by its message name. Leaving the game ends it: the quit is recorded as its
+    /// last line, and reaching the login server ends it before that line.
+    /// </summary>
+    public void Add(string name, string line)
+    {
+        if (name == Login)
+        {
+            End();
+            return;
+        }
+        Add(line);
+        if (name == Quit) { End(); }
+    }
+
     public void End()
     {
         CaptureRecording? last;

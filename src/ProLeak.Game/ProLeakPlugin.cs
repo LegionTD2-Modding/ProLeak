@@ -281,8 +281,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                     }
                 }
                 if (session.FilePath == null) { return; }                // outside a game
-                session.Add(CaptureFormat.Message(clock.ElapsedMilliseconds, runtime.Frame, aag.Natives.Snapshot.CurrentTime, from,
-                    Convert.ToInt32(m.Tag), Convert.ToInt32(m.Subject), m));
+                session.Add(m.GetType().Name, CaptureFormat.Message(clock.ElapsedMilliseconds, runtime.Frame, aag.Natives.Snapshot.CurrentTime,
+                    from, Convert.ToInt32(m.Tag), Convert.ToInt32(m.Subject), m));
             }
             catch (Exception e)
             {

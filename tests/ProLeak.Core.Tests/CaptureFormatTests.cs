@@ -254,3 +254,59 @@ public class CaptureWithholdingTests
         Assert.Equal(("MapMessage", "legiontd2"), (read.Name, read.Message!["mapName"]));
     }
 }
+
+public class CaptureGameEndTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-gameend-" + Guid.NewGuid().ToString("N"));
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_dir)) { Directory.Delete(_dir, true); }
+    }
+
+    private static string Line(string name) => CaptureFormat.Message(0, 0, 0, CaptureSide.Server, 2, 0, name, "{}");
+
+    private List<string> Names(string path)
+    {
+        var r = CaptureReader.Open(new StringReader(File.ReadAllText(path)));
+        var names = r.Lines().Select(l => l.Name).ToList();
+        Assert.False(r.Cut);
+        return names;
+    }
+
+    [Fact]
+    public void QuittingEndsTheGameAfterTheQuitIsRecorded()
+    {
+        var s = new CaptureSession(background: false);
+        var path = Path.Combine(_dir, "q.jsonl");
+        s.Welcome(path, new CaptureHeader());
+        s.Add("SyncTimeHeartbeatMessage", Line("SyncTimeHeartbeatMessage"));
+        s.Add("VoluntarilyQuitMessage", Line("VoluntarilyQuitMessage"));
+        s.Add("ClientLoginHandshakeMessage", Line("ClientLoginHandshakeMessage"));
+        Assert.Null(s.FilePath);
+        Assert.Equal(new[] { "SyncTimeHeartbeatMessage", "VoluntarilyQuitMessage" }, Names(path));
+    }
+
+    [Fact]
+    public void ReachingTheLoginServerEndsTheGameBeforeItsLine()
+    {
+        var s = new CaptureSession(background: false);
+        var path = Path.Combine(_dir, "l.jsonl");
+        s.Welcome(path, new CaptureHeader());
+        s.Add("SyncTimeHeartbeatMessage", Line("SyncTimeHeartbeatMessage"));
+        s.Add("ClientConnectedToLoginMessage", Line("ClientConnectedToLoginMessage"));
+        s.Add("RefreshChatRoomSubscribersMessage", Line("RefreshChatRoomSubscribersMessage"));
+        Assert.Equal(new[] { "SyncTimeHeartbeatMessage" }, Names(path));
+    }
+
+    [Fact]
+    public void OtherMessagesKeepTheGameOpen()
+    {
+        var s = new CaptureSession(background: false);
+        var path = Path.Combine(_dir, "o.jsonl");
+        s.Welcome(path, new CaptureHeader());
+        s.Add("SendGameChatMessage", Line("SendGameChatMessage"));
+        Assert.Equal(path, s.FilePath);
+        s.End();
+    }
+}
