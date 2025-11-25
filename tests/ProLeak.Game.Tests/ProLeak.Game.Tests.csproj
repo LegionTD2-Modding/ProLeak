@@ -9,6 +9,10 @@
     <PackageReference Include="xunit.runner.visualstudio" />
     <PackageReference Include="System.Reflection.MetadataLoadContext" />
     <PackageReference Include="YamlDotNet" />
+    <PackageReference Include="BepInEx.Core" ExcludeAssets="build" />
+  </ItemGroup>
+  <ItemGroup>
+    <Compile Include="../../src/ProLeak.Game/LocalServer/LoopbackPatch.cs" Link="LoopbackPatch.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />

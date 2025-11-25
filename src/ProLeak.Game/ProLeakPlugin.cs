@@ -132,7 +132,13 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m));
         Hooks.InputHooks.ViewHolds = () => services.Pov?.Holding == true;
         Hooks.UnitHooks.Died = unit => services.Pov?.UnitDied(unit);
-        _local = new LocalServer.LocalHost(_log, Runtime.MainQueue, CoreVersion.ToString());
+        _local = new LocalServer.LocalHost(_log, Runtime.MainQueue, CoreVersion.ToString(), _harmony);
+        var runtime = Runtime;
+        _local.Failed += problem => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "toast", ["header"] = "Play locally", ["seconds"] = 8,
+            ["text"] = problem.Substring(0, 1).ToUpperInvariant() + problem.Substring(1) + ".",
+        }));
         services.Local = _local;
         if (UiHost != null)
         {

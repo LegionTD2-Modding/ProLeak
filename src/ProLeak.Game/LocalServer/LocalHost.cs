@@ -32,17 +32,26 @@ internal sealed class LocalHost
     private readonly LogHub _log;
     private readonly MainThreadQueue _main;
     private readonly string _version;
+    private readonly Harmony _harmony;
+    // DarkRift 1's server boots once per process and cannot boot again, even after it closes:
+    // the first local game opens it and every later one reuses it.
+    private DarkRift1NetworkServer? _listener;
+    // The server while a local game runs.
     private DarkRift1NetworkServer? _server;
     private LocalMatch? _match;
     private MapData? _map;
     private Stopwatch _clock = new();
 
-    public LocalHost(LogHub log, MainThreadQueue main, string version)
+    public LocalHost(LogHub log, MainThreadQueue main, string version, Harmony harmony)
     {
         _log = log;
         _main = main;
         _version = version;
+        _harmony = harmony;
     }
+
+    /// <summary>A local game could not start; the text says why.</summary>
+    public event Action<string>? Failed;
 
     /// <summary>The running host, if any.</summary>
     public static LocalHost? Active { get; private set; }
@@ -68,7 +77,9 @@ internal sealed class LocalHost
         {
             _starting = false;
             var problem = Start(playFabId);
-            if (problem != null) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem); }
+            if (problem == null) { return; }
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem);
+            Failed?.Invoke(problem);
         });
         return null;
     }
@@ -91,7 +102,9 @@ internal sealed class LocalHost
         {
             return e.Message;
         }
-        Port = FreePort();
+        var problem = _listener == null ? Listen() : null;
+        if (problem != null) { return problem; }
+        var server = _listener!;
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
         o.GameId = gameId;
         o.Version = _version;
@@ -108,11 +121,6 @@ internal sealed class LocalHost
         _map = map;
         _match = new LocalMatch(o);
         _clock = Stopwatch.StartNew();
-        var server = new DarkRift1NetworkServer();
-        server.OnConnected += (id, ip) => _main.Enqueue(() => Apply(_match?.Connected(id)));
-        server.OnDisconnected += (id, ip) => _main.Enqueue(() => Left(id));
-        server.Listen(Received);
-        server.StartServer(Port);
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
@@ -120,6 +128,42 @@ internal sealed class LocalHost
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");
         _main.Enqueue(() => Join(connect, server));
         return null;
+    }
+
+    // Opens the session's server on a free loopback port, and makes sure it listens there and
+    // nowhere else.
+    private string? Listen()
+    {
+        if (!LoopbackPatch.Install(_harmony)) { return "this game version's server cannot be kept to this computer, so ProLeak does not open it"; }
+        var server = new DarkRift1NetworkServer();
+        server.OnConnected += (id, ip) => _main.Enqueue(() =>
+        {
+            if (_match == null) { server.Boot(id); }                   // no local game is running
+            else { Apply(_match.Connected(id)); }
+        });
+        server.OnDisconnected += (id, ip) => _main.Enqueue(() => Left(id));
+        server.Listen(Received);
+        Port = FreePort();
+        server.StartServer(Port);
+        var bound = Listening();
+        if (bound == null)
+        {
+            return $"the local server could not open port {Port}; restart Legion TD 2 to try again";
+        }
+        if (!IPAddress.IsLoopback(bound.Address))
+        {
+            Client.CloseServer?.Invoke();
+            return $"the local server opened {bound} instead of this computer only, so ProLeak closed it";
+        }
+        _listener = server;
+        return null;
+    }
+
+    // Where DarkRift's listener is bound, or null when it is not.
+    private static IPEndPoint? Listening()
+    {
+        var field = AccessTools.Field(AccessTools.TypeByName("DarkRift1.DarkRiftServer"), "listener");
+        return field?.GetValue(null) is TcpListener listener && listener.Server.IsBound ? listener.LocalEndpoint as IPEndPoint : null;
     }
 
     private void Join(Action<string, ushort> connect, DarkRift1NetworkServer server)
@@ -145,13 +189,15 @@ internal sealed class LocalHost
     public void Stop()
     {
         if (_server == null) { return; }
+        var server = _server;
         _server = null;
         _match = null;
         _map = null;
         Active = null;
+        // The server stays open for the next local game; the game's client is let go.
         try
         {
-            Client.CloseServer?.Invoke();
+            foreach (var id in server.GetAllConnections()) { server.Boot(id); }
         }
         catch (Exception e)
         {
