@@ -116,7 +116,8 @@ internal sealed class LocalHost
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
-        Info($"LOCAL wave 1: {o.WaveUnit} x{o.WaveAmount} after {o.BuildSeconds} s; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}");
+        var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
+        Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");
         _main.Enqueue(() => Join(connect, server));
         return null;
     }
@@ -198,6 +199,10 @@ internal sealed class LocalHost
         {
             _main.Enqueue(() => Apply(_match?.FinishedLoading(sender)));
         }
+        else if (Is(tag, subject, TimeSynced))
+        {
+            _main.Enqueue(() => Apply(_match?.TimeSynced(sender)));
+        }
         else if (Is(tag, subject, GameChat))
         {
             var m = new SendGameChatMessage();
@@ -219,6 +224,7 @@ internal sealed class LocalHost
     private static readonly GenericMessage Progress = new SendRefreshLoadingProgressMessage();
     private static readonly GenericMessage DoneLoading = new DoneLoadingGameMessage();
     private static readonly GenericMessage FinishedLoading = new FinishedLoadingScreenMessage();
+    private static readonly GenericMessage TimeSynced = new ClientTimeSyncedGameLoadMessage();
     private static readonly GenericMessage AckTime = new AckServerTimeMessage();
     private static readonly GenericMessage GameChat = new SendGameChatMessage();
     private static readonly byte HandshakeTag = Ticket.Tag;
