@@ -417,7 +417,7 @@ internal sealed class LocalHost
             w.Write(u.IsNew);
             w.Write(at);
             w.Write(new Velocity(u.VelocityX, u.VelocityZ));
-            w.Write(Facing);
+            w.Write(new AngleValue(u.Facing));
             w.Write(MapApi.SerializeUnitType(u.UnitType));
             w.Write(owner);
             w.Write(owner);                               // color: the owner's
@@ -438,7 +438,7 @@ internal sealed class LocalHost
             w.Write(Array.Empty<short>());                // targeted by
             w.Write(MapApi.GetTargetFilter(stats.Flags.ToArray()));
             w.Write(Array.Empty<ushort>());               // extra abilities
-            w.Write(Array.Empty<ushort>());               // extra buffs
+            w.Write(u.Buffs.Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
             w.Write("");                                  // buildings built: the type's own list fills the build bar
             w.Write("");                                  // units trained
             w.Write(0f);
@@ -446,7 +446,7 @@ internal sealed class LocalHost
             w.Write("");                                  // units sold
             w.Write(Array.Empty<int>());
             w.Write(Array.Empty<float>());
-            w.Write(1f);                                  // model scale: the type's own scale applies
+            w.Write(u.ModelScale);                        // against the type's own scale
             w.Write(NoUnit);                              // tower unit
             w.Write(NoUnit);                              // summoner tower unit
             w.Write(default(AttackRange));
@@ -460,7 +460,7 @@ internal sealed class LocalHost
             _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send unit {u.Unit} ({u.UnitType}): {e.Message}");
             return;
         }
-        if (u.Unit <= LocalMatch.BuilderUnit + 2)               // the builder and the first wave pair
+        if (u.Buffs.Count > 0 || u.Unit == _match?.Builder)          // the builder and sudden death units
         {
             Info($"LOCAL out unit {u.Unit} {u.UnitType} at {u.X:0.0},{u.Z:0.0} moving {u.VelocityX:0.00},{u.VelocityZ:0.00} to {u.Connection}");
         }
@@ -468,7 +468,6 @@ internal sealed class LocalHost
 
     private const short NoUnit = -1;
 
-    private static readonly AngleValue Facing = new(270f);
 
     // The map the client loads, in the install the game runs from.
     private static string MapPath => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps", "legiontd2.zip");
