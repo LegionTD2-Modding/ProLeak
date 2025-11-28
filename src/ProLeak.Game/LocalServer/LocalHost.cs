@@ -97,6 +97,10 @@ internal sealed class LocalHost
         {
             map = MapData.Load(MapPath);
             o = MatchOptions.FromMap(map);
+            // A legion's fighters and icon come from its builder's row in the map.
+            var builders = Constants.Builder_Types.Select(map.Unit).ToList();
+            o.BuilderFighters = builders.ToDictionary(b => b.Id, b => b.Buildings);
+            o.BuilderIcons = builders.ToDictionary(b => b.Id, b => b.IconPath);
         }
         catch (MapDataException e)
         {
@@ -338,7 +342,19 @@ internal sealed class LocalHost
                     Send(new UpdatePlayerLegionUnitTypeMessage { tick = lg.Tick, player = Convert.ToUInt16(lg.Slot), value = lg.UnitType }, lg.Connection);
                     break;
                 case HudSourceOut hs:
-                    Send(new SetHudSourceMessage { tick = hs.Tick, section = HudSection.Dashboard, unit = hs.Unit }, hs.Connection);
+                    if (Enum.TryParse<HudSection>(hs.Section, out var section))
+                    {
+                        Send(new SetHudSourceMessage { tick = hs.Tick, section = section, unit = hs.Unit }, hs.Connection);
+                    }
+                    break;
+                case RollsOut r:
+                    Send(new UpdatePlayerRollsTimelineMessage { tick = r.Tick, player = Convert.ToUInt16(r.Slot), value = r.Fighters.ToList() }, r.Connection);
+                    break;
+                case ImageOut im:
+                    Send(new UpdatePlayerImageTimelineMessage { tick = im.Tick, player = Convert.ToUInt16(im.Slot), value = im.Path }, im.Connection);
+                    break;
+                case EventOut ev:
+                    Send(new CustomEventMessage { tick = ev.Tick, eventIndex = ev.Index }, ev.Connection);
                     break;
                 case HideOut h:
                     Send(new ForceHideUnitMessage { tick = h.Tick, unit = h.Unit }, h.Connection, quiet: true);
