@@ -144,6 +144,7 @@ class FakeBridge:
         self.local = 1
         self.data_calls = 0
         self.sounds = []
+        self.sound_names = []
         self.plugins = [
             {"id": "a.one", "name": "One", "version": "1.0.0", "author": "x", "description": "d",
              "state": "Loaded", "reason": "",
@@ -361,3 +362,9 @@ class FakeBridge:
 
     def Sound(self, kind, a, x, z):
         self.sounds.append((kind, a))
+
+    def SoundUnit(self, kind, a, unit):
+        self.sounds.append((kind, a, unit))
+
+    def SoundNames(self):
+        return json.dumps(self.sound_names)

@@ -310,6 +310,19 @@ may still refuse it.
 
 Sounds play on this client only, on every server kind.
 
+```python
+from proleak import sfx
+
+sfx.play_ui("goodjob")            # a UI sound by name; sfx.names() lists them
+sfx.announce("round-start")       # the same sounds, on the announcer's channel
+sfx.what(unit)                    # the line a unit says when selected
+sfx.play_from(path, unit)         # a sound bank path, coming from a unit
+sfx.play_at(path, x, z)           # a sound bank path, at a map point
+sfx.play_global(path)             # a sound bank path, heard everywhere
+```
+
+`play_ui` and `announce` refuse a name the game does not have and suggest close ones.
+
 ### camera
 
 `camera.get()` returns `{x, y, z, yaw, pitch, fov}`, or None while the game has no camera.

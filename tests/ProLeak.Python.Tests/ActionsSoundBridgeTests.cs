@@ -40,4 +40,19 @@ public class ActionsSoundBridgeTests
         Assert.Equal(("ui", "click"), _f.Game.LastSound);
         _f.Conn.Current = ConnectionSnapshot.Menu;
     }
+
+    [Fact]
+    public void UnitSoundsCarryTheirUnit()
+    {
+        _f.Main.Run(() => _f.Runtime.Bridge.SoundUnit("from", "Sounds/Units/Crab/What1", 7));
+        Assert.Equal(("from", "Sounds/Units/Crab/What1"), _f.Game.LastSound);
+        Assert.Equal(7, _f.Game.LastSoundUnit);
+    }
+
+    [Fact]
+    public void SoundNamesComeAsAJsonList()
+    {
+        _f.Game.Sounds = new[] { "click", "goodjob" };
+        Assert.Equal("[\"click\",\"goodjob\"]", _f.Main.Run(() => _f.Runtime.Bridge.SoundNames()));
+    }
 }

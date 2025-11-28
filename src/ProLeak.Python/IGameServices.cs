@@ -39,6 +39,10 @@ public interface IGameServices
     void CameraFocus(int unit);
     bool Action(string name, IDictionary<string, string> args);
     void Sound(string kind, string name, float x, float z);
+    /// <summary>A sound tied to a unit: <c>from</c> plays <paramref name="path"/> from it, <c>what</c> its own line.</summary>
+    void SoundUnit(string kind, string path, int unit);
+    /// <summary>The UI sound names of the player's sound set; empty until the game has loaded them.</summary>
+    IReadOnlyList<string> SoundNames();
     void CameraReset();
     /// <summary>Starts a unit view (first or third person) on <paramref name="unit"/>; 0 when there is no such unit.</summary>
     long PovStart(int unit, ProLeak.Core.World.PovView view);
@@ -81,6 +85,8 @@ public sealed class NullGameServices : IGameServices
     public void CameraFocus(int unit) => throw new InvalidOperationException("not in game");
     public bool Action(string name, IDictionary<string, string> args) => throw new InvalidOperationException("not in game");
     public void Sound(string kind, string name, float x, float z) => throw new InvalidOperationException("not in game");
+    public void SoundUnit(string kind, string path, int unit) => throw new InvalidOperationException("not in game");
+    public IReadOnlyList<string> SoundNames() => Array.Empty<string>();
     public void CameraReset() => throw new InvalidOperationException("not in game");
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => throw new InvalidOperationException("not in game");
     public void PovSet(long handle, ProLeak.Core.World.PovView view) { }

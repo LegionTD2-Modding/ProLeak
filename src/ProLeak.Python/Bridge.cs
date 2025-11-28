@@ -206,6 +206,18 @@ public sealed class Bridge
         _s.Game.Sound(kind, name, Convert.ToSingle(x), Convert.ToSingle(z));
     }
 
+    public void SoundUnit(string kind, string path, int unit)
+    {
+        RequireMain("sfx." + kind);
+        _s.Game.SoundUnit(kind, path, unit);
+    }
+
+    public string SoundNames()
+    {
+        RequireMain("sfx.names");
+        return Json.Write(_s.Game.SoundNames().ToList());
+    }
+
     public void CameraFocus(string owner, int unit)
     {
         RequireMain("camera.focus_unit");

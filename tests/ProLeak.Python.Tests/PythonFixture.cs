@@ -53,6 +53,14 @@ public sealed class FakeGame : IGameServices
     public (string, string)? LastSound;
     public bool Action(string name, IDictionary<string, string> args) { LastAction = (name, args); return true; }
     public void Sound(string kind, string name, float x, float z) => LastSound = (kind, name);
+    public int LastSoundUnit;
+    public IReadOnlyList<string> Sounds = Array.Empty<string>();
+    public void SoundUnit(string kind, string path, int unit)
+    {
+        LastSound = (kind, path);
+        LastSoundUnit = unit;
+    }
+    public IReadOnlyList<string> SoundNames() => Sounds;
     public void CameraReset() => CameraCalls++;
     public bool KeyWatch(string key)
     {

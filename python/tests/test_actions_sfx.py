@@ -28,6 +28,39 @@ def test_sfx_plays_everywhere(bridge):
     assert bridge.sounds[-1] == ("ui", "click")
 
 
+def test_sfx_lists_the_ui_sounds(bridge):
+    bridge.sound_names = ["click", "goodjob", "round-start"]
+    assert as_plugin("p.snd", sfx.names) == ["click", "goodjob", "round-start"]
+
+
+def test_an_unknown_ui_sound_is_refused_with_close_names(bridge):
+    bridge.sound_names = ["click", "goodjob", "round-start"]
+    with pytest.raises(ValueError, match="goodjob"):
+        as_plugin("p.snd", lambda: sfx.play_ui("good_job"))
+    assert bridge.sounds == []
+    as_plugin("p.snd", lambda: sfx.play_ui("goodjob"))
+    assert bridge.sounds[-1] == ("ui", "goodjob")
+
+
+def test_ui_sounds_pass_while_the_game_has_not_listed_them(bridge):
+    as_plugin("p.snd", lambda: sfx.play_ui("click"))
+    assert bridge.sounds[-1] == ("ui", "click")
+
+
+def test_the_announcer_and_unit_sounds(bridge):
+    bridge.sound_names = ["round-start"]
+    as_plugin("p.snd", lambda: sfx.announce("round-start"))
+    assert bridge.sounds[-1] == ("announce", "round-start")
+
+    class Unit:
+        id = 7
+
+    as_plugin("p.snd", lambda: sfx.play_from("Sounds/Units/Crab/What1", Unit()))
+    assert bridge.sounds[-1] == ("from", "Sounds/Units/Crab/What1", 7)
+    as_plugin("p.snd", lambda: sfx.what(9))
+    assert bridge.sounds[-1] == ("what", "", 9)
+
+
 class ArgumentException(Exception):
     """Stands for the .NET exception pythonnet raises."""
 

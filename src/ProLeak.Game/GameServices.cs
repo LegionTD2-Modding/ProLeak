@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Assets.Api;
 using ProLeak.Python;
 using Python.Runtime;
@@ -178,6 +180,9 @@ internal sealed class GameServices : IGameServices
             case "ui":
                 SfxApi.PlayUISound(name);
                 break;
+            case "announce":
+                SfxApi.PlayUISound(name, announcer: true);
+                break;
             case "global":
                 SfxApi.PlayGlobalSound(name);
                 break;
@@ -187,6 +192,31 @@ internal sealed class GameServices : IGameServices
             default:
                 throw new ArgumentException("unknown sound kind " + kind);
         }
+    }
+
+    public void SoundUnit(string kind, string path, int unit)
+    {
+        var id = Convert.ToInt16(unit);
+        switch (kind)
+        {
+            case "from":
+                SfxApi.PlaySoundFromUnit(path, id);
+                break;
+            case "what":
+                SfxApi.PlayUnitWhatSound(id);
+                break;
+            default:
+                throw new ArgumentException("unknown sound kind " + kind);
+        }
+    }
+
+    // The game keeps its UI sounds by file name in HudSounds, loaded from the player's sound set.
+    public IReadOnlyList<string> SoundNames()
+    {
+        var clips = HarmonyLib.AccessTools.Field(HarmonyLib.AccessTools.TypeByName("Assets.Features.Hud.HudSounds"), "storedClips");
+        return clips?.GetValue(null) is System.Collections.IDictionary table
+            ? table.Keys.OfType<string>().ToList()
+            : Array.Empty<string>();
     }
 
     public bool KeyWatch(string key)
