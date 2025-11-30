@@ -101,6 +101,7 @@ internal sealed class LocalHost
             var builders = Constants.Builder_Types.Select(map.Unit).ToList();
             o.BuilderFighters = builders.ToDictionary(b => b.Id, b => b.Buildings);
             o.BuilderIcons = builders.ToDictionary(b => b.Id, b => b.IconPath);
+            o.Trains = o.Placed.Select(p => p.UnitType).Distinct().Select(map.Unit).ToDictionary(u => u.Id, u => u.Trains);
         }
         catch (MapDataException e)
         {
@@ -353,6 +354,9 @@ internal sealed class LocalHost
                 case ImageOut im:
                     Send(new UpdatePlayerImageTimelineMessage { tick = im.Tick, player = Convert.ToUInt16(im.Slot), value = im.Path }, im.Connection);
                     break;
+                case MonumentsOut mo:
+                    Send(MonumentsMessage(mo), mo.Connection);
+                    break;
                 case EventOut ev:
                     Send(new CustomEventMessage { tick = ev.Tick, eventIndex = ev.Index }, ev.Connection);
                     break;
@@ -455,8 +459,8 @@ internal sealed class LocalHost
             w.Write(MapApi.GetTargetFilter(stats.Flags.ToArray()));
             w.Write(Array.Empty<ushort>());               // extra abilities
             w.Write(u.Buffs.Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
-            w.Write("");                                  // buildings built: the type's own list fills the build bar
-            w.Write("");                                  // units trained
+            w.Write(string.Join(",", u.Buildings));       // buildings built: the build bar
+            w.Write(string.Join(",", u.Trained));         // units trained: a town's worker button
             w.Write(0f);
             w.Write(Array.Empty<string>());               // training queue
             w.Write("");                                  // units sold
@@ -487,6 +491,14 @@ internal sealed class LocalHost
 
     // The map the client loads, in the install the game runs from.
     private static string MapPath => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps", "legiontd2.zip");
+
+    // The player's equipped cards come from the inventory the client already holds.
+    private static RefreshMonumentsMessage MonumentsMessage(MonumentsOut mo) => new()
+    {
+        player = Convert.ToUInt16(mo.Slot),
+        monuments = Monuments.Build(Client.MonumentSlots(), mo.Flags)
+            .Select(m => new MonumentInfo { unit = m.Unit, unitType = m.UnitType, pedestalType = m.Pedestal }).ToList(),
+    };
 
     private static ForceSyncPlayerMessage PlayerState(PlayerStateOut p) => new()
     {
@@ -558,6 +570,29 @@ internal sealed class LocalHost
 
         public static readonly Action<string, ushort>? Connect = MakeConnect();
         public static readonly Action? CloseServer = MakeClose();
+
+        /// <summary>
+        /// Each card the player owns (inventory items of class <c>card</c>) with the monument slots
+        /// it fills, from the client's cached inventory (PlayFab types stay behind reflection);
+        /// empty when the client has none.
+        /// </summary>
+        public static IReadOnlyDictionary<string, IReadOnlyList<int>> MonumentSlots()
+        {
+            var result = new Dictionary<string, IReadOnlyList<int>>();
+            var cache = AccessTools.Field(typeof(PlayFabApi), "UserItemsCache")?.GetValue(null);
+            var inventory = cache?.GetType().GetMethod("GetLastValue")?.Invoke(cache, new object[] { ConfigApi.PlayFabId, "Inventory" });
+            if (inventory == null) { return result; }
+            var slots = typeof(PlayFabApi).GetMethods(All)
+                .FirstOrDefault(m => m.Name == "GetMonumentSlots" && m.GetParameters().Length == 1)?.Invoke(null, new[] { inventory });
+            if (slots is System.Collections.IDictionary table)
+            {
+                foreach (System.Collections.DictionaryEntry kv in table)
+                {
+                    if (kv.Key is string card && kv.Value is IEnumerable<int> list) { result[card] = list.ToList(); }
+                }
+            }
+            return result;
+        }
 
         /// <summary>The host the client's game connection last aimed at.</summary>
         public static string? LastHostname()
