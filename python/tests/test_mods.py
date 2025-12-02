@@ -369,7 +369,8 @@ def test_play_locally_shows_only_in_dev_mode(bridge):
     item = next(i for i in main_items(bridge) if i["label"] == "Play locally")
     _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
     assert bridge.local_plays == 1
-    assert any(m["op"] == "toast" and m["text"] == "Starting a local game..." for _, m in bridge.ui)
+    # The game's loading screen follows at once; a toast would flash and vanish.
+    assert not any(m["op"] == "toast" for _, m in bridge.ui)
 
 
 def test_a_local_game_that_cannot_start_says_why(bridge):

@@ -493,12 +493,16 @@ internal sealed class LocalHost
     private static string MapPath => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps", "legiontd2.zip");
 
     // The player's equipped cards come from the inventory the client already holds.
-    private static RefreshMonumentsMessage MonumentsMessage(MonumentsOut mo) => new()
+    private RefreshMonumentsMessage MonumentsMessage(MonumentsOut mo)
     {
-        player = Convert.ToUInt16(mo.Slot),
-        monuments = Monuments.Build(Client.MonumentSlots(), mo.Flags)
-            .Select(m => new MonumentInfo { unit = m.Unit, unitType = m.UnitType, pedestalType = m.Pedestal }).ToList(),
-    };
+        var monuments = Monuments.Build(Client.MonumentSlots(), mo.Flags);
+        Info("LOCAL monuments: " + string.Join(", ", monuments.Skip(1).Select(m => m.UnitType.Length == 0 ? "-" : m.UnitType + " " + m.Pedestal)));
+        return new RefreshMonumentsMessage
+        {
+            player = Convert.ToUInt16(mo.Slot),
+            monuments = monuments.Select(m => new MonumentInfo { unit = m.Unit, unitType = m.UnitType, pedestalType = m.Pedestal }).ToList(),
+        };
+    }
 
     private static ForceSyncPlayerMessage PlayerState(PlayerStateOut p) => new()
     {
@@ -580,19 +584,25 @@ internal sealed class LocalHost
         {
             var result = new Dictionary<string, IReadOnlyList<int>>();
             var cache = AccessTools.Field(typeof(PlayFabApi), "UserItemsCache")?.GetValue(null);
-            var inventory = cache?.GetType().GetMethod("GetLastValue")?.Invoke(cache, new object[] { ConfigApi.PlayFabId, "Inventory" });
-            if (inventory == null) { return result; }
-            var slots = typeof(PlayFabApi).GetMethods(All)
-                .FirstOrDefault(m => m.Name == "GetMonumentSlots" && m.GetParameters().Length == 1)?.Invoke(null, new[] { inventory });
-            if (slots is System.Collections.IDictionary table)
+            if (cache?.GetType().GetMethod("GetLastValue")?.Invoke(cache, new object[] { ConfigApi.PlayFabId, "Inventory" }) is not System.Collections.IEnumerable inventory)
             {
-                foreach (System.Collections.DictionaryEntry kv in table)
-                {
-                    if (kv.Key is string card && kv.Value is IEnumerable<int> list) { result[card] = list.ToList(); }
-                }
+                return result;
+            }
+            var slotsOf = typeof(PlayFabApi).GetMethods(All)
+                .FirstOrDefault(m => m.Name == "GetMonumentSlots" && m.GetParameters().Length == 2);
+            if (slotsOf == null) { return result; }
+            foreach (var item in inventory)
+            {
+                var type = item.GetType();
+                var itemClass = type.GetField("ItemClass")?.GetValue(item) ?? type.GetProperty("ItemClass")?.GetValue(item);
+                var itemId = type.GetField("ItemId")?.GetValue(item) ?? type.GetProperty("ItemId")?.GetValue(item);
+                if (!string.Equals(itemClass as string, CardClass, StringComparison.OrdinalIgnoreCase) || itemId is not string card) { continue; }
+                if (slotsOf.Invoke(null, new[] { item, false }) is IEnumerable<int> slots && slots.Any()) { result[card] = slots.ToList(); }
             }
             return result;
         }
+
+        private const string CardClass = "card";
 
         /// <summary>The host the client's game connection last aimed at.</summary>
         public static string? LastHostname()
