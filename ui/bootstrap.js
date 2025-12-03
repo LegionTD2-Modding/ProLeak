@@ -6,7 +6,7 @@
   var Host = null;
   // The logo shows on the Mods page and while a local game loads.
   var Logo = window.ProLeakLogo ? ProLeakLogo.create(window.document) : null;
-  var LogoPage = 'mods';
+  var LogoPage = 'core/mods';
 
   function send(msg) {
     try { engine.call('ProLeakCall', JSON.stringify(msg)); } catch (e) { /* binding not ready */ }

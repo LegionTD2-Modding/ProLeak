@@ -167,7 +167,7 @@ test('without the game context menu a unit menu is skipped, never thrown', () =>
 
 test('the Mods page shows the logo while it is open, other pages do not', () => {
   const b = loadBootstrap();
-  b.openPage('mods', 'Mods');
+  b.openPage('core/mods', 'Mods');                              // pages are named by owner
   assert.deepStrictEqual(b.logoCalls, [['show', 'mods']]);
   engine.trigger('loadView', 'launcher');
   assert.deepStrictEqual(b.logoCalls, [['show', 'mods'], ['hide', 'mods']]);
