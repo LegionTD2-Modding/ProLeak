@@ -54,6 +54,14 @@ public class UiProtocolTests
     }
 
     [Fact]
+    public void OnlyTheCoreShowsItsLogo()
+    {
+        const string Logo = "{\"op\":\"logo.loading\",\"id\":\"core/logo\",\"show\":true}";
+        Assert.Null(UiProtocol.CheckOutgoing("core", Logo));
+        Assert.NotNull(UiProtocol.CheckOutgoing("a.b", Logo));
+    }
+
+    [Fact]
     public void RefusesDeepNestingBeforeParsing()
     {
         var deep = "{\"op\":\"js\",\"id\":\"kidev.a/x\",\"evt\":\"e\",\"data\":" + new string('[', 3000) + new string(']', 3000) + "}";

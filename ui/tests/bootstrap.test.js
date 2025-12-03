@@ -30,6 +30,8 @@ function loadBootstrap(opts) {
   global.ProLeakRender = { page: () => ({}) };
   global.ProLeakMenu = require('../menu.js');
   global.ProLeakPanels = require('../panels.js');
+  const logoCalls = [];
+  global.ProLeakLogo = { create: () => ({ show: (r) => logoCalls.push(['show', r]), hide: (r) => logoCalls.push(['hide', r]) }) };
   engine.on('loadView', (v) => { globalState.currentView = v; seen.push([v, global.creditsMenu]); });
   delete require.cache[require.resolve('../bootstrap.js')];
   require('../bootstrap.js');
@@ -38,7 +40,7 @@ function loadBootstrap(opts) {
     toPage({ op: 'page.set', id, title, tree: { type: 'column', children: [] } });
     toPage({ op: 'page.open', id });
   };
-  return { triggered, sent, seen, classes, toPage, openPage };
+  return { triggered, sent, seen, classes, toPage, openPage, logoCalls };
 }
 
 test('the page reports ready once loaded', () => {
@@ -161,4 +163,21 @@ test('without the game context menu a unit menu is skipped, never thrown', () =>
   delete global.openContextMenu;
   b.toPage({ op: 'unitmenu.open', id: 'core/unitmenu/3', header: 'Mudman', x: 0.5, y: 0.5, items: [] });
   assert.ok(true);
+});
+
+test('the Mods page shows the logo while it is open, other pages do not', () => {
+  const b = loadBootstrap();
+  b.openPage('mods', 'Mods');
+  assert.deepStrictEqual(b.logoCalls, [['show', 'mods']]);
+  engine.trigger('loadView', 'launcher');
+  assert.deepStrictEqual(b.logoCalls, [['show', 'mods'], ['hide', 'mods']]);
+  b.openPage('a.b/p', 'Smoke check');
+  assert.deepStrictEqual(b.logoCalls.length, 2);
+});
+
+test('the host shows the logo while a local game loads', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'logo.loading', id: 'core/logo', show: true });
+  b.toPage({ op: 'logo.loading', id: 'core/logo', show: false });
+  assert.deepStrictEqual(b.logoCalls, [['show', 'loading'], ['hide', 'loading']]);
 });

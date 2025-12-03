@@ -1,5 +1,7 @@
 # ProLeak
 
+<p align="center"><img src="ui/proleak-logo.svg" alt="ProLeak" width="360"></p>
+
 ProLeak loads Python plugins into Legion TD 2. It runs on BepInEx 5 and embeds CPython
 3.12 through pythonnet. Plugins subscribe to game events (every network message plus
 curated chat, gameplay, unit and input events), edit or cancel them within the rules of the

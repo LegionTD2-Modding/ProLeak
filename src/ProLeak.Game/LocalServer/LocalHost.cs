@@ -53,6 +53,9 @@ internal sealed class LocalHost
     /// <summary>A local game could not start; the text says why.</summary>
     public event Action<string>? Failed;
 
+    /// <summary>A local game is loading (true), or has started or stopped (false).</summary>
+    public event Action<bool>? Loading;
+
     /// <summary>The running host, if any.</summary>
     public static LocalHost? Active { get; private set; }
 
@@ -132,6 +135,7 @@ internal sealed class LocalHost
         var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");
         _main.Enqueue(() => Join(connect, server));
+        Loading?.Invoke(true);
         return null;
     }
 
@@ -208,6 +212,7 @@ internal sealed class LocalHost
         {
             _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL stop: " + e.Message);
         }
+        Loading?.Invoke(false);
         Info("LOCAL stopped");
     }
 
@@ -370,6 +375,7 @@ internal sealed class LocalHost
                     Send(new SetWaveTimeMessage { endTick = wt.EndTick, isPaused = wt.Paused }, wt.Connection);
                     break;
                 case StartedOut st:
+                    Loading?.Invoke(false);
                     Send(new GameStartedMessage
                     {
                         tick = st.Tick, showPregame = st.ShowPregame, missionId = "",

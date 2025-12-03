@@ -4,6 +4,9 @@
   var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, opening: null, host: null, view: '',
     panels: {}, scripts: {} };
   var Host = null;
+  // The logo shows on the Mods page and while a local game loads.
+  var Logo = window.ProLeakLogo ? ProLeakLogo.create(window.document) : null;
+  var LogoPage = 'mods';
 
   function send(msg) {
     try { engine.call('ProLeakCall', JSON.stringify(msg)); } catch (e) { /* binding not ready */ }
@@ -105,6 +108,7 @@
     if (!P.open) { return; }
     var id = P.open;
     P.open = null;
+    if (Logo && id === LogoPage) { Logo.hide('mods'); }
     send({ op: 'page.closed', page: id });
   }
 
@@ -182,6 +186,10 @@
       window.openContextMenu('', m.header, function () { return actions; },
         Math.round(m.x * window.innerWidth), Math.round((1 - m.y) * window.innerHeight), false);
     },
+    'logo.loading': function (m) {
+      if (!Logo) { return; }
+      if (m.show) { Logo.show('loading'); } else { Logo.hide('loading'); }
+    },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
     'panel.send': function (m) { ProLeakPanels.deliver(m.id, m.evt, m.data); },
@@ -202,6 +210,7 @@
     if (v === 'credits' && P.opening) {
       if (P.open && P.open !== P.opening) { close(); }
       P.open = P.opening;
+      if (Logo && P.open === LogoPage) { Logo.show('mods'); }
       return;
     }
     close();

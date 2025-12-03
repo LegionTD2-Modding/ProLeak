@@ -62,6 +62,7 @@ public static class UiProtocol
         ["script.load"] = new[] { "id" },
         ["script.unload"] = new[] { "id" },
         ["unitmenu.open"] = new[] { "id" },
+        ["logo.loading"] = new[] { "id" },
     };
 
     [ThreadStatic] private static string? _lastRefusal;

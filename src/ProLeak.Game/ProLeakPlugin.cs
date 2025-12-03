@@ -139,6 +139,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             ["op"] = "toast", ["header"] = "Play locally", ["seconds"] = 8,
             ["text"] = problem.Substring(0, 1).ToUpperInvariant() + problem.Substring(1) + ".",
         }));
+        _local.Loading += loading => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "logo.loading", ["id"] = LogHub.CoreSource + "/logo", ["show"] = loading,
+        }));
         services.Local = _local;
         if (UiHost != null)
         {

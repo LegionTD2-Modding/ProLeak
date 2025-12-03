@@ -17,7 +17,11 @@ internal sealed class UiHost
 {
     private const string Folder = "proleak";
     private const string Gateway = "proleak_gateway.html";
-    private static readonly string[] Assets = { "bootstrap.js", "menu.js", "render.js", "panels.js", "proleak.css" };
+    private static readonly string[] Assets =
+    {
+        "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "proleak.css",
+        "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
+    };
     private static UiHost? _instance;
 
     private readonly string _aeon;
@@ -47,6 +51,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/menu.js\"></script>"
                    + "<script src=\"proleak/render.js\"></script>"
                    + "<script src=\"proleak/panels.js\"></script>"
+                   + "<script src=\"proleak/logo.js\"></script>"
                    + "<script src=\"proleak/bootstrap.js\"></script>";
         var injected = GatewayInjector.Inject(html, tags);
         if (injected == null)
