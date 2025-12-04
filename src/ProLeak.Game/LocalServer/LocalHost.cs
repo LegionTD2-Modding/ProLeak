@@ -501,7 +501,13 @@ internal sealed class LocalHost
     // The player's equipped cards come from the inventory the client already holds.
     private RefreshMonumentsMessage MonumentsMessage(MonumentsOut mo)
     {
-        var monuments = Monuments.Build(Client.MonumentSlots(), mo.Flags);
+        // The inventory names cards; the client shows each card's unit, from the map's units.
+        var slots = new Dictionary<string, IReadOnlyList<int>>();
+        foreach (var card in Client.MonumentSlots())
+        {
+            if (_map != null && _map.Cards.TryGetValue(card.Key, out var unit)) { slots[unit] = card.Value; }
+        }
+        var monuments = Monuments.Build(slots, mo.Flags);
         Info("LOCAL monuments: " + string.Join(", ", monuments.Skip(1).Select(m => m.UnitType.Length == 0 ? "-" : m.UnitType + " " + m.Pedestal)));
         return new RefreshMonumentsMessage
         {
