@@ -266,6 +266,52 @@ internal sealed class LocalHost
             var text = m.message ?? "";
             _main.Enqueue(() => Apply(_match?.Chat(sender, text)));
         }
+        else if (Is(tag, subject, BuildRequest))
+        {
+            var m = new BuildMessage();
+            m.DeserializePayload(ref reader);
+            var (builder, type, x, z, facing) = (m.builder, m.unitType ?? "", m.point.x, m.point.z, m.facing.Degrees);
+            _main.Enqueue(() => Apply(_match?.Build(sender, builder, type, x, z, facing)));
+        }
+        else if (Is(tag, subject, UpgradeRequest))
+        {
+            var m = new UpgradeBatchMessage();
+            m.DeserializePayload(ref reader);
+            var (type, units) = (m.unitType ?? "", (m.units ?? Array.Empty<short>()).ToList());
+            _main.Enqueue(() => Apply(_match?.Upgrade(sender, type, units)));
+        }
+        else if (Is(tag, subject, AbilityRequest))
+        {
+            var m = new AbilityCommandMessage();
+            m.DeserializePayload(ref reader);
+            // Selling, downgrading, the Champion and repositioning have their own orders; any other goes to the tower's ability.
+            if (m.orderString.ToString() == SellOrder)
+            {
+                var units = (m.units ?? Array.Empty<short>()).ToList();
+                _main.Enqueue(() => Apply(_match?.Sell(sender, units)));
+            }
+        }
+        else if (Is(tag, subject, TrainRequest))
+        {
+            var m = new TrainMessage();
+            m.DeserializePayload(ref reader);
+            var (trainer, type) = (m.builder, m.unitType ?? "");
+            _main.Enqueue(() => Apply(_match?.Train(sender, trainer, type)));
+        }
+        else if (Is(tag, subject, ResearchRequest))
+        {
+            var m = new ResearchMessage();
+            m.DeserializePayload(ref reader);
+            var (type, level) = (m.researchType ?? "", m.level);
+            _main.Enqueue(() => Apply(_match?.Research(sender, type, level)));
+        }
+        else if (Is(tag, subject, HireRequest))
+        {
+            var m = new HireMessage();
+            m.DeserializePayload(ref reader);
+            var (barracks, type) = (m.builder, m.unitType ?? "");
+            _main.Enqueue(() => Apply(_match?.Hire(sender, barracks, type)));
+        }
         else if (Is(tag, subject, AckTime))
         {
             var m = new AckServerTimeMessage();
@@ -283,6 +329,13 @@ internal sealed class LocalHost
     private static readonly GenericMessage TimeSynced = new ClientTimeSyncedGameLoadMessage();
     private static readonly GenericMessage AckTime = new AckServerTimeMessage();
     private static readonly GenericMessage GameChat = new SendGameChatMessage();
+    private static readonly GenericMessage BuildRequest = new BuildMessage();
+    private static readonly GenericMessage UpgradeRequest = new UpgradeBatchMessage();
+    private static readonly GenericMessage AbilityRequest = new AbilityCommandMessage();
+    private static readonly GenericMessage TrainRequest = new TrainMessage();
+    private static readonly GenericMessage ResearchRequest = new ResearchMessage();
+    private static readonly GenericMessage HireRequest = new HireMessage();
+    private const string SellOrder = "Sell";
     private static readonly byte HandshakeTag = Ticket.Tag;
     private static readonly ushort RequestWelcome = Convert.ToUInt16(Handshakes.RequestGameServerWelcome);
 
@@ -361,6 +414,25 @@ internal sealed class LocalHost
                     break;
                 case MonumentsOut mo:
                     Send(MonumentsMessage(mo), mo.Connection);
+                    break;
+                case StatOut st:
+                    Send(StatMessage(st), st.Connection, quiet: true);
+                    break;
+                case OccupyOut oc:
+                    Send(new UpdateSquareOccupyTimelineMessage
+                    {
+                        tick = oc.Tick, player = Convert.ToUInt16(oc.Slot),
+                        constructionInfo = new ConstructionInfo(oc.Unit, oc.UnitType, new Point(oc.X, oc.Z), 0f),
+                    }, oc.Connection);
+                    break;
+                case TrainedOut tr:
+                    Send(new ConfirmUnitTrainedMessage { player = Convert.ToUInt16(tr.Slot), unit = tr.Unit, unitType = tr.UnitType, canceled = false }, tr.Connection);
+                    break;
+                case ResearchOut rs:
+                    Send(new UpdateResearchLevelMessage { researchType = rs.ResearchType, level = rs.Level }, rs.Connection);
+                    break;
+                case HiredOut hi:
+                    Send(new ConfirmUnitHiredMessage { player = Convert.ToUInt16(hi.Slot), unit = hi.Unit, unitType = hi.UnitType, fromQueue = false }, hi.Connection);
                     break;
                 case EventOut ev:
                     Send(new CustomEventMessage { tick = ev.Tick, eventIndex = ev.Index }, ev.Connection);
@@ -513,6 +585,24 @@ internal sealed class LocalHost
         {
             player = Convert.ToUInt16(mo.Slot),
             monuments = monuments.Select(m => new MonumentInfo { unit = m.Unit, unitType = m.UnitType, pedestalType = m.Pedestal }).ToList(),
+        };
+    }
+
+    // Each player resource has its own timeline message.
+    private static GenericMessage StatMessage(StatOut s)
+    {
+        var player = Convert.ToUInt16(s.Slot);
+        return s.Stat switch
+        {
+            PlayerStat.Gold => new UpdatePlayerGoldTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.Mythium => new UpdatePlayerMythiumTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.TotalMythium => new UpdatePlayerTotalMythiumTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.FoodUsed => new UpdatePlayerFoodUsedTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.FoodCap => new UpdatePlayerFoodCapTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.Value => new UpdatePlayerValueTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.Workers => new UpdatePlayerWorkersTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.Income => new UpdatePlayerIncomeTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            _ => new UpdatePlayerTotalGoldFromIncomeMessage { tick = s.Tick, player = player, value = s.Value },
         };
     }
 
