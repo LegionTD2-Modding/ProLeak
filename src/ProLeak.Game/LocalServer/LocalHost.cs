@@ -99,16 +99,9 @@ internal sealed class LocalHost
         try
         {
             map = MapData.Load(MapPath);
-            o = MatchOptions.FromMap(map);
-            // A legion's fighters and icon come from its builder's row in the map.
-            var builders = Constants.Builder_Types.Select(map.Unit).ToList();
-            o.BuilderFighters = builders.ToDictionary(b => b.Id, b => b.Buildings);
-            o.BuilderIcons = builders.ToDictionary(b => b.Id, b => b.IconPath);
-            // A Mastermind draws from every other legion's fighters; its playstyles match the client's by name.
-            o.RollPool = builders.Where(b => !b.Id.StartsWith("mastermind_", StringComparison.Ordinal)).SelectMany(b => b.Buildings).Distinct().ToList();
+            o = MatchOptions.FromMap(map).WithBuilders(map, Constants.Builder_Types);
+            // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
-            o.Masterminds = map.Masterminds;
-            o.Trains = o.Placed.Select(p => p.UnitType).Distinct().Select(map.Unit).ToDictionary(u => u.Id, u => u.Trains);
         }
         catch (MapDataException e)
         {
@@ -125,11 +118,10 @@ internal sealed class LocalHost
         o.StartedUtc = DateTime.UtcNow;
         o.PlayFabId = playFabId;
         o.DisplayName = ConfigApi.SavedUsername ?? "Player";
-        // Food and income are ProLeak's values until the economy runs.
+        // The starting workers and income are the client's constant and ProLeak's own (no data file holds them).
         o.StartingWorkers = Constants.StartingWorkers;
-        o.FoodCap = 15;
+        o.FoodCap = MatchOptions.StartingFoodCap;
         o.Income = 0;
-        o.BuilderTypes = Constants.Builder_Types.ToList();
         _map = map;
         _match = new LocalMatch(o);
         _clock = Stopwatch.StartNew();
