@@ -104,6 +104,10 @@ internal sealed class LocalHost
             var builders = Constants.Builder_Types.Select(map.Unit).ToList();
             o.BuilderFighters = builders.ToDictionary(b => b.Id, b => b.Buildings);
             o.BuilderIcons = builders.ToDictionary(b => b.Id, b => b.IconPath);
+            // A Mastermind draws from every other legion's fighters; its playstyles match the client's by name.
+            o.RollPool = builders.Where(b => !b.Id.StartsWith("mastermind_", StringComparison.Ordinal)).SelectMany(b => b.Buildings).Distinct().ToList();
+            o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
+            o.Masterminds = map.Masterminds;
             o.Trains = o.Placed.Select(p => p.UnitType).Distinct().Select(map.Unit).ToDictionary(u => u.Id, u => u.Trains);
         }
         catch (MapDataException e)
@@ -312,6 +316,13 @@ internal sealed class LocalHost
             var (barracks, type) = (m.builder, m.unitType ?? "");
             _main.Enqueue(() => Apply(_match?.Hire(sender, barracks, type)));
         }
+        else if (Is(tag, subject, VariantChoice))
+        {
+            var m = new ChooseMastermindVariantMessage();
+            m.DeserializePayload(ref reader);
+            var variant = m.variant.ToString();
+            _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant)));
+        }
         else if (Is(tag, subject, AckTime))
         {
             var m = new AckServerTimeMessage();
@@ -335,7 +346,10 @@ internal sealed class LocalHost
     private static readonly GenericMessage TrainRequest = new TrainMessage();
     private static readonly GenericMessage ResearchRequest = new ResearchMessage();
     private static readonly GenericMessage HireRequest = new HireMessage();
+    private static readonly GenericMessage VariantChoice = new ChooseMastermindVariantMessage();
     private const string SellOrder = "Sell";
+    // The playstyle window's classic special mode: none.
+    private const int NoSpecialMode = -1;
     private static readonly byte HandshakeTag = Ticket.Tag;
     private static readonly ushort RequestWelcome = Convert.ToUInt16(Handshakes.RequestGameServerWelcome);
 
@@ -433,6 +447,27 @@ internal sealed class LocalHost
                     break;
                 case HiredOut hi:
                     Send(new ConfirmUnitHiredMessage { player = Convert.ToUInt16(hi.Slot), unit = hi.Unit, unitType = hi.UnitType, fromQueue = false }, hi.Connection);
+                    break;
+                case VariantWindowOut vw:
+                    Send(new ShowMastermindVariantWindowMessage
+                    {
+                        mastermindPlaystyleStatuses = vw.Statuses
+                            .Select(st => Enum.TryParse<MastermindPlaystyleStatus>(st, out var status) ? status : MastermindPlaystyleStatus.Unavailable).ToList(),
+                        classicSpecialModeIndex = NoSpecialMode,
+                    }, vw.Connection);
+                    break;
+                case RerollWindowOut rw:
+                    Send(new ShowRerollWindowMessage
+                    {
+                        unitTypes = rw.UnitTypes.ToList(), guaranteedUnitTypes = new List<string>(), mulligansRemaining = 0,
+                        enableAutopick = rw.Autopick, isAristocrat = false, isLockIn = false, isSwarm = false,
+                    }, rw.Connection);
+                    break;
+                case PickedVariantOut pv:
+                    if (Enum.TryParse<MastermindVariant>(pv.Variant, out var variant))
+                    {
+                        Send(new SetPickedMastermind { variant = variant }, pv.Connection);
+                    }
                     break;
                 case EventOut ev:
                     Send(new CustomEventMessage { tick = ev.Tick, eventIndex = ev.Index }, ev.Connection);
