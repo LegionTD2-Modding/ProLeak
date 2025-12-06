@@ -312,8 +312,8 @@ internal sealed class LocalHost
         {
             var m = new ChooseMastermindVariantMessage();
             m.DeserializePayload(ref reader);
-            var variant = m.variant.ToString();
-            _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant)));
+            var (variant, lockedIn) = (m.variant.ToString(), (m.unitTypes ?? Array.Empty<string>()).ToList());
+            _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant, lockedIn)));
         }
         else if (Is(tag, subject, AckTime))
         {
