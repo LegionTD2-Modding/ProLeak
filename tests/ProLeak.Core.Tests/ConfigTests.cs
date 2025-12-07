@@ -174,6 +174,29 @@ budgets:
     }
 
     [Fact]
+    public void TheLocalGameEloIsReadAndSaved()
+    {
+        Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalGameElo);
+        var p = Write("proleak.yml", "local_game_elo: 2400\n");
+        var c = CoreConfig.Load(p);
+        Assert.Empty(c.Warnings);
+        Assert.Equal(2400, c.LocalGameElo);
+        c.Save(p);
+        Assert.Equal(2400, CoreConfig.Load(p).LocalGameElo);
+    }
+
+    [Theory]
+    [InlineData("local_game_elo: high\n")]
+    [InlineData("local_game_elo: -5\n")]
+    [InlineData("local_game_elo: 99999\n")]
+    public void ABadLocalGameEloFallsBackWithAWarning(string yaml)
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", yaml));
+        Assert.Null(c.LocalGameElo);
+        Assert.Contains(c.Warnings, w => w.StartsWith("local_game_elo", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheStreamTokenIsKeptBetweenSessions()
     {
         var token = new string('a', 32);

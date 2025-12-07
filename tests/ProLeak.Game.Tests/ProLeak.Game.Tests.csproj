@@ -13,8 +13,10 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/ProLeak.Game/LocalServer/LoopbackPatch.cs" Link="LoopbackPatch.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/GameRollTables.cs" Link="GameRollTables.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />
+    <ProjectReference Include="../../src/ProLeak.Server/ProLeak.Server.csproj" />
   </ItemGroup>
 </Project>

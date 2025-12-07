@@ -70,7 +70,7 @@ internal sealed class LocalHost
     /// Starts a local game: the game is prepared away from the frame and the client sent to it;
     /// the logo shows once the client opens its loading screen. Null, or why it cannot start.
     /// </summary>
-    public string? Play()
+    public string? Play(int? gameElo)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var playFabId = ConfigApi.PlayFabId;
@@ -79,7 +79,7 @@ internal sealed class LocalHost
         _main.Enqueue(() =>
         {
             _starting = false;
-            var problem = Start(playFabId);
+            var problem = Start(playFabId, gameElo);
             if (problem == null) { return; }
             _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem);
             Failed?.Invoke(problem);
@@ -89,7 +89,17 @@ internal sealed class LocalHost
 
     private bool _starting;
 
-    private string? Start(string playFabId)
+    // The Mastermind draw's tables, read from the game's code once for the session; a table
+    // that cannot be read is left even, with a warning in warnings.
+    private RollTables RollTables()
+    {
+        var problems = new List<string>();
+        var tables = GameRollTables.Read(typeof(aag.Natives.Lib.Misc.MastermindBuilderV2), i => Enum.GetName(typeof(MastermindVariant), i), problems);
+        foreach (var p in problems) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL Mastermind draw: " + p + "; that table stays even"); }
+        return tables;
+    }
+
+    private string? Start(string playFabId, int? gameElo)
     {
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
@@ -102,6 +112,8 @@ internal sealed class LocalHost
             o = MatchOptions.FromMap(map).WithBuilders(map, Constants.Builder_Types);
             // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
+            o.GameElo = gameElo;
+            o.RollTables = RollTables();
         }
         catch (MapDataException e)
         {

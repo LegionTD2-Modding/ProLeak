@@ -367,7 +367,7 @@ public sealed class Bridge
     {
         RequireModsMenu("PlayLocally");
         if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
-        return _s.Game.PlayLocally();
+        return _s.Game.PlayLocally(_s.Config.LocalGameElo);
     }
 
     /// <summary>

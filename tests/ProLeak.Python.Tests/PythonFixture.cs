@@ -87,9 +87,11 @@ public sealed class FakeGame : IGameServices
     public string PovJson(long handle) => "{\"unit\":7,\"anchor\":\"head\",\"type\":\"peewee_unit_id\"}";
     public void DropPov(long handle) => PovGone?.Invoke(handle);
     public int LocalPlays;
-    public string? PlayLocally()
+    public int? LocalGameElo;
+    public string? PlayLocally(int? gameElo)
     {
         LocalPlays++;
+        LocalGameElo = gameElo;
         return null;
     }
     public void UiSend(string json) => UiSent.Add(json);

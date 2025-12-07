@@ -14,7 +14,11 @@ public class LocalPlayBridgeTests : IDisposable
         _f.Game.LocalPlays = 0;
     }
 
-    public void Dispose() => _f.Runtime.Config.Dev = false;
+    public void Dispose()
+    {
+        _f.Runtime.Config.Dev = false;
+        _f.Runtime.Config.LocalGameElo = null;
+    }
 
     private string? AsCore(Func<string?> call) => _f.Main.Run(() => _f.Host.Run(() =>
     {
@@ -38,5 +42,16 @@ public class LocalPlayBridgeTests : IDisposable
         _f.Runtime.Config.Dev = false;
         Assert.Contains("dev", AsCore(() => _f.Runtime.Bridge.PlayLocally()));
         Assert.Equal(0, _f.Game.LocalPlays);
+    }
+
+    [Fact]
+    public void TheConfiguredGameEloReachesTheLocalGame()
+    {
+        _f.Runtime.Config.Dev = true;
+        AsCore(() => _f.Runtime.Bridge.PlayLocally());
+        Assert.Null(_f.Game.LocalGameElo);
+        _f.Runtime.Config.LocalGameElo = 2400;
+        AsCore(() => _f.Runtime.Bridge.PlayLocally());
+        Assert.Equal(2400, _f.Game.LocalGameElo);
     }
 }

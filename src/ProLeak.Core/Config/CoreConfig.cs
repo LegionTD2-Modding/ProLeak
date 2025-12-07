@@ -62,6 +62,9 @@ public sealed class CoreConfig
     public int StreamPort { get; set; } = Streaming.StreamOptions.DefaultPort;
     /// <summary>The leak stream's token (<c>stream_token:</c>), kept until renewed in the Mods menu.</summary>
     public string? StreamToken { get; set; }
+    /// <summary>The game Elo of a local game, which some game rules read; none, no Elo rule applies.</summary>
+    public int? LocalGameElo { get; set; }
+    public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
     /// <summary>A PEM public key trusted for ProLeak updates besides the built-in ones (dev mode only).</summary>
@@ -143,6 +146,10 @@ public sealed class CoreConfig
                     }
                     else { c._warnings.Add("stream_origins: expected a list of origins"); }
                     break;
+                case "local_game_elo":
+                    if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var elo) && elo <= MostElo) { c.LocalGameElo = elo; }
+                    else { c._warnings.Add($"local_game_elo: expected a whole number from 0 to {MostElo}"); }
+                    break;
                 case "authority":
                 case "releases":
                 case "release_key":
@@ -207,6 +214,7 @@ public sealed class CoreConfig
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
         if (StreamToken != null) { root.Add("stream_token", StreamToken); }
         if (StreamOrigins.Count > 0) { root.Add("stream_origins", new YamlSequenceNode(StreamOrigins.Select(o => new YamlScalarNode(o)))); }
+        if (LocalGameElo is { } elo) { root.Add("local_game_elo", elo.ToString(CultureInfo.InvariantCulture)); }
         if (Authority != null) { root.Add("authority", Authority); }
         if (Releases != null) { root.Add("releases", Releases); }
         if (ReleaseKey != null) { root.Add("release_key", ReleaseKey); }
