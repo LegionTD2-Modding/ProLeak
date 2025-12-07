@@ -293,11 +293,10 @@ internal sealed class LocalHost
             var m = new AbilityCommandMessage();
             m.DeserializePayload(ref reader);
             // Selling, downgrading, the Champion and repositioning have their own orders; any other goes to the tower's ability.
-            if (m.orderString.ToString() == SellOrder)
-            {
-                var units = (m.units ?? Array.Empty<short>()).ToList();
-                _main.Enqueue(() => Apply(_match?.Sell(sender, units)));
-            }
+            var order = m.orderString.ToString();
+            var units = (m.units ?? Array.Empty<short>()).ToList();
+            if (order == SellOrder) { _main.Enqueue(() => Apply(_match?.Sell(sender, units))); }
+            else if (order == CancelOrder) { _main.Enqueue(() => Apply(_match?.Downgrade(sender, units))); }
         }
         else if (Is(tag, subject, TrainRequest))
         {
@@ -352,6 +351,7 @@ internal sealed class LocalHost
     private static readonly GenericMessage HireRequest = new HireMessage();
     private static readonly GenericMessage VariantChoice = new ChooseMastermindVariantMessage();
     private const string SellOrder = "Sell";
+    private const string CancelOrder = "Cancel";
     // The playstyle window's classic special mode: none.
     private const int NoSpecialMode = -1;
     private static readonly byte HandshakeTag = Ticket.Tag;
