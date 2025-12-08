@@ -297,6 +297,12 @@ internal sealed class LocalHost
             var units = (m.units ?? Array.Empty<short>()).ToList();
             if (order == SellOrder) { _main.Enqueue(() => Apply(_match?.Sell(sender, units))); }
             else if (order == CancelOrder) { _main.Enqueue(() => Apply(_match?.Downgrade(sender, units))); }
+            else if (order == ChampionOrder) { _main.Enqueue(() => Apply(_match?.Champion(sender, units))); }
+            else if (order == RepositionOrder && units.Count > 0)
+            {
+                var (x, z) = (m.point.x, m.point.z);
+                _main.Enqueue(() => Apply(_match?.Reposition(sender, units[0], x, z)));
+            }
         }
         else if (Is(tag, subject, TrainRequest))
         {
@@ -352,6 +358,8 @@ internal sealed class LocalHost
     private static readonly GenericMessage VariantChoice = new ChooseMastermindVariantMessage();
     private const string SellOrder = "Sell";
     private const string CancelOrder = "Cancel";
+    private const string ChampionOrder = "Champion";
+    private const string RepositionOrder = "Reposition";
     // The playstyle window's classic special mode: none.
     private const int NoSpecialMode = -1;
     private static readonly byte HandshakeTag = Ticket.Tag;
@@ -464,8 +472,17 @@ internal sealed class LocalHost
                     Send(new ShowRerollWindowMessage
                     {
                         unitTypes = rw.UnitTypes.ToList(), guaranteedUnitTypes = new List<string>(), mulligansRemaining = 0,
-                        enableAutopick = rw.Autopick, isAristocrat = false, isLockIn = false, isSwarm = false,
+                        enableAutopick = rw.Autopick, isAristocrat = rw.IsAristocrat, isLockIn = rw.IsLockIn, isSwarm = rw.IsSwarm,
                     }, rw.Connection);
+                    break;
+                case SoundOut so:
+                    Send(new PlayGlobalSoundMessage { sfxPath = so.Path, announcer = so.Announcer, ui = false }, so.Connection);
+                    break;
+                case UnitSoundOut us:
+                    if (Enum.TryParse<UnitSoundTypes>(us.Kind, out var kind))
+                    {
+                        Send(new PlaySoundFromUnitMessage { unit = us.Unit, soundType = kind }, us.Connection);
+                    }
                     break;
                 case PickedVariantOut pv:
                     if (Enum.TryParse<MastermindVariant>(pv.Variant, out var variant))
