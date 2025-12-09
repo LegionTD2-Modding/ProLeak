@@ -590,22 +590,22 @@ internal sealed class LocalHost
             w.Write(0);
             w.Write(NoUnit);                              // attack target
             w.Write(Array.Empty<short>());                // targeted by
-            w.Write(MapApi.GetTargetFilter(stats.Flags.ToArray()));
-            w.Write(Array.Empty<ushort>());               // extra abilities
+            w.Write(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray()));
+            w.Write(u.Abilities.Select(MapApi.SerializeAbilityType).ToArray());   // extra abilities: a fighter's card
             w.Write(u.Buffs.Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
             w.Write(string.Join(",", u.Buildings));       // buildings built: the build bar
             w.Write(string.Join(",", u.Trained));         // units trained: a town's worker button
             w.Write(0f);
             w.Write(Array.Empty<string>());               // training queue
-            w.Write("");                                  // units sold
-            w.Write(Array.Empty<int>());
-            w.Write(Array.Empty<float>());
+            w.Write(string.Join(",", u.Sold));            // units sold: the barracks' mercenaries
+            w.Write(u.Stock.ToArray());                   // how many of each are left
+            w.Write(u.Stock.Select(_ => 0f).ToArray());
             w.Write(u.ModelScale);                        // against the type's own scale
             w.Write(NoUnit);                              // tower unit
             w.Write(NoUnit);                              // summoner tower unit
             w.Write(default(AttackRange));
             w.Write(at);                                  // creation position
-            w.Write(0);
+            w.Write(u.Value);                             // total unit value
             w.Write(0);
             _server.SendMessage(batch.Tag, batch.Subject, w, u.Connection);
         }
