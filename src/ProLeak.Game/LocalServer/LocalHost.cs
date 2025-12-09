@@ -143,7 +143,6 @@ internal sealed class LocalHost
         var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");
         _main.Enqueue(() => Join(connect, server));
-        Loading?.Invoke(true);
         return null;
     }
 
@@ -395,6 +394,8 @@ internal sealed class LocalHost
                     break;
                 case MapOut map:
                     Send(new MapMessage { mapName = map.MapName, hash64 = "", player = Convert.ToUInt16(map.Slot) }, map.Connection);
+                    // The client opens its loading screen on the map: the logo shows from then on.
+                    Loading?.Invoke(true);
                     break;
                 case ProgressOut p:
                     Send(new RefreshLoadingProgressMessage { player = Convert.ToUInt16(p.Slot), progress = p.Progress }, p.Connection);
