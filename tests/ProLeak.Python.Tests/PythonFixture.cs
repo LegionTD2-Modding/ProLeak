@@ -88,10 +88,12 @@ public sealed class FakeGame : IGameServices
     public void DropPov(long handle) => PovGone?.Invoke(handle);
     public int LocalPlays;
     public int? LocalGameElo;
-    public string? PlayLocally(int? gameElo)
+    public string? LocalMap;
+    public string? PlayLocally(int? gameElo, string? map)
     {
         LocalPlays++;
         LocalGameElo = gameElo;
+        LocalMap = map;
         return null;
     }
     public void UiSend(string json) => UiSent.Add(json);

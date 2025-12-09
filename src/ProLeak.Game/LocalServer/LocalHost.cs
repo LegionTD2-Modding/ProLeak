@@ -70,7 +70,7 @@ internal sealed class LocalHost
     /// Starts a local game: the game is prepared away from the frame and the client sent to it;
     /// the logo shows once the client opens its loading screen. Null, or why it cannot start.
     /// </summary>
-    public string? Play(int? gameElo)
+    public string? Play(int? gameElo, string? map)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var playFabId = ConfigApi.PlayFabId;
@@ -79,7 +79,7 @@ internal sealed class LocalHost
         _main.Enqueue(() =>
         {
             _starting = false;
-            var problem = Start(playFabId, gameElo);
+            var problem = Start(playFabId, gameElo, map ?? LocalMatch.DefaultMap);
             if (problem == null) { return; }
             _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem);
             Failed?.Invoke(problem);
@@ -99,7 +99,7 @@ internal sealed class LocalHost
         return tables;
     }
 
-    private string? Start(string playFabId, int? gameElo)
+    private string? Start(string playFabId, int? gameElo, string mapName)
     {
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
@@ -108,11 +108,13 @@ internal sealed class LocalHost
         MatchOptions o;
         try
         {
-            map = MapData.Load(MapPath);
+            if (!File.Exists(MapPath(mapName))) { return $"there is no map {mapName} in the game's Maps folder"; }
+            map = MapData.Load(MapPath(mapName));
             o = MatchOptions.FromMap(map).WithBuilders(map, Constants.Builder_Types);
             // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
             o.GameElo = gameElo;
+            o.Map = mapName;
             o.RollTables = RollTables();
         }
         catch (MapDataException e)
@@ -331,6 +333,24 @@ internal sealed class LocalHost
             var (variant, lockedIn) = (m.variant.ToString(), (m.unitTypes ?? Array.Empty<string>()).ToList());
             _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant, lockedIn)));
         }
+        else if (Is(tag, subject, PauseRequest))
+        {
+            _main.Enqueue(() => Apply(_match?.TogglePause(sender)));
+        }
+        else if (Is(tag, subject, EmoteRequest))
+        {
+            var m = new SendEmoteMessage();
+            m.DeserializePayload(ref reader);
+            var (index, animation, x, z) = (m.emoteIndex, m.animationType ?? "", m.point.x, m.point.z);
+            _main.Enqueue(() => Apply(_match?.Emote(sender, index, animation, x, z)));
+        }
+        else if (Is(tag, subject, AutosendRequest))
+        {
+            var m = new RefreshAutosendEnabledMessage();
+            m.DeserializePayload(ref reader);
+            var (enabled, decision) = (m.enabled, m.decision.ToString());
+            _main.Enqueue(() => Apply(_match?.Autosend(sender, enabled, decision)));
+        }
         else if (Is(tag, subject, AckTime))
         {
             var m = new AckServerTimeMessage();
@@ -355,6 +375,9 @@ internal sealed class LocalHost
     private static readonly GenericMessage ResearchRequest = new ResearchMessage();
     private static readonly GenericMessage HireRequest = new HireMessage();
     private static readonly GenericMessage VariantChoice = new ChooseMastermindVariantMessage();
+    private static readonly GenericMessage PauseRequest = new TryPauseGameMessage();
+    private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
+    private static readonly GenericMessage AutosendRequest = new RefreshAutosendEnabledMessage();
     private const string SellOrder = "Sell";
     private const string CancelOrder = "Cancel";
     private const string ChampionOrder = "Champion";
@@ -475,6 +498,35 @@ internal sealed class LocalHost
                         unitTypes = rw.UnitTypes.ToList(), guaranteedUnitTypes = new List<string>(), mulligansRemaining = 0,
                         enableAutopick = rw.Autopick, isAristocrat = rw.IsAristocrat, isLockIn = rw.IsLockIn, isSwarm = rw.IsSwarm,
                     }, rw.Connection);
+                    break;
+                case ReadyPlayersOut rp:
+                    Send(new UpdateReadyPlayersMessage { active = false, message = Apex("ready_button_status", new[] { "" }), readyPlayers = rp.Ready, totalPlayers = rp.Total },
+                        rp.Connection);
+                    break;
+                case ConsoleOut co:
+                    Send(new ConsoleLogMessage { output = Apex(co.ApexId, co.Args) }, co.Connection);
+                    break;
+                case GameTextOut gt:
+                    Send(new DisplayGameTextMessage { header = gt.Header, content = Apex(gt.ApexId, gt.Args), duration = gt.Duration, image = gt.Image }, gt.Connection);
+                    break;
+                case GatherRateOut gr:
+                    Send(new UpdatePlayerMythiumGatherRateMessage { tick = gr.Tick, player = Convert.ToUInt16(gr.Slot), value = gr.Rate }, gr.Connection);
+                    break;
+                case AutosendOut ao:
+                    if (Enum.TryParse<SendDecision>(ao.Decision, out var decision))
+                    {
+                        Send(new RefreshAutosendStatusMessage { enabled = ao.Enabled, player = Convert.ToUInt16(ao.Slot), decision = decision }, ao.Connection);
+                    }
+                    break;
+                case PlaybackOut pb:
+                    Send(new RefreshPlaybackRateMessage { playbackRate = pb.Rate }, pb.Connection);
+                    break;
+                case EmoteOut em:
+                    Send(new ReceiveEmoteMessage
+                    {
+                        emoteIndex = em.Index, player = Convert.ToUInt16(em.Slot), animationType = em.Animation,
+                        point = new aag.Natives.Lib.Primitives.Point(em.X, em.Z),
+                    }, em.Connection);
                     break;
                 case SoundOut so:
                     Send(new PlayGlobalSoundMessage { sfxPath = so.Path, announcer = so.Announcer, ui = false }, so.Connection);
@@ -623,9 +675,13 @@ internal sealed class LocalHost
 
     private const short NoUnit = -1;
 
+    // A localized text as the game sends it: its id and the values it fills in.
+    private static string Apex(string apexId, IReadOnlyList<string> args) =>
+        ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["apexId"] = apexId, ["customStringDynamicOverrides"] = args.ToList<object?>() });
+
 
     // The map the client loads, in the install the game runs from.
-    private static string MapPath => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps", "legiontd2.zip");
+    private static string MapPath(string map) => Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps", map + ".zip");
 
     // The player's equipped cards come from the inventory the client already holds.
     private RefreshMonumentsMessage MonumentsMessage(MonumentsOut mo)

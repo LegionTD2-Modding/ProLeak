@@ -18,6 +18,7 @@ public class LocalPlayBridgeTests : IDisposable
     {
         _f.Runtime.Config.Dev = false;
         _f.Runtime.Config.LocalGameElo = null;
+        _f.Runtime.Config.LocalMap = null;
     }
 
     private string? AsCore(Func<string?> call) => _f.Main.Run(() => _f.Host.Run(() =>
@@ -53,5 +54,16 @@ public class LocalPlayBridgeTests : IDisposable
         _f.Runtime.Config.LocalGameElo = 2400;
         AsCore(() => _f.Runtime.Bridge.PlayLocally());
         Assert.Equal(2400, _f.Game.LocalGameElo);
+    }
+
+    [Fact]
+    public void TheConfiguredMapReachesTheLocalGame()
+    {
+        _f.Runtime.Config.Dev = true;
+        AsCore(() => _f.Runtime.Bridge.PlayLocally());
+        Assert.Null(_f.Game.LocalMap);
+        _f.Runtime.Config.LocalMap = "legiontd2_2v2";
+        AsCore(() => _f.Runtime.Bridge.PlayLocally());
+        Assert.Equal("legiontd2_2v2", _f.Game.LocalMap);
     }
 }

@@ -149,7 +149,7 @@ internal sealed class GameServices : IGameServices
     /// <summary>Set by the plugin at startup.</summary>
     public LocalServer.LocalHost? Local { get; set; }
 
-    public string? PlayLocally(int? gameElo) => Local == null ? "The local server is not available." : Local.Play(gameElo);
+    public string? PlayLocally(int? gameElo, string? map) => Local == null ? "The local server is not available." : Local.Play(gameElo, map);
 
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
 

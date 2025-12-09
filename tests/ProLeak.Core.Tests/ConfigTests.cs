@@ -185,6 +185,29 @@ budgets:
         Assert.Equal(2400, CoreConfig.Load(p).LocalGameElo);
     }
 
+    [Fact]
+    public void TheLocalMapIsReadAndSaved()
+    {
+        Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalMap);
+        var p = Write("proleak.yml", "local_map: legiontd2_2v2\n");
+        var c = CoreConfig.Load(p);
+        Assert.Empty(c.Warnings);
+        Assert.Equal("legiontd2_2v2", c.LocalMap);
+        c.Save(p);
+        Assert.Equal("legiontd2_2v2", CoreConfig.Load(p).LocalMap);
+    }
+
+    [Theory]
+    [InlineData("local_map: ../escape\n")]
+    [InlineData("local_map: \"\"\n")]
+    [InlineData("local_map: Legion TD\n")]
+    public void ABadLocalMapFallsBackWithAWarning(string yaml)
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", yaml));
+        Assert.Null(c.LocalMap);
+        Assert.Contains(c.Warnings, w => w.StartsWith("local_map", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("local_game_elo: high\n")]
     [InlineData("local_game_elo: -5\n")]

@@ -64,6 +64,8 @@ public sealed class CoreConfig
     public string? StreamToken { get; set; }
     /// <summary>The game Elo of a local game, which some game rules read; none, no Elo rule applies.</summary>
     public int? LocalGameElo { get; set; }
+    /// <summary>The map a local game plays (a zip in the game's Maps folder, without the extension); none, the one its lanes call for.</summary>
+    public string? LocalMap { get; set; }
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -146,6 +148,10 @@ public sealed class CoreConfig
                     }
                     else { c._warnings.Add("stream_origins: expected a list of origins"); }
                     break;
+                case "local_map":
+                    if (!string.IsNullOrEmpty(scalar) && scalar!.All(ch => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) { c.LocalMap = scalar; }
+                    else { c._warnings.Add("local_map: expected a map name of lowercase letters, digits and underscores"); }
+                    break;
                 case "local_game_elo":
                     if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var elo) && elo <= MostElo) { c.LocalGameElo = elo; }
                     else { c._warnings.Add($"local_game_elo: expected a whole number from 0 to {MostElo}"); }
@@ -215,6 +221,7 @@ public sealed class CoreConfig
         if (StreamToken != null) { root.Add("stream_token", StreamToken); }
         if (StreamOrigins.Count > 0) { root.Add("stream_origins", new YamlSequenceNode(StreamOrigins.Select(o => new YamlScalarNode(o)))); }
         if (LocalGameElo is { } elo) { root.Add("local_game_elo", elo.ToString(CultureInfo.InvariantCulture)); }
+        if (LocalMap != null) { root.Add("local_map", LocalMap); }
         if (Authority != null) { root.Add("authority", Authority); }
         if (Releases != null) { root.Add("releases", Releases); }
         if (ReleaseKey != null) { root.Add("release_key", ReleaseKey); }
