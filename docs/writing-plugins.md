@@ -96,6 +96,22 @@ usually leaves the Crab Warlock out); unset, none of them applies. `local_map:` 
 that game plays, as its zip in the game's `Maps` folder is named (`legiontd2_2v2`); unset, it
 is the classic map, `legiontd2`.
 
+By default a local game, like an online one, waits for the player to pick a legion.
+`local_autopick:` picks for a player still choosing once `local_autopick_seconds:` (20 by
+default) remain of wave 1's build phase:
+
+| Value | Picks |
+|---|---|
+| `random` | any legion but the Mastermind |
+| `forsaken` | that legion, by its builder's name |
+| `mastermind`, `mastermind:random` | the Mastermind, with a random playstyle |
+| `mastermind:greed` | the Mastermind, with that playstyle |
+| `random:random` | any legion, the Mastermind included, with a random playstyle |
+| `random:chaos` | any legion, with Chaos if the Mastermind comes up |
+
+A playstyle window left open is finished the same way. A value naming no legion or playstyle
+keeps the local game from starting, with the reason.
+
 In dev mode, `capture: true` records each game to
 `ProLeak/captures/<date>-<time>-<game id>.jsonl`, one JSON object per line:
 

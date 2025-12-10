@@ -186,6 +186,33 @@ budgets:
     }
 
     [Fact]
+    public void TheLocalAutoPickIsReadAndSaved()
+    {
+        var none = CoreConfig.Load(Path.Combine(_dir, "none.yml"));
+        Assert.Equal((null, 20), (none.LocalAutoPick, none.LocalAutoPickSeconds));
+        var p = Write("proleak.yml", "local_autopick: mastermind:greed\nlocal_autopick_seconds: 30\n");
+        var c = CoreConfig.Load(p);
+        Assert.Empty(c.Warnings);
+        Assert.Equal(("mastermind:greed", 30), (c.LocalAutoPick, c.LocalAutoPickSeconds));
+        c.Save(p);
+        var again = CoreConfig.Load(p);
+        Assert.Equal(("mastermind:greed", 30), (again.LocalAutoPick, again.LocalAutoPickSeconds));
+        var settings = again.LocalSettings;
+        Assert.Equal(("mastermind:greed", 30), (settings.AutoPick, settings.AutoPickSeconds));
+    }
+
+    [Theory]
+    [InlineData("local_autopick: \"rm -rf\"\n", "local_autopick")]
+    [InlineData("local_autopick_seconds: soon\n", "local_autopick_seconds")]
+    [InlineData("local_autopick_seconds: 99999\n", "local_autopick_seconds")]
+    public void ABadLocalAutoPickFallsBackWithAWarning(string yaml, string key)
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", yaml));
+        Assert.Equal((null, 20), (c.LocalAutoPick, c.LocalAutoPickSeconds));
+        Assert.Contains(c.Warnings, w => w.StartsWith(key + ":", StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void TheLocalMapIsReadAndSaved()
     {
         Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalMap);

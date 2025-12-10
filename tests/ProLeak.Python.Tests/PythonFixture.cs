@@ -87,13 +87,11 @@ public sealed class FakeGame : IGameServices
     public string PovJson(long handle) => "{\"unit\":7,\"anchor\":\"head\",\"type\":\"peewee_unit_id\"}";
     public void DropPov(long handle) => PovGone?.Invoke(handle);
     public int LocalPlays;
-    public int? LocalGameElo;
-    public string? LocalMap;
-    public string? PlayLocally(int? gameElo, string? map)
+    public ProLeak.Core.Config.LocalSettings? Local;
+    public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings)
     {
         LocalPlays++;
-        LocalGameElo = gameElo;
-        LocalMap = map;
+        Local = settings;
         return null;
     }
     public void UiSend(string json) => UiSent.Add(json);

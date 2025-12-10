@@ -1,0 +1,22 @@
+namespace ProLeak.Core.Config;
+
+/// <summary>
+/// What a local game starts with: the game Elo (none: no Elo rule applies), the map (none: the
+/// one its lanes call for), what the server picks for a player still choosing (none: nothing) and when,
+/// and the players a side (none: the player alone).
+/// </summary>
+public sealed class LocalSettings
+{
+    public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds)
+    {
+        GameElo = gameElo;
+        Map = map;
+        AutoPick = autoPick;
+        AutoPickSeconds = autoPickSeconds;
+    }
+
+    public int? GameElo { get; }
+    public string? Map { get; }
+    public string? AutoPick { get; }
+    public int AutoPickSeconds { get; }
+}

@@ -70,7 +70,7 @@ internal sealed class LocalHost
     /// Starts a local game: the game is prepared away from the frame and the client sent to it;
     /// the logo shows once the client opens its loading screen. Null, or why it cannot start.
     /// </summary>
-    public string? Play(int? gameElo, string? map)
+    public string? Play(ProLeak.Core.Config.LocalSettings settings)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var playFabId = ConfigApi.PlayFabId;
@@ -79,7 +79,7 @@ internal sealed class LocalHost
         _main.Enqueue(() =>
         {
             _starting = false;
-            var problem = Start(playFabId, gameElo, map ?? LocalMatch.DefaultMap);
+            var problem = Start(playFabId, settings);
             if (problem == null) { return; }
             _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem);
             Failed?.Invoke(problem);
@@ -99,8 +99,9 @@ internal sealed class LocalHost
         return tables;
     }
 
-    private string? Start(string playFabId, int? gameElo, string mapName)
+    private string? Start(string playFabId, ProLeak.Core.Config.LocalSettings settings)
     {
+        var mapName = settings.Map ?? LocalMatch.DefaultMap;
         if (Running || Active != null) { return "a local game is already running"; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
@@ -113,8 +114,14 @@ internal sealed class LocalHost
             o = MatchOptions.FromMap(map).WithBuilders(map, Constants.Builder_Types);
             // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
-            o.GameElo = gameElo;
+            o.GameElo = settings.GameElo;
             o.Map = mapName;
+            if (settings.AutoPick != null)
+            {
+                o.AutoPick = AutoPick.Parse(settings.AutoPick, o.BuilderTypes, o.MastermindVariants, out var pickProblem);
+                if (o.AutoPick == null) { return pickProblem; }
+                o.AutoPickSeconds = settings.AutoPickSeconds;
+            }
             o.RollTables = RollTables();
         }
         catch (MapDataException e)

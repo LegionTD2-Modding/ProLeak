@@ -55,7 +55,7 @@ public interface IGameServices
     /// Starts a solo game on ProLeak's local server with these settings and sends the client to
     /// it. Null, or why not.
     /// </summary>
-    string? PlayLocally(int? gameElo, string? map);
+    string? PlayLocally(ProLeak.Core.Config.LocalSettings settings);
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
 }
@@ -92,7 +92,7 @@ public sealed class NullGameServices : IGameServices
     public void PovSet(long handle, ProLeak.Core.World.PovView view) { }
     public void PovEnd(long handle) { }
     public string PovJson(long handle) => "null";
-    public string? PlayLocally(int? gameElo, string? map) => "not in game";
+    public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings) => "not in game";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
 
