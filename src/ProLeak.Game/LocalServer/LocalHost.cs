@@ -116,6 +116,7 @@ internal sealed class LocalHost
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
             o.GameElo = settings.GameElo;
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
+            o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
             o.Map = mapName;
             if (settings.AutoPick != null)
             {
@@ -542,6 +543,12 @@ internal sealed class LocalHost
                             player = Convert.ToUInt16(qs.Slot), sourceUnit = qs.Unit, queueActionType = queueType, ids = qs.Ids.ToArray(), queueAmounts = qs.Amounts.ToArray(),
                         }, qs.Connection);
                     }
+                    break;
+                case AutoSendPreviewOut ap:
+                    Send(new RefreshAutoSendMercsMessage
+                    {
+                        player = Convert.ToUInt16(ap.Slot), sendDecision = LocalMatch.DecisionValue(ap.Decision), sendPreview = ap.Preview.ToArray(),
+                    }, ap.Connection);
                     break;
                 case PlaybackOut pb:
                     Send(new RefreshPlaybackRateMessage { playbackRate = pb.Rate }, pb.Connection);
