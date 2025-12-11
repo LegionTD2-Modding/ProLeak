@@ -115,6 +115,7 @@ internal sealed class LocalHost
             // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
             o.GameElo = settings.GameElo;
+            o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.Map = mapName;
             if (settings.AutoPick != null)
             {
@@ -340,6 +341,13 @@ internal sealed class LocalHost
             var (variant, lockedIn) = (m.variant.ToString(), (m.unitTypes ?? Array.Empty<string>()).ToList());
             _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant, lockedIn)));
         }
+        else if (Is(tag, subject, QueueRequest))
+        {
+            var m = new QueueActionMessage();
+            m.DeserializePayload(ref reader);
+            var (unit, type, id, cancel) = (m.sourceUnit, m.queueActionType.ToString(), m.id ?? "", m.isCancel);
+            _main.Enqueue(() => Apply(_match?.Queue(sender, unit, type, id, cancel)));
+        }
         else if (Is(tag, subject, PauseRequest))
         {
             _main.Enqueue(() => Apply(_match?.TogglePause(sender)));
@@ -383,6 +391,7 @@ internal sealed class LocalHost
     private static readonly GenericMessage HireRequest = new HireMessage();
     private static readonly GenericMessage VariantChoice = new ChooseMastermindVariantMessage();
     private static readonly GenericMessage PauseRequest = new TryPauseGameMessage();
+    private static readonly GenericMessage QueueRequest = new QueueActionMessage();
     private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
     private static readonly GenericMessage AutosendRequest = new RefreshAutosendEnabledMessage();
     private const string SellOrder = "Sell";
@@ -523,6 +532,15 @@ internal sealed class LocalHost
                     if (Enum.TryParse<SendDecision>(ao.Decision, out var decision))
                     {
                         Send(new RefreshAutosendStatusMessage { enabled = ao.Enabled, player = Convert.ToUInt16(ao.Slot), decision = decision }, ao.Connection);
+                    }
+                    break;
+                case QueueStateOut qs:
+                    if (Enum.TryParse<QueueActionType>(qs.Type, out var queueType))
+                    {
+                        Send(new SyncQueueStateMessage
+                        {
+                            player = Convert.ToUInt16(qs.Slot), sourceUnit = qs.Unit, queueActionType = queueType, ids = qs.Ids.ToArray(), queueAmounts = qs.Amounts.ToArray(),
+                        }, qs.Connection);
                     }
                     break;
                 case PlaybackOut pb:
