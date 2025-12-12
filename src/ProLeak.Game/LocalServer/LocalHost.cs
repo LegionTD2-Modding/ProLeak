@@ -609,6 +609,13 @@ internal sealed class LocalHost
                 case EffectOut ef:
                     SendEffect(ef);
                     break;
+                case FloatingTextOut ft:
+                    if (Enum.TryParse<FloatingTextStyle>(ft.Style, out var style))
+                    {
+                        Send(new CreateFloatingTextMessage { point = new aag.Natives.Lib.Primitives.Point(ft.X, ft.Z), message = ft.Text, presetStyle = style },
+                            ft.Connection);
+                    }
+                    break;
                 case BootOut b:
                     Info($"LOCAL turning away client {b.Connection}");
                     _server.Boot(b.Connection);
@@ -744,7 +751,7 @@ internal sealed class LocalHost
             w.Write(new AngleValue(u.Facing));
             w.Write(MapApi.SerializeUnitType(u.UnitType));
             w.Write(owner);
-            w.Write(owner);                               // color: the owner's
+            w.Write(Convert.ToUInt16(u.Color));
             w.Write(stats.Life);
             w.Write(0f);
             w.Write(stats.Life);
