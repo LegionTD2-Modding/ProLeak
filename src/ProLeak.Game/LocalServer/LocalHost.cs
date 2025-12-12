@@ -111,13 +111,13 @@ internal sealed class LocalHost
         {
             if (!File.Exists(MapPath(mapName))) { return $"there is no map {mapName} in the game's Maps folder"; }
             map = MapData.Load(MapPath(mapName));
-            o = MatchOptions.FromMap(map).WithBuilders(map, Constants.Builder_Types);
+            o = MatchOptions.FromMap(map, mapName).WithBuilders(map, Constants.Builder_Types);
+            o.Radius = size => aag.Natives.Lib.Primitives.Size.GetSize(size).Radius;
             // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
             o.GameElo = settings.GameElo;
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
-            o.Map = mapName;
             if (settings.AutoPick != null)
             {
                 o.AutoPick = AutoPick.Parse(settings.AutoPick, o.BuilderTypes, o.MastermindVariants, out var pickProblem);
@@ -416,8 +416,19 @@ internal sealed class LocalHost
     private void Apply(IReadOnlyList<object>? outputs)
     {
         if (outputs == null || _server == null) { return; }
+        // Keyframes in a row go out together, in batches the size the game's own server sends.
+        var keyframes = new List<UnitKeyframeMessage>();
+        ushort keyframesTo = 0;
         foreach (var o in outputs)
         {
+            var keyframe = Keyframe(o);
+            if (keyframe != null)
+            {
+                keyframes.Add(keyframe.Value.Keyframe);
+                keyframesTo = keyframe.Value.Connection;
+                continue;
+            }
+            SendKeyframes(keyframes, keyframesTo);
             switch (o)
             {
                 case AuthenticatedOut a:
@@ -595,13 +606,87 @@ internal sealed class LocalHost
                         settings = new aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties(),
                     }, st.Connection);
                     break;
+                case EffectOut ef:
+                    SendEffect(ef);
+                    break;
                 case BootOut b:
                     Info($"LOCAL turning away client {b.Connection}");
                     _server.Boot(b.Connection);
                     break;
             }
         }
+        SendKeyframes(keyframes, keyframesTo);
         if (_match?.State == MatchState.Closed) { Stop(); }
+    }
+
+    // The keyframe types the host sends (the client's ReceiveServerMessages reads them by number).
+    private const byte FacingKeyframe = 1;
+    private const byte SpeedKeyframe = 11;
+    private const byte FlagsKeyframe = 18;
+    private const byte BuffsKeyframe = 20;
+    private const byte PositionVelocityKeyframe = 24;
+    private const int KeyframesPerBatch = 22;
+    private int _messageNumber;
+    private int _batchNumber;
+
+    private (UnitKeyframeMessage Keyframe, ushort Connection)? Keyframe(object o) => o switch
+    {
+        MoveOut mv => (new UnitKeyframeMessage(mv.Unit, PositionVelocityKeyframe, mv.Tick,
+            new PositionVelocity(new aag.Natives.Lib.Primitives.Point(mv.X, mv.Z), new Velocity(mv.VelocityX, mv.VelocityZ), ++_messageNumber)), mv.Connection),
+        FacingOut fa => (new UnitKeyframeMessage(fa.Unit, FacingKeyframe, fa.Tick, new AngleValue(fa.Degrees)), fa.Connection),
+        SpeedOut sp => (new UnitKeyframeMessage(sp.Unit, SpeedKeyframe, sp.Tick, new MoveSpeed(sp.MoveSpeed)), sp.Connection),
+        UnitBuffsOut bu => (new UnitKeyframeMessage(bu.Unit, BuffsKeyframe, bu.Tick, bu.Buffs.Select(MapApi.SerializeBuffType).ToArray()), bu.Connection),
+        UnitFlagsOut fl => (new UnitKeyframeMessage(fl.Unit, FlagsKeyframe, fl.Tick, Flags(fl)), fl.Connection),
+        _ => null,
+    };
+
+    private TargetFilter Flags(UnitFlagsOut f)
+    {
+        var own = _map?.Unit(f.UnitType).Flags ?? Array.Empty<string>();
+        var flags = MapApi.GetTargetFilter(own.Concat(f.Flags).Distinct().ToArray());
+        return f.Hidden ? flags | TargetFilter.Hidden : flags;
+    }
+
+    private void SendKeyframes(List<UnitKeyframeMessage> keyframes, ushort connection)
+    {
+        if (_server == null || keyframes.Count == 0) { return; }
+        for (var from = 0; from < keyframes.Count; from += KeyframesPerBatch)
+        {
+            var batch = new UnitKeyframesBatchMessage();
+            try
+            {
+                var w = _server.CreateWriter(batch);
+                var part = keyframes.Skip(from).Take(KeyframesPerBatch).ToList();
+                w.Write(part.Count);
+                foreach (var k in part) { w.Write(k); }
+                w.Write(++_batchNumber);
+                _server.SendMessage(batch.Tag, batch.Subject, w, connection);
+            }
+            catch (Exception e)
+            {
+                _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send keyframes: {e.Message}");
+            }
+        }
+        keyframes.Clear();
+    }
+
+    private void SendEffect(EffectOut e)
+    {
+        if (_server == null) { return; }
+        var batch = new SpecialEffectBatchMessage();
+        try
+        {
+            var w = _server.CreateWriter(batch);
+            w.Write(1);
+            w.Write(new SpecialEffectMessage(MapApi.SerializeEffectType(e.Effect), new aag.Natives.Lib.Primitives.Point(e.X, e.Z)));
+            _server.SendMessage(batch.Tag, batch.Subject, w, e.Connection);
+        }
+        catch (Exception ex)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send effect {e.Effect}: {ex.Message}");
+            return;
+        }
+        Info($"LOCAL out effect {e.Effect} at {e.X:0.0},{e.Z:0.0}");
     }
 
     private void Send(GenericMessage message, ushort connection, bool quiet = false)
