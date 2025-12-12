@@ -774,7 +774,7 @@ internal sealed class LocalHost
             w.Write(NoUnit);                              // tower unit
             w.Write(NoUnit);                              // summoner tower unit
             w.Write(default(AttackRange));
-            w.Write(at);                                  // creation position
+            w.Write(new aag.Natives.Lib.Primitives.Point(u.CreationX, u.CreationZ));   // creation position
             w.Write(u.Value);                             // total unit value
             w.Write(0);
             _server.SendMessage(batch.Tag, batch.Subject, w, u.Connection);
