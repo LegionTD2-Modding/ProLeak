@@ -7,8 +7,10 @@ namespace ProLeak.Core.Hooks;
 
 public sealed class HookTarget
 {
-    public HookTarget(string id, string typeName, string methodName, IReadOnlyList<string> events, bool afterGameStart = false)
+    public HookTarget(string id, string typeName, string methodName, IReadOnlyList<string> events, bool afterGameStart = false,
+        IReadOnlyList<string>? parameters = null)
     {
+        Parameters = parameters;
         Id = id;
         TypeName = typeName;
         MethodName = methodName;
@@ -28,6 +30,9 @@ public sealed class HookTarget
     /// some initializers load game resources that do not exist yet at startup.
     /// </summary>
     public bool AfterGameStart { get; }
+
+    /// <summary>The overload to patch, by its parameter types' full names; none, the only method of that name.</summary>
+    public IReadOnlyList<string>? Parameters { get; }
 
     public bool Affects(string eventName) => Events.Any(p =>
         p.EndsWith("*", StringComparison.Ordinal)
@@ -54,6 +59,15 @@ public static class HookTable
         new HookTarget("input.unhover", "Assets.Api.SelectionApi", "UnhoverUnit", new[] { "input.click" }, afterGameStart: true),
         new HookTarget("input.unitmenu", "Assets.Api.HudApi", "EnablePingChooser", Array.Empty<string>(), afterGameStart: true),
         new HookTarget("input.cameramove", "Assets.Api.CameraApi", "MoveCamera", Array.Empty<string>(), afterGameStart: true),
+        // The game's camera jumps, each by the overload the others call: they end a unit view first.
+        new HookTarget("input.camerajump.focus", "Assets.Api.CameraApi", "FocusCameraOnPoint", Array.Empty<string>(), afterGameStart: true,
+            parameters: new[] { "aag.Natives.Lib.Primitives.Point", "System.Single", "System.Single" }),
+        new HookTarget("input.camerajump.minimap", "Assets.Api.CameraApi", "SetCameraPosition", Array.Empty<string>(), afterGameStart: true,
+            parameters: new[] { "UnityEngine.Vector2" }),
+        new HookTarget("input.camerajump.reset", "Assets.Api.CameraApi", "ResetCamera", Array.Empty<string>(), afterGameStart: true,
+            parameters: Array.Empty<string>()),
+        new HookTarget("input.camerajump.bookmark", "Assets.Api.HudApi", "ApplyCameraBookmark", Array.Empty<string>(), afterGameStart: true,
+            parameters: new[] { "System.Int32", "System.Boolean" }),
     };
 
     /// <summary>The unit hooks installed while the game starts; the rest wait for the game UI.</summary>

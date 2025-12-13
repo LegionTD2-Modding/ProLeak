@@ -315,6 +315,15 @@ internal sealed class PovCamera
         Gone?.Invoke(handle);
     }
 
+    /// <summary>Main thread. The player moves the camera elsewhere: the view ends, as if left.</summary>
+    public void Leave()
+    {
+        var a = _active;
+        if (a == null) { return; }
+        _info("unit view ended: the camera jumped");
+        End(a);
+    }
+
     /// <summary>True while a unit view holds the camera: the game's own camera moves wait.</summary>
     public bool Holding => _active != null;
 

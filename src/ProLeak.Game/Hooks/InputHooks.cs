@@ -31,6 +31,14 @@ internal static class InputHooks
             harmony.Patch(toggle, prefix: new HarmonyMethod(typeof(InputHooks), nameof(PingWheel)));
             return;
         }
+        if (target.Parameters != null)
+        {
+            // An overload, by its parameter types.
+            var types = target.Parameters.Select(AccessTools.TypeByName).ToArray();
+            var jump = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName, types);
+            harmony.Patch(jump, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraJump)));
+            return;
+        }
         if (target.Id == "input.cameramove")
         {
             var move = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
@@ -67,6 +75,22 @@ internal static class InputHooks
         {
             _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "camera move: " + e);
             return true;
+        }
+    }
+
+    /// <summary>Ends the unit view holding the camera.</summary>
+    public static Action EndView { get; set; } = () => { };
+
+    // A camera jump (a shortcut, the minimap, a bookmark) ends a unit view, then happens.
+    private static void CameraJump()
+    {
+        try
+        {
+            if (ViewHolds()) { EndView(); }
+        }
+        catch (Exception e)
+        {
+            _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "camera jump: " + e);
         }
     }
 

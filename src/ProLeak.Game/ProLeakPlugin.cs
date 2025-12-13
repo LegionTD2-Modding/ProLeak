@@ -131,6 +131,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m),
             m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m));
         Hooks.InputHooks.ViewHolds = () => services.Pov?.Holding == true;
+        Hooks.InputHooks.EndView = () => services.Pov?.Leave();
         Hooks.UnitHooks.Died = unit => services.Pov?.UnitDied(unit);
         _local = new LocalServer.LocalHost(_log, Runtime.MainQueue, CoreVersion.ToString(), _harmony);
         var runtime = Runtime;
