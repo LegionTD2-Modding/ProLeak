@@ -617,6 +617,13 @@ internal sealed class LocalHost
                 case EffectOut ef:
                     SendEffect(ef);
                     break;
+                case MissileOut mi:
+                    SendMissile(mi);
+                    break;
+                case KilledOut ki:
+                    Send(new UnitKilledEventMessage { tick = ki.Tick, unit = ki.Unit, killer = ki.Killer, bounty = ki.Bounty, bountyReceiver = Convert.ToUInt16(ki.Receiver) },
+                        ki.Connection, quiet: true);
+                    break;
                 case SpellChoicesOut sc:
                     Send(new UpdatePlayerPowerupChoicesTimelineMessage { tick = sc.Tick, player = Convert.ToUInt16(sc.Slot), value = sc.Spells.ToList() }, sc.Connection,
                         quiet: sc.Slot != LocalMatch.FirstSlot);
@@ -646,6 +653,9 @@ internal sealed class LocalHost
 
     // The keyframe types the host sends (the client's ReceiveServerMessages reads them by number).
     private const byte FacingKeyframe = 1;
+    private const byte LifeKeyframe = 5;
+    private const byte AnimationKeyframe = 12;
+    private const byte AttackTargetKeyframe = 13;
     private const byte SpeedKeyframe = 11;
     private const byte FlagsKeyframe = 18;
     private const byte BuffsKeyframe = 20;
@@ -662,6 +672,10 @@ internal sealed class LocalHost
         SpeedOut sp => (new UnitKeyframeMessage(sp.Unit, SpeedKeyframe, sp.Tick, new MoveSpeed(sp.MoveSpeed)), sp.Connection),
         UnitBuffsOut bu => (new UnitKeyframeMessage(bu.Unit, BuffsKeyframe, bu.Tick, bu.Buffs.Select(MapApi.SerializeBuffType).ToArray()), bu.Connection),
         UnitFlagsOut fl => (new UnitKeyframeMessage(fl.Unit, FlagsKeyframe, fl.Tick, Flags(fl)), fl.Connection),
+        LifeOut li => (new UnitKeyframeMessage(li.Unit, LifeKeyframe, li.Tick, li.Life), li.Connection),
+        AttackTargetOut at => (new UnitKeyframeMessage(at.Unit, AttackTargetKeyframe, at.Tick, at.Target), at.Connection),
+        AnimationOut an when Enum.TryParse<AnimationType>(an.Animation, out var animation) =>
+            (new UnitKeyframeMessage(an.Unit, AnimationKeyframe, an.Tick, animation), an.Connection),
         _ => null,
     };
 
@@ -693,6 +707,23 @@ internal sealed class LocalHost
             }
         }
         keyframes.Clear();
+    }
+
+    private void SendMissile(MissileOut m)
+    {
+        if (_server == null) { return; }
+        var batch = new AutoAttackMissileBatchMessage();
+        try
+        {
+            var w = _server.CreateWriter(batch);
+            w.Write(1);
+            w.Write(new AutoAttackMissileMessage(m.Tick, m.Arrival, m.Caster, m.Target));
+            _server.SendMessage(batch.Tag, batch.Subject, w, m.Connection);
+        }
+        catch (Exception ex)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send a missile: {ex.Message}");
+        }
     }
 
     private void SendEffect(EffectOut e)
