@@ -353,6 +353,13 @@ internal sealed class LocalHost
         {
             _main.Enqueue(() => Apply(_match?.TogglePause(sender)));
         }
+        else if (Is(tag, subject, SpellRequest))
+        {
+            var m = new ChoosePowerupMessage();
+            m.DeserializePayload(ref reader);
+            var (spell, sub) = (m.powerupType ?? "", m.isSubpowerup);
+            _main.Enqueue(() => Apply(_match?.ChooseSpell(sender, spell, sub)));
+        }
         else if (Is(tag, subject, EmoteRequest))
         {
             var m = new SendEmoteMessage();
@@ -394,6 +401,7 @@ internal sealed class LocalHost
     private static readonly GenericMessage PauseRequest = new TryPauseGameMessage();
     private static readonly GenericMessage QueueRequest = new QueueActionMessage();
     private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
+    private static readonly GenericMessage SpellRequest = new ChoosePowerupMessage();
     private static readonly GenericMessage AutosendRequest = new RefreshAutosendEnabledMessage();
     private const string SellOrder = "Sell";
     private const string CancelOrder = "Cancel";
@@ -608,6 +616,16 @@ internal sealed class LocalHost
                     break;
                 case EffectOut ef:
                     SendEffect(ef);
+                    break;
+                case SpellChoicesOut sc:
+                    Send(new UpdatePlayerPowerupChoicesTimelineMessage { tick = sc.Tick, player = Convert.ToUInt16(sc.Slot), value = sc.Spells.ToList() }, sc.Connection,
+                        quiet: sc.Slot != LocalMatch.FirstSlot);
+                    break;
+                case SpellWindowOut sw:
+                    Send(new ShowPowerupsWindowMessage { powerupTypes = sw.Spells.ToList(), forced = false }, sw.Connection);
+                    break;
+                case SpellChosenOut sp:
+                    Send(new UpdatePlayerPowerupSelectedTimelineMessage { tick = sp.Tick, player = Convert.ToUInt16(sp.Slot), value = sp.Spell }, sp.Connection);
                     break;
                 case FloatingTextOut ft:
                     if (Enum.TryParse<FloatingTextStyle>(ft.Style, out var style))
