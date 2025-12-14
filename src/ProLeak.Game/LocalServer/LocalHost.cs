@@ -620,6 +620,86 @@ internal sealed class LocalHost
                 case MissileOut mi:
                     SendMissile(mi);
                     break;
+                case DamageTrackerOut dt:
+                    var tracker = new aag.Natives.Lib.Misc.PlayerDamageTracker();
+                    foreach (var line in dt.Lines)
+                    {
+                        tracker.table[line.Unit] = new aag.Natives.Lib.Misc.PlayerDamageTrackerValue
+                        {
+                            damage = line.Damage, abilityDamage = 0f, damageTaken = line.DamageTaken, isMercenary = line.Mercenary,
+                        };
+                    }
+                    Send(new RefreshPlayerDamageTrackerMessage { tracker = tracker }, dt.Connection, quiet: true);
+                    break;
+                case EnemiesLeftOut el:
+                    if (el.West) { Send(new SetWestEnemiesRemainingTextMessage { amount = el.Amount }, el.Connection, quiet: true); }
+                    else { Send(new SetEastEnemiesRemainingTextMessage { amount = el.Amount }, el.Connection, quiet: true); }
+                    break;
+                case BountyLeftOut bl:
+                    Send(new RefreshGoldBountyRemainingMessage { goldBountyRemaining = bl.Bounty, leakGoldRemaining = bl.Leaked }, bl.Connection, quiet: true);
+                    break;
+                case MercenariesReceivedOut mr:
+                    Send(new RefreshMercenariesReceivedMessage
+                    {
+                        mythiumReceived = mr.MythiumReceived.ToList(), mythiumSent = mr.MythiumSent.ToList(),
+                        mercenariesReceived = mr.Mercenaries.Select(l => l.Select(MapApi.SerializeUnitType).ToList()).ToList(),
+                        hideNotifications = false,
+                        kingUpgrades = mr.KingUpgrades.Select(l => l.Select(MapApi.SerializeResearchType).ToList()).ToList(),
+                        opponentKingUpgrades = mr.KingUpgrades.Select(_ => new List<ushort>()).ToList(),
+                        opponentKingUpgradesValue = mr.KingUpgrades.Select(_ => 0).ToList(),
+                        opponentExtraIcons = mr.KingUpgrades.Select(_ => new List<string>()).ToList(),
+                    }, mr.Connection);
+                    break;
+                case VersusOut vs:
+                    Send(new ShowVersusOverlayMessage
+                    {
+                        versusInfos = vs.Players.Select(p => new aag.Natives.Lib.Misc.PlayerVersusInfo
+                        {
+                            player = Convert.ToUInt16(p.Slot), tagline = "", guildAbbr = "", openingUnitType = p.Opening,
+                        }).ToList(),
+                    }, vs.Connection);
+                    break;
+                case LeakedOut lk:
+                    Send(new DisplayPlayerLeakedTextMessage
+                    {
+                        header = "legion", content = Apex("player_leaked_lane", new[] { $"|player({lk.Slot})", $"|c({lk.Colour}):({lk.Percent}%)|r" }),
+                        duration = 10f, image = "icons/Leaked.png", leakTime = lk.Seconds, mercenariesReceived = lk.Mercenaries.ToArray(),
+                        mercenariesReceivedDead = lk.MercenariesDead.ToArray(), shutdownGold = 0,
+                    }, lk.Connection);
+                    break;
+                case ClearedOut cl:
+                    Send(new DisplayPlayerClearedTextMessage
+                    {
+                        header = "legion", content = Apex("player_cleared_lane", new[] { $"|player({cl.Slot})" }), duration = 10f, image = "icons/Cleared.png",
+                        clearTime = cl.Seconds,
+                    }, cl.Connection);
+                    break;
+                case LeakedShareOut ls:
+                    Send(new UpdatePlayerLeakedPercentOnWaveMessage { player = Convert.ToUInt16(ls.Slot), waveNumber = ls.Wave, percent = ls.Percent }, ls.Connection);
+                    break;
+                case LeakRatioOut lr:
+                    Send(new RefreshLeakRatioMessage { player = Convert.ToUInt16(lr.Slot), leakRatioFirstNumber = lr.First, leakRatioSecondNumber = lr.Second }, lr.Connection);
+                    break;
+                case PingOut pi:
+                    if (Enum.TryParse<PingType>(pi.Type, out var ping))
+                    {
+                        Send(new MapPingMessage { player = Convert.ToUInt16(pi.Player), pingType = ping, point = new aag.Natives.Lib.Primitives.Point(pi.X, pi.Z) },
+                            pi.Connection);
+                    }
+                    break;
+                case ThemeOut th:
+                    Send(new PlaySpecialThemeMessage { sfxPath = th.Path }, th.Connection);
+                    break;
+                case SoundAtOut sa:
+                    Send(new PlaySoundAtPointMessage { sfxPath = sa.Path, point = new aag.Natives.Lib.Primitives.Point(sa.X, sa.Z) }, sa.Connection);
+                    break;
+                case CameraOut ca:
+                    Send(new SetCameraPositionMessage { point = new aag.Natives.Lib.Primitives.Point(0f, 0f), unit = ca.Unit, locked = ca.Locked, instant = true },
+                        ca.Connection);
+                    break;
+                case GameOverOut go:
+                    Send(PostGame(go), go.Connection);
+                    break;
                 case KilledOut ki:
                     Send(new UnitKilledEventMessage { tick = ki.Tick, unit = ki.Unit, killer = ki.Killer, bounty = ki.Bounty, bountyReceiver = Convert.ToUInt16(ki.Receiver) },
                         ki.Connection, quiet: true);
@@ -707,6 +787,26 @@ internal sealed class LocalHost
             }
         }
         keyframes.Clear();
+    }
+
+    // The end screen: every player's row, each wave's builds and the graphs, from what the match
+    // recorded wave by wave (BackendApi.SendPostGameStats); nothing a backend would add.
+    private static PostGameStatsMessage PostGame(GameOverOut o)
+    {
+        var waves = new float[22];
+        var row = new aag.Natives.Lib.ViewObjects.PostGameStatsRowProperties
+        {
+            key = o.Slot, number = o.Slot, playFabId = o.PlayFabId, name = o.Name, displayName = o.Name, image = "", value = o.Value, leaks = o.Leaks,
+            leaksPercentValueByWave = waves, leaksCaughtByWave = waves, workers = o.Workers, income = o.Income, totalMythium = o.TotalMythium,
+            spell = "", spellIcon = "", playstyle = "", playstyleIcon = "", countryCode = "", countryName = "", guildAbbreviation = "",
+        };
+        return new PostGameStatsMessage
+        {
+            localPlayer = Convert.ToUInt16(o.Slot), queueType = QueueType.Custom,
+            postGameResult = o.Won ? PostGameResult.LeftTeamWon : PostGameResult.RightTeamWon, gameResult = o.Won ? GameResult.Won : GameResult.Lost,
+            wave = o.Wave, gameTimeSeconds = o.Seconds, openingUnitType = o.Opening, dateTimeUtcTicks = DateTime.UtcNow.Ticks, gameId = "",
+            leftTeamRows = new List<aag.Natives.Lib.ViewObjects.PostGameStatsRowProperties> { row }, missionId = "", missionStarNumber = -1,
+        };
     }
 
     private void SendMissile(MissileOut m)
