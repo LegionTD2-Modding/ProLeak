@@ -1,0 +1,143 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
+using ProLeak.Core.Text;
+
+namespace ProLeak.Core.Recording;
+
+/// <summary>
+/// What a record holds: a message from the server, one from the client, a dev-mode line, or a local
+/// game's state as a wave ended (its server's canonical state, which the footer's chain covers).
+/// </summary>
+public enum DemoKind : byte
+{
+    Server = 0,
+    Client = 1,
+    Dev = 2,
+}
+
+/// <summary>One recorded item at a server tick.</summary>
+public sealed class DemoRecord
+{
+    public DemoKind Kind { get; set; }
+    /// <summary>The client's estimate of the server clock, in milliseconds.</summary>
+    public long Tick { get; set; }
+    public byte Tag { get; set; }
+    public ushort Subject { get; set; }
+    /// <summary>The message as the game encodes it (kinds 0 and 1), or a later kind's bytes.</summary>
+    public byte[]? Payload { get; set; }
+    /// <summary>The decoded line of a dev record (kind 2).</summary>
+    public string? Dev { get; set; }
+}
+
+/// <summary>What game a recording holds.</summary>
+public sealed class DemoHeader
+{
+    public int Format { get; set; } = DemoFormat.Version;
+    public string GameVersion { get; set; } = "";
+    public string ProLeakVersion { get; set; } = "";
+    public string Map { get; set; } = "";
+    public string Queue { get; set; } = "";
+    /// <summary>The local player's index in <see cref="SlotIds"/>, or -1.</summary>
+    public int Slot { get; set; } = -1;
+    public IReadOnlyList<string> SlotIds { get; set; } = Array.Empty<string>();
+    /// <summary>The game ran on ProLeak's local server.</summary>
+    public bool Local { get; set; }
+    /// <summary>Recorded in dev mode: the file holds dev records.</summary>
+    public bool Dev { get; set; }
+    public IReadOnlyList<string> BuilderTypes { get; set; } = Array.Empty<string>();
+    /// <summary>The local server's random seed; null for an official game.</summary>
+    public long? Seed { get; set; }
+}
+
+/// <summary>How a recording ended.</summary>
+public sealed class DemoFooter
+{
+    public string Result { get; set; } = "";
+    public int Waves { get; set; }
+    public long Records { get; set; }
+    public long Dropped { get; set; }
+}
+
+/// <summary>A file that is no recording, or one this version cannot read.</summary>
+public sealed class DemoFormatException : Exception
+{
+    public DemoFormatException(string message) : base(message) { }
+}
+
+/// <summary>The <c>.ltd2demo</c> format's constants and its JSON parts.</summary>
+public static class DemoFormat
+{
+    public const ushort Version = 1;
+    public static readonly byte[] Magic = Encoding.ASCII.GetBytes("LTD2DEMO");
+    public static readonly byte[] EndMagic = Encoding.ASCII.GetBytes("LTD2DEND");
+    /// <summary>A chunk closes after this many milliseconds of ticks...</summary>
+    public const int ChunkMillis = 10000;
+    /// <summary>...or this many bytes of raw records.</summary>
+    public const int ChunkBytes = 262144;
+    public const byte ChunkMark = 0x43;   // 'C'
+    public const byte IndexMark = 0x49;   // 'I'
+    public const byte FooterMark = 0x46;  // 'F'
+    /// <summary>Kinds from here to <see cref="LastKind"/> carry a length, so older readers skip them (3 is <see cref="DemoKind.WaveState"/>).</summary>
+    public const int FirstLaterKind = 3;
+    public const int LastKind = 15;
+
+    public static string HeaderJson(DemoHeader h) => Json.Write(new Dictionary<string, object?>
+    {
+        ["format"] = h.Format, ["game_version"] = h.GameVersion, ["proleak_version"] = h.ProLeakVersion, ["map"] = h.Map,
+        ["queue"] = h.Queue, ["slot"] = h.Slot, ["slot_ids"] = h.SlotIds.ToList(), ["local"] = h.Local, ["dev"] = h.Dev,
+        ["builder_types"] = h.BuilderTypes.ToList(), ["seed"] = h.Seed,
+    });
+
+    public static DemoHeader ParseHeader(string json)
+    {
+        var o = Object(json, "header");
+        return new DemoHeader
+        {
+            Format = Int(o, "format"), GameVersion = JsonTree.Str(o, "game_version") ?? "",
+            ProLeakVersion = JsonTree.Str(o, "proleak_version") ?? "", Map = JsonTree.Str(o, "map") ?? "",
+            Queue = JsonTree.Str(o, "queue") ?? "", Slot = Int(o, "slot"), SlotIds = Strings(o, "slot_ids"),
+            Local = JsonTree.Str(o, "local") == "true", Dev = JsonTree.Str(o, "dev") == "true",
+            BuilderTypes = Strings(o, "builder_types"),
+            Seed = long.TryParse(JsonTree.Str(o, "seed"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed) ? seed : null,
+        };
+    }
+
+    public static string FooterJson(DemoFooter f) => Json.Write(new Dictionary<string, object?>
+    {
+        ["result"] = f.Result, ["waves"] = f.Waves, ["records"] = f.Records, ["dropped"] = f.Dropped,
+    });
+
+    public static DemoFooter ParseFooter(string json)
+    {
+        var o = Object(json, "footer");
+        return new DemoFooter
+        {
+            Result = JsonTree.Str(o, "result") ?? "", Waves = Int(o, "waves"), Records = Long(o, "records"), Dropped = Long(o, "dropped"),
+        };
+    }
+
+    private static IReadOnlyDictionary<string, object?> Object(string json, string what)
+    {
+        try
+        {
+            return JsonTree.Parse(json) as IReadOnlyDictionary<string, object?>
+                ?? throw new DemoFormatException($"the recording's {what} is not a JSON object");
+        }
+        catch (ArgumentException e)
+        {
+            throw new DemoFormatException($"the recording's {what} is not JSON: {e.Message}");
+        }
+    }
+
+    private static IReadOnlyList<string> Strings(IReadOnlyDictionary<string, object?> o, string key) =>
+        o.TryGetValue(key, out var v) && v is IReadOnlyList<object?> list ? list.Select(i => i as string ?? "").ToList() : Array.Empty<string>();
+
+    private static long Long(IReadOnlyDictionary<string, object?> o, string key) =>
+        long.TryParse(JsonTree.Str(o, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    private static int Int(IReadOnlyDictionary<string, object?> o, string key) =>
+        int.TryParse(JsonTree.Str(o, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
+}
