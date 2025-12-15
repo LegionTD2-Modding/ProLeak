@@ -1,0 +1,201 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.Linq;
+using System.Text;
+
+namespace ProLeak.Core.Recording;
+
+/// <summary>
+/// Reads a recording as a stream. The header is read on open; <see cref="Records"/> yields the
+/// records of each whole chunk and, once enumerated, sets <see cref="Index"/>, <see cref="Footer"/>
+/// and <see cref="ChecksumOk"/>. A file without a valid end (the game crashed, or bytes are
+/// missing, or its end does not match what it holds) is <see cref="Cut"/>, with the reason in
+/// <see cref="Problem"/>: its whole chunks still come back, its footer is null.
+/// </summary>
+public sealed class DemoReader : IDisposable
+{
+    // Larger than any header, footer or chunk ProLeak writes; a bigger length is damage.
+    private const int MostBytes = 64 * 1024 * 1024;
+
+    private readonly Stream _stream;
+    private readonly Crc32 _crc = new();
+    private readonly List<(long FirstTick, long Offset, long Records)> _index = new();
+    private long _position;
+
+    private DemoReader(Stream stream) => _stream = stream;
+
+    public DemoHeader Header { get; private set; } = new();
+    public DemoFooter? Footer { get; private set; }
+    public bool Cut { get; private set; } = true;
+    public bool ChecksumOk { get; private set; }
+    public IReadOnlyList<(long FirstTick, long Offset, long Records)> Index => _index;
+
+    public static DemoReader Open(Stream stream)
+    {
+        var r = new DemoReader(stream);
+        var magic = r.Take(DemoFormat.Magic.Length);
+        if (magic == null || !magic.SequenceEqual(DemoFormat.Magic)) { throw new DemoFormatException("not a ProLeak recording"); }
+        var version = r.Take(2) is { } v ? BitConverter.ToUInt16(v, 0) : throw new DemoFormatException("the recording ends in its header");
+        if (version > DemoFormat.Version)
+        {
+            throw new DemoFormatException($"the recording is format {version}; this ProLeak reads format {DemoFormat.Version}");
+        }
+        if (version == 0) { throw new DemoFormatException("not a ProLeak recording"); }
+        var json = r.Sized() ?? throw new DemoFormatException("the recording ends in its header");
+        r.Header = DemoFormat.ParseHeader(Encoding.UTF8.GetString(json));
+        return r;
+    }
+
+    public IEnumerable<DemoRecord> Records()
+    {
+        while (true)
+        {
+            var at = _position;
+            var mark = Take(1);
+            if (mark == null) { yield break; }
+            if (mark[0] == DemoFormat.IndexMark)
+            {
+                End();
+                yield break;
+            }
+            if (mark[0] != DemoFormat.ChunkMark) { yield break; }
+            var chunk = Chunk();
+            if (chunk == null) { yield break; }
+            _index.Add((chunk.Value.First, at, chunk.Value.Records.Count));
+            foreach (var record in chunk.Value.Records) { yield return record; }
+        }
+    }
+
+    public void Dispose() => _stream.Dispose();
+
+    private (long First, List<DemoRecord> Records)? Chunk()
+    {
+        var sizes = Take(16);
+        if (sizes == null) { return null; }
+        var packedLength = BitConverter.ToUInt32(sizes, 0);
+        var rawLength = BitConverter.ToUInt32(sizes, 4);
+        var first = BitConverter.ToInt64(sizes, 8);
+        if (packedLength > MostBytes || rawLength > MostBytes) { return null; }
+        var packed = Take(Convert.ToInt32(packedLength));
+        if (packed == null) { return null; }
+        try
+        {
+            var raw = new MemoryStream(Convert.ToInt32(rawLength));
+            using (var deflate = new DeflateStream(new MemoryStream(packed), CompressionMode.Decompress)) { deflate.CopyTo(raw); }
+            raw.Position = 0;
+            var records = new List<DemoRecord>();
+            var previous = first;
+            while (raw.Position < raw.Length)
+            {
+                var kind = Varint.Read(raw);
+                var tick = previous + Varint.ReadSigned(raw);
+                previous = tick;
+                if (kind > DemoFormat.LastKind) { return null; }
+                var record = new DemoRecord { Tick = tick };
+                if (kind == 0 || kind == 1)
+                {
+                    record.Kind = kind == 0 ? DemoKind.Server : DemoKind.Client;
+                    var tag = raw.ReadByte();
+                    if (tag < 0) { return null; }
+                    record.Tag = Convert.ToByte(tag);
+                    record.Subject = Convert.ToUInt16(Varint.Read(raw));
+                    record.Payload = Bytes(raw);
+                }
+                else if (kind == 2)
+                {
+                    record.Kind = DemoKind.Dev;
+                    record.Dev = Encoding.UTF8.GetString(Bytes(raw));
+                }
+                else
+                {
+                    Bytes(raw);
+                    continue;
+                }
+                records.Add(record);
+            }
+            return (first, records);
+        }
+        catch (Exception e) when (e is InvalidDataException || e is EndOfStreamException || e is OverflowException)
+        {
+            return null;
+        }
+    }
+
+    private static byte[] Bytes(MemoryStream raw)
+    {
+        var length = Varint.Read(raw);
+        if (length > Convert.ToUInt64(raw.Length - raw.Position)) { throw new EndOfStreamException("a record runs past its chunk"); }
+        var b = new byte[length];
+        if (raw.Read(b, 0, b.Length) != b.Length) { throw new EndOfStreamException("a record runs past its chunk"); }
+        return b;
+    }
+
+    // The index, the footer and the trailer, which must match the chunks read and close the file;
+    // anything missing or wrong leaves the file cut, with the reason.
+    private void End()
+    {
+        try
+        {
+            var count = ReadVarint();
+            for (ulong i = 0; i < count; i++)
+            {
+                if (Take(16) == null) { return; }
+                ReadVarint();
+            }
+            var mark = Take(1);
+            if (mark == null || mark[0] != DemoFormat.FooterMark) { return; }
+            var json = Sized();
+            if (json == null) { return; }
+            var crc = _crc.Value;
+            var trailer = Take(8 + 4 + DemoFormat.EndMagic.Length);
+            if (trailer == null || !trailer.Skip(12).SequenceEqual(DemoFormat.EndMagic)) { return; }
+            Footer = DemoFormat.ParseFooter(Encoding.UTF8.GetString(json));
+            ChecksumOk = BitConverter.ToUInt32(trailer, 8) == crc;
+            Cut = false;
+        }
+        catch (Exception e) when (e is InvalidDataException || e is EndOfStreamException || e is DemoFormatException)
+        {
+            Footer = null;
+        }
+    }
+
+    private ulong ReadVarint()
+    {
+        var bytes = new List<byte>();
+        while (true)
+        {
+            var b = Take(1) ?? throw new EndOfStreamException("the file ends inside a number");
+            bytes.Add(b[0]);
+            if ((b[0] & 0x80) == 0) { break; }
+            if (bytes.Count >= 10) { throw new InvalidDataException("a number runs past ten bytes"); }
+        }
+        return Varint.Read(new MemoryStream(bytes.ToArray()));
+    }
+
+    // A u32 length and that many bytes, or null when the file ends first.
+    private byte[]? Sized()
+    {
+        var length = Take(4);
+        if (length == null) { return null; }
+        var n = BitConverter.ToUInt32(length, 0);
+        return n > MostBytes ? null : Take(Convert.ToInt32(n));
+    }
+
+    // Exactly n bytes, counted into the checksum, or null when the file ends first.
+    private byte[]? Take(int n)
+    {
+        var b = new byte[n];
+        var got = 0;
+        while (got < n)
+        {
+            var read = _stream.Read(b, got, n - got);
+            if (read <= 0) { return null; }
+            got += read;
+        }
+        _crc.Update(b, 0, n);
+        _position += n;
+        return b;
+    }
+}
