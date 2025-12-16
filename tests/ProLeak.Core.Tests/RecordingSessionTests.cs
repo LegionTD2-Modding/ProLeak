@@ -1,0 +1,126 @@
+using System;
+using System.IO;
+using System.Linq;
+using ProLeak.Core.Recording;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class RecordingSessionTests
+{
+    private static string TempFile() => Path.Combine(Path.GetTempPath(), "proleak-session-" + Guid.NewGuid().ToString("N") + ".ltd2demo");
+
+    private static DemoRecord Msg(long tick, DemoKind kind = DemoKind.Server) =>
+        new() { Kind = kind, Tick = tick, Tag = kind == DemoKind.Server ? Convert.ToByte(2) : Convert.ToByte(1), Subject = 4, Payload = new byte[] { 1 } };
+
+    private static DemoReader Read(string path) => DemoReader.Open(new MemoryStream(File.ReadAllBytes(path)));
+
+    [Fact]
+    public void AGameRunsFromItsWelcomeToItsQuit()
+    {
+        var s = new RecordingSession(dev: false, background: false);
+        var path = TempFile();
+        s.Add("SomethingBefore", Msg(1));
+        s.Welcome(path, new DemoHeader { Queue = "Normal" });
+        s.Add("A", Msg(10));
+        s.Map("legiontd2");
+        s.Wave(4);
+        s.Result("Won");
+        s.Add("VoluntarilyQuitMessage", Msg(20, DemoKind.Client));
+        s.Add("After", Msg(30));
+        Assert.Null(s.FilePath);
+        using var r = Read(path);
+        Assert.Equal(new long[] { 10, 20 }, r.Records().Select(x => x.Tick));
+        Assert.Equal(("legiontd2", "Normal"), (r.Header.Map, r.Header.Queue));
+        Assert.Equal(("Won", 4), (r.Footer!.Result, r.Footer.Waves));
+    }
+
+    [Fact]
+    public void TheLoginServerEndsTheGameBeforeItsLine()
+    {
+        var s = new RecordingSession(dev: false, background: false);
+        var path = TempFile();
+        s.Welcome(path, new DemoHeader());
+        s.Add("A", Msg(10));
+        s.Add("ClientConnectedToLoginMessage", Msg(11));
+        using var r = Read(path);
+        Assert.Equal(new long[] { 10 }, r.Records().Select(x => x.Tick));
+    }
+
+    [Fact]
+    public void ANewWelcomeClosesTheLastGame()
+    {
+        var s = new RecordingSession(dev: false, background: false);
+        var first = TempFile();
+        var second = TempFile();
+        s.Welcome(first, new DemoHeader());
+        s.Add("A", Msg(1));
+        s.Welcome(second, new DemoHeader());
+        using var r = Read(first);
+        r.Records().ToList();
+        Assert.False(r.Cut);
+        Assert.Equal(second, s.FilePath);
+    }
+
+    [Fact]
+    public void TheSessionTicketIsNeverWritten()
+    {
+        foreach (var dev in new[] { false, true })
+        {
+            var s = new RecordingSession(dev, background: false);
+            var path = TempFile();
+            s.Welcome(path, new DemoHeader());
+            s.Add("AuthenticateSessionTicketMessage",
+                new DemoRecord { Kind = DemoKind.Client, Tick = 5, Tag = 0, Subject = 3, Payload = System.Text.Encoding.UTF8.GetBytes("SECRET-TICKET") },
+                () => "{\"name\":\"AuthenticateSessionTicketMessage\",\"msg\":{}}");
+            s.End();
+            Assert.DoesNotContain("SECRET-TICKET", System.Text.Encoding.UTF8.GetString(DeflateAll(path)));
+            using var r = Read(path);
+            Assert.Empty(r.Records());
+        }
+    }
+
+    [Fact]
+    public void DevModeAddsTheDecodedLineAfterEachMessage()
+    {
+        var s = new RecordingSession(dev: true, background: false);
+        var path = TempFile();
+        s.Welcome(path, new DemoHeader());
+        s.Add("A", Msg(10), () => "{\"name\":\"A\"}");
+        s.End();
+        using var r = Read(path);
+        var back = r.Records().ToList();
+        Assert.Equal(new[] { DemoKind.Server, DemoKind.Dev }, back.Select(x => x.Kind));
+        Assert.Equal("{\"name\":\"A\"}", back[1].Dev);
+    }
+
+    [Fact]
+    public void APlayerBuildNeverAsksForTheDecodedLine()
+    {
+        var s = new RecordingSession(dev: false, background: false);
+        s.Welcome(TempFile(), new DemoHeader());
+        s.Add("A", Msg(10), () => throw new InvalidOperationException("decoded outside dev mode"));
+        s.End();
+    }
+
+    [Fact]
+    public void TheFileNameHasTheTimeAndTheGame()
+    {
+        Assert.Equal("20261014-213005-abc123.ltd2demo", RecordingSession.FileName(new DateTime(2026, 10, 14, 21, 30, 5), "abc123"));
+    }
+
+    // Every chunk's raw bytes, for searching the file's content.
+    private static byte[] DeflateAll(string path)
+    {
+        using var r = Read(path);
+        var all = new MemoryStream();
+        var header = System.Text.Encoding.UTF8.GetBytes(DemoFormat.HeaderJson(r.Header));
+        all.Write(header, 0, header.Length);
+        foreach (var rec in r.Records())
+        {
+            var p = rec.Payload ?? System.Text.Encoding.UTF8.GetBytes(rec.Dev ?? "");
+            all.Write(p, 0, p.Length);
+        }
+        return all.ToArray();
+    }
+}
