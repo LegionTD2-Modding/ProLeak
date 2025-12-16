@@ -324,16 +324,15 @@ def tab(pg, label):
     return next(n for n in walk(pg["tree"]) if n["type"] == "tab" and n["props"]["label"] == label)
 
 
-def test_the_stream_has_its_own_tab_and_turns_on_and_off(bridge):
+def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
     pg = open_mods(bridge)
-    assert "Stream" in tab_labels(pg)
     assert not any(t.startswith("Stream") for t in texts_in(tab(pg, "About")))
-    stream = tab(pg, "Stream")
-    assert badges({"tree": stream})["Stream"] == ("Off", "neutral")
+    adv = tab(pg, "Advanced")
+    assert badges({"tree": adv})["Stream"] == ("Off", "neutral")
     pg = click(pg, "Turn on")
     assert bridge.stream["running"]
-    assert badges({"tree": tab(pg, "Stream")})["Stream"] == ("Listening", "good")
-    assert "127.0.0.1:47600, 0 clients" in texts_in(tab(pg, "Stream"))
+    assert badges({"tree": tab(pg, "Advanced")})["Stream"] == ("Listening", "good")
+    assert "127.0.0.1:47600, 0 clients" in texts_in(tab(pg, "Advanced"))
     click(pg, "Turn off")
     assert not bridge.stream["running"]
 
@@ -343,17 +342,49 @@ def test_a_stream_that_cannot_start_says_why(bridge):
     bridge.stream["error"] = bridge.stream_answer
     pg = open_mods(bridge)
     pg = click(pg, "Turn on")
-    assert any(t.startswith("Stream: port 47600 is in use") for t in texts_in(tab(pg, "Stream")))
+    assert any(t.startswith("Stream: port 47600 is in use") for t in texts_in(tab(pg, "Advanced")))
 
 
 def test_a_running_stream_offers_a_new_token(bridge):
     pg = open_mods(bridge)
-    labels = [n["props"]["label"] for n in walk(tab(pg, "Stream")) if n["type"] == "button"]
+    labels = [n["props"]["label"] for n in walk(tab(pg, "Advanced")) if n["type"] == "button"]
     assert "New token" not in labels                          # nothing to renew while it is off
     pg = click(pg, "Turn on")
     pg = click(pg, "New token")
     assert bridge.renewed == 1
-    assert any("New token: clients must use it" in t for t in texts_in(tab(pg, "Stream")))
+    assert any("New token: clients must use it" in t for t in texts_in(tab(pg, "Advanced")))
+
+
+def click_in(pg, node, label):
+    wid = next(n["wid"] for n in walk(node) if n["type"] == "button" and n["props"]["label"] == label)
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": wid, "kind": "click"}))
+    return sent(bridge_of(), "page.set")[-1]
+
+
+def test_the_advanced_tab_holds_the_stream_and_record_games(bridge):
+    pg = open_mods(bridge)
+    assert "Advanced" in tab_labels(pg)
+    assert "Stream" not in tab_labels(pg)
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Stream", "Record games"}
+
+
+def test_record_games_turns_on_and_says_where_files_go(bridge):
+    pg = open_mods(bridge)
+    assert badges({"tree": tab(pg, "Advanced")})["Record games"] == ("Off", "neutral")
+    pg = click_in(pg, group_of(pg, "Record games"), "Turn on")
+    assert bridge.record_calls == [True]
+    adv = tab(pg, "Advanced")
+    assert badges({"tree": adv})["Record games"] == ("On", "good")
+    assert any("recordings" in t for t in texts_in(group_of(pg, "Record games")))
+    assert not bridge.stream["running"]                       # the stream's button was not the one pressed
+    click_in(pg, group_of(pg, "Record games"), "Turn off")
+    assert bridge.record_calls == [True, False]
+
+
+def test_a_record_error_is_shown(bridge):
+    bridge.record.update({"on": True, "error": "the disk is full"})
+    pg = open_mods(bridge)
+    assert "The disk is full" in texts_in(group_of(pg, "Record games"))
 
 
 def main_items(bridge):

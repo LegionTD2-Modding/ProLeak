@@ -53,7 +53,7 @@ def _build(p):
     about.extend(_core_update(dist))
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
-    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Stream", *_stream()), ui.tab("Log", *log),
+    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Advanced", *_stream(), *_record()), ui.tab("Log", *log),
            ui.tab("About", *about))
 
 
@@ -107,6 +107,28 @@ def _stream():
         buttons.append(("New token", _renew_token, "quiet"))
     badge, tone = ("Listening", "good") if running else ("Off", "neutral")
     return [ui.entry("Stream", *lines, buttons=buttons, badge=badge, tone=tone)]
+
+
+def _record():
+    status = json.loads(str(_runtime.bridge().RecordStatusJson()))
+    if status is None:
+        return [ui.text("Recording games is not available.")]
+    on = status.get("on")
+    lines = ["Saves each game you play, to watch it again later.",
+             f"Recordings go to {status['folder']}. They hold the players' names and account ids."]
+    if on:
+        lines.append("A change applies from the next game.")
+    if status.get("error"):
+        lines.append(ui._sentence(status["error"]))
+    buttons = [("Turn off", lambda: _set_record(False), "primary") if on
+               else ("Turn on", lambda: _set_record(True), "primary")]
+    badge, tone = ("On", "good") if on else ("Off", "neutral")
+    return [ui.entry("Record games", *lines, buttons=buttons, badge=badge, tone=tone)]
+
+
+def _set_record(on):
+    _runtime.bridge().SetRecord(on)
+    ui.refresh("mods")
 
 
 _renewed = False
