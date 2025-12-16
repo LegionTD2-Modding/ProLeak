@@ -156,6 +156,8 @@ class FakeBridge:
         self.distribution = None
         self.stream = {"enabled": False, "running": False, "port": 47600, "clients": 0, "error": None}
         self.stream_answer = None
+        self.record = {"on": False, "folder": "recordings", "file": None, "error": None}
+        self.record_calls = []
         self.dev = False
         self.local_answer = None
         self.installs = []
@@ -253,6 +255,12 @@ class FakeBridge:
         if self.stream_answer is None:
             self.stream.update(enabled=on, running=on)
         return self.stream_answer
+    def RecordStatusJson(self): return json.dumps(self.record)
+
+    def SetRecord(self, on):
+        self.record_calls.append(on)
+        self.record["on"] = on
+        return None
     def BrowsePlugins(self): self.browsed += 1
 
     def InstallPlugin(self, pid):

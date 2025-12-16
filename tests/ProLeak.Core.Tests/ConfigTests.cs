@@ -161,6 +161,31 @@ budgets:
     }
 
     [Fact]
+    public void RecordIsOffUnlessSet()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);
+        Assert.True(CoreConfig.Load(Write("record.yml", "record: true\n")).Record);
+    }
+
+    [Fact]
+    public void ABadRecordValueWarnsAndStaysOff()
+    {
+        var c = CoreConfig.Load(Write("bad-record.yml", "record: maybe\n"));
+        Assert.False(c.Record);
+        Assert.Contains("record: expected true or false", c.Warnings);
+    }
+
+    [Fact]
+    public void RecordIsSavedAndReadBack()
+    {
+        var path = Path.Combine(_dir, "saved-record.yml");
+        new CoreConfig { Record = true }.Save(path);
+        Assert.True(CoreConfig.Load(path).Record);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("record", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void CaptureRunsOnlyInDevMode()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).CaptureEnabled);

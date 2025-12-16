@@ -56,6 +56,9 @@ public sealed class CoreConfig
     /// <summary>True when the capture runs: asked for, in dev mode.</summary>
     public bool CaptureEnabled => Dev && Capture;
 
+    /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
+    public bool Record { get; set; }
+
     /// <summary>Whether the leak stream listens (<c>stream:</c>).</summary>
     public bool Stream { get; set; }
     /// <summary>The leak stream's port on 127.0.0.1 (<c>stream_port:</c>).</summary>
@@ -133,6 +136,10 @@ public sealed class CoreConfig
                 case "capture":
                     if (scalar == "true" || scalar == "false") { c.Capture = scalar == "true"; }
                     else { c._warnings.Add("capture: expected true or false"); }
+                    break;
+                case "record":
+                    if (scalar == "true" || scalar == "false") { c.Record = scalar == "true"; }
+                    else { c._warnings.Add("record: expected true or false"); }
                     break;
                 case "stream":
                     if (scalar == "true" || scalar == "false") { c.Stream = scalar == "true"; }
@@ -236,6 +243,7 @@ public sealed class CoreConfig
             root.Add("budgets", bm);
         }
         if (Capture) { root.Add("capture", "true"); }
+        if (Record) { root.Add("record", "true"); }
         if (Stream) { root.Add("stream", "true"); }
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
         if (StreamToken != null) { root.Add("stream_token", StreamToken); }

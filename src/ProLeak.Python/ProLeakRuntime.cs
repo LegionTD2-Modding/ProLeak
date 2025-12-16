@@ -68,6 +68,7 @@ public sealed class ProLeakRuntime
     public EventBus Bus { get; }
     public Bridge Bridge { get; }
     public StreamControl Stream { get; private set; } = null!;
+    public RecordControl Record { get; private set; } = null!;
     public UiChannel Ui { get; private set; } = null!;
     public MainThreadQueue MainQueue { get; } = new();
     private Debouncer? _devDebouncer;
@@ -108,6 +109,8 @@ public sealed class ProLeakRuntime
         runtime.Stream = new StreamControl(config, paths.CoreConfigPath, paths.Data, registry, bus, o.Log, () => runtime.Frame,
             o.CoreVersion.ToString());
         services.Stream = runtime.Stream;
+        runtime.Record = new RecordControl(config, paths.CoreConfigPath, System.IO.Path.Combine(paths.Root, "recordings"));
+        services.Record = runtime.Record;
         return runtime;
     }
 

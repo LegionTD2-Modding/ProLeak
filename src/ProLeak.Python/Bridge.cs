@@ -56,6 +56,7 @@ public sealed class CoreServices
     public Action<string, SettingSpec> DefineSetting { get; set; } = (_, _) => { };
     public Distributor? Distribution { get; set; }
     public StreamControl? Stream { get; set; }
+    public RecordControl? Record { get; set; }
     public ProLeak.Core.Ui.UnitMenuGate UnitMenu { get; } = new();
 }
 
@@ -396,6 +397,18 @@ public sealed class Bridge
     {
         RequireModsMenu("SetStream");
         return _s.Stream == null ? "the stream is not available" : _s.Stream.Set(on);
+    }
+
+    /// <summary>Record games' state, as JSON <c>{on, folder, file, error}</c>.</summary>
+    public string RecordStatusJson() => _s.Record?.StatusJson() ?? "null";
+
+    /// <summary>Turns Record games on or off and saves it; it applies from the next game. Null, or why not.</summary>
+    public string? SetRecord(bool on)
+    {
+        RequireModsMenu("SetRecord");
+        if (_s.Record == null) { return "recording games is not available"; }
+        _s.Record.Set(on);
+        return null;
     }
 
     public string LogTail(string source, int count)
