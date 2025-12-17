@@ -30,6 +30,12 @@ internal static class NetTaps
     /// the client sends once the pre handlers let it go.
     /// </summary>
     public static Action<GenericMessage, CaptureSide>? Capture { get; set; }
+
+    /// <summary>
+    /// Set while ProLeak runs: the recorder's view of the same messages as <see cref="Capture"/>,
+    /// with a server message's payload as received (null when it could not be read).
+    /// </summary>
+    public static Action<GenericMessage, CaptureSide>? Record { get; set; }
     private static EventBus _bus = null!;
     private static ConnectionTracker _tracker = null!;
     private static readonly Dictionary<Type, EventSpec> InSpecs = new();
@@ -211,6 +217,7 @@ internal static class NetTaps
         r.Dispatched = true;
         _tracker.OnMessage(__instance);
         Capture?.Invoke(__instance, CaptureSide.Server);
+        Record?.Invoke(__instance, CaptureSide.Server);
         CuratedIn.TryGetValue(type, out var maps);
         if (!_bus.PrefixActive("net.in.") && !CuratedActive(maps)) { return; }
         if (!InSpecs.TryGetValue(type, out var spec)) { return; }
@@ -276,7 +283,11 @@ internal static class NetTaps
             __state = null;
             send = true;
         }
-        if (send) { Capture?.Invoke(m, CaptureSide.Client); }
+        if (send)
+        {
+            Capture?.Invoke(m, CaptureSide.Client);
+            Record?.Invoke(m, CaptureSide.Client);
+        }
         return send;
     }
 

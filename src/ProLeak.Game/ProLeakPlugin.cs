@@ -169,6 +169,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         services.WorldSource = _world;
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
         StartCapture(paths);
+        StartRecording(paths);
         var tracker = Tracker;
         var world = _world;
         Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current, world.Invalidate, reader.End);
@@ -303,6 +304,83 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing games to " + folder);
     }
 
+    private ProLeak.Core.Recording.RecordingSession? _recording;
+
+    // Record games: each game whose welcome comes while the setting is on is written to
+    // ProLeak/recordings as one .ltd2demo file, the messages as the game encodes them.
+    private void StartRecording(GamePaths paths)
+    {
+        if (Runtime == null || Tracker == null) { return; }
+        var runtime = Runtime;
+        var control = runtime.Record;
+        var dev = runtime.Config.Dev;
+        var session = new ProLeak.Core.Recording.RecordingSession(dev);
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        var failed = new HashSet<string>(StringComparer.Ordinal);
+        var gameId = "";
+        _recording = session;
+        control.CurrentFile = () => session.FilePath;
+        control.LastError = () => session.LastError;
+        Tracker.Disconnected += session.End;
+        Net.NetTaps.Record = (m, from) =>
+        {
+            var name = m.GetType().Name;
+            try
+            {
+                if (from == CaptureSide.Server)
+                {
+                    switch (m)
+                    {
+                        case GameServerWelcomeMessage w when w.hexGameId != gameId || session.FilePath == null:
+                            gameId = w.hexGameId ?? "";
+                            if (!control.Arm())
+                            {
+                                session.End();
+                                return;
+                            }
+                            clock.Restart();
+                            var ids = w.slotIds ?? Array.Empty<string>();
+                            var local = LocalServer.LocalHost.ServesTheClient();
+                            var file = Path.Combine(control.Folder, ProLeak.Core.Recording.RecordingSession.FileName(DateTime.Now, gameId));
+                            session.Welcome(file, new ProLeak.Core.Recording.DemoHeader
+                            {
+                                GameVersion = _gameRunning, ProLeakVersion = CoreVersion.ToString(), Queue = w.matchInfo?.QueueType.ToString() ?? "",
+                                SlotIds = ids, Slot = Array.IndexOf(ids, ConfigApi.PlayFabId), Local = local,
+                                BuilderTypes = aag.Natives.Constants.Builder_Types.ToList(),
+                                Seed = local ? LocalServer.LocalHost.Active?.Seed : null,
+                            });
+                            _log.Log(LogHub.CoreSource, CoreLevel.Info, "recording this game to " + file);
+                            break;
+                        case MapMessage map:
+                            session.Map(map.mapName ?? "");
+                            break;
+                        case SetWaveNumberMessage wave:
+                            session.Wave(wave.waveNumber);
+                            break;
+                        case PostGameStatsMessage stats:
+                            session.Result(stats.gameResult.ToString());
+                            break;
+                    }
+                }
+                if (session.FilePath == null) { return; }                // outside a recorded game
+                var tag = Convert.ToInt32(m.Tag);
+                var subject = Convert.ToInt32(m.Subject);
+                var tick = aag.Natives.Snapshot.CurrentTime;
+                var record = new ProLeak.Core.Recording.DemoRecord
+                {
+                    Kind = from == CaptureSide.Server ? ProLeak.Core.Recording.DemoKind.Server : ProLeak.Core.Recording.DemoKind.Client,
+                    Tick = tick, Tag = m.Tag, Subject = m.Subject,
+                    Payload = name == "AuthenticateSessionTicketMessage" ? Array.Empty<byte>() : Recording.WireBytes.Encode(m),
+                };
+                session.Add(name, record, () => CaptureFormat.Message(clock.ElapsedMilliseconds, runtime.Frame, tick, from, tag, subject, m));
+            }
+            catch (Exception e)
+            {
+                if (failed.Add(name)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"recording {name}: {e.GetBaseException().Message}; this message is left out"); }
+            }
+        };
+    }
+
     private void CheckGameVersion(GamePaths paths)
     {
         using var s = typeof(ProLeakPlugin).Assembly.GetManifestResourceStream("ProLeak.Game.refs.VERSION");
@@ -416,6 +494,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _local?.Stop();
         Net.NetTaps.Capture = null;
         _capture?.End();
+        Net.NetTaps.Record = null;
+        _recording?.End();
         var started = System.Diagnostics.Stopwatch.StartNew();
         try { Runtime.Shutdown(); }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }

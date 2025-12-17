@@ -63,6 +63,9 @@ internal sealed class LocalHost
 
     public bool Running => _server != null;
 
+    /// <summary>The random seed of the game being served, or null before one starts.</summary>
+    public int? Seed { get; private set; }
+
     /// <summary>True when the client's game server is this host.</summary>
     public bool Serves(string? hostname) => Running && hostname == "127.0.0.1";
 
@@ -145,6 +148,9 @@ internal sealed class LocalHost
         o.StartingWorkers = Constants.StartingWorkers;
         o.FoodCap = MatchOptions.StartingFoodCap;
         o.Income = 0;
+        // Each game's own seed, from its mode, its players and its start; a recording names it.
+        o.RandomSeed = new Random().Next();
+        Seed = o.RandomSeed;
         _map = map;
         _match = new LocalMatch(o);
         _clock = Stopwatch.StartNew();
@@ -220,6 +226,7 @@ internal sealed class LocalHost
         _server = null;
         _match = null;
         _map = null;
+        Seed = null;
         Active = null;
         // The server stays open for the next local game; the game's client is let go.
         try
