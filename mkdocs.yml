@@ -54,6 +54,7 @@ nav:
   - Using ProLeak:
       - Installing: install.md
       - Rules: rules.md
+      - Recording games: recording.md
       - Troubleshooting: troubleshooting.md
   - Writing plugins:
       - Writing plugins: writing-plugins.md

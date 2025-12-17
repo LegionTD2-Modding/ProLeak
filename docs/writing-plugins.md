@@ -84,6 +84,7 @@ chat_prefix: "!"      # prefix of chat commands
 disabled: []          # plugin ids that stay unloaded
 budgets:              # per-plugin time budgets
   kidev.twitch-names: {handler_ms: 50, load_ms: 2000}
+record: false         # true: record every game to ProLeak/recordings
 ```
 
 A value of the wrong type falls back to the default for that key, with a warning in the
@@ -111,6 +112,9 @@ default) remain of wave 1's build phase:
 
 A playstyle window left open is finished the same way. A value naming no legion or playstyle
 keeps the local game from starting, with the reason.
+
+[Recording games](recording.md) (`record: true`) keeps every game in a compact file meant for
+playback; in dev mode those files also hold each message's decoded line.
 
 In dev mode, `capture: true` records each game to
 `ProLeak/captures/<date>-<time>-<game id>.jsonl`, one JSON object per line:
