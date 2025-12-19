@@ -27,20 +27,20 @@ public class RecordControlTests
     public void TurningRecordOnMidGameStartsAtTheNextWelcome()
     {
         var (c, _) = Make();
-        Assert.False(c.Arm());                 // the game in progress started with it off
+        Assert.False(c.Arm("game1"));          // the game in progress started with it off
         c.Set(true);
         Assert.False(c.Armed);                 // still off for this game
-        Assert.True(c.Arm());                  // the next game records
+        Assert.True(c.Arm("game2"));           // the next game records
     }
 
     [Fact]
     public void TurningRecordOffMidGameStopsAtTheNextWelcome()
     {
         var (c, _) = Make(on: true);
-        Assert.True(c.Arm());
+        Assert.True(c.Arm("game1"));
         c.Set(false);
         Assert.True(c.Armed);                  // this game's file is finished, not cut
-        Assert.False(c.Arm());
+        Assert.False(c.Arm("game2"));
     }
 
     [Fact]
@@ -57,5 +57,18 @@ public class RecordControlTests
         var (c, _) = Make(on: true);
         c.LastError = () => "the disk is full";
         Assert.Contains("\"error\":\"the disk is full\"", c.StatusJson());
+    }
+
+    [Fact]
+    public void AGameIsArmedOnceByItsId()
+    {
+        var (c, _) = Make();
+        Assert.False(c.Arm("game1"));
+        c.Set(true);
+        Assert.False(c.Arm("game1"));          // the same game welcomed again: still not recording
+        Assert.True(c.Arm("game2"));
+        c.Set(false);
+        Assert.True(c.Arm("game2"));           // and a recorded game keeps recording
+        Assert.False(c.Arm("game3"));
     }
 }

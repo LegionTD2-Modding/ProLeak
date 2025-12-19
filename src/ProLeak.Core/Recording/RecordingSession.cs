@@ -28,13 +28,17 @@ public sealed class RecordingSession
     private readonly bool _dev;
     private readonly int _capacity;
     private readonly bool _background;
+    private readonly Action<string>? _warn;
     private Game? _game;
+    private DemoWriter? _last;
 
-    public RecordingSession(bool dev, int capacity = 100_000, bool background = true)
+    /// <summary><paramref name="warn"/> hears once per file why it stopped being written.</summary>
+    public RecordingSession(bool dev, int capacity = 100_000, bool background = true, Action<string>? warn = null)
     {
         _dev = dev;
         _capacity = capacity;
         _background = background;
+        _warn = warn;
     }
 
     /// <summary>The file of the game in progress, or null.</summary>
@@ -46,10 +50,8 @@ public sealed class RecordingSession
     /// <summary>Why the current game's file stopped being written, or between games the last one's; or null.</summary>
     public string? LastError
     {
-        get { lock (_lock) { return _game?.Writer?.Error ?? _lastError; } }
+        get { lock (_lock) { return _game != null ? _game.Writer?.Error : _last?.Error; } }
     }
-
-    private string? _lastError;
 
     /// <summary>A file name for a game: its local start time and its id.</summary>
     public static string FileName(DateTime local, string gameId) =>
@@ -113,6 +115,25 @@ public sealed class RecordingSession
         if (name == Quit) { End(); }
     }
 
+    /// <summary>A message of the game could not be recorded: the file's footer counts it as dropped.</summary>
+    public void Skip()
+    {
+        lock (_lock)
+        {
+            if (_game == null) { return; }
+            if (_game.Writer != null) { _game.Writer.Drop(); }
+            else { _game.HeldDropped++; }
+        }
+    }
+
+    /// <summary>True once the last game's file is closed, within <paramref name="timeout"/>.</summary>
+    public bool Wait(TimeSpan timeout)
+    {
+        DemoWriter? last;
+        lock (_lock) { last = _last; }
+        return last?.Wait(timeout) ?? true;
+    }
+
     public void End()
     {
         Game? last;
@@ -138,20 +159,25 @@ public sealed class RecordingSession
     private void Open(Game game)
     {
         game.Header.Dev = _dev;
-        game.Writer = new DemoWriter(game.Path, game.Header, _capacity, _background);
+        var path = game.Path;
+        game.Writer = new DemoWriter(path, game.Header, _capacity, _background,
+            _warn == null ? null : message => _warn($"recording {path}: {message}; the rest of this game is not recorded"));
         foreach (var r in game.Held) { game.Writer.Add(r); }
         game.Held.Clear();
+        game.Writer.Drop(game.HeldDropped);
     }
 
     private void Close(Game? game)
     {
         if (game == null) { return; }
+        DemoWriter writer;
         lock (_lock)
         {
             if (game.Writer == null) { Open(game); }
+            writer = game.Writer!;
+            _last = writer;
         }
-        game.Writer!.Close(new DemoFooter { Result = game.Result, Waves = game.Waves });
-        _lastError = game.Writer.Error;
+        writer.Close(new DemoFooter { Result = game.Result, Waves = game.Waves });
     }
 
     private sealed class Game
@@ -167,6 +193,7 @@ public sealed class RecordingSession
         public List<DemoRecord> Held { get; } = new();
         public DemoWriter? Writer { get; set; }
         public int Waves { get; set; }
+        public long HeldDropped { get; set; }
         public string Result { get; set; } = "";
     }
 }

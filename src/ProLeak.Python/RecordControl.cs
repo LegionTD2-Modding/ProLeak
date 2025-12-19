@@ -60,14 +60,20 @@ public sealed class RecordControl
     /// the setting was on at its first welcome. A repeated welcome to the same game keeps that
     /// decision, so turning the setting on never starts a file in the middle of a game.
     /// </summary>
-    public bool Arm()
+    public bool Arm(string gameId)
     {
         lock (_lock)
         {
-            _armed = _config.Record;
+            if (gameId != _armedGame)
+            {
+                _armedGame = gameId;
+                _armed = _config.Record;
+            }
             return _armed;
         }
     }
+
+    private string? _armedGame;
 
     public string StatusJson() => Json.Write(new Dictionary<string, object?>
     {

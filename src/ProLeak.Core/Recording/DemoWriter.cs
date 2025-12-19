@@ -19,11 +19,18 @@ namespace ProLeak.Core.Recording;
 public sealed class DemoWriter : IDisposable
 {
     private readonly BlockingCollection<DemoRecord> _queue;
+    private readonly Func<Stream> _open;
+    private readonly DemoHeader _header;
+    private readonly Action<string>? _onError;
     private readonly Thread? _thread;
+    private readonly ManualResetEventSlim _done = new(false);
+    private readonly object _lock = new();
     private readonly Crc32 _crc = new();
     private readonly MemoryStream _raw = new();
     private readonly List<(long FirstTick, long Offset, long Records)> _index = new();
-    private FileStream? _file;
+    private Stream? _file;
+    private DemoFooter _footer = new();
+    private string? _error;
     private long _position;
     private long _chunkFirst;
     private long _previous;
@@ -32,28 +39,27 @@ public sealed class DemoWriter : IDisposable
     private long _dropped;
     private int _closed;
 
-    public DemoWriter(string path, DemoHeader header, int capacity = 100_000, bool background = true)
+    public DemoWriter(string path, DemoHeader header, int capacity = 100_000, bool background = true, Action<string>? onError = null)
+        : this(() => OpenFile(path), path, header, capacity, background, onError)
     {
+    }
+
+    /// <summary>
+    /// A writer to the stream <paramref name="open"/> gives, called on the writing thread. With a
+    /// <paramref name="chain"/>, the records it writes extend it and the footer holds it, unless a
+    /// record was left out (the chain would no longer match the file).
+    /// </summary>
+    public DemoWriter(Func<Stream> open, string path, DemoHeader header, int capacity = 100_000, bool background = true,
+        Action<string>? onError = null)
+    {
+        _open = open;
         FilePath = path;
+        _header = header;
+        _onError = onError;
         _queue = new BlockingCollection<DemoRecord>(capacity);
-        try
-        {
-            var folder = Path.GetDirectoryName(Path.GetFullPath(path));
-            if (!string.IsNullOrEmpty(folder)) { Directory.CreateDirectory(folder); }
-            _file = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
-            Put(DemoFormat.Magic);
-            Put(BitConverter.GetBytes(DemoFormat.Version));
-            var json = Encoding.UTF8.GetBytes(DemoFormat.HeaderJson(header));
-            Put(BitConverter.GetBytes(json.Length));
-            Put(json);
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-        {
-            Fail(e);
-        }
         if (background)
         {
-            _thread = new Thread(Drain) { IsBackground = true, Name = "proleak-record" };
+            _thread = new Thread(Run) { IsBackground = true, Name = "proleak-record" };
             _thread.Start();
         }
     }
@@ -61,7 +67,10 @@ public sealed class DemoWriter : IDisposable
     public string FilePath { get; }
 
     /// <summary>Why the file stopped being written, or null.</summary>
-    public string? Error { get; private set; }
+    public string? Error
+    {
+        get { lock (_lock) { return _error; } }
+    }
 
     public long Dropped => Interlocked.Read(ref _dropped);
 
@@ -71,6 +80,9 @@ public sealed class DemoWriter : IDisposable
         if (Volatile.Read(ref _closed) != 0 || !_queue.TryAdd(record)) { Interlocked.Increment(ref _dropped); }
     }
 
+    /// <summary>Counts <paramref name="count"/> messages left out of the file (they could not be recorded).</summary>
+    public void Drop(long count = 1) => Interlocked.Add(ref _dropped, count);
+
     /// <summary>
     /// Asks for what waits, the last chunk, the index, <paramref name="footer"/> (its record and
     /// dropped counts filled in) and the trailer, and the file's close. With a background thread
@@ -79,8 +91,58 @@ public sealed class DemoWriter : IDisposable
     public void Close(DemoFooter footer)
     {
         if (Interlocked.Exchange(ref _closed, 1) != 0) { return; }
+        _footer = footer;
         _queue.CompleteAdding();
-        if (_thread != null) { _thread.Join(); } else { Drain(); }
+        if (_thread == null) { Run(); }
+    }
+
+    /// <summary>True once the file is closed, within <paramref name="timeout"/>.</summary>
+    public bool Wait(TimeSpan timeout) => _done.Wait(timeout);
+
+    public void Dispose() => Close(new DemoFooter());
+
+    private static Stream OpenFile(string path)
+    {
+        var folder = Path.GetDirectoryName(Path.GetFullPath(path));
+        if (!string.IsNullOrEmpty(folder)) { Directory.CreateDirectory(folder); }
+        return new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.Read);
+    }
+
+    private void Run()
+    {
+        try
+        {
+            _file = _open();
+            Put(DemoFormat.Magic);
+            Put(BitConverter.GetBytes(DemoFormat.Version));
+            var json = Encoding.UTF8.GetBytes(DemoFormat.HeaderJson(_header));
+            Put(BitConverter.GetBytes(json.Length));
+            Put(json);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            Fail(e);
+        }
+        foreach (var record in _queue.GetConsumingEnumerable())
+        {
+            if (_file == null)
+            {
+                Interlocked.Increment(ref _dropped);
+                continue;
+            }
+            try { Append(record); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                Fail(e);
+                Interlocked.Increment(ref _dropped);
+            }
+        }
+        Finish();
+        _done.Set();
+    }
+
+    private void Finish()
+    {
         if (_file == null) { return; }
         try
         {
@@ -96,9 +158,9 @@ public sealed class DemoWriter : IDisposable
                 Varint.Write(index, Convert.ToUInt64(records));
             }
             Put(index.ToArray());
-            footer.Records = _written;
-            footer.Dropped = Dropped;
-            var json = Encoding.UTF8.GetBytes(DemoFormat.FooterJson(footer));
+            _footer.Records = _written;
+            _footer.Dropped = Dropped;
+            var json = Encoding.UTF8.GetBytes(DemoFormat.FooterJson(_footer));
             Put(new[] { DemoFormat.FooterMark });
             Put(BitConverter.GetBytes(json.Length));
             Put(json);
@@ -106,6 +168,7 @@ public sealed class DemoWriter : IDisposable
             Put(BitConverter.GetBytes(indexAt));
             Put(BitConverter.GetBytes(crc));
             Put(DemoFormat.EndMagic);
+            _file?.Flush();
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
@@ -113,31 +176,9 @@ public sealed class DemoWriter : IDisposable
         }
         finally
         {
-            _file?.Dispose();
-            _file = null;
+            Release();
         }
     }
-
-    public void Dispose() => Close(new DemoFooter());
-
-    private void Drain()
-    {
-        foreach (var record in _queue.GetConsumingEnumerable())
-        {
-            if (_file == null)
-            {
-                Interlocked.Increment(ref _dropped);
-                continue;
-            }
-            try { Append(record); }
-            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
-            {
-                Fail(e);
-                Interlocked.Increment(ref _dropped);
-            }
-        }
-    }
-
     private void Append(DemoRecord r)
     {
         if (_chunkRecords > 0 && (r.Tick >= _chunkFirst + DemoFormat.ChunkMillis || _raw.Length >= DemoFormat.ChunkBytes)) { Flush(); }
@@ -204,9 +245,23 @@ public sealed class DemoWriter : IDisposable
 
     private void Fail(Exception e)
     {
-        Error ??= e.Message;
-        try { _file?.Dispose(); }
-        catch (IOException) { }
+        bool first;
+        lock (_lock)
+        {
+            first = _error == null;
+            _error ??= e.Message;
+        }
+        if (first) { _onError?.Invoke(e.Message); }
+        Release();
+    }
+
+    // Closes the file; a failure to write what it still buffers is a failure like any other.
+    private void Release()
+    {
+        var file = _file;
         _file = null;
+        if (file == null) { return; }
+        try { file.Dispose(); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { Fail(e); }
     }
 }

@@ -82,9 +82,8 @@ public sealed class DemoReader : IDisposable
         if (packed == null) { return null; }
         try
         {
-            var raw = new MemoryStream(Convert.ToInt32(rawLength));
-            using (var deflate = new DeflateStream(new MemoryStream(packed), CompressionMode.Decompress)) { deflate.CopyTo(raw); }
-            raw.Position = 0;
+            var raw = Inflate(packed, Convert.ToInt32(rawLength));
+            if (raw == null) { return null; }
             var records = new List<DemoRecord>();
             var previous = first;
             while (raw.Position < raw.Length)
@@ -121,6 +120,20 @@ public sealed class DemoReader : IDisposable
         {
             return null;
         }
+    }
+
+    // The chunk's records, which must inflate to exactly the length it claims: reading stops one
+    // byte past it, so a chunk can never make the reader hold more than it said.
+    private static MemoryStream? Inflate(byte[] packed, int length)
+    {
+        var buffer = new byte[length + 1];
+        var got = 0;
+        using (var deflate = new DeflateStream(new MemoryStream(packed), CompressionMode.Decompress))
+        {
+            int read;
+            while (got < buffer.Length && (read = deflate.Read(buffer, got, buffer.Length - got)) > 0) { got += read; }
+        }
+        return got == length ? new MemoryStream(buffer, 0, length, writable: false) : null;
     }
 
     private static byte[] Bytes(MemoryStream raw)

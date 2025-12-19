@@ -137,6 +137,7 @@ public class DemoFileTests
         var w = new DemoWriter(path, new DemoHeader(), background: true);
         foreach (var rec in Game(3000, 7)) { w.Add(rec); }
         w.Close(new DemoFooter());
+        Assert.True(w.Wait(TimeSpan.FromSeconds(10)));
         using var r = DemoReader.Open(File.OpenRead(path));
         Assert.Equal(3000, r.Records().Count());
         Assert.True(r.ChecksumOk);

@@ -314,7 +314,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var runtime = Runtime;
         var control = runtime.Record;
         var dev = runtime.Config.Dev;
-        var session = new ProLeak.Core.Recording.RecordingSession(dev);
+        var session = new ProLeak.Core.Recording.RecordingSession(dev, warn: m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var failed = new HashSet<string>(StringComparer.Ordinal);
         var gameId = "";
@@ -331,13 +331,17 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 {
                     switch (m)
                     {
-                        case GameServerWelcomeMessage w when w.hexGameId != gameId || session.FilePath == null:
-                            gameId = w.hexGameId ?? "";
-                            if (!control.Arm())
+                        case GameServerWelcomeMessage w:
+                            // The setting is read once per game: a welcome repeated for the same
+                            // game (a reconnect) keeps that game's decision and continues its file.
+                            var id = w.hexGameId ?? "";
+                            if (!control.Arm(id))
                             {
                                 session.End();
                                 return;
                             }
+                            if (id == gameId && session.FilePath != null) { break; }
+                            gameId = id;
                             clock.Restart();
                             var ids = w.slotIds ?? Array.Empty<string>();
                             var local = LocalServer.LocalHost.ServesTheClient();
@@ -376,6 +380,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
             catch (Exception e)
             {
+                session.Skip();
                 if (failed.Add(name)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"recording {name}: {e.GetBaseException().Message}; this message is left out"); }
             }
         };
@@ -496,6 +501,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _capture?.End();
         Net.NetTaps.Record = null;
         _recording?.End();
+        // The writer thread finishes the file; the quit waits for it a little, never for long.
+        _recording?.Wait(TimeSpan.FromSeconds(2));
         var started = System.Diagnostics.Stopwatch.StartNew();
         try { Runtime.Shutdown(); }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + e); }
