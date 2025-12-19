@@ -329,11 +329,11 @@ def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
     assert not any(t.startswith("Stream") for t in texts_in(tab(pg, "About")))
     adv = tab(pg, "Advanced")
     assert badges({"tree": adv})["Stream"] == ("Off", "neutral")
-    pg = click(pg, "Turn on")
+    pg = click(pg, "Turn on the stream")
     assert bridge.stream["running"]
     assert badges({"tree": tab(pg, "Advanced")})["Stream"] == ("Listening", "good")
     assert "127.0.0.1:47600, 0 clients" in texts_in(tab(pg, "Advanced"))
-    click(pg, "Turn off")
+    click(pg, "Turn off the stream")
     assert not bridge.stream["running"]
 
 
@@ -341,7 +341,7 @@ def test_a_stream_that_cannot_start_says_why(bridge):
     bridge.stream_answer = "stream: port 47600 is in use (address in use)"
     bridge.stream["error"] = bridge.stream_answer
     pg = open_mods(bridge)
-    pg = click(pg, "Turn on")
+    pg = click(pg, "Turn on the stream")
     assert any(t.startswith("Stream: port 47600 is in use") for t in texts_in(tab(pg, "Advanced")))
 
 
@@ -349,7 +349,7 @@ def test_a_running_stream_offers_a_new_token(bridge):
     pg = open_mods(bridge)
     labels = [n["props"]["label"] for n in walk(tab(pg, "Advanced")) if n["type"] == "button"]
     assert "New token" not in labels                          # nothing to renew while it is off
-    pg = click(pg, "Turn on")
+    pg = click(pg, "Turn on the stream")
     pg = click(pg, "New token")
     assert bridge.renewed == 1
     assert any("New token: clients must use it" in t for t in texts_in(tab(pg, "Advanced")))
@@ -371,13 +371,13 @@ def test_the_advanced_tab_holds_the_stream_and_record_games(bridge):
 def test_record_games_turns_on_and_says_where_files_go(bridge):
     pg = open_mods(bridge)
     assert badges({"tree": tab(pg, "Advanced")})["Record games"] == ("Off", "neutral")
-    pg = click_in(pg, group_of(pg, "Record games"), "Turn on")
+    pg = click_in(pg, group_of(pg, "Record games"), "Start recording games")
     assert bridge.record_calls == [True]
     adv = tab(pg, "Advanced")
     assert badges({"tree": adv})["Record games"] == ("On", "good")
     assert any("recordings" in t for t in texts_in(group_of(pg, "Record games")))
     assert not bridge.stream["running"]                       # the stream's button was not the one pressed
-    click_in(pg, group_of(pg, "Record games"), "Turn off")
+    click_in(pg, group_of(pg, "Record games"), "Stop recording games")
     assert bridge.record_calls == [True, False]
 
 
@@ -385,6 +385,22 @@ def test_a_record_error_is_shown(bridge):
     bridge.record.update({"on": True, "error": "the disk is full"})
     pg = open_mods(bridge)
     assert "The disk is full" in texts_in(group_of(pg, "Record games"))
+
+
+def test_every_button_in_the_advanced_tab_says_what_it_does(bridge):
+    for running, recording in ((False, False), (True, True)):
+        bridge.stream.update(enabled=running, running=running)
+        bridge.record["on"] = recording
+        labels = [n["props"]["label"] for n in walk(tab(open_mods(bridge), "Advanced")) if n["type"] == "button"]
+        assert len(labels) == len(set(labels))
+        assert ("Turn off the stream" if running else "Turn on the stream") in labels
+        assert ("Stop recording games" if recording else "Start recording games") in labels
+
+
+def test_turning_recording_off_mid_game_says_the_game_still_records(bridge):
+    bridge.record.update({"on": False, "file": "recordings/x.ltd2demo"})
+    texts = texts_in(group_of(open_mods(bridge), "Record games"))
+    assert "This game is still recorded; the change applies from the next game." in texts
 
 
 def main_items(bridge):

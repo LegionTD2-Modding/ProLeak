@@ -21,7 +21,7 @@ public class RecordingSessionTests
         var s = new RecordingSession(dev: false, background: false);
         var path = TempFile();
         s.Add("SomethingBefore", Msg(1));
-        s.Welcome(path, new DemoHeader { Queue = "Normal" });
+        s.Welcome("game1", path, new DemoHeader { Queue = "Normal" });
         s.Add("A", Msg(10));
         s.Map("legiontd2");
         s.Wave(4);
@@ -40,7 +40,7 @@ public class RecordingSessionTests
     {
         var s = new RecordingSession(dev: false, background: false);
         var path = TempFile();
-        s.Welcome(path, new DemoHeader());
+        s.Welcome("game2", path, new DemoHeader());
         s.Add("A", Msg(10));
         s.Add("ClientConnectedToLoginMessage", Msg(11));
         using var r = Read(path);
@@ -53,9 +53,9 @@ public class RecordingSessionTests
         var s = new RecordingSession(dev: false, background: false);
         var first = TempFile();
         var second = TempFile();
-        s.Welcome(first, new DemoHeader());
+        s.Welcome("game3", first, new DemoHeader());
         s.Add("A", Msg(1));
-        s.Welcome(second, new DemoHeader());
+        s.Welcome("game4", second, new DemoHeader());
         using var r = Read(first);
         r.Records().ToList();
         Assert.False(r.Cut);
@@ -69,7 +69,7 @@ public class RecordingSessionTests
         {
             var s = new RecordingSession(dev, background: false);
             var path = TempFile();
-            s.Welcome(path, new DemoHeader());
+            s.Welcome("game5", path, new DemoHeader());
             s.Add("AuthenticateSessionTicketMessage",
                 new DemoRecord { Kind = DemoKind.Client, Tick = 5, Tag = 0, Subject = 3, Payload = System.Text.Encoding.UTF8.GetBytes("SECRET-TICKET") },
                 () => "{\"name\":\"AuthenticateSessionTicketMessage\",\"msg\":{}}");
@@ -85,7 +85,7 @@ public class RecordingSessionTests
     {
         var s = new RecordingSession(dev: true, background: false);
         var path = TempFile();
-        s.Welcome(path, new DemoHeader());
+        s.Welcome("game6", path, new DemoHeader());
         s.Add("A", Msg(10), () => "{\"name\":\"A\"}");
         s.End();
         using var r = Read(path);
@@ -98,7 +98,7 @@ public class RecordingSessionTests
     public void APlayerBuildNeverAsksForTheDecodedLine()
     {
         var s = new RecordingSession(dev: false, background: false);
-        s.Welcome(TempFile(), new DemoHeader());
+        s.Welcome("game7", TempFile(), new DemoHeader());
         s.Add("A", Msg(10), () => throw new InvalidOperationException("decoded outside dev mode"));
         s.End();
     }
@@ -107,6 +107,56 @@ public class RecordingSessionTests
     public void TheFileNameHasTheTimeAndTheGame()
     {
         Assert.Equal("20261014-213005-abc123.ltd2demo", RecordingSession.FileName(new DateTime(2026, 10, 14, 21, 30, 5), "abc123"));
+    }
+
+    [Fact]
+    public void AReconnectToTheSameGameContinuesItsFile()
+    {
+        var s = new RecordingSession(dev: false, background: false);
+        var path = TempFile();
+        s.Welcome("g", path, new DemoHeader());
+        s.Map("legiontd2");
+        s.Add("A", Msg(10));
+        // The connection drops and the client joins the same game again.
+        s.Welcome("g", TempFile(), new DemoHeader());
+        s.Add("B", Msg(20));
+        Assert.Equal((path, "g"), (s.FilePath, s.GameId));
+        s.End();
+        Assert.Null(s.GameId);
+        using var r = Read(path);
+        Assert.Equal(new long[] { 10, 20 }, r.Records().Select(x => x.Tick));
+        Assert.False(r.Cut);
+    }
+
+    [Fact]
+    public void NoClientHandshakeMessageIsEverWritten()
+    {
+        // Whatever its name: the handshake tag is where the client's credentials travel.
+        foreach (var dev in new[] { false, true })
+        {
+            var s = new RecordingSession(dev, background: false);
+            var path = TempFile();
+            s.Welcome("g", path, new DemoHeader());
+            s.Add("SomeRenamedLoginMessage",
+                new DemoRecord { Kind = DemoKind.Client, Tick = 5, Tag = 0, Subject = 42, Payload = System.Text.Encoding.UTF8.GetBytes("SECRET") },
+                () => "{\"secret\":\"SECRET\"}");
+            s.End();
+            using var r = Read(path);
+            Assert.Empty(r.Records());
+        }
+    }
+
+    [Fact]
+    public void TheServersHandshakeMessagesAreKept()
+    {
+        // The welcome is a handshake message from the server; playback needs it.
+        var s = new RecordingSession(dev: false, background: false);
+        var path = TempFile();
+        s.Welcome("g", path, new DemoHeader());
+        s.Add("GameServerWelcomeMessage", new DemoRecord { Kind = DemoKind.Server, Tick = 1, Tag = 0, Subject = 1, Payload = new byte[] { 1 } });
+        s.End();
+        using var r = Read(path);
+        Assert.Single(r.Records());
     }
 
     // Every chunk's raw bytes, for searching the file's content.

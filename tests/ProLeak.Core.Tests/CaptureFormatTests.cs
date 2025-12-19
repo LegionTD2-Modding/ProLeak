@@ -227,6 +227,11 @@ public class AuthenticateSessionTicketMessage
     public string sessionTicket = "TICKET-SECRET";
 }
 
+public class RenamedLogin
+{
+    public string ticket = "TICKET-SECRET";
+}
+
 public class MapMessage
 {
     public string mapName = "legiontd2";
@@ -243,6 +248,21 @@ public class CaptureWithholdingTests
         var read = Assert.Single(r.Lines());
         Assert.Equal("AuthenticateSessionTicketMessage", read.Name);
         Assert.Empty(read.Message!);
+    }
+
+    [Fact]
+    public void EveryClientHandshakeMessageIsWithheldWhateverItsName()
+    {
+        // The handshake tag carries the client's credentials; a renamed message stays withheld.
+        var line = CaptureFormat.Message(1, 0, 0, CaptureSide.Client, 0, 3, new RenamedLogin());
+        Assert.DoesNotContain("TICKET-SECRET", line);
+    }
+
+    [Fact]
+    public void TheServersHandshakeMessagesAreWrittenWhole()
+    {
+        var line = CaptureFormat.Message(1, 0, 0, CaptureSide.Server, 0, 1, new MapMessage());
+        Assert.Contains("legiontd2", line);
     }
 
     [Fact]

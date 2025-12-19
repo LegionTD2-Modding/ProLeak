@@ -106,7 +106,8 @@ public static class CaptureFormat
     public static string Message(long t, long frame, long tick, CaptureSide from, int tag, int subject, object message)
     {
         var name = message.GetType().Name;
-        return Message(t, frame, tick, from, tag, subject, name, Withheld.Contains(name) ? "{}" : ObjectJson.Write(message));
+        var withheld = Withheld.Contains(name) || (from == CaptureSide.Client && tag == Net.MessageSchema.HandshakeTag);
+        return Message(t, frame, tick, from, tag, subject, name, withheld ? "{}" : ObjectJson.Write(message));
     }
 
     public static string Footer(CaptureFooter f) => Json.Write(new Dictionary<string, object?>

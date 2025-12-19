@@ -29,6 +29,8 @@ public sealed class DemoReader : IDisposable
     public DemoHeader Header { get; private set; } = new();
     public DemoFooter? Footer { get; private set; }
     public bool Cut { get; private set; } = true;
+    /// <summary>Why the file is cut, once <see cref="Records"/> is enumerated; null for a whole file.</summary>
+    public string? Problem { get; private set; }
     public bool ChecksumOk { get; private set; }
     public IReadOnlyList<(long FirstTick, long Offset, long Records)> Index => _index;
 
@@ -54,15 +56,27 @@ public sealed class DemoReader : IDisposable
         {
             var at = _position;
             var mark = Take(1);
-            if (mark == null) { yield break; }
-            if (mark[0] == DemoFormat.IndexMark)
+            if (mark == null)
             {
-                End();
+                Problem = "the file ends before its index: the game or ProLeak stopped while it was written";
                 yield break;
             }
-            if (mark[0] != DemoFormat.ChunkMark) { yield break; }
+            if (mark[0] == DemoFormat.IndexMark)
+            {
+                End(at);
+                yield break;
+            }
+            if (mark[0] != DemoFormat.ChunkMark)
+            {
+                Problem = $"unexpected data at byte {at}";
+                yield break;
+            }
             var chunk = Chunk();
-            if (chunk == null) { yield break; }
+            if (chunk == null)
+            {
+                Problem = $"the chunk at byte {at} is damaged, or the file ends inside it";
+                yield break;
+            }
             _index.Add((chunk.Value.First, at, chunk.Value.Records.Count));
             foreach (var record in chunk.Value.Records) { yield return record; }
         }
@@ -147,29 +161,44 @@ public sealed class DemoReader : IDisposable
 
     // The index, the footer and the trailer, which must match the chunks read and close the file;
     // anything missing or wrong leaves the file cut, with the reason.
-    private void End()
+    private void End(long indexAt)
     {
         try
         {
             var count = ReadVarint();
+            var entries = new List<(long FirstTick, long Offset, long Records)>();
             for (ulong i = 0; i < count; i++)
             {
-                if (Take(16) == null) { return; }
-                ReadVarint();
+                var entry = Take(16);
+                if (entry == null) { break; }
+                entries.Add((BitConverter.ToInt64(entry, 0), BitConverter.ToInt64(entry, 8), Convert.ToInt64(ReadVarint())));
             }
             var mark = Take(1);
-            if (mark == null || mark[0] != DemoFormat.FooterMark) { return; }
-            var json = Sized();
-            if (json == null) { return; }
+            var json = mark != null && mark[0] == DemoFormat.FooterMark ? Sized() : null;
             var crc = _crc.Value;
-            var trailer = Take(8 + 4 + DemoFormat.EndMagic.Length);
-            if (trailer == null || !trailer.Skip(12).SequenceEqual(DemoFormat.EndMagic)) { return; }
-            Footer = DemoFormat.ParseFooter(Encoding.UTF8.GetString(json));
+            var trailer = json == null ? null : Take(8 + 4 + DemoFormat.EndMagic.Length);
+            if (trailer == null || !trailer.Skip(12).SequenceEqual(DemoFormat.EndMagic))
+            {
+                Problem = "the file ends inside its index or footer";
+                return;
+            }
+            if (BitConverter.ToInt64(trailer, 0) != indexAt || !entries.SequenceEqual(_index))
+            {
+                Problem = "the index does not match the chunks";
+                return;
+            }
+            if (Take(1) != null)
+            {
+                Problem = "the file holds data after its end";
+                return;
+            }
+            Footer = DemoFormat.ParseFooter(Encoding.UTF8.GetString(json!));
             ChecksumOk = BitConverter.ToUInt32(trailer, 8) == crc;
             Cut = false;
         }
-        catch (Exception e) when (e is InvalidDataException || e is EndOfStreamException || e is DemoFormatException)
+        catch (Exception e) when (e is InvalidDataException || e is EndOfStreamException || e is DemoFormatException || e is OverflowException)
         {
+            Problem = "the index or footer is damaged";
             Footer = null;
         }
     }

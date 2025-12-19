@@ -117,7 +117,7 @@ public class DemoWriterFailureTests
     {
         var path = TempFile();
         var s = new RecordingSession(dev: false, background: false);
-        s.Welcome(path, new DemoHeader());
+        s.Welcome("game1", path, new DemoHeader());
         s.Map("legiontd2");
         s.Add("A", Server(1));
         s.Skip();
@@ -132,7 +132,7 @@ public class DemoWriterFailureTests
     {
         var path = TempFile();
         var s = new RecordingSession(dev: false, background: false);
-        s.Welcome(path, new DemoHeader());
+        s.Welcome("game2", path, new DemoHeader());
         s.Skip();
         s.End();
         using var r = DemoReader.Open(File.OpenRead(path));
@@ -147,7 +147,7 @@ public class DemoWriterFailureTests
         var blocked = TempFile();
         Directory.CreateDirectory(blocked);
         var s = new RecordingSession(dev: false, background: false, warn: warnings.Add);
-        s.Welcome(blocked, new DemoHeader());
+        s.Welcome("game3", blocked, new DemoHeader());
         s.Map("legiontd2");
         s.Add("A", Server(1));
         s.Add("B", Server(2));
@@ -163,11 +163,11 @@ public class DemoWriterFailureTests
         var blocked = TempFile();
         Directory.CreateDirectory(blocked);
         var s = new RecordingSession(dev: false, background: false);
-        s.Welcome(blocked, new DemoHeader());
+        s.Welcome("game4", blocked, new DemoHeader());
         s.Map("legiontd2");
         s.End();
         Assert.NotNull(s.LastError);
-        s.Welcome(TempFile(), new DemoHeader());
+        s.Welcome("game5", TempFile(), new DemoHeader());
         s.Map("legiontd2");
         Assert.Null(s.LastError);
     }
@@ -177,7 +177,7 @@ public class DemoWriterFailureTests
     {
         var path = TempFile();
         var s = new RecordingSession(dev: false, background: true);
-        s.Welcome(path, new DemoHeader());
+        s.Welcome("game6", path, new DemoHeader());
         s.Map("legiontd2");
         s.Add("A", Server(1));
         s.End();

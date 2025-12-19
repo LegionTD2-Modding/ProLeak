@@ -152,4 +152,70 @@ public class DemoFileTests
         using var r = DemoReader.Open(File.OpenRead(path));
         Assert.Equal(new long[] { 0, 2 }, r.Records().Select(x => x.Tick));
     }
+
+    private static byte[] OneChunk()
+    {
+        var bytes = File.ReadAllBytes(Write(Game(5, 10)));
+        return bytes;
+    }
+
+    private static DemoReader ReadAll(byte[] bytes)
+    {
+        var r = DemoReader.Open(new MemoryStream(bytes));
+        r.Records().ToList();
+        return r;
+    }
+
+    // The trailer's CRC recomputed, as a file changed on purpose would carry it.
+    private static void Reseal(byte[] bytes) => BitConverter.GetBytes(Crc32.Of(bytes.Take(bytes.Length - 20).ToArray())).CopyTo(bytes, bytes.Length - 12);
+
+    [Fact]
+    public void AWholeFileHasNoProblem()
+    {
+        using var r = ReadAll(OneChunk());
+        Assert.Null(r.Problem);
+        Assert.False(r.Cut);
+    }
+
+    [Fact]
+    public void ATrailerThatPointsAwayFromTheIndexIsNotWhole()
+    {
+        // A reader that seeks from the end finds the index through this offset.
+        var bytes = OneChunk();
+        var at = BitConverter.ToInt64(bytes, bytes.Length - 20);
+        BitConverter.GetBytes(at + 1).CopyTo(bytes, bytes.Length - 20);
+        using var r = ReadAll(bytes);
+        Assert.True(r.Cut);
+        Assert.Contains("index", r.Problem);
+    }
+
+    [Fact]
+    public void AnIndexThatDisagreesWithTheChunksIsNotWhole()
+    {
+        var bytes = OneChunk();
+        var at = Convert.ToInt32(BitConverter.ToInt64(bytes, bytes.Length - 20));
+        bytes[at + 2] ^= 0x01;                                // the first chunk's first tick
+        Reseal(bytes);
+        using var r = ReadAll(bytes);
+        Assert.True(r.Cut);
+        Assert.Contains("index", r.Problem);
+    }
+
+    [Fact]
+    public void BytesAfterTheEndAreNotWhole()
+    {
+        var bytes = OneChunk().Concat(new byte[] { 1, 2, 3 }).ToArray();
+        using var r = ReadAll(bytes);
+        Assert.True(r.Cut);
+        Assert.Contains("after its end", r.Problem);
+    }
+
+    [Fact]
+    public void ACutFileSaysWhy()
+    {
+        var bytes = OneChunk();
+        using var r = ReadAll(bytes.Take(bytes.Length - 5).ToArray());
+        Assert.True(r.Cut);
+        Assert.Contains("ends", r.Problem);
+    }
 }

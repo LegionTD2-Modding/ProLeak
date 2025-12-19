@@ -317,11 +317,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var session = new ProLeak.Core.Recording.RecordingSession(dev, warn: m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var failed = new HashSet<string>(StringComparer.Ordinal);
-        var gameId = "";
         _recording = session;
         control.CurrentFile = () => session.FilePath;
         control.LastError = () => session.LastError;
-        Tracker.Disconnected += session.End;
+        // A lost connection leaves the file open: joining the same game again continues it, and
+        // the return to the login server, a quit or another game ends it.
         Net.NetTaps.Record = (m, from) =>
         {
             var name = m.GetType().Name;
@@ -340,13 +340,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                                 session.End();
                                 return;
                             }
-                            if (id == gameId && session.FilePath != null) { break; }
-                            gameId = id;
-                            clock.Restart();
+                            if (session.GameId != id) { clock.Restart(); }
                             var ids = w.slotIds ?? Array.Empty<string>();
                             var local = LocalServer.LocalHost.ServesTheClient();
-                            var file = Path.Combine(control.Folder, ProLeak.Core.Recording.RecordingSession.FileName(DateTime.Now, gameId));
-                            session.Welcome(file, new ProLeak.Core.Recording.DemoHeader
+                            var file = Path.Combine(control.Folder, ProLeak.Core.Recording.RecordingSession.FileName(DateTime.Now, id));
+                            session.Welcome(id, file, new ProLeak.Core.Recording.DemoHeader
                             {
                                 GameVersion = _gameRunning, ProLeakVersion = CoreVersion.ToString(), Queue = w.matchInfo?.QueueType.ToString() ?? "",
                                 SlotIds = ids, Slot = Array.IndexOf(ids, ConfigApi.PlayFabId), Local = local,

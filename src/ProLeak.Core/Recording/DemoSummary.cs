@@ -42,7 +42,7 @@ public static class DemoSummary
         }
         else
         {
-            Line(sb, "cut: the file has no end (the game or ProLeak stopped while it was written); its whole chunks are read");
+            Line(sb, $"cut: {r.Problem ?? "the file has no end"}; its whole chunks are read");
         }
         Line(sb, $"chunks {r.Index.Count}, records: server {Count(kinds, DemoKind.Server)}, client {Count(kinds, DemoKind.Client)}, dev {Count(kinds, DemoKind.Dev)}");
         var minutes = first is { } start ? (last - start) / 60000.0 : 0;

@@ -41,6 +41,12 @@ public sealed class RecordingSession
         _warn = warn;
     }
 
+    /// <summary>The id of the game in progress, or null.</summary>
+    public string? GameId
+    {
+        get { lock (_lock) { return _game?.Id; } }
+    }
+
     /// <summary>The file of the game in progress, or null.</summary>
     public string? FilePath
     {
@@ -57,13 +63,14 @@ public sealed class RecordingSession
     public static string FileName(DateTime local, string gameId) =>
         local.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + gameId + ".ltd2demo";
 
-    public void Welcome(string path, DemoHeader header)
+    public void Welcome(string gameId, string path, DemoHeader header)
     {
         Game? last;
         lock (_lock)
         {
+            if (_game != null && _game.Id == gameId) { return; }
             last = _game;
-            _game = new Game(path, header);
+            _game = new Game(gameId, path, header);
         }
         Close(last);
     }
@@ -100,7 +107,7 @@ public sealed class RecordingSession
     /// </summary>
     public void Add(string name, DemoRecord record, Func<string>? devLine = null)
     {
-        if (name == Withheld) { return; }
+        if (name == Withheld || (record.Kind == DemoKind.Client && record.Tag == Net.MessageSchema.HandshakeTag)) { return; }
         if (name == Login)
         {
             End();
@@ -182,12 +189,14 @@ public sealed class RecordingSession
 
     private sealed class Game
     {
-        public Game(string path, DemoHeader header)
+        public Game(string id, string path, DemoHeader header)
         {
+            Id = id;
             Path = path;
             Header = header;
         }
 
+        public string Id { get; }
         public string Path { get; }
         public DemoHeader Header { get; }
         public List<DemoRecord> Held { get; } = new();

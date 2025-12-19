@@ -101,8 +101,8 @@ def _stream():
         lines.append(ui._sentence(status["error"]))
     if _renewed:
         lines.append("New token: clients must use it from now on (ProLeak/data/stream.json).")
-    buttons = [("Turn off", lambda: _set_stream(False), "primary") if running
-               else ("Turn on", lambda: _set_stream(True), "primary")]
+    buttons = [("Turn off the stream", lambda: _set_stream(False), "primary") if running
+               else ("Turn on the stream", lambda: _set_stream(True), "primary")]
     if running:
         buttons.append(("New token", _renew_token, "quiet"))
     badge, tone = ("Listening", "good") if running else ("Off", "neutral")
@@ -116,12 +116,15 @@ def _record():
     on = status.get("on")
     lines = ["Saves each game you play, to watch it again later.",
              f"Recordings go to {status['folder']}. They hold the players' names and account ids."]
-    if on:
-        lines.append("A change applies from the next game.")
+    if status.get("file"):
+        lines.append("Recording this game." if on else
+                     "This game is still recorded; the change applies from the next game.")
+    elif on:
+        lines.append("Recording starts with the next game.")
     if status.get("error"):
         lines.append(ui._sentence(status["error"]))
-    buttons = [("Turn off", lambda: _set_record(False), "primary") if on
-               else ("Turn on", lambda: _set_record(True), "primary")]
+    buttons = [("Stop recording games", lambda: _set_record(False), "primary") if on
+               else ("Start recording games", lambda: _set_record(True), "primary")]
     badge, tone = ("On", "good") if on else ("Off", "neutral")
     return [ui.entry("Record games", *lines, buttons=buttons, badge=badge, tone=tone)]
 

@@ -63,6 +63,9 @@ internal sealed class LocalHost
 
     public bool Running => _server != null;
 
+    // The default local game's mode: the game as the official server plays it.
+    private const string DefaultMode = "proleak";
+
     /// <summary>The random seed of the game being served, or null before one starts.</summary>
     public int? Seed { get; private set; }
 
@@ -149,7 +152,7 @@ internal sealed class LocalHost
         o.FoodCap = MatchOptions.StartingFoodCap;
         o.Income = 0;
         // Each game's own seed, from its mode, its players and its start; a recording names it.
-        o.RandomSeed = new Random().Next();
+        o.RandomSeed = MatchSeed.Of(DefaultMode, new[] { o.DisplayName }, new DateTimeOffset(o.StartedUtc).ToUnixTimeSeconds());
         Seed = o.RandomSeed;
         _map = map;
         _match = new LocalMatch(o);
