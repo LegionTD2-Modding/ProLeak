@@ -977,7 +977,7 @@ internal sealed class LocalHost
     {
         // The inventory names cards; the client shows each card's unit, from the map's units.
         var slots = new Dictionary<string, IReadOnlyList<int>>();
-        foreach (var card in Client.MonumentSlots())
+        foreach (var card in mo.Human ? Client.MonumentSlots() : new Dictionary<string, IReadOnlyList<int>>())
         {
             if (_map != null && _map.Cards.TryGetValue(card.Key, out var unit)) { slots[unit] = card.Value; }
         }
