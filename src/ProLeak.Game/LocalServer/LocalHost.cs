@@ -493,6 +493,12 @@ internal sealed class LocalHost
                 case UnitOut u:
                     SendUnit(u);
                     break;
+                case DefenderOut df:
+                    Send(new UpdatePlayerDefenderPlayerTimelineMessage { tick = df.Tick, player = Convert.ToUInt16(df.Slot), value = Convert.ToUInt16(df.Defender) }, df.Connection);
+                    break;
+                case AttackerOut ak:
+                    Send(new UpdatePlayerAttackerPlayerTimelineMessage { tick = ak.Tick, player = Convert.ToUInt16(ak.Slot), value = Convert.ToUInt16(ak.Attacker) }, ak.Connection);
+                    break;
                 case LegionOut lg:
                     Send(new UpdatePlayerLegionUnitTypeMessage { tick = lg.Tick, player = Convert.ToUInt16(lg.Slot), value = lg.UnitType }, lg.Connection);
                     break;
@@ -911,9 +917,9 @@ internal sealed class LocalHost
             w.Write(MapApi.SerializeUnitType(u.UnitType));
             w.Write(owner);
             w.Write(Convert.ToUInt16(u.Color));
-            w.Write(stats.Life);
+            w.Write(u.Life ?? stats.Life);
             w.Write(0f);
-            w.Write(stats.Life);
+            w.Write(u.Life ?? stats.Life);
             w.Write(stats.Mana);
             w.Write(0f);
             w.Write(stats.Mana);
