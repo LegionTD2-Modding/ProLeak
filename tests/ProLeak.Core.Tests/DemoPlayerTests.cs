@@ -1,0 +1,163 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ProLeak.Core.Recording;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class DemoPlayerTests
+{
+    private const string Welcome = "GameServerWelcomeMessage";
+    private const string Ticket = "AuthenticateSessionTicketMessage";
+    private const string Loaded = "DoneLoadingGameMessage";
+    private const string Synced = "ClientTimeSyncedGameLoadMessage";
+
+    // Records named by their subject: server 1 welcome, 2 ready, 3 map, client 10 loaded, server 4
+    // time, client 11 synced, then server 5..8 at ticks 13000 to 16000.
+    private static readonly Dictionary<(DemoKind, ushort), string> Names = new()
+    {
+        [(DemoKind.Server, 1)] = Welcome, [(DemoKind.Server, 2)] = "Ready", [(DemoKind.Server, 3)] = "Map", [(DemoKind.Client, 10)] = Loaded,
+        [(DemoKind.Server, 4)] = "Time", [(DemoKind.Client, 11)] = Synced, [(DemoKind.Client, 12)] = "Build",
+    };
+
+    private static DemoRecord S(ushort subject, long tick) => new() { Kind = DemoKind.Server, Tag = 2, Subject = subject, Tick = tick, Payload = new byte[] { 1 } };
+    private static DemoRecord C(ushort subject, long tick) => new() { Kind = DemoKind.Client, Tag = 1, Subject = subject, Tick = tick, Payload = new byte[] { 1 } };
+
+    private static List<DemoRecord> Game() => new()
+    {
+        S(1, 0), S(2, 0), S(3, 5), C(10, 9000), S(4, 9100), C(11, 12900),
+        S(5, 13000), C(12, 13500), S(6, 14000), new DemoRecord { Kind = DemoKind.Dev, Tick = 14000, Dev = "{}" }, S(7, 15000), S(8, 16000),
+    };
+
+    private static DemoPlayer Player(List<DemoRecord>? records = null) => new(records ?? Game(),
+        r => Names.TryGetValue((r.Kind, r.Subject), out var n) ? n : "Other",
+        syncs: new[] { Loaded, Synced }, timedFrom: Synced, holds: new[] { (Welcome, Ticket) });
+
+    private static IReadOnlyList<ushort> Subjects(IEnumerable<DemoRecord> due) => due.Select(r => r.Subject).ToList();
+
+    [Fact]
+    public void TheWelcomeWaitsForTheClientsAnswer()
+    {
+        var p = Player();
+        p.Start(0);
+        Assert.Equal(new ushort[] { 1 }, Subjects(p.Due(0)));
+        Assert.Equal(Ticket, p.WaitingFor);
+        Assert.Empty(p.Due(5000));
+        p.ClientSent(Ticket, 5000);
+        Assert.Equal(new ushort[] { 2, 3 }, Subjects(p.Due(5000)));       // untimed before the clock sync
+        Assert.Equal(Loaded, p.WaitingFor);
+    }
+
+    [Fact]
+    public void LoadingStepsWaitForTheLiveClientThenTimeFollowsTheRecording()
+    {
+        var p = Player();
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent(Ticket, 0);
+        p.Due(0);
+        p.ClientSent(Loaded, 20000);                                       // the client loads slower
+        Assert.Equal(new ushort[] { 4 }, Subjects(p.Due(20000)));
+        Assert.Empty(p.Due(30000));
+        p.ClientSent(Synced, 30000);                                       // recorded at 12900
+        Assert.Empty(p.Due(30000));
+        Assert.Equal(new ushort[] { 5 }, Subjects(p.Due(30100)));          // 13000 is 100 ms after the sync
+        Assert.Empty(p.Due(31000));
+        Assert.Equal(new ushort[] { 6 }, Subjects(p.Due(31100)));          // the client's own build is never sent
+        Assert.Equal(new ushort[] { 7, 8 }, Subjects(p.Due(33100)));
+        Assert.True(p.Finished);
+    }
+
+    [Fact]
+    public void AClientAheadOfTheRecordingPassesItsStepsAtOnce()
+    {
+        var p = Player();
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent(Ticket, 0);
+        p.ClientSent(Loaded, 0);
+        Assert.Equal(new ushort[] { 2, 3, 4 }, Subjects(p.Due(0)));
+    }
+
+    private static DemoPlayer Synchronised(long at)
+    {
+        var p = Player();
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent(Ticket, 0);
+        p.ClientSent(Loaded, 0);
+        p.Due(0);
+        p.ClientSent(Synced, at);
+        return p;
+    }
+
+    [Fact]
+    public void AHigherRateFeedsFaster()
+    {
+        var p = Synchronised(0);
+        p.SetRate(4f, 0);
+        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Due(275)));         // 1100 ms of recording in 275
+        Assert.Equal(4f, p.Rate);
+    }
+
+    [Fact]
+    public void ChangingTheRateKeepsThePlaceInTheRecording()
+    {
+        var p = Synchronised(0);
+        p.Due(1100);                                                       // 12900 + 1100 = 14000
+        p.SetRate(0.5f, 1100);
+        Assert.Empty(p.Due(2000));                                         // 14450
+        Assert.Equal(new ushort[] { 7 }, Subjects(p.Due(3100)));            // 15000
+    }
+
+    [Fact]
+    public void APauseStopsTheRecordingsClock()
+    {
+        var p = Synchronised(0);
+        p.Pause(100);
+        Assert.Empty(p.Due(5000));
+        p.Resume(5000);
+        // The recording stood at 13000 when paused: record 5 is due as play goes on.
+        Assert.Equal(new ushort[] { 5 }, Subjects(p.Due(5000)));
+        Assert.Empty(p.Due(5900));
+    }
+
+    [Fact]
+    public void ARateOutsideHalfToEightIsRefused()
+    {
+        var p = Synchronised(0);
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.SetRate(0f, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => p.SetRate(16f, 0));
+    }
+
+    [Fact]
+    public void TheRecordedClockStartsAtTheSyncAndFollowsTheRate()
+    {
+        var p = Synchronised(1000);
+        Assert.Equal(12900, p.RecordedNow(1000));
+        Assert.Equal(13900, p.RecordedNow(2000));
+    }
+}
+
+public class DemoPlayerHoldTests
+{
+    [Fact]
+    public void AnsweringAHoldDoesNotPassTheClientStepAfterIt()
+    {
+        // The welcome, then straight away the recorded client's loading step.
+        var records = new List<DemoRecord>
+        {
+            new() { Kind = DemoKind.Server, Tag = 0, Subject = 1, Tick = 0, Payload = new byte[] { 1 } },
+            new() { Kind = DemoKind.Client, Tag = 1, Subject = 10, Tick = 100, Payload = new byte[] { 1 } },
+            new() { Kind = DemoKind.Server, Tag = 2, Subject = 2, Tick = 200, Payload = new byte[] { 1 } },
+        };
+        var p = new DemoPlayer(records, r => r.Subject == 1 ? "Welcome" : r.Subject == 10 ? "Loaded" : "Other",
+            syncs: new[] { "Loaded" }, timedFrom: "Synced", holds: new[] { ("Welcome", "Ticket") });
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent("Ticket", 0);
+        Assert.Empty(p.Due(0));
+        Assert.Equal("Loaded", p.WaitingFor);
+    }
+}
