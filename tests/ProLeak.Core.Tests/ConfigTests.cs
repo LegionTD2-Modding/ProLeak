@@ -160,6 +160,37 @@ budgets:
         Assert.Equal(new[] { "null", "http://localhost:8080" }, again.StreamOrigins);
     }
 
+    [Theory]
+    [InlineData("1v1", 1)]
+    [InlineData("2v2", 2)]
+    [InlineData("4v4", 4)]
+    public void LocalTeamsNameThePlayersASide(string text, int perSide)
+    {
+        var c = CoreConfig.Load(Write("teams.yml", "local_teams: " + text + "\n"));
+        Assert.Equal(perSide, c.LocalTeams);
+        Assert.Equal(perSide, c.LocalSettings.Teams);
+    }
+
+    [Theory]
+    [InlineData("2v1")]
+    [InlineData("5v5")]
+    [InlineData("0v0")]
+    [InlineData("two")]
+    public void ABadLocalTeamsWarnsAndPlaysAlone(string text)
+    {
+        var c = CoreConfig.Load(Write("bad-teams.yml", "local_teams: " + text + "\n"));
+        Assert.Null(c.LocalTeams);
+        Assert.Contains("local_teams: expected 1v1, 2v2, 3v3 or 4v4", c.Warnings);
+    }
+
+    [Fact]
+    public void LocalTeamsAreSaved()
+    {
+        var path = Path.Combine(_dir, "saved-teams.yml");
+        new CoreConfig { LocalTeams = 2 }.Save(path);
+        Assert.Equal(2, CoreConfig.Load(path).LocalTeams);
+    }
+
     [Fact]
     public void RecordIsOffUnlessSet()
     {

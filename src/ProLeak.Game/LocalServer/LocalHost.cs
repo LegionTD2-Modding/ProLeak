@@ -131,6 +131,13 @@ internal sealed class LocalHost
                 o.AutoPickSeconds = settings.AutoPickSeconds;
             }
             o.RollTables = RollTables();
+            if (settings.Teams is { } teams)
+            {
+                // The player and idle lanes on both sides.
+                o.Slots = MatchOptions.Teams(teams);
+                var seating = MatchOptions.CheckSlots(o.Slots) ?? o.CheckLanes();
+                if (seating != null) { return seating; }
+            }
         }
         catch (MapDataException e)
         {

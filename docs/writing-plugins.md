@@ -97,6 +97,14 @@ usually leaves the Crab Warlock out); unset, none of them applies. `local_map:` 
 that game plays, as its zip in the game's `Maps` folder is named (`legiontd2_2v2`); unset, it
 is the classic map, `legiontd2`.
 
+`local_teams:` seats players on both sides: `2v2` puts the player in slot 1 and bots named
+ProLeak BOT in slots 2, 5 and 6. Each bot is the Mastermind with a playstyle picked at random
+as the game is set up, then plays its lane as described in
+[Game modes](modes.md#lanes): it builds, buys workers, sends and heals its king. Waves come
+down every one of those lanes, each side's leaks reach its own king, and every player's
+mercenaries cross to the other team. The 2v2 map seats two a side; `3v3` and `4v4` need the classic map. Unset, the
+player plays alone.
+
 By default a local game, like an online one, waits for the player to pick a legion.
 `local_autopick:` picks for a player still choosing once `local_autopick_seconds:` (20 by
 default) remain of wave 1's build phase:

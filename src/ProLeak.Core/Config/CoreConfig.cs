@@ -69,6 +69,8 @@ public sealed class CoreConfig
     public int? LocalGameElo { get; set; }
     /// <summary>The map a local game plays (a zip in the game's Maps folder, without the extension); none, the one its lanes call for.</summary>
     public string? LocalMap { get; set; }
+    /// <summary>Players a side in a local game (<c>local_teams: 2v2</c>), 1 to 4; none, the player alone.</summary>
+    public int? LocalTeams { get; set; }
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
     public string? LocalAutoPick { get; set; }
     /// <summary>The seconds left of wave 1's build phase when the auto pick picks.</summary>
@@ -77,7 +79,7 @@ public sealed class CoreConfig
     public const int MostAutoPickSeconds = 3600;
 
     /// <summary>The settings a local game starts with.</summary>
-    public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds);
+    public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams);
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -163,6 +165,10 @@ public sealed class CoreConfig
                         if (origins.Children.Any(o => o is not YamlScalarNode)) { c._warnings.Add("stream_origins: only plain text origins are read"); }
                     }
                     else { c._warnings.Add("stream_origins: expected a list of origins"); }
+                    break;
+                case "local_teams":
+                    if (scalar is { Length: 3 } t && t[1] == 'v' && t[0] == t[2] && t[0] >= '1' && t[0] <= '4') { c.LocalTeams = t[0] - '0'; }
+                    else { c._warnings.Add("local_teams: expected 1v1, 2v2, 3v3 or 4v4"); }
                     break;
                 case "local_map":
                     if (!string.IsNullOrEmpty(scalar) && scalar!.All(ch => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) { c.LocalMap = scalar; }
@@ -250,6 +256,7 @@ public sealed class CoreConfig
         if (StreamOrigins.Count > 0) { root.Add("stream_origins", new YamlSequenceNode(StreamOrigins.Select(o => new YamlScalarNode(o)))); }
         if (LocalGameElo is { } elo) { root.Add("local_game_elo", elo.ToString(CultureInfo.InvariantCulture)); }
         if (LocalMap != null) { root.Add("local_map", LocalMap); }
+        if (LocalTeams is { } teams) { root.Add("local_teams", $"{teams}v{teams}"); }
         if (LocalAutoPick != null) { root.Add("local_autopick", LocalAutoPick); }
         if (LocalAutoPickSeconds != DefaultAutoPickSeconds) { root.Add("local_autopick_seconds", LocalAutoPickSeconds.ToString(CultureInfo.InvariantCulture)); }
         if (Authority != null) { root.Add("authority", Authority); }

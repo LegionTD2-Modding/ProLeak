@@ -7,8 +7,9 @@ namespace ProLeak.Core.Config;
 /// </summary>
 public sealed class LocalSettings
 {
-    public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds)
+    public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null)
     {
+        Teams = teams;
         GameElo = gameElo;
         Map = map;
         AutoPick = autoPick;
@@ -19,4 +20,6 @@ public sealed class LocalSettings
     public string? Map { get; }
     public string? AutoPick { get; }
     public int AutoPickSeconds { get; }
+    /// <summary>Players a side, 1 to 4: the player and idle lanes; none, the player alone.</summary>
+    public int? Teams { get; }
 }
