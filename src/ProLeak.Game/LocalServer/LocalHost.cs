@@ -939,7 +939,7 @@ internal sealed partial class LocalHost
             w.Write(Convert.ToUInt16(u.Color));
             w.Write(u.Life ?? stats.Life);
             w.Write(0f);
-            w.Write(u.Life ?? stats.Life);
+            w.Write(u.MaxLife ?? stats.Life);
             w.Write(stats.Mana);
             w.Write(0f);
             w.Write(stats.Mana);

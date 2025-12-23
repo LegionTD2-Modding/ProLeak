@@ -161,3 +161,69 @@ public class DemoPlayerHoldTests
         Assert.Equal("Loaded", p.WaitingFor);
     }
 }
+
+public class DemoPlayerReconnectTests
+{
+    private static DemoRecord S(ushort subject, long tick) => new() { Kind = DemoKind.Server, Tag = 2, Subject = subject, Tick = tick, Payload = new byte[] { 1 } };
+    private static DemoRecord C(ushort subject, long tick) => new() { Kind = DemoKind.Client, Tag = 1, Subject = subject, Tick = tick, Payload = new byte[] { 1 } };
+
+    private static string Name(DemoRecord r) => (r.Kind, r.Subject) switch
+    {
+        (DemoKind.Server, 1) => "Welcome",
+        (DemoKind.Client, 10) => "Loaded",
+        (DemoKind.Client, 11) => "Synced",
+        _ => "Other",
+    };
+
+    private static DemoPlayer Player(IReadOnlyList<DemoRecord> records, long holdLimit = 60000) =>
+        new(records, Name, syncs: new[] { "Loaded", "Synced" }, timedFrom: "Synced", holds: new[] { ("Welcome", "Ticket") }, holdLimitMillis: holdLimit);
+
+    // A game whose player lost the connection at 20 s and joined again: the recording holds a
+    // second welcome and second loading steps.
+    private static List<DemoRecord> Reconnected() => new()
+    {
+        S(1, 0), C(10, 100), C(11, 1000), S(2, 1500), S(1, 20000), C(10, 20100), C(11, 21000), S(3, 21500),
+    };
+
+    private static DemoPlayer Playing()
+    {
+        var p = Player(Reconnected());
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent("Ticket", 0);
+        p.ClientSent("Loaded", 0);
+        p.ClientSent("Synced", 0);
+        // The early steps are passed and the clock synced at 1000 when playback next runs.
+        Assert.Empty(p.Due(0));
+        return p;
+    }
+
+    [Fact]
+    public void ASecondWelcomeIsNeverSent()
+    {
+        var p = Playing();
+        var sent = p.Due(30000).Select(r => r.Subject).ToList();
+        Assert.DoesNotContain(sent, s => s == 1);
+    }
+
+    [Fact]
+    public void LoadingStepsAfterTheClockSyncDoNotHold()
+    {
+        var p = Playing();
+        Assert.Equal(new ushort[] { 2, 3 }, p.Due(30000).Select(r => r.Subject));
+        Assert.Null(p.WaitingFor);
+        Assert.True(p.Finished);
+    }
+
+    [Fact]
+    public void AHoldPassesAfterItsLimit()
+    {
+        var p = Player(new List<DemoRecord> { S(1, 0), S(2, 0) }, holdLimit: 5000);
+        p.Start(0);
+        p.Due(0);
+        Assert.Equal("Ticket", p.WaitingFor);
+        Assert.Empty(p.Due(4999));
+        Assert.Equal(new ushort[] { 2 }, p.Due(5000).Select(r => r.Subject));
+        Assert.Equal(1, p.HoldsTimedOut);
+    }
+}

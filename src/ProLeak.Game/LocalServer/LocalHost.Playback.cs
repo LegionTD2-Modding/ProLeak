@@ -204,6 +204,15 @@ internal sealed partial class LocalHost
             }
             catch (Exception e)
             {
+                // Without its welcome the client never joins: playback ends, saying why.
+                if (RecordName(r) == WelcomeName)
+                {
+                    var problem = $"the recording's welcome cannot be prepared for this game: {e.GetBaseException().Message}";
+                    _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL " + problem);
+                    Stop();
+                    Failed?.Invoke(problem);
+                    return;
+                }
                 _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL playback {RecordName(r)}: {e.GetBaseException().Message}; left out");
             }
         }

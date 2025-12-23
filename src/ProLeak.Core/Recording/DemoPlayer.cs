@@ -25,6 +25,7 @@ public sealed class DemoPlayer
     private readonly string _timedFrom;
     private readonly Dictionary<string, string> _holds = new(StringComparer.Ordinal);
     private readonly HashSet<string> _sent = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _opened = new(StringComparer.Ordinal);
     private int _next;
     private bool _timed;
     private long _wallBase;
@@ -33,9 +34,16 @@ public sealed class DemoPlayer
     // The hold is on a recorded client step (passed when answered), not after a server record.
     private bool _holdOnStep;
 
+    /// <summary>How long a hold waits for the live client before playback goes on without it.</summary>
+    public const long DefaultHoldLimitMillis = 60000;
+
+    private readonly long _holdLimit;
+    private long _holdSince;
+
     public DemoPlayer(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> nameOf, IEnumerable<string> syncs, string timedFrom,
-        IEnumerable<(string After, string WaitFor)>? holds = null)
+        IEnumerable<(string After, string WaitFor)>? holds = null, long holdLimitMillis = DefaultHoldLimitMillis)
     {
+        _holdLimit = holdLimitMillis;
         _records = records;
         _nameOf = nameOf;
         _syncs = new HashSet<string>(syncs, StringComparer.Ordinal);
@@ -49,6 +57,9 @@ public sealed class DemoPlayer
     public float Rate { get; private set; } = 1f;
     public bool Paused => _paused;
     public bool Finished => _next >= _records.Count;
+
+    /// <summary>Holds passed because the live client never answered within the limit.</summary>
+    public int HoldsTimedOut { get; private set; }
 
     public void Start(long now)
     {
@@ -103,16 +114,25 @@ public sealed class DemoPlayer
     {
         var due = new List<DemoRecord>();
         if (_paused) { return due; }
+        // A client that never answers cannot stall playback: past the limit, the hold passes.
+        if (WaitingFor != null && now - _holdSince >= _holdLimit)
+        {
+            HoldsTimedOut++;
+            ClientSent(WaitingFor, now);
+        }
         while (_next < _records.Count && WaitingFor == null)
         {
             var r = _records[_next];
             if (r.Kind == DemoKind.Client)
             {
                 var name = _nameOf(r);
-                if (_syncs.Contains(name) && !_sent.Remove(name))
+                // Once the clock is synced the client loads no more: a recorded reconnect's
+                // loading steps pass.
+                if (!_timed && _syncs.Contains(name) && !_sent.Remove(name))
                 {
                     WaitingFor = name;
                     _holdOnStep = true;
+                    _holdSince = now;
                     break;
                 }
                 _next++;
@@ -129,12 +149,16 @@ public sealed class DemoPlayer
                 continue;
             }
             if (_timed && r.Tick > RecordedNow(now)) { break; }
-            due.Add(r);
             _next++;
-            if (_holds.TryGetValue(_nameOf(r), out var answer) && !_sent.Remove(answer))
+            var serverName = _nameOf(r);
+            // A record that opens a hold (the welcome) comes once: a recorded reconnect's is left out.
+            if (_holds.ContainsKey(serverName) && !_opened.Add(serverName)) { continue; }
+            due.Add(r);
+            if (_holds.TryGetValue(serverName, out var answer) && !_sent.Remove(answer))
             {
                 WaitingFor = answer;
                 _holdOnStep = false;
+                _holdSince = now;
             }
         }
         return due;
