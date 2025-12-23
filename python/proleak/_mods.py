@@ -53,7 +53,7 @@ def _build(p):
     about.extend(_core_update(dist))
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
-    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Advanced", *_stream(), *_record()), ui.tab("Log", *log),
+    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Advanced", *_watching(), *_stream(), *_record(), *_recordings()), ui.tab("Log", *log),
            ui.tab("About", *about))
 
 
@@ -131,6 +131,65 @@ def _record():
 
 def _set_record(on):
     _runtime.bridge().SetRecord(on)
+    ui.refresh("mods")
+
+
+_RATES = (0.5, 1.0, 2.0, 4.0, 8.0)
+
+
+def _clock(seconds):
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+
+def _recordings():
+    entries = json.loads(str(_runtime.bridge().RecordingsJson()))
+    if not entries:
+        return [ui.entry("Recordings", "No recordings yet. Press Start recording games, then play a game.")]
+    lines = []
+    rows = []
+    for r in entries:
+        name = r["file"]
+        stamp = f"{name[0:4]}-{name[4:6]}-{name[6:8]} {name[9:11]}:{name[11:13]}" if len(name) >= 13 else name
+        board = "2v2" if r.get("map", "").endswith("_2v2") else "classic"
+        end = "cut short" if r.get("cut") else f"{r.get('result') or 'over'}, wave {r.get('waves')}"
+        lines.append(f"{stamp}, {board}, {r.get('queue')}: {end} ({r.get('size', 0) // 1_000_000 or 1} MB)")
+        rows.append(ui.row(ui.button("Watch", on_click=lambda f=name: _watch(f, False), style="small"),
+                           ui.button("Watch as player", on_click=lambda f=name: _watch(f, True), style="small")))
+    parts = []
+    for line, row in zip(lines, rows):
+        parts.extend([ui.text(line), row])
+    return [ui.group(ui.heading("Recordings"), *parts)]
+
+
+def _watch(file, as_player):
+    problem = _runtime.bridge().Watch(file, as_player)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Recordings")
+    ui.refresh("mods")
+
+
+def _watching():
+    status = json.loads(str(_runtime.bridge().WatchStatusJson()))
+    if not status:
+        return []
+    seat = "as a spectator" if status.get("seat") is None else "from the player's seat"
+    lines = [f"{status['file']}, {seat}.", f"{_clock(status['seconds'])} of {_clock(status['length'])}, at {status['rate']:g}x."]
+    if status.get("waiting"):
+        lines.append("Waiting for the game to load.")
+    if status.get("finished"):
+        lines.append("The recording has ended.")
+    buttons = [("Resume", lambda: _control("resume", 0.0), "primary") if status.get("paused")
+               else ("Pause", lambda: _control("pause", 0.0), "primary")]
+    buttons += [(f"{r:g}x", lambda r=r: _control("rate", r), "quiet") for r in _RATES]
+    buttons.append(("Leave", lambda: _control("leave", 0.0), "quiet"))
+    return [ui.entry("Watching", *lines, buttons=buttons, badge="Paused" if status.get("paused") else "Playing",
+                     tone="neutral" if status.get("paused") else "good")]
+
+
+def _control(op, value):
+    problem = _runtime.bridge().WatchControl(op, value)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Watching")
     ui.refresh("mods")
 
 

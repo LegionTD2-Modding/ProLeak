@@ -1,0 +1,92 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Text;
+
+namespace ProLeak.Core.Recording;
+
+/// <summary>A recording described without reading its records: its header, its footer, its size.</summary>
+public sealed class RecordingSummary
+{
+    public RecordingSummary(string path, DemoHeader header, DemoFooter? footer, long size)
+    {
+        Path = path;
+        Header = header;
+        Footer = footer;
+        Size = size;
+    }
+
+    public string Path { get; }
+    public DemoHeader Header { get; }
+    /// <summary>Null when the file has no valid end (cut).</summary>
+    public DemoFooter? Footer { get; }
+    public bool Cut => Footer == null;
+    public long Size { get; }
+}
+
+/// <summary>The recordings in a folder, newest first, read from their head and end only.</summary>
+public static class RecordingList
+{
+    public const string Extension = ".ltd2demo";
+    private const int TrailerBytes = 8 + 4 + 8;
+    private const int MostFooterBytes = 64 * 1024;
+
+    public static IReadOnlyList<RecordingSummary> Of(string folder, int most)
+    {
+        if (!Directory.Exists(folder)) { return Array.Empty<RecordingSummary>(); }
+        var list = new List<RecordingSummary>();
+        foreach (var path in Directory.GetFiles(folder, "*" + Extension).OrderByDescending(p => System.IO.Path.GetFileName(p), StringComparer.Ordinal))
+        {
+            if (list.Count >= most) { break; }
+            try { list.Add(Summarise(path)); }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is DemoFormatException)
+            {
+                // A file this version cannot read as a recording, now or at all: left out of the list.
+            }
+        }
+        return list;
+    }
+
+    /// <summary>The header from the file's start; the footer through the trailer at its end.</summary>
+    public static RecordingSummary Summarise(string path)
+    {
+        using var stream = File.OpenRead(path);
+        var header = DemoReader.Open(stream).Header;
+        return new RecordingSummary(path, header, Footer(stream), stream.Length);
+    }
+
+    // The index and footer the trailer points at, or null when the end is missing or damaged.
+    private static DemoFooter? Footer(Stream s)
+    {
+        if (s.Length < TrailerBytes) { return null; }
+        s.Position = s.Length - TrailerBytes;
+        var trailer = new byte[TrailerBytes];
+        if (s.Read(trailer, 0, TrailerBytes) != TrailerBytes || !trailer.Skip(12).SequenceEqual(DemoFormat.EndMagic)) { return null; }
+        var indexAt = BitConverter.ToInt64(trailer, 0);
+        if (indexAt <= 0 || indexAt >= s.Length - TrailerBytes) { return null; }
+        try
+        {
+            s.Position = indexAt;
+            if (s.ReadByte() != DemoFormat.IndexMark) { return null; }
+            var count = Varint.Read(s);
+            for (ulong i = 0; i < count; i++)
+            {
+                s.Position += 16;
+                Varint.Read(s);
+            }
+            if (s.ReadByte() != DemoFormat.FooterMark) { return null; }
+            var length = new byte[4];
+            if (s.Read(length, 0, 4) != 4) { return null; }
+            var n = BitConverter.ToInt32(length, 0);
+            if (n < 0 || n > MostFooterBytes) { return null; }
+            var json = new byte[n];
+            if (s.Read(json, 0, n) != n) { return null; }
+            return DemoFormat.ParseFooter(Encoding.UTF8.GetString(json));
+        }
+        catch (Exception e) when (e is EndOfStreamException || e is InvalidDataException || e is DemoFormatException)
+        {
+            return null;
+        }
+    }
+}

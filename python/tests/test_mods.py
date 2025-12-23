@@ -365,7 +365,7 @@ def test_the_advanced_tab_holds_the_stream_and_record_games(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Stream", "Record games"}
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Stream", "Record games", "Recordings"}
 
 
 def test_record_games_turns_on_and_says_where_files_go(bridge):
@@ -401,6 +401,58 @@ def test_turning_recording_off_mid_game_says_the_game_still_records(bridge):
     bridge.record.update({"on": False, "file": "recordings/x.ltd2demo"})
     texts = texts_in(group_of(open_mods(bridge), "Record games"))
     assert "This game is still recorded; the change applies from the next game." in texts
+
+
+def recording(file="20261014-213005-abc.ltd2demo", **kw):
+    r = {"file": file, "map": "legiontd2_2v2", "queue": "Normal", "slot": 1, "local": False,
+         "result": "Won", "waves": 12, "cut": False, "size": 2_400_000}
+    r.update(kw)
+    return r
+
+
+def test_the_recordings_are_listed_with_their_game(bridge):
+    bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo", result=None, cut=True, waves=None)]
+    group = group_of(open_mods(bridge), "Recordings")
+    texts = texts_in(group)
+    assert any("2026-10-14 21:30" in t and "2v2" in t and "Won, wave 12" in t for t in texts)
+    assert any("2026-10-13 10:00" in t and "cut short" in t for t in texts)
+
+
+def test_watch_plays_a_recording_as_a_spectator_or_as_its_player(bridge):
+    bridge.recordings = [recording()]
+    pg = open_mods(bridge)
+    click_in(pg, group_of(pg, "Recordings"), "Watch")
+    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False)]
+    pg = open_mods(bridge)
+    click_in(pg, group_of(pg, "Recordings"), "Watch as player")
+    assert bridge.watched[-1] == ("20261014-213005-abc.ltd2demo", True)
+
+
+def test_no_recordings_says_how_to_make_some(bridge):
+    assert any("Start recording games" in t for t in texts_in(group_of(open_mods(bridge), "Recordings")))
+
+
+def test_a_recording_playing_has_its_controls(bridge):
+    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "seat": None, "rate": 1.0,
+                           "paused": False, "waiting": None, "seconds": 65, "length": 1800, "finished": False}
+    pg = open_mods(bridge)
+    group = group_of(pg, "Watching")
+    assert any("1:05 of 30:00" in t for t in texts_in(group))
+    labels = [n["props"]["label"] for n in walk(group) if n["type"] == "button"]
+    assert labels == ["Pause", "0.5x", "1x", "2x", "4x", "8x", "Leave"]
+    click_in(pg, group, "4x")
+    assert bridge.watch_controls == [("rate", 4.0)]
+    pg = open_mods(bridge)
+    click_in(pg, group_of(pg, "Watching"), "Pause")
+    assert bridge.watch_controls[-1] == ("pause", 0.0)
+
+
+def test_a_paused_recording_offers_resume(bridge):
+    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "seat": 1, "rate": 2.0,
+                           "paused": True, "waiting": None, "seconds": 0, "length": 60, "finished": False}
+    group = group_of(open_mods(bridge), "Watching")
+    assert "Resume" in [n["props"]["label"] for n in walk(group) if n["type"] == "button"]
+    assert any("from the player's seat" in t for t in texts_in(group))
 
 
 def main_items(bridge):

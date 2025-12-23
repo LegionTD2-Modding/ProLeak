@@ -158,6 +158,10 @@ class FakeBridge:
         self.stream_answer = None
         self.record = {"on": False, "folder": "recordings", "file": None, "error": None}
         self.record_calls = []
+        self.recordings = []
+        self.watched = []
+        self.watch_status = None
+        self.watch_controls = []
         self.dev = False
         self.local_answer = None
         self.installs = []
@@ -256,6 +260,18 @@ class FakeBridge:
             self.stream.update(enabled=on, running=on)
         return self.stream_answer
     def RecordStatusJson(self): return json.dumps(self.record)
+
+    def RecordingsJson(self): return json.dumps(self.recordings)
+
+    def Watch(self, file, as_player):
+        self.watched.append((file, as_player))
+        return None
+
+    def WatchControl(self, op, value):
+        self.watch_controls.append((op, value))
+        return None
+
+    def WatchStatusJson(self): return json.dumps(self.watch_status)
 
     def SetRecord(self, on):
         self.record_calls.append(on)

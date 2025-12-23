@@ -11,6 +11,7 @@ using ProLeak.Core.Gating;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Manifest;
 using ProLeak.Core.Ownership;
+using ProLeak.Core.Recording;
 using ProLeak.Core.Text;
 using Python.Runtime;
 
@@ -370,6 +371,50 @@ public sealed class Bridge
         if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
+
+    /// <summary>
+    /// The <paramref name="most"/> newest recordings and how many there are, as JSON
+    /// <c>{total, recordings}</c>, each recording its file, map, queue, the recorded player's slot,
+    /// result, waves, cut, size, the game version it was played on and whether it plays on this
+    /// one (<see cref="IGameServices.RecordingState"/>).
+    /// </summary>
+    public string RecordingsJson()
+    {
+        RequireModsMenu("RecordingsJson");
+        if (_s.Record == null) { return "[]"; }
+        return Json.Write(RecordingList.Of(_s.Record.Folder, MostRecordingsListed).Select(r => new Dictionary<string, object?>
+        {
+            ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
+            ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
+        }).ToList());
+    }
+
+    private const int MostRecordingsListed = 10;
+
+    /// <summary>
+    /// Plays the recording named <paramref name="file"/> in the recordings folder (a name only:
+    /// nothing outside the folder plays). Null, or why not.
+    /// </summary>
+    public string? Watch(string file, bool asPlayer)
+    {
+        RequireModsMenu("Watch");
+        if (_s.Record == null) { return "recordings are not available"; }
+        var name = System.IO.Path.GetFileName(file ?? "");
+        if (name.Length == 0 || name != file || !name.EndsWith(RecordingList.Extension, StringComparison.Ordinal)) { return "a recording is named by its file name"; }
+        var path = System.IO.Path.Combine(_s.Record.Folder, name);
+        if (!System.IO.File.Exists(path)) { return $"there is no recording {name}"; }
+        return _s.Game.Watch(path, asPlayer);
+    }
+
+    /// <summary>Controls the recording playing: pause, resume, rate, leave. Null, or why not.</summary>
+    public string? WatchControl(string op, float value)
+    {
+        RequireModsMenu("WatchControl");
+        return _s.Game.WatchControl(op, value);
+    }
+
+    /// <summary>The recording playing, as JSON, or <c>null</c>.</summary>
+    public string WatchStatusJson() => _s.Game.WatchStatusJson();
 
     /// <summary>
     /// Main thread. Whether any plugin has a unit menu entry (Alt + right-click on a unit opens the

@@ -151,6 +151,15 @@ internal sealed class GameServices : IGameServices
 
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings) => Local == null ? "The local server is not available." : Local.Play(settings);
 
+    /// <summary>The running game's version (gameversion.txt), set by the plugin.</summary>
+    public Func<string> GameVersion { get; set; } = () => "";
+
+    public string? Watch(string path, bool asPlayer) => Local == null ? "The local server is not available." : Local.Watch(path, asPlayer, GameVersion());
+
+    public string? WatchControl(string op, float value) => Local == null ? "no recording is playing" : Local.WatchControl(op, value);
+
+    public string WatchStatusJson() => Local?.WatchStatusJson() ?? "null";
+
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
 
     public void PovSet(long handle, ProLeak.Core.World.PovView view) => Pov?.Set(handle, view);

@@ -34,6 +34,32 @@ A file whose game or ProLeak stopped while it was written is cut: everything up 
 complete ten seconds can still be read. A file whose end does not match what it holds (its
 index points elsewhere, or data follows its end) is reported the same way, with the reason.
 
+## Watching a recording
+
+A long game is read in the background first; it starts once read. Recordings play whether
+Record games is on or off. ProLeak plays
+the recording through its local server: the game loads as it did then, and the server sends
+what it sent then, at the same pace.
+
+- **Watch** shows the game as a spectator, with the spectator's scoreboard and camera, starting
+  on the recorded player's lane. What the server sent the recorded player alone (the playstyle and
+  roll windows, their buildable squares) is left out. From the end screen, the other team's legion
+  and picks show at each wave, and the win chance after each wave shows as a spectator's does.
+- **Watch as player** shows it from the recorded player's seat, with that player's HUD.
+
+While it plays, a bar beside the top bar controls it: **Pause** and **Play**, and **Slower** and
+**Faster** (0.5x to 8x, the speed between them). Once the recording has run
+out, **Quit** shows beside them: a recording that reached the end screen ends on it, and one left
+before the game was over says so. Lines typed in chat work too (`-speed 2`, `-pause`, `-resume`,
+`-leave`), and Mods > Recordings has the same controls, Leave among them.
+
+A recording holds what the recorded player's game was sent. What the other team built was not
+sent during the game, so playback fills it in from the end screen, which lists every player's
+fighters, value, workers and income for each wave: at each wave's start the other team's
+fighters stand where they stood for that wave. When each was placed during the build phase is
+not known. A recording cut short before the end screen has no such list, and the other team's
+fighters stay out of view. There is no seeking back yet; leave and watch again to start over.
+
 ### Reading a recording
 
 [`tools/DemoInfo`](https://github.com/LegionTD2-Modding/ProLeak/tree/main/tools/DemoInfo)

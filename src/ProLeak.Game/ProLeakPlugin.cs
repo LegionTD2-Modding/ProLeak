@@ -145,6 +145,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             ["op"] = "logo.loading", ["id"] = LogHub.CoreSource + "/logo", ["show"] = loading,
         }));
         services.Local = _local;
+        services.GameVersion = () => _gameRunning;
         if (UiHost != null)
         {
             services.UiSink = UiHost.Send;
@@ -335,7 +336,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                             // The setting is read once per game: a welcome repeated for the same
                             // game (a reconnect) keeps that game's decision and continues its file.
                             var id = w.hexGameId ?? "";
-                            if (!control.Arm(id))
+                            // A recording played back is never recorded again.
+                            // A local game records only for a mode that asks to (ProLeak's copy of
+                            // the game does).
+                            // A friend's game records as its host's does.
+                            if (LocalServer.LocalHost.Active?.IsWatching == true || !control.Arm(id))
                             {
                                 session.End();
                                 return;

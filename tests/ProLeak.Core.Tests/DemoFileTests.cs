@@ -219,3 +219,58 @@ public class DemoFileTests
         Assert.Contains("ends", r.Problem);
     }
 }
+
+public class RecordingListTests : IDisposable
+{
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-list-" + Guid.NewGuid().ToString("N"));
+
+    public RecordingListTests() => Directory.CreateDirectory(_dir);
+
+    public void Dispose() => Directory.Delete(_dir, true);
+
+    private string Write(string name, string map, string result, bool cut = false)
+    {
+        var path = Path.Combine(_dir, name);
+        var w = new DemoWriter(path, new DemoHeader { Map = map, Queue = "Normal", GameVersion = "26.10" }, background: false);
+        for (var i = 0; i < 300; i++) { w.Add(new DemoRecord { Kind = DemoKind.Server, Tick = i * 100, Tag = 2, Subject = 1, Payload = new byte[] { 1 } }); }
+        w.Close(new DemoFooter { Result = result, Waves = 7 });
+        if (cut)
+        {
+            var bytes = File.ReadAllBytes(path);
+            File.WriteAllBytes(path, bytes.Take(bytes.Length - 30).ToArray());
+        }
+        return path;
+    }
+
+    [Fact]
+    public void ARecordingsSummaryReadsItsHeadAndEnd()
+    {
+        var s = RecordingList.Summarise(Write("20261014-200000-a.ltd2demo", "legiontd2", "Won"));
+        Assert.Equal(("legiontd2", "Normal", "Won", 7, false), (s.Header.Map, s.Header.Queue, s.Footer!.Result, s.Footer.Waves, s.Cut));
+    }
+
+    [Fact]
+    public void ACutRecordingHasNoFooter()
+    {
+        var s = RecordingList.Summarise(Write("20261014-200000-b.ltd2demo", "legiontd2", "Won", cut: true));
+        Assert.True(s.Cut);
+        Assert.Null(s.Footer);
+    }
+
+    [Fact]
+    public void TheListIsNewestFirstAndSkipsWhatIsNoRecording()
+    {
+        Write("20261014-100000-a.ltd2demo", "legiontd2", "Lost");
+        Write("20261014-200000-b.ltd2demo", "legiontd2_2v2", "Won");
+        File.WriteAllText(Path.Combine(_dir, "20261014-300000-c.ltd2demo"), "not a recording");
+        File.WriteAllText(Path.Combine(_dir, "notes.txt"), "x");
+        var list = RecordingList.Of(_dir, 10);
+        Assert.Equal(new[] { "20261014-200000-b.ltd2demo", "20261014-100000-a.ltd2demo" }, list.Select(s => Path.GetFileName(s.Path)));
+    }
+
+    [Fact]
+    public void AFolderThatDoesNotExistListsNothing()
+    {
+        Assert.Empty(RecordingList.Of(Path.Combine(_dir, "none"), 10));
+    }
+}

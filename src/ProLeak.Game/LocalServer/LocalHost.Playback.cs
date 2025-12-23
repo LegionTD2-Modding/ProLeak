@@ -1,0 +1,225 @@
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using Assets.Api;
+using ProLeak.Core.Logging;
+using ProLeak.Core.Net;
+using ProLeak.Core.Recording;
+using ProLeak.Core.Text;
+using aag.Natives.Lib.Networking.Common;
+using aag.Natives.Lib.Networking.Messages;
+
+namespace ProLeak.Game.LocalServer;
+
+/// <summary>
+/// Playback of a recording through the local host, watched as a spectator: the recorded server's
+/// messages go to the client at their recorded times, as their recorded bytes, the welcome
+/// rewritten for the watcher; the client's messages only move playback past its loading steps.
+/// </summary>
+internal sealed partial class LocalHost
+{
+    private const string WelcomeName = "GameServerWelcomeMessage";
+    private const string TicketName = "AuthenticateSessionTicketMessage";
+    private const string TimeSyncedName = "ClientTimeSyncedGameLoadMessage";
+    private static readonly string[] LoadingSteps = { "DoneLoadingGameMessage", "FinishedLoadingScreenMessage", TimeSyncedName };
+
+    private sealed class Watching
+    {
+        public Watching(string path, DemoHeader header, DemoPlayer player, int? seat)
+        {
+            Path = path;
+            Header = header;
+            Player = player;
+            Seat = seat;
+        }
+
+        public string Path { get; }
+        public DemoHeader Header { get; }
+        public DemoPlayer Player { get; }
+        public int? Seat { get; }
+        public ushort? Connection { get; set; }
+        public long First { get; set; } = -1;
+        public long Last { get; set; }
+    }
+
+    private Watching? _watching;
+
+    /// <summary>A recording is playing.</summary>
+    public bool IsWatching => _watching != null;
+
+    // Every message's name by its tag and subject, from the game's message table.
+    private static readonly Dictionary<(byte, ushort), string> MessageNames = MessageTable.Embedded()
+        .ToDictionary(kv => (kv.Value.Tag, kv.Value.Subject), kv => kv.Key.Substring(kv.Key.LastIndexOf('.') + 1));
+
+    private static string RecordName(DemoRecord r) => MessageNames.TryGetValue((r.Tag, r.Subject), out var n) ? n : "";
+
+    /// <summary>Plays the recording at <paramref name="path"/> on the next frame, as a spectator. Null, or why it cannot.</summary>
+    public string? Watch(string path, bool asPlayer, string gameVersion)
+    {
+        if (Running || Active != null || _starting) { return "a local game is already running"; }
+        var watcher = ConfigApi.PlayFabId;
+        if (string.IsNullOrEmpty(watcher)) { return "log in to Legion TD 2 first"; }
+        DemoHeader header;
+        List<DemoRecord> records;
+        try
+        {
+            using var reader = DemoReader.Open(File.OpenRead(path));
+            header = reader.Header;
+            records = reader.Records().ToList();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is DemoFormatException)
+        {
+            return $"the recording cannot be read: {e.Message}";
+        }
+        if (header.GameVersion != gameVersion)
+        {
+            return $"the recording is of game {header.GameVersion}; this game is {gameVersion}";
+        }
+        if (records.Count == 0) { return "the recording holds no game"; }
+        if (asPlayer && (header.Slot < 1 || header.Slot > 8)) { return "the recording names no player's seat"; }
+        var player = new DemoPlayer(records, RecordName, LoadingSteps, TimeSyncedName, new[] { (WelcomeName, TicketName) });
+        var connect = Client.Connect;
+        if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
+        _starting = true;
+        _main.Enqueue(() =>
+        {
+            _starting = false;
+            var problem = _listener == null ? Listen() : null;
+            if (problem != null)
+            {
+                _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not watch: " + problem);
+                Failed?.Invoke(problem);
+                return;
+            }
+            var w = new Watching(path, header, player, asPlayer ? header.Slot : null)
+            {
+                First = records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick,
+                Last = records[records.Count - 1].Tick,
+            };
+            _watching = w;
+            _server = _listener;
+            _clock = Stopwatch.StartNew();
+            Active = this;
+            Info($"LOCAL watching {Path.GetFileName(path)} ({header.Map}, {header.Queue}) as {(asPlayer ? "player " + header.Slot : "spectator")}");
+            _main.Enqueue(() => Join(connect, _listener!));
+        });
+        return null;
+    }
+
+    /// <summary>Pause, resume, a rate (an eighth to 8), seek (seconds in), previous or next wave, the next fight, the overview, the timeline or the floating numbers shown or hidden, autotab or the top-down view on or off, or leave. Null, or why not.</summary>
+    public string? WatchControl(string op, float value)
+    {
+        var w = _watching;
+        if (w == null) { return "no recording is playing"; }
+        var now = NowMillis;
+        switch (op)
+        {
+            case "pause":
+                w.Player.Pause(now);
+                SendRate(w, 0f);
+                return null;
+            case "resume":
+                w.Player.Resume(now);
+                SendRate(w, w.Player.Rate);
+                return null;
+            case "rate":
+                if (value < DemoPlayer.SlowestRate || value > DemoPlayer.FastestRate) { return $"a rate is {DemoPlayer.SlowestRate} to {DemoPlayer.FastestRate}"; }
+                w.Player.SetRate(value, now);
+                if (!w.Player.Paused) { SendRate(w, value); }
+                return null;
+            case "leave":
+                Stop();
+                return null;
+            default:
+                return $"unknown control {op}";
+        }
+    }
+
+    /// <summary>The playback's state as JSON, or null when none plays.</summary>
+    public string? WatchStatusJson()
+    {
+        var w = _watching;
+        if (w == null) { return null; }
+        var at = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First);
+        return Json.Write(new Dictionary<string, object?>
+        {
+            ["file"] = Path.GetFileName(w.Path), ["map"] = w.Header.Map, ["queue"] = w.Header.Queue, ["seat"] = w.Seat,
+            ["rate"] = w.Player.Rate, ["paused"] = w.Player.Paused, ["waiting"] = w.Player.WaitingFor,
+            ["seconds"] = at / 1000, ["length"] = Math.Max(0, w.Last - w.First) / 1000, ["finished"] = w.Player.Finished,
+        });
+    }
+
+    private long NowMillis => _clock.ElapsedMilliseconds;
+
+    // A client joined: playback starts with the recorded welcome.
+    private void WatchConnected(ushort connection)
+    {
+        var w = _watching!;
+        if (w.Connection != null)
+        {
+            _server?.Boot(connection);
+            return;
+        }
+        w.Connection = connection;
+        w.Player.Start(NowMillis);
+    }
+
+    // A message from the watching client: only its name matters (a session ticket is never read).
+    private void WatchReceived(ushort sender, byte tag, ushort subject)
+    {
+        var name = MessageNames.TryGetValue((tag, subject), out var n) ? n : "";
+        _main.Enqueue(() =>
+        {
+            var w = _watching;
+            if (w != null && sender == w.Connection) { w.Player.ClientSent(name, NowMillis); }
+        });
+    }
+
+    // Each frame: the records due, as recorded; the welcome for the watcher.
+    private void FeedPlayback()
+    {
+        var w = _watching;
+        if (w?.Connection is not { } connection || _server == null) { return; }
+        foreach (var r in w.Player.Due(NowMillis))
+        {
+            try
+            {
+                var payload = r.Payload ?? Array.Empty<byte>();
+                var name = RecordName(r);
+                if (name == WelcomeName)
+                {
+                    var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
+                    Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, w.Seat, Port);
+                    payload = Recording.WireBytes.Encode(welcome);
+                }
+                SendRaw(r.Tag, r.Subject, payload, connection);
+                // A recorded rate (the game's own pause or speed) sets the recorded clock's pace, and the
+                // client plays at the watcher's rate times it.
+                if (name == nameof(RefreshPlaybackRateMessage) && (w.Player.Rate != 1f || w.Player.Paused))
+                {
+                    SendRate(w, w.Player.Paused ? 0f : w.Player.Rate);
+                }
+            }
+            catch (Exception e)
+            {
+                _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL playback {RecordName(r)}: {e.GetBaseException().Message}; left out");
+            }
+        }
+    }
+
+    private void SendRate(Watching w, float rate)
+    {
+        if (w.Connection is { } c) { Send(new RefreshPlaybackRateMessage { playbackRate = rate }, c); }
+    }
+
+    // A message's recorded bytes, sent as they are.
+    private void SendRaw(byte tag, ushort subject, byte[] payload, ushort connection)
+    {
+        var writer = _server!.CreateWriter(new RefreshPlaybackRateMessage());
+        if (writer.BaseWriter is not BinaryWriter binary) { throw new InvalidOperationException("the game's writer is no binary writer"); }
+        binary.BaseStream.Write(payload, 0, payload.Length);
+        _server.SendMessage(tag, subject, writer, connection);
+    }
+}

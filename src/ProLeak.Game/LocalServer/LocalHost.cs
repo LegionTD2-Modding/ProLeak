@@ -27,7 +27,7 @@ namespace ProLeak.Game.LocalServer;
 /// wrapper, bound to a free loopback port. Network callbacks arrive on DarkRift's threads and are
 /// handed to the main thread; the match only ever runs there.
 /// </summary>
-internal sealed class LocalHost
+internal sealed partial class LocalHost
 {
     private readonly LogHub _log;
     private readonly MainThreadQueue _main;
@@ -181,7 +181,8 @@ internal sealed class LocalHost
         var server = new DarkRift1NetworkServer();
         server.OnConnected += (id, ip) => _main.Enqueue(() =>
         {
-            if (_match == null) { server.Boot(id); }                   // no local game is running
+            if (_watching != null) { WatchConnected(id); }
+            else if (_match == null) { server.Boot(id); }              // no local game is running
             else { Apply(_match.Connected(id)); }
         });
         server.OnDisconnected += (id, ip) => _main.Enqueue(() => Left(id));
@@ -227,6 +228,7 @@ internal sealed class LocalHost
     public void Tick()
     {
         if (_match != null) { Apply(_match.Tick(_clock.Elapsed)); }
+        if (_watching != null) { FeedPlayback(); }
     }
 
     public void Stop()
@@ -235,6 +237,7 @@ internal sealed class LocalHost
         var server = _server;
         _server = null;
         _match = null;
+        _watching = null;
         _map = null;
         Seed = null;
         Active = null;
@@ -254,6 +257,11 @@ internal sealed class LocalHost
     private void Left(ushort connection)
     {
         Info($"LOCAL client {connection} left");
+        if (_watching?.Connection == connection)
+        {
+            Stop();
+            return;
+        }
         _match?.Disconnected(connection);
         if (_match?.State == MatchState.Closed) { Stop(); }
     }
@@ -261,6 +269,11 @@ internal sealed class LocalHost
     // A DarkRift thread. Messages are decoded here, while the reader is valid, and handled on the main thread.
     private void Received(ushort sender, byte tag, ushort subject, INetworkReader reader)
     {
+        if (_watching != null)
+        {
+            WatchReceived(sender, tag, subject);
+            return;
+        }
         _main.Enqueue(() => Info($"LOCAL in {NameOf(tag, subject)} from {sender}"));
         if (Is(tag, subject, Ticket))
         {

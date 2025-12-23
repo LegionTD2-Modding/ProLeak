@@ -94,6 +94,14 @@ public sealed class FakeGame : IGameServices
         Local = settings;
         return null;
     }
+    public System.Collections.Generic.List<(string Path, bool AsPlayer)> Recordings { get; } = new();
+    public string? Watch(string path, bool asPlayer)
+    {
+        Recordings.Add((path, asPlayer));
+        return null;
+    }
+    public string? WatchControl(string op, float value) => null;
+    public string WatchStatusJson() => "null";
     public void UiSend(string json) => UiSent.Add(json);
     public (PyObject? Pre, PyObject? Post) LastPatch;
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)
