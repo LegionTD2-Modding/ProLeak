@@ -699,7 +699,7 @@ internal sealed partial class LocalHost
                     Send(new DisplayPlayerLeakedTextMessage
                     {
                         header = "legion", content = Apex("player_leaked_lane", new[] { $"|player({lk.Slot})", $"|c({lk.Colour}):({lk.Percent}%)|r" }),
-                        duration = 10f, image = "icons/Leaked.png", leakTime = lk.Seconds, mercenariesReceived = lk.Mercenaries.ToArray(),
+                        duration = 10f, image = lk.Them ? "icons/LeakedThem.png" : "icons/Leaked.png", leakTime = lk.Seconds, mercenariesReceived = lk.Mercenaries.ToArray(),
                         mercenariesReceivedDead = lk.MercenariesDead.ToArray(), shutdownGold = 0,
                     }, lk.Connection);
                     break;
