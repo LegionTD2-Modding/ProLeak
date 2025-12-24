@@ -167,14 +167,52 @@ internal sealed partial class LocalHost
     }
 
     // A message from the watching client: only its name matters (a session ticket is never read).
-    private void WatchReceived(ushort sender, byte tag, ushort subject)
+    private void WatchReceived(ushort sender, byte tag, ushort subject, INetworkReader reader)
     {
         var name = MessageNames.TryGetValue((tag, subject), out var n) ? n : "";
+        // A chat line may be a control: the sandbox bar's buttons send theirs as chat.
+        string? chat = null;
+        if (Is(tag, subject, GameChat))
+        {
+            var m = new SendGameChatMessage();
+            m.DeserializePayload(ref reader);
+            chat = m.message;
+        }
         _main.Enqueue(() =>
         {
             var w = _watching;
-            if (w != null && sender == w.Connection) { w.Player.ClientSent(name, NowMillis); }
+            if (w == null || sender != w.Connection) { return; }
+            w.Player.ClientSent(name, NowMillis);
+            // Once the client's clock is synced the playback bar shows: it controls playback.
+            if (name == TimeSyncedName) { Send(new CustomEventMessage { tick = NowMillis, eventIndex = DebugBar }, sender); }
+            if (chat != null && ProLeak.Core.Recording.PlaybackCommands.Parse(chat) is { } control) { Control(w, control.Op, control.Value); }
         });
+    }
+
+    // The custom event that shows the sandbox bar.
+    private const int DebugBar = 5;
+
+    private void Control(Watching w, string op, float value)
+    {
+        switch (op)
+        {
+            case "toggle":
+                WatchControl(w.Player.Paused ? "resume" : "pause", 0f);
+                return;
+            case "help":
+                if (w.Connection is { } c)
+                {
+                    Send(new DisplayGameTextMessage
+                    {
+                        header = "ProLeak", duration = 12f, image = "",
+                        content = "Watching a recording. - and + change the speed (0.5x to 8x), Start pauses and plays, Clear leaves.",
+                    }, c);
+                }
+                return;
+            default:
+                WatchControl(op, value);
+                return;
+        }
     }
 
     // Each frame: the records due, as recorded; the welcome for the watcher.

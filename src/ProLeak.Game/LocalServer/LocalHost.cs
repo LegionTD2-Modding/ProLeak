@@ -271,7 +271,7 @@ internal sealed partial class LocalHost
     {
         if (_watching != null)
         {
-            WatchReceived(sender, tag, subject);
+            WatchReceived(sender, tag, subject, reader);
             return;
         }
         _main.Enqueue(() => Info($"LOCAL in {NameOf(tag, subject)} from {sender}"));
