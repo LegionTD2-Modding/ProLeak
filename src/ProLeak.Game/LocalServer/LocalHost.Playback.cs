@@ -8,6 +8,8 @@ using ProLeak.Core.Logging;
 using ProLeak.Core.Net;
 using ProLeak.Core.Recording;
 using ProLeak.Core.Text;
+using ProLeak.Server;
+using ProLeak.Server.Data;
 using aag.Natives.Lib.Networking.Common;
 using aag.Natives.Lib.Networking.Messages;
 
@@ -40,6 +42,11 @@ internal sealed partial class LocalHost
         public DemoPlayer Player { get; }
         public int? Seat { get; }
         public ushort? Connection { get; set; }
+        // What the recorded player was never sent (the other team's towers, sends and stats, every
+        // player's opening), planned once the client has a map, and what of it is still to send.
+        public IReadOnlyList<FilledWave> Fill { get; set; } = Array.Empty<FilledWave>();
+        public IReadOnlyDictionary<int, long> WaveShown { get; set; } = new Dictionary<int, long>();
+        public Queue<(long Tick, object Output)> Pending { get; set; } = new();
         public long First { get; set; } = -1;
         public long Last { get; set; }
     }
@@ -97,7 +104,16 @@ internal sealed partial class LocalHost
             {
                 First = records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick,
                 Last = records[records.Count - 1].Tick,
+                Fill = EndScreenBuilds(records),
+                WaveShown = WaveStarts(records),
             };
+            // The map's units and lanes, for what is filled in; without it the recording plays as recorded.
+            try { _map = File.Exists(MapPath(header.Map)) ? MapData.Load(MapPath(header.Map)) : null; }
+            catch (MapDataException e)
+            {
+                _map = null;
+                Info("LOCAL watching without filling in: " + e.Message);
+            }
             _watching = w;
             _server = _listener;
             _clock = Stopwatch.StartNew();
@@ -164,6 +180,43 @@ internal sealed partial class LocalHost
         }
         w.Connection = connection;
         w.Player.Start(NowMillis);
+        var map = _map;
+        if (map == null) { return; }
+        // The other team of the recorded player is filled in; the recorded player's team was sent.
+        var recordedWest = w.Header.Slot >= 1 && w.Header.Slot <= 4;
+        var plan = RetroFill.Plan(w.Fill, w.WaveShown, slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest,
+            slot => map.TryRegion($"Lane{slot}"), connection);
+        w.Pending = new Queue<(long, object)>(plan);
+    }
+
+    // The end screen's build data, wave by wave, as each wave started: value, workers, income,
+    // gold and mythium (shiftedGold and shiftedMythium hold the player's Gold and Mythium),
+    // with the mythium each player spent in that build phase.
+    // The most sudden deaths the recording counts.
+    private static IReadOnlyList<FilledWave> EndScreenBuilds(IReadOnlyList<DemoRecord> records)
+    {
+        var end = records.LastOrDefault(r => r.Kind == DemoKind.Server && RecordName(r) == nameof(PostGameStatsMessage));
+        if (end?.Payload == null) { return Array.Empty<FilledWave>(); }
+        if (Recording.WireBytes.Decode(typeof(PostGameStatsMessage), end.Payload) is not PostGameStatsMessage stats) { return Array.Empty<FilledWave>(); }
+        return stats.buildData.builds.Select(b => new FilledWave(b.number, b.playerBuilds.Select(p => new FilledPlayer(p.player,
+            p.fighters.Select(f => new FilledFighter(f.fighterType, f.x, f.y)).ToList(), p.value, Convert.ToInt32(p.workers), p.income)).ToList())).ToList();
+    }
+
+    // When each wave's timer ended, as recorded: its fighters are shown then.
+    private static IReadOnlyDictionary<int, long> WaveStarts(IReadOnlyList<DemoRecord> records)
+    {
+        var starts = new Dictionary<int, long>();
+        var wave = 0;
+        foreach (var r in records.Where(r => r.Kind == DemoKind.Server && r.Payload != null))
+        {
+            var name = RecordName(r);
+            if (name == nameof(SetWaveNumberMessage) && Recording.WireBytes.Decode(typeof(SetWaveNumberMessage), r.Payload!) is SetWaveNumberMessage n) { wave = n.waveNumber; }
+            else if (name == nameof(SetWaveTimeMessage) && wave > 0 && Recording.WireBytes.Decode(typeof(SetWaveTimeMessage), r.Payload!) is SetWaveTimeMessage t)
+            {
+                starts[wave] = t.endTick;
+            }
+        }
+        return starts;
     }
 
     // A message from the watching client: only its name matters (a session ticket is never read).
@@ -220,6 +273,13 @@ internal sealed partial class LocalHost
     {
         var w = _watching;
         if (w?.Connection is not { } connection || _server == null) { return; }
+        // What is filled in goes out on the recorded clock, once it runs, in record order among the
+        // records; paused, the clock stands and what was due by then still goes (a paused seek's).
+        if (w.Player.Timed && !w.Player.Paused)
+        {
+            var recorded = w.Player.RecordedNow(NowMillis);
+            while (w.Pending.Count > 0 && w.Pending.Peek().Tick <= recorded) { Apply(new[] { w.Pending.Dequeue().Output }); }
+        }
         foreach (var r in w.Player.Due(NowMillis))
         {
             try

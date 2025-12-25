@@ -58,6 +58,9 @@ public sealed class DemoPlayer
     public bool Paused => _paused;
     public bool Finished => _next >= _records.Count;
 
+    /// <summary>The live client's clock is synced: the recorded clock runs.</summary>
+    public bool Timed => _timed;
+
     /// <summary>Holds passed because the live client never answered within the limit.</summary>
     public int HoldsTimedOut { get; private set; }
 
