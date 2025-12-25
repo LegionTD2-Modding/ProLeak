@@ -135,7 +135,7 @@ internal sealed partial class LocalHost
             {
                 // The player and idle lanes on both sides.
                 o.Slots = MatchOptions.Teams(teams);
-                var seating = MatchOptions.CheckSlots(o.Slots) ?? o.CheckLanes();
+                var seating = o.CheckTable();
                 if (seating != null) { return seating; }
             }
         }
