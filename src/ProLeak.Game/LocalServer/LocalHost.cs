@@ -656,6 +656,9 @@ internal sealed partial class LocalHost
                 case MissileOut mi:
                     SendMissile(mi);
                     break;
+                case SpellHitOut sh:
+                    SendSpellMissile(sh);
+                    break;
                 case DamageTrackerOut dt:
                     var tracker = new aag.Natives.Lib.Misc.PlayerDamageTracker();
                     foreach (var line in dt.Lines)
@@ -770,6 +773,8 @@ internal sealed partial class LocalHost
     // The keyframe types the host sends (the client's ReceiveServerMessages reads them by number).
     private const byte FacingKeyframe = 1;
     private const byte LifeKeyframe = 5;
+    private const byte MaxLifeKeyframe = 6;
+    private const byte ManaKeyframe = 8;
     private const byte AnimationKeyframe = 12;
     private const byte AttackTargetKeyframe = 13;
     private const byte SpeedKeyframe = 11;
@@ -789,6 +794,8 @@ internal sealed partial class LocalHost
         UnitBuffsOut bu => (new UnitKeyframeMessage(bu.Unit, BuffsKeyframe, bu.Tick, bu.Buffs.Select(MapApi.SerializeBuffType).ToArray()), bu.Connection),
         UnitFlagsOut fl => (new UnitKeyframeMessage(fl.Unit, FlagsKeyframe, fl.Tick, Flags(fl)), fl.Connection),
         LifeOut li => (new UnitKeyframeMessage(li.Unit, LifeKeyframe, li.Tick, li.Life), li.Connection),
+        MaxLifeOut ml => (new UnitKeyframeMessage(ml.Unit, MaxLifeKeyframe, ml.Tick, ml.MaxLife), ml.Connection),
+        ManaOut mn => (new UnitKeyframeMessage(mn.Unit, ManaKeyframe, mn.Tick, mn.Mana), mn.Connection),
         AttackTargetOut at => (new UnitKeyframeMessage(at.Unit, AttackTargetKeyframe, at.Tick, at.Target), at.Connection),
         AnimationOut an when Enum.TryParse<AnimationType>(an.Animation, out var animation) =>
             (new UnitKeyframeMessage(an.Unit, AnimationKeyframe, an.Tick, animation), an.Connection),
@@ -859,6 +866,26 @@ internal sealed partial class LocalHost
         catch (Exception ex)
         {
             _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send a missile: {ex.Message}");
+        }
+    }
+
+    // A spell's bolt as the client draws it: from the caster (no launch point), or bounced off a
+    // unit (ChainHeal's launch point: 3, that unit, 0); it strikes at once.
+    private void SendSpellMissile(SpellHitOut h)
+    {
+        if (_server == null || h.Ability.Length == 0) { return; }
+        var batch = new AbilityMissileBatchMessage();
+        try
+        {
+            var w = _server.CreateWriter(batch);
+            w.Write(1);
+            var launch = h.First ? UnityEngine.Vector3.zero : new UnityEngine.Vector3(3f, h.From, 0f);
+            w.Write(new aag.Natives.Lib.Primitives.AbilityMissileMessage(h.Tick, h.Tick, h.Caster, h.Target, launch, h.Ability, h.Projectile));
+            _server.SendMessage(batch.Tag, batch.Subject, w, h.Connection);
+        }
+        catch (Exception ex)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send a spell's bolt: {ex.Message}");
         }
     }
 
