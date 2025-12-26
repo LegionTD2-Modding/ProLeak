@@ -4,6 +4,24 @@ using System.Globalization;
 
 namespace ProLeak.Core.Recording;
 
+/// <summary>A game's recording is closed: whole, or with why it is not.</summary>
+public sealed class RecordingSaved
+{
+    public RecordingSaved(string path, long records, int waves, string? error)
+    {
+        Path = path;
+        Records = records;
+        Waves = waves;
+        Error = error;
+    }
+
+    public string Path { get; }
+    public long Records { get; }
+    public int Waves { get; }
+    /// <summary>Why the file is not whole, or null.</summary>
+    public string? Error { get; }
+}
+
 /// <summary>
 /// The recording of the game in progress, if any: <see cref="Welcome"/> starts a game's file (and
 /// ends the last one), or continues it when the client joins the same game again after losing
@@ -62,6 +80,9 @@ public sealed class RecordingSession
     /// <summary>A file name for a game: its local start time and its id.</summary>
     public static string FileName(DateTime local, string gameId) =>
         local.ToString("yyyyMMdd-HHmmss", CultureInfo.InvariantCulture) + "-" + gameId + ".ltd2demo";
+
+    /// <summary>A game's file is closed (on the writing thread).</summary>
+    public event Action<RecordingSaved>? Saved;
 
     public void Welcome(string gameId, string path, DemoHeader header)
     {
@@ -168,7 +189,8 @@ public sealed class RecordingSession
         game.Header.Dev = _dev;
         var path = game.Path;
         game.Writer = new DemoWriter(path, game.Header, _capacity, _background,
-            _warn == null ? null : message => _warn($"recording {path}: {message}; the rest of this game is not recorded"));
+            _warn == null ? null : message => _warn($"recording {path}: {message}; the rest of this game is not recorded"),
+            w => Saved?.Invoke(new RecordingSaved(path, w.Footer.Records, w.Footer.Waves, w.Error)));
         foreach (var r in game.Held) { game.Writer.Add(r); }
         game.Held.Clear();
         game.Writer.Drop(game.HeldDropped);

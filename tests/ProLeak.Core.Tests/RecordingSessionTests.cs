@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using ProLeak.Core.Recording;
@@ -172,5 +173,44 @@ public class RecordingSessionTests
             all.Write(p, 0, p.Length);
         }
         return all.ToArray();
+    }
+}
+
+// The player hears once the game is saved whole, or that it could not be.
+public class RecordingSavedTests
+{
+    private static string TempFile() => Path.Combine(Path.GetTempPath(), "proleak-saved-" + Guid.NewGuid().ToString("N") + ".ltd2demo");
+
+    private static DemoRecord Msg(long tick) => new() { Kind = DemoKind.Server, Tick = tick, Tag = 2, Subject = 4, Payload = new byte[] { 1 } };
+
+    [Fact]
+    public void AGameSavedWholeIsAnnouncedOnceWithItsFile()
+    {
+        var saved = new List<RecordingSaved>();
+        var s = new RecordingSession(dev: false, background: true);
+        s.Saved += saved.Add;
+        var path = TempFile();
+        s.Welcome("g", path, new DemoHeader());
+        s.Map("legiontd2");
+        s.Add("A", Msg(1));
+        s.Wave(3);
+        s.End();
+        Assert.True(s.Wait(TimeSpan.FromSeconds(10)));
+        var one = Assert.Single(saved);
+        Assert.Equal((path, 1L, 3), (one.Path, one.Records, one.Waves));
+        Assert.Null(one.Error);
+    }
+
+    [Fact]
+    public void AGameThatCouldNotBeSavedSaysWhy()
+    {
+        var saved = new List<RecordingSaved>();
+        var blocked = TempFile();
+        Directory.CreateDirectory(blocked);
+        var s = new RecordingSession(dev: false, background: false);
+        s.Saved += saved.Add;
+        s.Welcome("g", blocked, new DemoHeader());
+        s.End();
+        Assert.NotNull(Assert.Single(saved).Error);
     }
 }

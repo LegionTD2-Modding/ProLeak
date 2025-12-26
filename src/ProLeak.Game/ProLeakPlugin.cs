@@ -319,6 +319,14 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var failed = new HashSet<string>(StringComparer.Ordinal);
         _recording = session;
+        // The player hears once the game is saved whole, or why it is not (shown on the main thread).
+        session.Saved += saved => runtime.MainQueue.Enqueue(() => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "toast", ["header"] = "Record games", ["seconds"] = 6,
+            ["text"] = saved.Error == null
+                ? $"Game saved: {saved.Waves} wave{(saved.Waves == 1 ? "" : "s")}, {Path.GetFileName(saved.Path)}."
+                : $"The game could not be saved whole: {saved.Error}.",
+        })));
         control.CurrentFile = () => session.FilePath;
         control.LastError = () => session.LastError;
         // A lost connection leaves the file open: joining the same game again continues it, and

@@ -22,6 +22,7 @@ public sealed class DemoWriter : IDisposable
     private readonly Func<Stream> _open;
     private readonly DemoHeader _header;
     private readonly Action<string>? _onError;
+    private readonly Action<DemoWriter>? _onClosed;
     private readonly Thread? _thread;
     private readonly ManualResetEventSlim _done = new(false);
     private readonly object _lock = new();
@@ -39,8 +40,9 @@ public sealed class DemoWriter : IDisposable
     private long _dropped;
     private int _closed;
 
-    public DemoWriter(string path, DemoHeader header, int capacity = 100_000, bool background = true, Action<string>? onError = null)
-        : this(() => OpenFile(path), path, header, capacity, background, onError)
+    public DemoWriter(string path, DemoHeader header, int capacity = 100_000, bool background = true, Action<string>? onError = null,
+        Action<DemoWriter>? onClosed = null)
+        : this(() => OpenFile(path), path, header, capacity, background, onError, onClosed)
     {
     }
 
@@ -50,8 +52,9 @@ public sealed class DemoWriter : IDisposable
     /// record was left out (the chain would no longer match the file).
     /// </summary>
     public DemoWriter(Func<Stream> open, string path, DemoHeader header, int capacity = 100_000, bool background = true,
-        Action<string>? onError = null)
+        Action<string>? onError = null, Action<DemoWriter>? onClosed = null)
     {
+        _onClosed = onClosed;
         _open = open;
         FilePath = path;
         _header = header;
@@ -73,6 +76,9 @@ public sealed class DemoWriter : IDisposable
     }
 
     public long Dropped => Interlocked.Read(ref _dropped);
+
+    /// <summary>The footer the file ends with, its counts filled in once it is closed.</summary>
+    public DemoFooter Footer => _footer;
 
     /// <summary>Any thread. Dropped and counted once closed or when the queue is full.</summary>
     public void Add(DemoRecord record)
@@ -139,6 +145,7 @@ public sealed class DemoWriter : IDisposable
         }
         Finish();
         _done.Set();
+        _onClosed?.Invoke(this);
     }
 
     private void Finish()
