@@ -144,8 +144,9 @@ public sealed class DemoWriter : IDisposable
             }
         }
         Finish();
-        _done.Set();
+        // Heard before anyone waiting on the file is let go.
         _onClosed?.Invoke(this);
+        _done.Set();
     }
 
     private void Finish()
