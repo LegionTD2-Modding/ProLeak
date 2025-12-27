@@ -10,5 +10,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />
+    <!-- Two builds of the same sources with deliberate differences; loaded by path, never referenced. -->
+    <ProjectReference Include="../Fixtures/DriftA/DriftA.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Fixtures/DriftB/DriftB.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
