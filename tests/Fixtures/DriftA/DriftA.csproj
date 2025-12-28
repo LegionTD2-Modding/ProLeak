@@ -7,6 +7,8 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../Shared/Same.cs" />
+    <Compile Include="../Shared/Messages.cs" />
     <Compile Include="Sample.A.cs" />
+    <Compile Include="Elem.A.cs" />
   </ItemGroup>
 </Project>

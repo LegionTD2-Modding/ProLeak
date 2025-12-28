@@ -8,6 +8,8 @@
   <ItemGroup>
     <Compile Include="Extra.cs" />
     <Compile Include="../Shared/Same.cs" />
+    <Compile Include="../Shared/Messages.cs" />
     <Compile Include="Sample.B.cs" />
+    <Compile Include="Elem.B.cs" />
   </ItemGroup>
 </Project>
