@@ -38,15 +38,22 @@ internal static class WireBytes
     /// <summary>A new <paramref name="messageType"/> read from <paramref name="payload"/> by <c>DeserializePayload</c>.</summary>
     public static object Decode(Type messageType, byte[] payload)
     {
-        var wrapperType = Find(messageType, ReaderWrapper);
-        var readerType = wrapperType.GetField("reader", Instance)?.FieldType
-            ?? throw new InvalidOperationException("the game's reader wrapper has no reader");
-        var reader = Activator.CreateInstance(readerType, Instance, null, new object[] { new MemoryStream(payload) }, null);
-        var wrapper = Activator.CreateInstance(wrapperType, Instance, null, new[] { reader }, null);
+        var wrapper = Reader(messageType.Assembly, payload);
         var message = Activator.CreateInstance(messageType)
             ?? throw new InvalidOperationException($"{messageType.Name} could not be made");
         Deserializers.GetOrAdd(messageType, t => Method(t, "DeserializePayload")).Invoke(message, new[] { wrapper });
         return message;
+    }
+
+    /// <summary>The game's network reader (its DarkRift1 wrapper) over <paramref name="payload"/>.</summary>
+    public static object Reader(Assembly natives, byte[] payload)
+    {
+        var wrapperType = natives.GetType(ReaderWrapper) ?? throw new InvalidOperationException($"this game version has no {ReaderWrapper}");
+        var readerType = wrapperType.GetField("reader", Instance)?.FieldType
+            ?? throw new InvalidOperationException("the game's reader wrapper has no reader");
+        var reader = Activator.CreateInstance(readerType, Instance, null, new object[] { new MemoryStream(payload) }, null);
+        return Activator.CreateInstance(wrapperType, Instance, null, new[] { reader }, null)
+            ?? throw new InvalidOperationException("the game's reader could not be made");
     }
 
     private static Type Find(Type message, string name) =>

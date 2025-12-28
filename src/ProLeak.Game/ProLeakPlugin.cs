@@ -331,7 +331,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         control.LastError = () => session.LastError;
         // A lost connection leaves the file open: joining the same game again continues it, and
         // the return to the login server, a quit or another game ends it.
-        Net.NetTaps.Record = (m, from) =>
+        Net.NetTaps.Record = (m, from, received) =>
         {
             var name = m.GetType().Name;
             try
@@ -381,11 +381,17 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 var tag = Convert.ToInt32(m.Tag);
                 var subject = Convert.ToInt32(m.Subject);
                 var tick = aag.Natives.Snapshot.CurrentTime;
+                var payload = Recording.ReceivedBytes.ForRecording(from, name, received, () => Recording.WireBytes.Encode(m));
+                if (payload == null)
+                {
+                    session.Skip();
+                    if (failed.Add(name)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"recording {name}: the server's bytes could not be read; this message is left out"); }
+                    return;
+                }
                 var record = new ProLeak.Core.Recording.DemoRecord
                 {
                     Kind = from == CaptureSide.Server ? ProLeak.Core.Recording.DemoKind.Server : ProLeak.Core.Recording.DemoKind.Client,
-                    Tick = tick, Tag = m.Tag, Subject = m.Subject,
-                    Payload = name == "AuthenticateSessionTicketMessage" ? Array.Empty<byte>() : Recording.WireBytes.Encode(m),
+                    Tick = tick, Tag = m.Tag, Subject = m.Subject, Payload = payload,
                 };
                 session.Add(name, record, () => CaptureFormat.Message(clock.ElapsedMilliseconds, runtime.Frame, tick, from, tag, subject, m));
             }
