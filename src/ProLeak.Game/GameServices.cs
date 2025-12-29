@@ -168,19 +168,27 @@ internal sealed class GameServices : IGameServices
 
     public string PovJson(long handle) => Pov?.Json(handle) ?? "null";
 
-    public bool Action(string name, System.Collections.Generic.IDictionary<string, string> a)
+    public bool Action(string name, System.Collections.Generic.IDictionary<string, string> a) => name switch
     {
-        var inv = System.Globalization.CultureInfo.InvariantCulture;
-        return name switch
-        {
-            "build" => UnitApi.TryBuildUnitAtPoint(short.Parse(a["builder"], inv), a["type"],
-                new aag.Natives.Lib.Primitives.Point(float.Parse(a["x"], inv), float.Parse(a["z"], inv))),
-            "train" => HudApi.TryTrainUnit(short.Parse(a["unit"], inv), a["type"]),
-            "hire" => HudApi.TryHireUnit(short.Parse(a["unit"], inv), a["type"]),
-            "research" => HudApi.TryLearnResearch(a["type"], int.Parse(a["level"], inv)),
-            _ => throw new ArgumentException("unknown action " + name),
-        };
-    }
+        "build" => Build(a),
+        "train" => Train(a),
+        "hire" => Hire(a),
+        "research" => Research(a),
+        _ => throw new ArgumentException("unknown action " + name),
+    };
+
+    // One method per action, so each depends on its own game calls.
+    private static bool Build(System.Collections.Generic.IDictionary<string, string> a) =>
+        UnitApi.TryBuildUnitAtPoint(short.Parse(a["builder"], Inv), a["type"],
+            new aag.Natives.Lib.Primitives.Point(float.Parse(a["x"], Inv), float.Parse(a["z"], Inv)));
+
+    private static bool Train(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryTrainUnit(short.Parse(a["unit"], Inv), a["type"]);
+
+    private static bool Hire(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryHireUnit(short.Parse(a["unit"], Inv), a["type"]);
+
+    private static bool Research(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryLearnResearch(a["type"], int.Parse(a["level"], Inv));
+
+    private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 
     public void Sound(string kind, string name, float x, float z)
     {

@@ -33,12 +33,5 @@ internal static class GameSurface
     public static Type? ByName(string typeName) => AccessTools.TypeByName(typeName);
 
     /// <summary>A hook target's method: the only one of its name, or the overload its parameters name.</summary>
-    public static MethodInfo? Hook(HookTarget target)
-    {
-        var type = ByName(target.TypeName);
-        if (type == null) { return null; }
-        if (target.Parameters == null) { return AccessTools.Method(type, target.MethodName); }
-        var parameters = target.Parameters.Select(ByName).ToArray();
-        return parameters.Any(p => p == null) ? null : AccessTools.Method(type, target.MethodName, parameters!);
-    }
+    public static MethodInfo? Hook(HookTarget target) => SurfaceScan.Hook(target, ByName);
 }

@@ -38,6 +38,18 @@ public static class Fingerprint
         return Hash(lines);
     }
 
+    /// <summary>
+    /// A type's shape, for code that names the type without calling into it: its name, base type,
+    /// interfaces and fields (by name), without its methods.
+    /// </summary>
+    public static string Shape(Type t)
+    {
+        var lines = new List<string> { IlNames.Type(t), "base " + (t.BaseType == null ? "" : IlNames.Type(t.BaseType)) };
+        lines.AddRange(t.GetInterfaces().Select(i => "implements " + IlNames.Type(i)).OrderBy(s => s, StringComparer.Ordinal));
+        lines.AddRange(t.GetFields(Declared).Select(f => (f.IsStatic ? "static " : "") + IlNames.Field(f)).OrderBy(s => s, StringComparer.Ordinal));
+        return Hash(lines);
+    }
+
     /// <summary>The first 8 bytes of the SHA-256 of the lines, as 16 lowercase hex characters.</summary>
     public static string Hash(IEnumerable<string> lines)
     {

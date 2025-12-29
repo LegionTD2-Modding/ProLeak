@@ -22,5 +22,7 @@
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />
     <ProjectReference Include="../../src/ProLeak.Server/ProLeak.Server.csproj" />
+    <!-- Built first so its IL can be checked against the recorded surface; never referenced. -->
+    <ProjectReference Include="../../src/ProLeak.Game/ProLeak.Game.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

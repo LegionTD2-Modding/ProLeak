@@ -11,8 +11,9 @@ namespace ProLeak.Core.Drift;
 /// <summary>One field read by a message's <c>DeserializePayload</c>: the reader method, the field, its constants.</summary>
 public sealed class ReadStep
 {
-    public ReadStep(string reader, string field, string fieldType, IReadOnlyList<long> args, IReadOnlyList<string>? then = null)
+    public ReadStep(string reader, string field, string fieldType, IReadOnlyList<long> args, IReadOnlyList<string>? then = null, string readerPrint = "")
     {
+        ReaderPrint = readerPrint;
         Then = then ?? Array.Empty<string>();
         Reader = reader;
         Field = field;
@@ -31,6 +32,8 @@ public sealed class ReadStep
     public IReadOnlyList<long> Args { get; }
     /// <summary>Static methods applied in turn to what the reader returned (a list conversion), by canonical name.</summary>
     public IReadOnlyList<string> Then { get; }
+    /// <summary>The reader method's fingerprint with every game method it reaches: equal prints read the same bytes the same way.</summary>
+    public string ReaderPrint { get; }
     /// <summary>The step reads nothing from the payload.</summary>
     public bool Constant => Reader.StartsWith("=", StringComparison.Ordinal);
 }
@@ -186,9 +189,18 @@ public sealed class MessageFormat
             }
             if (!Is(OpCodes.Stfld) || Resolve(deserialize, code[at], typeArgs) is not FieldInfo field) { return null; }
             at++;
-            steps.Add(new ReadStep(IlNames.Method(reader), field.Name, IlNames.Type(field.FieldType), args, then));
+            steps.Add(new ReadStep(IlNames.Method(reader), field.Name, IlNames.Type(field.FieldType), args, then, ReaderPrint(reader)));
         }
         return null;
+    }
+
+    // A reader method with every game method it reaches; a framework method or an interface
+    // method counts by its signature (the wrappers behind the interface are in the wire print).
+    private static string ReaderPrint(MethodBase reader)
+    {
+        var lines = new List<string> { Framework(reader.Module.Assembly) ? IlNames.Method(reader) : Fingerprint.Method(reader) };
+        lines.AddRange(Reached(new MethodBase?[] { reader }).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + " " + kv.Value));
+        return Fingerprint.Hash(lines);
     }
 
     private static MemberInfo? Resolve(MethodBase m, IlInstruction ins, Type[]? typeArgs)

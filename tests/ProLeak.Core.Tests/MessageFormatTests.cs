@@ -55,6 +55,9 @@ public class MessageFormatTests
         var b = Of(B, "CappedMessage");
         Assert.NotEqual(a.Print, b.Print);
         Assert.Equal(a.Read!.Select(s => s.Reader + s.Field), b.Read!.Select(s => s.Reader + s.Field));
+        // The capped read reaches Elem.Read, which changed; the plain int read did not change.
+        Assert.NotEqual(a.Read![0].ReaderPrint, b.Read![0].ReaderPrint);
+        Assert.Equal(a.Read![1].ReaderPrint, b.Read![1].ReaderPrint);
         Assert.Contains("Fixtures.Net.Elem::Read(Fixtures.Net.INetworkReader):Fixtures.Net.Elem", a.Callees.Keys);
         Assert.NotEqual(a.Callees["Fixtures.Net.Elem::Read(Fixtures.Net.INetworkReader):Fixtures.Net.Elem"],
             b.Callees["Fixtures.Net.Elem::Read(Fixtures.Net.INetworkReader):Fixtures.Net.Elem"]);
