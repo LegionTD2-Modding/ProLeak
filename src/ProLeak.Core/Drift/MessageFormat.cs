@@ -80,6 +80,24 @@ public sealed class MessageFormat
         return Fingerprint.Hash(new[] { Of(WriterWrapper), Of(ReaderWrapper) });
     }
 
+    /// <summary>
+    /// The prints of a game build's messages by full name, as <see cref="DriftReport"/> asks for
+    /// them: null when the build has no such message, "?" when its tag or subject cannot be read.
+    /// </summary>
+    public static Func<string, MessageFormat, string?> PrintIn(Assembly? natives)
+    {
+        string? wire = null;
+        return (name, recorded) =>
+        {
+            var type = natives?.GetType(name, throwOnError: false);
+            if (natives == null || type == null) { return null; }
+            var (tag, subject) = MessageConstants.Read(type);
+            if (tag == null || subject == null) { return "?"; }
+            wire ??= Wire(natives);
+            return Of(type, Convert.ToByte(tag.Value), Convert.ToUInt16(subject.Value), wire).Print;
+        };
+    }
+
     public static MessageFormat Of(Type message, byte tag, ushort subject, string wire = "")
     {
         var serialize = message.GetMethod("SerializePayload", Instance);

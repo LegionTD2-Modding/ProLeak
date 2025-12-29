@@ -15,6 +15,7 @@ public sealed class GamePaths
         Lib = Path.Combine(Root, "lib");
         Logs = Path.Combine(Root, "logs");
         GameVersionFile = Path.Combine(gameRoot, "gameversion.txt");
+        Managed = Path.Combine(gameRoot, "Legion TD 2_Data", "Managed");
     }
 
     public string GameRoot { get; }
@@ -24,4 +25,6 @@ public sealed class GamePaths
     public string Lib { get; }
     public string Logs { get; }
     public string GameVersionFile { get; }
+    /// <summary>The game's own assemblies.</summary>
+    public string Managed { get; }
 }

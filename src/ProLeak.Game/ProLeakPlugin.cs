@@ -410,12 +410,18 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var running = File.Exists(paths.GameVersionFile) ? File.ReadAllText(paths.GameVersionFile).Trim() : "";
         _gameBuilt = built;
         _gameRunning = running;
-        if (built != running)
-        {
-            _log.Log(LogHub.CoreSource, CoreLevel.Warning,
-                $"built for game {built}, running {running}; hooks that moved are disabled and listed above");
-        }
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        Drift = DriftCheck.Run(paths.Managed, running, DriftCheck.Loaded);
+        var lines = Drift.LogLines();
+        _log.Log(LogHub.CoreSource, Drift.Same ? CoreLevel.Info : CoreLevel.Warning, $"{lines[0]} (checked in {clock.ElapsedMilliseconds} ms)");
+        foreach (var line in lines.Skip(1).Take(MostDriftLines)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, line); }
+        if (lines.Count - 1 > MostDriftLines) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"and {lines.Count - 1 - MostDriftLines} more"); }
     }
+
+    private const int MostDriftLines = 40;
+
+    /// <summary>The running game against the one ProLeak was built for, from startup.</summary>
+    internal static ProLeak.Core.Drift.DriftReport? Drift { get; private set; }
 
     // The game does not keep BepInEx's manager object updating, so ProLeak drives its frame
     // from its own hidden object that survives scene loads.
