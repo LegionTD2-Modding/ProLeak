@@ -12,9 +12,8 @@ internal static class GameWorld
     /// <summary>The id the game uses for no unit.</summary>
     public const short NoUnit = -1;
 
-    private static readonly Type? GameType = AccessTools.TypeByName("Assets.Services.Game");
-    private static readonly System.Reflection.PropertyInfo? Instance = GameType == null ? null : AccessTools.Property(GameType, "Z");
-    private static readonly System.Reflection.FieldInfo? Units = GameType == null ? null : AccessTools.Field(GameType, "Units");
+    private static readonly System.Reflection.PropertyInfo? Instance = GameSurface.Property("world.game.z");
+    private static readonly System.Reflection.FieldInfo? Units = GameSurface.Field("world.game.units");
 
     public static Dictionary<string, object?>? Describe(short id)
     {
@@ -153,11 +152,11 @@ internal static class GameWorld
     {
         try
         {
-            _lifebars ??= AccessTools.Field(AccessTools.TypeByName("Assets.Features.Gameplay.UnitLifebars"), "Lifebars");
+            _lifebars ??= GameSurface.Field("world.lifebars");
             if (_lifebars?.GetValue(null) is not Array bars || id < 0 || id >= bars.Length) { return null; }
             var bar = bars.GetValue(id);
             if (bar == null) { return null; }
-            _lifebarObject ??= AccessTools.Field(bar.GetType(), "Container");
+            _lifebarObject ??= ProLeak.Core.Drift.Surface.Field(bar.GetType(), "world.lifebar.container");
             var go = _lifebarObject?.GetValue(bar) as GameObject;
             return go != null ? go.transform : null;
         }

@@ -57,7 +57,9 @@ public static class HookTable
         new HookTarget("input.click", "Assets.Api.InputApi", "ClickScreen", new[] { "input.click" }, afterGameStart: true),
         new HookTarget("input.hover", "Assets.Api.SelectionApi", "HoverUnit", new[] { "input.hover" }, afterGameStart: true),
         new HookTarget("input.unhover", "Assets.Api.SelectionApi", "UnhoverUnit", new[] { "input.click" }, afterGameStart: true),
-        new HookTarget("input.unitmenu", "Assets.Api.HudApi", "EnablePingChooser", Array.Empty<string>(), afterGameStart: true),
+        // The overload the two-argument one calls.
+        new HookTarget("input.unitmenu", "Assets.Api.HudApi", "EnablePingChooser", Array.Empty<string>(), afterGameStart: true,
+            parameters: new[] { "System.Boolean", "aag.Natives.Lib.Primitives.Point", "System.Boolean" }),
         new HookTarget("input.cameramove", "Assets.Api.CameraApi", "MoveCamera", Array.Empty<string>(), afterGameStart: true),
         // The game's camera jumps, each by the overload the others call: they end a unit view first.
         new HookTarget("input.camerajump.focus", "Assets.Api.CameraApi", "FocusCameraOnPoint", Array.Empty<string>(), afterGameStart: true,

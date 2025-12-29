@@ -8,6 +8,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using Assets.Api;
 using HarmonyLib;
+using ProLeak.Core.Drift;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Runtime;
 using ProLeak.Server;
@@ -206,7 +207,7 @@ internal sealed partial class LocalHost
     // Where DarkRift's listener is bound, or null when it is not.
     private static IPEndPoint? Listening()
     {
-        var field = AccessTools.Field(AccessTools.TypeByName("DarkRift1.DarkRiftServer"), "listener");
+        var field = GameSurface.Field("local-server.server.listener");
         return field?.GetValue(null) is TcpListener listener && listener.Server.IsBound ? listener.LocalEndpoint as IPEndPoint : null;
     }
 
@@ -1134,19 +1135,19 @@ internal sealed partial class LocalHost
         public static IReadOnlyDictionary<string, IReadOnlyList<int>> MonumentSlots()
         {
             var result = new Dictionary<string, IReadOnlyList<int>>();
-            var cache = AccessTools.Field(typeof(PlayFabApi), "UserItemsCache")?.GetValue(null);
-            if (cache?.GetType().GetMethod("GetLastValue")?.Invoke(cache, new object[] { ConfigApi.PlayFabId, "Inventory" }) is not System.Collections.IEnumerable inventory)
+            var cache = GameSurface.Field("local-server.playfab.items-cache")?.GetValue(null);
+            var lastValue = cache == null ? null : Surface.Method(cache.GetType(), "local-server.items-cache.last-value");
+            if (lastValue?.Invoke(cache, new object[] { ConfigApi.PlayFabId, "Inventory" }) is not System.Collections.IEnumerable inventory)
             {
                 return result;
             }
-            var slotsOf = typeof(PlayFabApi).GetMethods(All)
-                .FirstOrDefault(m => m.Name == "GetMonumentSlots" && m.GetParameters().Length == 2);
+            var slotsOf = GameSurface.Method("local-server.playfab.monument-slots");
             if (slotsOf == null) { return result; }
             foreach (var item in inventory)
             {
                 var type = item.GetType();
-                var itemClass = type.GetField("ItemClass")?.GetValue(item) ?? type.GetProperty("ItemClass")?.GetValue(item);
-                var itemId = type.GetField("ItemId")?.GetValue(item) ?? type.GetProperty("ItemId")?.GetValue(item);
+                var itemClass = Surface.Field(type, "local-server.item.class")?.GetValue(item);
+                var itemId = Surface.Field(type, "local-server.item.id")?.GetValue(item);
                 if (!string.Equals(itemClass as string, CardClass, StringComparison.OrdinalIgnoreCase) || itemId is not string card) { continue; }
                 if (slotsOf.Invoke(null, new[] { item, false }) is IEnumerable<int> slots && slots.Any()) { result[card] = slots.ToList(); }
             }
@@ -1159,17 +1160,16 @@ internal sealed partial class LocalHost
         public static string? LastHostname()
         {
             var multiplayer = Multiplayer();
-            return multiplayer?.GetType().GetProperty("LastHostname", All)?.GetValue(multiplayer) as string;
+            return multiplayer == null ? null : Surface.Property(multiplayer.GetType(), "local-server.multiplayer.last-hostname")?.GetValue(multiplayer) as string;
         }
 
         private static object? Multiplayer() =>
-            AccessTools.TypeByName("Assets.Services.Multiplayer")?.GetProperty("Z", All)?.GetValue(null);
+            GameSurface.Property("local-server.multiplayer.z")?.GetValue(null);
 
         private static Action<string, ushort>? MakeConnect()
         {
-            var type = AccessTools.TypeByName("Assets.Services.Multiplayer");
-            var connect = type == null ? null : AccessTools.Method(type, "Connect");
-            var toPorts = AccessTools.Method(typeof(PlayFabApi), "ToPortList");
+            var connect = GameSurface.Method("local-server.multiplayer.connect");
+            var toPorts = GameSurface.Method("local-server.playfab.to-port-list");
             if (connect == null || toPorts == null) { return null; }
             return (host, port) =>
             {
@@ -1180,7 +1180,7 @@ internal sealed partial class LocalHost
 
         private static Action? MakeClose()
         {
-            var close = AccessTools.TypeByName("DarkRift1.DarkRiftServer")?.GetMethod("Close", new[] { typeof(bool) });
+            var close = GameSurface.Method("local-server.server.close");
             if (close == null) { return null; }
             return () => close.Invoke(null, new object[] { false });
         }

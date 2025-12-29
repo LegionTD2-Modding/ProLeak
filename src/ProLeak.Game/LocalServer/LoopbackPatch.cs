@@ -12,7 +12,6 @@ namespace ProLeak.Game.LocalServer;
 /// </summary>
 internal static class LoopbackPatch
 {
-    private const string Bootstrap = "DarkRift1.DarkRiftServer:FinishBootstrapping";
     private static readonly FieldInfo Any = typeof(IPAddress).GetField(nameof(IPAddress.Any))!;
     private static readonly FieldInfo Loopback = typeof(IPAddress).GetField(nameof(IPAddress.Loopback))!;
     private static int _replaced;
@@ -22,7 +21,7 @@ internal static class LoopbackPatch
     public static bool Install(Harmony harmony)
     {
         if (_installed is { } done) { return done; }
-        var method = AccessTools.Method(Bootstrap);
+        var method = GameSurface.Method("local-server.server.bootstrap");
         if (method == null)
         {
             _installed = false;

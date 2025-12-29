@@ -107,6 +107,44 @@ public class PinsTests
             release.IndexOf("gh release create", System.StringComparison.Ordinal));
     }
 
+    // Reflection by name on the game goes through the game surface (GameSurface, Core's Surface),
+    // so every member ProLeak reaches has a recorded fingerprint. Reflection on ProLeak's own types
+    // and the framework's, by nameof, is allowed where listed.
+    private static readonly System.Text.RegularExpressions.Regex NameLookup = new(
+        @"AccessTools\.(TypeByName|Field|Property|Method|DeclaredField|DeclaredMethod|DeclaredProperty|PropertyGetter|PropertySetter|Constructor)\(|\.Get(Field|Property|Method|NestedType|Event|Member)\(|\.GetType\(\s*[^)\s]|Type\.GetType\(");
+
+    private static readonly string[] OwnOrFrameworkLookups = { "typeof(IPAddress).GetField(nameof(", "typeof(NetTaps).GetMethod(name" };
+
+    [Fact]
+    public void GameReflectionGoesThroughTheSurface()
+    {
+        var game = Path.Combine(Root, "src", "ProLeak.Game");
+        var found = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(game, "*.cs", SearchOption.AllDirectories)
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                                 !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
+                                 Path.GetFileName(f) != "GameSurface.cs"))
+        {
+            var lines = File.ReadAllLines(file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                var code = lines[i].TrimStart();
+                if (code.StartsWith("//", System.StringComparison.Ordinal) || code.StartsWith("///", System.StringComparison.Ordinal)) { continue; }
+                if (NameLookup.IsMatch(lines[i]) && !OwnOrFrameworkLookups.Any(lines[i].Contains)) { found.Add($"{Path.GetRelativePath(Root, file)}:{i + 1}: {code}"); }
+            }
+        }
+        Assert.True(found.Count == 0, string.Join("\n", found));
+    }
+
+    [Fact]
+    public void ANameLookupIsSeen()
+    {
+        Assert.Matches(NameLookup, "var t = AccessTools.TypeByName(\"Assets.Services.Game\");");
+        Assert.Matches(NameLookup, "var f = type.GetField(\"units\", All);");
+        Assert.Matches(NameLookup, "var t = natives.GetType(Name);");
+        Assert.DoesNotMatch(NameLookup, "var t = message.GetType();");
+    }
+
     // A conversion is Convert.ToX, `as`, a pattern or a typed variable; the cast operator is not used.
     private static readonly System.Text.RegularExpressions.Regex Cast = new(
         @"(?<![\w>\]])(?<!catch )\((?:[A-Z][\w.]*|string|int|uint|long|ulong|short|ushort|byte|sbyte|float|double|decimal|bool|char|object)(?:<[^()]*>)?\??\)\s*(?=[\w(@""!-])");

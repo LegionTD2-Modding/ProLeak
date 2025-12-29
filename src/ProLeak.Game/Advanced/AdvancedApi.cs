@@ -48,7 +48,7 @@ internal sealed class AdvancedApi
 
     public string ResolveType(string owner, string name)
     {
-        var type = AccessTools.TypeByName(name) ?? throw new ArgumentException($"no type named '{name}'");
+        var type = GameSurface.ByName(name) ?? throw new ArgumentException($"no type named '{name}'");
         var refusal = AdvancedPolicy.Refusal(type.FullName!, null, _rt.Gate.Kind, CosmeticTable.Default);
         if (refusal != null) { throw new AdvancedRefusedException(refusal); }
         return type.FullName!;
@@ -61,7 +61,7 @@ internal sealed class AdvancedApi
         if (colon <= 0 || colon == target.Length - 1) { throw new ArgumentException("target must be 'Namespace.Type:Method'"); }
         var typeName = target.Substring(0, colon);
         var methodName = target.Substring(colon + 1);
-        var type = AccessTools.TypeByName(typeName) ?? throw new ArgumentException($"no type named '{typeName}'");
+        var type = GameSurface.ByName(typeName) ?? throw new ArgumentException($"no type named '{typeName}'");
         var methods = AccessTools.GetDeclaredMethods(type).Where(m => m.Name == methodName && !m.IsAbstract && !m.ContainsGenericParameters)
             .Cast<MethodBase>().ToList();
         if (methods.Count == 0) { throw new ArgumentException($"{typeName} has no patchable method '{methodName}'"); }

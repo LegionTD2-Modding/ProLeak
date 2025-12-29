@@ -1,3 +1,4 @@
+using System;
 using Assets.Api;
 using aag.Natives;
 using ProLeak.Core.Gating;
@@ -24,16 +25,18 @@ internal sealed class ConnectionTracker
     {
         if (ReferenceEquals(multiplayer, _attached)) { return; }
         _attached = multiplayer;
-        Subscribe(multiplayer, "OnDisconnectedFromServer", () =>
+        Subscribe(multiplayer, "core.multiplayer.disconnected", () =>
         {
             Machine.OnDisconnected();
             Disconnected?.Invoke();
         });
-        Subscribe(multiplayer, "OnConnectionEstablished", Machine.OnConnectionEstablished);
+        Subscribe(multiplayer, "core.multiplayer.connected", Machine.OnConnectionEstablished);
     }
 
-    private static void Subscribe(object target, string eventName, SimpleEvent handler) =>
-        target.GetType().GetEvent(eventName)!.AddEventHandler(target, handler);
+    private static void Subscribe(object target, string id, SimpleEvent handler) =>
+        (ProLeak.Core.Drift.Surface.Event(target.GetType(), id)
+            ?? throw new InvalidOperationException($"the game's connection has no {ProLeak.Core.Drift.Surface.Entry(id).Member}"))
+        .AddEventHandler(target, handler);
 
     public void OnMessage(GenericMessage m)
     {

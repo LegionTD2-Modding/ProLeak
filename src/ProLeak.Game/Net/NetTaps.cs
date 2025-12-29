@@ -83,9 +83,9 @@ internal static class NetTaps
     [ThreadStatic] private static Receive? _current;
 
     // Internal game types: the game's Mono refuses direct access, so these are reached by reflection.
-    private static readonly Type MultiplayerType = AccessTools.TypeByName("Assets.Services.Multiplayer");
+    private static readonly Type MultiplayerType = GameSurface.Type("core.multiplayer")!;
     private static readonly PropertyInfo? NetworkNow =
-        AccessTools.Property(AccessTools.TypeByName("Assets.Api.NetworkTimeApi"), "Now");
+        GameSurface.Property("core.network-time.now");
 
     public static void Install(Harmony harmony, ProLeakRuntime rt, IReadOnlyList<MessageInfo> messages,
         ConnectionTracker tracker, IReadOnlyCollection<HookTarget> unresolved)
@@ -116,13 +116,13 @@ internal static class NetTaps
 
         if (unresolved.All(h => h.Id != "net.receive"))
         {
-            if (TryPatch(harmony, AccessTools.Method(MultiplayerType, "ReceiveData"),
+            if (TryPatch(harmony, GameSurface.Hook(HookTable.All.First(h => h.Id == "net.receive"))!,
                     prefix: Hm(nameof(ReceivePrefix)), finalizer: Hm(nameof(ReceiveFinalizer))))
             {
                 foreach (var m in messages)
                 {
-                    var deserialize = m.Type.GetMethod("DeserializePayload", BindingFlags.Instance | BindingFlags.Public | BindingFlags.DeclaredOnly);
-                    if (deserialize != null && !TryPatch(harmony, deserialize, postfix: Hm(nameof(DeserializePostfix))))
+                    var deserialize = ProLeak.Core.Drift.Surface.Method(m.Type, "message.deserialize");
+                    if (deserialize != null && deserialize.DeclaringType == m.Type && !TryPatch(harmony, deserialize, postfix: Hm(nameof(DeserializePostfix))))
                     {
                         rt.Registry.MarkUnavailable(MessageSchema.InName(m.Type), "could not patch its DeserializePayload");
                     }
@@ -145,7 +145,7 @@ internal static class NetTaps
             }
         }
         if (unresolved.All(h => h.Id != "net.send")
-            && !TryPatch(harmony, AccessTools.Method(typeof(NetworkApi), "SendMessage"),
+            && !TryPatch(harmony, GameSurface.Hook(HookTable.All.First(h => h.Id == "net.send"))!,
                 prefix: Hm(nameof(SendPrefix)), postfix: Hm(nameof(SendPostfix))))
         {
             HookTable.MarkUnavailable(rt.Registry, HookTable.All.First(h => h.Id == "net.send"), "patching SendMessage failed");

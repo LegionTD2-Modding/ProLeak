@@ -21,7 +21,7 @@ internal sealed class DataCatalog
         "upgradesto", "upgradesfrom", "abilities", "unitssold", "buffs", "subpowerups", "linkedabilities",
     };
 
-    private static readonly System.Reflection.FieldInfo? EntriesField = AccessTools.Field(typeof(FieldTable), "dict");
+    private static readonly System.Reflection.FieldInfo? EntriesField = ProLeak.Core.Drift.Surface.Field(typeof(FieldTable), "world.field-table.dict");
 
     private int _indexedKeys = -1;
     private bool _warned;

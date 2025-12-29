@@ -2,6 +2,7 @@ using System;
 using System.Collections.Concurrent;
 using System.IO;
 using System.Reflection;
+using ProLeak.Core.Drift;
 
 namespace ProLeak.Game.Recording;
 
@@ -12,8 +13,6 @@ namespace ProLeak.Game.Recording;
 /// </summary>
 internal static class WireBytes
 {
-    private const string WriterWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1WriterWrapper";
-    private const string ReaderWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1ReaderWrapper";
     private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
 
     private static readonly ConcurrentDictionary<Type, MethodInfo> Serializers = new();
@@ -23,11 +22,11 @@ internal static class WireBytes
     public static byte[] Encode(object message)
     {
         var type = message.GetType();
-        var writer = Activator.CreateInstance(Find(type, WriterWrapper), nonPublic: true)
+        var writer = Activator.CreateInstance(Find(type.Assembly, "wire.writer"), nonPublic: true)
             ?? throw new InvalidOperationException("the game's writer could not be made");
-        var serialize = Serializers.GetOrAdd(type, t => Method(t, "SerializePayload"));
+        var serialize = Serializers.GetOrAdd(type, t => Method(t, "message.serialize"));
         serialize.Invoke(message, new[] { writer });
-        var binary = writer.GetType().GetProperty("BaseWriter", Instance)?.GetValue(writer) as BinaryWriter
+        var binary = Surface.Property(writer.GetType(), "wire.writer.base")?.GetValue(writer) as BinaryWriter
             ?? throw new InvalidOperationException("the game's writer has no binary writer");
         binary.Flush();
         var stream = binary.BaseStream as MemoryStream
@@ -41,25 +40,24 @@ internal static class WireBytes
         var wrapper = Reader(messageType.Assembly, payload);
         var message = Activator.CreateInstance(messageType)
             ?? throw new InvalidOperationException($"{messageType.Name} could not be made");
-        Deserializers.GetOrAdd(messageType, t => Method(t, "DeserializePayload")).Invoke(message, new[] { wrapper });
+        Deserializers.GetOrAdd(messageType, t => Method(t, "message.deserialize")).Invoke(message, new[] { wrapper });
         return message;
     }
 
     /// <summary>The game's network reader (its DarkRift1 wrapper) over <paramref name="payload"/>.</summary>
     public static object Reader(Assembly natives, byte[] payload)
     {
-        var wrapperType = natives.GetType(ReaderWrapper) ?? throw new InvalidOperationException($"this game version has no {ReaderWrapper}");
-        var readerType = wrapperType.GetField("reader", Instance)?.FieldType
+        var wrapperType = Find(natives, "wire.reader");
+        var readerType = Surface.Field(wrapperType, "wire.reader.inner")?.FieldType
             ?? throw new InvalidOperationException("the game's reader wrapper has no reader");
         var reader = Activator.CreateInstance(readerType, Instance, null, new object[] { new MemoryStream(payload) }, null);
         return Activator.CreateInstance(wrapperType, Instance, null, new[] { reader }, null)
             ?? throw new InvalidOperationException("the game's reader could not be made");
     }
 
-    private static Type Find(Type message, string name) =>
-        message.Assembly.GetType(name) ?? throw new InvalidOperationException($"this game version has no {name}");
+    private static Type Find(Assembly natives, string id) =>
+        Surface.TypeIn(natives, id) ?? throw new InvalidOperationException($"this game version has no {Surface.Entry(id).TypeName}");
 
-    private static MethodInfo Method(Type type, string name) =>
-        type.GetMethod(name, BindingFlags.Instance | BindingFlags.Public)
-        ?? throw new InvalidOperationException($"{type.Name} has no {name}");
+    private static MethodInfo Method(Type type, string id) =>
+        Surface.Method(type, id) ?? throw new InvalidOperationException($"{type.Name} has no {Surface.Entry(id).Member}");
 }

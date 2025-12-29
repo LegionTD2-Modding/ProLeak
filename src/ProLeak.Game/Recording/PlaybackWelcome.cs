@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Reflection;
+using ProLeak.Core.Drift;
 
 namespace ProLeak.Game.Recording;
 
@@ -12,7 +13,6 @@ namespace ProLeak.Game.Recording;
 /// </summary>
 internal static class PlaybackWelcome
 {
-    private const BindingFlags Fields = BindingFlags.Instance | BindingFlags.Public;
     private const string LocalHost = "127.0.0.1";
 
     /// <summary>
@@ -23,22 +23,22 @@ internal static class PlaybackWelcome
     public static void Apply(object welcome, string watcher, int? seat, ushort port)
     {
         var type = welcome.GetType();
-        Set(type, welcome, "isSpectate", seat == null);
-        Set(type, welcome, "hostname", LocalHost);
-        Set(type, welcome, "tcpPort", Convert.ToUInt32(port));
-        Set(type, welcome, "udpPort", Convert.ToUInt32(port));
-        var match = Field(type, "matchInfo").GetValue(welcome) ?? throw new InvalidOperationException("the welcome has no match");
-        if (Field(match.GetType(), "Spectators").GetValue(match) is IList spectators && !spectators.Contains(watcher)) { spectators.Add(watcher); }
+        Set(type, welcome, "playback.welcome.spectate", seat == null);
+        Set(type, welcome, "playback.welcome.hostname", LocalHost);
+        Set(type, welcome, "playback.welcome.tcp-port", Convert.ToUInt32(port));
+        Set(type, welcome, "playback.welcome.udp-port", Convert.ToUInt32(port));
+        var match = Field(type, "playback.welcome.match").GetValue(welcome) ?? throw new InvalidOperationException("the welcome has no match");
+        if (Field(match.GetType(), "playback.match.spectators").GetValue(match) is IList spectators && !spectators.Contains(watcher)) { spectators.Add(watcher); }
         if (seat is not { } slot) { return; }
-        if (Field(type, "slotIds").GetValue(welcome) is not string[] ids || slot < 0 || slot >= ids.Length)
+        if (Field(type, "playback.welcome.slot-ids").GetValue(welcome) is not string[] ids || slot < 0 || slot >= ids.Length)
         {
             throw new InvalidOperationException($"the welcome has no slot {seat}");
         }
         ids[slot] = watcher;
     }
 
-    private static FieldInfo Field(Type type, string name) =>
-        type.GetField(name, Fields) ?? throw new InvalidOperationException($"{type.Name} has no {name} on this game version");
+    private static FieldInfo Field(Type type, string id) =>
+        Surface.Field(type, id) ?? throw new InvalidOperationException($"{type.Name} has no {Surface.Entry(id).Member} on this game version");
 
-    private static void Set(Type type, object target, string name, object value) => Field(type, name).SetValue(target, value);
+    private static void Set(Type type, object target, string id, object value) => Field(type, id).SetValue(target, value);
 }

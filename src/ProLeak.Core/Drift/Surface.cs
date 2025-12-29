@@ -1,0 +1,165 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+
+namespace ProLeak.Core.Drift;
+
+public enum SurfaceKind { Type, Field, Property, Method, Event }
+
+/// <summary>
+/// One game member ProLeak reaches by name: its id, its kind, the assembly and type that declare
+/// it, the member's name, its parameter types for a method that needs them (canonical names, as
+/// <see cref="IlNames"/> writes them), and the ProLeak features that use it.
+/// </summary>
+public sealed class SurfaceEntry
+{
+    public SurfaceEntry(string id, SurfaceKind kind, string assembly, string typeName, string member, IReadOnlyList<string>? parameters,
+        params string[] features)
+    {
+        Id = id;
+        Kind = kind;
+        Assembly = assembly;
+        TypeName = typeName;
+        Member = member;
+        Parameters = parameters;
+        Features = features;
+    }
+
+    public string Id { get; }
+    public SurfaceKind Kind { get; }
+    public string Assembly { get; }
+    /// <summary>The declaring type's full name as reflection gives it (<c>UserDataCache`1</c> for a generic).</summary>
+    public string TypeName { get; }
+    public string Member { get; }
+    public IReadOnlyList<string>? Parameters { get; }
+    public IReadOnlyList<string> Features { get; }
+}
+
+/// <summary>
+/// Every game type and member ProLeak reaches by name rather than by a compiled reference. Each
+/// has a recorded fingerprint the running game is compared against; lookups go through here, so
+/// a member missing on this game version resolves to null.
+/// </summary>
+public static class Surface
+{
+    private const BindingFlags All = BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static
+        | BindingFlags.DeclaredOnly;
+    private const string Game = "Assembly-CSharp";
+    private const string FirstPass = "Assembly-CSharp-firstpass";
+    private const string Natives = "Natives";
+    private const string DarkRift = "DarkRift1";
+    private const string Multiplayer = "Assets.Services.Multiplayer";
+    private const string PlayFabApi = "Assets.Api.PlayFabApi";
+    private const string GameService = "Assets.Services.Game";
+    private const string Server = "DarkRift1.DarkRiftServer";
+    private const string Welcome = "aag.Natives.Lib.Networking.Messages.GameServerWelcomeMessage";
+    private const string Message = "aag.Natives.Lib.Networking.Common.GenericMessage";
+    private const string ReaderWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1ReaderWrapper";
+    private const string WriterWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1WriterWrapper";
+
+    private static SurfaceEntry E(string id, SurfaceKind kind, string assembly, string type, string member, params string[] features) =>
+        new(id, kind, assembly, type, member, null, features);
+
+    private static SurfaceEntry M(string id, string assembly, string type, string member, string[] parameters, params string[] features) =>
+        new(id, SurfaceKind.Method, assembly, type, member, parameters, features);
+
+    public static readonly IReadOnlyList<SurfaceEntry> Entries = new[]
+    {
+        E("core.multiplayer", SurfaceKind.Type, Game, Multiplayer, "", "core"),
+        E("core.network-time.now", SurfaceKind.Property, Game, "Assets.Api.NetworkTimeApi", "Now", "core"),
+        E("core.multiplayer.disconnected", SurfaceKind.Event, Game, Multiplayer, "OnDisconnectedFromServer", "core"),
+        E("core.multiplayer.connected", SurfaceKind.Event, Game, Multiplayer, "OnConnectionEstablished", "core"),
+        E("message.serialize", SurfaceKind.Method, Natives, Message, "SerializePayload", "recorder", "playback"),
+        E("message.deserialize", SurfaceKind.Method, Natives, Message, "DeserializePayload", "events", "recorder", "playback"),
+        E("wire.writer", SurfaceKind.Type, Natives, WriterWrapper, "", "recorder", "playback"),
+        E("wire.writer.base", SurfaceKind.Property, Natives, WriterWrapper, "BaseWriter", "recorder", "playback"),
+        E("wire.reader", SurfaceKind.Type, Natives, ReaderWrapper, "", "recorder", "playback"),
+        E("wire.reader.inner", SurfaceKind.Field, Natives, ReaderWrapper, "reader", "recorder", "playback"),
+        E("wire.reader.stream", SurfaceKind.Property, "mscorlib", "System.IO.BinaryReader", "BaseStream", "recorder"),
+        E("playback.welcome.spectate", SurfaceKind.Field, Natives, Welcome, "isSpectate", "playback"),
+        E("playback.welcome.hostname", SurfaceKind.Field, Natives, Welcome, "hostname", "playback"),
+        E("playback.welcome.tcp-port", SurfaceKind.Field, Natives, Welcome, "tcpPort", "playback"),
+        E("playback.welcome.udp-port", SurfaceKind.Field, Natives, Welcome, "udpPort", "playback"),
+        E("playback.welcome.match", SurfaceKind.Field, Natives, Welcome, "matchInfo", "playback"),
+        E("playback.welcome.slot-ids", SurfaceKind.Field, Natives, Welcome, "slotIds", "playback"),
+        E("playback.match.spectators", SurfaceKind.Field, Natives, "aag.Natives.Lib.Matchmaking.Common.Match", "Spectators", "playback"),
+        E("local-server.multiplayer.z", SurfaceKind.Property, Game, Multiplayer, "Z", "local-server", "playback"),
+        E("local-server.multiplayer.connect", SurfaceKind.Method, Game, Multiplayer, "Connect", "local-server", "playback"),
+        E("local-server.multiplayer.last-hostname", SurfaceKind.Property, Game, Multiplayer, "LastHostname", "local-server", "recorder"),
+        E("local-server.playfab.to-port-list", SurfaceKind.Method, Game, PlayFabApi, "ToPortList", "local-server", "playback"),
+        E("local-server.playfab.items-cache", SurfaceKind.Field, Game, PlayFabApi, "UserItemsCache", "local-server"),
+        M("local-server.playfab.monument-slots", Game, PlayFabApi, "GetMonumentSlots", new[] { "PlayFab.ClientModels.ItemInstance", "System.Boolean" },
+            "local-server"),
+        E("local-server.items-cache.last-value", SurfaceKind.Method, Natives, "aag.Natives.Lib.Collections.UserDataCache`1", "GetLastValue",
+            "local-server"),
+        E("local-server.item.class", SurfaceKind.Field, "PlayFab", "PlayFab.ClientModels.ItemInstance", "ItemClass", "local-server"),
+        E("local-server.item.id", SurfaceKind.Field, "PlayFab", "PlayFab.ClientModels.ItemInstance", "ItemId", "local-server"),
+        E("local-server.server.listener", SurfaceKind.Field, DarkRift, Server, "listener", "local-server", "playback"),
+        M("local-server.server.close", DarkRift, Server, "Close", new[] { "System.Boolean" }, "local-server", "playback"),
+        E("local-server.server.bootstrap", SurfaceKind.Method, DarkRift, Server, "FinishBootstrapping", "local-server", "playback"),
+        E("ui.view.send-create", SurfaceKind.Method, FirstPass, "CoherentUIGTView", "SendCreateView", "ui"),
+        E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
+        E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
+        M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),
+        E("world.game.z", SurfaceKind.Property, Game, GameService, "Z", "world"),
+        E("world.game.units", SurfaceKind.Field, Game, GameService, "Units", "world"),
+        E("world.game.selected", SurfaceKind.Field, Game, GameService, "SelectedUnits", "world"),
+        E("world.globals.lane-region", SurfaceKind.Field, Game, "Assets.Features.Globals", "LaneRegion", "world"),
+        E("world.lifebars", SurfaceKind.Field, Game, "Assets.Features.Gameplay.UnitLifebars", "Lifebars", "world"),
+        E("world.lifebar.container", SurfaceKind.Field, Game, "Assets.States.Objects.LifebarContainer", "Container", "world"),
+        E("world.field-table.dict", SurfaceKind.Field, "GameData", "aag.GameData.Reader.FieldTable", "dict", "world"),
+        E("sounds.hud.stored-clips", SurfaceKind.Field, Game, "Assets.Features.Hud.HudSounds", "storedClips", "sounds"),
+    };
+
+    private static readonly Dictionary<string, SurfaceEntry> ById = Entries.ToDictionary(e => e.Id, StringComparer.Ordinal);
+
+    /// <summary>The entry with this id; an id that is not listed is a programming error.</summary>
+    public static SurfaceEntry Entry(string id) =>
+        ById.TryGetValue(id, out var e) ? e : throw new ArgumentException($"no game surface entry '{id}'", nameof(id));
+
+    /// <summary>The entry's declaring type, in <paramref name="assembly"/>; null when it has none.</summary>
+    public static Type? TypeIn(Assembly assembly, string id)
+    {
+        var e = Entry(id);
+        return assembly.GetType(e.TypeName, throwOnError: false);
+    }
+
+    /// <summary>The entry's field on <paramref name="type"/> or one of its base types; null when there is none.</summary>
+    public static FieldInfo? Field(Type type, string id) => Find(type, Expect(id, SurfaceKind.Field), (t, e) => t.GetField(e.Member, All));
+
+    public static PropertyInfo? Property(Type type, string id) =>
+        Find(type, Expect(id, SurfaceKind.Property), (t, e) => t.GetProperties(All).FirstOrDefault(p => p.Name == e.Member));
+
+    public static EventInfo? Event(Type type, string id) => Find(type, Expect(id, SurfaceKind.Event), (t, e) => t.GetEvent(e.Member, All));
+
+    /// <summary>
+    /// The entry's method on <paramref name="type"/> or a base type, matching its parameter types
+    /// when the entry lists them; null when there is none or, without parameter types, more than one.
+    /// </summary>
+    public static MethodInfo? Method(Type type, string id) => Find(type, Expect(id, SurfaceKind.Method), (t, e) =>
+    {
+        var named = t.GetMethods(All).Where(m => m.Name == e.Member).ToList();
+        if (e.Parameters != null)
+        {
+            return named.FirstOrDefault(m => m.GetParameters().Select(p => IlNames.Type(p.ParameterType)).SequenceEqual(e.Parameters));
+        }
+        return named.Count == 1 ? named[0] : null;
+    });
+
+    private static SurfaceEntry Expect(string id, SurfaceKind kind)
+    {
+        var e = Entry(id);
+        return e.Kind == kind ? e : throw new ArgumentException($"game surface entry '{id}' is a {e.Kind}, not a {kind}", nameof(id));
+    }
+
+    private static T? Find<T>(Type type, SurfaceEntry e, Func<Type, SurfaceEntry, T?> on) where T : class
+    {
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            var found = on(t, e);
+            if (found != null) { return found; }
+        }
+        return null;
+    }
+}

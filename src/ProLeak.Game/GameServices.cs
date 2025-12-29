@@ -222,7 +222,7 @@ internal sealed class GameServices : IGameServices
     // The game keeps its UI sounds by file name in HudSounds, loaded from the player's sound set.
     public IReadOnlyList<string> SoundNames()
     {
-        var clips = HarmonyLib.AccessTools.Field(HarmonyLib.AccessTools.TypeByName("Assets.Features.Hud.HudSounds"), "storedClips");
+        var clips = GameSurface.Field("sounds.hud.stored-clips");
         return clips?.GetValue(null) is System.Collections.IDictionary table
             ? table.Keys.OfType<string>().ToList()
             : Array.Empty<string>();

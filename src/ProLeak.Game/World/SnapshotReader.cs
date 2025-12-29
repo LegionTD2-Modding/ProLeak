@@ -20,14 +20,9 @@ internal sealed class SnapshotReader
     private static readonly string[] KingUpgradeNames = { "attack", "regen", "spell" };
 
     // Globals and Game are internal game types with static initializers; reached by reflection, never at startup.
-    private static readonly Type? GlobalsType = AccessTools.TypeByName("Assets.Features.Globals");
-    private static readonly Type? GameType = AccessTools.TypeByName("Assets.Services.Game");
-    private static readonly System.Reflection.FieldInfo? LaneRegion = GlobalsType == null ? null : AccessTools.Field(GlobalsType, "LaneRegion");
-    private static readonly System.Reflection.PropertyInfo? GameInstance = GameType == null ? null : AccessTools.Property(GameType, "Z");
-    private static readonly System.Reflection.FieldInfo? SelectedField = GameType == null ? null : AccessTools.Field(GameType, "SelectedUnits");
-    // Looked up only when the field is missing, so a game that has the field logs no lookup warning.
-    private static readonly System.Reflection.PropertyInfo? SelectedProperty =
-        GameType == null || SelectedField != null ? null : AccessTools.Property(GameType, "SelectedUnits");
+    private static readonly System.Reflection.FieldInfo? LaneRegion = GameSurface.Field("world.globals.lane-region");
+    private static readonly System.Reflection.PropertyInfo? GameInstance = GameSurface.Property("world.game.z");
+    private static readonly System.Reflection.FieldInfo? SelectedField = GameSurface.Field("world.game.selected");
 
     private readonly Func<bool> _inGame;
     private readonly Func<string, string, bool> _related;
@@ -262,7 +257,7 @@ internal sealed class SnapshotReader
     {
         var game = GameInstance?.GetValue(null);
         if (game == null) { return Array.Empty<short>(); }
-        var member = SelectedField?.GetValue(game) ?? SelectedProperty?.GetValue(game);
+        var member = SelectedField?.GetValue(game);
         return member is IEnumerable items ? items.OfType<short>().ToList() : Array.Empty<short>();
     }
 }

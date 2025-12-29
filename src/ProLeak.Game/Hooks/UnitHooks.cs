@@ -38,7 +38,7 @@ internal static class UnitHooks
 
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
     {
-        var method = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
+        var method = GameSurface.Hook(target);
         var postfix = target.Id switch
         {
             "unit.activate" => nameof(Activated),

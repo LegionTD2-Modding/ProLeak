@@ -1,6 +1,6 @@
 using System;
 using System.IO;
-using System.Reflection;
+using ProLeak.Core.Drift;
 using ProLeak.Core.Logging;
 
 namespace ProLeak.Game.Recording;
@@ -13,7 +13,6 @@ namespace ProLeak.Game.Recording;
 /// </summary>
 internal static class ReceivedBytes
 {
-    private const BindingFlags Instance = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic;
     private const string TicketMessage = "AuthenticateSessionTicketMessage";
 
     /// <summary>
@@ -23,8 +22,8 @@ internal static class ReceivedBytes
     public static byte[]? Copy(object? readerWrapper)
     {
         if (readerWrapper == null) { return null; }
-        var inner = readerWrapper.GetType().GetField("reader", Instance)?.GetValue(readerWrapper);
-        if (inner?.GetType().GetProperty("BaseStream", Instance)?.GetValue(inner) is not Stream stream || !stream.CanSeek) { return null; }
+        var inner = Surface.Field(readerWrapper.GetType(), "wire.reader.inner")?.GetValue(readerWrapper);
+        if (inner == null || Surface.Property(inner.GetType(), "wire.reader.stream")?.GetValue(inner) is not Stream stream || !stream.CanSeek) { return null; }
         var at = stream.Position;
         try
         {

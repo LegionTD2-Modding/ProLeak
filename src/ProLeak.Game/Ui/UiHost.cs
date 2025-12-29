@@ -69,9 +69,9 @@ internal sealed class UiHost
         }
         File.WriteAllText(Path.Combine(_aeon, Gateway), injected);
         _instance = this;
-        _harmony.Patch(AccessTools.Method(AccessTools.TypeByName("CoherentUIGTView"), "SendCreateView"),
+        _harmony.Patch(GameSurface.Method("ui.view.send-create"),
             prefix: new HarmonyMethod(typeof(UiHost), nameof(SendCreateViewPrefix)));
-        _harmony.Patch(AccessTools.Method(AccessTools.TypeByName("Assets.Controllers.HudController"), "RegisterBindings"),
+        _harmony.Patch(GameSurface.Method("ui.hud.register-bindings"),
             postfix: new HarmonyMethod(typeof(UiHost), nameof(RegisterBindingsPostfix)));
         _enabled = true;
     }
@@ -137,9 +137,10 @@ internal sealed class UiHost
         if (host == null) { return; }
         try
         {
-            var view = AccessTools.Field(__instance.GetType(), "view").GetValue(__instance);
-            var bind = view.GetType().GetMethods().First(m => m.Name == "BindCall" && m.GetParameters().Length == 2
-                && m.GetParameters()[1].ParameterType == typeof(Delegate));
+            var view = ProLeak.Core.Drift.Surface.Field(__instance.GetType(), "ui.hud.view")?.GetValue(__instance)
+                ?? throw new InvalidOperationException("the HUD has no view on this game version");
+            var bind = ProLeak.Core.Drift.Surface.Method(view.GetType(), "ui.view.bind-call")
+                ?? throw new InvalidOperationException("the HUD's view has no BindCall on this game version");
             bind.Invoke(view, new object[] { "ProLeakCall", new Action<string>(host.OnJs) });
             host._outbox.MarkBound();
         }

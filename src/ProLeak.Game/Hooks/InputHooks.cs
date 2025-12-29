@@ -23,29 +23,22 @@ internal static class InputHooks
 
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
     {
+        var method = GameSurface.Hook(target);
         if (target.Id == "input.unitmenu")
         {
-            // The overload the two-argument one calls.
-            var toggle = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName,
-                new[] { typeof(bool), typeof(aag.Natives.Lib.Primitives.Point), typeof(bool) });
-            harmony.Patch(toggle, prefix: new HarmonyMethod(typeof(InputHooks), nameof(PingWheel)));
+            harmony.Patch(method, prefix: new HarmonyMethod(typeof(InputHooks), nameof(PingWheel)));
             return;
         }
         if (target.Parameters != null)
         {
-            // An overload, by its parameter types.
-            var types = target.Parameters.Select(AccessTools.TypeByName).ToArray();
-            var jump = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName, types);
-            harmony.Patch(jump, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraJump)));
+            harmony.Patch(method, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraJump)));
             return;
         }
         if (target.Id == "input.cameramove")
         {
-            var move = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
-            harmony.Patch(move, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraMove)));
+            harmony.Patch(method, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraMove)));
             return;
         }
-        var method = AccessTools.Method(AccessTools.TypeByName(target.TypeName), target.MethodName);
         var postfix = target.Id switch
         {
             "input.click" => nameof(Click),
