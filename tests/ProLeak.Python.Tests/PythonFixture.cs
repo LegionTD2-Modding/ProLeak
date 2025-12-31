@@ -25,6 +25,7 @@ public sealed class FakeGame : IGameServices
     public readonly List<string> Sent = new();
     public long Frame { get; set; } = 1;
     public ProLeak.Core.Drift.FeatureStates? Features { get; set; }
+    public IReadOnlyList<IDictionary<string, object?>> UnknownMessages() => new List<IDictionary<string, object?>>();
     public void ChatSay(string text) => Said.Add(text);
     public void ChatSend(string text) => Sent.Add(text);
     public string AdvancedType(string owner, string name) => "System.Text.StringBuilder";

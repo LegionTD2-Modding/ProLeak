@@ -11,6 +11,9 @@ public interface IGameServices
     /// <summary>What may run on the running game (null: everything, as on the version ProLeak was built for).</summary>
     ProLeak.Core.Drift.FeatureStates? Features { get; }
 
+    /// <summary>Messages the server sent that ProLeak does not know: name, tag, subject, count and first time.</summary>
+    IReadOnlyList<IDictionary<string, object?>> UnknownMessages();
+
     /// <summary>Raised with a nameplate handle the game removed itself (its unit died or left).</summary>
     event Action<long>? NameplateGone;
     /// <summary>A unit view ended by itself: its unit died or left the game.</summary>
@@ -73,6 +76,7 @@ public interface IGameServices
 public sealed class NullGameServices : IGameServices
 {
     public ProLeak.Core.Drift.FeatureStates? Features => null;
+    public IReadOnlyList<IDictionary<string, object?>> UnknownMessages() => new List<IDictionary<string, object?>>();
     public long Frame => 0;
     public event Action<long>? NameplateGone { add { } remove { } }
     public event Action<long>? PovGone { add { } remove { } }

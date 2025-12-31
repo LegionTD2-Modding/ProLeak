@@ -61,4 +61,27 @@ public class FeatureGateTests
         }
         finally { _f.Game.Features = null; }
     }
+
+    private string? AsCore(Func<string?> call) => _f.Main.Run(() => _f.Host.Run(() =>
+    {
+        using (_f.Host.Caller.Enter(ProLeak.Core.Logging.LogHub.CoreSource)) { return call(); }
+    }));
+
+    [Fact]
+    public void TheMenuSeesWhatIsOffAndRunsItAnyway()
+    {
+        var states = Changed("world");
+        _f.Game.Features = states;
+        try
+        {
+            var json = _f.Main.Run(() => _f.Runtime.Bridge.DriftJson());
+            Assert.Contains("\"running\":\"26.10b\"", json);
+            Assert.Contains("\"id\":\"world\",\"state\":\"Changed\"", json);
+            Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ForceFeature("world")));
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.ForceFeature("world")));
+            Assert.Equal(FeatureState.Forced, states.State("world"));
+            Assert.Equal("", _f.Main.Run(() => _f.Runtime.Bridge.Available("world")));
+        }
+        finally { _f.Game.Features = null; }
+    }
 }

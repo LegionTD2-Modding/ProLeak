@@ -365,7 +365,7 @@ def test_the_advanced_tab_holds_the_stream_and_record_games(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Stream", "Record games", "Recordings"}
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Game version", "Stream", "Record games", "Recordings"}
 
 
 def test_record_games_turns_on_and_says_where_files_go(bridge):
@@ -480,3 +480,31 @@ def test_a_local_game_that_cannot_start_says_why(bridge):
     _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
     assert any(m["op"] == "toast" and "already running" in m["text"] for _, m in bridge.ui)
 
+
+
+def test_the_same_game_shows_one_line(bridge):
+    pg = open_mods(bridge)
+    adv = tab(pg, "Advanced")
+    assert badges({"tree": adv})["Game version"] == ("As built", "good")
+    assert "Running game 26.9, the one ProLeak was built for." in texts_in(adv)
+
+
+def test_a_changed_game_lists_what_is_off_and_runs_it_anyway(bridge):
+    bridge.drift = {"built": "26.10a", "running": "26.10b", "same": False, "files_differ": True, "features": [
+        {"id": "world", "state": "Changed", "reason": "`Assets.Services.Game::Units` changed (its code or signature changed)"},
+        {"id": "recorder", "state": "Missing", "reason": "`GameServerWelcomeMessage::hexGameId` is missing (no longer exists)"},
+        {"id": "camera", "state": "Forced", "reason": "`CameraApi::MoveCamera` changed"},
+    ], "unknown": []}
+    pg = open_mods(bridge)
+    adv = tab(pg, "Advanced")
+    assert badges({"tree": adv})["Game version"] == ("Changed", "busy")
+    lines = texts_in(adv)
+    assert "Built for game 26.10a, running 26.10b." in lines
+    assert any(t.startswith("world: changed. `Assets.Services.Game::Units` changed") for t in lines)
+    assert any(t.startswith("recorder: missing on this game version.") for t in lines)
+    assert any(t.startswith("camera: running anyway this session.") for t in lines)
+    labels = [n["props"].get("label") for n in walk(adv) if n.get("type") == "button"]
+    assert "Run world anyway" in labels
+    assert "Run recorder anyway" not in labels
+    click(pg, "Run world anyway")
+    assert bridge.forced == ["world"]

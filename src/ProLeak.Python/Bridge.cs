@@ -492,6 +492,32 @@ public sealed class Bridge
 
     public string StatusJson() => _s.Status();
 
+    /// <summary>
+    /// The running game against the build, for the Mods menu: versions, whether anything differs,
+    /// every feature not ready with its state and reason, and the messages ProLeak does not know.
+    /// </summary>
+    public string DriftJson()
+    {
+        var f = _s.Game.Features;
+        var report = f?.Report;
+        var features = f == null ? new List<object?>() : f.All.Where(x => x.State != ProLeak.Core.Drift.FeatureState.Ready)
+            .Select(x => Plain(new Dictionary<string, object?> { ["id"] = x.Id, ["state"] = x.State.ToString(), ["reason"] = x.Reason })).ToList();
+        return Json.Write(new Dictionary<string, object?>
+        {
+            ["built"] = report?.Built ?? "", ["running"] = report?.Running ?? "", ["same"] = report?.Same ?? true,
+            ["files_differ"] = report?.FilesDiffer ?? false, ["features"] = features, ["unknown"] = _s.Game.UnknownMessages(),
+        });
+    }
+
+    private static object? Plain(object value) => value;
+
+    /// <summary>Runs a changed feature anyway, from now and at each start while the game still changes it: null when done, else why it cannot.</summary>
+    public string? ForceFeature(string id)
+    {
+        RequireModsMenu("ForceFeature");
+        return _s.Game.Features?.Force(id) ?? null;
+    }
+
     /// <summary>Empty when an event, action or feature runs on the running game, else the reason.</summary>
     public string Available(string name)
     {

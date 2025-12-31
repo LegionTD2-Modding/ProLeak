@@ -49,11 +49,11 @@ def _build(p):
     about = [ui.text(f"ProLeak {status['version']} by kidev")]
     if status["game_built"] != status["game_running"]:
         about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
-                             "some events may be unavailable."))
+                             "see Advanced > Game version."))
     about.extend(_core_update(dist))
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
-    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Advanced", *_watching(), *_stream(), *_record(), *_recordings()), ui.tab("Log", *log),
+    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)), ui.tab("Advanced", *_game_version(), *_watching(), *_stream(), *_record(), *_recordings()), ui.tab("Log", *log),
            ui.tab("About", *about))
 
 
@@ -107,6 +107,38 @@ def _stream():
         buttons.append(("New token", _renew_token, "quiet"))
     badge, tone = ("Listening", "good") if running else ("Off", "neutral")
     return [ui.entry("Stream", *lines, buttons=buttons, badge=badge, tone=tone)]
+
+
+_STATES = {"Changed": "changed", "Missing": "missing on this game version", "Failed": "failed this session",
+           "Forced": "running anyway this session"}
+
+
+def _game_version():
+    drift = json.loads(str(_runtime.bridge().DriftJson()))
+    if drift["same"]:
+        return [ui.entry("Game version", f"Running game {drift['running']}, the one ProLeak was built for.",
+                         badge="As built", tone="good")]
+    lines = [f"Built for game {drift['built']}, running {drift['running']}."
+             if drift["built"] != drift["running"] else f"Running game {drift['running']}, but its files differ from the build."]
+    if not drift["features"]:
+        lines.append("Nothing ProLeak uses changed.")
+    buttons = []
+    for f in drift["features"]:
+        lines.append(f"{f['id']}: {_STATES.get(f['state'], f['state'].lower())}. {ui._sentence(f['reason'])}")
+        if f["state"] == "Changed":
+            buttons.append((f"Run {f['id']} anyway", lambda i=f["id"]: _force(i), "quiet"))
+    for u in drift.get("unknown", []):
+        lines.append(f"The server sent {u['name']} ({u['tag']}, {u['subject']}) {u['count']} times; ProLeak does not know it.")
+    if buttons:
+        lines.append("Running a changed part anyway lasts until the game closes; it may misbehave.")
+    return [ui.entry("Game version", *lines, buttons=buttons, badge="Changed", tone="busy")]
+
+
+def _force(feature):
+    problem = _runtime.bridge().ForceFeature(feature)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Game version")
+    ui.refresh("mods")
 
 
 def _record():

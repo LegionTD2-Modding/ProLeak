@@ -11,6 +11,9 @@ internal sealed class GameServices : IGameServices
 {
     public ProLeak.Core.Drift.FeatureStates? Features { get; set; }
 
+    public System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IDictionary<string, object?>> UnknownMessages() =>
+        new System.Collections.Generic.List<System.Collections.Generic.IDictionary<string, object?>>();
+
     private ProLeakRuntime? _runtime;
     private Advanced.AdvancedApi? _advanced;
 

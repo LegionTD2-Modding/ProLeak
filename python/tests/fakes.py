@@ -121,6 +121,8 @@ class FakeBridge:
         self.needs_tick = False
         self.kind = "menu"
         self.unavailable = {}
+        self.drift = {"built": "26.9", "running": "26.9", "same": True, "files_differ": False, "features": [], "unknown": []}
+        self.forced = []
         self.settings = {}
         self.defined = {}
         self.said = []
@@ -247,6 +249,12 @@ class FakeBridge:
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev})
 
     def Available(self, name): return self.unavailable.get(name, "")
+
+    def DriftJson(self): return json.dumps(self.drift)
+
+    def ForceFeature(self, id):
+        self.forced.append(id)
+        return None
 
     def PlayLocally(self):
         self.local_plays = getattr(self, "local_plays", 0) + 1
