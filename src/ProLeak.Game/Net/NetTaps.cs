@@ -93,6 +93,13 @@ internal static class NetTaps
         _rt = rt;
         _bus = rt.Bus;
         _tracker = tracker;
+        // Called again when a changed hook is run anyway: the tables are built afresh, and only the
+        // hooks not in unresolved are patched.
+        InSpecs.Clear();
+        OutSpecs.Clear();
+        Expected.Clear();
+        CuratedIn.Clear();
+        CuratedOut.Clear();
         var byName = messages.ToDictionary(m => m.Name);
         foreach (var m in messages)
         {

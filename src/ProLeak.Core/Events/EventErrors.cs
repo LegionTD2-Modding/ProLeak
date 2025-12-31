@@ -52,3 +52,27 @@ public sealed class WrongThreadException : EventException
 {
     public WrongThreadException(string ev) : base($"{ev}: only the thread that dispatches the event may use it") { }
 }
+
+/// <summary>A ProLeak feature is off on this game version: what it depends on changed, and nobody forced it.</summary>
+public class FeatureUnavailableException : InvalidOperationException
+{
+    public FeatureUnavailableException(string feature, string reason)
+        : base($"{feature} is unavailable on this game version: {reason}. It can be run anyway from Mods > Advanced > Game version")
+    {
+        Feature = feature;
+    }
+
+    public string Feature { get; }
+}
+
+/// <summary>A player action whose game calls changed on this game version.</summary>
+public sealed class ActionUnavailableException : FeatureUnavailableException
+{
+    public ActionUnavailableException(string feature, string reason) : base(feature, reason) { }
+}
+
+/// <summary>An advanced API call on a game type that changed on this game version.</summary>
+public sealed class AdvancedUnavailableException : FeatureUnavailableException
+{
+    public AdvancedUnavailableException(string feature, string reason) : base(feature, reason) { }
+}

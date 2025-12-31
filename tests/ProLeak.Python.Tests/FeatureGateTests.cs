@@ -1,0 +1,64 @@
+using System;
+using ProLeak.Core.Drift;
+using ProLeak.Core.Events;
+using ProLeak.Core.Gating;
+using Xunit;
+
+namespace ProLeak.Python.Tests;
+
+// The bridge refuses what changed in the running game until the user forces it.
+[Collection("python")]
+public class FeatureGateTests
+{
+    private readonly PythonFixture _f;
+    public FeatureGateTests(PythonFixture f) => _f = f;
+
+    private static FeatureStates Changed(string feature) =>
+        new(new DriftReport("26.10a", "26.10b", true, new[] { new DriftItem("Assets.Api.HudApi::TryHireUnit", "method", ItemStatus.Changed, "its code or signature changed", new[] { feature }) }),
+            id => new[] { id });
+
+    private void Casual()
+    {
+        var m = new ConnectionStateMachine();
+        m.OnWelcome("MediumBots", false, null);
+        _f.Conn.Current = m.Current;
+    }
+
+    [Fact]
+    public void AChangedActionIsRefusedUntilForced()
+    {
+        const string args = "{\"unit\": 3, \"type\": \"kraken_unit_id\"}";
+        Casual();
+        var states = Changed("actions.hire");
+        _f.Game.Features = states;
+        try
+        {
+            var e = Assert.Throws<ActionUnavailableException>(() => _f.Main.Run(() => _f.Runtime.Bridge.Action("t.gate", "hire", args)));
+            Assert.Contains("TryHireUnit", e.Message);
+            Assert.Null(_f.Game.LastAction);
+            Assert.True(_f.Main.Run(() => _f.Runtime.Bridge.Action("t.gate", "train", args)));
+            Assert.Null(states.Force("actions.hire"));
+            Assert.True(_f.Main.Run(() => _f.Runtime.Bridge.Action("t.gate", "hire", args)));
+            Assert.Equal("hire", _f.Game.LastAction!.Value.Name);
+        }
+        finally
+        {
+            _f.Game.Features = null;
+            _f.Game.LastAction = null;
+            _f.Conn.Current = ConnectionSnapshot.Menu;
+        }
+    }
+
+    [Fact]
+    public void WorldReadsAreRefusedWhenTheWorldChanged()
+    {
+        _f.Game.Features = Changed("world");
+        try
+        {
+            Assert.Throws<FeatureUnavailableException>(() => _f.Main.Run(() => _f.Runtime.Bridge.UnitsJson()));
+            _f.Game.Features = Changed("camera");
+            Assert.Equal("[]", _f.Main.Run(() => _f.Runtime.Bridge.UnitsJson()));
+        }
+        finally { _f.Game.Features = null; }
+    }
+}

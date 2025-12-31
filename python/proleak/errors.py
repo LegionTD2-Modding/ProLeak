@@ -54,6 +54,21 @@ class EventUnavailable(ProLeakError):
     """The event exists but its game hook did not resolve on this game version."""
 
 
+class FeatureUnavailable(ProLeakError):
+    """A ProLeak feature is off on this game version: what it uses changed in the game.
+
+    The player can run it anyway from `Mods > About > Game version`.
+    """
+
+
+class ActionUnavailable(FeatureUnavailable):
+    """The player action's game calls changed on this game version."""
+
+
+class AdvancedUnavailable(FeatureUnavailable):
+    """The game type an advanced call names changed on this game version."""
+
+
 class PostOnlyEvent(ProLeakError, ValueError):
     """The event is raised after the game acts only; it has no `pre=True` phase."""
 
@@ -115,6 +130,9 @@ _DOTNET = {
     "NotAllowedHereException": NotAllowedHere,
     "UnknownEventException": UnknownEvent,
     "EventUnavailableException": EventUnavailable,
+    "FeatureUnavailableException": FeatureUnavailable,
+    "ActionUnavailableException": ActionUnavailable,
+    "AdvancedUnavailableException": AdvancedUnavailable,
     "PostOnlyEventException": PostOnlyEvent,
     "WrongThreadException": WrongThread,
     "ArgumentException": ValueError,

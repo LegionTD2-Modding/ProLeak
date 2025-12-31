@@ -4,6 +4,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using HarmonyLib;
+using ProLeak.Core.Events;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Gating;
 using ProLeak.Core.Net;
@@ -46,9 +47,21 @@ internal sealed class AdvancedApi
         _instance = this;
     }
 
+    // Every game type's fingerprint as built, read the first time a changed game needs it.
+    private static readonly Lazy<IReadOnlyDictionary<string, string>> BuiltTypes =
+        new(() => ProLeak.Core.Drift.SurfaceFile.Embedded("types.json")?.Types ?? new Dictionary<string, string>());
+
+    private static void RequireUnchanged(Type type)
+    {
+        var refusal = ProLeak.Core.Drift.AdvancedCheck.Refusal(ProLeakPlugin.Features, type.FullName ?? type.Name,
+            () => ProLeak.Core.Drift.Fingerprint.Type(type), () => BuiltTypes.Value);
+        if (refusal != null) { throw new AdvancedUnavailableException(ProLeak.Core.Drift.AdvancedCheck.Feature, refusal); }
+    }
+
     public string ResolveType(string owner, string name)
     {
         var type = GameSurface.ByName(name) ?? throw new ArgumentException($"no type named '{name}'");
+        RequireUnchanged(type);
         var refusal = AdvancedPolicy.Refusal(type.FullName!, null, _rt.Gate.Kind, CosmeticTable.Default);
         if (refusal != null) { throw new AdvancedRefusedException(refusal); }
         return type.FullName!;
@@ -62,6 +75,7 @@ internal sealed class AdvancedApi
         var typeName = target.Substring(0, colon);
         var methodName = target.Substring(colon + 1);
         var type = GameSurface.ByName(typeName) ?? throw new ArgumentException($"no type named '{typeName}'");
+        RequireUnchanged(type);
         var methods = AccessTools.GetDeclaredMethods(type).Where(m => m.Name == methodName && !m.IsAbstract && !m.ContainsGenericParameters)
             .Cast<MethodBase>().ToList();
         if (methods.Count == 0) { throw new ArgumentException($"{typeName} has no patchable method '{methodName}'"); }

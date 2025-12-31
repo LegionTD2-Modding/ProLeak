@@ -73,13 +73,19 @@ public sealed class FeatureStates
                 return $"{id} cannot run on this game version: {reason}";
             case FeatureState.Failed:
                 return $"{id} failed this session ({reason}); restart the game to try it again";
-            case FeatureState.Changed:
+            case FeatureState.Forced:
+                return null;
+            default:
+                // Ready ones are forced too: the advanced API checks types against IsForced.
                 lock (_gate) { _forced.Add(id); }
                 Changed?.Invoke(id);
                 return null;
-            default:
-                return null;
         }
+    }
+
+    public bool IsForced(string id)
+    {
+        lock (_gate) { return _forced.Contains(id); }
     }
 
     /// <summary>A watchdog saw <paramref name="id"/> fail: off until the game restarts.</summary>
@@ -138,5 +144,22 @@ public sealed class FeatureStates
         var named = items.OrderBy(i => i.Status == ItemStatus.Missing ? 0 : 1).Take(3).Select(i => $"`{i.Name}` {(i.Status == ItemStatus.Missing ? "is missing" : "changed")} ({i.Detail})");
         var more = items.Count > 3 ? $", and {items.Count - 3} more" : "";
         return (state, string.Join(", ", named) + more);
+    }
+}
+
+/// <summary>
+/// The advanced API reaches any game type a plugin names: on a game whose files differ, a type
+/// whose fingerprint changed is refused until the user forces <c>advanced</c>. A type the build
+/// did not record (Unity's, the framework's) passes.
+/// </summary>
+public static class AdvancedCheck
+{
+    public const string Feature = "advanced";
+
+    public static string? Refusal(FeatureStates states, string typeName, Func<string?> livePrint, Func<IReadOnlyDictionary<string, string>> recordedTypes)
+    {
+        if (states.Report.Same || states.IsForced(Feature)) { return null; }
+        if (!recordedTypes().TryGetValue(typeName, out var recorded)) { return null; }
+        return livePrint() == recorded ? null : $"`{typeName}` changed on this game version";
     }
 }

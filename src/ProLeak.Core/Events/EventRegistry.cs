@@ -24,5 +24,11 @@ public sealed class EventRegistry
 
     public void MarkUnavailable(string name, string reason) => _unavailable[name] = reason;
 
-    public string? UnavailableReason(string name) => _unavailable.TryGetValue(name, out var r) ? r : null;
+    /// <summary>
+    /// Why an event is off on the running game, asked at each subscription (null: it may run);
+    /// a reason given to <see cref="MarkUnavailable"/> comes first.
+    /// </summary>
+    public Func<string, string?>? Drift { get; set; }
+
+    public string? UnavailableReason(string name) => _unavailable.TryGetValue(name, out var r) ? r : Drift?.Invoke(name);
 }

@@ -54,3 +54,22 @@ def test_fields_snapshot():
 def test_private_names_are_not_fields():
     with pytest.raises(AttributeError):
         _ = Event(FakeCtx())._missing
+
+
+def test_a_feature_off_on_this_game_version_reaches_python_by_its_kind():
+    from proleak.errors import ActionUnavailable, AdvancedUnavailable, FeatureUnavailable, mapped
+
+    class ActionUnavailableException(Exception):  # noqa: N818 - named as the C# exception
+        Message = "actions.hire is unavailable on this game version: TryHireUnit changed"
+
+    class AdvancedUnavailableException(Exception):  # noqa: N818
+        Message = "advanced is unavailable"
+
+    with pytest.raises(ActionUnavailable) as e:
+        with mapped():
+            raise ActionUnavailableException()
+    assert isinstance(e.value, FeatureUnavailable)
+    assert "TryHireUnit" in str(e.value)
+    with pytest.raises(AdvancedUnavailable):
+        with mapped():
+            raise AdvancedUnavailableException()

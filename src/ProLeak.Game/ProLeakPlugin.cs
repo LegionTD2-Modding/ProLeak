@@ -72,6 +72,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private void Boot(GamePaths paths)
     {
         CheckGameVersion(paths);
+        Features = new ProLeak.Core.Drift.FeatureStates(Drift!,
+            id => ProLeak.Core.Drift.EventSources.For(id, CuratedEvents.Mappings.Select(m => (m.Event, m.MessageName))));
         FinishPendingUpdates(paths);
         if (!File.Exists(paths.PythonDll))
         {
@@ -81,7 +83,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var messages = RuntimeMessages.Build(w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w));
         var unresolved = HookTable.Unresolved(HookTable.All,
             (type, method) => HookTable.Exists(GameSurface.ByName(type), method));
-        var services = new GameServices();
+        var services = new GameServices { Features = Features };
         Runtime = ProLeakRuntime.Create(new RuntimeOptions
         {
             Root = paths.Root,
@@ -104,6 +106,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             CoreVersion = CoreVersion,
             RegisterEvents = registry =>
             {
+                registry.Drift = ev => Features.Allowed(ev) ? null : Features.Reason(ev);
                 foreach (var spec in MessageSchema.Events(messages, CosmeticTable.Default)) { registry.Register(spec); }
                 foreach (var spec in CuratedEvents.Specs) { registry.Register(spec); }
                 foreach (var h in unresolved)
@@ -114,8 +117,13 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 }
             },
         });
+        RunAnyway(Runtime.Config.RunAnyway);
         try
         {
+            if (!Features.Allowed("ui"))
+            {
+                throw new InvalidOperationException($"the game's UI changed ({Features.Reason("ui")}); add ui to run_anyway in proleak.yml to run it anyway");
+            }
             UiHost = new Ui.UiHost(paths.GameRoot, _harmony, _log);
             UiHost.Install();
         }
@@ -168,14 +176,17 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount,
             services.Data.UpgradesInto);
         services.WorldSource = _world;
-        Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, unresolved);
+        _messages = messages;
+        _unresolved = unresolved;
+        Features.Changed += OnFeatureChanged;
+        Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, Skipped(unresolved));
         StartCapture(paths);
         StartRecording(paths);
         var tracker = Tracker;
         var world = _world;
         Hooks.UnitHooks.Attach(Runtime, _plates, () => tracker.Machine.Current, world.Invalidate, reader.End);
         Hooks.InputHooks.Attach(Runtime);
-        InstallHooks(HookTable.UnitHooksAtStartup, unresolved);
+        InstallHooks(HookTable.UnitHooksAtStartup, Skipped(unresolved));
         var late = HookTable.All.Where(t => t.AfterGameStart).ToList();
         if (UiHost != null)
         {
@@ -185,7 +196,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 if (done) { return; }
                 done = true;
                 _uiBound = true;
-                var n = InstallHooks(late, unresolved);
+                var n = InstallHooks(late, Skipped(unresolved));
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
                 try { Hooks.PurchaseHooks.Attach(Runtime); }
                 catch (Exception e)
@@ -237,14 +248,71 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         distributor.Start();
     }
 
+    /// <summary>What may run on the running game; everything when it is the game ProLeak was built for.</summary>
+    internal static ProLeak.Core.Drift.FeatureStates Features { get; private set; } =
+        new(new ProLeak.Core.Drift.DriftReport("", "", false, Array.Empty<ProLeak.Core.Drift.DriftItem>()), id => new[] { id });
+
+    private IReadOnlyList<MessageInfo> _messages = Array.Empty<MessageInfo>();
+    private IReadOnlyCollection<HookTarget> _unresolved = Array.Empty<HookTarget>();
+    private readonly HashSet<string> _installed = new(StringComparer.Ordinal);
+
+    // A feature off on this game version says why once per session.
+    private readonly HashSet<string> _toldOff = new(StringComparer.Ordinal);
+
+    private bool Allowed(string feature)
+    {
+        if (Features.Allowed(feature)) { return true; }
+        if (_toldOff.Add(feature)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"{feature} is off on this game version: {Features.Reason(feature)}"); }
+        return false;
+    }
+
+    // Hooks not to patch: missing in this game version, or changed and not run anyway.
+    private IReadOnlyCollection<HookTarget> Skipped(IReadOnlyCollection<HookTarget> unresolved) =>
+        unresolved.Concat(HookTable.All.Where(t => !Features.Allowed("hook." + t.Id))).Distinct().ToList();
+
+    // The features the player runs anyway (run-anyway.json): still changed, they run anyway and the
+    // player is reminded; no longer changed, or gone, they leave the list. After a start that did
+    // not close cleanly they stay off. A feature run anyway or failed from now on updates the list.
+    private void RunAnyway(IEnumerable<string> features)
+    {
+        foreach (var f in features.Where(f => Features.State(f) == ProLeak.Core.Drift.FeatureState.Changed))
+        {
+            var refused = Features.Force(f);
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, refused ?? $"running {f} anyway (run_anyway in proleak.yml): {Features.Reason(f)}");
+        }
+    }
+
+    // A hook run anyway after startup is patched now; the late ones wait for the game UI as usual.
+    private void OnFeatureChanged(string id)
+    {
+        try
+        {
+            if (Runtime == null || Tracker == null || !id.StartsWith("hook.", StringComparison.Ordinal) || !Features.Allowed(id)) { return; }
+            var target = HookTable.All.FirstOrDefault(t => "hook." + t.Id == id);
+            if (target == null || _installed.Contains(target.Id) || _unresolved.Contains(target)) { return; }
+            if (target.Id.StartsWith("net.", StringComparison.Ordinal))
+            {
+                Net.NetTaps.Install(_harmony, Runtime, _messages, Tracker, HookTable.All.Where(t => t != target).ToList());
+                _installed.Add(target.Id);
+                return;
+            }
+            if (target.AfterGameStart && !_uiBound) { return; }
+            InstallHooks(new[] { target }, Array.Empty<HookTarget>());
+        }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, $"running {id} anyway: {e}"); }
+    }
+
     private int InstallHooks(IEnumerable<HookTarget> targets, IReadOnlyCollection<HookTarget> unresolved)
     {
         if (Runtime == null) { return 0; }
-        return HookInstaller.InstallEach(targets, unresolved, t =>
+        // A hook is patched once: a late install or a later run-anyway skips what is in.
+        var done = HookInstaller.InstallEach(targets.Where(t => !_installed.Contains(t.Id)).ToList(), unresolved, t =>
         {
             if (t.Id.StartsWith("input.", StringComparison.Ordinal)) { Hooks.InputHooks.Patch(_harmony, t); }
             else { Hooks.UnitHooks.Patch(_harmony, t); }
-        }, Runtime.Registry, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)).Count;
+        }, Runtime.Registry, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w));
+        foreach (var t in done) { _installed.Add(t.Id); }
+        return done.Count;
     }
 
     private CaptureSession? _capture;
@@ -270,6 +338,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                     switch (m)
                     {
                         case GameServerWelcomeMessage w:
+                            if (!Allowed("capture")) { return; }
                             clock.Restart();
                             var file = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + w.hexGameId + ".jsonl");
                             var ids = w.slotIds ?? Array.Empty<string>();
@@ -348,7 +417,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                             // A local game records only for a mode that asks to (ProLeak's copy of
                             // the game does).
                             // A friend's game records as its host's does.
-                            if (LocalServer.LocalHost.Active?.IsWatching == true || !control.Arm(id))
+                            if (LocalServer.LocalHost.Active?.IsWatching == true || !control.Arm(id) || !Allowed("recorder"))
                             {
                                 session.End();
                                 return;

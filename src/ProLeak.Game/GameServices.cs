@@ -9,6 +9,8 @@ namespace ProLeak.Game;
 
 internal sealed class GameServices : IGameServices
 {
+    public ProLeak.Core.Drift.FeatureStates? Features { get; set; }
+
     private ProLeakRuntime? _runtime;
     private Advanced.AdvancedApi? _advanced;
 

@@ -93,3 +93,21 @@ public class HookTableTests
         }, late);
     }
 }
+
+public class EventDriftTests
+{
+    [Fact]
+    public void AnEventThatChangedIsUnavailableUntilForced()
+    {
+        var reg = new ProLeak.Core.Events.EventRegistry();
+        var forced = false;
+        reg.Drift = name => name == "unit.died" && !forced ? "`UnitApi::KillUnit` changed" : null;
+        Assert.Equal("`UnitApi::KillUnit` changed", reg.UnavailableReason("unit.died"));
+        Assert.Null(reg.UnavailableReason("unit.spawned"));
+        forced = true;
+        Assert.Null(reg.UnavailableReason("unit.died"));
+        // A hook that is missing outright stays the reason, whatever the drift says.
+        reg.MarkUnavailable("unit.died", "gone");
+        Assert.Equal("gone", reg.UnavailableReason("unit.died"));
+    }
+}
