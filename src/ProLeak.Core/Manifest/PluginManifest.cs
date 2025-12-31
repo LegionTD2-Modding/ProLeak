@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using ProLeak.Core.Versioning;
@@ -38,8 +39,9 @@ public sealed class PluginManifest
 
     public PluginManifest(string id, string name, SemVer version, string author, string description,
         SemVerRange coreRange, string entry, IReadOnlyList<Dependency> depends, string? updateGithub,
-        IReadOnlyList<SettingSpec> settings)
+        IReadOnlyList<SettingSpec> settings, IReadOnlyList<string>? requires = null)
     {
+        Requires = requires ?? Array.Empty<string>();
         Id = id;
         Name = name;
         Version = version;
@@ -62,6 +64,8 @@ public sealed class PluginManifest
     public IReadOnlyList<Dependency> Depends { get; }
     public string? UpdateGithub { get; }
     public IReadOnlyList<SettingSpec> Settings { get; }
+    /// <summary>Events, actions and ProLeak features the plugin cannot run without (<c>requires:</c>).</summary>
+    public IReadOnlyList<string> Requires { get; }
 }
 
 public sealed class ManifestResult

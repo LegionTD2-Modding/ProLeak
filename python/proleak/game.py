@@ -57,3 +57,42 @@ def units():
     _runtime.require_main("game.units")
     with mapped():
         return json.loads(str(_runtime.bridge().UnitsJson()))
+
+
+def version():
+    """The running game's version (`gameversion.txt`), such as `26.10a`."""
+    return str(json.loads(str(_runtime.bridge().StatusJson()))["game_running"])
+
+
+def built_for():
+    """The game version this ProLeak was built for.
+
+    Example:
+        from proleak import game, log
+
+        if game.version() != game.built_for():
+            built, running = game.built_for(), game.version()
+            log.warning(f"ProLeak was built for {built}, the game is {running}")
+    """
+    return str(json.loads(str(_runtime.bridge().StatusJson()))["game_built"])
+
+
+def available(name):
+    """True when an event, an action (`actions.hire`) or a ProLeak feature (`world`) runs on this game.
+
+    Otherwise the reason, as a string: what it depends on changed in the game, or is missing.
+    The player can run a changed one anyway from `Mods > About > Game version`.
+
+    Args:
+        name: An event's name (`wave_started`), an action's feature id (`actions.hire`) or a ProLeak
+            feature (`world`, `ui`, `assets.models`).
+
+    Example:
+        from proleak import chat, game
+
+        reason = game.available("actions.hire")
+        if reason is not True:
+            chat.say(f"hiring is off: {reason}")
+    """
+    reason = str(_runtime.bridge().Available(str(name)))
+    return True if not reason else reason

@@ -120,6 +120,7 @@ class FakeBridge:
         self.next_token = 0
         self.needs_tick = False
         self.kind = "menu"
+        self.unavailable = {}
         self.settings = {}
         self.defined = {}
         self.said = []
@@ -244,6 +245,8 @@ class FakeBridge:
     def ReloadPlugin(self, pid): self.reloaded = pid
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev})
+
+    def Available(self, name): return self.unavailable.get(name, "")
 
     def PlayLocally(self):
         self.local_plays = getattr(self, "local_plays", 0) + 1

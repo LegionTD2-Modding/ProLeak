@@ -15,7 +15,7 @@ public static class ManifestParser
 {
     private static readonly HashSet<string> Known = new()
     {
-        "id", "name", "version", "author", "description", "proleak", "entry", "depends", "update", "settings",
+        "id", "name", "version", "author", "description", "proleak", "entry", "depends", "update", "settings", "requires",
     };
 
     private static readonly Regex EntryPattern = new("^[A-Za-z0-9_]+\\.py$", RegexOptions.CultureInvariant);
@@ -144,6 +144,13 @@ public static class ManifestParser
             }
         }
 
+        var requires = new List<string>();
+        if (map.TryGetValue("requires", out var reqNode))
+        {
+            if (reqNode is YamlSequenceNode req) { requires.AddRange(req.Children.OfType<YamlScalarNode>().Select(n => n.Value?.Trim() ?? "").Where(v => v.Length > 0)); }
+            else { errors.Add(new ManifestError("requires", "must be a list of event, action or feature names")); }
+        }
+
         string? github = null;
         if (map.TryGetValue("update", out var upNode))
         {
@@ -183,7 +190,7 @@ public static class ManifestParser
             return new ManifestResult(null, errors);
         }
         return new ManifestResult(
-            new PluginManifest(id!, name!, version, author!, description, coreRange!, entry, depends, github, settings),
+            new PluginManifest(id!, name!, version, author!, description, coreRange!, entry, depends, github, settings, requires),
             errors);
     }
 

@@ -1,3 +1,4 @@
+using System.Linq;
 using System;
 using ProLeak.Core.Config;
 using ProLeak.Core.Distribution;
@@ -89,6 +90,9 @@ public sealed class ProLeakRuntime
         var host = PythonHost.Start(o.Python);
         var plugins = new PluginManager(host, paths, config, owners, o.Log, new FaultTracker(o.Clock), o.CoreVersion);
         var bus = new EventBus(registry, gate, plugins, plugins.LoadRank);
+        plugins.Features = () => o.Game.Features;
+        plugins.KnownRequirement = name => registry.TryGet(name, out _) || ProLeak.Core.Drift.FeatureMap.AllFeatures.Contains(name)
+            || ProLeak.Core.Drift.FeatureMap.Actions.Contains(name);
         var services = new CoreServices(registry, bus, gate, owners, o.Log, config, paths.Data, o.Game,
             plugins.SettingSpecs, plugins.SettingValues, plugins.SaveSettings,
             (owner, target) => plugins.Request(PluginRequestKind.Reload, target, $"requested by {owner}"),

@@ -492,6 +492,14 @@ public sealed class Bridge
 
     public string StatusJson() => _s.Status();
 
+    /// <summary>Empty when an event, action or feature runs on the running game, else the reason.</summary>
+    public string Available(string name)
+    {
+        var reason = _s.Registry.UnavailableReason(name);
+        if (reason == null && _s.Game.Features is { } f && !f.Allowed(name)) { reason = f.Reason(name); }
+        return reason ?? "";
+    }
+
     public void SetPluginSettingJson(string id, string key, string json)
     {
         RequireModsMenu("SetPluginSettingJson");

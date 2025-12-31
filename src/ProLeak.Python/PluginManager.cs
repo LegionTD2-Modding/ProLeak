@@ -75,6 +75,12 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         _core = coreVersion;
     }
 
+    /// <summary>Whether a need is an event, an action or a feature ProLeak knows.</summary>
+    public Func<string, bool> KnownRequirement { get; set; } = _ => true;
+
+    /// <summary>What may run on the running game (null: everything).</summary>
+    public Func<ProLeak.Core.Drift.FeatureStates?> Features { get; set; } = () => null;
+
     public event Action<string, string, Exception>? HandlerFaulted;
     public event Action<string, string, string, bool>? ErrorReported;
     public event Action<PluginInfo>? StateChanged;
@@ -150,6 +156,8 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             if (_config.Disabled.Contains(m.Id)) { Set(p, PluginState.Disabled, "disabled in config"); continue; }
             var notLoaded = m.Depends.FirstOrDefault(d => Find(d.Id)?.State != PluginState.Loaded);
             if (notLoaded != null) { Set(p, PluginState.Refused, $"depends on {notLoaded.Id}, which did not load"); continue; }
+            var need = PluginRequirements.Check(m.Requires, KnownRequirement, Features());
+            if (need != null) { Set(p, need.Kind == RefusalKind.GameChanged ? PluginState.Unavailable : PluginState.Refused, need.Reason); continue; }
             Load(p);
         }
     }

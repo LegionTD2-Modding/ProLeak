@@ -121,6 +121,39 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void APluginNeedingWhatChangedInTheGameWaitsUntilItRunsAnyway()
+    {
+        var id = PluginKit.UniqueId("needs");
+        PluginKit.Write(Plugins, id, "", "requires: [chat.send]\n");
+        var states = new ProLeak.Core.Drift.FeatureStates(new ProLeak.Core.Drift.DriftReport("26.10a", "26.10b", true, new[]
+        {
+            new ProLeak.Core.Drift.DriftItem("aag.ChatMessage", "message", ProLeak.Core.Drift.ItemStatus.Changed, "its format changed", new[] { "chat.send" }),
+        }), name => new[] { name });
+        _f.Game.Features = states;
+        try
+        {
+            var p = Load(id);
+            Assert.True(p.State == PluginState.Unavailable, p.Reason);
+            Assert.Equal("needs chat.send, which changed in game 26.10b", p.Reason);
+            Assert.Null(states.Force("chat.send"));
+            _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
+            Frame();
+            Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+        }
+        finally { _f.Game.Features = null; }
+    }
+
+    [Fact]
+    public void AnUnknownRequirementRefusesThePlugin()
+    {
+        var id = PluginKit.UniqueId("unknown");
+        PluginKit.Write(Plugins, id, "", "requires: [no.such.event]\n");
+        var p = Load(id);
+        Assert.Equal(PluginState.Refused, p.State);
+        Assert.Contains("no.such.event", p.Reason);
+    }
+
+    [Fact]
     public void CoreRangeMismatchIsUnavailable()
     {
         var id = PluginKit.UniqueId("old");

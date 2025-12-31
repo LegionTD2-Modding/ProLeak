@@ -52,6 +52,9 @@ public static class FeatureMap
         return best.Features;
     }
 
+    /// <summary>The player actions' feature ids.</summary>
+    public static readonly IReadOnlyList<string> Actions = new[] { "actions.build", "actions.train", "actions.hire", "actions.research" };
+
     /// <summary>Every feature id a rule or the game surface names.</summary>
     public static IReadOnlyCollection<string> AllFeatures =>
         Rules.SelectMany(r => r.Features).Concat(Surface.Entries.SelectMany(e => e.Features)).Distinct(StringComparer.Ordinal).ToList();

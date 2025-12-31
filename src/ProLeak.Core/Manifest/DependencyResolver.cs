@@ -5,7 +5,7 @@ using ProLeak.Core.Versioning;
 
 namespace ProLeak.Core.Manifest;
 
-public enum RefusalKind { CoreVersion, MissingDependency, DependencyVersion, Cycle, DependencyRefused }
+public enum RefusalKind { CoreVersion, MissingDependency, DependencyVersion, Cycle, DependencyRefused, UnknownRequirement, GameChanged }
 
 public sealed class Refusal
 {

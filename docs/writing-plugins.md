@@ -327,6 +327,29 @@ unit. In a wave a placed fighter sends a separate unit to fight: `wave_fighter` 
 for a placed fighter, `placed` names the placed fighter for a wave fighter, and both are -1
 otherwise.
 
+`game.version()` is the running game's version and `game.built_for()` the version this
+ProLeak was built for. `game.available(name)` is `True` when an event, an action
+(`actions.hire`) or a feature (`world`) runs on this game, and otherwise the reason as a string.
+
+### Another game version
+
+When the game updates before ProLeak does, ProLeak compares what it uses in the game with
+what it was built against. Anything that changed is off: subscribing to such an event raises
+`EventUnavailable`, and calling such an action or feature raises `ActionUnavailable` or
+`FeatureUnavailable`, each naming what changed. The rest runs as usual. The player can run a
+changed item anyway from Mods > Advanced > Game version.
+
+A plugin that cannot work without some of them lists them under `requires:` in `plugin.yml`.
+While one is off, the plugin is `unavailable` with the reason; once the player runs it anyway,
+reloading the plugin loads it. A name ProLeak does not know refuses the plugin.
+
+```yaml
+requires: [unit.died, actions.hire]
+```
+
+Without `requires:`, a plugin loads and each call fails on its own, so it can check
+`game.available(name)` first and do without.
+
 ### actions
 
 `actions.build(builder_unit, unit_type, x, z)`, `actions.train(unit, unit_type)`,
