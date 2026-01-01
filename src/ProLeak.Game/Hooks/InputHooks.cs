@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Linq;
@@ -23,20 +24,21 @@ internal static class InputHooks
 
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
     {
-        var method = GameSurface.Hook(target);
+        var method = GameSurface.Hook(target) ?? throw new ArgumentException($"{target} not found");
+        var feature = "hook." + target.Id;
         if (target.Id == "input.unitmenu")
         {
-            harmony.Patch(method, prefix: new HarmonyMethod(typeof(InputHooks), nameof(PingWheel)));
+            Patches.Install(harmony, method, feature, prefix: new HarmonyMethod(typeof(InputHooks), nameof(PingWheel)));
             return;
         }
         if (target.Parameters != null)
         {
-            harmony.Patch(method, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraJump)));
+            Patches.Install(harmony, method, feature, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraJump)));
             return;
         }
         if (target.Id == "input.cameramove")
         {
-            harmony.Patch(method, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraMove)));
+            Patches.Install(harmony, method, feature, prefix: new HarmonyMethod(typeof(InputHooks), nameof(CameraMove)));
             return;
         }
         var postfix = target.Id switch
@@ -46,7 +48,7 @@ internal static class InputHooks
             "input.unhover" => nameof(Unhover),
             _ => throw new ArgumentException("not an input hook: " + target.Id),
         };
-        harmony.Patch(method, postfix: new HarmonyMethod(typeof(InputHooks), postfix));
+        Patches.Install(harmony, method, feature, postfix: new HarmonyMethod(typeof(InputHooks), postfix));
     }
 
     public static long Watch(KeyCode key) => Watched.AddOrUpdate(key, 1, (_, n) => n + 1);
@@ -58,15 +60,17 @@ internal static class InputHooks
 
     // The game's zoom and keyboard pan move its camera anchor, which also sizes pings and markers;
     // during a unit view they wait (the view has its own wheel).
-    private static bool CameraMove()
+    [PatchBody]
+    private static bool CameraMove(MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
         try
         {
             return !ViewHolds();
         }
         catch (Exception e)
         {
-            _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "camera move: " + e);
+            PatchGuard.Fail(__originalMethod, e);
             return true;
         }
     }
@@ -75,21 +79,22 @@ internal static class InputHooks
     public static Action EndView { get; set; } = () => { };
 
     // A camera jump (a shortcut, the minimap, a bookmark) ends a unit view, then happens.
-    private static void CameraJump()
+    [PatchBody]
+    private static void CameraJump(MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             if (ViewHolds()) { EndView(); }
         }
-        catch (Exception e)
-        {
-            _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "camera jump: " + e);
-        }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
     // A right-click on a unit the unit menu takes skips the game's ping wheel, and its close.
-    private static bool PingWheel(bool enabled)
+    [PatchBody]
+    private static bool PingWheel(bool enabled, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
         try
         {
             var alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
@@ -103,25 +108,30 @@ internal static class InputHooks
         }
         catch (Exception e)
         {
-            _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit menu: " + e);
+            PatchGuard.Fail(__originalMethod, e);
             return true;
         }
     }
 
+    // Post catches what a handler throws; the rest cannot throw.
+    [PatchBody(Total = true)]
     private static void Hover(short unit)
     {
         _hovered = unit;
         Post("input.hover", new Dictionary<string, object?> { ["unit"] = Convert.ToInt32(unit) });
     }
 
+    [PatchBody(Total = true)]
     private static void Unhover(short unit)
     {
         if (_hovered == unit) { _hovered = -1; }
     }
 
     // MouseButtonType is a game enum; take the arguments untyped.
-    private static void Click(object[] __args)
+    [PatchBody]
+    private static void Click(object[] __args, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             var clickType = __args[0];
@@ -140,7 +150,7 @@ internal static class InputHooks
                 ["world_x"] = wx, ["world_z"] = wz, ["unit"] = Convert.ToInt32(_hovered),
             });
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "input.click: " + e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
     /// <summary>Frame pump: raise input.key for watched keys only.</summary>

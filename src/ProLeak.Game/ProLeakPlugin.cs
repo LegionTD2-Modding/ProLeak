@@ -118,6 +118,16 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             },
         });
         RunAnyway(Runtime.Config.RunAnyway);
+        PatchGuard.States = Features;
+        var guarded = Runtime;
+        PatchGuard.Told = (text, e) =>
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, text + Environment.NewLine + e);
+            guarded.MainQueue.Enqueue(() => guarded.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+            {
+                ["op"] = "toast", ["header"] = "Game version", ["seconds"] = 8, ["text"] = text + ".",
+            })));
+        };
         try
         {
             if (!Features.Allowed("ui"))

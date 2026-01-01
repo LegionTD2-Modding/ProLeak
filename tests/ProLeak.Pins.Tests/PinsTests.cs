@@ -145,6 +145,35 @@ public class PinsTests
         Assert.DoesNotMatch(NameLookup, "var t = message.GetType();");
     }
 
+    // Game patches go through Patches.Install, and every runtime body hands its exceptions to the
+    // patch guard (or is marked Total: it cannot throw).
+    [Fact]
+    public void EveryGamePatchIsGuarded()
+    {
+        var game = Path.Combine(Root, "src", "ProLeak.Game");
+        var found = new List<string>();
+        foreach (var file in Directory.EnumerateFiles(game, "*.cs", SearchOption.AllDirectories)
+                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                                 !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}")))
+        {
+            var lines = File.ReadAllLines(file);
+            var name = Path.GetRelativePath(Root, file);
+            for (var i = 0; i < lines.Length; i++)
+            {
+                if (Path.GetFileName(file) != "Patches.cs" && System.Text.RegularExpressions.Regex.IsMatch(lines[i], @"[hH]armony\.Patch\("))
+                {
+                    found.Add($"{name}:{i + 1}: patch outside Patches.Install");
+                }
+                if (lines[i].Trim() != "[PatchBody]") { continue; }
+                // The body runs to the next member at the same indentation.
+                var body = new List<string>();
+                for (var j = i + 2; j < lines.Length && !(lines[j].StartsWith("    }") && lines[j].Length == 5); j++) { body.Add(lines[j]); }
+                if (!body.Any(l => l.Contains("PatchGuard.Fail(")) || !body.Any(l => l.Contains("PatchGuard.Active("))) { found.Add($"{name}:{i + 1}: [PatchBody] without PatchGuard.Active and PatchGuard.Fail"); }
+            }
+        }
+        Assert.True(found.Count == 0, string.Join("\n", found));
+    }
+
     // A conversion is Convert.ToX, `as`, a pattern or a typed variable; the cast operator is not used.
     private static readonly System.Text.RegularExpressions.Regex Cast = new(
         @"(?<![\w>\]])(?<!catch )\((?:[A-Z][\w.]*|string|int|uint|long|ulong|short|ushort|byte|sbyte|float|double|decimal|bool|char|object)(?:<[^()]*>)?\??\)\s*(?=[\w(@""!-])");

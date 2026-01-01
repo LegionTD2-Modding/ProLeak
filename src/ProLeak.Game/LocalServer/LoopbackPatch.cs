@@ -27,7 +27,7 @@ internal static class LoopbackPatch
             _installed = false;
             return false;
         }
-        harmony.Patch(method, transpiler: new HarmonyMethod(typeof(LoopbackPatch), nameof(Transpiler)));
+        Patches.Install(harmony, method, "local-server", transpiler: new HarmonyMethod(typeof(LoopbackPatch), nameof(Transpiler)));
         if (_replaced != 1)
         {
             harmony.Unpatch(method, HarmonyPatchType.Transpiler, harmony.Id);

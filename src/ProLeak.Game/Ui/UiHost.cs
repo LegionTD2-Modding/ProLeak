@@ -69,10 +69,10 @@ internal sealed class UiHost
         }
         File.WriteAllText(Path.Combine(_aeon, Gateway), injected);
         _instance = this;
-        _harmony.Patch(GameSurface.Method("ui.view.send-create"),
-            prefix: new HarmonyMethod(typeof(UiHost), nameof(SendCreateViewPrefix)));
-        _harmony.Patch(GameSurface.Method("ui.hud.register-bindings"),
-            postfix: new HarmonyMethod(typeof(UiHost), nameof(RegisterBindingsPostfix)));
+        Patches.Install(_harmony, GameSurface.Method("ui.view.send-create") ?? throw new InvalidOperationException("the game has no CoherentUIGTView.SendCreateView"),
+            "ui", prefix: new HarmonyMethod(typeof(UiHost), nameof(SendCreateViewPrefix)));
+        Patches.Install(_harmony, GameSurface.Method("ui.hud.register-bindings") ?? throw new InvalidOperationException("the game has no HudController.RegisterBindings"),
+            "ui", postfix: new HarmonyMethod(typeof(UiHost), nameof(RegisterBindingsPostfix)));
         _enabled = true;
     }
 
@@ -116,8 +116,10 @@ internal sealed class UiHost
         }
     }
 
-    private static void SendCreateViewPrefix(ref string ___m_Page)
+    [PatchBody]
+    private static void SendCreateViewPrefix(ref string ___m_Page, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             if (___m_Page != null && ___m_Page.EndsWith("/gateway.html", StringComparison.Ordinal))
@@ -125,16 +127,14 @@ internal sealed class UiHost
                 ___m_Page = ___m_Page.Substring(0, ___m_Page.Length - "gateway.html".Length) + Gateway;
             }
         }
-        catch (Exception e)
-        {
-            _instance?._log.Log(LogHub.CoreSource, LogLevel.Error, "page redirect: " + e);
-        }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
-    private static void RegisterBindingsPostfix(object __instance)
+    [PatchBody]
+    private static void RegisterBindingsPostfix(object __instance, MethodBase __originalMethod)
     {
         var host = _instance;
-        if (host == null) { return; }
+        if (host == null || !PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             var view = ProLeak.Core.Drift.Surface.Field(__instance.GetType(), "ui.hud.view")?.GetValue(__instance)
@@ -144,10 +144,7 @@ internal sealed class UiHost
             bind.Invoke(view, new object[] { "ProLeakCall", new Action<string>(host.OnJs) });
             host._outbox.MarkBound();
         }
-        catch (Exception e)
-        {
-            host._log.Log(LogHub.CoreSource, LogLevel.Error, "UI binding: " + e);
-        }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         try
         {
             host.Bound?.Invoke();

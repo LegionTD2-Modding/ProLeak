@@ -1,5 +1,6 @@
 using System.Linq;
 using System;
+using System.Reflection;
 using System.Collections.Generic;
 using HarmonyLib;
 using ProLeak.Core.Curated;
@@ -38,7 +39,7 @@ internal static class UnitHooks
 
     public static void Patch(Harmony harmony, ProLeak.Core.Hooks.HookTarget target)
     {
-        var method = GameSurface.Hook(target);
+        var method = GameSurface.Hook(target) ?? throw new ArgumentException($"{target} not found");
         var postfix = target.Id switch
         {
             "unit.activate" => nameof(Activated),
@@ -48,11 +49,13 @@ internal static class UnitHooks
             "unit.removed" => nameof(TowerRemoved),
             _ => throw new ArgumentException("not a unit hook: " + target.Id),
         };
-        harmony.Patch(method, postfix: new HarmonyMethod(typeof(UnitHooks), postfix));
+        Patches.Install(harmony, method, "hook." + target.Id, postfix: new HarmonyMethod(typeof(UnitHooks), postfix));
     }
 
-    private static void Activated(short unit, bool newUnit)
+    [PatchBody]
+    private static void Activated(short unit, bool newUnit, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             _plates?.OnUnitActivated(unit);
@@ -65,11 +68,13 @@ internal static class UnitHooks
                 ["unit"] = d["id"], ["type"] = d["type"], ["owner"] = d["owner"], ["x"] = d["x"], ["z"] = d["z"],
             }), _rt.Frame);
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.spawned: " + e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
-    private static void TowerPlaced(short unit, aag.Natives.Lib.Primitives.Point point, string unitType, ushort player)
+    [PatchBody]
+    private static void TowerPlaced(short unit, aag.Natives.Lib.Primitives.Point point, string unitType, ushort player, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             if (!Towers.Announce(unit, _game())) { return; }
@@ -80,13 +85,15 @@ internal static class UnitHooks
                 ["player"] = Convert.ToInt32(player), ["unit"] = Convert.ToInt32(unit), ["type"] = unitType, ["x"] = point.x, ["z"] = point.z,
             }), _rt.Frame);
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.built: " + e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
     // The game hid a unit for good: sold, removed, out of view, or every unit on a snapshot reset
     // (tick -1). The same test as the game's own OnTowerRemoved picks the placed fighters.
-    private static void TowerRemoved(short unit, long tick)
+    [PatchBody]
+    private static void TowerRemoved(short unit, long tick, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             if (!GameWorld.UnitSlot(unit)) { return; }
@@ -117,21 +124,25 @@ internal static class UnitHooks
                 ["player"] = Convert.ToInt32(owner), ["unit"] = Convert.ToInt32(unit), ["type"] = type,
             }), _rt.Frame);
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.removed: " + e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
     // The target frame shows this name when the player selects a unit.
-    private static void NameShown(short unit, Assets.States.Objects.HudUnitProperties __result)
+    [PatchBody]
+    private static void NameShown(short unit, Assets.States.Objects.HudUnitProperties __result, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             if (_plates != null && __result != null) { __result.name = _plates.DecorateName(__result.name ?? "", unit); }
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit name: " + e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
-    private static void Killed(short unit, short killer, int bounty, ushort bountyReceiver)
+    [PatchBody]
+    private static void Killed(short unit, short killer, int bounty, ushort bountyReceiver, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             _plates?.OnUnitDied(unit);
@@ -156,6 +167,6 @@ internal static class UnitHooks
                 ["bounty_receiver"] = Convert.ToInt32(bountyReceiver), ["placed"] = Convert.ToInt32(GameWorld.TowerOf(unit)),
             }), _rt.Frame);
         }
-        catch (Exception e) { _rt.Log.Log(LogHub.CoreSource, LogLevel.Error, "unit.died: " + e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 }

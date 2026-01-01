@@ -91,7 +91,7 @@ internal sealed class AdvancedApi
                 if (!table.TryGetValue(m, out var list))
                 {
                     var returnsValue = m is MethodInfo mi && mi.ReturnType != typeof(void);
-                    _harmony.Patch(m,
+                    Patches.Install(_harmony, m, ProLeak.Core.Drift.AdvancedCheck.Feature,
                         prefix: new HarmonyMethod(typeof(AdvancedApi), nameof(Prefix)),
                         postfix: new HarmonyMethod(typeof(AdvancedApi), returnsValue ? nameof(PostfixResult) : nameof(PostfixVoid)));
                     list = Array.Empty<Registration>();
@@ -138,9 +138,11 @@ internal sealed class AdvancedApi
 
     // Patch bodies never throw into game code: a failure of ProLeak's own turns the advanced API
     // off and the original runs; a plugin handler's failure is the plugin's (Call).
+    [PatchBody]
     private static bool Prefix(MethodBase __originalMethod, object __instance, object[] __args)
     {
         var api = _instance;
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
         try
         {
             if (api == null || !Volatile.Read(ref api._byMethod).TryGetValue(__originalMethod, out var list)) { return true; }
@@ -154,20 +156,24 @@ internal sealed class AdvancedApi
         }
         catch (Exception e)
         {
-            api?._rt.Log.Log(LogHub.CoreSource, LogLevel.Error, $"advanced prefix on {__originalMethod.Name}: {e}");
+            PatchGuard.Fail(__originalMethod, e);
             return true;
         }
     }
 
+    // Post catches everything.
+    [PatchBody(Total = true)]
     private static void PostfixVoid(MethodBase __originalMethod, object __instance, object[] __args) =>
         Post(__originalMethod, __instance, __args, null);
 
+    [PatchBody(Total = true)]
     private static void PostfixResult(MethodBase __originalMethod, object __instance, object[] __args, object __result) =>
         Post(__originalMethod, __instance, __args, __result);
 
     private static void Post(MethodBase original, object instance, object[] args, object? result)
     {
         var api = _instance;
+        if (!PatchGuard.Active(original)) { return; }
         try
         {
             if (api == null || !Volatile.Read(ref api._byMethod).TryGetValue(original, out var list)) { return; }
@@ -177,10 +183,7 @@ internal sealed class AdvancedApi
                 api.Call(reg, reg.Post, instance, args, result, withResult: true);
             }
         }
-        catch (Exception e)
-        {
-            api?._rt.Log.Log(LogHub.CoreSource, LogLevel.Error, $"advanced postfix on {original.Name}: {e}");
-        }
+        catch (Exception e) { PatchGuard.Fail(original, e); }
     }
 
     private object? Call(Registration reg, PyObject fn, object? instance, object[] args, object? result, bool withResult)

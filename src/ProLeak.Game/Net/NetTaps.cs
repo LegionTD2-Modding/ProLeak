@@ -123,13 +123,13 @@ internal static class NetTaps
 
         if (unresolved.All(h => h.Id != "net.receive"))
         {
-            if (TryPatch(harmony, GameSurface.Hook(HookTable.All.First(h => h.Id == "net.receive"))!,
+            if (TryPatch(harmony, GameSurface.Hook(HookTable.All.First(h => h.Id == "net.receive"))!, Receiving,
                     prefix: Hm(nameof(ReceivePrefix)), finalizer: Hm(nameof(ReceiveFinalizer))))
             {
                 foreach (var m in messages)
                 {
                     var deserialize = ProLeak.Core.Drift.Surface.Method(m.Type, "message.deserialize");
-                    if (deserialize != null && deserialize.DeclaringType == m.Type && !TryPatch(harmony, deserialize, postfix: Hm(nameof(DeserializePostfix))))
+                    if (deserialize != null && deserialize.DeclaringType == m.Type && !TryPatch(harmony, deserialize, Receiving, postfix: Hm(nameof(DeserializePostfix))))
                     {
                         rt.Registry.MarkUnavailable(MessageSchema.InName(m.Type), "could not patch its DeserializePayload");
                     }
@@ -142,7 +142,7 @@ internal static class NetTaps
                     {
                         if (method.ReturnType != typeof(void) || method.IsAbstract || method.ContainsGenericParameters) { continue; }
                         if (!method.GetParameters().Select(p => p.ParameterType).SequenceEqual(sig)) { continue; }
-                        TryPatch(harmony, method, finalizer: Hm(nameof(HandlerFinalizer)));
+                        TryPatch(harmony, method, Receiving, finalizer: Hm(nameof(HandlerFinalizer)));
                     }
                 }
             }
@@ -152,19 +152,21 @@ internal static class NetTaps
             }
         }
         if (unresolved.All(h => h.Id != "net.send")
-            && !TryPatch(harmony, GameSurface.Hook(HookTable.All.First(h => h.Id == "net.send"))!,
+            && !TryPatch(harmony, GameSurface.Hook(HookTable.All.First(h => h.Id == "net.send"))!, "hook.net.send",
                 prefix: Hm(nameof(SendPrefix)), postfix: Hm(nameof(SendPostfix))))
         {
             HookTable.MarkUnavailable(rt.Registry, HookTable.All.First(h => h.Id == "net.send"), "patching SendMessage failed");
         }
     }
 
-    private static bool TryPatch(Harmony harmony, MethodBase original, HarmonyMethod? prefix = null,
+    private const string Receiving = "hook.net.receive";
+
+    private static bool TryPatch(Harmony harmony, MethodBase original, string feature, HarmonyMethod? prefix = null,
         HarmonyMethod? postfix = null, HarmonyMethod? finalizer = null)
     {
         try
         {
-            harmony.Patch(original, prefix: prefix, postfix: postfix, finalizer: finalizer);
+            Patches.Install(harmony, original, feature, prefix: prefix, postfix: postfix, finalizer: finalizer);
             return true;
         }
         catch (Exception e)
@@ -190,10 +192,12 @@ internal static class NetTaps
 
     // ---- incoming --------------------------------------------------------
 
-    private static void ReceivePrefix(object __instance, byte tag, ushort subject, INetworkReader reader)
+    [PatchBody]
+    private static void ReceivePrefix(object __instance, byte tag, ushort subject, INetworkReader reader, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try { _tracker.Attach(__instance); }
-        catch (Exception e) { Fail("connection tracking", e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         if (tag != MessageSchema.ServerToClientTag && tag != MessageSchema.HandshakeTag)
         {
             if (_current != null) { _current.Active = false; }
@@ -203,15 +207,17 @@ internal static class NetTaps
         _current.Reset(Expected.TryGetValue((tag, subject), out var set) ? set : null);
         if (Record == null) { return; }
         try { _current.Raw = Recording.ReceivedBytes.Copy(reader); }
-        catch (Exception e) { Fail("copying a received payload", e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
     // Patch bodies never throw into game code except the deliberate cancel signal.
-    private static void DeserializePostfix(GenericMessage __instance)
+    [PatchBody]
+    private static void DeserializePostfix(GenericMessage __instance, MethodBase __originalMethod)
     {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
         try { DeserializeCore(__instance); }
         catch (NetInCancelled) { throw; }
-        catch (Exception e) { Fail("receive " + __instance.GetType().Name, e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
     private static void DeserializeCore(GenericMessage __instance)
@@ -259,13 +265,19 @@ internal static class NetTaps
         }
     }
 
+    [PatchBody(Total = true)]
     private static Exception? HandlerFinalizer(Exception? __exception) =>
         __exception is NetInCancelled ? null : __exception;
 
-    private static Exception? ReceiveFinalizer(Exception? __exception)
+    // The game's own exception goes on unchanged; only the cancel signal stops here.
+    [PatchBody]
+    private static Exception? ReceiveFinalizer(Exception? __exception, MethodBase __originalMethod)
     {
-        try { ReceivePosts(); }
-        catch (Exception e) { Fail("receive post handlers", e); }
+        if (PatchGuard.Active(__originalMethod))
+        {
+            try { ReceivePosts(); }
+            catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
+        }
         return __exception is NetInCancelled ? null : __exception;
     }
 
@@ -285,13 +297,16 @@ internal static class NetTaps
 
     // ---- outgoing --------------------------------------------------------
 
-    private static bool SendPrefix(GenericMessage m, out SendState? __state)
+    [PatchBody]
+    private static bool SendPrefix(GenericMessage m, out SendState? __state, MethodBase __originalMethod)
     {
+        __state = null;
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
         bool send;
         try { send = SendCore(m, out __state); }
         catch (Exception e)
         {
-            Fail("send " + m.GetType().Name, e);
+            PatchGuard.Fail(__originalMethod, e);
             __state = null;
             send = true;
         }
@@ -330,13 +345,14 @@ internal static class NetTaps
         return true;
     }
 
-    private static void SendPostfix(SendState? __state)
+    [PatchBody]
+    private static void SendPostfix(SendState? __state, MethodBase __originalMethod)
     {
-        if (__state == null) { return; }
+        if (__state == null || !PatchGuard.Active(__originalMethod)) { return; }
         try
         {
             foreach (var (ev, payload) in __state.Posts) { _bus.Post(ev, payload, _rt.Frame, null, __state.NetTicks); }
         }
-        catch (Exception e) { Fail("send post handlers", e); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 }
