@@ -508,3 +508,13 @@ def test_a_changed_game_lists_what_is_off_and_runs_it_anyway(bridge):
     assert "Run recorder anyway" not in labels
     click(pg, "Run world anyway")
     assert bridge.forced == ["world"]
+
+
+def test_messages_proleak_does_not_know_are_listed(bridge):
+    bridge.drift = {"built": "26.10a", "running": "26.10b", "same": False, "files_differ": True, "features": [], "unknown": [
+        {"name": "NewThingMessage", "tag": 2, "subject": 371, "count": 14, "detail": "ProLeak does not know it"},
+        {"name": "SetWaveNumberMessage", "tag": 0, "subject": 0, "count": 1, "detail": "the game left 4 bytes of it unread"},
+    ]}
+    lines = texts_in(tab(open_mods(bridge), "Advanced"))
+    assert "The server sent NewThingMessage (2, 371) 14 times; ProLeak does not know it." in lines
+    assert "SetWaveNumberMessage: the game left 4 bytes of it unread; recordings that hold it do not play back." in lines

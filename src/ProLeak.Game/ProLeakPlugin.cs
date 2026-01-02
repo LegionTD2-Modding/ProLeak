@@ -390,6 +390,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     // ProLeak/recordings as one .ltd2demo file, the messages as the game encodes them.
     private void StartRecording(GamePaths paths)
     {
+        var unsafeRecorder = ProLeak.Core.Drift.RecorderSecurity.Check(ProLeak.Core.Drift.RecorderSecurity.TicketIn(DriftCheck.Loaded("Natives")));
+        if (unsafeRecorder != null)
+        {
+            Features.Refuse("recorder", unsafeRecorder);
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "recording games is off: " + unsafeRecorder);
+        }
         if (Runtime == null || Tracker == null) { return; }
         var runtime = Runtime;
         var control = runtime.Record;

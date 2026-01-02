@@ -40,6 +40,15 @@ internal static class ReceivedBytes
         finally { stream.Position = at; }
     }
 
+    /// <summary>The bytes the game's network reader has not read yet; null when it cannot tell.</summary>
+    public static long? Left(object? readerWrapper)
+    {
+        if (readerWrapper == null) { return null; }
+        var inner = Surface.Field(readerWrapper.GetType(), "wire.reader.inner")?.GetValue(readerWrapper);
+        if (inner == null || Surface.Property(inner.GetType(), "wire.reader.stream")?.GetValue(inner) is not Stream stream || !stream.CanSeek) { return null; }
+        return stream.Length - stream.Position;
+    }
+
     /// <summary>
     /// What the recorder stores for a message: a server message's bytes as received (null, and
     /// left out, without them); a client message as its own serializer writes it; the session

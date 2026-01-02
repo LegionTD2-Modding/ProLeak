@@ -128,7 +128,10 @@ def _game_version():
         if f["state"] == "Changed":
             buttons.append((f"Run {f['id']} anyway", lambda i=f["id"]: _force(i), "quiet"))
     for u in drift.get("unknown", []):
-        lines.append(f"The server sent {u['name']} ({u['tag']}, {u['subject']}) {u['count']} times; ProLeak does not know it.")
+        if u.get("detail", "").startswith("the game left"):
+            lines.append(f"{u['name']}: {u['detail']}; recordings that hold it do not play back.")
+        else:
+            lines.append(f"The server sent {u['name']} ({u['tag']}, {u['subject']}) {u['count']} times; ProLeak does not know it.")
     if buttons:
         lines.append("Running a changed part anyway lasts until the game closes; it may misbehave.")
     return [ui.entry("Game version", *lines, buttons=buttons, badge="Changed", tone="busy")]

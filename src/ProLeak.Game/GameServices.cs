@@ -12,7 +12,13 @@ internal sealed class GameServices : IGameServices
     public ProLeak.Core.Drift.FeatureStates? Features { get; set; }
 
     public System.Collections.Generic.IReadOnlyList<System.Collections.Generic.IDictionary<string, object?>> UnknownMessages() =>
-        new System.Collections.Generic.List<System.Collections.Generic.IDictionary<string, object?>>();
+        Net.NetTaps.Unknown.All.Select(Row).ToList();
+
+    private static System.Collections.Generic.IDictionary<string, object?> Row(ProLeak.Core.Drift.UnknownMessage u) =>
+        new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["name"] = u.Name, ["tag"] = Convert.ToInt32(u.Tag), ["subject"] = Convert.ToInt32(u.Subject), ["count"] = u.Count, ["detail"] = u.Detail,
+        };
 
     private ProLeakRuntime? _runtime;
     private Advanced.AdvancedApi? _advanced;

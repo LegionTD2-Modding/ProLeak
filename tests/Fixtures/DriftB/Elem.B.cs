@@ -8,3 +8,11 @@ public class Elem
 
     public void Write(INetworkWriter writer) => writer.Write(x - 1);
 }
+
+// The session ticket message moved off the handshake tag.
+public class AuthenticateSessionTicketMessage
+{
+    public byte Tag => 1;
+
+    public ushort Subject => 4;
+}

@@ -41,6 +41,12 @@ internal static class NetTaps
     private static readonly Dictionary<Type, EventSpec> InSpecs = new();
     private static readonly Dictionary<Type, EventSpec> OutSpecs = new();
     private static readonly Dictionary<(byte, ushort), HashSet<Type>> Expected = new();
+
+    /// <summary>What the server sent that this ProLeak was not built for.</summary>
+    public static readonly ProLeak.Core.Drift.UnknownMessages Unknown = new();
+
+    // The tags and subjects of the game ProLeak was built for.
+    private static readonly HashSet<(byte, ushort)> Built = new(MessageTable.Embedded().Values);
     private static readonly Dictionary<Type, List<CuratedMapping>> CuratedIn = new();
     private static readonly Dictionary<Type, List<CuratedMapping>> CuratedOut = new();
 
@@ -205,6 +211,14 @@ internal static class NetTaps
         }
         _current ??= new Receive();
         _current.Reset(Expected.TryGetValue((tag, subject), out var set) ? set : null);
+        try
+        {
+            if (!Built.Contains((tag, subject)) && Unknown.Seen(NameOf(tag, subject), tag, subject, DateTime.UtcNow))
+            {
+                _rt.Log.Log(LogHub.CoreSource, LogLevel.Warning, $"the server sent {NameOf(tag, subject)} ({tag}, {subject}), which ProLeak does not know");
+            }
+        }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         if (Record == null) { return; }
         try { _current.Raw = Recording.ReceivedBytes.Copy(reader); }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
@@ -212,12 +226,36 @@ internal static class NetTaps
 
     // Patch bodies never throw into game code except the deliberate cancel signal.
     [PatchBody]
-    private static void DeserializePostfix(GenericMessage __instance, MethodBase __originalMethod)
+    private static void DeserializePostfix(GenericMessage __instance, ref INetworkReader reader, MethodBase __originalMethod)
     {
         if (!PatchGuard.Active(__originalMethod)) { return; }
-        try { DeserializeCore(__instance); }
+        try
+        {
+            ReadBack(__instance, reader);
+            DeserializeCore(__instance);
+        }
         catch (NetInCancelled) { throw; }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
+    }
+
+    // The game's reader must end where the server's payload ends: bytes left mean the server
+    // writes more than this game reads, so the message's format changed.
+    private static void ReadBack(GenericMessage message, INetworkReader reader)
+    {
+        var r = _current;
+        if (r == null || !r.Active || r.Expected == null || !r.Expected.Contains(message.GetType())) { return; }
+        if (Recording.ReceivedBytes.Left(reader) is not { } left || left <= 0) { return; }
+        var name = message.GetType().Name;
+        if (Unknown.ReadShort(name, left))
+        {
+            _rt.Log.Log(LogHub.CoreSource, LogLevel.Warning, $"the game left {left} bytes of {name} unread: its format changed");
+        }
+    }
+
+    private static string NameOf(byte tag, ushort subject)
+    {
+        var names = tag == MessageSchema.ServerToClientTag ? aag.Natives.Constants.ServerToClientMessages_Names : null;
+        return names != null && subject < names.Length ? names[subject] : "";
     }
 
     private static void DeserializeCore(GenericMessage __instance)

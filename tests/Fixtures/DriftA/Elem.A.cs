@@ -8,3 +8,11 @@ public class Elem
 
     public void Write(INetworkWriter writer) => writer.Write(x);
 }
+
+// The session ticket message, on the handshake tag as the game has it.
+public class AuthenticateSessionTicketMessage
+{
+    public byte Tag => 0;
+
+    public ushort Subject => 4;
+}
