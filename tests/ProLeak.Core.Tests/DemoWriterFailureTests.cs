@@ -113,6 +113,38 @@ public class DemoWriterFailureTests
     }
 
     [Fact]
+    public void ARecordingCarriesItsMessagesFormatsAndTheOnesReadShort()
+    {
+        var path = TempFile();
+        var s = new RecordingSession(dev: false, background: false) { Broken = () => new[] { "SetWaveNumberMessage" } };
+        s.Welcome("game3", path, new DemoHeader { GameFiles = new Dictionary<string, string> { ["Natives.dll"] = "ab" } });
+        s.Map("legiontd2");
+        var wave = new ProLeak.Core.Drift.MessageFormat("SetWaveNumberMessage", 2, 37, "p1",
+            new[] { new ProLeak.Core.Drift.ReadStep("R::ReadInt32():System.Int32", "waveNumber", "System.Int32", new long[0], null, "rp") },
+            new Dictionary<string, string>());
+        Assert.False(s.HasFormat("aag.SetWaveNumberMessage"));
+        s.Format("aag.SetWaveNumberMessage", wave);
+        Assert.True(s.HasFormat("aag.SetWaveNumberMessage"));
+        s.Add("SetWaveNumberMessage", Server(1));
+        s.End();
+        using var r = DemoReader.Open(File.OpenRead(path));
+        r.Records().ToList();
+        Assert.Equal("ab", r.Header.GameFiles["Natives.dll"]);
+        var f = r.Footer!.Messages["aag.SetWaveNumberMessage"];
+        Assert.Equal(("SetWaveNumberMessage", "p1", "waveNumber", "rp"), (f.Name, f.Print, f.Read![0].Field, f.Read![0].ReaderPrint));
+        Assert.Equal(new[] { "SetWaveNumberMessage" }, r.Footer.Broken);
+    }
+
+    [Fact]
+    public void AnOlderFooterReadsWithoutFormats()
+    {
+        var footer = DemoFormat.ParseFooter("{\"result\":\"Won\",\"waves\":3,\"records\":10,\"dropped\":0}");
+        Assert.Empty(footer.Messages);
+        Assert.Empty(footer.Broken);
+        Assert.Empty(DemoFormat.ParseHeader("{\"format\":1,\"game_version\":\"26.10\"}").GameFiles);
+    }
+
+    [Fact]
     public void ASkippedMessageCountsAsDropped()
     {
         var path = TempFile();

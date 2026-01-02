@@ -50,6 +50,8 @@ public sealed class DemoHeader
     public IReadOnlyList<string> BuilderTypes { get; set; } = Array.Empty<string>();
     /// <summary>The local server's random seed; null for an official game.</summary>
     public long? Seed { get; set; }
+    /// <summary>The SHA-256 of each game assembly when recorded (<c>game_files</c>): equal versions with other files are another game.</summary>
+    public IReadOnlyDictionary<string, string> GameFiles { get; set; } = new Dictionary<string, string>();
 }
 
 /// <summary>How a recording ended.</summary>
@@ -59,6 +61,10 @@ public sealed class DemoFooter
     public int Waves { get; set; }
     public long Records { get; set; }
     public long Dropped { get; set; }
+    /// <summary>Each message type the recording holds, by full name, with its format on the recording game (<c>messages</c>).</summary>
+    public IReadOnlyDictionary<string, ProLeak.Core.Drift.MessageFormat> Messages { get; set; } = new Dictionary<string, ProLeak.Core.Drift.MessageFormat>();
+    /// <summary>Message types the game read short while recording: their records cannot be trusted (<c>broken</c>).</summary>
+    public IReadOnlyList<string> Broken { get; set; } = Array.Empty<string>();
 }
 
 /// <summary>A file that is no recording, or one this version cannot read.</summary>
@@ -89,6 +95,7 @@ public static class DemoFormat
         ["format"] = h.Format, ["game_version"] = h.GameVersion, ["proleak_version"] = h.ProLeakVersion, ["map"] = h.Map,
         ["queue"] = h.Queue, ["slot"] = h.Slot, ["slot_ids"] = h.SlotIds.ToList(), ["local"] = h.Local, ["dev"] = h.Dev,
         ["builder_types"] = h.BuilderTypes.ToList(), ["seed"] = h.Seed,
+        ["game_files"] = new SortedDictionary<string, string>(h.GameFiles.ToDictionary(kv => kv.Key, kv => kv.Value), StringComparer.Ordinal),
     });
 
     public static DemoHeader ParseHeader(string json)
@@ -102,13 +109,21 @@ public static class DemoFormat
             Local = JsonTree.Str(o, "local") == "true", Dev = JsonTree.Str(o, "dev") == "true",
             BuilderTypes = Strings(o, "builder_types"),
             Seed = long.TryParse(JsonTree.Str(o, "seed"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var seed) ? seed : null,
+            GameFiles = o.TryGetValue("game_files", out var files) && files is IReadOnlyDictionary<string, object?> map
+                ? map.Where(kv => kv.Value is string).ToDictionary(kv => kv.Key, kv => (kv.Value as string)!, StringComparer.Ordinal)
+                : new Dictionary<string, string>(),
         };
     }
 
     public static string FooterJson(DemoFooter f) => Json.Write(new Dictionary<string, object?>
     {
         ["result"] = f.Result, ["waves"] = f.Waves, ["records"] = f.Records, ["dropped"] = f.Dropped,
+        ["messages"] = new SortedDictionary<string, object?>(f.Messages.ToDictionary(kv => kv.Key, kv => Boxed(ProLeak.Core.Drift.SurfaceFile.FormatJson(kv.Value))),
+            StringComparer.Ordinal),
+        ["broken"] = f.Broken.ToList(),
     });
+
+    private static object? Boxed(object value) => value;
 
     public static DemoFooter ParseFooter(string json)
     {
@@ -116,6 +131,11 @@ public static class DemoFormat
         return new DemoFooter
         {
             Result = JsonTree.Str(o, "result") ?? "", Waves = Int(o, "waves"), Records = Long(o, "records"), Dropped = Long(o, "dropped"),
+            Messages = o.TryGetValue("messages", out var m) && m is IReadOnlyDictionary<string, object?> formats
+                ? formats.Where(kv => kv.Value is IReadOnlyDictionary<string, object?>)
+                    .ToDictionary(kv => kv.Key, kv => ProLeak.Core.Drift.SurfaceFile.ParseFormat((kv.Value as IReadOnlyDictionary<string, object?>)!), StringComparer.Ordinal)
+                : new Dictionary<string, ProLeak.Core.Drift.MessageFormat>(),
+            Broken = Strings(o, "broken"),
         };
     }
 

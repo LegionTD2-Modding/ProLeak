@@ -84,6 +84,21 @@ public sealed class RecordingSession
     /// <summary>A game's file is closed (on the writing thread).</summary>
     public event Action<RecordingSaved>? Saved;
 
+    /// <summary>The message types the game has read short this session, read when a game's file closes.</summary>
+    public Func<IReadOnlyList<string>> Broken { get; set; } = () => Array.Empty<string>();
+
+    /// <summary>Whether the current game already holds the format of the message type <paramref name="fullName"/>.</summary>
+    public bool HasFormat(string fullName)
+    {
+        lock (_lock) { return _game == null || _game.Formats.ContainsKey(fullName); }
+    }
+
+    /// <summary>Keeps a message type's format for the current game's footer.</summary>
+    public void Format(string fullName, ProLeak.Core.Drift.MessageFormat format)
+    {
+        lock (_lock) { if (_game != null) { _game.Formats[fullName] = format; } }
+    }
+
     public void Welcome(string gameId, string path, DemoHeader header)
     {
         Game? last;
@@ -206,7 +221,9 @@ public sealed class RecordingSession
             writer = game.Writer!;
             _last = writer;
         }
-        writer.Close(new DemoFooter { Result = game.Result, Waves = game.Waves });
+        Dictionary<string, ProLeak.Core.Drift.MessageFormat> formats;
+        lock (_lock) { formats = new Dictionary<string, ProLeak.Core.Drift.MessageFormat>(game.Formats, StringComparer.Ordinal); }
+        writer.Close(new DemoFooter { Result = game.Result, Waves = game.Waves, Messages = formats, Broken = Broken() });
     }
 
     private sealed class Game
@@ -226,5 +243,6 @@ public sealed class RecordingSession
         public int Waves { get; set; }
         public long HeldDropped { get; set; }
         public string Result { get; set; } = "";
+        public Dictionary<string, ProLeak.Core.Drift.MessageFormat> Formats { get; } = new(StringComparer.Ordinal);
     }
 }

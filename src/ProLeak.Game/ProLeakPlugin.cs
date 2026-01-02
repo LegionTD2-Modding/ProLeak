@@ -266,6 +266,13 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private IReadOnlyCollection<HookTarget> _unresolved = Array.Empty<HookTarget>();
     private readonly HashSet<string> _installed = new(StringComparer.Ordinal);
 
+    // Each message type's format on this game, worked out once per type and kept in recordings.
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<Type, ProLeak.Core.Drift.MessageFormat> Formats = new();
+    private static string? _wire;
+
+    private static ProLeak.Core.Drift.MessageFormat FormatOf(aag.Natives.Lib.Networking.Common.GenericMessage m) => Formats.GetOrAdd(m.GetType(), t =>
+        ProLeak.Core.Drift.MessageFormat.Of(t, m.Tag, m.Subject, _wire ??= ProLeak.Core.Drift.MessageFormat.Wire(t.Assembly)));
+
     // A feature off on this game version says why once per session.
     private readonly HashSet<string> _toldOff = new(StringComparer.Ordinal);
 
@@ -393,8 +400,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var unsafeRecorder = ProLeak.Core.Drift.RecorderSecurity.Check(ProLeak.Core.Drift.RecorderSecurity.TicketIn(DriftCheck.Loaded("Natives")));
         if (unsafeRecorder != null)
         {
+            // Refused for the session, and the recorder is never installed.
             Features.Refuse("recorder", unsafeRecorder);
             _log.Log(LogHub.CoreSource, CoreLevel.Warning, "recording games is off: " + unsafeRecorder);
+            return;
         }
         if (Runtime == null || Tracker == null) { return; }
         var runtime = Runtime;
@@ -404,6 +413,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var failed = new HashSet<string>(StringComparer.Ordinal);
         _recording = session;
+        session.Broken = () => Net.NetTaps.Unknown.Broken;
         // The player hears once the game is saved whole, or why it is not (shown on the main thread).
         session.Saved += saved => runtime.MainQueue.Enqueue(() => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
@@ -448,6 +458,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                                 SlotIds = ids, Slot = Array.IndexOf(ids, ConfigApi.PlayFabId), Local = local,
                                 BuilderTypes = aag.Natives.Constants.Builder_Types.ToList(),
                                 Seed = local ? LocalServer.LocalHost.Active?.Seed : null,
+                                GameFiles = DriftCheck.RunningFiles,
                             });
                             _log.Log(LogHub.CoreSource, CoreLevel.Info, "recording this game to " + file);
                             break;
@@ -473,6 +484,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                     if (failed.Add(name)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"recording {name}: the server's bytes could not be read; this message is left out"); }
                     return;
                 }
+                var full = m.GetType().FullName ?? name;
+                if (!session.HasFormat(full)) { session.Format(full, FormatOf(m)); }
                 var record = new ProLeak.Core.Recording.DemoRecord
                 {
                     Kind = from == CaptureSide.Server ? ProLeak.Core.Recording.DemoKind.Server : ProLeak.Core.Recording.DemoKind.Client,

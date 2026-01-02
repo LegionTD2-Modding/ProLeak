@@ -19,10 +19,14 @@ internal static class DriftCheck
     {
         var built = SurfaceFile.Embedded("assemblies.json") ?? new SurfaceFile("unknown");
         var hashes = built.Assemblies.Keys.ToDictionary(k => k, k => DriftReport.HashFile(Path.Combine(managed, k)), StringComparer.Ordinal);
+        RunningFiles = hashes.Where(kv => kv.Value != null).ToDictionary(kv => kv.Key, kv => kv.Value!, StringComparer.Ordinal);
         return DriftReport.Compare(built, () => SurfaceFile.Embedded("fingerprints.json") ?? new SurfaceFile(built.Game), running, hashes,
             m => loaded(m.Assembly) is { } a && SurfaceScan.Find(a, m) is { } member ? SurfaceScan.Describe(member, Array.Empty<string>()).Print : null,
             MessageFormat.PrintIn(loaded("Natives")));
     }
+
+    /// <summary>The running game's assembly hashes, from the last check (a recording stamps them).</summary>
+    public static IReadOnlyDictionary<string, string> RunningFiles { get; private set; } = new Dictionary<string, string>();
 
     /// <summary>A loaded assembly by name, in this process.</summary>
     public static Assembly? Loaded(string name) => AppDomain.CurrentDomain.GetAssemblies().FirstOrDefault(a => a.GetName().Name == name);
