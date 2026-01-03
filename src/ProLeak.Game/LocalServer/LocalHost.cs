@@ -239,6 +239,7 @@ internal sealed partial class LocalHost
         _server = null;
         _match = null;
         _watching = null;
+        Net.NetTaps.ReceiveFailed = null;
         _map = null;
         Seed = null;
         Active = null;

@@ -518,3 +518,13 @@ def test_messages_proleak_does_not_know_are_listed(bridge):
     lines = texts_in(tab(open_mods(bridge), "Advanced"))
     assert "The server sent NewThingMessage (2, 371) 14 times; ProLeak does not know it." in lines
     assert "SetWaveNumberMessage: the game left 4 bytes of it unread; recordings that hold it do not play back." in lines
+
+
+def test_a_playback_the_game_could_not_read_says_where_it_stopped(bridge):
+    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "seat": None, "rate": 1.0,
+                           "paused": True, "waiting": None, "seconds": 125, "length": 600, "finished": False,
+                           "stopped": "the game could not read SetWaveTimeMessage at 2:05"}
+    pg = open_mods(bridge)
+    adv = tab(pg, "Advanced")
+    assert "Playback stopped: the game could not read SetWaveTimeMessage at 2:05." in texts_in(adv)
+    assert badges({"tree": adv})["Watching"] == ("Paused", "neutral")

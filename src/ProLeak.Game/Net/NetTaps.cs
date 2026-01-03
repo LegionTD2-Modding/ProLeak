@@ -45,6 +45,9 @@ internal static class NetTaps
     /// <summary>What the server sent that this ProLeak was not built for.</summary>
     public static readonly ProLeak.Core.Drift.UnknownMessages Unknown = new();
 
+    /// <summary>Set while a recording plays: the game failed to read a message it was sent.</summary>
+    public static Action<Exception>? ReceiveFailed { get; set; }
+
     // The tags and subjects of the game ProLeak was built for.
     private static readonly HashSet<(byte, ushort)> Built = new(MessageTable.Embedded().Values);
     private static readonly Dictionary<Type, List<CuratedMapping>> CuratedIn = new();
@@ -313,7 +316,11 @@ internal static class NetTaps
     {
         if (PatchGuard.Active(__originalMethod))
         {
-            try { ReceivePosts(); }
+            try
+            {
+                ReceivePosts();
+                if (__exception != null && __exception is not NetInCancelled) { ReceiveFailed?.Invoke(__exception); }
+            }
             catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         }
         return __exception is NetInCancelled ? null : __exception;

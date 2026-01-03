@@ -213,6 +213,8 @@ def _watching():
         lines.append("Waiting for the game to load.")
     if status.get("finished"):
         lines.append("The recording has ended.")
+    if status.get("stopped"):
+        lines.append(f"Playback stopped: {status['stopped']}.")
     buttons = [("Resume", lambda: _control("resume", 0.0), "primary") if status.get("paused")
                else ("Pause", lambda: _control("pause", 0.0), "primary")]
     buttons += [(f"{r:g}x", lambda r=r: _control("rate", r), "quiet") for r in _RATES]

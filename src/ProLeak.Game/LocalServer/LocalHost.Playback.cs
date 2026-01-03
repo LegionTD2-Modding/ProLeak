@@ -49,6 +49,10 @@ internal sealed partial class LocalHost
         public Queue<(long Tick, object Output)> Pending { get; set; } = new();
         public long First { get; set; } = -1;
         public long Last { get; set; }
+        // The last record sent and when (recorded seconds); why playback stopped, if the game failed to read one.
+        public string LastFed { get; set; } = "";
+        public long LastFedSeconds { get; set; }
+        public string? Stopped { get; set; }
     }
 
     private Watching? _watching;
@@ -114,6 +118,7 @@ internal sealed partial class LocalHost
                 _map = null;
                 Info("LOCAL watching without filling in: " + e.Message);
             }
+            Net.NetTaps.ReceiveFailed = ClientReadFailed;
             _watching = w;
             _server = _listener;
             _clock = Stopwatch.StartNew();
@@ -164,6 +169,20 @@ internal sealed partial class LocalHost
             ["file"] = Path.GetFileName(w.Path), ["map"] = w.Header.Map, ["queue"] = w.Header.Queue, ["seat"] = w.Seat,
             ["rate"] = w.Player.Rate, ["paused"] = w.Player.Paused, ["waiting"] = w.Player.WaitingFor,
             ["seconds"] = at / 1000, ["length"] = Math.Max(0, w.Last - w.First) / 1000, ["finished"] = w.Player.Finished,
+            ["stopped"] = w.Stopped,
+        });
+    }
+
+    // The game failed to read what it was sent: playback pauses, saying what and when; leaving stays possible.
+    private void ClientReadFailed(Exception e)
+    {
+        _main.Enqueue(() =>
+        {
+            var w = _watching;
+            if (w == null || w.Stopped != null) { return; }
+            w.Stopped = $"the game could not read {w.LastFed} at {w.LastFedSeconds / 60}:{w.LastFedSeconds % 60:00}";
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL playback stopped: {w.Stopped}: {e.GetBaseException()}");
+            WatchControl("pause", 0f);
         });
     }
 
@@ -293,6 +312,8 @@ internal sealed partial class LocalHost
                     payload = Recording.WireBytes.Encode(welcome);
                 }
                 SendRaw(r.Tag, r.Subject, payload, connection);
+                w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
+                w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
                 // A recorded rate (the game's own pause or speed) sets the recorded clock's pace, and the
                 // client plays at the watcher's rate times it.
                 if (name == nameof(RefreshPlaybackRateMessage) && (w.Player.Rate != 1f || w.Player.Paused))
