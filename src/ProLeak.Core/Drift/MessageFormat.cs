@@ -207,18 +207,51 @@ public sealed class MessageFormat
             }
             if (!Is(OpCodes.Stfld) || Resolve(deserialize, code[at], typeArgs) is not FieldInfo field) { return null; }
             at++;
-            steps.Add(new ReadStep(IlNames.Method(reader), field.Name, IlNames.Type(field.FieldType), args, then, ReaderPrint(reader)));
+            steps.Add(new ReadStep(IlNames.Method(reader), field.Name, IlNames.Type(field.FieldType), args, then, ReaderPrintOf(reader)));
         }
         return null;
     }
 
     // A reader method with every game method it reaches; a framework method or an interface
     // method counts by its signature (the wrappers behind the interface are in the wire print).
-    private static string ReaderPrint(MethodBase reader)
+    public static string ReaderPrintOf(MethodBase reader)
     {
         var lines = new List<string> { Framework(reader.Module.Assembly) ? IlNames.Method(reader) : Fingerprint.Method(reader) };
         lines.AddRange(Reached(new MethodBase?[] { reader }).OrderBy(kv => kv.Key, StringComparer.Ordinal).Select(kv => kv.Key + " " + kv.Value));
         return Fingerprint.Hash(lines);
+    }
+
+    /// <summary>
+    /// A reader method in a game build by the canonical name a read step records (an interface
+    /// method of the network reader, or a static extension); null when the build has none.
+    /// </summary>
+    public static MethodBase? FindReader(Assembly natives, string canonical)
+    {
+        var sep = canonical.IndexOf("::", StringComparison.Ordinal);
+        if (sep <= 0) { return null; }
+        var type = natives.GetType(canonical.Substring(0, sep), throwOnError: false);
+        return type?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.Static | BindingFlags.DeclaredOnly)
+            .FirstOrDefault(m => IlNames.Method(m) == canonical);
+    }
+
+    /// <summary>
+    /// The bytes the game's writer writes for the default value a plain read returns (0, false,
+    /// an empty string), for a field a recording does not have.
+    /// </summary>
+    public static byte[] DefaultBytes(Assembly natives, ReadStep step)
+    {
+        if (FindReader(natives, step.Reader) is not MethodInfo reader) { throw new InvalidOperationException($"this game has no {step.Reader}"); }
+        var value = reader.ReturnType == typeof(string) ? "" : reader.ReturnType.IsValueType ? Activator.CreateInstance(reader.ReturnType) : null;
+        var writerType = natives.GetType(WriterWrapper, throwOnError: false) ?? throw new InvalidOperationException($"this game has no {WriterWrapper}");
+        var write = writerType.GetMethod("Write", new[] { reader.ReturnType }) ?? throw new InvalidOperationException($"the game's writer cannot write {reader.ReturnType.Name}");
+        var writer = Activator.CreateInstance(writerType, nonPublic: true) ?? throw new InvalidOperationException("the game's writer could not be made");
+        write.Invoke(writer, new[] { value });
+        if (writerType.GetProperty("BaseWriter", Instance)?.GetValue(writer) is not System.IO.BinaryWriter binary || binary.BaseStream is not System.IO.MemoryStream stream)
+        {
+            throw new InvalidOperationException("the game's writer does not write to memory");
+        }
+        binary.Flush();
+        return stream.ToArray();
     }
 
     private static MemberInfo? Resolve(MethodBase m, IlInstruction ins, Type[]? typeArgs)
