@@ -420,16 +420,38 @@ public sealed class Bridge
     /// Plays the recording named <paramref name="file"/> in the recordings folder (a name only:
     /// nothing outside the folder plays). Null, or why not.
     /// </summary>
-    public string? Watch(string file, bool asPlayer)
+    public string? Watch(string file, bool asPlayer, bool accept = false)
     {
         RequireModsMenu("Watch");
-        if (_s.Record == null) { return "recordings are not available"; }
-        var name = System.IO.Path.GetFileName(file ?? "");
-        if (name.Length == 0 || name != file || !name.EndsWith(RecordingList.Extension, StringComparison.Ordinal)) { return "a recording is named by its file name"; }
-        var path = System.IO.Path.Combine(_s.Record.Folder, name);
-        if (!System.IO.File.Exists(path)) { return $"there is no recording {name}"; }
+        var (path, problem) = RecordingPath(file);
+        if (path == null) { return problem; }
         Require("playback");
-        return _s.Game.Watch(path, asPlayer);
+        return _s.Game.Watch(path, asPlayer, accept);
+    }
+
+    /// <summary>
+    /// Whether the recording named <paramref name="file"/> plays on the running game, as JSON:
+    /// <c>kind</c> (Same, Translated, Refused) and the <c>lines</c> to show before watching.
+    /// </summary>
+    public string WatchCheck(string file)
+    {
+        RequireModsMenu("WatchCheck");
+        var (path, problem) = RecordingPath(file);
+        if (path == null)
+        {
+            return Json.Write(new Dictionary<string, object?> { ["kind"] = "Refused", ["lines"] = new List<string> { $"This recording cannot be replayed because {problem}." } });
+        }
+        return _s.Game.WatchCheck(path);
+    }
+
+    // A recording is named by its file name in the recordings folder; nothing outside it plays.
+    private (string? Path, string? Problem) RecordingPath(string file)
+    {
+        if (_s.Record == null) { return (null, "recordings are not available"); }
+        var name = System.IO.Path.GetFileName(file ?? "");
+        if (name.Length == 0 || name != file || !name.EndsWith(RecordingList.Extension, StringComparison.Ordinal)) { return (null, "a recording is named by its file name"); }
+        var path = System.IO.Path.Combine(_s.Record.Folder, name);
+        return System.IO.File.Exists(path) ? (path, null) : (null, $"there is no recording {name}");
     }
 
     /// <summary>Controls the recording playing: pause, resume, rate, leave. Null, or why not.</summary>

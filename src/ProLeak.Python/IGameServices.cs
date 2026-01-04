@@ -64,7 +64,10 @@ public interface IGameServices
     string? PlayLocally(ProLeak.Core.Config.LocalSettings settings);
     /// <summary>Plays a recording through the local server, as a spectator or from its player's seat. Null, or why not.</summary>
     /// <summary>Whether a recording plays on the running game: <c>{kind, lines}</c> as JSON.</summary>
-    string? Watch(string path, bool asPlayer);
+    string WatchCheck(string path);
+
+    /// <summary>Plays a recording; one of another game version only with <paramref name="accept"/>. Null, or why not.</summary>
+    string? Watch(string path, bool asPlayer, bool accept);
     /// <summary>Pause, resume, rate (0.5 to 8) or leave the recording playing. Null, or why not.</summary>
     string? WatchControl(string op, float value);
     /// <summary>JSON of the recording playing, or <c>null</c>.</summary>
@@ -108,7 +111,8 @@ public sealed class NullGameServices : IGameServices
     public void PovEnd(long handle) { }
     public string PovJson(long handle) => "null";
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings) => "not in game";
-    public string? Watch(string path, bool asPlayer) => "not in game";
+    public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
+    public string? Watch(string path, bool asPlayer, bool accept) => "not in game";
     public string? WatchControl(string op, float value) => "not in game";
     public string WatchStatusJson() => "null";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");

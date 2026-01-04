@@ -1,4 +1,5 @@
 using System;
+using ProLeak.Core.Drift;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
@@ -53,6 +54,9 @@ internal sealed partial class LocalHost
         public string LastFed { get; set; } = "";
         public long LastFedSeconds { get; set; }
         public string? Stopped { get; set; }
+        // Recorded messages to convert to this game's format, by their recorded tag and subject.
+        public IReadOnlyDictionary<(byte Tag, ushort Subject), (MessageFormat Old, MessageFormat Live)> Translate { get; set; } =
+            new Dictionary<(byte, ushort), (MessageFormat, MessageFormat)>();
     }
 
     private Watching? _watching;
@@ -66,8 +70,36 @@ internal sealed partial class LocalHost
 
     private static string RecordName(DemoRecord r) => MessageNames.TryGetValue((r.Tag, r.Subject), out var n) ? n : "";
 
-    /// <summary>Plays the recording at <paramref name="path"/> on the next frame, as a spectator. Null, or why it cannot.</summary>
-    public string? Watch(string path, bool asPlayer, string gameVersion)
+    /// <summary>Whether a recording plays on this game, as the Mods menu shows it: <c>{kind, lines}</c>.</summary>
+    public string WatchCheckJson(string path, string gameVersion)
+    {
+        var (verdict, problem) = Check(path, gameVersion);
+        var kind = verdict?.Kind.ToString() ?? "Refused";
+        var lines = verdict?.Lines.ToList() ?? new List<string> { $"This recording cannot be replayed because {problem}." };
+        return Json.Write(new Dictionary<string, object?> { ["kind"] = kind, ["lines"] = lines });
+    }
+
+    // The recording and its check against the running game (ReplayCheck), or why it cannot be read.
+    private static (ReplayVerdict? Verdict, string? Problem) Check(string path, string gameVersion)
+    {
+        try
+        {
+            using var reader = DemoReader.Open(File.OpenRead(path));
+            var header = reader.Header;
+            var used = reader.Records().Where(r => r.Kind == DemoKind.Server).Select(r => (r.Tag, r.Subject)).Distinct().ToList();
+            var natives = DriftCheck.Loaded("Natives");
+            var verdict = ReplayCheck.Check(header, reader.Footer, used, v => SurfaceFile.Embedded($"history.{v}.json"), gameVersion,
+                DriftCheck.RunningFiles, MessageFormat.LiveIn(natives),
+                step => natives == null ? null : Recording.MessageTranslator.LiveReaderPrint(natives, step));
+            return (verdict, null);
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is DemoFormatException)
+        {
+            return (null, $"the recording cannot be read: {e.Message}");
+        }
+    }
+
+    public string? Watch(string path, bool asPlayer, string gameVersion, bool accept = false)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
@@ -84,10 +116,10 @@ internal sealed partial class LocalHost
         {
             return $"the recording cannot be read: {e.Message}";
         }
-        if (header.GameVersion != gameVersion)
-        {
-            return $"the recording is of game {header.GameVersion}; this game is {gameVersion}";
-        }
+        var (verdict, problem) = Check(path, gameVersion);
+        if (verdict == null) { return problem; }
+        if (verdict.Kind == ReplayKind.Refused) { return verdict.Lines.Last(); }
+        if (verdict.Kind == ReplayKind.Translated && !accept) { return "this recording is of another game version: watch it from Mods > Advanced, which asks first"; }
         if (records.Count == 0) { return "the recording holds no game"; }
         if (asPlayer && (header.Slot < 1 || header.Slot > 8)) { return "the recording names no player's seat"; }
         var player = new DemoPlayer(records, RecordName, LoadingSteps, TimeSyncedName, new[] { (WelcomeName, TicketName) });
@@ -106,6 +138,7 @@ internal sealed partial class LocalHost
             }
             var w = new Watching(path, header, player, asPlayer ? header.Slot : null)
             {
+                Translate = verdict.Translate,
                 First = records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick,
                 Last = records[records.Count - 1].Tick,
                 Fill = EndScreenBuilds(records),
@@ -311,7 +344,13 @@ internal sealed partial class LocalHost
                     Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, w.Seat, Port);
                     payload = Recording.WireBytes.Encode(welcome);
                 }
-                SendRaw(r.Tag, r.Subject, payload, connection);
+                var (tag, subject) = (r.Tag, r.Subject);
+                if (w.Translate.TryGetValue((r.Tag, r.Subject), out var convert) && DriftCheck.Loaded("Natives") is { } natives)
+                {
+                    payload = Recording.MessageTranslator.Translate(natives, convert.Old, convert.Live, payload);
+                    (tag, subject) = (convert.Live.Tag, convert.Live.Subject);
+                }
+                SendRaw(tag, subject, payload, connection);
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
                 // A recorded rate (the game's own pause or speed) sets the recorded clock's pace, and the

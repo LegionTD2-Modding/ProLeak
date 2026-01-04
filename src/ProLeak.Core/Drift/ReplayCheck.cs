@@ -80,6 +80,18 @@ public static class ReplayCheck
         return new ReplayVerdict(ReplayKind.Translated, lines, translate);
     }
 
+    /// <summary>
+    /// The same check against a game version's recorded formats instead of a running game, for
+    /// tools: a reader method counts as present when that version's formats use it.
+    /// </summary>
+    public static ReplayVerdict Against(DemoHeader header, DemoFooter? footer, IReadOnlyCollection<(byte Tag, ushort Subject)> used, SurfaceFile against)
+    {
+        var readers = against.Messages.Values.SelectMany(m => m.Read ?? Array.Empty<ReadStep>())
+            .GroupBy(s => s.Reader, StringComparer.Ordinal).ToDictionary(g => g.Key, g => g.First().ReaderPrint, StringComparer.Ordinal);
+        return Check(header, footer, used, v => SurfaceFile.Embedded($"history.{v}.json"), against.Game, against.Assemblies,
+            name => against.Messages.TryGetValue(name, out var f) ? f : null, step => readers.TryGetValue(step.Reader, out var p) ? p : null);
+    }
+
     // Why a recorded format cannot become the running one; null when it can.
     private static string? Unconvertible(MessageFormat old, MessageFormat now, Func<ReadStep, string?> liveReaderPrint)
     {

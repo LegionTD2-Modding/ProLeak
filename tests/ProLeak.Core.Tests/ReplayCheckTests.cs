@@ -135,3 +135,24 @@ public class ReplayCheckTests
         Assert.Equal(ReplayKind.Translated, Check(f, f, footer: false, history: v => v == "26.10a" ? snapshot : null).Kind);
     }
 }
+
+public class ReplayAgainstTests
+{
+    [Fact]
+    public void ARecordingIsCheckedAgainstAVersionsRecordedFormats()
+    {
+        var old = new MessageFormat("Wave", 2, 7, "old", new[] { new ReadStep("R::ReadInt32():System.Int32", "n", "System.Int32", Array.Empty<long>(), null, "r") },
+            new Dictionary<string, string>());
+        var now = new MessageFormat("Wave", 2, 7, "new", new[]
+        {
+            new ReadStep("R::ReadInt32():System.Int32", "n", "System.Int32", Array.Empty<long>(), null, "r"),
+            new ReadStep("aag.Natives.Lib.Networking.Common.INetworkReader::ReadInt32():System.Int32", "m", "System.Int32", Array.Empty<long>(), null, "p"),
+        }, new Dictionary<string, string>());
+        var against = new SurfaceFile("26.10b", new Dictionary<string, string> { ["Natives.dll"] = "bb" },
+            messages: new Dictionary<string, MessageFormat> { ["aag.Wave"] = now });
+        var v = ReplayCheck.Against(new DemoHeader { GameVersion = "26.10a" }, new DemoFooter { Messages = new Dictionary<string, MessageFormat> { ["aag.Wave"] = old } },
+            new[] { (Convert.ToByte(2), Convert.ToUInt16(7)) }, against);
+        Assert.Equal(ReplayKind.Translated, v.Kind);
+        Assert.Equal("Converted: `Wave`.", v.Lines.Last());
+    }
+}

@@ -422,10 +422,10 @@ def test_watch_plays_a_recording_as_a_spectator_or_as_its_player(bridge):
     bridge.recordings = [recording()]
     pg = open_mods(bridge)
     click_in(pg, group_of(pg, "Recordings"), "Watch")
-    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False)]
+    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False, False)]
     pg = open_mods(bridge)
     click_in(pg, group_of(pg, "Recordings"), "Watch as player")
-    assert bridge.watched[-1] == ("20261014-213005-abc.ltd2demo", True)
+    assert bridge.watched[-1] == ("20261014-213005-abc.ltd2demo", True, False)
 
 
 def test_no_recordings_says_how_to_make_some(bridge):
@@ -528,3 +528,42 @@ def test_a_playback_the_game_could_not_read_says_where_it_stopped(bridge):
     adv = tab(pg, "Advanced")
     assert "Playback stopped: the game could not read SetWaveTimeMessage at 2:05." in texts_in(adv)
     assert badges({"tree": adv})["Watching"] == ("Paused", "neutral")
+
+
+def _recording(bridge):
+    bridge.recordings = [{"file": "20261015-120000-a.ltd2demo", "map": "legiontd2", "queue": "Normal", "result": "Won", "waves": 12,
+                          "size": 3000000, "cut": False}]
+
+
+def test_a_recording_of_this_game_plays_at_once(bridge):
+    _recording(bridge)
+    bridge.watch_check = {"kind": "Same", "lines": []}
+    click(open_mods(bridge), "Watch")
+    assert bridge.watched == [("20261015-120000-a.ltd2demo", False, False)]
+    assert not sent(bridge, "popup")
+
+
+def test_a_recording_of_another_version_asks_first(bridge):
+    _recording(bridge)
+    lines = ["The game version (26.10a) this was played on is not the version running (26.10b).",
+             "This recording can be replayed, but it cannot be assumed to be 100% matching the original game it recorded."]
+    bridge.watch_check = {"kind": "Translated", "lines": lines}
+    click(open_mods(bridge), "Watch")
+    assert bridge.watched == []
+    pop = sent(bridge, "popup")[-1]
+    assert pop["text"] == "\n".join(lines)
+    assert pop["buttons"] == ["Watch anyway", "Cancel"]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert bridge.watched == [("20261015-120000-a.ltd2demo", False, True)]
+
+
+def test_a_recording_that_cannot_play_says_why(bridge):
+    _recording(bridge)
+    bridge.watch_check = {"kind": "Refused", "lines": ["The game version (26.10a) this was played on is not the version running (26.10b).",
+                                                       "This recording cannot be replayed because `Wave` no longer exists in this game."]}
+    click(open_mods(bridge), "Watch")
+    pop = sent(bridge, "popup")[-1]
+    assert pop["buttons"] == ["Close"]
+    assert "no longer exists" in pop["text"]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert bridge.watched == []

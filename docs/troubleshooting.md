@@ -47,9 +47,32 @@ The Mods menu shows each plugin's state, with a reason for every state except `l
 
 ## Another game version
 
-    built for game 26.9, running 26.10; hooks that moved are disabled and listed above
+    built for game 26.10a, running 26.10b; 3 changed, 0 missing (checked in 410 ms)
+    changed: method Assets.Api.HudApi::TryHireUnit(System.Int16,System.String):System.Boolean (actions.hire): its code or signature changed
 
-ProLeak was built against another game version. Events whose game hooks still resolve keep
-working; the lines above the warning name each hook that moved, and its events raise
-`EventUnavailable` when a plugin subscribes. A ProLeak release built for the new game
-version fixes it.
+The game updated after this ProLeak was built. At start ProLeak checks every part of the game it
+uses, and switches off only the features that depend on a part that changed (an event, a player
+action, the recorder, and so on). The rest works as usual. `Mods > About > Game version` lists each
+feature that is off and why.
+
+| State | Meaning |
+|---|---|
+| changed | Off. Its **Run *feature* anyway** button (such as **Run actions.hire anyway**) turns it back on, at each start too, until the game no longer changes it; it may misbehave. |
+| missing | Off. The game no longer has something it needs, so it cannot run. |
+| failed | Off until the game restarts: it hit an error, and the log has it. |
+| running anyway | Turned back on. Each start says so in a toast. |
+
+When the game's UI itself changed, the Game version panel cannot open. Write the parts to run
+anyway in `ProLeak/config/run-anyway.json`:
+
+```yaml
+run_anyway: [ui]
+```
+
+The recorder is the exception: if the game changed how it logs in, recording stays off and
+cannot be run anyway, so a recording never holds your login.
+
+`The server sent X (2, 371) 3 times; ProLeak does not know it.` means the server sends a message
+this ProLeak was not built for. `the game left 4 bytes of X unread` means a message's format
+changed; recordings that hold it do not play back. A ProLeak release built for the new game version
+fixes all of these.

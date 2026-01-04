@@ -98,6 +98,21 @@ public sealed class MessageFormat
         };
     }
 
+    /// <summary>The formats of a game build's messages by full name (null when it has no such message).</summary>
+    public static Func<string, MessageFormat?> LiveIn(Assembly? natives)
+    {
+        string? wire = null;
+        return name =>
+        {
+            var type = natives?.GetType(name, throwOnError: false);
+            if (natives == null || type == null) { return null; }
+            var (tag, subject) = MessageConstants.Read(type);
+            if (tag == null || subject == null) { return null; }
+            wire ??= Wire(natives);
+            return Of(type, Convert.ToByte(tag.Value), Convert.ToUInt16(subject.Value), wire);
+        };
+    }
+
     public static MessageFormat Of(Type message, byte tag, ushort subject, string wire = "")
     {
         var serialize = message.GetMethod("SerializePayload", Instance);

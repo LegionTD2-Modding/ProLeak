@@ -97,7 +97,8 @@ public sealed class FakeGame : IGameServices
         return null;
     }
     public System.Collections.Generic.List<(string Path, bool AsPlayer)> Recordings { get; } = new();
-    public string? Watch(string path, bool asPlayer)
+    public string WatchCheck(string path) => "{\"kind\":\"Same\",\"lines\":[]}";
+    public string? Watch(string path, bool asPlayer, bool accept)
     {
         Recordings.Add((path, asPlayer));
         return null;

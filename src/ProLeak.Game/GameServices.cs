@@ -165,7 +165,15 @@ internal sealed class GameServices : IGameServices
     /// <summary>The running game's version (gameversion.txt), set by the plugin.</summary>
     public Func<string> GameVersion { get; set; } = () => "";
 
-    public string? Watch(string path, bool asPlayer) => Local == null ? "The local server is not available." : Local.Watch(path, asPlayer, GameVersion());
+    public string? Watch(string path, bool asPlayer, bool accept) =>
+        Local == null ? "The local server is not available." : Local.Watch(path, asPlayer, GameVersion(), accept);
+
+    public string WatchCheck(string path) => Local == null
+        ? ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["kind"] = "Refused", ["lines"] = new System.Collections.Generic.List<string> { "This recording cannot be replayed because the local server is not available." },
+        })
+        : Local.WatchCheckJson(path, GameVersion());
 
     public string? WatchControl(string op, float value) => Local == null ? "no recording is playing" : Local.WatchControl(op, value);
 

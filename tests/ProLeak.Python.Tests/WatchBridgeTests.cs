@@ -59,6 +59,16 @@ public class WatchBridgeTests
     }
 
     [Fact]
+    public void TheCheckComesFromTheGameForARecordingInTheFolder()
+    {
+        Recording("20261014-120000-c.ltd2demo");
+        Assert.Equal("{\"kind\":\"Same\",\"lines\":[]}", AsCore(() => _f.Runtime.Bridge.WatchCheck("20261014-120000-c.ltd2demo")));
+        Assert.Equal("{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because a recording is named by its file name.\"]}",
+            AsCore(() => _f.Runtime.Bridge.WatchCheck("../proleak.yml")));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.WatchCheck("20261014-120000-c.ltd2demo")));
+    }
+
+    [Fact]
     public void AMissingRecordingIsNamed()
     {
         Assert.Contains("no recording 20991231-000000-z.ltd2demo", AsCore(() => _f.Runtime.Bridge.Watch("20991231-000000-z.ltd2demo", false)));

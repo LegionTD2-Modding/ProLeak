@@ -197,7 +197,18 @@ def _recordings():
 
 
 def _watch(file, as_player):
-    problem = _runtime.bridge().Watch(file, as_player)
+    check = json.loads(str(_runtime.bridge().WatchCheck(file)))
+    if check["kind"] == "Same":
+        _start_watching(file, as_player, False)
+    elif check["kind"] == "Translated":
+        ui.popup("Recordings", "\n".join(check["lines"]), buttons=("Watch anyway", "Cancel"),
+                 on_result=lambda label: _start_watching(file, as_player, True) if label == "Watch anyway" else None)
+    else:
+        ui.popup("Recordings", "\n".join(check["lines"]), buttons=("Close",))
+
+
+def _start_watching(file, as_player, accept):
+    problem = _runtime.bridge().Watch(file, as_player, accept)
     if problem:
         ui.toast(ui._sentence(problem), header="Recordings")
     ui.refresh("mods")

@@ -121,6 +121,7 @@ class FakeBridge:
         self.needs_tick = False
         self.kind = "menu"
         self.unavailable = {}
+        self.watch_check = {"kind": "Same", "lines": []}
         self.drift = {"built": "26.9", "running": "26.9", "same": True, "files_differ": False, "features": [], "unknown": []}
         self.forced = []
         self.settings = {}
@@ -274,8 +275,10 @@ class FakeBridge:
 
     def RecordingsJson(self): return json.dumps(self.recordings)
 
-    def Watch(self, file, as_player):
-        self.watched.append((file, as_player))
+    def WatchCheck(self, file): return json.dumps(self.watch_check)
+
+    def Watch(self, file, as_player, accept=False):
+        self.watched.append((file, as_player, accept))
         return None
 
     def WatchControl(self, op, value):

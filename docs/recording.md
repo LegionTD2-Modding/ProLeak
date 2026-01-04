@@ -53,6 +53,24 @@ out, **Quit** shows beside them: a recording that reached the end screen ends on
 before the game was over says so. Lines typed in chat work too (`-speed 2`, `-pause`, `-resume`,
 `-leave`), and Mods > Recordings has the same controls, Leave among them.
 
+### A recording from another game version
+
+A recording plays as it is on the game version that recorded it. On another version,
+**Watch** first checks the recording:
+
+- When every message the recording holds reads the same on the running game, or can be
+  converted to its format, ProLeak says the recording can be replayed but cannot be assumed to
+  match the original game, names the messages it converts, and offers **Watch anyway**.
+  Converting keeps each field's bytes, drops fields the game no longer has, and gives a new
+  plain field (a number, a flag, a text) its empty value.
+- Otherwise it says why the recording cannot be replayed: a message the game no longer has, a
+  field whose type changed, a message whose format has branches or loops and changed, a new
+  field with no empty value, or a message the game read short when it was recorded.
+
+The client's own logic (sounds, visuals, the HUD) may also differ between versions, which is why
+a converted recording is never called the same game. If the game fails to read a message during
+playback, playback pauses and Mods > Recordings says which message and when.
+
 A recording holds what the recorded player's game was sent. What the other team built was not
 sent during the game, so playback fills it in from the end screen, which lists every player's
 fighters, value, workers and income for each wave: at each wave's start the other team's
