@@ -58,6 +58,13 @@ public sealed class DriftReport
     /// <summary>What changed among the items <paramref name="feature"/> depends on.</summary>
     public IReadOnlyList<DriftItem> For(string feature) => Items.Where(i => i.Features.Contains(feature)).ToList();
 
+    /// <summary>
+    /// The comparison itself failed: ProLeak cannot tell what changed, so everything counts as
+    /// changed (each part can still be run anyway), with the reason.
+    /// </summary>
+    public static DriftReport Failed(string built, string running, string reason) =>
+        new(built, running, true, new[] { new DriftItem("the game could not be compared with the build", "check", ItemStatus.Changed, reason, new[] { FeatureMap.Core }) });
+
     public static DriftReport Compare(SurfaceFile built, Func<SurfaceFile> surface, string running, IReadOnlyDictionary<string, string?> runningHashes,
         Func<SurfaceMember, string?> memberPrint, Func<string, MessageFormat, string?> messagePrint)
     {

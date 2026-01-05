@@ -509,7 +509,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _gameBuilt = built;
         _gameRunning = running;
         var clock = System.Diagnostics.Stopwatch.StartNew();
-        Drift = DriftCheck.Run(paths.Managed, running, DriftCheck.Loaded);
+        try { Drift = DriftCheck.Run(paths.Managed, running, DriftCheck.Loaded); }
+        catch (Exception e)
+        {
+            Drift = ProLeak.Core.Drift.DriftReport.Failed(built, running, e.GetBaseException().Message);
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, "the game could not be compared with the build: " + e);
+        }
         var lines = Drift.LogLines();
         _log.Log(LogHub.CoreSource, Drift.Same ? CoreLevel.Info : CoreLevel.Warning, $"{lines[0]} (checked in {clock.ElapsedMilliseconds} ms)");
         foreach (var line in lines.Skip(1).Take(MostDriftLines)) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, line); }

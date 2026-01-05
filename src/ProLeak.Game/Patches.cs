@@ -49,8 +49,26 @@ internal static class Patches
 internal static class PatchGuard
 {
     private static readonly ConcurrentDictionary<MethodBase, string> Owners = new();
+    // Features failed this session, kept from the states' changes: Active runs on every patched call.
+    private static readonly ConcurrentDictionary<string, bool> FailedIds = new(StringComparer.Ordinal);
+    private static FeatureStates? _states;
 
-    public static FeatureStates? States { get; set; }
+    public static FeatureStates? States
+    {
+        get => _states;
+        set
+        {
+            if (_states != null) { _states.Changed -= Changed; }
+            FailedIds.Clear();
+            _states = value;
+            if (value != null) { value.Changed += Changed; }
+        }
+    }
+
+    private static void Changed(string id)
+    {
+        if (_states?.State(id) == FeatureState.Failed) { FailedIds[id] = true; }
+    }
 
     /// <summary>Tells the player and the log (with the exception), once per failed feature.</summary>
     public static Action<string, Exception>? Told { get; set; }
@@ -61,7 +79,8 @@ internal static class PatchGuard
         original != null && Owners.TryGetValue(original, out var f) ? f : FeatureMap.Core;
 
     /// <summary>False once the patch's feature failed: the body stands aside.</summary>
-    public static bool Active(MethodBase? original) => States?.State(FeatureOf(original)) != FeatureState.Failed;
+    public static bool Active(MethodBase? original) =>
+        _states == null || !(FailedIds.ContainsKey(FeatureOf(original)) || FailedIds.ContainsKey(FeatureMap.Core));
 
     public static void Fail(MethodBase? original, Exception e)
     {

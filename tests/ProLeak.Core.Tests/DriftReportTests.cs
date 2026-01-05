@@ -98,4 +98,16 @@ public class DriftReportTests
         Assert.StartsWith("built for game 26.10a, running 26.10b", lines[0]);
         Assert.Contains(lines, l => l.Contains("changed: method N::A():System.Void") && l.Contains("world"));
     }
+
+    [Fact]
+    public void AComparisonThatFailsTurnsEverythingOffWithTheReason()
+    {
+        var r = DriftReport.Failed("26.10a", "26.10b", "boom");
+        Assert.False(r.Same);
+        var states = new FeatureStates(r, id => new[] { id });
+        Assert.Equal(FeatureState.Changed, states.State("world"));
+        Assert.Contains("boom", states.Reason("world"));
+        Assert.Null(states.Force("world"));
+        Assert.True(states.Allowed("world"));
+    }
 }

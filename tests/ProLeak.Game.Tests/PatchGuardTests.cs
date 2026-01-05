@@ -68,6 +68,22 @@ public class PatchGuardTests
     }
 
     [Fact]
+    public void AFeatureFailedElsewhereStopsItsBodies()
+    {
+        var states = States();
+        var original = typeof(Target).GetMethod(nameof(Target.Thrice))!;
+        PatchGuard.States = states;
+        PatchGuard.Own(original, "hook.other");
+        try
+        {
+            Assert.True(PatchGuard.Active(original));
+            states.Fail("hook.other", "a watchdog");
+            Assert.False(PatchGuard.Active(original));
+        }
+        finally { PatchGuard.States = null; }
+    }
+
+    [Fact]
     public void AnUnmarkedBodyIsRefusedAndAMarkedOnePasses()
     {
         var e = Assert.Throws<ArgumentException>(() => Patches.Check(typeof(Bodies).GetMethod(nameof(Bodies.Unmarked))));
