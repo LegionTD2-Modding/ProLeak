@@ -444,3 +444,9 @@ def _install_import_guard():
 
     builtins.__import__ = guarded_import
     importlib.import_module = guarded_import_module
+
+
+def plugin_needs(directory):
+    """What a plugin folder needs from ProLeak, as JSON: [{need, because}] (see _needs)."""
+    from . import _needs
+    return json.dumps(_needs.of_plugin(str(directory)))

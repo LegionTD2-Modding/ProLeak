@@ -340,16 +340,26 @@ what it was built against. Anything that changed is off: subscribing to such an 
 `FeatureUnavailable`, each naming what changed. The rest runs as usual. The player can run a
 changed item anyway from Mods > Advanced > Game version.
 
-A plugin that cannot work without some of them lists them under `requires:` in `plugin.yml`.
-While one is off, the plugin is `unavailable` with the reason; once the player runs it anyway,
-reloading the plugin loads it. A name ProLeak does not know refuses the plugin.
+ProLeak reads each plugin's source (not `vendor/`) for what it uses from `proleak` and for
+the event names it writes out in `on("unit.died")`. It does so once, when the game starts,
+keeps the result in `ProLeak/cache/plugin-needs.json`, and reads a plugin again only when its
+files or ProLeak changed. On a changed game, a plugin that uses something off is
+`unavailable`, and the Mods menu names the use and what changed, such as
+`proleak.actions.hire needs actions.hire, which changed in game 26.10b`. Once the player runs
+it anyway, reloading the plugin loads it.
 
-```yaml
-requires: [unit.died, actions.hire]
-```
+An import counts at the grain it is written, so a precise import keeps a plugin running when
+more of the game changed:
 
-Without `requires:`, a plugin loads and each call fails on its own, so it can check
-`game.available(name)` first and do without.
+| Import | Needs |
+|---|---|
+| `import proleak` | everything the package reaches |
+| `from proleak import actions` or `import proleak.actions` | every player action |
+| `from proleak.actions import hire` | `actions.hire` only |
+| `from proleak.game import version, available` | nothing |
+
+An event name built at run time is not read; subscribing to it fails on its own when the
+event is off, so a plugin can check `game.available(name)` first and do without.
 
 ### actions
 

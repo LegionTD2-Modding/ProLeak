@@ -174,6 +174,41 @@ public class PinsTests
         Assert.True(found.Count == 0, string.Join("\n", found));
     }
 
+    private static string Block(string text, string start, string end = "};")
+    {
+        var from = text.IndexOf(start, System.StringComparison.Ordinal) + start.Length;
+        return text.Substring(from, text.IndexOf(end, from, System.StringComparison.Ordinal) - from);
+    }
+
+    // The bridge's GatedFeatures table is what plugins' imports are read against: every gated
+    // method has an entry, every entry is a gated method, and the Python tests' fake mirrors it.
+    [Fact]
+    public void TheGatedFeaturesTableMatchesTheBridge()
+    {
+        var bridge = File.ReadAllLines(Path.Combine(Root, "src", "ProLeak.Python", "Bridge.cs"));
+        var gated = new SortedDictionary<string, string>(System.StringComparer.Ordinal);
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Block(string.Join("\n", bridge), "GatedFeatures = new"), @"\[""(\w+)""\] = ""([\w.*-]+)"""))
+        {
+            gated[m.Groups[1].Value] = m.Groups[2].Value;
+        }
+        var callers = new SortedSet<string>(System.StringComparer.Ordinal);
+        string? method = null;
+        foreach (var line in bridge)
+        {
+            var sig = System.Text.RegularExpressions.Regex.Match(line, @"^\s+public [\w<>?\[\], ]+ (\w+)\(");
+            if (sig.Success) { method = sig.Groups[1].Value; }
+            if ((line.Contains("Require();") || line.Contains("RequireAction(")) && method != null && !line.Contains("private void")) { callers.Add(method); }
+        }
+        Assert.Equal(callers, new SortedSet<string>(gated.Keys, System.StringComparer.Ordinal));
+        var fake = File.ReadAllText(Path.Combine(Root, "python", "tests", "fakes.py"));
+        var mirrored = new SortedDictionary<string, string>(System.StringComparer.Ordinal);
+        foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Block(fake, "GATED = {", "}"), @"""(\w+)"": ""([\w.*-]+)"""))
+        {
+            mirrored[m.Groups[1].Value] = m.Groups[2].Value;
+        }
+        Assert.Equal(gated, mirrored);
+    }
+
     // A conversion is Convert.ToX, `as`, a pattern or a typed variable; the cast operator is not used.
     private static readonly System.Text.RegularExpressions.Regex Cast = new(
         @"(?<![\w>\]])(?<!catch )\((?:[A-Z][\w.]*|string|int|uint|long|ulong|short|ushort|byte|sbyte|float|double|decimal|bool|char|object)(?:<[^()]*>)?\??\)\s*(?=[\w(@""!-])");

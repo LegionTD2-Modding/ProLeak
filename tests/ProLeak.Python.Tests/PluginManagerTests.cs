@@ -120,22 +120,26 @@ public class PluginManagerTests : System.IDisposable
         Assert.Contains("version", p.Reason);
     }
 
-    [Fact]
-    public void APluginNeedingWhatChangedInTheGameWaitsUntilItRunsAnyway()
-    {
-        var id = PluginKit.UniqueId("needs");
-        PluginKit.Write(Plugins, id, "", "requires: [chat.send]\n");
-        var states = new ProLeak.Core.Drift.FeatureStates(new ProLeak.Core.Drift.DriftReport("26.10a", "26.10b", true, new[]
+    private static ProLeak.Core.Drift.FeatureStates HireChanged() =>
+        new(new ProLeak.Core.Drift.DriftReport("26.10a", "26.10b", true, new[]
         {
-            new ProLeak.Core.Drift.DriftItem("aag.ChatMessage", "message", ProLeak.Core.Drift.ItemStatus.Changed, "its format changed", new[] { "chat.send" }),
+            new ProLeak.Core.Drift.DriftItem("Assets.Api.HudApi::TryHireUnit", "method", ProLeak.Core.Drift.ItemStatus.Changed, "its code or signature changed",
+                new[] { "actions.hire" }),
         }), name => new[] { name });
+
+    [Fact]
+    public void APluginImportingWhatChangedWaitsUntilItRunsAnyway()
+    {
+        var id = PluginKit.UniqueId("whole");
+        PluginKit.Write(Plugins, id, "from proleak import actions\n");
+        var states = HireChanged();
         _f.Game.Features = states;
         try
         {
             var p = Load(id);
             Assert.True(p.State == PluginState.Unavailable, p.Reason);
-            Assert.Equal("needs chat.send, which changed in game 26.10b", p.Reason);
-            Assert.Null(states.Force("chat.send"));
+            Assert.Equal("proleak.actions needs actions.hire, which changed in game 26.10b", p.Reason);
+            Assert.Null(states.Force("actions.hire"));
             _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
             Frame();
             Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
@@ -144,13 +148,13 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
-    public void AnUnknownRequirementRefusesThePlugin()
+    public void APluginImportingOnlyWhatStillWorksLoads()
     {
-        var id = PluginKit.UniqueId("unknown");
-        PluginKit.Write(Plugins, id, "", "requires: [no.such.event]\n");
-        var p = Load(id);
-        Assert.Equal(PluginState.Refused, p.State);
-        Assert.Contains("no.such.event", p.Reason);
+        var id = PluginKit.UniqueId("precise");
+        PluginKit.Write(Plugins, id, "from proleak.actions import train\n");
+        _f.Game.Features = HireChanged();
+        try { Assert.Equal(PluginState.Loaded, Load(id).State); }
+        finally { _f.Game.Features = null; }
     }
 
     [Fact]

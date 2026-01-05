@@ -156,10 +156,34 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             if (_config.Disabled.Contains(m.Id)) { Set(p, PluginState.Disabled, "disabled in config"); continue; }
             var notLoaded = m.Depends.FirstOrDefault(d => Find(d.Id)?.State != PluginState.Loaded);
             if (notLoaded != null) { Set(p, PluginState.Refused, $"depends on {notLoaded.Id}, which did not load"); continue; }
-            var need = PluginRequirements.Check(m.Requires, KnownRequirement, Features());
-            if (need != null) { Set(p, need.Kind == RefusalKind.GameChanged ? PluginState.Unavailable : PluginState.Refused, need.Reason); continue; }
+            var states = Features();
+            if (states != null && states.All.Any(x => x.State != ProLeak.Core.Drift.FeatureState.Ready))
+            {
+                var need = PluginRequirements.Check(NeedsOf(p), KnownRequirement, states);
+                if (need != null) { Set(p, PluginState.Unavailable, need.Reason); continue; }
+            }
             Load(p);
         }
+    }
+
+    // What the plugin's uses and written-out event names need; none when its source cannot be
+    // read, in which case loading reports the problem.
+    private IReadOnlyList<(string Need, string Because)> NeedsOf(PluginInfo p)
+    {
+        string? json = null;
+        _host.Run(() =>
+        {
+            try
+            {
+                using var r = _host.Runtime.InvokeMethod("plugin_needs", p.Dir.ToPython());
+                json = r.As<string>();
+            }
+            catch (PythonException e) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"{p.Id}: its imports could not be read: {e.Message}"); }
+        });
+        if (json == null || ProLeak.Core.Text.JsonTree.Parse(json) is not IReadOnlyList<object?> list) { return Array.Empty<(string, string)>(); }
+        return list.OfType<IReadOnlyDictionary<string, object?>>()
+            .Select(d => (ProLeak.Core.Text.JsonTree.Str(d, "need") ?? "", ProLeak.Core.Text.JsonTree.Str(d, "because") ?? ""))
+            .Where(n => n.Item1.Length > 0).ToList();
     }
 
     private void Load(PluginInfo p)

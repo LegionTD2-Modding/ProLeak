@@ -90,28 +90,28 @@ public sealed class Bridge
     public string UnitJson(int id)
     {
         RequireMain("game.unit");
-        Require("world");
+        Require();
         return Json.Write(_s.Game.Unit(id));
     }
 
     public string UnitsJson()
     {
         RequireMain("game.units");
-        Require("world");
+        Require();
         return Json.Write(_s.Game.Units());
     }
 
     public int LocalPlayer()
     {
         RequireMain("game.local_player");
-        Require("world");
+        Require();
         return _s.Game.LocalPlayer();
     }
 
     public long Nameplate(string owner, int unit, string text, string color, double size, bool nameSuffix, double spacing)
     {
         RequireMain("ui.nameplate");
-        Require("ui");
+        Require();
         var h = _s.Game.Nameplate(owner, unit, text, color, size, nameSuffix, spacing);
         if (h == 0) { throw new ArgumentException($"no unit {unit} in this game"); }
         return OwnPlate(owner, h);
@@ -120,7 +120,7 @@ public sealed class Bridge
     public long WorldText(string owner, double x, double z, string text, string color, double size)
     {
         RequireMain("ui.world_text");
-        Require("ui");
+        Require();
         return OwnPlate(owner, _s.Game.WorldText(owner, x, z, text, color, size));
     }
 
@@ -154,7 +154,7 @@ public sealed class Bridge
             }
             spacing = v;
         }
-        Require("ui");
+        Require();
         _s.Game.NameplateStyle(h, color, size, spacing);
     }
 
@@ -162,7 +162,7 @@ public sealed class Bridge
     public string DataModuleJson(string module)
     {
         RequireMain("data");
-        Require("world");
+        Require();
         return _s.Game.DataModuleJson(module);
     }
 
@@ -170,14 +170,14 @@ public sealed class Bridge
     public string WorldJson()
     {
         RequireMain("world");
-        Require("world");
+        Require();
         return _s.Game.WorldJson() ?? "null";
     }
 
     public long WorldStamp()
     {
         RequireMain("world");
-        Require("world");
+        Require();
         return _s.Game.WorldStamp();
     }
 
@@ -188,14 +188,14 @@ public sealed class Bridge
     {
         RequireMain("ui.nameplate");
         if (!_plateHandles.TryGetValue(token, out var h)) { throw new ArgumentException("no such nameplate"); }
-        Require("ui");
+        Require();
         _s.Game.NameplateText(h, text);
     }
 
     public string CameraJson()
     {
         RequireMain("camera.get");
-        Require("camera");
+        Require();
         return _s.Game.CameraJson();
     }
 
@@ -203,7 +203,7 @@ public sealed class Bridge
     {
         RequireMain("camera.set");
         _s.Gate.Demand(Capability.Actions);
-        Require("camera");
+        Require();
         _s.Game.CameraSet(JsonObject.Numbers(json));
     }
 
@@ -218,21 +218,21 @@ public sealed class Bridge
     public void Sound(string kind, string name, double x, double z)
     {
         RequireMain("sfx.play_" + kind);
-        Require("sounds");
+        Require();
         _s.Game.Sound(kind, name, Convert.ToSingle(x), Convert.ToSingle(z));
     }
 
     public void SoundUnit(string kind, string path, int unit)
     {
         RequireMain("sfx." + kind);
-        Require("sounds");
+        Require();
         _s.Game.SoundUnit(kind, path, unit);
     }
 
     public string SoundNames()
     {
         RequireMain("sfx.names");
-        Require("sounds");
+        Require();
         return Json.Write(_s.Game.SoundNames().ToList());
     }
 
@@ -240,7 +240,7 @@ public sealed class Bridge
     {
         RequireMain("camera.focus_unit");
         _s.Gate.Demand(Capability.Actions);
-        Require("camera");
+        Require();
         _s.Game.CameraFocus(unit);
     }
 
@@ -248,7 +248,7 @@ public sealed class Bridge
     {
         RequireMain("camera.reset");
         _s.Gate.Demand(Capability.Actions);
-        Require("camera");
+        Require();
         _s.Game.CameraReset();
     }
 
@@ -272,7 +272,7 @@ public sealed class Bridge
             if (held.Owner != owner) { throw new ArgumentException($"camera.pov: {held.Owner} holds the camera view"); }
             _s.Owners.Remove(held.Token);
         }
-        Require("camera");
+        Require();
         var handle = _s.Game.PovStart(unit, view);
         if (handle == 0) { throw new ArgumentException($"no unit {unit} in this game"); }
         long token = 0;
@@ -288,7 +288,7 @@ public sealed class Bridge
     public void PovSet(long token, string json)
     {
         RequireMain("camera.pov");
-        Require("camera");
+        Require();
         _s.Game.PovSet(PovHandle(token), View(json));
     }
 
@@ -302,7 +302,7 @@ public sealed class Bridge
 
     public string PovJson(long token)
     {
-        Require("camera");
+        Require();
         return _s.Game.PovJson(PovHandle(token));
     }
 
@@ -393,7 +393,7 @@ public sealed class Bridge
     {
         RequireModsMenu("PlayLocally");
         if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
-        Require("local-server");
+        Require();
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
 
@@ -425,7 +425,7 @@ public sealed class Bridge
         RequireModsMenu("Watch");
         var (path, problem) = RecordingPath(file);
         if (path == null) { return problem; }
-        Require("playback");
+        Require();
         return _s.Game.Watch(path, asPlayer, accept);
     }
 
@@ -458,7 +458,7 @@ public sealed class Bridge
     public string? WatchControl(string op, float value)
     {
         RequireModsMenu("WatchControl");
-        Require("playback");
+        Require();
         return _s.Game.WatchControl(op, value);
     }
 
@@ -680,7 +680,7 @@ public sealed class Bridge
     public void ChatSay(string owner, string text)
     {
         RequireMain("chat.say");
-        Require("chat");
+        Require();
         _s.Game.ChatSay(text);
     }
 
@@ -688,7 +688,7 @@ public sealed class Bridge
     {
         RequireMain("chat.send");
         _s.Gate.Demand(Capability.Actions);
-        Require("chat");
+        Require();
         _s.Game.ChatSend(text);
     }
 
@@ -709,9 +709,48 @@ public sealed class Bridge
 
     private static PyObject? NoneToNull(PyObject? o) => o == null || o.IsNone() ? null : o;
 
-    // A feature that changed on the running game is refused until the user forces it (Mods > About > Game version).
-    private void Require(string feature)
+    /// <summary>
+    /// The ProLeak feature each bridge method needs on the running game; <c>actions.*</c> stands
+    /// for the action the call names. Python reads this table to work out what a plugin needs from
+    /// its imports, and each method below checks its own entry.
+    /// </summary>
+    public static readonly IReadOnlyDictionary<string, string> GatedFeatures = new Dictionary<string, string>(StringComparer.Ordinal)
     {
+        ["Action"] = "actions.*",
+        ["CameraFocus"] = "camera",
+        ["CameraJson"] = "camera",
+        ["CameraReset"] = "camera",
+        ["CameraSet"] = "camera",
+        ["ChatSay"] = "chat",
+        ["ChatSend"] = "chat",
+        ["DataModuleJson"] = "world",
+        ["LocalPlayer"] = "world",
+        ["Nameplate"] = "ui",
+        ["NameplateStyle"] = "ui",
+        ["NameplateText"] = "ui",
+        ["PlayLocally"] = "local-server",
+        ["Pov"] = "camera",
+        ["PovJson"] = "camera",
+        ["PovSet"] = "camera",
+        ["Sound"] = "sounds",
+        ["SoundNames"] = "sounds",
+        ["SoundUnit"] = "sounds",
+        ["UnitJson"] = "world",
+        ["UnitsJson"] = "world",
+        ["Watch"] = "playback",
+        ["WatchControl"] = "playback",
+        ["WorldJson"] = "world",
+        ["WorldStamp"] = "world",
+        ["WorldText"] = "ui",
+    };
+
+    /// <summary>The bridge methods' features, as JSON, for the plugin import analysis.</summary>
+    public string GatedFeaturesJson() => Json.Write(GatedFeatures.ToDictionary(kv => kv.Key, kv => kv.Value));
+
+    // A feature that changed on the running game is refused until the user forces it (Mods > About > Game version).
+    private void Require([System.Runtime.CompilerServices.CallerMemberName] string method = "")
+    {
+        var feature = GatedFeatures.TryGetValue(method, out var f0) ? f0 : throw new InvalidOperationException($"{method} has no feature in GatedFeatures");
         if (_s.Game.Features is { } f && !f.Allowed(feature)) { throw new FeatureUnavailableException(feature, f.Reason(feature)); }
     }
 

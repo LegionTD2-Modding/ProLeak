@@ -251,6 +251,15 @@ class FakeBridge:
 
     def Available(self, name): return self.unavailable.get(name, "")
 
+    GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
+             "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
+             "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
+             "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
+             "SoundNames": "sounds", "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
+             "ChatSay": "chat", "ChatSend": "chat"}
+
+    def GatedFeaturesJson(self): return json.dumps(self.GATED)
+
     def DriftJson(self): return json.dumps(self.drift)
 
     def ForceFeature(self, id):

@@ -12,12 +12,11 @@ namespace ProLeak.Core.Manifest;
 /// </summary>
 public static class PluginRequirements
 {
-    public static Refusal? Check(IEnumerable<string> requires, Func<string, bool> known, FeatureStates? states)
+    public static Refusal? Check(IEnumerable<(string Need, string Because)> needs, Func<string, bool> known, FeatureStates? states)
     {
-        foreach (var name in requires)
+        foreach (var (name, because) in needs)
         {
-            if (!known(name)) { return new Refusal(RefusalKind.UnknownRequirement, $"requires: {name} is not an event, an action or a ProLeak feature"); }
-            if (states == null || states.Allowed(name)) { continue; }
+            if (states == null || !known(name) || states.Allowed(name)) { continue; }
             var running = states.Report.Running;
             var how = states.State(name) switch
             {
@@ -25,7 +24,7 @@ public static class PluginRequirements
                 FeatureState.Failed => "which failed this session",
                 _ => $"which changed in game {running}",
             };
-            return new Refusal(RefusalKind.GameChanged, $"needs {name}, {how}");
+            return new Refusal(RefusalKind.GameChanged, $"{because} needs {name}, {how}");
         }
         return null;
     }

@@ -5,45 +5,42 @@ using Xunit;
 
 namespace ProLeak.Core.Tests;
 
+// What a plugin needs comes from its imports (proleak._needs); here, whether it runs on this game.
 public class PluginRequirementsTests
 {
-    private static readonly HashSet<string> Known = new() { "unit.died", "actions.hire", "world" };
+    private static readonly HashSet<string> Known = new() { "unit.died", "actions.hire", "actions.train", "world" };
 
     private static FeatureStates States(params DriftItem[] items) => new(new DriftReport("26.10a", "26.10b", true, items), id => new[] { id });
 
+    private static readonly DriftItem HireChanged = new("HudApi::TryHireUnit", "method", ItemStatus.Changed, "its code or signature changed", new[] { "actions.hire" });
+
     [Fact]
-    public void AnUnknownNameRefusesThePlugin()
+    public void ANeedThatChangedMakesThePluginUnavailableNamingItsImport()
     {
-        var r = PluginRequirements.Check(new[] { "unit.dead" }, Known.Contains, States());
-        Assert.Equal(RefusalKind.UnknownRequirement, r!.Kind);
-        Assert.Contains("unit.dead", r.Reason);
+        var r = PluginRequirements.Check(new[] { ("actions.hire", "proleak.actions") }, Known.Contains, States(HireChanged));
+        Assert.Equal((RefusalKind.GameChanged, "proleak.actions needs actions.hire, which changed in game 26.10b"), (r!.Kind, r.Reason));
     }
 
     [Fact]
-    public void AChangedOrMissingRequirementMakesItUnavailableUntilForced()
+    public void APluginThatDoesNotNeedWhatChangedRuns()
     {
-        var states = States(new DriftItem("UnitApi::KillUnit", "method", ItemStatus.Changed, "its code or signature changed", new[] { "unit.died" }),
-            new DriftItem("UnitApi::Gone", "method", ItemStatus.Missing, "no longer exists", new[] { "world" }));
-        var changed = PluginRequirements.Check(new[] { "unit.died" }, Known.Contains, states);
-        Assert.Equal((RefusalKind.GameChanged, "needs unit.died, which changed in game 26.10b"), (changed!.Kind, changed.Reason));
-        Assert.Equal("needs world, which is missing in game 26.10b", PluginRequirements.Check(new[] { "world" }, Known.Contains, states)!.Reason);
-        Assert.Null(states.Force("unit.died"));
-        Assert.Null(PluginRequirements.Check(new[] { "unit.died", "actions.hire" }, Known.Contains, states));
+        Assert.Null(PluginRequirements.Check(new[] { ("actions.train", "proleak.actions.train") }, Known.Contains, States(HireChanged)));
     }
 
     [Fact]
-    public void NoRequirementsOrNoDriftPass()
+    public void AMissingNeedSaysSoAndForcingLetsItRun()
     {
-        Assert.Null(PluginRequirements.Check(new string[0], Known.Contains, States()));
-        Assert.Null(PluginRequirements.Check(new[] { "unit.died" }, Known.Contains, null));
+        var states = States(new DriftItem("UnitApi::Gone", "method", ItemStatus.Missing, "no longer exists", new[] { "world" }), HireChanged);
+        Assert.Equal("proleak.game needs world, which is missing in game 26.10b",
+            PluginRequirements.Check(new[] { ("world", "proleak.game") }, Known.Contains, states)!.Reason);
+        Assert.Null(states.Force("actions.hire"));
+        Assert.Null(PluginRequirements.Check(new[] { ("actions.hire", "proleak.actions") }, Known.Contains, states));
     }
 
     [Fact]
-    public void RequiresIsReadFromPluginYml()
+    public void NamesProLeakDoesNotKnowAreLeftToFailWhenUsed()
     {
-        var r = ManifestParser.Parse("id: a.b\nname: A\nversion: 1.0.0\nauthor: me\nproleak: '>=0.1'\nentry: main.py\nrequires: [unit.died, actions.hire]\n", "a.b");
-        Assert.Equal(new[] { "unit.died", "actions.hire" }, r.Manifest!.Requires);
-        Assert.Contains(ManifestParser.Parse("id: a.b\nname: A\nversion: 1.0.0\nauthor: me\nproleak: '>=0.1'\nentry: main.py\nrequires: unit.died\n", "a.b").Errors,
-            e => e.Field == "requires");
+        Assert.Null(PluginRequirements.Check(new[] { ("unit.dead", "on('unit.dead')") }, Known.Contains, States(HireChanged)));
+        Assert.Null(PluginRequirements.Check(new[] { ("actions.hire", "proleak.actions") }, Known.Contains, null));
     }
 }
