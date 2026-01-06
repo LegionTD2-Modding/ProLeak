@@ -30,7 +30,6 @@ public static class RecordingList
 {
     public const string Extension = ".ltd2demo";
     private const int TrailerBytes = 8 + 4 + 8;
-    private const int MostFooterBytes = 64 * 1024;
 
     public static IReadOnlyList<RecordingSummary> Of(string folder, int most)
     {
@@ -79,7 +78,7 @@ public static class RecordingList
             var length = new byte[4];
             if (s.Read(length, 0, 4) != 4) { return null; }
             var n = BitConverter.ToInt32(length, 0);
-            if (n < 0 || n > MostFooterBytes) { return null; }
+            if (n < 0 || n > DemoReader.MostBytes) { return null; }
             var json = new byte[n];
             if (s.Read(json, 0, n) != n) { return null; }
             return DemoFormat.ParseFooter(Encoding.UTF8.GetString(json));

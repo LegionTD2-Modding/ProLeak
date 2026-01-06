@@ -17,7 +17,7 @@ namespace ProLeak.Core.Recording;
 public sealed class DemoReader : IDisposable
 {
     // Larger than any header, footer or chunk ProLeak writes; a bigger length is damage.
-    private const int MostBytes = 64 * 1024 * 1024;
+    internal const int MostBytes = 64 * 1024 * 1024;
 
     private readonly Stream _stream;
     private readonly Crc32 _crc = new();

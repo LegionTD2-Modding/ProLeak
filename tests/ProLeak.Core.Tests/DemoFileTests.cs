@@ -228,12 +228,17 @@ public class RecordingListTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, true);
 
-    private string Write(string name, string map, string result, bool cut = false)
+    private string Write(string name, string map, string result, bool cut = false, int formats = 0)
     {
         var path = Path.Combine(_dir, name);
         var w = new DemoWriter(path, new DemoHeader { Map = map, Queue = "Normal", GameVersion = "26.10" }, background: false);
         for (var i = 0; i < 300; i++) { w.Add(new DemoRecord { Kind = DemoKind.Server, Tick = i * 100, Tag = 2, Subject = 1, Payload = new byte[] { 1 } }); }
-        w.Close(new DemoFooter { Result = result, Waves = 7 });
+        w.Close(new DemoFooter
+        {
+            Result = result, Waves = 7,
+            Messages = Enumerable.Range(0, formats).ToDictionary(i => $"Message{i}Message",
+                i => new ProLeak.Core.Drift.MessageFormat($"Message{i}Message", 2, Convert.ToUInt16(i), new string('a', 64), null, new Dictionary<string, string>())),
+        });
         if (cut)
         {
             var bytes = File.ReadAllBytes(path);
@@ -247,6 +252,16 @@ public class RecordingListTests : IDisposable
     {
         var s = RecordingList.Summarise(Write("20261014-200000-a.ltd2demo", "legiontd2", "Won"));
         Assert.Equal(("legiontd2", "Normal", "Won", 7, false), (s.Header.Map, s.Header.Queue, s.Footer!.Result, s.Footer.Waves, s.Cut));
+    }
+
+    [Fact]
+    public void AFooterCarryingEveryMessageFormatIsRead()
+    {
+        // A whole game's footer lists a few hundred message formats: well over 64 KB.
+        var path = Write("20261014-200000-f.ltd2demo", "legiontd2", "Won", formats: 1000);
+        var s = RecordingList.Summarise(path);
+        Assert.False(s.Cut);
+        Assert.Equal(1000, s.Footer!.Messages.Count);
     }
 
     [Fact]
