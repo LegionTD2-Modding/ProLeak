@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 
 namespace ProLeak.Core.Recording;
 
@@ -41,4 +43,17 @@ public static class PlaybackCommands
                 return null;
         }
     }
+}
+
+/// <summary>What playback shows once a recording runs out.</summary>
+public static class PlaybackEnd
+{
+    private const string EndScreen = "PostGameStatsMessage";
+
+    /// <summary>
+    /// The line shown when the recording ends, from the names of the messages it holds; null when it
+    /// reached the end screen, which the game shows itself.
+    /// </summary>
+    public static string? Notice(IEnumerable<string> recorded) =>
+        recorded.Contains(EndScreen) ? null : "The recording ends here: the game was left before it was over. Clear leaves.";
 }

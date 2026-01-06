@@ -42,6 +42,8 @@ internal sealed partial class LocalHost
         public DemoHeader Header { get; }
         public DemoPlayer Player { get; }
         public int? Seat { get; }
+        // The game id this watch joins: new each time, since the client ignores a welcome for the game it joined last.
+        public string GameId { get; } = Guid.NewGuid().ToString("N").Substring(0, 12);
         public ushort? Connection { get; set; }
         // What the recorded player was never sent (the other team's towers, sends and stats, every
         // player's opening), planned once the client has a map, and what of it is still to send.
@@ -54,6 +56,9 @@ internal sealed partial class LocalHost
         public string LastFed { get; set; } = "";
         public long LastFedSeconds { get; set; }
         public string? Stopped { get; set; }
+        // Shown once the recording runs out (null when it reached the end screen), and whether it was.
+        public string? EndNotice { get; set; }
+        public bool EndShown { get; set; }
         // Recorded messages to convert to this game's format, by their recorded tag and subject.
         public IReadOnlyDictionary<(byte Tag, ushort Subject), (MessageFormat Old, MessageFormat Live)> Translate { get; set; } =
             new Dictionary<(byte, ushort), (MessageFormat, MessageFormat)>();
@@ -76,6 +81,7 @@ internal sealed partial class LocalHost
         var (verdict, problem) = Check(path, gameVersion);
         var kind = verdict?.Kind.ToString() ?? "Refused";
         var lines = verdict?.Lines.ToList() ?? new List<string> { $"This recording cannot be replayed because {problem}." };
+        if (kind != nameof(ReplayKind.Same)) { Info($"LOCAL check of {Path.GetFileName(path)}: {kind}: {string.Join(" ", lines)}"); }
         return Json.Write(new Dictionary<string, object?> { ["kind"] = kind, ["lines"] = lines });
     }
 
@@ -97,9 +103,22 @@ internal sealed partial class LocalHost
         {
             return (null, $"the recording cannot be read: {e.Message}");
         }
+        catch (Exception e)
+        {
+            // A check that fails refuses the recording, saying why, rather than leaving the menu waiting.
+            return (null, $"ProLeak could not check it ({e.GetType().Name}: {e.Message})");
+        }
     }
 
+    /// <summary>Plays the recording at <paramref name="path"/> on the next frame, as a spectator. Null, or why it cannot.</summary>
     public string? Watch(string path, bool asPlayer, string gameVersion, bool accept = false)
+    {
+        var problem = StartWatching(path, asPlayer, gameVersion, accept);
+        if (problem != null) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL will not watch {Path.GetFileName(path)}: {problem}"); }
+        return problem;
+    }
+
+    private string? StartWatching(string path, bool asPlayer, string gameVersion, bool accept)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
@@ -143,6 +162,7 @@ internal sealed partial class LocalHost
                 Last = records[records.Count - 1].Tick,
                 Fill = EndScreenBuilds(records),
                 WaveShown = WaveStarts(records),
+                EndNotice = PlaybackEnd.Notice(records.Where(r => r.Kind == DemoKind.Server).Select(RecordName)),
             };
             // The map's units and lanes, for what is filled in; without it the recording plays as recorded.
             try { _map = File.Exists(MapPath(header.Map)) ? MapData.Load(MapPath(header.Map)) : null; }
@@ -289,13 +309,10 @@ internal sealed partial class LocalHost
             if (w == null || sender != w.Connection) { return; }
             w.Player.ClientSent(name, NowMillis);
             // Once the client's clock is synced the playback bar shows: it controls playback.
-            if (name == TimeSyncedName) { Send(new CustomEventMessage { tick = NowMillis, eventIndex = DebugBar }, sender); }
+            if (name == TimeSyncedName) { global::Assets.Api.HudApi.TriggerHudEvent("refreshDebugMode", true); }
             if (chat != null && ProLeak.Core.Recording.PlaybackCommands.Parse(chat) is { } control) { Control(w, control.Op, control.Value); }
         });
     }
-
-    // The custom event that shows the sandbox bar.
-    private const int DebugBar = 5;
 
     private void Control(Watching w, string op, float value)
     {
@@ -341,8 +358,12 @@ internal sealed partial class LocalHost
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
-                    Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, w.Seat, Port);
+                    Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, w.Seat, Port, w.GameId);
                     payload = Recording.WireBytes.Encode(welcome);
+                }
+                else if (name == nameof(MapMessage) || name == nameof(ForceSetPlayerIdMessage))
+                {
+                    payload = Recording.PlaybackSeat.Apply(name == nameof(MapMessage) ? typeof(MapMessage) : typeof(ForceSetPlayerIdMessage), payload, w.Seat);
                 }
                 var (tag, subject) = (r.Tag, r.Subject);
                 if (w.Translate.TryGetValue((r.Tag, r.Subject), out var convert) && DriftCheck.Loaded("Natives") is { } natives)
@@ -374,6 +395,15 @@ internal sealed partial class LocalHost
                 _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL playback {RecordName(r)}: {e.GetBaseException().Message}; left out");
             }
         }
+        ShowEnd(w, connection);
+    }
+
+    // The recording ran out: the bar offers Quit, and without its end screen the watcher is told.
+    private void ShowEnd(Watching w, ushort connection)
+    {
+        if (w.EndShown || !w.Player.Finished) { return; }
+        w.EndShown = true;
+        if (w.EndNotice != null) { Send(new DisplayGameTextMessage { header = "ProLeak", duration = 60f, image = "", content = w.EndNotice }, connection); }
     }
 
     private void SendRate(Watching w, float rate)

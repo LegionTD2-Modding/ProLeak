@@ -35,3 +35,19 @@ public class PlaybackCommandsTests
         Assert.Null(PlaybackCommands.Parse(line));
     }
 }
+
+public class PlaybackEndTests
+{
+    [Fact]
+    public void ARecordingLeftBeforeItsEndSaysSoWhenItRunsOut()
+    {
+        var text = ProLeak.Core.Recording.PlaybackEnd.Notice(new[] { "MapMessage", "UnitKeyframesBatchMessage" });
+        Assert.Equal("The recording ends here: the game was left before it was over. Clear leaves.", text);
+    }
+
+    [Fact]
+    public void ARecordingThatReachedTheEndScreenEndsOnIt()
+    {
+        Assert.Null(ProLeak.Core.Recording.PlaybackEnd.Notice(new[] { "MapMessage", "PostGameStatsMessage" }));
+    }
+}

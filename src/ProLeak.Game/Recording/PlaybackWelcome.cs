@@ -20,9 +20,10 @@ internal static class PlaybackWelcome
     /// this watch (the client ignores a welcome for the game it joined last, and saves the server id
     /// as its game id, which must never name the recorded official game).
     /// </summary>
-    public static void Apply(object welcome, string watcher, int? seat, ushort port)
+    public static void Apply(object welcome, string watcher, int? seat, ushort port, string gameId)
     {
         var type = welcome.GetType();
+        Set(type, welcome, "playback.welcome.game-id", gameId);
         Set(type, welcome, "playback.welcome.spectate", seat == null);
         Set(type, welcome, "playback.welcome.hostname", LocalHost);
         Set(type, welcome, "playback.welcome.tcp-port", Convert.ToUInt32(port));
