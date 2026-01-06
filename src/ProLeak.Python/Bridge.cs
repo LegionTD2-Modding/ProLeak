@@ -444,6 +444,29 @@ public sealed class Bridge
         return _s.Game.WatchCheck(path);
     }
 
+    /// <summary>
+    /// Deletes the recording named <paramref name="file"/> in the recordings folder (a name only).
+    /// The file this game records to and the one playing are kept. Null, or why not.
+    /// </summary>
+    public string? DeleteRecording(string file)
+    {
+        RequireModsMenu("DeleteRecording");
+        var (path, problem) = RecordingPath(file);
+        if (path == null) { return problem; }
+        var full = System.IO.Path.GetFullPath(path);
+        if (_s.Record?.CurrentFile?.Invoke() is { } current && System.IO.Path.GetFullPath(current) == full) { return "this game is being recorded to it"; }
+        if (_s.Game.WatchingPath() is { } watching && System.IO.Path.GetFullPath(watching) == full) { return "it is playing"; }
+        try
+        {
+            System.IO.File.Delete(path);
+            return null;
+        }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+        {
+            return $"it could not be deleted: {e.Message}";
+        }
+    }
+
     // A recording is named by its file name in the recordings folder; nothing outside it plays.
     private (string? Path, string? Problem) RecordingPath(string file)
     {

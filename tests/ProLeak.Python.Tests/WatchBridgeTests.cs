@@ -82,4 +82,70 @@ public class WatchBridgeTests
         Assert.Contains("\"file\":\"20261014-130000-c.ltd2demo\"", json);
         Assert.Contains("\"result\":\"Won\"", json);
     }
+
+    [Fact]
+    public void ARecordingIsDeletedByItsName()
+    {
+        var path = Recording("20261014-140000-d.ltd2demo");
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.DeleteRecording("20261014-140000-d.ltd2demo")));
+        Assert.False(File.Exists(path));
+    }
+
+    [Theory]
+    [InlineData("../proleak.yml")]
+    [InlineData("sub/20261014-140000-e.ltd2demo")]
+    [InlineData("20261014-140000-e.txt")]
+    public void NothingOutsideTheRecordingsFolderIsDeleted(string name)
+    {
+        Directory.CreateDirectory(Path.Combine(_f.Runtime.Record.Folder, "sub"));
+        var outside = Path.Combine(_f.Runtime.Record.Folder, name);
+        File.WriteAllText(outside, "x");
+        Assert.Contains("file name", AsCore(() => _f.Runtime.Bridge.DeleteRecording(name)));
+        Assert.True(File.Exists(outside));
+    }
+
+    [Fact]
+    public void TheRecordingBeingWrittenIsKept()
+    {
+        var path = Recording("20261014-140000-f.ltd2demo");
+        _f.Runtime.Record.CurrentFile = () => path;
+        try
+        {
+            Assert.Contains("this game is being recorded to it", AsCore(() => _f.Runtime.Bridge.DeleteRecording("20261014-140000-f.ltd2demo")));
+            Assert.True(File.Exists(path));
+        }
+        finally { _f.Runtime.Record.CurrentFile = null; }
+    }
+
+    [Fact]
+    public void TheRecordingPlayingIsKept()
+    {
+        var path = Recording("20261014-140000-g.ltd2demo");
+        _f.Game.Watching = path;
+        try
+        {
+            Assert.Contains("it is playing", AsCore(() => _f.Runtime.Bridge.DeleteRecording("20261014-140000-g.ltd2demo")));
+            Assert.True(File.Exists(path));
+        }
+        finally { _f.Game.Watching = null; }
+    }
+
+    [Fact]
+    public void OnlyTheModsMenuDeletes()
+    {
+        var path = Recording("20261014-140000-h.ltd2demo");
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.DeleteRecording("20261014-140000-h.ltd2demo")));
+        Assert.True(File.Exists(path));
+    }
+
+    [Fact]
+    public void RecordingsListAndPlayWithRecordingOff()
+    {
+        _f.Runtime.Record.Set(false);
+        Recording("20261014-150000-i.ltd2demo");
+        Assert.Contains("20261014-150000-i.ltd2demo", AsCore(() => _f.Runtime.Bridge.RecordingsJson()));
+        _f.Game.Recordings.Clear();
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.Watch("20261014-150000-i.ltd2demo", false)));
+        Assert.Single(_f.Game.Recordings);
+    }
 }

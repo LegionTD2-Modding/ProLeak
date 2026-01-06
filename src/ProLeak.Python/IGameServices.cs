@@ -72,6 +72,9 @@ public interface IGameServices
     string? WatchControl(string op, float value);
     /// <summary>JSON of the recording playing, or <c>null</c>.</summary>
     string WatchStatusJson();
+
+    /// <summary>The path of the recording playing, or null.</summary>
+    string? WatchingPath();
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
 }
@@ -112,6 +115,7 @@ public sealed class NullGameServices : IGameServices
     public string PovJson(long handle) => "null";
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings) => "not in game";
     public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
+    public string? WatchingPath() => null;
     public string? Watch(string path, bool asPlayer, bool accept) => "not in game";
     public string? WatchControl(string op, float value) => "not in game";
     public string WatchStatusJson() => "null";

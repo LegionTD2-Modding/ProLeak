@@ -69,6 +69,9 @@ internal sealed partial class LocalHost
     /// <summary>A recording is playing.</summary>
     public bool IsWatching => _watching != null;
 
+    /// <summary>The path of the recording playing, or null.</summary>
+    public string? WatchingPath => _watching?.Path;
+
     // Every message's name by its tag and subject, from the game's message table.
     private static readonly Dictionary<(byte, ushort), string> MessageNames = MessageTable.Embedded()
         .ToDictionary(kv => (kv.Value.Tag, kv.Value.Subject), kv => kv.Key.Substring(kv.Key.LastIndexOf('.') + 1));
@@ -138,7 +141,7 @@ internal sealed partial class LocalHost
         var (verdict, problem) = Check(path, gameVersion);
         if (verdict == null) { return problem; }
         if (verdict.Kind == ReplayKind.Refused) { return verdict.Lines.Last(); }
-        if (verdict.Kind == ReplayKind.Translated && !accept) { return "this recording is of another game version: watch it from Mods > Advanced, which asks first"; }
+        if (verdict.Kind == ReplayKind.Translated && !accept) { return "this recording is of another game version: watch it from Mods > Recordings, which asks first"; }
         if (records.Count == 0) { return "the recording holds no game"; }
         if (asPlayer && (header.Slot < 1 || header.Slot > 8)) { return "the recording names no player's seat"; }
         var player = new DemoPlayer(records, RecordName, LoadingSteps, TimeSyncedName, new[] { (WelcomeName, TicketName) });

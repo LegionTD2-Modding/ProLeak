@@ -361,19 +361,31 @@ def click_in(pg, node, label):
     return sent(bridge_of(), "page.set")[-1]
 
 
-def test_the_advanced_tab_holds_the_stream_and_record_games(bridge):
+def test_the_advanced_tab_holds_the_game_version_and_the_stream(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Game version", "Stream", "Record games", "Recordings"}
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Game version", "Stream"}
+
+
+def test_recorded_games_have_their_own_tab_before_advanced(bridge):
+    labels = tab_labels(open_mods(bridge))
+    assert labels.index("Recordings") == labels.index("Advanced") - 1
+    assert set(badges({"tree": tab(open_mods(bridge), "Recordings")})) == {"Record games", "Recordings"}
+
+
+def test_the_log_tab_is_named_logs(bridge):
+    labels = tab_labels(open_mods(bridge))
+    assert "Logs" in labels
+    assert "Log" not in labels
 
 
 def test_record_games_turns_on_and_says_where_files_go(bridge):
     pg = open_mods(bridge)
-    assert badges({"tree": tab(pg, "Advanced")})["Record games"] == ("Off", "neutral")
+    assert badges({"tree": tab(pg, "Recordings")})["Record games"] == ("Off", "neutral")
     pg = click_in(pg, group_of(pg, "Record games"), "Start recording games")
     assert bridge.record_calls == [True]
-    adv = tab(pg, "Advanced")
+    adv = tab(pg, "Recordings")
     assert badges({"tree": adv})["Record games"] == ("On", "good")
     assert any("recordings" in t for t in texts_in(group_of(pg, "Record games")))
     assert not bridge.stream["running"]                       # the stream's button was not the one pressed
@@ -391,7 +403,8 @@ def test_every_button_in_the_advanced_tab_says_what_it_does(bridge):
     for running, recording in ((False, False), (True, True)):
         bridge.stream.update(enabled=running, running=running)
         bridge.record["on"] = recording
-        labels = [n["props"]["label"] for n in walk(tab(open_mods(bridge), "Advanced")) if n["type"] == "button"]
+        pg = open_mods(bridge)
+        labels = [n["props"]["label"] for t in ("Advanced", "Recordings") for n in walk(tab(pg, t)) if n["type"] == "button"]
         assert len(labels) == len(set(labels))
         assert ("Turn off the stream" if running else "Turn on the stream") in labels
         assert ("Stop recording games" if recording else "Start recording games") in labels
@@ -416,6 +429,45 @@ def test_the_recordings_are_listed_with_their_game(bridge):
     texts = texts_in(group)
     assert any("2026-10-14 21:30" in t and "2v2" in t and "Won, wave 12" in t for t in texts)
     assert any("2026-10-13 10:00" in t and "cut short" in t for t in texts)
+
+
+def test_a_game_left_before_its_end_says_so(bridge):
+    bridge.recordings = [recording(result="", waves=5)]
+    assert any("left, wave 5" in t for t in texts_in(group_of(open_mods(bridge), "Recordings")))
+
+
+def test_recordings_play_with_recording_off(bridge):
+    bridge.record["on"] = False
+    bridge.recordings = [recording()]
+    pg = open_mods(bridge)
+    click_in(pg, group_of(pg, "Recordings"), "Watch")
+    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False, False)]
+
+
+def test_deleting_a_recording_asks_first(bridge):
+    bridge.recordings = [recording()]
+    pg = open_mods(bridge)
+    click_in(pg, group_of(pg, "Recordings"), "Delete")
+    assert bridge.deleted == []
+    pop = sent(bridge, "popup")[-1]
+    assert pop["buttons"] == ["Delete", "Cancel"]
+    assert "2026-10-14 21:30" in pop["text"]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 1}))
+    assert bridge.deleted == []
+    click_in(open_mods(bridge), group_of(open_mods(bridge), "Recordings"), "Delete")
+    pop = sent(bridge, "popup")[-1]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert bridge.deleted == ["20261014-213005-abc.ltd2demo"]
+
+
+def test_a_recording_that_cannot_be_deleted_says_why(bridge):
+    bridge.recordings = [recording()]
+    bridge.delete_answer = "it is playing"
+    pg = open_mods(bridge)
+    click_in(pg, group_of(pg, "Recordings"), "Delete")
+    pop = sent(bridge, "popup")[-1]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert any("It is playing" in json.dumps(t) for t in sent(bridge, "toast"))
 
 
 def test_watch_plays_a_recording_as_a_spectator_or_as_its_player(bridge):
@@ -525,7 +577,7 @@ def test_a_playback_the_game_could_not_read_says_where_it_stopped(bridge):
                            "paused": True, "waiting": None, "seconds": 125, "length": 600, "finished": False,
                            "stopped": "the game could not read SetWaveTimeMessage at 2:05"}
     pg = open_mods(bridge)
-    adv = tab(pg, "Advanced")
+    adv = tab(pg, "Recordings")
     assert "Playback stopped: the game could not read SetWaveTimeMessage at 2:05." in texts_in(adv)
     assert badges({"tree": adv})["Watching"] == ("Paused", "neutral")
 

@@ -164,6 +164,8 @@ class FakeBridge:
         self.record_calls = []
         self.recordings = []
         self.watched = []
+        self.deleted = []
+        self.delete_answer = None
         self.watch_status = None
         self.watch_controls = []
         self.dev = False
@@ -295,6 +297,11 @@ class FakeBridge:
         return None
 
     def WatchStatusJson(self): return json.dumps(self.watch_status)
+
+    def DeleteRecording(self, file):
+        if self.delete_answer is None:
+            self.deleted.append(file)
+        return self.delete_answer
 
     def SetRecord(self, on):
         self.record_calls.append(on)

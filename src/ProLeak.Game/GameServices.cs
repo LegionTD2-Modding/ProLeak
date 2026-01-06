@@ -179,6 +179,8 @@ internal sealed class GameServices : IGameServices
 
     public string WatchStatusJson() => Local?.WatchStatusJson() ?? "null";
 
+    public string? WatchingPath() => Local?.WatchingPath;
+
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
 
     public void PovSet(long handle, ProLeak.Core.World.PovView view) => Pov?.Set(handle, view);

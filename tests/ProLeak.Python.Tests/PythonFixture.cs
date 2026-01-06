@@ -105,6 +105,8 @@ public sealed class FakeGame : IGameServices
     }
     public string? WatchControl(string op, float value) => null;
     public string WatchStatusJson() => "null";
+    public string? Watching { get; set; }
+    public string? WatchingPath() => Watching;
     public void UiSend(string json) => UiSent.Add(json);
     public (PyObject? Pre, PyObject? Post) LastPatch;
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)
