@@ -348,15 +348,17 @@ files or ProLeak changed. On a changed game, a plugin that uses something off is
 `proleak.actions.hire needs actions.hire, which changed in game 26.10b`. Once the player runs
 it anyway, reloading the plugin loads it.
 
-An import counts at the grain it is written, so a precise import keeps a plugin running when
-more of the game changed:
+A use counts for what it reaches; an import that is never used needs nothing:
 
-| Import | Needs |
+| Code | Needs |
 |---|---|
-| `import proleak` | everything the package reaches |
-| `from proleak import actions` or `import proleak.actions` | every player action |
-| `from proleak.actions import hire` | `actions.hire` only |
-| `from proleak.game import version, available` | nothing |
+| `proleak.chat.say("hi")` | `chat` |
+| `from proleak.actions import hire` and `hire(...)` | `actions.hire` |
+| `from proleak.game import version` and `version()` | nothing |
+| `getattr(actions, name)`, or `actions` passed or stored | every action |
+| `proleak` passed or stored | everything the package reaches |
+
+When ProLeak cannot follow a use, it counts the whole module or package it came from.
 
 An event name built at run time is not read; subscribing to it fails on its own when the
 event is off, so a plugin can check `game.available(name)` first and do without.

@@ -450,3 +450,9 @@ def plugin_needs(directory):
     """What a plugin folder needs from ProLeak, as JSON: [{need, because}] (see _needs)."""
     from . import _needs
     return json.dumps(_needs.of_plugin(str(directory)))
+
+
+def plugin_api_key():
+    """The key plugin needs are stored under (see _needs.api_key)."""
+    from . import _needs
+    return _needs.api_key()

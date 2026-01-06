@@ -7,6 +7,7 @@ reaches (`proleak.chat.say(...)` needs `chat`); a use ProLeak cannot follow (the
 around or given to getattr) counts at the grain of its import.
 """
 import ast
+import hashlib
 import json
 import os
 
@@ -103,38 +104,88 @@ def _api():
     return api
 
 
-def _imports(tree, api):
-    """(features, because) for each proleak import in a plugin file."""
-    found = []
+_WHOLE = "?"
+
+
+def _bindings(tree, api):
+    """{name: what it is} for every name a plugin file binds from proleak.
+
+    What a name is: "" (the package), a module ("actions"), a function ("actions.hire",
+    "__init__.on"), or "?" for a proleak name ProLeak cannot place (counted as the package).
+    """
+    modules = {k for k in api if "." not in k and k and not k.startswith("_")}
+    exports = {k.split(".", 1)[1]: k for k in api if k.startswith("__init__.")}
+    bound = {}
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name == "proleak":
-                    found.append((api[""], "proleak"))
-                elif alias.name.startswith("proleak."):
-                    mod = alias.name.split(".")[1]
-                    found.append((api.get(mod, api[""]), alias.name))
+                parts = alias.name.split(".")
+                if parts[0] != "proleak":
+                    continue
+                if alias.asname is None:
+                    bound["proleak"] = ""
+                else:
+                    bound[alias.asname] = "" if len(parts) == 1 else parts[1] if parts[1] in modules else _WHOLE
         elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
             parts = node.module.split(".")
             if parts[0] != "proleak":
                 continue
             for alias in node.names:
+                name = alias.asname or alias.name
                 if len(parts) == 1:
                     if alias.name == "*":
-                        found.append((api[""], "proleak.*"))
-                    elif alias.name in api:
-                        found.append((api[alias.name], f"proleak.{alias.name}"))
-                    elif f"__init__.{alias.name}" in api:
-                        found.append((api[f"__init__.{alias.name}"], f"proleak.{alias.name}"))
+                        bound.update({m: m for m in modules})
+                        bound.update({n: q for n, q in exports.items()})
+                    elif alias.name in modules:
+                        bound[name] = alias.name
                     else:
-                        # A name ProLeak cannot place counts as the whole package.
-                        found.append((api[""], f"proleak.{alias.name}"))
-                else:
+                        bound[name] = exports.get(alias.name, _WHOLE)
+                elif len(parts) == 2 and parts[1] in modules:
                     mod = parts[1]
                     if alias.name == "*":
-                        found.append((api.get(mod, api[""]), f"{node.module}.*"))
+                        bound.update({k.split(".", 1)[1]: k for k in api if k.startswith(mod + ".") and not k.split(".", 1)[1].startswith("_")})
                     else:
-                        found.append((api.get(f"{mod}.{alias.name}", api.get(mod, api[""])), f"{node.module}.{alias.name}"))
+                        bound[name] = f"{mod}.{alias.name}" if f"{mod}.{alias.name}" in api else mod
+                else:
+                    bound[name] = _WHOLE
+    return bound
+
+
+def _resolve(what, attr, api):
+    """What `what.attr` is: a module's function, the package's module or export, or the same grain."""
+    if what == "":
+        if attr in api and not attr.startswith("_"):
+            return attr
+        return f"__init__.{attr}" if f"__init__.{attr}" in api else _WHOLE
+    if "." not in what and what != _WHOLE:
+        return f"{what}.{attr}" if f"{what}.{attr}" in api else what
+    return what
+
+
+def _uses(tree, api):
+    """(features, because) for each use of a proleak name: what its attribute chain reaches.
+
+    A name used other than through attributes (passed, stored, given to getattr) counts at the
+    grain it was bound.
+    """
+    bound = _bindings(tree, api)
+    if not bound:
+        return []
+    parents = {}
+    for node in ast.walk(tree):
+        for child in ast.iter_child_nodes(node):
+            parents[child] = node
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Name) or node.id not in bound or not isinstance(node.ctx, ast.Load):
+            continue
+        what, at = bound[node.id], node
+        while isinstance(parents.get(at), ast.Attribute) and parents[at].value is at:
+            at = parents[at]
+            what = _resolve(what, at.attr, api)
+        features = api[""] if what == _WHOLE else api.get(what, api[""])
+        because = "proleak" if what in ("", _WHOLE) else "proleak." + what.replace("__init__.", "")
+        found.append((features, because))
     return found
 
 
@@ -150,6 +201,19 @@ def _events(tree):
         if called == "on" and isinstance(arg, ast.Constant) and isinstance(arg.value, str):
             names.append(arg.value)
     return names
+
+
+def api_key():
+    """Names this ProLeak's API: its package source and the bridge's feature table. Needs worked
+    out under one key stay true until it changes."""
+    digest = hashlib.sha256()
+    for file in sorted(os.listdir(_PACKAGE)):
+        if file.endswith(".py"):
+            digest.update(file.encode("utf-8"))
+            with open(os.path.join(_PACKAGE, file), "rb") as f:
+                digest.update(f.read())
+    digest.update(str(_runtime.bridge().GatedFeaturesJson()).encode("utf-8"))
+    return digest.hexdigest()
 
 
 def of_plugin(directory):
@@ -169,7 +233,7 @@ def of_plugin(directory):
                     tree = ast.parse(f.read())
             except (OSError, SyntaxError, UnicodeDecodeError):
                 continue
-            for features, because in _imports(tree, api):
+            for features, because in _uses(tree, api):
                 for feature in sorted(features):
                     needs.setdefault(feature, because)
             for name in _events(tree):

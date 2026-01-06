@@ -111,11 +111,16 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             ReadManifest(info);
             fresh.Add(info);
         }
+        // What each plugin needs is worked out once, at launch, from the cache when its source is unchanged.
+        foreach (var p in fresh.Where(p => p.Manifest != null)) { NeedsOf(p, save: false); }
+        SaveNeeds();
         LoadSet(fresh.Select(p => p.Id).ToList());
     }
 
     private void ReadManifest(PluginInfo info)
     {
+        // Its files may have changed: its needs are looked up again.
+        _needs.Remove(info.Id);
         info.Manifest = null;
         var path = Path.Combine(info.Dir, "plugin.yml");
         if (!File.Exists(path)) { Set(info, PluginState.Refused, "no plugin.yml"); return; }
@@ -159,16 +164,68 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             var states = Features();
             if (states != null && states.All.Any(x => x.State != ProLeak.Core.Drift.FeatureState.Ready))
             {
-                var need = PluginRequirements.Check(NeedsOf(p), KnownRequirement, states);
+                var need = PluginRequirements.Check(NeedsOf(p, save: true), KnownRequirement, states);
                 if (need != null) { Set(p, PluginState.Unavailable, need.Reason); continue; }
             }
             Load(p);
         }
     }
 
+    private readonly Dictionary<string, IReadOnlyList<(string Need, string Because)>> _needs = new(StringComparer.Ordinal);
+    private PluginNeedsCache? _needsCache;
+    private string? _apiKey;
+    private bool _needsDirty;
+
+    /// <summary>How many times a plugin's source was analysed for its needs (the cache's misses).</summary>
+    public int NeedsAnalysed { get; private set; }
+
+    // A plugin's needs: in memory, else from the cache under its source hash and ProLeak's API key,
+    // else worked out from its source (proleak._needs) and kept.
+    private IReadOnlyList<(string Need, string Because)> NeedsOf(PluginInfo p, bool save)
+    {
+        if (_needs.TryGetValue(p.Id, out var known)) { return known; }
+        _needsCache ??= new PluginNeedsCache(Path.Combine(_paths.Cache, "plugin-needs.json"));
+        _apiKey ??= ApiKey();
+        string key;
+        try { key = PluginNeedsCache.SourceHash(p.Dir) + ":" + _apiKey; }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return _needs[p.Id] = Array.Empty<(string, string)>(); }
+        var needs = _needsCache.Get(p.Id, key);
+        if (needs == null)
+        {
+            needs = Analyse(p);
+            NeedsAnalysed++;
+            _needsCache.Put(p.Id, key, needs);
+            _needsDirty = true;
+            if (save) { SaveNeeds(); }
+        }
+        return _needs[p.Id] = needs;
+    }
+
+    private void SaveNeeds()
+    {
+        if (!_needsDirty || _needsCache == null) { return; }
+        _needsCache.Save();
+        _needsDirty = false;
+    }
+
+    private string ApiKey()
+    {
+        var key = "";
+        _host.Run(() =>
+        {
+            try
+            {
+                using var r = _host.Runtime.InvokeMethod("plugin_api_key");
+                key = r.As<string>();
+            }
+            catch (PythonException e) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "plugin needs: ProLeak's API could not be named: " + e.Message); }
+        });
+        return key;
+    }
+
     // What the plugin's uses and written-out event names need; none when its source cannot be
     // read, in which case loading reports the problem.
-    private IReadOnlyList<(string Need, string Because)> NeedsOf(PluginInfo p)
+    private IReadOnlyList<(string Need, string Because)> Analyse(PluginInfo p)
     {
         string? json = null;
         _host.Run(() =>

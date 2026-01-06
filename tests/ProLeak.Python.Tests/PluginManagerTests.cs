@@ -131,7 +131,7 @@ public class PluginManagerTests : System.IDisposable
     public void APluginImportingWhatChangedWaitsUntilItRunsAnyway()
     {
         var id = PluginKit.UniqueId("whole");
-        PluginKit.Write(Plugins, id, "from proleak import actions\n");
+        PluginKit.Write(Plugins, id, "from proleak import actions\n\ndef go():\n    getattr(actions, 'hire')(1, 'kraken_unit_id')\n");
         var states = HireChanged();
         _f.Game.Features = states;
         try
@@ -151,9 +151,35 @@ public class PluginManagerTests : System.IDisposable
     public void APluginImportingOnlyWhatStillWorksLoads()
     {
         var id = PluginKit.UniqueId("precise");
-        PluginKit.Write(Plugins, id, "from proleak.actions import train\n");
+        PluginKit.Write(Plugins, id, "from proleak import actions\n\ndef go():\n    actions.train(1, 'kraken_unit_id')\n");
         _f.Game.Features = HireChanged();
         try { Assert.Equal(PluginState.Loaded, Load(id).State); }
+        finally { _f.Game.Features = null; }
+    }
+
+    [Fact]
+    public void APluginsNeedsAreWorkedOutOnceUntilItsSourceChanges()
+    {
+        var id = PluginKit.UniqueId("cached");
+        PluginKit.Write(Plugins, id, "import proleak\n\ndef go():\n    proleak.chat.say('hi')\n");
+        var before = _f.Runtime.Plugins.NeedsAnalysed;
+        Assert.Equal(PluginState.Loaded, Load(id).State);
+        Assert.Equal(before + 1, _f.Runtime.Plugins.NeedsAnalysed);
+        Assert.Contains(id, File.ReadAllText(Path.Combine(_f.Runtime.Paths.Cache, "plugin-needs.json")));
+        // While the game differs, every load checks the plugin's needs: unchanged, from the cache.
+        _f.Game.Features = HireChanged();
+        try
+        {
+            _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
+            Frame();
+            Assert.Equal(before + 1, _f.Runtime.Plugins.NeedsAnalysed);
+            File.WriteAllText(Path.Combine(Plugins, id, "main.py"), "import proleak\n\ndef go():\n    proleak.actions.hire(1, 'x')\n");
+            _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
+            Frame();
+            Assert.Equal(before + 2, _f.Runtime.Plugins.NeedsAnalysed);
+            var p = _f.Runtime.Plugins.Find(id)!;
+            Assert.Equal((PluginState.Unavailable, "proleak.actions.hire needs actions.hire, which changed in game 26.10b"), (p.State, p.Reason));
+        }
         finally { _f.Game.Features = null; }
     }
 
