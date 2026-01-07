@@ -641,6 +641,12 @@ internal sealed partial class LocalHost
                 case MinimapOut mm:
                     Send(new SetMinimapImageMessage { minimapPath = mm.Image }, mm.Connection);
                     break;
+                case RegionVisibleOut rv:
+                    Send(new SetRegionVisibleMessage { tick = rv.Tick, player = Convert.ToUInt16(rv.Player), shape = Shape(rv.Excluded) }, rv.Connection);
+                    break;
+                case RegionHiddenOut rh:
+                    Send(new SetRegionHiddenMessage { tick = rh.Tick, player = Convert.ToUInt16(rh.Player), shape = Shape(rh.Excluded) }, rh.Connection);
+                    break;
                 case WaveTimeOut wt:
                     Send(new SetWaveTimeMessage { endTick = wt.EndTick, isPaused = wt.Paused }, wt.Connection);
                     break;
@@ -1056,6 +1062,11 @@ internal sealed partial class LocalHost
             _ => new UpdatePlayerTotalGoldFromIncomeMessage { tick = s.Tick, player = player, value = s.Value },
         };
     }
+
+    // The playable map but the excluded regions, as the map rules build it (VisibilityShape.CreateOrReturnCached).
+    private static aag.Natives.Lib.Misc.VisibilityShape Shape(IReadOnlyList<RegionInfo> excluded) =>
+        aag.Natives.Lib.Misc.VisibilityShape.CreateOrReturnCached(MapApi.GetPlayableMapArea(),
+            excluded.Select(r => new Rectangle(new Point(r.MinX, r.MinZ), new Point(r.MaxX, r.MaxZ))).ToList());
 
     private static ForceSyncPlayerMessage PlayerState(PlayerStateOut p) => new()
     {
