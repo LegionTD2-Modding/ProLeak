@@ -122,6 +122,11 @@ default) remain of wave 1's build phase:
 A playstyle window left open is finished the same way. A value naming no legion or playstyle
 keeps the local game from starting, with the reason.
 
+The surrender button (or `-ff` in chat) surrenders a local game once: the team's king falls and
+the game ends lost. Typing `-abandon` ends it lost at once. Either way the end screen follows. When the client leaves
+a local game it forgets the game's id, so nothing about the game reaches the official servers;
+the Last Game line of your profile still opens its end screen.
+
 [Recording games](recording.md) (`record: true`) keeps every game in a compact file meant for
 playback; in dev mode those files also hold each message's decoded line.
 
