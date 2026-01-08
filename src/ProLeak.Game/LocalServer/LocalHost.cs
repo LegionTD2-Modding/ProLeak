@@ -844,21 +844,98 @@ internal sealed partial class LocalHost
     // recorded wave by wave (BackendApi.SendPostGameStats); nothing a backend would add.
     private static PostGameStatsMessage PostGame(GameOverOut o)
     {
-        var waves = new float[22];
-        var row = new aag.Natives.Lib.ViewObjects.PostGameStatsRowProperties
+        var waveCount = Math.Max(0, o.Waves.Count - 1);
+        var rows = o.Rows.Count > 0 ? o.Rows : new[] { new EndRow(o.Slot, true, o.PlayFabId, o.Name, "", "", "", o.Value, o.Workers, o.Income, o.TotalMythium, o.Leaks) };
+        var fought = o.Waves.Where(w => w.Number > 0).ToList();
+        aag.Natives.Lib.ViewObjects.PostGameStatsRowProperties Row(EndRow r)
         {
-            key = o.Slot, number = o.Slot, playFabId = o.PlayFabId, name = o.Name, displayName = o.Name, image = "", value = o.Value, leaks = o.Leaks,
-            leaksPercentValueByWave = waves, leaksCaughtByWave = waves, workers = o.Workers, income = o.Income, totalMythium = o.TotalMythium,
-            spell = "", spellIcon = "", playstyle = "", playstyleIcon = "", countryCode = "", countryName = "", guildAbbreviation = "",
-        };
+            var leaked = new float[22];
+            foreach (var w in fought.Where(w => w.Number < leaked.Length))
+            {
+                leaked[w.Number] = w.Players.FirstOrDefault(p => p.Slot == r.Slot)?.LeakedPercent ?? 0f;
+            }
+            var (playstyle, playstyleIcon) = Playstyle(r);
+            return new aag.Natives.Lib.ViewObjects.PostGameStatsRowProperties
+            {
+                key = r.Slot, number = r.Slot, playFabId = r.PlayFabId, name = r.Name, displayName = r.Name, image = Avatar(r.PlayFabId), value = r.Value,
+                leaks = r.Leaks, leakPercentValue = fought.Count == 0 ? 0f : leaked.Sum() / fought.Count, leaksPercentValueByWave = leaked,
+                leaksCaughtByWave = new float[22], workers = r.Workers, income = r.Income, totalMythium = r.TotalMythium,
+                netWorth = o.Waves.LastOrDefault()?.Players.FirstOrDefault(p => p.Slot == r.Slot)?.NetWorth ?? r.Value,
+                spell = r.Spell, spellIcon = r.Spell.Length == 0 ? "" : SpellIcon(r.Spell), playstyle = playstyle, playstyleIcon = playstyleIcon,
+                countryCode = "", countryName = "", guildAbbreviation = "",
+            };
+        }
+        var build = new PostGameBuildData { players = rows.Select(r => Convert.ToUInt16(r.Slot)).ToList() };
+        foreach (var w in fought)
+        {
+            build.builds.Add(new PostGameBuildWaveData
+            {
+                number = w.Number, leftKingPercentHp = w.LeftKingLife, rightKingPercentHp = w.RightKingLife,
+                playerBuilds = w.Players.Select(p => new PostGameBuildFighterData
+                {
+                    player = Convert.ToUInt16(p.Slot), workers = p.Workers, value = p.Value, income = p.Income, netWorth = p.NetWorth,
+                    percentLeakedThisWave = p.LeakedPercent, recommendedValue = p.RecommendedValue,
+                    fighters = p.Fighters.Select(f => new aag.Natives.Lib.ViewObjects.FighterPosition
+                    {
+                        t = MapApi.SerializeUnitType(f.UnitType), x = f.X, y = f.Z,
+                    }).ToList(),
+                }).ToList(),
+            });
+        }
+        var graph = new aag.Natives.Lib.ViewObjects.PostGameGraphsProperties { waveCount = waveCount };
+        foreach (var r in rows)
+        {
+            var mine = o.Waves.Select(w => w.Players.FirstOrDefault(p => p.Slot == r.Slot)).Where(p => p != null).Select(p => p!).ToList();
+            graph.players.Add(new aag.Natives.Lib.ViewObjects.PostGameGraphsPlayerProperties
+            {
+                key = r.Slot.ToString(System.Globalization.CultureInfo.InvariantCulture), name = r.Name, color = Colour(r.Slot),
+                workers = mine.Select(p => p.Workers).ToList(), netWorth = mine.Select(p => p.NetWorth).ToList(), fighterValue = mine.Select(p => p.Value).ToList(),
+                incomes = mine.Select(p => p.Income).ToList(), powerScore = mine.Select(_ => 0).ToList(), mythiumSent = mine.Select(_ => 0).ToList(),
+                mythiumReceived = mine.Select(_ => 0).ToList(),
+            });
+        }
+        int TeamWorth(EndWave w, bool west) => w.Players.Where(p => rows.Any(r => r.Slot == p.Slot && r.West == west)).Sum(p => p.NetWorth);
+        graph.goldAdvantage = o.Waves.Select(w => TeamWorth(w, true) - TeamWorth(w, false)).ToList();
+        graph.teams.Add(new aag.Natives.Lib.ViewObjects.PostGameGraphsTeamProperties { key = "9", name = "West Team", color = Colour(9) });
+        graph.teams.Add(new aag.Natives.Lib.ViewObjects.PostGameGraphsTeamProperties { key = "10", name = "East Team", color = Colour(10) });
+        var won = o.Won == rows.First(r => r.Slot == o.Slot).West;
         return new PostGameStatsMessage
         {
             localPlayer = Convert.ToUInt16(o.Slot), queueType = QueueType.Custom,
-            postGameResult = o.Won ? PostGameResult.LeftTeamWon : PostGameResult.RightTeamWon, gameResult = o.Won ? GameResult.Won : GameResult.Lost,
+            postGameResult = won ? PostGameResult.LeftTeamWon : PostGameResult.RightTeamWon, gameResult = o.Won ? GameResult.Won : GameResult.Lost,
             wave = o.Wave, gameTimeSeconds = o.Seconds, openingUnitType = o.Opening, dateTimeUtcTicks = DateTime.UtcNow.Ticks, gameId = "",
-            leftTeamRows = new List<aag.Natives.Lib.ViewObjects.PostGameStatsRowProperties> { row }, missionId = "", missionStarNumber = -1,
+            leftTeamRows = rows.Where(r => r.West).Select(Row).ToList(), rightTeamRows = rows.Where(r => !r.West).Select(Row).ToList(),
+            waveDatas = fought.Select(w => new PostGameWaveData { number = w.Number, leftTeamValue = TeamValue(w, rows, true), rightTeamValue = TeamValue(w, rows, false) }).ToList(),
+            buildData = build, graphData = graph, missionId = "", missionStarNumber = -1,
         };
     }
+
+    private static int TeamValue(EndWave w, IReadOnlyList<EndRow> rows, bool west) =>
+        w.Players.Where(p => rows.Any(r => r.Slot == p.Slot && r.West == west)).Sum(p => p.Value);
+
+    // A row's playstyle as the end screen names it: the Mastermind's playstyle, or the legion (PostGameStats).
+    private static (string Id, string Icon) Playstyle(EndRow r)
+    {
+        var id = r.Playstyle.Length > 0 && Enum.TryParse<MastermindVariant>(r.Playstyle, out var variant)
+            ? "mastermind_variant_" + Convert.ToInt32(variant).ToString(System.Globalization.CultureInfo.InvariantCulture)
+            : r.Legion.Replace("_builder_unit_id", "_legion_id");
+        return (id, Constants.Legion_Type_Icons.TryGetValue(id, out var icon) ? icon : r.Image);
+    }
+
+    // A player's avatar as the client has it cached; a bot's is the default one.
+    private static string Avatar(string playFabId)
+    {
+        var avatar = playFabId.StartsWith("_", StringComparison.Ordinal) ? "" : PlayFabApi.StringCache.GetLastValue(playFabId, "Avatar");
+        return "hud/img/" + (string.IsNullOrEmpty(avatar) ? "icons/DefaultAvatar.png" : avatar);
+    }
+
+    private static string SpellIcon(string spell)
+    {
+        string icon = MapApi.Get("powerups", spell, "iconpath");
+        return icon ?? "";
+    }
+
+    private static string Colour(int player) => Snapshot.PlayerProperties[player].Color.Hex;
 
     private void SendMissile(MissileOut m)
     {
