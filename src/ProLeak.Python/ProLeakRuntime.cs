@@ -115,6 +115,17 @@ public sealed class ProLeakRuntime
         services.Stream = runtime.Stream;
         runtime.Record = new RecordControl(config, paths.CoreConfigPath, System.IO.Path.Combine(paths.Root, "recordings"));
         services.Record = runtime.Record;
+        // The Mods page lists recordings within a handler's budget: their summaries are read ahead.
+        var recordings = runtime.Record.Folder;
+        var log = o.Log;
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            try { ProLeak.Core.Recording.RecordingList.Prime(recordings, Bridge.MostRecordingsListed); }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+            {
+                log.Log(LogHub.CoreSource, LogLevel.Warning, "recordings could not be read ahead: " + e.Message);
+            }
+        });
         return runtime;
     }
 

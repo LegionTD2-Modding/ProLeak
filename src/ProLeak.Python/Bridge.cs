@@ -414,7 +414,8 @@ public sealed class Bridge
         }).ToList());
     }
 
-    private const int MostRecordingsListed = 10;
+    /// <summary>How many recordings a page of the Mods page lists at most (fewer when fewer fit the screen).</summary>
+    public const int MostRecordingsListed = 10;
 
     /// <summary>
     /// Plays the recording named <paramref name="file"/> in the recordings folder (a name only:

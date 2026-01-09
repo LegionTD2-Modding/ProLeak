@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -47,13 +48,26 @@ public static class RecordingList
         return list;
     }
 
-    /// <summary>The header from the file's start; the footer through the trailer at its end.</summary>
+    // Summaries read so far, by path, with the size and write time they were read at.
+    private static readonly ConcurrentDictionary<string, (long Length, DateTime Written, RecordingSummary Summary)> Read = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// The header from the file's start; the footer's summary (no message formats) through the
+    /// trailer at its end. A file unchanged since it was last read is not read again.
+    /// </summary>
     public static RecordingSummary Summarise(string path)
     {
+        var info = new FileInfo(path);
+        if (Read.TryGetValue(path, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc) { return known.Summary; }
         using var stream = File.OpenRead(path);
         var header = DemoReader.Open(stream).Header;
-        return new RecordingSummary(path, header, Footer(stream), stream.Length);
+        var summary = new RecordingSummary(path, header, Footer(stream), stream.Length);
+        Read[path] = (info.Length, info.LastWriteTimeUtc, summary);
+        return summary;
     }
+
+    /// <summary>Reads the newest recordings' summaries ahead, so the first listing finds them read.</summary>
+    public static void Prime(string folder, int most) => Of(folder, most);
 
     // The index and footer the trailer points at, or null when the end is missing or damaged.
     private static DemoFooter? Footer(Stream s)
@@ -81,7 +95,7 @@ public static class RecordingList
             if (n < 0 || n > DemoReader.MostBytes) { return null; }
             var json = new byte[n];
             if (s.Read(json, 0, n) != n) { return null; }
-            return DemoFormat.ParseFooter(Encoding.UTF8.GetString(json));
+            return DemoFormat.ParseFooterSummary(Encoding.UTF8.GetString(json));
         }
         catch (Exception e) when (e is EndOfStreamException || e is InvalidDataException || e is DemoFormatException)
         {

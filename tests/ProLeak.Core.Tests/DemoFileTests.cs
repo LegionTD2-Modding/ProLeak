@@ -261,7 +261,28 @@ public class RecordingListTests : IDisposable
         var path = Write("20261014-200000-f.ltd2demo", "legiontd2", "Won", formats: 1000);
         var s = RecordingList.Summarise(path);
         Assert.False(s.Cut);
-        Assert.Equal(1000, s.Footer!.Messages.Count);
+        Assert.Equal("Won", s.Footer!.Result);
+    }
+
+    [Fact]
+    public void TheListLeavesTheMessageFormatsUnread()
+    {
+        // The Mods page lists recordings within a handler's budget: the formats are for Watch.
+        var s = RecordingList.Summarise(Write("20261014-200000-g.ltd2demo", "legiontd2", "Won", formats: 1000));
+        Assert.Equal(("Won", 7), (s.Footer!.Result, s.Footer.Waves));
+        Assert.Empty(s.Footer.Messages);
+    }
+
+    [Fact]
+    public void AnUnchangedRecordingIsReadOnce()
+    {
+        var path = Write("20261014-200000-h.ltd2demo", "legiontd2", "Won");
+        var first = RecordingList.Summarise(path);
+        Assert.Same(first, RecordingList.Summarise(path));
+        // Rewritten: read again.
+        Write("20261014-200000-h.ltd2demo", "legiontd2", "Lost");
+        File.SetLastWriteTimeUtc(path, DateTime.UtcNow.AddMinutes(1));
+        Assert.Equal("Lost", RecordingList.Summarise(path).Footer!.Result);
     }
 
     [Fact]
@@ -287,5 +308,27 @@ public class RecordingListTests : IDisposable
     public void AFolderThatDoesNotExistListsNothing()
     {
         Assert.Empty(RecordingList.Of(Path.Combine(_dir, "none"), 10));
+    }
+}
+
+public class FooterSummaryTests
+{
+    [Theory]
+    [InlineData("{\"messages\":{\"A\":{\"x\":\"}{,\\\"\"}},\"result\":\"Won\",\"waves\":3}")]
+    [InlineData("{\"result\":\"Won\",\"waves\":3,\"messages\":{\"A\":[1,{\"b\":\"]\"}]}}")]
+    [InlineData("{\"result\":\"Won\",\"messages\":{},\"waves\":3}")]
+    [InlineData("{\"result\":\"Won\",\"waves\":3}")]
+    public void TheSummaryKeepsEveryOtherFieldWhereverTheFormatsSit(string json)
+    {
+        var f = DemoFormat.ParseFooterSummary(json);
+        Assert.Equal(("Won", 3), (f.Result, f.Waves));
+        Assert.Empty(f.Messages);
+    }
+
+    [Fact]
+    public void AKeyNamedInsideAValueIsLeftAlone()
+    {
+        var f = DemoFormat.ParseFooterSummary("{\"result\":\"messages\",\"waves\":2,\"broken\":[\"messages\"]}");
+        Assert.Equal(("messages", 2, "messages"), (f.Result, f.Waves, f.Broken.Single()));
     }
 }

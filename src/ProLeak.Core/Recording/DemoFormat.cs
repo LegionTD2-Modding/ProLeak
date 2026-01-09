@@ -139,6 +139,84 @@ public static class DemoFormat
         };
     }
 
+    /// <summary>
+    /// The footer without its message formats (left empty): what a listing needs, read without
+    /// parsing the formats, which make up most of a footer.
+    /// </summary>
+    public static DemoFooter ParseFooterSummary(string json) => ParseFooter(WithoutValue(json, "messages"));
+
+    // The JSON object text with the top-level key's member left out (strings and nesting respected).
+    private static string WithoutValue(string json, string key)
+    {
+        var name = "\"" + key + "\"";
+        var depth = 0;
+        var inString = false;
+        var last = ' ';
+        for (var i = 0; i < json.Length; i++)
+        {
+            var c = json[i];
+            if (inString)
+            {
+                if (c == '\\') { i++; }
+                else if (c == '"') { inString = false; }
+                continue;
+            }
+            var keyPlace = last == '{' || last == ',';
+            if (!char.IsWhiteSpace(c)) { last = c; }
+            if (c == '{' || c == '[') { depth++; }
+            else if (c == '}' || c == ']') { depth--; }
+            else if (c == '"')
+            {
+                if (depth == 1 && keyPlace && string.CompareOrdinal(json, i, name, 0, name.Length) == 0)
+                {
+                    var colon = json.IndexOf(':', i + name.Length);
+                    var end = SkipValue(json, colon + 1);
+                    if (colon < 0 || end < 0) { return json; }
+                    // The member and one comma beside it.
+                    var after = end;
+                    while (after < json.Length && char.IsWhiteSpace(json[after])) { after++; }
+                    if (after < json.Length && json[after] == ',') { return json.Substring(0, i) + json.Substring(after + 1); }
+                    var before = i - 1;
+                    while (before >= 0 && char.IsWhiteSpace(json[before])) { before--; }
+                    return before >= 0 && json[before] == ',' ? json.Substring(0, before) + json.Substring(end) : json.Substring(0, i) + json.Substring(end);
+                }
+                inString = true;
+            }
+        }
+        return json;
+    }
+
+    // Where the JSON value starting at or after `from` ends; -1 when it does not.
+    private static int SkipValue(string json, int from)
+    {
+        var depth = 0;
+        var inString = false;
+        for (var i = from; i < json.Length; i++)
+        {
+            var c = json[i];
+            if (inString)
+            {
+                if (c == '\\') { i++; }
+                else if (c == '"')
+                {
+                    inString = false;
+                    if (depth == 0) { return i + 1; }
+                }
+                continue;
+            }
+            if (c == '"') { inString = true; }
+            else if (c == '{' || c == '[') { depth++; }
+            else if (c == '}' || c == ']')
+            {
+                if (depth == 0) { return i; }
+                depth--;
+                if (depth == 0) { return i + 1; }
+            }
+            else if (c == ',' && depth == 0) { return i; }
+        }
+        return -1;
+    }
+
     private static IReadOnlyDictionary<string, object?> Object(string json, string what)
     {
         try
