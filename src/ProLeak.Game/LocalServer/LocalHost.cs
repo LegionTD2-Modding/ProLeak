@@ -60,6 +60,12 @@ internal sealed partial class LocalHost
     /// <summary>The running host, if any.</summary>
     public static LocalHost? Active { get; private set; }
 
+    /// <summary>
+    /// The name of one of ProLeak's bots: in the local game running, or in the recording of a local
+    /// game playing (an official game's bots keep the game's look); null for any other seat.
+    /// </summary>
+    internal static string? BotNameOf(int slot) => Active is { _watching: null, _match: { } match } ? match.BotNameOf(slot) : null;
+
     public ushort Port { get; private set; }
 
     public bool Running => _server != null;
@@ -179,6 +185,7 @@ internal sealed partial class LocalHost
     private string? Listen()
     {
         if (!LoopbackPatch.Install(_harmony)) { return "this game version's server cannot be kept to this computer, so ProLeak does not open it"; }
+        BotLookPatch.Install(_harmony);
         var server = new DarkRift1NetworkServer();
         server.OnConnected += (id, ip) => _main.Enqueue(() =>
         {

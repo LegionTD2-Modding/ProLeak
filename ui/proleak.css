@@ -71,4 +71,5 @@
 .proleak-logo .proleak-logo-b { animation-delay: 0.3s; }
 .proleak-logo .proleak-logo-c { animation-delay: 0.6s; }
 @keyframes proleak-logo-part { 0%, 100% { opacity: 0; } 15%, 35% { opacity: 1; } }
+.proleak-logo.proleak-bot-helmet { right: auto; z-index: 60; }
 @media (prefers-reduced-motion: reduce) { .proleak-logo .proleak-logo-part { animation: none; } }

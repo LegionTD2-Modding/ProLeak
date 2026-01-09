@@ -9,9 +9,59 @@ var ProLeakLogo = (function () {
   var Id = 'proleak-logo';
   var Layers = [['base', 'proleak-logo-base'], ['a', 'proleak-logo-part proleak-logo-a'],
     ['b', 'proleak-logo-part proleak-logo-b'], ['c', 'proleak-logo-part proleak-logo-c']];
+  var HelmetsId = 'proleak-bot-helmets';
+  var BotImage = 'proleak/bot-base.svg';
+  var FollowMillis = 250;
 
-  function create(doc) {
+  function create(doc, timers) {
     var reasons = {};
+    var clock = timers || { setInterval: setInterval, clearInterval: clearInterval };
+    var follow = null;
+
+    // Each bot sticker's helmet parts, in a box over the sticker's image.
+    function placeHelmets() {
+      var holder = doc.getElementById(HelmetsId);
+      if (!holder) {
+        holder = doc.createElement('div');
+        holder.id = HelmetsId;
+        holder.className = 'proleak-bot-helmets';
+        doc.body.appendChild(holder);
+      }
+      var bots = Array.prototype.filter.call(doc.querySelectorAll('img'), function (img) {
+        var src = img.getAttribute('src') || '';
+        return src.indexOf(BotImage, src.length - BotImage.length) !== -1;
+      });
+      while (holder.children.length > bots.length) { holder.removeChild(holder.children[holder.children.length - 1]); }
+      bots.forEach(function (img, i) {
+        var box = holder.children[i];
+        if (!box) {
+          box = doc.createElement('div');
+          box.className = 'proleak-logo proleak-bot-helmet';
+          Layers.slice(1).forEach(function (layer) {
+            var part = doc.createElement('img');
+            part.setAttribute('src', 'proleak/bot-' + layer[0] + '.svg');
+            part.className = layer[1];
+            box.appendChild(part);
+          });
+          holder.appendChild(box);
+        }
+        var r = img.getBoundingClientRect();
+        box.style.left = r.left + 'px';
+        box.style.top = r.top + 'px';
+        box.style.width = r.width + 'px';
+        box.style.height = r.height + 'px';
+      });
+    }
+
+    function followHelmets(on) {
+      if (on && follow === null) { follow = clock.setInterval(placeHelmets, FollowMillis); }
+      if (!on && follow !== null) {
+        clock.clearInterval(follow);
+        follow = null;
+        var holder = doc.getElementById(HelmetsId);
+        if (holder) { holder.parentNode.removeChild(holder); }
+      }
+    }
 
     function count() {
       var n = 0;
@@ -26,6 +76,7 @@ var ProLeakLogo = (function () {
 
     function show(reason) {
       reasons[reason] = true;
+      if (reason === 'loading') { followHelmets(true); }
       var box = doc.getElementById(Id);
       if (!box) {
         box = doc.createElement('div');
@@ -43,6 +94,7 @@ var ProLeakLogo = (function () {
 
     function hide(reason) {
       delete reasons[reason];
+      if (reason === 'loading') { followHelmets(false); }
       var box = doc.getElementById(Id);
       if (!box) { return; }
       if (count() === 0) { box.parentNode.removeChild(box); } else { place(box); }

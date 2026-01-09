@@ -20,7 +20,7 @@ internal sealed class UiHost
     private static readonly string[] Assets =
     {
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "proleak.css",
-        "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
+        "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg", "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg",
     };
     private static UiHost? _instance;
 
