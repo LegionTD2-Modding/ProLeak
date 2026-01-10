@@ -100,6 +100,8 @@ public static class Surface
         E("local-server.item.id", SurfaceKind.Field, "PlayFab", "PlayFab.ClientModels.ItemInstance", "ItemId", "local-server"),
         M("local-server.hud.bot-name", Game, "Assets.Api.HudApi", "GetLocalizedBotName",
             new[] { "System.UInt16", "System.Boolean", "System.Boolean", "System.String", "System.Int32" }, "local-server"),
+        M("local-server.hud.chat-send", Game, "Assets.Api.HudApi", "RenderAndSendInGameChatMessage",
+            new[] { "System.String", "System.Boolean", "aag.Natives.ChatMessageType", "System.Boolean" }, "local-server"),
         M("local-server.hud.bot-icon", Game, "Assets.Api.HudApi", "GetBotIcon", new[] { "System.UInt16" }, "local-server"),
         E("local-server.server.listener", SurfaceKind.Field, DarkRift, Server, "listener", "local-server", "playback"),
         M("local-server.server.close", DarkRift, Server, "Close", new[] { "System.Boolean" }, "local-server", "playback"),

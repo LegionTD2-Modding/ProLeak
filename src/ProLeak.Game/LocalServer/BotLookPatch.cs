@@ -30,15 +30,33 @@ internal static class BotLookPatch
         {
             Patches.Install(harmony, icon, "local-server", postfix: new HarmonyMethod(typeof(BotLookPatch), nameof(Icon)));
         }
+        if (GameSurface.Method("local-server.hud.chat-send") is { } chat)
+        {
+            Patches.Install(harmony, chat, "local-server", prefix: new HarmonyMethod(typeof(BotLookPatch), nameof(Chat)));
+        }
     }
 
     [PatchBody]
-    private static void Name(ushort player, ref string __result, MethodBase __originalMethod)
+    private static void Chat(ref string message, MethodBase __originalMethod)
     {
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
-            if (LocalHost.BotNameOf(player) is { } name) { __result = name; }
+            if (LocalHost.OpenLaneNames() is { } open && ProLeak.Core.Text.LanePings.Rewrite(message, open) is { } line) { message = line; }
+        }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
+    }
+
+    [PatchBody]
+    private static void Name(ushort player, bool wrapWithHexColor, ref string __result, MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
+        try
+        {
+            if (LocalHost.BotNameOf(player) is { } name)
+            {
+                __result = wrapWithHexColor ? ProLeak.Server.MatchOptions.InColour(name, aag.Natives.Snapshot.PlayerProperties[player].Color.Hex) : name;
+            }
         }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }

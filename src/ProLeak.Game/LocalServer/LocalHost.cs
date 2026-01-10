@@ -66,6 +66,18 @@ internal sealed partial class LocalHost
     /// </summary>
     internal static string? BotNameOf(int slot) => Active is { _watching: null, _match: { } match } ? match.BotNameOf(slot) : null;
 
+    /// <summary>The names the client gives the lanes no one plays in the local game running; null outside one.</summary>
+    internal static ISet<string>? OpenLaneNames()
+    {
+        if (Active is not { _watching: null, _match: { } match }) { return null; }
+        var names = new HashSet<string>(StringComparer.Ordinal);
+        for (var slot = 1; slot <= 8; slot++)
+        {
+            if (!match.LaneHeld(slot)) { names.Add($"{aag.Natives.Snapshot.PlayerProperties[slot].Name}"); }
+        }
+        return names;
+    }
+
     public ushort Port { get; private set; }
 
     public bool Running => _server != null;
