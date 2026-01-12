@@ -15,7 +15,11 @@ var ProLeakLogo = (function () {
 
   function create(doc, timers) {
     var reasons = {};
-    var clock = timers || { setInterval: setInterval, clearInterval: clearInterval };
+    // The page's own timers, called as plain functions: a browser refuses them on another object.
+    var clock = timers || {
+      setInterval: function (fn, ms) { return setInterval(fn, ms); },
+      clearInterval: function (id) { clearInterval(id); },
+    };
     var follow = null;
 
     // Each bot sticker's helmet parts, in a box over the sticker's image.

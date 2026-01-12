@@ -112,3 +112,23 @@ test('the Mods page alone shows no helmets', () => {
   ProLeakLogo.create(doc, timers).show('mods');
   assert.strictEqual(timers.ticks.length, 0);
 });
+
+test('the page timers are called as the page calls them', () => {
+  // A browser refuses setInterval called on another object ("Illegal invocation").
+  const realSet = global.setInterval;
+  const realClear = global.clearInterval;
+  const started = [];
+  global.setInterval = function (fn) { if (this !== undefined && this !== global) { throw new TypeError('Illegal invocation'); } started.push(fn); return 7; };
+  global.clearInterval = function () { if (this !== undefined && this !== global) { throw new TypeError('Illegal invocation'); } };
+  try {
+    const doc = fakeDocument();
+    const logo = ProLeakLogo.create(doc);
+    logo.show('loading');
+    assert.ok(doc.getElementById('proleak-logo'));
+    assert.strictEqual(started.length, 1);
+    logo.hide('loading');
+  } finally {
+    global.setInterval = realSet;
+    global.clearInterval = realClear;
+  }
+});
