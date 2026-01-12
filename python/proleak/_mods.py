@@ -111,7 +111,7 @@ def _stream():
 
 
 _STATES = {"Changed": "changed", "Missing": "missing on this game version", "Failed": "failed this session",
-           "Forced": "running anyway this session"}
+           "Forced": "running anyway"}
 
 
 def _game_version():
@@ -134,7 +134,8 @@ def _game_version():
         else:
             lines.append(f"The server sent {u['name']} ({u['tag']}, {u['subject']}) {u['count']} times; ProLeak does not know it.")
     if buttons:
-        lines.append("Running a changed part anyway lasts until the game closes; it may misbehave.")
+        lines.append("A part run anyway keeps running anyway at each start until the game no longer changes it; "
+                     "it may misbehave. If the game then does not close cleanly, it is turned off again.")
     return [ui.entry("Game version", *lines, buttons=buttons, badge="Changed", tone="busy")]
 
 

@@ -62,11 +62,14 @@ feature that is off and why.
 | failed | Off until the game restarts: it hit an error, and the log has it. |
 | running anyway | Turned back on. Each start says so in a toast. |
 
+If the game crashes while features run anyway, the next start leaves them off and says so;
+their **Run *feature* anyway** buttons turn them back on.
+
 When the game's UI itself changed, the Game version panel cannot open. Write the parts to run
 anyway in `ProLeak/config/run-anyway.json`:
 
-```yaml
-run_anyway: [ui]
+```json
+{"features": ["ui"]}
 ```
 
 The recorder is the exception: if the game changed how it logs in, recording stays off and

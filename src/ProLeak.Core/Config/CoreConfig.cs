@@ -257,7 +257,6 @@ public sealed class CoreConfig
             }
             root.Add("budgets", bm);
         }
-        if (RunAnyway.Count > 0) { root.Add("run_anyway", new YamlSequenceNode(RunAnyway.Select(f => new YamlScalarNode(f)))); }
         if (Capture) { root.Add("capture", "true"); }
         if (Record) { root.Add("record", "true"); }
         if (Stream) { root.Add("stream", "true"); }

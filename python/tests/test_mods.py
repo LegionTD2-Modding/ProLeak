@@ -554,7 +554,7 @@ def test_a_changed_game_lists_what_is_off_and_runs_it_anyway(bridge):
     assert "Built for game 26.10a, running 26.10b." in lines
     assert any(t.startswith("world: changed. `Assets.Services.Game::Units` changed") for t in lines)
     assert any(t.startswith("recorder: missing on this game version.") for t in lines)
-    assert any(t.startswith("camera: running anyway this session.") for t in lines)
+    assert any(t.startswith("camera: running anyway.") for t in lines)
     labels = [n["props"].get("label") for n in walk(adv) if n.get("type") == "button"]
     assert "Run world anyway" in labels
     assert "Run recorder anyway" not in labels

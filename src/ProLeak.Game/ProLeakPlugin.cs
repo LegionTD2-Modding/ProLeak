@@ -117,7 +117,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 }
             },
         });
-        RunAnyway(Runtime.Config.RunAnyway);
+        RunAnyway(paths);
         PatchGuard.States = Features;
         var guarded = Runtime;
         PatchGuard.Told = (text, e) =>
@@ -132,7 +132,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         {
             if (!Features.Allowed("ui"))
             {
-                throw new InvalidOperationException($"the game's UI changed ({Features.Reason("ui")}); add ui to run_anyway in proleak.yml to run it anyway");
+                throw new InvalidOperationException($"the game's UI changed ({Features.Reason("ui")}); to run it anyway, write {{\"features\": [\"ui\"]}} in ProLeak/config/run-anyway.json");
             }
             UiHost = new Ui.UiHost(paths.GameRoot, _harmony, _log);
             UiHost.Install();
@@ -287,16 +287,50 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private IReadOnlyCollection<HookTarget> Skipped(IReadOnlyCollection<HookTarget> unresolved) =>
         unresolved.Concat(HookTable.All.Where(t => !Features.Allowed("hook." + t.Id))).Distinct().ToList();
 
+    private ProLeak.Core.Drift.RunAnywayList? _runAnyway;
+
     // The features the player runs anyway (run-anyway.json): still changed, they run anyway and the
     // player is reminded; no longer changed, or gone, they leave the list. After a start that did
     // not close cleanly they stay off. A feature run anyway or failed from now on updates the list.
-    private void RunAnyway(IEnumerable<string> features)
+    private void RunAnyway(GamePaths paths)
     {
-        foreach (var f in features.Where(f => Features.State(f) == ProLeak.Core.Drift.FeatureState.Changed))
+        var list = ProLeak.Core.Drift.RunAnywayList.Load(Path.Combine(paths.Root, "config", "run-anyway.json"));
+        _runAnyway = list;
+        var legacy = Runtime!.Config.RunAnyway.ToList();
+        var start = list.Start(Features!.State, legacy);
+        if (legacy.Count > 0)
+        {
+            Runtime.Config.RunAnyway.Clear();
+            Runtime.Config.Save(Path.Combine(paths.Root, "config", "proleak.yml"));
+        }
+        var notes = new List<string>();
+        foreach (var f in start.Force)
         {
             var refused = Features.Force(f);
-            _log.Log(LogHub.CoreSource, CoreLevel.Warning, refused ?? $"running {f} anyway (run_anyway in proleak.yml): {Features.Reason(f)}");
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, refused ?? $"running {f} anyway: {Features.Reason(f)}");
         }
+        if (start.Force.Count > 0) { notes.Add($"Running anyway: {string.Join(", ", start.Force)}. The game changed what they use; Mods > Advanced > Game version says what"); }
+        foreach (var f in start.NoLongerNeeded) { _log.Log(LogHub.CoreSource, CoreLevel.Info, $"{f} runs on this game version as it is: no longer run anyway"); }
+        foreach (var f in start.CannotRun) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"{f} can no longer run on this game version: no longer run anyway"); }
+        if (start.CannotRun.Count > 0) { notes.Add($"{string.Join(", ", start.CannotRun)} can no longer run on this game version, so ProLeak stopped running them anyway"); }
+        if (start.Suspended.Count > 0)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"the game did not close cleanly while {string.Join(", ", start.Suspended)} ran anyway: they stay off");
+            notes.Add($"The game did not close cleanly while {string.Join(", ", start.Suspended)} ran anyway, so they are off. Mods > Advanced > Game version runs them anyway again");
+        }
+        if (notes.Count > 0)
+        {
+            Runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+            {
+                ["op"] = "toast", ["header"] = "Game version", ["seconds"] = 12, ["text"] = string.Join(". ", notes) + ".",
+            }));
+        }
+        Features.Changed += id =>
+        {
+            var state = Features.State(id);
+            if (state == ProLeak.Core.Drift.FeatureState.Forced) { list.Add(id); }
+            else if (state == ProLeak.Core.Drift.FeatureState.Failed) { list.Remove(id); }
+        };
     }
 
     // A hook run anyway after startup is patched now; the late ones wait for the game UI as usual.
@@ -622,6 +656,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     internal void Stop()
     {
         if (Runtime == null) { return; }
+        _runAnyway?.Stopped();
         _local?.Stop();
         Net.NetTaps.Capture = null;
         _capture?.End();

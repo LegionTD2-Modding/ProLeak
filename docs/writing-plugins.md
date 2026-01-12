@@ -85,7 +85,6 @@ disabled: []          # plugin ids that stay unloaded
 budgets:              # per-plugin time budgets
   kidev.twitch-names: {handler_ms: 50, load_ms: 2000}
 record: false         # true: record every game to ProLeak/recordings
-run_anyway: []        # parts the game changed under, run at each start anyway
 ```
 
 A value of the wrong type falls back to the default for that key, with a warning in the
