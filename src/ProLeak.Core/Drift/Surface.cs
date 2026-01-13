@@ -84,6 +84,7 @@ public static class Surface
         E("playback.welcome.match", SurfaceKind.Field, Natives, Welcome, "matchInfo", "playback"),
         E("playback.welcome.slot-ids", SurfaceKind.Field, Natives, Welcome, "slotIds", "playback"),
         E("playback.welcome.game-id", SurfaceKind.Field, Natives, Welcome, "hexGameId", "playback"),
+        E("playback.welcome.server-id", SurfaceKind.Field, Natives, Welcome, "serverId", "playback"),
         E("playback.map.player", SurfaceKind.Field, Natives, "aag.Natives.Lib.Networking.Messages.MapMessage", "player", "playback"),
         E("playback.force-player.player", SurfaceKind.Field, Natives, "aag.Natives.Lib.Networking.Messages.ForceSetPlayerIdMessage", "player", "playback"),
         E("playback.match.spectators", SurfaceKind.Field, Natives, "aag.Natives.Lib.Matchmaking.Common.Match", "Spectators", "playback"),

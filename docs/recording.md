@@ -47,6 +47,9 @@ what it sent then, at the same pace.
   and picks show at each wave, and the win chance after each wave shows as a spectator's does.
 - **Watch as player** shows it from the recorded player's seat, with that player's HUD.
 
+Each watch runs under its own game id, never the recorded game's, and the client forgets it on
+leaving, so watching a recording reports nothing to the official servers.
+
 While it plays, a bar beside the top bar controls it: **Pause** and **Play**, and **Slower** and
 **Faster** (0.5x to 8x, the speed between them). Once the recording has run
 out, **Quit** shows beside them: a recording that reached the end screen ends on it, and one left

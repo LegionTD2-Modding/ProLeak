@@ -175,6 +175,7 @@ internal sealed partial class LocalHost
                 Info("LOCAL watching without filling in: " + e.Message);
             }
             Net.NetTaps.ReceiveFailed = ClientReadFailed;
+            GameIds.Remember(w.GameId);
             _watching = w;
             _server = _listener;
             _clock = Stopwatch.StartNew();

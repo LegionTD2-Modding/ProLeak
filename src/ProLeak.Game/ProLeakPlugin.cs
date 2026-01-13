@@ -80,6 +80,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             throw new FileNotFoundException($"{paths.PythonDll} is missing; reinstall ProLeak");
         }
         Tracker = new ConnectionTracker();
+        // Leaving a local game or a recording: the client forgets its id, so none reaches the official servers.
+        Tracker.Disconnected += () => ConfigApi.GameId = LocalServer.LocalHost.GameIds.Forget(ConfigApi.GameId);
         var messages = RuntimeMessages.Build(w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w));
         var unresolved = HookTable.Unresolved(HookTable.All,
             (type, method) => HookTable.Exists(GameSurface.ByName(type), method));

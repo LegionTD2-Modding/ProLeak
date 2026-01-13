@@ -24,6 +24,7 @@ internal static class PlaybackWelcome
     {
         var type = welcome.GetType();
         Set(type, welcome, "playback.welcome.game-id", gameId);
+        Set(type, welcome, "playback.welcome.server-id", gameId);
         Set(type, welcome, "playback.welcome.spectate", seat == null);
         Set(type, welcome, "playback.welcome.hostname", LocalHost);
         Set(type, welcome, "playback.welcome.tcp-port", Convert.ToUInt32(port));

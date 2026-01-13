@@ -60,6 +60,9 @@ internal sealed partial class LocalHost
     /// <summary>The running host, if any.</summary>
     public static LocalHost? Active { get; private set; }
 
+    /// <summary>The game ids this computer's local server and playback gave the client.</summary>
+    internal static readonly ProLeak.Core.Net.LocalGameIds GameIds = new();
+
     /// <summary>
     /// The name of one of ProLeak's bots: in the local game running, or in the recording of a local
     /// game playing (an official game's bots keep the game's look); null for any other seat.
@@ -166,6 +169,7 @@ internal sealed partial class LocalHost
         if (problem != null) { return problem; }
         var server = _listener!;
         var gameId = Guid.NewGuid().ToString("N").Substring(0, 12);
+        GameIds.Remember(gameId);
         o.GameId = gameId;
         o.Version = _version;
         o.TcpPort = Port;
