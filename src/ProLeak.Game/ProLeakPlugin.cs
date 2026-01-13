@@ -137,6 +137,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 throw new InvalidOperationException($"the game's UI changed ({Features.Reason("ui")}); to run it anyway, write {{\"features\": [\"ui\"]}} in ProLeak/config/run-anyway.json");
             }
             UiHost = new Ui.UiHost(paths.GameRoot, _harmony, _log);
+            UiHost.EndScreenAsked += ReopenEndScreen;
             UiHost.Install();
         }
         catch (Exception e)
@@ -288,6 +289,23 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     // Hooks not to patch: missing in this game version, or changed and not run anyway.
     private IReadOnlyCollection<HookTarget> Skipped(IReadOnlyCollection<HookTarget> unresolved) =>
         unresolved.Concat(HookTable.All.Where(t => !Features.Allowed("hook." + t.Id))).Distinct().ToList();
+
+    // The game opens the last end screen only with a saved game id; after a ProLeak game it is
+    // blank, so ProLeak opens the end screen the client still holds.
+    private void ReopenEndScreen()
+    {
+        try
+        {
+            if (LocalServer.LocalHost.GameIds.ReopensEndScreen(ConfigApi.GameId, Assets.Features.Lobby.PostGameStats.HasPostGameStats, HudApi.CurrentView == "game"))
+            {
+                HudApi.LoadView("postgame");
+            }
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "last end screen: " + e.Message);
+        }
+    }
 
     private ProLeak.Core.Drift.RunAnywayList? _runAnyway;
 

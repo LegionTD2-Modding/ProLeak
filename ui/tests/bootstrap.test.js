@@ -17,7 +17,7 @@ function loadBootstrap(opts) {
       triggered.push([name, ...args]);
       (listeners[name] || []).forEach((fn) => fn(...args));
     },
-    call: (name, json) => sent.push(JSON.parse(json)),
+    call: (name, json) => sent.push(name === 'ProLeakCall' ? JSON.parse(json) : [name]),
   };
   global.globalState = { currentView: '', isInGame: !!(opts && opts.inGame) };
   global.creditsMenu = [{ menuId: 1, name: 'Main Credits' }];
@@ -180,4 +180,18 @@ test('the host shows the logo while a local game loads', () => {
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: true });
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: false });
   assert.deepStrictEqual(b.logoCalls, [['show', 'loading'], ['hide', 'loading']]);
+});
+
+test('the show-last-end-screen button also tells ProLeak, and still reaches the game', () => {
+  // The game opens the last end screen only with a saved game id, which a ProLeak game leaves blank.
+  const b = loadBootstrap();
+  engine.call('OnTryShowPostGameStats');
+  assert.deepStrictEqual(b.sent.slice(-2), [{ op: 'postgame.reopen' }, ['OnTryShowPostGameStats']]);
+});
+
+test('other game calls pass as they are', () => {
+  const b = loadBootstrap();
+  const before = b.sent.length;
+  engine.call('OnSomethingElse');
+  assert.deepStrictEqual(b.sent.slice(before), [['OnSomethingElse']]);
 });

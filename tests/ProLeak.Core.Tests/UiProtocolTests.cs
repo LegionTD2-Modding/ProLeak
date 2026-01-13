@@ -9,6 +9,7 @@ public class UiProtocolTests
     [InlineData("{\"op\":\"menu.click\",\"id\":\"kidev.a/menu/1\"}", "menu.click", "kidev.a")]
     [InlineData("{\"op\":\"event\",\"page\":\"core/mods\",\"wid\":\"core/mods/3\",\"kind\":\"click\"}", "event", "core")]
     [InlineData("{\"op\":\"ready\"}", "ready", "")]
+    [InlineData("{\"op\":\"postgame.reopen\"}", "postgame.reopen", "")]
     [InlineData("{\"op\":\"unitmenu.pick\",\"id\":\"core/unitmenu/4\"}", "unitmenu.pick", "core")]
     public void AcceptsKnownMessagesAndFindsTheOwner(string json, string op, string owner)
     {

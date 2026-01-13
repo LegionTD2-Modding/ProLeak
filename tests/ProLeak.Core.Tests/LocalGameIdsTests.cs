@@ -23,3 +23,37 @@ public class LocalGameIdsTests
         Assert.Equal("", ids.Forget(""));
     }
 }
+
+public class LastEndScreenTests
+{
+    private static LocalGameIds LeftLocal()
+    {
+        var ids = new LocalGameIds();
+        ids.Remember("c4b21d8d0b6c");
+        ids.Forget("c4b21d8d0b6c");
+        return ids;
+    }
+
+    [Fact]
+    public void AfterAProLeakGameProLeakReopensItsEndScreen()
+    {
+        Assert.True(LeftLocal().ReopensEndScreen(savedGameId: "", hasEndScreen: true, inGame: false));
+    }
+
+    [Fact]
+    public void AfterAnOfficialGameTheGameReopensItsOwn()
+    {
+        var ids = LeftLocal();
+        ids.Forget("416d02d29bafebe1");
+        Assert.False(ids.ReopensEndScreen(savedGameId: "416d02d29bafebe1", hasEndScreen: true, inGame: false));
+        Assert.False(ids.ReopensEndScreen(savedGameId: "", hasEndScreen: true, inGame: false));
+    }
+
+    [Fact]
+    public void NothingReopensWithoutAnEndScreenOrDuringAGame()
+    {
+        Assert.False(LeftLocal().ReopensEndScreen(savedGameId: "", hasEndScreen: false, inGame: false));
+        Assert.False(LeftLocal().ReopensEndScreen(savedGameId: "", hasEndScreen: true, inGame: true));
+        Assert.False(new LocalGameIds().ReopensEndScreen(savedGameId: "", hasEndScreen: true, inGame: false));
+    }
+}

@@ -24,6 +24,9 @@ internal sealed class UiHost
     };
     private static UiHost? _instance;
 
+    /// <summary>The player pressed the game's button for the last end screen.</summary>
+    public event Action? EndScreenAsked;
+
     private readonly string _aeon;
     private readonly Harmony _harmony;
     private readonly LogHub _log;
@@ -168,6 +171,11 @@ internal sealed class UiHost
             if (m.Op == "ready")
             {
                 _outbox.MarkReady();
+                return;
+            }
+            if (m.Op == "postgame.reopen")
+            {
+                EndScreenAsked?.Invoke();
                 return;
             }
             FromJs?.Invoke(json);

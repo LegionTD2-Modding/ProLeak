@@ -36,6 +36,7 @@ public static class UiProtocol
     private static readonly Dictionary<string, string[]> In = new(StringComparer.Ordinal)
     {
         ["ready"] = Array.Empty<string>(),
+        ["postgame.reopen"] = Array.Empty<string>(),
         ["menu.click"] = new[] { "id" },
         ["event"] = new[] { "page", "wid" },
         ["popup.result"] = new[] { "id" },

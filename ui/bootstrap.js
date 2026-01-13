@@ -8,8 +8,10 @@
   var Logo = window.ProLeakLogo ? ProLeakLogo.create(window.document) : null;
   var LogoPage = 'core/mods';
 
+  var call = engine.call;
+
   function send(msg) {
-    try { engine.call('ProLeakCall', JSON.stringify(msg)); } catch (e) { /* binding not ready */ }
+    try { call.call(engine, 'ProLeakCall', JSON.stringify(msg)); } catch (e) { /* binding not ready */ }
   }
 
   function registry() {
@@ -224,6 +226,14 @@
       return gameTitle.apply(this, arguments);
     };
   }
+
+  // The game opens the last end screen only with a saved game id, which ProLeak leaves blank after
+  // its own games: ProLeak hears the button too and opens the end screen it keeps.
+  var gameCall = engine.call;
+  engine.call = function (name) {
+    if (name === 'OnTryShowPostGameStats') { send({ op: 'postgame.reopen' }); }
+    return gameCall.apply(engine, arguments);
+  };
 
   wrap('getLauncherMenu', 'main');
   wrap('getInGameMenu', 'game');
