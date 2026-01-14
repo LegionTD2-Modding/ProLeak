@@ -623,12 +623,12 @@ def test_a_recording_that_cannot_play_says_why(bridge):
 
 def test_a_long_recording_is_read_first_then_plays(bridge):
     # A long game takes longer to read than a click may: ProLeak reads it aside and goes on once read.
-    import time
     _recording(bridge)
     bridge.watch_checks = [{"kind": "Reading", "lines": []}, {"kind": "Same", "lines": []}]
     click(open_mods(bridge), "Watch")
     assert bridge.watched == []
     assert any("Reading the recording" in json.dumps(t) for t in sent(bridge, "toast"))
-    time.sleep(0.25)
-    _runtime.tick(1)
+    _runtime.mods_changed()                 # the core: the read is done
     assert bridge.watched == [("20261015-120000-a.ltd2demo", False, False)]
+    _runtime.mods_changed()                 # once only
+    assert len(bridge.watched) == 1

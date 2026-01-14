@@ -5,6 +5,7 @@ var ProLeakRender = (function () {
   function page(pg, send, React, registry) {
     var h = React.createElement;
     pg.tabs = pg.tabs || {};
+    var tabsSeen = 0;
 
     function event(wid, kind, value) {
       var msg = { op: 'event', page: pg.id, wid: wid, kind: kind };
@@ -338,11 +339,13 @@ var ProLeakRender = (function () {
             })));
         case 'tabs': {
           var tabs = node.children || [];
-          var active = pg.tabs[node.wid] || 0;
-          if (active >= tabs.length) { active = 0; }
+          // Kept by the tabs' place on the page and the chosen label: a rebuilt page has new widget ids.
+          var labels = tabs.map(function (t) { return (t.props || {}).label || ''; });
+          var key = 'tabs' + (tabsSeen++);
+          var active = Math.max(0, labels.indexOf(pg.tabs[key]));
           var head = tabs.map(function (t, i) {
             return h('div', { key: t.wid, 'data-tab': i, className: 'proleak-tab' + (i === active ? ' active' : ''),
-              onClick: function () { pg.tabs[node.wid] = i; if (pg.redraw) { pg.redraw(); } } }, (t.props || {}).label);
+              onClick: function () { pg.tabs[key] = labels[i]; if (pg.redraw) { pg.redraw(); } } }, labels[i]);
           });
           var body = tabs[active] ? (tabs[active].children || []).map(build) : [];
           return h('div', { key: node.wid, className: 'proleak-tabs' }, h('div', { className: 'proleak-tabbar' }, head),

@@ -163,12 +163,16 @@ public sealed class ProLeakRuntime
         }
         MainQueue.Drain(e => Log.Log(LogHub.CoreSource, LogLevel.Error, "queued action: " + e));
         Plugins.ProcessRequests();
+        // A recording the Mods menu waits for has been read: the menu goes on with it.
+        if (Bridge.WatchReadNow()) { _pluginsChanged = true; }
         if (_pluginsChanged)
         {
             // Told once per frame, after every request has landed.
             _pluginsChanged = false;
             Host.Run(() =>
             {
+                // It is the Mods menu's own rebuild: it may call what only the Mods menu may.
+                using var caller = Host.Caller.Enter(LogHub.CoreSource);
                 try { Host.Runtime.InvokeMethod("mods_changed").Dispose(); }
                 catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
             });

@@ -442,7 +442,20 @@ public sealed class Bridge
         {
             return Json.Write(new Dictionary<string, object?> { ["kind"] = "Refused", ["lines"] = new List<string> { $"This recording cannot be replayed because {problem}." } });
         }
-        return _s.Game.WatchCheck(path);
+        var check = _s.Game.WatchCheck(path);
+        // Still being read: the frame tells the Mods menu once it is (WatchReadNow).
+        _readingWatch = check.Contains("\"kind\":\"Reading\"") ? path : null;
+        return check;
+    }
+
+    private string? _readingWatch;
+
+    /// <summary>True once, when the recording the Mods menu waits for has been read.</summary>
+    internal bool WatchReadNow()
+    {
+        if (_readingWatch == null || !_s.Game.WatchRead(_readingWatch)) { return false; }
+        _readingWatch = null;
+        return true;
     }
 
     /// <summary>

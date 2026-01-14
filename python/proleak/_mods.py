@@ -3,7 +3,7 @@ the plugin registry, installing and uninstalling them, and updates for plugins a
 itself."""
 import json
 
-from . import _runtime, settings, timers, ui
+from . import _runtime, settings, ui
 from .errors import mapped
 
 def _plugins():
@@ -215,17 +215,20 @@ def _delete(file):
     ui.refresh("mods")
 
 
-_READ_AGAIN_SECONDS = 0.2
+_waiting_watch = None    # (file, as_player) asked for while its recording is read; the core says when it is
 
 
 def _watch(file, as_player, waited=False):
+    global _waiting_watch
     check = json.loads(str(_runtime.bridge().WatchCheck(file)))
     if check["kind"] == "Reading":
         # A long game is read away from the frame; changed() goes on once it is.
         if not waited:
             ui.toast("Reading the recording...", header="Recordings")
-        timers.after(_READ_AGAIN_SECONDS, lambda: _watch(file, as_player, waited=True))
-    elif check["kind"] == "Same":
+        _waiting_watch = (file, as_player)
+        return
+    _waiting_watch = None
+    if check["kind"] == "Same":
         _start_watching(file, as_player, False)
     elif check["kind"] == "Translated":
         ui.popup("Recordings", "\n".join(check["lines"]), buttons=("Watch anyway", "Cancel"),
@@ -369,6 +372,8 @@ def changed():
     _reloading.clear()
     _refused.clear()
     ui.refresh("mods")
+    if _waiting_watch is not None:
+        _watch(*_waiting_watch, waited=True)
 
 
 _pending = {}       # plugin id -> enabled state asked for and not shown by the core yet

@@ -93,6 +93,9 @@ internal sealed partial class LocalHost
         return Json.Write(new Dictionary<string, object?> { ["kind"] = kind, ["lines"] = lines });
     }
 
+    /// <summary>The recording at <paramref name="path"/> has been read and checked.</summary>
+    public bool WatchRead(string path, string gameVersion) => Prepared(path, gameVersion).IsCompleted;
+
     // A recording read and checked away from the game's frame: a long game takes longer than a
     // menu click may. Kept by path and file version; only the latest few stay in memory.
     private readonly object _readGate = new();

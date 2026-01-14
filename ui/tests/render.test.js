@@ -317,3 +317,28 @@ test('a small button shows its tone', () => {
   });
   assert.deepStrictEqual(tones, ['button proleak-small em', 'button proleak-small proleak-quiet', 'button proleak-small']);
 });
+
+test('the chosen tab stays chosen when the page is built again with new widget ids', () => {
+  const tree = (n) => ({ type: 'tabs', wid: `a.b/p/${n}`, props: {}, children: [
+    { type: 'tab', wid: `a.b/p/${n + 1}`, props: { label: 'One' }, children: [{ type: 'text', wid: `a.b/p/${n + 2}`, props: { text: 'first' } }] },
+    { type: 'tab', wid: `a.b/p/${n + 3}`, props: { label: 'Two' }, children: [{ type: 'text', wid: `a.b/p/${n + 4}`, props: { text: 'second' } }] },
+  ] });
+  const pg = { id: 'a.b/p', title: 'T', tree: tree(3) };
+  pg.redraw = () => {};
+  let el = page(pg, () => {}, React, {});
+  find(el, (e) => e.props && e.props['data-tab'] === 1).props.onClick();
+  pg.tree = tree(30);                       // a button press rebuilt the page
+  el = page(pg, () => {}, React, {});
+  assert.ok(find(el, (e) => e.children && e.children[0] === 'second'));
+});
+
+test('the chosen tab stays chosen when another tab appears before it', () => {
+  const tab = (label, n) => ({ type: 'tab', wid: `a.b/p/${n}`, props: { label }, children: [{ type: 'text', wid: `a.b/p/${n + 1}`, props: { text: label } }] });
+  const pg = { id: 'a.b/p', title: 'T', tree: { type: 'tabs', wid: 'a.b/p/1', props: {}, children: [tab('Mods', 2), tab('Recordings', 4)] } };
+  pg.redraw = () => {};
+  let el = page(pg, () => {}, React, {});
+  find(el, (e) => e.props && e.props['data-tab'] === 1).props.onClick();
+  pg.tree = { type: 'tabs', wid: 'a.b/p/9', props: {}, children: [tab('Mods', 10), tab('Browse', 12), tab('Recordings', 14)] };
+  el = page(pg, () => {}, React, {});
+  assert.ok(find(el, (e) => e.props && e.props['data-tab'] === 2 && /active/.test(e.props.className)));
+});

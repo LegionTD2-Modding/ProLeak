@@ -506,6 +506,34 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void TheModsMenuRebuildsAsTheModsMenuAfterAStateChange()
+    {
+        // The rebuild calls Mods-menu-only bridge methods: refused, a plugin stayed "Disabling..." until the page reopened.
+        var id = PluginKit.UniqueId("rebuild");
+        PluginKit.Write(Plugins, id, "");
+        Load(id);
+        Frame();
+        string Outcome() => _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Eval("__import__('sys').modules['proleak._runtime']._mods_outcome").As<string>()));
+        _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
+            "import proleak._runtime as r\nr._mods_outcome = 'none'\nr._mods_real = r.mods_changed\n" +
+            "def _rebuild():\n    try:\n        r.bridge().RecordingsJson()\n        r._mods_outcome = 'ok'\n" +
+            "    except Exception as e:\n        r._mods_outcome = str(e)\nr.mods_changed = _rebuild\n")));
+        try
+        {
+            _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Disable, id));
+            Frame();
+            Assert.Equal("ok", Outcome());
+        }
+        finally
+        {
+            _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
+                "import proleak._runtime as r\nr.mods_changed = r._mods_real\n")));
+            _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Enable, id));
+            Frame();
+        }
+    }
+
+    [Fact]
     public void UnloadReleasesEveryRegistrationKind()
     {
         var id = PluginKit.UniqueId("own");
