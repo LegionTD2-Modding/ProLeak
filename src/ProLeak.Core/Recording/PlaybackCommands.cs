@@ -57,3 +57,28 @@ public static class PlaybackEnd
     public static string? Notice(IEnumerable<string> recorded) =>
         recorded.Contains(EndScreen) ? null : "The recording ends here: the game was left before it was over. Clear leaves.";
 }
+
+/// <summary>
+/// What a recording holds that the server sent its player alone: prompts and HUD state of their own
+/// (the playstyle and roll windows, their buildable squares, coach and achievements), the ready check
+/// a spectator never takes part in (it loads at once), and the teammates' build cursors (where each
+/// aims, a preview of the fighter and their name over it), the trophies they earn during the game
+/// (reached wave 21, Unbreakable), their own research levels (each the game counts as one more king
+/// upgrade on its top bar, over the king's own), and the fog over their sight that each fight lifts
+/// and lays again. The HUD's sources stay: they also place the kings on the top bar. A spectator
+/// never gets these, and the client would show the prompts or fail on them, so a spectator's playback
+/// leaves them out. The team's queues are sent: the client keeps each player's queued workers, sends
+/// and king upgrades for the boards.
+/// </summary>
+public static class SpectatorFeed
+{
+    private static readonly HashSet<string> PlayerOnly = new(StringComparer.Ordinal)
+    {
+        "ShowMastermindVariantWindowMessage", "ShowRerollWindowMessage", "SetPickedMastermind", "MakeSquaresBuildableMessage",
+        "SetHudSourceMessage", "ConfirmUnitHiredMessage", "ConfirmUnitTrainedMessage", "SyncQueueStateMessage",
+        "RefreshInGameCoachMessage", "EarnIngameAchievementMessage", "RefreshAutosendStatusMessage", "RefreshAutoSendMercsMessage",
+        "RefreshExtraGoldCountersMessage",
+    };
+
+    public static bool LeavesOut(string messageName) => PlayerOnly.Contains(messageName);
+}

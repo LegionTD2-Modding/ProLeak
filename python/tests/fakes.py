@@ -164,6 +164,7 @@ class FakeBridge:
         self.record_calls = []
         self.recordings = []
         self.watched = []
+        self.watch_checks = []
         self.deleted = []
         self.delete_answer = None
         self.watch_status = None
@@ -286,7 +287,10 @@ class FakeBridge:
 
     def RecordingsJson(self): return json.dumps(self.recordings)
 
-    def WatchCheck(self, file): return json.dumps(self.watch_check)
+    def WatchCheck(self, file):
+        if self.watch_checks:
+            return json.dumps(self.watch_checks.pop(0))
+        return json.dumps(self.watch_check)
 
     def Watch(self, file, as_player, accept=False):
         self.watched.append((file, as_player, accept))

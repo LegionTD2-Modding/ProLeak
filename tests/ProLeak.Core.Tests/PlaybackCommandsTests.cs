@@ -51,3 +51,26 @@ public class PlaybackEndTests
         Assert.Null(ProLeak.Core.Recording.PlaybackEnd.Notice(new[] { "MapMessage", "PostGameStatsMessage" }));
     }
 }
+
+public class SpectatorFeedTests
+{
+    [Theory]
+    [InlineData("ShowMastermindVariantWindowMessage")]
+    [InlineData("ShowRerollWindowMessage")]
+    [InlineData("MakeSquaresBuildableMessage")]
+    [InlineData("SetHudSourceMessage")]
+    public void TheRecordedPlayersOwnPromptsAreLeftOutForASpectator(string name)
+    {
+        Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));
+    }
+
+    [Theory]
+    [InlineData("UnitKeyframesBatchMessage")]
+    [InlineData("UpdatePlayerRollsTimelineMessage")]
+    [InlineData("PostGameStatsMessage")]
+    [InlineData("")]
+    public void EverythingElseIsSent(string name)
+    {
+        Assert.False(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));
+    }
+}

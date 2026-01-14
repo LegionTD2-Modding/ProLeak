@@ -48,6 +48,9 @@ internal sealed partial class LocalHost
         // What the recorded player was never sent (the other team's towers, sends and stats, every
         // player's opening), planned once the client has a map, and what of it is still to send.
         public IReadOnlyList<FilledWave> Fill { get; set; } = Array.Empty<FilledWave>();
+        // From the end screen too: each player's legion and picture, and the west's chance after each wave.
+        public IReadOnlyDictionary<int, (string Legion, string Image)> Legions { get; set; } = new Dictionary<int, (string, string)>();
+        public IReadOnlyList<int> WestWinPercent { get; set; } = Array.Empty<int>();
         public IReadOnlyDictionary<int, long> WaveShown { get; set; } = new Dictionary<int, long>();
         public Queue<(long Tick, object Output)> Pending { get; set; } = new();
         public long First { get; set; } = -1;
@@ -81,35 +84,71 @@ internal sealed partial class LocalHost
     /// <summary>Whether a recording plays on this game, as the Mods menu shows it: <c>{kind, lines}</c>.</summary>
     public string WatchCheckJson(string path, string gameVersion)
     {
-        var (verdict, problem) = Check(path, gameVersion);
+        var read = Prepared(path, gameVersion);
+        if (!read.IsCompleted) { return Json.Write(new Dictionary<string, object?> { ["kind"] = "Reading", ["lines"] = new List<string>() }); }
+        var (_, verdict, problem) = read.Result;
         var kind = verdict?.Kind.ToString() ?? "Refused";
         var lines = verdict?.Lines.ToList() ?? new List<string> { $"This recording cannot be replayed because {problem}." };
         if (kind != nameof(ReplayKind.Same)) { Info($"LOCAL check of {Path.GetFileName(path)}: {kind}: {string.Join(" ", lines)}"); }
         return Json.Write(new Dictionary<string, object?> { ["kind"] = kind, ["lines"] = lines });
     }
 
+    // A recording read and checked away from the game's frame: a long game takes longer than a
+    // menu click may. Kept by path and file version; only the latest few stay in memory.
+    private readonly object _readGate = new();
+    private readonly List<(string Key, System.Threading.Tasks.Task<(ReadRecording? Read, ReplayVerdict? Verdict, string? Problem)> Task)> _reads = new();
+    private const int ReadsKept = 2;
+
+    private sealed class ReadRecording
+    {
+        public ReadRecording(DemoHeader header, List<DemoRecord> records)
+        {
+            Header = header;
+            Records = records;
+        }
+
+        public DemoHeader Header { get; }
+        public List<DemoRecord> Records { get; }
+    }
+
+    private System.Threading.Tasks.Task<(ReadRecording? Read, ReplayVerdict? Verdict, string? Problem)> Prepared(string path, string gameVersion)
+    {
+        var info = new FileInfo(path);
+        var key = $"{path}|{(info.Exists ? info.Length : -1)}|{(info.Exists ? info.LastWriteTimeUtc.Ticks : 0)}|{gameVersion}";
+        lock (_readGate)
+        {
+            var known = _reads.FirstOrDefault(r => r.Key == key);
+            if (known.Task != null) { return known.Task; }
+            var task = System.Threading.Tasks.Task.Run(() => Read(path, gameVersion));
+            _reads.Add((key, task));
+            while (_reads.Count > ReadsKept) { _reads.RemoveAt(0); }
+            return task;
+        }
+    }
+
     // The recording and its check against the running game (ReplayCheck), or why it cannot be read.
-    private static (ReplayVerdict? Verdict, string? Problem) Check(string path, string gameVersion)
+    private static (ReadRecording? Read, ReplayVerdict? Verdict, string? Problem) Read(string path, string gameVersion)
     {
         try
         {
             using var reader = DemoReader.Open(File.OpenRead(path));
             var header = reader.Header;
-            var used = reader.Records().Where(r => r.Kind == DemoKind.Server).Select(r => (r.Tag, r.Subject)).Distinct().ToList();
+            var records = reader.Records().ToList();
+            var used = records.Where(r => r.Kind == DemoKind.Server).Select(r => (r.Tag, r.Subject)).Distinct().ToList();
             var natives = DriftCheck.Loaded("Natives");
             var verdict = ReplayCheck.Check(header, reader.Footer, used, v => SurfaceFile.Embedded($"history.{v}.json"), gameVersion,
                 DriftCheck.RunningFiles, MessageFormat.LiveIn(natives),
                 step => natives == null ? null : Recording.MessageTranslator.LiveReaderPrint(natives, step));
-            return (verdict, null);
+            return (new ReadRecording(header, records), verdict, null);
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is DemoFormatException)
         {
-            return (null, $"the recording cannot be read: {e.Message}");
+            return (null, null, $"the recording cannot be read: {e.Message}");
         }
         catch (Exception e)
         {
             // A check that fails refuses the recording, saying why, rather than leaving the menu waiting.
-            return (null, $"ProLeak could not check it ({e.GetType().Name}: {e.Message})");
+            return (null, null, $"ProLeak could not check it ({e.GetType().Name}: {e.Message})");
         }
     }
 
@@ -126,20 +165,11 @@ internal sealed partial class LocalHost
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
         if (string.IsNullOrEmpty(watcher)) { return "log in to Legion TD 2 first"; }
-        DemoHeader header;
-        List<DemoRecord> records;
-        try
-        {
-            using var reader = DemoReader.Open(File.OpenRead(path));
-            header = reader.Header;
-            records = reader.Records().ToList();
-        }
-        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is DemoFormatException)
-        {
-            return $"the recording cannot be read: {e.Message}";
-        }
-        var (verdict, problem) = Check(path, gameVersion);
-        if (verdict == null) { return problem; }
+        var read = Prepared(path, gameVersion);
+        if (!read.IsCompleted) { return "the recording is still being read"; }
+        var (recording, verdict, problem) = read.Result;
+        if (recording == null || verdict == null) { return problem; }
+        var (header, records) = (recording.Header, recording.Records);
         if (verdict.Kind == ReplayKind.Refused) { return verdict.Lines.Last(); }
         if (verdict.Kind == ReplayKind.Translated && !accept) { return "this recording is of another game version: watch it from Mods > Recordings, which asks first"; }
         if (records.Count == 0) { return "the recording holds no game"; }
@@ -164,6 +194,8 @@ internal sealed partial class LocalHost
                 First = records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick,
                 Last = records[records.Count - 1].Tick,
                 Fill = EndScreenBuilds(records),
+                Legions = EndScreenLegions(records),
+                WestWinPercent = EndScreenChances(records),
                 WaveShown = WaveStarts(records),
                 EndNotice = PlaybackEnd.Notice(records.Where(r => r.Kind == DemoKind.Server).Select(RecordName)),
             };
@@ -260,9 +292,18 @@ internal sealed partial class LocalHost
         if (map == null) { return; }
         // The other team of the recorded player is filled in; the recorded player's team was sent.
         var recordedWest = w.Header.Slot >= 1 && w.Header.Slot <= 4;
+        // A spectator also sees the chance of each side, which only spectators were ever sent.
         var plan = RetroFill.Plan(w.Fill, w.WaveShown, slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest,
-            slot => map.TryRegion($"Lane{slot}"), connection);
+            slot => map.TryRegion($"Lane{slot}"), connection, w.Legions, w.Seat == null && w.WestWinPercent.Count > 0 ? w.WestWinPercent : null);
         w.Pending = new Queue<(long, object)>(plan);
+    }
+
+    // The recording's end screen, if it reached it.
+    private static PostGameStatsMessage? EndScreen(IReadOnlyList<DemoRecord> records)
+    {
+        var end = records.LastOrDefault(r => r.Kind == DemoKind.Server && RecordName(r) == nameof(PostGameStatsMessage));
+        if (end?.Payload == null) { return null; }
+        return Recording.WireBytes.Decode(typeof(PostGameStatsMessage), end.Payload) as PostGameStatsMessage;
     }
 
     // The end screen's build data, wave by wave, as each wave started: value, workers, income,
@@ -271,11 +312,35 @@ internal sealed partial class LocalHost
     // The most sudden deaths the recording counts.
     private static IReadOnlyList<FilledWave> EndScreenBuilds(IReadOnlyList<DemoRecord> records)
     {
-        var end = records.LastOrDefault(r => r.Kind == DemoKind.Server && RecordName(r) == nameof(PostGameStatsMessage));
-        if (end?.Payload == null) { return Array.Empty<FilledWave>(); }
-        if (Recording.WireBytes.Decode(typeof(PostGameStatsMessage), end.Payload) is not PostGameStatsMessage stats) { return Array.Empty<FilledWave>(); }
+        if (EndScreen(records) is not { } stats) { return Array.Empty<FilledWave>(); }
         return stats.buildData.builds.Select(b => new FilledWave(b.number, b.playerBuilds.Select(p => new FilledPlayer(p.player,
-            p.fighters.Select(f => new FilledFighter(f.fighterType, f.x, f.y)).ToList(), p.value, Convert.ToInt32(p.workers), p.income)).ToList())).ToList();
+            p.fighters.Select(f => new FilledFighter(f.fighterType, f.x, f.y)).ToList(), p.value, Convert.ToInt32(p.workers), p.income,
+            (p.rolls ?? new List<ushort>()).Select(aag.Natives.Api.MapApi.DeserializeUnitType).Where(t => !string.IsNullOrEmpty(t)).ToList())).ToList())).ToList();
+    }
+
+    // Each player's legion (its builder) and picture, from the end screen's rows: a Mastermind
+    // playstyle (mastermind_variant_7) or a legion (forsaken_legion_id).
+    private static IReadOnlyDictionary<int, (string Legion, string Image)> EndScreenLegions(IReadOnlyList<DemoRecord> records)
+    {
+        var legions = new Dictionary<int, (string, string)>();
+        if (EndScreen(records) is not { } stats) { return legions; }
+        foreach (var row in stats.leftTeamRows.Concat(stats.rightTeamRows))
+        {
+            var playstyle = row.playstyle ?? "";
+            var builder = playstyle.StartsWith("mastermind_variant_", StringComparison.Ordinal) ? "mastermind_builder_unit_id"
+                : playstyle.EndsWith("_legion_id", StringComparison.Ordinal) ? playstyle.Replace("_legion_id", "_builder_unit_id") : "";
+            if (builder.Length > 0) { legions[row.number] = (builder, row.playstyleIcon ?? ""); }
+        }
+        return legions;
+    }
+
+    // The west's chance after each wave, from wave 0: the end screen holds it for the recorded
+    // player's side, its last point the result.
+    private static IReadOnlyList<int> EndScreenChances(IReadOnlyList<DemoRecord> records)
+    {
+        if (EndScreen(records) is not { } stats || stats.graphData?.winProbability is not { Count: > 0 } chances) { return Array.Empty<int>(); }
+        var west = stats.leftTeamRows.Any(r => r.number == stats.localPlayer);
+        return chances.Select(c => west ? c : 100 - c).ToList();
     }
 
     // When each wave's timer ended, as recorded: its fighters are shown then.
@@ -359,6 +424,8 @@ internal sealed partial class LocalHost
             {
                 var payload = r.Payload ?? Array.Empty<byte>();
                 var name = RecordName(r);
+                // What the server sent the recorded player alone: a spectator would show it or fail on it.
+                if (w.Seat == null && SpectatorFeed.LeavesOut(name)) { continue; }
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
@@ -376,6 +443,7 @@ internal sealed partial class LocalHost
                     (tag, subject) = (convert.Live.Tag, convert.Live.Subject);
                 }
                 SendRaw(tag, subject, payload, connection);
+                if (name == nameof(GameStartedMessage) && w.Seat == null) { WatchFromRecordedLane(w, connection); }
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
                 // A recorded rate (the game's own pause or speed) sets the recorded clock's pace, and the
@@ -408,6 +476,14 @@ internal sealed partial class LocalHost
         if (w.EndShown || !w.Player.Finished) { return; }
         w.EndShown = true;
         if (w.EndNotice != null) { Send(new DisplayGameTextMessage { header = "ProLeak", duration = 60f, image = "", content = w.EndNotice }, connection); }
+    }
+
+    // A spectator's camera starts on the recorded player's lane, not at the map's foot.
+    private void WatchFromRecordedLane(Watching w, ushort connection)
+    {
+        if (_map?.TryRegion($"Lane{w.Header.Slot}") is not { } lane) { return; }
+        Send(new SetCameraPositionMessage { point = new aag.Natives.Lib.Primitives.Point(lane.CentreX, lane.CentreZ), unit = -1, locked = false, instant = true },
+            connection);
     }
 
     private void SendRate(Watching w, float rate)

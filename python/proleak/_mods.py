@@ -3,7 +3,7 @@ the plugin registry, installing and uninstalling them, and updates for plugins a
 itself."""
 import json
 
-from . import _runtime, settings, ui
+from . import _runtime, settings, timers, ui
 from .errors import mapped
 
 def _plugins():
@@ -215,9 +215,17 @@ def _delete(file):
     ui.refresh("mods")
 
 
-def _watch(file, as_player):
+_READ_AGAIN_SECONDS = 0.2
+
+
+def _watch(file, as_player, waited=False):
     check = json.loads(str(_runtime.bridge().WatchCheck(file)))
-    if check["kind"] == "Same":
+    if check["kind"] == "Reading":
+        # A long game is read away from the frame; changed() goes on once it is.
+        if not waited:
+            ui.toast("Reading the recording...", header="Recordings")
+        timers.after(_READ_AGAIN_SECONDS, lambda: _watch(file, as_player, waited=True))
+    elif check["kind"] == "Same":
         _start_watching(file, as_player, False)
     elif check["kind"] == "Translated":
         ui.popup("Recordings", "\n".join(check["lines"]), buttons=("Watch anyway", "Cancel"),

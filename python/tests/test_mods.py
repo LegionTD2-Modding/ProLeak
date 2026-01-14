@@ -619,3 +619,16 @@ def test_a_recording_that_cannot_play_says_why(bridge):
     assert "no longer exists" in pop["text"]
     _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
     assert bridge.watched == []
+
+
+def test_a_long_recording_is_read_first_then_plays(bridge):
+    # A long game takes longer to read than a click may: ProLeak reads it aside and goes on once read.
+    import time
+    _recording(bridge)
+    bridge.watch_checks = [{"kind": "Reading", "lines": []}, {"kind": "Same", "lines": []}]
+    click(open_mods(bridge), "Watch")
+    assert bridge.watched == []
+    assert any("Reading the recording" in json.dumps(t) for t in sent(bridge, "toast"))
+    time.sleep(0.25)
+    _runtime.tick(1)
+    assert bridge.watched == [("20261015-120000-a.ltd2demo", False, False)]

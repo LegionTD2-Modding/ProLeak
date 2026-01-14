@@ -763,6 +763,9 @@ internal sealed partial class LocalHost
                 case SoundAtOut sa:
                     Send(new PlaySoundAtPointMessage { sfxPath = sa.Path, point = new aag.Natives.Lib.Primitives.Point(sa.X, sa.Z) }, sa.Connection);
                     break;
+                case WinChanceOut wc:
+                    Send(new RefreshSpectatorWinProbabilitiesMessage { westWinProbability = wc.West, eastWinProbability = wc.East }, wc.Connection);
+                    break;
                 case CameraOut ca:
                     Send(new SetCameraPositionMessage { point = new aag.Natives.Lib.Primitives.Point(0f, 0f), unit = ca.Unit, locked = ca.Locked, instant = true },
                         ca.Connection);
