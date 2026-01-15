@@ -342,3 +342,11 @@ test('the chosen tab stays chosen when another tab appears before it', () => {
   el = page(pg, () => {}, React, {});
   assert.ok(find(el, (e) => e.props && e.props['data-tab'] === 2 && /active/.test(e.props.className)));
 });
+
+test('a row can sit against the right and a small button can be red', () => {
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'row', wid: 'a.b/p/1', props: { align: 'end' }, children: [
+    { type: 'button', wid: 'a.b/p/2', props: { label: 'Delete', style: 'small', tone: 'danger' } },
+  ] } }, () => {}, React, {});
+  assert.ok(find(el, (e) => e.props && e.props.className === 'proleak-row proleak-row-end'));
+  assert.ok(find(el, (e) => e.props && /proleak-danger/.test(e.props.className || '')));
+});

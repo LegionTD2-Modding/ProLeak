@@ -175,8 +175,8 @@ def button(label, on_click=None, style="standard", tone=None):
     """
     if style not in ("standard", "emphasized", "text", "small"):
         raise ValueError(f"style must be standard, emphasized, text or small, got {style!r}")
-    if tone not in (None, "primary", "quiet") or (tone is not None and style != "small"):
-        raise ValueError(f"tone must be primary or quiet, on a small button, got {tone!r}")
+    if tone not in (None, "primary", "quiet", "danger") or (tone is not None and style != "small"):
+        raise ValueError(f"tone must be primary, quiet or danger, on a small button, got {tone!r}")
     props = {"label": str(label), "style": style}
     if tone:
         props["tone"] = tone
@@ -344,7 +344,7 @@ def image(src):
     return _Widget("image", {"src": str(src)})
 
 
-def row(*widgets):
+def row(*widgets, align="start"):
     """Widgets side by side.
 
     Args:
@@ -368,7 +368,9 @@ def row(*widgets):
                 )
             )
     """
-    return _Widget("row", children=widgets)
+    if align not in ("start", "end"):
+        raise ValueError(f"align must be start or end, got {align!r}")
+    return _Widget("row", {"align": align} if align == "end" else None, children=widgets)
 
 
 def column(*widgets):

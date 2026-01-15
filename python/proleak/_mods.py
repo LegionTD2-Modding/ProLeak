@@ -178,25 +178,47 @@ def _clock(seconds):
     return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
 
 
+_QUEUES = {"Normal": "Ranked", "BeginnerBots": "Beginner bots", "VeryEasyBots": "Bronze bots", "EasyBots": "Silver bots",
+           "MediumBots": "Gold bots", "HardBots": "Platinum bots", "InsaneBots": "Diamond bots", "Custom": "Custom",
+           "Classic": "Classic", "Arcade": "Arcade", "Sandbox": "Sandbox"}
+
+
+def _queue(name):
+    """A queue type as words: the game's known ones by their name in the game, others split at capitals."""
+    if name in _QUEUES:
+        return _QUEUES[name]
+    words = "".join(" " + c.lower() if c.isupper() else c for c in (name or "")).strip()
+    return words[:1].upper() + words[1:] if words else "Unknown"
+
+
 def _recordings():
     entries = json.loads(str(_runtime.bridge().RecordingsJson()))
     if not entries:
         return [ui.entry("Recordings", "No recordings yet. Press Start recording games, then play a game.")]
-    lines = []
-    rows = []
-    for r in entries:
-        name = r["file"]
-        stamp = _stamp(name)
-        board = "2v2" if r.get("map", "").endswith("_2v2") else "classic"
-        end = "cut short" if r.get("cut") else f"{r.get('result') or 'left'}, wave {r.get('waves')}"
-        lines.append(f"{stamp}, {board}, {r.get('queue')}: {end} ({r.get('size', 0) // 1_000_000 or 1} MB)")
-        rows.append(ui.row(ui.button("Watch", on_click=lambda f=name: _watch(f, False), style="small"),
-                           ui.button("Watch as player", on_click=lambda f=name: _watch(f, True), style="small"),
-                           ui.button("Delete", on_click=lambda f=name: _ask_delete(f), style="small")))
-    parts = []
-    for line, row in zip(lines, rows):
-        parts.extend([ui.text(line), row])
-    return [ui.group(ui.heading("Recordings"), *parts)]
+    return [_recording_entry(r) for r in entries]
+
+
+def _recording_entry(r):
+    """One recording as a row of the game's match history, its buttons on one line under it."""
+    name = r["file"]
+    if r.get("cut"):
+        badge, tone = "Cut short", "busy"
+    elif r.get("result") == "Won":
+        badge, tone = "Won", "good"
+    elif r.get("result") == "Lost":
+        badge, tone = "Lost", "bad"
+    else:
+        badge, tone = (r.get("result") or "Left"), "neutral"
+    board = "2v2 board" if r.get("map", "").endswith("_2v2") else "classic board"
+    game = f"{_queue(r.get('queue'))}, {'local' if r.get('local') else 'official'}, {board}"
+    size = f"{max(r.get('size', 0), 100_000) / 1_000_000:.1f} MB"
+    facts = f"Wave {r['waves']}, {size}" if r.get("waves") else size
+    head = ui.heading(_stamp(name))
+    head.props.update(badge=badge, tone=tone)
+    return ui.group(head, ui.text(game), ui.text(facts),
+                    ui.row(ui.button("Watch", on_click=lambda: _watch(name, False), style="small", tone="primary"),
+                           ui.button("Watch as player", on_click=lambda: _watch(name, True), style="small")),
+                    ui.row(ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"), align="end"))
 
 
 def _stamp(name):
