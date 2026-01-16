@@ -55,7 +55,7 @@ public static class PlaybackEnd
     /// reached the end screen, which the game shows itself.
     /// </summary>
     public static string? Notice(IEnumerable<string> recorded) =>
-        recorded.Contains(EndScreen) ? null : "The recording ends here: the game was left before it was over. Clear leaves.";
+        recorded.Contains(EndScreen) ? null : "The recording ends here: the game was left before it was over. Quit leaves.";
 }
 
 /// <summary>
@@ -77,8 +77,39 @@ public static class SpectatorFeed
         "ShowMastermindVariantWindowMessage", "ShowRerollWindowMessage", "SetPickedMastermind", "MakeSquaresBuildableMessage",
         "ConfirmUnitHiredMessage", "ConfirmUnitTrainedMessage", "SyncQueueStateMessage",
         "RefreshInGameCoachMessage", "EarnIngameAchievementMessage", "RefreshAutosendStatusMessage", "RefreshAutoSendMercsMessage",
-        "RefreshExtraGoldCountersMessage",
+        "RefreshExtraGoldCountersMessage", "MatchmakingPlayerReadyMessage", "MatchmakingPlayerAllReadyMessage",
     };
 
     public static bool LeavesOut(string messageName) => PlayerOnly.Contains(messageName);
+}
+
+/// <summary>
+/// The bar shown while a recording plays: pause or play, a speed slider whose notches are the rates,
+/// the timeline (shown or hidden; a point of it to go to, the previous or next wave's build phase,
+/// the wave's other phase, its fight looped), the camera (standard or overview), and quit once the
+/// recording has run out (until then the game goes on by itself).
+/// </summary>
+public static class PlaybackBar
+{
+    private static readonly float[] Rates = { 0.5f, 1f, 2f, 4f, 8f };
+
+    /// <summary>The buttons to show, in order.</summary>
+    public static IReadOnlyList<string> Buttons(bool paused, bool ended)
+    {
+        var buttons = new List<string> { paused ? "play" : "pause", "slower", "faster", "help" };
+        if (ended) { buttons.Add("quit"); }
+        return buttons;
+    }
+
+    /// <summary>The control a press asks for (as <see cref="PlaybackCommands.Parse"/> gives them), or null.</summary>
+    public static (string Op, float Value)? Control(string button, float rate, bool paused) => button switch
+    {
+        "pause" => ("pause", 0f),
+        "play" => ("resume", 0f),
+        "faster" => ("rate", Rates.FirstOrDefault(r => r > rate + 0.01f) is var up && up > 0f ? up : Rates[Rates.Length - 1]),
+        "slower" => ("rate", Rates.LastOrDefault(r => r < rate - 0.01f) is var down && down > 0f ? down : Rates[0]),
+        "quit" => ("leave", 0f),
+        "help" => ("help", 0f),
+        _ => null,
+    };
 }

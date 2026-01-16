@@ -37,6 +37,7 @@ public static class UiProtocol
     {
         ["ready"] = Array.Empty<string>(),
         ["postgame.reopen"] = Array.Empty<string>(),
+        ["playback.control"] = new[] { "id" },
         ["menu.click"] = new[] { "id" },
         ["event"] = new[] { "page", "wid" },
         ["popup.result"] = new[] { "id" },
@@ -64,6 +65,7 @@ public static class UiProtocol
         ["script.unload"] = new[] { "id" },
         ["unitmenu.open"] = new[] { "id" },
         ["logo.loading"] = new[] { "id" },
+        ["playback.bar"] = new[] { "id" },
     };
 
     [ThreadStatic] private static string? _lastRefusal;

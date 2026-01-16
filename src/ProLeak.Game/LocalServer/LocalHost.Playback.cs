@@ -112,6 +112,12 @@ internal sealed partial class LocalHost
 
         public DemoHeader Header { get; }
         public List<DemoRecord> Records { get; }
+        // What playback adds, in time order, and why the end screen could not add its part (or null).
+        public IReadOnlyList<FilledWave> Fill { get; set; } = Array.Empty<FilledWave>();
+        public IReadOnlyDictionary<int, (string Legion, string Image)> Legions { get; set; } = new Dictionary<int, (string, string)>();
+        public IReadOnlyList<int> WestWinPercent { get; set; } = Array.Empty<int>();
+        public IReadOnlyDictionary<int, long> WaveShown { get; set; } = new Dictionary<int, long>();
+        public string? EndNotice { get; set; }
     }
 
     private System.Threading.Tasks.Task<(ReadRecording? Read, ReplayVerdict? Verdict, string? Problem)> Prepared(string path, string gameVersion)
@@ -142,7 +148,23 @@ internal sealed partial class LocalHost
             var verdict = ReplayCheck.Check(header, reader.Footer, used, v => SurfaceFile.Embedded($"history.{v}.json"), gameVersion,
                 DriftCheck.RunningFiles, MessageFormat.LiveIn(natives),
                 step => natives == null ? null : Recording.MessageTranslator.LiveReaderPrint(natives, step));
-            return (new ReadRecording(header, records), verdict, null);
+            var read = new ReadRecording(header, records)
+            {
+                WaveShown = WaveStarts(records),
+                EndNotice = PlaybackEnd.Notice(records.Where(r => r.Kind == DemoKind.Server).Select(RecordName)),
+            };
+            // The end screen's data is a nicety: a recording whose end screen cannot be read still plays.
+            try
+            {
+                read.Fill = EndScreenBuilds(records);
+                read.Legions = EndScreenLegions(records);
+                read.WestWinPercent = EndScreenChances(records);
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                read.Fill = Array.Empty<FilledWave>();
+            }
+            return (read, verdict, null);
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is DemoFormatException)
         {
@@ -196,11 +218,11 @@ internal sealed partial class LocalHost
                 Translate = verdict.Translate,
                 First = records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick,
                 Last = records[records.Count - 1].Tick,
-                Fill = EndScreenBuilds(records),
-                Legions = EndScreenLegions(records),
-                WestWinPercent = EndScreenChances(records),
-                WaveShown = WaveStarts(records),
-                EndNotice = PlaybackEnd.Notice(records.Where(r => r.Kind == DemoKind.Server).Select(RecordName)),
+                Fill = recording.Fill,
+                Legions = recording.Legions,
+                WestWinPercent = recording.WestWinPercent,
+                WaveShown = recording.WaveShown,
+                EndNotice = recording.EndNotice,
             };
             // The map's units and lanes, for what is filled in; without it the recording plays as recorded.
             try { _map = File.Exists(MapPath(header.Map)) ? MapData.Load(MapPath(header.Map)) : null; }
@@ -232,15 +254,18 @@ internal sealed partial class LocalHost
             case "pause":
                 w.Player.Pause(now);
                 SendRate(w, 0f);
+                ShowBar(w);
                 return null;
             case "resume":
                 w.Player.Resume(now);
                 SendRate(w, w.Player.Rate);
+                ShowBar(w);
                 return null;
             case "rate":
                 if (value < DemoPlayer.SlowestRate || value > DemoPlayer.FastestRate) { return $"a rate is {DemoPlayer.SlowestRate} to {DemoPlayer.FastestRate}"; }
                 w.Player.SetRate(value, now);
                 if (!w.Player.Paused) { SendRate(w, value); }
+                ShowBar(w);
                 return null;
             case "leave":
                 Stop();
@@ -381,7 +406,7 @@ internal sealed partial class LocalHost
             if (w == null || sender != w.Connection) { return; }
             w.Player.ClientSent(name, NowMillis);
             // Once the client's clock is synced the playback bar shows: it controls playback.
-            if (name == TimeSyncedName) { global::Assets.Api.HudApi.TriggerHudEvent("refreshDebugMode", true); }
+            if (name == TimeSyncedName) { ShowBar(w); }
             if (chat != null && ProLeak.Core.Recording.PlaybackCommands.Parse(chat) is { } control) { Control(w, control.Op, control.Value); }
         });
     }
@@ -399,7 +424,8 @@ internal sealed partial class LocalHost
                     Send(new DisplayGameTextMessage
                     {
                         header = "ProLeak", duration = 12f, image = "",
-                        content = "Watching a recording. - and + change the speed (0.5x to 8x), Start pauses and plays, Clear leaves.",
+                        content = "Watching a recording. Slower and Faster change the speed (0.5x to 8x), Pause and Play stop and go on. "
+                            + "Quit shows once the recording has run out; Mods > Recordings > Leave quits at any time.",
                     }, c);
                 }
                 return;
@@ -478,6 +504,7 @@ internal sealed partial class LocalHost
     {
         if (w.EndShown || !w.Player.Finished) { return; }
         w.EndShown = true;
+        ShowBar(w);
         if (w.EndNotice != null) { Send(new DisplayGameTextMessage { header = "ProLeak", duration = 60f, image = "", content = w.EndNotice }, connection); }
     }
 
@@ -487,6 +514,25 @@ internal sealed partial class LocalHost
         if (_map?.TryRegion($"Lane{w.Header.Slot}") is not { } lane) { return; }
         Send(new SetCameraPositionMessage { point = new aag.Natives.Lib.Primitives.Point(lane.CentreX, lane.CentreZ), unit = -1, locked = false, instant = true },
             connection);
+    }
+
+    /// <summary>The playback bar's state changed (JSON for the HUD): what it shows, or that it hides.</summary>
+    public event Action<string>? BarChanged;
+
+    private void ShowBar(Watching w) => BarChanged?.Invoke(Json.Write(new Dictionary<string, object?>
+    {
+        ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true,
+        ["buttons"] = PlaybackBar.Buttons(w.Player.Paused, w.Player.Finished).ToList(), ["rate"] = w.Player.Rate,
+    }));
+
+    private void HideBar() => BarChanged?.Invoke(Json.Write(new Dictionary<string, object?> { ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = false }));
+
+    /// <summary>A button of the playback bar was pressed.</summary>
+    public void PressPlaybackButton(string button)
+    {
+        var w = _watching;
+        if (w == null || PlaybackBar.Control(button, w.Player.Rate, w.Player.Paused) is not { } control) { return; }
+        Control(w, control.Op, control.Value);
     }
 
     private void SendRate(Watching w, float rate)

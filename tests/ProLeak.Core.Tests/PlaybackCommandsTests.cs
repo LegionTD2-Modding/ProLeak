@@ -42,7 +42,7 @@ public class PlaybackEndTests
     public void ARecordingLeftBeforeItsEndSaysSoWhenItRunsOut()
     {
         var text = ProLeak.Core.Recording.PlaybackEnd.Notice(new[] { "MapMessage", "UnitKeyframesBatchMessage" });
-        Assert.Equal("The recording ends here: the game was left before it was over. Clear leaves.", text);
+        Assert.Equal("The recording ends here: the game was left before it was over. Quit leaves.", text);
     }
 
     [Fact]
@@ -58,6 +58,8 @@ public class SpectatorFeedTests
     [InlineData("ShowMastermindVariantWindowMessage")]
     [InlineData("ShowRerollWindowMessage")]
     [InlineData("MakeSquaresBuildableMessage")]
+    [InlineData("MatchmakingPlayerAllReadyMessage")]       // a spectator loads at once; a second load plays its sound twice
+    [InlineData("MatchmakingPlayerReadyMessage")]
     public void TheRecordedPlayersOwnPromptsAreLeftOutForASpectator(string name)
     {
         Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));
@@ -72,5 +74,36 @@ public class SpectatorFeedTests
     public void EverythingElseIsSent(string name)
     {
         Assert.False(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));
+    }
+}
+
+public class PlaybackBarTests
+{
+    [Theory]
+    [InlineData("pause", 1f, false, "pause", 0f)]
+    [InlineData("play", 1f, true, "resume", 0f)]
+    [InlineData("faster", 1f, false, "rate", 2f)]
+    [InlineData("faster", 8f, false, "rate", 8f)]
+    [InlineData("slower", 2f, false, "rate", 1f)]
+    [InlineData("slower", 0.5f, false, "rate", 0.5f)]
+    [InlineData("quit", 1f, false, "leave", 0f)]
+    [InlineData("help", 1f, false, "help", 0f)]
+    public void EachButtonAsksForItsControl(string button, float rate, bool paused, string op, float value)
+    {
+        Assert.Equal((op, value), ProLeak.Core.Recording.PlaybackBar.Control(button, rate, paused)!.Value);
+    }
+
+    [Fact]
+    public void AnUnknownButtonAsksForNothing()
+    {
+        Assert.Null(ProLeak.Core.Recording.PlaybackBar.Control("eval", 1f, false));
+    }
+
+    [Fact]
+    public void QuitShowsOnlyOnceTheRecordingHasRunOut()
+    {
+        Assert.DoesNotContain("quit", ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
+        Assert.Equal(new[] { "play", "slower", "faster", "help", "quit" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: true, ended: true));
+        Assert.Equal(new[] { "pause", "slower", "faster", "help" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
     }
 }

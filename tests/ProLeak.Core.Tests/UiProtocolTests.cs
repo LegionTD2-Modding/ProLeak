@@ -10,6 +10,7 @@ public class UiProtocolTests
     [InlineData("{\"op\":\"event\",\"page\":\"core/mods\",\"wid\":\"core/mods/3\",\"kind\":\"click\"}", "event", "core")]
     [InlineData("{\"op\":\"ready\"}", "ready", "")]
     [InlineData("{\"op\":\"postgame.reopen\"}", "postgame.reopen", "")]
+    [InlineData("{\"op\":\"playback.control\",\"id\":\"core/playback\",\"button\":\"pause\"}", "playback.control", "core")]
     [InlineData("{\"op\":\"unitmenu.pick\",\"id\":\"core/unitmenu/4\"}", "unitmenu.pick", "core")]
     public void AcceptsKnownMessagesAndFindsTheOwner(string json, string op, string owner)
     {
@@ -42,6 +43,8 @@ public class UiProtocolTests
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"menu.add\",\"menu\":\"main\",\"item\":{\"id\":\"c.d/menu/1\",\"label\":\"X\"}}"));
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"page.remove\",\"id\":\"core/mods\"}"));
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"exec\",\"id\":\"a.b/x\"}"));
+        Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"playback.bar\",\"id\":\"core/playback\",\"show\":true}"));
+        Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"playback.bar\",\"id\":\"core/playback\",\"show\":true}"));
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"page.open\",\"id\":\"core/mods\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"toast\",\"header\":\"h\",\"text\":\"t\",\"seconds\":3}"));
     }

@@ -261,6 +261,7 @@ internal sealed partial class LocalHost
         var server = _server;
         _server = null;
         _match = null;
+        if (_watching != null) { HideBar(); }
         _watching = null;
         Net.NetTaps.ReceiveFailed = null;
         _map = null;

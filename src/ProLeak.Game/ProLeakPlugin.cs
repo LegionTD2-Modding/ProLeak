@@ -138,6 +138,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
             UiHost = new Ui.UiHost(paths.GameRoot, _harmony, _log);
             UiHost.EndScreenAsked += ReopenEndScreen;
+            UiHost.PlaybackButton += button => _local?.PressPlaybackButton(button);
             UiHost.Install();
         }
         catch (Exception e)
@@ -165,6 +166,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         {
             ["op"] = "logo.loading", ["id"] = LogHub.CoreSource + "/logo", ["show"] = loading,
         }));
+        _local.BarChanged += json => runtime.Ui.Send(LogHub.CoreSource, json);
         services.Local = _local;
         services.GameVersion = () => _gameRunning;
         if (UiHost != null)

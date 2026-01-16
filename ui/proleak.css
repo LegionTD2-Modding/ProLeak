@@ -44,6 +44,9 @@
 .proleak-small.proleak-danger { border-color: rgba(255, 92, 92, 0.8); color: #ffb3b3; }
 .proleak-small.proleak-danger:hover { border-color: #ff5c5c; background: rgba(255, 92, 92, 0.2); color: white; }
 .proleak-row-end { text-align: right; }
+.proleak-playback-bar { position: fixed; z-index: 40; top: 1vh; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.proleak-playback-bar > span { display: inline-block; margin: 0 0.4vw; }
+.proleak-playback-rate { cursor: default; }
 .proleak-row-end > * { margin-right: 0; margin-left: 1vw; }
 .proleak-color-preview { display: inline-block; width: 2.4rem; height: 2.4rem; vertical-align: middle; margin-right: 0.6vw;
   outline: 1px solid rgba(255, 255, 255, 0.6); }

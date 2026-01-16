@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -19,13 +20,16 @@ internal sealed class UiHost
     private const string Gateway = "proleak_gateway.html";
     private static readonly string[] Assets =
     {
-        "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "proleak.css",
+        "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "proleak.css",
         "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg", "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg",
     };
     private static UiHost? _instance;
 
     /// <summary>The player pressed the game's button for the last end screen.</summary>
     public event Action? EndScreenAsked;
+
+    /// <summary>A control of the playback bar was used (pause, play, rate, seek, previous, next, quit), with its value.</summary>
+    public event Action<string>? PlaybackButton;
 
     private readonly string _aeon;
     private readonly Harmony _harmony;
@@ -55,6 +59,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/render.js\"></script>"
                    + "<script src=\"proleak/panels.js\"></script>"
                    + "<script src=\"proleak/logo.js\"></script>"
+                   + "<script src=\"proleak/playbar.js\"></script>"
                    + "<script src=\"proleak/bootstrap.js\"></script>";
         var injected = GatewayInjector.Inject(html, tags);
         if (injected == null)
@@ -176,6 +181,14 @@ internal sealed class UiHost
             if (m.Op == "postgame.reopen")
             {
                 EndScreenAsked?.Invoke();
+                return;
+            }
+            if (m.Op == "playback.control")
+            {
+                if (ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> o && ProLeak.Core.Text.JsonTree.Str(o, "button") is { } pressed)
+                {
+                    PlaybackButton?.Invoke(pressed);
+                }
                 return;
             }
             FromJs?.Invoke(json);

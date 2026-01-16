@@ -195,3 +195,12 @@ test('other game calls pass as they are', () => {
   engine.call('OnSomethingElse');
   assert.deepStrictEqual(b.sent.slice(before), [['OnSomethingElse']]);
 });
+
+test('the playback bar follows what ProLeak sends', () => {
+  const sets = [];
+  global.ProLeakPlaybar = { create: () => ({ set: (m) => sets.push(m) }) };
+  const b = loadBootstrap();
+  b.toPage({ op: 'playback.bar', id: 'core/playback', show: true, buttons: ['pause'], rate: 1 });
+  assert.deepStrictEqual(sets.map((m) => m.show), [true]);
+  delete global.ProLeakPlaybar;
+});

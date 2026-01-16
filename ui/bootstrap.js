@@ -7,6 +7,8 @@
   // The logo shows on the Mods page and while a local game loads.
   var Logo = window.ProLeakLogo ? ProLeakLogo.create(window.document) : null;
   var LogoPage = 'core/mods';
+  // The bar shown while a recording plays (in place of the game's sandbox bar).
+  var Playbar = null;
 
   var call = engine.call;
 
@@ -187,6 +189,10 @@
       });
       window.openContextMenu('', m.header, function () { return actions; },
         Math.round(m.x * window.innerWidth), Math.round((1 - m.y) * window.innerHeight), false);
+    },
+    'playback.bar': function (m) {
+      if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
+      if (Playbar) { Playbar.set(m); }
     },
     'logo.loading': function (m) {
       if (!Logo) { return; }
