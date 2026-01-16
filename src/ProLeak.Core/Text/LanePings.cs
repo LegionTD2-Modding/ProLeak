@@ -29,6 +29,7 @@ public static class LanePings
         if (parsed is not IReadOnlyDictionary<string, object?> o || JsonTree.Str(o, "apexId") is not { } apexId || !Verbs.TryGetValue(apexId, out var verb)) { return null; }
         if (!o.TryGetValue("customStringDynamicOverrides", out var v) || v is not IReadOnlyList<object?> args || args.Count < 2) { return null; }
         if (args[0] is not string name || !openNames.Contains(name) || args[1] as string != Lane) { return null; }
-        return $"<span style='color: #ffebad'> {verb}</span> an open lane";
+        // The game's styled text, as typed chat is rendered (HTML would show as text).
+        return $"|c(ffebad): {verb}|r an open lane";
     }
 }

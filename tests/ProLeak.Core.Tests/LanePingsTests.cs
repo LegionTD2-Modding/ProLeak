@@ -14,8 +14,8 @@ public class LanePingsTests
     [Fact]
     public void APingOnALaneNoOneHoldsSaysItIsAnOpenLane()
     {
-        Assert.Equal("<span style='color: #ffebad'> pinged</span> an open lane", LanePings.Rewrite(Ping("ping_something", "Open"), Open));
-        Assert.Equal("<span style='color: #ffebad'> is unsure about</span> an open lane", LanePings.Rewrite(Ping("unsure_about_something", "Open"), Open));
+        Assert.Equal("|c(ffebad): pinged|r an open lane", LanePings.Rewrite(Ping("ping_something", "Open"), Open));
+        Assert.Equal("|c(ffebad): is unsure about|r an open lane", LanePings.Rewrite(Ping("unsure_about_something", "Open"), Open));
     }
 
     [Fact]

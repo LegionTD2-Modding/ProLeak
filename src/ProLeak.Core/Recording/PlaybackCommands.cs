@@ -75,7 +75,7 @@ public static class SpectatorFeed
     private static readonly HashSet<string> PlayerOnly = new(StringComparer.Ordinal)
     {
         "ShowMastermindVariantWindowMessage", "ShowRerollWindowMessage", "SetPickedMastermind", "MakeSquaresBuildableMessage",
-        "SetHudSourceMessage", "ConfirmUnitHiredMessage", "ConfirmUnitTrainedMessage", "SyncQueueStateMessage",
+        "ConfirmUnitHiredMessage", "ConfirmUnitTrainedMessage", "SyncQueueStateMessage",
         "RefreshInGameCoachMessage", "EarnIngameAchievementMessage", "RefreshAutosendStatusMessage", "RefreshAutoSendMercsMessage",
         "RefreshExtraGoldCountersMessage",
     };

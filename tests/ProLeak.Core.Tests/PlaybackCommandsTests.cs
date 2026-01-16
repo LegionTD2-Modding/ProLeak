@@ -58,7 +58,6 @@ public class SpectatorFeedTests
     [InlineData("ShowMastermindVariantWindowMessage")]
     [InlineData("ShowRerollWindowMessage")]
     [InlineData("MakeSquaresBuildableMessage")]
-    [InlineData("SetHudSourceMessage")]
     public void TheRecordedPlayersOwnPromptsAreLeftOutForASpectator(string name)
     {
         Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));
@@ -68,6 +67,7 @@ public class SpectatorFeedTests
     [InlineData("UnitKeyframesBatchMessage")]
     [InlineData("UpdatePlayerRollsTimelineMessage")]
     [InlineData("PostGameStatsMessage")]
+    [InlineData("SetHudSourceMessage")]          // it also places the kings on the top bar
     [InlineData("")]
     public void EverythingElseIsSent(string name)
     {
