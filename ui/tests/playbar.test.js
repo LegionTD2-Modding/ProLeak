@@ -55,3 +55,14 @@ test('an unknown button is left out', () => {
   show(bar, ['pause', 'eval'], 1);
   assert.deepStrictEqual(doc.getElementById('proleak-playback-bar').children.map((c) => c.textContent), ['Pause']);
 });
+
+test('the bar buttons take the size of the game sandbox buttons wherever the bar sits', () => {
+  // The game draws its sandbox buttons inside #Masthead (16px text); the bar sits on the body,
+  // so it sets the same text size, line height and padding itself.
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = /\.proleak-playback-bar > span \{([^}]*)\}/.exec(css);
+  assert.ok(rule, 'a rule for the bar buttons');
+  for (const decl of ['display: inline-block', 'font-size: 16px', 'line-height: normal', 'padding: 6px', 'white-space: nowrap']) {
+    assert.ok(rule[1].includes(decl), decl);
+  }
+});

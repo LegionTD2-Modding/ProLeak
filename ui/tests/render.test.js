@@ -433,3 +433,15 @@ test('a game recorded without a card shows only what the recording knows', () =>
   assert.ok(find(row, field('wave-icon')), 'the icon column keeps its place');
   assert.strictEqual(textOf(find(row, field('victory'))), 'Victory!');
 });
+
+test('a recording row leaves the same room above its content as below its buttons', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = (sel) => {
+    const m = new RegExp(sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}').exec(css);
+    assert.ok(m, sel);
+    return m[1];
+  };
+  assert.match(rule('.proleak-matches .match-history-row.proleak-match'), /padding: 10px 10px;/);
+  assert.match(rule('.proleak-matches .match-history-row.proleak-match .wave-icon img, .proleak-match-noicon'), /margin: 0 8px;/);
+  assert.match(rule('.proleak-match-actions .proleak-small'), /margin-bottom: 0;/);
+});
