@@ -271,6 +271,13 @@ def test_an_entry_is_a_framed_row_with_title_lines_and_small_buttons(bridge):
     assert clicked == [1]
 
 
+def test_a_split_row_puts_its_last_widget_against_the_right(bridge):
+    assert ui.row(ui.text("a"), align="split").props == {"align": "split"}
+    assert ui.row(ui.text("a")).props == {}
+    with pytest.raises(ValueError, match="start, end or split"):
+        ui.row(ui.text("a"), align="middle")
+
+
 def test_settings_form_builds_the_plugins_own_settings(bridge):
     bridge.plugins[0]["id"] = "p.f1"
     bridge.settings["p.f1"] = {"n": 3, "c": "#33ff33"}

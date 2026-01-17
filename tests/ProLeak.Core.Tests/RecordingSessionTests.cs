@@ -37,6 +37,20 @@ public class RecordingSessionTests
     }
 
     [Fact]
+    public void TheGamesCardIsWrittenWithItsEnd()
+    {
+        var s = new RecordingSession(dev: false, background: false);
+        var path = TempFile();
+        s.Welcome("game1c", path, new DemoHeader());
+        s.Add("A", Msg(10));
+        s.Card(new RecordingCard { Value = 925, WaveUnit = "kobra_unit_id" });
+        s.End();
+        using var r = Read(path);
+        r.Records().ToList();
+        Assert.Equal((925, "kobra_unit_id"), (r.Footer!.Card!.Value, r.Footer.Card.WaveUnit));
+    }
+
+    [Fact]
     public void TheLoginServerEndsTheGameBeforeItsLine()
     {
         var s = new RecordingSession(dev: false, background: false);

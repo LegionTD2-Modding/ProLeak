@@ -526,6 +526,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                             break;
                         case PostGameStatsMessage stats:
                             session.Result(stats.gameResult.ToString());
+                            try
+                            {
+                                if (Recording.RecordingCards.Of(stats) is { } card) { session.Card(card); }
+                            }
+                            catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, "recording card: " + e.Message); }
                             break;
                     }
                 }

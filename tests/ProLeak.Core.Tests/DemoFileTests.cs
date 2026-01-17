@@ -332,3 +332,38 @@ public class FooterSummaryTests
         Assert.Equal(("messages", 2, "messages"), (f.Result, f.Waves, f.Broken.Single()));
     }
 }
+
+public class RecordingCardTests
+{
+    private static RecordingCard Card() => new()
+    {
+        Value = 925, Workers = 13, Income = 148, LeakFirst = 3, LeakSecond = 0, WaveUnit = "kobra_unit_id",
+        Opening = new[] { ("seedling_unit_id", 2) }, LegionIcon = "icons/Items/MastermindVariant8.png", SpellIcon = "", Build = new[] { ("holy_avenger_unit_id", 2), ("seedling_unit_id", 1) },
+    };
+
+    [Fact]
+    public void TheFooterCarriesTheGamesCardForTheList()
+    {
+        var json = DemoFormat.FooterJson(new DemoFooter { Result = "Won", Waves = 9, Card = Card() });
+        var card = DemoFormat.ParseFooterSummary(json).Card!;
+        Assert.Equal((925, 13, 148, 3, 0), (card.Value, card.Workers, card.Income, card.LeakFirst, card.LeakSecond));
+        Assert.Equal(("kobra_unit_id", "icons/Items/MastermindVariant8.png"), (card.WaveUnit, card.LegionIcon));
+        Assert.Equal(new[] { ("seedling_unit_id", 2) }, card.Opening);
+        Assert.Equal(new[] { ("holy_avenger_unit_id", 2), ("seedling_unit_id", 1) }, card.Build);
+    }
+
+    [Fact]
+    public void UnitsAreCountedByTypeTheMostValuableInTotalFirst()
+    {
+        var values = new Dictionary<string, int> { ["seedling_unit_id"] = 15, ["holy_avenger_unit_id"] = 300, ["fire_lord_unit_id"] = 200, ["a_unit_id"] = 200 };
+        var fighters = new[] { "seedling_unit_id", "fire_lord_unit_id", "seedling_unit_id", "", "holy_avenger_unit_id", "a_unit_id", "seedling_unit_id" };
+        Assert.Equal(new[] { ("holy_avenger_unit_id", 1), ("a_unit_id", 1), ("fire_lord_unit_id", 1), ("seedling_unit_id", 3) },
+            RecordingCard.Counted(fighters, t => values[t]));
+    }
+
+    [Fact]
+    public void AFooterWithoutACardHasNone()
+    {
+        Assert.Null(DemoFormat.ParseFooterSummary(DemoFormat.FooterJson(new DemoFooter { Result = "Won", Waves = 9 })).Card);
+    }
+}

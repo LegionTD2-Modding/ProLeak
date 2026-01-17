@@ -194,31 +194,31 @@ def _queue(name):
 def _recordings():
     entries = json.loads(str(_runtime.bridge().RecordingsJson()))
     if not entries:
-        return [ui.entry("Recordings", "No recordings yet. Press Start recording games, then play a game.")]
-    return [_recording_entry(r) for r in entries]
+        return [ui.heading("Recordings"), ui.text("No recordings yet. Press Start recording games, then play a game.")]
+    return [ui.heading("Recordings"), ui._matches(*[_recording_row(r) for r in entries])]
 
 
-def _recording_entry(r):
+def _recording_row(r):
     """One recording as a row of the game's match history, its buttons on one line under it."""
     name = r["file"]
     if r.get("cut"):
-        badge, tone = "Cut short", "busy"
+        result, tone = "Cut short", "busy"
     elif r.get("result") == "Won":
-        badge, tone = "Won", "good"
+        result, tone = "Won", "good"
     elif r.get("result") == "Lost":
-        badge, tone = "Lost", "bad"
+        result, tone = "Lost", "bad"
     else:
-        badge, tone = (r.get("result") or "Left"), "neutral"
+        result, tone = (r.get("result") or "Left"), "neutral"
     board = "2v2 board" if r.get("map", "").endswith("_2v2") else "classic board"
-    game = f"{_queue(r.get('queue'))}, {'local' if r.get('local') else 'official'}, {board}"
-    size = f"{max(r.get('size', 0), 100_000) / 1_000_000:.1f} MB"
-    facts = f"Wave {r['waves']}, {size}" if r.get("waves") else size
-    head = ui.heading(_stamp(name))
-    head.props.update(badge=badge, tone=tone)
-    return ui.group(head, ui.text(game), ui.text(facts),
-                    ui.row(ui.button("Watch", on_click=lambda: _watch(name, False), style="small", tone="primary"),
-                           ui.button("Watch as player", on_click=lambda: _watch(name, True), style="small")),
-                    ui.row(ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"), align="end"))
+    game = {"date": _stamp(name), "result": result, "tone": tone, "queue": _queue(r.get("queue")),
+            "place": f"{'Local' if r.get('local') else 'Official'}, {board}", "wave": r.get("waves") or None,
+            "size": f"{max(r.get('size', 0), 100_000) / 1_000_000:.1f} MB"}
+    if r.get("card"):
+        game["card"] = r["card"]
+    return ui._match(game, ui.row(ui.button("Watch", on_click=lambda: _watch(name, False), style="small", tone="primary"),
+                                  ui.button("Watch as player", on_click=lambda: _watch(name, True), style="small"),
+                                  ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"),
+                                  align="split"))
 
 
 def _stamp(name):

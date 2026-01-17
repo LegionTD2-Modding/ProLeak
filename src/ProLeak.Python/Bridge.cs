@@ -411,7 +411,22 @@ public sealed class Bridge
         {
             ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
             ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
+            ["card"] = r.Footer?.Card is { } c ? CardJson(c) : null,
         }).ToList());
+    }
+
+    // A recording's card as the list draws it, each unit as the game's icon.
+    private Dictionary<string, object?> CardJson(RecordingCard c)
+    {
+        string Image(string icon) => icon.Length == 0 ? "" : "hud/img/" + icon;
+        List<object?> Units(IReadOnlyList<(string Type, int Count)> units) => units
+            .Select<(string Type, int Count), object?>(u => new Dictionary<string, object?> { ["icon"] = _s.Game.UnitIcon(u.Type), ["count"] = u.Count }).ToList();
+        return new Dictionary<string, object?>
+        {
+            ["value"] = c.Value, ["workers"] = c.Workers, ["income"] = c.Income, ["leak_first"] = c.LeakFirst, ["leak_second"] = c.LeakSecond,
+            ["wave_icon"] = _s.Game.UnitIcon(c.WaveUnit), ["legion_icon"] = Image(c.LegionIcon), ["spell_icon"] = Image(c.SpellIcon),
+            ["opening"] = Units(c.Opening), ["build"] = Units(c.Build),
+        };
     }
 
     /// <summary>How many recordings a page of the Mods page lists at most (fewer when fewer fit the screen).</summary>

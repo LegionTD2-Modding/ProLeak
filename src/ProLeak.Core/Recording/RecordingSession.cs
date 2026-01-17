@@ -137,6 +137,15 @@ public sealed class RecordingSession
         }
     }
 
+    /// <summary>The recorded player's line of the game, from its end screen, written with the footer.</summary>
+    public void Card(RecordingCard card)
+    {
+        lock (_lock)
+        {
+            if (_game != null) { _game.Card = card; }
+        }
+    }
+
     /// <summary>
     /// A message by its name. In dev mode <paramref name="devLine"/> gives its decoded line, kept
     /// as a dev record right after it; outside dev mode it is never called.
@@ -223,7 +232,7 @@ public sealed class RecordingSession
         }
         Dictionary<string, ProLeak.Core.Drift.MessageFormat> formats;
         lock (_lock) { formats = new Dictionary<string, ProLeak.Core.Drift.MessageFormat>(game.Formats, StringComparer.Ordinal); }
-        writer.Close(new DemoFooter { Result = game.Result, Waves = game.Waves, Messages = formats, Broken = Broken() });
+        writer.Close(new DemoFooter { Result = game.Result, Waves = game.Waves, Messages = formats, Broken = Broken(), Card = game.Card });
     }
 
     private sealed class Game
@@ -243,6 +252,7 @@ public sealed class RecordingSession
         public int Waves { get; set; }
         public long HeldDropped { get; set; }
         public string Result { get; set; } = "";
+        public RecordingCard? Card { get; set; }
         public Dictionary<string, ProLeak.Core.Drift.MessageFormat> Formats { get; } = new(StringComparer.Ordinal);
     }
 }

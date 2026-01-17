@@ -350,3 +350,86 @@ test('a row can sit against the right and a small button can be red', () => {
   assert.ok(find(el, (e) => e.props && e.props.className === 'proleak-row proleak-row-end'));
   assert.ok(find(el, (e) => e.props && /proleak-danger/.test(e.props.className || '')));
 });
+
+test('a split row keeps its last widget apart, against the right', () => {
+  const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'row', wid: 'a.b/p/1', props: { align: 'split' }, children: [
+    { type: 'button', wid: 'a.b/p/2', props: { label: 'Watch', style: 'small' } },
+    { type: 'button', wid: 'a.b/p/3', props: { label: 'Delete', style: 'small', tone: 'danger' } },
+  ] } }, () => {}, React, {});
+  const row = find(el, field('proleak-row-split'));
+  assert.ok(row);
+  const last = row.children[row.children.length - 1];
+  assert.ok(field('proleak-row-last')(last));
+  assert.ok(find(last, (e) => e.children && e.children.indexOf('Delete') >= 0));
+  assert.ok(!find(last, (e) => e.children && e.children.indexOf('Watch') >= 0));
+});
+
+function textOf(el) {
+  if (typeof el === 'string' || typeof el === 'number') { return String(el); }
+  return (el && el.children || []).map(textOf).join('');
+}
+
+const won = { date: '2026-10-14 21:30', result: 'Won', tone: 'good', queue: 'Ranked', place: 'Official, 2v2 board', wave: 12,
+  size: '2.4 MB', card: { value: 925, workers: 9, income: 120, leak_first: 3, leak_second: 1, wave_icon: 'hud/img/icons/Kobra.png',
+    opening: [{ icon: 'hud/img/icons/Seed.png', count: 2 }], legion_icon: 'hud/img/icons/Items/M8.png', spell_icon: '',
+    build: [{ icon: 'hud/img/icons/Holy.png', count: 2 }, { icon: 'hud/img/icons/Fire.png', count: 1 }] } };
+
+function matches(...games) {
+  return page({ id: 'a.b/p', title: 'T', tree: { type: 'matches', wid: 'a.b/p/1', props: {}, children: games.map((g, i) => (
+    { type: 'match', wid: 'a.b/p/m' + i, props: g, children: [
+      { type: 'button', wid: 'a.b/p/b' + i, props: { label: 'Watch', style: 'small' } }] })) } }, () => {}, React, {});
+}
+
+test('recordings are the game match history list, one row per game', () => {
+  const el = matches(won, { date: '2026-10-13 10:00', result: 'Cut short', tone: 'busy', queue: 'Beginner bots', place: 'Local, classic board',
+    wave: null, size: '0.1 MB' });
+  const list = find(el, field('match-history-container'));
+  assert.strictEqual(list.type, 'ul');
+  const rows = list.children.filter(field('match-history-row'));
+  assert.strictEqual(rows.length, 2);
+  assert.strictEqual(rows[0].type, 'li');
+  assert.strictEqual(textOf(find(rows[0], field('victory'))), 'Victory!');
+  assert.strictEqual(textOf(find(rows[0], field('queue'))), 'Ranked');
+  assert.strictEqual(textOf(find(rows[0], field('game-length'))), 'Wave 12');
+  assert.strictEqual(textOf(find(rows[0], field('game-date'))), '2026-10-14 21:30');
+  assert.ok(/Official, 2v2 board/.test(textOf(rows[0])) && /2\.4 MB/.test(textOf(rows[0])));
+  assert.strictEqual(textOf(find(rows[1], field('proleak-match-busy'))), 'Cut short');
+  assert.ok(!find(rows[1], field('game-length')));
+  assert.ok(find(rows[0], (e) => e.children && e.children.indexOf('Watch') >= 0));
+});
+
+test('a lost game reads Defeat and a game left early names how it ended', () => {
+  const el = matches({ date: 'a', result: 'Lost', tone: 'bad', queue: 'q', place: 'p', wave: 3, size: 's' },
+    { date: 'b', result: 'Left', tone: 'neutral', queue: 'q', place: 'p', wave: 3, size: 's' });
+  const rows = find(el, field('match-history-container')).children;
+  assert.strictEqual(textOf(find(rows[0], field('defeat'))), 'Defeat!');
+  assert.strictEqual(textOf(find(rows[1], field('proleak-match-neutral'))), 'Left');
+});
+
+test('a game with its card shows the wave icon, the stats, the build, the opening and the legion', () => {
+  const row = find(matches(won), field('match-history-row'));
+  assert.strictEqual(find(row, field('wave-icon')).children[0].props.src, 'hud/img/icons/Kobra.png');
+  const stats = find(row, field('stats'));
+  const icons = [];
+  (function walk(e) { if (e && e.type === 'img') { icons.push(e.props.src); } (e && e.children || []).forEach(walk); }(stats));
+  assert.deepStrictEqual(icons, ['hud/img/icons/Value.png', 'hud/img/icons/Worker.png', 'hud/img/icons/Income.png', 'hud/img/icons/LeakRatio.png']);
+  assert.ok(/925/.test(textOf(stats)) && /3\/1/.test(textOf(stats)));
+  const build = find(row, field('build'));
+  const towers = [];
+  (function walk(e) { if (field('tower')(e)) { towers.push(e); } (e && e.children || []).forEach(walk); }(build));
+  assert.deepStrictEqual(towers.map((t) => t.children[0].props.src),
+    ['hud/img/icons/Holy.png', 'hud/img/icons/Fire.png', 'hud/img/icons/Seed.png']);
+  assert.ok(field('one')(towers[1].children[1]));
+  assert.ok(!field('one')(towers[2].children[1]));
+  assert.ok(/Opening/.test(textOf(build)) && /Legion/.test(textOf(build)) && !/Spell/.test(textOf(build)));
+  assert.strictEqual(find(build, field('spell')).children[0].props.src, 'hud/img/icons/Items/M8.png');
+});
+
+test('a game recorded without a card shows only what the recording knows', () => {
+  const plain = Object.assign({}, won);
+  delete plain.card;
+  const row = find(matches(plain), field('match-history-row'));
+  assert.ok(!find(row, field('stats')) && !find(row, field('build')));
+  assert.ok(find(row, field('wave-icon')), 'the icon column keeps its place');
+  assert.strictEqual(textOf(find(row, field('victory'))), 'Victory!');
+});

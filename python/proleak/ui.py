@@ -368,9 +368,9 @@ def row(*widgets, align="start"):
                 )
             )
     """
-    if align not in ("start", "end"):
-        raise ValueError(f"align must be start or end, got {align!r}")
-    return _Widget("row", {"align": align} if align == "end" else None, children=widgets)
+    if align not in ("start", "end", "split"):
+        raise ValueError(f"align must be start, end or split, got {align!r}")
+    return _Widget("row", {"align": align} if align != "start" else None, children=widgets)
 
 
 def column(*widgets):
@@ -393,6 +393,16 @@ def group(*widgets):
                   ui.group(ui.heading("Wave 6"), ui.text("Held")))
     """
     return _Widget("group", children=widgets)
+
+
+def _matches(*rows):
+    """The game's match history list (the Mods page's recordings)."""
+    return _Widget("matches", children=rows)
+
+
+def _match(game, *widgets):
+    """One game of a match history list: `game` holds what the row shows, `widgets` sit under it."""
+    return _Widget("match", dict(game), children=widgets)
 
 
 def table(headers, rows):

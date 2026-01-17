@@ -302,13 +302,65 @@ var ProLeakRender = (function () {
               onMouseLeave: end })))));
     }
 
+    // The game's match history markup (its profile page), so its own styles apply.
+    var RESULTS = { Won: ['victory', 'Victory!'], Lost: ['defeat', 'Defeat!'], Tied: ['tie', 'Tie'] };
+
+    function towers(list) {
+      return (list || []).filter(function (t) { return t.icon && t.count > 0; }).map(function (t, i) {
+        return h('div', { key: i, className: 'tower' }, h('img', { src: t.icon }),
+          h('span', { className: 'count' + (t.count === 1 ? ' one' : '') }, String(t.count)));
+      });
+    }
+
+    function stat(icon, value) {
+      return h('span', { className: 'stat' }, h('img', { src: 'hud/img/icons/' + icon + '.png' }), h('span', { style: { color: '#fff' } }, value));
+    }
+
+    function match(node, kids) {
+      var p = node.props || {};
+      var c = p.card;
+      var known = RESULTS[p.result];
+      var result = known ? h('div', { className: known[0] }, known[1])
+        : h('div', { className: 'proleak-match-' + (p.tone || 'neutral') }, String(p.result || ''));
+      var legion = c && c.legion_icon ? [h('span', { key: 'l', className: 'label' }, 'Legion: '),
+        h('div', { key: 'li', className: 'spell' }, h('img', { src: c.legion_icon }))] : [];
+      var spell = c && c.spell_icon ? [h('span', { key: 's', className: 'label' + (legion.length ? ' proleak-match-gap' : '') }, 'Spell: '),
+        h('div', { key: 'si', className: 'spell' }, h('img', { src: c.spell_icon }))] : [];
+      return h('li', { key: node.wid, className: 'match-history-row proleak-match' },
+        h('div', { className: 'proleak-match-game' },
+          h('div', { className: 'wave-icon' }, c && c.wave_icon ? h('img', { src: c.wave_icon }) : h('div', { className: 'proleak-match-noicon' })),
+          h('div', { className: 'vitals' },
+            h('div', { className: 'gameresult' }, result, h('span', { className: 'queue' }, String(p.queue || '')),
+              p.wave ? h('div', { className: 'game-length' }, 'Wave ' + p.wave) : null,
+              h('div', { className: 'game-date' }, String(p.date || '')))),
+          c ? h('div', { className: 'stats' }, stat('Value', String(c.value)), stat('Worker', String(c.workers)), stat('Income', String(c.income)),
+            h('div', { className: 'stat' }, h('img', { src: 'hud/img/icons/LeakRatio.png' }),
+              h('span', { style: { color: '#fff' } }, c.leak_first + '/' + c.leak_second))) : null,
+          c ? h('div', { className: 'build' },
+            h('div', { className: 'build-container' }, towers(c.build)),
+            c.opening && c.opening.length ? h('div', { className: 'build-container' }, h('span', { className: 'label' }, 'Opening: '),
+              towers(c.opening)) : null,
+            legion.length || spell.length ? h('div', { className: 'build-container' }, legion.concat(spell)) : null) : null,
+          h('div', { className: 'proleak-match-facts' }, h('div', null, String(p.place || '')), h('div', null, String(p.size || '')))),
+        h('div', { className: 'proleak-match-actions' }, kids()));
+    }
+
     function build(node) {
       if (!node) { return null; }
       var p = node.props || {};
       var kids = function () { return (node.children || []).map(build); };
       switch (node.type) {
         case 'column': return h('div', { key: node.wid, className: 'proleak-column' }, kids());
-        case 'row': return h('div', { key: node.wid, className: 'proleak-row' + (p.align === 'end' ? ' proleak-row-end' : '') }, kids());
+        case 'row': {
+          if (p.align === 'split') {
+            var all = node.children || [];
+            return h('div', { key: node.wid, className: 'proleak-row proleak-row-split' }, all.slice(0, -1).map(build),
+              all.length ? h('div', { key: 'last', className: 'proleak-row-last' }, build(all[all.length - 1])) : null);
+          }
+          return h('div', { key: node.wid, className: 'proleak-row' + (p.align === 'end' ? ' proleak-row-end' : '') }, kids());
+        }
+        case 'matches': return h('ul', { key: node.wid, className: 'match-history-container proleak-matches' }, kids());
+        case 'match': return match(node, kids);
         case 'group': return h('li', { key: node.wid, className: 'proleak-group' }, kids());
         case 'text': return h('p', { key: node.wid, className: 'proleak-text' }, String(p.text));
         case 'byline':

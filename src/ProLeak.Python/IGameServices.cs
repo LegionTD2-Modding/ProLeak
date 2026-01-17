@@ -77,6 +77,8 @@ public interface IGameServices
     string? WatchingPath();
     /// <summary>The recording at the path has been read (or failed to be); its check answers at once.</summary>
     bool WatchRead(string path);
+    /// <summary>A unit type's icon as the HUD loads it (hud/img/icons/Crab.png); empty when the game has none.</summary>
+    string UnitIcon(string unitType);
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
 }
@@ -119,6 +121,7 @@ public sealed class NullGameServices : IGameServices
     public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
     public string? WatchingPath() => null;
     public bool WatchRead(string path) => true;
+    public string UnitIcon(string unitType) => "";
     public string? Watch(string path, bool asPlayer, bool accept) => "not in game";
     public string? WatchControl(string op, float value) => "not in game";
     public string WatchStatusJson() => "null";

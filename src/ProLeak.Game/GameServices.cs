@@ -183,6 +183,13 @@ internal sealed class GameServices : IGameServices
 
     public bool WatchRead(string path) => Local == null || Local.WatchRead(path, GameVersion());
 
+    public string UnitIcon(string unitType)
+    {
+        if (string.IsNullOrEmpty(unitType)) { return ""; }
+        try { return aag.Natives.Lib.Misc.CosmeticInfo.GetCosmeticInfo(unitType).HudIcon ?? ""; }
+        catch (Exception e) when (e is ArgumentException || e is KeyNotFoundException || e is NullReferenceException) { return ""; }
+    }
+
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
 
     public void PovSet(long handle, ProLeak.Core.World.PovView view) => Pov?.Set(handle, view);

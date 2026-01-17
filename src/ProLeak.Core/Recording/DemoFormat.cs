@@ -65,6 +65,40 @@ public sealed class DemoFooter
     public IReadOnlyDictionary<string, ProLeak.Core.Drift.MessageFormat> Messages { get; set; } = new Dictionary<string, ProLeak.Core.Drift.MessageFormat>();
     /// <summary>Message types the game read short while recording: their records cannot be trusted (<c>broken</c>).</summary>
     public IReadOnlyList<string> Broken { get; set; } = Array.Empty<string>();
+    /// <summary>The recorded player's line of the game, from its end screen (<c>card</c>); none for a game cut before it.</summary>
+    public RecordingCard? Card { get; set; }
+}
+
+/// <summary>
+/// What a match history row shows of a recorded game, for the recorded player: their value,
+/// workers, income and leak ratio, the last wave's creature, their last build, opening, legion and
+/// spell. Unit types by id; the list turns them into the game's icons.
+/// </summary>
+public sealed class RecordingCard
+{
+    public int Value { get; set; }
+    public int Workers { get; set; }
+    public int Income { get; set; }
+    public int LeakFirst { get; set; }
+    public int LeakSecond { get; set; }
+    public string WaveUnit { get; set; } = "";
+    /// <summary>The fighters of the first wave, by type, with how many of each.</summary>
+    public IReadOnlyList<(string Type, int Count)> Opening { get; set; } = Array.Empty<(string, int)>();
+    /// <summary>The legion's or the Mastermind playstyle's icon, as the end screen names it.</summary>
+    public string LegionIcon { get; set; } = "";
+    public string SpellIcon { get; set; } = "";
+    /// <summary>The fighters of the last wave, by type, with how many of each.</summary>
+    public IReadOnlyList<(string Type, int Count)> Build { get; set; } = Array.Empty<(string, int)>();
+
+    /// <summary>
+    /// Fighters as the game's match history counts them: each unit type once with how many there
+    /// are, the types worth the most in total first (ties by name).
+    /// </summary>
+    public static IReadOnlyList<(string Type, int Count)> Counted(IEnumerable<string> fighters, Func<string, int> totalValue) => fighters
+        .Where(t => !string.IsNullOrEmpty(t)).GroupBy(t => t, StringComparer.Ordinal)
+        .Select(g => (Type: g.Key, Count: g.Count(), Total: g.Sum(totalValue)))
+        .OrderByDescending(u => u.Total).ThenBy(u => u.Type, StringComparer.Ordinal)
+        .Select(u => (u.Type, u.Count)).ToList();
 }
 
 /// <summary>A file that is no recording, or one this version cannot read.</summary>
@@ -121,7 +155,34 @@ public static class DemoFormat
         ["messages"] = new SortedDictionary<string, object?>(f.Messages.ToDictionary(kv => kv.Key, kv => Boxed(ProLeak.Core.Drift.SurfaceFile.FormatJson(kv.Value))),
             StringComparer.Ordinal),
         ["broken"] = f.Broken.ToList(),
+        ["card"] = f.Card == null ? null : CardJson(f.Card),
     });
+
+    private static Dictionary<string, object?> CardJson(RecordingCard c) => new()
+    {
+        ["value"] = c.Value, ["workers"] = c.Workers, ["income"] = c.Income, ["leak_first"] = c.LeakFirst, ["leak_second"] = c.LeakSecond,
+        ["wave_unit"] = c.WaveUnit, ["opening"] = Units(c.Opening), ["legion_icon"] = c.LegionIcon, ["spell_icon"] = c.SpellIcon,
+        ["build"] = Units(c.Build),
+    };
+
+    private static List<object?> Units(IReadOnlyList<(string Type, int Count)> units) =>
+        units.Select(u => Boxed(new Dictionary<string, object?> { ["type"] = u.Type, ["count"] = u.Count })).ToList();
+
+    private static List<(string, int)> ParseUnits(IReadOnlyDictionary<string, object?> o, string key) =>
+        o.TryGetValue(key, out var v) && v is IReadOnlyList<object?> list
+            ? list.OfType<IReadOnlyDictionary<string, object?>>().Select(e => (JsonTree.Str(e, "type") ?? "", Int(e, "count"))).Where(e => e.Item1.Length > 0).ToList()
+            : new List<(string, int)>();
+
+    private static RecordingCard? ParseCard(IReadOnlyDictionary<string, object?> o)
+    {
+        if (!o.TryGetValue("card", out var v) || v is not IReadOnlyDictionary<string, object?> c) { return null; }
+        return new RecordingCard
+        {
+            Value = Int(c, "value"), Workers = Int(c, "workers"), Income = Int(c, "income"), LeakFirst = Int(c, "leak_first"), LeakSecond = Int(c, "leak_second"),
+            WaveUnit = JsonTree.Str(c, "wave_unit") ?? "", Opening = ParseUnits(c, "opening"), LegionIcon = JsonTree.Str(c, "legion_icon") ?? "",
+            SpellIcon = JsonTree.Str(c, "spell_icon") ?? "", Build = ParseUnits(c, "build"),
+        };
+    }
 
     private static object? Boxed(object value) => value;
 
@@ -136,6 +197,7 @@ public static class DemoFormat
                     .ToDictionary(kv => kv.Key, kv => ProLeak.Core.Drift.SurfaceFile.ParseFormat((kv.Value as IReadOnlyDictionary<string, object?>)!), StringComparer.Ordinal)
                 : new Dictionary<string, ProLeak.Core.Drift.MessageFormat>(),
             Broken = Strings(o, "broken"),
+            Card = ParseCard(o),
         };
     }
 

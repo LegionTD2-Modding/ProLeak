@@ -423,53 +423,73 @@ def recording(file="20261014-213005-abc.ltd2demo", **kw):
     return r
 
 
-def test_each_recording_is_its_own_entry(bridge):
+def match_of(pg, stamp):
+    return next(n for n in walk(pg["tree"]) if n["type"] == "match" and n["props"]["date"] == stamp)
+
+
+def test_each_recording_is_a_match_history_row(bridge):
     bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo", queue="BeginnerBots", result=None, cut=True, waves=None),
                          recording("20261012-090000-ghi.ltd2demo", queue="Custom", local=True, result="Lost", waves=4, map="legiontd2")]
     pg = open_mods(bridge)
-    b = badges(pg)
-    assert b["2026-10-14 21:30"] == ("Won", "good")
-    assert b["2026-10-13 10:00"] == ("Cut short", "busy")
-    assert b["2026-10-12 09:00"] == ("Lost", "bad")
-    assert texts_in(group_of(pg, "2026-10-14 21:30"))[1:] == ["Ranked, official, 2v2 board", "Wave 12, 2.4 MB"]
-    assert texts_in(group_of(pg, "2026-10-13 10:00"))[1:] == ["Beginner bots, official, 2v2 board", "2.4 MB"]
-    assert texts_in(group_of(pg, "2026-10-12 09:00"))[1] == "Custom, local, classic board"
+    won, cut, lost = (match_of(pg, s)["props"] for s in ("2026-10-14 21:30", "2026-10-13 10:00", "2026-10-12 09:00"))
+    assert (won["result"], won["tone"], won["queue"], won["place"], won["wave"], won["size"]) == \
+        ("Won", "good", "Ranked", "Official, 2v2 board", 12, "2.4 MB")
+    assert (cut["result"], cut["tone"], cut["queue"], cut["wave"]) == ("Cut short", "busy", "Beginner bots", None)
+    assert (lost["result"], lost["tone"], lost["place"], lost["wave"]) == ("Lost", "bad", "Local, classic board", 4)
+
+
+def test_a_recording_shows_its_games_card(bridge):
+    card = {"value": 925, "workers": 9, "income": 120, "leak_first": 3, "leak_second": 1, "wave_icon": "hud/img/icons/Kobra.png",
+            "opening": [{"icon": "hud/img/icons/Holy.png", "count": 1}], "legion_icon": "hud/img/icons/Items/MastermindVariant8.png", "spell_icon": "",
+            "build": [{"icon": "hud/img/icons/Holy.png", "count": 2}]}
+    bridge.recordings = [recording(card=card), recording("20261013-100000-def.ltd2demo")]
+    pg = open_mods(bridge)
+    assert match_of(pg, "2026-10-14 21:30")["props"]["card"] == card
+    assert "card" not in match_of(pg, "2026-10-13 10:00")["props"]
 
 
 def test_a_game_left_before_its_end_says_so(bridge):
     bridge.recordings = [recording(result="", waves=5)]
-    assert badges(open_mods(bridge))["2026-10-14 21:30"] == ("Left", "neutral")
+    props = match_of(open_mods(bridge), "2026-10-14 21:30")["props"]
+    assert (props["result"], props["tone"]) == ("Left", "neutral")
 
 
-def test_watching_and_deleting_sit_apart(bridge):
+def test_watching_and_deleting_share_one_row_with_delete_on_the_right(bridge):
     bridge.recordings = [recording()]
-    rows = [n for n in walk(group_of(open_mods(bridge), "2026-10-14 21:30")) if n["type"] == "row"]
-    labels = [[b["props"]["label"] for b in walk(r) if b["type"] == "button"] for r in rows]
-    assert labels == [["Watch", "Watch as player"], ["Delete"]]
-    assert rows[1]["props"]["align"] == "end"
-    delete = next(b for b in walk(rows[1]) if b["type"] == "button")
-    assert delete["props"]["tone"] == "danger"
+    rows = [n for n in walk(match_of(open_mods(bridge), "2026-10-14 21:30")) if n["type"] == "row"]
+    assert len(rows) == 1 and rows[0]["props"]["align"] == "split"
+    buttons = [b for b in walk(rows[0]) if b["type"] == "button"]
+    assert [b["props"]["label"] for b in buttons] == ["Watch", "Watch as player", "Delete"]
+    assert buttons[-1]["props"]["tone"] == "danger"
+
+
+def test_the_recordings_list_sits_apart_from_record_games(bridge):
+    bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo")]
+    body = tab(open_mods(bridge), "Recordings")["children"]
+    kinds = [(n["type"], n["props"].get("text") if n["type"] == "heading" else None) for n in body]
+    assert kinds[-3:] == [("group", None), ("heading", "Recordings"), ("matches", None)]
+    assert [m["type"] for m in body[-1]["children"]] == ["match", "match"]
 
 
 def test_recordings_play_with_recording_off(bridge):
     bridge.record["on"] = False
     bridge.recordings = [recording()]
     pg = open_mods(bridge)
-    click_in(pg, group_of(pg, "2026-10-14 21:30"), "Watch")
+    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Watch")
     assert bridge.watched == [("20261014-213005-abc.ltd2demo", False, False)]
 
 
 def test_deleting_a_recording_asks_first(bridge):
     bridge.recordings = [recording()]
     pg = open_mods(bridge)
-    click_in(pg, group_of(pg, "2026-10-14 21:30"), "Delete")
+    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Delete")
     assert bridge.deleted == []
     pop = sent(bridge, "popup")[-1]
     assert pop["buttons"] == ["Delete", "Cancel"]
     assert "2026-10-14 21:30" in pop["text"]
     _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 1}))
     assert bridge.deleted == []
-    click_in(open_mods(bridge), group_of(open_mods(bridge), "2026-10-14 21:30"), "Delete")
+    click_in(open_mods(bridge), match_of(open_mods(bridge), "2026-10-14 21:30"), "Delete")
     pop = sent(bridge, "popup")[-1]
     _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
     assert bridge.deleted == ["20261014-213005-abc.ltd2demo"]
@@ -479,7 +499,7 @@ def test_a_recording_that_cannot_be_deleted_says_why(bridge):
     bridge.recordings = [recording()]
     bridge.delete_answer = "it is playing"
     pg = open_mods(bridge)
-    click_in(pg, group_of(pg, "2026-10-14 21:30"), "Delete")
+    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Delete")
     pop = sent(bridge, "popup")[-1]
     _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
     assert any("It is playing" in json.dumps(t) for t in sent(bridge, "toast"))
@@ -488,15 +508,15 @@ def test_a_recording_that_cannot_be_deleted_says_why(bridge):
 def test_watch_plays_a_recording_as_a_spectator_or_as_its_player(bridge):
     bridge.recordings = [recording()]
     pg = open_mods(bridge)
-    click_in(pg, group_of(pg, "2026-10-14 21:30"), "Watch")
+    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Watch")
     assert bridge.watched == [("20261014-213005-abc.ltd2demo", False, False)]
     pg = open_mods(bridge)
-    click_in(pg, group_of(pg, "2026-10-14 21:30"), "Watch as player")
+    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Watch as player")
     assert bridge.watched[-1] == ("20261014-213005-abc.ltd2demo", True, False)
 
 
 def test_no_recordings_says_how_to_make_some(bridge):
-    assert any("Start recording games" in t for t in texts_in(group_of(open_mods(bridge), "Recordings")))
+    assert any("Start recording games" in t for t in texts_in(tab(open_mods(bridge), "Recordings")))
 
 
 def test_a_recording_playing_has_its_controls(bridge):

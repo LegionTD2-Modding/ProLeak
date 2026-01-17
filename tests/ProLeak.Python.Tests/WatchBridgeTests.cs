@@ -75,6 +75,27 @@ public class WatchBridgeTests
     }
 
     [Fact]
+    public void TheListCarriesEachGamesCardWithTheGamesIcons()
+    {
+        Directory.CreateDirectory(_f.Runtime.Record.Folder);
+        var path = Path.Combine(_f.Runtime.Record.Folder, "20261014-130500-k.ltd2demo");
+        var w = new DemoWriter(path, new DemoHeader { Map = "legiontd2", Queue = "Normal", GameVersion = "26.10", Slot = 1 }, background: false);
+        w.Add(new DemoRecord { Kind = DemoKind.Server, Tick = 0, Tag = 2, Subject = 1, Payload = new byte[] { 1 } });
+        w.Close(new DemoFooter
+        {
+            Result = "Won", Waves = 9,
+            Card = new RecordingCard { Value = 925, WaveUnit = "kobra_unit_id", Opening = new[] { ("seedling_unit_id", 2) }, LegionIcon = "icons/Items/MastermindVariant8.png",
+                Build = new[] { ("holy_avenger_unit_id", 2) } },
+        });
+        var json = AsCore(() => _f.Runtime.Bridge.RecordingsJson())!;
+        Assert.Contains("\"value\":925", json);
+        Assert.Contains("\"wave_icon\":\"hud/img/icons/kobra_unit_id.png\"", json);
+        Assert.Contains("\"opening\":[{\"icon\":\"hud/img/icons/seedling_unit_id.png\",\"count\":2}]", json);
+        Assert.Contains("\"legion_icon\":\"hud/img/icons/Items/MastermindVariant8.png\"", json);
+        Assert.Contains("{\"icon\":\"hud/img/icons/holy_avenger_unit_id.png\",\"count\":2}", json);
+    }
+
+    [Fact]
     public void TheListNamesEachRecordingsGame()
     {
         Recording("20261014-130000-c.ltd2demo");

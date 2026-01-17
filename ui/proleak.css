@@ -48,6 +48,19 @@
 .proleak-playback-bar > span { display: inline-block; margin: 0 0.4vw; }
 .proleak-playback-rate { cursor: default; }
 .proleak-row-end > * { margin-right: 0; margin-left: 1vw; }
+.proleak-row-split { display: flex; align-items: center; }
+.proleak-row-split > .proleak-row-last { margin-left: auto; margin-right: 0; }
+.proleak-group + .proleak-heading { margin-top: 3vh; }
+.proleak-matches { margin: 0.5vh 0 0 0; padding: 0; }
+.proleak-matches .match-history-row.proleak-match { margin-top: 0.8vh; padding: 4px 10px; }
+.proleak-matches .match-history-row.proleak-match:hover { border: 1px solid rgba(128, 128, 128, 0.5); }
+.proleak-match-noicon { display: inline-block; vertical-align: middle; width: 64px; height: 64px; margin: 8px;
+  border: 1px solid rgba(255, 255, 255, 0.25); }
+.proleak-match-facts { display: inline-block; vertical-align: middle; margin: auto 8px; font-size: 12px; color: #ccc; }
+.proleak-match-neutral { color: #c8c8c8; }
+.proleak-match-busy { color: #e6b44c; }
+.proleak-match-gap { margin-left: 8px; }
+.proleak-match-actions { margin-top: 4px; padding-top: 4px; border-top: 1px solid rgba(255, 255, 255, 0.1); }
 .proleak-color-preview { display: inline-block; width: 2.4rem; height: 2.4rem; vertical-align: middle; margin-right: 0.6vw;
   outline: 1px solid rgba(255, 255, 255, 0.6); }
 .proleak-color-hex { width: 7rem; vertical-align: middle; }

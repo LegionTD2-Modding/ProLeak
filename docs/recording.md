@@ -36,6 +36,12 @@ index points elsewhere, or data follows its end) is reported the same way, with 
 
 ## Watching a recording
 
+Mods > Recordings lists the newest recordings under Record games, in the style of the game's
+match history: the result, the queue, the last wave and the date, then the recorded player's
+value, workers, income, leak ratio, build, opening and legion. A recording made before ProLeak
+kept that line shows the result, queue, wave and date only. Under each game sit **Watch**,
+**Watch as player** and, on the right, **Delete** (which asks first).
+
 A long game is read in the background first; it starts once read. Recordings play whether
 Record games is on or off. ProLeak plays
 the recording through its local server: the game loads as it did then, and the server sends
