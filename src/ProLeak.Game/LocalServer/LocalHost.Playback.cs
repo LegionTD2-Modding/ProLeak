@@ -472,6 +472,7 @@ internal sealed partial class LocalHost
                     (tag, subject) = (convert.Live.Tag, convert.Live.Subject);
                 }
                 SendRaw(tag, subject, payload, connection);
+                if (PlaybackLoading.Of(name) is { } loading) { Loading?.Invoke(loading); }
                 if (name == nameof(GameStartedMessage) && w.Seat == null) { WatchFromRecordedLane(w, connection); }
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;

@@ -84,6 +84,21 @@ public static class SpectatorFeed
 }
 
 /// <summary>
+/// The ProLeak logo on a recording's loading screen, as on a local game's: the client opens its
+/// loading screen on the map and closes it when the game starts.
+/// </summary>
+public static class PlaybackLoading
+{
+    /// <summary>True to show the logo, false to hide it, null to leave it as it is.</summary>
+    public static bool? Of(string messageName) => messageName switch
+    {
+        "MapMessage" => true,
+        "GameStartedMessage" => false,
+        _ => null,
+    };
+}
+
+/// <summary>
 /// The bar shown while a recording plays: pause or play, a speed slider whose notches are the rates,
 /// the timeline (shown or hidden; a point of it to go to, the previous or next wave's build phase,
 /// the wave's other phase, its fight looped), the camera (standard or overview), and quit once the

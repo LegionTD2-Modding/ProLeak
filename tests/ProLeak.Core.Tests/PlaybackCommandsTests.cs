@@ -77,6 +77,26 @@ public class SpectatorFeedTests
     }
 }
 
+public class PlaybackLoadingTests
+{
+    [Fact]
+    public void TheLogoShowsFromTheMapUntilTheGameStarts()
+    {
+        Assert.True(ProLeak.Core.Recording.PlaybackLoading.Of("MapMessage"));
+        Assert.False(ProLeak.Core.Recording.PlaybackLoading.Of("GameStartedMessage"));
+    }
+
+    [Theory]
+    [InlineData("GameServerWelcomeMessage")]
+    [InlineData("RefreshLoadingProgressMessage")]
+    [InlineData("UnitKeyframesBatchMessage")]
+    [InlineData("")]
+    public void OtherMessagesLeaveTheLogoAsItIs(string name)
+    {
+        Assert.Null(ProLeak.Core.Recording.PlaybackLoading.Of(name));
+    }
+}
+
 public class PlaybackBarTests
 {
     [Theory]
