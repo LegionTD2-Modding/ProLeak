@@ -21,12 +21,32 @@
 var ProLeakPlaybar = (function () {
   'use strict';
   var Id = 'proleak-playback-bar';
-  var Labels = { pause: 'Pause', play: 'Play', slower: 'Slower', faster: 'Faster', help: 'Help', quit: 'Quit' };
+  var Labels = { pause: 'Pause', play: 'Play', slower: 'Slower', faster: 'Faster', quit: 'Quit' };
+  var Gap = 8;
+  var FollowMs = 1000;
 
-  function create(doc, send) {
+  function create(doc, send, timers) {
+    // The page's own timers, called as plain functions: a browser refuses them on another object.
+    var t = timers || {
+      setInterval: function (fn, ms) { return setInterval(fn, ms); },
+      clearInterval: function (id) { clearInterval(id); },
+    };
+    var follow = null;
+
+    // The top bar can be moved and the window resized: the bar is placed again while it shows.
+    function place() {
+      var box = doc.getElementById(Id);
+      var masthead = doc.getElementById('Masthead');
+      if (!box || !masthead || !masthead.getBoundingClientRect) { return; }
+      var r = masthead.getBoundingClientRect();
+      box.style.left = Math.max(0, r.left - (box.offsetWidth || 0) - Gap) + 'px';
+      box.style.top = r.top + 'px';
+    }
+
     function remove() {
       var old = doc.getElementById(Id);
       if (old) { old.parentNode.removeChild(old); }
+      if (follow !== null) { t.clearInterval(follow); follow = null; }
     }
 
     function button(name) {
@@ -54,9 +74,11 @@ var ProLeakPlaybar = (function () {
         }
       });
       doc.body.appendChild(box);
+      place();
+      follow = t.setInterval(place, FollowMs);
     }
 
-    return { set: set };
+    return { set: set, place: place };
   }
 
   return { create: create };

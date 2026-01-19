@@ -111,7 +111,7 @@ public static class PlaybackBar
     /// <summary>The buttons to show, in order.</summary>
     public static IReadOnlyList<string> Buttons(bool paused, bool ended)
     {
-        var buttons = new List<string> { paused ? "play" : "pause", "slower", "faster", "help" };
+        var buttons = new List<string> { paused ? "play" : "pause", "slower", "faster" };
         if (ended) { buttons.Add("quit"); }
         return buttons;
     }
@@ -124,7 +124,6 @@ public static class PlaybackBar
         "faster" => ("rate", Rates.FirstOrDefault(r => r > rate + 0.01f) is var up && up > 0f ? up : Rates[Rates.Length - 1]),
         "slower" => ("rate", Rates.LastOrDefault(r => r < rate - 0.01f) is var down && down > 0f ? down : Rates[0]),
         "quit" => ("leave", 0f),
-        "help" => ("help", 0f),
         _ => null,
     };
 }

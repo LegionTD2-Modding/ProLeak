@@ -107,7 +107,6 @@ public class PlaybackBarTests
     [InlineData("slower", 2f, false, "rate", 1f)]
     [InlineData("slower", 0.5f, false, "rate", 0.5f)]
     [InlineData("quit", 1f, false, "leave", 0f)]
-    [InlineData("help", 1f, false, "help", 0f)]
     public void EachButtonAsksForItsControl(string button, float rate, bool paused, string op, float value)
     {
         Assert.Equal((op, value), ProLeak.Core.Recording.PlaybackBar.Control(button, rate, paused)!.Value);
@@ -117,13 +116,14 @@ public class PlaybackBarTests
     public void AnUnknownButtonAsksForNothing()
     {
         Assert.Null(ProLeak.Core.Recording.PlaybackBar.Control("eval", 1f, false));
+        Assert.Null(ProLeak.Core.Recording.PlaybackBar.Control("help", 1f, false));
     }
 
     [Fact]
     public void QuitShowsOnlyOnceTheRecordingHasRunOut()
     {
         Assert.DoesNotContain("quit", ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
-        Assert.Equal(new[] { "play", "slower", "faster", "help", "quit" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: true, ended: true));
-        Assert.Equal(new[] { "pause", "slower", "faster", "help" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
+        Assert.Equal(new[] { "play", "slower", "faster", "quit" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: true, ended: true));
+        Assert.Equal(new[] { "pause", "slower", "faster" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
     }
 }
