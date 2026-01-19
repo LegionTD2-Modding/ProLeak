@@ -67,7 +67,12 @@ internal sealed partial class LocalHost
     /// The name of one of ProLeak's bots: in the local game running, or in the recording of a local
     /// game playing (an official game's bots keep the game's look); null for any other seat.
     /// </summary>
-    internal static string? BotNameOf(int slot) => Active is { _watching: null, _match: { } match } ? match.BotNameOf(slot) : null;
+    internal static string? BotNameOf(int slot) => Active switch
+    {
+        { _watching: { } w } => ProLeak.Core.Recording.RecordedBots.IsProLeakBot(w.Header, slot) ? ProLeak.Server.MatchOptions.DefaultBotName : null,
+        { _match: { } match } => match.BotNameOf(slot),
+        _ => null,
+    };
 
     /// <summary>The names the client gives the lanes no one plays in the local game running; null outside one.</summary>
     internal static ISet<string>? OpenLaneNames()

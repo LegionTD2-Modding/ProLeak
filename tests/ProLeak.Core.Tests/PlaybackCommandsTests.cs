@@ -127,3 +127,27 @@ public class PlaybackBarTests
         Assert.Equal(new[] { "pause", "slower", "faster" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
     }
 }
+
+public class RecordedBotsTests
+{
+    private static ProLeak.Core.Recording.DemoHeader Header(bool local) => new()
+    {
+        Local = local, SlotIds = new[] { "_closed", "ABCDEF0123456789", "_bot", "_open", "_open", "_bot", "_bot", "_open", "_open" },
+    };
+
+    [Fact]
+    public void ALocalGamesBotsAreProLeaksOwn()
+    {
+        Assert.True(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: true), 2));
+        Assert.True(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: true), 6));
+    }
+
+    [Fact]
+    public void PlayersOpenLanesAndAnOfficialGamesBotsAreNot()
+    {
+        Assert.False(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: true), 1));
+        Assert.False(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: true), 3));
+        Assert.False(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: true), 40));
+        Assert.False(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: false), 2));
+    }
+}

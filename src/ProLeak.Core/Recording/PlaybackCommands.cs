@@ -84,6 +84,18 @@ public static class SpectatorFeed
 }
 
 /// <summary>
+/// Which seats of a recording were ProLeak's own bots: the bots of a local game, whose welcome
+/// lists them by the bot account. An official game's bots stay the game's.
+/// </summary>
+public static class RecordedBots
+{
+    private const string BotAccount = "_bot";
+
+    public static bool IsProLeakBot(DemoHeader header, int slot) =>
+        header.Local && slot >= 0 && slot < header.SlotIds.Count && header.SlotIds[slot] == BotAccount;
+}
+
+/// <summary>
 /// The ProLeak logo on a recording's loading screen, as on a local game's: the client opens its
 /// loading screen on the map and closes it when the game starts.
 /// </summary>
