@@ -14,19 +14,13 @@ function fakeDocument() {
     };
   }
   const body = el('body');
-  return { body, createElement: el, getElementById: (id) => body.children.find((c) => c.id === id) || null };
+  return { body, createElement: el, getElementById: (id) => body.children.find((c) => c.id === id) || null, querySelectorAll: () => [] };
 }
 
-function fakeTimers() {
-  const t = { ticks: [], cleared: [] };
-  t.setInterval = (fn) => { t.ticks.push(fn); return t.ticks.length; };
-  t.clearInterval = (id) => { t.cleared.push(id); };
-  return t;
-}
 
 test('the logo stacks a still base and one layer per part, each fading in turn', () => {
   const doc = fakeDocument();
-  const logo = ProLeakLogo.create(doc, fakeTimers());
+  const logo = ProLeakLogo.create(doc);
   logo.show('mods');
   const box = doc.getElementById('proleak-logo');
   assert.ok(box);
@@ -38,7 +32,7 @@ test('the logo stacks a still base and one layer per part, each fading in turn',
 
 test('the logo shows once for any number of reasons and leaves with the last', () => {
   const doc = fakeDocument();
-  const logo = ProLeakLogo.create(doc, fakeTimers());
+  const logo = ProLeakLogo.create(doc);
   logo.show('mods');
   logo.show('loading');
   logo.show('mods');
@@ -53,7 +47,7 @@ test('the logo shows once for any number of reasons and leaves with the last', (
 
 test('the loading screen gets its own placement', () => {
   const doc = fakeDocument();
-  const logo = ProLeakLogo.create(doc, fakeTimers());
+  const logo = ProLeakLogo.create(doc);
   logo.show('loading');
   assert.strictEqual(doc.getElementById('proleak-logo').className, 'proleak-logo proleak-logo-loading');
   logo.show('mods');
@@ -73,12 +67,9 @@ function loadingScreen(doc, stickers) {
 
 test('a bot sticker on the loading screen gets the helmet parts fading over it', () => {
   const doc = fakeDocument();
-  const timers = fakeTimers();
   loadingScreen(doc, [['hud/img/../../proleak/bot-base.svg', 100, 40, 64], ['hud/img/icons/DefaultAvatar.png', 300, 40, 64],
     ['hud/img/../../proleak/bot-base.svg', 500, 40, 64]]);
-  const logo = ProLeakLogo.create(doc, timers);
-  logo.show('loading');
-  timers.ticks[0]();
+  ProLeakLogo.create(doc).show('loading');
   const helmets = doc.getElementById('proleak-bot-helmets');
   assert.strictEqual(helmets.children.length, 2);
   const first = helmets.children[0];
@@ -89,46 +80,28 @@ test('a bot sticker on the loading screen gets the helmet parts fading over it',
   assert.strictEqual(helmets.children[1].style.left, '500px');
 });
 
-test('the helmets follow their stickers and leave with the loading screen', () => {
+test('the helmets follow their stickers each time the game redraws them, and leave with the loading screen', () => {
   const doc = fakeDocument();
-  const timers = fakeTimers();
-  const logo = ProLeakLogo.create(doc, timers);
-  loadingScreen(doc, [['hud/img/../../proleak/bot-base.svg', 100, 40, 64]]);
+  loadingScreen(doc, []);
+  const logo = ProLeakLogo.create(doc);
   logo.show('loading');
-  timers.ticks[0]();
+  assert.strictEqual(doc.getElementById('proleak-bot-helmets'), null);
+  loadingScreen(doc, [['hud/img/../../proleak/bot-base.svg', 100, 40, 64]]);
+  logo.stickersChanged();
   loadingScreen(doc, [['hud/img/../../proleak/bot-base.svg', 120, 50, 64]]);
-  timers.ticks[0]();
+  logo.stickersChanged();
   const helmets = doc.getElementById('proleak-bot-helmets');
   assert.strictEqual(helmets.children.length, 1);
   assert.strictEqual(helmets.children[0].style.left, '120px');
   logo.hide('loading');
   assert.strictEqual(doc.getElementById('proleak-bot-helmets'), null);
-  assert.deepStrictEqual(timers.cleared, [1]);
 });
 
-test('the Mods page alone shows no helmets', () => {
+test('the Mods page alone shows no helmets, whatever the game redraws', () => {
   const doc = fakeDocument();
-  const timers = fakeTimers();
-  ProLeakLogo.create(doc, timers).show('mods');
-  assert.strictEqual(timers.ticks.length, 0);
-});
-
-test('the page timers are called as the page calls them', () => {
-  // A browser refuses setInterval called on another object ("Illegal invocation").
-  const realSet = global.setInterval;
-  const realClear = global.clearInterval;
-  const started = [];
-  global.setInterval = function (fn) { if (this !== undefined && this !== global) { throw new TypeError('Illegal invocation'); } started.push(fn); return 7; };
-  global.clearInterval = function () { if (this !== undefined && this !== global) { throw new TypeError('Illegal invocation'); } };
-  try {
-    const doc = fakeDocument();
-    const logo = ProLeakLogo.create(doc);
-    logo.show('loading');
-    assert.ok(doc.getElementById('proleak-logo'));
-    assert.strictEqual(started.length, 1);
-    logo.hide('loading');
-  } finally {
-    global.setInterval = realSet;
-    global.clearInterval = realClear;
-  }
+  loadingScreen(doc, [['hud/img/../../proleak/bot-base.svg', 100, 40, 64]]);
+  const logo = ProLeakLogo.create(doc);
+  logo.show('mods');
+  logo.stickersChanged();
+  assert.strictEqual(doc.getElementById('proleak-bot-helmets'), null);
 });

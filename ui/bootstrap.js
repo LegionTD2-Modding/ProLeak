@@ -7,6 +7,13 @@
   // The logo shows on the Mods page and while a local game loads.
   var Logo = window.ProLeakLogo ? ProLeakLogo.create(window.document) : null;
   var LogoPage = 'core/mods';
+  if (Logo) {
+    // The loading screen's stickers are redrawn on these; the bot helmets follow them.
+    ['refreshLoadingSticker', 'refreshLoadingStickerProgress'].forEach(function (name) {
+      engine.on(name, function () { Logo.stickersChanged(); });
+    });
+    window.addEventListener('resize', function () { Logo.stickersChanged(); });
+  }
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
 

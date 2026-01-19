@@ -11,6 +11,8 @@ function loadBootstrap(opts) {
   const seen = [];
   const classes = [];
   global.window = global;
+  const windowEvents = {};
+  global.addEventListener = (name, fn) => { (windowEvents[name] = windowEvents[name] || []).push(fn); };
   global.engine = {
     on: (name, fn) => { (listeners[name] = listeners[name] || []).push(fn); },
     trigger: (name, ...args) => {
@@ -31,7 +33,8 @@ function loadBootstrap(opts) {
   global.ProLeakMenu = require('../menu.js');
   global.ProLeakPanels = require('../panels.js');
   const logoCalls = [];
-  global.ProLeakLogo = { create: () => ({ show: (r) => logoCalls.push(['show', r]), hide: (r) => logoCalls.push(['hide', r]) }) };
+  global.ProLeakLogo = { create: () => ({ show: (r) => logoCalls.push(['show', r]), hide: (r) => logoCalls.push(['hide', r]),
+    stickersChanged: () => logoCalls.push(['stickers']) }) };
   engine.on('loadView', (v) => { globalState.currentView = v; seen.push([v, global.creditsMenu]); });
   delete require.cache[require.resolve('../bootstrap.js')];
   require('../bootstrap.js');
@@ -40,7 +43,7 @@ function loadBootstrap(opts) {
     toPage({ op: 'page.set', id, title, tree: { type: 'column', children: [] } });
     toPage({ op: 'page.open', id });
   };
-  return { triggered, sent, seen, classes, toPage, openPage, logoCalls };
+  return { triggered, sent, seen, classes, toPage, openPage, logoCalls, windowEvents };
 }
 
 test('the page reports ready once loaded', () => {
@@ -180,6 +183,15 @@ test('the host shows the logo while a local game loads', () => {
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: true });
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: false });
   assert.deepStrictEqual(b.logoCalls, [['show', 'loading'], ['hide', 'loading']]);
+});
+
+test('the loading screen redrawing its stickers, or the window resizing, moves the bot helmets', () => {
+  const b = loadBootstrap();
+  engine.trigger('refreshLoadingSticker', {});
+  engine.trigger('refreshLoadingStickerProgress', 2, 0.5);
+  b.windowEvents.resize.forEach((fn) => fn());
+  engine.trigger('refreshLoadingProgress', 0.5, '');
+  assert.deepStrictEqual(b.logoCalls, [['stickers'], ['stickers'], ['stickers']]);
 });
 
 test('the show-last-end-screen button also tells ProLeak, and still reaches the game', () => {

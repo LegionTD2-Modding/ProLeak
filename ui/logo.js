@@ -11,30 +11,24 @@ var ProLeakLogo = (function () {
     ['b', 'proleak-logo-part proleak-logo-b'], ['c', 'proleak-logo-part proleak-logo-c']];
   var HelmetsId = 'proleak-bot-helmets';
   var BotImage = 'proleak/bot-base.svg';
-  var FollowMillis = 250;
 
-  function create(doc, timers) {
+  function create(doc) {
     var reasons = {};
-    // The page's own timers, called as plain functions: a browser refuses them on another object.
-    var clock = timers || {
-      setInterval: function (fn, ms) { return setInterval(fn, ms); },
-      clearInterval: function (id) { clearInterval(id); },
-    };
-    var follow = null;
 
     // Each bot sticker's helmet parts, in a box over the sticker's image.
     function placeHelmets() {
+      var bots = Array.prototype.filter.call(doc.querySelectorAll('img'), function (img) {
+        var src = img.getAttribute('src') || '';
+        return src.indexOf(BotImage, src.length - BotImage.length) !== -1;
+      });
       var holder = doc.getElementById(HelmetsId);
       if (!holder) {
+        if (bots.length === 0) { return; }
         holder = doc.createElement('div');
         holder.id = HelmetsId;
         holder.className = 'proleak-bot-helmets';
         doc.body.appendChild(holder);
       }
-      var bots = Array.prototype.filter.call(doc.querySelectorAll('img'), function (img) {
-        var src = img.getAttribute('src') || '';
-        return src.indexOf(BotImage, src.length - BotImage.length) !== -1;
-      });
       while (holder.children.length > bots.length) { holder.removeChild(holder.children[holder.children.length - 1]); }
       bots.forEach(function (img, i) {
         var box = holder.children[i];
@@ -57,14 +51,15 @@ var ProLeakLogo = (function () {
       });
     }
 
-    function followHelmets(on) {
-      if (on && follow === null) { follow = clock.setInterval(placeHelmets, FollowMillis); }
-      if (!on && follow !== null) {
-        clock.clearInterval(follow);
-        follow = null;
-        var holder = doc.getElementById(HelmetsId);
-        if (holder) { holder.parentNode.removeChild(holder); }
-      }
+    function removeHelmets() {
+      var holder = doc.getElementById(HelmetsId);
+      if (holder) { holder.parentNode.removeChild(holder); }
+    }
+
+    // The game redrew the loading screen's stickers (or the window changed size): the helmets
+    // are laid over them again.
+    function stickersChanged() {
+      if (reasons.loading) { placeHelmets(); }
     }
 
     function count() {
@@ -80,7 +75,7 @@ var ProLeakLogo = (function () {
 
     function show(reason) {
       reasons[reason] = true;
-      if (reason === 'loading') { followHelmets(true); }
+      if (reason === 'loading') { placeHelmets(); }
       var box = doc.getElementById(Id);
       if (!box) {
         box = doc.createElement('div');
@@ -98,13 +93,13 @@ var ProLeakLogo = (function () {
 
     function hide(reason) {
       delete reasons[reason];
-      if (reason === 'loading') { followHelmets(false); }
+      if (reason === 'loading') { removeHelmets(); }
       var box = doc.getElementById(Id);
       if (!box) { return; }
       if (count() === 0) { box.parentNode.removeChild(box); } else { place(box); }
     }
 
-    return { show: show, hide: hide };
+    return { show: show, hide: hide, stickersChanged: stickersChanged };
   }
 
   return { create: create };
