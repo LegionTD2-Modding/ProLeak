@@ -33,6 +33,8 @@ public sealed class Gate
         Capability.CosmeticsModify => kind == ServerKind.Local,
         // advanced.type hands plugins raw game classes, which can reach anything: local servers only.
         Capability.RawAccess => kind == ServerKind.Local,
+        // A game mode's server-scope code changes the game itself: only the local server runs one.
+        Capability.ServerModify => kind == ServerKind.Local,
         _ => false,
     };
 }

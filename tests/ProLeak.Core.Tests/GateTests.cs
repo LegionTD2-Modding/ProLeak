@@ -27,16 +27,16 @@ public class GateTests
         Enum.GetValues(typeof(ServerKind)).Cast<ServerKind>().Select(k => new object[] { k });
 
     private static readonly Capability[] Caps =
-        { Capability.Observe, Capability.Actions, Capability.CosmeticsModify, Capability.RawAccess };
+        { Capability.Observe, Capability.Actions, Capability.CosmeticsModify, Capability.RawAccess, Capability.ServerModify };
 
     // Expected table, one row per kind, in the order of Caps.
     private static readonly Dictionary<ServerKind, bool[]> Table = new()
     {
-        [ServerKind.Menu] = new[] { true, false, false, false },
-        [ServerKind.OfficialRanked] = new[] { true, false, false, false },
-        [ServerKind.Unknown] = new[] { true, false, false, false },
-        [ServerKind.OfficialCasual] = new[] { true, true, false, false },
-        [ServerKind.Local] = new[] { true, true, true, true },
+        [ServerKind.Menu] = new[] { true, false, false, false, false },
+        [ServerKind.OfficialRanked] = new[] { true, false, false, false, false },
+        [ServerKind.Unknown] = new[] { true, false, false, false, false },
+        [ServerKind.OfficialCasual] = new[] { true, true, false, false, false },
+        [ServerKind.Local] = new[] { true, true, true, true, true },
     };
 
     [Theory]

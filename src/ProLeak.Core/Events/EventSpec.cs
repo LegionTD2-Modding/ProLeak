@@ -5,7 +5,7 @@ using ProLeak.Core.Gating;
 
 namespace ProLeak.Core.Events;
 
-public enum EventOrigin { Generated, Curated, Advanced }
+public enum EventOrigin { Generated, Curated, Advanced, Server }
 
 public sealed class EventSpec
 {

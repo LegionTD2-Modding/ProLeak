@@ -1,0 +1,54 @@
+using System.Collections.Generic;
+using ProLeak.Core.Events;
+using ProLeak.Core.Gating;
+
+namespace ProLeak.Core.Modes;
+
+/// <summary>
+/// The events a game mode's server scope receives, raised by the local server it runs. Their
+/// handlers get server units and players (ids and slots), never the client's world objects; an
+/// edit or a cancel needs <see cref="Capability.ServerModify"/>.
+/// </summary>
+public static class ServerEvents
+{
+    private static FieldSpec Int(string name, string doc, string refers = "", bool editable = false) =>
+        new(name, FieldType.Integer, typeof(long), editable: editable, doc: doc, refers: refers);
+
+    private static FieldSpec Text(string name, string doc) => new(name, FieldType.String, typeof(string), doc: doc);
+
+    private static EventSpec Post(string name, string doc, params FieldSpec[] fields) =>
+        new(name, EventOrigin.Server, fields, cancellable: false, doc: doc, postOnly: true);
+
+    private static EventSpec Pre(string name, string doc, bool cancellable, params FieldSpec[] fields) =>
+        new(name, EventOrigin.Server, fields, cancellable, Capability.ServerModify, Capability.ServerModify, doc: doc);
+
+    /// <summary>A registry of the server events, one for each match.</summary>
+    public static EventRegistry Registry()
+    {
+        var r = new EventRegistry();
+        foreach (var spec in Specs()) { r.Register(spec); }
+        return r;
+    }
+
+    private static IEnumerable<EventSpec> Specs()
+    {
+        yield return Post("game.started", "The game started: the first build phase begins.");
+        yield return Post("game.ended", "The game ended.",
+            Text("won_side", "\"west\", \"east\", or empty when nobody won."), Text("reason", "Why it ended early, or empty."));
+        yield return Post("game.tick", "Each step of the server, with the server clock.", Int("tick", "Server clock in milliseconds."));
+        yield return Post("wave.started", "A wave starts coming down the lanes.", Int("wave", "Wave number."));
+        yield return Post("wave.ended", "Every unit of a wave is gone.", Int("wave", "Wave number."));
+        yield return Post("unit.spawned", "A unit came into the game.",
+            Int("unit", "Unit id.", "unit"), Text("type", "Unit type."), Int("owner", "Owner slot (11 and 12 are the waves)."),
+            Int("lane", "Lane it belongs to, or 0."));
+        yield return Post("unit.died", "A unit died.", Int("unit", "Unit id.", "unit"), Int("killer", "Unit id of its killer.", "unit"));
+        yield return Pre("unit.damaged", "A unit is about to take damage.", true,
+            Int("unit", "Unit id of the target.", "unit"), Int("source", "Unit id of the attacker.", "unit"),
+            new FieldSpec("damage", FieldType.Float, typeof(double), editable: true, doc: "Damage dealt."));
+        yield return Pre("unit.attacking", "A unit starts attacking another.", true,
+            Int("unit", "Unit id of the attacker.", "unit"), Int("target", "Unit id of its target.", "unit"));
+        yield return Pre("player.income", "A player's income is about to be paid.", false,
+            Int("player", "Player slot.", "player"), Int("amount", "Gold paid.", editable: true));
+        yield return Post("lane.leaked", "A wave unit got past a lane's fighters.", Int("lane", "Lane slot."), Int("unit", "Unit id.", "unit"));
+    }
+}
