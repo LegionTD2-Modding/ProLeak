@@ -609,6 +609,9 @@ internal sealed partial class LocalHost
                 case ConsoleOut co:
                     Send(new ConsoleLogMessage { output = Apex(co.ApexId, co.Args) }, co.Connection);
                     break;
+                case NoticeOut n:
+                    Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = "" }, n.Connection);
+                    break;
                 case GameTextOut gt:
                     Send(new DisplayGameTextMessage { header = gt.Header, content = Apex(gt.ApexId, gt.Args), duration = gt.Duration, image = gt.Image }, gt.Connection);
                     break;
