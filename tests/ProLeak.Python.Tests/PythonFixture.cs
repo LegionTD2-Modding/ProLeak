@@ -90,6 +90,13 @@ public sealed class FakeGame : IGameServices
     public void DropPov(long handle) => PovGone?.Invoke(handle);
     public int LocalPlays;
     public ProLeak.Core.Config.LocalSettings? Local;
+    public (string Mode, Func<ProLeak.Server.MatchOptions, string?> Prepare)? ModePlayed;
+    public string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare)
+    {
+        Local = settings;
+        ModePlayed = (mode, prepare);
+        return null;
+    }
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings)
     {
         LocalPlays++;

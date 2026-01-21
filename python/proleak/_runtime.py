@@ -119,6 +119,16 @@ def handle_event(owner, budget_ms, fn, ctx):
     return invoke(owner, budget_ms, fn, Event(ctx))
 
 
+def call_mode(owner, budget_ms, fn, *args):
+    """A game mode's own code (setup, a policy, a timer), as its plugin, under its budget."""
+    return invoke(owner, budget_ms, fn, *args)
+
+
+def handle_server_event(owner, budget_ms, fn, ctx):
+    from .modes import _server_event
+    return invoke(owner, budget_ms, fn, _server_event(ctx))
+
+
 def release(owner, budget_ms, fn):
     return invoke(owner, budget_ms, fn)
 

@@ -62,6 +62,11 @@ public interface IGameServices
     /// it. Null, or why not.
     /// </summary>
     string? PlayLocally(ProLeak.Core.Config.LocalSettings settings);
+    /// <summary>
+    /// Starts a local game playing a mode: <paramref name="prepare"/> sets up the match's options
+    /// (null, or why it cannot start). Null, or why not.
+    /// </summary>
+    string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare);
     /// <summary>Plays a recording through the local server, as a spectator or from its player's seat. Null, or why not.</summary>
     /// <summary>Whether a recording plays on the running game: <c>{kind, lines}</c> as JSON.</summary>
     string WatchCheck(string path);
@@ -118,6 +123,7 @@ public sealed class NullGameServices : IGameServices
     public void PovEnd(long handle) { }
     public string PovJson(long handle) => "null";
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings) => "not in game";
+    public string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare) => "not in game";
     public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
     public string? WatchingPath() => null;
     public bool WatchRead(string path) => true;

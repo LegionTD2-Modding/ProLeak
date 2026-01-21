@@ -162,6 +162,9 @@ internal sealed class GameServices : IGameServices
 
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings) => Local == null ? "The local server is not available." : Local.Play(settings);
 
+    public string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare) =>
+        Local == null ? "The local server is not available." : Local.Play(settings, mode, prepare);
+
     /// <summary>The running game's version (gameversion.txt), set by the plugin.</summary>
     public Func<string> GameVersion { get; set; } = () => "";
 

@@ -9,6 +9,7 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../ProLeak.Core/ProLeak.Core.csproj" />
+    <ProjectReference Include="../ProLeak.Server/ProLeak.Server.csproj" />
   </ItemGroup>
   <ItemGroup>
     <InternalsVisibleTo Include="ProLeak.Python.Tests" />

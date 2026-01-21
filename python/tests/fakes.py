@@ -258,7 +258,8 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
-             "SoundNames": "sounds", "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
+             "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
+             "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
              "ChatSay": "chat", "ChatSend": "chat"}
 
     def GatedFeaturesJson(self): return json.dumps(self.GATED)

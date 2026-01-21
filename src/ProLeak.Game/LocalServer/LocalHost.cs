@@ -93,6 +93,9 @@ internal sealed partial class LocalHost
     // The default local game's mode: the game as the official server plays it.
     private const string DefaultMode = "proleak";
 
+    /// <summary>The game mode the game being served plays (<c>plugin:name</c>), or null for the official game.</summary>
+    public string? Mode { get; private set; }
+
     /// <summary>The random seed of the game being served, or null before one starts.</summary>
     public int? Seed { get; private set; }
 
@@ -103,7 +106,10 @@ internal sealed partial class LocalHost
     /// Starts a local game: the game is prepared away from the frame and the client sent to it;
     /// the logo shows once the client opens its loading screen. Null, or why it cannot start.
     /// </summary>
-    public string? Play(ProLeak.Core.Config.LocalSettings settings)
+    public string? Play(ProLeak.Core.Config.LocalSettings settings) => Play(settings, DefaultMode, null);
+
+    /// <summary>As <see cref="Play(ProLeak.Core.Config.LocalSettings)"/>, playing a game mode its <paramref name="prepare"/> sets up.</summary>
+    public string? Play(ProLeak.Core.Config.LocalSettings settings, string mode, Func<MatchOptions, string?>? prepare)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var playFabId = ConfigApi.PlayFabId;
@@ -112,7 +118,7 @@ internal sealed partial class LocalHost
         _main.Enqueue(() =>
         {
             _starting = false;
-            var problem = Start(playFabId, settings);
+            var problem = Start(playFabId, settings, mode, prepare);
             if (problem == null) { return; }
             _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem);
             Failed?.Invoke(problem);
@@ -132,7 +138,7 @@ internal sealed partial class LocalHost
         return tables;
     }
 
-    private string? Start(string playFabId, ProLeak.Core.Config.LocalSettings settings)
+    private string? Start(string playFabId, ProLeak.Core.Config.LocalSettings settings, string mode, Func<MatchOptions, string?>? prepare)
     {
         var mapName = settings.Map ?? LocalMatch.DefaultMap;
         if (Running || Active != null) { return "a local game is already running"; }
@@ -158,13 +164,11 @@ internal sealed partial class LocalHost
                 o.AutoPickSeconds = settings.AutoPickSeconds;
             }
             o.RollTables = RollTables();
-            if (settings.Teams is { } teams)
-            {
-                // The player and idle lanes on both sides.
-                o.Slots = MatchOptions.Teams(teams);
-                var seating = o.CheckTable();
-                if (seating != null) { return seating; }
-            }
+            // The player and idle lanes on both sides.
+            if (settings.Teams is { } teams) { o.Slots = MatchOptions.Teams(teams); }
+            // A mode sets its own lanes, systems and rules.
+            if (prepare?.Invoke(o) is { } unprepared) { return unprepared; }
+            if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
         }
         catch (MapDataException e)
         {
@@ -187,7 +191,8 @@ internal sealed partial class LocalHost
         o.FoodCap = MatchOptions.StartingFoodCap;
         o.Income = 0;
         // Each game's own seed, from its mode, its players and its start; a recording names it.
-        o.RandomSeed = MatchSeed.Of(DefaultMode, new[] { o.DisplayName }, new DateTimeOffset(o.StartedUtc).ToUnixTimeSeconds());
+        o.RandomSeed = MatchSeed.Of(mode, new[] { o.DisplayName }, new DateTimeOffset(o.StartedUtc).ToUnixTimeSeconds());
+        Mode = o.Mode?.Id;
         Seed = o.RandomSeed;
         _map = map;
         _match = new LocalMatch(o);

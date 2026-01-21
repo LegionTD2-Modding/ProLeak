@@ -10,6 +10,7 @@ using ProLeak.Core.Events;
 using ProLeak.Core.Gating;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Manifest;
+using ProLeak.Core.Modes;
 using ProLeak.Core.Ownership;
 using ProLeak.Core.Recording;
 using ProLeak.Core.Text;
@@ -71,6 +72,7 @@ public sealed class Bridge
     {
         _s = services;
         _host = host;
+        GameModes = new Modes.ModeHost(host, services.Gate, owner => services.Config.BudgetFor(owner).HandlerMs, owner => services.Config.BudgetFor(owner).LoadMs);
         _s.Game.NameplateGone += OnNameplateGone;
         _s.Game.PovGone += OnPovGone;
     }
@@ -396,6 +398,74 @@ public sealed class Bridge
         Require();
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
+
+    /// <summary>The game modes plugins registered.</summary>
+    public Modes.ModeHost GameModes { get; }
+
+    // The plugin calling: modes are registered and played by a plugin for itself.
+    private string Plugin(string what) =>
+        _host.Caller.Current is { } owner && owner != LogHub.CoreSource ? owner : throw new ArgumentException($"{what}: only a plugin's own code can call it");
+
+    /// <summary>Registers a game mode of the calling plugin; its id is <c>plugin:name</c>.</summary>
+    public string ModeRegister(string name, string title, string map, int players, PyObject? setup)
+    {
+        var owner = Plugin("modes.mode");
+        Require();
+        var entry = GameModes.Catalog.Register(owner, name, title, string.IsNullOrEmpty(map) ? "legiontd2" : map, players, setup == null || setup.IsNone() ? null : setup);
+        _s.Owners.Add(owner, new OwnedAction("mode", () =>
+        {
+            GameModes.Released(owner);
+            GameModes.Catalog.Forget(owner, name);
+        }));
+        return entry.Id;
+    }
+
+    /// <summary>Subscribes a server-scope handler of the calling plugin, used while its mode runs.</summary>
+    public long ModeOn(string eventName, bool pre, int priority, PyObject fn)
+    {
+        var owner = Plugin("modes.on");
+        Require();
+        var registry = ServerEvents.Registry();
+        if (!registry.TryGet(eventName, out var spec)) { throw new UnknownEventException(eventName); }
+        if (pre && spec.PostOnly) { throw new PostOnlyEventException(eventName); }
+        var handler = GameModes.Catalog.On(owner, eventName, pre, priority, fn);
+        return _s.Owners.Add(owner, new OwnedAction("mode handler", () => GameModes.Catalog.Off(handler.Id)));
+    }
+
+    /// <summary>The modes, as JSON: the default game first, then each plugin's.</summary>
+    public string ModesJson() => Json.Write(new[] { ClassicMode }.Concat(GameModes.Catalog.Modes.Select(m => new Dictionary<string, object?>
+    {
+        ["id"] = m.Id, ["owner"] = m.Owner, ["name"] = m.Name, ["title"] = m.Title, ["map"] = m.Map, ["players"] = m.Players,
+    })).ToList());
+
+    private static readonly Dictionary<string, object?> ClassicMode = new()
+    {
+        ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "legiontd2", ["players"] = 0,
+    };
+
+    /// <summary>
+    /// Starts a local game with a mode: the Mods menu plays any, a plugin its own by name. The
+    /// default game plays as <see cref="PlayLocally"/> does. Null, or why not.
+    /// </summary>
+    public string? ModePlay(string name)
+    {
+        var caller = _host.Caller.Current ?? throw new ArgumentException("modes.play: only a plugin's own code or the Mods menu can call it");
+        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
+        Require();
+        if (name == ProLeak.Python.Modes.ModeCatalog.ClassicId) { return _s.Game.PlayLocally(_s.Config.LocalSettings); }
+        var entry = GameModes.Catalog.Find(name, caller == LogHub.CoreSource ? null : caller);
+        if (entry == null || (caller != LogHub.CoreSource && entry.Owner != caller)) { return $"there is no mode {name}"; }
+        var s = _s.Config.LocalSettings;
+        var settings = new LocalSettings(s.GameElo, entry.Map, s.AutoPick, s.AutoPickSeconds, s.Teams);
+        return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o));
+    }
+
+    public void ModeSetSystem(string name, bool on) => GameModes.SetSystem(name, on);
+    public bool ModeSystem(string name) => GameModes.System(name);
+    public void ModeSetPolicy(string name, PyObject? fn) => GameModes.SetPolicy(name, fn);
+    public ProLeak.Server.ServerGame ModeGame() => GameModes.Game();
+    public long ModeAfter(long ms, PyObject fn, bool repeat) => GameModes.After(ms, fn, repeat);
+    public void ModeCancel(long timer) => GameModes.Cancel(timer);
 
     /// <summary>
     /// The <paramref name="most"/> newest recordings and how many there are, as JSON
@@ -780,6 +850,9 @@ public sealed class Bridge
         ["Nameplate"] = "ui",
         ["NameplateStyle"] = "ui",
         ["NameplateText"] = "ui",
+        ["ModeOn"] = "local-server",
+        ["ModePlay"] = "local-server",
+        ["ModeRegister"] = "local-server",
         ["PlayLocally"] = "local-server",
         ["Pov"] = "camera",
         ["PovJson"] = "camera",
