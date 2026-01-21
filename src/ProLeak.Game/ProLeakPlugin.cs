@@ -515,6 +515,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                                 BuilderTypes = aag.Natives.Constants.Builder_Types.ToList(),
                                 Seed = local ? LocalServer.LocalHost.Active?.Seed : null,
                                 GameFiles = DriftCheck.RunningFiles,
+                                Mode = local ? LocalServer.LocalHost.Active?.Mode ?? "" : "",
+                                ModeVersion = local ? ModeVersion(LocalServer.LocalHost.Active?.Mode) : "",
                             });
                             _log.Log(LogHub.CoreSource, CoreLevel.Info, "recording this game to " + file);
                             break;
@@ -594,6 +596,13 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var go = new GameObject("ProLeak.Pump") { hideFlags = HideFlags.HideAndDontSave };
         DontDestroyOnLoad(go);
         go.AddComponent<FramePump>().Owner = this;
+    }
+
+    // The version of the plugin a mode id (plugin:name) belongs to.
+    private string ModeVersion(string? mode)
+    {
+        if (string.IsNullOrEmpty(mode) || mode!.IndexOf(':') is var colon && colon < 0) { return ""; }
+        return Runtime?.Plugins.Find(mode.Substring(0, colon))?.Manifest?.Version.ToString() ?? "";
     }
 
     internal void Tick()

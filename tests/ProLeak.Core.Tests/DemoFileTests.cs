@@ -367,3 +367,21 @@ public class RecordingCardTests
         Assert.Null(DemoFormat.ParseFooterSummary(DemoFormat.FooterJson(new DemoFooter { Result = "Won", Waves = 9 })).Card);
     }
 }
+
+public class DemoHeaderModeTests
+{
+    [Fact]
+    public void TheHeaderNamesTheModeAndItsVersion()
+    {
+        var h = DemoFormat.ParseHeader(DemoFormat.HeaderJson(new DemoHeader { Map = "legiontd2", Mode = "kidev.reverse:rev", ModeVersion = "1.2.0" }));
+        Assert.Equal(("kidev.reverse:rev", "1.2.0"), (h.Mode, h.ModeVersion));
+    }
+
+    [Fact]
+    public void AnOfficialGamesHeaderHasNoMode()
+    {
+        var h = DemoFormat.ParseHeader(DemoFormat.HeaderJson(new DemoHeader { Map = "legiontd2" }));
+        Assert.Equal(("", ""), (h.Mode, h.ModeVersion));
+        Assert.Equal("", DemoFormat.ParseHeader("{\"format\":1,\"map\":\"legiontd2\"}").Mode);
+    }
+}
