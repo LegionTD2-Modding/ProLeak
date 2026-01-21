@@ -49,6 +49,6 @@ public static class ServerEvents
             Int("unit", "Unit id of the attacker.", "unit"), Int("target", "Unit id of its target.", "unit"));
         yield return Pre("player.income", "A player's income is about to be paid.", false,
             Int("player", "Player slot.", "player"), Int("amount", "Gold paid.", editable: true));
-        yield return Post("lane.leaked", "A wave unit got past a lane's fighters.", Int("lane", "Lane slot."), Int("unit", "Unit id.", "unit"));
+        yield return Post("lane.leaked", "A lane's fighters all fell while its wave still came: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));
     }
 }
