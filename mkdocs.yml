@@ -60,6 +60,7 @@ nav:
       - Writing plugins: writing-plugins.md
       - UI: ui.md
       - World and game data: world.md
+      - Game modes: modes.md
       - Purchases, signals and pings: player-actions.md
       - Publishing plugins: publishing.md
       - Streaming events: streaming.md
@@ -75,6 +76,7 @@ nav:
           - game: api/game.md
           - input: api/input.md
           - log: api/log.md
+          - modes: api/modes.md
           - plugins: api/plugins.md
           - server: api/server.md
           - settings: api/settings.md

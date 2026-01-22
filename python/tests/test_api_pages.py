@@ -10,8 +10,9 @@ _spec.loader.exec_module(gen)
 
 
 def test_every_public_module_has_a_page():
-    modules = [n for n in proleak.__all__ if n not in ("on", "off")]
+    modules = [n for n in proleak.__all__ if n not in ("on", "off")] + list(gen.BY_NAME)
     assert sorted(gen.pages()) == sorted(["index.md"] + [f"{n}.md" for n in modules])
+    assert "modes" in gen.BY_NAME
 
 
 def test_the_index_lists_each_module_and_documents_on_and_off():

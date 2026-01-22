@@ -7,12 +7,18 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 OUT = ROOT / "docs" / "api"
+# Modules a plugin imports by name only: the package does not import them itself.
+BY_NAME = ("modes",)
 
 
 def pages():
+    import importlib
+
     import proleak
 
-    modules = [n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))]
+    for name in BY_NAME:
+        importlib.import_module(f"proleak.{name}")
+    modules = sorted([n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))] + list(BY_NAME))
     index = ["# API reference", "",
              "Generated from the docstrings by [tools/gen_api_pages.py](../../tools/gen_api_pages.py).", "",
              "| Module | |", "|---|---|"]
