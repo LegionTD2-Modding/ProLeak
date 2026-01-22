@@ -29,7 +29,19 @@ def install():
 
 
 def _play_locally():
-    problem = _runtime.bridge().PlayLocally()
+    """The default game at once; with plugins' modes installed, a choice of game first."""
+    modes = json.loads(str(_runtime.bridge().ModesJson()))
+    if len(modes) <= 1:
+        _play_mode(None)
+        return
+    labels = [m["title"] if m["owner"] == "proleak" else f"{m['title']} (by {m['owner']})" for m in modes]
+    ui.popup("Play locally", "Which game?", buttons=(*labels, "Cancel"),
+             on_result=lambda label: _play_mode(modes[labels.index(label)]) if label in labels else None)
+
+
+def _play_mode(mode):
+    bridge = _runtime.bridge()
+    problem = bridge.PlayLocally() if mode is None or mode["owner"] == "proleak" else bridge.ModePlay(mode["id"])
     if problem is not None:
         ui.toast(ui._sentence(problem), header="Play locally")
 
