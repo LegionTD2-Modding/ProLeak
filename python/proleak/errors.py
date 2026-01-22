@@ -88,6 +88,10 @@ class PluginTimeout(BaseException):
     """
 
 
+class ModeError(ProLeakError):
+    """A game mode cannot start; the message says why."""
+
+
 class UnitGone(ProLeakError):
     """The unit died, or its id now belongs to another unit. Ask `world.unit(id)` again.
 

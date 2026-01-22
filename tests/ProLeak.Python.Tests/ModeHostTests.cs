@@ -178,6 +178,37 @@ b.ModeOn('game.tick', False, 0, tick)
     }
 
     [Fact]
+    public void APluginsModeDrivesTheServerThroughProleakModes()
+    {
+        var a = Plugin("modeapi", @"
+import proleak
+from proleak import modes
+@modes.mode('rich', title='Rich')
+def setup(game):
+    game.waves.enabled = False
+    game.economy.income = lambda player, default: 77
+@modes.on('game.tick')
+def tick(ev):
+    if 'paid' not in seen:
+        ev.game.players[0].gold += 5
+        seen.append('paid')
+@proleak.on('test.tick')
+def client(ev):
+    try:
+        modes.game()
+    except proleak.errors.NotAllowedHere:
+        seen.append('client refused')
+");
+        var (o, m) = Play($"{a}:rich");
+        Ticks(m, 6100, 6300);
+        _f.Main.Run(() => _f.Bus.Post("test.tick", new ProLeak.Core.Events.DictionaryPayload(new System.Collections.Generic.Dictionary<string, object?> { ["n"] = 3 }), 3));
+        Assert.Equal("paid,client refused", Seen());
+        Assert.False(o.Mode!.Systems.Waves);
+        Assert.Equal(77, o.Mode.Policies.Income!(1, 0));
+        Assert.Null(o.Mode.Fault);
+    }
+
+    [Fact]
     public void ASetupThatFailsStartsNothing()
     {
         var a = Plugin("modebad", @"

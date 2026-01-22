@@ -32,6 +32,12 @@ def test_a_use_that_cannot_be_followed_needs_the_whole_import(tmp_path):
     assert "local-server" not in needs and "playback" not in needs
 
 
+def test_a_game_mode_needs_the_local_server(tmp_path):
+    needs = plugin(tmp_path, "from proleak import modes\n@modes.mode('x')\ndef setup(game):\n    pass\n")
+    assert needs == {"local-server": "proleak.modes.mode"}
+    assert "local-server" in plugin(tmp_path, "import proleak.modes as m\nrun(m)\n")
+
+
 def test_star_imports_count_by_use(tmp_path):
     assert plugin(tmp_path, "from proleak.actions import *\nhire(1, 'x')\n") == {"actions.hire": "proleak.actions.hire"}
     assert plugin(tmp_path, "from proleak import *\ncamera.reset()\n") == {"camera": "proleak.camera.reset"}

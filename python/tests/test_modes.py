@@ -1,0 +1,110 @@
+import pytest
+
+from proleak import _runtime, modes
+from proleak.errors import ModeError, NotAllowedHere
+
+
+def as_plugin(fn):
+    return _runtime.invoke("p.test", 2000, fn)
+
+
+def test_a_mode_registers_its_setup_with_the_bridge(bridge):
+    @modes.mode("reverse", title="Reverse weekly", players=4)
+    def setup(game):
+        game.lanes[1].human()
+
+    name, title, map_, players, wrapped = bridge.modes[0]
+    assert (name, title, map_, players) == ("reverse", "Reverse weekly", "legiontd2", 4)
+    wrapped(bridge.server_game)
+    assert bridge.server_game.lanes == {1: "Human"}
+
+
+def test_the_setup_seats_bots_idle_and_closed_lanes(bridge):
+    game = modes.Game(bridge.server_game)
+    game.lanes[2].bot(modes.bots.basic())
+    game.lanes[3].idle()
+    game.lanes[4].closed()
+    assert bridge.server_game.lanes == {2: "Bot", 3: "Idle", 4: "Closed"}
+    assert game.lanes[2].kind == "bot"
+
+
+def test_systems_switch_by_name_and_the_session_does_not(bridge):
+    game = modes.Game(bridge.server_game)
+    game.waves.enabled = False
+    assert bridge.systems["waves"] is False
+    assert game.combat.enabled is True
+    with pytest.raises(AttributeError):
+        game.session.enabled = False
+
+
+def test_a_policy_gets_server_units_and_answers_with_values(bridge):
+    game = modes.Game(bridge.server_game)
+    game.combat.damage = lambda attacker, target, base: base / 2 if target.owner == 11 else None
+    damage = bridge.policies["damage"]
+    assert damage(8, 7, 30.0) == 15.0
+    assert damage(7, 8, 30.0) is None
+    game.combat.target = lambda unit, candidates: candidates[-1]
+    assert bridge.policies["target"](8, [7, 8]) == 8
+    game.economy.income = None
+    assert bridge.policies["income"] is None
+
+
+def test_a_policy_name_must_be_one_of_its_systems(bridge):
+    game = modes.Game(bridge.server_game)
+    with pytest.raises(AttributeError):
+        game.combat.income = lambda p, d: 1
+
+
+def test_players_units_and_the_clock(bridge):
+    game = modes.Game(bridge.server_game)
+    player = game.players[0]
+    player.gold += 10
+    assert bridge.server_game.Players[0].Gold == 260
+    assert [u.id for u in game.units(owner=11)] == [7]
+    crab = game.unit(7)
+    crab.order_move(1.0, 2.0)
+    crab.order_attack(game.unit(8))
+    crab.controlled = True
+    assert bridge.server_game.units[7].orders == [("move", 1.0, 2.0), ("attack", 8)]
+    assert crab.controlled is True
+    assert (game.wave, game.tick, game.random(6), game.random_float()) == (3, 4200, 5, 0.25)
+    spawned = game.spawn("crab_unit_id", 11, 3.0, 4.0)
+    assert spawned.id == 99
+
+
+def test_timers_go_through_the_bridge(bridge):
+    game = modes.Game(bridge.server_game)
+    calls = []
+    t = game.after(1000, lambda: calls.append(1))
+    game.every(500, lambda: calls.append(2))
+    assert [(ms, repeat) for ms, _, repeat in bridge.timers] == [(1000, False), (500, True)]
+    game.cancel(t)
+    assert bridge.cancelled == [1]
+
+
+def test_server_handlers_subscribe_with_the_bridge(bridge):
+    @modes.on("unit.damaged", pre=True, priority=3)
+    def halve(ev):
+        ev.damage *= 0.5
+
+    assert bridge.mode_handlers[0][:3] == ("unit.damaged", True, 3)
+
+
+def test_play_says_why_it_cannot(bridge):
+    assert modes.play("reverse") is None
+    bridge.mode_answer = "there is no mode reverse"
+    with pytest.raises(ModeError, match="there is no mode reverse"):
+        modes.play("reverse")
+    assert bridge.mode_plays == ["reverse", "reverse"]
+
+
+def test_server_scope_refusals_are_not_allowed_here(bridge):
+    bridge.mode_refused = True
+    with pytest.raises(NotAllowedHere):
+        modes.game()
+    with pytest.raises(NotAllowedHere):
+        modes.Game(bridge.server_game).waves.enabled = False
+
+
+def test_the_modes_lists_the_default_game_first(bridge):
+    assert [m["id"] for m in modes.list_modes()] == ["proleak:classic"]

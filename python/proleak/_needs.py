@@ -94,7 +94,9 @@ def _api():
             api[key] = (api[key] - {_ANY_ACTION}) | named
     # The package is what its __init__ imports: the private modules (the Mods menu, the runtime)
     # are ProLeak's own, and a module imported by name only (modes) is reached only that way.
-    api[""] = set().union(*(v for k, v in api.items() if "." not in k and not k.startswith("_")))
+    imported = {alias.name for node in modules.get("__init__", ({}, ast.Module(body=[], type_ignores=[])))[1].body
+                if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module is None for alias in node.names}
+    api[""] = set().union(*(v for k, v in api.items() if k in imported))
     # What the package's __init__ re-exports from its private modules (on, off).
     for node in modules.get("__init__", ({}, ast.Module(body=[], type_ignores=[])))[1].body:
         if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module:

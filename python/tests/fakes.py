@@ -109,6 +109,55 @@ class FakeCtx:
         self.Cancelled = True
 
 
+class FakeServerUnit:
+    def __init__(self, id_, type_="crab_unit_id", owner=11, lane=1):
+        self.Id, self.Type, self.Owner, self.Lane = id_, type_, owner, lane
+        self.X, self.Z, self.Life, self.Alive, self.Controlled = 1.0, 2.0, 120.0, True, False
+        self.orders = []
+
+    def OrderMove(self, x, z): self.orders.append(("move", x, z))
+    def OrderAttack(self, target): self.orders.append(("attack", target.Id))
+    def Kill(self): self.Alive = False
+
+
+class FakeServerPlayer:
+    def __init__(self, slot):
+        self.Slot, self.Gold, self.Mythium, self.Income, self.Workers, self.Value = slot, 250, 0, 0, 2, 0
+
+
+class FakeServerLane:
+    def __init__(self, game, slot):
+        self.game, self.Slot = game, slot
+
+    def Human(self): self.game.lanes[self.Slot] = "Human"
+    def Bot(self): self.game.lanes[self.Slot] = "Bot"
+    def Idle(self): self.game.lanes[self.Slot] = "Idle"
+    def Closed(self): self.game.lanes[self.Slot] = "Closed"
+
+    @property
+    def Kind(self): return self.game.lanes.get(self.Slot, "Closed")
+
+
+class FakeServerGame:
+    def __init__(self):
+        self.lanes = {}
+        self.Players = [FakeServerPlayer(1)]
+        self.units = {7: FakeServerUnit(7), 8: FakeServerUnit(8, owner=1, lane=1)}
+        self.Wave, self.Tick = 3, 4200
+
+    def Lane(self, slot): return FakeServerLane(self, slot)
+    def Units(self, owner, lane, type_):
+        return [u for u in self.units.values() if (owner is None or u.Owner == owner) and (lane is None or u.Lane == lane)
+                and (type_ is None or u.Type == type_)]
+    def Unit(self, id_): return self.units[id_]
+    def Random(self, n): return n - 1
+    def RandomFloat(self): return 0.25
+    def Spawn(self, type_, owner, x, z):
+        u = FakeServerUnit(99, type_, owner, 0)
+        self.units[99] = u
+        return u
+
+
 class FakeBridge:
     CoreVersion = "0.1.0"
 
@@ -140,6 +189,11 @@ class FakeBridge:
         self.pov = None
         self.pov_view = None
         self.actions = []
+        self.modes, self.mode_handlers, self.mode_plays, self.mode_answer = [], [], [], None
+        self.modes_json = [{"id": "proleak:classic", "owner": "proleak", "name": "classic", "title": "Legion TD 2", "map": "legiontd2", "players": 0}]
+        self.systems, self.policies, self.timers, self.cancelled = {}, {}, [], []
+        self.mode_refused = False
+        self.server_game = FakeServerGame()
         self.tables = {}
         self.world = None
         self.world_calls = 0
@@ -270,6 +324,30 @@ class FakeBridge:
         self.forced.append(id)
         return None
 
+    def ModeRegister(self, name, title, map_, players, setup):
+        self.modes.append((name, title, map_, players, setup))
+        return "p.test:" + name
+    def ModeOn(self, event, pre, priority, fn):
+        self.mode_handlers.append((event, pre, priority, fn))
+        return len(self.mode_handlers)
+    def ModePlay(self, name):
+        self.mode_plays.append(name)
+        return self.mode_answer
+    def ModesJson(self): return json.dumps(self.modes_json)
+    def ModeSetSystem(self, name, on):
+        if self.mode_refused: raise NotAllowedHereException("server.modify is not allowed on a menu server")
+        if name not in ("economy", "building", "waves", "movement", "combat", "mercenaries", "spells", "notices", "bots"):
+            raise ArgumentException(f"there is no system '{name}' to switch")
+        self.systems[name] = on
+    def ModeSystem(self, name): return self.systems.get(name, True)
+    def ModeSetPolicy(self, name, fn): self.policies[name] = fn
+    def ModeGame(self):
+        if self.mode_refused: raise NotAllowedHereException("server.modify is not allowed on a menu server")
+        return self.server_game
+    def ModeAfter(self, ms, fn, repeat):
+        self.timers.append((ms, fn, repeat))
+        return len(self.timers)
+    def ModeCancel(self, timer): self.cancelled.append(timer)
     def PlayLocally(self):
         self.local_plays = getattr(self, "local_plays", 0) + 1
         return self.local_answer
