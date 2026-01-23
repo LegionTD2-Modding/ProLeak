@@ -198,6 +198,26 @@ fighter a builder placed), and:
   computer stands where that computer has it. The server refuses a step farther than the unit's
   `speed` allows since the last one, or into a wall, and shows the unit back where it was.
 
+## Corridor gates
+
+On the 2v2 map each side's wave waits behind a gate at the bottom of its corridor; by default
+the gate opens once the wave is through the corridor top, and closes again when the next wave
+has come. A mode changes this with the `gates` system and its policies, or drives a gate
+directly:
+
+- `gate.x`, `gate.z`: where it stands.
+- `gate.is_open`, `gate.open()`, `gate.close()`.
+- `gate.life = 500` on a closed gate: the gate becomes a target of the wave waiting behind it
+  (armoured, without an attack) and opens when its life is gone. A gate with a life ignores the
+  default opening; the `opens` policy and `gate.open()` still open it.
+
+```python
+@modes.on("wave.started")
+def sturdy_gates(ev):
+    for side in ("west", "east"):
+        ev.game.gate(side).life = 400
+```
+
 ## Determinism
 
 Mode code must give the same result for the same game, so that its games replay the same. Use

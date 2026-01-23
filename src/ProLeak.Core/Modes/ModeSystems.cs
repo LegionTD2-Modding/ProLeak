@@ -11,7 +11,7 @@ public sealed class ModeSystems
 {
     public static readonly IReadOnlyList<string> Names = new[]
     {
-        "economy", "building", "waves", "movement", "combat", "mercenaries", "spells", "notices", "bots",
+        "economy", "building", "waves", "movement", "combat", "mercenaries", "spells", "notices", "bots", "gates",
     };
 
     private readonly Dictionary<string, bool> _on = new(StringComparer.Ordinal);
@@ -41,6 +41,7 @@ public sealed class ModeSystems
     public bool Spells => this["spells"];
     public bool Notices => this["notices"];
     public bool Bots => this["bots"];
+    public bool Gates => this["gates"];
 
     private static ArgumentException Unknown(string name) =>
         new($"there is no system '{name}' to switch; the systems are {string.Join(", ", Names)}", nameof(name));

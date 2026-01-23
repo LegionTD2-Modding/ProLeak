@@ -24,6 +24,7 @@ _SYSTEMS = {
     "spells": ("offer",),
     "notices": (),
     "bots": (),
+    "gates": ("holds", "opens"),
 }
 
 
@@ -390,6 +391,10 @@ def _adapt(game, name, fn):
         return target
     if name == "offer":
         return lambda slot, spells: fn(player(slot), list(spells))
+    if name == "holds":
+        return lambda u: fn(unit(u))
+    if name == "opens":
+        return lambda west, units: fn("west" if west else "east", [unit(u) for u in units])
     raise AttributeError(name)
 
 
@@ -416,6 +421,48 @@ class System:
             raise AttributeError(f"the {self._name} system has no policy {attr!r}; its policies are {', '.join(_SYSTEMS[self._name]) or 'none'}")
         with mapped():
             _runtime.bridge().ModeSetPolicy(attr, None if value is None else _adapt(self._game, attr, value))
+
+
+class Gate:
+    """A side's corridor gate (the 2v2 map has one each side).
+
+    Example:
+        from proleak import modes
+
+        @modes.on("wave.started")
+        def sturdy_gates(ev):
+            for side in ("west", "east"):
+                ev.game.gate(side).life = 400
+    """
+
+    def __init__(self, raw):
+        self._raw = raw
+
+    @property
+    def is_open(self):
+        with mapped():
+            return bool(self._raw.IsOpen)
+
+    def open(self):
+        """Opens it now: the units it held go on."""
+        with mapped():
+            self._raw.Open()
+
+    def close(self):
+        with mapped():
+            self._raw.Close()
+
+    @property
+    def life(self):
+        """None, or the life of a closed gate the waiting wave must break: it opens when the life is gone."""
+        with mapped():
+            life = self._raw.Life
+        return None if life is None else float(life)
+
+    @life.setter
+    def life(self, value):
+        with mapped():
+            self._raw.Life = float(value)
 
 
 class Game:
@@ -446,6 +493,17 @@ class Game:
         """The units alive, those of an owner slot, a lane or a unit type when given."""
         with mapped():
             return [Unit(u) for u in self._raw.Units(owner, lane, type)]
+
+    def gate(self, side):
+        """The `"west"` or `"east"` corridor gate.
+
+        Args:
+            side: `"west"` or `"east"`.
+        """
+        if side not in ("west", "east"):
+            raise ValueError(f"a gate's side is 'west' or 'east', got {side!r}")
+        with mapped():
+            return Gate(self._raw.Gate(side == "west"))
 
     def unit(self, id):  # noqa: A002
         with mapped():

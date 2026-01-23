@@ -49,6 +49,8 @@ public static class ServerEvents
             Int("unit", "Unit id of the attacker.", "unit"), Int("target", "Unit id of its target.", "unit"));
         yield return Pre("player.income", "A player's income is about to be paid.", false,
             Int("player", "Player slot.", "player"), Int("amount", "Gold paid.", editable: true));
+        yield return Post("gate.opened", "A corridor gate opened.",
+            Text("side", "\"west\" or \"east\"."), Text("reason", "\"wave\" (its wave was through), \"mode\" (the mode opened it) or \"broken\"."));
         yield return Post("lane.leaked", "A lane's fighters all fell while its wave still came: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));
     }
 }

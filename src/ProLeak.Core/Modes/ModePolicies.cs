@@ -37,6 +37,10 @@ public sealed class ModePolicies
     public Func<int, int, int?>? Delivery;
     /// <summary>(slot, the legion spells offered): the ones offered instead.</summary>
     public Func<int, IReadOnlyList<string>, IReadOnlyList<string>?>? SpellOffer;
+    /// <summary>(unit): whether a corridor gate waits for it and sends it through when it opens.</summary>
+    public Func<short, bool?>? GateHolds;
+    /// <summary>(whether it is the west side's gate, the units it waits for): whether it opens now.</summary>
+    public Func<bool, IReadOnlyList<short>, bool?>? GateOpens;
 
     private static readonly Dictionary<string, string> Names = new(StringComparer.Ordinal)
     {
@@ -47,6 +51,7 @@ public sealed class ModePolicies
         [nameof(Damage)] = "damage", [nameof(Target)] = "target",
         [nameof(Stock)] = "stock", [nameof(Delivery)] = "delivery",
         [nameof(SpellOffer)] = "offer",
+        [nameof(GateHolds)] = "holds", [nameof(GateOpens)] = "opens",
     };
 
     /// <summary>The policy's name in the Python API (<c>MythiumRate</c> is <c>mythium_rate</c>).</summary>
@@ -63,5 +68,6 @@ public sealed class ModePolicies
         ["combat"] = new[] { "damage", "target" },
         ["mercenaries"] = new[] { "stock", "delivery" },
         ["spells"] = new[] { "offer" },
+        ["gates"] = new[] { "holds", "opens" },
     };
 }

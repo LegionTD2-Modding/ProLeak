@@ -131,6 +131,8 @@ public sealed class ModeHost
             case "target": p.Target = clear ? null : (unit, candidates) => Ask<short>(unit, candidates.Select(c => Convert.ToInt32(c)).ToList()); break;
             case "stock": p.Stock = clear ? null : (slot, type, d) => Ask<int>(slot, type, d); break;
             case "delivery": p.Delivery = clear ? null : (slot, d) => Ask<int>(slot, d); break;
+            case "holds": p.GateHolds = clear ? null : unit => Ask<bool>(unit); break;
+            case "opens": p.GateOpens = clear ? null : (west, units) => Ask<bool>(west, units.Select(u => Convert.ToInt32(u)).ToList()); break;
             case "offer": p.SpellOffer = clear ? null : (slot, spells) => Strings(owner, fn!, slot, spells.ToList()); break;
             default: throw new ArgumentException($"there is no policy '{name}'; the policies are {string.Join(", ", ModePolicies.BySystem.SelectMany(kv => kv.Value))}", nameof(name));
         }

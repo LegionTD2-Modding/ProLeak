@@ -72,6 +72,24 @@ def test_players_units_and_the_clock(bridge):
     assert spawned.id == 99
 
 
+def test_gates_open_close_and_take_a_life(bridge):
+    game = modes.Game(bridge.server_game)
+    west = game.gate("west")
+    assert west.is_open is False and west.life is None
+    west.life = 300
+    assert bridge.server_game.gates[True].Life == 300.0
+    west.open()
+    assert west.is_open is True
+    with pytest.raises(ValueError):
+        game.gate("north")
+    game.gates.enabled = False
+    assert bridge.systems["gates"] is False
+    game.gates.opens = lambda side, units: side == "west"
+    assert bridge.policies["opens"](True, [7]) is True
+    game.gates.holds = lambda unit: unit.controlled
+    assert bridge.policies["holds"](7) is False
+
+
 def test_timers_go_through_the_bridge(bridge):
     game = modes.Game(bridge.server_game)
     calls = []

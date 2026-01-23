@@ -138,9 +138,18 @@ class FakeServerLane:
     def Kind(self): return self.game.lanes.get(self.Slot, "Closed")
 
 
+class FakeServerGate:
+    def __init__(self):
+        self.IsOpen, self.Life = False, None
+
+    def Open(self): self.IsOpen = True
+    def Close(self): self.IsOpen = False
+
+
 class FakeServerGame:
     def __init__(self):
         self.lanes = {}
+        self.gates = {}
         self.Players = [FakeServerPlayer(1)]
         self.units = {7: FakeServerUnit(7), 8: FakeServerUnit(8, owner=1, lane=1)}
         self.Wave, self.Tick = 3, 4200
@@ -150,6 +159,9 @@ class FakeServerGame:
         return [u for u in self.units.values() if (owner is None or u.Owner == owner) and (lane is None or u.Lane == lane)
                 and (type_ is None or u.Type == type_)]
     def Unit(self, id_): return self.units[id_]
+    def Gate(self, west):
+        gate = self.gates.setdefault(west, FakeServerGate())
+        return gate
     def Random(self, n): return n - 1
     def RandomFloat(self): return 0.25
     def Spawn(self, type_, owner, x, z):
@@ -336,7 +348,7 @@ class FakeBridge:
     def ModesJson(self): return json.dumps(self.modes_json)
     def ModeSetSystem(self, name, on):
         if self.mode_refused: raise NotAllowedHereException("server.modify is not allowed on a menu server")
-        if name not in ("economy", "building", "waves", "movement", "combat", "mercenaries", "spells", "notices", "bots"):
+        if name not in ("economy", "building", "waves", "movement", "combat", "mercenaries", "spells", "notices", "bots", "gates"):
             raise ArgumentException(f"there is no system '{name}' to switch")
         self.systems[name] = on
     def ModeSystem(self, name): return self.systems.get(name, True)
