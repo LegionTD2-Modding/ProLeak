@@ -81,3 +81,20 @@ public class UiProtocolTests
         Assert.NotNull(UiProtocol.Incoming(ok));
     }
 }
+
+public class ModesScreenProtocolTests
+{
+    [Fact]
+    public void OnlyTheCoreShowsTheModesScreen()
+    {
+        Assert.Null(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("core", "{\"op\":\"modes.show\",\"id\":\"core/modes\",\"cards\":[]}"));
+        Assert.NotNull(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("a.b", "{\"op\":\"modes.show\",\"id\":\"core/modes\",\"cards\":[]}"));
+    }
+
+    [Fact]
+    public void ACardClickBelongsToTheOwnerOfItsId()
+    {
+        Assert.Equal("core", ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"modes.play\",\"id\":\"core/modes\",\"mode\":\"a.b:rev\"}")!.Owner);
+        Assert.Null(ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"modes.play\",\"mode\":\"a.b:rev\"}"));
+    }
+}

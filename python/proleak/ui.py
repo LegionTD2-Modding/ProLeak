@@ -969,6 +969,9 @@ def _dispatch(owner, msg):
             pg._update(msg.get("wid"), {"value": held})
             if w.on_change:
                 _runtime.run_reported(owner, "ui change", w.on_change, value)
+    elif op == "modes.play" and owner == "core":
+        from . import _mods
+        _runtime.run_reported(owner, "mode card", _mods._play_card, str(msg.get("mode", "")))
     elif op == "popup.result":
         entry = _popups.pop(msg.get("id"), None)
         if entry is None or entry[0] != owner:

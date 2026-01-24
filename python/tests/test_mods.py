@@ -546,66 +546,67 @@ def main_items(bridge):
     return [m["item"] for m in sent(bridge, "menu.add") if m["menu"] == "main"]
 
 
-def test_play_locally_shows_only_in_dev_mode(bridge):
+def _modes_entry(bridge):
+    return next(i for i in main_items(bridge) if i["label"] == "ProLeak modes")
+
+
+def _open_modes(bridge):
+    bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)
-    assert "Play locally" not in [i["label"] for i in main_items(bridge)]
+    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": _modes_entry(bridge)["id"]}))
+    return sent(bridge, "modes.show")[-1]
+
+
+REVERSE = {"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": "Reverse weekly", "map": "legiontd2", "players": 0,
+           "description": "Attack the weekly build.", "image": "../../proleak/modes/kidev.rev/card.png"}
+
+
+def test_proleak_modes_shows_only_in_dev_mode_after_solo_and_coop(bridge):
+    _runtime.invoke("core", 2000, _mods.install)
+    assert "ProLeak modes" not in [i["label"] for i in main_items(bridge)]
     bridge.ui.clear()
     bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)
-    item = next(i for i in main_items(bridge) if i["label"] == "Play locally")
-    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
-    assert bridge.local_plays == 1
+    entry = _modes_entry(bridge)
+    assert (entry["after"], entry["huge"]) == ("training", True)
+    assert "Play locally" not in [i["label"] for i in main_items(bridge)]
+
+
+def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
+    bridge.modes_json[0].update(description="The game as the official server plays it, on this computer.", image="play/Classic.png")
+    bridge.modes_json.append(REVERSE)
+    shown = _open_modes(bridge)
+    assert shown["id"] == "core/modes"
+    assert [(c["id"], c["title"], c["image"]) for c in shown["cards"]] == [
+        ("proleak:classic", "Legion TD 2", "play/Classic.png"), ("kidev.rev:rev", "Reverse weekly", "../../proleak/modes/kidev.rev/card.png")]
+    assert shown["cards"][1]["description"] == "Attack the weekly build."
+
+
+def test_a_card_plays_its_mode_and_the_default_game_plays_as_before(bridge):
+    bridge.modes_json.append(REVERSE)
+    _open_modes(bridge)
+    before = getattr(bridge, "local_plays", 0)
+    _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "proleak:classic"}))
+    assert bridge.local_plays == before + 1
+    _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "kidev.rev:rev"}))
+    assert bridge.mode_plays == ["kidev.rev:rev"]
     # The game's loading screen follows at once; a toast would flash and vanish.
     assert not any(m["op"] == "toast" for _, m in bridge.ui)
 
 
-def test_a_local_game_that_cannot_start_says_why(bridge):
-    bridge.dev = True
-    bridge.local_answer = "a local game is already running"
-    _runtime.invoke("core", 2000, _mods.install)
-    item = next(i for i in main_items(bridge) if i["label"] == "Play locally")
-    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
-    assert any(m["op"] == "toast" and "already running" in m["text"] for _, m in bridge.ui)
-
-
-
-def _click_play_locally(bridge):
-    bridge.dev = True
-    _runtime.invoke("core", 2000, _mods.install)
-    item = next(i for i in main_items(bridge) if i["label"] == "Play locally")
-    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": item["id"]}))
-
-
-def test_with_plugin_modes_play_locally_asks_which(bridge):
-    bridge.modes_json.append({"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": "Reverse weekly", "map": "legiontd2", "players": 0})
-    before = getattr(bridge, "local_plays", 0)
-    _click_play_locally(bridge)
-    assert getattr(bridge, "local_plays", 0) == before
-    pop = sent(bridge, "popup")[-1]
-    assert pop["buttons"] == ["Legion TD 2", "Reverse weekly (by kidev.rev)", "Cancel"]
-    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 1}))
-    assert bridge.mode_plays == ["kidev.rev:rev"]
-    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 2}))
-    assert bridge.mode_plays == ["kidev.rev:rev"]
-
-
-def test_the_default_game_from_the_list_plays_as_play_locally(bridge):
-    bridge.modes_json.append({"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": "Reverse weekly", "map": "legiontd2", "players": 0})
-    before = getattr(bridge, "local_plays", 0)
-    _click_play_locally(bridge)
-    pop = sent(bridge, "popup")[-1]
-    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
-    assert bridge.local_plays == before + 1
-    assert bridge.mode_plays == []
-
-
 def test_a_mode_that_cannot_start_says_why(bridge):
-    bridge.modes_json.append({"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": "Reverse weekly", "map": "legiontd2", "players": 0})
+    bridge.modes_json.append(REVERSE)
     bridge.mode_answer = "the mode kidev.rev:rev could not be set up: no lanes"
-    _click_play_locally(bridge)
-    pop = sent(bridge, "popup")[-1]
-    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 1}))
+    _open_modes(bridge)
+    _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "kidev.rev:rev"}))
     assert any(m["op"] == "toast" and "could not be set up" in m["text"] for _, m in bridge.ui)
+
+
+def test_only_the_core_plays_a_card(bridge):
+    bridge.modes_json.append(REVERSE)
+    _open_modes(bridge)
+    _runtime.ui_event("p.other", json.dumps({"op": "modes.play", "id": "p.other/modes", "mode": "kidev.rev:rev"}))
+    assert bridge.mode_plays == []
 
 
 def test_the_same_game_shows_one_line(bridge):

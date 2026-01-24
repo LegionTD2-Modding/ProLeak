@@ -66,6 +66,35 @@
     }
   }
 
+  // The game modes' cards follow the game's own on its Solo & Co-op screen (the training view).
+  P.modeCards = null;
+  var ModesTitle = 'ProLeak modes';
+
+  function cardItems() {
+    return P.modeCards.map(function (c, i) {
+      return { key: 'proleak-mode-' + i, menuId: 'proleak-mode-' + i, name: 'proleak-mode', displayName: c.title, description: c.description,
+        image: c.image, content: null, disabled: false,
+        behavior: function () { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); } };
+    });
+  }
+
+  function wrapCards(fnName) {
+    function withCards(original) {
+      return function () { return P.modeCards ? cardItems() : original.apply(this, arguments); };
+    }
+    var current = window[fnName];
+    var wrapped = typeof current === 'function' ? withCards(current) : current;
+    try {
+      Object.defineProperty(window, fnName, {
+        configurable: true,
+        get: function () { return wrapped; },
+        set: function (fn) { wrapped = typeof fn === 'function' ? withCards(fn) : fn; },
+      });
+    } catch (e) {
+      window[fnName] = wrapped;
+    }
+  }
+
   // Menu changes arrive in batches (a plugin adding several items in one frame); reload the
   // shown menu once for the whole batch.
   var menuReload = null;
@@ -197,6 +226,10 @@
       window.openContextMenu('', m.header, function () { return actions; },
         Math.round(m.x * window.innerWidth), Math.round((1 - m.y) * window.innerHeight), false);
     },
+    'modes.show': function (m) {
+      P.modeCards = (m.cards || []).slice();
+      engine.trigger('loadView', 'training');
+    },
     'playback.bar': function (m) {
       if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
       if (Playbar) { Playbar.set(m); }
@@ -222,6 +255,7 @@
   engine.on('loadView', function (v) {
     v = String(v).toLowerCase();
     P.view = v;
+    if (v !== 'training') { P.modeCards = null; }
     if (v === 'credits' && P.opening) {
       if (P.open && P.open !== P.opening) { close(); }
       P.open = P.opening;
@@ -236,6 +270,7 @@
     window.getLocalizedMenuTitle = function (view) {
       var id = P.opening || P.open;
       if (id && P.pages[id] && String(view).toLowerCase() === 'credits') { return P.pages[id].title; }
+      if (P.modeCards && String(view).toLowerCase() === 'training') { return ModesTitle; }
       return gameTitle.apply(this, arguments);
     };
   }
@@ -248,6 +283,7 @@
     return gameCall.apply(engine, arguments);
   };
 
+  wrapCards('getTrainingPlayMenu');
   wrap('getLauncherMenu', 'main');
   wrap('getInGameMenu', 'game');
   send({ op: 'ready' });

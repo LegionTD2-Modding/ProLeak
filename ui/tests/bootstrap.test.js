@@ -216,3 +216,29 @@ test('the playback bar follows what ProLeak sends', () => {
   assert.deepStrictEqual(sets.map((m) => m.show), [true]);
   delete global.ProLeakPlaybar;
 });
+
+test('the ProLeak modes screen shows each mode as a card on the game card screen', () => {
+  const b = loadBootstrap();
+  global.getTrainingPlayMenu = () => [{ name: 'tutorial', displayName: 'Tutorial' }];
+  b.toPage({ op: 'modes.show', id: 'core/modes', cards: [
+    { id: 'proleak:classic', title: 'Legion TD 2', description: 'Local.', image: 'play/Classic.png' },
+    { id: 'a.b:rev', title: 'Reverse', description: 'Attack.', image: '../../proleak/modes/a.b/card.png' },
+  ] });
+  assert.strictEqual(b.seen[b.seen.length - 1][0], 'training');
+  assert.strictEqual(getLocalizedMenuTitle('training'), 'ProLeak modes');
+  const cards = getTrainingPlayMenu();
+  assert.deepStrictEqual(cards.map((c) => [c.displayName, c.description, c.image]),
+    [['Legion TD 2', 'Local.', 'play/Classic.png'], ['Reverse', 'Attack.', '../../proleak/modes/a.b/card.png']]);
+  cards[1].behavior();
+  assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'a.b:rev' });
+});
+
+test('leaving the ProLeak modes screen gives the game its own Solo and Co-op screen back', () => {
+  const b = loadBootstrap();
+  global.getTrainingPlayMenu = () => [{ name: 'tutorial', displayName: 'Tutorial' }];
+  b.toPage({ op: 'modes.show', id: 'core/modes', cards: [{ id: 'proleak:classic', title: 'Legion TD 2', description: 'Local.', image: 'play/Classic.png' }] });
+  engine.trigger('loadView', 'launcher');
+  engine.trigger('loadView', 'training');
+  assert.deepStrictEqual(getTrainingPlayMenu().map((c) => c.name), ['tutorial']);
+  assert.strictEqual(getLocalizedMenuTitle('training'), 'game:training');
+});

@@ -24,26 +24,32 @@ def install():
     ui.main_menu.add("Mods", page="mods")
     ui.game_menu.add("Mods", page="mods")
     if json.loads(str(_runtime.bridge().StatusJson())).get("dev"):
-        ui.main_menu.add("Play locally", on_click=_play_locally)
+        ui.main_menu.add("ProLeak modes", on_click=_show_modes, after="training", huge=True)
     ui.page("mods", title="Mods")(_build)
 
 
-def _play_locally():
-    """The default game at once; with plugins' modes installed, a choice of game first."""
-    modes = json.loads(str(_runtime.bridge().ModesJson()))
-    if len(modes) <= 1:
-        _play_mode(None)
+def _show_modes():
+    """The Solo & Co-op screen opened: a card per mode after the game's own, the default game first,
+    then each active plugin's (none without developer mode, which the local server needs)."""
+    cards = [{"id": m["id"], "title": m["title"], "description": m.get("description", ""), "image": m.get("image") or "play/Custom.png"}
+             for m in json.loads(str(_runtime.bridge().ModesJson()))]
+    ui._send("core", {"op": "modes.show", "id": "core/modes", "cards": cards})
+
+
+def _play_card(mode_id):
+    """A mode's card on the Solo & Co-op screen was clicked."""
+    mode = next((m for m in json.loads(str(_runtime.bridge().ModesJson())) if m["id"] == mode_id), None)
+    if mode is None:
+        ui.toast(f"There is no mode {mode_id} any more.", header="ProLeak modes")
         return
-    labels = [m["title"] if m["owner"] == "proleak" else f"{m['title']} (by {m['owner']})" for m in modes]
-    ui.popup("Play locally", "Which game?", buttons=(*labels, "Cancel"),
-             on_result=lambda label: _play_mode(modes[labels.index(label)]) if label in labels else None)
+    _play_mode(mode)
 
 
 def _play_mode(mode):
     bridge = _runtime.bridge()
     problem = bridge.PlayLocally() if mode is None or mode["owner"] == "proleak" else bridge.ModePlay(mode["id"])
     if problem is not None:
-        ui.toast(ui._sentence(problem), header="Play locally")
+        ui.toast(ui._sentence(problem), header="ProLeak modes")
 
 
 def _build(p):
