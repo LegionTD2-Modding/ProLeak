@@ -50,6 +50,7 @@ public sealed class CoreServices
 
     // Mods menu support, filled by the runtime after construction.
     /// <summary>A plugin's folder, or null when no such plugin is installed.</summary>
+    public Func<string, string?> PluginDir { get; set; } = _ => null;
     public Func<IReadOnlyList<IDictionary<string, object?>>> PluginList { get; set; } =
         () => Array.Empty<IDictionary<string, object?>>();
     public Action<string, string> RequestPlugin { get; set; } = (_, _) => { };
@@ -406,12 +407,23 @@ public sealed class Bridge
     private string Plugin(string what) =>
         _host.Caller.Current is { } owner && owner != LogHub.CoreSource ? owner : throw new ArgumentException($"{what}: only a plugin's own code can call it");
 
-    /// <summary>Registers a game mode of the calling plugin; its id is <c>plugin:name</c>.</summary>
-    public string ModeRegister(string name, string title, string map, int players, PyObject? setup)
+    /// <summary>A mode card's picture may be this large.</summary>
+    public const long MostModeImageBytes = 2 * 1024 * 1024;
+
+    /// <summary>
+    /// Registers a game mode of the calling plugin; its id is <c>plugin:name</c>. Its card on the
+    /// Solo &amp; Co-op screen shows the title, the subtitle and the image (a PNG or JPG in the
+    /// plugin's folder, or ProLeak's helmet), the tooltip over it, its hover glow in the hue given
+    /// (NaN for the default purple), and the info link under it that opens the info popup's text.
+    /// </summary>
+    public string ModeRegister(string name, string title, string description, string map, int players, string image, PyObject? setup)
     {
         var owner = Plugin("modes.mode");
         Require();
-        var entry = GameModes.Catalog.Register(owner, name, title, string.IsNullOrEmpty(map) ? "legiontd2" : map, players, setup == null || setup.IsNone() ? null : setup);
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(description)) { throw new ArgumentException("a mode needs a title and a description"); }
+        var picture = string.IsNullOrEmpty(image) ? "" : ShareModeImage(owner, image);
+        var entry = GameModes.Catalog.Register(owner, name, title, description, picture, string.IsNullOrEmpty(map) ? "legiontd2" : map, players,
+            setup == null || setup.IsNone() ? null : setup);
         _s.Owners.Add(owner, new OwnedAction("mode", () =>
         {
             GameModes.Released(owner);
@@ -432,15 +444,31 @@ public sealed class Bridge
         return _s.Owners.Add(owner, new OwnedAction("mode handler", () => GameModes.Catalog.Off(handler.Id)));
     }
 
+    // A picture in the plugin's own folder, handed to the game's UI; refused with the reason otherwise.
+    private string ShareModeImage(string owner, string image)
+    {
+        var dir = _s.PluginDir(owner) ?? throw new ArgumentException("the mode's plugin folder is not known");
+        var root = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
+        var path = Path.GetFullPath(Path.Combine(root, image));
+        if (!path.StartsWith(root, StringComparison.Ordinal)) { throw new ArgumentException($"a mode's image is a file inside its plugin folder: {image}"); }
+        if (!File.Exists(path)) { throw new ArgumentException($"there is no file {image} in the plugin folder"); }
+        var ext = Path.GetExtension(path).ToLowerInvariant();
+        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") { throw new ArgumentException($"a mode's image is a PNG or JPG: {image}"); }
+        if (new FileInfo(path).Length > MostModeImageBytes) { throw new ArgumentException($"a mode's image is at most 2 MB: {image}"); }
+        return _s.Game.ShareModeImage(owner, path) ?? "";
+    }
+
     /// <summary>The modes, as JSON: the default game first, then each plugin's.</summary>
     public string ModesJson() => Json.Write(new[] { ClassicMode }.Concat(GameModes.Catalog.Modes.Select(m => new Dictionary<string, object?>
     {
         ["id"] = m.Id, ["owner"] = m.Owner, ["name"] = m.Name, ["title"] = m.Title, ["map"] = m.Map, ["players"] = m.Players,
+        ["description"] = m.Description, ["image"] = m.Image,
     })).ToList());
 
     private static readonly Dictionary<string, object?> ClassicMode = new()
     {
         ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "legiontd2", ["players"] = 0,
+        ["description"] = "The game as the official server plays it, on this computer.", ["image"] = "play/Classic.png",
     };
 
     /// <summary>

@@ -50,6 +50,19 @@ internal sealed class UiHost
     /// <summary>The game bound its UI view: the game is running. Raised on the main thread.</summary>
     public event Action? Bound;
 
+    /// <summary>
+    /// Copies a game mode's card picture into ProLeak's UI folder: its path from the HUD's image
+    /// folder (<c>hud/img</c>).
+    /// </summary>
+    public string ShareModeImage(string owner, string path)
+    {
+        var dir = Path.Combine(_aeon, Folder, "modes", owner);
+        Directory.CreateDirectory(dir);
+        var name = Path.GetFileName(path);
+        File.Copy(path, Path.Combine(dir, name), overwrite: true);
+        return "../../" + Folder + "/modes/" + owner + "/" + name;
+    }
+
     public void Install()
     {
         Remove();

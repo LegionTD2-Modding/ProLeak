@@ -28,7 +28,7 @@ _SYSTEMS = {
 }
 
 
-def mode(name, title=None, map="legiontd2", players=None):  # noqa: A002
+def mode(name, *, title, description, image=None, map="legiontd2", players=None):  # noqa: A002
     """Registers a game mode of this plugin; decorates its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
@@ -80,7 +80,7 @@ def mode(name, title=None, map="legiontd2", players=None):  # noqa: A002
         def run(raw):
             setup(Game(raw))
         with mapped():
-            _runtime.bridge().ModeRegister(str(name), str(title or name), str(map), int(players or 0), run)
+            _runtime.bridge().ModeRegister(str(name), str(title), str(description), str(map), int(players or 0), str(image or ""), run)
         return setup
     return register
 

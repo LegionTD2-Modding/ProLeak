@@ -13,7 +13,7 @@ Modes run on the [local server](local-games.md) only, which for now needs develo
 ```python
 from proleak import modes
 
-@modes.mode("half", title="Half damage")
+@modes.mode("half", title="Half damage", description="Every hit does half its damage.")
 def setup(game):
     """Runs on the server once, before the player joins."""
     game.lanes[1].human()

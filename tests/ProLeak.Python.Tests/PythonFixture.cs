@@ -91,6 +91,12 @@ public sealed class FakeGame : IGameServices
     public int LocalPlays;
     public ProLeak.Core.Config.LocalSettings? Local;
     public (string Mode, Func<ProLeak.Server.MatchOptions, string?> Prepare)? ModePlayed;
+    public System.Collections.Generic.List<(string Owner, string Path)> SharedImages { get; } = new();
+    public string? ShareModeImage(string owner, string path)
+    {
+        SharedImages.Add((owner, path));
+        return "../../proleak/modes/" + owner + "/" + System.IO.Path.GetFileName(path);
+    }
     public string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare)
     {
         Local = settings;

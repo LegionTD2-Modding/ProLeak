@@ -54,6 +54,14 @@ internal sealed class GameServices : IGameServices
 
     /// <summary>Set by the plugin once the UI host is installed.</summary>
     public Action<string>? UiSink { get; set; }
+    /// <summary>Copies a mode's card picture for the game's UI (set once the UI is installed).</summary>
+    public Func<string, string, string>? ImageShare { get; set; }
+
+    public string? ShareModeImage(string owner, string path)
+    {
+        try { return ImageShare?.Invoke(owner, path); }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return null; }
+    }
 
     public void UiSend(string json) => UiSink?.Invoke(json);
 

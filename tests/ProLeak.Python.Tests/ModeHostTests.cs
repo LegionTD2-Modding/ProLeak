@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Linq;
 using ProLeak.Core.Gating;
 using ProLeak.Server;
@@ -78,8 +79,8 @@ public class ModeHostTests : IDisposable
     [Fact]
     public void AModeIsKnownByItsPluginAndName()
     {
-        var a = Plugin("modea", "b.ModeRegister('rev', 'Reverse', 'legiontd2', 2, None)\n");
-        var c = Plugin("modec", "b.ModeRegister('rev', 'Other reverse', 'legiontd2', 0, None)\n");
+        var a = Plugin("modea", "b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 2, '', None)\n");
+        var c = Plugin("modec", "b.ModeRegister('rev', 'Other reverse', 'A test mode.', 'legiontd2', 0, '', None)\n");
         var json = AsCore(() => _f.Runtime.Bridge.ModesJson())!;
         Assert.StartsWith("[{\"id\":\"proleak:classic\"", json);
         Assert.Contains($"\"id\":\"{a}:rev\",\"owner\":\"{a}\",\"name\":\"rev\",\"title\":\"Reverse\",\"map\":\"legiontd2\",\"players\":2", json);
@@ -89,7 +90,7 @@ public class ModeHostTests : IDisposable
     [Fact]
     public void AModeIsRegisteredOnlyByAPluginForItself()
     {
-        Assert.ThrowsAny<Exception>(() => _f.Main.Run(() => _f.Runtime.Bridge.ModeRegister("x", "X", "legiontd2", 0, null)));
+        Assert.ThrowsAny<Exception>(() => _f.Main.Run(() => _f.Runtime.Bridge.ModeRegister("x", "X", "A test mode.", "legiontd2", 0, "", null)));
     }
 
     [Fact]
@@ -99,7 +100,7 @@ public class ModeHostTests : IDisposable
 def setup(game):
     seen.append('setup')
     b.ModeSetSystem('waves', False)
-b.ModeRegister('rev', 'Reverse', 'legiontd2', 0, setup)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', setup)
 def tick(ev):
     if 'tick-a' not in seen:
         seen.append('tick-a')
@@ -122,7 +123,7 @@ b.ModeOn('game.tick', False, 0, tick)
     {
         var a = Plugin("modes", @"
 import proleak
-b.ModeRegister('rev', 'Reverse', 'legiontd2', 0, None)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', None)
 @proleak.on('test.tick')
 def client(ev):
     try:
@@ -143,7 +144,7 @@ def client(ev):
     public void TurningTheModesPluginOffStopsTheMode()
     {
         var a = Plugin("modeoff", @"
-b.ModeRegister('rev', 'Reverse', 'legiontd2', 0, None)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', None)
 def tick(ev):
     seen.append('tick')
 b.ModeOn('game.tick', False, 0, tick)
@@ -165,7 +166,7 @@ b.ModeOn('game.tick', False, 0, tick)
     {
         var a = Plugin("modeslow", @"
 import time
-b.ModeRegister('rev', 'Reverse', 'legiontd2', 0, None)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', None)
 def tick(ev):
     time.sleep(1)
 b.ModeOn('game.tick', False, 0, tick)
@@ -183,7 +184,7 @@ b.ModeOn('game.tick', False, 0, tick)
         var a = Plugin("modeapi", @"
 import proleak
 from proleak import modes
-@modes.mode('rich', title='Rich')
+@modes.mode('rich', title='Rich', description='Everyone is rich.')
 def setup(game):
     game.waves.enabled = False
     game.economy.income = lambda player, default: 77
@@ -208,13 +209,65 @@ def client(ev):
         Assert.Null(o.Mode.Fault);
     }
 
+    // A plugin registering one mode with this subtitle and image; the error it got, or "ok".
+    private string Register(string description, string image, Action<string>? files = null)
+    {
+        var id = PluginKit.UniqueId("card");
+        var dir = PluginKit.Write(_f.Runtime.Paths.Plugins, id, "import proleak._runtime as r\nb = r.bridge()\ntry:\n" +
+            $"    b.ModeRegister('m', 'Card', {Quoted(description)}, 'legiontd2', 0, {Quoted(image)}, None)\n    r._mode_seen.append('ok')\n" +
+            "except Exception as e:\n    r._mode_seen.append(str(e))\n");
+        files?.Invoke(dir);
+        Exec("import proleak._runtime as r\nr._mode_seen = []");
+        _f.Main.Run(() => _f.Runtime.Plugins.DiscoverAndLoad());
+        return Seen();
+    }
+
+    private static string Quoted(string s) => "'" + s.Replace("'", "\\'") + "'";
+
+    [Fact]
+    public void AModeNeedsATitleAndADescription()
+    {
+        Assert.Contains("a mode needs a title and a description", Register("", ""));
+    }
+
+    [Theory]
+    [InlineData("../outside.png", "inside its plugin folder")]
+    [InlineData("missing.png", "there is no file")]
+    [InlineData("card.gif", "PNG or JPG")]
+    [InlineData("big.png", "2 MB")]
+    public void AModeImageIsAPictureInItsPluginFolder(string image, string reason)
+    {
+        Assert.Contains(reason, Register("A card.", image, dir =>
+        {
+            File.WriteAllBytes(Path.Combine(dir, "card.gif"), new byte[] { 1 });
+            File.WriteAllBytes(Path.Combine(dir, "big.png"), new byte[2 * 1024 * 1024 + 1]);
+        }));
+    }
+
+    [Fact]
+    public void AModesImageIsSharedWithTheGameAndOtherwiseItIsTheCustomOne()
+    {
+        Assert.Equal("ok", Register("A card.", "art/card.png", dir =>
+        {
+            Directory.CreateDirectory(Path.Combine(dir, "art"));
+            File.WriteAllBytes(Path.Combine(dir, "art", "card.png"), new byte[] { 137, 80, 78, 71 });
+        }));
+        var (owner, path) = _f.Game.SharedImages.Last();
+        Assert.EndsWith(Path.Combine("art", "card.png"), path);
+        var json = AsCore(() => _f.Runtime.Bridge.ModesJson())!;
+        Assert.Contains($"\"description\":\"A card.\",\"image\":\"../../proleak/modes/{owner}/card.png\"", json);
+        Assert.Equal("ok", Register("Plain.", ""));
+        Assert.Contains("\"description\":\"Plain.\",\"image\":\"play/Custom.png\"", AsCore(() => _f.Runtime.Bridge.ModesJson())!);
+        Assert.Contains("\"id\":\"proleak:classic\",\"owner\":\"proleak\",\"name\":\"classic\",\"title\":\"Legion TD 2\"", json);
+    }
+
     [Fact]
     public void ASetupThatFailsStartsNothing()
     {
         var a = Plugin("modebad", @"
 def setup(game):
     raise ValueError('no lanes for you')
-b.ModeRegister('rev', 'Reverse', 'legiontd2', 0, setup)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', setup)
 ");
         Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:rev")));
         var (_, prepare) = _f.Game.ModePlayed!.Value;

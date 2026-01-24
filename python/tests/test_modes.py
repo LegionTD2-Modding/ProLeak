@@ -9,14 +9,21 @@ def as_plugin(fn):
 
 
 def test_a_mode_registers_its_setup_with_the_bridge(bridge):
-    @modes.mode("reverse", title="Reverse weekly", players=4)
+    @modes.mode("reverse", title="Reverse weekly", description="Attack the weekly build.", image="card.png", players=4)
     def setup(game):
         game.lanes[1].human()
 
-    name, title, map_, players, wrapped = bridge.modes[0]
-    assert (name, title, map_, players) == ("reverse", "Reverse weekly", "legiontd2", 4)
+    name, title, description, map_, players, image, wrapped = bridge.modes[0]
+    assert (name, title, description, map_, players, image) == ("reverse", "Reverse weekly", "Attack the weekly build.", "legiontd2", 4, "card.png")
     wrapped(bridge.server_game)
     assert bridge.server_game.lanes == {1: "Human"}
+
+
+def test_a_mode_needs_a_title_and_a_description(bridge):
+    with pytest.raises(TypeError):
+        modes.mode("bare")
+    with pytest.raises(TypeError):
+        modes.mode("half", title="Half")
 
 
 def test_the_setup_seats_bots_idle_and_closed_lanes(bridge):

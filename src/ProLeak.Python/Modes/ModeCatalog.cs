@@ -8,11 +8,13 @@ namespace ProLeak.Python.Modes;
 /// <summary>A game mode a plugin registered.</summary>
 public sealed class ModeEntry
 {
-    public ModeEntry(string owner, string name, string title, string map, int players, PyObject? setup)
+    public ModeEntry(string owner, string name, string title, string description, string image, string map, int players, PyObject? setup)
     {
         Owner = owner;
         Name = name;
         Title = title;
+        Description = description;
+        Image = image;
         Map = map;
         Players = players;
         Setup = setup;
@@ -22,6 +24,9 @@ public sealed class ModeEntry
     public string Owner { get; }
     public string Name { get; }
     public string Title { get; }
+    public string Description { get; }
+    /// <summary>Its card's picture, as the HUD loads it from its image folder.</summary>
+    public string Image { get; }
     public string Map { get; }
     /// <summary>Players a side the mode is made for; 0 when it does not say.</summary>
     public int Players { get; }
@@ -59,14 +64,17 @@ public sealed class ModeCatalog
 
     public IReadOnlyList<ModeEntry> Modes => _modes;
 
-    public ModeEntry Register(string owner, string name, string title, string map, int players, PyObject? setup)
+    public const string DefaultImage = "play/Custom.png";
+
+    public ModeEntry Register(string owner, string name, string title, string description, string image, string map, int players, PyObject? setup)
     {
+        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(description)) { throw new ArgumentException("a mode needs a title and a description"); }
         if (string.IsNullOrEmpty(name) || name.Any(c => !(char.IsLetterOrDigit(c) || c == '_' || c == '-')))
         {
             throw new ArgumentException($"a mode's name is letters, digits, '_' and '-': '{name}'", nameof(name));
         }
         if (_modes.Any(m => m.Owner == owner && m.Name == name)) { throw new ArgumentException($"{owner} already has a mode '{name}'", nameof(name)); }
-        var entry = new ModeEntry(owner, name, string.IsNullOrEmpty(title) ? name : title, map, Math.Max(0, players), setup);
+        var entry = new ModeEntry(owner, name, title, description, string.IsNullOrEmpty(image) ? DefaultImage : image, map, Math.Max(0, players), setup);
         _modes.Add(entry);
         return entry;
     }

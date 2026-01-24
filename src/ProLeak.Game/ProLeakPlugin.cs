@@ -172,6 +172,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (UiHost != null)
         {
             services.UiSink = UiHost.Send;
+            services.ImageShare = UiHost.ShareModeImage;
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }
         services.Data.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
