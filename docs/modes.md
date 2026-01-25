@@ -68,6 +68,12 @@ In `setup`, `game.lanes[slot]` (slots 1 to 8; 1 to 4 are the west team) takes on
 A lane `setup` leaves unset is closed: `local_teams` seats the plain local game only. A team with
 nobody on it has no king. The lanes are fixed once the game starts.
 
+ProLeak's basic bot plays the Mastermind with a random playstyle. Each build phase it builds
+toward the wave's recommended value, upgrades and buys workers, sends mercenaries for income,
+and buys King Regen after a wave that hurt its king. `modes.bots.basic(king_heal=0.2)` makes it
+heal only after a wave that took more than a fifth of the king's life (by default, after any
+damage).
+
 ## Systems
 
 Each system has a switch, `game.<system>.enabled`, on by default. A switch can change at any

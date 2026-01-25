@@ -35,6 +35,14 @@ def test_the_setup_seats_bots_idle_and_closed_lanes(bridge):
     assert game.lanes[2].kind == "bot"
 
 
+def test_a_basic_bot_takes_its_king_heal_threshold(bridge):
+    game = modes.Game(bridge.server_game)
+    game.lanes[2].bot(modes.bots.basic(king_heal=0.25))
+    assert bridge.server_game.heals == {2: 0.25}
+    with pytest.raises(ValueError):
+        modes.bots.basic(king_heal=2)
+
+
 def test_systems_switch_by_name_and_the_session_does_not(bridge):
     game = modes.Game(bridge.server_game)
     game.waves.enabled = False

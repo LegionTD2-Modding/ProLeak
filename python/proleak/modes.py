@@ -172,15 +172,16 @@ def game():
 
 
 class _Bot:
-    def __init__(self, kind):
+    def __init__(self, kind, king_heal):
         self.kind = kind
+        self.king_heal = king_heal
 
 
 class bots:  # noqa: N801
     """The bots a mode seats on its lanes."""
 
     @staticmethod
-    def basic():
+    def basic(king_heal=0.0):
         """ProLeak's basic bot: it picks a legion, builds for the next wave, buys workers, sends with
         Auto Income (Auto Power once a teammate sends) and heals its king with King Regen after a
         wave took more than `king_heal` of its life.
@@ -198,7 +199,9 @@ class bots:  # noqa: N801
                 for slot in (5, 6):
                     game.lanes[slot].bot(modes.bots.basic(king_heal=0.2))
         """
-        return _Bot("basic")
+        if not 0.0 <= float(king_heal) <= 1.0:
+            raise ValueError(f"king_heal is a share of the king's life, 0 to 1, got {king_heal!r}")
+        return _Bot("basic", float(king_heal))
 
 
 class Lane:
@@ -231,7 +234,7 @@ class Lane:
         if not isinstance(ai, _Bot):
             raise TypeError("lane.bot takes a bot such as modes.bots.basic()")
         with mapped():
-            self._raw.Bot()
+            self._raw.Bot(ai.king_heal)
 
     def idle(self):
         """The lane plays: its waves come, nobody builds. Its player never readies, so wave 1 waits for its timer."""

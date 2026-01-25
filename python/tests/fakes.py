@@ -130,7 +130,9 @@ class FakeServerLane:
         self.game, self.Slot = game, slot
 
     def Human(self): self.game.lanes[self.Slot] = "Human"
-    def Bot(self): self.game.lanes[self.Slot] = "Bot"
+    def Bot(self, king_heal=0.0):
+        self.game.lanes[self.Slot] = "Bot"
+        self.game.heals[self.Slot] = king_heal
     def Idle(self): self.game.lanes[self.Slot] = "Idle"
     def Closed(self): self.game.lanes[self.Slot] = "Closed"
 
@@ -149,6 +151,7 @@ class FakeServerGate:
 class FakeServerGame:
     def __init__(self):
         self.lanes = {}
+        self.heals = {}
         self.gates = {}
         self.Players = [FakeServerPlayer(1)]
         self.units = {7: FakeServerUnit(7), 8: FakeServerUnit(8, owner=1, lane=1)}
