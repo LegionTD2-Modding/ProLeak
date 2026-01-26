@@ -226,10 +226,12 @@ def sturdy_gates(ev):
 
 ## Determinism
 
-Mode code must give the same result for the same game, so that its games replay the same. Use
-`game.random`, `game.after`, `game.every` and `game.tick`; the `random` and `time` modules make
-a mode's games differ from their recordings. A recording of a mode game names the mode and the
-version of its plugin.
+## Randomness and time
+
+Use `game.random`, `game.after`, `game.every` and `game.tick` in a mode rather than
+Python's `random` and `time` modules. They follow the game's own seed and clock, so the same
+game played again from its commands gives the same result. A recording replays exactly
+whatever the mode does.
 
 ## Budgets and faults
 
