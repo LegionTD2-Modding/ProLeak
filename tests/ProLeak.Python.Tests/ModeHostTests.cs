@@ -262,6 +262,32 @@ def client(ev):
     }
 
     [Fact]
+    public void PoliciesAnsweringWithListsAndNumbersAreReadSafely()
+    {
+        // The server asks policies on its own thread, holding no Python lock: each answer must be
+        // read and let go under the lock (a list answer let go without it crashed the game).
+        var a = Plugin("modelist", @"
+from proleak import modes
+@modes.mode('lists', title='Lists', description='Policies answering with lists.')
+def setup(game):
+    game.waves.units = lambda wave, lane: ['crab_unit_id'] * 3 if lane == 1 else None
+    game.economy.income = lambda player, default: 7
+    game.mercenaries.delivery = lambda player, lane: 6
+");
+        var (o, _) = Play($"{a}:lists");
+        for (var i = 0; i < 2000; i++)
+        {
+            Assert.Equal(3, o.Mode!.Policies.WaveUnits!(1, 1)!.Count);
+            Assert.Null(o.Mode.Policies.WaveUnits!(1, 2));
+            Assert.Equal(7, o.Mode.Policies.Income!(1, 0));
+            Assert.Equal(6, o.Mode.Policies.Delivery!(1, 2));
+        }
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        Assert.Equal(3, o.Mode!.Policies.WaveUnits!(1, 1)!.Count);
+    }
+
+    [Fact]
     public void ASetupThatFailsStartsNothing()
     {
         var a = Plugin("modebad", @"

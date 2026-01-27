@@ -69,7 +69,10 @@ public sealed class ModeHost
         }
         if (entry.Setup != null)
         {
-            try { Call(entry.Owner, _loadMs(entry.Owner), entry.Setup, game); }
+            try
+            {
+                using (Py.GIL()) { Call(entry.Owner, _loadMs(entry.Owner), entry.Setup, game).Dispose(); }
+            }
             catch (Exception e)
             {
                 (_running, _runningOwner) = previous;
@@ -111,10 +114,14 @@ public sealed class ModeHost
         var owner = _runningOwner!;
         var p = mode.Policies;
         var clear = fn == null || fn.IsNone();
+        // The result is a Python object: it is read and let go while this thread holds the GIL.
         T? Ask<T>(params object?[] args) where T : struct
         {
-            using var result = Call(owner, _handlerMs(owner), fn!, args);
-            using (Py.GIL()) { return result.IsNone() ? null : result.As<T>(); }
+            using (Py.GIL())
+            {
+                using var result = Call(owner, _handlerMs(owner), fn!, args);
+                return result.IsNone() ? null : result.As<T>();
+            }
         }
         switch (name)
         {
@@ -140,9 +147,9 @@ public sealed class ModeHost
 
     private IReadOnlyList<string>? Strings(string owner, PyObject fn, params object?[] args)
     {
-        using var result = Call(owner, _handlerMs(owner), fn, args);
         using (Py.GIL())
         {
+            using var result = Call(owner, _handlerMs(owner), fn, args);
             if (result.IsNone()) { return null; }
             var list = new List<string>();
             var n = result.Length();
@@ -157,9 +164,9 @@ public sealed class ModeHost
 
     private IReadOnlyList<(float X, float Z)>? Points(string owner, PyObject fn, params object?[] args)
     {
-        using var result = Call(owner, _handlerMs(owner), fn, args);
         using (Py.GIL())
         {
+            using var result = Call(owner, _handlerMs(owner), fn, args);
             if (result.IsNone()) { return null; }
             var points = new List<(float X, float Z)>();
             var n = result.Length();
@@ -198,7 +205,10 @@ public sealed class ModeHost
         Guard();
         var owner = _runningOwner!;
         var game = _running!.Game!;
-        void Run() => Call(owner, _handlerMs(owner), fn).Dispose();
+        void Run()
+        {
+            using (Py.GIL()) { Call(owner, _handlerMs(owner), fn).Dispose(); }
+        }
         return repeat ? game.Every(ms, Run) : game.After(ms, Run);
     }
 
