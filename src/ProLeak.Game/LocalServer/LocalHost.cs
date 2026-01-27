@@ -618,7 +618,8 @@ internal sealed partial class LocalHost
                     Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = "" }, n.Connection);
                     break;
                 case GameTextOut gt:
-                    Send(new DisplayGameTextMessage { header = gt.Header, content = Apex(gt.ApexId, gt.Args), duration = gt.Duration, image = gt.Image }, gt.Connection);
+                    Send(new DisplayGameTextMessage { header = gt.Header, content = gt.Content ?? Apex(gt.ApexId, gt.Args), duration = gt.Duration, image = gt.Image },
+                        gt.Connection);
                     break;
                 case GatherRateOut gr:
                     Send(new UpdatePlayerMythiumGatherRateMessage { tick = gr.Tick, player = Convert.ToUInt16(gr.Slot), value = gr.Rate }, gr.Connection);
@@ -748,7 +749,7 @@ internal sealed partial class LocalHost
                     {
                         header = "legion", content = Apex("player_leaked_lane", new[] { $"|player({lk.Slot})", $"|c({lk.Colour}):({lk.Percent}%)|r" }),
                         duration = 10f, image = lk.Them ? "icons/LeakedThem.png" : "icons/Leaked.png", leakTime = lk.Seconds, mercenariesReceived = lk.Mercenaries.ToArray(),
-                        mercenariesReceivedDead = lk.MercenariesDead.ToArray(), shutdownGold = 0,
+                        mercenariesReceivedDead = lk.MercenariesDead.ToArray(), shutdownGold = lk.ShutdownGold,
                     }, lk.Connection);
                     break;
                 case ClearedOut cl:
@@ -760,6 +761,9 @@ internal sealed partial class LocalHost
                     break;
                 case LeakedShareOut ls:
                     Send(new UpdatePlayerLeakedPercentOnWaveMessage { player = Convert.ToUInt16(ls.Slot), waveNumber = ls.Wave, percent = ls.Percent }, ls.Connection);
+                    break;
+                case StackrankOut sr:
+                    Send(new RefreshPlayerStackrankMessage { stackrankProperties = sr.Rows.Select(StackrankRowOf).ToList() }, sr.Connection);
                     break;
                 case LeakRatioOut lr:
                     Send(new RefreshLeakRatioMessage { player = Convert.ToUInt16(lr.Slot), leakRatioFirstNumber = lr.First, leakRatioSecondNumber = lr.Second }, lr.Connection);
@@ -880,6 +884,13 @@ internal sealed partial class LocalHost
         keyframes.Clear();
     }
 
+    // A power score tab row; the client fills in the name and the avatar (HudPlayerStackrank).
+    private static aag.Natives.Lib.ViewObjects.PlayerStackrankProperties StackrankRowOf(StackrankRow r) => new()
+    {
+        key = r.Slot, number = r.Slot, playerNameHtml = "", guildAbbreviation = "", image = "", score = r.Score, percent = r.Percent,
+        color = r.Ally ? "#4fc959" : "#b12225", leakRatioFirstNumber = r.LeakFirst, leakRatioSecondNumber = r.LeakSecond, shutdownBounty = r.ShutdownBounty,
+    };
+
     // The end screen: every player's row, each wave's builds and the graphs, from what the match
     // recorded wave by wave (BackendApi.SendPostGameStats); nothing a backend would add.
     private static PostGameStatsMessage PostGame(GameOverOut o)
@@ -899,7 +910,9 @@ internal sealed partial class LocalHost
             {
                 key = r.Slot, number = r.Slot, playFabId = r.PlayFabId, name = r.Name, displayName = r.Name, image = Avatar(r.PlayFabId), value = r.Value,
                 leaks = r.Leaks, leakPercentValue = fought.Count == 0 ? 0f : leaked.Sum() / fought.Count, leaksPercentValueByWave = leaked,
-                leaksCaughtByWave = new float[22], workers = r.Workers, income = r.Income, totalMythium = r.TotalMythium,
+                leaksCaughtByWave = new float[22], leaksCaught = fought.Count == 0 ? 0f : r.LeaksCaught / fought.Count, workers = r.Workers, income = r.Income,
+                totalMythium = r.TotalMythium, leakRatioFirstNumber = r.LeakRatioFirst, leakRatioSecondNumber = r.LeakRatioSecond, mvpScore = r.MvpScore,
+                mvpTooltips = r.MvpTooltips.ToList(), pressureApplied = r.PressureApplied,
                 totalMythiumReceived = o.Waves.Sum(w => At(w, r.Slot)?.MythiumReceived ?? 0),
                 netWorth = At(o.Waves.LastOrDefault(), r.Slot)?.NetWorth ?? r.Value, powerScore = At(scored, r.Slot)?.PowerScore ?? 0,
                 spell = r.Spell, spellIcon = r.Spell.Length == 0 ? "" : SpellIcon(r.Spell), playstyle = playstyle, playstyleIcon = playstyleIcon,
