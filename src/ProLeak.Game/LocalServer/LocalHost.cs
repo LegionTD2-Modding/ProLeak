@@ -705,6 +705,9 @@ internal sealed partial class LocalHost
                 case SpellHitOut sh:
                     SendSpellMissile(sh);
                     break;
+                case AbilityMissileOut am:
+                    SendAbilityMissile(am);
+                    break;
                 case DamageTrackerOut dt:
                     var tracker = new aag.Natives.Lib.Misc.PlayerDamageTracker();
                     foreach (var line in dt.Lines)
@@ -811,8 +814,11 @@ internal sealed partial class LocalHost
                 case FloatingTextOut ft:
                     if (Enum.TryParse<FloatingTextStyle>(ft.Style, out var style))
                     {
-                        Send(new CreateFloatingTextMessage { point = new aag.Natives.Lib.Primitives.Point(ft.X, ft.Z), message = ft.Text, presetStyle = style },
-                            ft.Connection);
+                        Send(new CreateFloatingTextMessage
+                        {
+                            point = new aag.Natives.Lib.Primitives.Point(ft.X, ft.Z), sourcePoint = new aag.Natives.Lib.Primitives.Point(ft.SourceX, ft.SourceZ),
+                            message = ft.Text, presetStyle = style,
+                        }, ft.Connection);
                     }
                     break;
                 case BootOut b:
@@ -1026,6 +1032,24 @@ internal sealed partial class LocalHost
 
     // A spell's bolt as the client draws it: from the caster (no launch point), or bounced off a
     // unit (ChainHeal's launch point: 3, that unit, 0); it strikes at once.
+    private void SendAbilityMissile(AbilityMissileOut m)
+    {
+        if (_server == null) { return; }
+        var batch = new AbilityMissileBatchMessage();
+        try
+        {
+            var w = _server.CreateWriter(batch);
+            w.Write(1);
+            var launch = m.Launch is { } p ? new UnityEngine.Vector3(p.X, 0f, p.Z) : UnityEngine.Vector3.zero;
+            w.Write(new aag.Natives.Lib.Primitives.AbilityMissileMessage(m.Tick, m.Arrival, m.Caster, m.Target, launch, m.Ability));
+            _server.SendMessage(batch.Tag, batch.Subject, w, m.Connection);
+        }
+        catch (Exception ex)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send an ability's missile: {ex.Message}");
+        }
+    }
+
     private void SendSpellMissile(SpellHitOut h)
     {
         if (_server == null || h.Ability.Length == 0) { return; }
