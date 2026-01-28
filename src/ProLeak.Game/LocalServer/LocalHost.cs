@@ -762,6 +762,9 @@ internal sealed partial class LocalHost
                 case LeakedShareOut ls:
                     Send(new UpdatePlayerLeakedPercentOnWaveMessage { player = Convert.ToUInt16(ls.Slot), waveNumber = ls.Wave, percent = ls.Percent }, ls.Connection);
                     break;
+                case SuddenDeathOut sd:
+                    Send(new RefreshSuddenDeathCountMessage { suddenDeathCount = sd.Count }, sd.Connection);
+                    break;
                 case StackrankOut sr:
                     Send(new RefreshPlayerStackrankMessage { stackrankProperties = sr.Rows.Select(StackrankRowOf).ToList() }, sr.Connection);
                     break;
