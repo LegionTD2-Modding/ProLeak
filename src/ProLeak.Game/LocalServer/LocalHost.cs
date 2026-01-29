@@ -374,6 +374,7 @@ internal sealed partial class LocalHost
             if (order == SellOrder) { _main.Enqueue(() => Apply(_match?.Sell(sender, units))); }
             else if (order == CancelOrder) { _main.Enqueue(() => Apply(_match?.Downgrade(sender, units))); }
             else if (order == ChampionOrder) { _main.Enqueue(() => Apply(_match?.Champion(sender, units))); }
+            else if (m.abilityType is { Length: > 0 } ability && order != RepositionOrder) { _main.Enqueue(() => Apply(_match?.UseAbility(sender, ability, units))); }
             else if (order == RepositionOrder && units.Count > 0)
             {
                 var (x, z) = (m.point.x, m.point.z);
