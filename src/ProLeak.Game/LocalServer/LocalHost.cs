@@ -708,6 +708,9 @@ internal sealed partial class LocalHost
                 case AbilityMissileOut am:
                     SendAbilityMissile(am);
                     break;
+                case UnitEffectOut ue:
+                    SendUnitEffect(ue);
+                    break;
                 case DamageTrackerOut dt:
                     var tracker = new aag.Natives.Lib.Misc.PlayerDamageTracker();
                     foreach (var line in dt.Lines)
@@ -1032,6 +1035,25 @@ internal sealed partial class LocalHost
 
     // A spell's bolt as the client draws it: from the caster (no launch point), or bounced off a
     // unit (ChainHeal's launch point: 3, that unit, 0); it strikes at once.
+    private void SendUnitEffect(UnitEffectOut e)
+    {
+        if (_server == null) { return; }
+        var batch = new UnitSpecialEffectBatchMessage();
+        try
+        {
+            var w = _server.CreateWriter(batch);
+            w.Write(1);
+            // A slot names its attachment point after "slot" (MapApi.GetAttachmentPoint); none is the origin.
+            var point = e.Slot.StartsWith("slot", StringComparison.Ordinal) && Enum.TryParse<AttachmentPoint>(e.Slot.Substring(4), true, out var p) ? p : AttachmentPoint.Origin;
+            w.Write(new aag.Natives.Lib.Primitives.UnitSpecialEffectMessage(MapApi.SerializeEffectType(e.Effect), e.Unit, point));
+            _server.SendMessage(batch.Tag, batch.Subject, w, e.Connection);
+        }
+        catch (Exception ex)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send effect {e.Effect} on a unit: {ex.Message}");
+        }
+    }
+
     private void SendAbilityMissile(AbilityMissileOut m)
     {
         if (_server == null) { return; }
