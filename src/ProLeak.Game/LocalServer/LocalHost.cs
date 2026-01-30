@@ -656,6 +656,9 @@ internal sealed partial class LocalHost
                         point = new aag.Natives.Lib.Primitives.Point(em.X, em.Z),
                     }, em.Connection);
                     break;
+                case ExtraGoldCountersOut eg:
+                    Send(new RefreshExtraGoldCountersMessage { player = Convert.ToUInt16(eg.Slot), dwarfBankerGold = eg.BankerGold }, eg.Connection);
+                    break;
                 case SoundOut so:
                     Send(new PlayGlobalSoundMessage { sfxPath = so.Path, announcer = so.Announcer, ui = false }, so.Connection);
                     break;
