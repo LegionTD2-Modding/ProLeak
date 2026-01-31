@@ -657,7 +657,8 @@ internal sealed partial class LocalHost
                     }, em.Connection);
                     break;
                 case ExtraGoldCountersOut eg:
-                    Send(new RefreshExtraGoldCountersMessage { player = Convert.ToUInt16(eg.Slot), dwarfBankerGold = eg.BankerGold }, eg.Connection);
+                    Send(new RefreshExtraGoldCountersMessage { player = Convert.ToUInt16(eg.Slot), dwarfBankerGold = eg.BankerGold, chloropixieMythium = eg.ChloropixieMythium },
+                        eg.Connection);
                     break;
                 case SoundOut so:
                     Send(new PlayGlobalSoundMessage { sfxPath = so.Path, announcer = so.Announcer, ui = false }, so.Connection);
