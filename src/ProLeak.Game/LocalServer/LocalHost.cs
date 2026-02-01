@@ -1071,7 +1071,7 @@ internal sealed partial class LocalHost
             w.Write(1);
             var launch = m.FromChest ? new UnityEngine.Vector3(2f, 2f, 2f) : m.FromUnit >= 0 ? new UnityEngine.Vector3(3f, m.FromUnit, 0f)
                 : m.Launch is { } p ? new UnityEngine.Vector3(p.X, 0f, p.Z) : UnityEngine.Vector3.zero;
-            w.Write(new aag.Natives.Lib.Primitives.AbilityMissileMessage(m.Tick, m.Arrival, m.Caster, m.Target, launch, m.Ability));
+            w.Write(new aag.Natives.Lib.Primitives.AbilityMissileMessage(m.Tick, m.Arrival, m.Caster, m.Target, launch, m.Ability, m.Projectile));
             _server.SendMessage(batch.Tag, batch.Subject, w, m.Connection);
         }
         catch (Exception ex)
