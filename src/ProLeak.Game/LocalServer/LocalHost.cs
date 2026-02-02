@@ -1176,7 +1176,7 @@ internal sealed partial class LocalHost
             w.Write(u.Life ?? stats.Life);
             w.Write(0f);
             w.Write(u.MaxLife ?? stats.Life);
-            w.Write(stats.Mana);
+            w.Write(u.Mana ?? stats.Mana);
             w.Write(0f);
             w.Write(stats.Mana);
             w.Write(new MoveSpeed(stats.MoveSpeed));
