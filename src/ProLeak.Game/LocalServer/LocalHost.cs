@@ -188,7 +188,6 @@ internal sealed partial class LocalHost
         o.DisplayName = ConfigApi.SavedUsername ?? "Player";
         // The starting workers and income are the client's constant and ProLeak's own (no data file holds them).
         o.StartingWorkers = Constants.StartingWorkers;
-        o.FoodCap = MatchOptions.StartingFoodCap;
         o.Income = 0;
         // Each game's own seed, from its mode, its players and its start; a recording names it.
         o.RandomSeed = MatchSeed.Of(mode, new[] { o.DisplayName }, new DateTimeOffset(o.StartedUtc).ToUnixTimeSeconds());
