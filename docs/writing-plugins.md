@@ -146,6 +146,11 @@ A thirty-wave game makes a file of about 50 MB. Captures hold account ids and pl
 replaces them with placeholders (`P1`, `name1`) and can cut a tick range, before a capture or a
 slice of one is shared. The option is off unless set.
 
+In dev mode, `drift_dump: true` fingerprints every game member and message ProLeak depends on
+again at startup, whatever the game files' hashes say, and writes those whose print differs
+from the build's to `ProLeak/logs/drift-dump.txt`, each with the lines behind every hash. The
+check adds about a second to startup.
+
 ## Events
 
 ```python

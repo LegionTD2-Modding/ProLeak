@@ -57,6 +57,10 @@ public sealed class CoreConfig
 
     /// <summary>True when the capture runs: asked for, in dev mode.</summary>
     public bool CaptureEnabled => Dev && Capture;
+    /// <summary>Writes the game's fingerprints that differ from the build's, with their lines, at startup (<c>drift_dump:</c>); dev mode only.</summary>
+    public bool DriftDump { get; set; }
+    /// <summary>True when the drift dump is written: asked for, in dev mode.</summary>
+    public bool DriftDumpEnabled => Dev && DriftDump;
 
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
@@ -147,6 +151,10 @@ public sealed class CoreConfig
                 case "capture":
                     if (scalar == "true" || scalar == "false") { c.Capture = scalar == "true"; }
                     else { c._warnings.Add("capture: expected true or false"); }
+                    break;
+                case "drift_dump":
+                    if (scalar == "true" || scalar == "false") { c.DriftDump = scalar == "true"; }
+                    else { c._warnings.Add("drift_dump: expected true or false"); }
                     break;
                 case "record":
                     if (scalar == "true" || scalar == "false") { c.Record = scalar == "true"; }
@@ -258,6 +266,7 @@ public sealed class CoreConfig
             root.Add("budgets", bm);
         }
         if (Capture) { root.Add("capture", "true"); }
+        if (DriftDump) { root.Add("drift_dump", "true"); }
         if (Record) { root.Add("record", "true"); }
         if (Stream) { root.Add("stream", "true"); }
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }

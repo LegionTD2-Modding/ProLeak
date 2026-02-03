@@ -121,6 +121,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         });
         RunAnyway(paths);
         PatchGuard.States = Features;
+        if (Runtime.Config.DriftDumpEnabled) { WriteDriftDump(paths); }
         var guarded = Runtime;
         PatchGuard.Told = (text, e) =>
         {
@@ -586,6 +587,21 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private const int MostDriftLines = 40;
+
+    // drift_dump: true in dev mode: every recorded member and message fingerprinted again in this
+    // runtime, whatever the file hashes say, and the differing ones written with their lines.
+    private void WriteDriftDump(GamePaths paths)
+    {
+        var path = Path.Combine(paths.Logs, "drift-dump.txt");
+        try
+        {
+            var recorded = ProLeak.Core.Drift.SurfaceFile.Embedded("fingerprints.json") ?? new ProLeak.Core.Drift.SurfaceFile(_gameBuilt);
+            var dump = ProLeak.Core.Drift.DriftDump.Write(recorded, DriftCheck.Loaded, onlyDiffering: true);
+            File.WriteAllText(path, dump);
+            _log.Log(LogHub.CoreSource, CoreLevel.Info, $"drift dump: {dump.Substring(0, dump.IndexOf('\n'))}, written to {path}");
+        }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, "drift dump: " + e.GetBaseException().Message); }
+    }
 
     /// <summary>The running game against the one ProLeak was built for, from startup.</summary>
     internal static ProLeak.Core.Drift.DriftReport? Drift { get; private set; }

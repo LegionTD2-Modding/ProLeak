@@ -243,6 +243,19 @@ budgets:
     }
 
     [Fact]
+    public void TheDriftDumpRunsOnlyInDevMode()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).DriftDumpEnabled);
+        Assert.False(CoreConfig.Load(Write("dump.yml", "drift_dump: true\n")).DriftDumpEnabled);
+        var c = CoreConfig.Load(Write("dev.yml", "dev: true\ndrift_dump: true\n"));
+        Assert.Empty(c.Warnings);
+        Assert.True(c.DriftDumpEnabled);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "saved.yml")).DriftDumpEnabled);
+        Assert.NotEmpty(CoreConfig.Load(Write("bad.yml", "drift_dump: often\n")).Warnings);
+    }
+
+    [Fact]
     public void TheLocalGameEloIsReadAndSaved()
     {
         Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalGameElo);

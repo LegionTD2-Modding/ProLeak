@@ -53,11 +53,30 @@ public static class Fingerprint
     /// <summary>The first 8 bytes of the SHA-256 of the lines, as 16 lowercase hex characters.</summary>
     public static string Hash(IEnumerable<string> lines)
     {
+        var text = string.Join("\n", lines);
         using var sha = SHA256.Create();
-        var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(string.Join("\n", lines)));
+        var bytes = sha.ComputeHash(Encoding.UTF8.GetBytes(text));
         var sb = new StringBuilder(16);
         for (var i = 0; i < 8; i++) { sb.Append(bytes[i].ToString("x2", CultureInfo.InvariantCulture)); }
-        return sb.ToString();
+        var hash = sb.ToString();
+        if (_captured != null && _capturedSeen!.Add(hash)) { _captured.Add(new KeyValuePair<string, string>(hash, text)); }
+        return hash;
+    }
+
+    [ThreadStatic] private static List<KeyValuePair<string, string>>? _captured;
+    [ThreadStatic] private static HashSet<string>? _capturedSeen;
+
+    /// <summary>
+    /// Runs <paramref name="print"/> and returns what it gave with every hash it took on the way,
+    /// each with the lines hashed (in the order first taken), so two runtimes' prints can be told apart.
+    /// </summary>
+    public static (T Result, IReadOnlyList<KeyValuePair<string, string>> Hashes) Capture<T>(Func<T> print)
+    {
+        var (outer, outerSeen) = (_captured, _capturedSeen);
+        var captured = new List<KeyValuePair<string, string>>();
+        (_captured, _capturedSeen) = (captured, new HashSet<string>(StringComparer.Ordinal));
+        try { return (print(), captured); }
+        finally { (_captured, _capturedSeen) = (outer, outerSeen); }
     }
 
     private static List<string> MethodLines(MethodBase m)
