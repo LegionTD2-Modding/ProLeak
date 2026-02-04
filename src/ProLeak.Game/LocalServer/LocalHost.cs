@@ -155,6 +155,7 @@ internal sealed partial class LocalHost
             // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
             o.GameElo = settings.GameElo;
+            o.Sandbox = settings.Sandbox;
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
             if (settings.AutoPick != null)
@@ -612,7 +613,7 @@ internal sealed partial class LocalHost
                         rp.Connection);
                     break;
                 case ConsoleOut co:
-                    Send(new ConsoleLogMessage { output = Apex(co.ApexId, co.Args) }, co.Connection);
+                    Send(new ConsoleLogMessage { output = co.Text ?? Apex(co.ApexId, co.Args) }, co.Connection);
                     break;
                 case NoticeOut n:
                     Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = "" }, n.Connection);

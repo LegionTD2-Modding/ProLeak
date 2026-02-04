@@ -484,7 +484,7 @@ public sealed class Bridge
         var entry = GameModes.Catalog.Find(name, caller == LogHub.CoreSource ? null : caller);
         if (entry == null || (caller != LogHub.CoreSource && entry.Owner != caller)) { return $"there is no mode {name}"; }
         var s = _s.Config.LocalSettings;
-        var settings = new LocalSettings(s.GameElo, entry.Map, s.AutoPick, s.AutoPickSeconds, s.Teams);
+        var settings = new LocalSettings(s.GameElo, entry.Map, s.AutoPick, s.AutoPickSeconds, s.Teams, s.Sandbox);
         return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o));
     }
 

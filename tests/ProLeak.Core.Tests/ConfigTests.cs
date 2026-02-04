@@ -243,6 +243,18 @@ budgets:
     }
 
     [Fact]
+    public void ALocalSandboxIsReadSavedAndGivenToLocalGames()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.Sandbox);
+        var c = CoreConfig.Load(Write("sandbox.yml", "local_sandbox: true\n"));
+        Assert.Empty(c.Warnings);
+        Assert.True(c.LocalSettings.Sandbox);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.Sandbox);
+        Assert.Contains("local_sandbox: expected true or false", CoreConfig.Load(Write("bad.yml", "local_sandbox: often\n")).Warnings);
+    }
+
+    [Fact]
     public void TheDriftDumpRunsOnlyInDevMode()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).DriftDumpEnabled);

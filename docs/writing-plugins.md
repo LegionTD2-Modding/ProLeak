@@ -121,6 +121,23 @@ default) remain of wave 1's build phase:
 A playstyle window left open is finished the same way. A value naming no legion or playstyle
 keeps the local game from starting, with the reason.
 
+`local_sandbox: true` plays local games as the game's sandbox: 10000 gold and mythium, a supply
+cap of 100, an hour to build before the first wave, sales at full value and the debug bar. Its
+chat commands work as they do there:
+
+| Command | Does |
+|---|---|
+| `greedisgood` | +10000 gold and mythium, supply cap 100 |
+| `-gold N`, `-mythium N`, `-workers N`, `-income N` | sets that value |
+| `-supply N` | sets the supply cap, up to 100 |
+| `-builder N` | picks the legion of index N, again at any time |
+| `-wave N` | sets the wave to N at any time, with an hour on the timer; past 21 it counts the sudden deaths already gone |
+| `-mana N` | sets the selected unit's mana to N percent of its most |
+| `-nodouble` | turns double workers on or off: with them on, every town trains the double worker once wave 15 is cleared |
+| `-start` | starts the wave in a second |
+| `-clear` | removes the wave's units once all have spawned |
+| `-lockwave` | repeats the wave: each clear gives back the gold and mythium held when it was locked and hires the waiting mercenaries again; workers stop gathering and a leak clears the wave; again to unlock |
+
 The surrender button (or `-ff` in chat) surrenders a local game once: the team's king falls and
 the game ends lost. Typing `-abandon` ends it lost at once. Either way the end screen follows. When the client leaves
 a local game it forgets the game's id, so nothing about the game reaches the official servers;

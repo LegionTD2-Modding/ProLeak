@@ -77,6 +77,8 @@ public sealed class CoreConfig
     public string? LocalMap { get; set; }
     /// <summary>Players a side in a local game (<c>local_teams: 2v2</c>), 1 to 4; none, the player alone.</summary>
     public int? LocalTeams { get; set; }
+    /// <summary>Local games play as the game's sandbox (<c>local_sandbox:</c>): its grant, its hour-long first build phase and its debug commands.</summary>
+    public bool LocalSandbox { get; set; }
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
     public string? LocalAutoPick { get; set; }
     /// <summary>The seconds left of wave 1's build phase when the auto pick picks.</summary>
@@ -85,7 +87,7 @@ public sealed class CoreConfig
     public const int MostAutoPickSeconds = 3600;
 
     /// <summary>The settings a local game starts with.</summary>
-    public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams);
+    public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox);
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -187,6 +189,10 @@ public sealed class CoreConfig
                     if (scalar is { Length: 3 } t && t[1] == 'v' && t[0] == t[2] && t[0] >= '1' && t[0] <= '4') { c.LocalTeams = t[0] - '0'; }
                     else { c._warnings.Add("local_teams: expected 1v1, 2v2, 3v3 or 4v4"); }
                     break;
+                case "local_sandbox":
+                    if (scalar == "true" || scalar == "false") { c.LocalSandbox = scalar == "true"; }
+                    else { c._warnings.Add("local_sandbox: expected true or false"); }
+                    break;
                 case "local_map":
                     if (!string.IsNullOrEmpty(scalar) && scalar!.All(ch => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) { c.LocalMap = scalar; }
                     else { c._warnings.Add("local_map: expected a map name of lowercase letters, digits and underscores"); }
@@ -275,6 +281,7 @@ public sealed class CoreConfig
         if (LocalGameElo is { } elo) { root.Add("local_game_elo", elo.ToString(CultureInfo.InvariantCulture)); }
         if (LocalMap != null) { root.Add("local_map", LocalMap); }
         if (LocalTeams is { } teams) { root.Add("local_teams", $"{teams}v{teams}"); }
+        if (LocalSandbox) { root.Add("local_sandbox", "true"); }
         if (LocalAutoPick != null) { root.Add("local_autopick", LocalAutoPick); }
         if (LocalAutoPickSeconds != DefaultAutoPickSeconds) { root.Add("local_autopick_seconds", LocalAutoPickSeconds.ToString(CultureInfo.InvariantCulture)); }
         if (Authority != null) { root.Add("authority", Authority); }
