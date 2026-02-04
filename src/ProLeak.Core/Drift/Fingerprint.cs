@@ -31,7 +31,7 @@ public static class Fingerprint
     public static string Type(Type t)
     {
         var lines = new List<string> { IlNames.Type(t), "base " + (t.BaseType == null ? "" : IlNames.Type(t.BaseType)) };
-        lines.AddRange(t.GetInterfaces().Select(i => "implements " + IlNames.Type(i)).OrderBy(s => s, StringComparer.Ordinal));
+        lines.AddRange(Interfaces(t));
         lines.AddRange(t.GetFields(Declared).Select(f => (f.IsStatic ? "static " : "") + IlNames.Field(f)).OrderBy(s => s, StringComparer.Ordinal));
         lines.AddRange(t.GetMethods(Declared).Cast<MethodBase>().Concat(t.GetConstructors(Declared))
             .Select(m => IlNames.Method(m) + " " + Method(m)).OrderBy(s => s, StringComparer.Ordinal));
@@ -45,9 +45,20 @@ public static class Fingerprint
     public static string Shape(Type t)
     {
         var lines = new List<string> { IlNames.Type(t), "base " + (t.BaseType == null ? "" : IlNames.Type(t.BaseType)) };
-        lines.AddRange(t.GetInterfaces().Select(i => "implements " + IlNames.Type(i)).OrderBy(s => s, StringComparer.Ordinal));
+        lines.AddRange(Interfaces(t));
         lines.AddRange(t.GetFields(Declared).Select(f => (f.IsStatic ? "static " : "") + IlNames.Field(f)).OrderBy(s => s, StringComparer.Ordinal));
         return Hash(lines);
+    }
+
+    // The interfaces a type implements, less those its nearest core library base brings: each
+    // runtime's System.Enum (or List, or Exception) implements its own set.
+    private static IEnumerable<string> Interfaces(Type t)
+    {
+        var core = typeof(object).Assembly;
+        var b = t.BaseType;
+        while (b != null && b.Assembly != core) { b = b.BaseType; }
+        var inherited = new HashSet<System.Type>(b?.GetInterfaces() ?? System.Type.EmptyTypes);
+        return t.GetInterfaces().Where(i => !inherited.Contains(i)).Select(i => "implements " + IlNames.Type(i)).OrderBy(s => s, StringComparer.Ordinal);
     }
 
     /// <summary>The first 8 bytes of the SHA-256 of the lines, as 16 lowercase hex characters.</summary>
@@ -119,9 +130,11 @@ public static class Fingerprint
                 return "@" + at(Convert.ToInt32(ins.Integer)).ToString(inv);
             case OperandType.InlineSwitch:
                 return string.Join(",", ins.Targets.Select(t => "@" + at(t).ToString(inv)));
+            // A constant's bits: runtimes print the same float with different digits.
             case OperandType.ShortInlineR:
+                return "0x" + BitConverter.ToInt32(BitConverter.GetBytes(Convert.ToSingle(ins.Real)), 0).ToString("X8", inv);
             case OperandType.InlineR:
-                return ins.Real.ToString("R", inv);
+                return "0x" + BitConverter.DoubleToInt64Bits(ins.Real).ToString("X16", inv);
             case OperandType.InlineString:
                 return Safe(() => "\"" + module.ResolveString(ins.Token) + "\"", ins.Token);
             case OperandType.InlineMethod:

@@ -67,4 +67,28 @@ public class FingerprintTests
         Assert.Equal(Fingerprint.Method(area), Fingerprint.Method(M(B, "Fixtures.Shape", "Area")));
         Assert.Equal(16, Fingerprint.Method(area).Length);
     }
+
+    // The lines behind a type's or a method's print.
+    private static string Lines(Func<string> print)
+    {
+        var (hash, hashes) = Fingerprint.Capture(print);
+        return hashes.Single(kv => kv.Key == hash).Value;
+    }
+
+    [Fact]
+    public void ATypeLeavesOutTheInterfacesItsCoreLibraryBaseBringsAndKeepsItsOwn()
+    {
+        var kind = A.GetType("Fixtures.Kind", throwOnError: true)!;
+        Assert.DoesNotContain("implements", Lines(() => Fingerprint.Type(kind)));
+        Assert.DoesNotContain("implements", Lines(() => Fingerprint.Shape(kind)));
+        var ranked = A.GetType("Fixtures.Ranked", throwOnError: true)!;
+        Assert.Contains("implements System.IComparable", Lines(() => Fingerprint.Type(ranked)));
+    }
+
+    [Fact]
+    public void FloatConstantsAreWrittenAsTheirBits()
+    {
+        Assert.Contains("ldc.r8 0x3CB0000000000000", Lines(() => Fingerprint.Method(M(A, "Fixtures.Constants", "Epsilon"))));
+        Assert.Contains("ldc.r4 0x3C23D70A", Lines(() => Fingerprint.Method(M(A, "Fixtures.Constants", "Hundredth"))));
+    }
 }

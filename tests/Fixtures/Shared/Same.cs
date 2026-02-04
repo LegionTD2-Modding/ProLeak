@@ -38,3 +38,24 @@ public abstract class Shape
 {
     public abstract double Area(double scale);
 }
+
+// An enum: the runtime's System.Enum brings interfaces of its own, which differ between runtimes.
+public enum Kind
+{
+    One,
+    Two,
+}
+
+// A type that declares an interface of the core library itself.
+public class Ranked : IComparable<int>
+{
+    public int CompareTo(int other) => 0;
+}
+
+public static class Constants
+{
+    // Constants that Mono and .NET write differently with ToString("R").
+    public static double Epsilon() => 2.220446049250313E-16;
+
+    public static float Hundredth() => 0.01f;
+}
