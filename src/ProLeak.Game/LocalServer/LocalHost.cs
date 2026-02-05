@@ -974,7 +974,7 @@ internal sealed partial class LocalHost
             graph.players.Add(new aag.Natives.Lib.ViewObjects.PostGameGraphsPlayerProperties
             {
                 key = r.Slot.ToString(System.Globalization.CultureInfo.InvariantCulture), name = r.Name, color = Colour(r.Slot),
-                workers = mine.Select(p => p.Workers).ToList(), netWorth = mine.Select(p => p.NetWorth).ToList(), fighterValue = mine.Select(p => p.Value).ToList(),
+                workers = mine.Select(p => Convert.ToInt32(Math.Round(p.Workers))).ToList(), netWorth = mine.Select(p => p.NetWorth).ToList(), fighterValue = mine.Select(p => p.Value).ToList(),
                 incomes = mine.Select(p => p.Income).ToList(), powerScore = mine.Select(p => p.PowerScore).ToList(),
                 mythiumSent = mine.Select(p => p.MythiumSent).ToList(), mythiumReceived = mine.Select(p => p.MythiumReceived).ToList(),
             });
@@ -1266,7 +1266,7 @@ internal sealed partial class LocalHost
             PlayerStat.FoodUsed => new UpdatePlayerFoodUsedTimelineMessage { tick = s.Tick, player = player, value = s.Value },
             PlayerStat.FoodCap => new UpdatePlayerFoodCapTimelineMessage { tick = s.Tick, player = player, value = s.Value },
             PlayerStat.Value => new UpdatePlayerValueTimelineMessage { tick = s.Tick, player = player, value = s.Value },
-            PlayerStat.Workers => new UpdatePlayerWorkersTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.Workers => new UpdatePlayerWorkersTimelineMessage { tick = s.Tick, player = player, value = s.Amount },
             PlayerStat.Income => new UpdatePlayerIncomeTimelineMessage { tick = s.Tick, player = player, value = s.Value },
             _ => new UpdatePlayerTotalGoldFromIncomeMessage { tick = s.Tick, player = player, value = s.Value },
         };
