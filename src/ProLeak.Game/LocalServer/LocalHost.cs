@@ -441,6 +441,13 @@ internal sealed partial class LocalHost
             var (enabled, decision) = (m.enabled, m.decision.ToString());
             _main.Enqueue(() => Apply(_match?.Autosend(sender, enabled, decision)));
         }
+        else if (Is(tag, subject, SelectRequest))
+        {
+            var m = new SelectMessage();
+            m.DeserializePayload(ref reader);
+            var unit = m.unit;
+            _main.Enqueue(() => Apply(_match?.Select(sender, unit)));
+        }
         else if (Is(tag, subject, AckTime))
         {
             var m = new AckServerTimeMessage();
@@ -468,6 +475,7 @@ internal sealed partial class LocalHost
     private static readonly GenericMessage PauseRequest = new TryPauseGameMessage();
     private static readonly GenericMessage QueueRequest = new QueueActionMessage();
     private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
+    private static readonly GenericMessage SelectRequest = new SelectMessage();
     private static readonly GenericMessage SpellRequest = new ChoosePowerupMessage();
     private static readonly GenericMessage AutosendRequest = new RefreshAutosendEnabledMessage();
     private const string SellOrder = "Sell";
