@@ -156,6 +156,7 @@ internal sealed partial class LocalHost
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
             o.GameElo = settings.GameElo;
             o.Sandbox = settings.Sandbox;
+            if (settings.SpecialMode is { } special) { o.SpecialMode = Convert.ToInt32(Enum.Parse(typeof(aag.Natives.Lib.Misc.ClassicSpecialMode), special.Replace("_", ""), ignoreCase: true)); }
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
             if (settings.AutoPick != null)
@@ -482,8 +483,6 @@ internal sealed partial class LocalHost
     private const string CancelOrder = "Cancel";
     private const string ChampionOrder = "Champion";
     private const string RepositionOrder = "Reposition";
-    // The playstyle window's classic special mode: none.
-    private const int NoSpecialMode = -1;
     private static readonly byte HandshakeTag = Ticket.Tag;
     private static readonly ushort RequestWelcome = Convert.ToUInt16(Handshakes.RequestGameServerWelcome);
 
@@ -606,7 +605,7 @@ internal sealed partial class LocalHost
                     {
                         mastermindPlaystyleStatuses = vw.Statuses
                             .Select(st => Enum.TryParse<MastermindPlaystyleStatus>(st, out var status) ? status : MastermindPlaystyleStatus.Unavailable).ToList(),
-                        classicSpecialModeIndex = NoSpecialMode,
+                        classicSpecialModeIndex = vw.SpecialMode,
                     }, vw.Connection);
                     break;
                 case RerollWindowOut rw:

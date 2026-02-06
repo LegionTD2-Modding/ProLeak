@@ -7,8 +7,9 @@ namespace ProLeak.Core.Config;
 /// </summary>
 public sealed class LocalSettings
 {
-    public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null, bool sandbox = false)
+    public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null, bool sandbox = false, string? specialMode = null)
     {
+        SpecialMode = specialMode;
         Teams = teams;
         Sandbox = sandbox;
         GameElo = gameElo;
@@ -25,4 +26,6 @@ public sealed class LocalSettings
     public int? Teams { get; }
     /// <summary>The game plays as the game's sandbox.</summary>
     public bool Sandbox { get; }
+    /// <summary>The classic special mode it plays (<c>giga_mercs</c>, <c>superhero</c>...); none, the plain rules.</summary>
+    public string? SpecialMode { get; }
 }

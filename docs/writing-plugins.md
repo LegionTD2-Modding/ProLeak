@@ -138,6 +138,14 @@ chat commands work as they do there:
 | `-clear` | removes the wave's units once all have spawned |
 | `-lockwave` | repeats the wave: each clear gives back the gold and mythium held when it was locked and hires the waiting mercenaries again; workers stop gathering and a leak clears the wave; again to unlock |
 
+`local_special_mode: giga_mercs` plays local games in the Giga Mercs mode: each mercenary a
+player hires merges into the first of its type still waiting, which grows a stack and counts once
+more for its bounty, the sends and the king's targeting. Hiring a Brute, Hermit, Honey Bear, Four
+Eyes, Shaman or Kraken also scales its slow, healing aura, honey pot, ramping damage, Blood Rush
+or stun by the stacks of the mercenary it joined, for all of the sender's units of that type; the
+latest hire of a type sets the value. A single hire's values are lower than the plain unit's (one
+Honey Bear's pot heals 500, not 1400).
+
 The surrender button (or `-ff` in chat) surrenders a local game once: the team's king falls and
 the game ends lost. Typing `-abandon` ends it lost at once. Either way the end screen follows. When the client leaves
 a local game it forgets the game's id, so nothing about the game reaches the official servers;

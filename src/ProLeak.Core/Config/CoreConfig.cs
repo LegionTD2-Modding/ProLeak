@@ -79,6 +79,10 @@ public sealed class CoreConfig
     public int? LocalTeams { get; set; }
     /// <summary>Local games play as the game's sandbox (<c>local_sandbox:</c>): its grant, its hour-long first build phase and its debug commands.</summary>
     public bool LocalSandbox { get; set; }
+    /// <summary>The classic special mode local games play (<c>local_special_mode: giga_mercs</c>); none, the plain rules.</summary>
+    public string? LocalSpecialMode { get; set; }
+    /// <summary>The arcade modes a local game can play.</summary>
+    public static readonly IReadOnlyList<string> LocalSpecialModes = new[] { "giga_mercs" };
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
     public string? LocalAutoPick { get; set; }
     /// <summary>The seconds left of wave 1's build phase when the auto pick picks.</summary>
@@ -87,7 +91,7 @@ public sealed class CoreConfig
     public const int MostAutoPickSeconds = 3600;
 
     /// <summary>The settings a local game starts with.</summary>
-    public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox);
+    public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox, LocalSpecialMode);
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -193,6 +197,10 @@ public sealed class CoreConfig
                     if (scalar == "true" || scalar == "false") { c.LocalSandbox = scalar == "true"; }
                     else { c._warnings.Add("local_sandbox: expected true or false"); }
                     break;
+                case "local_special_mode":
+                    if (scalar != null && LocalSpecialModes.Contains(scalar)) { c.LocalSpecialMode = scalar; }
+                    else { c._warnings.Add("local_special_mode: expected " + string.Join(" or ", LocalSpecialModes)); }
+                    break;
                 case "local_map":
                     if (!string.IsNullOrEmpty(scalar) && scalar!.All(ch => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) { c.LocalMap = scalar; }
                     else { c._warnings.Add("local_map: expected a map name of lowercase letters, digits and underscores"); }
@@ -282,6 +290,7 @@ public sealed class CoreConfig
         if (LocalMap != null) { root.Add("local_map", LocalMap); }
         if (LocalTeams is { } teams) { root.Add("local_teams", $"{teams}v{teams}"); }
         if (LocalSandbox) { root.Add("local_sandbox", "true"); }
+        if (LocalSpecialMode != null) { root.Add("local_special_mode", LocalSpecialMode); }
         if (LocalAutoPick != null) { root.Add("local_autopick", LocalAutoPick); }
         if (LocalAutoPickSeconds != DefaultAutoPickSeconds) { root.Add("local_autopick_seconds", LocalAutoPickSeconds.ToString(CultureInfo.InvariantCulture)); }
         if (Authority != null) { root.Add("authority", Authority); }

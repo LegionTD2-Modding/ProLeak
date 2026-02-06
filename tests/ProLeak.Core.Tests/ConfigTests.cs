@@ -255,6 +255,20 @@ budgets:
     }
 
     [Fact]
+    public void ALocalSpecialModeIsReadSavedAndGivenToLocalGames()
+    {
+        Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.SpecialMode);
+        var c = CoreConfig.Load(Write("giga.yml", "local_special_mode: giga_mercs\n"));
+        Assert.Empty(c.Warnings);
+        Assert.Equal("giga_mercs", c.LocalSettings.SpecialMode);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.Equal("giga_mercs", CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.SpecialMode);
+        var bad = CoreConfig.Load(Write("bad.yml", "local_special_mode: leak2win\n"));
+        Assert.Null(bad.LocalSettings.SpecialMode);
+        Assert.Contains("local_special_mode: expected giga_mercs", bad.Warnings);
+    }
+
+    [Fact]
     public void TheDriftDumpRunsOnlyInDevMode()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).DriftDumpEnabled);
