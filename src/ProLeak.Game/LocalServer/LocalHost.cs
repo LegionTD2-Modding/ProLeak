@@ -857,6 +857,9 @@ internal sealed partial class LocalHost
     private const byte SpeedKeyframe = 11;
     private const byte FlagsKeyframe = 18;
     private const byte BuffsKeyframe = 20;
+    private const byte BonusDamageKeyframe = 14;
+    private const byte AttackRateKeyframe = 17;
+    private const byte ModelScaleKeyframe = 28;
     private const byte PositionVelocityKeyframe = 24;
     private const int KeyframesPerBatch = 22;
     private int _messageNumber;
@@ -874,6 +877,12 @@ internal sealed partial class LocalHost
         MaxLifeOut ml => (new UnitKeyframeMessage(ml.Unit, MaxLifeKeyframe, ml.Tick, ml.MaxLife), ml.Connection),
         ManaOut mn => (new UnitKeyframeMessage(mn.Unit, ManaKeyframe, mn.Tick, mn.Mana), mn.Connection),
         MaxManaOut mm => (new UnitKeyframeMessage(mm.Unit, MaxManaKeyframe, mm.Tick, mm.MaxMana), mm.Connection),
+        UnitValueOut uv => (new UnitKeyframeMessage(uv.Unit, uv.Value switch
+        {
+            UnitValue.BonusDamage => BonusDamageKeyframe,
+            UnitValue.AttackRate => AttackRateKeyframe,
+            _ => ModelScaleKeyframe,
+        }, uv.Tick, uv.Amount), uv.Connection),
         AttackTargetOut at => (new UnitKeyframeMessage(at.Unit, AttackTargetKeyframe, at.Tick, at.Target), at.Connection),
         AnimationOut an when Enum.TryParse<AnimationType>(an.Animation, out var animation) =>
             (new UnitKeyframeMessage(an.Unit, AnimationKeyframe, an.Tick, animation), an.Connection),
