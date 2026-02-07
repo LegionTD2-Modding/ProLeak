@@ -603,6 +603,9 @@ internal sealed partial class LocalHost
                         points = sb.Points.Select(pt => new aag.Natives.Lib.Primitives.Point(pt.X, pt.Z)).ToList(), buildable = sb.Buildable, enableGrid = sb.ShowGrid,
                     }, sb.Connection);
                     break;
+                case AnnouncementOut an:
+                    Send(new LoudAnnouncementMessage { serializedMessage = Apex(an.ApexId, Array.Empty<string>()), tag = an.Tag }, an.Connection);
+                    break;
                 case DualBuildingOut db:
                     Send(new UpdatePlayerDualBuildingMessage { tick = db.Tick, player = Convert.ToUInt16(db.Slot), value = db.Value }, db.Connection);
                     break;
