@@ -1285,6 +1285,7 @@ internal sealed partial class LocalHost
             PlayerStat.Value => new UpdatePlayerValueTimelineMessage { tick = s.Tick, player = player, value = s.Value },
             PlayerStat.Workers => new UpdatePlayerWorkersTimelineMessage { tick = s.Tick, player = player, value = s.Amount },
             PlayerStat.Income => new UpdatePlayerIncomeTimelineMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.ExtraRecommendedValue => new UpdatePlayerExtraRecommendedValueMessage { tick = s.Tick, player = player, value = s.Value },
             _ => new UpdatePlayerTotalGoldFromIncomeMessage { tick = s.Tick, player = player, value = s.Value },
         };
     }
