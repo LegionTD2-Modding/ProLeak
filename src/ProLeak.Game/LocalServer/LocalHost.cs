@@ -597,6 +597,15 @@ internal sealed partial class LocalHost
                 case ResearchOut rs:
                     Send(new UpdateResearchLevelMessage { researchType = rs.ResearchType, level = rs.Level }, rs.Connection);
                     break;
+                case SquaresBuildableOut sb:
+                    Send(new MakeSquaresBuildableMessage
+                    {
+                        points = sb.Points.Select(pt => new aag.Natives.Lib.Primitives.Point(pt.X, pt.Z)).ToList(), buildable = sb.Buildable, enableGrid = sb.ShowGrid,
+                    }, sb.Connection);
+                    break;
+                case DualBuildingOut db:
+                    Send(new UpdatePlayerDualBuildingMessage { tick = db.Tick, player = Convert.ToUInt16(db.Slot), value = db.Value }, db.Connection);
+                    break;
                 case HiredOut hi:
                     Send(new ConfirmUnitHiredMessage { player = Convert.ToUInt16(hi.Slot), unit = hi.Unit, unitType = hi.UnitType, fromQueue = false }, hi.Connection);
                     break;

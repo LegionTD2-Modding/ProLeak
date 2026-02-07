@@ -138,6 +138,13 @@ chat commands work as they do there:
 | `-clear` | removes the wave's units once all have spawned |
 | `-lockwave` | repeats the wave: each clear gives back the gold and mythium held when it was locked and hires the waiting mercenaries again; workers stop gathering and a leak clears the wave; again to unlock |
 
+On the classic map each pair of neighbouring lanes shares a middle below their ends, and a local
+game lets every player build there from the start. A tower in the middle closes both partners'
+lanes (in wave 1 it sells their lane towers at full value); a tower in a lane closes the middle.
+A pair with a tower in the middle as a wave spawns crosses: both waves walk the empty lanes to
+the middle's fighters, take 40% less damage from area spells, and the pair leaks and clears as
+one while their workers gather as the pair's average.
+
 `local_special_mode: giga_mercs` plays local games in the Giga Mercs mode: each mercenary a
 player hires merges into the first of its type still waiting, which grows a stack and counts once
 more for its bounty, the sends and the king's targeting. Hiring a Brute, Hermit, Honey Bear, Four
