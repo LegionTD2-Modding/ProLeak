@@ -255,6 +255,18 @@ budgets:
     }
 
     [Fact]
+    public void ALocalGoldRushIsReadSavedAndGivenToLocalGames()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.GoldRush);
+        var c = CoreConfig.Load(Write("rush.yml", "local_gold_rush: true\n"));
+        Assert.Empty(c.Warnings);
+        Assert.True(c.LocalSettings.GoldRush);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.GoldRush);
+        Assert.Contains("local_gold_rush: expected true or false", CoreConfig.Load(Write("bad.yml", "local_gold_rush: always\n")).Warnings);
+    }
+
+    [Fact]
     public void ALocalSpecialModeIsReadSavedAndGivenToLocalGames()
     {
         Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.SpecialMode);

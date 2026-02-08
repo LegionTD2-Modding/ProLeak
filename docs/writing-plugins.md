@@ -153,6 +153,12 @@ or stun by the stacks of the mercenary it joined, for all of the sender's units 
 latest hire of a type sets the value. A single hire's values are lower than the plain unit's (one
 Honey Bear's pot heals 500, not 1400).
 
+`local_gold_rush: true` plays local games in the game's Gold Rush event (on any map but the 2v2
+one): mythium gathers at 0.94, each cleared wave pays every player its number squared in gold
+before the income, a king upgrade adds 5 income, and a mercenary adds a quarter of its mythium
+cost (a fifth for the stronger ones, such as the Kraken). The client shows these incomes in its
+tooltips for the length of the game.
+
 The surrender button (or `-ff` in chat) surrenders a local game once: the team's king falls and
 the game ends lost. Typing `-abandon` ends it lost at once. Either way the end screen follows. When the client leaves
 a local game it forgets the game's id, so nothing about the game reaches the official servers;

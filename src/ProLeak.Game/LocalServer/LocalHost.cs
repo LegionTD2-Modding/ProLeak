@@ -156,6 +156,7 @@ internal sealed partial class LocalHost
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
             o.GameElo = settings.GameElo;
             o.Sandbox = settings.Sandbox;
+            o.GoldRush = settings.GoldRush;
             if (settings.SpecialMode is { } special) { o.SpecialMode = Convert.ToInt32(Enum.Parse(typeof(aag.Natives.Lib.Misc.ClassicSpecialMode), special.Replace("_", ""), ignoreCase: true)); }
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
