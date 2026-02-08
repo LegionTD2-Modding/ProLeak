@@ -8,8 +8,9 @@ namespace ProLeak.Core.Config;
 public sealed class LocalSettings
 {
     public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null, bool sandbox = false, string? specialMode = null,
-        bool goldRush = false)
+        bool goldRush = false, bool incomeAndChill = false)
     {
+        IncomeAndChill = incomeAndChill;
         GoldRush = goldRush;
         SpecialMode = specialMode;
         Teams = teams;
@@ -32,4 +33,6 @@ public sealed class LocalSettings
     public string? SpecialMode { get; }
     /// <summary>The game's Gold Rush event plays (not on the 2v2 map).</summary>
     public bool GoldRush { get; }
+    /// <summary>The classic rotation's Income and Chill mode plays.</summary>
+    public bool IncomeAndChill { get; }
 }

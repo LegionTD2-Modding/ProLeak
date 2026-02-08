@@ -267,6 +267,18 @@ budgets:
     }
 
     [Fact]
+    public void ALocalIncomeAndChillIsReadSavedAndGivenToLocalGames()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.IncomeAndChill);
+        var c = CoreConfig.Load(Write("chill.yml", "local_income_and_chill: true\n"));
+        Assert.Empty(c.Warnings);
+        Assert.True(c.LocalSettings.IncomeAndChill);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.IncomeAndChill);
+        Assert.Contains("local_income_and_chill: expected true or false", CoreConfig.Load(Write("bad.yml", "local_income_and_chill: maybe\n")).Warnings);
+    }
+
+    [Fact]
     public void ALocalSpecialModeIsReadSavedAndGivenToLocalGames()
     {
         Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.SpecialMode);

@@ -159,6 +159,12 @@ before the income, a king upgrade adds 5 income, and a mercenary adds a quarter 
 cost (a fifth for the stronger ones, such as the Kraken). The client shows these incomes in its
 tooltips for the length of the game.
 
+`local_income_and_chill: true` plays local games in the Income and Chill mode: each wave's spawn
+sets the send choice back to Auto Income, the bots send for income all game (and with Auto Power
+from wave 21), and in a Gold Rush a player who keeps 20 mythium or more with the auto send off at a
+wave's rewards misses that wave's gold. The mode and any special mode are announced a few seconds
+after the legion is picked.
+
 The surrender button (or `-ff` in chat) surrenders a local game once: the team's king falls and
 the game ends lost. Typing `-abandon` ends it lost at once. Either way the end screen follows. When the client leaves
 a local game it forgets the game's id, so nothing about the game reaches the official servers;

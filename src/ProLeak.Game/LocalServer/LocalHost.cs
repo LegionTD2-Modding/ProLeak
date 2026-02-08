@@ -157,6 +157,7 @@ internal sealed partial class LocalHost
             o.GameElo = settings.GameElo;
             o.Sandbox = settings.Sandbox;
             o.GoldRush = settings.GoldRush;
+            o.IncomeAndChill = settings.IncomeAndChill;
             if (settings.SpecialMode is { } special) { o.SpecialMode = Convert.ToInt32(Enum.Parse(typeof(aag.Natives.Lib.Misc.ClassicSpecialMode), special.Replace("_", ""), ignoreCase: true)); }
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
@@ -681,7 +682,7 @@ internal sealed partial class LocalHost
                         eg.Connection);
                     break;
                 case SoundOut so:
-                    Send(new PlayGlobalSoundMessage { sfxPath = so.Path, announcer = so.Announcer, ui = false }, so.Connection);
+                    Send(new PlayGlobalSoundMessage { sfxPath = so.Path, announcer = so.Announcer, ui = so.Ui }, so.Connection);
                     break;
                 case UnitSoundOut us:
                     if (Enum.TryParse<UnitSoundTypes>(us.Kind, out var kind))
