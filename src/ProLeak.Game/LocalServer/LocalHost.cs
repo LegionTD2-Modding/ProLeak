@@ -128,6 +128,10 @@ internal sealed partial class LocalHost
 
     private bool _starting;
 
+    // The client's Gold Rush (from the live event), which its tooltips and its gather rate read
+    // as a map loads (HudGoldRush): a local game's own while it runs.
+    private readonly ClientFlag _goldRush = new(() => ConfigApi.GoldRushEnabled, v => ConfigApi.GoldRushEnabled = v);
+
     // The Mastermind draw's tables, read from the game's code once for the session; a table
     // that cannot be read is left even, with a warning in warnings.
     private RollTables RollTables()
@@ -198,6 +202,7 @@ internal sealed partial class LocalHost
         Mode = o.Mode?.Id;
         Seed = o.RandomSeed;
         _map = map;
+        _goldRush.Apply(o.GoldRush);
         _match = new LocalMatch(o);
         _clock = Stopwatch.StartNew();
         _server = server;
@@ -280,6 +285,7 @@ internal sealed partial class LocalHost
         _map = null;
         Seed = null;
         Active = null;
+        _goldRush.Restore();
         // The server stays open for the next local game; the game's client is let go.
         try
         {
