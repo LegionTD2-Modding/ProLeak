@@ -759,7 +759,8 @@ internal sealed partial class LocalHost
                     else { Send(new SetEastEnemiesRemainingTextMessage { amount = el.Amount }, el.Connection, quiet: true); }
                     break;
                 case BountyLeftOut bl:
-                    Send(new RefreshGoldBountyRemainingMessage { goldBountyRemaining = bl.Bounty, leakGoldRemaining = bl.Leaked }, bl.Connection, quiet: true);
+                    Send(new RefreshGoldBountyRemainingMessage { goldBountyRemaining = bl.Bounty, leakGoldRemaining = bl.Leaked, castleGold = bl.Castle, cartelGold = bl.Cartel },
+                        bl.Connection, quiet: true);
                     break;
                 case MercenariesReceivedOut mr:
                     Send(new RefreshMercenariesReceivedMessage
@@ -1297,6 +1298,10 @@ internal sealed partial class LocalHost
             PlayerStat.Workers => new UpdatePlayerWorkersTimelineMessage { tick = s.Tick, player = player, value = s.Amount },
             PlayerStat.Income => new UpdatePlayerIncomeTimelineMessage { tick = s.Tick, player = player, value = s.Value },
             PlayerStat.ExtraRecommendedValue => new UpdatePlayerExtraRecommendedValueMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.TotalGoldFromEnemyLeaks => new UpdatePlayerTotalGoldFromEnemyLeaksMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.TotalEnemyTeamGoldFromYourLeaks => new UpdatePlayerTotalEnemyTeamGoldFromYourLeaksMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.TotalGoldFromCatchingLeaks => new UpdatePlayerTotalGoldFromCatchingLeaksMessage { tick = s.Tick, player = player, value = s.Value },
+            PlayerStat.TotalGoldLostToLeaks => new UpdatePlayerTotalGoldLostToLeaksMessage { tick = s.Tick, player = player, value = s.Value },
             _ => new UpdatePlayerTotalGoldFromIncomeMessage { tick = s.Tick, player = player, value = s.Value },
         };
     }

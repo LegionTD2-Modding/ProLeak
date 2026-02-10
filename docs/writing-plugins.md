@@ -105,6 +105,10 @@ down every one of those lanes, each side's leaks reach its own king, and every p
 mercenaries cross to the other team. The 2v2 map seats two a side; `3v3` and `4v4` need the classic map. Unset, the
 player plays alone.
 
+A leaked unit pays as it does online: its catcher a share of its bounty (a tenth on most
+waves), its leaker part of it back as it dies, and the other team its hourglass gold, most of it
+to the leaker's attacker. The gold left panel counts all of it.
+
 By default a local game, like an online one, waits for the player to pick a legion.
 `local_autopick:` picks for a player still choosing once `local_autopick_seconds:` (20 by
 default) remain of wave 1's build phase:
