@@ -356,8 +356,8 @@ internal sealed partial class LocalHost
         {
             var m = new SendGameChatMessage();
             m.DeserializePayload(ref reader);
-            var text = m.message ?? "";
-            _main.Enqueue(() => Apply(_match?.Chat(sender, text)));
+            var (text, allChat, type) = (m.message ?? "", m.allChat, Convert.ToInt32(m.messageType));
+            _main.Enqueue(() => Apply(_match?.Chat(sender, text, allChat, type)));
         }
         else if (Is(tag, subject, BuildRequest))
         {
@@ -644,6 +644,10 @@ internal sealed partial class LocalHost
                     break;
                 case NoticeOut n:
                     Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = "" }, n.Connection);
+                    break;
+                case ChatOut ch:
+                    Send(new UpdateChatTimelineMessage { timestamp = ch.Tick, player = Convert.ToUInt16(ch.Slot), message = ch.Message, allChat = ch.AllChat,
+                        messageType = Enum.ToObject(typeof(ChatMessageType), ch.MessageType) is ChatMessageType type ? type : ChatMessageType.Standard }, ch.Connection);
                     break;
                 case GameTextOut gt:
                     Send(new DisplayGameTextMessage { header = gt.Header, content = gt.Content ?? Apex(gt.ApexId, gt.Args), duration = gt.Duration, image = gt.Image },
