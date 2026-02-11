@@ -213,6 +213,11 @@ public class PinsTests
     private static readonly System.Text.RegularExpressions.Regex Cast = new(
         @"(?<![\w>\]])(?<!catch )\((?:[A-Z][\w.]*|string|int|uint|long|ulong|short|ushort|byte|sbyte|float|double|decimal|bool|char|object)(?:<[^()]*>)?\??\)\s*(?=[\w(@""!-])");
 
+    // A string literal's text is no code: "(MAX)" in a message is not a cast.
+    private static readonly System.Text.RegularExpressions.Regex StringLiteral = new(@"""(?:[^""\\]|\\.)*""");
+
+    private static bool IsCast(string line) => Cast.IsMatch(StringLiteral.Replace(line, "\"\""));
+
     [Fact]
     public void NoCStyleCasts()
     {
@@ -228,7 +233,7 @@ public class PinsTests
                 var code = lines[i].TrimStart();
                 if (code.StartsWith("//", System.StringComparison.Ordinal) || code.StartsWith("*", System.StringComparison.Ordinal) ||
                     code.Contains("(Cast, ")) { continue; }
-                if (Cast.IsMatch(lines[i])) { found.Add($"{Path.GetRelativePath(Root, file)}:{i + 1}: {code}"); }
+                if (IsCast(lines[i])) { found.Add($"{Path.GetRelativePath(Root, file)}:{i + 1}: {code}"); }
             }
         }
         Assert.True(found.Count == 0, string.Join("\n", found));
@@ -242,6 +247,9 @@ public class PinsTests
         Assert.DoesNotMatch(Cast, "var n = Convert.ToInt32(x);");
         Assert.DoesNotMatch(Cast, "Method(int a)");
         Assert.DoesNotMatch(Cast, "catch (Exception) when (File.Exists(tmp))");
+        Assert.False(IsCast("text += \"|r |c(8ff110):(MAX)\";"));
+        Assert.True(IsCast("var s = \"(MAX)\" + (int)x;"));
+        Assert.True(IsCast("Use((string?)ev.Get(\"text\"));"));
     }
 
     [Fact]
