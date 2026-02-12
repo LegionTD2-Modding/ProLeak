@@ -65,6 +65,7 @@ nav:
       - Publishing plugins: publishing.md
       - Streaming events: streaming.md
   - Reference:
+      - Game logic: game-logic.md
       - API:
           - api/index.md
           - actions: api/actions.md

@@ -73,3 +73,9 @@ jobs:
 
       - id: deploy
         uses: actions/deploy-pages@v4
+
+      - name: Publish the wiki at this tag
+        env:
+          PROLEAK_DOCS_REF: ${{ github.ref_name }}
+          WIKI_TOKEN: ${{ secrets.WIKI_TOKEN }}
+        run: tools/wiki-publish.sh "$GITHUB_REF_NAME"

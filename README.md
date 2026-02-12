@@ -46,6 +46,11 @@ The documentation site builds from [docs](docs) and [mkdocs.yml](mkdocs.yml):
     tools/docs.sh build      # strict, into site/
     tools/docs.sh serve      # live preview
 
+The [GitHub wiki](https://github.com/LegionTD2-Modding/.github/wiki) is built from the same
+pages by [tools/wiki.py](tools/wiki.py), and a release publishes both:
+
+    tools/wiki.sh OUT_DIR    # the wiki pages, sidebar and footer
+
 [tools/py-env.sh](tools/py-env.sh) installs the pinned CPython with uv when it is missing.
 Every pinned version lives in [versions.yml](versions.yml).
 

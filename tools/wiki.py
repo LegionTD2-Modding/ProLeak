@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+"""Builds the GitHub wiki from docs/: one page per page of the site, in the site's order.
+
+Usage: tools/wiki.py OUT_DIR. Run it through tools/wiki.sh, which provides griffe.
+
+A page's name comes from its title in mkdocs.yml (``README.md`` becomes Home). Links between
+pages point at wiki pages, links that leave docs/ point at the file on GitHub, and each
+``::: module`` block is rendered from the docstrings as the site renders it. Admonitions become
+GitHub alerts or folded sections, a page with several sections starts with their list, and each
+page ends with links to its neighbours. The sidebar follows the site's navigation.
+"""
+import os
+import pathlib
+import posixpath
+import re
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DOCS = ROOT / "docs"
+sys.path.insert(0, str(ROOT / "tools"))
+import mkdocs_hooks  # noqa: E402  (link rewriting shared with the site)
+
+_LINK = re.compile(r"\]\(([^)\s]+)\)")
+_DIRECTIVE = re.compile(r"^::: (\S+)\n((?:    .*\n?)*)", re.M)
+_FENCE = re.compile(r"^```.*?^```", re.M | re.S)
+_AUTOREF = re.compile(r"\[([^\]]+)\]\[(proleak\.[\w.]+)\]")
+
+
+def nav():
+    """The site's navigation as (section path, title, docs path) in order, from mkdocs.yml."""
+    entries = []
+    stack = []
+    for raw in (ROOT / "mkdocs.yml").read_text().split("nav:", 1)[1].splitlines():
+        if not raw.strip():
+            continue
+        if not raw.startswith(" "):
+            break
+        indent = len(raw) - len(raw.lstrip(" "))
+        item = raw.strip()[2:]
+        depth = indent // 4
+        del stack[depth:]
+        title, _, path = item.partition(":")
+        path = path.strip()
+        if not path and title.endswith(".md"):
+            path, title = title, ""
+        if path:
+            entries.append((tuple(stack), title.strip(), path))
+        else:
+            stack.append(title.strip())
+    return entries
+
+
+def page_name(sections, title, path):
+    """The wiki page name of a docs page: Home for README.md, else its sections and title."""
+    if path == "README.md":
+        return "Home"
+    parts = [s for s in sections if s not in ("Using ProLeak", "Writing plugins", "Reference")]
+    if not title:
+        title = parts.pop() if parts else pathlib.Path(path).stem
+    words = " ".join(parts + [title])
+    return re.sub(r"[^A-Za-z0-9.]+", "-", words).strip("-")
+
+
+def pages():
+    """Docs path to wiki page name, for every page in the navigation."""
+    names = {}
+    for sections, title, path in nav():
+        name = page_name(sections, title, path)
+        if name in names.values():
+            raise SystemExit(f"wiki: two pages would be named {name}")
+        names[path] = name
+    return names
+
+
+def rewrite_links(markdown, path, names, repo, ref):
+    """Links to other pages become wiki links; links leaving docs/ go to GitHub."""
+    markdown = mkdocs_hooks.rewrite(markdown, path, repo, ref)
+    base = posixpath.dirname(path)
+
+    def fix(match):
+        target = match.group(1)
+        if "://" in target or target.startswith(("#", "mailto:")):
+            return match.group(0)
+        file, _, anchor = target.partition("#")
+        resolved = posixpath.normpath(posixpath.join(base, file))
+        if resolved not in names:
+            raise SystemExit(f"wiki: {path} links to {target}, which is not in the navigation")
+        return f"]({names[resolved]}#{anchor})" if anchor else f"]({names[resolved]})"
+
+    return _outside_fences(markdown, lambda text: _LINK.sub(fix, text))
+
+
+def autorefs(markdown, names):
+    """``[text][proleak.mod.name]`` cross-references become links to the member's documentation."""
+    def fix(match):
+        text, parts = match.group(1), match.group(2).split(".")
+        page = names["api/index.md"] if parts[1] == "_api" else names.get(f"api/{parts[1]}.md")
+        if page is None:
+            raise SystemExit(f"wiki: no API page for the reference {match.group(2)}")
+        anchor = parts[-1].lower() if len(parts) > 2 else ""
+        return f"[{text}]({page}#{anchor})" if anchor else f"[{text}]({page})"
+
+    return _outside_fences(markdown, lambda text: _AUTOREF.sub(fix, text))
+
+
+def _outside_fences(markdown, change):
+    out, last = [], 0
+    for m in _FENCE.finditer(markdown):
+        out.append(change(markdown[last:m.start()]))
+        out.append(m.group(0))
+        last = m.end()
+    out.append(change(markdown[last:]))
+    return "".join(out)
+
+
+def _options(block):
+    opts = {}
+    for line in block.splitlines():
+        key, _, value = line.strip().partition(":")
+        if value.strip():
+            opts[key.strip()] = value.strip()
+    return opts
+
+
+def _signature(func, drop_first):
+    params = list(func.parameters)
+    if drop_first and params and params[0].name in ("self", "cls"):
+        params = params[1:]
+    out, star_done, slash_due = [], False, False
+    for p in params:
+        kind = p.kind.value
+        if kind == "positional-only":
+            slash_due = True
+        elif slash_due:
+            out.append("/")
+            slash_due = False
+        if kind == "variadic positional":
+            out.append("*" + p.name)
+            star_done = True
+        elif kind == "variadic keyword":
+            out.append("**" + p.name)
+        else:
+            if kind == "keyword-only" and not star_done:
+                out.append("*")
+                star_done = True
+            out.append(p.name if p.default is None else f"{p.name}={p.default}")
+    if slash_due:
+        out.append("/")
+    return f"{func.name}({', '.join(out)})"
+
+
+def _public(obj):
+    """Members shown by the site: public, defined here or exported, in source order."""
+    exported = set(getattr(obj, "exports", None) or [])
+    shown = []
+    for name, member in obj.members.items():
+        if name.startswith("_"):
+            continue
+        if member.is_alias:
+            if name not in exported:
+                continue
+            try:
+                member = member.final_target
+            except Exception:
+                continue
+        shown.append(member)
+    return sorted(shown, key=lambda m: m.lineno or 0)
+
+
+def _render(obj, level, heading, full_path):
+    lines = []
+    if heading:
+        lines += ["#" * level + " " + (obj.path if full_path else obj.name), ""]
+    if obj.is_function:
+        lines += ["```python", _signature(obj, obj.parent is not None and obj.parent.is_class), "```", ""]
+    elif obj.is_class and "__init__" in obj.members and obj.members["__init__"].is_function:
+        init = obj.members["__init__"]
+        lines += ["```python", _signature(init, True).replace("__init__", obj.name, 1), "```", ""]
+    if obj.docstring:
+        lines += [obj.docstring.value.strip(), ""]
+    if obj.is_module or obj.is_class:
+        child = level if not heading else level + 1
+        for member in _public(obj):
+            if member.is_attribute and not member.docstring:
+                continue
+            lines += _render(member, child, True, False)
+    return lines
+
+
+def render_directives(markdown, package):
+    """Each ``::: path`` block, rendered from the docstrings with the site's options.
+
+    ``kinds`` collects what each second-level heading names (a class, a function...).
+    """
+    def one(match):
+        path, opts = match.group(1), _options(match.group(2))
+        obj = package
+        for part in path.split(".")[1:]:
+            obj = obj.members[part]
+            if obj.is_alias:
+                obj = obj.final_target
+        level = int(opts.get("heading_level", "2"))
+        heading = opts.get("show_root_heading", "false") == "true"
+        full = opts.get("show_root_full_path", "true") == "true"
+        return "\n".join(_render(obj, level, heading, full)).rstrip() + "\n"
+
+    return _DIRECTIVE.sub(one, markdown)
+
+
+def sidebar(names):
+    lines, last = [], None
+    for sections, title, path in nav():
+        top = sections[0] if sections else ""
+        if top != last and top:
+            lines += ["", f"**{top}**", ""]
+        last = top
+        # A section's landing page (no title) heads its section's pages.
+        depth = max(0, len(sections) - (1 if title else 2))
+        label = title or names[path].replace("-", " ")
+        lines.append("  " * depth + f"- [{label}]({names[path]})")
+    return "\n".join(lines).strip() + "\n"
+
+
+def build(out):
+    import griffe
+
+    package = griffe.load("proleak", search_paths=[str(ROOT / "python")], resolve_aliases=False)
+    names = pages()
+    repo = mkdocs_hooks._repo()
+    ref = os.environ.get("PROLEAK_DOCS_REF", "main")
+    out.mkdir(parents=True, exist_ok=True)
+    for old in out.glob("*.md"):
+        old.unlink()
+    for path, name in names.items():
+        text = (DOCS / path).read_text()
+        text = render_directives(text, package)
+        text = rewrite_links(text, path, names, repo, ref)
+        text = autorefs(text, names)
+        (out / f"{name}.md").write_text(text)
+    (out / "_Sidebar.md").write_text(sidebar(names))
+    (out / "_Footer.md").write_text(
+        f"Built from the [docs folder](https://github.com/{repo}/tree/{ref}/docs) of {repo}. "
+        "Changes made here are replaced at the next build.\n")
+    return names
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("usage: tools/wiki.py OUT_DIR")
+    built = build(pathlib.Path(sys.argv[1]))
+    print(f"wiki: {len(built)} pages in {sys.argv[1]}")

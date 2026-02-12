@@ -69,3 +69,10 @@ jobs:
 
       - name: Strict site build
         run: tools/docs.sh build
+
+      - name: Wiki build
+        run: |
+          tools/wiki.sh "$RUNNER_TEMP/wiki"
+          uv run --no-project --python "$(python3 tools/pin.py python)" \
+            --with "mkdocstrings-python==$(python3 tools/pin.py mkdocstrings_python)" \
+            --with "pytest==$(python3 tools/pin.py pytest)" python -m pytest -q tools/tests/test_wiki.py
