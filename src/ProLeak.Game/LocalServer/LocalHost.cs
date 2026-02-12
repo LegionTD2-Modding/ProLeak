@@ -645,6 +645,10 @@ internal sealed partial class LocalHost
                 case NoticeOut n:
                     Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = "" }, n.Connection);
                     break;
+                case BarracksEnabledOut be:
+                    Send(new SetBarracksEnabledMessage { barracksEnabled = be.Barracks, kingUpgradesEnabled = be.KingUpgrades, barracksDisabledDescription = be.BarracksText,
+                        kingUpgradesDisabledDescription = be.KingUpgradesText }, be.Connection);
+                    break;
                 case ChatOut ch:
                     Send(new UpdateChatTimelineMessage { timestamp = ch.Tick, player = Convert.ToUInt16(ch.Slot), message = ch.Message, allChat = ch.AllChat,
                         messageType = Enum.ToObject(typeof(ChatMessageType), ch.MessageType) is ChatMessageType type ? type : ChatMessageType.Standard }, ch.Connection);
