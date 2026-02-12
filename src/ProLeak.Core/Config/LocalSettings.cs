@@ -8,8 +8,9 @@ namespace ProLeak.Core.Config;
 public sealed class LocalSettings
 {
     public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null, bool sandbox = false, string? specialMode = null,
-        bool goldRush = false, bool incomeAndChill = false)
+        bool goldRush = false, bool incomeAndChill = false, string? botAutoPick = null)
     {
+        BotAutoPick = botAutoPick;
         IncomeAndChill = incomeAndChill;
         GoldRush = goldRush;
         SpecialMode = specialMode;
@@ -25,6 +26,8 @@ public sealed class LocalSettings
     public string? Map { get; }
     public string? AutoPick { get; }
     public int AutoPickSeconds { get; }
+    /// <summary>What every bot picks; none, the Mastermind with a playstyle at random.</summary>
+    public string? BotAutoPick { get; }
     /// <summary>Players a side, 1 to 4: the player and idle lanes; none, the player alone.</summary>
     public int? Teams { get; }
     /// <summary>The game plays as the game's sandbox.</summary>

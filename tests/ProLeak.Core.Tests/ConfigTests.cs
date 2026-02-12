@@ -333,6 +333,27 @@ budgets:
         Assert.Equal(("mastermind:greed", 30), (settings.AutoPick, settings.AutoPickSeconds));
     }
 
+    [Fact]
+    public void TheBotAutoPickIsReadAndSaved()
+    {
+        Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalBotAutoPick);
+        var p = Write("proleak.yml", "local_bot_autopick: mastermind:aristocrat\n");
+        var c = CoreConfig.Load(p);
+        Assert.Empty(c.Warnings);
+        c.Save(p);
+        var again = CoreConfig.Load(p);
+        Assert.Equal("mastermind:aristocrat", again.LocalBotAutoPick);
+        Assert.Equal("mastermind:aristocrat", again.LocalSettings.BotAutoPick);
+    }
+
+    [Fact]
+    public void ABadBotAutoPickIsLeftOutWithAWarning()
+    {
+        var c = CoreConfig.Load(Write("proleak.yml", "local_bot_autopick: \"rm -rf\"\n"));
+        Assert.Null(c.LocalBotAutoPick);
+        Assert.Contains(c.Warnings, w => w.StartsWith("local_bot_autopick:", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("local_autopick: \"rm -rf\"\n", "local_autopick")]
     [InlineData("local_autopick_seconds: soon\n", "local_autopick_seconds")]

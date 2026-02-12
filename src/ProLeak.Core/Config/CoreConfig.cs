@@ -89,6 +89,8 @@ public sealed class CoreConfig
     public static readonly IReadOnlyList<string> LocalSpecialModes = new[] { "giga_mercs" };
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
     public string? LocalAutoPick { get; set; }
+    /// <summary>What every bot of a local game picks (<c>forsaken</c>, <c>mastermind:aristocrat</c>...); none, the Mastermind with a playstyle at random.</summary>
+    public string? LocalBotAutoPick { get; set; }
     /// <summary>The seconds left of wave 1's build phase when the auto pick picks.</summary>
     public int LocalAutoPickSeconds { get; set; } = DefaultAutoPickSeconds;
     public const int DefaultAutoPickSeconds = 20;
@@ -96,7 +98,7 @@ public sealed class CoreConfig
 
     /// <summary>The settings a local game starts with.</summary>
     public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox, LocalSpecialMode, LocalGoldRush,
-        LocalIncomeAndChill);
+        LocalIncomeAndChill, LocalBotAutoPick);
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -222,6 +224,10 @@ public sealed class CoreConfig
                     if (!string.IsNullOrEmpty(scalar) && scalar!.All(ch => char.IsLetterOrDigit(ch) || ch == '_' || ch == ':')) { c.LocalAutoPick = scalar; }
                     else { c._warnings.Add("local_autopick: expected random, a legion or legion:playstyle"); }
                     break;
+                case "local_bot_autopick":
+                    if (!string.IsNullOrEmpty(scalar) && scalar!.All(ch => char.IsLetterOrDigit(ch) || ch == '_' || ch == ':')) { c.LocalBotAutoPick = scalar; }
+                    else { c._warnings.Add("local_bot_autopick: expected random, a legion or legion:playstyle"); }
+                    break;
                 case "local_autopick_seconds":
                     if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var seconds) && seconds <= MostAutoPickSeconds)
                     {
@@ -307,6 +313,7 @@ public sealed class CoreConfig
         if (LocalGoldRush) { root.Add("local_gold_rush", "true"); }
         if (LocalIncomeAndChill) { root.Add("local_income_and_chill", "true"); }
         if (LocalAutoPick != null) { root.Add("local_autopick", LocalAutoPick); }
+        if (LocalBotAutoPick != null) { root.Add("local_bot_autopick", LocalBotAutoPick); }
         if (LocalAutoPickSeconds != DefaultAutoPickSeconds) { root.Add("local_autopick_seconds", LocalAutoPickSeconds.ToString(CultureInfo.InvariantCulture)); }
         if (Authority != null) { root.Add("authority", Authority); }
         if (Releases != null) { root.Add("releases", Releases); }

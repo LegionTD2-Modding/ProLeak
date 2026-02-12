@@ -171,6 +171,11 @@ internal sealed partial class LocalHost
                 if (o.AutoPick == null) { return pickProblem; }
                 o.AutoPickSeconds = settings.AutoPickSeconds;
             }
+            if (settings.BotAutoPick != null)
+            {
+                o.BotPick = AutoPick.Parse(settings.BotAutoPick, o.BuilderTypes, o.MastermindVariants, out var botPickProblem);
+                if (o.BotPick == null) { return "bots: " + botPickProblem; }
+            }
             o.RollTables = RollTables();
             // The player and idle lanes on both sides.
             if (settings.Teams is { } teams) { o.Slots = MatchOptions.Teams(teams); }

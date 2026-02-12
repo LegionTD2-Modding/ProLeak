@@ -125,6 +125,9 @@ default) remain of wave 1's build phase:
 A playstyle window left open is finished the same way. A value naming no legion or playstyle
 keeps the local game from starting, with the reason.
 
+`local_bot_autopick:` takes the same values for every bot, as the game is set up; unset, each
+bot is the Mastermind with one of a bot's fourteen playstyles at random.
+
 `local_sandbox: true` plays local games as the game's sandbox: 10000 gold and mythium, a supply
 cap of 100, an hour to build before the first wave, sales at full value and the debug bar. Its
 chat commands work as they do there:
