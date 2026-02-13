@@ -8,8 +8,27 @@ on:
 jobs:
   build-test:
     runs-on: ubuntu-latest
+    env:
+      ProLeakServerDir: ${{ github.workspace }}/ProLeakServer/
+      ProLeakDir: ${{ github.workspace }}/
     steps:
+      # The org's app; its tokens act for every run, push and release.
+      - id: bot
+        uses: actions/create-github-app-token@v2
+        with:
+          app-id: ${{ secrets.BOT_APP_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ProLeakServer
+
       - uses: actions/checkout@v4
+
+      # The local server's sources.
+      - uses: actions/checkout@v4
+        with:
+          repository: LegionTD2-Modding/ProLeakServer
+          token: ${{ steps.bot.outputs.token }}
+          path: ProLeakServer
 
       - uses: actions/setup-dotnet@v4
         with:
