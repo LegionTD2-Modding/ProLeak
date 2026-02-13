@@ -26,7 +26,7 @@
   <ItemGroup>
     <ProjectReference Include="../ProLeak.Core/ProLeak.Core.csproj" />
     <ProjectReference Include="../ProLeak.Python/ProLeak.Python.csproj" />
-    <ProjectReference Include="../ProLeak.Server/ProLeak.Server.csproj" />
+    <ProjectReference Include="$(ProLeakServerDir)src/ProLeak.Server/ProLeak.Server.csproj" />
     <EmbeddedResource Include="$(RefsDir)VERSION" LogicalName="ProLeak.Game.refs.VERSION" />
   </ItemGroup>
   <ItemGroup>

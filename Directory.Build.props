@@ -8,5 +8,7 @@
     <Version>0.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RefsDir>$(MSBuildThisFileDirectory)refs/</RefsDir>
+    <!-- The local server's sources: a checkout of ProLeakServer, beside this repository by default. -->
+    <ProLeakServerDir Condition="'$(ProLeakServerDir)' == ''">$(MSBuildThisFileDirectory)../ProLeakServer/</ProLeakServerDir>
   </PropertyGroup>
 </Project>
