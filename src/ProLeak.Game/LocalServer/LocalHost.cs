@@ -641,7 +641,11 @@ internal sealed partial class LocalHost
                     }, rw.Connection);
                     break;
                 case ReadyPlayersOut rp:
-                    Send(new UpdateReadyPlayersMessage { active = false, message = Apex("ready_button_status", new[] { "" }), readyPlayers = rp.Ready, totalPlayers = rp.Total },
+                    Send(new UpdateReadyPlayersMessage
+                    {
+                        active = rp.Active, message = Apex("ready_button_status", new[] { string.Join(", ", rp.Waiting) }),
+                        readyPlayers = rp.Ready, totalPlayers = rp.Total,
+                    },
                         rp.Connection);
                     break;
                 case ConsoleOut co:
