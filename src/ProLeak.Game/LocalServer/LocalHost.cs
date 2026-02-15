@@ -134,7 +134,11 @@ internal sealed partial class LocalHost
 
     // The Mastermind draw's tables, read from the game's code once for the session; a table
     // that cannot be read is left even, with a warning in warnings.
-    private RollTables RollTables()
+    private RollTables RollTables() => _rollTables ??= ReadRollTables();
+
+    private RollTables? _rollTables;
+
+    private RollTables ReadRollTables()
     {
         var problems = new List<string>();
         var tables = GameRollTables.Read(typeof(aag.Natives.Lib.Misc.MastermindBuilderV2), i => Enum.GetName(typeof(MastermindVariant), i), problems);
@@ -150,11 +154,15 @@ internal sealed partial class LocalHost
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         MapData map;
         MatchOptions o;
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        long mapMs, optionsMs, tablesMs;
         try
         {
             if (!File.Exists(MapPath(mapName))) { return $"there is no map {mapName} in the game's Maps folder"; }
             map = MapData.Load(MapPath(mapName));
+            mapMs = clock.ElapsedMilliseconds;
             o = MatchOptions.FromMap(map, mapName).WithBuilders(map, Constants.Builder_Types);
+            optionsMs = clock.ElapsedMilliseconds - mapMs;
             o.Radius = size => aag.Natives.Lib.Primitives.Size.GetSize(size).Radius;
             // The client's playstyles in its own order: a playstyle's index names its icon.
             o.MastermindVariants = Enum.GetNames(typeof(MastermindVariant));
@@ -176,7 +184,9 @@ internal sealed partial class LocalHost
                 o.BotPick = AutoPick.Parse(settings.BotAutoPick, o.BuilderTypes, o.MastermindVariants, out var botPickProblem);
                 if (o.BotPick == null) { return "bots: " + botPickProblem; }
             }
+            var before = clock.ElapsedMilliseconds;
             o.RollTables = RollTables();
+            tablesMs = clock.ElapsedMilliseconds - before;
             // The player and idle lanes on both sides.
             if (settings.Teams is { } teams) { o.Slots = MatchOptions.Teams(teams); }
             // A mode sets its own lanes, systems and rules.
@@ -187,6 +197,7 @@ internal sealed partial class LocalHost
         {
             return e.Message;
         }
+        Info($"LOCAL prepared in {clock.ElapsedMilliseconds} ms: map {mapMs}, options {optionsMs}, draw tables {tablesMs}");
         var problem = _listener == null ? Listen() : null;
         if (problem != null) { return problem; }
         var server = _listener!;
