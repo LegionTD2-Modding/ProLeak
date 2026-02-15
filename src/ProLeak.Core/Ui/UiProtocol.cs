@@ -45,6 +45,7 @@ public static class UiProtocol
         ["js"] = new[] { "id" },
         ["unitmenu.pick"] = new[] { "id" },
         ["modes.play"] = new[] { "id" },
+        ["history.watch"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.
@@ -68,6 +69,7 @@ public static class UiProtocol
         ["logo.loading"] = new[] { "id" },
         ["playback.bar"] = new[] { "id" },
         ["modes.show"] = new[] { "id" },
+        ["history.recordings"] = new[] { "id" },
     };
 
     [ThreadStatic] private static string? _lastRefusal;

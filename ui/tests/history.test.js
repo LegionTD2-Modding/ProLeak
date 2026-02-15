@@ -1,0 +1,75 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const ProLeakHistory = require('../history.js');
+
+function el(tag, className) {
+  return {
+    tagName: tag.toUpperCase(), children: [], attrs: {}, className: className || '', parentNode: null, textContent: '', listeners: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return Object.prototype.hasOwnProperty.call(this.attrs, k) ? this.attrs[k] : null; },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; },
+    addEventListener(name, fn) { this.listeners[name] = fn; },
+    querySelector(sel) {
+      const cls = sel.replace(/^\./, '');
+      for (const c of this.children) { if (c.className === cls) { return c; } const f = c.querySelector(sel); if (f) { return f; } }
+      return null;
+    },
+  };
+}
+
+// The game's rows: each with a date line, as its match history draws them.
+function rows(n) {
+  return Array.from({ length: n }, () => { const li = el('li', 'match-history-row'); li.appendChild(el('div', 'game-date')); return li; });
+}
+
+const buttonOf = (row) => row.querySelector('.game-date').children.find((c) => c.className === 'proleak-history-watch');
+
+function history(list, sent) {
+  return ProLeakHistory.create({ createElement: (t) => el(t) }, (m) => sent.push(m), () => list);
+}
+
+test('only the recorded rows of the history on screen get a Watch button, beside their date', () => {
+  const list = rows(3);
+  const h = history(list, []);
+  h.set({ op: 'history.recordings', id: 'core/history', playFabId: 'ME', rows: { 1: '20261020-143230-abc.ltd2demo' } });
+  assert.strictEqual(buttonOf(list[1]), undefined, 'not before the page says whose history it shows');
+  h.show('ME');
+  assert.strictEqual(buttonOf(list[0]), undefined);
+  assert.strictEqual(buttonOf(list[1]).textContent, 'Watch');
+  assert.strictEqual(buttonOf(list[2]), undefined);
+});
+
+test('another player\'s history shows its own recorded rows', () => {
+  const list = rows(2);
+  const h = history(list, []);
+  h.set({ playFabId: 'ME', rows: { 0: 'a.ltd2demo' } });
+  h.set({ playFabId: 'FRIEND', rows: { 1: 'b.ltd2demo' } });
+  h.show('FRIEND');
+  assert.strictEqual(buttonOf(list[0]), undefined);
+  assert.strictEqual(buttonOf(list[1]).getAttribute('data-file'), 'b.ltd2demo');
+});
+
+test('a press watches the recording and keeps the row from opening the game\'s match details', () => {
+  const list = rows(1);
+  const sent = [];
+  const h = history(list, sent);
+  h.set({ playFabId: 'ME', rows: { 0: '20261020-143230-abc.ltd2demo' } });
+  h.show('ME');
+  let stopped = false;
+  const b = buttonOf(list[0]);
+  b.listeners.mousedown.call(b, { button: 0, stopPropagation() { stopped = true; } });
+  assert.ok(stopped);
+  assert.deepStrictEqual(sent, [{ op: 'history.watch', id: 'core/history', file: '20261020-143230-abc.ltd2demo' }]);
+});
+
+test('drawing again keeps one button a row', () => {
+  const list = rows(1);
+  const h = history(list, []);
+  h.set({ playFabId: 'ME', rows: { 0: 'a.ltd2demo' } });
+  h.show('ME');
+  h.decorate();
+  h.decorate();
+  assert.strictEqual(list[0].querySelector('.game-date').children.length, 1);
+});

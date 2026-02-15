@@ -16,6 +16,10 @@
   }
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
+  // The Watch buttons on the match history's recorded games.
+  var History = window.ProLeakHistory ? ProLeakHistory.create(window.document, function (m) { send(m); }, function () {
+    return window.document.querySelectorAll('.match-history-container > li.match-history-row');
+  }) : null;
 
   var call = engine.call;
 
@@ -244,6 +248,42 @@
     'script.load': function (m) { ProLeakPanels.loadScript(m, send); },
     'script.unload': function (m) { ProLeakPanels.unloadScript(m.id); },
   };
+
+  ops['history.recordings'] = function (m) { if (History) { History.set(m); } };
+
+  // The match history page tells its rows whose history it shows through these two bindings,
+  // which it assigns again each time it mounts: ProLeak hears every assignment's calls.
+  function hearProfile(name, idOf) {
+    var holder = window.bindings;
+    if (!holder || !History) { return; }
+    var current = holder[name];
+    function heard(fn) {
+      return function () {
+        var r = fn.apply(this, arguments);
+        try { History.show(idOf(arguments[0])); setTimeout(History.decorate, 0); } catch (e) { /* the page goes on */ }
+        return r;
+      };
+    }
+    try {
+      Object.defineProperty(holder, name, {
+        configurable: true,
+        get: function () { return current; },
+        set: function (fn) { current = typeof fn === 'function' ? heard(fn) : fn; },
+      });
+      if (typeof current === 'function') { current = heard(current); }
+    } catch (e) { /* left as the game made it */ }
+  }
+  hearProfile('refreshMatchHistory', function (profile) { return profile && profile.playFabId; });
+  hearProfile('forceSetProfilePlayFabId', function (id) { return id; });
+  // React draws the rows again on its own; the buttons follow every redraw.
+  if (History && window.MutationObserver) {
+    var due = false;
+    new MutationObserver(function () {
+      if (due) { return; }
+      due = true;
+      setTimeout(function () { due = false; History.decorate(); }, 50);
+    }).observe(window.document.body, { childList: true, subtree: true });
+  }
 
   engine.on('proleak', function (json) {
     var m;

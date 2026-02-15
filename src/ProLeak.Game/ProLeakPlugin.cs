@@ -466,6 +466,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (Runtime == null || Tracker == null) { return; }
         var runtime = Runtime;
         var control = runtime.Record;
+        Recording.HistoryWatch.Install(_harmony, () => control?.Folder, json => runtime.MainQueue.Enqueue(() => runtime.Ui.Send(LogHub.CoreSource, json)));
         var dev = runtime.Config.Dev;
         var session = new ProLeak.Core.Recording.RecordingSession(dev, warn: m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
         var clock = System.Diagnostics.Stopwatch.StartNew();

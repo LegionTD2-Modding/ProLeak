@@ -707,3 +707,14 @@ def test_a_long_recording_is_read_first_then_plays(bridge):
     assert bridge.watched == [("20261015-120000-a.ltd2demo", False, False)]
     _runtime.mods_changed()                 # once only
     assert len(bridge.watched) == 1
+
+
+def test_a_match_history_row_watches_its_recording(bridge):
+    _runtime.ui_event("core", json.dumps({"op": "history.watch", "id": "core/history", "file": "20261020-143230-abc.ltd2demo"}))
+    assert bridge.watched == [("20261020-143230-abc.ltd2demo", False, False)]
+
+
+def test_a_match_history_row_never_watches_outside_the_recordings_folder(bridge):
+    for bad in ("../x.ltd2demo", "a\\b.ltd2demo", "", 5):
+        _runtime.ui_event("core", json.dumps({"op": "history.watch", "id": "core/history", "file": bad}))
+    assert bridge.watched == []

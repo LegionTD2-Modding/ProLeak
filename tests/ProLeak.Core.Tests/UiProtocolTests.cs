@@ -97,4 +97,13 @@ public class ModesScreenProtocolTests
         Assert.Equal("core", ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"modes.play\",\"id\":\"core/modes\",\"mode\":\"a.b:rev\"}")!.Owner);
         Assert.Null(ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"modes.play\",\"mode\":\"a.b:rev\"}"));
     }
+
+    [Fact]
+    public void TheMatchHistorysRecordingsGoOutAndItsWatchComesBackForTheCoreOnly()
+    {
+        Assert.Null(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("core", "{\"op\":\"history.recordings\",\"id\":\"core/history\",\"rows\":{}}"));
+        Assert.NotNull(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("a.b", "{\"op\":\"history.recordings\",\"id\":\"core/history\",\"rows\":{}}"));
+        Assert.Equal("core", ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"history.watch\",\"id\":\"core/history\",\"file\":\"x.ltd2demo\"}")!.Owner);
+        Assert.Null(ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"history.watch\",\"file\":\"x.ltd2demo\"}"));
+    }
 }

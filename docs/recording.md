@@ -42,6 +42,9 @@ value, workers, income, leak ratio, build, opening and legion. A recording made 
 kept that line shows the result, queue, wave and date only. Under each game sit **Watch**,
 **Watch as player** and, on the right, **Delete** (which asks first).
 
+The game's own match history (`Profile > Match History`) also gets **Watch** and **Share** buttons
+on a line of their own under each game that has a recording.
+
 A long game is read in the background first; it starts once read. Recordings play whether
 Record games is on or off. ProLeak plays
 the recording through its local server: the game loads as it did then, and the server sends

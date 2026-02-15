@@ -96,3 +96,7 @@
 @keyframes proleak-logo-part { 0%, 100% { opacity: 0; } 15%, 35% { opacity: 1; } }
 .proleak-logo.proleak-bot-helmet { right: auto; z-index: 60; }
 @media (prefers-reduced-motion: reduce) { .proleak-logo .proleak-logo-part { animation: none; } }
+
+.proleak-history-watch { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid rgba(255, 204, 0, 0.6);
+  border-radius: 3px; color: #ffcc00; line-height: normal; cursor: pointer; }
+.proleak-history-watch:hover { background: rgba(255, 204, 0, 0.15); color: #fff; }

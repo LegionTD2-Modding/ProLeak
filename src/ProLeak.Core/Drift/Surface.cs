@@ -108,6 +108,7 @@ public static class Surface
         M("local-server.server.close", DarkRift, Server, "Close", new[] { "System.Boolean" }, "local-server", "playback"),
         E("local-server.server.bootstrap", SurfaceKind.Method, DarkRift, Server, "FinishBootstrapping", "local-server", "playback"),
         E("ui.view.send-create", SurfaceKind.Method, FirstPass, "CoherentUIGTView", "SendCreateView", "ui"),
+        E("playback.history.compact", SurfaceKind.Method, Game, "Assets.Features.Hud.HudMatchHistory", "GetCompactMatchHistoryCombined", "playback"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),
