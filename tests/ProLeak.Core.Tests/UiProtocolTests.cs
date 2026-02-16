@@ -106,4 +106,12 @@ public class ModesScreenProtocolTests
         Assert.Equal("core", ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"history.watch\",\"id\":\"core/history\",\"file\":\"x.ltd2demo\"}")!.Owner);
         Assert.Null(ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"history.watch\",\"file\":\"x.ltd2demo\"}"));
     }
+
+    [Fact]
+    public void TheLoadingLogoSaysItHasFadedIn()
+    {
+        Assert.Equal("core", ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"logo.settled\",\"id\":\"core/logo\"}")!.Owner);
+        Assert.Equal("a.b", ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"logo.settled\",\"id\":\"a.b/logo\"}")!.Owner);
+        Assert.Null(ProLeak.Core.Ui.UiProtocol.Incoming("{\"op\":\"logo.settled\"}"));
+    }
 }

@@ -45,6 +45,27 @@ test('the logo shows once for any number of reasons and leaves with the last', (
   assert.strictEqual(doc.body.children.length, 0);
 });
 
+test('the loading logo fades in once, and the Mods page shows it at once', () => {
+  const doc = fakeDocument();
+  let now = 1000;
+  const logo = ProLeakLogo.create(doc, () => now);
+  assert.strictEqual(logo.settling(), 0);
+  logo.show('loading');
+  assert.match(doc.getElementById('proleak-logo').style.animation, /^proleak-logo-in 600ms /);
+  assert.strictEqual(logo.settling(), 600);
+  now = 1400;
+  logo.show('loading');                                    // the map arrives: the fade goes on
+  assert.strictEqual(logo.settling(), 200);
+  now = 1700;
+  assert.strictEqual(logo.settling(), 0);
+  logo.hide('loading');
+  now = 2000;
+  logo.show('mods');
+  assert.strictEqual(doc.getElementById('proleak-logo').style.animation, '');
+  logo.show('loading');
+  assert.strictEqual(logo.settling(), 0);
+});
+
 test('the loading screen gets its own placement', () => {
   const doc = fakeDocument();
   const logo = ProLeakLogo.create(doc);

@@ -114,19 +114,64 @@ internal sealed partial class LocalHost
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var playFabId = ConfigApi.PlayFabId;
         if (string.IsNullOrEmpty(playFabId)) { return "log in to Legion TD 2 first"; }
+        var connect = Client.Connect;
+        if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         _starting = true;
-        _main.Enqueue(() =>
-        {
-            _starting = false;
-            var problem = Start(playFabId, settings, mode, prepare);
-            if (problem == null) { return; }
-            _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not start: " + problem);
-            Failed?.Invoke(problem);
-        });
+        var mapName = settings.Map ?? LocalMatch.DefaultMap;
+        var mapFile = MapPath(mapName);
+        OnceSettled("start", () => Prepare(settings, mapName, mapFile), setup => Start(playFabId, setup, mode, prepare, connect));
         return null;
     }
 
     private bool _starting;
+
+    // The page's word that the logo has faded in, while a start waits for it.
+    private System.Threading.Tasks.TaskCompletionSource<bool>? _settling;
+
+    // How long a start waits for that word: a page that never answers only delays the game.
+    private static readonly TimeSpan SettleLimit = TimeSpan.FromSeconds(2);
+
+    /// <summary>The page's logo has faded in: a start waiting for it goes on.</summary>
+    public void Settled() => _settling?.TrySetResult(true);
+
+    // Runs work away from the frame, then start on the frame with what work gave. Start gives
+    // null, or why the game did not start; on a problem the player is told.
+    private void OnceSettled<T>(string what, Func<T> work, Func<T, string?> start)
+    {
+        var settling = new System.Threading.Tasks.TaskCompletionSource<bool>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
+        _settling = settling;
+        Loading?.Invoke(true);
+        System.Threading.Tasks.Task.Run(async () =>
+        {
+            await System.Threading.Tasks.Task.WhenAny(settling.Task, System.Threading.Tasks.Task.Delay(SettleLimit)).ConfigureAwait(false);
+            T result;
+            try { result = work(); }
+            catch (Exception e)
+            {
+                var problem = $"{e.GetType().Name}: {e.Message}";
+                _main.Enqueue(() => NotStarted(what, problem));
+                return;
+            }
+            _main.Enqueue(() =>
+            {
+                _starting = false;
+                _settling = null;
+                string? problem;
+                try { problem = start(result); }
+                catch (Exception e) { problem = $"{e.GetType().Name}: {e.Message}"; }
+                if (problem != null) { NotStarted(what, problem); }
+            });
+        });
+    }
+
+    private void NotStarted(string what, string problem)
+    {
+        _starting = false;
+        _settling = null;
+        Loading?.Invoke(false);
+        _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not {what}: {problem}");
+        Failed?.Invoke(problem);
+    }
 
     // The client's Gold Rush (from the live event), which its tooltips and its gather rate read
     // as a map loads (HudGoldRush): a local game's own while it runs.
@@ -134,32 +179,41 @@ internal sealed partial class LocalHost
 
     // The Mastermind draw's tables, read from the game's code once for the session; a table
     // that cannot be read is left even, with a warning in warnings.
-    private RollTables RollTables() => _rollTables ??= ReadRollTables();
+    private RollTables RollTables(List<string> warnings) => _rollTables ??= ReadRollTables(warnings);
 
     private RollTables? _rollTables;
 
-    private RollTables ReadRollTables()
+    private static RollTables ReadRollTables(List<string> warnings)
     {
         var problems = new List<string>();
         var tables = GameRollTables.Read(typeof(aag.Natives.Lib.Misc.MastermindBuilderV2), i => Enum.GetName(typeof(MastermindVariant), i), problems);
-        foreach (var p in problems) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL Mastermind draw: " + p + "; that table stays even"); }
+        warnings.AddRange(problems.Select(p => "LOCAL Mastermind draw: " + p + "; that table stays even"));
         return tables;
     }
 
-    private string? Start(string playFabId, ProLeak.Core.Config.LocalSettings settings, string mode, Func<MatchOptions, string?>? prepare)
+    // What a local game needs from files and the game's code, read away from the frame: the map,
+    // the options it gives and the Mastermind draw's tables. Its log lines wait for the frame.
+    private sealed class Setup
     {
-        var mapName = settings.Map ?? LocalMatch.DefaultMap;
-        if (Running || Active != null) { return "a local game is already running"; }
-        var connect = Client.Connect;
-        if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
+        public MapData? Map;
+        public MatchOptions? Options;
+        public string? Problem;
+        public readonly List<string> Warnings = new();
+        public string? Timing;
+    }
+
+    private Setup Prepare(ProLeak.Core.Config.LocalSettings settings, string mapName, string mapFile)
+    {
+        var setup = new Setup();
         MapData map;
         MatchOptions o;
         var clock = System.Diagnostics.Stopwatch.StartNew();
         long mapMs, optionsMs, tablesMs;
         try
         {
-            if (!File.Exists(MapPath(mapName))) { return $"there is no map {mapName} in the game's Maps folder"; }
-            map = MapData.Load(MapPath(mapName));
+            if (!File.Exists(mapFile)) { setup.Problem = $"there is no map {mapName} in the game's Maps folder";
+                return setup; }
+            map = MapData.Load(mapFile);
             mapMs = clock.ElapsedMilliseconds;
             o = MatchOptions.FromMap(map, mapName).WithBuilders(map, Constants.Builder_Types);
             optionsMs = clock.ElapsedMilliseconds - mapMs;
@@ -176,28 +230,49 @@ internal sealed partial class LocalHost
             if (settings.AutoPick != null)
             {
                 o.AutoPick = AutoPick.Parse(settings.AutoPick, o.BuilderTypes, o.MastermindVariants, out var pickProblem);
-                if (o.AutoPick == null) { return pickProblem; }
+                if (o.AutoPick == null)
+                {
+                    setup.Problem = pickProblem;
+                    return setup;
+                }
                 o.AutoPickSeconds = settings.AutoPickSeconds;
             }
             if (settings.BotAutoPick != null)
             {
                 o.BotPick = AutoPick.Parse(settings.BotAutoPick, o.BuilderTypes, o.MastermindVariants, out var botPickProblem);
-                if (o.BotPick == null) { return "bots: " + botPickProblem; }
+                if (o.BotPick == null)
+                {
+                    setup.Problem = "bots: " + botPickProblem;
+                    return setup;
+                }
             }
             var before = clock.ElapsedMilliseconds;
-            o.RollTables = RollTables();
+            o.RollTables = RollTables(setup.Warnings);
             tablesMs = clock.ElapsedMilliseconds - before;
             // The player and idle lanes on both sides.
             if (settings.Teams is { } teams) { o.Slots = MatchOptions.Teams(teams); }
-            // A mode sets its own lanes, systems and rules.
-            if (prepare?.Invoke(o) is { } unprepared) { return unprepared; }
-            if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
         }
         catch (MapDataException e)
         {
-            return e.Message;
+            setup.Problem = e.Message;
+            return setup;
         }
-        Info($"LOCAL prepared in {clock.ElapsedMilliseconds} ms: map {mapMs}, options {optionsMs}, draw tables {tablesMs}");
+        setup.Map = map;
+        setup.Options = o;
+        setup.Timing = $"LOCAL prepared in {clock.ElapsedMilliseconds} ms: map {mapMs}, options {optionsMs}, draw tables {tablesMs}";
+        return setup;
+    }
+
+    private string? Start(string playFabId, Setup setup, string mode, Func<MatchOptions, string?>? prepare, Action<string, ushort> connect)
+    {
+        foreach (var w in setup.Warnings) { _log.Log(LogHub.CoreSource, LogLevel.Warning, w); }
+        if (setup.Problem != null) { return setup.Problem; }
+        Info(setup.Timing!);
+        var (map, o) = (setup.Map!, setup.Options!);
+        if (Running || Active != null) { return "a local game is already running"; }
+        // A mode sets its own lanes, systems and rules.
+        if (prepare?.Invoke(o) is { } unprepared) { return unprepared; }
+        if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
         var problem = _listener == null ? Listen() : null;
         if (problem != null) { return problem; }
         var server = _listener!;

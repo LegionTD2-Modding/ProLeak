@@ -46,6 +46,7 @@ public static class UiProtocol
         ["unitmenu.pick"] = new[] { "id" },
         ["modes.play"] = new[] { "id" },
         ["history.watch"] = new[] { "id" },
+        ["logo.settled"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.

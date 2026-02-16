@@ -203,16 +203,11 @@ internal sealed partial class LocalHost
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         _starting = true;
-        _main.Enqueue(() =>
+        var mapFile = MapPath(header.Map);
+        OnceSettled("watch", () => WatchMap(mapFile), loaded =>
         {
-            _starting = false;
             var problem = _listener == null ? Listen() : null;
-            if (problem != null)
-            {
-                _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not watch: " + problem);
-                Failed?.Invoke(problem);
-                return;
-            }
+            if (problem != null) { return problem; }
             var w = new Watching(path, header, player, asPlayer ? header.Slot : null)
             {
                 Translate = verdict.Translate,
@@ -224,13 +219,8 @@ internal sealed partial class LocalHost
                 WaveShown = recording.WaveShown,
                 EndNotice = recording.EndNotice,
             };
-            // The map's units and lanes, for what is filled in; without it the recording plays as recorded.
-            try { _map = File.Exists(MapPath(header.Map)) ? MapData.Load(MapPath(header.Map)) : null; }
-            catch (MapDataException e)
-            {
-                _map = null;
-                Info("LOCAL watching without filling in: " + e.Message);
-            }
+            _map = loaded.Map;
+            if (loaded.Problem != null) { Info("LOCAL watching without filling in: " + loaded.Problem); }
             Net.NetTaps.ReceiveFailed = ClientReadFailed;
             GameIds.Remember(w.GameId);
             _watching = w;
@@ -239,8 +229,16 @@ internal sealed partial class LocalHost
             Active = this;
             Info($"LOCAL watching {Path.GetFileName(path)} ({header.Map}, {header.Queue}) as {(asPlayer ? "player " + header.Slot : "spectator")}");
             _main.Enqueue(() => Join(connect, _listener!));
+            return null;
         });
         return null;
+    }
+
+    // The map's units and lanes, for what is filled in; without it the recording plays as recorded.
+    private static (MapData? Map, string? Problem) WatchMap(string file)
+    {
+        try { return File.Exists(file) ? (MapData.Load(file), null) : (null, null); }
+        catch (MapDataException e) { return (null, e.Message); }
     }
 
     /// <summary>Pause, resume, a rate (an eighth to 8), seek (seconds in), previous or next wave, the next fight, the overview, the timeline or the floating numbers shown or hidden, autotab or the top-down view on or off, or leave. Null, or why not.</summary>

@@ -240,7 +240,10 @@
     },
     'logo.loading': function (m) {
       if (!Logo) { return; }
-      if (m.show) { Logo.show('loading'); } else { Logo.hide('loading'); }
+      if (!m.show) { Logo.hide('loading'); return; }
+      Logo.show('loading');
+      // The local game waits for the logo to fade in before it loads.
+      setTimeout(function () { send({ op: 'logo.settled', id: 'core/logo' }); }, Logo.settling());
     },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
