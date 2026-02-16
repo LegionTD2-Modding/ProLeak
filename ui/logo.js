@@ -10,10 +10,44 @@ var ProLeakLogo = (function () {
   var Layers = [['base', 'proleak-logo-base'], ['a', 'proleak-logo-part proleak-logo-a'],
     ['b', 'proleak-logo-part proleak-logo-b'], ['c', 'proleak-logo-part proleak-logo-c']];
   var HelmetsId = 'proleak-bot-helmets';
+  // proleak-logo.svg's keyframes: a 2.4 s cycle; each part turns orange over its first 15%, stays
+  // so to 35%, and fades back by the end (ease-in-out); the middle part starts 0.3 s after the
+  // top one, the bottom part 0.6 s after.
+  var Cycle = 2400;
+  var Delays = { a: 0, b: 300, c: 600 };
+
+  function ease(x) { return x * x * (3 - 2 * x); }
+
+  // How lit a part is (0 to 1), this many milliseconds into its own cycle.
+  function level(ms) {
+    var t = ((ms % Cycle) + Cycle) % Cycle / Cycle;
+    if (t < 0.15) { return ease(t / 0.15); }
+    if (t <= 0.35) { return 1; }
+    return 1 - ease((t - 0.35) / 0.65);
+  }
   var BotImage = 'proleak/bot-base.svg';
 
-  function create(doc) {
+  function create(doc, now) {
     var reasons = {};
+    var clock = now || function () { return Date.now(); };
+    var timer = null;
+    var still = false;
+    try { still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { still = false; }
+
+    // Every part on the page, logo and helmets, lit from the same instant.
+    function tick() {
+      var t = clock();
+      var parts = doc.querySelectorAll('.proleak-logo-part');
+      for (var i = 0; i < parts.length; i++) {
+        var key = parts[i].getAttribute('data-part');
+        parts[i].style.opacity = still ? '0' : String(level(t - (Delays[key] || 0)));
+      }
+    }
+
+    function run(on) {
+      if (on && !timer) { tick(); timer = setInterval(tick, 40); if (timer && timer.unref) { timer.unref(); } }
+      if (!on && timer) { clearInterval(timer); timer = null; }
+    }
 
     // Each bot sticker's helmet parts, in a box over the sticker's image.
     function placeHelmets() {
@@ -38,6 +72,7 @@ var ProLeakLogo = (function () {
           Layers.slice(1).forEach(function (layer) {
             var part = doc.createElement('img');
             part.setAttribute('src', 'proleak/bot-' + layer[0] + '.svg');
+            part.setAttribute('data-part', layer[0]);
             part.className = layer[1];
             box.appendChild(part);
           });
@@ -83,12 +118,14 @@ var ProLeakLogo = (function () {
         Layers.forEach(function (layer) {
           var img = doc.createElement('img');
           img.setAttribute('src', 'proleak/logo-' + layer[0] + '.svg');
+          img.setAttribute('data-part', layer[0]);
           img.className = layer[1];
           box.appendChild(img);
         });
         doc.body.appendChild(box);
       }
       place(box);
+      run(true);
     }
 
     function hide(reason) {
@@ -96,13 +133,13 @@ var ProLeakLogo = (function () {
       if (reason === 'loading') { removeHelmets(); }
       var box = doc.getElementById(Id);
       if (!box) { return; }
-      if (count() === 0) { box.parentNode.removeChild(box); } else { place(box); }
+      if (count() === 0) { box.parentNode.removeChild(box); run(false); } else { place(box); }
     }
 
-    return { show: show, hide: hide, stickersChanged: stickersChanged };
+    return { show: show, hide: hide, stickersChanged: stickersChanged, tick: tick };
   }
 
-  return { create: create };
+  return { create: create, level: level };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakLogo; }

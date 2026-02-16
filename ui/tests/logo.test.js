@@ -105,3 +105,34 @@ test('the Mods page alone shows no helmets, whatever the game redraws', () => {
   logo.stickersChanged();
   assert.strictEqual(doc.getElementById('proleak-bot-helmets'), null);
 });
+
+test('a part follows proleak-logo.svg: orange from 15% to 35% of its 2.4 s, dark at the ends', () => {
+  const level = ProLeakLogo.level;
+  assert.strictEqual(level(0), 0);
+  assert.strictEqual(level(360), 1);
+  assert.strictEqual(level(600), 1);
+  assert.strictEqual(level(840), 1);
+  assert.ok(level(180) > 0 && level(180) < 1);
+  assert.ok(level(1600) > 0 && level(1600) < level(1000));
+  assert.ok(level(2399) < 0.001);
+  assert.strictEqual(level(2400 + 360), 1);
+});
+
+test('every part on the page is lit from one clock, the middle 0.3 s and the bottom 0.6 s behind the top', () => {
+  const parts = ['a', 'b', 'c', 'a'].map((p) => ({ attrs: { 'data-part': p }, style: {}, getAttribute(k) { return this.attrs[k]; } }));
+  let now = 0;
+  const logo = ProLeakLogo.create({ querySelectorAll: (sel) => (sel === '.proleak-logo-part' ? parts : []) }, () => now);
+  // 0.5 s in: the top is lit, the middle rising, the bottom not yet.
+  now = 500;
+  logo.tick();
+  assert.strictEqual(parts[0].style.opacity, '1');
+  assert.ok(Number(parts[1].style.opacity) > 0 && Number(parts[1].style.opacity) < 1);
+  assert.ok(Number(parts[2].style.opacity) < 0.05);
+  // A second logo's top part (a helmet drawn later) matches the first's.
+  assert.strictEqual(parts[3].style.opacity, parts[0].style.opacity);
+  // 1 s in: all three lit, the top just starting to fade.
+  now = 1000;
+  logo.tick();
+  assert.ok(Number(parts[0].style.opacity) > 0.9 && Number(parts[0].style.opacity) < 1);
+  assert.deepStrictEqual([parts[1].style.opacity, parts[2].style.opacity], ['1', '1']);
+});
