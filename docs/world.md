@@ -11,8 +11,8 @@ from proleak import log, on, world
 
 @on("wave.ended")
 def report(ev):
-    me = world.me()
-    log.info(f"wave {ev.wave} done: {len(me.fighters())} fighters, king at {me.team.king.hp:.0f}")
+    you = world.player()
+    log.info(f"wave {ev.wave} done: {len(you.fighters())} fighters, king at {you.team.king.hp:.0f}")
 ```
 
 ## Reading the world
@@ -206,9 +206,9 @@ lane going out of view, so enemy fighters are left out. `fighter.died` (`unit`, 
 Your Element fighters, and your Peewees:
 
 ```python
-me = world.me()
-element = me.fighters(legion="Element")
-peewees = me.fighters(name="Peewee")
+you = world.player()
+element = you.fighters(legion="Element")
+peewees = you.fighters(name="Peewee")
 ```
 
 The fighter carrying your legion spell:
@@ -216,7 +216,7 @@ The fighter carrying your legion spell:
 ```python
 @on("spell.placed")
 def mark(ev):
-    if ev.player.is_me:
+    if ev.player.is_local:
         ui.nameplate(ev.unit, ev.spell.name, color="#ffd700")
 ```
 
@@ -225,14 +225,14 @@ A warning when your team leaks:
 ```python
 @on("team.leaked")
 def leak(ev):
-    if ev.team == world.me().team:
+    if ev.team == world.player().team:
         ui.toast(f"Leaked {ev.percent:.0f}% on wave {ev.wave}", header="Leak")
 ```
 
 Wounded fighters in the current fight:
 
 ```python
-hurt = world.units(kind="wave_fighter", owner=world.me(),
+hurt = world.units(kind="wave_fighter", owner=world.player(),
                    where=lambda u: u.hp < u.max_hp / 2)
 ```
 

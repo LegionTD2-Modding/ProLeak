@@ -477,7 +477,7 @@ def toggle(ev):
     if view is not None and view.alive:
         view.end()
         return
-    selected = world.me().selected()
+    selected = world.player().selected()
     if selected:
         view = camera.pov(selected[0], offset=(0, 0.2, 0.1))
 ```
@@ -542,7 +542,7 @@ _carried = {}           # unit id -> name
 
 @on("unit.built")
 def name_fighter(ev):
-    if not ev.player.is_me:
+    if not ev.player.is_local:
         return
     free = [n for n in _names if n not in _carried.values()]
     if free:

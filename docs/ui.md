@@ -28,7 +28,7 @@ from proleak import camera, ui
 
 ui.unit_menu.add("First person", lambda unit: camera.pov(unit))
 ui.unit_menu.add("Follow", lambda unit: camera.third_person(unit),
-                 when=lambda unit: unit.owner is not None and unit.owner.is_me)
+                 when=lambda unit: unit.owner is not None and unit.owner.is_local)
 ```
 
 `ui.unit_menu.add(label, on_click, when=None, alt=False)` adds an entry to a menu that opens on
@@ -115,7 +115,7 @@ tag_size = settings.add("tag_size", 1.0, min=0.5, max=3, label="Tag size")
 
 @on("unit.built")
 def tag(ev):
-    if ev.player.is_me:
+    if ev.player.is_local:
         ui.nameplate(ev.unit, "alice", color=tag_color, size=tag_size, name_suffix=True)
 ```
 

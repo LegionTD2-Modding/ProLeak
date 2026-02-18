@@ -317,7 +317,7 @@ class Player:
         return self._state()["name"]
 
     @property
-    def is_me(self):
+    def is_local(self):
         """True for the player this client controls."""
         return self.slot == int(_runtime.bridge().LocalPlayer())
 
@@ -522,7 +522,7 @@ class Player:
                 for u in you.selected() if you else []:
                     log.info(f"{u.name}: {u.hp:.0f} hp, buffs {u.buffs}")
         """
-        if not self.is_me:
+        if not self.is_local:
             return []
         return [u for u in (unit(i) for i in self._state()["selected"]) if u is not None]
 
@@ -590,11 +590,6 @@ class Team:
         return f"Team({self.id})"
 
 
-def me():
-    """The [Player][proleak.world.Player] this client controls, or None outside a game."""
-    return player(int(_runtime.bridge().LocalPlayer())) if _world() else None
-
-
 def players():
     """Every playing player.
 
@@ -611,7 +606,10 @@ def players():
     return [Player(p["slot"]) for p in w["players"]] if w else []
 
 
-def player(slot):
+_LOCAL = object()  # player() called without a slot; a slot of None stays "no player"
+
+
+def player(slot=_LOCAL):
     """The [Player][proleak.world.Player] in `slot`, or None.
 
     Called with no slot, it gives the player this client controls (None outside a game).
@@ -634,6 +632,8 @@ def player(slot):
             if second is not None:
                 log.info(f"{second.name}: value {second.value}")
     """
+    if slot is _LOCAL:
+        return player(int(_runtime.bridge().LocalPlayer())) if _world() else None
     if slot is None or (isinstance(slot, int) and slot < 0):
         return None
     return Player(int(slot)) if _player_state(int(slot)) is not None else None
