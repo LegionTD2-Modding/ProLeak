@@ -32,6 +32,8 @@ namespace ProLeak.Core.Tests
     public sealed class TestInMessage : aag.Natives.Lib.Networking.Common.GenericMessage
     {
         public float ratio;
+        public List<int> ids = new();
+        public Dictionary<string, List<Inner>[]> byName = new();
     }
 
     public sealed class TestEquipMessage : aag.Natives.Lib.Networking.Common.GenericMessage
@@ -75,6 +77,15 @@ namespace ProLeak.Core.Tests
             Assert.True(e.Field("message")!.Editable);
             Assert.True(e.Field("skin")!.Cosmetic);
             Assert.False(e.Field("message")!.Cosmetic);
+        }
+
+        [Fact]
+        public void AFieldNamesItsTypeAsAReaderWritesIt()
+        {
+            var e = Events().Single(x => x.Name == "net.in.TestInMessage");
+            Assert.Equal("Single field of TestInMessage.", e.Field("ratio")!.Doc);
+            Assert.Equal("List of Int32 field of TestInMessage.", e.Field("ids")!.Doc);
+            Assert.Equal("Dictionary of String and List of Inner[] field of TestInMessage.", e.Field("byName")!.Doc);
         }
 
         [Fact]

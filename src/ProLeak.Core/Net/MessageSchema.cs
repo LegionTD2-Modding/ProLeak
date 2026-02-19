@@ -78,9 +78,18 @@ public static class MessageSchema
                     editable: kind != FieldType.Object && kind != FieldType.List,
                     cosmetic: cosmetics.IsCosmeticField(message.Name, f.Name),
                     enumNames: kind == FieldType.Enum ? f.FieldType.GetEnumNames() : null,
-                    doc: $"{f.FieldType.Name} field of {message.Name}.");
+                    doc: $"{TypeName(f.FieldType)} field of {message.Name}.");
             })
             .ToList();
+
+    // A type as a reader writes it: List of Int32, rather than the runtime's List`1.
+    private static string TypeName(Type t)
+    {
+        if (t.IsArray) { return TypeName(t.GetElementType()!) + "[]"; }
+        if (!t.IsGenericType) { return t.Name; }
+        var name = t.Name.Substring(0, t.Name.IndexOf('`'));
+        return $"{name} of {string.Join(" and ", t.GetGenericArguments().Select(TypeName))}";
+    }
 
     public static IReadOnlyList<EventSpec> Events(IEnumerable<MessageInfo> messages, CosmeticTable cosmetics)
     {
