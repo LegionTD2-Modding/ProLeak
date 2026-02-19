@@ -21,7 +21,7 @@ public static class FeatureMap
         ("ProLeak.Game.GameServices::Build", new[] { "actions.build" }),
         ("ProLeak.Game.GameServices::Train", new[] { "actions.train" }),
         ("ProLeak.Game.GameServices::Hire", new[] { "actions.hire" }),
-        ("ProLeak.Game.GameServices::Research", new[] { "actions.research" }),
+        ("ProLeak.Game.GameServices::Upgrade", new[] { "actions.upgrade" }),
         ("ProLeak.Game.GameServices::Chat", new[] { "chat" }),
         ("ProLeak.Game.GameServices::Camera", new[] { "camera" }),
         ("ProLeak.Game.GameServices::Sound", new[] { "sounds" }),
@@ -53,7 +53,7 @@ public static class FeatureMap
     }
 
     /// <summary>The player actions' feature ids.</summary>
-    public static readonly IReadOnlyList<string> Actions = new[] { "actions.build", "actions.train", "actions.hire", "actions.research" };
+    public static readonly IReadOnlyList<string> Actions = new[] { "actions.build", "actions.train", "actions.hire", "actions.upgrade" };
 
     /// <summary>Every feature id a rule or the game surface names.</summary>
     public static IReadOnlyCollection<string> AllFeatures =>

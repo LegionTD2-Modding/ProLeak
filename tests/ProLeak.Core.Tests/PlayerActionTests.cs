@@ -84,13 +84,13 @@ public class PlayerActionTests : IDisposable
     }
 
     [Fact]
-    public void KingResearchesAreKingUpgradesAndTheRestAreResearches()
+    public void KingResearchesAreKingUpgradesAndTheRestAreUpgrades()
     {
         var king = Raised("ResearchMessage", new() { ["tick"] = 1L, ["researchType"] = "king_attack_research_id", ["level"] = 2 });
         Assert.Equal(new[] { "king.upgrading" }, king.Keys);
         Assert.Equal("attack", king["king.upgrading"].Get("upgrade"));
         var supply = Raised("ResearchMessage", new() { ["tick"] = 1L, ["researchType"] = "upgrade_supply_research_id", ["level"] = 1 });
-        Assert.Equal(new[] { "research.buying" }, supply.Keys);
+        Assert.Equal(new[] { "upgrade.buying" }, supply.Keys);
     }
 
     [Theory]
@@ -240,8 +240,8 @@ public class PlayerActionTests : IDisposable
     {
         Assert.Equal(("mercenary", "worker", "fighter"),
             (PlayerActionSpecs.UnitKind("ai_attacker"), PlayerActionSpecs.UnitKind("ai_worker"), PlayerActionSpecs.UnitKind("ai_fighter")));
-        Assert.Equal(("king_upgrade", "research"),
-            (PlayerActionSpecs.ResearchKind("king_spell_research_id"), PlayerActionSpecs.ResearchKind("upgrade_supply_research_id")));
+        Assert.Equal(("king_upgrade", "upgrade"),
+            (PlayerActionSpecs.UpgradeKind("king_spell_research_id"), PlayerActionSpecs.UpgradeKind("upgrade_supply_research_id")));
     }
 
     [Theory]

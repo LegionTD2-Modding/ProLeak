@@ -24,7 +24,7 @@ internal static class PurchaseHooks
         PlayerApi.OnRequirementFailed += (unitType, requirement, _) =>
             Failed(PlayerActionSpecs.UnitKind(MapApi.Get("units", unitType, "unitclass") ?? ""), unitType, "", requirement);
         PlayerApi.OnResearchRequirementFailed += (research, requirement, _) =>
-            Failed(PlayerActionSpecs.ResearchKind(research), "", research, requirement);
+            Failed(PlayerActionSpecs.UpgradeKind(research), "", research, requirement);
     }
 
     private static void Failed(string kind, string type, string research, ActionRequirement requirement)

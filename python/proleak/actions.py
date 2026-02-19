@@ -80,7 +80,7 @@ def hire(unit, unit_type):
     return _do("hire", unit=int(unit), type=str(unit_type))
 
 
-def research(research_type, level):
+def upgrade(upgrade_id, level):
     """Buy a king upgrade or Upgrade Supply, to `level` (the game's data calls these researches).
 
     Args:
@@ -98,4 +98,4 @@ def research(research_type, level):
                 level = you.king_upgrades["regen"] + 1
                 actions.upgrade("king_regen_research_id", level)
     """
-    return _do("research", type=str(research_type), level=int(level))
+    return _do("upgrade", type=str(upgrade_id), level=int(level))

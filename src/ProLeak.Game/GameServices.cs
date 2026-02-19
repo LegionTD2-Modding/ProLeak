@@ -214,7 +214,7 @@ internal sealed class GameServices : IGameServices
         "build" => Build(a),
         "train" => Train(a),
         "hire" => Hire(a),
-        "research" => Research(a),
+        "upgrade" => Upgrade(a),
         _ => throw new ArgumentException("unknown action " + name),
     };
 
@@ -227,7 +227,7 @@ internal sealed class GameServices : IGameServices
 
     private static bool Hire(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryHireUnit(short.Parse(a["unit"], Inv), a["type"]);
 
-    private static bool Research(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryLearnResearch(a["type"], int.Parse(a["level"], Inv));
+    private static bool Upgrade(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryLearnResearch(a["type"], int.Parse(a["level"], Inv));
 
     private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 

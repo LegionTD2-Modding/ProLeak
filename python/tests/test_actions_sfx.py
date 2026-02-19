@@ -12,7 +12,7 @@ def as_plugin(owner, fn):
     lambda: actions.build(3, "gargoyle_unit_id", 1.0, 2.0),
     lambda: actions.train(3, "gargoyle_unit_id"),
     lambda: actions.hire(4, "snail_unit_id"),
-    lambda: actions.research("upgrade_king_attack", 1),
+    lambda: actions.upgrade("king_attack_research_id", 1),
 ])
 def test_actions_refused_in_ranked_and_allowed_in_casual(bridge, call):
     bridge.kind = "official_ranked"

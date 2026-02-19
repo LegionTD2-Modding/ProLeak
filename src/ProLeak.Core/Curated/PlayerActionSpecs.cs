@@ -44,13 +44,13 @@ public static class PlayerActionSpecs
     public static readonly EventSpec KingUpgrading = Out("king.upgrading", "This player buys a king upgrade, or queues one.",
         Me(),
         F("upgrade", FieldType.String, typeof(string), "\"attack\", \"regen\" or \"spell\"."),
-        F("research", FieldType.String, typeof(string), "Research id, for example king_attack_research_id."),
+        F("research", FieldType.String, typeof(string), "The game's id for the upgrade (a research id), for example king_attack_research_id."),
         F("level", FieldType.Integer, typeof(int), "Level after the purchase."),
         Queued());
 
-    public static readonly EventSpec ResearchBuying = Out("research.buying", "This player buys another research (supply upgrade, reroll).",
+    public static readonly EventSpec UpgradeBuying = Out("upgrade.buying", "This player buys an upgrade other than a king upgrade, such as Upgrade Supply.",
         Me(),
-        F("research", FieldType.String, typeof(string), "Research id."),
+        F("research", FieldType.String, typeof(string), "The game's id for the upgrade (a research id), for example upgrade_supply_research_id."),
         F("level", FieldType.Integer, typeof(int), "Level after the purchase."));
 
     private static FieldSpec Units(string doc) => F("units", FieldType.List, typeof(IReadOnlyList<int>), doc);
@@ -82,7 +82,7 @@ public static class PlayerActionSpecs
 
     public static readonly EventSpec RollRerolling = Out("roll.rerolling", "This player rerolls their fighter choices (Mastermind).",
         Me(),
-        F("research", FieldType.String, typeof(string), "The reroll research id."),
+        F("research", FieldType.String, typeof(string), "The game's id for the reroll (a research id)."),
         F("level", FieldType.Integer, typeof(int), "How many rerolls after this one."));
 
     public static readonly EventSpec SpellChoosing = Out("spell.choosing", "This player chooses a legion spell.",
@@ -98,15 +98,15 @@ public static class PlayerActionSpecs
         Me(),
         F("kind", FieldType.String, typeof(string), "\"mercenary\", \"worker\" or \"king_upgrade\"."),
         F("type", FieldType.String, typeof(string), "Unit type, or \"\" for a king upgrade or a training cancel."),
-        F("research", FieldType.String, typeof(string), "Research id of a king upgrade, else \"\"."),
+        F("research", FieldType.String, typeof(string), "The game's id for a king upgrade (a research id), else \"\"."),
         F("builder", FieldType.Integer, typeof(int), "The unit the purchase was queued at."));
 
     public static readonly EventSpec PurchaseFailed = new("purchase.failed", EventOrigin.Curated, new[]
     {
         Me(),
-        F("kind", FieldType.String, typeof(string), "\"fighter\", \"mercenary\", \"worker\", \"king_upgrade\" or \"research\"."),
-        F("type", FieldType.String, typeof(string), "Unit type, or \"\" for a research."),
-        F("research", FieldType.String, typeof(string), "Research id, or \"\" for a unit."),
+        F("kind", FieldType.String, typeof(string), "\"fighter\", \"mercenary\", \"worker\", \"king_upgrade\" or \"upgrade\"."),
+        F("type", FieldType.String, typeof(string), "Unit type, or \"\" for an upgrade."),
+        F("research", FieldType.String, typeof(string), "The game's id for the upgrade (a research id), or \"\" for a unit."),
         F("reason", FieldType.String, typeof(string),
             "\"gold\", \"mythium\", \"food\", \"cooldown\", \"out_of_stock\", \"queue_full\", \"max_level\", \"already_researched\", \"already_built\", \"unit_type\", \"hp\", \"mana\" or \"invalid\"."),
     }, cancellable: false, postOnly: true, doc: "The game refused a purchase this player clicked, before sending anything.");
@@ -127,7 +127,7 @@ public static class PlayerActionSpecs
         F("player", FieldType.Integer, typeof(int), player),
         F("key", FieldType.String, typeof(string), "What it says, for example wants_to_hire, wants_to_hire_need_mythium or ping_player_gold."),
         F("type", FieldType.String, typeof(string), "Unit type it is about, or \"\"."),
-        F("research", FieldType.String, typeof(string), "Research it is about, or \"\"."),
+        F("research", FieldType.String, typeof(string), "The game's id for the upgrade it is about (a research id), or \"\"."),
         F("amount", FieldType.Integer, typeof(int), "Gold or mythium still missing in a \"need\" signal, else 0."),
         F("args", FieldType.List, typeof(IReadOnlyList<string>), "The signal's raw arguments."),
     };
@@ -159,7 +159,7 @@ public static class PlayerActionSpecs
 
     public static readonly IReadOnlyList<EventSpec> All = new[]
     {
-        MercenaryBuying, WorkerBuying, KingUpgrading, ResearchBuying, PurchaseCancelled, PurchaseFailed,
+        MercenaryBuying, WorkerBuying, KingUpgrading, UpgradeBuying, PurchaseCancelled, PurchaseFailed,
         TowerSelling, TowerDowngrading, SpellPlacing, SpellUndoing, AbilityUsing, RollRerolling, SpellChoosing, MastermindChoosing,
         SendModeChanging, SendModeChanged, SignalSending, SignalReceived, PingSending, PingReceived, EmoteSending, EmoteReceived,
     };
@@ -191,7 +191,7 @@ public static class PlayerActionSpecs
     };
 
     /// <summary>The purchase.failed kind of an upgrade (a research in the game's data).</summary>
-    public static string ResearchKind(string research) => IsKing(research) ? "king_upgrade" : "research";
+    public static string UpgradeKind(string research) => IsKing(research) ? "king_upgrade" : "upgrade";
 
     // ---- mappings ---------------------------------------------------------------------------
 
@@ -290,7 +290,7 @@ public static class PlayerActionSpecs
             C(("queued", true)), D(("player", LocalPlayer), ("upgrade", m => KingUpgradeOf(Text(m, "id"))),
                 ("level", m => GameLookups.NextLevel(Text(m, "id")))),
             m => Queue(m, "QueueKingUpgrade", false)),
-        new CuratedMapping("research.buying", "ResearchMessage", M(("research", "researchType"), ("level", "level")),
+        new CuratedMapping("upgrade.buying", "ResearchMessage", M(("research", "researchType"), ("level", "level")),
             NoConstants, D(("player", LocalPlayer)), m => !IsKing(Text(m, "researchType")) && !IsReroll(Text(m, "researchType"))),
         new CuratedMapping("roll.rerolling", "ResearchMessage", M(("research", "researchType"), ("level", "level")),
             NoConstants, D(("player", LocalPlayer)), m => IsReroll(Text(m, "researchType"))),

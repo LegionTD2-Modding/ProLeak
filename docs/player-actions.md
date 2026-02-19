@@ -48,6 +48,9 @@ each click raises either the request event below, as the request leaves for the 
 `queued` is True when the purchase goes into the queue, to be bought once it is affordable.
 `level` is the level the upgrade reaches. `upgrade` is `attack`, `regen` or `spell`.
 
+The game's data calls every upgrade a *research*: the `research` field holds that id, such
+as `king_attack_research_id` or `upgrade_supply_research_id`.
+
 Each of these has a pre and a post phase. A pre handler may cancel the request, which keeps it
 from reaching the server.
 
