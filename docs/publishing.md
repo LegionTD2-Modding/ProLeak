@@ -44,7 +44,7 @@ Open a pull request against
 that adds one entry:
 
 ```json
-{"id": "kidev.fighter-names", "repo": "kidev/ltd2-fighter-names", "description": "Names above your fighters."}
+{"id": "my.wave-toast", "repo": "me/ltd2-wave-toast", "description": "Says what each wave is and how your value compares."}
 ```
 
 `id` must equal the id in `plugin.yml`, and `repo` is the GitHub `owner/name`. Each id and

@@ -8,8 +8,8 @@ from proleak import settings
 
 refresh = settings.add("refresh_seconds", 60, min=10, max=600, label="Refresh every",
                        subtitle="In seconds")
-channel = settings.add("channel", "", label="Channel",
-                       help="The channel name as it appears in its address, without the hash sign")
+greeting = settings.add("greeting", "", label="Greeting",
+                        help="A line said in your chat at the start of each game")
 style = settings.add("style", "small", choices=["small", "large"])
 lanes = settings.add("lanes", ["left"], choices=["left", "middle", "right"], label="Lanes")
 tint = settings.add("tint", "#9146ff", type="color", label="Tint")
@@ -77,7 +77,7 @@ Settings can also be declared in `plugin.yml` under `settings:`, with the same `
 ```yaml
 settings:
   refresh_seconds: {type: int, min: 10, max: 600, default: 60, label: Refresh every}
-  channel:         {type: string, default: "", label: Channel}
+  greeting:        {type: string, default: "", label: Greeting}
   style:           {type: choice, values: [small, large], default: small}
   lanes:           {type: multi, values: [left, middle, right], default: [left]}
 ```

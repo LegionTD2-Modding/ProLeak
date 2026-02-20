@@ -224,8 +224,6 @@ def sturdy_gates(ev):
         ev.game.gate(side).life = 400
 ```
 
-## Determinism
-
 ## Randomness and time
 
 Use `game.random`, `game.after`, `game.every` and `game.tick` in a mode rather than

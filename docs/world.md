@@ -30,12 +30,13 @@ def report(ev):
 | `world.phase` | `"build"`, `"fight"` or `"none"` |
 | `world.region(name)` | one of the map's named regions (`"Lane1"`, `"Spawn1"` and the others the map names) with its `centre` and `contains(x, z)`, or None |
 
-ProLeak reads the world once per frame and keeps it for the rest of that frame, so reading
-many members in one handler costs one read. A unit that appears or dies during the frame makes
-the next read fresh. Outside a game the lists are empty and the
-lookups return None.
-
-The functions are main-thread only, like the other game APIs.
+Outside a game the lists are empty and the lookups return None. Like the other game APIs, these work
+on the main thread only. Reading many members in one handler is cheap: ProLeak reads what is asked
+once per frame. `world.unit(unit_id)` reads that unit alone; `world.player()`, `world.players()`,
+`world.teams()`, `world.wave` and `world.phase` read the players and teams without the units. Only
+`world.units()` (and what lists units) reads every unit, which in a large fight takes a good part of
+a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a unit's id and use
+`world.unit` when a few units are enough.
 
 ## Players and teams
 
@@ -190,9 +191,6 @@ unit is read each frame:
 | `king.upgraded` | `player`, `team`, `upgrade` (`attack`, `regen` or `spell`), `level` |
 | `player.disconnected`, `player.reconnected`, `player.afk` | `player` |
 
-The comparison runs only while a plugin listens to one of these events. The first frame of a
-game, and the first after a reconnect, sets the baseline and fires nothing.
-
 `mercenary.sent` fires when a wave starts; `mercenary.hired` fires the moment a player hires
 one.
 
@@ -215,9 +213,9 @@ The fighter carrying your legion spell:
 
 ```python
 @on("spell.placed")
-def mark(ev):
+def placed(ev):
     if ev.player.is_local:
-        ui.nameplate(ev.unit, ev.spell.name, color="#ffd700")
+        log.info(f"{ev.spell.name} is on {ev.unit.name}")
 ```
 
 A warning when your team leaks:

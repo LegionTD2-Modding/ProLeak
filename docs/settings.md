@@ -1,18 +1,19 @@
 # Settings
 
-ProLeak's own settings live in `ProLeak/config/proleak.yml` in the game folder. The Mods menu
-changes the common ones (recording, the stream, disabled plugins); the rest are edited in the
-file. Each plugin keeps its settings in its own file, `ProLeak/config/<id>.yml`, edited from the
-plugin's **Settings** button.
+ProLeak keeps its settings in `ProLeak/config/proleak.yml`, in the game folder. The Mods menu
+changes the common ones: recording, the event stream and which plugins are disabled. The others
+are edited in the file, which ProLeak reads as the game starts, so a change applies after a
+restart.
+
+Each plugin keeps its own settings in `ProLeak/config/<id>.yml`, changed from the plugin's
+**Settings** button in the Mods menu (see [Plugin settings](plugin-settings.md)).
+
+A small `proleak.yml` looks like this:
 
 ```yaml
-dev: false            # true: developer mode
-chat_prefix: "!"      # prefix of chat commands
-disabled: []          # plugin ids that stay unloaded
-budgets:              # per-plugin time budgets
-  kidev.twitch-names: {handler_ms: 50, load_ms: 2000}
-record: false         # true: record every game to ProLeak/recordings
-stream: false         # true: start the event stream with the game
+record: true
+stream: false
+disabled: [my.wave-toast]
 ```
 
 A value of the wrong type falls back to that key's default, with a warning in the log, and the
@@ -40,13 +41,32 @@ rest of the file still applies. An unknown key is ignored with a warning.
 | `chat_prefix` | `"!"` | The prefix of chat commands: 1 to 3 characters, without spaces. |
 | `disabled` | `[]` | Plugin ids that stay unloaded. **Disable** in the Mods menu adds to it. |
 
-## Features
+## Event stream
 
 | Key | Default | Meaning |
 |---|---|---|
 | `stream_port` | `47600` | The stream's port on `127.0.0.1`, from 1024 to 65535. |
 | `stream_origins` | `[]` | Browser pages allowed to connect to the stream. |
 | `stream_token` | made at first start | The stream's token. `Mods > Advanced > New token` replaces it. |
+
+## Plugin time limits
+
+A plugin that takes too long in a handler or while loading is unloaded (see [Plugin
+basics](writing-plugins.md#time-budgets-and-faults)). `budgets` raises those limits for one
+plugin, by its id:
+
+```yaml
+budgets:
+  my.wave-toast: {handler_ms: 100, load_ms: 5000}
+```
+
+| Field | Default | Limit on |
+|---|---|---|
+| `handler_ms` | 50 | Each event handler, UI callback and timer, in milliseconds. |
+| `load_ms` | 2000 | Loading and unloading the plugin, in milliseconds. |
+
+Raise a limit only for a plugin you trust: a handler that takes 100 ms stalls the game for
+100 ms each time it runs.
 
 ## Developer mode
 

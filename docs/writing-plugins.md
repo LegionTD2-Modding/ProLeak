@@ -5,32 +5,30 @@ name is the plugin id. [Your first plugin](first-plugin.md) makes one step by st
 describes each part.
 
 ```
-ProLeak/plugins/kidev.twitch-names/
+ProLeak/plugins/my.wave-toast/
   plugin.yml        the manifest
   main.py           the entry file
-  names.py          more modules, imported with relative imports
+  waves.py          more modules, imported with relative imports
   vendor/           pure-Python dependencies (optional)
 ```
 
 ## plugin.yml
 
 ```yaml
-# ProLeak/plugins/kidev.twitch-names/plugin.yml
-id: kidev.twitch-names
-name: Twitch names
+# ProLeak/plugins/my.wave-toast/plugin.yml
+id: my.wave-toast
+name: Wave toast
 version: 1.2.0
-author: kidev
-description: Shows Twitch follower names above your units.
+author: me
+description: Says what each wave is and how your value compares.
 proleak: ">=0.1,<0.2"
 entry: main.py
 depends:
-  - kidev.utils >=1.0
+  - my.utils >=1.0
 update:
-  github: kidev/ltd2-twitch-names
+  github: me/ltd2-wave-toast
 settings:
-  refresh_seconds: {type: int, min: 10, max: 600, default: 60, label: Refresh every}
-  channel:         {type: string, default: "", label: Channel}
-  style:           {type: choice, values: [small, large], default: small}
+  show_toast: {type: bool, default: true, label: Toast each wave}
 ```
 
 | Key | Required | Meaning |

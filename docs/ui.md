@@ -107,39 +107,16 @@ ui.toast("Names loaded", header="Overlay", seconds=4)
 `on_result` receives the label of the clicked button. A toast appears with the launcher's
 notifications in the menus and in the game's message feed during a match.
 
-## Nameplates and world text
+## Labels on units
 
 ```python
-tag_color = settings.add("tag_color", "#33ff33", type="color", label="Tag color")
-tag_size = settings.add("tag_size", 1.0, min=0.5, max=3, label="Tag size")
-
-@on("unit.built")
-def tag(ev):
-    if ev.player.is_local:
-        ui.nameplate(ev.unit, "alice", color=tag_color, size=tag_size, name_suffix=True)
+ui.nameplate(unit, "alice", color="#33ff33")
+ui.world_text(x, z, "rally here")
 ```
 
-`ui.nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16)` floats a
-label above a unit's health bar. `unit_id` takes an id or a [world](world.md) `Unit`. Each
-plugin has one label per unit: calling it again for the same unit updates that label and
-returns it.
-
-- The label behaves like part of the unit's health bar: the game scales the bar as the camera
-  zooms, and the label and its gap scale with it. `spacing` is the gap between the top of the
-  bar and the bottom of the label, in the bar's own pixels; a negative value moves the label
-  down onto or below the bar.
-- `color`, `size` and `spacing` take a value, a `Setting` or `ui.setting(key)`. A label bound
-  to a setting restyles itself whenever the setting changes, from code or from the Mods menu.
-- With `name_suffix=True` the text also shows in brackets after the unit's name when the
-  player selects it.
-- During a wave a placed fighter's label follows the unit that fights for it and hides as soon
-  as that unit dies. A label is removed when its unit dies or is sold.
-
-The label has `unit`, `text`, `alive` (False once the game or the plugin removed it),
-`set_text(text)`, `set_style(color=None, size=None, spacing=None)` (`None` keeps the current
-value) and `remove()`. `ui.nameplates(unit=None)` lists the plugin's labels the game still
-shows, or the one on a unit. `ui.world_text(x, z, text, color=None, size=1.0)` places a label
-at a map point. Colors are `"#rrggbb"`.
+`ui.nameplate(unit, text)` shows a text label above a unit's health bar until the unit dies or
+is sold, and `ui.world_text(x, z, text)` places one at a map point. The [User interface
+reference](api/ui.md) lists their options.
 
 ## Panels and scripts
 

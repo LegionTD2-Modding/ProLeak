@@ -6,12 +6,6 @@ and share.
 
 ## Recording your games
 
-In the game, Mods > Recordings > **Start recording games**. In `ProLeak/config/proleak.yml`:
-
-```yaml
-record: true   # record every game to ProLeak/recordings
-```
-
 ProLeak records every game unless **Record games** is off: under **Recordings** in
 `Mods > Advanced`, or `record: false` in `ProLeak/config/proleak.yml`. A change applies from the
 next game, so a recording always starts at the start of its game.
@@ -21,59 +15,47 @@ says when the file is complete, or why it could not be written.
 
 ## Watching a recording
 
-Mods > Recordings lists the newest recordings under Record games, in the style of the game's
-match history: the result, the queue, the last wave and the date, then the recorded player's
-value, workers, income, leak ratio, build, opening and legion. A recording made before ProLeak
-kept that line shows the result, queue, wave and date only. Under each game sit **Watch**,
-**Watch as player** and, on the right, **Delete** (which asks first).
+`Mods > Recordings` lists your recordings like the game's match history, newest first: the
+result, the queue, the last wave and the date, then your value, workers, income, leaks, build and
+legion. A page holds as many as fit the screen without scrolling. The line over the list holds
+the search (the date, the result, the queue, official or local, the board and the game version),
+the page links, a filter (won, lost, official, local or cut short games) and **Import**. Each game
+has three buttons:
+
+- **Watch** shows the game as a spectator, starting on the recorded player's lane.
+- **Watch as player** shows it from the recorded player's seat, with their HUD.
+- **Delete** removes the file, after asking.
 
 The game's own match history (`Profile > Match History`) also gets **Watch** and **Share** buttons
 on a line of their own under each game that has a recording.
 
-A long game is read in the background first; it starts once read. Recordings play whether
-Record games is on or off. ProLeak plays
-the recording through its local server: the game loads as it did then, and the server sends
-what it sent then, at the same pace.
+During playback a bar beside the top bar has **Pause**, **Play**, **Slower** and **Faster**
+(0.5x to 8x). Chat commands do the same: `-speed 2`, `-pause`, `-resume` and `-leave`. Once the
+recording has run out, **Quit** appears. Seeking back is not supported yet: leave and watch
+again to start over.
 
-- **Watch** shows the game as a spectator, with the spectator's scoreboard and camera, starting
-  on the recorded player's lane. What the server sent the recorded player alone (the playstyle and
-  roll windows, their buildable squares) is left out. From the end screen, the other team's legion
-  and picks show at each wave, and the win chance after each wave shows as a spectator's does.
-- **Watch as player** shows it from the recorded player's seat, with that player's HUD.
+ProLeak plays a recording through its own local server, so watching one reports nothing to
+the official servers. The players' names and avatars come from the recording itself.
 
-Each watch runs under its own game id, never the recorded game's, and the client forgets it on
-leaving, so watching a recording reports nothing to the official servers.
+### What playback cannot show
 
-While it plays, a bar beside the top bar controls it: **Pause** and **Play**, and **Slower** and
-**Faster** (0.5x to 8x, the speed between them). Once the recording has run
-out, **Quit** shows beside them: a recording that reached the end screen ends on it, and one left
-before the game was over says so. Lines typed in chat work too (`-speed 2`, `-pause`, `-resume`,
-`-leave`), and Mods > Recordings has the same controls, Leave among them.
+A recording holds what the server sent you during the game. Missing from it:
+
+- **When the other team built.** Their towers show whole from the start of the build phase,
+  since the recording only learns of them when the wave starts.
+- **The other team's gold and mythium between two waves.** The end screen keeps them once per
+  wave, as the wave started; the scoreboard holds those values until the next build phase.
+- **Rerolls left**, which only a spectator is sent.
+- **What was sent to you alone**, such as your Mastermind roll windows.
 
 ### A recording from another game version
 
 A recording plays as it is on the game version that recorded it. On another version,
 **Watch** first checks the recording:
 
-- When every message the recording holds reads the same on the running game, or can be
-  converted to its format, ProLeak says the recording can be replayed but cannot be assumed to
-  match the original game, names the messages it converts, and offers **Watch anyway**.
-  Converting keeps each field's bytes, drops fields the game no longer has, and gives a new
-  plain field (a number, a flag, a text) its empty value.
-- Otherwise it says why the recording cannot be replayed: a message the game no longer has, a
-  field whose type changed, a message whose format has branches or loops and changed, a new
-  field with no empty value, or a message the game read short when it was recorded.
-
-The client's own logic (sounds, visuals, the HUD) may also differ between versions, which is why
-a converted recording is never called the same game. If the game fails to read a message during
-playback, playback pauses and Mods > Recordings says which message and when.
-
-A recording holds what the recorded player's game was sent. What the other team built was not
-sent during the game, so playback fills it in from the end screen, which lists every player's
-fighters, value, workers and income for each wave: at each wave's start the other team's
-fighters stand where they stood for that wave. When each was placed during the build phase is
-not known. A recording cut short before the end screen has no such list, and the other team's
-fighters stay out of view. There is no seeking back yet; leave and watch again to start over.
+- When ProLeak can read or convert every message, it offers **Watch anyway**. The game itself
+  may behave differently on the new version, so the replay may not match the original game.
+- Otherwise it says why the recording cannot be replayed.
 
 ## What a recording holds
 
@@ -88,9 +70,10 @@ Your login and session ticket are never written.
 Recordings hold players' names and account ids: share a file only with people you would
 show the game to.
 
-A file whose game or ProLeak stopped while it was written is cut: everything up to its last
-complete ten seconds can still be read. A file whose end does not match what it holds (its
-index points elsewhere, or data follows its end) is reported the same way, with the reason.
+A file cut short (the game crashed or closed while recording) can still be played up to its
+last ten complete seconds.
+
+## For tool authors
 
 ### Reading a recording
 

@@ -104,26 +104,30 @@ covers numbers, choices, colors and keys.
 This plugin keeps a log of the waves you leak, toasts each leak, and lists them on `!leaks`:
 
 ```python
-from proleak import on, settings, ui
+from proleak import chat, on, ui
 
-tag_color = settings.add("tag_color", "#9146ff", type="color", label="Tag color")
-_names = ["alice", "bob", "carol"]
-_carried = {}           # unit id -> name
+_leaks = {}             # wave -> percent leaked
 
 
-@on("unit.built")
-def name_fighter(ev):
-    if not ev.player.is_local:
+@on("game.started")
+def reset(ev):
+    _leaks.clear()
+
+
+@on("player.leaked")
+def record(ev):
+    if not ev.player.is_local or ev.percent == 0:
         return
-    free = [n for n in _names if n not in _carried.values()]
-    if free:
-        _carried[ev.unit.id] = free[0]
-        ui.nameplate(ev.unit, free[0], color=tag_color, name_suffix=True)
+    _leaks[ev.wave] = ev.percent
+    ui.toast(f"You leaked {ev.percent:.0f}% of wave {ev.wave}")
 
 
-@on("unit.sold")
-def free_name(ev):
-    _carried.pop(ev.unit.id, None)
+@chat.command("leaks")
+def leaks(cmd):
+    if not _leaks:
+        cmd.reply("no leaks yet")
+        return
+    cmd.reply(", ".join(f"wave {w}: {p:.0f}%" for w, p in sorted(_leaks.items())))
 ```
 
 1. The percent leaked of each wave, by wave. Module-level state such as `leaked` lasts until

@@ -1,33 +1,36 @@
 # ProLeak
 
-ProLeak is a mod platform for Legion TD 2. It records and replays your games, streams what
-happens in a game to overlays and bots, runs local games against bots on your own computer, and
-loads Python plugins that add to the game's UI and react to its events.
+<p class="pl-tagline">The modding platform for Legion TD 2</p>
 
-## Features
+- read every player, unit and wave, and the game's own data tables;
+- add menus, pages, toasts and labels on units, drawn with the game's UI;
+- answer chat commands and hotkeys, and play the game's sounds;
+- in local games, build, upgrade and hire mercenaries for the player, and move the camera,
+  down to a first-person view from any unit.
 
-| Feature | What it gives you |
-|---|---|
-| [Replaying your games](recording.md) | Every game saved to a file; watch it again as a spectator or from your seat, at up to 8x speed. A **Watch** button in your match history. |
-| [Streaming events](streaming.md) | Waves, leaks, chat and every other game event sent to OBS overlays, Twitch bots and scripts, over a local WebSocket. |
-| [Local games](local-games.md) | The official rules on a server inside the game: bots, teams, the sandbox, Giga Mercs, Gold Rush, and modes made by plugins. |
-| [Plugins](first-plugin.md) | Python code that adds menus, pages, nameplates, chat commands and sounds, and reacts to the game. Installed from the Mods menu. |
+    Python plugins that read and change the game: its players, units and data, its menus and
+    sounds, chat commands and hotkeys. Players install them from the Mods menu, and each start of
+    the game updates them; a plugin needs only a folder and a few lines of Python.
+
+Waves, leaks, chat and every other game event, sent live from the game to OBS overlays,
+Twitch bots and scripts, over a local connection that a slow client never holds back.
+
+ProLeak can save every game you play, official or local, to a single file you can keep and
+share. Watch it again as a spectator or from your own seat with your HUD, from the **Watch**
+button in your match history.
+
+ProLeak comes with its own game server. A local game plays the official rules against bots
+on your computer, with the sandbox and the special modes. A plugin can turn it into a
+[new game mode](modes.md): choose who holds each lane, switch whole systems of the game off,
+replace single rules, and drive the game from the server side.
 
 In official games, plugins only watch the game and show things; anything that acts for the
 player works in local games. See [Plugin permissions](plugin-permissions.md).
 
-## Start here
-
-### Playing
-
-1. [Install ProLeak](install.md).
-2. Open **Mods** in the game's main menu: browse and install plugins, turn on recording, and
-   read the logs.
-3. If something goes wrong, see [Troubleshooting](troubleshooting.md).
-
-### Writing plugins
-
-1. [Your first plugin](first-plugin.md): a working plugin in ten minutes.
-2. [Plugin basics](writing-plugins.md) and [Handling events](events-guide.md): how a plugin
-   loads and reacts to the game.
-3. The [API reference](api/index.md) and the list of [events](events/index.md).
+| Start here | |
+|---|---|
+| [Install ProLeak](install.md) | Windows and Linux *(Proton)* installers |
+| [Your first plugin](first-plugin.md) | A working plugin in ten minutes |
+| [Troubleshooting](troubleshooting.md) | What to do when ProLeak or a plugin does not start |
+| [API reference](api/index.md) | Every module a plugin can import, and the [events](events/index.md) |
+| [Issues and Requests](https://github.com/LegionTD2-Modding/ProLeak/issues) | Share bugs and ask for things you want in ProLeak |

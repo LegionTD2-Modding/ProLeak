@@ -59,8 +59,8 @@ nav:
       - Server rules: rules.md
       - Troubleshooting: troubleshooting.md
   - Features:
-      - Replaying your games: recording.md
-      - Streaming events: streaming.md
+      - Replay your games: recording.md
+      - Stream events: streaming.md
       - Local games: local-games.md
   - Tutorial:
       - Your first plugin: first-plugin.md

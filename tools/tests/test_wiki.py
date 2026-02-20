@@ -15,7 +15,7 @@ def test_every_navigation_page_gets_one_wiki_page_and_readme_is_home():
     assert names["game-logic.md"] == "Game-logic"
     assert names["events/net-in.md"] == "Events-Incoming-network-messages"
     assert names["api/actions.md"] == "API-Player-actions"
-    assert names["recording.md"] == "Replaying-your-games"
+    assert names["recording.md"] == "Replay-your-games"
     assert len(set(names.values())) == len(names)
 
 
@@ -123,4 +123,4 @@ def test_the_footer_links_the_pages_readers_look_for():
              "troubleshooting.md": "Troubleshooting"}
     out = wiki.footer(names, "o/r")
     assert out.startswith("[Home](Home) | [Install](Installing) | [Your first plugin](Your-first-plugin) | ")
-    assert "[Report a problem](https://github.com/o/r/issues)" in out and "[Website](https://" in out
+    assert "[Issues and Requests](https://github.com/o/r/issues)" in out and "[Website](https://" in out

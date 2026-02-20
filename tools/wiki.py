@@ -337,7 +337,7 @@ def footer(names, repo):
     site = next(line.split(":", 1)[1].strip() for line in (ROOT / "mkdocs.yml").read_text().splitlines()
                 if line.startswith("site_url:"))
     links = [f"[{label}]({names[path]})" for path, label in _FOOTER]
-    links += [f"[Report a problem](https://github.com/{repo}/issues)", f"[Website]({site})"]
+    links += [f"[Issues and Requests](https://github.com/{repo}/issues)", f"[Website]({site})"]
     return " | ".join(links) + "\n"
 
 

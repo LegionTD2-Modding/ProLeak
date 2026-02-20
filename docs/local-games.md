@@ -28,14 +28,9 @@ local_teams: 2v2
 slots 2, 5 and 6. Unset, you play alone. A [game mode](modes.md#lanes) seats its own lanes and
 ignores it. The lanes pick the map (see [Map and Elo](#map-and-elo)).
 
-Each bot plays its lane as described in [Game modes](modes.md#lanes): it builds toward the wave's
-recommended value, buys workers, sends mercenaries and heals its king, and plans again when its
-gold or the wave changes. Waves come down every lane, each side's leaks reach its own king, and
-every player's mercenaries cross to the other team.
-
-A leaked unit pays as it does online: its catcher a share of its bounty (a tenth on most waves),
-its leaker part of it back as it dies, and the other team its hourglass gold, most of it to the
-leaker's attacker. The gold left panel counts all of it.
+Each bot builds toward the wave's recommended value, buys workers, sends mercenaries and heals
+its king (see [Game modes](modes.md#lanes)). Waves, leaks, mercenaries and leak gold work as
+they do online.
 
 ## Picking legions
 
@@ -109,12 +104,6 @@ The mode and any special mode are announced a few seconds after the legion is pi
 Each mercenary a player hires merges into the first one of its type still waiting, which
 grows a stack. Each stack counts for the bounty and the send, and makes some mercenaries'
 abilities stronger (the Brute's slow, the Kraken's stun and a few others).
-
-    Hiring a Brute, Hermit, Honey Bear, Four Eyes, Shaman or Kraken also scales its slow, healing
-    aura, honey pot, ramping damage, Blood Rush or stun by the stacks of the mercenary it joined,
-    for all of the sender's units of that type; the latest hire of a type sets the value. A
-    single hire's values are lower than the plain unit's (one Honey Bear's pot heals 500, the
-    plain one 1400).
 
 Mythium gathers at 0.94, each cleared wave pays every player its number squared in gold
 before the income, a king upgrade adds 5 income, and a mercenary adds a quarter of its
