@@ -1,4 +1,4 @@
-# Rules
+# Server rules
 
 What a plugin may do depends on the server the game is connected to. ProLeak works out the
 server kind, and each call that needs a capability checks it. A refused call raises

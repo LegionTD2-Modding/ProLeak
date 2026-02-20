@@ -19,6 +19,7 @@ theme:
   features:
     - navigation.sections
     - navigation.top
+    - navigation.footer
     - search.highlight
     - content.code.copy
   palette:
@@ -35,6 +36,7 @@ markdown_extensions:
       permalink: true
   - pymdownx.highlight
   - pymdownx.superfences
+  - pymdownx.details
 plugins:
   - search
   - mkdocstrings:
@@ -53,41 +55,50 @@ nav:
   - Home: README.md
   - Using ProLeak:
       - Installing: install.md
-      - Rules: rules.md
-      - Recording games: recording.md
+      - Settings: settings.md
+      - Server rules: rules.md
       - Troubleshooting: troubleshooting.md
-  - Writing plugins:
-      - Writing plugins: writing-plugins.md
-      - UI: ui.md
-      - World and game data: world.md
-      - Game modes: modes.md
-      - Purchases, signals and pings: player-actions.md
-      - Publishing plugins: publishing.md
+  - Features:
+      - Replaying your games: recording.md
       - Streaming events: streaming.md
+      - Local games: local-games.md
+  - Tutorial:
+      - Your first plugin: first-plugin.md
+      - Plugin basics: writing-plugins.md
+      - Handling events: events-guide.md
+      - Plugin settings: plugin-settings.md
+      - User interface: ui.md
+      - Players, units and game data: world.md
+      - Purchases, signals and pings: player-actions.md
+      - Chat, camera, input and more: modules.md
+      - Game modes: modes.md
+      - Game updates: game-updates.md
+      - Publishing plugins: publishing.md
   - Reference:
       - Game logic: game-logic.md
+      - Developer options: developer.md
       - API:
           - api/index.md
-          - actions: api/actions.md
-          - advanced: api/advanced.md
-          - camera: api/camera.md
-          - chat: api/chat.md
-          - data: api/data.md
-          - errors: api/errors.md
-          - game: api/game.md
-          - input: api/input.md
-          - log: api/log.md
-          - modes: api/modes.md
-          - plugins: api/plugins.md
-          - server: api/server.md
-          - settings: api/settings.md
-          - sfx: api/sfx.md
-          - tasks: api/tasks.md
-          - timers: api/timers.md
-          - ui: api/ui.md
-          - world: api/world.md
+          - Player actions: api/actions.md
+          - Raw game access: api/advanced.md
+          - Camera: api/camera.md
+          - Chat: api/chat.md
+          - Game data: api/data.md
+          - Errors: api/errors.md
+          - Game state: api/game.md
+          - Mouse and keyboard: api/input.md
+          - Logging: api/log.md
+          - Game modes: api/modes.md
+          - Plugin lifecycle: api/plugins.md
+          - Server kinds: api/server.md
+          - Plugin settings: api/settings.md
+          - Sounds: api/sfx.md
+          - Background tasks: api/tasks.md
+          - Timers: api/timers.md
+          - User interface: api/ui.md
+          - World: api/world.md
       - Events:
           - events/index.md
-          - Curated: events/curated.md
-          - Incoming network: events/net-in.md
-          - Outgoing network: events/net-out.md
+          - Game events: events/curated.md
+          - Incoming network messages: events/net-in.md
+          - Outgoing network messages: events/net-out.md

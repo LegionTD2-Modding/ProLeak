@@ -9,6 +9,14 @@ sys.path.insert(0, str(ROOT / "python"))
 OUT = ROOT / "docs" / "api"
 # Modules a plugin imports by name only: the package does not import them itself.
 BY_NAME = ("modes",)
+# Each module's page title, as the navigation in mkdocs.yml also names it.
+TITLES = {
+    "actions": "Player actions", "advanced": "Raw game access", "camera": "Camera", "chat": "Chat",
+    "data": "Game data", "errors": "Errors", "game": "Game state", "input": "Mouse and keyboard",
+    "log": "Logging", "modes": "Game modes", "plugins": "Plugin lifecycle", "server": "Server kinds",
+    "settings": "Plugin settings", "sfx": "Sounds", "tasks": "Background tasks", "timers": "Timers",
+    "ui": "User interface", "world": "World",
+}
 
 
 def pages():
@@ -21,11 +29,11 @@ def pages():
     modules = sorted([n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))] + list(BY_NAME))
     index = ["# API reference", "",
              "Generated from the docstrings by [tools/gen_api_pages.py](../../tools/gen_api_pages.py).", "",
-             "| Module | |", "|---|---|"]
+             "| Page | Module | |", "|---|---|---|"]
     for name in modules:
         summary = " ".join((inspect.getdoc(getattr(proleak, name)) or "").split("\n\n")[0].split())
         summary = summary.replace("|", "\\|")
-        index.append(f"| [`proleak.{name}`]({name}.md) | {summary} |")
+        index.append(f"| [{TITLES[name]}]({name}.md) | `proleak.{name}` | {summary} |")
     # These live in private modules: the package only re-exports on and off.
     index += ["", "## Event handlers", ""]
     for name in ("on", "off"):
@@ -33,7 +41,8 @@ def pages():
                   "      show_root_full_path: false", "      heading_level: 3", ""]
     out = {"index.md": "\n".join(index)}
     for name in modules:
-        out[f"{name}.md"] = f"# proleak.{name}\n\n::: proleak.{name}\n    options:\n      show_root_heading: false\n"
+        out[f"{name}.md"] = (f"# {TITLES[name]}\n\nModule `proleak.{name}`.\n\n"
+                             f"::: proleak.{name}\n    options:\n      show_root_heading: false\n")
     return out
 
 

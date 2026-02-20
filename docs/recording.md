@@ -1,8 +1,10 @@
-## Recording your games
-
 # Replay your games
 
-## Turning it on
+ProLeak can save every game you play, official or local, and play it back later in the game:
+as a spectator, or from your own seat with your HUD. A recording is a single file you can keep
+and share.
+
+## Recording your games
 
 In the game, Mods > Recordings > **Start recording games**. In `ProLeak/config/proleak.yml`:
 
@@ -16,23 +18,6 @@ next game, so a recording always starts at the start of its game.
 
 Each game becomes `ProLeak/recordings/<date>-<time>-<game id>.ltd2demo`. A toast ("Game saved")
 says when the file is complete, or why it could not be written.
-
-## What a recording holds
-
-- Every message the game server sent during the game and every message your client sent,
-  chat included.
-- The game version, the map, the queue, the players' names and account ids, and their legions.
-- How the game ended, and your line of the end screen.
-- For a local game: the server's state as each wave ended, and the chain over it.
-
-What the client sends while it logs in or joins a game server is never written: that is where
-its credentials, such as the session ticket, travel.
-Recordings hold players' names and account ids: share a file only with people you would show
-the game to.
-
-A file whose game or ProLeak stopped while it was written is cut: everything up to its last
-complete ten seconds can still be read. A file whose end does not match what it holds (its
-index points elsewhere, or data follows its end) is reported the same way, with the reason.
 
 ## Watching a recording
 
@@ -89,6 +74,23 @@ fighters, value, workers and income for each wave: at each wave's start the othe
 fighters stand where they stood for that wave. When each was placed during the build phase is
 not known. A recording cut short before the end screen has no such list, and the other team's
 fighters stay out of view. There is no seeking back yet; leave and watch again to start over.
+
+## What a recording holds
+
+- Every message the game server sent during the game and every message your client sent,
+  chat included.
+- The game version, the map, the queue, the players' names and account ids, and their legions.
+- How the game ended, and your line of the end screen.
+- For a local game: the server's state as each wave ended, and the chain over it.
+
+Your login and session ticket are never written.
+
+Recordings hold players' names and account ids: share a file only with people you would
+show the game to.
+
+A file whose game or ProLeak stopped while it was written is cut: everything up to its last
+complete ten seconds can still be read. A file whose end does not match what it holds (its
+index points elsewhere, or data follows its end) is reported the same way, with the reason.
 
 ### Reading a recording
 

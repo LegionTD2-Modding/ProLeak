@@ -52,12 +52,12 @@ _SOURCE = ("Generated from [catalog/events.json](../../catalog/events.json) by "
            "[tools/gen_events_doc.py](../../tools/gen_events_doc.py).")
 
 _GROUPS = (
-    ("curated.md", "Curated events", "Curated events keep their names across game updates.",
+    ("curated.md", "Game events", "Game events keep their names and fields across game updates.",
      lambda e: e["origin"] == "curated"),
-    ("net-in.md", "Incoming network events",
+    ("net-in.md", "Incoming network messages",
      "One event per message the server sends; names follow the game's message classes.",
      lambda e: e["name"].startswith("net.in.")),
-    ("net-out.md", "Outgoing network events",
+    ("net-out.md", "Outgoing network messages",
      "One event per message the client sends; names follow the game's message classes.",
      lambda e: e["name"].startswith("net.out.")),
 )

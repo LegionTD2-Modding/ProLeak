@@ -17,7 +17,7 @@ def test_every_public_module_has_a_page():
 
 def test_the_index_lists_each_module_and_documents_on_and_off():
     index = gen.pages()["index.md"]
-    assert "[`proleak.world`](world.md)" in index
+    assert "| [World](world.md) | `proleak.world` |" in index
     assert "::: proleak._api.on" in index and "::: proleak._api.off" in index
 
 
@@ -29,3 +29,10 @@ def test_the_committed_pages_are_current():
 def test_a_module_summary_is_its_whole_first_paragraph():
     row = next(line for line in gen.pages()["index.md"].splitlines() if "(settings.md)" in line)
     assert row.endswith("editable from the plugin's Settings form in the Mods menu. |")
+
+
+def test_each_page_is_titled_as_the_navigation_names_it():
+    nav = (_root / "mkdocs.yml").read_text().split("nav:", 1)[1]
+    for name, title in gen.TITLES.items():
+        assert f"- {title}: api/{name}.md" in nav, name
+        assert gen.pages()[f"{name}.md"].startswith(f"# {title}\n"), name

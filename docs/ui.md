@@ -1,4 +1,4 @@
-# UI
+# User interface
 
 `proleak.ui` builds game UI from Python widgets, drawn with the game's own components. UI works
 on every server kind. Everything a plugin shows goes away when the plugin unloads, and an open

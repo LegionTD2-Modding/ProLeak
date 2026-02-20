@@ -54,7 +54,7 @@ def page_name(sections, title, path):
     """The wiki page name of a docs page: Home for README.md, else its sections and title."""
     if path == "README.md":
         return "Home"
-    parts = [s for s in sections if s not in ("Using ProLeak", "Writing plugins", "Reference")]
+    parts = list(sections[1:])           # the top section groups the sidebar only
     if not title:
         title = parts.pop() if parts else pathlib.Path(path).stem
     words = " ".join(parts + [title])
@@ -101,6 +101,88 @@ def autorefs(markdown, names):
         return f"[{text}]({page}#{anchor})" if anchor else f"[{text}]({page})"
 
     return _outside_fences(markdown, lambda text: _AUTOREF.sub(fix, text))
+
+
+# MkDocs admonition kinds by the GitHub alert that shows them.
+_ALERTS = {
+    "TIP": ("tip", "hint"),
+    "IMPORTANT": ("important",),
+    "WARNING": ("warning", "caution", "attention"),
+    "CAUTION": ("danger", "error", "failure", "fail", "missing", "bug"),
+}
+_ADMONITION = re.compile(r'^(!!!|\?\?\?\+?) (\w+)(?: "([^"]*)")?\n((?:(?:    .*)?\n)*)', re.M)
+
+
+def admonitions(markdown):
+    """``!!! kind "title"`` blocks become GitHub alerts, and ``??? kind "title"`` blocks folded
+    ``<details>`` sections (``???+`` opens it)."""
+    def one(match):
+        marker, kind, title, block = match.groups()
+        body = block.rstrip("\n")
+        trailing = "\n" * (len(block) - len(body) - 1)
+        lines = [line[4:] for line in body.split("\n")]
+        if marker == "!!!":
+            alert = next((a for a, kinds in _ALERTS.items() if kind in kinds), "NOTE")
+            head = [f"> [!{alert}]"] + ([f"> **{title}**", ">"] if title else [])
+            out = "\n".join(head + [f"> {line}" if line else ">" for line in lines]) + "\n"
+        else:
+            opened = " open" if marker.endswith("+") else ""
+            out = f"<details{opened}>\n<summary>{title or kind.capitalize()}</summary>\n\n" + "\n".join(lines) + "\n\n</details>\n"
+        return out + trailing
+
+    return _outside_fences(markdown, lambda text: _ADMONITION.sub(one, text))
+
+
+def anchor(heading):
+    """The anchor GitHub gives a heading."""
+    text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).lower()
+    return re.sub(r"[^\w\- ]", "", text).replace(" ", "-")
+
+
+_CONTENTS_FOLDED = 12
+
+
+def contents(markdown):
+    """A page with three sections or more gets a list of them before the first; a long list folds away.
+
+    With ``kinds`` (heading text to what it names), the list is grouped and each group is named.
+    """
+    headings, seen, fenced = [], {}, False
+    lines = markdown.split("\n")
+    first = None
+    for i, line in enumerate(lines):
+        if line.startswith("```"):
+            fenced = not fenced
+            continue
+        found = None if fenced else re.match(r"^(#{1,6}) (.+)$", line)
+        if not found:
+            continue
+        slug = anchor(found.group(2))
+        count = seen.get(slug, 0)
+        seen[slug] = count + 1
+        if len(found.group(1)) == 2:
+            first = i if first is None else first
+            text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", found.group(2))
+            headings.append(f"- [{text}](#{slug}-{count})" if count else f"- [{text}](#{slug})")
+    if len(headings) < 3:
+        return markdown
+    listing = "\n".join(headings)
+    if len(headings) > _CONTENTS_FOLDED:
+        block = f"<details>\n<summary>Contents ({len(headings)} sections)</summary>\n\n{listing}\n\n</details>\n"
+    else:
+        block = f"**Contents**\n\n{listing}\n"
+    return "\n".join(lines[:first] + [block] + lines[first:])
+
+
+def neighbours(order, path):
+    """The links to the pages before and after this one, in the site's order."""
+    at = [p for p, _, _ in order].index(path)
+    links = []
+    if at > 0:
+        links.append(f"[Previous: {order[at - 1][1]}]({order[at - 1][2]})")
+    if at + 1 < len(order):
+        links.append(f"[Next: {order[at + 1][1]}]({order[at + 1][2]})")
+    return "\n---\n\n" + " | ".join(links) + "\n"
 
 
 def _outside_fences(markdown, change):
@@ -231,17 +313,32 @@ def build(out):
     out.mkdir(parents=True, exist_ok=True)
     for old in out.glob("*.md"):
         old.unlink()
+    order = [(path, title or names[path].replace("-", " "), names[path]) for _, title, path in nav()]
     for path, name in names.items():
         text = (DOCS / path).read_text()
         text = render_directives(text, package)
         text = rewrite_links(text, path, names, repo, ref)
         text = autorefs(text, names)
-        (out / f"{name}.md").write_text(text)
+        text = admonitions(text)
+        text = contents(text)
+        (out / f"{name}.md").write_text(text.rstrip("\n") + "\n" + neighbours(order, path))
     (out / "_Sidebar.md").write_text(sidebar(names))
-    (out / "_Footer.md").write_text(
-        f"Built from the [docs folder](https://github.com/{repo}/tree/{ref}/docs) of {repo}. "
-        "Changes made here are replaced at the next build.\n")
+    (out / "_Footer.md").write_text(footer(names, repo))
     return names
+
+
+# The pages a reader looks for from anywhere, in the footer of every page.
+_FOOTER = (("README.md", "Home"), ("install.md", "Install"), ("first-plugin.md", "Your first plugin"),
+           ("troubleshooting.md", "Troubleshooting"))
+
+
+def footer(names, repo):
+    """Quick links shown under every page: the wiki allows one footer for all of them."""
+    site = next(line.split(":", 1)[1].strip() for line in (ROOT / "mkdocs.yml").read_text().splitlines()
+                if line.startswith("site_url:"))
+    links = [f"[{label}]({names[path]})" for path, label in _FOOTER]
+    links += [f"[Report a problem](https://github.com/{repo}/issues)", f"[Website]({site})"]
+    return " | ".join(links) + "\n"
 
 
 if __name__ == "__main__":
