@@ -56,7 +56,7 @@ nav:
   - Using ProLeak:
       - Installing: install.md
       - Settings: settings.md
-      - Server rules: rules.md
+      - Plugin permissions: permissions.md
       - Troubleshooting: troubleshooting.md
   - Features:
       - Replay your games: recording.md

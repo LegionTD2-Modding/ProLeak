@@ -131,9 +131,9 @@ public class HostTests
     [Fact]
     public void PythonNoneReachesTheGameAsNoCallback()
     {
-        var casual = new ProLeak.Core.Gating.ConnectionStateMachine();
-        casual.OnWelcome("MediumBots", false, null);
-        _f.Conn.Current = casual.Current;
+        var local = new ProLeak.Core.Gating.ConnectionStateMachine();
+        local.OnWelcome("Custom", true, "proleak-local:1");
+        _f.Conn.Current = local.Current;
         var post = Def("def h(i, a, r):\n    pass\n", "h");
         _f.Main.Run(() => _f.Host.Run(() => _f.Runtime.Bridge.AdvancedPatch("t.none", "A:B", PyObject.None, post)));
         Assert.Null(_f.Game.LastPatch.Pre);

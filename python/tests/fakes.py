@@ -283,7 +283,7 @@ class FakeBridge:
     def ReportError(self, owner, where, tb, is_timeout): self.errors.append((owner, where, tb, is_timeout))
     def HandlerBudgetMs(self, owner): return self.budget
     def ServerKind(self): return self.kind
-    def Allows(self, cap): return cap == "observe" or (cap == "actions" and self.kind in ("official_casual", "local"))
+    def Allows(self, cap): return cap == "observe" or (cap == "actions" and self.kind == "local")
 
     def Demand(self, cap):
         if not self.Allows(cap):

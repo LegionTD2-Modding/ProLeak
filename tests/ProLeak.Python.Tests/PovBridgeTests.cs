@@ -12,7 +12,7 @@ public class PovBridgeTests : IDisposable
     public PovBridgeTests(PythonFixture f)
     {
         _f = f;
-        Kind("MediumBots");
+        Local();
     }
 
     public void Dispose()
@@ -28,14 +28,24 @@ public class PovBridgeTests : IDisposable
         _f.Conn.Current = m.Current;
     }
 
+    private void Local()
+    {
+        var m = new ConnectionStateMachine();
+        m.OnWelcome("Custom", true, "proleak-local:1");
+        _f.Conn.Current = m.Current;
+    }
+
     private long Pov(string owner, int unit, string json = "{}") => _f.Main.Run(() => _f.Runtime.Bridge.Pov(owner, unit, json));
 
     [Fact]
-    public void AViewIsRefusedInRankedAndAllowedInCasual()
+    public void AViewIsRefusedInOfficialGamesAndAllowedInLocalOnes()
     {
-        Kind("Normal");
-        Assert.Throws<NotAllowedHereException>(() => Pov("t.pov", 7));
-        Kind("MediumBots");
+        foreach (var queue in new[] { "Normal", "MediumBots" })
+        {
+            Kind(queue);
+            Assert.Throws<NotAllowedHereException>(() => Pov("t.pov", 7));
+        }
+        Local();
         var token = Pov("t.pov", 7, "{\"forward\": 0.5, \"show_unit\": true}");
         Assert.True(_f.Runtime.Bridge.PovAlive(token));
         Assert.Equal(0.5f, _f.Game.PovView!.Offset.Forward);

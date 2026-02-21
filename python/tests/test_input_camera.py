@@ -23,20 +23,20 @@ def test_key_registers_a_watch_and_filters_modifiers(bridge):
 
 
 def test_camera_set_needs_actions(bridge):
-    bridge.kind = "official_ranked"
+    bridge.kind = "official_casual"
     with pytest.raises(NotAllowedHere):
         as_plugin("p.c", lambda: camera.set(yaw=90))
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     as_plugin("p.c", lambda: camera.set(yaw=90))
     assert bridge.camera_set[-1]["yaw"] == 90
     assert as_plugin("p.c", camera.get)["fov"] == 60
 
 
 def test_pov_needs_actions_and_a_unit(bridge):
-    bridge.kind = "official_ranked"
+    bridge.kind = "official_casual"
     with pytest.raises(NotAllowedHere):
         as_plugin("p.v", lambda: camera.pov(7))
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     with pytest.raises(ValueError):
         as_plugin("p.v", lambda: camera.pov(3))
     view = as_plugin("p.v", lambda: camera.pov(7, offset=(0.1, -0.2, 0.3), pitch=12, show_unit=True))
@@ -45,7 +45,7 @@ def test_pov_needs_actions_and_a_unit(bridge):
 
 
 def test_pov_offset_changes_while_it_lasts(bridge):
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     view = as_plugin("p.v", lambda: camera.pov(7))
     assert view.offset == (0.0, 0.0, 0.0)
     as_plugin("p.v", lambda: setattr(view, "offset", (0, 0.5, 0)))
@@ -57,7 +57,7 @@ def test_pov_offset_changes_while_it_lasts(bridge):
 
 
 def test_pov_ends_by_hand_or_with_the_plugin(bridge):
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     view = as_plugin("p.v", lambda: camera.pov(7))
     as_plugin("p.v", view.end)
     assert not view.alive
@@ -70,7 +70,7 @@ def test_pov_ends_by_hand_or_with_the_plugin(bridge):
 
 
 def test_pov_is_held_by_one_plugin_at_a_time(bridge):
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     as_plugin("p.v", lambda: camera.pov(7))
     with pytest.raises(ValueError, match="p.v"):
         as_plugin("p.w", lambda: camera.pov(7))
@@ -78,7 +78,7 @@ def test_pov_is_held_by_one_plugin_at_a_time(bridge):
 
 
 def test_third_person_orbits_the_unit(bridge):
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     view = as_plugin("p.v", lambda: camera.third_person(7, distance=8, pitch=30))
     assert bridge.pov_view == {"mode": "third", "distance": 8.0, "pitch": 30.0, "show_unit": True, "orbit": True}
     assert view.mode == "third" and view.yaw is None
@@ -90,7 +90,7 @@ def test_third_person_orbits_the_unit(bridge):
 
 
 def test_offsets_belong_to_first_person_and_distance_to_third(bridge):
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     third = as_plugin("p.v", lambda: camera.third_person(7))
     with pytest.raises(ValueError, match="first person"):
         as_plugin("p.v", lambda: setattr(third, "offset", (0, 1, 0)))
@@ -101,7 +101,7 @@ def test_offsets_belong_to_first_person_and_distance_to_third(bridge):
 
 
 def test_first_person_can_look_around_in_a_cone(bridge):
-    bridge.kind = "official_casual"
+    bridge.kind = "local"
     view = as_plugin("p.v", lambda: camera.pov(7, look=(90, 60)))
     assert (bridge.pov_view["look_h"], bridge.pov_view["look_v"]) == (90.0, 60.0)
     assert view.look == (90.0, 60.0)

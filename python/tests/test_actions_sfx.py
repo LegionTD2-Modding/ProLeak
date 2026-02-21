@@ -14,11 +14,12 @@ def as_plugin(owner, fn):
     lambda: actions.hire(4, "snail_unit_id"),
     lambda: actions.upgrade("king_attack_research_id", 1),
 ])
-def test_actions_refused_in_ranked_and_allowed_in_casual(bridge, call):
-    bridge.kind = "official_ranked"
-    with pytest.raises(NotAllowedHere):
-        as_plugin("p.act", call)
-    bridge.kind = "official_casual"
+def test_actions_refused_in_official_games_and_allowed_in_local_ones(bridge, call):
+    for kind in ("official_ranked", "official_casual"):
+        bridge.kind = kind
+        with pytest.raises(NotAllowedHere):
+            as_plugin("p.act", call)
+    bridge.kind = "local"
     assert as_plugin("p.act", call) is True
 
 

@@ -17,12 +17,22 @@ public class CameraInputBridgeTests
         _f.Conn.Current = m.Current;
     }
 
-    [Fact]
-    public void CameraSetRefusedInRankedAndAllowedInCasual()
+    private void Local()
     {
-        Kind("Normal");
-        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 90}")));
-        Kind("MediumBots");
+        var m = new ConnectionStateMachine();
+        m.OnWelcome("Custom", true, "proleak-local:1");
+        _f.Conn.Current = m.Current;
+    }
+
+    [Fact]
+    public void CameraSetRefusedInOfficialGamesAndAllowedInLocalOnes()
+    {
+        foreach (var queue in new[] { "Normal", "MediumBots" })
+        {
+            Kind(queue);
+            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 90}")));
+        }
+        Local();
         _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 90, \"fov\": 70.5}"));
         Assert.Equal(90.0, _f.Game.CameraValues!["yaw"]);
         Assert.Equal(70.5, _f.Game.CameraValues!["fov"]);
@@ -30,13 +40,16 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
-    public void CameraFocusAndResetRefusedInRankedAndAllowedInCasual()
+    public void CameraFocusAndResetRefusedInOfficialGamesAndAllowedInLocalOnes()
     {
-        Kind("Normal");
-        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3)));
-        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam")));
+        foreach (var queue in new[] { "Normal", "MediumBots" })
+        {
+            Kind(queue);
+            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3)));
+            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam")));
+        }
         Assert.Equal(0, _f.Game.CameraCalls);
-        Kind("MediumBots");
+        Local();
         _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3));
         _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam"));
         Assert.Equal(2, _f.Game.CameraCalls);

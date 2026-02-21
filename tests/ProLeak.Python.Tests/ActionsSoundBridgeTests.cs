@@ -17,14 +17,24 @@ public class ActionsSoundBridgeTests
         _f.Conn.Current = m.Current;
     }
 
+    private void Local()
+    {
+        var m = new ConnectionStateMachine();
+        m.OnWelcome("Custom", true, "proleak-local:1");
+        _f.Conn.Current = m.Current;
+    }
+
     [Fact]
-    public void ActionRefusedInRankedAndAllowedInCasual()
+    public void ActionRefusedInOfficialGamesAndAllowedInLocalOnes()
     {
         const string args = "{\"unit\": 3, \"type\": \"gargoyle_unit_id\"}";
-        Kind("Normal");
-        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.Action("t.act", "train", args)));
-        Assert.Null(_f.Game.LastAction);
-        Kind("MediumBots");
+        foreach (var queue in new[] { "Normal", "MediumBots" })
+        {
+            Kind(queue);
+            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.Action("t.act", "train", args)));
+            Assert.Null(_f.Game.LastAction);
+        }
+        Local();
         Assert.True(_f.Main.Run(() => _f.Runtime.Bridge.Action("t.act", "train", args)));
         Assert.Equal("train", _f.Game.LastAction!.Value.Name);
         Assert.Equal("gargoyle_unit_id", _f.Game.LastAction!.Value.Args["type"]);

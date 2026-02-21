@@ -17,10 +17,10 @@ public class FeatureGateTests
         new(new DriftReport("26.10a", "26.10b", true, new[] { new DriftItem("Assets.Api.HudApi::TryHireUnit", "method", ItemStatus.Changed, "its code or signature changed", new[] { feature }) }),
             id => new[] { id });
 
-    private void Casual()
+    private void Local()
     {
         var m = new ConnectionStateMachine();
-        m.OnWelcome("MediumBots", false, null);
+        m.OnWelcome("Custom", true, "proleak-local:1");
         _f.Conn.Current = m.Current;
     }
 
@@ -28,7 +28,7 @@ public class FeatureGateTests
     public void AChangedActionIsRefusedUntilForced()
     {
         const string args = "{\"unit\": 3, \"type\": \"kraken_unit_id\"}";
-        Casual();
+        Local();
         var states = Changed("actions.hire");
         _f.Game.Features = states;
         try

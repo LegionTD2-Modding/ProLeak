@@ -35,7 +35,7 @@ public class GateTests
         [ServerKind.Menu] = new[] { true, false, false, false, false },
         [ServerKind.OfficialRanked] = new[] { true, false, false, false, false },
         [ServerKind.Unknown] = new[] { true, false, false, false, false },
-        [ServerKind.OfficialCasual] = new[] { true, true, false, false, false },
+        [ServerKind.OfficialCasual] = new[] { true, false, false, false, false },
         [ServerKind.Local] = new[] { true, true, true, true, true },
     };
 
