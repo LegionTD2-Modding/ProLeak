@@ -28,6 +28,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     public const string Version = "0.1.0";
     /// <summary>The GitHub repo ProLeak's releases and plugin registry come from.</summary>
     public const string Repo = "LegionTD2-Modding/ProLeak";
+    /// <summary>The repository whose authority file names the plugin registry.</summary>
+    public const string AuthorityRepo = "LegionTD2-Modding/.github";
 
     /// <summary>The version this build was released as; <see cref="Version"/> is only BepInEx's plugin version.</summary>
     internal static readonly SemVer CoreVersion = BuildVersion.Of(typeof(ProLeakPlugin).Assembly);
@@ -255,7 +257,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             GameRoot = paths.GameRoot,
             CoreVersion = CoreVersion,
             CoreRepo = Repo,
-            AuthorityUrl = config.AuthorityOverride ?? Authority.RawUrl(Repo, "registry/authority.json"),
+            AuthorityUrl = config.AuthorityOverride ?? Authority.RawUrl(AuthorityRepo, Authority.Path),
             AllowFile = config.Dev,
             ReleasesOverride = config.ReleasesOverride,
             TrustedKeys = ReleaseKeys.Trusted(config.ReleaseKeyOverride, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)),

@@ -92,6 +92,13 @@ public class PinsTests
     }
 
     [Fact]
+    public void ThePluginRegistryComesFromThePinnedAuthorityRepo()
+    {
+        var source = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs"));
+        Assert.Contains($"AuthorityRepo = \"{Pins()["authority"]}\";", source);
+    }
+
+    [Fact]
     public void ReleasesAreSignedAndCheckedBeforePublishing()
     {
         var release = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "release.yml"));

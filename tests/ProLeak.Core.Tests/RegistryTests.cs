@@ -92,19 +92,15 @@ public class RegistryTests
         Assert.Contains(reason, error);
     }
 
-    private static string RepoFile(string relative)
-    {
-        var dir = AppContext.BaseDirectory;
-        while (!File.Exists(Path.Combine(dir, "versions.yml"))) { dir = Path.GetDirectoryName(dir)!; }
-        return File.ReadAllText(Path.Combine(dir, relative));
-    }
-
     [Fact]
-    public void CommittedRegistryFilesValidate()
+    public void ThePublishedAuthorityFilesValidate()
     {
-        var (url, error) = Authority.Parse(RepoFile("registry/authority.json"), allowFile: false);
+        // ProLeakAuthorityDir is a checkout's authority/ folder; CI sets it, a plain run without one skips.
+        var dir = Environment.GetEnvironmentVariable("ProLeakAuthorityDir");
+        if (string.IsNullOrEmpty(dir)) { return; }
+        var (url, error) = Authority.Parse(File.ReadAllText(Path.Combine(dir, "authority.json")), allowFile: false);
         Assert.Null(error);
-        Assert.Equal(Authority.RawUrl("LegionTD2-Modding/ProLeak", "registry/plugins.json"), url);
-        Assert.Null(Registry.Parse(RepoFile("registry/plugins.json")).Error);
+        Assert.Equal(Authority.RawUrl("LegionTD2-Modding/.github", "authority/plugins.json"), url);
+        Assert.Null(Registry.Parse(File.ReadAllText(Path.Combine(dir, "plugins.json"))).Error);
     }
 }

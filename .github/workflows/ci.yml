@@ -11,6 +11,7 @@ jobs:
     env:
       ProLeakServerDir: ${{ github.workspace }}/ProLeakServer/
       ProLeakDir: ${{ github.workspace }}/
+      ProLeakAuthorityDir: ${{ github.workspace }}/org/authority
     steps:
       # The org's app; its tokens act for every run, push and release.
       - id: bot
@@ -29,6 +30,13 @@ jobs:
           repository: LegionTD2-Modding/ProLeakServer
           token: ${{ steps.bot.outputs.token }}
           path: ProLeakServer
+
+      # The plugin registry's authority file.
+      - uses: actions/checkout@v4
+        with:
+          repository: LegionTD2-Modding/.github
+          path: org
+          sparse-checkout: authority
 
       - uses: actions/setup-dotnet@v4
         with:

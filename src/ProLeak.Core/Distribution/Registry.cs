@@ -30,6 +30,9 @@ public static class Authority
 {
     public const int Schema = 1;
 
+    /// <summary>Where the authority file sits in its repository.</summary>
+    public const string Path = "authority/authority.json";
+
     /// <summary>The raw.githubusercontent.com URL of a file on a repo's main branch.</summary>
     public static string RawUrl(string repo, string path) =>
         $"https://raw.githubusercontent.com/{repo}/main/{path}";
