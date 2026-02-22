@@ -342,8 +342,51 @@ class Unit:
             self._raw.OrderMove(float(x), float(z))
 
     def order_attack(self, target):
+        """Attack `target`, even one this unit ignores (the order lifts the ignore).
+
+        Args:
+            target: A server [Unit][proleak.modes.Unit] of the game.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("unit.spawned")
+            def focus(ev):
+                targets = ev.game.units(type="peewee_unit_id")
+                if targets:
+                    ev.unit.order_attack(targets[0])
+        """
         with mapped():
             self._raw.OrderAttack(target._raw)
+
+    def ignore(self, target):
+        """Never take `target` as a target, and drop it at once if attacking it.
+
+        The unit picks another target or walks on. A later unit given `target`'s id is not
+        ignored.
+
+        Args:
+            target: A server [Unit][proleak.modes.Unit] of the game.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("unit.attacking", pre=True)
+            def spare_workers(ev):
+                if ev.target.type == "worker_unit_id":
+                    ev.unit.ignore(ev.target)
+        """
+        with mapped():
+            self._raw.Ignore(target._raw)
+
+    def unignore(self, target):
+        """Let the unit take `target` as a target again.
+
+        Args:
+            target: A server [Unit][proleak.modes.Unit] of the game.
+        """
+        with mapped():
+            self._raw.Unignore(target._raw)
 
     def kill(self):
         """It dies at once; nobody earns its bounty.

@@ -146,6 +146,12 @@ Pre handlers may change the editable fields or cancel.
 
 `game.tick` and `unit.damaged` are raised only while a handler is subscribed.
 
+A cancelled `unit.attacking` holds that swing only. The unit keeps the target, so the event is
+raised again on the next server tick (every 100 ms) for as long as the target stays the unit's
+best. To keep a unit off a target, call `unit.ignore(target)`: the unit then picks another
+target, and the event is not raised for that pair while the ignore holds. The
+[`target`](#policies) policy chooses among every candidate instead.
+
 ## The game
 
 | Member | |
