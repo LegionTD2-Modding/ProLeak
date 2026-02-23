@@ -26,7 +26,9 @@ def pages():
 
     for name in BY_NAME:
         importlib.import_module(f"proleak.{name}")
-    modules = sorted([n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))] + list(BY_NAME))
+    # In the order of their titles, as the navigation lists them.
+    modules = sorted([n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))] + list(BY_NAME),
+                     key=lambda n: TITLES[n])
     index = ["# API reference", "",
              "Generated from the docstrings by [tools/gen_api_pages.py](../../tools/gen_api_pages.py).", "",
              "| Page | Module | |", "|---|---|---|"]

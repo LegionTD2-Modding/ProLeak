@@ -105,10 +105,39 @@ def test_a_page_with_several_sections_starts_with_its_contents():
     assert wiki.contents("# T\n\n## Only\n\n## Two\n") == "# T\n\n## Only\n\n## Two\n"
 
 
+def test_a_page_with_its_own_contents_list_keeps_it():
+    text = "# T\n\n**Contents**\n\n- [A](#a)\n\n## A\n\n## B\n\n## C\n"
+    assert wiki.contents(text) == text
+
+
 def test_a_long_contents_list_folds_away():
     text = "# T\n\n" + "".join(f"## H{i}\n\n" for i in range(20))
     out = wiki.contents(text)
     assert "<details>\n<summary>Contents (20 sections)</summary>\n\n- [H0](#h0)" in out
+
+
+def test_an_api_pages_contents_are_grouped_by_what_each_member_is():
+    text = "# T\n\n## Command\n\n## command\n\n## say\n"
+    out = wiki.contents(text, {"Command": "Classes", "command": "Functions", "say": "Functions"})
+    assert out.startswith("# T\n\n**Classes**\n\n- [Command](#command)\n\n**Functions**\n\n"
+                          "- [command](#command-1)\n- [say](#say)\n\n## Command\n")
+    long = "# T\n\n" + "".join(f"## h{i}\n\n" for i in range(13))
+    folded = wiki.contents(long, {f"h{i}": "Functions" if i else "Exceptions" for i in range(13)})
+    assert "<summary>Exceptions and functions (13)</summary>\n\n**Exceptions**\n\n- [h0](#h0)" in folded
+
+
+def test_api_members_are_told_apart_by_kind(tmp_path):
+    griffe = pytest.importorskip("griffe")
+    (tmp_path / "demo").mkdir()
+    (tmp_path / "demo" / "__init__.py").write_text(
+        "class Base(Exception):\n    \"\"\"B.\"\"\"\n\n\n"
+        "class Gone(Base):\n    \"\"\"G.\"\"\"\n\n\n"
+        "class Thing:\n    \"\"\"T.\"\"\"\n\n\n"
+        "def act():\n    \"\"\"A.\"\"\"\n")
+    package = griffe.load("demo", search_paths=[str(tmp_path)], resolve_aliases=False)
+    kinds = {}
+    wiki.render_directives("::: demo\n    options:\n      show_root_heading: false\n", package, kinds)
+    assert kinds == {"Base": "Exceptions", "Gone": "Exceptions", "Thing": "Classes", "act": "Functions"}
 
 
 def test_each_page_ends_with_links_to_its_neighbours():
@@ -123,4 +152,4 @@ def test_the_footer_links_the_pages_readers_look_for():
              "troubleshooting.md": "Troubleshooting"}
     out = wiki.footer(names, "o/r")
     assert out.startswith("[Home](Home) | [Install](Installing) | [Your first plugin](Your-first-plugin) | ")
-    assert "[Issues and Requests](https://github.com/o/r/issues)" in out and "[Website](https://" in out
+    assert "[Issues and Requests](https://github.com/o/r/issues)" in out and "[Documentation website](https://" in out

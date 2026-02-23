@@ -1,4 +1,4 @@
-# ProLeak
+# ![ProLeak](../ui/proleak-logo.svg)
 
 <p class="pl-tagline">The modding platform for Legion TD 2</p>
 

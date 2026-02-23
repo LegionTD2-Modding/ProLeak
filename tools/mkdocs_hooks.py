@@ -7,7 +7,8 @@ import pathlib
 import posixpath
 import re
 
-_LINK = re.compile(r"\]\(([^)\s]+)\)")
+# The image's alt text is captured so the image can be rewritten whole; a link needs only its target.
+_LINK = re.compile(r"(?:!\[([^\]]*))?\]\(([^)\s]+)\)")
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 # MkDocs counts warnings from its own loggers, so strict mode fails on them.
 _LOG = logging.getLogger("mkdocs.plugins.proleak_links")
@@ -21,7 +22,7 @@ def rewrite(markdown, page_path, repo, ref):
     base = posixpath.dirname(page_path)
 
     def fix(match):
-        target = match.group(1)
+        alt, target = match.groups()
         if "://" in target or target.startswith(("#", "/", "mailto:")):
             return match.group(0)
         path, _, anchor = target.partition("#")
@@ -30,6 +31,9 @@ def rewrite(markdown, page_path, repo, ref):
             return match.group(0)
         if not (_ROOT / resolved).exists():
             _LOG.warning("%s links to %s, which is not in the repository", page_path, resolved)
+        # An image is shown from the file itself, a link opens the file's page.
+        if alt is not None:
+            return f"![{alt}](https://raw.githubusercontent.com/{repo}/{ref}/{resolved})"
         url = f"https://github.com/{repo}/blob/{ref}/{resolved}"
         return f"]({url}#{anchor})" if anchor else f"]({url})"
 

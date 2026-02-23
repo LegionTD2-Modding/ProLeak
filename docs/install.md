@@ -3,6 +3,10 @@
 ProLeak runs on BepInEx 5. Both ways below find the game through Steam and put BepInEx and
 ProLeak's latest release into the game folder. Installing again over an install upgrades it.
 
+## Windows
+
+    powershell -ExecutionPolicy Bypass -File install.ps1
+
 ## Linux (Proton)
 
     ./install.sh
@@ -12,10 +16,6 @@ Then set the game's launch option in Steam (Properties, General):
     WINEDLLOVERRIDES="winhttp=n,b" %command%
 
 The override makes Proton load BepInEx's `winhttp.dll` instead of its own.
-
-## Windows
-
-    powershell -ExecutionPolicy Bypass -File install.ps1
 
 ## Switches
 
@@ -67,6 +67,13 @@ The installer also sets `HideManagerGameObject = true` in `BepInEx/config/BepInE
 ProLeak needs to run alongside the game.
 
 ## Uninstalling
+
+On Windows:
+
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall          # keeps ProLeak/plugins and ProLeak/config
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge   # removes ProLeak/ entirely
+
+On Linux:
 
     ./install.sh --uninstall           # keeps ProLeak/plugins and ProLeak/config
     ./install.sh --uninstall --purge   # removes ProLeak/ entirely

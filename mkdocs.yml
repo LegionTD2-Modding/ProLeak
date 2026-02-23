@@ -79,21 +79,21 @@ nav:
       - Developer options: developer.md
       - API:
           - api/index.md
-          - Player actions: api/actions.md
-          - Raw game access: api/advanced.md
+          - Background tasks: api/tasks.md
           - Camera: api/camera.md
           - Chat: api/chat.md
-          - Game data: api/data.md
           - Errors: api/errors.md
-          - Game state: api/game.md
-          - Mouse and keyboard: api/input.md
-          - Logging: api/log.md
+          - Game data: api/data.md
           - Game modes: api/modes.md
+          - Game state: api/game.md
+          - Logging: api/log.md
+          - Mouse and keyboard: api/input.md
+          - Player actions: api/actions.md
           - Plugin lifecycle: api/plugins.md
-          - Server kinds: api/server.md
           - Plugin settings: api/settings.md
+          - Raw game access: api/advanced.md
+          - Server kinds: api/server.md
           - Sounds: api/sfx.md
-          - Background tasks: api/tasks.md
           - Timers: api/timers.md
           - User interface: api/ui.md
           - World: api/world.md

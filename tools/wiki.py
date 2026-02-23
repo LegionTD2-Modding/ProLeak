@@ -142,11 +142,16 @@ def anchor(heading):
 _CONTENTS_FOLDED = 12
 
 
-def contents(markdown):
-    """A page with three sections or more gets a list of them before the first; a long list folds away.
+# The order of the groups on an API page.
+_KINDS = ("Classes", "Exceptions", "Functions", "Values")
 
-    With ``kinds`` (heading text to what it names), the list is grouped and each group is named.
-    """
+
+def contents(markdown, kinds=None):
+    """A page with three sections or more gets a list of them before the first; a long list folds away."""
+    kinds = kinds or {}
+    # A page that lists its own contents keeps that list.
+    if re.search(r"^\*\*Contents\*\*$", markdown, re.M):
+        return markdown
     headings, seen, fenced = [], {}, False
     lines = markdown.split("\n")
     first = None
@@ -163,14 +168,23 @@ def contents(markdown):
         if len(found.group(1)) == 2:
             first = i if first is None else first
             text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", found.group(2))
-            headings.append(f"- [{text}](#{slug}-{count})" if count else f"- [{text}](#{slug})")
+            entry = f"- [{text}](#{slug}-{count})" if count else f"- [{text}](#{slug})"
+            headings.append((kinds.get(found.group(2), "Contents"), entry))
     if len(headings) < 3:
         return markdown
-    listing = "\n".join(headings)
-    if len(headings) > _CONTENTS_FOLDED:
-        block = f"<details>\n<summary>Contents ({len(headings)} sections)</summary>\n\n{listing}\n\n</details>\n"
-    else:
+    groups = [k for k in ("Contents",) + _KINDS if any(kind == k for kind, _ in headings)]
+    if groups == ["Contents"]:
+        listing = "\n".join(entry for _, entry in headings)
+        summary = f"Contents ({len(headings)} sections)"
         block = f"**Contents**\n\n{listing}\n"
+    else:
+        listing = "\n\n".join(f"**{k}**\n\n" + "\n".join(e for kind, e in headings if kind == k) for k in groups)
+        named = [k.lower() for k in groups]
+        summary = (", ".join(named[:-1]) + " and " + named[-1] if len(named) > 1 else named[0]).capitalize()
+        summary = f"{summary} ({len(headings)})"
+        block = f"{listing}\n"
+    if len(headings) > _CONTENTS_FOLDED:
+        block = f"<details>\n<summary>{summary}</summary>\n\n{listing}\n\n</details>\n"
     return "\n".join(lines[:first] + [block] + lines[first:])
 
 
@@ -249,10 +263,31 @@ def _public(obj):
     return sorted(shown, key=lambda m: m.lineno or 0)
 
 
-def _render(obj, level, heading, full_path):
+def _kind(obj):
+    """What an API member is, as its page's contents group it."""
+    if obj.is_class:
+        return "Exceptions" if _raises(obj) else "Classes"
+    return "Functions" if obj.is_function else "Values"
+
+
+def _raises(cls):
+    """Whether a class is an exception: a base named as one, or a class of its module that is."""
+    for base in (str(b).rsplit(".", 1)[-1] for b in cls.bases):
+        if base.endswith(("Error", "Exception")):
+            return True
+        local = cls.parent.members.get(base) if cls.parent else None
+        if local is not None and not local.is_alias and local.is_class and _raises(local):
+            return True
+    return False
+
+
+def _render(obj, level, heading, full_path, kinds):
     lines = []
     if heading:
-        lines += ["#" * level + " " + (obj.path if full_path else obj.name), ""]
+        title = obj.path if full_path else obj.name
+        lines += ["#" * level + " " + title, ""]
+        if level == 2:
+            kinds[title] = _kind(obj)
     if obj.is_function:
         lines += ["```python", _signature(obj, obj.parent is not None and obj.parent.is_class), "```", ""]
     elif obj.is_class and "__init__" in obj.members and obj.members["__init__"].is_function:
@@ -265,15 +300,17 @@ def _render(obj, level, heading, full_path):
         for member in _public(obj):
             if member.is_attribute and not member.docstring:
                 continue
-            lines += _render(member, child, True, False)
+            lines += _render(member, child, True, False, kinds)
     return lines
 
 
-def render_directives(markdown, package):
+def render_directives(markdown, package, kinds=None):
     """Each ``::: path`` block, rendered from the docstrings with the site's options.
 
     ``kinds`` collects what each second-level heading names (a class, a function...).
     """
+    kinds = {} if kinds is None else kinds
+
     def one(match):
         path, opts = match.group(1), _options(match.group(2))
         obj = package
@@ -284,7 +321,7 @@ def render_directives(markdown, package):
         level = int(opts.get("heading_level", "2"))
         heading = opts.get("show_root_heading", "false") == "true"
         full = opts.get("show_root_full_path", "true") == "true"
-        return "\n".join(_render(obj, level, heading, full)).rstrip() + "\n"
+        return "\n".join(_render(obj, level, heading, full, kinds)).rstrip() + "\n"
 
     return _DIRECTIVE.sub(one, markdown)
 
@@ -316,11 +353,12 @@ def build(out):
     order = [(path, title or names[path].replace("-", " "), names[path]) for _, title, path in nav()]
     for path, name in names.items():
         text = (DOCS / path).read_text()
-        text = render_directives(text, package)
+        kinds = {}
+        text = render_directives(text, package, kinds)
         text = rewrite_links(text, path, names, repo, ref)
         text = autorefs(text, names)
         text = admonitions(text)
-        text = contents(text)
+        text = contents(text, kinds)
         (out / f"{name}.md").write_text(text.rstrip("\n") + "\n" + neighbours(order, path))
     (out / "_Sidebar.md").write_text(sidebar(names))
     (out / "_Footer.md").write_text(footer(names, repo))
@@ -337,7 +375,7 @@ def footer(names, repo):
     site = next(line.split(":", 1)[1].strip() for line in (ROOT / "mkdocs.yml").read_text().splitlines()
                 if line.startswith("site_url:"))
     links = [f"[{label}]({names[path]})" for path, label in _FOOTER]
-    links += [f"[Issues and Requests](https://github.com/{repo}/issues)", f"[Website]({site})"]
+    links += [f"[Issues and Requests](https://github.com/{repo}/issues)", f"[Documentation website]({site})"]
     return " | ".join(links) + "\n"
 
 

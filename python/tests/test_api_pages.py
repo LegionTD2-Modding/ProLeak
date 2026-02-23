@@ -1,5 +1,6 @@
 import importlib.util
 import pathlib
+import re
 
 import proleak
 
@@ -36,3 +37,11 @@ def test_each_page_is_titled_as_the_navigation_names_it():
     for name, title in gen.TITLES.items():
         assert f"- {title}: api/{name}.md" in nav, name
         assert gen.pages()[f"{name}.md"].startswith(f"# {title}\n"), name
+
+
+def test_the_pages_are_listed_in_the_order_of_their_titles():
+    nav = (_root / "mkdocs.yml").read_text().split("nav:", 1)[1]
+    listed = re.findall(r"^ +- ([^:\n]+): api/[a-z]+\.md$", nav, re.M)
+    assert listed == sorted(gen.TITLES.values(), key=str.lower)
+    index = re.findall(r"^\| \[([^\]]+)\]\([a-z]+\.md\)", gen.pages()["index.md"], re.M)
+    assert index == listed
