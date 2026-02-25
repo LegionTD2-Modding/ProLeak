@@ -92,6 +92,8 @@
 .proleak-logo .proleak-logo-part { position: absolute; left: 0; top: 0; opacity: 0; }
 .proleak-logo.proleak-bot-helmet { right: auto; z-index: 60; }
 
-.proleak-history-watch { display: inline-block; margin-left: 8px; padding: 0 6px; border: 1px solid rgba(255, 204, 0, 0.6);
-  border-radius: 3px; color: #ffcc00; line-height: normal; cursor: pointer; }
+.match-history-container .match-history-row { position: relative; }
+.proleak-history-watch { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); padding: 6px 16px;
+  border: 1px solid rgba(255, 204, 0, 0.6); border-radius: 3px; color: #ffcc00; font-size: 1.1em; line-height: normal;
+  cursor: pointer; }
 .proleak-history-watch:hover { background: rgba(255, 204, 0, 0.15); color: #fff; }

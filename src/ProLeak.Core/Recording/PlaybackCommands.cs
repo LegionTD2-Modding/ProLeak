@@ -78,6 +78,7 @@ public static class SpectatorFeed
         "ConfirmUnitHiredMessage", "ConfirmUnitTrainedMessage", "SyncQueueStateMessage",
         "RefreshInGameCoachMessage", "EarnIngameAchievementMessage", "RefreshAutosendStatusMessage", "RefreshAutoSendMercsMessage",
         "RefreshExtraGoldCountersMessage", "MatchmakingPlayerReadyMessage", "MatchmakingPlayerAllReadyMessage",
+        "LoadViewMessage",
     };
 
     public static bool LeavesOut(string messageName) => PlayerOnly.Contains(messageName);

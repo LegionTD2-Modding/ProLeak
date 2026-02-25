@@ -24,13 +24,13 @@ function rows(n) {
   return Array.from({ length: n }, () => { const li = el('li', 'match-history-row'); li.appendChild(el('div', 'game-date')); return li; });
 }
 
-const buttonOf = (row) => row.querySelector('.game-date').children.find((c) => c.className === 'proleak-history-watch');
+const buttonOf = (row) => row.children.find((c) => c.className === 'proleak-history-watch');
 
 function history(list, sent) {
   return ProLeakHistory.create({ createElement: (t) => el(t) }, (m) => sent.push(m), () => list);
 }
 
-test('only the recorded rows of the history on screen get a Watch button, beside their date', () => {
+test('only the recorded rows of the history on screen get a Watch button, at the end of the row', () => {
   const list = rows(3);
   const h = history(list, []);
   h.set({ op: 'history.recordings', id: 'core/history', playFabId: 'ME', rows: { 1: '20261020-143230-abc.ltd2demo' } });
@@ -71,5 +71,5 @@ test('drawing again keeps one button a row', () => {
   h.show('ME');
   h.decorate();
   h.decorate();
-  assert.strictEqual(list[0].querySelector('.game-date').children.length, 1);
+  assert.strictEqual(list[0].children.filter((c) => c.className === 'proleak-history-watch').length, 1);
 });

@@ -20,19 +20,18 @@ var ProLeakHistory = (function () {
 
     function place(row, file) {
       var old = null;
-      var where = row.querySelector('.game-date') || row;
-      for (var i = 0; i < where.children.length; i++) {
-        if (where.children[i].className === Button) { old = where.children[i]; }
+      for (var i = 0; i < row.children.length; i++) {
+        if (row.children[i].className === Button) { old = row.children[i]; }
       }
       if (old && old.getAttribute('data-file') === file) { return; }
-      if (old) { where.removeChild(old); }
+      if (old) { row.removeChild(old); }
       if (!file) { return; }
       var b = doc.createElement('span');
       b.className = Button;
       b.setAttribute('data-file', file);
       b.textContent = 'Watch';
       b.addEventListener('mousedown', press);
-      where.appendChild(b);
+      row.appendChild(b);
     }
 
     function decorate() {
