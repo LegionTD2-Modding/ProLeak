@@ -34,7 +34,7 @@ function loadBootstrap(opts) {
   global.ProLeakPanels = require('../panels.js');
   const logoCalls = [];
   global.ProLeakLogo = { create: () => ({ show: (r) => logoCalls.push(['show', r]), hide: (r) => logoCalls.push(['hide', r]),
-    stickersChanged: () => logoCalls.push(['stickers']), settling: () => (opts && opts.fadeLeft) || 0 }) };
+    stickersChanged: () => logoCalls.push(['stickers']) }) };
   engine.on('loadView', (v) => { globalState.currentView = v; seen.push([v, global.creditsMenu]); });
   delete require.cache[require.resolve('../bootstrap.js')];
   require('../bootstrap.js');
@@ -183,19 +183,6 @@ test('the host shows the logo while a local game loads', () => {
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: true });
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: false });
   assert.deepStrictEqual(b.logoCalls, [['show', 'loading'], ['hide', 'loading']]);
-});
-
-test('the host hears once the loading logo has faded in, and not before', async () => {
-  const b = loadBootstrap({ fadeLeft: 30 });
-  const settled = () => b.sent.filter((m) => m.op === 'logo.settled');
-  b.toPage({ op: 'logo.loading', id: 'core/logo', show: true });
-  await new Promise((r) => setTimeout(r, 5));
-  assert.deepStrictEqual(settled(), []);
-  await new Promise((r) => setTimeout(r, 40));
-  assert.deepStrictEqual(settled(), [{ op: 'logo.settled', id: 'core/logo' }]);
-  b.toPage({ op: 'logo.loading', id: 'core/logo', show: false });
-  await new Promise((r) => setTimeout(r, 40));
-  assert.strictEqual(settled().length, 1);
 });
 
 test('the loading screen redrawing its stickers, or the window resizing, moves the bot helmets', () => {

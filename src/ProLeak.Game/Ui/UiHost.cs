@@ -31,9 +31,6 @@ internal sealed class UiHost
     /// <summary>A control of the playback bar was used (pause, play, rate, seek, previous, next, quit), with its value.</summary>
     public event Action<string>? PlaybackButton;
 
-    /// <summary>The loading logo has faded in.</summary>
-    public event Action? LogoSettled;
-
     private readonly string _aeon;
     private readonly Harmony _harmony;
     private readonly LogHub _log;
@@ -198,11 +195,6 @@ internal sealed class UiHost
             if (m.Op == "postgame.reopen")
             {
                 EndScreenAsked?.Invoke();
-                return;
-            }
-            if (m.Op == "logo.settled")
-            {
-                if (m.Owner == "core") { LogoSettled?.Invoke(); }
                 return;
             }
             if (m.Op == "playback.control")

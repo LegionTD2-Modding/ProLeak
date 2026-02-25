@@ -119,31 +119,18 @@ internal sealed partial class LocalHost
         _starting = true;
         var mapName = settings.Map ?? LocalMatch.DefaultMap;
         var mapFile = MapPath(mapName);
-        OnceSettled("start", () => Prepare(settings, mapName, mapFile), setup => Start(playFabId, setup, mode, prepare, connect));
+        AwayFromFrame("start", () => Prepare(settings, mapName, mapFile), setup => Start(playFabId, setup, mode, prepare, connect));
         return null;
     }
 
     private bool _starting;
 
-    // The page's word that the logo has faded in, while a start waits for it.
-    private System.Threading.Tasks.TaskCompletionSource<bool>? _settling;
-
-    // How long a start waits for that word: a page that never answers only delays the game.
-    private static readonly TimeSpan SettleLimit = TimeSpan.FromSeconds(2);
-
-    /// <summary>The page's logo has faded in: a start waiting for it goes on.</summary>
-    public void Settled() => _settling?.TrySetResult(true);
-
     // Runs work away from the frame, then start on the frame with what work gave. Start gives
     // null, or why the game did not start; on a problem the player is told.
-    private void OnceSettled<T>(string what, Func<T> work, Func<T, string?> start)
+    private void AwayFromFrame<T>(string what, Func<T> work, Func<T, string?> start)
     {
-        var settling = new System.Threading.Tasks.TaskCompletionSource<bool>(System.Threading.Tasks.TaskCreationOptions.RunContinuationsAsynchronously);
-        _settling = settling;
-        Loading?.Invoke(true);
-        System.Threading.Tasks.Task.Run(async () =>
+        System.Threading.Tasks.Task.Run(() =>
         {
-            await System.Threading.Tasks.Task.WhenAny(settling.Task, System.Threading.Tasks.Task.Delay(SettleLimit)).ConfigureAwait(false);
             T result;
             try { result = work(); }
             catch (Exception e)
@@ -155,7 +142,6 @@ internal sealed partial class LocalHost
             _main.Enqueue(() =>
             {
                 _starting = false;
-                _settling = null;
                 string? problem;
                 try { problem = start(result); }
                 catch (Exception e) { problem = $"{e.GetType().Name}: {e.Message}"; }
@@ -167,8 +153,6 @@ internal sealed partial class LocalHost
     private void NotStarted(string what, string problem)
     {
         _starting = false;
-        _settling = null;
-        Loading?.Invoke(false);
         _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not {what}: {problem}");
         Failed?.Invoke(problem);
     }

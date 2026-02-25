@@ -204,7 +204,7 @@ internal sealed partial class LocalHost
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         _starting = true;
         var mapFile = MapPath(header.Map);
-        OnceSettled("watch", () => WatchMap(mapFile), loaded =>
+        AwayFromFrame("watch", () => WatchMap(mapFile), loaded =>
         {
             var problem = _listener == null ? Listen() : null;
             if (problem != null) { return problem; }

@@ -33,7 +33,6 @@ var ProLeakLogo = (function () {
     var reasons = {};
     var clock = now || function () { return Date.now(); };
     var timer = null;
-    var fadeFrom = null;   // when the loading logo began to fade in, while it fades
     var still = false;
     try { still = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) { still = false; }
 
@@ -109,16 +108,8 @@ var ProLeakLogo = (function () {
     // A loading screen alone fades it in; the Mods page shows it at once.
     function place(box) {
       var fading = reasons.loading && !reasons.mods;
-      if (fading && box.className.indexOf('proleak-logo-loading') === -1) { fadeFrom = clock(); }
-      if (!fading) { fadeFrom = null; }
       box.className = fading ? 'proleak-logo proleak-logo-loading' : 'proleak-logo';
       box.style.animation = fading ? 'proleak-logo-in ' + Fade + 'ms ease-out both' : '';
-    }
-
-    // Milliseconds until the logo shows in full: what is left of its fade, or 0.
-    function settling() {
-      if (fadeFrom === null) { return 0; }
-      return Math.max(0, Fade - (clock() - fadeFrom));
     }
 
     function show(reason) {
@@ -149,7 +140,7 @@ var ProLeakLogo = (function () {
       if (count() === 0) { box.parentNode.removeChild(box); run(false); } else { place(box); }
     }
 
-    return { show: show, hide: hide, stickersChanged: stickersChanged, tick: tick, settling: settling };
+    return { show: show, hide: hide, stickersChanged: stickersChanged, tick: tick };
   }
 
   return { create: create, level: level };
