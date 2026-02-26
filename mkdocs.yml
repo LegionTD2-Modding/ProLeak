@@ -56,11 +56,11 @@ nav:
   - Using ProLeak:
       - Installing: install.md
       - Settings: settings.md
-      - Plugin permissions: permissions.md
+      - Plugin permissions: plugin-permissions.md
       - Troubleshooting: troubleshooting.md
   - Features:
-      - Replay your games: recording.md
-      - Stream events: streaming.md
+      - Replay your games: replay-your-games.md
+      - Stream events: stream-events.md
       - Local games: local-games.md
   - Tutorial:
       - Your first plugin: first-plugin.md

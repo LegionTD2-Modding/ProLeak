@@ -547,7 +547,7 @@ def main_items(bridge):
 
 
 def _modes_entry(bridge):
-    return next(i for i in main_items(bridge) if i["label"] == "ProLeak modes")
+    return next(i for i in main_items(bridge) if i["label"] == "More game modes")
 
 
 def _open_modes(bridge):
@@ -563,7 +563,7 @@ REVERSE = {"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": 
 
 def test_proleak_modes_shows_only_in_dev_mode_after_solo_and_coop(bridge):
     _runtime.invoke("core", 2000, _mods.install)
-    assert "ProLeak modes" not in [i["label"] for i in main_items(bridge)]
+    assert "More game modes" not in [i["label"] for i in main_items(bridge)]
     bridge.ui.clear()
     bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)

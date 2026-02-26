@@ -24,7 +24,7 @@ def install():
     ui.main_menu.add("Mods", page="mods")
     ui.game_menu.add("Mods", page="mods")
     if json.loads(str(_runtime.bridge().StatusJson())).get("dev"):
-        ui.main_menu.add("ProLeak modes", on_click=_show_modes, after="training", huge=True)
+        ui.main_menu.add("More game modes", on_click=_show_modes, after="training", huge=True)
     ui.page("mods", title="Mods")(_build)
 
 
@@ -40,7 +40,7 @@ def _play_card(mode_id):
     """A mode's card on the Solo & Co-op screen was clicked."""
     mode = next((m for m in json.loads(str(_runtime.bridge().ModesJson())) if m["id"] == mode_id), None)
     if mode is None:
-        ui.toast(f"There is no mode {mode_id} any more.", header="ProLeak modes")
+        ui.toast(f"There is no mode {mode_id} any more.", header="More game modes")
         return
     _play_mode(mode)
 
@@ -49,7 +49,7 @@ def _play_mode(mode):
     bridge = _runtime.bridge()
     problem = bridge.PlayLocally() if mode is None or mode["owner"] == "proleak" else bridge.ModePlay(mode["id"])
     if problem is not None:
-        ui.toast(ui._sentence(problem), header="ProLeak modes")
+        ui.toast(ui._sentence(problem), header="More game modes")
 
 
 def _build(p):

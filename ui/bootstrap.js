@@ -72,7 +72,7 @@
 
   // The game modes' cards follow the game's own on its Solo & Co-op screen (the training view).
   P.modeCards = null;
-  var ModesTitle = 'ProLeak modes';
+  var ModesTitle = 'More game modes';
 
   function cardItems() {
     return P.modeCards.map(function (c, i) {

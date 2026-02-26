@@ -15,7 +15,7 @@ def test_every_navigation_page_gets_one_wiki_page_and_readme_is_home():
     assert names["game-logic.md"] == "Game-logic"
     assert names["events/net-in.md"] == "Events-Incoming-network-messages"
     assert names["api/actions.md"] == "API-Player-actions"
-    assert names["recording.md"] == "Replay-your-games"
+    assert names["replay-your-games.md"] == "Replay-your-games"
     assert len(set(names.values())) == len(names)
 
 

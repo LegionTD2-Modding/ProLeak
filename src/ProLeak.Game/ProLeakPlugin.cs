@@ -162,7 +162,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var runtime = Runtime;
         _local.Failed += problem => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
-            ["op"] = "toast", ["header"] = "ProLeak modes", ["seconds"] = 8,
+            ["op"] = "toast", ["header"] = "More game modes", ["seconds"] = 8,
             ["text"] = problem.Substring(0, 1).ToUpperInvariant() + problem.Substring(1) + ".",
         }));
         _local.Loading += loading => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
