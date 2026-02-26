@@ -326,6 +326,8 @@ those the player can buy, with at most 8 of one type for the wave:
 when the other is already sent, and a second support mercenary (Safety Mole, Pack Leader, Hermit,
 Shaman) of a type scores 0.
 
+The powerful mercenaries are <!-- game-table powerful_mercenaries -->.
+
 ## Proc chances
 
 An ability that procs on a chance rolls 1 to 100 against the chance in whole percent: 15.9%
@@ -358,6 +360,19 @@ A Mastermind offer holds 11 fighters from every legion, drawn in this order:
 
 The offer is shown sorted by gold cost. A reroll keeps six fighters and draws five more, at
 most one of tier 1.
+
+Within each step a fighter is picked as likely as its pick weight against the others' 1. Step 2
+picks the damage dealers and tanks by the role weights instead. Pick weights:
+
+<!-- game-table mastermind_pick_weights -->
+
+Role weights:
+
+<!-- game-table mastermind_role_weights -->
+
+Some rules leave fighters out of a whole draw by chance:
+
+<!-- game-table mastermind_skip_rules -->
 
 Aristocrat's offer holds a second tier 2 and a second tier 6 check. Swarm's starts with its
 tier 1 fighters, then draws without tier 1, one damage dealer and one tank, with its own groups

@@ -1,5 +1,9 @@
 import importlib.util
+import json
 import pathlib
+import re
+
+import pytest
 
 _path = pathlib.Path(__file__).resolve().parents[2] / "tools" / "mkdocs_hooks.py"
 _spec = importlib.util.spec_from_file_location("mkdocs_hooks", _path)
@@ -41,3 +45,43 @@ def test_a_link_out_of_docs_to_a_missing_file_warns(caplog):
 def test_a_link_out_of_docs_to_a_real_file_does_not_warn(caplog):
     hooks.rewrite("[list](../src/ProLeak.Core/Net/cosmetics.yml)", "permissions.md", REPO, "main")
     assert not [r for r in caplog.records if r.levelname == "WARNING"]
+
+
+TABLES = {
+    "game": "26.10a",
+    "mastermind_pick_weights": [{"unit": "warg_unit_id", "name": "Warg", "weight": 0.25}],
+    "mastermind_role_weights": [{"unit": "proton_unit_id", "name": "Proton", "weight": 1}],
+    "mastermind_skip_rules": [
+        {"units": [{"unit": "a", "name": "Seedling"}, {"unit": "b", "name": "Eggsack"}], "percent": 75, "map": "legiontd2",
+         "elo_below": None, "playstyle": None},
+        {"units": [{"unit": "c", "name": "Crab Warlock"}], "percent": 88, "map": None, "elo_below": 2000, "playstyle": "Fiesta"},
+    ],
+    "powerful_mercenaries": [{"unit": "a", "name": "Brute"}, {"unit": "b", "name": "Imp"}, {"unit": "c", "name": "Ogre"}],
+}
+
+
+def test_game_table_placeholders_are_filled_from_the_data_file(tmp_path):
+    data = tmp_path / "game-tables.json"
+    data.write_text(json.dumps(TABLES))
+    md = ("Read from <!-- game-table game -->.\n\n<!-- game-table mastermind_pick_weights -->\n\n"
+          "<!-- game-table mastermind_skip_rules -->\n\nPowerful: <!-- game-table powerful_mercenaries -->.")
+    out = hooks.game_tables(md, "game-logic.md", data)
+    assert out.startswith("Read from 26.10a.\n\n| Fighter | Weight |\n|---|---|\n| Warg | 0.25 |\n")
+    assert "| Seedling and Eggsack | 75% | on the classic map |" in out
+    assert "| Crab Warlock | 88% | under 2000 Elo, for Fiesta |" in out
+    assert out.endswith("Powerful: Brute, Imp and Ogre.")
+
+
+def test_an_unknown_game_table_stops_the_build(tmp_path):
+    data = tmp_path / "game-tables.json"
+    data.write_text(json.dumps(TABLES))
+    with pytest.raises(ValueError, match="no_such_table"):
+        hooks.game_tables("<!-- game-table no_such_table -->", "game-logic.md", data)
+
+
+def test_the_committed_data_file_holds_every_table_the_docs_name():
+    docs = _path.parent.parent / "docs"
+    for page in docs.rglob("*.md"):
+        text = page.read_text()
+        if re.search(r"<!-- game-table ", text):
+            hooks.game_tables(text, str(page.relative_to(docs)))

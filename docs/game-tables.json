@@ -1,0 +1,233 @@
+{
+  "game": "26.10a",
+  "mastermind_pick_weights": [
+    {
+      "unit": "antler_unit_id",
+      "name": "Antler",
+      "weight": 0.4
+    },
+    {
+      "unit": "bazooka_unit_id",
+      "name": "Bazooka",
+      "weight": 0.7
+    },
+    {
+      "unit": "chained_fist_unit_id",
+      "name": "Chained Fist",
+      "weight": 0.5
+    },
+    {
+      "unit": "fire_lord_unit_id",
+      "name": "Fire Lord",
+      "weight": 0.65
+    },
+    {
+      "unit": "gargoyle_unit_id",
+      "name": "Gargoyle",
+      "weight": 0.35
+    },
+    {
+      "unit": "goblin_copter_unit_id",
+      "name": "Goblin Copter",
+      "weight": 0.8
+    },
+    {
+      "unit": "golden_buckler_unit_id",
+      "name": "Golden Buckler",
+      "weight": 0.05
+    },
+    {
+      "unit": "grarl_unit_id",
+      "name": "Grarl",
+      "weight": 0.35
+    },
+    {
+      "unit": "holy_avenger_unit_id",
+      "name": "Holy Avenger",
+      "weight": 0.0001
+    },
+    {
+      "unit": "pirate_skeleton_unit_id",
+      "name": "Pirate Skeleton",
+      "weight": 0.0001
+    },
+    {
+      "unit": "pollywog_unit_id",
+      "name": "Pollywog",
+      "weight": 0.3
+    },
+    {
+      "unit": "proton_unit_id",
+      "name": "Proton",
+      "weight": 0.1
+    },
+    {
+      "unit": "radiant_halo_unit_id",
+      "name": "Radiant Halo",
+      "weight": 0.1
+    },
+    {
+      "unit": "seedling_unit_id",
+      "name": "Seedling",
+      "weight": 0.5
+    },
+    {
+      "unit": "slime_larva_unit_id",
+      "name": "Slime Larva",
+      "weight": 0.2
+    },
+    {
+      "unit": "warg_unit_id",
+      "name": "Warg",
+      "weight": 0.25
+    },
+    {
+      "unit": "yozora_unit_id",
+      "name": "Yozora",
+      "weight": 0.55
+    }
+  ],
+  "mastermind_role_weights": [
+    {
+      "unit": "bazooka_unit_id",
+      "name": "Bazooka",
+      "weight": 1
+    },
+    {
+      "unit": "priestess_of_the_abyss_unit_id",
+      "name": "Priestess Of The Abyss",
+      "weight": 1
+    },
+    {
+      "unit": "proton_unit_id",
+      "name": "Proton",
+      "weight": 1
+    },
+    {
+      "unit": "radiant_halo_unit_id",
+      "name": "Radiant Halo",
+      "weight": 1
+    },
+    {
+      "unit": "seedling_unit_id",
+      "name": "Seedling",
+      "weight": 1
+    }
+  ],
+  "mastermind_skip_rules": [
+    {
+      "units": [
+        {
+          "unit": "seedling_unit_id",
+          "name": "Seedling"
+        }
+      ],
+      "percent": 50,
+      "map": "legiontd2_2v2",
+      "elo_below": null,
+      "playstyle": "Fiesta"
+    },
+    {
+      "units": [
+        {
+          "unit": "seedling_unit_id",
+          "name": "Seedling"
+        },
+        {
+          "unit": "eggsack_unit_id",
+          "name": "Eggsack"
+        },
+        {
+          "unit": "dwarf_banker_unit_id",
+          "name": "Dwarf Banker"
+        }
+      ],
+      "percent": 75,
+      "map": "legiontd2",
+      "elo_below": null,
+      "playstyle": null
+    },
+    {
+      "units": [
+        {
+          "unit": "crab_warlock_unit_id",
+          "name": "Crab Warlock"
+        }
+      ],
+      "percent": 88,
+      "map": null,
+      "elo_below": 2000,
+      "playstyle": null
+    }
+  ],
+  "powerful_mercenaries": [
+    {
+      "unit": "brute_unit_id",
+      "name": "Brute"
+    },
+    {
+      "unit": "centaur_unit_id",
+      "name": "Centaur"
+    },
+    {
+      "unit": "four_eyes_unit_id",
+      "name": "Four Eyes"
+    },
+    {
+      "unit": "ghost_knight_unit_id",
+      "name": "Ghost Knight"
+    },
+    {
+      "unit": "hermit_unit_id",
+      "name": "Hermit"
+    },
+    {
+      "unit": "honey_bear_unit_id",
+      "name": "Honey Bear"
+    },
+    {
+      "unit": "imp_mercenary_unit_id",
+      "name": "Imp"
+    },
+    {
+      "unit": "kraken_unit_id",
+      "name": "Kraken"
+    },
+    {
+      "unit": "mimic_unit_id",
+      "name": "Mimic"
+    },
+    {
+      "unit": "needler_unit_id",
+      "name": "Needler"
+    },
+    {
+      "unit": "ogre_unit_id",
+      "name": "Ogre"
+    },
+    {
+      "unit": "pack_leader_unit_id",
+      "name": "Pack Leader"
+    },
+    {
+      "unit": "robo_unit_id",
+      "name": "Robo"
+    },
+    {
+      "unit": "safety_mole_unit_id",
+      "name": "Safety Mole"
+    },
+    {
+      "unit": "shaman_unit_id",
+      "name": "Shaman"
+    },
+    {
+      "unit": "siege_ram_unit_id",
+      "name": "Siege Ram"
+    },
+    {
+      "unit": "witch_unit_id",
+      "name": "Witch"
+    }
+  ]
+}

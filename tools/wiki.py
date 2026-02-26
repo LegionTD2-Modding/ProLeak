@@ -354,6 +354,7 @@ def build(out):
     for path, name in names.items():
         text = (DOCS / path).read_text()
         kinds = {}
+        text = mkdocs_hooks.game_tables(text, path)
         text = render_directives(text, package, kinds)
         text = rewrite_links(text, path, names, repo, ref)
         text = autorefs(text, names)
