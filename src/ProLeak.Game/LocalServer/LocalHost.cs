@@ -771,7 +771,11 @@ internal sealed partial class LocalHost
                     }, em.Connection);
                     break;
                 case ExtraGoldCountersOut eg:
-                    Send(new RefreshExtraGoldCountersMessage { player = Convert.ToUInt16(eg.Slot), dwarfBankerGold = eg.BankerGold, chloropixieMythium = eg.ChloropixieMythium },
+                    Send(new RefreshExtraGoldCountersMessage
+                        {
+                            player = Convert.ToUInt16(eg.Slot), dwarfBankerGold = eg.BankerGold, chloropixieMythium = eg.ChloropixieMythium,
+                            executionerGold = eg.ExecutionerGold,
+                        },
                         eg.Connection);
                     break;
                 case SoundOut so:
