@@ -1004,9 +1004,12 @@ internal sealed partial class LocalHost
     private TargetFilter Flags(UnitFlagsOut f)
     {
         var own = _map?.Unit(f.UnitType).Flags ?? Array.Empty<string>();
-        var flags = MapApi.GetTargetFilter(own.Concat(f.Flags).Distinct().ToArray());
-        return f.Hidden ? flags | TargetFilter.Hidden : flags;
+        return WithUnnamed(MapApi.GetTargetFilter(own.Concat(f.Flags).Distinct().ToArray()), f.Hidden, f.Uncontrollable);
     }
+
+    // The flags no map name stands for, on top of the named ones.
+    private static TargetFilter WithUnnamed(TargetFilter named, bool hidden, bool uncontrollable) =>
+        named | (hidden ? TargetFilter.Hidden : TargetFilter.None) | (uncontrollable ? TargetFilter.Uncontrollable : TargetFilter.None);
 
     private void SendKeyframes(List<UnitKeyframeMessage> keyframes, ushort connection)
     {
@@ -1316,7 +1319,7 @@ internal sealed partial class LocalHost
             w.Write(0);
             w.Write(NoUnit);                              // attack target
             w.Write(Array.Empty<short>());                // targeted by
-            w.Write(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray()));
+            w.Write(WithUnnamed(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray()), false, u.Uncontrollable));
             w.Write(u.Abilities.Select(MapApi.SerializeAbilityType).ToArray());   // extra abilities: a fighter's card
             w.Write(u.Buffs.Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
             w.Write(string.Join(",", u.Buildings));       // buildings built: the build bar
