@@ -492,6 +492,11 @@ public sealed class Bridge
     public bool ModeSystem(string name) => GameModes.System(name);
     public void ModeSetPolicy(string name, PyObject? fn) => GameModes.SetPolicy(name, fn);
     public ProLeak.Server.ServerGame ModeGame() => GameModes.Game();
+    public string ModeCheatRule() => GameModes.CheatRule();
+    public void ModeSetCheatRule(string rule) => GameModes.SetCheatRule(rule);
+    public bool ModeCommandOn(string name) => GameModes.CommandOn(name);
+    public void ModeSwitchCommand(string name, bool on) => GameModes.SwitchCommand(name, on);
+    public string ModeCommandsJson() => Json.Write(ProLeak.Core.Modes.ModeCommands.Names.ToList());
     public long ModeAfter(long ms, PyObject fn, bool repeat) => GameModes.After(ms, fn, repeat);
     public void ModeCancel(long timer) => GameModes.Cancel(timer);
 

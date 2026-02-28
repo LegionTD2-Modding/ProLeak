@@ -486,6 +486,8 @@ def _adapt(game, name, fn):
         return lambda u: fn(unit(u))
     if name == "opens":
         return lambda west, units: fn("west" if west else "east", [unit(u) for u in units])
+    if name == "cheats_allowed":
+        return lambda slot: fn(player(slot))
     raise AttributeError(name)
 
 
@@ -528,6 +530,90 @@ class System:
             raise AttributeError(f"the {self._name} system has no policy {attr!r}; its policies are {', '.join(_SYSTEMS[self._name]) or 'none'}")
         with mapped():
             _runtime.bridge().ModeSetPolicy(attr, None if value is None else _adapt(self._game, attr, value))
+
+
+class Commands:
+    """The chat commands of the mode's server (`game.commands`): the game's `-` commands.
+
+    The cheats (`-gold`, `-wave`, `-maphack`, ...) work only while the game's debug mode is on, and
+    [cheats][proleak.modes.Commands.cheats] decides when that is. The [Chat commands](../modes.md#chat-commands)
+    section of the Game modes guide lists every command.
+
+    Example:
+        from proleak import modes
+
+        @modes.mode("practice", title="Practice", subtitle="Cheats on, -wave off.")
+        def setup(game):
+            game.lanes[1].human()
+            game.commands.cheats = "on"
+            game.commands.disable("wave")
+    """
+
+    def __init__(self, game):
+        self._game = game
+
+    @property
+    def cheats(self) -> str:
+        """`"off"` (the default): never. `"debug"`: once a player types `-debug`, as in an official
+        custom game. `"on"`: from the start."""
+        with mapped():
+            return str(_runtime.bridge().ModeCheatRule())
+
+    @cheats.setter
+    def cheats(self, rule: str) -> None:
+        with mapped():
+            _runtime.bridge().ModeSetCheatRule(str(rule))
+
+    def allow(self, fn: Callable[[Player], bool | None] | None) -> None:
+        """Decides who may cheat and type `-debug`.
+
+        Args:
+            fn: Called with each [Player][proleak.modes.Player]; True or None allows the player,
+                False refuses. None: every player may.
+
+        Example:
+            from proleak import modes
+
+            @modes.mode("host", title="Host cheats", subtitle="Only slot 1 may cheat.")
+            def setup(game):
+                game.lanes[1].human()
+                game.commands.cheats = "debug"
+                game.commands.allow(lambda player: player.slot == 1)
+        """
+        with mapped():
+            _runtime.bridge().ModeSetPolicy("cheats_allowed", None if fn is None else _adapt(self._game, "cheats_allowed", fn))
+
+    @property
+    def names(self) -> list[str]:
+        """Every command the server answers, without its `-`."""
+        return list(json.loads(str(_runtime.bridge().ModeCommandsJson())))
+
+    def enabled(self, name: str) -> bool:
+        """Whether the command `name` (without its `-`) answers.
+
+        Args:
+            name: The command's name without its `-`, such as `"gold"`.
+        """
+        with mapped():
+            return bool(_runtime.bridge().ModeCommandOn(str(name)))
+
+    def enable(self, name: str) -> None:
+        """Switches the command `name` back on.
+
+        Args:
+            name: The command's name without its `-`, such as `"gold"`.
+        """
+        with mapped():
+            _runtime.bridge().ModeSwitchCommand(str(name), True)
+
+    def disable(self, name: str) -> None:
+        """Switches the command `name` off: typed, it does nothing, as an unknown command.
+
+        Args:
+            name: The command's name without its `-`, such as `"gold"`.
+        """
+        with mapped():
+            _runtime.bridge().ModeSwitchCommand(str(name), False)
 
 
 class Gate:
@@ -630,6 +716,11 @@ class Game:
     def gates(self) -> System:
         """The corridor gates of the 2v2 map. Policies: `holds`, `opens`."""
         return System(self, "gates")
+
+    @property
+    def commands(self) -> Commands:
+        """The chat commands: when the cheats work, who may use them, which commands answer."""
+        return Commands(self)
 
     @property
     def lanes(self) -> Lanes:

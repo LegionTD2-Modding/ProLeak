@@ -143,3 +143,33 @@ def test_server_scope_refusals_are_not_allowed_here(bridge):
 
 def test_the_modes_lists_the_default_game_first(bridge):
     assert [m["id"] for m in modes.list_modes()] == ["proleak:classic"]
+
+
+def test_the_cheats_rule_is_read_and_set(bridge):
+    commands = modes.Game(bridge.server_game).commands
+    assert commands.cheats == "off"
+    commands.cheats = "debug"
+    assert commands.cheats == "debug"
+    with pytest.raises(ValueError):
+        commands.cheats = "always"
+
+
+def test_who_may_cheat_is_asked_with_players(bridge):
+    commands = modes.Game(bridge.server_game).commands
+    commands.allow(lambda player: player.slot == 1)
+    assert bridge.policies["cheats_allowed"](1) is True
+    commands.allow(lambda player: player.slot != 1)
+    assert bridge.policies["cheats_allowed"](1) is False
+    commands.allow(None)
+    assert bridge.policies["cheats_allowed"] is None
+
+
+def test_a_command_is_switched_off_and_back_on(bridge):
+    commands = modes.Game(bridge.server_game).commands
+    assert "maphack" in commands.names
+    commands.disable("maphack")
+    assert not commands.enabled("maphack")
+    commands.enable("maphack")
+    assert commands.enabled("maphack")
+    with pytest.raises(ValueError):
+        commands.disable("teleport")

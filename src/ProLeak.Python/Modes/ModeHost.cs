@@ -141,6 +141,7 @@ public sealed class ModeHost
             case "holds": p.GateHolds = clear ? null : unit => Ask<bool>(unit); break;
             case "opens": p.GateOpens = clear ? null : (west, units) => Ask<bool>(west, units.Select(u => Convert.ToInt32(u)).ToList()); break;
             case "offer": p.SpellOffer = clear ? null : (slot, spells) => Strings(owner, fn!, slot, spells.ToList()); break;
+            case "cheats_allowed": mode.Commands.Allowed = clear ? null : slot => Ask<bool>(slot); break;
             default: throw new ArgumentException($"there is no policy '{name}'; the policies are {string.Join(", ", ModePolicies.BySystem.SelectMany(kv => kv.Value))}", nameof(name));
         }
     }
@@ -191,6 +192,37 @@ public sealed class ModeHost
     {
         Guard();
         return _running!.Systems[name];
+    }
+
+    /// <summary>When the cheats work: <c>off</c>, <c>debug</c> or <c>on</c>.</summary>
+    public string CheatRule()
+    {
+        Guard();
+        return _running!.Commands.Rule.ToString().ToLowerInvariant();
+    }
+
+    public void SetCheatRule(string rule)
+    {
+        Guard();
+        _running!.Commands.Rule = rule switch
+        {
+            "off" => ProLeak.Core.Modes.CheatRule.Off,
+            "debug" => ProLeak.Core.Modes.CheatRule.Debug,
+            "on" => ProLeak.Core.Modes.CheatRule.On,
+            _ => throw new ArgumentException($"cheats are 'off', 'debug' or 'on', got '{rule}'", nameof(rule)),
+        };
+    }
+
+    public bool CommandOn(string name)
+    {
+        Guard();
+        return _running!.Commands.IsOn(name);
+    }
+
+    public void SwitchCommand(string name, bool on)
+    {
+        Guard();
+        _running!.Commands.Switch(name, on);
     }
 
     public ServerGame Game()

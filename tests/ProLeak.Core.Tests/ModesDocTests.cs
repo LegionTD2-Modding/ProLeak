@@ -25,4 +25,8 @@ public class ModesDocTests
             .Concat(ModePolicies.BySystem.SelectMany(kv => kv.Value));
         Assert.Equal(Array.Empty<string>(), names.Where(n => !page.Contains("`" + n + "`")).ToArray());
     }
+
+    [Fact]
+    public void ThePageNamesEveryChatCommand() =>
+        Assert.Equal(Array.Empty<string>(), ModeCommands.Names.Where(n => !Page().Contains("`-" + n)).ToArray());
 }

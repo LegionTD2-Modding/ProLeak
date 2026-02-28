@@ -358,6 +358,20 @@ class FakeBridge:
         self.systems[name] = on
     def ModeSystem(self, name): return self.systems.get(name, True)
     def ModeSetPolicy(self, name, fn): self.policies[name] = fn
+    def ModeCheatRule(self): return getattr(self, "cheat_rule", "off")
+    def ModeSetCheatRule(self, rule):
+        if rule not in ("off", "debug", "on"):
+            raise ArgumentException(f"cheats are 'off', 'debug' or 'on', got '{rule}'")
+        self.cheat_rule = rule
+    def ModeCommandsJson(self): return json.dumps(["debug", "ready", "gold", "maphack"])
+    def ModeCommandOn(self, name):
+        if name not in json.loads(self.ModeCommandsJson()):
+            raise ArgumentException(f"there is no command '{name}'")
+        return name not in getattr(self, "commands_off", set())
+    def ModeSwitchCommand(self, name, on):
+        self.ModeCommandOn(name)
+        off = self.__dict__.setdefault("commands_off", set())
+        (off.discard if on else off.add)(name)
     def ModeGame(self):
         if self.mode_refused: raise NotAllowedHereException("server.modify is not allowed on a menu server")
         return self.server_game
