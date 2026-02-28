@@ -5,13 +5,24 @@ frame), so loops over many units cost one read. A [Unit][proleak.world.Unit] han
 unit: once that unit dies or a new unit takes its id, reading it raises
 [UnitGone][proleak.errors.UnitGone].
 """
+from __future__ import annotations
+
 import json
 import math
+from collections.abc import Callable
 
 from . import _runtime, data
+from .data import LegionInfo, MastermindInfo, SpellInfo, UnitInfo, WaveInfo
 from .errors import UnitGone
 
 _cache = {"stamp": None, "world": None, "units": {}, "players": {}}
+
+wave: int
+"""The wave being played or built for; 0 outside a game."""
+phase: str
+"""`"build"` or `"fight"`; `"none"` outside a game."""
+wave_info: WaveInfo | None
+"""The [WaveInfo][proleak.data.WaveInfo] of `wave`, or None."""
 
 _KINDS = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "wave",
           "ai_worker": "worker", "ai_king": "king"}
@@ -60,11 +71,13 @@ class Area:
     """
 
     def __init__(self, name, rect, owner=None):
-        self.name = name
-        self.owner = owner
+        self.name: str = name
+        """Its name, such as `lane 1`."""
+        self.owner: Player | None = owner
+        """The player it belongs to, or None."""
         self._rect = rect
 
-    def contains(self, x, z):
+    def contains(self, x: float, z: float) -> bool:
         """True when map point `(x, z)` is inside.
 
         Args:
@@ -85,7 +98,7 @@ class Area:
         x0, z0, x1, z1 = self._rect
         return min(x0, x1) <= x <= max(x0, x1) and min(z0, z1) <= z <= max(z0, z1)
 
-    def units(self, **filters):
+    def units(self, **filters) -> list[Unit]:
         """The units standing in this area.
 
         Args:
@@ -112,7 +125,8 @@ class Unit:
     """
 
     def __init__(self, unit_id, generation):
-        self.id = unit_id
+        self.id: int = unit_id
+        """Its id; a new unit may take it once this one is gone."""
         self._generation = generation
 
     def _state(self):
@@ -122,25 +136,25 @@ class Unit:
         return s
 
     @property
-    def valid(self):
+    def valid(self) -> bool:
         """False once the unit died or a new unit took its id."""
         s = _unit_state(self.id)
         return s is not None and s["generation"] == self._generation
 
     @property
-    def type(self):
+    def type(self) -> str:
         """The unit type id, for example `peewee_unit_id`."""
         return self._state()["type"]
 
     @property
-    def kind(self):
+    def kind(self) -> str:
         """`fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`."""
         s = self._state()
         kind = _KINDS.get(s["class"], "other")
         return "wave_fighter" if kind == "fighter" and s["placed"] >= 0 else kind
 
     @property
-    def info(self):
+    def info(self) -> UnitInfo | None:
         """The [UnitInfo][proleak.data.UnitInfo] of the unit's type."""
         return data.unit(self.type)
 
@@ -149,135 +163,135 @@ class Unit:
         return getattr(info, name) if info is not None else default
 
     @property
-    def name(self):
+    def name(self) -> str:
         """Display name, for example `Peewee`."""
         return self._info("name", self.type)
 
     @property
-    def legion(self):
+    def legion(self) -> str:
         """Legion name, for example `Element` (empty for units without one)."""
         legion_id = self._info("legion", "")
         found = data.legion(legion_id) if legion_id else None
         return found.name if found is not None else legion_id
 
     @property
-    def tier(self):
-        """Fighter tier."""
+    def tier(self) -> int:
+        """Fighter tier, 1 to 6; 0 for a unit with none."""
         return self._info("tier", 0)
 
     @property
-    def role(self):
-        """Fighter role, for example `tank` or `dps`."""
+    def role(self) -> str:
+        """The game's `inforole` field of its type; empty when the game sets none."""
         return self._info("role", "")
 
     @property
-    def attack_type(self):
-        """Attack type, for example `Magic`."""
+    def attack_type(self) -> str:
+        """Attack type, such as `atk_magic`."""
         return self._info("attack_type", "")
 
     @property
-    def armor_type(self):
-        """Armor type, for example `Swift`."""
+    def armor_type(self) -> str:
+        """Armor type, such as `arm_heavy`."""
         return self._info("armor_type", "")
 
     @property
-    def evolves_to(self):
+    def evolves_to(self) -> list[UnitInfo]:
         """The unit types this unit can upgrade into."""
         return self._info("evolves_to", [])
 
     @property
-    def owner(self):
+    def owner(self) -> Player | None:
         """The owning [Player][proleak.world.Player], or None for units no player owns (wave units, kings)."""
         return player(self._state()["owner"])
 
     @property
-    def hp(self):
+    def hp(self) -> float:
         """Health now."""
         return self._state()["hp"]
 
     @property
-    def max_hp(self):
+    def max_hp(self) -> float:
         """Maximum health."""
         return self._state()["max_hp"]
 
     @property
-    def mana(self):
+    def mana(self) -> float:
         """Mana now."""
         return self._state()["mana"]
 
     @property
-    def max_mana(self):
+    def max_mana(self) -> float:
         """Maximum mana."""
         return self._state()["max_mana"]
 
     @property
-    def x(self):
+    def x(self) -> float:
         """Map x position."""
         return self._state()["x"]
 
     @property
-    def z(self):
+    def z(self) -> float:
         """Map z position."""
         return self._state()["z"]
 
     @property
-    def alive(self):
+    def alive(self) -> bool:
         """True while the unit is alive."""
         return self._state()["alive"]
 
     @property
-    def hidden(self):
+    def hidden(self) -> bool:
         """True for a placed fighter the game hides while its wave fighter fights."""
         return bool(self._state().get("hidden", False))
 
     @property
-    def upgrades(self):
+    def upgrades(self) -> list[str]:
         """Upgrade ids bought for this unit."""
         return list(self._state()["upgrades"])
 
     @property
-    def researches(self):
+    def researches(self) -> list[str]:
         """Research ids that apply to this unit."""
         return list(self._state()["researches"])
 
     @property
-    def abilities(self):
+    def abilities(self) -> list[str]:
         """Extra abilities on the unit, such as the one a legion spell grants."""
         return list(self._state()["abilities"])
 
     @property
-    def buffs(self):
+    def buffs(self) -> dict[str, int]:
         """`{buff_type: stacks}` on the unit now."""
         return dict(self._state()["buffs"])
 
     @property
-    def spell(self):
+    def spell(self) -> SpellInfo | None:
         """The [SpellInfo][proleak.data.SpellInfo] of the legion spell placed on this fighter, or None."""
         placed = self._state().get("spell", "")
         return data.spell(placed) if placed else None
 
     @property
-    def target(self):
+    def target(self) -> Unit | None:
         """The unit this one attacks, or None."""
         return unit(self._state()["target"])
 
     @property
-    def targeted_by(self):
+    def targeted_by(self) -> list[Unit]:
         """The units attacking this one."""
         return [u for u in (unit(i) for i in self._state()["targeted_by"]) if u is not None]
 
     @property
-    def placed(self):
+    def placed(self) -> Unit | None:
         """For a wave fighter, the placed fighter it fights for; else None."""
         return unit(self._state()["placed"])
 
     @property
-    def wave_fighter(self):
+    def wave_fighter(self) -> Unit | None:
         """For a placed fighter, the unit that fights for it during a wave; else None."""
         return unit(self._state()["wave_fighter"])
 
     @property
-    def area(self):
+    def area(self) -> Area | None:
         """The lane the unit stands in, or None."""
         s = self._state()
         return next((p.lane for p in players() if p.lane.contains(s["x"], s["z"])), None)
@@ -303,7 +317,8 @@ class Player:
     """A player in the game. Members read this frame's values."""
 
     def __init__(self, slot):
-        self.slot = slot
+        self.slot: int = slot
+        """Its slot, 1 to 8."""
 
     def _state(self):
         s = _player_state(self.slot)
@@ -312,116 +327,116 @@ class Player:
         return s
 
     @property
-    def name(self):
+    def name(self) -> str:
         """Display name."""
         return self._state()["name"]
 
     @property
-    def is_local(self):
+    def is_local(self) -> bool:
         """True for the player this client controls."""
         return self.slot == int(_runtime.bridge().LocalPlayer())
 
     @property
-    def team(self):
+    def team(self) -> Team | None:
         """The player's [Team][proleak.world.Team]."""
         tid = self._state()["team"]
         return next((t for t in teams() if t.id == tid), None)
 
     @property
-    def teammates(self):
+    def teammates(self) -> list[Player]:
         """The other players of the team."""
         team = self.team
         return [p for p in team.players if p.slot != self.slot] if team else []
 
     @property
-    def attacking(self):
+    def attacking(self) -> Player | None:
         """The player this one sends to."""
         return player(self._state()["attacking"])
 
     @property
-    def defending(self):
+    def defending(self) -> Player | None:
         """The player sending to this one."""
         return player(self._state()["defending"])
 
     @property
-    def gold(self):
+    def gold(self) -> int:
         """Gold now."""
         return self._state()["gold"]
 
     @property
-    def mythium(self):
+    def mythium(self) -> int:
         """Mythium now."""
         return self._state()["mythium"]
 
     @property
-    def income(self):
+    def income(self) -> int:
         """Income."""
         return self._state()["income"]
 
     @property
-    def workers(self):
+    def workers(self) -> float:
         """Worker count (fractional while one trains)."""
         return self._state()["workers"]
 
     @property
-    def food(self):
+    def food(self) -> int:
         """Food used."""
         return self._state()["food"]
 
     @property
-    def food_cap(self):
+    def food_cap(self) -> int:
         """Food available."""
         return self._state()["food_cap"]
 
     @property
-    def value(self):
+    def value(self) -> int:
         """Fighter value."""
         return self._state()["value"]
 
     @property
-    def connected(self):
+    def connected(self) -> bool:
         """True while connected."""
         return self._state()["connected"]
 
     @property
-    def afk(self):
+    def afk(self) -> bool:
         """True when marked away from keyboard."""
         return self._state()["afk"]
 
     @property
-    def legion(self):
+    def legion(self) -> LegionInfo | None:
         """The [LegionInfo][proleak.data.LegionInfo] of the chosen legion, or None."""
         legion_id = self._state()["legion"]
         return data.legion(legion_id) if legion_id else None
 
     @property
-    def mastermind(self):
+    def mastermind(self) -> MastermindInfo | None:
         """The [MastermindInfo][proleak.data.MastermindInfo] of the playstyle, or None."""
         mm = self._state()["mastermind"]
         return data.mastermind(mm) if mm else None
 
     @property
-    def spell(self):
+    def spell(self) -> SpellInfo | None:
         """The [SpellInfo][proleak.data.SpellInfo] of the chosen legion spell, or None."""
         sp = self._state()["spell"]
         return data.spell(sp) if sp else None
 
     @property
-    def rolls(self):
+    def rolls(self) -> list[UnitInfo]:
         """The fighters this player can build (a Mastermind roll)."""
         return [u for u in (data.unit(t) for t in self._state()["rolls"]) if u is not None]
 
     @property
-    def king_upgrades(self):
+    def king_upgrades(self) -> dict[str, int]:
         """`{"attack": n, "regen": n, "spell": n}` levels bought."""
         return dict(self._state()["king_upgrades"])
 
     @property
-    def lane(self):
+    def lane(self) -> Area:
         """The player's lane as an [Area][proleak.world.Area]."""
         return Area(f"lane {self.slot}", self._state()["lane"], self)
 
-    def units(self, **filters):
+    def units(self, **filters) -> list[Unit]:
         """The player's units.
 
         Args:
@@ -429,7 +444,7 @@ class Player:
         """
         return units(owner=self.slot, **filters)
 
-    def fighters(self, **filters):
+    def fighters(self, **filters) -> list[Unit]:
         """The player's placed fighters.
 
         Args:
@@ -448,7 +463,7 @@ class Player:
         """
         return units(owner=self.slot, kind="fighter", **filters)
 
-    def workers_units(self):
+    def workers_units(self) -> list[Unit]:
         """The player's worker units."""
         return units(owner=self.slot, kind="worker")
 
@@ -457,7 +472,7 @@ class Player:
         types = lists.get(str(wave), []) if wave is not None else [t for w in sorted(lists, key=int) for t in lists[w]]
         return [u for u in (data.unit(t) for t in types) if u is not None]
 
-    def mercenaries_sent(self, wave=None):
+    def mercenaries_sent(self, wave: int | None = None) -> list[UnitInfo]:
         """The types of the mercenaries this player sent, in one wave or in every wave.
 
         Args:
@@ -474,7 +489,7 @@ class Player:
         """
         return self._mercs("mercs_sent", wave)
 
-    def mercenaries_received(self, wave=None):
+    def mercenaries_received(self, wave: int | None = None) -> list[UnitInfo]:
         """The types of the mercenaries sent at this player, in one wave or in every wave.
 
         Args:
@@ -492,7 +507,7 @@ class Player:
         """
         return self._mercs("mercs_received", wave)
 
-    def leaked(self, wave=None):
+    def leaked(self, wave: int | None = None) -> float:
         """Leaked percent for a wave.
 
         Args:
@@ -510,7 +525,7 @@ class Player:
         w = wave if wave is not None else (_world() or {}).get("wave", 0)
         return float(self._state()["leaked"].get(str(w), 0.0))
 
-    def selected(self):
+    def selected(self) -> list[Unit]:
         """The units this player has selected; empty for other players (the game keeps only yours).
 
         Example:
@@ -547,23 +562,24 @@ class Team:
     """A team: its players and its king."""
 
     def __init__(self, team_id):
-        self.id = team_id
+        self.id: int = team_id
+        """Its id."""
 
     def _state(self):
         w = _world() or {}
         return next((t for t in w.get("teams", []) if t["id"] == self.id), {"players": [], "king": -1})
 
     @property
-    def players(self):
+    def players(self) -> list[Player]:
         """The team's players."""
         return [p for p in (player(s) for s in self._state()["players"]) if p is not None]
 
     @property
-    def king(self):
+    def king(self) -> Unit | None:
         """The team's king as a [Unit][proleak.world.Unit], or None."""
         return unit(self._state()["king"])
 
-    def leaked(self, wave=None):
+    def leaked(self, wave: int | None = None) -> float:
         """Sum of the players' leaked percent for a wave.
 
         Args:
@@ -590,7 +606,7 @@ class Team:
         return f"Team({self.id})"
 
 
-def players():
+def players() -> list[Player]:
     """Every playing player.
 
     Example:
@@ -609,7 +625,7 @@ def players():
 _LOCAL = object()  # player() called without a slot; a slot of None stays "no player"
 
 
-def player(slot=_LOCAL):
+def player(slot: int | None = _LOCAL) -> Player | None:
     """The [Player][proleak.world.Player] in `slot`, or None.
 
     Called with no slot, it gives the player this client controls (None outside a game).
@@ -639,13 +655,13 @@ def player(slot=_LOCAL):
     return Player(int(slot)) if _player_state(int(slot)) is not None else None
 
 
-def teams():
+def teams() -> list[Team]:
     """Every team."""
     w = _world()
     return [Team(t["id"]) for t in w["teams"]] if w else []
 
 
-def unit(unit_id):
+def unit(unit_id: int) -> Unit | None:
     """The [Unit][proleak.world.Unit] with this id now, or None.
 
     Args:
@@ -670,8 +686,11 @@ def _match(value, wanted):
     return str(value).lower() == str(wanted).lower()
 
 
-def units(kind=None, type=None, name=None, legion=None, tier=None, role=None, spell=None, buff=None,  # noqa: A002
-          attack_type=None, armor_type=None, owner=None, wave=None, near=None, where=None):
+def units(kind: str | None = None, type: str | None = None, name: str | None = None, legion: str | None = None,  # noqa: A002
+          tier: int | None = None, role: str | None = None, spell: str | None = None, buff: str | None = None,
+          attack_type: str | None = None, armor_type: str | None = None, owner: Player | int | None = None,
+          wave: bool | None = None, near: tuple[float, float, float] | None = None,
+          where: Callable[[Unit], bool] | None = None) -> list[Unit]:
     """Every unit matching each filter given; a filter left None matches every unit.
 
     Args:

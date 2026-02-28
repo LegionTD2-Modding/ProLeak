@@ -101,5 +101,5 @@ jobs:
         run: |
           tools/wiki.sh "$RUNNER_TEMP/wiki"
           uv run --no-project --python "$(python3 tools/pin.py python)" \
-            --with "mkdocstrings-python==$(python3 tools/pin.py mkdocstrings_python)" \
-            --with "pytest==$(python3 tools/pin.py pytest)" python -m pytest -q tools/tests/test_wiki.py
+            --with "griffelib==$(python3 tools/pin.py griffelib)" \
+            --with "pytest==$(python3 tools/pin.py pytest)" python -m pytest -q tools/tests/test_wiki.py tools/tests/test_apidoc.py

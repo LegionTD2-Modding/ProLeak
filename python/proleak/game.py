@@ -1,11 +1,35 @@
 """Read-only view of the game: players and units. Main thread only."""
+from __future__ import annotations
+
 import json
+from typing import Literal, TypedDict
 
 from . import _runtime
 from .errors import mapped
 
 
-def local_player():
+class UnitDict(TypedDict):
+    """A unit as [unit][proleak.game.unit] and [units][proleak.game.units] give it."""
+
+    id: int
+    """Its id."""
+    type: str
+    """Its unit type id, such as `peewee_unit_id`."""
+    owner: int
+    """Its owner's slot."""
+    x: float
+    """Map x position."""
+    z: float
+    """Map z position."""
+    alive: bool
+    """True while it is alive."""
+    placed: int
+    """For a wave fighter, the id of the placed fighter it fights for; else -1."""
+    wave_fighter: int
+    """For a placed fighter, the id of the unit that fights for it during a wave; else -1."""
+
+
+def local_player() -> int:
     """The player slot you control (1 to 8).
 
     Example:
@@ -20,7 +44,7 @@ def local_player():
     return int(_runtime.bridge().LocalPlayer())
 
 
-def unit(unit_id):
+def unit(unit_id: int) -> UnitDict | None:
     """The unit with this id, or None.
 
     In a wave a placed fighter sends a separate unit to fight: `wave_fighter` is that unit for a
@@ -45,7 +69,7 @@ def unit(unit_id):
         return json.loads(str(_runtime.bridge().UnitJson(int(unit_id))))
 
 
-def units():
+def units() -> list[UnitDict]:
     """Every unit on the map.
 
     Example:
@@ -59,12 +83,12 @@ def units():
         return json.loads(str(_runtime.bridge().UnitsJson()))
 
 
-def version():
+def version() -> str:
     """The running game's version (`gameversion.txt`), such as `26.10a`."""
     return str(json.loads(str(_runtime.bridge().StatusJson()))["game_running"])
 
 
-def built_for():
+def built_for() -> str:
     """The game version this ProLeak was built for.
 
     Example:
@@ -77,7 +101,7 @@ def built_for():
     return str(json.loads(str(_runtime.bridge().StatusJson()))["game_built"])
 
 
-def available(name):
+def available(name: str) -> Literal[True] | str:
     """True when an event, an action (`actions.hire`) or a ProLeak feature (`world`) runs on this game.
 
     Otherwise the reason, as a string: what it depends on changed in the game, or is missing.

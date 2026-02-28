@@ -1,8 +1,16 @@
+from __future__ import annotations
+
+from collections.abc import Callable
+
 from . import _runtime
+from ._events import Event
 from .errors import mapped
 
+Handler = Callable[[Event], None]
+"""A function that handles one dispatch of an event."""
 
-def on(event, pre=False, priority=0):
+
+def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[Handler], Handler]:
     """Decorator: call the function for each dispatch of `event`.
 
     `pre=True` runs before the game acts; the handler may edit fields or `ev.cancel()`.
@@ -41,7 +49,7 @@ def on(event, pre=False, priority=0):
     return deco
 
 
-def off(fn):
+def off(fn: Handler) -> None:
     """Remove every subscription made for `fn` with [on][proleak._api.on].
 
     Args:

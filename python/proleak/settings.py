@@ -4,7 +4,10 @@ sessions and editable from the plugin's Settings form in the Mods menu.
 `settings.<key>` reads the calling plugin's value; `settings.set(key, value)`
 validates and saves it.
 """
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 
 from . import _runtime
 from .errors import mapped
@@ -39,7 +42,7 @@ class Settings:
     def __setattr__(self, key, value):
         self.set(key, value)
 
-    def get(self, key, default=None):
+    def get(self, key: str, default: object = None) -> object:
         """Value of `key`, or `default` when there is no such setting.
 
         Args:
@@ -48,7 +51,7 @@ class Settings:
         """
         return self._values().get(key, default)
 
-    def set(self, key, value):
+    def set(self, key: str, value: object) -> None:
         """Validate against the setting's declaration and save. Raises `ValueError` when out of range.
 
         Args:
@@ -60,7 +63,7 @@ class Settings:
             _runtime.bridge().SetSettingJson(self._owner, str(key), json.dumps(value))
         _changed(self._owner, str(key))
 
-    def as_dict(self):
+    def as_dict(self) -> dict[str, object]:
         """All settings as a dict."""
         return self._values()
 
@@ -92,14 +95,15 @@ class Setting(SettingBinding):
         self._owner = owner
 
     @property
-    def value(self):
+    def value(self) -> object:
+        """The saved value; assigning one validates and saves it."""
         return Settings(self._owner).get(self.key)
 
     @value.setter
     def value(self, v):
         Settings(self._owner).set(self.key, v)
 
-    def on_change(self, fn):
+    def on_change(self, fn: Callable[[object], None]) -> Callable[[object], None]:
         """Decorator: call `fn(value)` after this setting changes, from code or the Mods menu.
 
         Args:
@@ -147,8 +151,9 @@ def _kind(default, type, choices):  # noqa: A002
                      "(a list for a multi-select)")
 
 
-def add(key, default, *, type=None, label=None, subtitle=None, help=None, min=None, max=None,  # noqa: A002
-        choices=None):
+def add(key: str, default: bool | int | float | str | list[str], *, type: str | None = None,  # noqa: A002
+        label: str | None = None, subtitle: str | None = None, help: str | None = None,
+        min: float | None = None, max: float | None = None, choices: list[str] | None = None) -> Setting:
     """Declare a setting of the calling plugin and return it as a [Setting][proleak.settings.Setting].
 
     The type follows `default` (`bool`, `int`, `float` or text) unless `type` says one of:
@@ -208,7 +213,7 @@ def add(key, default, *, type=None, label=None, subtitle=None, help=None, min=No
     return Setting(owner, str(key))
 
 
-def get(key, default=None):
+def get(key: str, default: object = None) -> object:
     """Value of `key` for the calling plugin.
 
     Args:
@@ -218,7 +223,7 @@ def get(key, default=None):
     return Settings(_runtime.owner_of()).get(key, default)
 
 
-def set(key, value):  # noqa: A001
+def set(key: str, value: object) -> None:  # noqa: A001
     """Set `key` for the calling plugin.
 
     Args:
@@ -239,7 +244,7 @@ def set(key, value):  # noqa: A001
     Settings(_runtime.owner_of()).set(key, value)
 
 
-def as_dict():
+def as_dict() -> dict[str, object]:
     """All settings of the calling plugin."""
     return Settings(_runtime.owner_of()).as_dict()
 
@@ -250,7 +255,7 @@ def __getattr__(name):
     return getattr(Settings(_runtime.owner_of()), name)
 
 
-def on_change(fn):
+def on_change(fn: Callable[[str, object], None]) -> Callable[[str, object], None]:
     """Decorator: call `fn(key, value)` after one of the calling plugin's settings changes, from
     code or from the Mods menu.
 

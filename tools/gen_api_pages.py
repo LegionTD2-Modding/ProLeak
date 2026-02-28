@@ -38,13 +38,11 @@ def pages():
         index.append(f"| [{TITLES[name]}]({name}.md) | `proleak.{name}` | {summary} |")
     # These live in private modules: the package only re-exports on and off.
     index += ["", "## Event handlers", ""]
-    for name in ("on", "off"):
-        index += [f"::: proleak._api.{name}", "    options:", "      show_root_heading: true",
-                  "      show_root_full_path: false", "      heading_level: 3", ""]
+    for path in ("proleak._api.on", "proleak._api.off", "proleak._api.Handler", "proleak._events.Event"):
+        index += [f"::: {path}", ""]
     out = {"index.md": "\n".join(index)}
     for name in modules:
-        out[f"{name}.md"] = (f"# {TITLES[name]}\n\nModule `proleak.{name}`.\n\n"
-                             f"::: proleak.{name}\n    options:\n      show_root_heading: false\n")
+        out[f"{name}.md"] = f"# {TITLES[name]}\n\n::: proleak.{name}\n"
     return out
 
 

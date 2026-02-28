@@ -8,7 +8,10 @@ the server runs reaches the server; anything else raises `NotAllowedHere`.
 Server scope must be deterministic: use `game.random` and the server clock (`game.tick`,
 `game.after`, `game.every`), never `random` or `time`, so a game replays the same.
 """
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 
 from . import _runtime
 from ._events import Event
@@ -28,7 +31,8 @@ _SYSTEMS = {
 }
 
 
-def mode(name, *, title, description, image=None, map="legiontd2", players=None):  # noqa: A002
+def mode(name: str, *, title: str, description: str, image: str | None = None, map: str = "legiontd2",  # noqa: A002
+         players: int | None = None) -> Callable[[Setup], Setup]:
     """Registers a game mode of this plugin; decorates its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
@@ -85,7 +89,7 @@ def mode(name, *, title, description, image=None, map="legiontd2", players=None)
     return register
 
 
-def on(event, pre=False, priority=0):
+def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[ServerHandler], ServerHandler]:
     """Subscribes a server-scope handler, called while this plugin's mode runs.
 
     `ev` is a server event: its units are server units (`Unit`), its players `Player`, and
@@ -116,7 +120,7 @@ def on(event, pre=False, priority=0):
     return register
 
 
-def play(name):
+def play(name: str) -> None:
     """Starts a local game with this plugin's mode `name`; raises `ModeError` with the reason.
 
     Args:
@@ -139,7 +143,7 @@ def play(name):
         raise ModeError(str(problem))
 
 
-def list_modes():
+def list_modes() -> list[dict]:
     """Every mode: the default game first, then each plugin's, as dicts (id, owner, name, title, map,
     players, and `playing`: True for the mode the local server plays now).
 
@@ -153,7 +157,7 @@ def list_modes():
     return json.loads(str(_runtime.bridge().ModesJson()))
 
 
-def game():
+def game() -> Game:
     """The running mode's game (server scope only).
 
     Example:
@@ -171,7 +175,9 @@ def game():
         return Game(_runtime.bridge().ModeGame())
 
 
-class _Bot:
+class Bot:
+    """A bot to seat on a lane with [Lane.bot][proleak.modes.Lane.bot]; [bots][proleak.modes.bots] makes them."""
+
     def __init__(self, kind, king_heal):
         self.kind = kind
         self.king_heal = king_heal
@@ -181,7 +187,7 @@ class bots:  # noqa: N801
     """The bots a mode seats on its lanes."""
 
     @staticmethod
-    def basic(king_heal=0.0):
+    def basic(king_heal: float = 0.0) -> Bot:
         """ProLeak's basic bot: it picks a legion, builds for the next wave, buys workers, sends with
         Auto Income (Auto Power once a teammate sends) and heals its king with King Regen after a
         wave took more than `king_heal` of its life.
@@ -201,7 +207,7 @@ class bots:  # noqa: N801
         """
         if not 0.0 <= float(king_heal) <= 1.0:
             raise ValueError(f"king_heal is a share of the king's life, 0 to 1, got {king_heal!r}")
-        return _Bot("basic", float(king_heal))
+        return Bot("basic", float(king_heal))
 
 
 class Lane:
@@ -221,36 +227,45 @@ class Lane:
         self._raw = raw
 
     @property
-    def kind(self):
-        """"human", "bot", "idle" or "closed"."""
+    def kind(self) -> str:
+        """Who holds it: `"human"`, `"bot"`, `"idle"` or `"closed"`."""
         with mapped():
             return str(self._raw.Kind).lower()
 
-    def human(self):
+    def human(self) -> None:
+        """The player takes it."""
         with mapped():
             self._raw.Human()
 
-    def bot(self, ai):
-        if not isinstance(ai, _Bot):
+    def bot(self, ai: Bot) -> None:
+        """A bot takes it, such as `bots.basic()`.
+
+        Args:
+            ai: The bot, such as `bots.basic()`.
+        """
+        if not isinstance(ai, Bot):
             raise TypeError("lane.bot takes a bot such as modes.bots.basic()")
         with mapped():
             self._raw.Bot(ai.king_heal)
 
-    def idle(self):
+    def idle(self) -> None:
         """The lane plays: its waves come, nobody builds. Its player never readies, so wave 1 waits for its timer."""
         with mapped():
             self._raw.Idle()
 
-    def closed(self):
+    def closed(self) -> None:
+        """The lane is shut: its waves never come."""
         with mapped():
             self._raw.Closed()
 
 
-class _Lanes:
+class Lanes:
+    """The lanes of a game, by slot: `game.lanes[1]` is the [Lane][proleak.modes.Lane] of slot 1."""
+
     def __init__(self, raw):
         self._raw = raw
 
-    def __getitem__(self, slot):
+    def __getitem__(self, slot: int) -> Lane:
         with mapped():
             return Lane(self._raw.Lane(int(slot)))
 
@@ -279,12 +294,18 @@ class Player:
         with mapped():
             setattr(self._raw, name, int(value))
 
-    slot = property(lambda self: self._get("Slot"))
-    gold = property(lambda self: self._get("Gold"), lambda self, v: self._set("Gold", v))
-    mythium = property(lambda self: self._get("Mythium"), lambda self, v: self._set("Mythium", v))
-    income = property(lambda self: self._get("Income"), lambda self, v: self._set("Income", v))
-    workers = property(lambda self: self._get("Workers"), lambda self, v: self._set("Workers", v))
-    value = property(lambda self: self._get("Value"))
+    slot: int = property(lambda self: self._get("Slot"))
+    """Its slot, 1 to 8."""
+    gold: int = property(lambda self: self._get("Gold"), lambda self, v: self._set("Gold", v))
+    """Gold in hand."""
+    mythium: int = property(lambda self: self._get("Mythium"), lambda self, v: self._set("Mythium", v))
+    """Mythium in hand."""
+    income: int = property(lambda self: self._get("Income"), lambda self, v: self._set("Income", v))
+    """Gold it earns each wave."""
+    workers: int = property(lambda self: self._get("Workers"), lambda self, v: self._set("Workers", v))
+    """Workers it has."""
+    value: int = property(lambda self: self._get("Value"))
+    """The value of its fighters."""
 
     def __repr__(self):
         return f"<Player {self.slot}>"
@@ -309,16 +330,24 @@ class Unit:
         with mapped():
             return getattr(self._raw, name)
 
-    id = property(lambda self: int(self._get("Id")))  # noqa: A003
-    type = property(lambda self: str(self._get("Type")))  # noqa: A003
-    owner = property(lambda self: int(self._get("Owner")))
-    lane = property(lambda self: int(self._get("Lane")))
-    x = property(lambda self: float(self._get("X")))
-    z = property(lambda self: float(self._get("Z")))
-    alive = property(lambda self: bool(self._get("Alive")))
+    id: int = property(lambda self: int(self._get("Id")))  # noqa: A003
+    """Its id."""
+    type: str = property(lambda self: str(self._get("Type")))  # noqa: A003
+    """Its unit type id, such as `crab_unit_id`."""
+    owner: int = property(lambda self: int(self._get("Owner")))
+    """Its owner's slot."""
+    lane: int = property(lambda self: int(self._get("Lane")))
+    """The slot of the lane it is in; 0 for none."""
+    x: float = property(lambda self: float(self._get("X")))
+    """Map x position."""
+    z: float = property(lambda self: float(self._get("Z")))
+    """Map z position."""
+    alive: bool = property(lambda self: bool(self._get("Alive")))
+    """True while it is alive."""
 
     @property
-    def life(self):
+    def life(self) -> float:
+        """Its life now; setting it shows the change at once."""
         return float(self._get("Life"))
 
     @life.setter
@@ -327,7 +356,7 @@ class Unit:
             self._raw.Life = float(value)
 
     @property
-    def controlled(self):
+    def controlled(self) -> bool:
         """True: the mode drives it, it follows only the mode's orders. False again: it takes its
         own targets, and a wave unit walks its route again from where it stands."""
         return bool(self._get("Controlled"))
@@ -337,11 +366,27 @@ class Unit:
         with mapped():
             self._raw.Controlled = bool(value)
 
-    def order_move(self, x, z):
+    def order_move(self, x: float, z: float) -> None:
+        """Walk to map point `(x, z)`.
+
+        Args:
+            x: The map point's x.
+            z: The map point's z.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("unit.spawned")
+            def march(ev):
+                if ev.type == "crab_unit_id":
+                    # Follows the mode's orders only.
+                    ev.unit.controlled = True
+                    ev.unit.order_move(40, 20)
+        """
         with mapped():
             self._raw.OrderMove(float(x), float(z))
 
-    def order_attack(self, target):
+    def order_attack(self, target: Unit) -> None:
         """Attack `target`, even one this unit ignores (the order lifts the ignore).
 
         Args:
@@ -359,7 +404,7 @@ class Unit:
         with mapped():
             self._raw.OrderAttack(target._raw)
 
-    def ignore(self, target):
+    def ignore(self, target: Unit) -> None:
         """Never take `target` as a target, and drop it at once if attacking it.
 
         The unit picks another target or walks on. A later unit given `target`'s id is not
@@ -379,7 +424,7 @@ class Unit:
         with mapped():
             self._raw.Ignore(target._raw)
 
-    def unignore(self, target):
+    def unignore(self, target: Unit) -> None:
         """Let the unit take `target` as a target again.
 
         Args:
@@ -388,7 +433,7 @@ class Unit:
         with mapped():
             self._raw.Unignore(target._raw)
 
-    def kill(self):
+    def kill(self) -> None:
         """It dies at once; nobody earns its bounty.
 
         Example:
@@ -445,7 +490,22 @@ def _adapt(game, name, fn):
 
 
 class System:
-    """One system of the server: `enabled`, and its policies as attributes."""
+    """One system of the server, such as `game.economy`.
+
+    `enabled` switches the whole system on or off. Each policy the system has is an attribute:
+    assign a function to replace the game's rule, or None to bring it back. The [Game][proleak.modes.Game]
+    properties list each system's policies, and the [Policies](../modes.md#policies) section of the
+    Game modes guide gives each policy's arguments and answer.
+
+    Example:
+        from proleak import modes
+
+        @modes.mode("rich", title="Rich", subtitle="Double income, no banners.")
+        def setup(game):
+            game.lanes[1].human()
+            game.economy.income = lambda player, income: income * 2
+            game.notices.enabled = False
+    """
 
     __slots__ = ("_game", "_name")
 
@@ -454,7 +514,8 @@ class System:
         object.__setattr__(self, "_name", name)
 
     @property
-    def enabled(self):
+    def enabled(self) -> bool:
+        """Whether the system runs; assign False to switch it off."""
         with mapped():
             return bool(_runtime.bridge().ModeSystem(self._name))
 
@@ -485,21 +546,23 @@ class Gate:
         self._raw = raw
 
     @property
-    def is_open(self):
+    def is_open(self) -> bool:
+        """True while units walk through it."""
         with mapped():
             return bool(self._raw.IsOpen)
 
-    def open(self):
+    def open(self) -> None:
         """Opens it now: the units it held go on."""
         with mapped():
             self._raw.Open()
 
-    def close(self):
+    def close(self) -> None:
+        """Closes it: the next units to reach it wait."""
         with mapped():
             self._raw.Close()
 
     @property
-    def life(self):
+    def life(self) -> float | None:
         """None, or the life of a closed gate the waiting wave must break: it opens when the life is gone."""
         with mapped():
             life = self._raw.Life
@@ -517,30 +580,91 @@ class Game:
     def __init__(self, raw):
         self._raw = raw
 
-    def __getattr__(self, name):
-        if name in _SYSTEMS:
-            return System(self, name)
-        raise AttributeError(name)
+    @property
+    def economy(self) -> System:
+        """Income, kill bounty and mythium. Policies: `income`, `bounty`, `mythium_rate`."""
+        return System(self, "economy")
 
     @property
-    def lanes(self):
-        """`game.lanes[slot]`, slots 1 to 8 (set them in setup)."""
-        return _Lanes(self._raw)
+    def building(self) -> System:
+        """Building fighters. Policies: `can_build`, `cost`."""
+        return System(self, "building")
 
     @property
-    def players(self):
+    def waves(self) -> System:
+        """The waves: what comes, and the build time before it. Policies: `units`, `build_seconds`, `next_wave`."""
+        return System(self, "waves")
+
+    @property
+    def movement(self) -> System:
+        """How units walk their lane. Policies: `route`, and `warps` (a cleared lane's fighters warp
+        to their side's catch area: return False to leave them where they stand)."""
+        return System(self, "movement")
+
+    @property
+    def combat(self) -> System:
+        """Damage and target choice. Policies: `damage`, `target`."""
+        return System(self, "combat")
+
+    @property
+    def mercenaries(self) -> System:
+        """Hiring and sending mercenaries. Policies: `stock`, `delivery`."""
+        return System(self, "mercenaries")
+
+    @property
+    def spells(self) -> System:
+        """The legion spells offered at wave 11. Policies: `offer`."""
+        return System(self, "spells")
+
+    @property
+    def notices(self) -> System:
+        """The messages and sounds that tell players what happens. It has no policies."""
+        return System(self, "notices")
+
+    @property
+    def bots(self) -> System:
+        """The bots on the lanes. It has no policies."""
+        return System(self, "bots")
+
+    @property
+    def gates(self) -> System:
+        """The corridor gates of the 2v2 map. Policies: `holds`, `opens`."""
+        return System(self, "gates")
+
+    @property
+    def lanes(self) -> Lanes:
+        """The lanes by slot, 1 to 8: `game.lanes[1]`. Set who holds each one in `setup`."""
+        return Lanes(self._raw)
+
+    @property
+    def players(self) -> list[Player]:
+        """The players in the game."""
         with mapped():
             return [Player(p) for p in self._raw.Players]
 
     def _player(self, slot):
         return next((p for p in self.players if p.slot == slot), None)
 
-    def units(self, owner=None, lane=None, type=None):  # noqa: A002
-        """The units alive, those of an owner slot, a lane or a unit type when given."""
+    def units(self, owner: int | None = None, lane: int | None = None, type: str | None = None) -> list[Unit]:  # noqa: A002
+        """The units alive; given `owner` (a slot), `lane` (a slot) or `type`, only those that match.
+
+        Args:
+            owner: Keeps the units this slot owns. None: any owner.
+            lane: Keeps the units on this slot's lane. None: any lane.
+            type: Keeps the units of this unit type id, such as `peewee_unit_id`. None: any type.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("lane.leaked")
+            def clear_lane(ev):
+                for unit in ev.game.units(lane=ev.lane):
+                    unit.kill()
+        """
         with mapped():
             return [Unit(u) for u in self._raw.Units(owner, lane, type)]
 
-    def gate(self, side):
+    def gate(self, side: str) -> Gate:
         """The `"west"` or `"east"` corridor gate.
 
         Args:
@@ -551,22 +675,28 @@ class Game:
         with mapped():
             return Gate(self._raw.Gate(side == "west"))
 
-    def unit(self, id):  # noqa: A002
+    def unit(self, id: int) -> Unit:  # noqa: A002
+        """The unit with this id.
+
+        Args:
+            id: The unit's id.
+        """
         with mapped():
             return Unit(self._raw.Unit(int(id)))
 
     @property
-    def wave(self):
+    def wave(self) -> int:
+        """The wave being played or built for."""
         with mapped():
             return int(self._raw.Wave)
 
     @property
-    def tick(self):
+    def tick(self) -> int:
         """The server clock, in milliseconds."""
         with mapped():
             return int(self._raw.Tick)
 
-    def random(self, n):
+    def random(self, n: int) -> int:
         """A number from 0 to n - 1 from the game's own seeded stream.
 
         Args:
@@ -583,11 +713,12 @@ class Game:
         with mapped():
             return int(self._raw.Random(int(n)))
 
-    def random_float(self):
+    def random_float(self) -> float:
+        """A number from 0 up to 1 from the game's own seeded stream."""
         with mapped():
             return float(self._raw.RandomFloat())
 
-    def after(self, ms, fn):
+    def after(self, ms: int, fn: Callable[[], None]) -> int:
         """Runs fn() once, ms from now on the server clock; returns the timer.
 
         Args:
@@ -605,7 +736,7 @@ class Game:
         with mapped():
             return int(_runtime.bridge().ModeAfter(int(ms), fn, False))
 
-    def every(self, ms, fn):
+    def every(self, ms: int, fn: Callable[[], None]) -> int:
         """Runs fn() every ms until cancelled or the game ends; returns the timer.
 
         Args:
@@ -627,11 +758,36 @@ class Game:
         with mapped():
             return int(_runtime.bridge().ModeAfter(int(ms), fn, True))
 
-    def cancel(self, timer):
+    def cancel(self, timer: int) -> None:
+        """Stops a timer from `after` or `every`.
+
+        Args:
+            timer: The timer [after][proleak.modes.Game.after] or [every][proleak.modes.Game.every]
+                returned.
+
+        Example:
+            from proleak import modes
+
+            def pay(game):
+                for player in game.players:
+                    player.gold += 1
+
+            timer = None
+
+            @modes.on("wave.started")
+            def start(ev):
+                global timer
+                game = ev.game
+                timer = game.every(1000, lambda: pay(game))
+
+            @modes.on("wave.ended")
+            def stop(ev):
+                ev.game.cancel(timer)
+        """
         with mapped():
             _runtime.bridge().ModeCancel(int(timer))
 
-    def spawn(self, type, owner, x, z):  # noqa: A002
+    def spawn(self, type: str, owner: int, x: float, z: float) -> Unit:  # noqa: A002
         """A new unit of `type` for the `owner` slot at (x, z); it stands until ordered.
 
         Args:
@@ -658,7 +814,8 @@ class ServerEvent(Event):
     __slots__ = ()
 
     @property
-    def game(self):
+    def game(self) -> Game:
+        """The game of the running mode."""
         return game()
 
     def __getattr__(self, field):
@@ -677,6 +834,12 @@ class ServerEvent(Event):
         if value is None or isinstance(value, (bool, int, float, str)):
             return value
         return str(value)
+
+
+Setup = Callable[[Game], None]
+"""A mode's `setup(game)`, run once on the server before the first client connects."""
+ServerHandler = Callable[[ServerEvent], None]
+"""A server-scope handler: it gets one [ServerEvent][proleak.modes.ServerEvent]."""
 
 
 def _server_event(ctx):

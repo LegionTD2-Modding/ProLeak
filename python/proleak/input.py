@@ -1,10 +1,14 @@
 """Mouse and keyboard hooks. Handlers observe; they cannot block the game's own input."""
+from __future__ import annotations
+
+from collections.abc import Callable
+
 from . import _runtime
-from ._api import on
+from ._api import Handler, on
 from .errors import mapped
 
 
-def click(fn=None, button=0):
+def click(fn: Handler | None = None, button: int = 0) -> Callable:
     """Call `fn(ev)` on clicks of `button`. `ev` has screen and world positions and `ev.unit`, a
     [Unit][proleak.world.Unit] (None when no unit is under the cursor).
 
@@ -34,7 +38,7 @@ def click(fn=None, button=0):
     return register(fn) if fn is not None else register
 
 
-def hover(fn):
+def hover(fn: Handler) -> Handler:
     """Call `fn(ev)` when the cursor moves onto a unit (`ev.unit`).
 
     Args:
@@ -52,7 +56,7 @@ def hover(fn):
     return fn
 
 
-def key(name, fn=None, shift=False, ctrl=False, alt=False):
+def key(name: str, fn: Handler | None = None, shift: bool = False, ctrl: bool = False, alt: bool = False) -> Callable:
     """Call `fn(ev)` when key `name` is pressed with exactly these modifiers.
 
     Args:

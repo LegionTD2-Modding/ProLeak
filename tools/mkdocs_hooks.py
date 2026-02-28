@@ -102,6 +102,60 @@ def _repo():
     raise RuntimeError("versions.yml has no repo pin")
 
 
+_PACKAGE = []
+
+
+def _package():
+    if not _PACKAGE:
+        import griffe
+
+        _PACKAGE.append(griffe.load("proleak", search_paths=[str(_ROOT / "python")], resolve_aliases=False))
+    return _PACKAGE[0]
+
+
+def module_doc(module):
+    """The docs path of an API module's page; the package and its private modules are on the API index."""
+    name = module.split(".", 1)[1] if "." in module else ""
+    return "api/index.md" if name == "" or name.startswith("_") else f"api/{name}.md"
+
+
+def _relative_url(target, base):
+    base_dir = base if base.endswith("/") or not base else posixpath.dirname(base) + "/"
+    out = posixpath.relpath(target or ".", base_dir or ".")
+    return out + "/" if target.endswith("/") and not out.endswith("/") else out
+
+
+def api(markdown, page_path, page_url, url_of):
+    """Render the page's API blocks and cross-references; ``url_of(docs_path)`` is a page's URL or None."""
+    import apidoc
+
+    if "::: " not in markdown and "][proleak." not in markdown:
+        return markdown
+    package = _package()
+
+    def page(module):
+        url = url_of(module_doc(module))
+        return None if url is None else _relative_url(url, page_url)
+
+    def link(module, anchor):
+        target = posixpath.relpath(module_doc(module), posixpath.dirname(page_path) or ".")
+        if url_of(module_doc(module)) is None:
+            raise ValueError(f"{page_path} refers to {module}, which has no API page")
+        return f"{target}#{anchor}" if anchor else target
+
+    return apidoc.autorefs(apidoc.render(markdown, package, page), package, page, link)
+
+
 def on_page_markdown(markdown, page, config, files, **kwargs):
+    import sys
+
+    if str(_ROOT / "tools") not in sys.path:
+        sys.path.insert(0, str(_ROOT / "tools"))
     path = page.file.src_path.replace(os.sep, "/")
-    return rewrite(game_tables(markdown, path), path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"))
+
+    def url_of(docs_path):
+        found = files.get_file_from_path(docs_path)
+        return None if found is None else found.url
+
+    markdown = api(game_tables(markdown, path), path, page.url, url_of)
+    return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"))

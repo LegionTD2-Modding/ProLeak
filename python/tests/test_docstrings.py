@@ -46,7 +46,7 @@ def all_docstrings():
                         yield f"{modname}.{name}.{member}", inspect.getdoc(value) or ""
 
 
-_RENDERED_PRIVATE = {"proleak._api.on", "proleak._api.off"}     # rendered on the API index
+_RENDERED_PRIVATE = {"proleak._api.on", "proleak._api.off", "proleak._api.Handler", "proleak._events.Event"}     # on the API index
 
 
 def resolves(dotted):

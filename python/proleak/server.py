@@ -4,17 +4,27 @@
 `unknown`. Capabilities: `observe` (always); `actions`, `cosmetics.modify` and
 `raw.access` (local only).
 """
+from __future__ import annotations
+
 from . import _runtime
 from .errors import mapped
 
-MENU = "menu"
-OFFICIAL_RANKED = "official_ranked"
-OFFICIAL_CASUAL = "official_casual"
-LOCAL = "local"
-UNKNOWN = "unknown"
+kind: str
+"""The kind of server the game is connected to: one of the values below."""
+
+MENU: str = "menu"
+"""In the menus, connected to no game."""
+OFFICIAL_RANKED: str = "official_ranked"
+"""A ranked game on the official servers."""
+OFFICIAL_CASUAL: str = "official_casual"
+"""Any other game on the official servers."""
+LOCAL: str = "local"
+"""A game on ProLeak's local server."""
+UNKNOWN: str = "unknown"
+"""A game ProLeak cannot place."""
 
 
-def allows(capability):
+def allows(capability: str) -> bool:
     """True when `capability` is allowed on the current server.
 
     Args:
@@ -33,7 +43,7 @@ def allows(capability):
     return bool(_runtime.bridge().Allows(str(capability)))
 
 
-def require(capability):
+def require(capability: str) -> None:
     """Raise `NotAllowedHere` unless `capability` is allowed on the current server.
 
     Args:

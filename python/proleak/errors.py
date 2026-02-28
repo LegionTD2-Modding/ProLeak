@@ -1,5 +1,8 @@
 """Exceptions raised by the ProLeak API."""
+from __future__ import annotations
+
 import contextlib
+from collections.abc import Iterator
 
 
 class ProLeakError(Exception):
@@ -145,7 +148,7 @@ _DOTNET = {
 
 
 @contextlib.contextmanager
-def mapped():
+def mapped() -> Iterator[None]:
     """A `with` block in which an exception from the game's .NET side becomes the matching ProLeak one.
 
     Wrap direct calls into game classes from [type][proleak.advanced.type] in it.

@@ -3,6 +3,8 @@
 Each action returns True when the game's client accepts the order and sends it to the server,
 and False when one of the client's own checks refuses it (not enough gold, a blocked square).
 """
+from __future__ import annotations
+
 import json
 
 from . import _runtime
@@ -15,7 +17,7 @@ def _do(name, **args):
         return bool(_runtime.bridge().Action(_runtime.owner_of(), name, json.dumps(args)))
 
 
-def build(builder_unit, unit_type, x, z):
+def build(builder_unit: int, unit_type: str, x: float, z: float) -> bool:
     """Place `unit_type` at map point `(x, z)` with your builder unit.
 
     Args:
@@ -40,7 +42,7 @@ def build(builder_unit, unit_type, x, z):
     return _do("build", builder=int(builder_unit), type=str(unit_type), x=float(x), z=float(z))
 
 
-def train(unit, unit_type):
+def train(unit: int, unit_type: str) -> bool:
     """Train `unit_type` (a worker) at `unit`, as the player does from that unit's panel.
 
     Args:
@@ -60,7 +62,7 @@ def train(unit, unit_type):
     return _do("train", unit=int(unit), type=str(unit_type))
 
 
-def hire(unit, unit_type):
+def hire(unit: int, unit_type: str) -> bool:
     """Hire mercenary `unit_type` from `unit` (your king or barracks).
 
     Args:
@@ -80,7 +82,7 @@ def hire(unit, unit_type):
     return _do("hire", unit=int(unit), type=str(unit_type))
 
 
-def upgrade(upgrade_id, level):
+def upgrade(upgrade_id: str, level: int) -> bool:
     """Buy a king upgrade or Upgrade Supply, to `level` (the game's data calls these researches).
 
     Args:

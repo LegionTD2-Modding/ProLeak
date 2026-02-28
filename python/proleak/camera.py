@@ -2,19 +2,54 @@
 pointing a pane of a split screen from code need the `actions` capability (local games and
 replays only). Reading, splitting the screen into panes, and the overview of a game watched as a
 spectator need none."""
+from __future__ import annotations
+
 import json
+from typing import TypedDict
 
 from . import _runtime
 from .errors import mapped
+from .world import Unit
 
 
-def get():
-    """`{x, y, z, yaw, pitch, fov}` of the game camera."""
+class CameraDict(TypedDict):
+    """The game camera as [get][proleak.camera.get] gives it."""
+
+    x: float
+    """Map x position."""
+    y: float
+    """Height."""
+    z: float
+    """Map z position."""
+    yaw: float
+    """The direction it faces, in degrees (Unity's convention: 0 looks along +z)."""
+    pitch: float
+    """Degrees it looks down."""
+    fov: float
+    """Its vertical field of view, in degrees."""
+
+
+def get() -> CameraDict:
+    """Where the game camera is and where it looks; None while the game has no camera (for a
+    moment between screens, as a game loads or ends).
+
+    Example:
+        from proleak import camera, chat
+
+        @chat.command("where")
+        def where(cmd):
+            view = camera.get()
+            if view is None:
+                return
+            x, y, z = view["x"], view["y"], view["z"]
+            cmd.reply(f"x {x:.0f}, z {z:.0f}, height {y:.0f}")
+    """
     _runtime.require_main("camera.get")
     return json.loads(str(_runtime.bridge().CameraJson()))
 
 
-def set(x=None, y=None, z=None, yaw=None, pitch=None, fov=None):  # noqa: A001
+def set(x: float | None = None, y: float | None = None, z: float | None = None, yaw: float | None = None,  # noqa: A001
+        pitch: float | None = None, fov: float | None = None) -> None:
     """Move or turn the camera; omitted values stay as they are. A turn lasts until the game
     ends. To see the map from its other end, [invert][proleak.camera.invert] turns the game's
     panning with the camera.
@@ -40,7 +75,7 @@ def set(x=None, y=None, z=None, yaw=None, pitch=None, fov=None):  # noqa: A001
         _runtime.bridge().CameraSet(_runtime.owner_of(), json.dumps(values))
 
 
-def focus_unit(unit_id):
+def focus_unit(unit_id: int) -> None:
     """Center the camera on a unit.
 
     Args:
@@ -58,7 +93,7 @@ def focus_unit(unit_id):
         _runtime.bridge().CameraFocus(_runtime.owner_of(), int(unit_id))
 
 
-def reset():
+def reset() -> None:
     """Return the camera to the game's default."""
     _runtime.require_main("camera.reset")
     with mapped():
@@ -100,7 +135,8 @@ def _start(unit, view):
     return Pov(token, view)
 
 
-def pov(unit, offset=(0.0, 0.0, 0.0), pitch=0.0, show_unit=False, look=None):
+def pov(unit: Unit | int, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), pitch: float = 0.0,
+        show_unit: bool = False, look: tuple[float, float] | None = None) -> Pov:
     """Ride `unit` in first person; returns a [Pov][proleak.camera.Pov].
 
     The camera sits at the unit's head (or the top of its model when it has no head point),
@@ -145,7 +181,8 @@ def pov(unit, offset=(0.0, 0.0, 0.0), pitch=0.0, show_unit=False, look=None):
     return _start(unit, _first_view(offset, pitch, show_unit, look))
 
 
-def third_person(unit, distance=6.0, yaw=None, pitch=25.0, show_unit=True, orbit=True):
+def third_person(unit: Unit | int, distance: float = 6.0, yaw: float | None = None, pitch: float = 25.0,
+                 show_unit: bool = True, orbit: bool = True) -> Pov:
     """Follow `unit` from behind and above; returns a [Pov][proleak.camera.Pov].
 
     The camera looks at the unit's head (or the top of its model). With `orbit`, read the view's
@@ -205,7 +242,7 @@ class Pov:
         self._view = dict(view)
 
     @property
-    def mode(self):
+    def mode(self) -> str:
         """`"first"` or `"third"`."""
         return self._view.get("mode", "first")
 
@@ -235,7 +272,7 @@ class Pov:
         self._view = view
 
     @property
-    def offset(self):
+    def offset(self) -> tuple[float, float, float]:
         """First person: `(right, up, forward)` from the anchor, in the unit's frame."""
         self._first("offset")
         return (self._view["right"], self._view["up"], self._view["forward"])
@@ -246,7 +283,7 @@ class Pov:
         self._apply(offset=value)
 
     @property
-    def look(self):
+    def look(self) -> tuple[float, float] | None:
         """First person: `(horizontal, vertical)` look ranges in degrees, or None when off."""
         self._first("look")
         return (self._view["look_h"], self._view["look_v"]) if "look_h" in self._view else None
@@ -257,7 +294,7 @@ class Pov:
         self._apply(look=value)
 
     @property
-    def pitch(self):
+    def pitch(self) -> float:
         """Degrees the camera looks down (negative: up)."""
         return self._state()["pitch"] if self.mode == "third" else self._view["pitch"]
 
@@ -266,7 +303,7 @@ class Pov:
         self._apply(pitch=value)
 
     @property
-    def distance(self):
+    def distance(self) -> float:
         """Third person: how far the camera is from the unit."""
         self._third("distance")
         return self._state()["distance"]
@@ -277,7 +314,7 @@ class Pov:
         self._apply(distance=value)
 
     @property
-    def yaw(self):
+    def yaw(self) -> float | None:
         """Third person: the direction the camera faces, or `None` until it is first placed."""
         self._third("yaw")
         return self._state()["yaw"]
@@ -288,7 +325,7 @@ class Pov:
         self._apply(yaw=value)
 
     @property
-    def show_unit(self):
+    def show_unit(self) -> bool:
         """Whether the unit's model stays visible."""
         return self._view["show_unit"]
 
@@ -297,7 +334,7 @@ class Pov:
         self._apply(show_unit=value)
 
     @property
-    def alive(self):
+    def alive(self) -> bool:
         """False once the view has ended."""
         return bool(_runtime.bridge().PovAlive(self._token))
 
@@ -306,21 +343,21 @@ class Pov:
             return json.loads(str(_runtime.bridge().PovJson(self._token)))
 
     @property
-    def unit(self):
+    def unit(self) -> int:
         """The id of the unit the camera rides now (the wave fighter, during a wave)."""
         return self._state()["unit"]
 
     @property
-    def type(self):
+    def type(self) -> str:
         """The unit type of the unit the view was started on."""
         return self._state()["type"]
 
     @property
-    def anchor(self):
+    def anchor(self) -> str:
         """`"head"` or `"top"`: where the view is measured from."""
         return self._state()["anchor"]
 
-    def end(self):
+    def end(self) -> None:
         """End the view and put the camera back; does nothing once it has ended."""
         _runtime.require_main("camera.pov")
         with mapped():

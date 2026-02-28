@@ -1,7 +1,10 @@
 """Timers driven by the game's frame loop. All callbacks run on the main thread."""
+from __future__ import annotations
+
 import heapq
 import itertools
 import time
+from collections.abc import Callable
 
 from . import _runtime
 
@@ -29,6 +32,15 @@ class Timer:
 
     __slots__ = ("owner", "fn", "interval", "cancelled", "token", "__weakref__")
 
+    owner: str
+    """The id of the plugin that started it."""
+    fn: Callable[[], None]
+    """The function it calls."""
+    interval: float | None
+    """Seconds between calls; None for a timer that calls once or every frame."""
+    cancelled: bool
+    """True once it was cancelled or, for a timer that calls once, once it ran."""
+
     def __init__(self, owner, fn, interval):
         self.owner = owner
         self.fn = fn
@@ -36,7 +48,7 @@ class Timer:
         self.cancelled = False
         self.token = None
 
-    def cancel(self):
+    def cancel(self) -> None:
         """Stop the timer. Safe to call twice."""
         if not self.cancelled:
             self.cancelled = True
@@ -62,7 +74,7 @@ def _start(owner, fn, interval, delay, frame=False):
     return t
 
 
-def every(seconds, fn=None):
+def every(seconds: float, fn: Callable[[], None] | None = None) -> Timer | Callable:
     """Calls `fn` every `seconds`.
 
     Called with `fn`, it returns the [Timer][proleak.timers.Timer]. Used as a decorator
@@ -89,7 +101,7 @@ def every(seconds, fn=None):
     return lambda f: (register(f), f)[1]
 
 
-def after(seconds, fn=None):
+def after(seconds: float, fn: Callable[[], None] | None = None) -> Timer | Callable:
     """Calls `fn` once, `seconds` from now.
 
     Called with `fn`, it returns the [Timer][proleak.timers.Timer]; used as a decorator, it
@@ -114,7 +126,7 @@ def after(seconds, fn=None):
     return lambda f: (register(f), f)[1]
 
 
-def on_frame(fn):
+def on_frame(fn: Callable[[], None]) -> Timer:
     """Call `fn` once per frame. Keep it short: it shares the frame with the game.
 
     Args:

@@ -1,7 +1,14 @@
 """The `ev` object handlers receive."""
+from __future__ import annotations
+
 import json
 
+from typing import TYPE_CHECKING
+
 from .errors import FieldTypeError, mapped
+
+if TYPE_CHECKING:
+    from .data import UnitInfo, WaveInfo
 
 _COMPLEX = frozenset({"Object", "List"})
 _INT64 = (-(2 ** 63), 2 ** 63 - 1)
@@ -58,36 +65,36 @@ class Event:
         object.__setattr__(self, "_ctx", ctx)
 
     @property
-    def name(self):
+    def name(self) -> str:
         """Event name, for example `chat.send`."""
         return str(self._ctx.Spec.Name)
 
     @property
-    def pre(self):
+    def pre(self) -> bool:
         """True in a pre handler, False in a post handler."""
         return str(self._ctx.Phase) == "Pre"
 
     @property
-    def cancelled(self):
+    def cancelled(self) -> bool:
         """True once a pre handler cancelled the event."""
         return bool(self._ctx.Cancelled)
 
     @property
-    def result(self):
+    def result(self) -> bool | int | float | str | None:
         """Return value of the original call (post handlers only, when there is one)."""
         return _plain(self._ctx.Result)
 
     @property
-    def frame(self):
+    def frame(self) -> int:
         """Unity frame number of the dispatch."""
         return int(self._ctx.Frame)
 
     @property
-    def net_ticks(self):
+    def net_ticks(self) -> int:
         """Game network time of the dispatch in 100 ns ticks (0 for events that carry none)."""
         return int(self._ctx.NetTicks)
 
-    def cancel(self):
+    def cancel(self) -> None:
         """Stop the remaining pre handlers and the original call.
 
         Example:
@@ -102,7 +109,7 @@ class Event:
         with mapped():
             self._ctx.Cancel()
 
-    def fields(self):
+    def fields(self) -> dict[str, object]:
         """All field values as a dict (converts every field; prefer attribute reads).
 
         Example:
@@ -116,7 +123,7 @@ class Event:
         return {str(f.Name): getattr(self, str(f.Name)) for f in self._ctx.Spec.Fields}
 
     @property
-    def info(self):
+    def info(self) -> UnitInfo | WaveInfo | None:
         """The game data record of the event's unit type or wave field, or None."""
         from . import data
         for f in self._ctx.Spec.Fields:

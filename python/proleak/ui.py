@@ -4,14 +4,21 @@ boards, texts, pictures and boards on the map's ground, and the top bar's waves.
 Pages are drawn by the game's own React and components. Everything a plugin creates is
 removed when it unloads.
 """
+from __future__ import annotations
+
 import itertools
 import json
+from collections.abc import Callable
+from typing import TYPE_CHECKING
 
 from . import _runtime
 from .errors import mapped
 
+if TYPE_CHECKING:
+    from .world import Unit
+
 _seq = itertools.count(1)
-_pages = {}             # "owner/name" -> _Page
+_pages = {}             # "owner/name" -> Page
 _menus = {}             # item id -> MenuItem
 _popups = {}            # popup id -> (owner, buttons, on_result)
 _unit_items = {}        # unit menu entry id -> UnitMenuItem
@@ -31,7 +38,8 @@ class State:
         self._watchers = []     # (page, wid)
 
     @property
-    def value(self):
+    def value(self) -> object:
+        """The value; setting it redraws the widgets bound to it."""
         return self._value
 
     @value.setter
@@ -51,7 +59,8 @@ class SettingBinding:
     """Binds a widget to one of the plugin's settings (saved, validated against its declaration)."""
 
     def __init__(self, key):
-        self.key = key
+        self.key: str = key
+        """The setting's key."""
         self._watchers = []
 
     def _get(self, owner):
@@ -63,7 +72,7 @@ class SettingBinding:
         Settings(owner).set(self.key, v)
 
 
-def state(value):
+def state(value: object) -> State:
     """A [State][proleak.ui.State] holding `value`.
 
     Args:
@@ -88,7 +97,7 @@ def state(value):
     return State(value)
 
 
-def setting(key):
+def setting(key: str) -> SettingBinding:
     """Bind a widget to the plugin setting `key`.
 
     Args:
@@ -106,7 +115,12 @@ def setting(key):
     return SettingBinding(key)
 
 
-class _Widget:
+class Widget:
+    """One piece of a page, made by the functions of this module (`text`, `button`, `row`, ...).
+
+    Pass widgets to `p.add(...)` in a page builder, or to a layout such as `row` or `column`.
+    """
+
     def __init__(self, type_, props=None, children=(), on_click=None, on_change=None, bind=None):
         self.type = type_
         self.props = dict(props or {})
@@ -129,25 +143,26 @@ class _Widget:
         return node
 
 
-def text(s):
+def text(s: str) -> Widget:
     """A line of text.
 
     Args:
         s: The text.
     """
-    return _Widget("text", {"text": str(s)})
+    return Widget("text", {"text": str(s)})
 
 
-def heading(s):
+def heading(s: str) -> Widget:
     """A section heading.
 
     Args:
         s: The heading's text.
     """
-    return _Widget("heading", {"text": str(s)})
+    return Widget("heading", {"text": str(s)})
 
 
-def button(label, on_click=None, style="standard", tone=None):
+def button(label: str, on_click: Callable[[], None] | None = None, style: str = "standard",
+           tone: str | None = None) -> Widget:
     """A button.
 
     Args:
@@ -180,10 +195,11 @@ def button(label, on_click=None, style="standard", tone=None):
     props = {"label": str(label), "style": style}
     if tone:
         props["tone"] = tone
-    return _Widget("button", props, on_click=on_click)
+    return Widget("button", props, on_click=on_click)
 
 
-def toggle(label, bind=None, on_change=None):
+def toggle(label: str, bind: State | SettingBinding | None = None,
+           on_change: Callable[[bool], None] | None = None) -> Widget:
     """An On/Off toggle, like the game options.
 
     Args:
@@ -202,10 +218,11 @@ def toggle(label, bind=None, on_change=None):
 
             p.add(ui.toggle("Sounds", on_change=changed))
     """
-    return _Widget("toggle", {"label": str(label), "value": False}, on_change=on_change, bind=bind)
+    return Widget("toggle", {"label": str(label), "value": False}, on_change=on_change, bind=bind)
 
 
-def slider(label, min, max, step=1, bind=None, on_change=None):  # noqa: A002
+def slider(label: str, min: float, max: float, step: float = 1, bind: State | SettingBinding | None = None,  # noqa: A002
+           on_change: Callable[[float], None] | None = None) -> Widget:
     """A number slider from `min` to `max`.
 
     Args:
@@ -224,11 +241,12 @@ def slider(label, min, max, step=1, bind=None, on_change=None):  # noqa: A002
         def options(p):
             p.add(ui.slider("Size", 0.5, 3, step=0.1, bind=ui.setting("size")))
     """
-    return _Widget("slider", {"label": str(label), "min": min, "max": max, "step": step, "value": min},
+    return Widget("slider", {"label": str(label), "min": min, "max": max, "step": step, "value": min},
                    on_change=on_change, bind=bind)
 
 
-def choice(label, options, bind=None, on_change=None):
+def choice(label: str, options: list[str], bind: State | SettingBinding | None = None,
+           on_change: Callable[[str], None] | None = None) -> Widget:
     """A drop-down of `options`.
 
     Args:
@@ -249,11 +267,12 @@ def choice(label, options, bind=None, on_change=None):
             p.add(ui.choice("Mode", ["fast", "full"], on_change=picked))
     """
     opts = [str(o) for o in options]
-    return _Widget("choice", {"label": str(label), "options": opts, "value": opts[0] if opts else ""},
+    return Widget("choice", {"label": str(label), "options": opts, "value": opts[0] if opts else ""},
                    on_change=on_change, bind=bind)
 
 
-def multi(label, options, bind=None, on_change=None):
+def multi(label: str, options: list[str], bind: State | SettingBinding | None = None,
+          on_change: Callable[[list[str]], None] | None = None) -> Widget:
     """A drop-down where any number of `options` can be ticked; its value is the list of ticked
     options.
 
@@ -273,11 +292,12 @@ def multi(label, options, bind=None, on_change=None):
             lanes = ui.setting("lanes")
             p.add(ui.multi("Lanes", ["left", "middle", "right"], bind=lanes))
     """
-    return _Widget("multi", {"label": str(label), "options": [str(o) for o in options], "value": []},
+    return Widget("multi", {"label": str(label), "options": [str(o) for o in options], "value": []},
                    on_change=on_change, bind=bind)
 
 
-def key(label, bind=None, on_change=None):
+def key(label: str, bind: State | SettingBinding | None = None,
+        on_change: Callable[[str], None] | None = None) -> Widget:
     """A key binding: click it, then press a key; its value is the key's Unity name (`"V"`,
     `"F12"`). Escape cancels.
 
@@ -294,10 +314,11 @@ def key(label, bind=None, on_change=None):
         def options(p):
             p.add(ui.key("Show key", bind=ui.setting("show_key")))
     """
-    return _Widget("key", {"label": str(label), "value": ""}, on_change=on_change, bind=bind)
+    return Widget("key", {"label": str(label), "value": ""}, on_change=on_change, bind=bind)
 
 
-def color(label, bind=None, on_change=None):
+def color(label: str, bind: State | SettingBinding | None = None,
+          on_change: Callable[[str], None] | None = None) -> Widget:
     """A color field showing its `#rrggbb` code; clicking the code opens a color picker.
 
     Args:
@@ -313,10 +334,11 @@ def color(label, bind=None, on_change=None):
         def options(p):
             p.add(ui.color("Tint", bind=ui.setting("tint")))
     """
-    return _Widget("color", {"label": str(label), "value": "#ffffff"}, on_change=on_change, bind=bind)
+    return Widget("color", {"label": str(label), "value": "#ffffff"}, on_change=on_change, bind=bind)
 
 
-def input(label, bind=None, on_change=None):  # noqa: A001
+def input(label: str, bind: State | SettingBinding | None = None,  # noqa: A001
+          on_change: Callable[[str], None] | None = None) -> Widget:
     """A one-line text field; reports on Enter or when it loses focus.
 
     Args:
@@ -332,19 +354,19 @@ def input(label, bind=None, on_change=None):  # noqa: A001
         def options(p):
             p.add(ui.input("Say", on_change=chat.say))
     """
-    return _Widget("input", {"label": str(label), "value": ""}, on_change=on_change, bind=bind)
+    return Widget("input", {"label": str(label), "value": ""}, on_change=on_change, bind=bind)
 
 
-def image(src):
+def image(src: str) -> Widget:
     """An image from the game's UI files.
 
     Args:
         src: A path of the game's UI files, such as `hud/img/icons/Gold.png`.
     """
-    return _Widget("image", {"src": str(src)})
+    return Widget("image", {"src": str(src)})
 
 
-def row(*widgets, align="start"):
+def row(*widgets: Widget, align: str = "start") -> Widget:
     """Widgets side by side.
 
     Args:
@@ -370,15 +392,15 @@ def row(*widgets, align="start"):
     """
     if align not in ("start", "end", "split"):
         raise ValueError(f"align must be start, end or split, got {align!r}")
-    return _Widget("row", {"align": align} if align != "start" else None, children=widgets)
+    return Widget("row", {"align": align} if align != "start" else None, children=widgets)
 
 
-def column(*widgets):
+def column(*widgets: Widget) -> Widget:
     """Widgets stacked."""
-    return _Widget("column", children=widgets)
+    return Widget("column", children=widgets)
 
 
-def group(*widgets):
+def group(*widgets: Widget) -> Widget:
     """Widgets stacked in a framed box, one entry of a list.
 
     Args:
@@ -392,20 +414,20 @@ def group(*widgets):
             p.add(ui.group(ui.heading("Wave 5"), ui.text("Leaked 12%")),
                   ui.group(ui.heading("Wave 6"), ui.text("Held")))
     """
-    return _Widget("group", children=widgets)
+    return Widget("group", children=widgets)
 
 
 def _matches(*rows):
     """The game's match history list (the Mods page's recordings)."""
-    return _Widget("matches", children=rows)
+    return Widget("matches", children=rows)
 
 
 def _match(game, *widgets):
     """One game of a match history list: `game` holds what the row shows, `widgets` sit under it."""
-    return _Widget("match", dict(game), children=widgets)
+    return Widget("match", dict(game), children=widgets)
 
 
-def table(headers, rows):
+def table(headers: list[str], rows: list[list[str]]) -> Widget:
     """A table of strings.
 
     Args:
@@ -420,13 +442,14 @@ def table(headers, rows):
             rows = [[w.number, w.name, w.count] for w in data.waves()]
             p.add(ui.table(["Wave", "Name", "Units"], rows))
     """
-    return _Widget("table", {"headers": [str(h) for h in headers], "rows": [[str(c) for c in r] for r in rows]})
+    return Widget("table", {"headers": [str(h) for h in headers], "rows": [[str(c) for c in r] for r in rows]})
 
 
 _TONES = ("neutral", "good", "bad", "busy")
 
 
-def entry(title, *lines, buttons=(), badge=None, tone="neutral", author=None, version=None):
+def entry(title: str, *lines: str, buttons: list[tuple] = (), badge: str | None = None, tone: str = "neutral",
+          author: str | None = None, version: str | None = None) -> Widget:
     """One entry of a list: a framed box with a heading, lines of text and small buttons.
 
     `author` and `version` close the entry as "By author (vversion)".
@@ -471,7 +494,7 @@ def entry(title, *lines, buttons=(), badge=None, tone="neutral", author=None, ve
         byline = {"author": str(author)}
         if version:
             byline["version"] = str(version)
-        parts.append(_Widget("byline", byline))
+        parts.append(Widget("byline", byline))
     if buttons:
         parts.append(row(*[button(b[0], on_click=b[1], style="small", tone=b[2] if len(b) > 2 else None)
                            for b in buttons]))
@@ -512,7 +535,7 @@ def _settings_widgets(specs, binding_for):
     return widgets
 
 
-def settings_form():
+def settings_form() -> list[Widget]:
     """Widgets for every setting the calling plugin declares (`settings.add` or plugin.yml), the
     same form the Mods menu shows. Changes are validated and saved like `settings.set`.
 
@@ -530,7 +553,7 @@ def settings_form():
     return []
 
 
-def tab(label, *widgets):
+def tab(label: str, *widgets: Widget) -> Widget:
     """One tab of a page's `tabs` (the builder's `p.tabs(...)`).
 
     Args:
@@ -547,23 +570,28 @@ def tab(label, *widgets):
             p.tabs(ui.tab("Waves", ui.text("Nothing leaked yet")),
                    ui.tab("Settings", *ui.settings_form()))
     """
-    return _Widget("tab", {"label": str(label)}, children=widgets)
+    return Widget("tab", {"label": str(label)}, children=widgets)
 
 
-class _Page:
+class Page:
     """What a page builder receives. Add widgets with `p.add(...)` or `p.tabs(...)`."""
 
     def __init__(self, owner, name, title, builder):
-        self.owner = owner
-        self.id = f"{owner}/{name}"
-        self.title = title or name
-        self.builder = builder
-        self.is_open = False
+        self.owner: str = owner
+        """The id of the plugin that owns it."""
+        self.id: str = f"{owner}/{name}"
+        """`"<plugin id>/<name>"`."""
+        self.title: str = title or name
+        """The title shown above it."""
+        self.builder: Builder = builder
+        """The function that builds it."""
+        self.is_open: bool = False
+        """True while the page is shown."""
         self._items = []
         self._widgets = {}
         self._bound = []
 
-    def add(self, *widgets):
+    def add(self, *widgets: Widget) -> None:
         """Append widgets to the page.
 
         Args:
@@ -571,21 +599,21 @@ class _Page:
         """
         self._items.extend(widgets)
 
-    def tabs(self, *tabs):
+    def tabs(self, *tabs: Widget) -> None:
         """A tab bar of [tab][proleak.ui.tab] widgets.
 
         Args:
             tabs: The [tab][proleak.ui.tab] widgets, in order.
         """
-        self._items.append(_Widget("tabs", children=tabs))
+        self._items.append(Widget("tabs", children=tabs))
 
-    def redraw(self):
+    def redraw(self) -> None:
         """Run the builder again and send the page."""
         for b in self._bound:
             b._watchers[:] = [w for w in b._watchers if w[0] is not self]
         self._items, self._widgets, self._bound = [], {}, []
         _runtime.invoke(self.owner, _runtime.bridge().HandlerBudgetMs(self.owner), self.builder, self)
-        root = _Widget("column", children=self._items)
+        root = Widget("column", children=self._items)
         tree = root._serialise(self, self.owner)
         _send(self.owner, {"op": "page.set", "id": self.id, "title": self.title, "tree": tree})
 
@@ -599,7 +627,11 @@ class _Page:
         _send(self.owner, {"op": "page.remove", "id": self.id})
 
 
-def page(name, title=None):
+Builder = Callable[[Page], None]
+"""A page builder: it gets the [Page][proleak.ui.Page] and adds its widgets."""
+
+
+def page(name: str, title: str | None = None) -> Callable[[Builder], Builder]:
     """Decorator: `fn(p)` builds the page `name`. Open it with [open][proleak.ui.open] or a menu item.
 
     Args:
@@ -629,7 +661,7 @@ def page(name, title=None):
             if existing.is_open:
                 existing.redraw()
             return fn
-        pg = _Page(owner, name, title, fn)
+        pg = Page(owner, name, title, fn)
         _pages[pg.id] = pg
         _runtime.own(owner, "ui_page", pg._remove)
         return fn
@@ -643,7 +675,7 @@ def _find_page(owner, name):
     return pg
 
 
-def open(name):  # noqa: A001
+def open(name: str) -> None:  # noqa: A001
     """Show the page `name` of the calling plugin.
 
     Args:
@@ -663,7 +695,7 @@ def open(name):  # noqa: A001
     _send(pg.owner, {"op": "page.open", "id": pg.id})
 
 
-def refresh(name):
+def refresh(name: str) -> None:
     """Run the builder of the calling plugin's page `name` again if it is open.
 
     Args:
@@ -683,7 +715,7 @@ def refresh(name):
         pg.redraw()
 
 
-def close(name):
+def close(name: str) -> None:
     """Close the page `name` if it is open (back to the launcher).
 
     Args:
@@ -699,14 +731,19 @@ class MenuItem:
     """An entry in the main or in-game menu."""
 
     def __init__(self, owner, menu, item_id, page_name, on_click):
-        self.owner = owner
-        self.menu = menu
-        self.id = item_id
-        self.page = page_name
-        self.on_click = on_click
+        self.owner: str = owner
+        """The id of the plugin that added it."""
+        self.menu: str = menu
+        """`"main"` or `"game"`."""
+        self.id: str = item_id
+        """Its id."""
+        self.page: str | None = page_name
+        """The page it opens, or None."""
+        self.on_click: Callable[[], None] | None = on_click
+        """The function it calls, or None."""
         self._token = None
 
-    def remove(self):
+    def remove(self) -> None:
         """Remove the entry."""
         if self._token is not None:
             token, self._token = self._token, None
@@ -717,11 +754,14 @@ class MenuItem:
         _send(self.owner, {"op": "menu.remove", "menu": self.menu, "id": self.id})
 
 
-class _Menu:
+class Menu:
+    """The main menu or the in-game menu ([main_menu][proleak.ui.main_menu], [game_menu][proleak.ui.game_menu])."""
+
     def __init__(self, key):
         self.key = key
 
-    def add(self, label, page=None, on_click=None, after=None, before=None, huge=False, badge=None):
+    def add(self, label: str, page: str | None = None, on_click: Callable[[], None] | None = None, after: str | None = None,
+            before: str | None = None, huge: bool = False, badge: str | None = None) -> MenuItem:
         """Add an entry. By default it goes at the end, above the entries the game keeps last (the
         main menu's promotional tile, a match's exit buttons).
 
@@ -759,24 +799,31 @@ class _Menu:
         return item
 
 
-main_menu = _Menu("main")
-game_menu = _Menu("game")
+main_menu: Menu = Menu("main")
+"""The game's main menu."""
+game_menu: Menu = Menu("game")
+"""The menu Escape opens in a game."""
 
 
 class UnitMenuItem:
     """An entry in the menu a right-click on a unit opens."""
 
     def __init__(self, owner, item_id, label, on_click, when, alt):
-        self.owner = owner
-        self.id = item_id
-        self.label = label
-        self.on_click = on_click
-        self.when = when
+        self.owner: str = owner
+        """The id of the plugin that added it."""
+        self.id: str = item_id
+        """Its id."""
+        self.label: str = label
+        """Its text."""
+        self.on_click: Callable[[Unit], None] = on_click
+        """Called with the unit the menu was opened on."""
+        self.when: Callable[[Unit], bool] | None = when
+        """Decides whether it shows for a unit; None: always."""
         self._alt = bool(alt)
         self._token = None
 
     @property
-    def alt(self):
+    def alt(self) -> bool:
         """True: the entry shows only on Alt + right-click."""
         return self._alt
 
@@ -786,15 +833,18 @@ class UnitMenuItem:
         if self.id in _unit_items:
             _menu_wanted()
 
-    def remove(self):
+    def remove(self) -> None:
         """Remove the entry."""
         if self._token is not None:
             token, self._token = self._token, None
             _runtime.bridge().Release(token)
 
 
-class _UnitMenu:
-    def add(self, label, on_click, when=None, alt=False):
+class UnitMenu:
+    """The menu a right-click on a unit opens ([unit_menu][proleak.ui.unit_menu])."""
+
+    def add(self, label: str, on_click: Callable[[Unit], None], when: Callable[[Unit], bool] | None = None,
+            alt: bool = False) -> UnitMenuItem:
         """Add an entry to the menu a right-click on a unit opens, and return it as a
         [UnitMenuItem][proleak.ui.UnitMenuItem].
 
@@ -836,7 +886,8 @@ class _UnitMenu:
         return item
 
 
-unit_menu = _UnitMenu()
+unit_menu: UnitMenu = UnitMenu()
+"""The menu a right-click on a unit opens."""
 
 
 def _menu_wanted():
@@ -874,7 +925,7 @@ def _unit_menu_pick(shown_id):
         _runtime.run_reported(item.owner, "unit menu", item.on_click, unit)
 
 
-def popup(title, text, buttons=("OK",), on_result=None):
+def popup(title: str, text: str, buttons: tuple[str, ...] = ("OK",), on_result: Callable[[str], None] | None = None) -> None:
     """A modal popup.
 
     Args:
@@ -908,7 +959,7 @@ def popup(title, text, buttons=("OK",), on_result=None):
     _send(owner, {"op": "popup", "id": pid, "title": str(title), "text": str(text), "buttons": labels})
 
 
-def toast(text, header="", seconds=4):
+def toast(text: str, header: str = "", seconds: float = 4) -> None:
     """A short notification in the corner of the screen.
 
     Args:
@@ -1016,11 +1067,13 @@ class Panel:
     """A raw HTML panel owned by a plugin."""
 
     def __init__(self, owner, pid):
-        self.owner = owner
-        self.id = pid
+        self.owner: str = owner
+        """The id of the plugin that owns it."""
+        self.id: str = pid
+        """Its id."""
         self._token = None
 
-    def send(self, evt, data=None):
+    def send(self, evt: str, data: object = None) -> None:
         """Deliver `evt` to this plugin's scripts (`api.on(evt, fn)`) and to the panel element as a `proleak` DOM event.
 
         Args:
@@ -1029,14 +1082,14 @@ class Panel:
         """
         _send(self.owner, {"op": "panel.send", "id": self.id, "evt": str(evt), "data": data})
 
-    def remove(self):
+    def remove(self) -> None:
         """Remove the panel now."""
         if self._token is not None:
             token, self._token = self._token, None
             _runtime.bridge().Release(token)
 
 
-def panel(name, html, css="", anchor="top-right"):
+def panel(name: str, html: str, css: str = "", anchor: str = "top-right") -> Panel:
     """Raw HTML in a corner of the screen. Elements with `data-proleak-evt` call [on_js][proleak.ui.on_js] handlers.
 
     Args:
@@ -1075,7 +1128,7 @@ def panel(name, html, css="", anchor="top-right"):
     return pnl
 
 
-def on_js(evt, fn=None):
+def on_js(evt: str, fn: Callable[[object], None] | None = None) -> Callable:
     """Handle `evt` sent by this plugin's panels and scripts (decorator or call).
 
     Args:
@@ -1101,18 +1154,20 @@ class ScriptHandle:
     """A JavaScript file loaded into the game page."""
 
     def __init__(self, owner, sid):
-        self.owner = owner
-        self.id = sid
+        self.owner: str = owner
+        """The id of the plugin that loaded it."""
+        self.id: str = sid
+        """Its id."""
         self._token = None
 
-    def remove(self):
+    def remove(self) -> None:
         """Unload the script (its onUnload callbacks run)."""
         if self._token is not None:
             token, self._token = self._token, None
             _runtime.bridge().Release(token)
 
 
-def script(path):
+def script(path: str) -> ScriptHandle:
     """Load `path` (a .js file inside the plugin folder) into the game page.
 
     Args:
@@ -1161,17 +1216,20 @@ class Nameplate:
 
     def __init__(self, token, owner=None, unit=None, text=""):
         self._token = token
-        self.owner = owner
-        self.unit = unit
-        self.text = str(text)
+        self.owner: str | None = owner
+        """The id of the plugin that owns it."""
+        self.unit: int | None = unit
+        """The id of the unit it floats above; None for a label at a map point."""
+        self.text: str = str(text)
+        """Its text."""
         self._bound = {}        # style name -> setting key it follows
 
     @property
-    def alive(self):
+    def alive(self) -> bool:
         """False once the game or the plugin removed the label."""
         return self._token is not None and bool(_runtime.bridge().NameplateAlive(self._token))
 
-    def set_text(self, text):
+    def set_text(self, text: str) -> None:
         """Change the label.
 
         Args:
@@ -1181,7 +1239,7 @@ class Nameplate:
             _runtime.bridge().NameplateText(self._token, str(text))
         self.text = str(text)
 
-    def set_style(self, color=None, size=None, spacing=None):
+    def set_style(self, color: str | None = None, size: float | None = None, spacing: float | None = None) -> None:
         """Change the color, size or spacing of the label; `None` keeps the current one.
 
         Args:
@@ -1193,7 +1251,7 @@ class Nameplate:
         with mapped():
             _runtime.bridge().NameplateStyle(self._token, json.dumps(style))
 
-    def remove(self):
+    def remove(self) -> None:
         """Remove the label now."""
         if _tags.get((self.owner, self.unit)) is self:
             del _tags[(self.owner, self.unit)]
@@ -1213,7 +1271,8 @@ def _style_value(owner, value, name, bound):
     return value
 
 
-def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16):
+def nameplate(unit_id: int, text: str, color: str | SettingBinding | None = None, size: float | SettingBinding = 1.0,
+              name_suffix: bool = False, spacing: float | SettingBinding = 16) -> Nameplate:
     """A text label above `unit_id`; one per unit for each plugin.
 
     Calling it again for the same unit updates that label's text and style and returns it. The
@@ -1264,7 +1323,7 @@ def nameplate(unit_id, text, color=None, size=1.0, name_suffix=False, spacing=16
     return plate
 
 
-def nameplates(unit=None):
+def nameplates(unit: int | None = None) -> list[Nameplate]:
     """The calling plugin's labels the game still shows, or only the one on `unit`.
 
     Args:
@@ -1303,7 +1362,7 @@ def _setting_changed(owner, key, value):
             _runtime.run_reported(owner, "nameplate setting", lambda p=plate, st=style: p.set_style(**st))
 
 
-def world_text(x, z, text, color=None, size=1.0):
+def world_text(x: float, z: float, text: str, color: str | None = None, size: float = 1.0) -> Nameplate:
     """A text label at map point `(x, z)`. Returns a [Nameplate][proleak.ui.Nameplate].
 
     Args:

@@ -282,8 +282,7 @@ public class PinsTests
     [Theory]
     [InlineData("mkdocs")]
     [InlineData("mkdocs_material")]
-    [InlineData("mkdocstrings")]
-    [InlineData("mkdocstrings_python")]
+    [InlineData("griffelib")]
     public void DocsScriptReadsTheDocsPins(string key)
     {
         Assert.True(Pins().ContainsKey(key), $"versions.yml has no {key}");

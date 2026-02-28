@@ -4,14 +4,17 @@ UI sounds have names (see [names][proleak.sfx.names]): `"goodjob"`, `"round-star
 `"reached-king"`, `"click"`. Other game sounds are paths in the game's sound bank, such as
 `"Sounds/Music/Menu"`.
 """
+from __future__ import annotations
+
 import difflib
 import json
 
 from . import _runtime
 from .errors import mapped
+from .world import Unit
 
 
-def names():
+def names() -> list[str]:
     """The UI sound names of the player's sound set, sorted; empty until the game has loaded them.
 
     Example:
@@ -36,7 +39,7 @@ def _checked(name, call):
     return name
 
 
-def play_ui(name):
+def play_ui(name: str) -> None:
     """A UI sound by its name.
 
     Args:
@@ -55,7 +58,7 @@ def play_ui(name):
         _runtime.bridge().Sound("ui", name, 0.0, 0.0)
 
 
-def announce(name):
+def announce(name: str) -> None:
     """A UI sound by its name, on the announcer's channel.
 
     Args:
@@ -75,7 +78,7 @@ def announce(name):
         _runtime.bridge().Sound("announce", name, 0.0, 0.0)
 
 
-def play_global(path):
+def play_global(path: str) -> None:
     """A sound file path from the game's sound bank, heard everywhere.
 
     Args:
@@ -94,7 +97,7 @@ def play_global(path):
         _runtime.bridge().Sound("global", str(path), 0.0, 0.0)
 
 
-def play_at(path, x, z):
+def play_at(path: str, x: float, z: float) -> None:
     """A sound at map point `(x, z)`.
 
     Args:
@@ -114,7 +117,7 @@ def play_at(path, x, z):
         _runtime.bridge().Sound("at", str(path), float(x), float(z))
 
 
-def play_from(path, unit):
+def play_from(path: str, unit: Unit | int) -> None:
     """A sound coming from `unit`, following it.
 
     Args:
@@ -134,7 +137,7 @@ def play_from(path, unit):
         _runtime.bridge().SoundUnit("from", str(path), int(getattr(unit, "id", unit)))
 
 
-def what(unit):
+def what(unit: Unit | int) -> None:
     """The line `unit` says when the player selects it.
 
     Args:

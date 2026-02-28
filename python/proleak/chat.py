@@ -1,5 +1,8 @@
 """Chat commands and messages."""
+from __future__ import annotations
+
 import re
+from collections.abc import Callable
 
 from . import _runtime
 from .errors import mapped
@@ -24,13 +27,22 @@ class Command:
 
     __slots__ = ("name", "args", "raw", "owner")
 
+    name: str
+    """The command's name, without the prefix."""
+    args: list[str]
+    """The words after the name."""
+    raw: str
+    """Everything after the name, as typed."""
+    owner: str
+    """The id of the plugin that registered it."""
+
     def __init__(self, name, args, raw, owner):
         self.name = name
         self.args = args
         self.raw = raw
         self.owner = owner
 
-    def reply(self, text, color=None):
+    def reply(self, text: str, color: str | None = None) -> None:
         """Answer in the player's own chat (nobody else sees it).
 
         Args:
@@ -59,7 +71,7 @@ def _colored(text, color):
     return f"|c({m.group(1).lower()}):{text}|r"
 
 
-def command(name, fn=None, send=False):
+def command(name: str, fn: Callable[[Command], None] | None = None, send: bool = False) -> Callable:
     """Register `<prefix>name` (prefix `!` by default).
 
     By default the message stays on this client: teammates never see it. `send=True`
@@ -145,7 +157,7 @@ def _on_send(ev):
     _runtime.run_reported(owner, f"chat command {name}", fn, Command(name, rest.split(), rest, owner))
 
 
-def say(text, color=None):
+def say(text: str, color: str | None = None) -> None:
     """Show a line in your own chat only.
 
     Args:
@@ -168,7 +180,7 @@ def say(text, color=None):
         _runtime.bridge().ChatSay(owner, line)
 
 
-def send(text):
+def send(text: str) -> None:
     """Send a chat message as the player. Needs the `actions` capability.
 
     Args:

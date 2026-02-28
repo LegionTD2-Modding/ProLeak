@@ -18,12 +18,11 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 DOCS = ROOT / "docs"
 sys.path.insert(0, str(ROOT / "tools"))
+import apidoc  # noqa: E402  (the API pages, rendered as the site renders them)
 import mkdocs_hooks  # noqa: E402  (link rewriting shared with the site)
 
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
-_DIRECTIVE = re.compile(r"^::: (\S+)\n((?:    .*\n?)*)", re.M)
 _FENCE = re.compile(r"^```.*?^```", re.M | re.S)
-_AUTOREF = re.compile(r"\[([^\]]+)\]\[(proleak\.[\w.]+)\]")
 
 
 def nav():
@@ -90,17 +89,24 @@ def rewrite_links(markdown, path, names, repo, ref):
     return _outside_fences(markdown, lambda text: _LINK.sub(fix, text))
 
 
-def autorefs(markdown, names):
-    """``[text][proleak.mod.name]`` cross-references become links to the member's documentation."""
-    def fix(match):
-        text, parts = match.group(1), match.group(2).split(".")
-        page = names["api/index.md"] if parts[1] == "_api" else names.get(f"api/{parts[1]}.md")
-        if page is None:
-            raise SystemExit(f"wiki: no API page for the reference {match.group(2)}")
-        anchor = parts[-1].lower() if len(parts) > 2 else ""
-        return f"[{text}]({page}#{anchor})" if anchor else f"[{text}]({page})"
+def module_page(names, module):
+    """The wiki page of an API module, or None; the package and its private modules are on the API index."""
+    name = module.split(".", 1)[1] if "." in module else ""
+    return names["api/index.md"] if name == "" or name.startswith("_") else names.get(f"api/{name}.md")
 
-    return _outside_fences(markdown, lambda text: _AUTOREF.sub(fix, text))
+
+def autorefs(markdown, names, package):
+    """``[text][proleak.mod.name]`` cross-references become links to the member's documentation."""
+    def link(module, anchor):
+        page = module_page(names, module)
+        if page is None:
+            raise SystemExit(f"wiki: no API page for {module}")
+        return f"{page}#{anchor}" if anchor else page
+
+    try:
+        return _outside_fences(markdown, lambda text: apidoc.autorefs(text, package, lambda m: module_page(names, m), link))
+    except ValueError as e:
+        raise SystemExit(f"wiki: {e}")
 
 
 # MkDocs admonition kinds by the GitHub alert that shows them.
@@ -142,13 +148,11 @@ def anchor(heading):
 _CONTENTS_FOLDED = 12
 
 
-# The order of the groups on an API page.
-_KINDS = ("Classes", "Exceptions", "Functions", "Values")
+def contents(markdown):
+    """A page with three sections or more gets a list of them before the first; a long list folds away.
 
-
-def contents(markdown, kinds=None):
-    """A page with three sections or more gets a list of them before the first; a long list folds away."""
-    kinds = kinds or {}
+    With ``kinds`` (heading text to what it names), the list is grouped and each group is named.
+    """
     # A page that lists its own contents keeps that list.
     if re.search(r"^\*\*Contents\*\*$", markdown, re.M):
         return markdown
@@ -168,21 +172,12 @@ def contents(markdown, kinds=None):
         if len(found.group(1)) == 2:
             first = i if first is None else first
             text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", found.group(2))
-            entry = f"- [{text}](#{slug}-{count})" if count else f"- [{text}](#{slug})"
-            headings.append((kinds.get(found.group(2), "Contents"), entry))
+            headings.append(f"- [{text}](#{slug}-{count})" if count else f"- [{text}](#{slug})")
     if len(headings) < 3:
         return markdown
-    groups = [k for k in ("Contents",) + _KINDS if any(kind == k for kind, _ in headings)]
-    if groups == ["Contents"]:
-        listing = "\n".join(entry for _, entry in headings)
-        summary = f"Contents ({len(headings)} sections)"
-        block = f"**Contents**\n\n{listing}\n"
-    else:
-        listing = "\n\n".join(f"**{k}**\n\n" + "\n".join(e for kind, e in headings if kind == k) for k in groups)
-        named = [k.lower() for k in groups]
-        summary = (", ".join(named[:-1]) + " and " + named[-1] if len(named) > 1 else named[0]).capitalize()
-        summary = f"{summary} ({len(headings)})"
-        block = f"{listing}\n"
+    listing = "\n".join(headings)
+    summary = f"Contents ({len(headings)} sections)"
+    block = f"**Contents**\n\n{listing}\n"
     if len(headings) > _CONTENTS_FOLDED:
         block = f"<details>\n<summary>{summary}</summary>\n\n{listing}\n\n</details>\n"
     return "\n".join(lines[:first] + [block] + lines[first:])
@@ -207,123 +202,6 @@ def _outside_fences(markdown, change):
         last = m.end()
     out.append(change(markdown[last:]))
     return "".join(out)
-
-
-def _options(block):
-    opts = {}
-    for line in block.splitlines():
-        key, _, value = line.strip().partition(":")
-        if value.strip():
-            opts[key.strip()] = value.strip()
-    return opts
-
-
-def _signature(func, drop_first):
-    params = list(func.parameters)
-    if drop_first and params and params[0].name in ("self", "cls"):
-        params = params[1:]
-    out, star_done, slash_due = [], False, False
-    for p in params:
-        kind = p.kind.value
-        if kind == "positional-only":
-            slash_due = True
-        elif slash_due:
-            out.append("/")
-            slash_due = False
-        if kind == "variadic positional":
-            out.append("*" + p.name)
-            star_done = True
-        elif kind == "variadic keyword":
-            out.append("**" + p.name)
-        else:
-            if kind == "keyword-only" and not star_done:
-                out.append("*")
-                star_done = True
-            out.append(p.name if p.default is None else f"{p.name}={p.default}")
-    if slash_due:
-        out.append("/")
-    return f"{func.name}({', '.join(out)})"
-
-
-def _public(obj):
-    """Members shown by the site: public, defined here or exported, in source order."""
-    exported = set(getattr(obj, "exports", None) or [])
-    shown = []
-    for name, member in obj.members.items():
-        if name.startswith("_"):
-            continue
-        if member.is_alias:
-            if name not in exported:
-                continue
-            try:
-                member = member.final_target
-            except Exception:
-                continue
-        shown.append(member)
-    return sorted(shown, key=lambda m: m.lineno or 0)
-
-
-def _kind(obj):
-    """What an API member is, as its page's contents group it."""
-    if obj.is_class:
-        return "Exceptions" if _raises(obj) else "Classes"
-    return "Functions" if obj.is_function else "Values"
-
-
-def _raises(cls):
-    """Whether a class is an exception: a base named as one, or a class of its module that is."""
-    for base in (str(b).rsplit(".", 1)[-1] for b in cls.bases):
-        if base.endswith(("Error", "Exception")):
-            return True
-        local = cls.parent.members.get(base) if cls.parent else None
-        if local is not None and not local.is_alias and local.is_class and _raises(local):
-            return True
-    return False
-
-
-def _render(obj, level, heading, full_path, kinds):
-    lines = []
-    if heading:
-        title = obj.path if full_path else obj.name
-        lines += ["#" * level + " " + title, ""]
-        if level == 2:
-            kinds[title] = _kind(obj)
-    if obj.is_function:
-        lines += ["```python", _signature(obj, obj.parent is not None and obj.parent.is_class), "```", ""]
-    elif obj.is_class and "__init__" in obj.members and obj.members["__init__"].is_function:
-        init = obj.members["__init__"]
-        lines += ["```python", _signature(init, True).replace("__init__", obj.name, 1), "```", ""]
-    if obj.docstring:
-        lines += [obj.docstring.value.strip(), ""]
-    if obj.is_module or obj.is_class:
-        child = level if not heading else level + 1
-        for member in _public(obj):
-            if member.is_attribute and not member.docstring:
-                continue
-            lines += _render(member, child, True, False, kinds)
-    return lines
-
-
-def render_directives(markdown, package, kinds=None):
-    """Each ``::: path`` block, rendered from the docstrings with the site's options.
-
-    ``kinds`` collects what each second-level heading names (a class, a function...).
-    """
-    kinds = {} if kinds is None else kinds
-
-    def one(match):
-        path, opts = match.group(1), _options(match.group(2))
-        obj = package
-        for part in path.split(".")[1:]:
-            obj = obj.members[part]
-            if obj.is_alias:
-                obj = obj.final_target
-        level = int(opts.get("heading_level", "2"))
-        heading = opts.get("show_root_heading", "false") == "true"
-        full = opts.get("show_root_full_path", "true") == "true"
-        return "\n".join(_render(obj, level, heading, full, kinds)).rstrip() + "\n"
-
-    return _DIRECTIVE.sub(one, markdown)
 
 
 def sidebar(names):
@@ -353,13 +231,14 @@ def build(out):
     order = [(path, title or names[path].replace("-", " "), names[path]) for _, title, path in nav()]
     for path, name in names.items():
         text = (DOCS / path).read_text()
-        kinds = {}
         text = mkdocs_hooks.game_tables(text, path)
-        text = render_directives(text, package, kinds)
+        # An API page lists its own members: it gets no contents list.
+        api = apidoc.has_directives(text)
+        text = apidoc.render(text, package, lambda m: module_page(names, m))
         text = rewrite_links(text, path, names, repo, ref)
-        text = autorefs(text, names)
+        text = autorefs(text, names, package)
         text = admonitions(text)
-        text = contents(text, kinds)
+        text = text if api else contents(text)
         (out / f"{name}.md").write_text(text.rstrip("\n") + "\n" + neighbours(order, path))
     (out / "_Sidebar.md").write_text(sidebar(names))
     (out / "_Footer.md").write_text(footer(names, repo))

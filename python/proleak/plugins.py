@@ -1,9 +1,11 @@
 """The calling plugin's own lifecycle."""
+from __future__ import annotations
+
 from . import _runtime
 from .errors import mapped
 
 
-def current():
+def current() -> str:
     """Id of the calling plugin.
 
     Example:
@@ -14,7 +16,7 @@ def current():
     return _runtime.owner_of()
 
 
-def reload():
+def reload() -> None:
     """Reload the calling plugin at the next frame boundary. The current handler finishes first.
 
     Example:

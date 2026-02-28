@@ -4,7 +4,10 @@ Values come from the game's own data tables, so they follow balance patches. Rec
 for the session. Before the game has loaded its tables (early in the main menu) lookups return
 None or empty lists.
 """
+from __future__ import annotations
+
 import json
+from collections.abc import Callable
 
 from . import _runtime
 
@@ -73,30 +76,44 @@ class UnitInfo:
     """
 
     def __init__(self, unit_id, raw):
-        self.id = unit_id
-        self.name = raw.get("name", unit_id)
-        self.legion = raw.get("legion", "")
-        self.tier = _int(raw.get("infotier"))
-        self.role = raw.get("inforole", "")
-        self.unit_class = _CLASSES.get(raw.get("unitclass", ""), "other")
-        self.gold_cost = _int(raw.get("goldcost"))
-        self.mythium_cost = _int(raw.get("mythiumcost"))
-        self.food_cost = _int(raw.get("foodcost"))
-        self.value = _int(raw.get("totalvalue"))
-        self.income = _int(raw.get("incomebonus"))
-        self.attack_type = raw.get("attacktype", "")
-        self.armor_type = raw.get("armortype", "")
-        self.abilities = _strs(raw.get("abilities"))
+        self.id: str = unit_id
+        """Its id, such as `peewee_unit_id`."""
+        self.name: str = raw.get("name", unit_id)
+        """Its name in the game, such as `Peewee`."""
+        self.legion: str = raw.get("legion", "")
+        """Its legion's id; empty for a unit of no legion."""
+        self.tier: int = _int(raw.get("infotier"))
+        """Its tier, 1 to 6; 0 for a unit with none."""
+        self.role: str = raw.get("inforole", "")
+        """The game's `inforole` field; empty when the game sets none."""
+        self.unit_class: str = _CLASSES.get(raw.get("unitclass", ""), "other")
+        """`"fighter"`, `"mercenary"`, `"wave"`, `"worker"`, `"king"` or `"other"`."""
+        self.gold_cost: int = _int(raw.get("goldcost"))
+        """Gold to build or upgrade into it."""
+        self.mythium_cost: int = _int(raw.get("mythiumcost"))
+        """Mythium to send it (a mercenary)."""
+        self.food_cost: int = _int(raw.get("foodcost"))
+        """Food it takes."""
+        self.value: int = _int(raw.get("totalvalue"))
+        """Its value with the upgrades that lead to it."""
+        self.income: int = _int(raw.get("incomebonus"))
+        """Income it gives when sent (a mercenary)."""
+        self.attack_type: str = raw.get("attacktype", "")
+        """Its attack type, such as `atk_pierce`."""
+        self.armor_type: str = raw.get("armortype", "")
+        """Its armor type, such as `arm_fortified`."""
+        self.abilities: list[str] = _strs(raw.get("abilities"))
+        """The ids of its abilities."""
         self._to = _strs(raw.get("upgradesto"))
         self._from = _strs(raw.get("upgradesfrom"))
 
     @property
-    def evolves_to(self):
+    def evolves_to(self) -> list[UnitInfo]:
         """The units this one upgrades into (a branch has several)."""
         return [u for u in (unit(i) for i in self._to) if u is not None]
 
     @property
-    def evolves_from(self):
+    def evolves_from(self) -> list[UnitInfo]:
         """The units that upgrade into this one."""
         return [u for u in (unit(i) for i in self._from) if u is not None]
 
@@ -108,11 +125,14 @@ class LegionInfo:
     """A legion (Element, Grove, ... Mastermind)."""
 
     def __init__(self, legion_id, raw):
-        self.id = legion_id
-        self.name = raw.get("name", legion_id)
-        self.playable = raw.get("playable", "") == "playable_yes"
+        self.id: str = legion_id
+        """Its id, such as `element_legion_id`."""
+        self.name: str = raw.get("name", legion_id)
+        """Its name in the game."""
+        self.playable: bool = raw.get("playable", "") == "playable_yes"
+        """Whether a player can pick it."""
 
-    def fighters(self):
+    def fighters(self) -> list[UnitInfo]:
         """Every fighter of this legion, base units and upgrades."""
         return units(kind="fighter", legion=self.id)
 
@@ -124,26 +144,37 @@ class WaveInfo:
     """One of the waves: its number, name, unit type and count."""
 
     def __init__(self, raw):
-        self.number = _int(raw.get("levelnum"))
-        self.name = raw.get("name", "")
-        self.unit = unit(raw.get("unit", ""))
-        self.count = _int(raw.get("amount"))
-        self.recommended_value = _int(raw.get("recommendedvalue"))
+        self.number: int = _int(raw.get("levelnum"))
+        """Its number, from 1."""
+        self.name: str = raw.get("name", "")
+        """Its name in the game, such as `Crabs`."""
+        self.unit: UnitInfo | None = unit(raw.get("unit", ""))
+        """The unit type it sends."""
+        self.count: int = _int(raw.get("amount"))
+        """How many units it sends a lane."""
+        self.recommended_value: int = _int(raw.get("recommendedvalue"))
+        """The value the game recommends a player hold for it."""
 
     def __repr__(self):
         return f"WaveInfo({self.number}, {self.name!r})"
 
 
 class SpellInfo:
-    """Whether it is put on one fighter."""
+    """A legion spell, offered at wave 11."""
 
     def __init__(self, spell_id, raw):
-        self.id = spell_id
-        self.name = raw.get("name", spell_id)
-        self.description = raw.get("description", "")
-        self.category = raw.get("powerupcategory", "")
-        self.ability = raw.get("powerupfighterability", "") or ""
-        self.targets_fighter = bool(self.ability)
+        self.id: str = spell_id
+        """Its id."""
+        self.name: str = raw.get("name", spell_id)
+        """Its name in the game."""
+        self.description: str = raw.get("description", "")
+        """Its text in the game."""
+        self.category: str = raw.get("powerupcategory", "")
+        """Its category in the game's spell picker."""
+        self.ability: str = raw.get("powerupfighterability", "") or ""
+        """The ability it puts on a fighter; empty for a spell put on none."""
+        self.targets_fighter: bool = bool(self.ability)
+        """Whether it is put on one fighter."""
 
     def __repr__(self):
         return f"SpellInfo({self.id!r}, {self.name!r})"
@@ -153,9 +184,12 @@ class MastermindInfo:
     """A Mastermind playstyle (Lock-In, Greed, Redraw, ...)."""
 
     def __init__(self, mastermind_id, raw):
-        self.id = mastermind_id
-        self.name = raw.get("name", mastermind_id)
-        self.description = raw.get("description", "")
+        self.id: str = mastermind_id
+        """Its id."""
+        self.name: str = raw.get("name", mastermind_id)
+        """Its name in the game."""
+        self.description: str = raw.get("description", "")
+        """Its text in the game."""
 
     def __repr__(self):
         return f"MastermindInfo({self.id!r}, {self.name!r})"
@@ -165,9 +199,12 @@ class KingUpgradeInfo:
     """One of the three king upgrades: `attack`, `regen` or `spell`."""
 
     def __init__(self, short_id, research_id, raw):
-        self.id = short_id
-        self.research = research_id
-        self.name = raw.get("name", short_id)
+        self.id: str = short_id
+        """`"attack"`, `"regen"` or `"spell"`."""
+        self.research: str = research_id
+        """The game's research id for it."""
+        self.name: str = raw.get("name", short_id)
+        """Its name in the game."""
 
     def __repr__(self):
         return f"KingUpgradeInfo({self.id!r})"
@@ -185,7 +222,7 @@ def _find(module, key, make):
     return None
 
 
-def unit(unit_type):
+def unit(unit_type: str) -> UnitInfo | None:
     """The [UnitInfo][proleak.data.UnitInfo] of `unit_type`, or None.
 
     Args:
@@ -204,7 +241,9 @@ def unit(unit_type):
     return UnitInfo(unit_type, raw) if raw is not None else None
 
 
-def units(kind=None, name=None, legion=None, tier=None, role=None, attack_type=None, armor_type=None, where=None):
+def units(kind: str | None = None, name: str | None = None, legion: str | None = None, tier: int | None = None,
+          role: str | None = None, attack_type: str | None = None, armor_type: str | None = None,
+          where: Callable[[UnitInfo], bool] | None = None) -> list[UnitInfo]:
     """Every unit type that matches each filter given; a filter left None matches every unit type.
 
     Args:
@@ -248,7 +287,7 @@ def units(kind=None, name=None, legion=None, tier=None, role=None, attack_type=N
     return out
 
 
-def legion(legion_id):
+def legion(legion_id: str) -> LegionInfo | None:
     """A [LegionInfo][proleak.data.LegionInfo] by id or name, or None.
 
     Args:
@@ -263,12 +302,12 @@ def legion(legion_id):
     return _find("legions", legion_id, LegionInfo)
 
 
-def legions():
+def legions() -> list[LegionInfo]:
     """Every legion."""
     return [LegionInfo(i, _raw("legions", i)) for i in _list("legions") if _raw("legions", i) is not None]
 
 
-def waves():
+def waves() -> list[WaveInfo]:
     """Every wave, by number (the tables' template row, level 0, is left out).
 
     Example:
@@ -281,7 +320,7 @@ def waves():
     return sorted((w for w in found if w.number >= 1), key=lambda w: w.number)
 
 
-def wave(number):
+def wave(number: int) -> WaveInfo | None:
     """The [WaveInfo][proleak.data.WaveInfo] of wave `number`, or None.
 
     Args:
@@ -300,7 +339,7 @@ def wave(number):
     return next((w for w in waves() if w.number == int(number)), None)
 
 
-def mercenaries():
+def mercenaries() -> list[UnitInfo]:
     """Every mercenary a player can send, cheapest first.
 
     Example:
@@ -317,7 +356,7 @@ def mercenaries():
     return sorted((u for u in units(kind="mercenary") if u.mythium_cost > 0), key=lambda u: (u.mythium_cost, u.name))
 
 
-def spell(spell_id):
+def spell(spell_id: str) -> SpellInfo | None:
     """A [SpellInfo][proleak.data.SpellInfo] by id or name, or None.
 
     Args:
@@ -335,7 +374,7 @@ def spell(spell_id):
     return _find("powerups", spell_id, SpellInfo)
 
 
-def spells():
+def spells() -> list[SpellInfo]:
     """Every legion spell.
 
     Example:
@@ -346,7 +385,7 @@ def spells():
     return [SpellInfo(i, _raw("powerups", i)) for i in _list("powerups") if _raw("powerups", i) is not None]
 
 
-def mastermind(mastermind_id):
+def mastermind(mastermind_id: str) -> MastermindInfo | None:
     """A [MastermindInfo][proleak.data.MastermindInfo] by id or name, or None.
 
     Args:
@@ -364,12 +403,12 @@ def mastermind(mastermind_id):
     return _find("masterminds", mastermind_id, MastermindInfo)
 
 
-def masterminds():
+def masterminds() -> list[MastermindInfo]:
     """Every Mastermind playstyle."""
     return [MastermindInfo(i, _raw("masterminds", i)) for i in _list("masterminds") if _raw("masterminds", i) is not None]
 
 
-def king_upgrades():
+def king_upgrades() -> list[KingUpgradeInfo]:
     """The three king upgrades.
 
     Example:

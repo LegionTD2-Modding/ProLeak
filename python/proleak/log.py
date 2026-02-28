@@ -3,6 +3,8 @@
 Lines go to the BepInEx console, `ProLeak/logs/<plugin>.log`, the Mods menu log tab and
 the event stream. `print` and the `logging` module end up in the same place.
 """
+from __future__ import annotations
+
 import io
 import logging
 import sys
@@ -23,7 +25,7 @@ def _emit(level, message, owner=None):
     _runtime.bridge().Log(owner, level, str(message))
 
 
-def debug(message):
+def debug(message: object) -> None:
     """Log at debug level as the calling plugin.
 
     Args:
@@ -32,7 +34,7 @@ def debug(message):
     _emit("debug", message)
 
 
-def info(message):
+def info(message: object) -> None:
     """Log at info level as the calling plugin.
 
     Args:
@@ -41,7 +43,7 @@ def info(message):
     _emit("info", message)
 
 
-def warning(message):
+def warning(message: object) -> None:
     """Log at warning level as the calling plugin.
 
     Args:
@@ -50,7 +52,7 @@ def warning(message):
     _emit("warning", message)
 
 
-def error(message):
+def error(message: object) -> None:
     """Log at error level as the calling plugin.
 
     Args:
@@ -70,16 +72,36 @@ class Logger:
     def __init__(self, owner):
         self._owner = owner
 
-    def debug(self, message):
+    def debug(self, message: object) -> None:
+        """Log at debug level as this logger's plugin.
+
+        Args:
+            message: What to log; a value other than a string is logged as `str(message)`.
+        """
         _emit("debug", message, self._owner)
 
-    def info(self, message):
+    def info(self, message: object) -> None:
+        """Log at info level as this logger's plugin.
+
+        Args:
+            message: What to log; a value other than a string is logged as `str(message)`.
+        """
         _emit("info", message, self._owner)
 
-    def warning(self, message):
+    def warning(self, message: object) -> None:
+        """Log at warning level as this logger's plugin.
+
+        Args:
+            message: What to log; a value other than a string is logged as `str(message)`.
+        """
         _emit("warning", message, self._owner)
 
-    def error(self, message):
+    def error(self, message: object) -> None:
+        """Log at error level as this logger's plugin.
+
+        Args:
+            message: What to log; a value other than a string is logged as `str(message)`.
+        """
         _emit("error", message, self._owner)
 
 
@@ -114,7 +136,7 @@ class _Handler(logging.Handler):
         _emit(_LEVELS.get(record.levelno, "info"), self.format(record), owner)
 
 
-def route_stdio():
+def route_stdio() -> None:
     """Send print() and the logging module to ProLeak's log."""
     sys.stdout = _Stream("info")
     sys.stderr = _Stream("error")

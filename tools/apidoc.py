@@ -1,0 +1,429 @@
+"""Renders the API reference from the docstrings.
+
+A module's page opens with its import line, its text and the tables of its classes, exceptions,
+functions and attributes (its constants and type names among them). Then each class, framed as one
+block: its heading, its text, its properties (or keys) and methods listed, each method's entry
+and its example. Then each function's entry, and each attribute's. Every entry is a block in the
+colour of its kind; a class's property or key is documented in its row.
+
+An entry is a heading that names the call (its arguments by name, its return type) with its kind,
+its docstring as text, a table of its arguments (their types, defaults and the descriptions of the
+docstring's ``Args:`` section), and the docstring's ``Example:`` section, folded, last. Types that
+ProLeak documents link to their entry, on this page or another.
+
+The site renders ``::: path`` blocks with ``render`` (tools/mkdocs_hooks.py).
+"""
+import html
+import re
+
+# The documentation of a member is found at this id: a class at "name-class", one of its members at
+# "class-member", a module-level member at its name.
+_CLASS_SUFFIX = "-class"
+
+
+def public(obj):
+    """Members shown in the reference: public, defined here or exported, in source order."""
+    exported = set(getattr(obj, "exports", None) or [])
+    shown = []
+    for name, member in obj.members.items():
+        if name.startswith("_"):
+            continue
+        if member.is_alias:
+            if name not in exported:
+                continue
+            try:
+                member = member.final_target
+            except Exception:
+                continue
+        if member.is_module or (member.is_attribute and not member.docstring and member.annotation is None):
+            continue
+        shown.append(member)
+    return sorted(shown, key=lambda m: m.lineno or 0)
+
+
+def anchor(obj):
+    """The id of an object's documentation on its module's page."""
+    if obj.is_class:
+        return obj.name.lower() + _CLASS_SUFFIX
+    if obj.parent is not None and obj.parent.is_class:
+        return f"{obj.parent.name.lower()}-{obj.name.lower()}"
+    return obj.name.lower()
+
+
+def module_of(obj):
+    while not obj.is_module:
+        obj = obj.parent
+    return obj
+
+
+def is_exception(cls):
+    """Whether a class is an exception: a base named as one, or a class of its module that is."""
+    for base in (str(b).rsplit(".", 1)[-1] for b in cls.bases):
+        if base.endswith(("Error", "Exception")):
+            return True
+        local = cls.parent.members.get(base) if cls.parent else None
+        if local is not None and not local.is_alias and local.is_class and is_exception(local):
+            return True
+    return False
+
+
+def _is_typed_dict(cls):
+    return any(str(b).rsplit(".", 1)[-1] == "TypedDict" for b in cls.bases)
+
+
+def _is_property(member):
+    if member.is_function:
+        return "property" in member.labels
+    return member.is_attribute
+
+
+def _writable(member):
+    if member.parent is not None and member.parent.is_class and _is_typed_dict(member.parent):
+        return True
+    if member.is_function:
+        return "writable" in member.labels
+    value = str(member.value or "")
+    if value.startswith("property("):
+        return value.count("lambda") >= 2
+    return "instance-attribute" in member.labels
+
+
+def _paragraphs(doc):
+    return [p.strip() for p in re.split(r"\n\s*\n", doc.strip())] if doc else []
+
+
+def brief(obj):
+    """The first paragraph of an object's docstring, on one line."""
+    first = _paragraphs(obj.docstring.value if obj.docstring else "")
+    return " ".join(first[0].split()) if first else ""
+
+
+# A sentence ends at a stop that is not part of "..." and comes before the next sentence or the end.
+_SENTENCE = re.compile(r"^(.+?(?<!\.)[.!?])(?=\s+[A-Z`\"(\[]|\s*$)", re.S)
+
+
+def summary(obj):
+    """The first sentence of an object's docstring: what a list of members shows."""
+    first = brief(obj)
+    found = _SENTENCE.match(first)
+    return found.group(1) if found else first
+
+
+def details(obj):
+    """An object's docstring after its first paragraph."""
+    return "\n\n".join(_paragraphs(obj.docstring.value if obj.docstring else "")[1:])
+
+
+class Links:
+    """Writes the link to an object's documentation: ``here`` is the page's module path,
+    ``page(module_path)`` the address of another module's page (None: not documented)."""
+
+    def __init__(self, package, here, page):
+        self.package = package
+        self.here = here
+        self.page = page
+
+    def find(self, path):
+        """The documented object at a dotted path, or None."""
+        parts = path.split(".")
+        if not parts or parts[0] != self.package.name:
+            return None
+        obj = self.package
+        for part in parts[1:]:
+            member = obj.members.get(part)
+            if member is None:
+                return None
+            if member.is_alias:
+                try:
+                    member = member.final_target
+                except Exception:
+                    return None
+            obj = member
+        return obj
+
+    def href(self, obj):
+        module = module_of(obj).path
+        page = self.page(module)
+        if module == self.here or (self.here is not None and page is not None and page == self.page(self.here)):
+            return "#" + anchor(obj)
+        return None if page is None else f"{page}#{anchor(obj)}"
+
+    def to(self, path):
+        obj = self.find(path)
+        return None if obj is None or obj.is_module else self.href(obj)
+
+
+def annotation(expr, links):
+    """A type as HTML, each ProLeak type in it a link to its documentation."""
+    if expr is None:
+        return ""
+    if isinstance(expr, str):
+        return html.escape(expr)
+    out = []
+    for part in expr.iterate(flat=True):
+        if isinstance(part, str):
+            out.append(html.escape(part))
+            continue
+        target = None
+        try:
+            target = links.to(part.canonical_path)
+        except Exception:
+            target = None
+        name = html.escape(part.name)
+        out.append(f'<a href="{target}">{name}</a>' if target else name)
+    return "".join(out)
+
+
+def _default(value):
+    # A private sentinel stands for "not given"; the docstring says what that means.
+    text = str(value)
+    return "..." if text.startswith("_") else html.escape(text, quote=False)
+
+
+def parameters(func, links, drop_first):
+    """A function's parameters as HTML: names, types and defaults, with ``*`` and ``/`` marks."""
+    params = list(func.parameters)
+    if drop_first and params and params[0].name in ("self", "cls"):
+        params = params[1:]
+    out, star_done, slash_due = [], False, False
+    for p in params:
+        kind = p.kind.value
+        if kind == "positional-only":
+            slash_due = True
+        elif slash_due:
+            out.append("/")
+            slash_due = False
+        typed = f": {annotation(p.annotation, links)}" if p.annotation is not None else ""
+        if kind == "variadic positional":
+            out.append(f"*{p.name}{typed}")
+            star_done = True
+        elif kind == "variadic keyword":
+            out.append(f"**{p.name}{typed}")
+        else:
+            if kind == "keyword-only" and not star_done:
+                out.append("*")
+                star_done = True
+            default = "" if p.default is None else (f" = {_default(p.default)}" if typed else f"={_default(p.default)}")
+            out.append(f"{p.name}{typed}{default}")
+    if slash_due:
+        out.append("/")
+    return ", ".join(out)
+
+
+def _method(func):
+    return func.parent is not None and func.parent.is_class and "staticmethod" not in func.labels
+
+
+def _returns(func, links):
+    return annotation(func.returns, links) if func.returns is not None else ""
+
+
+def _is_alias(member):
+    """A name for a type, such as ``Handler = Callable[[Event], None]``."""
+    return (member.is_attribute and member.annotation is None and member.value is not None
+            and str(member.value).startswith("Callable["))
+
+
+def _type_of(member, links):
+    if member.is_function:
+        return _returns(member, links)
+    if _is_alias(member):
+        return "type"
+    return annotation(member.annotation, links)
+
+
+def _cell(text):
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def _link(obj, text=None):
+    return f'<a href="#{anchor(obj)}">{text or html.escape(obj.name)}</a>'
+
+
+def _row_function(func, links):
+    signature = f"{_link(func, '<b>' + html.escape(func.name) + '</b>')}({parameters(func, links, _method(func))})"
+    return f"| <code>{_pipes(_returns(func, links))}</code> | <code>{_pipes(signature)}</code> | {_cell(summary(func))} |"
+
+
+def _row_value(member, links):
+    kind = _type_of(member, links)
+    note = "" if not _is_property(member) or _writable(member) or _is_alias(member) else " <sub>read-only</sub>"
+    return f"| <code>{_pipes(kind)}</code> | <code>{_link(member, '<b>' + html.escape(member.name) + '</b>')}</code>{note} | {_cell(summary(member))} |"
+
+
+def _row_class(cls):
+    return f"| <code>{_link(cls, '<b>' + html.escape(cls.name) + '</b>')}</code> | {_cell(summary(cls))} |"
+
+
+def _pipes(html_text):
+    """HTML for a table cell: a pipe there would end the cell."""
+    return html_text.replace("|", "&#124;")
+
+
+def _table(head, rows):
+    if not rows:
+        return []
+    columns = head.count("|") - 1
+    return [head, "|" + "---|" * columns] + rows + [""]
+
+
+def _entry(member, links, title):
+    """One function's or method's documentation: its heading, its text, its arguments, then its
+    example."""
+    lines = [f'<a id="{anchor(member)}"></a>', "", f"{title}", ""]
+    if member.is_function:
+        returns = _returns(member, links)
+        tail = f" -&gt; {returns}" if returns else ""
+        lines += [f"<pre><b>{html.escape(member.name)}</b>({parameters(member, links, _method(member))}){tail}</pre>", ""]
+    elif _is_alias(member):
+        lines += [f"<pre><b>{html.escape(member.name)}</b> = {annotation(member.value, links)}</pre>", ""]
+    else:
+        kind = _type_of(member, links)
+        flags = "" if not _is_property(member) or _writable(member) else " [read-only]"
+        if kind or flags:
+            lines += [f"<pre><b>{html.escape(member.name)}</b>{': ' + kind if kind else ''}{flags}</pre>", ""]
+    doc = member.docstring.value.strip() if member.docstring else ""
+    lines += [doc or "*Not documented.*", ""]
+    return lines
+
+
+def _members(obj):
+    classes, functions, values = [], [], []
+    for member in public(obj):
+        if member.is_class:
+            classes.append(member)
+        elif member.is_function and not _is_property(member):
+            functions.append(member)
+        else:
+            values.append(member)
+    return classes, functions, values
+
+
+def _class_section(cls, links, level):
+    h = "#" * level
+    typed_dict = _is_typed_dict(cls)
+    lines = [f'<a id="{anchor(cls)}"></a>', "", f"{h} {cls.name} class", ""]
+    if cls.docstring:
+        lines += [brief(cls), ""]
+    bases = [b for b in cls.bases if str(b).rsplit(".", 1)[-1] not in ("object", "TypedDict")]
+    if bases:
+        lines += ["Inherits " + ", ".join(f"<code>{annotation(b, links)}</code>" for b in bases) + ".", ""]
+    if typed_dict:
+        lines += ["A plain `dict` with these keys.", ""]
+    nested, methods, props = _members(cls)
+    # A constructor is listed when it is documented: the others are the API's own business.
+    init = cls.members.get("__init__")
+    if init is not None and init.is_function and init.docstring and not typed_dict:
+        methods = [init] + methods
+    lines += _table("| Type | " + ("Key" if typed_dict else "Property") + " | |", [_row_value(m, links) for m in props])
+    lines += _table("| Returns | Method | |", [_row_function(m, links) if m.name != "__init__" else _row_constructor(cls, m, links)
+                                              for m in methods])
+    lines += _table("| Class | |", [_row_class(c) for c in nested])
+    rest = details(cls)
+    if rest:
+        lines += [f"{h}# Detailed description", "", rest, ""]
+    if props:
+        lines += [f"{h}# {'Key' if typed_dict else 'Property'} documentation", ""]
+        for m in props:
+            lines += _entry(m, links, f"{h}## {m.name}")
+    documented = [m for m in methods if m.name != "__init__" or m.docstring]
+    if documented:
+        lines += [f"{h}# Method documentation", ""]
+        for m in documented:
+            lines += _entry(m, links, f"{h}## {cls.name if m.name == '__init__' else m.name}")
+    for c in nested:
+        lines += _class_section(c, links, level + 1)
+    return lines
+
+
+def _row_constructor(cls, init, links):
+    return f"| | <code>{_pipes('<b>' + html.escape(cls.name) + '</b>(' + parameters(init, links, True) + ')')}</code> | {_cell(summary(init))} |"
+
+
+def import_line(module):
+    """How a plugin imports a module."""
+    parent, _, name = module.path.rpartition(".")
+    return f"from {parent} import {name}" if parent else f"import {name}"
+
+
+def render_module(module, links):
+    """A module's whole page body, below its title: its import and text, the lists of what it
+    holds (the page's own contents), then each class and function."""
+    classes, functions, values = _members(module)
+    lines = ["| | |", "|---|---|", f"| Import | `{import_line(module)}` |", ""]
+    if module.docstring:
+        lines += [brief(module), ""]
+    exceptions = [c for c in classes if is_exception(c)]
+    others = [c for c in classes if c not in exceptions]
+    if others:
+        lines += ["## Classes", ""] + _table("| Class | |", [_row_class(c) for c in others])
+    if exceptions:
+        lines += ["## Exceptions", ""] + _table("| Exception | |", [_row_class(c) for c in exceptions])
+    if functions:
+        lines += ["## Functions", ""] + _table("| Returns | Function | |", [_row_function(f, links) for f in functions])
+    if values:
+        lines += ["## Values", ""] + _table("| Type | Value | |", [_row_value(v, links) for v in values])
+    rest = details(module)
+    if rest:
+        lines += ["## Detailed description", "", rest, ""]
+    if functions:
+        lines += ["## Function documentation", ""]
+        for f in functions:
+            lines += _entry(f, links, f"### {f.name}")
+    if values:
+        lines += ["## Value documentation", ""]
+        for v in values:
+            lines += _entry(v, links, f"### {v.name}")
+    for c in others + exceptions:
+        lines += _class_section(c, links, 2)
+    return "\n".join(lines).rstrip() + "\n"
+
+
+def render_object(obj, links):
+    """One function or class on its own (a page that documents a member of another module)."""
+    if obj.is_class:
+        return "\n".join(_class_section(obj, links, 2)).rstrip() + "\n"
+    return "\n".join(_entry(obj, links, f"### {obj.name}")).rstrip() + "\n"
+
+
+_DIRECTIVE = re.compile(r"^::: (\S+)\n((?:    .*\n?)*)", re.M)
+
+
+def has_directives(markdown):
+    """Whether a page holds a ``::: path`` block."""
+    return _DIRECTIVE.search(markdown) is not None
+
+
+def render(markdown, package, page):
+    """Each ``::: path`` block of a page, rendered. ``page(module_path)`` addresses a module's page;
+    the module of the first block is the page's own. An argument without its description in the
+    docstring's ``Args:`` raises ValueError."""
+    def one(match):
+        links = Links(package, None, page)
+        obj = links.find(match.group(1))
+        if obj is None:
+            raise ValueError(f"no API object {match.group(1)}")
+        links.here = module_of(obj).path
+        return render_module(obj, links) if obj.is_module else render_object(obj, links)
+
+    return _DIRECTIVE.sub(one, markdown)
+
+
+def autorefs(markdown, package, page, markdown_link):
+    """``[text][package.mod.name]`` cross-references become links to their documentation.
+
+    ``markdown_link(module_path, anchor)`` writes the target; it raises for an unknown module.
+    """
+    links = Links(package, None, page)
+    pattern = re.compile(r"\[([^\]]+)\]\[(" + re.escape(package.name) + r"\.[\w.]+)\]")
+
+    def fix(match):
+        text, path = match.group(1), match.group(2)
+        obj = links.find(path)
+        if obj is None:
+            raise ValueError(f"no API object for the reference {path}")
+        if obj.is_module:
+            return f"[{text}]({markdown_link(obj.path, '')})"
+        return f"[{text}]({markdown_link(module_of(obj).path, anchor(obj))})"
+
+    return pattern.sub(fix, markdown)

@@ -85,3 +85,17 @@ def test_the_committed_data_file_holds_every_table_the_docs_name():
         text = page.read_text()
         if re.search(r"<!-- game-table ", text):
             hooks.game_tables(text, str(page.relative_to(docs)))
+
+
+def test_an_api_module_is_documented_on_its_page_and_private_ones_on_the_index():
+    assert hooks.module_doc("proleak.world") == "api/world.md"
+    assert hooks.module_doc("proleak._api") == "api/index.md"
+    assert hooks.module_doc("proleak._events") == "api/index.md"
+    assert hooks.module_doc("proleak") == "api/index.md"
+
+
+def test_a_link_in_rendered_html_is_relative_to_the_page_url():
+    assert hooks._relative_url("api/world/", "api/game/") == "../world/"
+    assert hooks._relative_url("api/", "api/game/") == "../"
+    assert hooks._relative_url("api/world/", "world/") == "../api/world/"
+    assert hooks._relative_url("api/world.html", "api/game.html") == "world.html"

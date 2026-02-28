@@ -5,7 +5,10 @@ types of ProLeak and its mod loader. `type` hands out raw game classes and also 
 servers only.
 Names follow the game and change between game versions.
 """
+from __future__ import annotations
+
 import importlib
+from collections.abc import Callable
 
 from . import _runtime
 from .errors import mapped
@@ -19,14 +22,14 @@ class Patch:
     def __init__(self, token):
         self._token = token
 
-    def remove(self):
+    def remove(self) -> None:
         """Remove the patch now."""
         if self._token is not None:
             _runtime.bridge().Release(self._token)
             self._token = None
 
 
-def patch(target, pre=None, post=None):
+def patch(target: str, pre: Callable | None = None, post: Callable | None = None) -> Patch:
     """Patch `"Namespace.Type:Method"` with a Python prefix and/or postfix.
 
     `pre(instance, args)` may return False to skip the original; `post(instance, args,
@@ -55,7 +58,7 @@ def patch(target, pre=None, post=None):
         return Patch(_runtime.bridge().AdvancedPatch(owner, str(target), pre, post))
 
 
-def type(name):  # noqa: A001
+def type(name: str) -> object:  # noqa: A001
     """The .NET class `name` (for example `"Assets.Api.UnitApi"`), to call game APIs directly.
 
     Local servers only; raises `NotAllowedHere` elsewhere.

@@ -1,12 +1,43 @@
 """Background work that never blocks the game."""
+from __future__ import annotations
+
 import asyncio
 import collections
 import concurrent.futures
 import ctypes
 import threading
+from collections.abc import Callable, Coroutine
 
 from . import _runtime
 from .errors import PluginUnloaded
+
+loop: asyncio.AbstractEventLoop
+"""ProLeak's shared asyncio event loop: the loop [spawn][proleak.tasks.spawn] runs coroutines on.
+
+It runs on a thread of its own for the whole session, so a coroutine's waits never hold the game
+back. Read it where an asyncio API asks for the loop, or for its clock (`loop.time()`). Prefer
+[spawn][proleak.tasks.spawn] to start work on it: what a plugin starts through `loop` directly is
+not cancelled when the plugin unloads. Like [run_in_thread][proleak.tasks.run_in_thread] work,
+coroutines here must not touch game objects; hand results back with
+[call_soon_main][proleak.tasks.call_soon_main].
+
+Example:
+    import asyncio
+
+    from proleak import chat, tasks
+
+
+    async def countdown(seconds):
+        started = tasks.loop.time()
+        await asyncio.sleep(seconds)
+        waited = tasks.loop.time() - started
+        tasks.call_soon_main(chat.say, f"{waited:.1f} s are up")
+
+
+    @chat.command("timer")
+    def timer(cmd):
+        tasks.spawn(countdown(float(cmd.args[0]) if cmd.args else 10))
+"""
 
 _lock = threading.Lock()
 _pools = {}             # owner -> ThreadPoolExecutor
@@ -16,7 +47,7 @@ _loop = None
 _loop_lock = threading.Lock()
 
 
-def run_in_thread(fn, *args, **kwargs):
+def run_in_thread(fn: Callable, *args, **kwargs) -> concurrent.futures.Future:
     """Run `fn(*args, **kwargs)` on a worker thread; returns a `concurrent.futures.Future`.
 
     Pending work is cancelled when the plugin unloads, and running work receives
@@ -79,7 +110,7 @@ def _shutdown(owner):
         ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(ident), ctypes.py_object(PluginUnloaded))
 
 
-def call_soon_main(fn, *args):
+def call_soon_main(fn: Callable, *args) -> None:
     """Queue `fn(*args)` for the game's main thread at the next frame. Safe from any thread.
 
     Args:
@@ -129,7 +160,7 @@ async def _owned(owner, coro):
         _runtime.current_owner.reset(token)
 
 
-def spawn(coro):
+def spawn(coro: Coroutine) -> concurrent.futures.Future:
     """Run a coroutine on ProLeak's shared asyncio loop; returns a `concurrent.futures.Future`.
 
     The task is cancelled when the plugin unloads.
