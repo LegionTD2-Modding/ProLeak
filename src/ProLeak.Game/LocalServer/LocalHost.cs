@@ -933,7 +933,7 @@ internal sealed partial class LocalHost
                         quiet: sc.Slot != LocalMatch.FirstSlot);
                     break;
                 case SpellWindowOut sw:
-                    Send(new ShowPowerupsWindowMessage { powerupTypes = sw.Spells.ToList(), forced = false }, sw.Connection);
+                    Send(new ShowPowerupsWindowMessage { powerupTypes = sw.Spells.ToList(), forced = sw.Forced }, sw.Connection);
                     break;
                 case SpellChosenOut sp:
                     Send(new UpdatePlayerPowerupSelectedTimelineMessage { tick = sp.Tick, player = Convert.ToUInt16(sp.Slot), value = sp.Spell }, sp.Connection);

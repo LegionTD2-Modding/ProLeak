@@ -24,7 +24,7 @@ public sealed class ModeCommands
     /// <summary>The cheats: they work only while debug mode is on.</summary>
     public static readonly IReadOnlyList<string> Cheats = new[]
     {
-        "greedisgood", "builder", "wave", "gold", "income", "mythium", "supply", "workers", "nodouble", "goldall", "mythiumall", "start", "clear", "clearwest", "cleareast", "win", "lose", "heal", "healwest", "healeast", "autoheal", "smite", "mana", "lockwave",
+        "greedisgood", "builder", "wave", "gold", "income", "mythium", "supply", "workers", "nodouble", "goldall", "mythiumall", "start", "clear", "clearwest", "cleareast", "win", "lose", "heal", "healwest", "healeast", "autoheal", "smite", "powerup", "mana", "lockwave",
     };
 
     /// <summary>Every command the server answers, the cheats and the hidden ones among them.</summary>
