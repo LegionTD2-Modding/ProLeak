@@ -27,8 +27,17 @@ public sealed class ModeCommands
         "greedisgood", "builder", "wave", "gold", "income", "mythium", "supply", "workers", "nodouble", "goldall", "mythiumall", "start", "clear", "clearwest", "cleareast", "win", "lose", "heal", "healwest", "healeast", "autoheal", "smite", "powerup", "maphack", "mana", "lockwave",
     };
 
+    /// <summary>
+    /// The commands that answer what a player asks and that the Codex leaves out: the ratings, a
+    /// wave's units, an attack or defense type, and the waves of a kind.
+    /// </summary>
+    public static readonly IReadOnlyList<string> Hidden = new[]
+    {
+        "ratings", "next", "info", "pierce", "piercing", "impact", "magic", "pure", "swift", "natural", "arcane", "fortified", "immaterial", "ranged", "air", "flying", "boss", "miniboss",
+    };
+
     /// <summary>Every command the server answers, the cheats and the hidden ones among them.</summary>
-    public static readonly IReadOnlyList<string> Names = new[] { "debug", "ready", "ff", "abandon", "keep", "kills", "dps", "lifetime" }.Concat(Cheats).ToList();
+    public static readonly IReadOnlyList<string> Names = new[] { "debug", "ready", "ff", "abandon", "keep", "kills", "dps", "lifetime" }.Concat(Hidden).Concat(Cheats).ToList();
 
     private readonly HashSet<string> _off = new(StringComparer.Ordinal);
 

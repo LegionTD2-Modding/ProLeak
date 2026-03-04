@@ -722,7 +722,7 @@ internal sealed partial class LocalHost
                     Send(new ConsoleLogMessage { output = co.Text ?? Apex(co.ApexId, co.Args) }, co.Connection);
                     break;
                 case NoticeOut n:
-                    Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = "" }, n.Connection);
+                    Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = n.Image }, n.Connection);
                     break;
                 case BarracksEnabledOut be:
                     Send(new SetBarracksEnabledMessage { barracksEnabled = be.Barracks, kingUpgradesEnabled = be.KingUpgrades, barracksDisabledDescription = be.BarracksText,
