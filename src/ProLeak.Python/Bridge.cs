@@ -416,13 +416,16 @@ public sealed class Bridge
     /// plugin's folder, or ProLeak's helmet), the tooltip over it, its hover glow in the hue given
     /// (NaN for the default purple), and the info link under it that opens the info popup's text.
     /// </summary>
-    public string ModeRegister(string name, string title, string description, string map, int players, string image, PyObject? setup)
+    public string ModeRegister(string name, string title, string subtitle, string map, int players, string image, string tooltip, double hue,
+        string info, string infoPopup, PyObject? setup)
     {
         var owner = Plugin("modes.mode");
         Require();
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(description)) { throw new ArgumentException("a mode needs a title and a description"); }
+        var card = new Modes.ModeCard(title, subtitle, "", tooltip ?? "", double.IsNaN(hue) ? null : hue, info ?? "", infoPopup ?? "");
+        if (card.Problem() is { } problem) { throw new ArgumentException(problem); }
         var picture = string.IsNullOrEmpty(image) ? "" : ShareModeImage(owner, image);
-        var entry = GameModes.Catalog.Register(owner, name, title, description, picture, string.IsNullOrEmpty(map) ? "legiontd2" : map, players,
+        card = new Modes.ModeCard(card.Title, card.Subtitle, picture, card.Tooltip, card.Hue, card.Info, card.InfoPopup);
+        var entry = GameModes.Catalog.Register(owner, name, card, string.IsNullOrEmpty(map) ? "legiontd2" : map, players,
             setup == null || setup.IsNone() ? null : setup);
         _s.Owners.Add(owner, new OwnedAction("mode", () =>
         {
@@ -462,13 +465,15 @@ public sealed class Bridge
     public string ModesJson() => Json.Write(new[] { ClassicMode }.Concat(GameModes.Catalog.Modes.Select(m => new Dictionary<string, object?>
     {
         ["id"] = m.Id, ["owner"] = m.Owner, ["name"] = m.Name, ["title"] = m.Title, ["map"] = m.Map, ["players"] = m.Players,
-        ["description"] = m.Description, ["image"] = m.Image,
+        ["subtitle"] = m.Card.Subtitle, ["image"] = m.Card.Image, ["tooltip"] = m.Card.Tooltip, ["hue"] = m.Card.Hue,
+        ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup,
     })).ToList());
 
     private static readonly Dictionary<string, object?> ClassicMode = new()
     {
         ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "legiontd2", ["players"] = 0,
-        ["description"] = "The game as the official server plays it, on this computer.", ["image"] = "play/Classic.png",
+        ["subtitle"] = "The game as the official server plays it, on this computer.", ["image"] = ProLeak.Python.Modes.ModeCatalog.DefaultImage,
+        ["tooltip"] = "", ["hue"] = null, ["info"] = "", ["info_popup"] = "",
     };
 
     /// <summary>

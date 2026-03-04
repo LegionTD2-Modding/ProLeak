@@ -217,28 +217,45 @@ test('the playback bar follows what ProLeak sends', () => {
   delete global.ProLeakPlaybar;
 });
 
-test('the More game modes screen shows each mode as a card on the game card screen', () => {
+test('the Solo and Co-op screen asks for the modes and shows them after the game cards', () => {
+  global.ProLeakCards = require('../cards.js');
+  const style = { id: '', textContent: '' };
+  global.document = { getElementById: () => null, createElement: () => style, head: { appendChild: () => {} } };
   const b = loadBootstrap();
   global.getTrainingPlayMenu = () => [{ name: 'tutorial', displayName: 'Tutorial' }];
-  b.toPage({ op: 'modes.show', id: 'core/modes', cards: [
-    { id: 'proleak:classic', title: 'Legion TD 2', description: 'Local.', image: 'play/Classic.png' },
-    { id: 'a.b:rev', title: 'Reverse', description: 'Attack.', image: '../../proleak/modes/a.b/card.png' },
+  engine.trigger('loadView', 'training');
+  assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.want', id: 'core/modes' });
+  const shown = b.seen.length;
+  b.toPage({ op: 'modes.cards', id: 'core/modes', cards: [
+    { id: 'proleak:classic', title: 'Legion TD 2', subtitle: 'Local.', image: '../../proleak/mode-card.gif' },
+    { id: 'a.b:rev', title: 'Reverse', subtitle: 'Attack.', image: '../../proleak/modes/a.b/card.png', hue: 120 },
   ] });
-  assert.strictEqual(b.seen[b.seen.length - 1][0], 'training');
-  assert.strictEqual(getLocalizedMenuTitle('training'), 'More game modes');
+  // New cards draw the screen again, under the game's own title, their hues styled.
+  assert.deepStrictEqual(b.seen.slice(shown).map((s) => s[0]), ['training']);
+  assert.ok(style.textContent.includes('.proleak-hue-120 .billboard-video-bg'));
+  assert.strictEqual(getLocalizedMenuTitle('training'), 'game:training');
   const cards = getTrainingPlayMenu();
-  assert.deepStrictEqual(cards.map((c) => [c.displayName, c.description, c.image]),
-    [['Legion TD 2', 'Local.', 'play/Classic.png'], ['Reverse', 'Attack.', '../../proleak/modes/a.b/card.png']]);
-  cards[1].behavior();
+  assert.deepStrictEqual(cards.map((c) => [c.displayName, c.description, c.image]), [['Tutorial', undefined, undefined],
+    ['Legion TD 2', 'Local.', '../../proleak/mode-card.gif'], ['Reverse', 'Attack.', '../../proleak/modes/a.b/card.png']]);
+  cards[2].behavior();
   assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'a.b:rev' });
+  delete global.ProLeakCards;
+  delete global.document;
 });
 
-test('leaving the More game modes screen gives the game its own Solo and Co-op screen back', () => {
+test('the same cards again leave the screen as it is, and reopening asks once more', () => {
+  global.ProLeakCards = require('../cards.js');
   const b = loadBootstrap();
-  global.getTrainingPlayMenu = () => [{ name: 'tutorial', displayName: 'Tutorial' }];
-  b.toPage({ op: 'modes.show', id: 'core/modes', cards: [{ id: 'proleak:classic', title: 'Legion TD 2', description: 'Local.', image: 'play/Classic.png' }] });
+  global.getTrainingPlayMenu = () => [];
+  const cards = [{ id: 'proleak:classic', title: 'Legion TD 2', subtitle: 'Local.', image: '../../proleak/mode-card.gif' }];
+  engine.trigger('loadView', 'training');
+  b.toPage({ op: 'modes.cards', id: 'core/modes', cards });
+  const shown = b.seen.length;
+  b.toPage({ op: 'modes.cards', id: 'core/modes', cards });
+  assert.strictEqual(b.seen.length, shown);
+  const asked = b.sent.filter((m) => m.op === 'modes.want').length;
   engine.trigger('loadView', 'launcher');
   engine.trigger('loadView', 'training');
-  assert.deepStrictEqual(getTrainingPlayMenu().map((c) => c.name), ['tutorial']);
-  assert.strictEqual(getLocalizedMenuTitle('training'), 'game:training');
+  assert.strictEqual(b.sent.filter((m) => m.op === 'modes.want').length, asked + 1);
+  delete global.ProLeakCards;
 });

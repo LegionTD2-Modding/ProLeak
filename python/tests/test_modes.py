@@ -8,18 +8,30 @@ def as_plugin(fn):
     return _runtime.invoke("p.test", 2000, fn)
 
 
-def test_a_mode_registers_its_setup_with_the_bridge(bridge):
-    @modes.mode("reverse", title="Reverse weekly", description="Attack the weekly build.", image="card.png", players=4)
+def test_a_mode_registers_its_setup_and_its_card_with_the_bridge(bridge):
+    @modes.mode("reverse", title="Reverse weekly", subtitle="Attack the weekly build.", image="card.png", tooltip="Two lanes.", hue=120,
+                info="Rules", info_popup="Attack it.", players=4)
     def setup(game):
         game.lanes[1].human()
 
-    name, title, description, map_, players, image, wrapped = bridge.modes[0]
-    assert (name, title, description, map_, players, image) == ("reverse", "Reverse weekly", "Attack the weekly build.", "legiontd2", 4, "card.png")
+    *card, wrapped = bridge.modes[0]
+    assert tuple(card) == ("reverse", "Reverse weekly", "Attack the weekly build.", "legiontd2", 4, "card.png", "Two lanes.", 120.0, "Rules",
+                           "Attack it.")
     wrapped(bridge.server_game)
     assert bridge.server_game.lanes == {1: "Human"}
 
 
-def test_a_mode_needs_a_title_and_a_description(bridge):
+def test_a_card_left_bare_takes_no_tooltip_the_default_hue_and_no_link(bridge):
+    @modes.mode("plain", title="Plain", subtitle="As it is.")
+    def setup(game):
+        pass
+
+    _, _, _, _, _, image, tooltip, hue, info, popup, _ = bridge.modes[0]
+    assert (image, tooltip, info, popup) == ("", "", "", "")
+    assert hue != hue  # NaN: the default purple
+
+
+def test_a_mode_needs_a_title_and_a_subtitle(bridge):
     with pytest.raises(TypeError):
         modes.mode("bare")
     with pytest.raises(TypeError):

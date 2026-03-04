@@ -79,8 +79,8 @@ public class ModeHostTests : IDisposable
     [Fact]
     public void AModeIsKnownByItsPluginAndName()
     {
-        var a = Plugin("modea", "b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 2, '', None)\n");
-        var c = Plugin("modec", "b.ModeRegister('rev', 'Other reverse', 'A test mode.', 'legiontd2', 0, '', None)\n");
+        var a = Plugin("modea", "b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 2, '', '', float('nan'), '', '', None)\n");
+        var c = Plugin("modec", "b.ModeRegister('rev', 'Other reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)\n");
         var json = AsCore(() => _f.Runtime.Bridge.ModesJson())!;
         Assert.StartsWith("[{\"id\":\"proleak:classic\"", json);
         Assert.Contains($"\"id\":\"{a}:rev\",\"owner\":\"{a}\",\"name\":\"rev\",\"title\":\"Reverse\",\"map\":\"legiontd2\",\"players\":2", json);
@@ -88,9 +88,50 @@ public class ModeHostTests : IDisposable
     }
 
     [Fact]
+    public void ACardCarriesItsTooltipHueAndInfoAndTakesTheHelmetWithoutAPicture()
+    {
+        var a = Plugin("modecard", "b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', 'Two lanes.', 120.0, 'Rules', 'Attack it.', None)\n"
+            + "b.ModeRegister('plain', 'Plain', 'As it is.', 'legiontd2', 0, '', '', float('nan'), '', '', None)\n");
+        var json = AsCore(() => _f.Runtime.Bridge.ModesJson())!;
+        Assert.Contains($"\"id\":\"{a}:rev\",\"owner\":\"{a}\",\"name\":\"rev\",\"title\":\"Reverse\",\"map\":\"legiontd2\",\"players\":0,"
+            + "\"subtitle\":\"A test mode.\",\"image\":\"../../proleak/mode-card.gif\",\"tooltip\":\"Two lanes.\",\"hue\":120,\"info\":\"Rules\",\"info_popup\":\"Attack it.\"", json);
+        Assert.Contains("\"title\":\"Plain\",\"map\":\"legiontd2\",\"players\":0,\"subtitle\":\"As it is.\",\"image\":\"../../proleak/mode-card.gif\",\"tooltip\":\"\",\"hue\":null", json);
+    }
+
+    [Theory]
+    [InlineData("'Rules', ''", "info link needs the info_popup")]
+    [InlineData("'', 'Attack it.'", "info_popup needs the info link")]
+    public void AnInfoLinkAndItsPopupComeTogether(string info, string reason)
+    {
+        Assert.Contains(reason, RegisterCard($"'', float('nan'), {info}"));
+        Assert.Equal("ok", RegisterCard("'', float('nan'), 'Rules', 'Attack it.'"));
+    }
+
+    [Theory]
+    [InlineData("-1.0")]
+    [InlineData("360.5")]
+    public void AHueIsZeroTo360Degrees(string hue)
+    {
+        Assert.Contains("hue is 0 to 360 degrees", RegisterCard($"'', {hue}, '', ''"));
+        Assert.Equal("ok", RegisterCard("'', 360.0, '', ''"));
+    }
+
+    // A plugin registering a mode whose card has these tooltip, hue, info and popup; its error, or "ok".
+    private string RegisterCard(string extras)
+    {
+        var id = PluginKit.UniqueId("card");
+        PluginKit.Write(_f.Runtime.Paths.Plugins, id, "import proleak._runtime as r\nb = r.bridge()\ntry:\n" +
+            $"    b.ModeRegister('m', 'Card', 'A card.', 'legiontd2', 0, '', {extras}, None)\n    r._mode_seen.append('ok')\n" +
+            "except Exception as e:\n    r._mode_seen.append(str(e))\n");
+        Exec("import proleak._runtime as r\nr._mode_seen = []");
+        _f.Main.Run(() => _f.Runtime.Plugins.DiscoverAndLoad());
+        return Seen();
+    }
+
+    [Fact]
     public void AModeIsRegisteredOnlyByAPluginForItself()
     {
-        Assert.ThrowsAny<Exception>(() => _f.Main.Run(() => _f.Runtime.Bridge.ModeRegister("x", "X", "A test mode.", "legiontd2", 0, "", null)));
+        Assert.ThrowsAny<Exception>(() => _f.Main.Run(() => _f.Runtime.Bridge.ModeRegister("x", "X", "A test mode.", "legiontd2", 0, "", "", double.NaN, "", "", null)));
     }
 
     [Fact]
@@ -100,7 +141,7 @@ public class ModeHostTests : IDisposable
 def setup(game):
     seen.append('setup')
     b.ModeSetSystem('waves', False)
-b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', setup)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', setup)
 def tick(ev):
     if 'tick-a' not in seen:
         seen.append('tick-a')
@@ -123,7 +164,7 @@ b.ModeOn('game.tick', False, 0, tick)
     {
         var a = Plugin("modes", @"
 import proleak
-b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', None)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
 @proleak.on('test.tick')
 def client(ev):
     try:
@@ -144,7 +185,7 @@ def client(ev):
     public void TurningTheModesPluginOffStopsTheMode()
     {
         var a = Plugin("modeoff", @"
-b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', None)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
 def tick(ev):
     seen.append('tick')
 b.ModeOn('game.tick', False, 0, tick)
@@ -166,7 +207,7 @@ b.ModeOn('game.tick', False, 0, tick)
     {
         var a = Plugin("modeslow", @"
 import time
-b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', None)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
 def tick(ev):
     time.sleep(1)
 b.ModeOn('game.tick', False, 0, tick)
@@ -184,7 +225,7 @@ b.ModeOn('game.tick', False, 0, tick)
         var a = Plugin("modeapi", @"
 import proleak
 from proleak import modes
-@modes.mode('rich', title='Rich', description='Everyone is rich.')
+@modes.mode('rich', title='Rich', subtitle='Everyone is rich.')
 def setup(game):
     game.waves.enabled = False
     game.economy.income = lambda player, default: 77
@@ -210,11 +251,11 @@ def client(ev):
     }
 
     // A plugin registering one mode with this subtitle and image; the error it got, or "ok".
-    private string Register(string description, string image, Action<string>? files = null)
+    private string Register(string subtitle, string image, Action<string>? files = null)
     {
         var id = PluginKit.UniqueId("card");
         var dir = PluginKit.Write(_f.Runtime.Paths.Plugins, id, "import proleak._runtime as r\nb = r.bridge()\ntry:\n" +
-            $"    b.ModeRegister('m', 'Card', {Quoted(description)}, 'legiontd2', 0, {Quoted(image)}, None)\n    r._mode_seen.append('ok')\n" +
+            $"    b.ModeRegister('m', 'Card', {Quoted(subtitle)}, 'legiontd2', 0, {Quoted(image)}, '', float('nan'), '', '', None)\n    r._mode_seen.append('ok')\n" +
             "except Exception as e:\n    r._mode_seen.append(str(e))\n");
         files?.Invoke(dir);
         Exec("import proleak._runtime as r\nr._mode_seen = []");
@@ -225,9 +266,9 @@ def client(ev):
     private static string Quoted(string s) => "'" + s.Replace("'", "\\'") + "'";
 
     [Fact]
-    public void AModeNeedsATitleAndADescription()
+    public void AModeNeedsATitleAndASubtitle()
     {
-        Assert.Contains("a mode needs a title and a description", Register("", ""));
+        Assert.Contains("a mode needs a title and a subtitle", Register("", ""));
     }
 
     [Theory]
@@ -245,7 +286,7 @@ def client(ev):
     }
 
     [Fact]
-    public void AModesImageIsSharedWithTheGameAndOtherwiseItIsTheCustomOne()
+    public void AModesImageIsSharedWithTheGameAndOtherwiseItIsTheHelmet()
     {
         Assert.Equal("ok", Register("A card.", "art/card.png", dir =>
         {
@@ -255,9 +296,9 @@ def client(ev):
         var (owner, path) = _f.Game.SharedImages.Last();
         Assert.EndsWith(Path.Combine("art", "card.png"), path);
         var json = AsCore(() => _f.Runtime.Bridge.ModesJson())!;
-        Assert.Contains($"\"description\":\"A card.\",\"image\":\"../../proleak/modes/{owner}/card.png\"", json);
+        Assert.Contains($"\"subtitle\":\"A card.\",\"image\":\"../../proleak/modes/{owner}/card.png\"", json);
         Assert.Equal("ok", Register("Plain.", ""));
-        Assert.Contains("\"description\":\"Plain.\",\"image\":\"play/Custom.png\"", AsCore(() => _f.Runtime.Bridge.ModesJson())!);
+        Assert.Contains("\"subtitle\":\"Plain.\",\"image\":\"../../proleak/mode-card.gif\"", AsCore(() => _f.Runtime.Bridge.ModesJson())!);
         Assert.Contains("\"id\":\"proleak:classic\",\"owner\":\"proleak\",\"name\":\"classic\",\"title\":\"Legion TD 2\"", json);
     }
 
@@ -268,7 +309,7 @@ def client(ev):
         // read and let go under the lock (a list answer let go without it crashed the game).
         var a = Plugin("modelist", @"
 from proleak import modes
-@modes.mode('lists', title='Lists', description='Policies answering with lists.')
+@modes.mode('lists', title='Lists', subtitle='Policies answering with lists.')
 def setup(game):
     game.waves.units = lambda wave, lane: ['crab_unit_id'] * 3 if lane == 1 else None
     game.economy.income = lambda player, default: 7
@@ -293,7 +334,7 @@ def setup(game):
         var a = Plugin("modebad", @"
 def setup(game):
     raise ValueError('no lanes for you')
-b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', setup)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', setup)
 ");
         Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:rev")));
         var (_, prepare) = _f.Game.ModePlayed!.Value;

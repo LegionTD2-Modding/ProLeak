@@ -71,20 +71,21 @@
   }
 
   // The game modes' cards follow the game's own on its Solo & Co-op screen (the training view).
-  P.modeCards = null;
-  var ModesTitle = 'More game modes';
+  P.modeCards = [];
 
   function cardItems() {
-    return P.modeCards.map(function (c, i) {
-      return { key: 'proleak-mode-' + i, menuId: 'proleak-mode-' + i, name: 'proleak-mode', displayName: c.title, description: c.description,
-        image: c.image, content: null, disabled: false,
-        behavior: function () { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); } };
+    if (!window.ProLeakCards) { return []; }
+    return ProLeakCards.items(P.modeCards, function (c) { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); }, function (c) {
+      if (typeof window.showFullScreenPopup === 'function') { window.showFullScreenPopup(ProLeakCards.infoPopup(React, c), true); }
     });
   }
 
   function wrapCards(fnName) {
     function withCards(original) {
-      return function () { return P.modeCards ? cardItems() : original.apply(this, arguments); };
+      return function () {
+        var items = original.apply(this, arguments);
+        try { return (items || []).concat(cardItems()); } catch (e) { return items; }
+      };
     }
     var current = window[fnName];
     var wrapped = typeof current === 'function' ? withCards(current) : current;
@@ -230,9 +231,13 @@
       window.openContextMenu('', m.header, function () { return actions; },
         Math.round(m.x * window.innerWidth), Math.round((1 - m.y) * window.innerHeight), false);
     },
-    'modes.show': function (m) {
-      P.modeCards = (m.cards || []).slice();
-      engine.trigger('loadView', 'training');
+    // The cards, sent when the screen opens: shown at once, or the screen drawn again when they changed.
+    'modes.cards': function (m) {
+      var cards = (m.cards || []).slice();
+      var changed = JSON.stringify(cards) !== JSON.stringify(P.modeCards);
+      P.modeCards = cards;
+      try { if (window.ProLeakCards) { ProLeakCards.applyHues(window.document, cards); } } catch (e) { /* the cards show in the game's colour */ }
+      if (changed && P.view === 'training') { engine.trigger('loadView', 'training'); }
     },
     'playback.bar': function (m) {
       if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
@@ -294,8 +299,9 @@
 
   engine.on('loadView', function (v) {
     v = String(v).toLowerCase();
+    var was = P.view;
     P.view = v;
-    if (v !== 'training') { P.modeCards = null; }
+    if (v === 'training' && was !== 'training') { send({ op: 'modes.want', id: 'core/modes' }); }
     if (v === 'credits' && P.opening) {
       if (P.open && P.open !== P.opening) { close(); }
       P.open = P.opening;
@@ -310,7 +316,6 @@
     window.getLocalizedMenuTitle = function (view) {
       var id = P.opening || P.open;
       if (id && P.pages[id] && String(view).toLowerCase() === 'credits') { return P.pages[id].title; }
-      if (P.modeCards && String(view).toLowerCase() === 'training') { return ModesTitle; }
       return gameTitle.apply(this, arguments);
     };
   }
@@ -324,6 +329,13 @@
   };
 
   wrapCards('getTrainingPlayMenu');
+  // The card screens' menu keeps the game's regular layout once ProLeak's cards are on it.
+  if (window.ProLeakCards && window.BillboardMenu) {
+    window.BillboardMenu = ProLeakCards.menuClass(React, window.BillboardMenu, function () {
+      return { BillboardMenuButton: window.BillboardMenuButton, StandardMenuButton: window.StandardMenuButton,
+        back: typeof window.loc === 'function' ? window.loc('back', 'Back') : 'Back' };
+    });
+  }
   wrap('getLauncherMenu', 'main');
   wrap('getInGameMenu', 'game');
   send({ op: 'ready' });

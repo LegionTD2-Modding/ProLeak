@@ -20,8 +20,8 @@ internal sealed class UiHost
     private const string Gateway = "proleak_gateway.html";
     private static readonly string[] Assets =
     {
-        "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "history.js", "proleak.css",
-        "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg", "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg",
+        "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "history.js", "cards.js", "proleak.css",
+        "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg", "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif",
     };
     private static UiHost? _instance;
 
@@ -74,6 +74,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/logo.js\"></script>"
                    + "<script src=\"proleak/playbar.js\"></script>"
                    + "<script src=\"proleak/history.js\"></script>"
+                   + "<script src=\"proleak/cards.js\"></script>"
                    + "<script src=\"proleak/bootstrap.js\"></script>";
         var injected = GatewayInjector.Inject(html, tags);
         if (injected == null)
@@ -86,8 +87,8 @@ internal sealed class UiHost
         {
             using var s = typeof(UiHost).Assembly.GetManifestResourceStream("ProLeak.Game.ui." + name)
                 ?? throw new InvalidOperationException(name + " is not embedded");
-            using var r = new StreamReader(s);
-            File.WriteAllText(Path.Combine(_aeon, Folder, name), r.ReadToEnd());
+            using var file = File.Create(Path.Combine(_aeon, Folder, name));
+            s.CopyTo(file);
         }
         File.WriteAllText(Path.Combine(_aeon, Gateway), injected);
         _instance = this;

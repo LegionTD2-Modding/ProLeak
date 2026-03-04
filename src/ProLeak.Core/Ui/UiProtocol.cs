@@ -45,6 +45,7 @@ public static class UiProtocol
         ["js"] = new[] { "id" },
         ["unitmenu.pick"] = new[] { "id" },
         ["modes.play"] = new[] { "id" },
+        ["modes.want"] = new[] { "id" },
         ["history.watch"] = new[] { "id" },
     };
 
@@ -68,7 +69,7 @@ public static class UiProtocol
         ["unitmenu.open"] = new[] { "id" },
         ["logo.loading"] = new[] { "id" },
         ["playback.bar"] = new[] { "id" },
-        ["modes.show"] = new[] { "id" },
+        ["modes.cards"] = new[] { "id" },
         ["history.recordings"] = new[] { "id" },
     };
 

@@ -13,7 +13,7 @@ Modes run on the [local server](local-games.md) only, which for now needs develo
 ```python
 from proleak import modes
 
-@modes.mode("half", title="Half damage", description="Every hit does half its damage.")
+@modes.mode("half", title="Half damage", subtitle="Every hit does half its damage.")
 def setup(game):
     """Runs on the server once, before the player joins."""
     game.lanes[1].human()
@@ -33,11 +33,30 @@ def bonus(ev):
         player.gold += 10
 ```
 
-The **More game modes** screen of the main menu shows each mode as a card with its `title`,
-`description` and `image` (`modes.mode(..., image="art/card.png")`, a PNG or JPG of at most
-2 MB in the plugin's folder).
-`modes.play("half")` starts it from the plugin's own code; it raises `ModeError` with the
-reason when the game cannot start.
+The game's **Solo & Co-op** screen shows each mode as a card after the game's own cards. The card
+takes these from `modes.mode`:
+
+| Argument | | The card shows |
+|---|---|---|
+| `title` | required | its name |
+| `subtitle` | required | the line under the name; with many cards on the screen, a long one is cut at the card's foot |
+| `image` | | a PNG or JPG of at most 2 MB in the plugin's folder, such as `"art/card.png"`, in the game's 300 by 422 shape; without one, ProLeak's helmet |
+| `tooltip` | | a text shown below the subtitle while the pointer is on it, as the game's PvE card |
+| `hue` | | the colour of the glow round the card under the pointer, in degrees on the colour wheel (0 red, 120 green, 240 blue); purple (275) without one |
+| `info` | with `info_popup` | a link under the card, as the game's Ranked FAQ |
+| `info_popup` | with `info` | the text the link opens in a popup: a blank line starts a paragraph, and a paragraph whose lines all start with `- ` is a list |
+
+```python
+@modes.mode("tower_rush", title="Tower rush", subtitle="Twice the gold, half the time.",
+            tooltip="Build phases last 15 seconds.", hue=20, info="Rules",
+            info_popup="Every wave pays double.\n\n- 15 s build phases\n- No mercenaries")
+def setup(game):
+    ...
+```
+
+Past one row of cards (six, with the game's own), the cards shrink into even rows of at most six,
+with room under each row for the links; past two rows, the rows scroll. `modes.play("half")` starts
+a mode from the plugin's own code; it raises `ModeError` with the reason when the game cannot start.
 
 ## Client scope and server scope
 

@@ -546,40 +546,46 @@ def main_items(bridge):
     return [m["item"] for m in sent(bridge, "menu.add") if m["menu"] == "main"]
 
 
-def _modes_entry(bridge):
-    return next(i for i in main_items(bridge) if i["label"] == "More game modes")
-
-
 def _open_modes(bridge):
+    """The game's Solo & Co-op screen opens and asks for the modes' cards."""
     bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)
-    _runtime.ui_event("core", json.dumps({"op": "menu.click", "id": _modes_entry(bridge)["id"]}))
-    return sent(bridge, "modes.show")[-1]
+    _runtime.ui_event("core", json.dumps({"op": "modes.want", "id": "core/modes"}))
+    return sent(bridge, "modes.cards")[-1]
 
 
 REVERSE = {"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": "Reverse weekly", "map": "legiontd2", "players": 0,
-           "description": "Attack the weekly build.", "image": "../../proleak/modes/kidev.rev/card.png"}
+           "subtitle": "Attack the weekly build.", "image": "../../proleak/modes/kidev.rev/card.png", "tooltip": "Two lanes.",
+           "hue": 120.0, "info": "Rules", "info_popup": "Attack it.\n\n- One\n- Two"}
 
 
-def test_proleak_modes_shows_only_in_dev_mode_after_solo_and_coop(bridge):
+def test_the_main_menu_has_no_modes_entry_and_the_cards_need_developer_mode(bridge):
+    bridge.modes_json.append(REVERSE)
     _runtime.invoke("core", 2000, _mods.install)
-    assert "More game modes" not in [i["label"] for i in main_items(bridge)]
-    bridge.ui.clear()
-    bridge.dev = True
-    _runtime.invoke("core", 2000, _mods.install)
-    entry = _modes_entry(bridge)
-    assert (entry["after"], entry["huge"]) == ("training", True)
-    assert "Play locally" not in [i["label"] for i in main_items(bridge)]
+    assert [i["label"] for i in main_items(bridge)] == ["Mods"]
+    _runtime.ui_event("core", json.dumps({"op": "modes.want", "id": "core/modes"}))
+    assert sent(bridge, "modes.cards")[-1]["cards"] == []
 
 
 def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
-    bridge.modes_json[0].update(description="The game as the official server plays it, on this computer.", image="play/Classic.png")
+    bridge.modes_json[0].update(subtitle="The game as the official server plays it, on this computer.", image="../../proleak/mode-card.gif")
     bridge.modes_json.append(REVERSE)
     shown = _open_modes(bridge)
     assert shown["id"] == "core/modes"
     assert [(c["id"], c["title"], c["image"]) for c in shown["cards"]] == [
-        ("proleak:classic", "Legion TD 2", "play/Classic.png"), ("kidev.rev:rev", "Reverse weekly", "../../proleak/modes/kidev.rev/card.png")]
-    assert shown["cards"][1]["description"] == "Attack the weekly build."
+        ("proleak:classic", "Legion TD 2", "../../proleak/mode-card.gif"), ("kidev.rev:rev", "Reverse weekly", "../../proleak/modes/kidev.rev/card.png")]
+    card = shown["cards"][1]
+    assert (card["subtitle"], card["tooltip"], card["hue"], card["info"], card["info_popup"]) == (
+        "Attack the weekly build.", "Two lanes.", 120.0, "Rules", "Attack it.\n\n- One\n- Two")
+    # Only what the card shows goes to the page.
+    assert set(card) == {"id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup"}
+
+
+def test_only_the_core_asks_for_the_cards(bridge):
+    bridge.dev = True
+    _runtime.invoke("core", 2000, _mods.install)
+    _runtime.ui_event("p.other", json.dumps({"op": "modes.want", "id": "p.other/modes"}))
+    assert sent(bridge, "modes.cards") == []
 
 
 def test_a_card_plays_its_mode_and_the_default_game_plays_as_before(bridge):

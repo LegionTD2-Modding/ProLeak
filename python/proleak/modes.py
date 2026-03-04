@@ -31,8 +31,9 @@ _SYSTEMS = {
 }
 
 
-def mode(name: str, *, title: str, description: str, image: str | None = None, map: str = "legiontd2",  # noqa: A002
-         players: int | None = None) -> Callable[[Setup], Setup]:
+def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tooltip: str | None = None,
+         hue: float | None = None, info: str | None = None, info_popup: str | None = None,
+         map: str = "legiontd2", players: int | None = None) -> Callable[[Setup], Setup]:  # noqa: A002
     """Registers a game mode of this plugin; decorates its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
@@ -84,7 +85,9 @@ def mode(name: str, *, title: str, description: str, image: str | None = None, m
         def run(raw):
             setup(Game(raw))
         with mapped():
-            _runtime.bridge().ModeRegister(str(name), str(title), str(description), str(map), int(players or 0), str(image or ""), run)
+            _runtime.bridge().ModeRegister(str(name), str(title), str(subtitle), str(map), int(players or 0), str(image or ""),
+                                           str(tooltip or ""), float("nan") if hue is None else float(hue), str(info or ""),
+                                           str(info_popup or ""), run)
         return setup
     return register
 

@@ -5,16 +5,56 @@ using Python.Runtime;
 
 namespace ProLeak.Python.Modes;
 
+/// <summary>
+/// A mode's card on the game's Solo &amp; Co-op screen: its title and subtitle, its picture, the
+/// tooltip shown over it, the hue its hover glow takes, and the link under it with the text it
+/// opens.
+/// </summary>
+public sealed class ModeCard
+{
+    public ModeCard(string title, string subtitle, string image = "", string tooltip = "", double? hue = null, string info = "", string infoPopup = "")
+    {
+        Title = title;
+        Subtitle = subtitle;
+        Image = image;
+        Tooltip = tooltip;
+        Hue = hue;
+        Info = info;
+        InfoPopup = infoPopup;
+    }
+
+    public string Title { get; }
+    public string Subtitle { get; }
+    /// <summary>Its picture, as the HUD loads it from its image folder; empty for the default.</summary>
+    public string Image { get; }
+    /// <summary>Shown over the card while the pointer is on it; empty for none.</summary>
+    public string Tooltip { get; }
+    /// <summary>The hue of its hover glow in degrees (0 to 360); null for the default purple.</summary>
+    public double? Hue { get; }
+    /// <summary>The link under the card; empty for none.</summary>
+    public string Info { get; }
+    /// <summary>The text the link opens in a popup.</summary>
+    public string InfoPopup { get; }
+
+    /// <summary>Why the card cannot show, or null.</summary>
+    public string? Problem()
+    {
+        if (string.IsNullOrWhiteSpace(Title) || string.IsNullOrWhiteSpace(Subtitle)) { return "a mode needs a title and a subtitle"; }
+        if (Hue is { } h && (double.IsNaN(h) || h < 0 || h > 360)) { return $"a mode's hue is 0 to 360 degrees, got {h}"; }
+        if (!string.IsNullOrWhiteSpace(Info) && string.IsNullOrWhiteSpace(InfoPopup)) { return "a mode's info link needs the info_popup it opens"; }
+        if (string.IsNullOrWhiteSpace(Info) && !string.IsNullOrWhiteSpace(InfoPopup)) { return "a mode's info_popup needs the info link that opens it"; }
+        return null;
+    }
+}
+
 /// <summary>A game mode a plugin registered.</summary>
 public sealed class ModeEntry
 {
-    public ModeEntry(string owner, string name, string title, string description, string image, string map, int players, PyObject? setup)
+    public ModeEntry(string owner, string name, ModeCard card, string map, int players, PyObject? setup)
     {
         Owner = owner;
         Name = name;
-        Title = title;
-        Description = description;
-        Image = image;
+        Card = card;
         Map = map;
         Players = players;
         Setup = setup;
@@ -23,10 +63,8 @@ public sealed class ModeEntry
     public string Id => Owner + ":" + Name;
     public string Owner { get; }
     public string Name { get; }
-    public string Title { get; }
-    public string Description { get; }
-    /// <summary>Its card's picture, as the HUD loads it from its image folder.</summary>
-    public string Image { get; }
+    public ModeCard Card { get; }
+    public string Title => Card.Title;
     public string Map { get; }
     /// <summary>Players a side the mode is made for; 0 when it does not say.</summary>
     public int Players { get; }
@@ -64,17 +102,19 @@ public sealed class ModeCatalog
 
     public IReadOnlyList<ModeEntry> Modes => _modes;
 
-    public const string DefaultImage = "play/Custom.png";
+    /// <summary>The picture of a card that has none: ProLeak's helmet, lit part by part.</summary>
+    public const string DefaultImage = "../../proleak/mode-card.gif";
 
-    public ModeEntry Register(string owner, string name, string title, string description, string image, string map, int players, PyObject? setup)
+    public ModeEntry Register(string owner, string name, ModeCard card, string map, int players, PyObject? setup)
     {
-        if (string.IsNullOrWhiteSpace(title) || string.IsNullOrWhiteSpace(description)) { throw new ArgumentException("a mode needs a title and a description"); }
+        if (card.Problem() is { } problem) { throw new ArgumentException(problem, nameof(card)); }
         if (string.IsNullOrEmpty(name) || name.Any(c => !(char.IsLetterOrDigit(c) || c == '_' || c == '-')))
         {
             throw new ArgumentException($"a mode's name is letters, digits, '_' and '-': '{name}'", nameof(name));
         }
         if (_modes.Any(m => m.Owner == owner && m.Name == name)) { throw new ArgumentException($"{owner} already has a mode '{name}'", nameof(name)); }
-        var entry = new ModeEntry(owner, name, title, description, string.IsNullOrEmpty(image) ? DefaultImage : image, map, Math.Max(0, players), setup);
+        var shown = string.IsNullOrEmpty(card.Image) ? new ModeCard(card.Title, card.Subtitle, DefaultImage, card.Tooltip, card.Hue, card.Info, card.InfoPopup) : card;
+        var entry = new ModeEntry(owner, name, shown, map, Math.Max(0, players), setup);
         _modes.Add(entry);
         return entry;
     }

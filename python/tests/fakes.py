@@ -341,8 +341,8 @@ class FakeBridge:
         self.forced.append(id)
         return None
 
-    def ModeRegister(self, name, title, description, map_, players, image, setup):
-        self.modes.append((name, title, description, map_, players, image, setup))
+    def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup):
+        self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
         return "p.test:" + name
     def ModeOn(self, event, pre, priority, fn):
         self.mode_handlers.append((event, pre, priority, fn))

@@ -87,8 +87,8 @@ public class ModesScreenProtocolTests
     [Fact]
     public void OnlyTheCoreShowsTheModesScreen()
     {
-        Assert.Null(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("core", "{\"op\":\"modes.show\",\"id\":\"core/modes\",\"cards\":[]}"));
-        Assert.NotNull(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("a.b", "{\"op\":\"modes.show\",\"id\":\"core/modes\",\"cards\":[]}"));
+        Assert.Null(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("core", "{\"op\":\"modes.cards\",\"id\":\"core/modes\",\"cards\":[]}"));
+        Assert.NotNull(ProLeak.Core.Ui.UiProtocol.CheckOutgoing("a.b", "{\"op\":\"modes.cards\",\"id\":\"core/modes\",\"cards\":[]}"));
     }
 
     [Fact]
