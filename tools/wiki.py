@@ -22,7 +22,7 @@ import apidoc  # noqa: E402  (the API pages, rendered as the site renders them)
 import mkdocs_hooks  # noqa: E402  (link rewriting shared with the site)
 
 _LINK = re.compile(r"\]\(([^)\s]+)\)")
-_FENCE = re.compile(r"^```.*?^```", re.M | re.S)
+_FENCE = re.compile(r"^ *```.*?^ *```", re.M | re.S)
 
 
 def nav():
@@ -139,6 +139,21 @@ def admonitions(markdown):
     return _outside_fences(markdown, lambda text: _ADMONITION.sub(one, text))
 
 
+_CODE_SPAN = re.compile(r"(?<!`)`([^`\n]*[ ][^`\n]*)`(?!`)")
+_CODE_ESCAPES = {"&": "&amp;", "<": "&lt;", ">": "&gt;", "*": "&#42;", "_": "&#95;", "[": "&#91;", "]": "&#93;", "\\": "&#92;",
+                 "|": "&#124;", " ": "&nbsp;"}
+
+
+def whole_code(markdown):
+    """An inline code span with spaces stays on one line: GitHub wraps code at its spaces, so the
+    span becomes a ``<code>`` element with non-breaking spaces."""
+    def one(match):
+        text = match.group(1).replace("\\|", "|")
+        return "<code>" + "".join(_CODE_ESCAPES.get(c, c) for c in text) + "</code>"
+
+    return _outside_fences(markdown, lambda text: _CODE_SPAN.sub(one, text))
+
+
 def anchor(heading):
     """The anchor GitHub gives a heading."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).lower()
@@ -239,6 +254,7 @@ def build(out):
         text = autorefs(text, names, package)
         text = admonitions(text)
         text = text if api else contents(text)
+        text = whole_code(text)
         (out / f"{name}.md").write_text(text.rstrip("\n") + "\n" + neighbours(order, path))
     (out / "_Sidebar.md").write_text(sidebar(names))
     (out / "_Footer.md").write_text(footer(names, repo))

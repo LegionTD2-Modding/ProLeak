@@ -125,3 +125,16 @@ def test_the_footer_links_the_pages_readers_look_for():
     out = wiki.footer(names, "o/r")
     assert out.startswith("[Home](Home) | [Install](Installing) | [Your first plugin](Your-first-plugin) | ")
     assert "[Issues and Requests](https://github.com/o/r/issues)" in out and "[Documentation website](https://" in out
+
+
+def test_code_with_spaces_stays_on_one_line_and_reads_the_same():
+    text = "Open `Mods > Advanced > Game version`, set `dev: true`, call `game.wave`.\n| `a \\| b` | x |\n"
+    assert wiki.whole_code(text) == ("Open <code>Mods&nbsp;&gt;&nbsp;Advanced&nbsp;&gt;&nbsp;Game&nbsp;version</code>, set "
+                                     "<code>dev:&nbsp;true</code>, call `game.wave`.\n| <code>a&nbsp;&#124;&nbsp;b</code> | x |\n")
+
+
+def test_code_spans_keep_their_markdown_characters_and_fences_stay():
+    assert wiki.whole_code("`x * y_z [a]`") == "<code>x&nbsp;&#42;&nbsp;y&#95;z&nbsp;&#91;a&#93;</code>"
+    fenced = "```python\na = `b c`\n```\n"
+    assert wiki.whole_code(fenced) == fenced
+    assert wiki.whole_code("``a ` b``") == "``a ` b``"
