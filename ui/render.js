@@ -396,8 +396,17 @@ var ProLeakRender = (function () {
           var key = 'tabs' + (tabsSeen++);
           var active = Math.max(0, labels.indexOf(pg.tabs[key]));
           var head = tabs.map(function (t, i) {
-            return h('div', { key: t.wid, 'data-tab': i, className: 'proleak-tab' + (i === active ? ' active' : ''),
-              onClick: function () { pg.tabs[key] = labels[i]; if (pg.redraw) { pg.redraw(); } } }, labels[i]);
+            var props = { key: t.wid, 'data-tab': i, className: 'proleak-tab' + (i === active ? ' active' : ''),
+              onClick: function () { pg.tabs[key] = labels[i]; if (pg.redraw) { pg.redraw(); } } };
+            // A logo tab is ProLeak's logo, at the right end of the bar, its label its tooltip.
+            if ((t.props || {}).logo && typeof ProLeakLogo !== 'undefined') {
+              props.className += ' proleak-tab-logo';
+              props.title = labels[i];
+              return h('div', props, h('div', { className: 'proleak-tab-logo-box' }, ProLeakLogo.layers().map(function (l) {
+                return h('img', { key: l.part, src: l.src, 'data-part': l.part, className: l.className });
+              })));
+            }
+            return h('div', props, labels[i]);
           });
           var body = tabs[active] ? (tabs[active].children || []).map(build) : [];
           return h('div', { key: node.wid, className: 'proleak-tabs' }, h('div', { className: 'proleak-tabbar' }, head),

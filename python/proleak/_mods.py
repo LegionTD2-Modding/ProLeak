@@ -75,7 +75,7 @@ def _build(p):
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
     p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)),
            ui.tab("Recordings", *_watching(), *_record(), *_recordings()),
-           ui.tab("Advanced", *_game_version(), *_stream()), ui.tab("Logs", *log), ui.tab("About", *about))
+           ui.tab("Advanced", *_game_version(), *_stream()), ui.tab("Logs", *log), ui._logo_tab("About", *about))
 
 
 def _title(dist):

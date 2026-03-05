@@ -11,9 +11,14 @@
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.25); }
 .proleak-button:hover { background: rgba(255, 255, 255, 0.18); }
 .proleak-emphasized { border-color: #e6b44c; }
-.proleak-tabbar { border-bottom: 1px solid rgba(255, 255, 255, 0.2); margin-bottom: 1vh; }
+.proleak-tabbar { display: flex; align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.2); margin-bottom: 1vh; }
 .proleak-tab { display: inline-block; padding: 0.6vh 1vw; cursor: pointer; color: white; }
 .proleak-tab.active { border-bottom: 2px solid #e6b44c; }
+/* The logo tab: last, at the right end of the bar, about as tall as a tab with its text. */
+.proleak-tab.proleak-tab-logo { margin-left: auto; padding: 0.3vh 0.6vw; }
+.proleak-tab-logo-box { position: relative; width: 11.6vh; height: 4.2vh; }
+.proleak-tab-logo-box img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
+.proleak-tab-logo-box .proleak-logo-part { opacity: 0; }
 .proleak-table { color: white; }
 .proleak-table td, .proleak-table th { padding: 0.2vh 0.8vw; text-align: left; }
 .proleak-error { color: #ff6666; }

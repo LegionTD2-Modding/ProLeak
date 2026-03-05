@@ -105,16 +105,19 @@ var ProLeakLogo = (function () {
       return n;
     }
 
-    // A loading screen alone fades it in; the Mods page shows it at once.
+    // The loading screen's logo fades in at its place.
     function place(box) {
-      var fading = reasons.loading && !reasons.mods;
-      box.className = fading ? 'proleak-logo proleak-logo-loading' : 'proleak-logo';
-      box.style.animation = fading ? 'proleak-logo-in ' + Fade + 'ms ease-out both' : '';
+      box.className = 'proleak-logo proleak-logo-loading';
+      box.style.animation = 'proleak-logo-in ' + Fade + 'ms ease-out both';
     }
 
+    // The loading screen gets the logo in its corner; the Mods page draws the logo in its tab bar
+    // and needs only the clock.
     function show(reason) {
       reasons[reason] = true;
-      if (reason === 'loading') { placeHelmets(); }
+      run(true);
+      if (reason !== 'loading') { return; }
+      placeHelmets();
       var box = doc.getElementById(Id);
       if (!box) {
         box = doc.createElement('div');
@@ -127,23 +130,28 @@ var ProLeakLogo = (function () {
           box.appendChild(img);
         });
         doc.body.appendChild(box);
+        place(box);
       }
-      place(box);
-      run(true);
     }
 
     function hide(reason) {
       delete reasons[reason];
-      if (reason === 'loading') { removeHelmets(); }
+      if (count() === 0) { run(false); }
+      if (reason !== 'loading') { return; }
+      removeHelmets();
       var box = doc.getElementById(Id);
-      if (!box) { return; }
-      if (count() === 0) { box.parentNode.removeChild(box); run(false); } else { place(box); }
+      if (box) { box.parentNode.removeChild(box); }
     }
 
     return { show: show, hide: hide, stickersChanged: stickersChanged, tick: tick };
   }
 
-  return { create: create, level: level };
+  // The logo's layers, base first, for a page that draws them itself.
+  function layers() {
+    return Layers.map(function (layer) { return { part: layer[0], src: 'proleak/logo-' + layer[0] + '.svg', className: layer[1] }; });
+  }
+
+  return { create: create, level: level, layers: layers };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakLogo; }

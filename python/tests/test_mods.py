@@ -324,6 +324,14 @@ def tab(pg, label):
     return next(n for n in walk(pg["tree"]) if n["type"] == "tab" and n["props"]["label"] == label)
 
 
+def test_the_last_tab_is_the_logo_and_holds_the_about_text(bridge):
+    pg = open_mods(bridge)
+    tabs = [n for n in walk(pg["tree"]) if n["type"] == "tab"]
+    assert [t["props"]["label"] for t in tabs] == ["Mods", "Browse", "Recordings", "Advanced", "Logs", "About"]
+    assert [t["props"].get("logo", False) for t in tabs] == [False] * 5 + [True]
+    assert any(t.startswith("ProLeak 0.1.0 by kidev") for t in texts_in(tabs[-1]))
+
+
 def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
     pg = open_mods(bridge)
     assert not any(t.startswith("Stream") for t in texts_in(tab(pg, "About")))

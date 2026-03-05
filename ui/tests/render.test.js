@@ -75,6 +75,26 @@ test('tabs show the first tab and switch locally', () => {
   assert.ok(find(el, (e) => e.children && e.children[0] === 'second'));
 });
 
+test('a logo tab is the logo layers at the end of the bar, its label its tooltip', () => {
+  global.ProLeakLogo = require('../logo.js');
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'tabs', wid: 'core/mods/1', props: {}, children: [
+    { type: 'tab', wid: 'core/mods/2', props: { label: 'Mods' }, children: [{ type: 'text', wid: 'core/mods/3', props: { text: 'mods' } }] },
+    { type: 'tab', wid: 'core/mods/4', props: { label: 'About', logo: true }, children: [{ type: 'text', wid: 'core/mods/5', props: { text: 'about' } }] },
+  ] } };
+  pg.redraw = () => {};
+  let el = page(pg, () => {}, React, {});
+  const logo = find(el, (e) => e.props && e.props['data-tab'] === 1);
+  assert.deepStrictEqual([logo.props.className, logo.props.title], ['proleak-tab proleak-tab-logo', 'About']);
+  const box = logo.children[0];
+  assert.strictEqual(box.props.className, 'proleak-tab-logo-box');
+  assert.deepStrictEqual(box.children.map((i) => [i.props.src, i.props['data-part']]), [['proleak/logo-base.svg', 'base'],
+    ['proleak/logo-a.svg', 'a'], ['proleak/logo-b.svg', 'b'], ['proleak/logo-c.svg', 'c']]);
+  logo.props.onClick();
+  el = page(pg, () => {}, React, {});
+  assert.ok(find(el, (e) => e.children && e.children[0] === 'about'));
+  delete global.ProLeakLogo;
+});
+
 test('unknown widget types render as a visible error, never throw', () => {
   const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'marquee', wid: 'a.b/p/1', props: {} } }, () => {}, React, {});
   assert.ok(find(el, (e) => e.props && e.props.className === 'proleak-error'));

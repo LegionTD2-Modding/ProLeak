@@ -573,6 +573,11 @@ def tab(label: str, *widgets: Widget) -> Widget:
     return Widget("tab", {"label": str(label)}, children=widgets)
 
 
+def _logo_tab(label, *widgets):
+    """The Mods page's last tab: ProLeak's logo at the right end of the bar, `label` its tooltip."""
+    return Widget("tab", {"label": str(label), "logo": True}, children=widgets)
+
+
 class Page:
     """What a page builder receives. Add widgets with `p.add(...)` or `p.tabs(...)`."""
 

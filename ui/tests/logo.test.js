@@ -18,50 +18,40 @@ function fakeDocument() {
 }
 
 
-test('the logo stacks a still base and one layer per part, each fading in turn', () => {
+test('the loading logo stacks a still base and one layer per part, each fading in turn', () => {
   const doc = fakeDocument();
   const logo = ProLeakLogo.create(doc);
-  logo.show('mods');
+  logo.show('loading');
   const box = doc.getElementById('proleak-logo');
   assert.ok(box);
   assert.deepStrictEqual(box.children.map((i) => i.attrs.src),
     ['proleak/logo-base.svg', 'proleak/logo-a.svg', 'proleak/logo-b.svg', 'proleak/logo-c.svg']);
   assert.deepStrictEqual(box.children.map((i) => i.className),
     ['proleak-logo-base', 'proleak-logo-part proleak-logo-a', 'proleak-logo-part proleak-logo-b', 'proleak-logo-part proleak-logo-c']);
+  assert.strictEqual(box.className, 'proleak-logo proleak-logo-loading');
+  assert.match(box.style.animation, /^proleak-logo-in 600ms /);
+  logo.hide('loading');
 });
 
-test('the logo shows once for any number of reasons and leaves with the last', () => {
+test('the Mods page runs the clock for its logo tab and puts no logo in the corner', () => {
   const doc = fakeDocument();
-  const logo = ProLeakLogo.create(doc);
+  const lit = { getAttribute: () => 'a', style: {} };
+  doc.querySelectorAll = (sel) => (sel === '.proleak-logo-part' ? [lit] : []);
+  const logo = ProLeakLogo.create(doc, () => 600);
   logo.show('mods');
+  assert.strictEqual(doc.getElementById('proleak-logo'), null);
+  assert.strictEqual(lit.style.opacity, '1');
   logo.show('loading');
-  logo.show('mods');
-  assert.strictEqual(doc.body.children.length, 1);
-  logo.hide('mods');
-  assert.ok(doc.getElementById('proleak-logo'));
   logo.hide('loading');
   assert.strictEqual(doc.getElementById('proleak-logo'), null);
-  logo.hide('loading');
+  logo.hide('mods');
   assert.strictEqual(doc.body.children.length, 0);
 });
 
-test('the loading logo fades in, and the Mods page shows it at once', () => {
-  const doc = fakeDocument();
-  const logo = ProLeakLogo.create(doc, () => 1000);
-  logo.show('loading');
-  assert.match(doc.getElementById('proleak-logo').style.animation, /^proleak-logo-in 600ms /);
-  logo.hide('loading');
-  logo.show('mods');
-  assert.strictEqual(doc.getElementById('proleak-logo').style.animation, '');
-});
-
-test('the loading screen gets its own placement', () => {
-  const doc = fakeDocument();
-  const logo = ProLeakLogo.create(doc);
-  logo.show('loading');
-  assert.strictEqual(doc.getElementById('proleak-logo').className, 'proleak-logo proleak-logo-loading');
-  logo.show('mods');
-  assert.strictEqual(doc.getElementById('proleak-logo').className, 'proleak-logo');
+test('the layers a page draws itself are the logo layers, base first', () => {
+  assert.deepStrictEqual(ProLeakLogo.layers().map((l) => [l.part, l.src, l.className]), [
+    ['base', 'proleak/logo-base.svg', 'proleak-logo-base'], ['a', 'proleak/logo-a.svg', 'proleak-logo-part proleak-logo-a'],
+    ['b', 'proleak/logo-b.svg', 'proleak-logo-part proleak-logo-b'], ['c', 'proleak/logo-c.svg', 'proleak-logo-part proleak-logo-c']]);
 });
 
 // A loading screen with bot stickers: images the game draws, with their place on screen.
