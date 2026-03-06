@@ -4,12 +4,12 @@ A plugin is a folder in `ProLeak/plugins/` holding a `plugin.yml` and Python fil
 name is the plugin id. [Your first plugin](first-plugin.md) makes one step by step; this page
 describes each part.
 
-```
+```sh
 ProLeak/plugins/my.wave-toast/
-  plugin.yml        the manifest
-  main.py           the entry file
-  waves.py          more modules, imported with relative imports
-  vendor/           pure-Python dependencies (optional)
+  plugin.yml        # the manifest
+  main.py           # the entry file
+  waves.py          # more modules, imported with relative imports
+  vendor/           # pure-Python dependencies (optional)
 ```
 
 ## plugin.yml

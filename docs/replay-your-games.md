@@ -92,7 +92,7 @@ message formats ProLeak recorded for it.
 All integers are little endian; a varint is an unsigned LEB128 number and a
 signed varint is its zigzag form.
 
-```
+```ebnf
 file    := magic header chunk* index footer trailer
 magic   := "LTD2DEMO" u16(version, 1)
 header  := u32(length) JSON
