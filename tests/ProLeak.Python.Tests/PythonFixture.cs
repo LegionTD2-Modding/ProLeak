@@ -84,6 +84,18 @@ public sealed class FakeGame : IGameServices
     public void MusicStop() => Playing = null;
     public void SoundFree(long sound) => Freed.Add(sound);
     public IReadOnlyList<string> SoundsHeard() => new[] { "Sounds/Music/Menu" };
+    public Dictionary<string, ProLeak.Core.Cosmetics.DoodadLook?> Doodads { get; } = new();
+    public Dictionary<string, string> Added { get; } = new();
+    public Dictionary<string, string?> Swaps { get; } = new();
+    public string DoodadsJson() => "[{\"path\":\"Trees/Pine\",\"x\":10,\"y\":0,\"z\":20,\"turn\":0,\"scale\":1,\"visible\":true,\"effect\":\"\"}]";
+    public void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look) => Doodads[path] = look;
+    public void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look)
+    {
+        Added[id] = like;
+        Doodads[id] = look;
+    }
+    public void DoodadRemove(string id) => Added.Remove(id);
+    public void EffectSwap(string from, string? to) => Swaps[from] = to;
     public void CameraReset() => CameraCalls++;
     public bool KeyWatch(string key)
     {

@@ -289,6 +289,21 @@ internal sealed class GameServices : IGameServices
 
     public IReadOnlyList<string> SoundsHeard() => Sounds.Heard();
 
+    /// <summary>Set by the plugin at startup.</summary>
+    public Cosmetics.MapCosmetics? Map { get; set; }
+
+    private Cosmetics.MapCosmetics Scene => Map ?? throw new InvalidOperationException("not in game");
+
+    public string DoodadsJson() => Map?.DoodadsJson() ?? "[]";
+
+    public void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look) => Scene.Set(path, look);
+
+    public void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look) => Scene.Add(id, like, look);
+
+    public void DoodadRemove(string id) => Map?.Remove(id);
+
+    public void EffectSwap(string from, string? to) => Scene.Swap(from, to);
+
     // The game keeps its UI sounds by file name in HudSounds, loaded from the player's sound set.
     public IReadOnlyList<string> SoundNames()
     {

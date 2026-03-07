@@ -334,7 +334,8 @@ class FakeBridge:
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
              "ChatSay": "chat", "ChatSend": "chat", "CosmeticSoundLoad": "cosmetics.sounds",
              "CosmeticSoundReplace": "cosmetics.sounds", "CosmeticSoundsHeard": "cosmetics.sounds", "CosmeticMusicAdd": "cosmetics.music",
-             "CosmeticMusicPlay": "cosmetics.music", "CosmeticMusicStop": "cosmetics.music"}
+             "CosmeticMusicPlay": "cosmetics.music", "CosmeticMusicStop": "cosmetics.music", "CosmeticDoodadAdd": "cosmetics.map",
+             "CosmeticDoodadSet": "cosmetics.map", "CosmeticDoodadsJson": "cosmetics.map", "CosmeticEffectSwap": "cosmetics.effects"}
 
     def GatedFeaturesJson(self): return json.dumps(self.GATED)
 
@@ -356,6 +357,15 @@ class FakeBridge:
     def CosmeticMusicRemove(self, handle): self.cosmetic_calls.append(("remove", handle))
     def CosmeticMusicPlay(self, handle): self.cosmetic_calls.append(("play", handle))
     def CosmeticMusicStop(self): self.cosmetic_calls.append(("stop",))
+    def CosmeticDoodadsJson(self):
+        return json.dumps([{"path": "Trees/Pine", "x": 10, "y": 0.5, "z": 20, "turn": 90, "scale": 1, "visible": True, "effect": ""}])
+    def CosmeticDoodadSet(self, path, look): self.cosmetic_calls.append(("doodad", path, json.loads(look)))
+    def CosmeticDoodadReset(self, path): self.cosmetic_calls.append(("reset", path))
+    def CosmeticDoodadAdd(self, like, look):
+        self.cosmetic_calls.append(("add_doodad", like, json.loads(look)))
+        return "added:p.test:1"
+    def CosmeticEffectSwap(self, path, to): self.cosmetic_calls.append(("swap", path, to))
+    def CosmeticEffectRestore(self, path): self.cosmetic_calls.append(("restore_effect", path))
     def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup):
         self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
         return "p.test:" + name

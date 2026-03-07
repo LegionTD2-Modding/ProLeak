@@ -170,3 +170,154 @@ def stop_music() -> None:
     _runtime.require_main("cosmetics.stop_music")
     with mapped():
         _runtime.bridge().CosmeticMusicStop()
+
+
+class Doodad:
+    """One decoration of the map (a tree, a rock, a building, a light), from [doodads][proleak.cosmetics.doodads].
+
+    Changing it holds it for this plugin until [reset][proleak.cosmetics.Doodad.reset]; the change
+    stays for every map that has the doodad, each time the map loads.
+    """
+
+    def __init__(self, row):
+        self.path: str = row["path"]
+        """Where it sits under the map's doodads, such as `"Trees/Pine_03"`; an added one's id."""
+        self.x: float = float(row["x"])
+        """Map x."""
+        self.y: float = float(row["y"])
+        """Height."""
+        self.z: float = float(row["z"])
+        """Map z."""
+        self.turn: float = float(row["turn"])
+        """Its turn in degrees."""
+        self.scale: float = float(row["scale"])
+        """Its size against its own."""
+        self.visible: bool = bool(row["visible"])
+        """Whether it shows."""
+        self.effect: str = row.get("effect") or ""
+        """The effect it shows, such as `"Particles/VFX/Environment/FallingSnow.pkfx"`; empty for none."""
+        self.like: str | None = row.get("like")
+        """For a doodad a plugin added: the doodad or model it copies."""
+
+    def __repr__(self):
+        return f"Doodad({self.path!r}, x={self.x:g}, z={self.z:g})"
+
+    def _set(self, **look):
+        with mapped():
+            _runtime.bridge().CosmeticDoodadSet(self.path, json.dumps(look))
+
+    def hide(self) -> None:
+        """It no longer shows."""
+        self._set(visible=False)
+
+    def show(self) -> None:
+        """It shows again."""
+        self._set(visible=True)
+
+    def move(self, x: float, z: float, y: float | None = None) -> None:
+        """It stands at map point `(x, z)`, on the ground or at height `y`.
+
+        Args:
+            x: The map point's x.
+            z: The map point's z.
+            y: The height. None: on the ground.
+        """
+        look = {"x": float(x), "z": float(z)}
+        if y is not None:
+            look["y"] = float(y)
+        self._set(**look)
+
+    def turn_to(self, degrees: float) -> None:
+        """It faces `degrees` round the vertical axis.
+
+        Args:
+            degrees: The direction it faces, in degrees round the vertical axis.
+        """
+        self._set(turn=float(degrees))
+
+    def resize(self, scale: float) -> None:
+        """Its size against its own, above 0 and at most 10.
+
+        Args:
+            scale: Its size against its own, above 0 and at most 10.
+        """
+        self._set(scale=float(scale))
+
+    def show_effect(self, path: str) -> None:
+        """Its effects show the game's effect at `path` (an empty path shows none).
+
+        Args:
+            path: A path of the game's effects, such as
+                `"Particles/VFX/Equips/GentleSnow.pkfx"`. An empty path shows none.
+        """
+        self._set(effect=str(path))
+
+    def reset(self) -> None:
+        """It looks as the game made it again; a doodad the plugin added goes."""
+        with mapped():
+            _runtime.bridge().CosmeticDoodadReset(self.path)
+
+
+def doodads() -> list[Doodad]:
+    """The map's decorations now, the ones plugins added among them; empty while no map is loaded."""
+    _runtime.require_main("cosmetics.doodads")
+    with mapped():
+        return [Doodad(r) for r in json.loads(str(_runtime.bridge().CosmeticDoodadsJson()))]
+
+
+def doodad(path: str) -> Doodad:
+    """The map's doodad at `path`; `KeyError` when the map has none there.
+
+    Args:
+        path: The doodad's path under the map's doodads, such as `"Trees/Pine_03"` (siblings of one
+            name are `#2`, `#3`).
+
+    Example:
+        from proleak import assets, on
+
+        @on("game.started")
+        def bigger(ev):
+            try:
+                assets.doodad("Trees/Pine_03").resize(1.5)
+            except KeyError:
+                # A map without it.
+                pass
+    """
+    found = next((d for d in doodads() if d.path == path), None)
+    if found is None:
+        raise KeyError(f"the map has no doodad {path!r}; cosmetics.doodads() lists them")
+    return found
+
+
+def add_doodad(like: str, x: float, z: float, *, y: float | None = None, turn: float = 0.0, scale: float = 1.0) -> Doodad:
+    """Adds a copy of a doodad of the map (its path) or of a doodad model of the game (a path in
+    `Models/Doodads/`) at map point `(x, z)`, and returns it."""
+    _runtime.require_main("cosmetics.add_doodad")
+    look = {"x": float(x), "z": float(z), "turn": float(turn), "scale": float(scale)}
+    if y is not None:
+        look["y"] = float(y)
+    with mapped():
+        path = str(_runtime.bridge().CosmeticDoodadAdd(str(like), json.dumps(look)))
+    return Doodad({"path": path, "x": x, "y": y or 0.0, "z": z, "turn": turn, "scale": scale, "visible": True, "effect": "", "like": like})
+
+
+def swap_effect(path: str, to: str) -> None:
+    """Shows the game's effect `to` wherever the game starts the effect `path`, from then on.
+
+    Both are effect paths such as `"Particles/VFX/Effects/GoldCoins.pkfx"`, in the folders the
+    [cosmetics guide](../cosmetics.md#effects) lists.
+    """
+    _runtime.require_main("cosmetics.swap_effect")
+    with mapped():
+        _runtime.bridge().CosmeticEffectSwap(str(path), str(to))
+
+
+def restore_effect(path: str) -> None:
+    """The game shows its own effect at `path` again.
+
+    Args:
+        path: The path given to [swap_effect][proleak.assets.swap_effect].
+    """
+    _runtime.require_main("cosmetics.restore_effect")
+    with mapped():
+        _runtime.bridge().CosmeticEffectRestore(str(path))

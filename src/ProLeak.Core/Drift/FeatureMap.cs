@@ -44,6 +44,7 @@ public static class FeatureMap
         ("ProLeak.Game.World.", new[] { "world" }),
         ("ProLeak.Game.Advanced.", new[] { "advanced" }),
         ("ProLeak.Game.Cosmetics.AudioCosmetics", new[] { "cosmetics.sounds", "cosmetics.music" }),
+        ("ProLeak.Game.Cosmetics.MapCosmetics", new[] { "cosmetics.map", "cosmetics.effects" }),
     };
 
     /// <summary>The features <paramref name="user"/> serves; null when no rule covers it.</summary>

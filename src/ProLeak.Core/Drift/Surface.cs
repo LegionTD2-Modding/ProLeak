@@ -121,6 +121,7 @@ public static class Surface
         E("world.field-table.dict", SurfaceKind.Field, "GameData", "aag.GameData.Reader.FieldTable", "dict", "world"),
         E("sounds.hud.stored-clips", SurfaceKind.Field, Game, "Assets.Features.Hud.HudSounds", "storedClips", "sounds", "cosmetics.sounds"),
         E("cosmetics.resources", SurfaceKind.Field, Natives, "aag.Natives.Extensions", "loadedResources", "cosmetics.sounds", "cosmetics.music"),
+        M("cosmetics.effects.initialize", Game, "Assets.Helpers", "InitializeVfx", new[] { "PopcornFX.PKFxEmitter", "System.String" }, "cosmetics.effects"),
         M("cosmetics.music.play-clips", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "UnityEngine.AudioClip[]" }, "cosmetics.music"),
     };
 

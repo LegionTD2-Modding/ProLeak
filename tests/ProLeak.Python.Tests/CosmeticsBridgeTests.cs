@@ -20,6 +20,9 @@ public class CosmeticsBridgeTests
         _f.Game.Placed.Clear();
         _f.Game.Tracks.Clear();
         _f.Game.Freed.Clear();
+        _f.Game.Doodads.Clear();
+        _f.Game.Added.Clear();
+        _f.Game.Swaps.Clear();
         Exec("import proleak._runtime as r\nr._cos_seen = []");
     }
 
@@ -77,7 +80,7 @@ public class CosmeticsBridgeTests
         Exec("import proleak._runtime as r\nr._cos_seen = []");
         var first = Plugin("cosc", "cosmetics.replace_sound('Sounds/Music/Login', cosmetics.load_sound('theme.ogg'))");
         Plugin("cosd", "cosmetics.replace_sound('Sounds/Music/Login', cosmetics.load_sound('theme.ogg'))");
-        Assert.Equal($"ok|Sounds/Music/Login is already replaced by {first}", Seen());
+        Assert.Equal($"ok|Sounds/Music/Login is already changed by {first}", Seen());
         Disable(first);
     }
 
@@ -109,5 +112,45 @@ public class CosmeticsBridgeTests
         });
         Assert.Contains(reason, Seen());
         Disable(a);
+    }
+
+    [Fact]
+    public void ADoodadsChangesAddUpAndTheMapGetsItBackOnUnload()
+    {
+        var a = Plugin("cosh", "d = cosmetics.doodad('Trees/Pine')\nd.move(1, 2)\nd.resize(2)\n"
+            + "cosmetics.add_doodad('Models/Doodads/CrystalCoast/Rock', 5, 6)\n"
+            + "cosmetics.swap_effect('Particles/VFX/Effects/GoldCoins.pkfx', 'Particles/VFX/Environment/FallingSnow.pkfx')");
+        Assert.Equal("ok", Seen());
+        var pine = _f.Game.Doodads["Trees/Pine"]!;
+        Assert.Equal((1.0, 2.0, 2.0), (pine.X, pine.Z, pine.Scale));
+        var added = Assert.Single(_f.Game.Added);
+        Assert.Equal("Models/Doodads/CrystalCoast/Rock", added.Value);
+        Assert.StartsWith($"added:{a}:", added.Key);
+        Assert.Equal("Particles/VFX/Environment/FallingSnow.pkfx", _f.Game.Swaps["Particles/VFX/Effects/GoldCoins.pkfx"]);
+        Disable(a);
+        Assert.Null(_f.Game.Doodads["Trees/Pine"]);
+        Assert.Empty(_f.Game.Added);
+        Assert.Null(_f.Game.Swaps["Particles/VFX/Effects/GoldCoins.pkfx"]);
+    }
+
+    [Theory]
+    [InlineData("cosmetics.doodad('Trees/Pine').resize(11)", "scale is above 0 and at most 10")]
+    [InlineData("cosmetics.doodad('Trees/Pine').show_effect('Particles/VFX/Missiles/Arrow.pkfx')", "unit's effect")]
+    [InlineData("cosmetics.add_doodad('Models/Units/Pyro', 1, 2)", "no map decoration model")]
+    [InlineData("cosmetics.swap_effect('Particles/VFX/Equips/Sword.pkfx', 'Particles/VFX/Effects/GoldCoins.pkfx')", "unit's effect")]
+    public void UnitsLooksAndOddValuesAreRefusedWithTheReason(string call, string reason)
+    {
+        var a = Plugin("cosi", call);
+        Assert.Contains(reason, Seen());
+        Disable(a);
+    }
+
+    [Fact]
+    public void ADoodadHeldByAnotherPluginIsRefused()
+    {
+        var first = Plugin("cosj", "cosmetics.doodad('Trees/Pine').hide()");
+        Plugin("cosk", "cosmetics.doodad('Trees/Pine').show()");
+        Assert.Equal($"ok|Trees/Pine is already changed by {first}", Seen());
+        Disable(first);
     }
 }

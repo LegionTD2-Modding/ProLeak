@@ -69,6 +69,21 @@ public interface IGameServices
     void SoundFree(long sound);
     /// <summary>The paths of the sounds and models the game has loaded this session.</summary>
     IReadOnlyList<string> SoundsHeard();
+    /// <summary>
+    /// The map's doodads as JSON: each one's <c>path</c>, <c>x</c>, <c>y</c>, <c>z</c>,
+    /// <c>turn</c>, <c>scale</c>, <c>visible</c>, <c>effect</c> and <c>children</c>, the added
+    /// ones with their <c>like</c>; <c>[]</c> while no map is loaded. Only those within
+    /// <paramref name="radius"/> of map point (x, z) on the ground plane are listed; an infinite
+    /// radius lists them all.
+    /// </summary>
+    string DoodadsJson();
+    /// <summary>Gives a doodad (its path, or an added one's id) a look, or its own back (null), on every map that has it.</summary>
+    void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look);
+    /// <summary>Adds a copy of a doodad (its path), a game model or a bundle model under <paramref name="id"/>, on every map.</summary>
+    void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look);
+    void DoodadRemove(string id);
+    /// <summary>From the next time the game starts it, the effect at <paramref name="from"/> shows <paramref name="to"/> (null: its own).</summary>
+    void EffectSwap(string from, string? to);
     void CameraReset();
     /// <summary>Starts a unit view (first or third person) on <paramref name="unit"/>; 0 when there is no such unit.</summary>
     long PovStart(int unit, ProLeak.Core.World.PovView view);
@@ -147,6 +162,11 @@ public sealed class NullGameServices : IGameServices
     public void MusicStop() { }
     public void SoundFree(long sound) { }
     public IReadOnlyList<string> SoundsHeard() => Array.Empty<string>();
+    public string DoodadsJson() => "[]";
+    public void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look) { }
+    public void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look) { }
+    public void DoodadRemove(string id) { }
+    public void EffectSwap(string from, string? to) { }
     public void CameraReset() => throw new InvalidOperationException("not in game");
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => throw new InvalidOperationException("not in game");
     public void PovSet(long handle, ProLeak.Core.World.PovView view) { }

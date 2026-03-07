@@ -18,7 +18,7 @@ public sealed partial class Bridge
     private const string UiPrefix = "ui:";
 
     private readonly Dictionary<long, string> _soundOwners = new();
-    private readonly SoundReplacements _replaced = new();
+    private readonly Replacements _replaced = new();
     private readonly Dictionary<string, long> _replacedTokens = new(StringComparer.Ordinal);
     private readonly List<(string Owner, long Sound)> _tracks = new();
 
@@ -160,5 +160,110 @@ public sealed partial class Bridge
         if (!extensions.Contains(ext)) { throw new ArgumentException($"{what} is a {string.Join(" or ", extensions.Select(e => e.Substring(1).ToUpperInvariant()))} file: {file}"); }
         if (new FileInfo(path).Length > most) { throw new ArgumentException($"{what} is at most {most / (1024 * 1024)} MB: {file}"); }
         return path;
+    }
+}
+
+// proleak.cosmetics: the map's decorations (doodads) and the game's effects, as this player sees them.
+public sealed partial class Bridge
+{
+    private const string AddedPrefix = "added:";
+
+    private readonly Replacements _doodads = new();
+    private readonly Dictionary<string, (long Token, DoodadLook Look)> _looks = new(StringComparer.Ordinal);
+    private readonly Replacements _effects = new();
+    private readonly Dictionary<string, long> _effectTokens = new(StringComparer.Ordinal);
+    private long _addedIds;
+
+    /// <summary>The map's doodads as JSON (see IGameServices.DoodadsJson).</summary>
+    public string CosmeticDoodadsJson()
+    {
+        RequireMain("cosmetics.doodads");
+        Require();
+        return _s.Game.DoodadsJson();
+    }
+
+    /// <summary>Changes a doodad's look (JSON fields of <see cref="DoodadLook"/>); the calling plugin holds it until it resets it.</summary>
+    public void CosmeticDoodadSet(string path, string lookJson)
+    {
+        var owner = Plugin("cosmetics.Doodad");
+        RequireMain("cosmetics.Doodad");
+        Require();
+        if (string.IsNullOrEmpty(path)) { throw new ArgumentException("a doodad has a path"); }
+        if (path.StartsWith(AddedPrefix, StringComparison.Ordinal) && _doodads.Holder(path) != owner) { throw new ArgumentException($"this plugin added no doodad {path}"); }
+        var change = DoodadLook.Parse(lookJson);
+        try { _doodads.Hold(owner, path, 0); }
+        catch (InvalidOperationException e) { throw new ArgumentException(e.Message); }
+        if (_looks.TryGetValue(path, out var held))
+        {
+            _looks[path] = (held.Token, held.Look.With(change));
+        }
+        else
+        {
+            _looks[path] = (_s.Owners.Add(owner, new OwnedAction("doodad", () => ResetDoodad(owner, path))), change);
+        }
+        _s.Game.DoodadSet(path, _looks[path].Look);
+    }
+
+    /// <summary>Gives a doodad its own look back (an added one goes); one the plugin does not hold is ignored.</summary>
+    public void CosmeticDoodadReset(string path)
+    {
+        var owner = Plugin("cosmetics.Doodad.reset");
+        RequireMain("cosmetics.Doodad.reset");
+        if (_doodads.Holder(path) == owner && _looks.TryGetValue(path, out var held)) { _s.Owners.Remove(held.Token); }
+    }
+
+    /// <summary>Adds a copy of a doodad (its path) or of a doodad model of the game; its id.</summary>
+    public string CosmeticDoodadAdd(string like, string lookJson)
+    {
+        var owner = Plugin("cosmetics.add_doodad");
+        RequireMain("cosmetics.add_doodad");
+        Require();
+        if (like.StartsWith("Models/", StringComparison.Ordinal) && DoodadRules.Refusal(like) is { } refusal) { throw new ArgumentException(refusal); }
+        if (string.IsNullOrEmpty(like) || like.StartsWith(AddedPrefix, StringComparison.Ordinal)) { throw new ArgumentException("a doodad is added like a doodad of the map or a model of Models/Doodads/"); }
+        var look = DoodadLook.Parse(lookJson);
+        if (look.X == null || look.Z == null) { throw new ArgumentException("an added doodad needs its x and z"); }
+        var id = AddedPrefix + owner + ":" + (++_addedIds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        _doodads.Hold(owner, id, 0);
+        _looks[id] = (_s.Owners.Add(owner, new OwnedAction("doodad", () => ResetDoodad(owner, id))), look);
+        _s.Game.DoodadAdd(id, like, look);
+        return id;
+    }
+
+    private void ResetDoodad(string owner, string path)
+    {
+        if (!_doodads.Release(owner, path)) { return; }
+        _looks.Remove(path);
+        if (path.StartsWith(AddedPrefix, StringComparison.Ordinal)) { _s.Game.DoodadRemove(path); }
+        else { _s.Game.DoodadSet(path, null); }
+    }
+
+    /// <summary>Shows the effect <paramref name="to"/> wherever the game starts <paramref name="from"/>.</summary>
+    public void CosmeticEffectSwap(string from, string to)
+    {
+        var owner = Plugin("cosmetics.swap_effect");
+        RequireMain("cosmetics.swap_effect");
+        Require();
+        if (EffectRules.Refusal(from) is { } a) { throw new ArgumentException(a); }
+        if (EffectRules.Refusal(to) is { } b) { throw new ArgumentException(b); }
+        var had = _effects.Holder(from) == owner;
+        try { _effects.Hold(owner, from, 0); }
+        catch (InvalidOperationException e) { throw new ArgumentException(e.Message); }
+        _s.Game.EffectSwap(from, to);
+        if (!had) { _effectTokens[from] = _s.Owners.Add(owner, new OwnedAction("effect", () => RestoreEffect(owner, from))); }
+    }
+
+    /// <summary>The game shows its own effect at <paramref name="from"/> again.</summary>
+    public void CosmeticEffectRestore(string from)
+    {
+        var owner = Plugin("cosmetics.restore_effect");
+        RequireMain("cosmetics.restore_effect");
+        if (_effects.Holder(from) == owner && _effectTokens.TryGetValue(from, out var token)) { _s.Owners.Remove(token); }
+    }
+
+    private void RestoreEffect(string owner, string from)
+    {
+        if (!_effects.Release(owner, from)) { return; }
+        _effectTokens.Remove(from);
+        _s.Game.EffectSwap(from, null);
     }
 }
