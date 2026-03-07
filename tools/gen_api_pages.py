@@ -11,7 +11,7 @@ OUT = ROOT / "docs" / "api"
 BY_NAME = ("modes",)
 # Each module's page title, as the navigation in mkdocs.yml also names it.
 TITLES = {
-    "actions": "Player actions", "advanced": "Raw game access", "camera": "Camera", "chat": "Chat",
+    "actions": "Player actions", "advanced": "Raw game access", "camera": "Camera", "chat": "Chat", "cosmetics": "Cosmetics",
     "data": "Game data", "errors": "Errors", "game": "Game state", "input": "Mouse and keyboard",
     "log": "Logging", "modes": "Game modes", "plugins": "Plugin lifecycle", "server": "Server kinds",
     "settings": "Plugin settings", "sfx": "Sounds", "tasks": "Background tasks", "timers": "Timers",

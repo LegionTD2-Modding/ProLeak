@@ -49,6 +49,26 @@ public interface IGameServices
     void SoundUnit(string kind, string path, int unit);
     /// <summary>The UI sound names of the player's sound set; empty until the game has loaded them.</summary>
     IReadOnlyList<string> SoundNames();
+    /// <summary>Starts loading a WAV or OGG file, which the game then knows at <paramref name="gamePath"/>; its handle.</summary>
+    long SoundLoad(string path);
+    /// <summary><c>loading</c>, <c>ready</c>, or why the sound or bundle failed to load.</summary>
+    string SoundState(long sound);
+    /// <summary>
+    /// Puts <paramref name="source"/> (a game path, a plugin sound's path, a bundle model) in place
+    /// of the game's asset at <paramref name="target"/> (a path, or <c>ui:</c> and a UI sound's
+    /// name), from the next time the game loads it; null gives the game its own back. A source
+    /// still loading takes its place once loaded.
+    /// </summary>
+    void SoundPlace(string target, long? sound);
+    /// <summary>The tracks played after the game's own in a game, in order.</summary>
+    void MusicTracks(IReadOnlyList<long> sounds);
+    /// <summary>Plays a loaded sound as the music now.</summary>
+    void MusicPlay(long sound);
+    void MusicStop();
+    /// <summary>Lets go of a sound no target uses any more.</summary>
+    void SoundFree(long sound);
+    /// <summary>The paths of the sounds and models the game has loaded this session.</summary>
+    IReadOnlyList<string> SoundsHeard();
     void CameraReset();
     /// <summary>Starts a unit view (first or third person) on <paramref name="unit"/>; 0 when there is no such unit.</summary>
     long PovStart(int unit, ProLeak.Core.World.PovView view);
@@ -119,6 +139,14 @@ public sealed class NullGameServices : IGameServices
     public void Sound(string kind, string name, float x, float z) => throw new InvalidOperationException("not in game");
     public void SoundUnit(string kind, string path, int unit) => throw new InvalidOperationException("not in game");
     public IReadOnlyList<string> SoundNames() => Array.Empty<string>();
+    public long SoundLoad(string path) => throw new InvalidOperationException("not in game");
+    public string SoundState(long sound) => "not in game";
+    public void SoundPlace(string target, long? sound) { }
+    public void MusicTracks(IReadOnlyList<long> sounds) { }
+    public void MusicPlay(long sound) => throw new InvalidOperationException("not in game");
+    public void MusicStop() { }
+    public void SoundFree(long sound) { }
+    public IReadOnlyList<string> SoundsHeard() => Array.Empty<string>();
     public void CameraReset() => throw new InvalidOperationException("not in game");
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => throw new InvalidOperationException("not in game");
     public void PovSet(long handle, ProLeak.Core.World.PovView view) { }

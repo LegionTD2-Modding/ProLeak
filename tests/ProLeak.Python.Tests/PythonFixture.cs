@@ -63,6 +63,27 @@ public sealed class FakeGame : IGameServices
         LastSoundUnit = unit;
     }
     public IReadOnlyList<string> SoundNames() => Sounds;
+    public List<string> SoundFiles { get; } = new();
+    public Dictionary<string, long?> Placed { get; } = new();
+    public List<long> Tracks { get; } = new();
+    public List<long> Freed { get; } = new();
+    public long? Playing { get; private set; }
+    public long SoundLoad(string path)
+    {
+        SoundFiles.Add(path);
+        return SoundFiles.Count;
+    }
+    public string SoundState(long sound) => "ready";
+    public void SoundPlace(string target, long? sound) => Placed[target] = sound;
+    public void MusicTracks(IReadOnlyList<long> sounds)
+    {
+        Tracks.Clear();
+        Tracks.AddRange(sounds);
+    }
+    public void MusicPlay(long sound) => Playing = sound;
+    public void MusicStop() => Playing = null;
+    public void SoundFree(long sound) => Freed.Add(sound);
+    public IReadOnlyList<string> SoundsHeard() => new[] { "Sounds/Music/Menu" };
     public void CameraReset() => CameraCalls++;
     public bool KeyWatch(string key)
     {

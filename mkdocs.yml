@@ -63,6 +63,7 @@ nav:
       - Players, units and game data: world.md
       - Purchases, signals and pings: player-actions.md
       - Chat, camera, input and more: modules.md
+      - Music and sounds: cosmetics.md
       - Game modes: modes.md
       - Game updates: game-updates.md
       - Publishing plugins: publishing.md
@@ -74,6 +75,7 @@ nav:
           - Background tasks: api/tasks.md
           - Camera: api/camera.md
           - Chat: api/chat.md
+          - Cosmetics: api/cosmetics.md
           - Errors: api/errors.md
           - Game data: api/data.md
           - Game modes: api/modes.md

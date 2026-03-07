@@ -153,6 +153,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         services.Attach(Runtime, advanced);
         _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
         services.Plates = _plates;
+        services.Audio = new Cosmetics.AudioCosmetics(_harmony, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
         services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m),
             m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m));
         Hooks.InputHooks.ViewHolds = () => services.Pov?.Holding == true;
@@ -641,6 +642,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             WarmData();
             TickWorld();
             Hooks.InputHooks.Poll();
+            _services?.Audio?.Tick();
             _local?.Tick();
         }
         catch (Exception e)

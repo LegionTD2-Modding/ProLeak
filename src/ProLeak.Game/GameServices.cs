@@ -268,6 +268,27 @@ internal sealed class GameServices : IGameServices
         }
     }
 
+    /// <summary>Set by the plugin at startup.</summary>
+    public Cosmetics.AudioCosmetics? Audio { get; set; }
+
+    private Cosmetics.AudioCosmetics Sounds => Audio ?? throw new InvalidOperationException("not in game");
+
+    public long SoundLoad(string path) => Sounds.Load(path);
+
+    public string SoundState(long sound) => Sounds.State(sound);
+
+    public void SoundPlace(string target, long? sound) => Sounds.Place(target, sound);
+
+    public void MusicTracks(IReadOnlyList<long> sounds) => Sounds.Tracks(sounds);
+
+    public void MusicPlay(long sound) => Sounds.Play(sound);
+
+    public void MusicStop() => Cosmetics.AudioCosmetics.Stop();
+
+    public void SoundFree(long sound) => Audio?.Free(sound);
+
+    public IReadOnlyList<string> SoundsHeard() => Sounds.Heard();
+
     // The game keeps its UI sounds by file name in HudSounds, loaded from the player's sound set.
     public IReadOnlyList<string> SoundNames()
     {

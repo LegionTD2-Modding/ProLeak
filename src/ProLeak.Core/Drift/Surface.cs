@@ -119,7 +119,9 @@ public static class Surface
         E("world.lifebars", SurfaceKind.Field, Game, "Assets.Features.Gameplay.UnitLifebars", "Lifebars", "world"),
         E("world.lifebar.container", SurfaceKind.Field, Game, "Assets.States.Objects.LifebarContainer", "Container", "world"),
         E("world.field-table.dict", SurfaceKind.Field, "GameData", "aag.GameData.Reader.FieldTable", "dict", "world"),
-        E("sounds.hud.stored-clips", SurfaceKind.Field, Game, "Assets.Features.Hud.HudSounds", "storedClips", "sounds"),
+        E("sounds.hud.stored-clips", SurfaceKind.Field, Game, "Assets.Features.Hud.HudSounds", "storedClips", "sounds", "cosmetics.sounds"),
+        E("cosmetics.resources", SurfaceKind.Field, Natives, "aag.Natives.Extensions", "loadedResources", "cosmetics.sounds", "cosmetics.music"),
+        M("cosmetics.music.play-clips", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "UnityEngine.AudioClip[]" }, "cosmetics.music"),
     };
 
     private static readonly Dictionary<string, SurfaceEntry> ById = Entries.ToDictionary(e => e.Id, StringComparer.Ordinal);

@@ -192,7 +192,9 @@ public class PinsTests
     [Fact]
     public void TheGatedFeaturesTableMatchesTheBridge()
     {
-        var bridge = File.ReadAllLines(Path.Combine(Root, "src", "ProLeak.Python", "Bridge.cs"));
+        // Bridge.cs holds the table; the bridge's methods span Bridge.cs and its partial files.
+        var bridge = Directory.GetFiles(Path.Combine(Root, "src", "ProLeak.Python"), "Bridge*.cs").OrderBy(f => f, System.StringComparer.Ordinal)
+            .SelectMany(File.ReadAllLines).ToArray();
         var gated = new SortedDictionary<string, string>(System.StringComparer.Ordinal);
         foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(Block(string.Join("\n", bridge), "GatedFeatures = new"), @"\[""(\w+)""\] = ""([\w.*-]+)"""))
         {

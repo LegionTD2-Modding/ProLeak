@@ -64,7 +64,7 @@ public sealed class CoreServices
 }
 
 /// <summary>The only object Python code uses to reach the core. Methods are called with the GIL held.</summary>
-public sealed class Bridge
+public sealed partial class Bridge
 {
     private readonly CoreServices _s;
     private readonly PythonHost _host;
@@ -882,6 +882,12 @@ public sealed class Bridge
         ["CameraReset"] = "camera",
         ["CameraSet"] = "camera",
         ["ChatSay"] = "chat",
+        ["CosmeticMusicAdd"] = "cosmetics.music",
+        ["CosmeticMusicPlay"] = "cosmetics.music",
+        ["CosmeticMusicStop"] = "cosmetics.music",
+        ["CosmeticSoundLoad"] = "cosmetics.sounds",
+        ["CosmeticSoundReplace"] = "cosmetics.sounds",
+        ["CosmeticSoundsHeard"] = "cosmetics.sounds",
         ["ChatSend"] = "chat",
         ["DataModuleJson"] = "world",
         ["LocalPlayer"] = "world",

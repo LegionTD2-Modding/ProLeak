@@ -241,6 +241,7 @@ class FakeBridge:
         self.watch_status = None
         self.watch_controls = []
         self.dev = False
+        self.cosmetic_calls = []
         self.local_answer = None
         self.installs = []
         self.install_answer = None
@@ -331,7 +332,9 @@ class FakeBridge:
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
-             "ChatSay": "chat", "ChatSend": "chat"}
+             "ChatSay": "chat", "ChatSend": "chat", "CosmeticSoundLoad": "cosmetics.sounds",
+             "CosmeticSoundReplace": "cosmetics.sounds", "CosmeticSoundsHeard": "cosmetics.sounds", "CosmeticMusicAdd": "cosmetics.music",
+             "CosmeticMusicPlay": "cosmetics.music", "CosmeticMusicStop": "cosmetics.music"}
 
     def GatedFeaturesJson(self): return json.dumps(self.GATED)
 
@@ -341,6 +344,18 @@ class FakeBridge:
         self.forced.append(id)
         return None
 
+    def CosmeticSoundLoad(self, file):
+        self.cosmetic_calls.append(("load", file))
+        return len(self.cosmetic_calls)
+    def CosmeticSoundState(self, handle): return "ready"
+    def CosmeticSoundReplace(self, target, handle): self.cosmetic_calls.append(("replace", target, handle))
+    def CosmeticSoundRestore(self, target): self.cosmetic_calls.append(("restore", target))
+    def CosmeticSoundsReplaced(self): return json.dumps([c[1] for c in self.cosmetic_calls if c[0] == "replace"])
+    def CosmeticSoundsHeard(self): return json.dumps(["Sounds/Music/Menu"])
+    def CosmeticMusicAdd(self, handle): self.cosmetic_calls.append(("add", handle))
+    def CosmeticMusicRemove(self, handle): self.cosmetic_calls.append(("remove", handle))
+    def CosmeticMusicPlay(self, handle): self.cosmetic_calls.append(("play", handle))
+    def CosmeticMusicStop(self): self.cosmetic_calls.append(("stop",))
     def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup):
         self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
         return "p.test:" + name
