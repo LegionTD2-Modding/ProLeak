@@ -139,7 +139,7 @@ def admonitions(markdown):
     return _outside_fences(markdown, lambda text: _ADMONITION.sub(one, text))
 
 
-_CODE_SPAN = re.compile(r"(?<!`)`([^`\n]*[ ][^`\n]*)`(?!`)")
+_CODE_SPAN = re.compile(r"(?<!`)(`+)(?!`)(.+?)(?<!`)\1(?!`)")
 _CODE_ESCAPES = {"&": "&amp;", "<": "&lt;", ">": "&gt;", "*": "&#42;", "_": "&#95;", "[": "&#91;", "]": "&#93;", "\\": "&#92;",
                  "|": "&#124;", " ": "&nbsp;"}
 
@@ -148,7 +148,10 @@ def whole_code(markdown):
     """An inline code span with spaces stays on one line: GitHub wraps code at its spaces, so the
     span becomes a ``<code>`` element with non-breaking spaces."""
     def one(match):
-        text = match.group(1).replace("\\|", "|")
+        ticks, text = match.groups()
+        if len(ticks) != 1 or " " not in text:
+            return match.group(0)
+        text = text.replace("\\|", "|")
         return "<code>" + "".join(_CODE_ESCAPES.get(c, c) for c in text) + "</code>"
 
     return _outside_fences(markdown, lambda text: _CODE_SPAN.sub(one, text))

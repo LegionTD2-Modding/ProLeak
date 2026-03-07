@@ -138,3 +138,5 @@ def test_code_spans_keep_their_markdown_characters_and_fences_stay():
     fenced = "```python\na = `b c`\n```\n"
     assert wiki.whole_code(fenced) == fenced
     assert wiki.whole_code("``a ` b``") == "``a ` b``"
+    # Spans pair left to right: the text between two spans stays text.
+    assert wiki.whole_code("`a` in `b c`") == "`a` in <code>b&nbsp;c</code>"
