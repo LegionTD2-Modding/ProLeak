@@ -268,7 +268,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                 _host.Runtime.InvokeMethod("load_plugin", p.Id.ToPython(), module.ToPython(), p.Dir.ToPython(),
                     m.Entry.ToPython(), budget.ToPython()).Dispose();
             }
-            catch (PythonException e)
+            catch (Exception e)
             {
                 failure = PythonHandler.Translate(p.Id, e);
             }
@@ -297,7 +297,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         {
             using var caller = _host.Caller.Enter(p.Id);
             try { _host.Runtime.InvokeMethod("unload_plugin", p.Id.ToPython(), budget.ToPython()).Dispose(); }
-            catch (PythonException e) { _log.Log(p.Id, LogLevel.Error, "on_unload: " + Detail(PythonHandler.Translate(p.Id, e))); }
+            catch (Exception e) { _log.Log(p.Id, LogLevel.Error, "on_unload: " + Detail(PythonHandler.Translate(p.Id, e))); }
         });
         Cleanup(p);
         Set(p, after, reason);
@@ -314,7 +314,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         _host.Run(() =>
         {
             try { _host.Runtime.InvokeMethod("purge_plugin", p.Id.ToPython()).Dispose(); }
-            catch (PythonException e) { _log.Log(p.Id, LogLevel.Error, "purge: " + Detail(PythonHandler.Translate(p.Id, e))); }
+            catch (Exception e) { _log.Log(p.Id, LogLevel.Error, "purge: " + Detail(PythonHandler.Translate(p.Id, e))); }
         });
     }
 

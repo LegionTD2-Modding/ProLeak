@@ -38,12 +38,19 @@ public sealed class PythonHandler : IHandler
                 using var caller = _host.Caller.Enter(Owner);
                 _host.Runtime.InvokeMethod("handle_event", Owner.ToPython(), _budgetMs().ToPython(), _fn, ev.ToPython()).Dispose();
             }
-            catch (PythonException e)
+            catch (Exception e) when (e is not PluginTimeoutException && e is not PluginErrorException)
             {
                 throw Translate(Owner, e);
             }
         }
     }
+
+    /// <summary>
+    /// A plugin's failure as ProLeak reports it. A .NET exception the plugin's code let through
+    /// (Python.NET hands it back as it was, such as the game's own) is the plugin's failure too.
+    /// </summary>
+    public static Exception Translate(string owner, Exception e) =>
+        e is PythonException py ? Translate(owner, py) : new PluginErrorException(owner, e.StackTrace + "\n" + e.GetType().FullName + ": " + e.Message);
 
     public static Exception Translate(string owner, PythonException e)
     {

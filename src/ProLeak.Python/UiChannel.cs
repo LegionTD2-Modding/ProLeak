@@ -51,7 +51,7 @@ public sealed class UiChannel
         {
             using var caller = _host.Caller.Enter(m.Owner);
             try { _host.Runtime.InvokeMethod("ui_event", m.Owner.ToPython(), json.ToPython()).Dispose(); }
-            catch (PythonException e)
+            catch (Exception e)
             {
                 var ex = PythonHandler.Translate(m.Owner, e);
                 _reportError(m.Owner, "ui", ex is PluginErrorException pe ? pe.PythonTraceback : ex.Message,

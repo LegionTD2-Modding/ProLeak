@@ -207,6 +207,25 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void AGameExceptionThroughTheBridgeFaultsOnlyThatPlugin()
+    {
+        // The game's own exception (a static constructor run too early), which Python leaves as it is.
+        _f.Game.SoundNamesThrow = new System.TypeInitializationException("Assets.Features.Hud.HudSounds", new System.NullReferenceException());
+        try
+        {
+            var bad = PluginKit.UniqueId("game");
+            var good = PluginKit.UniqueId("after");
+            PluginKit.Write(Plugins, bad, "from proleak import sfx\nsfx.names()\n");
+            PluginKit.Write(Plugins, good, "import json\n");
+            var p = Load(bad);
+            Assert.Equal(PluginState.Faulted, p.State);
+            Assert.Contains("TypeInitializationException", p.Reason);
+            Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(good)!.State);
+        }
+        finally { _f.Game.SoundNamesThrow = null; }
+    }
+
+    [Fact]
     public void ExceptionInOnLoadFaultsAndReleasesEverything()
     {
         var id = PluginKit.UniqueId("boom");

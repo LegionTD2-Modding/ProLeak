@@ -55,6 +55,7 @@ public sealed class ProLeakRuntime
         {
             try { Host.Runtime.InvokeMethod("unit_menu_open", unit.ToPython(), x.ToPython(), y.ToPython(), alt.ToPython()).Dispose(); }
             catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "unit menu: " + e.Format()); }
+            catch (Exception e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "unit menu: " + e); }
         });
     }
 
@@ -137,6 +138,7 @@ public sealed class ProLeakRuntime
         {
             try { Host.Runtime.InvokeMethod("install_mods_menu").Dispose(); }
             catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
+            catch (Exception e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e); }
         });
         if (Config.Dev && _devWatcher == null)
         {
@@ -176,6 +178,7 @@ public sealed class ProLeakRuntime
                 using var caller = Host.Caller.Enter(LogHub.CoreSource);
                 try { Host.Runtime.InvokeMethod("mods_changed").Dispose(); }
                 catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
+                catch (Exception e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e); }
             });
         }
         if (!Bridge.NeedsTick) { return; }
@@ -183,6 +186,7 @@ public sealed class ProLeakRuntime
         {
             try { Host.Runtime.InvokeMethod("tick", frame.ToPython()).Dispose(); }
             catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "tick: " + e.Format()); }
+            catch (Exception e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "tick: " + e); }
         });
     }
 

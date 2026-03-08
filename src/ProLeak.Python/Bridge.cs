@@ -758,7 +758,7 @@ public sealed partial class Bridge
                 {
                     _host.Runtime.InvokeMethod("release", owner.ToPython(), budget.ToPython(), release).Dispose();
                 }
-                catch (PythonException e)
+                catch (Exception e) when (e is not PluginTimeoutException && e is not PluginErrorException)
                 {
                     throw PythonHandler.Translate(owner, e);
                 }

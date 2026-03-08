@@ -62,7 +62,9 @@ public sealed class FakeGame : IGameServices
         LastSound = (kind, path);
         LastSoundUnit = unit;
     }
-    public IReadOnlyList<string> SoundNames() => Sounds;
+    /// <summary>The game's own exception a game member throws when read too early, or null.</summary>
+    public Exception? SoundNamesThrow { get; set; }
+    public IReadOnlyList<string> SoundNames() => SoundNamesThrow is { } e ? throw e : Sounds;
     public List<string> SoundFiles { get; } = new();
     public Dictionary<string, long?> Placed { get; } = new();
     public List<long> Tracks { get; } = new();
