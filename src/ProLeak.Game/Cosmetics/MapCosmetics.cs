@@ -53,9 +53,13 @@ internal sealed class MapCosmetics
         else { warn("cosmetics: the game has no Helpers.InitializeVfx; swapped effects are off"); }
     }
 
+    /// <summary>The game has bound its UI: its scene may be read.</summary>
+    public bool Started { get; set; }
+
     /// <summary>Each frame: a newly loaded map gets every change again, and finished effects go.</summary>
     public void Tick()
     {
+        if (!Started) { return; }
         var root = SceneManagement.Doodads;
         if (root == null || ReferenceEquals(root, _root)) { return; }
         _root = root;

@@ -46,9 +46,23 @@ internal sealed class AudioCosmetics
         else { warn("cosmetics: the game has no SfxApi.PlayBackgroundMusic(AudioClip[]); added music is off"); }
     }
 
-    private static IDictionary? Resources => GameSurface.Field("cosmetics.resources")?.GetValue(null) as IDictionary;
+    /// <summary>The game has bound its UI: its tables may be read, its methods patched, and every place given so far is taken.</summary>
+    public bool Started
+    {
+        get => _started;
+        set
+        {
+            var now = value && !_started;
+            _started = value;
+            if (now) { foreach (var target in _placed.Keys.ToList()) { Apply(target); } }
+        }
+    }
 
-    private static IDictionary? UiSounds => GameSurface.Field("sounds.hud.stored-clips")?.GetValue(null) as IDictionary;
+    private static bool _started;
+
+    private static IDictionary? Resources => _started ? GameSurface.Field("cosmetics.resources")?.GetValue(null) as IDictionary : null;
+
+    private static IDictionary? UiSounds => _started ? GameSurface.Field("sounds.hud.stored-clips")?.GetValue(null) as IDictionary : null;
 
     public long Load(string path)
     {
@@ -127,11 +141,15 @@ internal sealed class AudioCosmetics
 
     public void Play(long sound)
     {
+        if (!_started) { throw new InvalidOperationException("the game has not started yet"); }
         var clip = Ready(sound);
         SfxApi.PlayBackgroundMusic(new[] { clip });
     }
 
-    public static void Stop() => SfxApi.StopBackgroundMusic();
+    public static void Stop()
+    {
+        if (_started) { SfxApi.StopBackgroundMusic(); }
+    }
 
     public void Free(long sound)
     {

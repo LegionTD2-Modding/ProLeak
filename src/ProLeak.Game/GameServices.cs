@@ -268,6 +268,23 @@ internal sealed class GameServices : IGameServices
         }
     }
 
+    /// <summary>
+    /// The game has bound its UI. Before then ProLeak reads none of the game's static state:
+    /// reading a field runs its class's static constructor, which fails that early.
+    /// </summary>
+    public bool Started
+    {
+        get => _started;
+        set
+        {
+            _started = value;
+            if (Audio != null) { Audio.Started = value; }
+            if (Map != null) { Map.Started = value; }
+        }
+    }
+
+    private bool _started;
+
     /// <summary>Set by the plugin at startup.</summary>
     public Cosmetics.AudioCosmetics? Audio { get; set; }
 
@@ -307,6 +324,7 @@ internal sealed class GameServices : IGameServices
     // The game keeps its UI sounds by file name in HudSounds, loaded from the player's sound set.
     public IReadOnlyList<string> SoundNames()
     {
+        if (!Started) { return Array.Empty<string>(); }
         var clips = GameSurface.Field("sounds.hud.stored-clips");
         return clips?.GetValue(null) is System.Collections.IDictionary table
             ? table.Keys.OfType<string>().ToList()
