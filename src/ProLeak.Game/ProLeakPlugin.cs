@@ -153,8 +153,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         services.Attach(Runtime, advanced);
         _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
         services.Plates = _plates;
-        services.Audio = new Cosmetics.AudioCosmetics(_harmony, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
-        services.Map = new Cosmetics.MapCosmetics(_harmony, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
+        services.Store = new GameAssets.AssetStore(_harmony, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
+        services.Scene = new GameAssets.SceneAssets(_harmony, services.Store, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
         services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m),
             m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m));
         Hooks.InputHooks.ViewHolds = () => services.Pov?.Holding == true;
@@ -644,14 +644,22 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             WarmData();
             TickWorld();
             Hooks.InputHooks.Poll();
-            _services?.Audio?.Tick();
-            _services?.Map?.Tick();
+            _services?.Store?.Tick();
+            _services?.Scene?.Tick();
             _local?.Tick();
         }
         catch (Exception e)
         {
             _log.Log(LogHub.CoreSource, CoreLevel.Error, "frame: " + e);
         }
+    }
+
+    // After every Update of the frame: what must stay over the game's own per-frame changes.
+    internal void LateTick()
+    {
+        if (Runtime == null) { return; }
+        try { _services?.Scene?.LateTick(); }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "late frame: " + e); }
     }
 
     private bool _pumpSeen;
@@ -743,6 +751,8 @@ internal sealed class FramePump : MonoBehaviour
     internal ProLeakPlugin? Owner { get; set; }
 
     private void Update() => Owner?.Tick();
+
+    private void LateUpdate() => Owner?.LateTick();
 
     private void OnApplicationQuit() => Owner?.Stop();
 }

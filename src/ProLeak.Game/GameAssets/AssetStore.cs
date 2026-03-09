@@ -1,0 +1,244 @@
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using Assets.Api;
+using HarmonyLib;
+using ProLeak.Core.GameAssets;
+using UnityEngine;
+using UnityEngine.Networking;
+
+namespace ProLeak.Game.GameAssets;
+
+/// <summary>
+/// Plugins' sounds and bundles in the game, and the game's assets they replace. A sound loads as
+/// the game loads its UI sounds and is known to the game at its own path; a bundle loads with
+/// Unity's AssetBundle. A replacement goes through the game's resource cache (or its UI sound
+/// table), so the game uses the plugin's asset the next time it loads the path.
+/// </summary>
+internal sealed class AssetStore
+{
+    // The first track of the game's music, which starts the playlist MusicSfx plays in a game.
+    private const string FirstTrack = "Sounds/Music/01";
+
+    private sealed class Asset
+    {
+        public UnityWebRequest? Request;
+        public AssetBundleCreateRequest? BundleRequest;
+        public AudioClip? Clip;
+        public AssetBundle? Bundle;
+        public string GamePath = "";
+        public string State = "loading";
+        public readonly Dictionary<string, GameObject?> Models = new(StringComparer.Ordinal);
+    }
+
+    private static AssetStore? _instance;
+    private static bool _started;
+    private readonly Dictionary<long, Asset> _assets = new();
+    private readonly Dictionary<string, string> _placed = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, UnityEngine.Object> _put = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, AudioClip?> _uiOriginals = new(StringComparer.Ordinal);
+    private IReadOnlyList<long> _tracks = Array.Empty<long>();
+    private long _next;
+
+    public AssetStore(Harmony harmony, Action<string> warn)
+    {
+        _instance = this;
+        if (GameSurface.Method("assets.music.play-clips") is { } play)
+        {
+            Patches.Install(harmony, play, "assets.music", prefix: new HarmonyMethod(typeof(AssetStore), nameof(PlayMusicPrefix)));
+        }
+        else { warn("assets: the game has no SfxApi.PlayBackgroundMusic(AudioClip[]); added music is off"); }
+    }
+
+    /// <summary>The game has bound its UI: its tables may be read, its methods patched, and every place given so far is taken.</summary>
+    public bool Started
+    {
+        get => _started;
+        set
+        {
+            var now = value && !_started;
+            _started = value;
+            if (now) { Refresh(); }
+        }
+    }
+
+    private static IDictionary? Resources => _started ? GameSurface.Field("assets.resources")?.GetValue(null) as IDictionary : null;
+
+    private static IDictionary? UiSounds => _started ? GameSurface.Field("sounds.hud.stored-clips")?.GetValue(null) as IDictionary : null;
+
+    public long LoadSound(string path, string gamePath)
+    {
+        var type = string.Equals(Path.GetExtension(path), ".ogg", StringComparison.OrdinalIgnoreCase) ? AudioType.OGGVORBIS : AudioType.WAV;
+        var request = UnityWebRequestMultimedia.GetAudioClip(new Uri(path).AbsoluteUri, type);
+        request.SendWebRequest();
+        var id = ++_next;
+        _assets[id] = new Asset { Request = request, GamePath = gamePath };
+        return id;
+    }
+
+    public long LoadBundle(string path)
+    {
+        var id = ++_next;
+        _assets[id] = new Asset { BundleRequest = AssetBundle.LoadFromFileAsync(path) };
+        return id;
+    }
+
+    public string State(long id) => _assets.TryGetValue(id, out var a) ? a.State : "freed";
+
+    public IReadOnlyList<string> BundleNames(long id) =>
+        _assets.TryGetValue(id, out var a) && a.Bundle != null ? a.Bundle.GetAllAssetNames().OrderBy(n => n, StringComparer.Ordinal).ToList() : Array.Empty<string>();
+
+    /// <summary>Each frame: finished loads turn ready (or failed) and take the places they were given.</summary>
+    public void Tick()
+    {
+        var changed = false;
+        foreach (var a in _assets.Values.Where(a => a.State == "loading").ToList())
+        {
+            if (a.Request is { isDone: true } request)
+            {
+                if (request.result == UnityWebRequest.Result.Success) { a.Clip = DownloadHandlerAudioClip.GetContent(request); }
+                else { a.State = "failed: " + request.error; }
+                request.Dispose();
+                a.Request = null;
+            }
+            if (a.Clip != null && a.Clip.loadState != AudioDataLoadState.Unloaded && a.Clip.loadState != AudioDataLoadState.Loading)
+            {
+                a.State = a.Clip.loadState == AudioDataLoadState.Loaded ? "ready" : "failed: the file holds no sound the game can play";
+                changed |= a.State == "ready";
+            }
+            if (a.BundleRequest is { isDone: true } bundle)
+            {
+                a.Bundle = bundle.assetBundle;
+                a.State = a.Bundle != null ? "ready" : "failed: the file is no asset bundle of this Unity version";
+                a.BundleRequest = null;
+                changed |= a.Bundle != null;
+            }
+        }
+        if (changed) { Refresh(); }
+    }
+
+    // Every loaded sound at its own path, and every place taken again.
+    private void Refresh()
+    {
+        if (Resources is { } cache)
+        {
+            foreach (var a in _assets.Values.Where(a => a.State == "ready" && a.Clip != null)) { cache[a.GamePath] = a.Clip; }
+        }
+        foreach (var target in _placed.Keys.ToList()) { Apply(target); }
+    }
+
+    /// <summary>
+    /// The object a path names: a plugin sound, a bundle model, or the game's own resource (not
+    /// through the cache, so a replaced one is the game's still). Null while it loads or when there
+    /// is none.
+    /// </summary>
+    /// <summary>An asset of a loaded bundle (a material, say) by its bundle path; null until the bundle has loaded or when it holds none of that kind.</summary>
+    public UnityEngine.Object? Resolve(string path)
+    {
+        if (path.StartsWith(AssetPaths.PluginSounds, StringComparison.Ordinal))
+        {
+            return _assets.Values.FirstOrDefault(a => a.GamePath == path && a.State == "ready")?.Clip;
+        }
+        if (AssetPaths.Bundle(path) is { } b)
+        {
+            if (!_assets.TryGetValue(b.Bundle, out var a) || a.Bundle == null) { return null; }
+            if (!a.Models.TryGetValue(b.Name, out var model)) { a.Models[b.Name] = model = a.Bundle.LoadAsset<GameObject>(b.Name); }
+            return model;
+        }
+        return _started ? UnityEngine.Resources.Load(path) : null;
+    }
+
+    public void Place(string target, string? source)
+    {
+        if (source != null) { _placed[target] = source; }
+        else { _placed.Remove(target); }
+        Apply(target);
+    }
+
+    // The game's table gets the target's source, or its own back.
+    private void Apply(string target)
+    {
+        var obj = _placed.TryGetValue(target, out var source) ? Resolve(source) : null;
+        if (target.StartsWith(AssetPaths.UiPrefix, StringComparison.Ordinal))
+        {
+            var name = target.Substring(AssetPaths.UiPrefix.Length);
+            if (UiSounds is not { } table) { return; }
+            if (obj is AudioClip clip)
+            {
+                if (!_uiOriginals.ContainsKey(name)) { _uiOriginals[name] = table.Contains(name) ? table[name] as AudioClip : null; }
+                table[name] = clip;
+            }
+            else if (_uiOriginals.TryGetValue(name, out var original))
+            {
+                if (original != null) { table[name] = original; }
+                else { table.Remove(name); }
+                _uiOriginals.Remove(name);
+            }
+            return;
+        }
+        if (Resources is not { } cache) { return; }
+        if (obj != null)
+        {
+            cache[target] = obj;
+            _put[target] = obj;
+        }
+        // Without a replacement, the game loads its own again the next time it uses the path.
+        else if (_put.TryGetValue(target, out var put))
+        {
+            if (cache.Contains(target) && ReferenceEquals(cache[target], put)) { cache.Remove(target); }
+            _put.Remove(target);
+        }
+    }
+
+    public void Tracks(IReadOnlyList<long> sounds) => _tracks = sounds.ToList();
+
+    public void Play(long sound)
+    {
+        if (!_started) { throw new InvalidOperationException("the game has not started yet"); }
+        var clip = _assets.TryGetValue(sound, out var a) && a.State == "ready" && a.Clip != null
+            ? a.Clip
+            : throw new ArgumentException(a == null ? "there is no such sound" : $"the sound is not ready ({a.State})");
+        SfxApi.PlayBackgroundMusic(new[] { clip });
+    }
+
+    public static void Stop()
+    {
+        if (_started) { SfxApi.StopBackgroundMusic(); }
+    }
+
+    public void Free(long id)
+    {
+        if (!_assets.TryGetValue(id, out var a)) { return; }
+        _assets.Remove(id);
+        a.Request?.Dispose();
+        if (Resources is { } cache && a.GamePath.Length > 0 && cache.Contains(a.GamePath)) { cache.Remove(a.GamePath); }
+        if (a.Clip != null) { UnityEngine.Object.Destroy(a.Clip); }
+        if (a.Bundle != null) { a.Bundle.Unload(true); }
+    }
+
+    /// <summary>The paths of the sounds and models the game has loaded, the plugins' own left out.</summary>
+    public IReadOnlyList<string> Loaded() =>
+        Resources is { } cache
+            ? cache.Keys.OfType<string>().Where(k => !AssetPaths.IsPlugins(k) && (cache[k] is AudioClip || cache[k] is GameObject))
+                .OrderBy(k => k, StringComparer.Ordinal).ToList()
+            : Array.Empty<string>();
+
+    // MusicSfx starts a game's music as one playlist of its tracks: the plugins' tracks follow them.
+    [PatchBody]
+    private static void PlayMusicPrefix(ref AudioClip[] clips, MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
+        try
+        {
+            var self = _instance;
+            if (self == null || self._tracks.Count == 0 || clips == null || clips.Length == 0) { return; }
+            if (Resources is not { } cache || !cache.Contains(FirstTrack) || !ReferenceEquals(cache[FirstTrack], clips[0])) { return; }
+            var added = self._tracks.Select(t => self._assets.TryGetValue(t, out var a) && a.State == "ready" ? a.Clip : null).OfType<AudioClip>();
+            clips = clips.Concat(added).ToArray();
+        }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
+    }
+}

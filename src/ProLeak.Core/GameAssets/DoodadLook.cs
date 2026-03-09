@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using ProLeak.Core.Text;
 
-namespace ProLeak.Core.Cosmetics;
+namespace ProLeak.Core.GameAssets;
 
 /// <summary>
 /// What a plugin changed of a map decoration (a doodad): whether it shows, where it stands (map
@@ -58,7 +58,7 @@ public sealed class DoodadLook
         if (obj.TryGetValue("effect", out var effect) && effect != null)
         {
             look.Effect = effect as string ?? throw new ArgumentException("a doodad's effect is a path");
-            if (look.Effect.Length > 0 && EffectRules.Refusal(look.Effect) is { } refusal) { throw new ArgumentException(refusal); }
+            if (look.Effect.Length > 0 && AssetPaths.EffectRefusal(look.Effect) is { } refusal) { throw new ArgumentException(refusal); }
         }
         return look;
     }

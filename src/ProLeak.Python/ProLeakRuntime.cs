@@ -165,6 +165,8 @@ public sealed class ProLeakRuntime
             Plugins.ReloadChanged(_devDebouncer.Due());
         }
         MainQueue.Drain(e => Log.Log(LogHub.CoreSource, LogLevel.Error, "queued action: " + e));
+        try { Bridge.AssetsTick(); }
+        catch (Exception e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "assets: " + e); }
         Plugins.ProcessRequests();
         // A recording the Mods menu waits for has been read: the menu goes on with it.
         if (Bridge.WatchReadNow()) { _pluginsChanged = true; }

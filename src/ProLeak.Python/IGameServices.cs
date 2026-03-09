@@ -50,25 +50,29 @@ public interface IGameServices
     /// <summary>The UI sound names of the player's sound set; empty until the game has loaded them.</summary>
     IReadOnlyList<string> SoundNames();
     /// <summary>Starts loading a WAV or OGG file, which the game then knows at <paramref name="gamePath"/>; its handle.</summary>
-    long SoundLoad(string path);
+    long SoundLoad(string path, string gamePath);
+    /// <summary>Starts loading a Unity asset bundle; its handle.</summary>
+    long BundleLoad(string path);
     /// <summary><c>loading</c>, <c>ready</c>, or why the sound or bundle failed to load.</summary>
-    string SoundState(long sound);
+    string AssetState(long handle);
+    /// <summary>The models a loaded bundle holds; empty while it loads.</summary>
+    IReadOnlyList<string> BundleNames(long bundle);
+    /// <summary>Lets go of a sound or bundle nothing uses any more.</summary>
+    void AssetFree(long handle);
     /// <summary>
     /// Puts <paramref name="source"/> (a game path, a plugin sound's path, a bundle model) in place
     /// of the game's asset at <paramref name="target"/> (a path, or <c>ui:</c> and a UI sound's
     /// name), from the next time the game loads it; null gives the game its own back. A source
     /// still loading takes its place once loaded.
     /// </summary>
-    void SoundPlace(string target, long? sound);
+    void ResourcePlace(string target, string? source);
     /// <summary>The tracks played after the game's own in a game, in order.</summary>
     void MusicTracks(IReadOnlyList<long> sounds);
     /// <summary>Plays a loaded sound as the music now.</summary>
     void MusicPlay(long sound);
     void MusicStop();
-    /// <summary>Lets go of a sound no target uses any more.</summary>
-    void SoundFree(long sound);
     /// <summary>The paths of the sounds and models the game has loaded this session.</summary>
-    IReadOnlyList<string> SoundsHeard();
+    IReadOnlyList<string> Loaded();
     /// <summary>
     /// The map's doodads as JSON: each one's <c>path</c>, <c>x</c>, <c>y</c>, <c>z</c>,
     /// <c>turn</c>, <c>scale</c>, <c>visible</c>, <c>effect</c> and <c>children</c>, the added
@@ -78,12 +82,25 @@ public interface IGameServices
     /// </summary>
     string DoodadsJson();
     /// <summary>Gives a doodad (its path, or an added one's id) a look, or its own back (null), on every map that has it.</summary>
-    void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look);
+    void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look);
     /// <summary>Adds a copy of a doodad (its path), a game model or a bundle model under <paramref name="id"/>, on every map.</summary>
-    void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look);
+    void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look);
     void DoodadRemove(string id);
     /// <summary>From the next time the game starts it, the effect at <paramref name="from"/> shows <paramref name="to"/> (null: its own).</summary>
     void EffectSwap(string from, string? to);
+    /// <summary>
+    /// Starts an effect for <paramref name="seconds"/> (0: until stopped) at a map point, or on
+    /// <paramref name="unit"/> (-1: none), following it; its handle.
+    /// </summary>
+    long EffectPlay(string path, float x, float z, float y, float seconds, float scale);
+    void EffectStop(long effect);
+    /// <summary>
+    /// Shows <paramref name="model"/> (a model, or a bundle's scene ending .unity) in place of the
+    /// map's ground and doodads (null: the map again), on every map load.
+    /// </summary>
+    void MapReplace(string? model);
+    /// <summary>The map's lighting as a plugin sets it, or the game's own (null).</summary>
+    void Lighting(ProLeak.Core.GameAssets.LightingLook? look);
     void CameraReset();
     /// <summary>Starts a unit view (first or third person) on <paramref name="unit"/>; 0 when there is no such unit.</summary>
     long PovStart(int unit, ProLeak.Core.World.PovView view);
@@ -154,19 +171,25 @@ public sealed class NullGameServices : IGameServices
     public void Sound(string kind, string name, float x, float z) => throw new InvalidOperationException("not in game");
     public void SoundUnit(string kind, string path, int unit) => throw new InvalidOperationException("not in game");
     public IReadOnlyList<string> SoundNames() => Array.Empty<string>();
-    public long SoundLoad(string path) => throw new InvalidOperationException("not in game");
-    public string SoundState(long sound) => "not in game";
-    public void SoundPlace(string target, long? sound) { }
+    public long SoundLoad(string path, string gamePath) => throw new InvalidOperationException("not in game");
+    public long BundleLoad(string path) => throw new InvalidOperationException("not in game");
+    public string AssetState(long handle) => "not in game";
+    public IReadOnlyList<string> BundleNames(long bundle) => Array.Empty<string>();
+    public void AssetFree(long handle) { }
+    public void ResourcePlace(string target, string? source) { }
     public void MusicTracks(IReadOnlyList<long> sounds) { }
     public void MusicPlay(long sound) => throw new InvalidOperationException("not in game");
     public void MusicStop() { }
-    public void SoundFree(long sound) { }
-    public IReadOnlyList<string> SoundsHeard() => Array.Empty<string>();
+    public IReadOnlyList<string> Loaded() => Array.Empty<string>();
     public string DoodadsJson() => "[]";
-    public void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look) { }
-    public void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look) { }
+    public void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look) { }
+    public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look) { }
     public void DoodadRemove(string id) { }
     public void EffectSwap(string from, string? to) { }
+    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale) => throw new InvalidOperationException("not in game");
+    public void EffectStop(long effect) { }
+    public void MapReplace(string? model) { }
+    public void Lighting(ProLeak.Core.GameAssets.LightingLook? look) { }
     public void CameraReset() => throw new InvalidOperationException("not in game");
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => throw new InvalidOperationException("not in game");
     public void PovSet(long handle, ProLeak.Core.World.PovView view) { }

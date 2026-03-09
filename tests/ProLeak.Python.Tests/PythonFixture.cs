@@ -40,7 +40,8 @@ public sealed class FakeGame : IGameServices
     public string? WorldJson() => World;
     public long Stamp { get; set; } = 1;
     public long WorldStamp() => Stamp;
-    public string DataModuleJson(string module) => module == "units" ? "{\"peewee_unit_id\":{\"name\":\"Peewee\"}}" : "{}";
+    public string DataModuleJson(string module) =>
+        Data.TryGetValue(module, out var json) ? json : module == "units" ? "{\"peewee_unit_id\":{\"name\":\"Peewee\"}}" : "{}";
     public void DropPlate(long handle) => NameplateGone?.Invoke(handle);
     public void NameplateStyle(long handle, string? color, double? size, double? spacing) => LastStyle = (handle, color, size, spacing);
     public long WorldText(string owner, double x, double z, string text, string color, double size) => 71;
@@ -66,17 +67,25 @@ public sealed class FakeGame : IGameServices
     public Exception? SoundNamesThrow { get; set; }
     public IReadOnlyList<string> SoundNames() => SoundNamesThrow is { } e ? throw e : Sounds;
     public List<string> SoundFiles { get; } = new();
-    public Dictionary<string, long?> Placed { get; } = new();
+    public Dictionary<string, string?> Placed { get; } = new();
     public List<long> Tracks { get; } = new();
     public List<long> Freed { get; } = new();
     public long? Playing { get; private set; }
-    public long SoundLoad(string path)
+    private long _assetHandles;
+    public long SoundLoad(string path, string gamePath)
     {
         SoundFiles.Add(path);
-        return SoundFiles.Count;
+        return ++_assetHandles;
     }
-    public string SoundState(long sound) => "ready";
-    public void SoundPlace(string target, long? sound) => Placed[target] = sound;
+    public long BundleLoad(string path)
+    {
+        SoundFiles.Add(path);
+        return ++_assetHandles;
+    }
+    public string AssetState(long handle) => "ready";
+    public IReadOnlyList<string> BundleNames(long bundle) => new[] { "assets/tower.prefab" };
+    public void AssetFree(long handle) => Freed.Add(handle);
+    public void ResourcePlace(string target, string? source) => Placed[target] = source;
     public void MusicTracks(IReadOnlyList<long> sounds)
     {
         Tracks.Clear();
@@ -84,20 +93,32 @@ public sealed class FakeGame : IGameServices
     }
     public void MusicPlay(long sound) => Playing = sound;
     public void MusicStop() => Playing = null;
-    public void SoundFree(long sound) => Freed.Add(sound);
-    public IReadOnlyList<string> SoundsHeard() => new[] { "Sounds/Music/Menu" };
-    public Dictionary<string, ProLeak.Core.Cosmetics.DoodadLook?> Doodads { get; } = new();
+    public IReadOnlyList<string> Loaded() => new[] { "Sounds/Music/Menu" };
+    public Dictionary<string, ProLeak.Core.GameAssets.DoodadLook?> Doodads { get; } = new();
     public Dictionary<string, string> Added { get; } = new();
     public Dictionary<string, string?> Swaps { get; } = new();
+    public Dictionary<long, string> Effects { get; } = new();
+    public string? Map { get; private set; }
+    public ProLeak.Core.GameAssets.LightingLook? Light { get; private set; }
     public string DoodadsJson() => "[{\"path\":\"Trees/Pine\",\"x\":10,\"y\":0,\"z\":20,\"turn\":0,\"scale\":1,\"visible\":true,\"effect\":\"\"}]";
-    public void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look) => Doodads[path] = look;
-    public void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look)
+    public void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look) => Doodads[path] = look;
+    public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look)
     {
         Added[id] = like;
         Doodads[id] = look;
     }
     public void DoodadRemove(string id) => Added.Remove(id);
     public void EffectSwap(string from, string? to) => Swaps[from] = to;
+    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale)
+    {
+        Effects[++_assetHandles] = path;
+        return _assetHandles;
+    }
+    public void EffectStop(long effect) => Effects.Remove(effect);
+    public void MapReplace(string? model) => Map = model;
+    public void Lighting(ProLeak.Core.GameAssets.LightingLook? look) => Light = look;
+    /// <summary>The data modules' JSON by name; "{}" (not loaded) for any other.</summary>
+    public Dictionary<string, string> Data { get; } = new();
     public void CameraReset() => CameraCalls++;
     public bool KeyWatch(string key)
     {

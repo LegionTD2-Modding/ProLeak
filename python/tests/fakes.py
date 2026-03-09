@@ -241,7 +241,7 @@ class FakeBridge:
         self.watch_status = None
         self.watch_controls = []
         self.dev = False
-        self.cosmetic_calls = []
+        self.asset_calls = []
         self.local_answer = None
         self.installs = []
         self.install_answer = None
@@ -332,10 +332,11 @@ class FakeBridge:
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
-             "ChatSay": "chat", "ChatSend": "chat", "CosmeticSoundLoad": "cosmetics.sounds",
-             "CosmeticSoundReplace": "cosmetics.sounds", "CosmeticSoundsHeard": "cosmetics.sounds", "CosmeticMusicAdd": "cosmetics.music",
-             "CosmeticMusicPlay": "cosmetics.music", "CosmeticMusicStop": "cosmetics.music", "CosmeticDoodadAdd": "cosmetics.map",
-             "CosmeticDoodadSet": "cosmetics.map", "CosmeticDoodadsJson": "cosmetics.map", "CosmeticEffectSwap": "cosmetics.effects"}
+             "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
+             "AssetDoodadsJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
+             "AssetLighting": "assets.lighting", "AssetLoaded": "assets.resources", "AssetMapReplace": "assets.map",
+             "AssetMusicAdd": "assets.music", "AssetMusicPlay": "assets.music", "AssetMusicStop": "assets.music", "AssetPlace": "assets.map",
+             "AssetPlaySound": "assets.sounds", "AssetReplace": "assets.resources", "AssetSoundLoad": "assets.sounds"}
 
     def GatedFeaturesJson(self): return json.dumps(self.GATED)
 
@@ -345,27 +346,38 @@ class FakeBridge:
         self.forced.append(id)
         return None
 
-    def CosmeticSoundLoad(self, file):
-        self.cosmetic_calls.append(("load", file))
-        return len(self.cosmetic_calls)
-    def CosmeticSoundState(self, handle): return "ready"
-    def CosmeticSoundReplace(self, target, handle): self.cosmetic_calls.append(("replace", target, handle))
-    def CosmeticSoundRestore(self, target): self.cosmetic_calls.append(("restore", target))
-    def CosmeticSoundsReplaced(self): return json.dumps([c[1] for c in self.cosmetic_calls if c[0] == "replace"])
-    def CosmeticSoundsHeard(self): return json.dumps(["Sounds/Music/Menu"])
-    def CosmeticMusicAdd(self, handle): self.cosmetic_calls.append(("add", handle))
-    def CosmeticMusicRemove(self, handle): self.cosmetic_calls.append(("remove", handle))
-    def CosmeticMusicPlay(self, handle): self.cosmetic_calls.append(("play", handle))
-    def CosmeticMusicStop(self): self.cosmetic_calls.append(("stop",))
-    def CosmeticDoodadsJson(self):
+    def _asset(self, *call):
+        self.asset_calls.append(call)
+        return len(self.asset_calls)
+    def AssetSoundLoad(self, file): return self._asset("load_sound", file)
+    def AssetBundleLoad(self, file): return self._asset("load_bundle", file)
+    def AssetState(self, handle): return "ready"
+    def AssetSoundPath(self, handle): return f"ProLeak/sounds/p.test/{handle}"
+    def AssetBundleNames(self, handle): return json.dumps(["assets/tower.prefab"])
+    def AssetReplace(self, target, source): self._asset("replace", target, source)
+    def AssetRestore(self, target): self._asset("restore", target)
+    def AssetChanged(self): return json.dumps([c[1] for c in self.asset_calls if c[0] == "replace"])
+    def AssetLoaded(self): return json.dumps(["Sounds/Music/Menu"])
+    def AssetPlaySound(self, path, where, x, z, unit): self._asset("play_sound", path, where, x, z, unit)
+    def AssetEffectPlay(self, path, x, z, y, seconds, scale): return self._asset("play_effect", path, x, z, y, seconds, scale)
+    def AssetEffectStop(self, handle): self._asset("stop_effect", handle)
+    def AssetEffectSwap(self, path, to): self._asset("swap", path, to)
+    def AssetEffectRestore(self, path): self._asset("restore_effect", path)
+    def AssetMusicAdd(self, handle): self._asset("add_music", handle)
+    def AssetMusicRemove(self, handle): self._asset("remove_music", handle)
+    def AssetMusicPlay(self, handle): self._asset("play_music", handle)
+    def AssetMusicStop(self): self._asset("stop_music")
+    def AssetDoodadsJson(self):
         return json.dumps([{"path": "Trees/Pine", "x": 10, "y": 0.5, "z": 20, "turn": 90, "scale": 1, "visible": True, "effect": ""}])
-    def CosmeticDoodadSet(self, path, look): self.cosmetic_calls.append(("doodad", path, json.loads(look)))
-    def CosmeticDoodadReset(self, path): self.cosmetic_calls.append(("reset", path))
-    def CosmeticDoodadAdd(self, like, look):
-        self.cosmetic_calls.append(("add_doodad", like, json.loads(look)))
-        return "added:p.test:1"
-    def CosmeticEffectSwap(self, path, to): self.cosmetic_calls.append(("swap", path, to))
-    def CosmeticEffectRestore(self, path): self.cosmetic_calls.append(("restore_effect", path))
+    def AssetDoodadSet(self, path, look): self._asset("doodad", path, json.loads(look))
+    def AssetDoodadReset(self, path): self._asset("reset", path)
+    def AssetPlace(self, model, look):
+        self._asset("place", model, json.loads(look))
+        return "placed:p.test:1"
+    def AssetMapReplace(self, model): self._asset("replace_map", model)
+    def AssetMapRestore(self): self._asset("restore_map")
+    def AssetLighting(self, look): self._asset("lighting", json.loads(look))
+    def AssetLightingReset(self): self._asset("reset_lighting")
     def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup):
         self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
         return "p.test:" + name

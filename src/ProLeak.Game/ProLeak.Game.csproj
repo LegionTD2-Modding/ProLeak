@@ -24,6 +24,8 @@
     <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(RefsDir)UnityEngine.TextRenderingModule.dll" Private="false" />
     <Reference Include="Unity.TextMeshPro" HintPath="$(RefsDir)Unity.TextMeshPro.dll" Private="false" />
     <Reference Include="Unity.PopcornFX.Runtime" HintPath="$(RefsDir)Unity.PopcornFX.Runtime.dll" Private="false" />
+    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(RefsDir)UnityEngine.AssetBundleModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TerrainModule" HintPath="$(RefsDir)UnityEngine.TerrainModule.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="$(RefsDir)UnityEngine.UI.dll" Private="false" />
   </ItemGroup>
   <ItemGroup>

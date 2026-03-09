@@ -119,10 +119,11 @@ public static class Surface
         E("world.lifebars", SurfaceKind.Field, Game, "Assets.Features.Gameplay.UnitLifebars", "Lifebars", "world"),
         E("world.lifebar.container", SurfaceKind.Field, Game, "Assets.States.Objects.LifebarContainer", "Container", "world"),
         E("world.field-table.dict", SurfaceKind.Field, "GameData", "aag.GameData.Reader.FieldTable", "dict", "world"),
-        E("sounds.hud.stored-clips", SurfaceKind.Field, Game, "Assets.Features.Hud.HudSounds", "storedClips", "sounds", "cosmetics.sounds"),
-        E("cosmetics.resources", SurfaceKind.Field, Natives, "aag.Natives.Extensions", "loadedResources", "cosmetics.sounds", "cosmetics.music"),
-        M("cosmetics.effects.initialize", Game, "Assets.Helpers", "InitializeVfx", new[] { "PopcornFX.PKFxEmitter", "System.String" }, "cosmetics.effects"),
-        M("cosmetics.music.play-clips", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "UnityEngine.AudioClip[]" }, "cosmetics.music"),
+        E("sounds.hud.stored-clips", SurfaceKind.Field, Game, "Assets.Features.Hud.HudSounds", "storedClips", "sounds", "assets.resources"),
+        E("assets.resources", SurfaceKind.Field, Natives, "aag.Natives.Extensions", "loadedResources", "assets.resources", "assets.sounds", "assets.music"),
+        M("assets.effects.initialize", Game, "Assets.Helpers", "InitializeVfx", new[] { "PopcornFX.PKFxEmitter", "System.String" }, "assets.effects"),
+        M("assets.lighting.theme", Game, "Assets.Api.EnvironmentApi", "SetLightingTheme", new[] { "System.String" }, "assets.lighting"),
+        M("assets.music.play-clips", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "UnityEngine.AudioClip[]" }, "assets.music"),
     };
 
     private static readonly Dictionary<string, SurfaceEntry> ById = Entries.ToDictionary(e => e.Id, StringComparer.Ordinal);

@@ -1,0 +1,209 @@
+using System;
+using System.IO;
+using System.Linq;
+using ProLeak.Core.Gating;
+using ProLeak.Core.Manifest;
+using Python.Runtime;
+using Xunit;
+
+namespace ProLeak.Python.Tests;
+
+// The game's assets as plugins play, place and replace them: every change held by one plugin,
+// what players buy only on a local server, and everything given back when the plugin unloads.
+[Collection("python")]
+public class AssetsBridgeTests : IDisposable
+{
+    private const string Items = "{\"brute_warrior_item_id\":{\"itemclass\":\"fightercosmetic\",\"skinpath\":\"Skins/Characters/Mercenary/Brute/Brute_Warrior\"}}";
+    private const string Effects = "{\"gold_coins_effect_id\":{\"pkfxpath\":\"Particles/VFX/Effects/GoldCoins.pkfx\"}}";
+    private const string Projectiles = "{\"arrow_projectile_id\":{\"targeteffect\":\"\"}}";
+    private const string Skin = "Skins/Characters/Mercenary/Brute/Brute_Warrior";
+
+    private readonly PythonFixture _f;
+
+    public AssetsBridgeTests(PythonFixture f)
+    {
+        _f = f;
+        _f.Game.Placed.Clear();
+        _f.Game.Tracks.Clear();
+        _f.Game.Freed.Clear();
+        _f.Game.Doodads.Clear();
+        _f.Game.Added.Clear();
+        _f.Game.Swaps.Clear();
+        _f.Game.Effects.Clear();
+        Data(true);
+        Exec("import proleak._runtime as r\nr._as_seen = []");
+    }
+
+    public void Dispose()
+    {
+        _f.Game.Data.Clear();
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    private void Data(bool loaded)
+    {
+        _f.Game.Data.Clear();
+        if (!loaded) { return; }
+        _f.Game.Data["items"] = Items;
+        _f.Game.Data["effects"] = Effects;
+        _f.Game.Data["projectiles"] = Projectiles;
+    }
+
+    private void Local()
+    {
+        var m = new ConnectionStateMachine();
+        m.OnWelcome("Custom", true, "proleak-local:1");
+        _f.Conn.Current = m.Current;
+    }
+
+    private void Ranked()
+    {
+        var m = new ConnectionStateMachine();
+        m.OnWelcome("Normal", false, null);
+        _f.Conn.Current = m.Current;
+    }
+
+    private void Exec(string code) => _f.Main.Run(() =>
+    {
+        using (Py.GIL()) { PythonEngine.Exec(code); }
+    });
+
+    private string Seen() => _f.Main.Run(() =>
+    {
+        using (Py.GIL()) { return PythonEngine.Eval("'|'.join(__import__('proleak._runtime').__dict__['_runtime']._as_seen)").ToString() ?? ""; }
+    });
+
+    private void Tick() => _f.Main.Run(() => _f.Runtime.Bridge.AssetsTick());
+
+    // A plugin whose main runs `main` with `assets` imported (after registering the paths the
+    // tests name, unless `register` is false), each failure's message noted.
+    private string Plugin(string stem, string main, Action<string>? files = null)
+    {
+        var id = PluginKit.UniqueId(stem);
+        var body = string.Join("\n", main.Split('\n').Select(l => "    " + l));
+        var dir = PluginKit.Write(_f.Runtime.Paths.Plugins, id,
+            "import proleak._runtime as r\nfrom proleak import assets\ntry:\n" + body + "\n    r._as_seen.append('ok')\nexcept Exception as e:\n    r._as_seen.append(type(e).__name__ + ': ' + str(e))\n");
+        File.WriteAllBytes(Path.Combine(dir, "theme.ogg"), new byte[] { 79, 103, 103, 83 });
+        File.WriteAllBytes(Path.Combine(dir, "models.bundle"), new byte[] { 85, 110, 105, 116 });
+        files?.Invoke(dir);
+        _f.Main.Run(() => _f.Runtime.Plugins.DiscoverAndLoad());
+        return id;
+    }
+
+    private void Disable(string id) => _f.Main.Run(() =>
+    {
+        _f.Runtime.Plugins.Request(PluginRequestKind.Disable, id);
+        _f.Runtime.Plugins.ProcessRequests();
+    });
+
+    [Fact]
+    public void APluginsSoundTakesTheGamesPlaceAndTheGameGetsItBackOnUnload()
+    {
+        var a = Plugin("asa", "s = assets.load_sound('theme.ogg')\nassets.replace('Sounds/Music/Menu', s)\nassets.replace_ui_sound('Click', s)\nassets.add_music(s)");
+        Assert.Equal("ok", Seen());
+        var path = _f.Game.Placed["Sounds/Music/Menu"];
+        Assert.StartsWith($"ProLeak/sounds/{a}/", path);
+        Assert.Equal(path, _f.Game.Placed["ui:Click"]);
+        Assert.Single(_f.Game.Tracks);
+        Disable(a);
+        Assert.Null(_f.Game.Placed["Sounds/Music/Menu"]);
+        Assert.Null(_f.Game.Placed["ui:Click"]);
+        Assert.Empty(_f.Game.Tracks);
+        Assert.Single(_f.Game.Freed);
+    }
+
+    [Fact]
+    public void AUnitsOwnModelAndSoundAreOpenEverywhere()
+    {
+        Ranked();
+        var a = Plugin("asb", "assets.replace('Models/Characters/Mech/APS', 'Models/Characters/Mech/Zeus')\nassets.replace('Sounds/Units/APS_Attack', 'Sounds/Units/Zeus_Attack')");
+        Assert.Equal("ok", Seen());
+        Assert.Equal("Models/Characters/Mech/Zeus", _f.Game.Placed["Models/Characters/Mech/APS"]);
+        Disable(a);
+    }
+
+    [Fact]
+    public void WhatPlayersBuyIsRefusedOutsideALocalServer()
+    {
+        Ranked();
+        var a = Plugin("asc", $"assets.replace('Models/Characters/Mercenary/Brute', '{Skin}')");
+        Assert.StartsWith("NotAllowedHere", Seen());
+        Assert.False(_f.Game.Placed.ContainsKey("Models/Characters/Mercenary/Brute"));
+        Disable(a);
+    }
+
+    [Fact]
+    public void WhatPlayersBuyWorksOnALocalServerAndEndsAsThePlayerLeavesIt()
+    {
+        Local();
+        var a = Plugin("asd", $"assets.replace('Models/Characters/Mercenary/Brute', '{Skin}')");
+        Assert.Equal("ok", Seen());
+        Assert.Equal(Skin, _f.Game.Placed["Models/Characters/Mercenary/Brute"]);
+        Ranked();
+        Tick();
+        Assert.Null(_f.Game.Placed["Models/Characters/Mercenary/Brute"]);
+        Local();
+        Tick();
+        Assert.Equal(Skin, _f.Game.Placed["Models/Characters/Mercenary/Brute"]);
+        Disable(a);
+    }
+
+    [Fact]
+    public void BeforeTheGamesDataLoadsAChangeWaitsForIt()
+    {
+        Data(false);
+        var a = Plugin("ase", "assets.replace('Sounds/Music/LoadingScreen', 'Sounds/Music/Login')");
+        Assert.Equal("ok", Seen());
+        Assert.False(_f.Game.Placed.ContainsKey("Sounds/Music/LoadingScreen"));
+        Data(true);
+        Tick();
+        Assert.Equal("Sounds/Music/Login", _f.Game.Placed["Sounds/Music/LoadingScreen"]);
+        Disable(a);
+    }
+
+    [Fact]
+    public void APathAnotherPluginChangedIsRefusedWithItsName()
+    {
+        var first = Plugin("asf", "assets.replace('Sounds/Music/Login', 'Sounds/Music/Menu')");
+        Plugin("asg", "assets.replace('Sounds/Music/Login', 'Sounds/Music/Menu')");
+        Assert.Equal($"ok|ValueError: Sounds/Music/Login is already changed by {first}", Seen());
+        Disable(first);
+    }
+
+    [Fact]
+    public void ModelsDoodadsEffectsTheMapAndTheLightingGoBackOnUnload()
+    {
+        var a = Plugin("ash", "b = assets.load_bundle('models.bundle')\nd = assets.doodad('Trees/Pine')\nd.move(1, 2)\nd.resize(2)\n"
+            + "assets.place(b.model('assets/tower.prefab'), 5, 6)\nassets.play_effect('Particles/VFX/Environment/FallingSnow.pkfx', 1, 2)\n"
+            + "assets.swap_effect('Particles/VFX/Effects/GoldCoins.pkfx', 'Particles/VFX/Environment/FallingSnow.pkfx')\n"
+            + "assets.replace_map(b.model('assets/tower.prefab'))\nassets.set_lighting('night', lock=True, intensity=2)");
+        Assert.Equal("ok", Seen());
+        Assert.Equal((1.0, 2.0, 2.0), (_f.Game.Doodads["Trees/Pine"]!.X, _f.Game.Doodads["Trees/Pine"]!.Z, _f.Game.Doodads["Trees/Pine"]!.Scale));
+        Assert.StartsWith("bundle:", Assert.Single(_f.Game.Added).Value);
+        Assert.Single(_f.Game.Effects);
+        Assert.Equal("Particles/VFX/Environment/FallingSnow.pkfx", _f.Game.Swaps["Particles/VFX/Effects/GoldCoins.pkfx"]);
+        Assert.StartsWith("bundle:", _f.Game.Map);
+        Assert.Equal(("night", true, 2f), (_f.Game.Light!.Theme, _f.Game.Light.Lock, _f.Game.Light.Intensity));
+        Disable(a);
+        Assert.Null(_f.Game.Doodads["Trees/Pine"]);
+        Assert.Empty(_f.Game.Added);
+        Assert.Empty(_f.Game.Effects);
+        Assert.Null(_f.Game.Swaps["Particles/VFX/Effects/GoldCoins.pkfx"]);
+        Assert.Null(_f.Game.Map);
+        Assert.Null(_f.Game.Light);
+    }
+
+    [Theory]
+    [InlineData("assets.doodad('Trees/Pine').resize(11)", "scale is above 0 and at most 10")]
+    [InlineData("assets.play_effect('Sounds/Effects/X', 1, 2)", "no effect of the game")]
+    [InlineData("assets.replace('Sounds/../Units/X', 'Sounds/Music/Menu')", "no path of the game's assets")]
+    [InlineData("assets.place('bundle:999:x', 1, 2)", "this plugin has no bundle 999")]
+    [InlineData("assets.set_lighting('dusk')", "theme is day or night or fade")]
+    [InlineData("assets.load_sound('theme.mp3')", "WAV or OGG")]
+    public void OddValuesAreRefusedWithTheReason(string call, string reason)
+    {
+        var a = Plugin("asi", call, dir => File.WriteAllBytes(Path.Combine(dir, "theme.mp3"), new byte[] { 1 }));
+        Assert.Contains(reason, Seen());
+        Disable(a);
+    }
+}

@@ -1,0 +1,81 @@
+import math
+
+import pytest
+
+from proleak import assets
+
+
+def test_sounds_load_and_play_anywhere_and_take_a_games_place(bridge):
+    s = assets.load_sound("music/theme.ogg")
+    assert (s.file, s.state, s.path) == ("music/theme.ogg", "ready", "ProLeak/sounds/p.test/1")
+    assets.play_sound(s)
+    assets.play_sound("Sounds/Effects/GoldCoins", at=(3, 4))
+    assets.play_sound(s, unit=12)
+    assets.replace("Sounds/Music/Menu", s)
+    assets.replace_ui_sound("Click", "Sounds/Effects/GoldCoins")
+    assets.restore("Sounds/Music/Menu")
+    assert bridge.asset_calls[1:] == [
+        ("play_sound", s.path, "global", 0.0, 0.0, 0), ("play_sound", "Sounds/Effects/GoldCoins", "at", 3.0, 4.0, 0),
+        ("play_sound", s.path, "from", 0.0, 0.0, 12), ("replace", "Sounds/Music/Menu", s.path),
+        ("replace", "ui:Click", "Sounds/Effects/GoldCoins"), ("restore", "Sounds/Music/Menu")]
+    assert assets.changed() == ["Sounds/Music/Menu", "ui:Click"]
+    assert assets.loaded() == ["Sounds/Music/Menu"]
+
+
+def test_music_takes_loaded_sounds_only(bridge):
+    s = assets.load_sound("a.ogg")
+    assets.add_music(s)
+    assets.play_music(s)
+    assets.stop_music()
+    assets.remove_music(s)
+    assert [c[0] for c in bridge.asset_calls] == ["load_sound", "add_music", "play_music", "stop_music", "remove_music"]
+    with pytest.raises(TypeError):
+        assets.add_music("a.ogg")
+
+
+def test_a_bundles_models_are_placed_or_put_in_place_of_the_games(bridge):
+    b = assets.load_bundle("models.bundle")
+    assert b.names() == ["assets/tower.prefab"]
+    tower = b.model("assets/tower.prefab")
+    assert tower == "bundle:1:assets/tower.prefab"
+    placed = assets.place(tower, 5, 6, turn=30)
+    assert (placed.path, placed.like, placed.x) == ("placed:p.test:1", tower, 5)
+    assets.replace("Models/Characters/Mech/APS", tower)
+    assets.replace_map(tower)
+    assets.restore_map()
+    assert bridge.asset_calls[1:] == [("place", tower, {"x": 5.0, "z": 6.0, "turn": 30.0, "scale": 1.0}),
+                                      ("replace", "Models/Characters/Mech/APS", tower), ("replace_map", tower), ("restore_map",)]
+
+
+def test_effects_play_and_swap(bridge):
+    e = assets.play_effect("Particles/VFX/Environment/FallingSnow.pkfx", 1, 2, seconds=3)
+    e.stop()
+    assets.swap_effect("Particles/VFX/Effects/GoldCoins.pkfx", "Particles/VFX/Environment/FallingSnow.pkfx")
+    assets.restore_effect("Particles/VFX/Effects/GoldCoins.pkfx")
+    play = bridge.asset_calls[0]
+    assert play[:4] == ("play_effect", "Particles/VFX/Environment/FallingSnow.pkfx", 1.0, 2.0) and math.isnan(play[4]) and play[5:] == (3.0, 1.0)
+    assert [c[0] for c in bridge.asset_calls[1:]] == ["stop_effect", "swap", "restore_effect"]
+
+
+def test_a_doodad_is_read_from_the_map_and_each_change_names_its_fields(bridge):
+    pine = assets.doodad("Trees/Pine")
+    assert (pine.x, pine.y, pine.z, pine.turn, pine.visible) == (10.0, 0.5, 20.0, 90.0, True)
+    pine.hide()
+    pine.move(1, 2, y=3)
+    pine.turn_to(45)
+    pine.resize(2)
+    pine.show_effect("")
+    pine.reset()
+    assert bridge.asset_calls == [("doodad", "Trees/Pine", {"visible": False}), ("doodad", "Trees/Pine", {"x": 1.0, "z": 2.0, "y": 3.0}),
+                                  ("doodad", "Trees/Pine", {"turn": 45.0}), ("doodad", "Trees/Pine", {"scale": 2.0}),
+                                  ("doodad", "Trees/Pine", {"effect": ""}), ("reset", "Trees/Pine")]
+    with pytest.raises(KeyError):
+        assets.doodad("Trees/Oak")
+
+
+def test_the_lighting_names_only_what_it_changes(bridge):
+    assets.set_lighting("night", lock=True, color=(1, 0.5, 0))
+    assets.set_lighting(intensity=2)
+    assets.reset_lighting()
+    assert bridge.asset_calls == [("lighting", {"lock": True, "theme": "night", "color": [1.0, 0.5, 0.0]}),
+                                  ("lighting", {"lock": False, "intensity": 2.0}), ("reset_lighting",)]

@@ -43,8 +43,8 @@ public static class FeatureMap
         ("ProLeak.Game.Ui.", new[] { "ui" }),
         ("ProLeak.Game.World.", new[] { "world" }),
         ("ProLeak.Game.Advanced.", new[] { "advanced" }),
-        ("ProLeak.Game.Cosmetics.AudioCosmetics", new[] { "cosmetics.sounds", "cosmetics.music" }),
-        ("ProLeak.Game.Cosmetics.MapCosmetics", new[] { "cosmetics.map", "cosmetics.effects" }),
+        ("ProLeak.Game.GameAssets.AssetStore", new[] { "assets.resources", "assets.sounds", "assets.music", "assets.models" }),
+        ("ProLeak.Game.GameAssets.SceneAssets", new[] { "assets.map", "assets.effects", "assets.lighting" }),
     };
 
     /// <summary>The features <paramref name="user"/> serves; null when no rule covers it.</summary>

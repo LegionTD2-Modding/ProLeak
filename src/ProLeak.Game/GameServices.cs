@@ -278,48 +278,60 @@ internal sealed class GameServices : IGameServices
         set
         {
             _started = value;
-            if (Audio != null) { Audio.Started = value; }
-            if (Map != null) { Map.Started = value; }
+            if (Store != null) { Store.Started = value; }
+            if (Scene != null) { Scene.Started = value; }
         }
     }
 
     private bool _started;
 
     /// <summary>Set by the plugin at startup.</summary>
-    public Cosmetics.AudioCosmetics? Audio { get; set; }
-
-    private Cosmetics.AudioCosmetics Sounds => Audio ?? throw new InvalidOperationException("not in game");
-
-    public long SoundLoad(string path) => Sounds.Load(path);
-
-    public string SoundState(long sound) => Sounds.State(sound);
-
-    public void SoundPlace(string target, long? sound) => Sounds.Place(target, sound);
-
-    public void MusicTracks(IReadOnlyList<long> sounds) => Sounds.Tracks(sounds);
-
-    public void MusicPlay(long sound) => Sounds.Play(sound);
-
-    public void MusicStop() => Cosmetics.AudioCosmetics.Stop();
-
-    public void SoundFree(long sound) => Audio?.Free(sound);
-
-    public IReadOnlyList<string> SoundsHeard() => Sounds.Heard();
+    public GameAssets.AssetStore? Store { get; set; }
 
     /// <summary>Set by the plugin at startup.</summary>
-    public Cosmetics.MapCosmetics? Map { get; set; }
+    public GameAssets.SceneAssets? Scene { get; set; }
 
-    private Cosmetics.MapCosmetics Scene => Map ?? throw new InvalidOperationException("not in game");
+    private GameAssets.AssetStore TheStore => Store ?? throw new InvalidOperationException("not in game");
 
-    public string DoodadsJson() => Map?.DoodadsJson() ?? "[]";
+    private GameAssets.SceneAssets TheScene => Scene ?? throw new InvalidOperationException("not in game");
 
-    public void DoodadSet(string path, ProLeak.Core.Cosmetics.DoodadLook? look) => Scene.Set(path, look);
+    public long SoundLoad(string path, string gamePath) => TheStore.LoadSound(path, gamePath);
 
-    public void DoodadAdd(string id, string like, ProLeak.Core.Cosmetics.DoodadLook look) => Scene.Add(id, like, look);
+    public long BundleLoad(string path) => TheStore.LoadBundle(path);
 
-    public void DoodadRemove(string id) => Map?.Remove(id);
+    public string AssetState(long handle) => TheStore.State(handle);
 
-    public void EffectSwap(string from, string? to) => Scene.Swap(from, to);
+    public IReadOnlyList<string> BundleNames(long bundle) => TheStore.BundleNames(bundle);
+
+    public void AssetFree(long handle) => Store?.Free(handle);
+
+    public void ResourcePlace(string target, string? source) => TheStore.Place(target, source);
+
+    public void MusicTracks(IReadOnlyList<long> sounds) => TheStore.Tracks(sounds);
+
+    public void MusicPlay(long sound) => TheStore.Play(sound);
+
+    public void MusicStop() => GameAssets.AssetStore.Stop();
+
+    public IReadOnlyList<string> Loaded() => TheStore.Loaded();
+
+    public string DoodadsJson() => Scene?.DoodadsJson() ?? "[]";
+
+    public void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look) => TheScene.Set(path, look);
+
+    public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look) => TheScene.Add(id, like, look);
+
+    public void DoodadRemove(string id) => Scene?.Remove(id);
+
+    public void EffectSwap(string from, string? to) => TheScene.Swap(from, to);
+
+    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale) => TheScene.Play(path, x, z, y, seconds, scale);
+
+    public void EffectStop(long effect) => Scene?.Stop(effect);
+
+    public void MapReplace(string? model) => TheScene.ReplaceMap(model);
+
+    public void Lighting(ProLeak.Core.GameAssets.LightingLook? look) => TheScene.Lighting(look);
 
     // The game keeps its UI sounds by file name in HudSounds, loaded from the player's sound set.
     public IReadOnlyList<string> SoundNames()
