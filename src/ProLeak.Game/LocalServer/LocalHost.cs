@@ -434,6 +434,13 @@ internal sealed partial class LocalHost
             var (text, allChat, type) = (m.message ?? "", m.allChat, Convert.ToInt32(m.messageType));
             _main.Enqueue(() => Apply(_match?.Chat(sender, text, allChat, type)));
         }
+        else if (Is(tag, subject, LoadBuild))
+        {
+            var m = new LoadSavedTowerBuildMessage();
+            m.DeserializePayload(ref reader);
+            var build = m.serializedBuild ?? "";
+            _main.Enqueue(() => Apply(_match?.LoadBuild(sender, build)));
+        }
         else if (Is(tag, subject, BuildRequest))
         {
             var m = new BuildMessage();
@@ -549,6 +556,7 @@ internal sealed partial class LocalHost
     private static readonly GenericMessage TimeSynced = new ClientTimeSyncedGameLoadMessage();
     private static readonly GenericMessage AckTime = new AckServerTimeMessage();
     private static readonly GenericMessage GameChat = new SendGameChatMessage();
+    private static readonly GenericMessage LoadBuild = new LoadSavedTowerBuildMessage();
     private static readonly GenericMessage BuildRequest = new BuildMessage();
     private static readonly GenericMessage UpgradeRequest = new UpgradeBatchMessage();
     private static readonly GenericMessage AbilityRequest = new AbilityCommandMessage();
@@ -720,6 +728,9 @@ internal sealed partial class LocalHost
                     break;
                 case ConsoleOut co:
                     Send(new ConsoleLogMessage { output = co.Text ?? Apex(co.ApexId, co.Args) }, co.Connection);
+                    break;
+                case SavedBuildOut sb:
+                    Send(new SavedTowerBuildMessage { serializedBuild = sb.Build }, sb.Connection);
                     break;
                 case NoticeOut n:
                     Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = n.Image }, n.Connection);
