@@ -43,15 +43,19 @@ internal sealed class AssetStore
     private IReadOnlyList<long> _tracks = Array.Empty<long>();
     private long _next;
 
-    public AssetStore(Harmony harmony, Action<string> warn)
+    private readonly Harmony _harmony;
+
+    // Patches wait for the game to start (LatePatches).
+    public AssetStore(Harmony harmony, LatePatches late)
     {
         _instance = this;
-        if (GameSurface.Method("assets.music.play-clips") is { } play)
-        {
-            Patches.Install(harmony, play, "assets.music", prefix: new HarmonyMethod(typeof(AssetStore), nameof(PlayMusicPrefix)));
-        }
-        else { warn("assets: the game has no SfxApi.PlayBackgroundMusic(AudioClip[]); added music is off"); }
+        _harmony = harmony;
+        Late = late;
+        late.Prefix("assets.music.play-clips", "assets.music", typeof(AssetStore), nameof(PlayMusicPrefix));
     }
+
+    /// <summary>The patches waiting for the game to start, shared with the scene.</summary>
+    public LatePatches Late { get; }
 
     /// <summary>The game has bound its UI: its tables may be read, its methods patched, and every place given so far is taken.</summary>
     public bool Started
@@ -61,7 +65,9 @@ internal sealed class AssetStore
         {
             var now = value && !_started;
             _started = value;
-            if (now) { Refresh(); }
+            if (!now) { return; }
+            Late.Install(LatePatches.WithHarmony(_harmony));
+            Refresh();
         }
     }
 

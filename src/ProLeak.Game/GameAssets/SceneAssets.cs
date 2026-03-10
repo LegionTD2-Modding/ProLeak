@@ -55,21 +55,14 @@ internal sealed class SceneAssets
     private Color? _ambientOriginal;
     private long _nextEffect;
 
-    public SceneAssets(Harmony harmony, AssetStore store, Action<string> warn)
+    // Patches wait for the game to start (LatePatches); the store installs them.
+    public SceneAssets(AssetStore store, Action<string> warn)
     {
         _instance = this;
         _store = store;
         _warn = warn;
-        if (GameSurface.Method("assets.effects.initialize") is { } init)
-        {
-            Patches.Install(harmony, init, "assets.effects", prefix: new HarmonyMethod(typeof(SceneAssets), nameof(InitializeVfxPrefix)));
-        }
-        else { warn("assets: the game has no Helpers.InitializeVfx; swapped effects are off"); }
-        if (GameSurface.Method("assets.lighting.theme") is { } theme)
-        {
-            Patches.Install(harmony, theme, "assets.lighting", prefix: new HarmonyMethod(typeof(SceneAssets), nameof(SetLightingThemePrefix)));
-        }
-        else { warn("assets: the game has no EnvironmentApi.SetLightingTheme; locked lighting is off"); }
+        store.Late.Prefix("assets.effects.initialize", "assets.effects", typeof(SceneAssets), nameof(InitializeVfxPrefix));
+        store.Late.Prefix("assets.lighting.theme", "assets.lighting", typeof(SceneAssets), nameof(SetLightingThemePrefix));
     }
 
     /// <summary>The game has bound its UI: its scene may be read.</summary>
