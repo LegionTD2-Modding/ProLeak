@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using ProLeak.Core.Events;
 using ProLeak.Core.Gating;
 using ProLeak.Core.Manifest;
 using Python.Runtime;
@@ -204,6 +206,34 @@ public class AssetsBridgeTests : IDisposable
         Disable(a);
         Assert.Empty(_f.Game.Effects);
         Assert.Null(_f.Game.Map);
+    }
+
+    [Fact]
+    public void AChatCommandATimerAndATaskCallAsTheirPlugin()
+    {
+        var a = Plugin("ask", "from proleak import chat, tasks, timers\n"
+            + "@chat.command('snow')\ndef snow(cmd):\n    assets.play_effect('Particles/VFX/Environment/FallingSnow.pkfx', 1, 2)\n    r._as_seen.append('chat')\n"
+            + "t = timers.on_frame(lambda: (t.cancel(), assets.doodad('Trees/Pine').hide(), r._as_seen.append('timer')))\n"
+            + "tasks.call_soon_main(lambda: (assets.set_lighting('night'), r._as_seen.append('task')))");
+        _f.Main.Run(() => _f.Bus.Pre("chat.send", new DictionaryPayload(new Dictionary<string, object?> { ["text"] = "!snow", ["all_chat"] = false }), 1));
+        _f.Main.Run(() => _f.Runtime.Tick(1));
+        Assert.Equal("ok|chat|task|timer", Seen());
+        Assert.Single(_f.Game.Effects);
+        Assert.Equal(false, _f.Game.Doodads["Trees/Pine"]!.Visible);
+        Assert.Equal("night", _f.Game.Light?.Theme);
+        Disable(a);
+    }
+
+    [Fact]
+    public void APluginsCodeCannotCallAsAnotherPluginOrAsTheCore()
+    {
+        var a = Plugin("asl", "b = r.bridge()\nassert b.EnterPlugin('other.plugin') is None\nassert b.EnterPlugin('core') is None\nassets.set_lighting('night')");
+        Assert.Equal("ok", Seen());
+        Assert.Equal("night", _f.Game.Light?.Theme);
+        var b = Plugin("asm", "assets.set_lighting('day')");
+        Assert.Contains("ValueError", Seen());
+        Disable(a);
+        Disable(b);
     }
 
     [Theory]

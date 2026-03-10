@@ -403,6 +403,20 @@ public sealed partial class Bridge
     /// <summary>The game modes plugins registered.</summary>
     public Modes.ModeHost GameModes { get; }
 
+    /// <summary>
+    /// Python runs a plugin's function for the core (a chat command, a timer, a task, a UI
+    /// callback): C# knows that plugin as the caller until the scope is disposed. Only over the
+    /// core's own scope or none, on the main thread; under a plugin's scope, and for the core
+    /// itself, the caller stays as it is and the result is null.
+    /// </summary>
+    public IDisposable? EnterPlugin(string owner)
+    {
+        RequireMain("EnterPlugin");
+        var current = _host.Caller.Current;
+        if (owner == LogHub.CoreSource || owner == current || (current != null && current != LogHub.CoreSource)) { return null; }
+        return _host.Caller.Enter(owner);
+    }
+
     // The plugin calling: modes are registered and played by a plugin for itself.
     private string Plugin(string what) =>
         _host.Caller.Current is { } owner && owner != LogHub.CoreSource ? owner : throw new ArgumentException($"{what}: only a plugin's own code can call it");
@@ -878,6 +892,7 @@ public sealed partial class Bridge
     {
         ["Action"] = "actions.*",
         ["AssetBundleLoad"] = "assets.models",
+        ["AssetDoodadJson"] = "assets.map",
         ["AssetDoodadSet"] = "assets.map",
         ["AssetDoodadsJson"] = "assets.map",
         ["AssetEffectPlay"] = "assets.effects",

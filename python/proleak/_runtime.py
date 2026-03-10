@@ -79,9 +79,12 @@ def _active_invokes():
 def invoke(owner, budget_ms, fn, *args):
     """Run fn(*args) as owner. On the main thread, a watchdog interrupts it past budget_ms."""
     token = current_owner.set(owner)
+    scope = None
     try:
         if threading.get_ident() != MAIN_IDENT:
             return fn(*args)
+        # A function the core runs for a plugin calls C# as that plugin.
+        scope = _bridge.EnterPlugin(owner)
         depth = _active_invokes()
         deadline = time.perf_counter() + budget_ms / 1000.0
         with _cv:
@@ -108,6 +111,8 @@ def invoke(owner, budget_ms, fn, *args):
                 # The call caught the interrupt and carried on; it still ran past its budget.
                 raise PluginTimeout()
     finally:
+        if scope is not None:
+            scope.Dispose()
         current_owner.reset(token)
 
 

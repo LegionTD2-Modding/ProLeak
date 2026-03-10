@@ -285,6 +285,7 @@ class FakeBridge:
 
     def ReportError(self, owner, where, tb, is_timeout): self.errors.append((owner, where, tb, is_timeout))
     def HandlerBudgetMs(self, owner): return self.budget
+    def EnterPlugin(self, owner): return None
     def ServerKind(self): return self.kind
     def Allows(self, cap): return cap == "observe" or (cap == "actions" and self.kind == "local")
 
@@ -333,7 +334,7 @@ class FakeBridge:
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
              "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
-             "AssetDoodadsJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
+             "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
              "AssetLighting": "assets.lighting", "AssetLoaded": "assets.resources", "AssetMapReplace": "assets.map",
              "AssetMusicAdd": "assets.music", "AssetMusicPlay": "assets.music", "AssetMusicStop": "assets.music", "AssetPlace": "assets.map",
              "AssetPlaySound": "assets.sounds", "AssetReplace": "assets.resources", "AssetSoundLoad": "assets.sounds"}
@@ -367,8 +368,13 @@ class FakeBridge:
     def AssetMusicRemove(self, handle): self._asset("remove_music", handle)
     def AssetMusicPlay(self, handle): self._asset("play_music", handle)
     def AssetMusicStop(self): self._asset("stop_music")
+    DOODADS = [{"path": "Trees", "x": 0, "y": 0, "z": 0, "turn": 0, "scale": 1, "visible": True, "effect": "", "children": 1},
+               {"path": "Trees/Pine", "x": 10, "y": 0.5, "z": 20, "turn": 90, "scale": 1, "visible": True, "effect": "", "children": 0}]
     def AssetDoodadsJson(self):
-        return json.dumps([{"path": "Trees/Pine", "x": 10, "y": 0.5, "z": 20, "turn": 90, "scale": 1, "visible": True, "effect": ""}])
+        self.doodad_lists = getattr(self, "doodad_lists", 0) + 1
+        return json.dumps(self.DOODADS)
+    def AssetDoodadJson(self, path):
+        return json.dumps(next((d for d in self.DOODADS if d["path"] == path), None))
     def AssetDoodadSet(self, path, look): self._asset("doodad", path, json.loads(look))
     def AssetDoodadReset(self, path): self._asset("reset", path)
     def AssetPlace(self, model, look):
