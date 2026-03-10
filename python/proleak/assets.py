@@ -213,7 +213,8 @@ def play_sound(sound: Sound | str, *, at: tuple[float, float] | None = None, uni
             _runtime.bridge().AssetPlaySound(path, "global", 0.0, 0.0, 0)
 
 
-def play_effect(path: str, x: float, z: float, *, y: float | None = None, seconds: float = 0.0, scale: float = 1.0) -> Effect:
+def play_effect(path: str, x: float | None = None, z: float | None = None, *, unit: Unit | int | None = None, y: float | None = None,
+                seconds: float = 0.0, scale: float = 1.0) -> Effect:
     """Plays one of the game's effects at a map point, or on a unit, following it and ending with it.
 
     An effect is laid out from its own origin as the game made it. Unit effects (`Equips/`,
@@ -243,8 +244,12 @@ def play_effect(path: str, x: float, z: float, *, y: float | None = None, second
                 assets.play_effect(SNOW, unit=ev.unit, seconds=3)
     """
     _runtime.require_main("assets.play_effect")
+    if (unit is None) == (x is None or z is None):
+        raise TypeError("play_effect plays at a map point (x, z) or on a unit, one of them")
+    target = -1 if unit is None else int(getattr(unit, "id", unit))
     with mapped():
-        handle = _runtime.bridge().AssetEffectPlay(str(path), float(x), float(z), math.nan if y is None else float(y), float(seconds), float(scale))
+        handle = _runtime.bridge().AssetEffectPlay(str(path), float(x or 0.0), float(z or 0.0), math.nan if y is None else float(y), float(seconds),
+                                                   float(scale), target)
     return Effect(handle, str(path))
 
 

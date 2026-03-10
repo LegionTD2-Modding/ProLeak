@@ -297,7 +297,7 @@ public sealed partial class Bridge
     /// Starts an effect at a map point, or on a unit (-1: none) that it follows; its handle (the
     /// effect stops after <paramref name="seconds"/>, 0 for never).
     /// </summary>
-    public long AssetEffectPlay(string path, double x, double z, double y, double seconds, double scale)
+    public long AssetEffectPlay(string path, double x, double z, double y, double seconds, double scale, int unit)
     {
         var owner = Plugin("assets.play_effect");
         RequireMain("assets.play_effect");
@@ -306,7 +306,7 @@ public sealed partial class Bridge
         if (seconds < 0 || scale <= 0 || scale > DoodadLook.MostScale) { throw new ArgumentException("an effect lasts 0 seconds or more, at a scale above 0 and at most 10"); }
         var id = ++_assetIds;
         Hold(owner, "play:" + id.ToString(CultureInfo.InvariantCulture), path, new[] { path }, Array.Empty<long>(),
-            () => _effects[id] = _s.Game.EffectPlay(path, Convert.ToSingle(x), Convert.ToSingle(z), Convert.ToSingle(y), Convert.ToSingle(seconds), Convert.ToSingle(scale)),
+            () => _effects[id] = _s.Game.EffectPlay(path, Convert.ToSingle(x), Convert.ToSingle(z), Convert.ToSingle(y), Convert.ToSingle(seconds), Convert.ToSingle(scale), unit),
             () =>
             {
                 if (_effects.TryGetValue(id, out var e)) { _s.Game.EffectStop(e); }

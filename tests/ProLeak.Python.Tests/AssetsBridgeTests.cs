@@ -193,6 +193,19 @@ public class AssetsBridgeTests : IDisposable
         Assert.Null(_f.Game.Light);
     }
 
+    [Fact]
+    public void AnEffectOnAUnitFollowsItAndABundlesSceneTakesTheMapsPlace()
+    {
+        var a = Plugin("asj", "b = assets.load_bundle('models.bundle')\nassets.play_effect('Particles/VFX/Buffs/X.pkfx', unit=12)\n"
+            + "assets.replace_map(b.model('assets/scenes/arena.unity'))");
+        Assert.Equal("ok", Seen());
+        Assert.Equal(12, _f.Game.EffectUnits[Assert.Single(_f.Game.Effects).Key]);
+        Assert.EndsWith(":assets/scenes/arena.unity", _f.Game.Map);
+        Disable(a);
+        Assert.Empty(_f.Game.Effects);
+        Assert.Null(_f.Game.Map);
+    }
+
     [Theory]
     [InlineData("assets.doodad('Trees/Pine').resize(11)", "scale is above 0 and at most 10")]
     [InlineData("assets.play_effect('Sounds/Effects/X', 1, 2)", "no effect of the game")]

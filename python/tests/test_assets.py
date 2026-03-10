@@ -53,8 +53,18 @@ def test_effects_play_and_swap(bridge):
     assets.swap_effect("Particles/VFX/Effects/GoldCoins.pkfx", "Particles/VFX/Environment/FallingSnow.pkfx")
     assets.restore_effect("Particles/VFX/Effects/GoldCoins.pkfx")
     play = bridge.asset_calls[0]
-    assert play[:4] == ("play_effect", "Particles/VFX/Environment/FallingSnow.pkfx", 1.0, 2.0) and math.isnan(play[4]) and play[5:] == (3.0, 1.0)
+    assert play[:4] == ("play_effect", "Particles/VFX/Environment/FallingSnow.pkfx", 1.0, 2.0) and math.isnan(play[4]) and play[5:] == (3.0, 1.0, -1)
     assert [c[0] for c in bridge.asset_calls[1:]] == ["stop_effect", "swap", "restore_effect"]
+
+
+def test_an_effect_plays_on_a_unit_or_at_a_point_never_both(bridge):
+    assets.play_effect("Particles/VFX/Buffs/X.pkfx", unit=12, y=1.5, seconds=4)
+    on = bridge.asset_calls[0]
+    assert on[1:4] == ("Particles/VFX/Buffs/X.pkfx", 0.0, 0.0) and on[4:] == (1.5, 4.0, 1.0, 12)
+    with pytest.raises(TypeError):
+        assets.play_effect("Particles/VFX/Buffs/X.pkfx", 1, 2, unit=12)
+    with pytest.raises(TypeError):
+        assets.play_effect("Particles/VFX/Buffs/X.pkfx")
 
 
 def test_a_doodad_is_read_from_the_map_and_each_change_names_its_fields(bridge):

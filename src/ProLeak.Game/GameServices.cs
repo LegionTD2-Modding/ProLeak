@@ -325,7 +325,7 @@ internal sealed class GameServices : IGameServices
 
     public void EffectSwap(string from, string? to) => TheScene.Swap(from, to);
 
-    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale) => TheScene.Play(path, x, z, y, seconds, scale);
+    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit) => TheScene.Play(path, x, z, y, seconds, scale, unit);
 
     public void EffectStop(long effect) => Scene?.Stop(effect);
 

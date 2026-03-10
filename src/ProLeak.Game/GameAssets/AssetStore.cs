@@ -94,8 +94,14 @@ internal sealed class AssetStore
 
     public string State(long id) => _assets.TryGetValue(id, out var a) ? a.State : "freed";
 
+    /// <summary>A loaded bundle's assets and scenes (paths ending .unity), sorted.</summary>
     public IReadOnlyList<string> BundleNames(long id) =>
-        _assets.TryGetValue(id, out var a) && a.Bundle != null ? a.Bundle.GetAllAssetNames().OrderBy(n => n, StringComparer.Ordinal).ToList() : Array.Empty<string>();
+        _assets.TryGetValue(id, out var a) && a.Bundle != null
+            ? a.Bundle.GetAllAssetNames().Concat(a.Bundle.GetAllScenePaths()).OrderBy(n => n, StringComparer.Ordinal).ToList()
+            : Array.Empty<string>();
+
+    /// <summary>Whether a loaded bundle holds the scene at <paramref name="path"/>.</summary>
+    public bool HasScene(long id, string path) => _assets.TryGetValue(id, out var a) && a.Bundle != null && a.Bundle.GetAllScenePaths().Contains(path);
 
     /// <summary>Each frame: finished loads turn ready (or failed) and take the places they were given.</summary>
     public void Tick()

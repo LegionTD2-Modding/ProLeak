@@ -359,7 +359,7 @@ class FakeBridge:
     def AssetChanged(self): return json.dumps([c[1] for c in self.asset_calls if c[0] == "replace"])
     def AssetLoaded(self): return json.dumps(["Sounds/Music/Menu"])
     def AssetPlaySound(self, path, where, x, z, unit): self._asset("play_sound", path, where, x, z, unit)
-    def AssetEffectPlay(self, path, x, z, y, seconds, scale): return self._asset("play_effect", path, x, z, y, seconds, scale)
+    def AssetEffectPlay(self, path, x, z, y, seconds, scale, unit): return self._asset("play_effect", path, x, z, y, seconds, scale, unit)
     def AssetEffectStop(self, handle): self._asset("stop_effect", handle)
     def AssetEffectSwap(self, path, to): self._asset("swap", path, to)
     def AssetEffectRestore(self, path): self._asset("restore_effect", path)

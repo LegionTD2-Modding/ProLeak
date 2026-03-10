@@ -98,6 +98,7 @@ public sealed class FakeGame : IGameServices
     public Dictionary<string, string> Added { get; } = new();
     public Dictionary<string, string?> Swaps { get; } = new();
     public Dictionary<long, string> Effects { get; } = new();
+    public Dictionary<long, int> EffectUnits { get; } = new();
     public string? Map { get; private set; }
     public ProLeak.Core.GameAssets.LightingLook? Light { get; private set; }
     public string DoodadsJson() => "[{\"path\":\"Trees/Pine\",\"x\":10,\"y\":0,\"z\":20,\"turn\":0,\"scale\":1,\"visible\":true,\"effect\":\"\"}]";
@@ -109,9 +110,10 @@ public sealed class FakeGame : IGameServices
     }
     public void DoodadRemove(string id) => Added.Remove(id);
     public void EffectSwap(string from, string? to) => Swaps[from] = to;
-    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale)
+    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit)
     {
         Effects[++_assetHandles] = path;
+        EffectUnits[_assetHandles] = unit;
         return _assetHandles;
     }
     public void EffectStop(long effect) => Effects.Remove(effect);

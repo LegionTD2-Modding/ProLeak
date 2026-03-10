@@ -80,6 +80,7 @@ internal sealed class SceneAssets
         _originals.Clear();
         _added.Clear();
         _mapModel = null;
+        _mapScene = null;
         Index(root.transform, "");
         foreach (var path in _looks.Keys.ToList()) { Apply(path); }
         ShowMap();
@@ -236,13 +237,23 @@ internal sealed class SceneAssets
         }
     }
 
-    public long Play(string path, float x, float z, float y, float seconds, float scale)
+    public long Play(string path, float x, float z, float y, float seconds, float scale, int unit)
     {
         if (!Started) { throw new InvalidOperationException("the game has not started yet"); }
         var holder = new GameObject("ProLeak effect " + path);
-        holder.transform.position = new Vector3(x, float.IsNaN(y) ? Ground(x, z) : y, z);
+        if (unit >= 0)
+        {
+            // On a unit: the effect rides its container (moving with it, going with it), y above its feet.
+            var on = World.GameWorld.UnitObject(Convert.ToInt16(unit)) ?? throw new ArgumentException($"unit {unit} is not shown");
+            holder.transform.SetParent(on.Container.transform, worldPositionStays: false);
+            holder.transform.localPosition = new Vector3(0f, float.IsNaN(y) ? 0f : y, 0f);
+        }
+        else
+        {
+            holder.transform.position = new Vector3(x, float.IsNaN(y) ? Ground(x, z) : y, z);
+            if (_root != null) { holder.transform.SetParent(_root.transform, worldPositionStays: true); }
+        }
         holder.transform.localScale = Vector3.one * scale;
-        if (_root != null) { holder.transform.SetParent(_root.transform, worldPositionStays: true); }
         var fx = holder.AddComponent<PKFxEmitter>();
         Assets.Helpers.InitializeVfx(fx, path);
         fx.StartEffect();
@@ -271,7 +282,16 @@ internal sealed class SceneAssets
             UnityEngine.Object.Destroy(_mapModel);
             _mapModel = null;
         }
+        UnloadMapScene();
         ShowMap();
+    }
+
+    private UnityEngine.SceneManagement.Scene? _mapScene;
+
+    private void UnloadMapScene()
+    {
+        if (_mapScene is { } scene && scene.isLoaded) { UnityEngine.SceneManagement.SceneManager.UnloadSceneAsync(scene); }
+        _mapScene = null;
     }
 
     // The map's ground and doodads hidden under the model a plugin shows in their place (the
@@ -289,7 +309,16 @@ internal sealed class SceneAssets
         {
             if (!_likes.ContainsKey(child.name)) { child.gameObject.SetActive(_map == null && (!_originals.TryGetValue(child, out var o) || o.Active)); }
         }
-        if (_map != null && _mapModel == null && _store.Resolve(_map) is GameObject prefab)
+        if (_map != null && _map.EndsWith(".unity", StringComparison.Ordinal))
+        {
+            // A bundle's scene, loaded beside the game's once its bundle has loaded.
+            if (_mapScene == null && AssetPaths.Bundle(_map) is { } scene && _store.HasScene(scene.Bundle, scene.Name))
+            {
+                UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.Name, UnityEngine.SceneManagement.LoadSceneMode.Additive);
+                _mapScene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(scene.Name);
+            }
+        }
+        else if (_map != null && _mapModel == null && _store.Resolve(_map) is GameObject prefab)
         {
             _mapModel = UnityEngine.Object.Instantiate(prefab);
             _mapModel.name = "ProLeak map";

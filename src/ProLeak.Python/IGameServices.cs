@@ -92,7 +92,7 @@ public interface IGameServices
     /// Starts an effect for <paramref name="seconds"/> (0: until stopped) at a map point, or on
     /// <paramref name="unit"/> (-1: none), following it; its handle.
     /// </summary>
-    long EffectPlay(string path, float x, float z, float y, float seconds, float scale);
+    long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit);
     void EffectStop(long effect);
     /// <summary>
     /// Shows <paramref name="model"/> (a model, or a bundle's scene ending .unity) in place of the
@@ -186,7 +186,7 @@ public sealed class NullGameServices : IGameServices
     public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look) { }
     public void DoodadRemove(string id) { }
     public void EffectSwap(string from, string? to) { }
-    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale) => throw new InvalidOperationException("not in game");
+    public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit) => throw new InvalidOperationException("not in game");
     public void EffectStop(long effect) { }
     public void MapReplace(string? model) { }
     public void Lighting(ProLeak.Core.GameAssets.LightingLook? look) { }
