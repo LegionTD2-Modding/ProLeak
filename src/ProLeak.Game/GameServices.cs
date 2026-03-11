@@ -317,6 +317,8 @@ internal sealed class GameServices : IGameServices
 
     public string DoodadsJson() => Scene?.DoodadsJson() ?? "[]";
 
+    public string DoodadJson(string path) => Scene?.DoodadJson(path) ?? "null";
+
     public void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look) => TheScene.Set(path, look);
 
     public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look) => TheScene.Add(id, like, look);

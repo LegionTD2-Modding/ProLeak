@@ -81,6 +81,12 @@ def test_a_doodad_is_read_from_the_map_and_each_change_names_its_fields(bridge):
                                   ("doodad", "Trees/Pine", {"effect": ""}), ("reset", "Trees/Pine")]
     with pytest.raises(KeyError):
         assets.doodad("Trees/Oak")
+    # One doodad is looked up alone: the whole map is listed only when asked for.
+    assert getattr(bridge, "doodad_lists", 0) == 0
+
+
+def test_a_group_of_doodads_counts_the_ones_under_it(bridge):
+    assert [(d.path, d.children) for d in assets.doodads()] == [("Trees", 1), ("Trees/Pine", 0)]
 
 
 def test_the_lighting_names_only_what_it_changes(bridge):

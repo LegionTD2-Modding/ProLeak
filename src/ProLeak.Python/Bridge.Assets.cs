@@ -384,6 +384,14 @@ public sealed partial class Bridge
         return _s.Game.DoodadsJson();
     }
 
+    /// <summary>One doodad's row (or added model's), JSON null when the map has none at the path.</summary>
+    public string AssetDoodadJson(string path)
+    {
+        RequireMain("assets.doodad");
+        Require();
+        return _s.Game.DoodadJson(path ?? "");
+    }
+
     /// <summary>Changes a doodad's look (JSON fields of <see cref="DoodadLook"/>), holding it for the calling plugin.</summary>
     public void AssetDoodadSet(string path, string lookJson)
     {

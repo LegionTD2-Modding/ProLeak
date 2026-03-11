@@ -454,6 +454,9 @@ class Doodad:
         """Whether it shows."""
         self.effect: str = row.get("effect") or ""
         """The effect it shows; empty for none."""
+        self.children: int = int(row.get("children") or 0)
+        """How many doodads sit directly under it: a group such as `"DoodadsV1/_ROCKS"` holds
+        others (hiding it hides them all); 0 for a single model."""
         self.like: str | None = row.get("like")
         """For a placed model: the model it shows."""
 
@@ -560,10 +563,12 @@ def doodad(path: str) -> Doodad:
                 # A map without it.
                 pass
     """
-    found = next((d for d in doodads() if d.path == path), None)
-    if found is None:
+    _runtime.require_main("assets.doodad")
+    with mapped():
+        row = json.loads(str(_runtime.bridge().AssetDoodadJson(str(path))))
+    if row is None:
         raise KeyError(f"the map has no doodad {path!r}; assets.doodads() lists them")
-    return found
+    return Doodad(row)
 
 
 def place(model: str, x: float, z: float, *, y: float | None = None, turn: float = 0.0, scale: float = 1.0) -> Doodad:

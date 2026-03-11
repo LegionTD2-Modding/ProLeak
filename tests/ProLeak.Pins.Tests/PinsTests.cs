@@ -271,6 +271,15 @@ public class PinsTests
         Assert.Contains("$(python3 ../../tools/pin.py websockets)", ci);
     }
 
+    // A plugin's asset bundle must be built with the game's Unity: the docs name the pinned one.
+    [Fact]
+    public void TheBundleDocsNameTheUnityPin()
+    {
+        var unity = Pins()["unity"];
+        Assert.Contains($"game's Unity version ({unity})", File.ReadAllText(Path.Combine(Root, "docs", "assets.md")));
+        Assert.Contains($"version ({unity})", File.ReadAllText(Path.Combine(Root, "python", "proleak", "assets.py")));
+    }
+
     [Fact]
     public void PythonDllNameFollowsThePin()
     {

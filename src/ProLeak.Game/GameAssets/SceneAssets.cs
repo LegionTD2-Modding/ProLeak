@@ -45,6 +45,8 @@ internal sealed class SceneAssets
     private readonly Dictionary<string, string> _likes = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _swaps = new(StringComparer.Ordinal);
     private readonly Dictionary<string, Transform> _byPath = new(StringComparer.Ordinal);
+    // The emitter showing each doodad's effect, found once per map load.
+    private readonly Dictionary<Transform, PKFxEmitter?> _emitters = new();
     private readonly Dictionary<Transform, Original> _originals = new();
     private readonly Dictionary<string, GameObject> _added = new(StringComparer.Ordinal);
     private readonly Dictionary<long, Playing> _playing = new();
@@ -77,6 +79,7 @@ internal sealed class SceneAssets
         if (root == null || ReferenceEquals(root, _root)) { return; }
         _root = root;
         _byPath.Clear();
+        _emitters.Clear();
         _originals.Clear();
         _added.Clear();
         _mapModel = null;
@@ -118,6 +121,7 @@ internal sealed class SceneAssets
             seen[child.name] = n;
             var path = prefix + child.name + (n > 1 ? "#" + n.ToString(CultureInfo.InvariantCulture) : "");
             _byPath[path] = child;
+            _emitters[child] = child.GetComponentInChildren<PKFxEmitter>(true);
             Index(child, path + "/");
         }
     }
@@ -347,18 +351,31 @@ internal sealed class SceneAssets
         var rows = new List<object?>();
         foreach (var kv in _byPath.Concat(_added.Where(a => a.Value != null).Select(a => new KeyValuePair<string, Transform>(a.Key, a.Value.transform))))
         {
-            var t = kv.Value;
-            if (t == null) { continue; }
-            var scale = _originals.TryGetValue(t, out var o) && o.Scale.x != 0f ? t.localScale.x / o.Scale.x : 1f;
-            var row = new Dictionary<string, object?>
-            {
-                ["path"] = kv.Key, ["x"] = t.position.x, ["y"] = t.position.y, ["z"] = t.position.z, ["turn"] = t.rotation.eulerAngles.y,
-                ["scale"] = scale, ["visible"] = t.gameObject.activeSelf, ["effect"] = t.GetComponentInChildren<PKFxEmitter>(true)?.EffectName ?? "",
-            };
-            if (_likes.TryGetValue(kv.Key, out var like)) { row["like"] = like; }
-            rows.Add(row);
+            if (kv.Value != null) { rows.Add(Row(kv.Key, kv.Value)); }
         }
         return Json.Write(rows);
+    }
+
+    /// <summary>One doodad's row, or JSON null when the map has none at the path.</summary>
+    public string DoodadJson(string path)
+    {
+        if (_root == null) { return "null"; }
+        var t = _added.TryGetValue(path, out var made) && made != null ? made.transform : _byPath.TryGetValue(path, out var found) ? found : null;
+        return t != null ? Json.Write(Row(path, t)) : "null";
+    }
+
+    private Dictionary<string, object?> Row(string path, Transform t)
+    {
+        var scale = _originals.TryGetValue(t, out var o) && o.Scale.x != 0f ? t.localScale.x / o.Scale.x : 1f;
+        var emitter = _emitters.TryGetValue(t, out var e) ? e : t.GetComponentInChildren<PKFxEmitter>(true);
+        var row = new Dictionary<string, object?>
+        {
+            ["path"] = path, ["x"] = t.position.x, ["y"] = t.position.y, ["z"] = t.position.z, ["turn"] = t.rotation.eulerAngles.y,
+            ["scale"] = scale, ["visible"] = t.gameObject.activeSelf, ["effect"] = emitter != null ? emitter.EffectName ?? "" : "",
+            ["children"] = t.childCount,
+        };
+        if (_likes.TryGetValue(path, out var like)) { row["like"] = like; }
+        return row;
     }
 
     // An effect a plugin swapped shows the plugin's choice wherever the game starts it.
