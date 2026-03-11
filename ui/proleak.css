@@ -103,7 +103,15 @@
   cursor: pointer; }
 .proleak-history-watch:hover { background: rgba(255, 204, 0, 0.15); color: #fff; }
 
-/* The Solo & Co-op cards once they wrap into rows: the rows scroll, with room for the links under
-   the cards. */
-.billboards ul.regular-billboards.proleak-card-rows { max-height: 76vh; overflow-y: auto; padding: 2vh 1vw; }
-.proleak-card-rows .billboard-border { margin-bottom: 6vh; }
+/* The Solo & Co-op cards once they wrap into rows: smaller, each row set apart from the next by
+   the room its links take, the rows scrolling. */
+.billboards ul.regular-billboards.proleak-card-rows { max-height: 80vh; overflow-y: auto; padding: 1vh 1vw 2vh; }
+.billboards .regular-billboards.proleak-card-rows .billboard-border { margin: 1vh 0.8vw 8vh; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard,
+.billboards .regular-billboards.proleak-card-rows .button.billboard img.big { width: 9.5vw; max-width: 9.5vw; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard .name { font-size: 1vw; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard .billboard-description { height: 110px; }
+.billboards .regular-billboards.proleak-card-rows .billboard-attached-link { max-width: 9.5vw; margin: 2vh auto; }
+/* A mode card's tooltip, by the cursor, in the game's tooltip look. */
+.proleak-card-tip { position: fixed; z-index: 30; max-width: 320px; padding: 12px; color: white; background: rgba(30, 38, 37, 0.9);
+  border: 2px solid white; border-radius: 4px; font-size: 1rem; line-height: normal; text-align: left; pointer-events: none; }

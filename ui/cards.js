@@ -11,6 +11,9 @@ var ProLeakCards = (function () {
   // The hover's lit bottom edge (btf.css: .billboard.button:hover).
   var HoverEdge = [54, 89, 102];
   var StyleId = 'proleak-card-hues';
+  // The tooltip's offset from the cursor, and its gap from the screen's edge when it flips.
+  var TipOffset = [18, 22];
+  var TipEdge = 8;
 
   function escapeHtml(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -75,14 +78,16 @@ var ProLeakCards = (function () {
           [React.createElement('div', { key: 'title', className: 'title category' }, card.info || card.title)].concat(body))));
   }
 
-  // The game's card items for the modes' cards.
+  // A card's description: its subtitle, which shows the tooltip below it on hover as the game's
+  // PvE card does (config.js). The subtitle has a box of its own, which a smaller card cuts at its
+  // foot; the tooltip lies outside it, so nothing around the tooltip cuts it.
   function items(cards, play, showInfo) {
     return cards.map(function (c, i) {
       var item = {
         key: 'proleak-mode-' + i, menuId: 'proleak-mode-' + i, name: 'proleak-mode', proleak: true,
         displayName: escapeHtml(c.title), description: escapeHtml(c.subtitle), image: c.image, content: null, disabled: false,
-        disabledTooltip: c.tooltip ? lines(c.tooltip) : '',
-        extraClasses: 'proleak-card proleak-hue-' + hueOf(c),
+        disabledTooltip: '', tip: c.tooltip ? lines(c.tooltip) : '',
+        extraClasses: 'proleak-card proleak-card-' + i + ' proleak-hue-' + hueOf(c),
         behavior: function () { play(c); },
       };
       if (c.info) {
@@ -91,6 +96,22 @@ var ProLeakCards = (function () {
       }
       return item;
     });
+  }
+
+  // The game's card items for the modes' cards.
+  function cardAt(node, stop) {
+    for (; node && node !== stop; node = node.parentNode) {
+      var m = typeof node.className === 'string' ? /(?:^| )proleak-card-(\d+)(?: |$)/.exec(node.className) : null;
+      if (m) { return Number(m[1]); }
+    }
+    return -1;
+  }
+
+  // How many smaller cards one row holds on a `w` by `h` screen.
+  function tipPlace(x, y, w, h, vw, vh) {
+    var left = x + TipOffset[0] + w > vw - TipEdge ? x - TipOffset[0] - w : x + TipOffset[0];
+    var top = y + TipOffset[1] + h > vh - TipEdge ? y - TipOffset[1] - h : y + TipOffset[1];
+    return { left: Math.max(TipEdge, left), top: Math.max(TipEdge, top) };
   }
 
   // The game's card menu (BillboardMenu) for a screen holding ProLeak's cards: its regular layout
@@ -102,14 +123,36 @@ var ProLeakCards = (function () {
   // `game()` gives the game's BillboardMenuButton, StandardMenuButton and its word for Back.
   function menuClass(React, gameMenu, game) {
     return React.createClass({
-      getInitialState: function () { return { rows: false }; },
+      getInitialState: function () { return { rows: false, count: 0 }; },
       componentDidMount: function () { this.measure(); },
       componentDidUpdate: function () { this.measure(); },
       measure: function () {
         var list = this.refs.list;
         if (!list || !list.children || list.children.length === 0) { return; }
-        var rows = list.children[list.children.length - 1].offsetTop > list.children[0].offsetTop;
-        if (rows !== this.state.rows) { this.setState({ rows: rows }); }
+        var count = list.children.length;
+        if (this.state.rows) {
+          if (this.state.count !== count) { this.setState({ rows: false, count: count }); }
+          return;
+        }
+        if (list.children[count - 1].offsetTop > list.children[0].offsetTop) { this.setState({ rows: true, count: count }); }
+      },
+      moveTip: function (e) {
+        var tip = this.refs.tip;
+        if (!tip) { return; }
+        var n = cardAt(e.target, this.refs.list);
+        var item = n < 0 ? null : (this.props.items || []).filter(function (i) { return i && i.menuId === 'proleak-mode-' + n; })[0];
+        if (!item || !item.tip) {
+          tip.style.display = 'none';
+          return;
+        }
+        if (tip.innerHTML !== item.tip) { tip.innerHTML = item.tip; }
+        tip.style.display = 'block';
+        var at = tipPlace(e.clientX, e.clientY, tip.offsetWidth, tip.offsetHeight, window.innerWidth, window.innerHeight);
+        tip.style.left = at.left + 'px';
+        tip.style.top = at.top + 'px';
+      },
+      hideTip: function () {
+        if (this.refs.tip) { this.refs.tip.style.display = 'none'; }
       },
       render: function () {
         var all = this.props.items || [];
@@ -120,7 +163,7 @@ var ProLeakCards = (function () {
           React.createElement('div', { className: 'centered-text-wrapper' },
             React.createElement('div', { className: 'billboards' + (own <= 4 ? ' wide' : '') },
               React.createElement('ul', { ref: 'list', className: 'regular-billboards' + (this.state.rows ? ' proleak-card-rows' : ''),
-                style: { width: 'auto', margin: 'auto' } },
+                style: { width: 'auto', margin: 'auto' }, onMouseMove: this.moveTip, onMouseLeave: this.hideTip },
               all.map(function (item) {
                 if (!item) { return null; }
                 return React.createElement(buttons.BillboardMenuButton, {
@@ -134,6 +177,7 @@ var ProLeakCards = (function () {
                   attachedLinkAction: item.attachedLinkAction, widthOverride: '', extraClasses: item.extraClasses, isNew: item.isNew,
                 });
               })),
+              React.createElement('div', { ref: 'tip', className: 'proleak-card-tip', style: { display: 'none' } }),
               React.createElement('div', { className: 'confirmation-buttons' },
                 !this.props.disableBackButton && React.createElement(buttons.StandardMenuButton, {
                   name: buttons.back, displayName: buttons.back, behavior: function () { engine.trigger('escape'); },
@@ -143,7 +187,7 @@ var ProLeakCards = (function () {
   }
 
   var api = { items: items, hueRules: hueRules, applyHues: applyHues, infoPopup: infoPopup, menuClass: menuClass, rotate: rotate,
-    DefaultHue: DefaultHue };
+    cardAt: cardAt, tipPlace: tipPlace, DefaultHue: DefaultHue };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   return api;
 }());
