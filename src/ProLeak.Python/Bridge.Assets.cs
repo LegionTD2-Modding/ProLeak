@@ -381,8 +381,20 @@ public sealed partial class Bridge
     {
         RequireMain("assets.doodads");
         Require();
-        return _s.Game.DoodadsJson();
+        return _s.Game.DoodadsJson(0, 0, double.PositiveInfinity);
     }
+
+    /// <summary>The map's doodads within <paramref name="radius"/> of map point (x, z), as JSON.</summary>
+    public string AssetDoodadsNearJson(double x, double z, double radius)
+    {
+        RequireMain("assets.doodads");
+        Require();
+        if (!Finite(x) || !Finite(z)) { throw new ArgumentException("assets.doodads: near must be a map point"); }
+        if (!Finite(radius) || radius <= 0) { throw new ArgumentException("assets.doodads: radius must be a positive distance"); }
+        return _s.Game.DoodadsJson(x, z, radius);
+    }
+
+    private static bool Finite(double v) => !double.IsNaN(v) && !double.IsInfinity(v);
 
     /// <summary>One doodad's row (or added model's), JSON null when the map has none at the path.</summary>
     public string AssetDoodadJson(string path)

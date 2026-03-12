@@ -345,13 +345,24 @@ internal sealed class SceneAssets
         }
     }
 
-    public string DoodadsJson()
+    /// <summary>The doodads within <paramref name="radius"/> of map point (x, z) on the ground plane; all of them for an infinite radius.</summary>
+    public string DoodadsJson(double x, double z, double radius)
     {
         if (_root == null) { return "[]"; }
         var rows = new List<object?>();
+        var all = double.IsPositiveInfinity(radius);
+        var reach = radius * radius;
         foreach (var kv in _byPath.Concat(_added.Where(a => a.Value != null).Select(a => new KeyValuePair<string, Transform>(a.Key, a.Value.transform))))
         {
-            if (kv.Value != null) { rows.Add(Row(kv.Key, kv.Value)); }
+            if (kv.Value == null) { continue; }
+            if (!all)
+            {
+                var at = kv.Value.position;
+                var dx = at.x - x;
+                var dz = at.z - z;
+                if (dx * dx + dz * dz > reach) { continue; }
+            }
+            rows.Add(Row(kv.Key, kv.Value));
         }
         return Json.Write(rows);
     }

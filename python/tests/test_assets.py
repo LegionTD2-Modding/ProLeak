@@ -89,6 +89,17 @@ def test_a_group_of_doodads_counts_the_ones_under_it(bridge):
     assert [(d.path, d.children) for d in assets.doodads()] == [("Trees", 1), ("Trees/Pine", 0)]
 
 
+def test_doodads_near_a_point_list_only_those_within_the_radius(bridge):
+    lists = getattr(bridge, "doodad_lists", 0)
+    assert [d.path for d in assets.doodads(near=(10, 21), radius=1.5)] == ["Trees/Pine"]
+    assert [d.path for d in assets.doodads(near=(0, 0), radius=1)] == ["Trees"]
+    assert getattr(bridge, "doodad_lists", 0) == lists
+    with pytest.raises(ValueError):
+        assets.doodads(near=(0, 0))
+    with pytest.raises(ValueError):
+        assets.doodads(radius=3)
+
+
 def test_the_lighting_names_only_what_it_changes(bridge):
     assets.set_lighting("night", lock=True, color=(1, 0.5, 0))
     assets.set_lighting(intensity=2)

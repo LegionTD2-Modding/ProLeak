@@ -334,7 +334,7 @@ class FakeBridge:
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
              "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
-             "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
+             "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetDoodadsNearJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
              "AssetLighting": "assets.lighting", "AssetLoaded": "assets.resources", "AssetMapReplace": "assets.map",
              "AssetMusicAdd": "assets.music", "AssetMusicPlay": "assets.music", "AssetMusicStop": "assets.music", "AssetPlace": "assets.map",
              "AssetPlaySound": "assets.sounds", "AssetReplace": "assets.resources", "AssetSoundLoad": "assets.sounds"}
@@ -373,6 +373,8 @@ class FakeBridge:
     def AssetDoodadsJson(self):
         self.doodad_lists = getattr(self, "doodad_lists", 0) + 1
         return json.dumps(self.DOODADS)
+    def AssetDoodadsNearJson(self, x, z, radius):
+        return json.dumps([d for d in self.DOODADS if (d["x"] - x) ** 2 + (d["z"] - z) ** 2 <= radius ** 2])
     def AssetDoodadJson(self, path):
         return json.dumps(next((d for d in self.DOODADS if d["path"] == path), None))
     def AssetDoodadSet(self, path, look): self._asset("doodad", path, json.loads(look))

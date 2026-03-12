@@ -173,6 +173,15 @@ public class AssetsBridgeTests : IDisposable
     }
 
     [Fact]
+    public void DoodadsNearAPointAreThoseWithinTheRadius()
+    {
+        var a = Plugin("asn", "r._as_seen.append(','.join(str(len(assets.doodads(near=(10, 20), radius=r_))) for r_ in (0.5, 30)) "
+            + "+ ',' + str(len(assets.doodads(near=(40, 20), radius=29.9))) + ',' + str(len(assets.doodads())))");
+        Assert.Equal("1,1,0,1|ok", Seen());
+        Disable(a);
+    }
+
+    [Fact]
     public void ModelsDoodadsEffectsTheMapAndTheLightingGoBackOnUnload()
     {
         var a = Plugin("ash", "b = assets.load_bundle('models.bundle')\nd = assets.doodad('Trees/Pine')\nd.move(1, 2)\nd.resize(2)\n"
@@ -243,6 +252,8 @@ public class AssetsBridgeTests : IDisposable
     [InlineData("assets.place('bundle:999:x', 1, 2)", "this plugin has no bundle 999")]
     [InlineData("assets.set_lighting('dusk')", "theme is day or night or fade")]
     [InlineData("assets.load_sound('theme.mp3')", "WAV or OGG")]
+    [InlineData("assets.doodads(near=(10, 20), radius=0)", "radius must be a positive distance")]
+    [InlineData("assets.doodads(near=(10, float('nan')), radius=5)", "near must be a map point")]
     public void OddValuesAreRefusedWithTheReason(string call, string reason)
     {
         var a = Plugin("asi", call, dir => File.WriteAllBytes(Path.Combine(dir, "theme.mp3"), new byte[] { 1 }));

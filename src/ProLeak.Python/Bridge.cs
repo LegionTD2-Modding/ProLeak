@@ -895,6 +895,7 @@ public sealed partial class Bridge
         ["AssetDoodadJson"] = "assets.map",
         ["AssetDoodadSet"] = "assets.map",
         ["AssetDoodadsJson"] = "assets.map",
+        ["AssetDoodadsNearJson"] = "assets.map",
         ["AssetEffectPlay"] = "assets.effects",
         ["AssetEffectSwap"] = "assets.effects",
         ["AssetLighting"] = "assets.lighting",

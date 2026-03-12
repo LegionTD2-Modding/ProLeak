@@ -519,7 +519,7 @@ class Doodad:
             _runtime.bridge().AssetDoodadReset(self.path)
 
 
-def doodads() -> list[Doodad]:
+def doodads(*, near: tuple[float, float] | None = None, radius: float | None = None) -> list[Doodad]:
     """The map's decorations now, the placed models among them; empty while no map is loaded.
 
     Without `near`, every group and model under the map's doodads is listed (some 2500 on the
@@ -541,8 +541,14 @@ def doodads() -> list[Doodad]:
                     doodad.hide()
     """
     _runtime.require_main("assets.doodads")
+    if (near is None) != (radius is None):
+        raise ValueError("assets.doodads: near and radius go together")
     with mapped():
-        return [Doodad(r) for r in json.loads(str(_runtime.bridge().AssetDoodadsJson()))]
+        if near is None:
+            rows = _runtime.bridge().AssetDoodadsJson()
+        else:
+            rows = _runtime.bridge().AssetDoodadsNearJson(float(near[0]), float(near[1]), float(radius))
+        return [Doodad(r) for r in json.loads(str(rows))]
 
 
 def doodad(path: str) -> Doodad:

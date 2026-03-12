@@ -102,7 +102,9 @@ public sealed class FakeGame : IGameServices
     public string? Map { get; private set; }
     public ProLeak.Core.GameAssets.LightingLook? Light { get; private set; }
     private const string Pine = "{\"path\":\"Trees/Pine\",\"x\":10,\"y\":0,\"z\":20,\"turn\":0,\"scale\":1,\"visible\":true,\"effect\":\"\",\"children\":0}";
-    public string DoodadsJson() => "[" + Pine + "]";
+    // The pine stands at (10, 20).
+    public string DoodadsJson(double x, double z, double radius) =>
+        (10 - x) * (10 - x) + (20 - z) * (20 - z) <= radius * radius ? "[" + Pine + "]" : "[]";
     public string DoodadJson(string path) => path == "Trees/Pine" ? Pine : "null";
     public void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look) => Doodads[path] = look;
     public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look)
