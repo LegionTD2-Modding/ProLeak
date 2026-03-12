@@ -810,6 +810,9 @@ internal sealed partial class LocalHost
                 case HideOut h:
                     Send(new ForceHideUnitMessage { tick = h.Tick, unit = h.Unit }, h.Connection, quiet: true);
                     break;
+                case MaphackOut mh:
+                    Send(new MaphackEnabledMessage(), mh.Connection);
+                    break;
                 case MinimapOut mm:
                     Send(new SetMinimapImageMessage { minimapPath = mm.Image }, mm.Connection);
                     break;
@@ -1017,6 +1020,9 @@ internal sealed partial class LocalHost
         var own = _map?.Unit(f.UnitType).Flags ?? Array.Empty<string>();
         return WithUnnamed(MapApi.GetTargetFilter(own.Concat(f.Flags).Distinct().ToArray()), f.Hidden, f.Uncontrollable);
     }
+
+    private static TargetFilter Created(TargetFilter named) =>
+        Enum.ToObject(typeof(TargetFilter), CreatedFlags.Of(Convert.ToInt64(named))) is TargetFilter created ? created : named;
 
     // The flags no map name stands for, on top of the named ones.
     private static TargetFilter WithUnnamed(TargetFilter named, bool hidden, bool uncontrollable) =>
@@ -1330,7 +1336,7 @@ internal sealed partial class LocalHost
             w.Write(0);
             w.Write(NoUnit);                              // attack target
             w.Write(Array.Empty<short>());                // targeted by
-            w.Write(WithUnnamed(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray()), false, u.Uncontrollable));
+            w.Write(WithUnnamed(Created(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray())), false, u.Uncontrollable));
             w.Write(u.Abilities.Select(MapApi.SerializeAbilityType).ToArray());   // extra abilities: a fighter's card
             w.Write(u.Buffs.Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
             w.Write(string.Join(",", u.Buildings));       // buildings built: the build bar

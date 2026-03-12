@@ -19,6 +19,7 @@
     <Compile Include="../../src/ProLeak.Game/GameAssets/LatePatches.cs" Link="LatePatches.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/GameRollTables.cs" Link="GameRollTables.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/ClientFlag.cs" Link="ClientFlag.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/CreatedFlags.cs" Link="CreatedFlags.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/WireBytes.cs" Link="WireBytes.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/ReceivedBytes.cs" Link="ReceivedBytes.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/MessageTranslator.cs" Link="MessageTranslator.cs" />
