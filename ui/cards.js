@@ -11,9 +11,11 @@ var ProLeakCards = (function () {
   // The hover's lit bottom edge (btf.css: .billboard.button:hover).
   var HoverEdge = [54, 89, 102];
   var StyleId = 'proleak-card-hues';
-  // The tooltip's offset from the cursor, and its gap from the screen's edge when it flips.
-  var TipOffset = [18, 22];
-  var TipEdge = 8;
+  // The cards one row holds at the game's size: each is 13vw wide with 1vw of margin either side.
+  var RowCards = 6;
+  // A smaller card in rows: 14vh wide with 1vw of margin either side (proleak.css).
+  var RowCard = [0.14, 0.02];
+  var RowWidth = 0.85;
 
   function escapeHtml(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -81,13 +83,20 @@ var ProLeakCards = (function () {
   // A card's description: its subtitle, which shows the tooltip below it on hover as the game's
   // PvE card does (config.js). The subtitle has a box of its own, which a smaller card cuts at its
   // foot; the tooltip lies outside it, so nothing around the tooltip cuts it.
+  function description(c) {
+    var text = escapeHtml(c.subtitle);
+    if (!c.tooltip) { return text; }
+    return '<span class="simple-tooltip tab-tooltip-below" style="cursor: help;">' + text
+      + '<span class="tooltiptext wider">' + lines(c.tooltip) + '</span></span>';
+  }
+
+  // The game's card items for the modes' cards.
   function items(cards, play, showInfo) {
     return cards.map(function (c, i) {
       var item = {
         key: 'proleak-mode-' + i, menuId: 'proleak-mode-' + i, name: 'proleak-mode', proleak: true,
-        displayName: escapeHtml(c.title), description: escapeHtml(c.subtitle), image: c.image, content: null, disabled: false,
-        disabledTooltip: '', tip: c.tooltip ? lines(c.tooltip) : '',
-        extraClasses: 'proleak-card proleak-card-' + i + ' proleak-hue-' + hueOf(c),
+        displayName: escapeHtml(c.title), description: description(c), image: c.image, content: null, disabled: false,
+        disabledTooltip: '', extraClasses: 'proleak-card proleak-card-' + i + ' proleak-hue-' + hueOf(c),
         behavior: function () { play(c); },
       };
       if (c.info) {
@@ -98,20 +107,9 @@ var ProLeakCards = (function () {
     });
   }
 
-  // The game's card items for the modes' cards.
-  function cardAt(node, stop) {
-    for (; node && node !== stop; node = node.parentNode) {
-      var m = typeof node.className === 'string' ? /(?:^| )proleak-card-(\d+)(?: |$)/.exec(node.className) : null;
-      if (m) { return Number(m[1]); }
-    }
-    return -1;
-  }
-
   // How many smaller cards one row holds on a `w` by `h` screen.
-  function tipPlace(x, y, w, h, vw, vh) {
-    var left = x + TipOffset[0] + w > vw - TipEdge ? x - TipOffset[0] - w : x + TipOffset[0];
-    var top = y + TipOffset[1] + h > vh - TipEdge ? y - TipOffset[1] - h : y + TipOffset[1];
-    return { left: Math.max(TipEdge, left), top: Math.max(TipEdge, top) };
+  function rowFit(w, h) {
+    return Math.max(1, Math.floor(RowWidth * w / (RowCard[0] * h + RowCard[1] * w)));
   }
 
   // The game's card menu (BillboardMenu) for a screen holding ProLeak's cards: its regular layout
@@ -123,47 +121,19 @@ var ProLeakCards = (function () {
   // `game()` gives the game's BillboardMenuButton, StandardMenuButton and its word for Back.
   function menuClass(React, gameMenu, game) {
     return React.createClass({
-      getInitialState: function () { return { rows: false, count: 0 }; },
-      componentDidMount: function () { this.measure(); },
-      componentDidUpdate: function () { this.measure(); },
-      measure: function () {
-        var list = this.refs.list;
-        if (!list || !list.children || list.children.length === 0) { return; }
-        var count = list.children.length;
-        if (this.state.rows) {
-          if (this.state.count !== count) { this.setState({ rows: false, count: count }); }
-          return;
-        }
-        if (list.children[count - 1].offsetTop > list.children[0].offsetTop) { this.setState({ rows: true, count: count }); }
-      },
-      moveTip: function (e) {
-        var tip = this.refs.tip;
-        if (!tip) { return; }
-        var n = cardAt(e.target, this.refs.list);
-        var item = n < 0 ? null : (this.props.items || []).filter(function (i) { return i && i.menuId === 'proleak-mode-' + n; })[0];
-        if (!item || !item.tip) {
-          tip.style.display = 'none';
-          return;
-        }
-        if (tip.innerHTML !== item.tip) { tip.innerHTML = item.tip; }
-        tip.style.display = 'block';
-        var at = tipPlace(e.clientX, e.clientY, tip.offsetWidth, tip.offsetHeight, window.innerWidth, window.innerHeight);
-        tip.style.left = at.left + 'px';
-        tip.style.top = at.top + 'px';
-      },
-      hideTip: function () {
-        if (this.refs.tip) { this.refs.tip.style.display = 'none'; }
-      },
       render: function () {
         var all = this.props.items || [];
         var buttons = game();
         if (!all.some(function (i) { return i && i.proleak; })) { return React.createElement(gameMenu, this.props); }
         var own = all.filter(function (i) { return i && !i.proleak; }).length;
+        var count = all.filter(function (i) { return i; }).length;
+        var rows = count > RowCards;
+        var scroll = rows && count > 2 * rowFit(window.innerWidth, window.innerHeight);
         return React.createElement('div', { className: 'centered-text overlay' },
           React.createElement('div', { className: 'centered-text-wrapper' },
             React.createElement('div', { className: 'billboards' + (own <= 4 ? ' wide' : '') },
-              React.createElement('ul', { ref: 'list', className: 'regular-billboards' + (this.state.rows ? ' proleak-card-rows' : ''),
-                style: { width: 'auto', margin: 'auto' }, onMouseMove: this.moveTip, onMouseLeave: this.hideTip },
+              React.createElement('ul', { className: 'regular-billboards' + (rows ? ' proleak-card-rows' : '') + (scroll ? ' proleak-card-scroll' : ''),
+                style: { width: 'auto', margin: 'auto' } },
               all.map(function (item) {
                 if (!item) { return null; }
                 return React.createElement(buttons.BillboardMenuButton, {
@@ -177,7 +147,6 @@ var ProLeakCards = (function () {
                   attachedLinkAction: item.attachedLinkAction, widthOverride: '', extraClasses: item.extraClasses, isNew: item.isNew,
                 });
               })),
-              React.createElement('div', { ref: 'tip', className: 'proleak-card-tip', style: { display: 'none' } }),
               React.createElement('div', { className: 'confirmation-buttons' },
                 !this.props.disableBackButton && React.createElement(buttons.StandardMenuButton, {
                   name: buttons.back, displayName: buttons.back, behavior: function () { engine.trigger('escape'); },
@@ -187,7 +156,7 @@ var ProLeakCards = (function () {
   }
 
   var api = { items: items, hueRules: hueRules, applyHues: applyHues, infoPopup: infoPopup, menuClass: menuClass, rotate: rotate,
-    cardAt: cardAt, tipPlace: tipPlace, DefaultHue: DefaultHue };
+    rowFit: rowFit, DefaultHue: DefaultHue, RowCards: RowCards };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   return api;
 }());

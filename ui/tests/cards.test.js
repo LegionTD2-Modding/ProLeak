@@ -11,12 +11,12 @@ const React = {
 const CARD = { id: 'a.b:rev', title: 'Reverse <weekly>', subtitle: 'Attack & defend.', image: 'x.png', tooltip: 'Two lanes.\nNo kings.',
   hue: 120, info: 'Rules', info_popup: 'Attack the build.\n\n- One\n- Two' };
 
-test('a card shows as the game card with its text escaped and its tooltip lines kept for the cursor', () => {
+test('a card shows as the game card with its text escaped and its tooltip below its description as the PvE card', () => {
   const [item] = Cards.items([CARD], () => {}, () => {});
   assert.strictEqual(item.displayName, 'Reverse &lt;weekly&gt;');
-  assert.strictEqual(item.description, 'Attack &amp; defend.');
-  // The game's own tooltip sits fixed on the card's top edge: ProLeak's follows the cursor instead.
-  assert.deepStrictEqual([item.tip, item.disabledTooltip], ['Two lanes.<br>No kings.', '']);
+  assert.strictEqual(item.description, '<span class="simple-tooltip tab-tooltip-below" style="cursor: help;">Attack &amp; defend.'
+    + '<span class="tooltiptext wider">Two lanes.<br>No kings.</span></span>');
+  assert.strictEqual(item.disabledTooltip, '');
   assert.strictEqual(item.extraClasses, 'proleak-card proleak-card-0 proleak-hue-120');
   assert.strictEqual(item.proleak, true);
 });
@@ -30,7 +30,7 @@ test('a card plays its mode and its link opens its information', () => {
   assert.deepStrictEqual([played, shown, item.attachedLinkText], [['a.b:rev'], ['a.b:rev'], 'Rules']);
   const [bare] = Cards.items([{ id: 'p:m', title: 'M', subtitle: 'S', image: 'y.png' }], () => {}, () => {});
   assert.strictEqual(bare.attachedLinkText, undefined);
-  assert.deepStrictEqual([bare.tip, bare.disabledTooltip], ['', '']);
+  assert.deepStrictEqual([bare.description, bare.disabledTooltip], ['S', '']);
   assert.strictEqual(bare.extraClasses, 'proleak-card proleak-card-0 proleak-hue-' + Cards.DefaultHue);
 });
 
@@ -62,8 +62,9 @@ function menu() {
   return { spec, game };
 }
 
-function render(spec, props, state) {
-  return spec.render.call({ props, state: state || spec.getInitialState() });
+function render(spec, props, screen) {
+  global.window = { innerWidth: (screen || [1920])[0], innerHeight: (screen || [0, 1080])[1] };
+  try { return spec.render.call({ props }); } finally { delete global.window; }
 }
 
 test('a card screen without ProLeak cards is the game menu', () => {
@@ -72,68 +73,46 @@ test('a card screen without ProLeak cards is the game menu', () => {
   assert.strictEqual(out.type, game);
 });
 
-test('ProLeak cards keep the regular layout whatever their number, wide as the game cards alone make it', () => {
+test('ProLeak cards keep the regular layout while they fit one row, wide as the game cards alone make it', () => {
   const { spec } = menu();
   const own = [1, 2, 3, 4].map((i) => ({ menuId: i, name: 'g' + i }));
-  const ours = Cards.items(Array.from({ length: 6 }, (_, i) => ({ id: 'p:m' + i, title: 'M', subtitle: 'S' })), () => {}, () => {});
+  const ours = Cards.items(Array.from({ length: 2 }, (_, i) => ({ id: 'p:m' + i, title: 'M', subtitle: 'S' })), () => {}, () => {});
   const out = render(spec, { items: own.concat(ours) });
   const billboards = out.children[0].children[0];
   assert.strictEqual(billboards.props.className, 'billboards wide');
   const list = billboards.children[0];
   assert.deepStrictEqual([list.props.className, list.props.style], ['regular-billboards', { width: 'auto', margin: 'auto' }]);
-  assert.strictEqual(list.children.length, 10);
+  assert.strictEqual(list.children.length, 6);
   assert.ok(list.children.every((b) => b.type === 'Button' && b.props.widthOverride === ''));
   const five = render(spec, { items: own.concat([{ menuId: 5, name: 'g5' }], ours) });
   assert.strictEqual(five.children[0].children[0].props.className, 'billboards');
 });
 
-test('cards that wrap at full size shrink into rows, and stay so while their number holds', () => {
+function cards(n) {
+  return Cards.items(Array.from({ length: n }, (_, i) => ({ id: 'p:m' + i, title: 'M', subtitle: 'S' })), () => {}, () => {});
+}
+
+function listOf(spec, items, screen) {
+  return render(spec, { items }, screen).children[0].children[0].children[0];
+}
+
+test('past one row at the game size the cards shrink into rows, and past two rows they scroll', () => {
   const { spec } = menu();
-  const items = Cards.items([{ id: 'p:m', title: 'M', subtitle: 'S' }], () => {}, () => {});
-  const states = [];
-  const self = { props: { items }, state: spec.getInitialState(), setState: (s) => { states.push(s); self.state = s; },
-    refs: { list: { children: [{ offsetTop: 0 }, { offsetTop: 0 }] } } };
-  spec.measure.call(self);
-  assert.deepStrictEqual(states, []);
-  self.refs.list.children[1].offsetTop = 420;
-  spec.measure.call(self);
-  assert.deepStrictEqual(states, [{ rows: true, count: 2 }]);
-  const list = spec.render.call(self).children[0].children[0].children[0];
-  assert.strictEqual(list.props.className, 'regular-billboards proleak-card-rows');
-  // The smaller cards fit one row again: the rows stay, or the screen would flip back and forth.
-  self.refs.list.children[1].offsetTop = 0;
-  spec.measure.call(self);
-  assert.strictEqual(states.length, 1);
-  // Another number of cards is measured again at full size.
-  self.refs.list.children.push({ offsetTop: 0 });
-  spec.measure.call(self);
-  spec.measure.call(self);
-  assert.deepStrictEqual(states.slice(1), [{ rows: false, count: 3 }]);
+  const own = [1, 2, 3, 4].map((i) => ({ menuId: i, name: 'g' + i }));
+  assert.strictEqual(Cards.RowCards, 6);
+  assert.strictEqual(listOf(spec, own.concat(cards(2)), [1920, 1080]).props.className, 'regular-billboards');
+  assert.strictEqual(listOf(spec, own.concat(cards(3)), [1920, 1080]).props.className, 'regular-billboards proleak-card-rows');
+  // 10 cards: two rows of 5, each card 14vh plus 2vw (151.2 + 38.4) and a spare pixel wide.
+  assert.deepStrictEqual([Cards.rowFit(1920, 1080), Cards.rowFit(1024, 768)], [8, 6]);
+  assert.strictEqual(listOf(spec, own.concat(cards(12)), [1920, 1080]).props.className, 'regular-billboards proleak-card-rows');
+  assert.strictEqual(listOf(spec, own.concat(cards(13)), [1920, 1080]).props.className,
+    'regular-billboards proleak-card-rows proleak-card-scroll');
+  assert.strictEqual(listOf(spec, own.concat(cards(9)), [1024, 768]).props.className,
+    'regular-billboards proleak-card-rows proleak-card-scroll');
 });
 
-test('a card tooltip follows the cursor, flipping where it would leave the screen', () => {
-  assert.deepStrictEqual(Cards.tipPlace(100, 100, 200, 50, 1920, 1080), { left: 118, top: 122 });
-  assert.deepStrictEqual(Cards.tipPlace(1800, 1050, 200, 50, 1920, 1080), { left: 1582, top: 978 });
-  const list = { className: 'regular-billboards' };
-  const card = { className: 'button simple-tooltip billboard proleak-card proleak-card-12 proleak-hue-120', parentNode: list };
-  const img = { className: 'big', parentNode: { className: { baseVal: '' }, parentNode: card } };
-  assert.deepStrictEqual([Cards.cardAt(img, list), Cards.cardAt(list, list), Cards.cardAt({ className: 'proleak-card-1x', parentNode: list }, list)], [12, -1, -1]);
-});
-
-test('the tooltip shows the hovered card its own text and hides off the cards', () => {
-  const { spec } = menu();
-  const items = Cards.items([{ id: 'p:a', title: 'A', subtitle: 'S' }, { id: 'p:b', title: 'B', subtitle: 'S', tooltip: 'Line <one>\nTwo' }], () => {}, () => {});
-  global.window = { innerWidth: 1920, innerHeight: 1080 };
-  try {
-    const tip = { style: {}, innerHTML: '', offsetWidth: 100, offsetHeight: 40 };
-    const list = { className: 'regular-billboards' };
-    const self = { props: { items }, refs: { tip, list } };
-    spec.moveTip.call(self, { target: { className: 'proleak-card proleak-card-1', parentNode: list }, clientX: 10, clientY: 20 });
-    assert.deepStrictEqual([tip.innerHTML, tip.style], ['Line &lt;one&gt;<br>Two', { display: 'block', left: '28px', top: '42px' }]);
-    spec.moveTip.call(self, { target: { className: 'proleak-card proleak-card-0', parentNode: list }, clientX: 10, clientY: 20 });
-    assert.strictEqual(tip.style.display, 'none');
-    spec.moveTip.call(self, { target: { className: 'proleak-card proleak-card-1', parentNode: list }, clientX: 10, clientY: 20 });
-    spec.hideTip.call(self);
-    assert.strictEqual(tip.style.display, 'none');
-  } finally { delete global.window; }
+test('the smaller card size in the style sheet is the one rows are counted with', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  assert.match(css, /proleak-card-rows \.button\.billboard img\.big \{ width: 14vh; max-width: 14vh; \}/);
+  assert.match(css, /proleak-card-rows \.billboard-border \{ margin: 1vh 1vw 7vh; \}/);
 });

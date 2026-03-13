@@ -2,6 +2,13 @@
 var ProLeakRender = (function () {
   'use strict';
 
+  // Whether a page's tree is one tab bar: the builder's column holding only its tabs.
+  function onlyTabs(tree) {
+    if (!tree) { return false; }
+    if (tree.type === 'tabs') { return true; }
+    return tree.type === 'column' && (tree.children || []).length === 1 && tree.children[0].type === 'tabs';
+  }
+
   function page(pg, send, React, registry) {
     var h = React.createElement;
     pg.tabs = pg.tabs || {};
@@ -410,7 +417,7 @@ var ProLeakRender = (function () {
           });
           var body = tabs[active] ? (tabs[active].children || []).map(build) : [];
           return h('div', { key: node.wid, className: 'proleak-tabs' }, h('div', { className: 'proleak-tabbar' }, head),
-            h('div', { className: 'proleak-tabbody' }, body));
+            h('div', { className: 'proleak-tabbody scrollable' }, body));
         }
         default:
           return h('div', { key: node.wid, className: 'proleak-error' }, 'unknown widget ' + node.type);
@@ -419,7 +426,7 @@ var ProLeakRender = (function () {
 
     // The game frame around the page shows its title. A page that is one tab bar fills the frame,
     // its bar staying put while the open tab's content scrolls.
-    return h('ul', { className: 'options-container proleak-page' }, build(pg.tree));
+    return h('ul', { className: 'options-container proleak-page' + (onlyTabs(pg.tree) ? ' proleak-page-tabbed' : '') }, build(pg.tree));
   }
 
   return { page: page };

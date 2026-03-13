@@ -465,3 +465,16 @@ test('a recording row leaves the same room above its content as below its button
   assert.match(rule('.proleak-matches .match-history-row.proleak-match .wave-icon img, .proleak-match-noicon'), /margin: 0 8px;/);
   assert.match(rule('.proleak-match-actions .proleak-small'), /margin-bottom: 0;/);
 });
+
+test('a page that is one tab bar fills the frame so only the open tab scrolls; other pages scroll whole', () => {
+  const tabs = { type: 'tabs', wid: 'a.b/p/2', props: {}, children: [{ type: 'tab', wid: 'a.b/p/3', props: { label: 'A' }, children: [] }] };
+  const root = (children) => page({ id: 'a.b/p', title: 'T', tree: { type: 'column', wid: 'a.b/p/1', props: {}, children } }, () => {}, React, {});
+  assert.strictEqual(root([tabs]).props.className, 'options-container proleak-page proleak-page-tabbed');
+  // The open tab scrolls with the game's scroll bar.
+  assert.ok(find(root([tabs]), (e) => e.props && e.props.className === 'proleak-tabbody scrollable'));
+  assert.strictEqual(page({ id: 'a.b/p', title: 'T', tree: tabs }, () => {}, React, {}).props.className,
+    'options-container proleak-page proleak-page-tabbed');
+  const text = { type: 'text', wid: 'a.b/p/9', props: { text: 'x' } };
+  assert.strictEqual(root([text, tabs]).props.className, 'options-container proleak-page');
+  assert.strictEqual(root([text]).props.className, 'options-container proleak-page');
+});

@@ -136,3 +136,11 @@ test('every part on the page is lit from one clock, the middle 0.3 s and the bot
   assert.ok(Number(parts[0].style.opacity) > 0.9 && Number(parts[0].style.opacity) < 1);
   assert.deepStrictEqual([parts[1].style.opacity, parts[2].style.opacity], ['1', '1']);
 });
+
+test('the loading screen logo sits as far from the top of the screen as from its right edge', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = /^\.proleak-logo \{([^}]*)\}/m.exec(css)[1];
+  const top = /top: ([^;]+);/.exec(rule)[1];
+  const right = /right: ([^;]+);/.exec(rule)[1];
+  assert.strictEqual(top, right);
+});
