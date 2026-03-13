@@ -15,7 +15,6 @@ var ProLeakCards = (function () {
   var RowCards = 6;
   // A smaller card in rows: 14vh wide with 1vw of margin either side (proleak.css).
   var RowCard = [0.14, 0.02];
-  var RowWidth = 0.85;
 
   function escapeHtml(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -107,9 +106,17 @@ var ProLeakCards = (function () {
     });
   }
 
-  // How many smaller cards one row holds on a `w` by `h` screen.
-  function rowFit(w, h) {
-    return Math.max(1, Math.floor(RowWidth * w / (RowCard[0] * h + RowCard[1] * w)));
+  // The rows `count` cards take past one row at the game's size: as many as RowCards to a row
+  // needs, the cards spread evenly over them (the first rows hold the extra one).
+  function rowsFor(count) {
+    var rows = Math.ceil(count / RowCards);
+    return { rows: rows, perRow: Math.ceil(count / rows) };
+  }
+
+  // The list's width in pixels for `perRow` smaller cards on a `w` by `h` screen (a pixel spare
+  // for each card's rounding).
+  function rowWidth(perRow, w, h) {
+    return Math.ceil(perRow * (RowCard[0] * h + RowCard[1] * w + 1));
   }
 
   // The game's card menu (BillboardMenu) for a screen holding ProLeak's cards: its regular layout
@@ -127,13 +134,15 @@ var ProLeakCards = (function () {
         if (!all.some(function (i) { return i && i.proleak; })) { return React.createElement(gameMenu, this.props); }
         var own = all.filter(function (i) { return i && !i.proleak; }).length;
         var count = all.filter(function (i) { return i; }).length;
-        var rows = count > RowCards;
-        var scroll = rows && count > 2 * rowFit(window.innerWidth, window.innerHeight);
+        var rows = count > RowCards ? rowsFor(count) : null;
+        var scroll = rows !== null && rows.rows > 2;
+        var style = rows === null ? { width: 'auto', margin: 'auto' }
+          : { width: rowWidth(rows.perRow, window.innerWidth, window.innerHeight) + 'px', margin: 'auto' };
         return React.createElement('div', { className: 'centered-text overlay' },
           React.createElement('div', { className: 'centered-text-wrapper' },
             React.createElement('div', { className: 'billboards' + (own <= 4 ? ' wide' : '') },
               React.createElement('ul', { className: 'regular-billboards' + (rows ? ' proleak-card-rows' : '') + (scroll ? ' proleak-card-scroll' : ''),
-                style: { width: 'auto', margin: 'auto' } },
+                style: style },
               all.map(function (item) {
                 if (!item) { return null; }
                 return React.createElement(buttons.BillboardMenuButton, {
@@ -156,7 +165,7 @@ var ProLeakCards = (function () {
   }
 
   var api = { items: items, hueRules: hueRules, applyHues: applyHues, infoPopup: infoPopup, menuClass: menuClass, rotate: rotate,
-    rowFit: rowFit, DefaultHue: DefaultHue, RowCards: RowCards };
+    rowsFor: rowsFor, rowWidth: rowWidth, DefaultHue: DefaultHue, RowCards: RowCards };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   return api;
 }());

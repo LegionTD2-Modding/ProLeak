@@ -96,18 +96,20 @@ function listOf(spec, items, screen) {
   return render(spec, { items }, screen).children[0].children[0].children[0];
 }
 
-test('past one row at the game size the cards shrink into rows, and past two rows they scroll', () => {
+test('past one row at the game size the cards shrink into even rows of at most six, and past two rows they scroll', () => {
   const { spec } = menu();
   const own = [1, 2, 3, 4].map((i) => ({ menuId: i, name: 'g' + i }));
   assert.strictEqual(Cards.RowCards, 6);
-  assert.strictEqual(listOf(spec, own.concat(cards(2)), [1920, 1080]).props.className, 'regular-billboards');
-  assert.strictEqual(listOf(spec, own.concat(cards(3)), [1920, 1080]).props.className, 'regular-billboards proleak-card-rows');
+  const six = listOf(spec, own.concat(cards(2)), [1920, 1080]);
+  assert.deepStrictEqual([six.props.className, six.props.style], ['regular-billboards', { width: 'auto', margin: 'auto' }]);
   // 10 cards: two rows of 5, each card 14vh plus 2vw (151.2 + 38.4) and a spare pixel wide.
-  assert.deepStrictEqual([Cards.rowFit(1920, 1080), Cards.rowFit(1024, 768)], [8, 6]);
-  assert.strictEqual(listOf(spec, own.concat(cards(12)), [1920, 1080]).props.className, 'regular-billboards proleak-card-rows');
-  assert.strictEqual(listOf(spec, own.concat(cards(13)), [1920, 1080]).props.className,
-    'regular-billboards proleak-card-rows proleak-card-scroll');
-  assert.strictEqual(listOf(spec, own.concat(cards(9)), [1024, 768]).props.className,
+  assert.deepStrictEqual(Cards.rowsFor(10), { rows: 2, perRow: 5 });
+  const ten = listOf(spec, own.concat(cards(6)), [1920, 1080]);
+  assert.deepStrictEqual([ten.props.className, ten.props.style], ['regular-billboards proleak-card-rows', { width: '954px', margin: 'auto' }]);
+  assert.deepStrictEqual([Cards.rowsFor(7), Cards.rowsFor(12), Cards.rowsFor(13)],
+    [{ rows: 2, perRow: 4 }, { rows: 2, perRow: 6 }, { rows: 3, perRow: 5 }]);
+  assert.strictEqual(listOf(spec, own.concat(cards(8)), [1920, 1080]).props.className, 'regular-billboards proleak-card-rows');
+  assert.strictEqual(listOf(spec, own.concat(cards(9)), [1920, 1080]).props.className,
     'regular-billboards proleak-card-rows proleak-card-scroll');
 });
 
