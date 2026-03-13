@@ -34,9 +34,16 @@ internal sealed class SceneAssets
 
     private sealed class Playing
     {
-        public GameObject Holder = null!;
+        public string Path = "";
+        public float X, Z, Y, Seconds, Scale;
+        public int Unit;
+        /// <summary>Null until the effect starts.</summary>
+        public GameObject? Holder;
         public float Until;
     }
+
+    // The engine work done for plugins each frame, at most (always one change).
+    private const double SliceMs = 8;
 
     private static SceneAssets? _instance;
     private readonly AssetStore _store;
@@ -50,6 +57,8 @@ internal sealed class SceneAssets
     private readonly Dictionary<Transform, Original> _originals = new();
     private readonly Dictionary<string, GameObject> _added = new(StringComparer.Ordinal);
     private readonly Dictionary<long, Playing> _playing = new();
+    private readonly PendingWork<string> _pendingLooks = new(StringComparer.Ordinal);
+    private readonly PendingWork<long> _pendingEffects = new();
     private GameObject? _root;
     private string? _map;
     private GameObject? _mapModel;
@@ -75,6 +84,21 @@ internal sealed class SceneAssets
     {
         if (!Started) { return; }
         foreach (var kv in _playing.Where(p => p.Value.Until > 0 && Time.time >= p.Value.Until).ToList()) { Stop(kv.Key); }
+        Rebuilt();
+        var clock = System.Diagnostics.Stopwatch.StartNew();
+        _pendingLooks.Run(path => Safely(() => Apply(path)), () => clock.Elapsed.TotalMilliseconds, SliceMs);
+        _pendingEffects.Run(id => Safely(() => Start(id)), () => clock.Elapsed.TotalMilliseconds, SliceMs);
+    }
+
+    private void Safely(Action work)
+    {
+        try { work(); }
+        catch (Exception e) { _warn("assets: " + e.Message); }
+    }
+
+    // A newly loaded map: its doodads indexed, every change queued for it again.
+    private void Rebuilt()
+    {
         var root = SceneManagement.Doodads;
         if (root == null || ReferenceEquals(root, _root)) { return; }
         _root = root;
@@ -85,7 +109,8 @@ internal sealed class SceneAssets
         _mapModel = null;
         _mapScene = null;
         Index(root.transform, "");
-        foreach (var path in _looks.Keys.ToList()) { Apply(path); }
+        _pendingLooks.Clear();
+        foreach (var path in _looks.Keys) { _pendingLooks.Add(path); }
         ShowMap();
         if (_lighting?.Theme is { } t) { EnvironmentApi.SetLightingTheme(t); }
     }
@@ -131,12 +156,13 @@ internal sealed class SceneAssets
         if (look == null)
         {
             _looks.Remove(path);
+            _pendingLooks.Drop(path);
             Restore(path);
         }
         else
         {
             _looks[path] = look;
-            Apply(path);
+            _pendingLooks.Add(path);
         }
     }
 
@@ -149,13 +175,14 @@ internal sealed class SceneAssets
         }
         _likes[id] = like;
         _looks[id] = look;
-        Apply(id);
+        _pendingLooks.Add(id);
     }
 
     public void Remove(string id)
     {
         _likes.Remove(id);
         _looks.Remove(id);
+        _pendingLooks.Drop(id);
         if (_added.TryGetValue(id, out var go))
         {
             _added.Remove(id);
@@ -244,12 +271,30 @@ internal sealed class SceneAssets
     public long Play(string path, float x, float z, float y, float seconds, float scale, int unit)
     {
         if (!Started) { throw new InvalidOperationException("the game has not started yet"); }
+        if (unit >= 0 && World.GameWorld.UnitObject(Convert.ToInt16(unit)) == null) { throw new ArgumentException($"unit {unit} is not shown"); }
+        var id = ++_nextEffect;
+        _playing[id] = new Playing { Path = path, X = x, Z = z, Y = y, Seconds = seconds, Scale = scale, Unit = unit };
+        _pendingEffects.Add(id);
+        return id;
+    }
+
+    // A played effect starts; one on a unit waits for the unit's model (EffectStart), and is
+    // dropped when the unit is gone or its model never shows.
+    private void Start(long id)
+    {
+        if (!_playing.TryGetValue(id, out var p)) { return; }
+        var (path, x, z, y, unit) = (p.Path, p.X, p.Z, p.Y, p.Unit);
+        GameObject? on = null;
+        if (unit >= 0 && (on = World.GameWorld.UnitObject(Convert.ToInt16(unit))?.Container) == null)
+        {
+            _playing.Remove(id);
+            return;
+        }
         var holder = new GameObject("ProLeak effect " + path);
-        if (unit >= 0)
+        if (on != null)
         {
             // On a unit: the effect rides its container (moving with it, going with it), y above its feet.
-            var on = World.GameWorld.UnitObject(Convert.ToInt16(unit)) ?? throw new ArgumentException($"unit {unit} is not shown");
-            holder.transform.SetParent(on.Container.transform, worldPositionStays: false);
+            holder.transform.SetParent(on.transform, worldPositionStays: false);
             holder.transform.localPosition = new Vector3(0f, float.IsNaN(y) ? 0f : y, 0f);
         }
         else
@@ -257,19 +302,19 @@ internal sealed class SceneAssets
             holder.transform.position = new Vector3(x, float.IsNaN(y) ? Ground(x, z) : y, z);
             if (_root != null) { holder.transform.SetParent(_root.transform, worldPositionStays: true); }
         }
-        holder.transform.localScale = Vector3.one * scale;
+        holder.transform.localScale = Vector3.one * p.Scale;
+        p.Holder = holder;
+        p.Until = p.Seconds > 0 ? Time.time + p.Seconds : 0f;
         var fx = holder.AddComponent<PKFxEmitter>();
         Assets.Helpers.InitializeVfx(fx, path);
         fx.StartEffect();
-        var id = ++_nextEffect;
-        _playing[id] = new Playing { Holder = holder, Until = seconds > 0 ? Time.time + seconds : 0f };
-        return id;
     }
 
     public void Stop(long id)
     {
         if (!_playing.TryGetValue(id, out var p)) { return; }
         _playing.Remove(id);
+        _pendingEffects.Drop(id);
         if (p.Holder != null)
         {
             var fx = p.Holder.GetComponent<PKFxEmitter>();
@@ -349,7 +394,7 @@ internal sealed class SceneAssets
     public string DoodadsJson(double x, double z, double radius)
     {
         if (_root == null) { return "[]"; }
-        var rows = new List<object?>();
+        var rows = new System.Text.StringBuilder("[");
         var all = double.IsPositiveInfinity(radius);
         var reach = radius * radius;
         foreach (var kv in _byPath.Concat(_added.Where(a => a.Value != null).Select(a => new KeyValuePair<string, Transform>(a.Key, a.Value.transform))))
@@ -362,9 +407,10 @@ internal sealed class SceneAssets
                 var dz = at.z - z;
                 if (dx * dx + dz * dz > reach) { continue; }
             }
-            rows.Add(Row(kv.Key, kv.Value));
+            if (rows.Length > 1) { rows.Append(','); }
+            Row(rows, kv.Key, kv.Value);
         }
-        return Json.Write(rows);
+        return rows.Append(']').ToString();
     }
 
     /// <summary>One doodad's row, or JSON null when the map has none at the path.</summary>
@@ -372,21 +418,19 @@ internal sealed class SceneAssets
     {
         if (_root == null) { return "null"; }
         var t = _added.TryGetValue(path, out var made) && made != null ? made.transform : _byPath.TryGetValue(path, out var found) ? found : null;
-        return t != null ? Json.Write(Row(path, t)) : "null";
+        if (t == null) { return "null"; }
+        var row = new System.Text.StringBuilder();
+        Row(row, path, t);
+        return row.ToString();
     }
 
-    private Dictionary<string, object?> Row(string path, Transform t)
+    private void Row(System.Text.StringBuilder sb, string path, Transform t)
     {
         var scale = _originals.TryGetValue(t, out var o) && o.Scale.x != 0f ? t.localScale.x / o.Scale.x : 1f;
         var emitter = _emitters.TryGetValue(t, out var e) ? e : t.GetComponentInChildren<PKFxEmitter>(true);
-        var row = new Dictionary<string, object?>
-        {
-            ["path"] = path, ["x"] = t.position.x, ["y"] = t.position.y, ["z"] = t.position.z, ["turn"] = t.rotation.eulerAngles.y,
-            ["scale"] = scale, ["visible"] = t.gameObject.activeSelf, ["effect"] = emitter != null ? emitter.EffectName ?? "" : "",
-            ["children"] = t.childCount,
-        };
-        if (_likes.TryGetValue(path, out var like)) { row["like"] = like; }
-        return row;
+        var at = t.position;
+        DoodadRows.Append(sb, path, at.x, at.y, at.z, t.rotation.eulerAngles.y, scale, t.gameObject.activeSelf,
+            emitter != null ? emitter.EffectName ?? "" : "", t.childCount, _likes.TryGetValue(path, out var like) ? like : null);
     }
 
     // An effect a plugin swapped shows the plugin's choice wherever the game starts it.

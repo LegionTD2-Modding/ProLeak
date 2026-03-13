@@ -76,7 +76,28 @@ public static class Json
         sb.Append(d.ToString("R", CultureInfo.InvariantCulture));
     }
 
-    private static void AppendString(StringBuilder sb, string s)
+    /// <summary>
+    /// Appends <paramref name="d"/> rounded to three decimals, trailing zeros dropped (null when
+    /// not finite): a cheap form for many measures where a millimetre is precise enough.
+    /// </summary>
+    public static void AppendMillis(StringBuilder sb, double d)
+    {
+        if (double.IsNaN(d) || double.IsInfinity(d) || Math.Abs(d) >= 1e15) { AppendDouble(sb, d); return; }
+        var n = Convert.ToInt64(Math.Round(d * 1000, MidpointRounding.AwayFromZero));
+        if (n < 0) { sb.Append('-'); n = -n; }
+        sb.Append(n / 1000);
+        var fraction = n % 1000;
+        if (fraction == 0) { return; }
+        sb.Append('.');
+        sb.Append(Convert.ToChar('0' + fraction / 100));
+        fraction %= 100;
+        if (fraction == 0) { return; }
+        sb.Append(Convert.ToChar('0' + fraction / 10));
+        fraction %= 10;
+        if (fraction != 0) { sb.Append(Convert.ToChar('0' + fraction)); }
+    }
+
+    public static void AppendString(StringBuilder sb, string s)
     {
         sb.Append('"');
         foreach (var c in s)
