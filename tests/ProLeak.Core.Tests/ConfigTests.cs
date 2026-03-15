@@ -266,6 +266,22 @@ budgets:
         Assert.Contains("local_gold_rush: expected true or false", CoreConfig.Load(Write("bad.yml", "local_gold_rush: always\n")).Warnings);
     }
 
+    [Theory]
+    [InlineData("local_maphack_shows_king")]
+    [InlineData("local_show_all_ready")]
+    public void AWayPastTheGamesIsOffUnlessReadSavedAndGivenToLocalGames(string key)
+    {
+        bool Of(LocalSettings s) => key == "local_show_all_ready" ? s.ShowAllReady : s.MaphackShowsKing;
+        Assert.False(Of(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings));
+        var c = CoreConfig.Load(Write("on.yml", key + ": true\n"));
+        Assert.Empty(c.Warnings);
+        Assert.True(Of(c.LocalSettings));
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.True(Of(CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings));
+        Assert.False(Of(CoreConfig.Load(Write("off.yml", key + ": false\n")).LocalSettings));
+        Assert.Contains(key + ": expected true or false", CoreConfig.Load(Write("bad.yml", key + ": often\n")).Warnings);
+    }
+
     [Fact]
     public void ALocalIncomeAndChillIsReadSavedAndGivenToLocalGames()
     {

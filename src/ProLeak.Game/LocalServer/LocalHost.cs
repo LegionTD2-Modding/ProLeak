@@ -74,6 +74,13 @@ internal sealed partial class LocalHost
         _ => null,
     };
 
+    /// <summary>The local game running sent maphack, and its settings keep the enemy king in view under it.</summary>
+    internal static bool EnemyKingShown => Active is { _watching: null, _match: not null, _kingShown: true };
+
+    // local_maphack_shows_king for the game running, and whether its maphack is on.
+    private bool _maphackShowsKing;
+    private bool _kingShown;
+
     /// <summary>The names the client gives the lanes no one plays in the local game running; null outside one.</summary>
     internal static ISet<string>? OpenLaneNames()
     {
@@ -117,6 +124,8 @@ internal sealed partial class LocalHost
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         _starting = true;
+        _maphackShowsKing = settings.MaphackShowsKing;
+        _kingShown = false;
         var mapName = settings.Map ?? LocalMatch.DefaultMap;
         var mapFile = MapPath(mapName);
         AwayFromFrame("start", () => Prepare(settings, mapName, mapFile), setup => Start(playFabId, setup, mode, prepare, connect));
@@ -208,6 +217,7 @@ internal sealed partial class LocalHost
             o.Sandbox = settings.Sandbox;
             o.GoldRush = settings.GoldRush;
             o.IncomeAndChill = settings.IncomeAndChill;
+            o.ShowAllReady = settings.ShowAllReady;
             if (settings.SpecialMode is { } special) { o.SpecialMode = Convert.ToInt32(Enum.Parse(typeof(aag.Natives.Lib.Misc.ClassicSpecialMode), special.Replace("_", ""), ignoreCase: true)); }
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
@@ -295,6 +305,7 @@ internal sealed partial class LocalHost
     {
         if (!LoopbackPatch.Install(_harmony)) { return "this game version's server cannot be kept to this computer, so ProLeak does not open it"; }
         BotLookPatch.Install(_harmony);
+        MaphackKingPatch.Install(_harmony, _main.Enqueue);
         var server = new DarkRift1NetworkServer();
         server.OnConnected += (id, ip) => _main.Enqueue(() =>
         {
@@ -812,6 +823,11 @@ internal sealed partial class LocalHost
                     break;
                 case MaphackOut mh:
                     Send(new MaphackEnabledMessage(), mh.Connection);
+                    if (_maphackShowsKing)
+                    {
+                        _kingShown = true;
+                        MaphackKingPatch.Reveal();
+                    }
                     break;
                 case MinimapOut mm:
                     Send(new SetMinimapImageMessage { minimapPath = mm.Image }, mm.Connection);

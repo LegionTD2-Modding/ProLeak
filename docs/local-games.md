@@ -114,6 +114,15 @@ Each wave's spawn sets the send choice back to Auto Income, and the bots send fo
 game (with Auto Power from wave 21). In a Gold Rush, a player who keeps 20 mythium or more
 with the auto send off at a wave's rewards misses that wave's gold.
 
+## Beyond the game's rules
+
+Two keys change what the game itself does. Both are off unless set.
+
+| Key | Does |
+|---|---|
+| `local_maphack_shows_king: true` | After `-maphack`, the enemy king stays in view through the build phases. The game hides it during every build phase, maphack or not. |
+| `local_show_all_ready: true` | When the last player is ready, the count shows everyone ready before the wave starts. The game leaves the count one player short. |
+
 ## Ending a game
 
 - The surrender button (or `-ff` in chat) surrenders once: the team's king falls (before wave 1

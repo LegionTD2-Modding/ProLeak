@@ -8,8 +8,10 @@ namespace ProLeak.Core.Config;
 public sealed class LocalSettings
 {
     public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null, bool sandbox = false, string? specialMode = null,
-        bool goldRush = false, bool incomeAndChill = false, string? botAutoPick = null)
+        bool goldRush = false, bool incomeAndChill = false, string? botAutoPick = null, bool maphackShowsKing = false, bool showAllReady = false)
     {
+        MaphackShowsKing = maphackShowsKing;
+        ShowAllReady = showAllReady;
         BotAutoPick = botAutoPick;
         IncomeAndChill = incomeAndChill;
         GoldRush = goldRush;
@@ -38,4 +40,8 @@ public sealed class LocalSettings
     public bool GoldRush { get; }
     /// <summary>The classic rotation's Income and Chill mode plays.</summary>
     public bool IncomeAndChill { get; }
+    /// <summary>Under maphack the enemy king stays in view through the build phases (the game hides it).</summary>
+    public bool MaphackShowsKing { get; }
+    /// <summary>The last player ready sees the full count before the wave starts (the game leaves it one short).</summary>
+    public bool ShowAllReady { get; }
 }
