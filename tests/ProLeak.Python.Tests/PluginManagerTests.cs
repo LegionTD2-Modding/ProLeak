@@ -280,7 +280,7 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
-    public void TimeoutStopsThePluginAtOnceAndFaultsAtTheBoundary()
+    public void ATimeoutStopsThePluginForTheFrameThenItResumes()
     {
         var id = PluginKit.UniqueId("spin");
         PluginKit.Write(Plugins, id, "from proleak import on\n@on('chat.send', pre=True)\ndef h(ev):\n    while True:\n        pass\n");
@@ -290,8 +290,30 @@ public class PluginManagerTests : System.IDisposable
         Chat("b");   // same frame: the plugin is already inactive, so no second 50 ms stall
         Assert.True(sw.ElapsedMilliseconds < 300, $"took {sw.ElapsedMilliseconds} ms");
         Assert.Single(_f.Faults, x => x.Owner == id);   // the second dispatch skipped the plugin
+        Assert.False(_f.Runtime.Plugins.IsRunning(id));
         Frame();
-        Assert.Equal(PluginState.Faulted, _f.Runtime.Plugins.Find(id)!.State);
+        // One slow call costs that call only.
+        Assert.Equal(PluginState.Loaded, _f.Runtime.Plugins.Find(id)!.State);
+        Assert.True(_f.Runtime.Plugins.IsRunning(id));
+    }
+
+    [Fact]
+    public void TheThirdTimeoutWithinTenSecondsFaultsThePlugin()
+    {
+        var id = PluginKit.UniqueId("spin3");
+        PluginKit.Write(Plugins, id, "from proleak import on\n@on('chat.send', pre=True)\ndef h(ev):\n    while True:\n        pass\n");
+        Load(id);
+        for (var i = 0; i < PluginManager.Overruns - 1; i++)
+        {
+            Chat("x");
+            Frame();
+            Assert.True(_f.Runtime.Plugins.IsRunning(id));
+        }
+        Chat("x");
+        Frame();
+        var p = _f.Runtime.Plugins.Find(id)!;
+        Assert.Equal(PluginState.Faulted, p.State);
+        Assert.Contains("ran past its time budget 3 times within 10 s", p.Reason);
     }
 
     [Fact]

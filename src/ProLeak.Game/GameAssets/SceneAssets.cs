@@ -55,6 +55,9 @@ internal sealed class SceneAssets
     // The emitter showing each doodad's effect, found once per map load.
     private readonly Dictionary<Transform, PKFxEmitter?> _emitters = new();
     private readonly Dictionary<Transform, Original> _originals = new();
+    // Where each doodad stands, as indexed or as a plugin last placed it: a near query reads
+    // these rather than every transform (one that moves by itself is found where it started).
+    private readonly Dictionary<Transform, Vector3> _at = new();
     private readonly Dictionary<string, GameObject> _added = new(StringComparer.Ordinal);
     private readonly Dictionary<long, Playing> _playing = new();
     private readonly PendingWork<string> _pendingLooks = new(StringComparer.Ordinal);
@@ -104,6 +107,7 @@ internal sealed class SceneAssets
         _root = root;
         _byPath.Clear();
         _emitters.Clear();
+        _at.Clear();
         _originals.Clear();
         _added.Clear();
         _mapModel = null;
@@ -146,6 +150,7 @@ internal sealed class SceneAssets
             seen[child.name] = n;
             var path = prefix + child.name + (n > 1 ? "#" + n.ToString(CultureInfo.InvariantCulture) : "");
             _byPath[path] = child;
+            _at[child] = child.position;
             _emitters[child] = child.GetComponentInChildren<PKFxEmitter>(true);
             Index(child, path + "/");
         }
@@ -186,6 +191,7 @@ internal sealed class SceneAssets
         if (_added.TryGetValue(id, out var go))
         {
             _added.Remove(id);
+            if (go != null) { _at.Remove(go.transform); }
             UnityEngine.Object.Destroy(go);
         }
     }
@@ -241,6 +247,7 @@ internal sealed class SceneAssets
         t.position = new Vector3(x, y, z);
         t.rotation = look.Turn is { } turn ? Quaternion.Euler(0f, Convert.ToSingle(turn), 0f) : original.Rotation;
         t.localScale = original.Scale * Convert.ToSingle(look.Scale ?? 1.0);
+        _at[t] = t.position;
         if (look.Effect != null) { ShowEffect(t, look.Effect); }
     }
 
@@ -251,6 +258,7 @@ internal sealed class SceneAssets
         t.position = original.Position;
         t.rotation = original.Rotation;
         t.localScale = original.Scale;
+        _at[t] = original.Position;
         ShowEffect(t, original.Effect);
         _originals.Remove(t);
     }
@@ -402,7 +410,7 @@ internal sealed class SceneAssets
             if (kv.Value == null) { continue; }
             if (!all)
             {
-                var at = kv.Value.position;
+                var at = _at.TryGetValue(kv.Value, out var known) ? known : kv.Value.position;
                 var dx = at.x - x;
                 var dz = at.z - z;
                 if (dx * dx + dz * dz > reach) { continue; }

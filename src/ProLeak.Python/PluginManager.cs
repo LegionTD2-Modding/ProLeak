@@ -17,7 +17,7 @@ namespace ProLeak.Python;
 
 public enum PluginState { Discovered, Loaded, Disabled, Faulted, Refused, Unavailable }
 
-public enum PluginRequestKind { Reload, Unload, Enable, Disable, Fault }
+public enum PluginRequestKind { Reload, Unload, Enable, Disable, Fault, Resume }
 
 public sealed class PluginInfo
 {
@@ -57,6 +57,10 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     private readonly OwnershipRegistry _owners;
     private readonly LogHub _log;
     private readonly FaultTracker _faults;
+    // Handlers past their budget: a plugin faults on the third within 10 s, so one slow call
+    // (code run for the first time, a map just loaded) costs that call only.
+    private readonly FaultTracker _overruns;
+    public const int Overruns = 3;
     private readonly SemVer _core;
     private readonly Dictionary<string, PluginInfo> _plugins = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<(PluginRequestKind Kind, string Id, string Reason)> _requests = new();
@@ -72,6 +76,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         _owners = owners;
         _log = log;
         _faults = faults;
+        _overruns = new FaultTracker(faults.Clock, Overruns);
         _core = coreVersion;
     }
 
@@ -302,6 +307,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         Cleanup(p);
         Set(p, after, reason);
         _faults.Reset(p.Id);
+        _overruns.Reset(p.Id);
     }
 
     private void Cleanup(PluginInfo p)
@@ -350,6 +356,9 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             {
                 case PluginRequestKind.Fault:
                     Unload(p, PluginState.Faulted, r.Reason);
+                    break;
+                case PluginRequestKind.Resume:
+                    if (p.State == PluginState.Loaded) { p.Active = true; }
                     break;
                 case PluginRequestKind.Unload:
                     Unload(p, PluginState.Disabled, r.Reason.Length > 0 ? r.Reason : "unloaded");
@@ -471,8 +480,10 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         if (!_plugins.TryGetValue(owner, out var p) || p.State != PluginState.Loaded) { return; }
         if (timeout)
         {
+            // Out for the rest of the frame either way: no second stall before the boundary.
             p.Active = false;
-            Request(PluginRequestKind.Fault, owner, $"{where} ran past its time budget");
+            if (_overruns.Record(owner)) { Request(PluginRequestKind.Fault, owner, $"{where} ran past its time budget {Overruns} times within 10 s"); }
+            else { Request(PluginRequestKind.Resume, owner, ""); }
         }
         else if (_faults.Record(owner))
         {

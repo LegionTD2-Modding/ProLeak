@@ -11,6 +11,8 @@ public sealed class FaultTracker
     private readonly Dictionary<string, Queue<TimeSpan>> _hits = new(StringComparer.Ordinal);
     private readonly object _lock = new();
 
+    public IClock Clock => _clock;
+
     public FaultTracker(IClock clock, int threshold = 5, TimeSpan? window = null)
     {
         _clock = clock;

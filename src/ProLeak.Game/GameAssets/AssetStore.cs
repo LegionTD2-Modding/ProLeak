@@ -40,15 +40,25 @@ internal sealed class AssetStore
     private readonly Dictionary<string, string> _placed = new(StringComparer.Ordinal);
     private readonly Dictionary<string, UnityEngine.Object> _put = new(StringComparer.Ordinal);
     private readonly Dictionary<string, AudioClip?> _uiOriginals = new(StringComparer.Ordinal);
+    // Each path's own asset kind, and the replacements already refused for not being of it.
+    private readonly Dictionary<string, Type?> _kinds = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _refused = new(StringComparer.Ordinal);
+    // Places given and not yet taken: the game loads what they name on the next frames, a slice of
+    // each, so a plugin's call returns at once.
+    private readonly PendingWork<string> _pending = new(StringComparer.Ordinal);
+    private const double SliceMs = 8;
     private IReadOnlyList<long> _tracks = Array.Empty<long>();
     private long _next;
 
     private readonly Harmony _harmony;
 
+    private readonly Action<string> _warn;
+
     // Patches wait for the game to start (LatePatches).
-    public AssetStore(Harmony harmony, LatePatches late)
+    public AssetStore(Harmony harmony, LatePatches late, Action<string> warn)
     {
         _instance = this;
+        _warn = warn;
         _harmony = harmony;
         Late = late;
         late.Prefix("assets.music.play-clips", "assets.music", typeof(AssetStore), nameof(PlayMusicPrefix));
@@ -130,6 +140,15 @@ internal sealed class AssetStore
             }
         }
         if (changed) { Refresh(); }
+        if (_started && _pending.Count > 0)
+        {
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            _pending.Run(target =>
+            {
+                try { Apply(target); }
+                catch (Exception e) { _warn($"assets: {target}: {e.Message}"); }
+            }, () => clock.Elapsed.TotalMilliseconds, SliceMs);
+        }
     }
 
     // Every loaded sound at its own path, and every place taken again.
@@ -139,7 +158,7 @@ internal sealed class AssetStore
         {
             foreach (var a in _assets.Values.Where(a => a.State == "ready" && a.Clip != null)) { cache[a.GamePath] = a.Clip; }
         }
-        foreach (var target in _placed.Keys.ToList()) { Apply(target); }
+        foreach (var target in _placed.Keys) { _pending.Add(target); }
     }
 
     /// <summary>
@@ -167,7 +186,7 @@ internal sealed class AssetStore
     {
         if (source != null) { _placed[target] = source; }
         else { _placed.Remove(target); }
-        Apply(target);
+        _pending.Add(target);
     }
 
     // The game's table gets the target's source, or its own back.
@@ -192,6 +211,7 @@ internal sealed class AssetStore
             return;
         }
         if (Resources is not { } cache) { return; }
+        if (obj != null && source != null) { obj = Fitting(target, source, obj); }
         if (obj != null)
         {
             cache[target] = obj;
@@ -203,6 +223,20 @@ internal sealed class AssetStore
             if (cache.Contains(target) && ReferenceEquals(cache[target], put)) { cache.Remove(target); }
             _put.Remove(target);
         }
+    }
+
+    // The game casts what it finds at a path to the kind of its own asset there: a source of
+    // another kind is looked up as that kind, or refused (once, with a warning).
+    private UnityEngine.Object? Fitting(string target, string source, UnityEngine.Object found)
+    {
+        if (!_kinds.TryGetValue(target, out var kind)) { _kinds[target] = kind = UnityEngine.Resources.Load(target)?.GetType(); }
+        var fit = AssetKinds.Fit(found, kind, k => AssetPaths.Bundle(source) == null && !source.StartsWith(AssetPaths.PluginSounds, StringComparison.Ordinal)
+            ? UnityEngine.Resources.Load(source, k) : null);
+        if (fit == null && _refused.Add(target + "\n" + source))
+        {
+            _warn($"assets: {source} is a {found.GetType().Name}, not a {kind?.Name} as the game's {target}; the game keeps its own");
+        }
+        return fit;
     }
 
     public void Tracks(IReadOnlyList<long> sounds) => _tracks = sounds.ToList();

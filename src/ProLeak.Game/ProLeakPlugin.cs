@@ -154,7 +154,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
         services.Plates = _plates;
         Action<string> warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
-        services.Store = new GameAssets.AssetStore(_harmony, new GameAssets.LatePatches(id => GameSurface.Method(id), warn));
+        services.Store = new GameAssets.AssetStore(_harmony, new GameAssets.LatePatches(id => GameSurface.Method(id), warn), warn);
         services.Scene = new GameAssets.SceneAssets(services.Store, warn);
         services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m),
             m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m));
