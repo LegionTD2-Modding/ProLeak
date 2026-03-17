@@ -110,13 +110,17 @@
 .proleak-history-watch:hover { background: rgba(255, 204, 0, 0.15); color: #fff; }
 
 /* The Solo & Co-op cards past one row: smaller (sized by the screen's height, so two rows fit with
-   room above and below), each row set apart from the next by the room its links take. Past two
-   rows they scroll, with room at the end for the tooltip below a card of the last row. */
+   room above and below), each row set apart from the next by the room its links take. Every card
+   is as tall as the others: the picture keeps the game's 300 by 422 shape, and the description
+   (a table in the game, which grows with its text) sits in a card of fixed height. Past two rows
+   they scroll, with room at the end for the tooltip below a card of the last row. */
 .billboards ul.regular-billboards.proleak-card-scroll { max-height: 80vh; overflow-y: auto; padding-bottom: 18vh; }
 .billboards .regular-billboards.proleak-card-rows .billboard-border { margin: 1vh 1vw 7vh; }
 .billboards .regular-billboards.proleak-card-rows .button.billboard,
 .billboards .regular-billboards.proleak-card-rows .button.billboard img.big { width: 14vh; max-width: 14vh; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard { height: 30.7vh; max-height: 30.7vh; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard img.big { height: 19.7vh; }
 .billboards .regular-billboards.proleak-card-rows .button.billboard .name { font-size: 2vh; }
-.billboards .regular-billboards.proleak-card-rows .button.billboard .description { padding: 4px 8px 8px 8px; }
-.billboards .regular-billboards.proleak-card-rows .button.billboard .billboard-description { height: 10vh; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard .description { padding: 4px 8px 8px 8px; font-size: 1.35vh; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard .billboard-description { height: 11vh; }
 .billboards .regular-billboards.proleak-card-rows .billboard-attached-link { max-width: 14vh; margin: 1.5vh auto; }

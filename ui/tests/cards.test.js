@@ -113,8 +113,15 @@ test('past one row at the game size the cards shrink into even rows of at most s
     'regular-billboards proleak-card-rows proleak-card-scroll');
 });
 
-test('the smaller card size in the style sheet is the one rows are counted with', () => {
+test('the smaller card size in the style sheet is the one rows are counted with, every card as tall', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
   assert.match(css, /proleak-card-rows \.button\.billboard img\.big \{ width: 14vh; max-width: 14vh; \}/);
   assert.match(css, /proleak-card-rows \.billboard-border \{ margin: 1vh 1vw 7vh; \}/);
+  // Every card as tall as the picture (14vh at 422 / 300) and the description together.
+  const px = (rule) => Number(new RegExp(rule).exec(css)[1]);
+  const picture = px('proleak-card-rows \\.button\\.billboard img\\.big \\{ height: ([0-9.]+)vh; \\}');
+  const text = px('proleak-card-rows \\.button\\.billboard \\.billboard-description \\{ height: ([0-9.]+)vh; \\}');
+  const card = px('proleak-card-rows \\.button\\.billboard \\{ height: ([0-9.]+)vh; max-height: [0-9.]+vh; \\}');
+  assert.strictEqual(picture, Math.round(14 * 422 / 300 * 10) / 10);
+  assert.strictEqual(Math.round((picture + text) * 10) / 10, card);
 });
