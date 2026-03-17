@@ -162,6 +162,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Hooks.InputHooks.EndView = () => services.Pov?.Leave();
         Hooks.UnitHooks.Died = unit => services.Pov?.UnitDied(unit);
         _local = new LocalServer.LocalHost(_log, Runtime.MainQueue, CoreVersion.ToString(), _harmony);
+        StartPrecompile(Runtime.MainQueue);
         var runtime = Runtime;
         _local.Failed += problem => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
@@ -249,6 +250,37 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var cleanup = StartupCleanup.Run(paths.GameRoot);
         foreach (var w in cleanup.Warnings) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, w); }
         if (!cleanup.MayStart) { throw new InvalidOperationException(cleanup.Note); }
+    }
+
+    // While the game loads, ProLeak's own code that touches no game state (the local server and
+    // the core) is compiled on a low-priority thread: the game's runtime would otherwise compile it
+    // as it first runs, all at once in a local game's first wave.
+    private void StartPrecompile(ProLeak.Core.Runtime.MainThreadQueue main)
+    {
+        var thread = new System.Threading.Thread(() =>
+        {
+            // An exception left on this thread would end the game.
+            try
+            {
+                var clock = System.Diagnostics.Stopwatch.StartNew();
+                var (compiled, failed) = (0, 0);
+                foreach (var assembly in new[] { typeof(ProLeak.Server.LocalMatch).Assembly, typeof(ProLeak.Core.Runtime.Precompile).Assembly })
+                {
+                    var (c, f) = ProLeak.Core.Runtime.Precompile.Assembly(assembly);
+                    compiled += c;
+                    failed += f;
+                }
+                var line = $"compiled {compiled} methods ahead in {clock.ElapsedMilliseconds} ms" + (failed > 0 ? $" ({failed} could not be)" : "");
+                main.Enqueue(() => _log.Log(LogHub.CoreSource, CoreLevel.Info, line));
+            }
+            catch (Exception e)
+            {
+                var problem = $"{e.GetType().Name}: {e.Message}";
+                main.Enqueue(() => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "compiling ahead stopped: " + problem));
+            }
+        })
+        { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "ProLeak precompile" };
+        thread.Start();
     }
 
     private void StartDistribution(GamePaths paths)
