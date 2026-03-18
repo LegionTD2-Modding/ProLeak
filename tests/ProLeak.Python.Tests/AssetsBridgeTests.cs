@@ -218,6 +218,41 @@ public class AssetsBridgeTests : IDisposable
         Assert.Null(_f.Game.Light);
     }
 
+    // Leaving a game takes its map changes with it; the lighting and the swaps stay. A change made
+    // in the menu waits for the next game and goes with it.
+    [Fact]
+    public void DoodadsModelsAndEffectsEndWithTheGameTheyWereMadeIn()
+    {
+        Tick();
+        var a = Plugin("asg", "assets.doodad('Trees/Pine').move(3, 4)");
+        var b = "";
+        try
+        {
+            Local();
+            Tick();
+            Assert.Equal(3.0, _f.Game.Doodads["Trees/Pine"]!.X);
+            b = Plugin("asi", "assets.place('Trees/Pine', 5, 6)\nassets.play_effect('Particles/VFX/Environment/FallingSnow.pkfx', 1, 2)\n"
+                + "assets.set_lighting('night')\nassets.swap_effect('Particles/VFX/Effects/GoldCoins.pkfx', 'Particles/VFX/Environment/FallingSnow.pkfx')");
+            Assert.Equal("ok|ok", Seen());
+            Assert.Single(_f.Game.Added);
+            Assert.Single(_f.Game.Effects);
+            Tick();
+            Assert.Single(_f.Game.Added);
+            _f.Conn.Current = ConnectionSnapshot.Menu;
+            Tick();
+            Assert.Null(_f.Game.Doodads["Trees/Pine"]);
+            Assert.Empty(_f.Game.Added);
+            Assert.Empty(_f.Game.Effects);
+            Assert.NotNull(_f.Game.Light);
+            Assert.Equal("Particles/VFX/Environment/FallingSnow.pkfx", _f.Game.Swaps["Particles/VFX/Effects/GoldCoins.pkfx"]);
+        }
+        finally
+        {
+            Disable(a);
+            if (b.Length > 0) { Disable(b); }
+        }
+    }
+
     [Fact]
     public void AnEffectOnAUnitFollowsItAndABundlesSceneTakesTheMapsPlace()
     {

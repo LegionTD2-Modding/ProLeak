@@ -15,6 +15,9 @@ public sealed class Gate
 
     public ServerKind Kind => QueueKindTable.Classify(_source.Current);
 
+    /// <summary>The connection now; each game the client is welcomed into is a snapshot of its own.</summary>
+    public ConnectionSnapshot Connection => _source.Current;
+
     public bool Allows(Capability capability) => Allows(Kind, capability);
 
     public void Demand(Capability capability)

@@ -43,6 +43,8 @@ public sealed partial class Bridge
         public Action Unapply { get; set; }
         public bool Applied { get; set; }
         public long Token { get; set; }
+        /// <summary>The game the change was made in, which it ends with; null for one made outside a game.</summary>
+        public ConnectionSnapshot? Game { get; set; }
     }
 
     private readonly Dictionary<string, Holding> _holds = new(StringComparer.Ordinal);
@@ -92,6 +94,7 @@ public sealed partial class Bridge
     /// </summary>
     public void AssetsTick()
     {
+        EndWithTheGame();
         foreach (var h in _holds.Values.ToList())
         {
             var usable = Usable(h.Paths);
@@ -101,6 +104,21 @@ public sealed partial class Bridge
             else { h.Unapply(); }
         }
     }
+
+    // What a plugin changed during a game goes with it, so the next game starts from the game's
+    // own; what it changed outside a game stays until it lets go.
+    private void EndWithTheGame()
+    {
+        var now = _s.Gate.Connection;
+        foreach (var kv in _holds.ToList())
+        {
+            var h = kv.Value;
+            if (h.Game == null && OnTheMap(kv.Key) && now.Welcomed) { h.Game = now; }
+            else if (h.Game != null && !ReferenceEquals(h.Game, now)) { _s.Owners.Remove(h.Token); }
+        }
+    }
+
+    private static bool OnTheMap(string key) => key.StartsWith("doodad:", StringComparison.Ordinal) || key.StartsWith("play:", StringComparison.Ordinal);
 
     private void Hold(string owner, string key, string name, IReadOnlyList<string> paths, IReadOnlyList<long> uses, Action apply, Action unapply)
     {
@@ -121,6 +139,7 @@ public sealed partial class Bridge
             _holds[key] = held;
             held.Token = _s.Owners.Add(owner, new OwnedAction("asset", () => Drop(key)));
         }
+        held.Game = OnTheMap(key) && _s.Gate.Connection is { Welcomed: true } game ? game : null;
         if (Usable(paths))
         {
             held.Applied = true;
