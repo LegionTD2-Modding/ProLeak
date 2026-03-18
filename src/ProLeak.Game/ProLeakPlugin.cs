@@ -708,10 +708,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (_dataWarm || !_uiBound || _services == null || Runtime == null || !aag.GameData.Reader.ReaderApi.Loaded) { return; }
         _dataWarm = true;
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        foreach (var module in new[] { "units", "legions", "waves", "powerups", "masterminds", "researches" })
+        foreach (var module in new[] { "units", "legions", "waves", "powerups", "masterminds", "researches", "items", "effects", "projectiles" })
         {
             _services.Data.ModuleJson(module);
         }
+        Runtime.WarmAssets();
         Runtime.Host.Run(() =>
         {
             try { Runtime.Host.Runtime.InvokeMethod("warm_data").Dispose(); }
@@ -724,6 +725,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private World.SnapshotReader? _reader;
     private object? _worldConnection;
     private int _worldFaults;
+    private bool _worldRead;
 
     // A new game or a reconnect makes the next frame a baseline for the frame-diff events and
     // starts every unit afresh. A fault here stays out of the rest of the frame.
@@ -741,6 +743,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
             _reader.Track();
             _world.Tick();
+            // A game's first world read costs most; it happens here rather than in a plugin's handler.
+            if (!_worldRead && _world.Json() != null) { _worldRead = true; }
             _worldFaults = 0;
         }
         catch (Exception e)

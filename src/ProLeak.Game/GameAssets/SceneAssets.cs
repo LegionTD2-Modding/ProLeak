@@ -68,6 +68,7 @@ internal sealed class SceneAssets
     private LightingLook? _lighting;
     private Color? _ambientOriginal;
     private long _nextEffect;
+    private bool _listed;
 
     // Patches wait for the game to start (LatePatches); the store installs them.
     public SceneAssets(AssetStore store, Action<string> warn)
@@ -113,6 +114,12 @@ internal sealed class SceneAssets
         _mapModel = null;
         _mapScene = null;
         Index(root.transform, "");
+        // The first listing costs most; it happens here rather than in a plugin's handler.
+        if (!_listed && _byPath.Values.FirstOrDefault(t => t != null) is { } first)
+        {
+            _listed = true;
+            DoodadsJson(first.position.x, first.position.z, 1);
+        }
         _pendingLooks.Clear();
         foreach (var path in _looks.Keys) { _pendingLooks.Add(path); }
         ShowMap();

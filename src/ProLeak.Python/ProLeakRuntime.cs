@@ -156,6 +156,9 @@ public sealed class ProLeakRuntime
         distribution.Changed += () => _pluginsChanged = true;
     }
 
+    /// <summary>Main thread, once the game's data has loaded: what the asset calls read, read before any plugin asks.</summary>
+    public void WarmAssets() => Bridge.WarmAssets();
+
     /// <summary>Main thread, once per frame, outside any dispatch.</summary>
     public void Tick(long frame)
     {

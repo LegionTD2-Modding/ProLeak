@@ -70,6 +70,9 @@ public sealed partial class Bridge
         }
     }
 
+    /// <summary>Reads what players buy once the game's data has loaded, before a plugin's first asset call needs it.</summary>
+    internal void WarmAssets() => _ = Sold;
+
     // Whether the paths may be used now: all known, and none sold unless on a local server.
     private bool Usable(IReadOnlyList<string> paths) =>
         paths.All(AssetPaths.IsPlugins) || (Sold is { } sold && paths.All(p => AssetPaths.IsPlugins(p) || !sold.Contains(p) || _s.Gate.Allows(Capability.CosmeticsModify)));

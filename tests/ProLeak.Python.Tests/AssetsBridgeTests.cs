@@ -114,6 +114,20 @@ public class AssetsBridgeTests : IDisposable
         Assert.Single(_f.Game.Freed);
     }
 
+    // What players buy is read with the game's data, so a plugin's first asset call does not pay for it.
+    [Fact]
+    public void WhatPlayersBuyIsReadBeforeTheFirstAssetCall()
+    {
+        _f.Game.Data["items"] = new string(Items.ToCharArray());
+        _f.Main.Run(() => _f.Runtime.WarmAssets());
+        Assert.Contains("effects", _f.Game.DataRead);
+        _f.Game.DataRead.Clear();
+        var a = Plugin("asw", "assets.replace('Models/Characters/Mech/APS', 'Models/Characters/Mech/Zeus')");
+        Assert.Equal("ok", Seen());
+        Assert.DoesNotContain("effects", _f.Game.DataRead);
+        Disable(a);
+    }
+
     [Fact]
     public void AUnitsOwnModelAndSoundAreOpenEverywhere()
     {
