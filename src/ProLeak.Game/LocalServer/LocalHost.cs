@@ -732,7 +732,7 @@ internal sealed partial class LocalHost
                 case ReadyPlayersOut rp:
                     Send(new UpdateReadyPlayersMessage
                     {
-                        active = rp.Active, message = Apex("ready_button_status", new[] { string.Join(", ", rp.Waiting) }),
+                        active = rp.Active, message = ApexText.Ready(rp.Waiting),
                         readyPlayers = rp.Ready, totalPlayers = rp.Total,
                     },
                         rp.Connection);
@@ -1385,8 +1385,7 @@ internal sealed partial class LocalHost
     private const short NoUnit = -1;
 
     // A localized text as the game sends it: its id and the values it fills in.
-    private static string Apex(string apexId, IReadOnlyList<string> args) =>
-        ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["apexId"] = apexId, ["customStringDynamicOverrides"] = args.ToList<object?>() });
+    private static string Apex(string apexId, IReadOnlyList<string> args) => ApexText.Of(apexId, args);
 
 
     // The map the client loads, in the install the game runs from.
