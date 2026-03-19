@@ -9,6 +9,8 @@ only.
 ```python
 from proleak import assets
 
+assets.register("Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx",
+                "Models/Characters/Mech/APS", "Sounds/Music/Menu")
 theme = assets.load_sound("music/theme.ogg")
 assets.replace("Sounds/Music/Menu", theme)                 # the main menu's music
 assets.play_sound("Sounds/Effects/GoldCoins", at=(40, 60))  # a game sound at a map point
@@ -34,6 +36,23 @@ played or swapped effect, the map, the lighting) goes back to the game's own as 
 leaves that game, so each game starts from the game's own assets, whichever plugin's mode it
 plays. A change made outside a game, in the menu, stays until the plugin undoes it. When the
 plugin unloads, everything it changed goes back to the game's own.
+
+## Registering the game's assets
+
+ProLeak loads each registered asset as the game loads its own on first use, under the game's loading
+popup reading "Loading ProLeak". At the game's start the popup comes before the game's login, which
+waits until the plugins' assets have loaded, so the main menu opens with them ready. The login also
+waits for the rest of ProLeak's start (see
+[Troubleshooting](troubleshooting.md#at-the-games-start)). A registered path the game does not have
+turns the plugin off. A plugin turned on or reloaded from the Mods page later gets the same popup
+for the assets no plugin registered before. A game's loading screen also waits for every registered
+asset, and every sound and bundle still loading, so the plugin's first call with one costs nothing.
+
+A game mode lists the assets only it uses in `assets=` of [`modes.mode`](api/modes.md#mode): they
+load as the mode's server starts, its loading screen waits for them, and the plugin may use them
+while its mode plays.
+
+The map's doodads and the plugin's own sounds and bundle models need no registering.
 
 ## Loading a plugin's assets
 

@@ -51,6 +51,8 @@ public sealed class CoreServices
     // Mods menu support, filled by the runtime after construction.
     /// <summary>A plugin's folder, or null when no such plugin is installed.</summary>
     public Func<string, string?> PluginDir { get; set; } = _ => null;
+    /// <summary>Whether a plugin is loading (its module and <c>on_load</c> run); none is, unless told.</summary>
+    public Func<string, bool> IsLoading { get; set; } = _ => false;
     public Func<IReadOnlyList<IDictionary<string, object?>>> PluginList { get; set; } =
         () => Array.Empty<IDictionary<string, object?>>();
     public Action<string, string> RequestPlugin { get; set; } = (_, _) => { };
@@ -431,16 +433,18 @@ public sealed partial class Bridge
     /// (NaN for the default purple), and the info link under it that opens the info popup's text.
     /// </summary>
     public string ModeRegister(string name, string title, string subtitle, string map, int players, string image, string tooltip, double hue,
-        string info, string infoPopup, PyObject? setup)
+        string info, string infoPopup, PyObject? setup, string assets = "[]")
     {
         var owner = Plugin("modes.mode");
         Require();
+        var used = Registrable(assets, "modes.mode");
         var card = new Modes.ModeCard(title, subtitle, "", tooltip ?? "", double.IsNaN(hue) ? null : hue, info ?? "", infoPopup ?? "");
         if (card.Problem() is { } problem) { throw new ArgumentException(problem); }
         var picture = string.IsNullOrEmpty(image) ? "" : ShareModeImage(owner, image);
         card = new Modes.ModeCard(card.Title, card.Subtitle, picture, card.Tooltip, card.Hue, card.Info, card.InfoPopup);
         var entry = GameModes.Catalog.Register(owner, name, card, map ?? "", players,
             setup == null || setup.IsNone() ? null : setup);
+        entry.Assets = used;
         _s.Owners.Add(owner, new OwnedAction("mode", () =>
         {
             GameModes.Released(owner);
@@ -507,6 +511,8 @@ public sealed partial class Bridge
         // the lanes: local_teams is the plain local game's, and a lane the mode leaves is closed.
         var settings = new LocalSettings(s.GameElo, entry.Map.Length > 0 ? entry.Map : s.Map, s.AutoPick, s.AutoPickSeconds, s.Teams, s.Sandbox,
             maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal);
+        // The mode's assets load while its server starts.
+        _s.Game.AssetPrecache(entry.Assets);
         return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o));
     }
 

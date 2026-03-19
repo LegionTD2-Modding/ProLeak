@@ -350,6 +350,7 @@ class FakeBridge:
     def _asset(self, *call):
         self.asset_calls.append(call)
         return len(self.asset_calls)
+    def AssetRegister(self, paths): self._asset("register", json.loads(paths))
     def AssetSoundLoad(self, file): return self._asset("load_sound", file)
     def AssetBundleLoad(self, file): return self._asset("load_bundle", file)
     def AssetState(self, handle): return "ready"
@@ -386,8 +387,9 @@ class FakeBridge:
     def AssetMapRestore(self): self._asset("restore_map")
     def AssetLighting(self, look): self._asset("lighting", json.loads(look))
     def AssetLightingReset(self): self._asset("reset_lighting")
-    def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup):
+    def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup, assets="[]"):
         self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
+        self.mode_assets = json.loads(assets)
         return "p.test:" + name
     def ModeOn(self, event, pre, priority, fn):
         self.mode_handlers.append((event, pre, priority, fn))

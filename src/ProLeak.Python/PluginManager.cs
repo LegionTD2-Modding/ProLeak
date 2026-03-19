@@ -34,6 +34,8 @@ public sealed class PluginInfo
     public string Reason { get; internal set; } = "";
     public string ModuleName { get; internal set; } = "";
     public int LoadRank { get; internal set; } = int.MaxValue;
+    /// <summary>Its module and <c>on_load</c> are running.</summary>
+    public bool Loading { get; internal set; }
     internal IDictionary<string, object?> Settings { get; set; } = new Dictionary<string, object?>();
 
     /// <summary>Settings the plugin declared from its code since it last loaded.</summary>
@@ -96,6 +98,9 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     public PluginInfo? Find(string id) => _plugins.TryGetValue(id, out var p) ? p : null;
 
     public int LoadRank(string owner) => _plugins.TryGetValue(owner, out var p) ? p.LoadRank : int.MaxValue;
+
+    /// <summary>True only while a plugin's module and <c>on_load</c> run.</summary>
+    public bool IsLoading(string owner) => _plugins.TryGetValue(owner, out var p) && p.Loading;
 
     /// <summary>Owners that are not plugins (the core itself) are always active.</summary>
     public bool IsActive(string owner) => !_plugins.TryGetValue(owner, out var p) || p.Active;
@@ -268,6 +273,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         _host.Run(() =>
         {
             using var caller = _host.Caller.Enter(p.Id);
+            p.Loading = true;
             try
             {
                 _host.Runtime.InvokeMethod("load_plugin", p.Id.ToPython(), module.ToPython(), p.Dir.ToPython(),
@@ -277,6 +283,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             {
                 failure = PythonHandler.Translate(p.Id, e);
             }
+            finally { p.Loading = false; }
         });
         if (failure != null)
         {

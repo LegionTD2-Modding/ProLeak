@@ -110,6 +110,8 @@ public sealed class FakeGame : IGameServices
     public string DoodadsJson(double x, double z, double radius) =>
         (10 - x) * (10 - x) + (20 - z) * (20 - z) <= radius * radius ? "[" + Pine + "]" : "[]";
     public string DoodadJson(string path) => path == "Trees/Pine" ? Pine : "null";
+    public System.Collections.Generic.List<string> Precached { get; } = new();
+    public void AssetPrecache(System.Collections.Generic.IReadOnlyList<string> paths) => Precached.AddRange(paths);
     public void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look) => Doodads[path] = look;
     public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look)
     {

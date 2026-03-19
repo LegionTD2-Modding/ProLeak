@@ -152,6 +152,68 @@ public sealed partial class Bridge
         if (_holds.TryGetValue(key, out var h) && h.Owner == owner) { _s.Owners.Remove(h.Token); }
     }
 
+    // ---- Registering ----
+
+    // The game paths each plugin registered while it loaded: the only game assets it may name.
+    private readonly Dictionary<string, HashSet<string>> _registered = new(StringComparer.Ordinal);
+
+    /// <summary>
+    /// Registers the game's sounds, models and effects the calling plugin uses (a JSON list of
+    /// paths), while it loads; the game loads them ahead, so their first use costs nothing.
+    /// </summary>
+    public void AssetRegister(string pathsJson)
+    {
+        var owner = Plugin("assets.register");
+        RequireMain("assets.register");
+        WhileLoading(owner, "assets.register");
+        var paths = Registrable(pathsJson, "assets.register");
+        if (!_registered.TryGetValue(owner, out var mine))
+        {
+            _registered[owner] = mine = new HashSet<string>(StringComparer.Ordinal);
+            _s.Owners.Add(owner, new OwnedAction("asset registration", () => _registered.Remove(owner)));
+        }
+        mine.UnionWith(paths);
+        _s.Game.AssetPrecache(paths);
+    }
+
+    private void WhileLoading(string owner, string api)
+    {
+        if (!_s.IsLoading(owner)) { throw new InvalidOperationException($"{api} works while the plugin loads (its module or on_load)"); }
+    }
+
+    /// <summary>The game paths of a JSON list, each one a path of the game's sounds, models or effects.</summary>
+    internal static IReadOnlyList<string> Registrable(string pathsJson, string api)
+    {
+        if (JsonTree.Parse(pathsJson) is not IReadOnlyList<object?> list || list.Any(p => p is not string))
+        {
+            throw new ArgumentException($"{api}: a list of paths");
+        }
+        var paths = list.OfType<string>().Distinct(StringComparer.Ordinal).ToList();
+        foreach (var p in paths)
+        {
+            if (AssetPaths.IsPlugins(p)) { throw new ArgumentException($"{api}: {p} is the plugin's own; load_sound and load_bundle load those"); }
+            if ((p.EndsWith(".pkfx", StringComparison.Ordinal) ? AssetPaths.EffectRefusal(p) : AssetPaths.Refusal(p)) is { } refusal)
+            {
+                throw new ArgumentException($"{api}: {refusal}");
+            }
+        }
+        return paths;
+    }
+
+    // A game path the plugin names must be one it registered, or one its mode registered while
+    // that mode plays.
+    private void Registered(string owner, string path, string api)
+    {
+        if (AssetPaths.IsPlugins(path)) { return; }
+        if (_registered.TryGetValue(owner, out var mine) && mine.Contains(path)) { return; }
+        if (_s.Gate.Kind == ProLeak.Core.Gating.ServerKind.Local && GameModes.Running is { } mode && GameModes.Catalog.Find(mode.Id, null) is { } entry
+            && entry.Owner == owner && entry.Assets.Contains(path))
+        {
+            return;
+        }
+        throw new ArgumentException($"{api}: {path} is not registered; register it with assets.register while the plugin loads");
+    }
+
     // ---- Loading ----
 
     /// <summary>Starts loading a WAV or OGG file of the calling plugin's folder; its handle.</summary>
@@ -160,6 +222,7 @@ public sealed partial class Bridge
         var owner = Plugin("assets.load_sound");
         RequireMain("assets.load_sound");
         Require();
+        WhileLoading(owner, "assets.load_sound");
         var path = PluginFile(owner, file, "a sound", new[] { ".wav", ".ogg" }, MostSoundBytes);
         var gamePath = AssetPaths.PluginSounds + owner + "/" + (++_assetIds).ToString(CultureInfo.InvariantCulture);
         var sound = _s.Game.SoundLoad(path, gamePath);
@@ -173,6 +236,7 @@ public sealed partial class Bridge
         var owner = Plugin("assets.load_bundle");
         RequireMain("assets.load_bundle");
         Require();
+        WhileLoading(owner, "assets.load_bundle");
         var path = PluginFile(owner, file, "a bundle", null, MostBundleBytes);
         var bundle = _s.Game.BundleLoad(path);
         Own(owner, bundle, "bundle", "");
@@ -255,7 +319,9 @@ public sealed partial class Bridge
             if (target.Length == AssetPaths.UiPrefix.Length) { throw new ArgumentException("a UI sound has a name"); }
         }
         else if (AssetPaths.Refusal(target) is { } refusal) { throw new ArgumentException(refusal); }
+        else { Registered(owner, target, "assets.replace"); }
         var (path, uses) = Source(owner, source, "assets.replace");
+        Registered(owner, path, "assets.replace");
         Hold(owner, "path:" + target, target, new[] { target, path }, uses, () => _s.Game.ResourcePlace(target, path), () => _s.Game.ResourcePlace(target, null));
     }
 
@@ -292,6 +358,7 @@ public sealed partial class Bridge
         RequireMain("assets.play_sound");
         Require();
         var (source, _) = Source(owner, path, "assets.play_sound");
+        Registered(owner, source, "assets.play_sound");
         if (!AssetPaths.IsPlugins(source) && Sold == null) { throw new InvalidOperationException("the game's data has not loaded yet"); }
         Allow(new[] { source });
         switch (where)
@@ -318,6 +385,7 @@ public sealed partial class Bridge
         RequireMain("assets.play_effect");
         Require();
         if (AssetPaths.EffectRefusal(path) is { } refusal) { throw new ArgumentException(refusal); }
+        Registered(owner, path, "assets.play_effect");
         if (seconds < 0 || scale <= 0 || scale > DoodadLook.MostScale) { throw new ArgumentException("an effect lasts 0 seconds or more, at a scale above 0 and at most 10"); }
         var id = ++_assetIds;
         Hold(owner, "play:" + id.ToString(CultureInfo.InvariantCulture), path, new[] { path }, Array.Empty<long>(),
@@ -345,6 +413,8 @@ public sealed partial class Bridge
         Require();
         if (AssetPaths.EffectRefusal(from) is { } a) { throw new ArgumentException(a); }
         if (AssetPaths.EffectRefusal(to) is { } b) { throw new ArgumentException(b); }
+        Registered(owner, from, "assets.swap_effect");
+        Registered(owner, to, "assets.swap_effect");
         Hold(owner, "effect:" + from, from, new[] { from, to }, Array.Empty<long>(), () => _s.Game.EffectSwap(from, to), () => _s.Game.EffectSwap(from, null));
     }
 
@@ -429,6 +499,7 @@ public sealed partial class Bridge
         var key = "doodad:" + path;
         if (_holds.TryGetValue(key, out var held) && held.Owner != owner) { throw new ArgumentException($"{held.Name} is already changed by {held.Owner}"); }
         var change = DoodadLook.Parse(lookJson);
+        if (!string.IsNullOrEmpty(change.Effect)) { Registered(owner, change.Effect!, "assets.Doodad.show_effect"); }
         var look = _looks.TryGetValue(path, out var was) ? was.Look.With(change) : change;
         var like = was.Like;
         if (path.StartsWith("placed:", StringComparison.Ordinal) && like == null) { throw new ArgumentException($"this plugin placed no model {path}"); }
@@ -469,6 +540,8 @@ public sealed partial class Bridge
         RequireMain("assets.place");
         Require();
         var (like, _) = Source(owner, model, "assets.place");
+        // A copy of one of the map's doodads, or a unit's model as the game previews it, loads nothing.
+        if (_s.Game.DoodadJson(like) == "null") { Registered(owner, like, "assets.place"); }
         var look = DoodadLook.Parse(lookJson);
         if (look.X == null || look.Z == null) { throw new ArgumentException("a placed model needs its x and z"); }
         var id = "placed:" + owner + ":" + (++_assetIds).ToString(CultureInfo.InvariantCulture);
@@ -483,6 +556,7 @@ public sealed partial class Bridge
         RequireMain("assets.replace_map");
         Require();
         var (path, uses) = Source(owner, model, "assets.replace_map");
+        Registered(owner, path, "assets.replace_map");
         Hold(owner, "map", "the map", new[] { path }, uses, () => _s.Game.MapReplace(path), () => _s.Game.MapReplace(null));
     }
 

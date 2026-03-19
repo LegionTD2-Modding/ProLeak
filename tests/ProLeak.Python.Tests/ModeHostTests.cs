@@ -50,6 +50,12 @@ public class ModeHostTests : IDisposable
         return id;
     }
 
+    private void Disable(string id) => _f.Main.Run(() =>
+    {
+        _f.Runtime.Plugins.Request(ProLeak.Python.PluginRequestKind.Disable, id);
+        _f.Runtime.Plugins.ProcessRequests();
+    });
+
     // Plays the mode and runs the prepare step the game would, then the match to its start and a few ticks.
     private (MatchOptions Options, LocalMatch Match) Play(string mode)
     {
@@ -365,6 +371,38 @@ b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('
         {
             c.LocalSeasonal = c.LocalShowAllReady = c.LocalMaphackShowsKing = false;
             c.LocalMap = null;
+        }
+    }
+
+    // A mode's own assets load as its server starts, and its plugin may use them while it plays.
+    [Fact]
+    public void AModesAssetsLoadAsItsServerStartsAndServeItsPluginWhileItPlays()
+    {
+        const string Snow = "Particles/VFX/Environment/FallingSnow.pkfx";
+        string Snowing(string stem, string register) => Plugin(stem, register + "from proleak import assets, timers\n"
+            + $"def snow():\n    arm()\n    try:\n        assets.play_effect('{Snow}', 1, 2)\n        seen.append('snow')\n"
+            + "    except Exception as e:\n        seen.append('refused' if 'not registered' in str(e) else str(e))\n"
+            + "def arm():\n    global t\n    t = timers.on_frame(lambda: (t.cancel(), snow()))\narm()\n");
+        var a = Snowing("modefx", $"b.ModeRegister('fx', 'Fx', 'A test mode.', '', 0, '', '', float('nan'), '', '', None, '[\"{Snow}\"]')\n");
+        var other = Snowing("modefy", "");
+        try
+        {
+            _f.Game.Precached.Clear();
+            _f.Main.Run(() => _f.Runtime.Tick(1));
+            Assert.Equal("refused,refused", Seen());
+            Play($"{a}:fx");
+            Assert.Equal(new[] { Snow }, _f.Game.Precached);
+            var local = new ConnectionStateMachine();
+            local.OnWelcome("Custom", true, "proleak-local:1");
+            _f.Conn.Current = local.Current;
+            _f.Main.Run(() => _f.Runtime.Tick(2));
+            Assert.Equal("refused,refused,snow,refused", Seen());
+        }
+        finally
+        {
+            _f.Conn.Current = ConnectionSnapshot.Menu;
+            Disable(a);
+            Disable(other);
         }
     }
 

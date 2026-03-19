@@ -140,6 +140,36 @@ def _path(source):
     raise TypeError("expected a Sound or a path")
 
 
+def register(*paths: str) -> None:
+    """Registers the game's sounds, models and effects this plugin uses, such as
+    `"Sounds/Effects/GoldCoins"`, `"Models/Characters/Mech/Zeus"` and
+    `"Particles/VFX/Equips/GentleSnow.pkfx"`.
+
+    It works while the plugin loads (in its module or `on_load`). The game loads every registered
+    asset ahead under a popup that reads "Loading ProLeak": at the game's start before its login,
+    and when the plugin is turned on or reloaded from the Mods page. A game's
+    loading screen also waits until they have all loaded, so their first use costs nothing. A call
+    naming a game path the plugin did not register raises `ValueError`; the map's doodads, the
+    plugin's own sounds and bundle models need no registering. A mode registers the assets only it
+    uses with [modes.mode][proleak.modes.mode]'s `assets`.
+
+    Args:
+        paths: The game paths: sounds, models and effects, such as `"Sounds/Effects/GoldCoins"`.
+
+    Example:
+        from proleak import assets
+
+        assets.register(
+            "Sounds/Effects/GoldCoins",
+            "Particles/VFX/Equips/GentleSnow.pkfx",
+            "Models/Characters/Mech/APS",
+        )
+    """
+    _runtime.require_main("assets.register")
+    with mapped():
+        _runtime.bridge().AssetRegister(json.dumps([str(p) for p in paths]))
+
+
 def load_sound(file: str) -> Sound:
     """Loads a WAV or OGG file of the plugin's folder (at most 32 MB), such as `"music/theme.ogg"`,
     while the plugin loads (in its module or `on_load`).

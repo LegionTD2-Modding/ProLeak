@@ -69,6 +69,8 @@ public sealed class ModeEntry
     /// <summary>Players a side the mode is made for; 0 when it does not say.</summary>
     public int Players { get; }
     public PyObject? Setup { get; }
+    /// <summary>The game's sounds, models and effects the mode uses, loaded as its server starts.</summary>
+    public IReadOnlyList<string> Assets { get; set; } = Array.Empty<string>();
 }
 
 /// <summary>A server-scope handler a plugin subscribed, used while its mode runs.</summary>

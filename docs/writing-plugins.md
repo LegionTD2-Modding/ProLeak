@@ -78,6 +78,9 @@ def on_unload():
 | `log` | The plugin's logger. |
 | `data_dir` | A folder the plugin may write to: `ProLeak/data/<id>`. For values to keep between sessions, the [store](plugin-settings.md#values-that-are-not-settings) needs no file of the plugin's own. |
 
+A plugin registers the game's sounds, models and effects it uses, and loads its own sound and
+bundle files, while it loads (see [Game assets](assets.md#registering-the-games-assets)).
+
 On unload ProLeak calls `on_unload()`, then removes everything the plugin registered, newest
 first: handlers, chat commands, timers, threads, UI and patches, so `on_unload` only has to
 close what the plugin opened itself, such as files. Unloading a plugin unloads its dependents

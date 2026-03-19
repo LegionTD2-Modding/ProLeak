@@ -19,6 +19,15 @@ def test_a_mode_registers_its_setup_and_its_card_with_the_bridge(bridge):
                            "Attack it.")
     wrapped(bridge.server_game)
     assert bridge.server_game.lanes == {1: "Human"}
+    assert bridge.mode_assets == []
+
+
+def test_a_mode_lists_the_assets_only_it_uses(bridge):
+    @modes.mode("snow", title="Snow", subtitle="It snows.", assets=["Particles/VFX/Environment/FallingSnow.pkfx"])
+    def setup(game):
+        pass
+
+    assert bridge.mode_assets == ["Particles/VFX/Environment/FallingSnow.pkfx"]
 
 
 def test_a_card_left_bare_takes_no_tooltip_the_default_hue_and_no_link(bridge):

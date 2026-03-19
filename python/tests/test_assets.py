@@ -106,3 +106,8 @@ def test_the_lighting_names_only_what_it_changes(bridge):
     assets.reset_lighting()
     assert bridge.asset_calls == [("lighting", {"lock": True, "theme": "night", "color": [1.0, 0.5, 0.0]}),
                                   ("lighting", {"lock": False, "intensity": 2.0}), ("reset_lighting",)]
+
+
+def test_a_plugin_registers_the_games_assets_it_uses_as_one_list(bridge):
+    assets.register("Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx")
+    assert bridge.asset_calls[-1] == ("register", ["Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx"])

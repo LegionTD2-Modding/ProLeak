@@ -77,12 +77,18 @@ public class AssetsBridgeTests : IDisposable
 
     private void Tick() => _f.Main.Run(() => _f.Runtime.Bridge.AssetsTick());
 
+    // The game paths these tests name, which their plugins register unless told not to.
+    private const string Used = "'Models/Characters/Mech/APS', 'Models/Characters/Mech/Zeus', 'Models/Characters/Mercenary/Brute', "
+        + "'Particles/VFX/Buffs/X.pkfx', 'Particles/VFX/Effects/GoldCoins.pkfx', 'Particles/VFX/Environment/FallingSnow.pkfx', "
+        + "'Sounds/Effects/X', 'Sounds/Music/LoadingScreen', 'Sounds/Music/Login', 'Sounds/Music/Menu', 'Sounds/Units/APS_Attack', "
+        + "'Sounds/Units/Zeus_Attack', '" + Skin + "'";
+
     // A plugin whose main runs `main` with `assets` imported (after registering the paths the
     // tests name, unless `register` is false), each failure's message noted.
-    private string Plugin(string stem, string main, Action<string>? files = null)
+    private string Plugin(string stem, string main, Action<string>? files = null, bool register = true)
     {
         var id = PluginKit.UniqueId(stem);
-        var body = string.Join("\n", main.Split('\n').Select(l => "    " + l));
+        var body = string.Join("\n", ((register ? $"assets.register({Used})\n" : "") + main).Split('\n').Select(l => "    " + l));
         var dir = PluginKit.Write(_f.Runtime.Paths.Plugins, id,
             "import proleak._runtime as r\nfrom proleak import assets\ntry:\n" + body + "\n    r._as_seen.append('ok')\nexcept Exception as e:\n    r._as_seen.append(type(e).__name__ + ': ' + str(e))\n");
         File.WriteAllBytes(Path.Combine(dir, "theme.ogg"), new byte[] { 79, 103, 103, 83 });
@@ -125,6 +131,66 @@ public class AssetsBridgeTests : IDisposable
         var a = Plugin("asw", "assets.replace('Models/Characters/Mech/APS', 'Models/Characters/Mech/Zeus')");
         Assert.Equal("ok", Seen());
         Assert.DoesNotContain("effects", _f.Game.DataRead);
+        Disable(a);
+    }
+
+    [Fact]
+    public void APluginRegistersTheGamesAssetsWhileItLoadsAndTheGameLoadsThemAhead()
+    {
+        _f.Game.Precached.Clear();
+        var a = Plugin("asr", "assets.register('Sounds/Effects/GoldCoins', 'Particles/VFX/Environment/FallingSnow.pkfx')", register: false);
+        Assert.Equal("ok", Seen());
+        Assert.Equal(new[] { "Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx" }, _f.Game.Precached);
+        Disable(a);
+    }
+
+    // Registering, and loading the plugin's own files, happen as it loads; later they are refused.
+    [Theory]
+    [InlineData("assets.register('Sounds/Effects/GoldCoins')", "assets.register works while the plugin loads")]
+    [InlineData("assets.load_sound('theme.ogg')", "assets.load_sound works while the plugin loads")]
+    [InlineData("assets.load_bundle('models.bundle')", "assets.load_bundle works while the plugin loads")]
+    public void AfterLoadingNothingMoreIsRegisteredOrLoaded(string call, string reason)
+    {
+        var a = Plugin("asq", "from proleak import timers\n"
+            + $"def later():\n    try:\n        {call}\n        r._as_seen.append('late ok')\n    except Exception as e:\n        r._as_seen.append(str(e))\n"
+            + "t = timers.on_frame(lambda: (t.cancel(), later()))", register: false);
+        _f.Main.Run(() => _f.Runtime.Tick(1));
+        Assert.Contains(reason, Seen());
+        Disable(a);
+    }
+
+    [Theory]
+    [InlineData("assets.play_sound('Sounds/Effects/X')")]
+    [InlineData("assets.play_effect('Particles/VFX/Environment/FallingSnow.pkfx', 1, 2)")]
+    [InlineData("assets.replace('Sounds/Music/Menu', 'Sounds/Music/Login')")]
+    [InlineData("assets.place('Models/Characters/Mech/APS', 1, 2)")]
+    [InlineData("assets.doodad('Trees/Pine').show_effect('Particles/VFX/Environment/FallingSnow.pkfx')")]
+    [InlineData("assets.swap_effect('Particles/VFX/Effects/GoldCoins.pkfx', 'Particles/VFX/Environment/FallingSnow.pkfx')")]
+    [InlineData("assets.replace_map('Models/Characters/Mech/APS')")]
+    public void AGamePathThePluginDidNotRegisterIsRefused(string call)
+    {
+        var a = Plugin("asu", call, register: false);
+        Assert.Contains("is not registered; register it with assets.register while the plugin loads", Seen());
+        Disable(a);
+    }
+
+    // A copy of a doodad of the map, and the plugin's own files, load nothing: no registering.
+    [Fact]
+    public void TheMapsDoodadsAndThePluginsOwnFilesNeedNoRegistering()
+    {
+        var a = Plugin("asv", "assets.place('Trees/Pine', 1, 2)\ns = assets.load_sound('theme.ogg')\nassets.play_sound(s)", register: false);
+        Assert.Equal("ok", Seen());
+        Disable(a);
+    }
+
+    [Theory]
+    [InlineData("assets.register('ProLeak/sounds/x/1')", "load_sound and load_bundle load those")]
+    [InlineData("assets.register('Sounds/../X')", "no path of the game's assets")]
+    [InlineData("assets.register('Sounds/X.pkfx')", "no effect of the game")]
+    public void ARegisteredPathIsOneOfTheGames(string call, string reason)
+    {
+        var a = Plugin("ast", call, register: false);
+        Assert.Contains(reason, Seen());
         Disable(a);
     }
 

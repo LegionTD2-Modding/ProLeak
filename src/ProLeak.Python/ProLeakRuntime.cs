@@ -100,6 +100,7 @@ public sealed class ProLeakRuntime
             plugins.ReportError, plugins.IsActive, o.CoreVersion.ToString());
         services.PluginList = plugins.PluginList;
         services.PluginDir = id => plugins.Find(id)?.Dir;
+        services.IsLoading = plugins.IsLoading;
         services.DefineSetting = plugins.DefineSetting;
         services.RequestPlugin = (kind, id) =>
             plugins.Request(Enum.TryParse(kind, out PluginRequestKind parsed) ? parsed : throw new ArgumentException($"unknown plugin request {kind}"),

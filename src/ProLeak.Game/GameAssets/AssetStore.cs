@@ -6,6 +6,7 @@ using System.Linq;
 using System.Reflection;
 using Assets.Api;
 using HarmonyLib;
+using PopcornFX;
 using ProLeak.Core.GameAssets;
 using UnityEngine;
 using UnityEngine.Networking;
@@ -49,6 +50,14 @@ internal sealed class AssetStore
     private const double SliceMs = 8;
     private IReadOnlyList<long> _tracks = Array.Empty<long>();
     private long _next;
+    // Paths plugins registered, loaded ahead in the background once the game has started: a sound
+    // or model goes into the game's own cache, as its first use would put it there; an effect is
+    // preloaded as the game preloads its own, and kept.
+    private readonly HashSet<string> _precached = new(StringComparer.Ordinal);
+    private readonly Queue<string> _toPrecache = new();
+    private readonly Dictionary<string, ResourceRequest> _precaching = new(StringComparer.Ordinal);
+    private readonly List<PKFxEffectAsset> _effects = new();
+    private const int MostPrecaching = 8;
 
     private readonly Harmony _harmony;
 
@@ -84,6 +93,47 @@ internal sealed class AssetStore
     private static IDictionary? Resources => _started ? GameSurface.Field("assets.resources")?.GetValue(null) as IDictionary : null;
 
     private static IDictionary? UiSounds => _started ? GameSurface.Field("sounds.hud.stored-clips")?.GetValue(null) as IDictionary : null;
+
+    /// <summary>
+    /// Loads the game's assets at <paramref name="paths"/> ahead, under the precache screen when
+    /// <paramref name="screen"/>; a path already asked for is left.
+    /// </summary>
+    public void Precache(IReadOnlyList<string> paths)
+    {
+        foreach (var p in paths.Where(_precached.Add)) { _toPrecache.Enqueue(p); }
+    }
+
+    // A few loads at a time; each frame takes those done, and preloads at most one effect (the
+    // one step that runs on the frame).
+    private void TickPrecache()
+    {
+        while (_precaching.Count < MostPrecaching && _toPrecache.Count > 0)
+        {
+            var p = _toPrecache.Dequeue();
+            _precaching[p] = p.EndsWith(".pkfx", StringComparison.Ordinal)
+                ? UnityEngine.Resources.LoadAsync<PKFxEffectAsset>("PackFx/" + p)
+                : UnityEngine.Resources.LoadAsync(p);
+        }
+        var effectDone = false;
+        foreach (var kv in _precaching.Where(kv => kv.Value.isDone).ToList())
+        {
+            var asset = kv.Value.asset;
+            if (asset is PKFxEffectAsset effect)
+            {
+                if (effectDone) { continue; }
+                effectDone = true;
+                PKFxEmitter.PreloadEffectFromAsset(effect);
+                _effects.Add(effect);
+            }
+            else if (asset == null) { _warn($"assets: {kv.Key} names nothing the game has"); }
+            else
+            {
+                if (asset is AudioClip clip && clip.loadState == AudioDataLoadState.Unloaded) { clip.LoadAudioData(); }
+                if (Resources is { } cache && !cache.Contains(kv.Key)) { cache[kv.Key] = asset; }
+            }
+            _precaching.Remove(kv.Key);
+        }
+    }
 
     public long LoadSound(string path, string gamePath)
     {
@@ -140,6 +190,7 @@ internal sealed class AssetStore
             }
         }
         if (changed) { Refresh(); }
+        if (_started) { TickPrecache(); }
         if (_started && _pending.Count > 0)
         {
             var clock = System.Diagnostics.Stopwatch.StartNew();
