@@ -110,15 +110,8 @@ public sealed partial class Bridge
     private void EndWithTheGame()
     {
         var now = _s.Gate.Connection;
-        foreach (var kv in _holds.ToList())
-        {
-            var h = kv.Value;
-            if (h.Game == null && OnTheMap(kv.Key) && now.Welcomed) { h.Game = now; }
-            else if (h.Game != null && !ReferenceEquals(h.Game, now)) { _s.Owners.Remove(h.Token); }
-        }
+        foreach (var h in _holds.Values.Where(h => h.Game != null && !ReferenceEquals(h.Game, now)).ToList()) { _s.Owners.Remove(h.Token); }
     }
-
-    private static bool OnTheMap(string key) => key.StartsWith("doodad:", StringComparison.Ordinal) || key.StartsWith("play:", StringComparison.Ordinal);
 
     private void Hold(string owner, string key, string name, IReadOnlyList<string> paths, IReadOnlyList<long> uses, Action apply, Action unapply)
     {
@@ -139,7 +132,7 @@ public sealed partial class Bridge
             _holds[key] = held;
             held.Token = _s.Owners.Add(owner, new OwnedAction("asset", () => Drop(key)));
         }
-        held.Game = OnTheMap(key) && _s.Gate.Connection is { Welcomed: true } game ? game : null;
+        held.Game = _s.Gate.Connection is { Welcomed: true } game ? game : null;
         if (Usable(paths))
         {
             held.Applied = true;

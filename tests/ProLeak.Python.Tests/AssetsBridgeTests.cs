@@ -158,9 +158,10 @@ public class AssetsBridgeTests : IDisposable
         Ranked();
         Tick();
         Assert.Null(_f.Game.Placed["Models/Characters/Mercenary/Brute"]);
+        // Made in that game, it ended with it.
         Local();
         Tick();
-        Assert.Equal(Skin, _f.Game.Placed["Models/Characters/Mercenary/Brute"]);
+        Assert.Null(_f.Game.Placed["Models/Characters/Mercenary/Brute"]);
         Disable(a);
     }
 
@@ -218,10 +219,10 @@ public class AssetsBridgeTests : IDisposable
         Assert.Null(_f.Game.Light);
     }
 
-    // Leaving a game takes its map changes with it; the lighting and the swaps stay. A change made
-    // in the menu waits for the next game and goes with it.
+    // Leaving a game takes everything changed in it along, so the next game starts from the
+    // game's own; a change made in the menu stays.
     [Fact]
-    public void DoodadsModelsAndEffectsEndWithTheGameTheyWereMadeIn()
+    public void WhatAPluginChangesInAGameEndsWithIt()
     {
         Tick();
         var a = Plugin("asg", "assets.doodad('Trees/Pine').move(3, 4)");
@@ -230,21 +231,22 @@ public class AssetsBridgeTests : IDisposable
         {
             Local();
             Tick();
-            Assert.Equal(3.0, _f.Game.Doodads["Trees/Pine"]!.X);
-            b = Plugin("asi", "assets.place('Trees/Pine', 5, 6)\nassets.play_effect('Particles/VFX/Environment/FallingSnow.pkfx', 1, 2)\n"
-                + "assets.set_lighting('night')\nassets.swap_effect('Particles/VFX/Effects/GoldCoins.pkfx', 'Particles/VFX/Environment/FallingSnow.pkfx')");
+            b = Plugin("asi", "assets.place('Models/Characters/Mech/APS', 5, 6)\nassets.play_effect('Particles/VFX/Environment/FallingSnow.pkfx', 1, 2)\n"
+                + "assets.set_lighting('night')\nassets.swap_effect('Particles/VFX/Effects/GoldCoins.pkfx', 'Particles/VFX/Environment/FallingSnow.pkfx')\n"
+                + "assets.replace('Sounds/Music/Menu', 'Sounds/Music/Login')");
             Assert.Equal("ok|ok", Seen());
+            Tick();
             Assert.Single(_f.Game.Added);
             Assert.Single(_f.Game.Effects);
-            Tick();
-            Assert.Single(_f.Game.Added);
+            Assert.NotNull(_f.Game.Light);
             _f.Conn.Current = ConnectionSnapshot.Menu;
             Tick();
-            Assert.Null(_f.Game.Doodads["Trees/Pine"]);
             Assert.Empty(_f.Game.Added);
             Assert.Empty(_f.Game.Effects);
-            Assert.NotNull(_f.Game.Light);
-            Assert.Equal("Particles/VFX/Environment/FallingSnow.pkfx", _f.Game.Swaps["Particles/VFX/Effects/GoldCoins.pkfx"]);
+            Assert.Null(_f.Game.Light);
+            Assert.Null(_f.Game.Swaps["Particles/VFX/Effects/GoldCoins.pkfx"]);
+            Assert.Null(_f.Game.Placed["Sounds/Music/Menu"]);
+            Assert.Equal(3.0, _f.Game.Doodads["Trees/Pine"]!.X);
         }
         finally
         {

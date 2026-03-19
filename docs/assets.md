@@ -23,9 +23,17 @@ What players buy is a cosmetic: skins and monument cards (the `Skins/` models), 
 sounds a skin brings (its own attack, missile, aura and buff effects with their sounds), and the
 monuments' pedestals. ProLeak reads the list from the game's own store data.
 
+## How long a change lasts
+
 Every change a plugin makes is held by that plugin: another plugin naming the same path, doodad
 or effect gets `ValueError` with the first plugin's name. `changed()` lists what the plugin
 holds.
+
+A change made during a game (a replaced sound or model, a changed doodad, a placed model, a
+played or swapped effect, the map, the lighting) goes back to the game's own as the player
+leaves that game, so each game starts from the game's own assets, whichever plugin's mode it
+plays. A change made outside a game, in the menu, stays until the plugin undoes it. When the
+plugin unloads, everything it changed goes back to the game's own.
 
 ## Loading a plugin's assets
 
