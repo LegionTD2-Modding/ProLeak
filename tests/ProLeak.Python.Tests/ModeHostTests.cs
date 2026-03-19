@@ -344,6 +344,31 @@ b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('
     }
 
     [Fact]
+    public void AModeNamingNoMapPlaysLocalMapOrTheOneItsLanesCallForWithTheLocalOptions()
+    {
+        var a = Plugin("modemap", "b.ModeRegister('any', 'Any', 'A test mode.', '', 0, '', '', float('nan'), '', '', None)\n"
+            + "b.ModeRegister('two', 'Two', 'A test mode.', 'legiontd2_2v2', 0, '', '', float('nan'), '', '', None)\n");
+        var c = _f.Runtime.Config;
+        try
+        {
+            c.LocalSeasonal = c.LocalShowAllReady = c.LocalMaphackShowsKing = true;
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:any")));
+            Assert.Null(_f.Game.Local!.Map);
+            Assert.True(_f.Game.Local.Seasonal && _f.Game.Local.ShowAllReady && _f.Game.Local.MaphackShowsKing);
+            c.LocalMap = "legiontd2";
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:any")));
+            Assert.Equal("legiontd2", _f.Game.Local!.Map);
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:two")));
+            Assert.Equal("legiontd2_2v2", _f.Game.Local!.Map);
+        }
+        finally
+        {
+            c.LocalSeasonal = c.LocalShowAllReady = c.LocalMaphackShowsKing = false;
+            c.LocalMap = null;
+        }
+    }
+
+    [Fact]
     public void AnUnknownModeIsNamed()
     {
         Assert.Equal("there is no mode nobody:x", AsCore(() => _f.Runtime.Bridge.ModePlay("nobody:x")));

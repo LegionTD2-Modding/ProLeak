@@ -13,6 +13,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/ProLeak.Game/LocalServer/LoopbackPatch.cs" Link="LoopbackPatch.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/SeasonalPatch.cs" Link="SeasonalPatch.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/ApexText.cs" Link="ApexText.cs" />
     <Compile Include="../../src/ProLeak.Game/GameSurface.cs" Link="GameSurface.cs" />
     <Compile Include="../../src/ProLeak.Game/DriftCheck.cs" Link="DriftCheck.cs" />

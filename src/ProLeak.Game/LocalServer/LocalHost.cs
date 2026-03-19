@@ -81,6 +81,11 @@ internal sealed partial class LocalHost
     private bool _maphackShowsKing;
     private bool _kingShown;
 
+    /// <summary>The local game running hides the map's seasonal decorations (no <c>local_seasonal</c>).</summary>
+    internal static bool SeasonalHidden => Active is { _watching: null, _match: not null, _seasonal: false };
+
+    private bool _seasonal;
+
     /// <summary>The names the client gives the lanes no one plays in the local game running; null outside one.</summary>
     internal static ISet<string>? OpenLaneNames()
     {
@@ -126,9 +131,14 @@ internal sealed partial class LocalHost
         _starting = true;
         _maphackShowsKing = settings.MaphackShowsKing;
         _kingShown = false;
-        var mapName = settings.Map ?? LocalMatch.DefaultMap;
-        var mapFile = MapPath(mapName);
-        AwayFromFrame("start", () => Prepare(settings, mapName, mapFile), setup => Start(playFabId, setup, mode, prepare, connect));
+        _seasonal = settings.Seasonal;
+        // Unnamed, the map is the one the lanes call for. A mode seats its lanes as it is set up,
+        // so it is set up on the classic map, and again on the 2v2 map when its lanes fit there.
+        var maps = settings.Map is { } named ? new[] { named }
+            : prepare == null ? new[] { MatchOptions.MapFor(settings.Teams is { } teams ? MatchOptions.Teams(teams) : Array.Empty<SlotOption>()) }
+            : new[] { LocalMatch.DefaultMap, MatchOptions.TwoVersusTwoMap };
+        var files = maps.Select(m => (Name: m, File: MapPath(m))).ToList();
+        AwayFromFrame("start", () => files.Select(f => Prepare(settings, f.Name, f.File)).ToList(), setups => Start(playFabId, setups, mode, prepare, connect));
         return null;
     }
 
@@ -188,6 +198,7 @@ internal sealed partial class LocalHost
     // the options it gives and the Mastermind draw's tables. Its log lines wait for the frame.
     private sealed class Setup
     {
+        public string Name = "";
         public MapData? Map;
         public MatchOptions? Options;
         public string? Problem;
@@ -197,7 +208,7 @@ internal sealed partial class LocalHost
 
     private Setup Prepare(ProLeak.Core.Config.LocalSettings settings, string mapName, string mapFile)
     {
-        var setup = new Setup();
+        var setup = new Setup { Name = mapName };
         MapData map;
         MatchOptions o;
         var clock = System.Diagnostics.Stopwatch.StartNew();
@@ -257,15 +268,23 @@ internal sealed partial class LocalHost
         return setup;
     }
 
-    private string? Start(string playFabId, Setup setup, string mode, Func<MatchOptions, string?>? prepare, Action<string, ushort> connect)
+    private string? Start(string playFabId, IReadOnlyList<Setup> setups, string mode, Func<MatchOptions, string?>? prepare, Action<string, ushort> connect)
     {
-        foreach (var w in setup.Warnings) { _log.Log(LogHub.CoreSource, LogLevel.Warning, w); }
+        foreach (var w in setups.SelectMany(s => s.Warnings)) { _log.Log(LogHub.CoreSource, LogLevel.Warning, w); }
+        var setup = setups[0];
         if (setup.Problem != null) { return setup.Problem; }
         Info(setup.Timing!);
         var (map, o) = (setup.Map!, setup.Options!);
         if (Running || Active != null) { return "a local game is already running"; }
         // A mode sets its own lanes, systems and rules.
         if (prepare?.Invoke(o) is { } unprepared) { return unprepared; }
+        if (setups.Skip(1).FirstOrDefault(s => s.Name == MatchOptions.MapFor(o.Slots)) is { } fits)
+        {
+            if (fits.Problem != null) { return fits.Problem; }
+            Info(fits.Timing!);
+            (map, o) = (fits.Map!, fits.Options!);
+            if (prepare?.Invoke(o) is { } again) { return again; }
+        }
         if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
         var problem = _listener == null ? Listen() : null;
         if (problem != null) { return problem; }
@@ -306,6 +325,7 @@ internal sealed partial class LocalHost
         if (!LoopbackPatch.Install(_harmony)) { return "this game version's server cannot be kept to this computer, so ProLeak does not open it"; }
         BotLookPatch.Install(_harmony);
         MaphackKingPatch.Install(_harmony, _main.Enqueue);
+        SeasonalPatch.Install(_harmony, () => SeasonalHidden);
         var server = new DarkRift1NetworkServer();
         server.OnConnected += (id, ip) => _main.Enqueue(() =>
         {

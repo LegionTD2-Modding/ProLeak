@@ -269,9 +269,15 @@ budgets:
     [Theory]
     [InlineData("local_maphack_shows_king")]
     [InlineData("local_show_all_ready")]
+    [InlineData("local_seasonal")]
     public void AWayPastTheGamesIsOffUnlessReadSavedAndGivenToLocalGames(string key)
     {
-        bool Of(LocalSettings s) => key == "local_show_all_ready" ? s.ShowAllReady : s.MaphackShowsKing;
+        bool Of(LocalSettings s) => key switch
+        {
+            "local_show_all_ready" => s.ShowAllReady,
+            "local_seasonal" => s.Seasonal,
+            _ => s.MaphackShowsKing,
+        };
         Assert.False(Of(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings));
         var c = CoreConfig.Load(Write("on.yml", key + ": true\n"));
         Assert.Empty(c.Warnings);

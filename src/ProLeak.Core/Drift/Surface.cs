@@ -105,6 +105,7 @@ public static class Surface
             new[] { "System.String", "System.Boolean", "aag.Natives.ChatMessageType", "System.Boolean" }, "local-server"),
         M("local-server.hud.bot-icon", Game, "Assets.Api.HudApi", "GetBotIcon", new[] { "System.UInt16" }, "local-server"),
         M("local-server.kings.hide-enemy", Game, "Assets.Features.Gameplay.Kings", "HideEnemyKing", new[] { "System.Int16" }, "local-server"),
+        M("local-server.scene.seasonal", Game, "Assets.Features.Gameplay.SceneManagement", "EnableSeasonalDecorations", new[] { "System.Boolean" }, "local-server"),
         E("local-server.server.listener", SurfaceKind.Field, DarkRift, Server, "listener", "local-server", "playback"),
         M("local-server.server.close", DarkRift, Server, "Close", new[] { "System.Boolean" }, "local-server", "playback"),
         E("local-server.server.bootstrap", SurfaceKind.Method, DarkRift, Server, "FinishBootstrapping", "local-server", "playback"),

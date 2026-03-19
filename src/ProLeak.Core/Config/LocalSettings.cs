@@ -8,8 +8,9 @@ namespace ProLeak.Core.Config;
 public sealed class LocalSettings
 {
     public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null, bool sandbox = false, string? specialMode = null,
-        bool goldRush = false, bool incomeAndChill = false, string? botAutoPick = null, bool maphackShowsKing = false, bool showAllReady = false)
+        bool goldRush = false, bool incomeAndChill = false, string? botAutoPick = null, bool maphackShowsKing = false, bool showAllReady = false, bool seasonal = false)
     {
+        Seasonal = seasonal;
         MaphackShowsKing = maphackShowsKing;
         ShowAllReady = showAllReady;
         BotAutoPick = botAutoPick;
@@ -44,4 +45,6 @@ public sealed class LocalSettings
     public bool MaphackShowsKing { get; }
     /// <summary>The last player ready sees the full count before the wave starts (the game leaves it one short).</summary>
     public bool ShowAllReady { get; }
+    /// <summary>The map's seasonal decorations show as the player's video option allows (the game shows them).</summary>
+    public bool Seasonal { get; }
 }

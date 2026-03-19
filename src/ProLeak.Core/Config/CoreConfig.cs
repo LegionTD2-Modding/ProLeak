@@ -89,6 +89,8 @@ public sealed class CoreConfig
     public bool LocalMaphackShowsKing { get; set; }
     /// <summary>A local game shows the full ready count before the wave starts (<c>local_show_all_ready:</c>).</summary>
     public bool LocalShowAllReady { get; set; }
+    /// <summary>A local game shows the map's seasonal decorations (<c>local_seasonal:</c>).</summary>
+    public bool LocalSeasonal { get; set; }
     /// <summary>The arcade modes a local game can play.</summary>
     public static readonly IReadOnlyList<string> LocalSpecialModes = new[] { "giga_mercs" };
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
@@ -102,7 +104,7 @@ public sealed class CoreConfig
 
     /// <summary>The settings a local game starts with.</summary>
     public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox, LocalSpecialMode, LocalGoldRush,
-        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady);
+        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady, LocalSeasonal);
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -220,6 +222,10 @@ public sealed class CoreConfig
                     if (scalar == "true" || scalar == "false") { c.LocalShowAllReady = scalar == "true"; }
                     else { c._warnings.Add("local_show_all_ready: expected true or false"); }
                     break;
+                case "local_seasonal":
+                    if (scalar == "true" || scalar == "false") { c.LocalSeasonal = scalar == "true"; }
+                    else { c._warnings.Add("local_seasonal: expected true or false"); }
+                    break;
                 case "local_income_and_chill":
                     if (scalar == "true" || scalar == "false") { c.LocalIncomeAndChill = scalar == "true"; }
                     else { c._warnings.Add("local_income_and_chill: expected true or false"); }
@@ -326,6 +332,7 @@ public sealed class CoreConfig
         if (LocalIncomeAndChill) { root.Add("local_income_and_chill", "true"); }
         if (LocalMaphackShowsKing) { root.Add("local_maphack_shows_king", "true"); }
         if (LocalShowAllReady) { root.Add("local_show_all_ready", "true"); }
+        if (LocalSeasonal) { root.Add("local_seasonal", "true"); }
         if (LocalAutoPick != null) { root.Add("local_autopick", LocalAutoPick); }
         if (LocalBotAutoPick != null) { root.Add("local_bot_autopick", LocalBotAutoPick); }
         if (LocalAutoPickSeconds != DefaultAutoPickSeconds) { root.Add("local_autopick_seconds", LocalAutoPickSeconds.ToString(CultureInfo.InvariantCulture)); }

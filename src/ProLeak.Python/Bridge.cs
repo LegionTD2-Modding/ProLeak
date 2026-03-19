@@ -439,7 +439,7 @@ public sealed partial class Bridge
         if (card.Problem() is { } problem) { throw new ArgumentException(problem); }
         var picture = string.IsNullOrEmpty(image) ? "" : ShareModeImage(owner, image);
         card = new Modes.ModeCard(card.Title, card.Subtitle, picture, card.Tooltip, card.Hue, card.Info, card.InfoPopup);
-        var entry = GameModes.Catalog.Register(owner, name, card, string.IsNullOrEmpty(map) ? "legiontd2" : map, players,
+        var entry = GameModes.Catalog.Register(owner, name, card, map ?? "", players,
             setup == null || setup.IsNone() ? null : setup);
         _s.Owners.Add(owner, new OwnedAction("mode", () =>
         {
@@ -485,7 +485,7 @@ public sealed partial class Bridge
 
     private static readonly Dictionary<string, object?> ClassicMode = new()
     {
-        ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "legiontd2", ["players"] = 0,
+        ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "", ["players"] = 0,
         ["subtitle"] = "The game as the official server plays it, on this computer.", ["image"] = ProLeak.Python.Modes.ModeCatalog.DefaultImage,
         ["tooltip"] = "", ["hue"] = null, ["info"] = "", ["info_popup"] = "",
     };
@@ -503,7 +503,10 @@ public sealed partial class Bridge
         var entry = GameModes.Catalog.Find(name, caller == LogHub.CoreSource ? null : caller);
         if (entry == null || (caller != LogHub.CoreSource && entry.Owner != caller)) { return $"there is no mode {name}"; }
         var s = _s.Config.LocalSettings;
-        var settings = new LocalSettings(s.GameElo, entry.Map, s.AutoPick, s.AutoPickSeconds, s.Teams, s.Sandbox);
+        // A mode that names no map plays local_map, or the one its lanes call for. Its setup seats
+        // the lanes: local_teams is the plain local game's, and a lane the mode leaves is closed.
+        var settings = new LocalSettings(s.GameElo, entry.Map.Length > 0 ? entry.Map : s.Map, s.AutoPick, s.AutoPickSeconds, s.Teams, s.Sandbox,
+            maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal);
         return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o));
     }
 

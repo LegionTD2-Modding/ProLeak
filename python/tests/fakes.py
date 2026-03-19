@@ -207,7 +207,7 @@ class FakeBridge:
         self.pov_view = None
         self.actions = []
         self.modes, self.mode_handlers, self.mode_plays, self.mode_answer = [], [], [], None
-        self.modes_json = [{"id": "proleak:classic", "owner": "proleak", "name": "classic", "title": "Legion TD 2", "map": "legiontd2", "players": 0}]
+        self.modes_json = [{"id": "proleak:classic", "owner": "proleak", "name": "classic", "title": "Legion TD 2", "map": "", "players": 0}]
         self.systems, self.policies, self.timers, self.cancelled = {}, {}, [], []
         self.mode_refused = False
         self.server_game = FakeServerGame()

@@ -15,7 +15,7 @@ def test_a_mode_registers_its_setup_and_its_card_with_the_bridge(bridge):
         game.lanes[1].human()
 
     *card, wrapped = bridge.modes[0]
-    assert tuple(card) == ("reverse", "Reverse weekly", "Attack the weekly build.", "legiontd2", 4, "card.png", "Two lanes.", 120.0, "Rules",
+    assert tuple(card) == ("reverse", "Reverse weekly", "Attack the weekly build.", "", 4, "card.png", "Two lanes.", 120.0, "Rules",
                            "Attack it.")
     wrapped(bridge.server_game)
     assert bridge.server_game.lanes == {1: "Human"}
