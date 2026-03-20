@@ -396,7 +396,11 @@ def row(*widgets: Widget, align: str = "start") -> Widget:
 
 
 def column(*widgets: Widget) -> Widget:
-    """Widgets stacked."""
+    """Widgets stacked.
+
+    Args:
+        widgets: The widgets, in order.
+    """
     return Widget("column", children=widgets)
 
 

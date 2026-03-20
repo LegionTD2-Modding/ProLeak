@@ -15,6 +15,7 @@ The site renders ``::: path`` blocks with ``render`` (tools/mkdocs_hooks.py).
 """
 import html
 import re
+import textwrap
 
 # The documentation of a member is found at this id: a class at "name-class", one of its members at
 # "class-member", a module-level member at its name.
@@ -92,9 +93,37 @@ def _paragraphs(doc):
     return [p.strip() for p in re.split(r"\n\s*\n", doc.strip())] if doc else []
 
 
+# A docstring's arguments: an "Args:" line, then one "name: description" line per argument,
+# indented, a description going on over lines indented further.
+_ARGS = re.compile(r"^Args:[ \t]*\n((?:[ \t]+\S.*(?:\n|$)|[ \t]*\n(?=[ \t]+\S))*)", re.M)
+_ARG = re.compile(r"^(\*{0,2}\w+): ?(.*)$")
+
+
+def split_args(doc):
+    """A docstring's text without its ``Args:`` section, and the descriptions it gives each
+    argument by name (without its ``*`` marks)."""
+    found = _ARGS.search(doc or "")
+    if not found:
+        return (doc or "").strip(), {}
+    args, name = {}, None
+    for line in textwrap.dedent(found.group(1)).split("\n"):
+        start = None if line.startswith((" ", "\t")) else _ARG.match(line)
+        if start:
+            name = start.group(1).lstrip("*")
+            args[name] = start.group(2).strip()
+        elif line.strip() and name is not None:
+            args[name] = (args[name] + " " + line.strip()).strip()
+    return (doc[:found.start()] + doc[found.end():]).strip(), args
+
+
+def text(obj):
+    """An object's docstring without its arguments and its example."""
+    return split_args(obj.docstring.value if obj.docstring else "")[0]
+
+
 def brief(obj):
     """The first paragraph of an object's docstring, on one line."""
-    first = _paragraphs(obj.docstring.value if obj.docstring else "")
+    first = _paragraphs(text(obj))
     return " ".join(first[0].split()) if first else ""
 
 
@@ -111,7 +140,25 @@ def summary(obj):
 
 def details(obj):
     """An object's docstring after its first paragraph."""
-    return "\n\n".join(_paragraphs(obj.docstring.value if obj.docstring else "")[1:])
+    return "\n\n".join(_paragraphs(text(obj))[1:])
+
+
+def _arguments(func):
+    """A function's parameters a caller gives: a method's ``self`` or ``cls`` is left out."""
+    params = list(func.parameters)
+    if (_method(func) or func.name == "__init__") and params and params[0].name in ("self", "cls"):
+        params = params[1:]
+    return params
+
+
+def undescribed(func):
+    """What is wrong with a function's ``Args:``: each parameter it does not describe, each name
+    it describes that is no parameter, a second ``Args:`` section. Empty when every argument is
+    described once."""
+    described = split_args(func.docstring.value if func.docstring else "")[1]
+    names = [p.name for p in _arguments(func)]
+    return ([f"{n} is not described" for n in names if not described.get(n)]
+            + [f"{n} is described but is no parameter" for n in described if n not in names])
 
 
 class Links:
@@ -180,8 +227,9 @@ def _default(value):
     return "..." if text.startswith("_") else html.escape(text, quote=False)
 
 
-def parameters(func, links, drop_first):
-    """A function's parameters as HTML: names, types and defaults, with ``*`` and ``/`` marks."""
+def _parts(func, drop_first):
+    """A function's parameters in order, each as (prefix, parameter), with the ``*`` and ``/``
+    marks between them as (mark, None)."""
     params = list(func.parameters)
     if drop_first and params and params[0].name in ("self", "cls"):
         params = params[1:]
@@ -191,23 +239,60 @@ def parameters(func, links, drop_first):
         if kind == "positional-only":
             slash_due = True
         elif slash_due:
-            out.append("/")
+            out.append(("/", None))
             slash_due = False
-        typed = f": {annotation(p.annotation, links)}" if p.annotation is not None else ""
         if kind == "variadic positional":
-            out.append(f"*{p.name}{typed}")
+            out.append(("*", p))
             star_done = True
         elif kind == "variadic keyword":
-            out.append(f"**{p.name}{typed}")
+            out.append(("**", p))
         else:
             if kind == "keyword-only" and not star_done:
-                out.append("*")
+                out.append(("*", None))
                 star_done = True
-            default = "" if p.default is None else (f" = {_default(p.default)}" if typed else f"={_default(p.default)}")
-            out.append(f"{p.name}{typed}{default}")
+            out.append(("", p))
     if slash_due:
-        out.append("/")
-    return ", ".join(out)
+        out.append(("/", None))
+    return out
+
+
+def _parameter(prefix, p, kind_of):
+    """One parameter as a signature shows it; ``kind_of(annotation)`` writes its type."""
+    typed = f": {kind_of(p.annotation)}" if p.annotation is not None else ""
+    if prefix or p.default is None:
+        return f"{prefix}{p.name}{typed}"
+    return f"{p.name}{typed} = {_default(p.default)}" if typed else f"{p.name}={_default(p.default)}"
+
+
+def parameters(func, links, drop_first):
+    """A function's parameters as HTML: names, types and defaults, with ``*`` and ``/`` marks."""
+    return ", ".join(mark if p is None else _parameter(mark, p, lambda a: annotation(a, links))
+                     for mark, p in _parts(func, drop_first))
+
+
+def _names(func, drop_first):
+    """A function's parameters by name only, with their ``*`` and ``/`` marks."""
+    return ", ".join(mark if p is None else f"{mark}{p.name}" for mark, p in _parts(func, drop_first))
+
+
+def _plain(expr):
+    return "" if expr is None else str(expr)
+
+
+# A signature longer than this puts each parameter on its own line.
+_SIGNATURE_WIDTH = 88
+
+
+def code_signature(func, name, drop_first):
+    """A function's signature as Python, for a highlighted code block."""
+    params = [mark if p is None else _parameter(mark, p, _plain).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
+              for mark, p in _parts(func, drop_first)]
+    tail = f" -> {_plain(func.returns)}" if func.returns is not None else ""
+    head = f"def {name}" if func.name != "__init__" else name
+    line = f"{head}({', '.join(params)}){tail}"
+    if len(line) <= _SIGNATURE_WIDTH or not params:
+        return line
+    return f"{head}(\n" + "".join(f"    {p},\n" for p in params) + f"){tail}"
 
 
 def _method(func):
@@ -267,23 +352,58 @@ def _table(head, rows):
     return [head, "|" + "---|" * columns] + rows + [""]
 
 
-def _entry(member, links, title):
+def _code(source):
+    return ["```python", source, "```", ""]
+
+
+def _signature(source):
+    """A signature without arguments to describe: its code alone, framed as the folding ones."""
+    return ['<div class="api-signature" markdown="1">', ""] + _code(source) + ["</div>", ""]
+
+
+def _arguments_table(func, links, drop_first):
+    """Each argument of a function with its type, its default and what it is."""
+    described = split_args(func.docstring.value if func.docstring else "")[1]
+    rows = []
+    for mark, p in _parts(func, drop_first):
+        if p is None:
+            continue
+        kind = f"<code>{_pipes(annotation(p.annotation, links))}</code>" if p.annotation is not None else ""
+        if mark:
+            default = "any number" if mark == "*" else "any keywords"
+        else:
+            default = "required" if p.default is None else f"<code>{_pipes(_default(p.default))}</code>"
+        rows.append(f"| <code>{mark}{html.escape(p.name)}</code> | {kind} | {default} | {_cell(described.get(p.name, ''))} |")
+    return _table("| Argument | Type | Default | Description |", rows)
+
+
+def _function(member, links, name):
+    """A function's signature: its arguments' names, which open to its typed signature and each
+    argument described."""
+    drop = _method(member) or member.name == "__init__"
+    source = code_signature(member, name, drop)
+    if not _arguments(member):
+        return _signature(source)
+    returns = f" -&gt; {html.escape(_plain(member.returns))}" if member.returns is not None else ""
+    summary = f"<code><b>{html.escape(name)}</b>({html.escape(_names(member, drop))}){returns}</code>"
+    return ([f'<details class="api-signature" markdown="1">', f"<summary>{summary}</summary>", ""] + _code(source)
+            + _arguments_table(member, links, drop) + ["</details>", ""])
+
+
+def _entry(member, links, title, name=None):
     """One function's or method's documentation: its heading, its text, its arguments, then its
     example."""
     lines = [f'<a id="{anchor(member)}"></a>', "", f"{title}", ""]
-    if member.is_function:
-        returns = _returns(member, links)
-        tail = f" -&gt; {returns}" if returns else ""
-        lines += [f"<pre><b>{html.escape(member.name)}</b>({parameters(member, links, _method(member))}){tail}</pre>", ""]
+    if member.is_function and not _is_property(member):
+        lines += _function(member, links, name or member.name)
     elif _is_alias(member):
-        lines += [f"<pre><b>{html.escape(member.name)}</b> = {annotation(member.value, links)}</pre>", ""]
+        lines += _signature(f"{member.name} = {_plain(member.value)}")
     else:
-        kind = _type_of(member, links)
-        flags = "" if not _is_property(member) or _writable(member) else " [read-only]"
+        kind = _plain(member.annotation) if member.is_attribute else _plain(member.returns)
+        flags = "" if not _is_property(member) or _writable(member) else "  # read-only"
         if kind or flags:
-            lines += [f"<pre><b>{html.escape(member.name)}</b>{': ' + kind if kind else ''}{flags}</pre>", ""]
-    doc = member.docstring.value.strip() if member.docstring else ""
-    lines += [doc or "*Not documented.*", ""]
+            lines += _signature(f"{member.name}{': ' + kind if kind else ''}{flags}")
+    lines += [text(member) or "*Not documented.*", ""]
     return lines
 
 
@@ -315,22 +435,22 @@ def _class_section(cls, links, level):
     init = cls.members.get("__init__")
     if init is not None and init.is_function and init.docstring and not typed_dict:
         methods = [init] + methods
-    lines += _table("| Type | " + ("Key" if typed_dict else "Property") + " | |", [_row_value(m, links) for m in props])
-    lines += _table("| Returns | Method | |", [_row_function(m, links) if m.name != "__init__" else _row_constructor(cls, m, links)
+    lines += _table("| Type | " + ("Key" if typed_dict else "Property") + " | Description |", [_row_value(m, links) for m in props])
+    lines += _table("| Returns | Method | Description |", [_row_function(m, links) if m.name != "__init__" else _row_constructor(cls, m, links)
                                               for m in methods])
-    lines += _table("| Class | |", [_row_class(c) for c in nested])
+    lines += _table("| Class | Description |", [_row_class(c) for c in nested])
     rest = details(cls)
     if rest:
         lines += [f"{h}# Detailed description", "", rest, ""]
     if props:
         lines += [f"{h}# {'Key' if typed_dict else 'Property'} documentation", ""]
         for m in props:
-            lines += _entry(m, links, f"{h}## {m.name}")
+            lines += _entry(m, links, f"{h}## `{m.name}`")
     documented = [m for m in methods if m.name != "__init__" or m.docstring]
     if documented:
         lines += [f"{h}# Method documentation", ""]
         for m in documented:
-            lines += _entry(m, links, f"{h}## {cls.name if m.name == '__init__' else m.name}")
+            lines += _entry(m, links, f"{h}## `{cls.name if m.name == '__init__' else m.name}`", cls.name if m.name == "__init__" else None)
     for c in nested:
         lines += _class_section(c, links, level + 1)
     return lines
@@ -350,30 +470,30 @@ def render_module(module, links):
     """A module's whole page body, below its title: its import and text, the lists of what it
     holds (the page's own contents), then each class and function."""
     classes, functions, values = _members(module)
-    lines = ["| | |", "|---|---|", f"| Import | `{import_line(module)}` |", ""]
+    lines = _code(import_line(module))
     if module.docstring:
         lines += [brief(module), ""]
     exceptions = [c for c in classes if is_exception(c)]
     others = [c for c in classes if c not in exceptions]
     if others:
-        lines += ["## Classes", ""] + _table("| Class | |", [_row_class(c) for c in others])
+        lines += ["## Classes", ""] + _table("| Class | Description |", [_row_class(c) for c in others])
     if exceptions:
-        lines += ["## Exceptions", ""] + _table("| Exception | |", [_row_class(c) for c in exceptions])
+        lines += ["## Exceptions", ""] + _table("| Exception | Description |", [_row_class(c) for c in exceptions])
     if functions:
-        lines += ["## Functions", ""] + _table("| Returns | Function | |", [_row_function(f, links) for f in functions])
+        lines += ["## Functions", ""] + _table("| Returns | Function | Description |", [_row_function(f, links) for f in functions])
     if values:
-        lines += ["## Values", ""] + _table("| Type | Value | |", [_row_value(v, links) for v in values])
+        lines += ["## Values", ""] + _table("| Type | Value | Description |", [_row_value(v, links) for v in values])
     rest = details(module)
     if rest:
         lines += ["## Detailed description", "", rest, ""]
     if functions:
         lines += ["## Function documentation", ""]
         for f in functions:
-            lines += _entry(f, links, f"### {f.name}")
+            lines += _entry(f, links, f"### `{f.name}`")
     if values:
         lines += ["## Value documentation", ""]
         for v in values:
-            lines += _entry(v, links, f"### {v.name}")
+            lines += _entry(v, links, f"### `{v.name}`")
     for c in others + exceptions:
         lines += _class_section(c, links, 2)
     return "\n".join(lines).rstrip() + "\n"
@@ -383,7 +503,7 @@ def render_object(obj, links):
     """One function or class on its own (a page that documents a member of another module)."""
     if obj.is_class:
         return "\n".join(_class_section(obj, links, 2)).rstrip() + "\n"
-    return "\n".join(_entry(obj, links, f"### {obj.name}")).rstrip() + "\n"
+    return "\n".join(_entry(obj, links, f"### `{obj.name}`")).rstrip() + "\n"
 
 
 _DIRECTIVE = re.compile(r"^::: (\S+)\n((?:    .*\n?)*)", re.M)
@@ -392,6 +512,27 @@ _DIRECTIVE = re.compile(r"^::: (\S+)\n((?:    .*\n?)*)", re.M)
 def has_directives(markdown):
     """Whether a page holds a ``::: path`` block."""
     return _DIRECTIVE.search(markdown) is not None
+
+
+def _documented_functions(obj):
+    """The functions and methods a page documents under ``obj``, constructors among them."""
+    if obj.is_function:
+        return [] if _is_property(obj) else [obj]
+    found = []
+    classes, functions, _ = _members(obj)
+    found += functions
+    if obj.is_class:
+        init = obj.members.get("__init__")
+        if init is not None and init.is_function and init.docstring and not _is_typed_dict(obj):
+            found.append(init)
+    for c in classes:
+        found += _documented_functions(c)
+    return found
+
+
+def check(obj):
+    """Each argument a page documenting ``obj`` would leave undescribed, as "path: problem"."""
+    return [f"{f.path}: {problem}" for f in _documented_functions(obj) for problem in undescribed(f)]
 
 
 def render(markdown, package, page):
@@ -403,6 +544,9 @@ def render(markdown, package, page):
         obj = links.find(match.group(1))
         if obj is None:
             raise ValueError(f"no API object {match.group(1)}")
+        problems = check(obj)
+        if problems:
+            raise ValueError("arguments without a description in Args:\n" + "\n".join(problems))
         links.here = module_of(obj).path
         return render_module(obj, links) if obj.is_module else render_object(obj, links)
 

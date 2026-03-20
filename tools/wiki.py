@@ -157,6 +157,18 @@ def whole_code(markdown):
     return _outside_fences(markdown, lambda text: _CODE_SPAN.sub(one, text))
 
 
+_FRONT_MATTER = re.compile(r"\A---\n.*?\n---\n+", re.S)
+# An attribute list such as { .md-button }, after a link or an image.
+_ATTRIBUTES = re.compile(r"(?<=\))\{:?[ \t]*[.#\w][^}\n]*\}")
+
+
+def site_only(markdown):
+    """What only the site reads goes: the page's front matter and the attribute lists that style
+    its elements."""
+    markdown = _FRONT_MATTER.sub("", markdown, count=1)
+    return _outside_fences(markdown, lambda text: _ATTRIBUTES.sub("", text))
+
+
 def anchor(heading):
     """The anchor GitHub gives a heading."""
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", heading).lower()
@@ -249,7 +261,7 @@ def build(out):
     order = [(path, title or names[path].replace("-", " "), names[path]) for _, title, path in nav()]
     for path, name in names.items():
         text = (DOCS / path).read_text()
-        text = mkdocs_hooks.game_tables(text, path)
+        text = site_only(mkdocs_hooks.game_tables(text, path))
         # An API page lists its own members: it gets no contents list.
         api = apidoc.has_directives(text)
         text = apidoc.render(text, package, lambda m: module_page(names, m))

@@ -58,6 +58,15 @@ def pick(slot: int = _SENTINEL) -> int:
     """
 
 
+def gather(*parts: str, **named: int) -> None:
+    """Gathers them.
+
+    Args:
+        *parts: Each part.
+        **named: Each named one.
+    """
+
+
 class Box:
     """A box. It holds things.
 
@@ -80,7 +89,11 @@ class Box:
         """True when full."""
 
     def open(self, wide: bool = False) -> None:
-        """Opens it."""
+        """Opens it.
+
+        Args:
+            wide: All the way.
+        """
 
 
 class Made:
@@ -125,7 +138,7 @@ def render(package):
 
 def test_a_module_page_opens_with_its_import_and_summary(package):
     out = render(package)
-    assert out.startswith("| | |\n|---|---|\n| Import | `import demo` |\n\nDemo things.\n")
+    assert out.startswith("```python\nimport demo\n```\n\nDemo things.\n")
     assert "## Detailed description\n\nMore about the demo." in out
 
 
@@ -143,13 +156,88 @@ def test_a_type_documented_elsewhere_links_to_its_page(package):
 
 def test_each_member_is_documented_under_its_own_id(package):
     out = render(package)
-    assert ('<a id="add"></a>\n\n### add\n\n<pre><b>add</b>(a: int, b: int | None = None, *, c: str = \'x\') -&gt; int</pre>\n\n'
-            'Adds them. Then more words.') in out
-    assert '<a id="box-open"></a>\n\n#### open\n\n<pre><b>open</b>(wide: bool = False) -&gt; None</pre>' in out
+    assert '<a id="add"></a>\n\n### `add`\n\n<details class="api-signature" markdown="1">' in out
+    assert '<a id="box-open"></a>\n\n#### `open`\n\n<details class="api-signature" markdown="1">' in out
+    assert "</details>\n\nAdds them. Then more words.\n" in out
+
+
+def test_a_function_folds_open_to_its_typed_signature_and_each_argument(package):
+    out = render(package)
+    entry = out[out.index('<a id="add"></a>'):out.index('<a id="far"></a>')]
+    assert "<summary><code><b>add</b>(a, b, *, c) -&gt; int</code></summary>" in entry
+    assert "```python\ndef add(a: int, b: int | None = None, *, c: str = 'x') -> int\n```" in entry
+    assert "| Argument | Type | Default | Description |" in entry
+    assert "| <code>a</code> | <code>int</code> | required | The first. |" in entry
+    assert "| <code>b</code> | <code>int &#124; None</code> | <code>None</code> | The second; None adds nothing. |" in entry
+    assert "| <code>c</code> | <code>str</code> | <code>'x'</code> | A [box][demo.Box] label. |" in entry
+    # No declaration repeats the heading.
+    assert "Args:" not in entry
+
+
+def test_a_long_signature_puts_each_argument_on_its_own_line(package):
+    func = package["add"]
+    assert apidoc.code_signature(func, "add", False) == "def add(a: int, b: int | None = None, *, c: str = 'x') -> int"
+    apidoc._SIGNATURE_WIDTH, width = 20, apidoc._SIGNATURE_WIDTH
+    try:
+        assert apidoc.code_signature(func, "add", False) == (
+            "def add(\n    a: int,\n    b: int | None = None,\n    *,\n    c: str = 'x',\n) -> int")
+    finally:
+        apidoc._SIGNATURE_WIDTH = width
+
+
+def test_variadic_arguments_are_described_by_their_names(package):
+    out = render(package)
+    assert "| <code>*parts</code> | <code>str</code> | any number | Each part. |" in out
+    assert "| <code>**named</code> | <code>int</code> | any keywords | Each named one. |" in out
+
+
+def test_a_member_without_arguments_shows_its_signature_alone(package):
+    out = render(package)
+    far = out[out.index('<a id="far"></a>'):]
+    assert far.startswith('<a id="far"></a>\n\n### `far`\n\n<div class="api-signature" markdown="1">\n\n'
+                          "```python\ndef far() -> Far\n```\n\n</div>\n\nOne from the other module.")
+
+
+def test_an_argument_without_a_description_fails_the_page(package, tmp_path):
+    root = tmp_path / "bare"
+    root.mkdir()
+    (root / "__init__.py").write_text('''"""Bare."""
+
+
+def go(speed: int, far: bool = False) -> None:
+    """Goes.
+
+    Args:
+        speed: How fast.
+        slow: Unknown here.
+    """
+''')
+    bare = griffe.load("bare", search_paths=[str(tmp_path)], resolve_aliases=False)
+    with pytest.raises(ValueError) as failed:
+        apidoc.render("::: bare\n", bare, lambda m: "Bare")
+    assert "bare.go: far is not described" in str(failed.value)
+    assert "bare.go: slow is described but is no parameter" in str(failed.value)
+
+
+def test_every_argument_of_the_api_is_described():
+    package = griffe.load("proleak", search_paths=[str(pathlib.Path(__file__).resolve().parents[2] / "python")],
+                          resolve_aliases=False)
+    # The pages document the public modules, and on, off and Event of the private ones.
+    documented = [m for name, m in package.members.items() if m.is_module and not name.startswith("_")]
+    documented += [package["_api"]["on"], package["_api"]["off"], package["_events"]["Event"]]
+    assert len(documented) > 15
+    assert [p for obj in documented for p in apidoc.check(obj)] == []
+
+
+def test_args_are_read_by_name_over_their_lines():
+    text, args = apidoc.split_args("Does it.\n\nArgs:\n    one: First\n        line.\n    *rest: The rest.\n\nAfter.")
+    assert text == "Does it.\n\n\nAfter."
+    assert args == {"one": "First line.", "rest": "The rest."}
+    assert apidoc.split_args("No arguments here.") == ("No arguments here.", {})
 
 
 def test_a_private_default_reads_as_not_given(package):
-    assert "<b>pick</b>(slot: int = ...)" in render(package)
+    assert "def pick(slot: int = ...) -> int" in render(package)
 
 
 def test_a_list_shows_the_first_sentence_only():
@@ -170,7 +258,7 @@ def test_values_and_type_names_are_listed(package):
     out = render(package)
     assert '| <code>int</code> | <code><a href="#limit"><b>LIMIT</b></a></code> <sub>read-only</sub> | The most there can be. |' in out
     assert '| <code>type</code> | <code><a href="#maker"><b>Maker</b></a></code> | A function that fills a box. |' in out
-    assert '<pre><b>Maker</b> = Callable[[<a href="#box-class">Box</a>], None]</pre>' in out
+    assert "```python\nMaker = Callable[[Box], None]\n```" in out
 
 
 def test_a_class_lists_its_properties_and_methods(package):
@@ -180,7 +268,7 @@ def test_a_class_lists_its_properties_and_methods(package):
     assert '| <code>int</code> | <code><a href="#box-size"><b>size</b></a></code> <sub>read-only</sub> | How big it is. |' in box
     assert '| <code>bool</code> | <code><a href="#box-lid"><b>lid</b></a></code> | Whether it has a lid. |' in box
     assert '| <code>bool</code> | <code><a href="#box-full"><b>full</b></a></code> <sub>read-only</sub> | True when full. |' in box
-    assert '<pre><b>size</b>: int [read-only]</pre>' in box
+    assert "```python\nsize: int  # read-only\n```" in box
     assert "### Detailed description\n\nBoxes open and close." in box
     # Its constructor is undocumented: a plugin never makes one.
     assert "<b>Box</b>(" not in box
@@ -189,6 +277,8 @@ def test_a_class_lists_its_properties_and_methods(package):
 def test_a_documented_constructor_is_listed(package):
     out = render(package)
     assert "| | <code><b>Made</b>(name: str)</code> | A new one called `name`. |" in out
+    assert "<summary><code><b>Made</b>(name)</code></summary>" in out
+    assert "```python\nMade(name: str)\n```" in out
 
 
 def test_a_typed_dict_lists_its_keys(package):
@@ -200,7 +290,8 @@ def test_a_typed_dict_lists_its_keys(package):
 
 def test_exceptions_are_listed_apart(package):
     out = render(package)
-    assert '## Exceptions\n\n| Exception | |\n|---|---|\n| <code><a href="#broke-class"><b>Broke</b></a></code> | It broke. |' in out
+    assert ('## Exceptions\n\n| Exception | Description |\n|---|---|\n'
+            '| <code><a href="#broke-class"><b>Broke</b></a></code> | It broke. |') in out
     assert out.index("## Exceptions") < out.index("## Functions")
 
 
@@ -216,4 +307,4 @@ def test_cross_references_link_to_the_documentation(package):
 
 def test_a_member_rendered_alone_links_its_own_page_locally(package):
     out = apidoc.render("::: demo.add\n", package, pages)
-    assert out.startswith('<a id="add"></a>\n\n### add\n')
+    assert out.startswith('<a id="add"></a>\n\n### `add`\n')

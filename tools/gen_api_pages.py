@@ -31,7 +31,7 @@ def pages():
                      key=lambda n: TITLES[n])
     index = ["# API reference", "",
              "Generated from the docstrings by [tools/gen_api_pages.py](../../tools/gen_api_pages.py).", "",
-             "| Page | Module | |", "|---|---|---|"]
+             "| Page | Module | Description |", "|---|---|---|"]
     for name in modules:
         summary = " ".join((inspect.getdoc(getattr(proleak, name)) or "").split("\n\n")[0].split())
         summary = summary.replace("|", "\\|")

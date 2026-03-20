@@ -13,14 +13,17 @@ _LINK = re.compile(r"(?:!\[([^\]]*))?\]\(([^)\s]+)\)")
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 # MkDocs counts warnings from its own loggers, so strict mode fails on them.
 _LOG = logging.getLogger("mkdocs.plugins.proleak_links")
+# The site's images by their path on the site, from the files the game UI draws.
+IMAGES = {"images/emblem.svg": "ui/bot-base.svg", "images/proleak-logo.svg": "ui/proleak-logo.svg"}
 
 
-def rewrite(markdown, page_path, repo, ref):
+def rewrite(markdown, page_path, repo, ref, images=None):
     """Rewrite the links of the page at ``page_path`` (relative to docs/) that resolve outside docs/.
 
     ``images`` maps a repository file to its path on the site: an image of it is shown from there.
     """
     base = posixpath.dirname(page_path)
+    served = {source: uri for uri, source in (images or {}).items()}
 
     def fix(match):
         alt, target = match.groups()
@@ -33,6 +36,8 @@ def rewrite(markdown, page_path, repo, ref):
         if not (_ROOT / resolved).exists():
             _LOG.warning("%s links to %s, which is not in the repository", page_path, resolved)
         # An image is shown from the file itself, a link opens the file's page.
+        if alt is not None and resolved in served:
+            return f"![{alt}]({posixpath.relpath(served[resolved], base or '.')})"
         if alt is not None:
             return f"![{alt}](https://raw.githubusercontent.com/{repo}/{ref}/{resolved})"
         url = f"https://github.com/{repo}/blob/{ref}/{resolved}"
@@ -146,6 +151,14 @@ def api(markdown, page_path, page_url, url_of):
     return apidoc.autorefs(apidoc.render(markdown, package, page), package, page, link)
 
 
+def on_files(files, config, **kwargs):
+    from mkdocs.structure.files import File
+
+    for uri, source in IMAGES.items():
+        files.append(File.generated(config, uri, abs_src_path=str(_ROOT / source)))
+    return files
+
+
 def on_page_markdown(markdown, page, config, files, **kwargs):
     import sys
 
@@ -158,4 +171,4 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         return None if found is None else found.url
 
     markdown = api(game_tables(markdown, path), path, page.url, url_of)
-    return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"))
+    return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"), IMAGES)

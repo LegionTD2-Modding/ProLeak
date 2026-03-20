@@ -46,6 +46,14 @@ The documentation site builds from [docs](docs) and [mkdocs.yml](mkdocs.yml):
     tools/docs.sh build      # strict, into site/
     tools/docs.sh serve      # live preview
 
+[tools/docs.sh](tools/docs.sh) writes the event pages from
+[catalog/events.json](catalog/events.json) and the API pages from the docstrings of
+[python/proleak](python/proleak) before each build. Each public function describes every
+argument in an `Args:` section, one `name: description` line per argument; a missing or unknown
+one, or a second `Args:` section, fails the build. An `Example:` section
+holds indented code, shown at the end of the entry's details; the tests compile each example and
+check the API names and events it uses.
+
 The [GitHub wiki](https://github.com/LegionTD2-Modding/.github/wiki) is built from the same
 pages by [tools/wiki.py](tools/wiki.py), and a release publishes both:
 

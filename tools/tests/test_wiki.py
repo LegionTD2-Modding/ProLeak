@@ -140,3 +140,29 @@ def test_code_spans_keep_their_markdown_characters_and_fences_stay():
     assert wiki.whole_code("``a ` b``") == "``a ` b``"
     # Spans pair left to right: the text between two spans stays text.
     assert wiki.whole_code("`a` in `b c`") == "`a` in <code>b&nbsp;c</code>"
+
+
+def test_what_only_the_site_reads_is_left_out():
+    page = "---\nhide:\n  - toc\n---\n\n# Title\n\n[Go](install.md){ .md-button } and ![i](a.png){ width=\"3\" }\n"
+    assert wiki.site_only(page) == "# Title\n\n[Go](install.md) and ![i](a.png)\n"
+
+
+def test_attribute_lists_in_code_blocks_stay():
+    page = "```python\nf(x){ .kept }\n```\n"
+    assert wiki.site_only(page) == page
+
+
+def test_a_page_without_front_matter_keeps_its_rules():
+    page = "# Title\n\n---\n\nText\n\n---\n"
+    assert wiki.site_only(page) == page
+
+
+def test_an_image_the_site_serves_is_shown_from_the_site():
+    images = {"images/logo.svg": "ui/proleak-logo.svg"}
+    out = wiki.mkdocs_hooks.rewrite("![L](../ui/proleak-logo.svg)", "README.md", "o/r", "v1", images)
+    assert out == "![L](images/logo.svg)"
+    out = wiki.mkdocs_hooks.rewrite("![L](../../ui/proleak-logo.svg)", "api/index.md", "o/r", "v1", images)
+    assert out == "![L](../images/logo.svg)"
+    # Without the site's images (the wiki), it comes from GitHub.
+    out = wiki.mkdocs_hooks.rewrite("![L](../ui/proleak-logo.svg)", "README.md", "o/r", "v1")
+    assert out == "![L](https://raw.githubusercontent.com/o/r/v1/ui/proleak-logo.svg)"
