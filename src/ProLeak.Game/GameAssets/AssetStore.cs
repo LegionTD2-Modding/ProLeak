@@ -10,6 +10,7 @@ using PopcornFX;
 using ProLeak.Core.GameAssets;
 using UnityEngine;
 using UnityEngine.Networking;
+using aag.Natives;
 
 namespace ProLeak.Game.GameAssets;
 
@@ -86,8 +87,42 @@ internal sealed class AssetStore
             _started = value;
             if (!now) { return; }
             Late.Install(LatePatches.WithHarmony(_harmony));
+            HoldLoading();
             Refresh();
         }
+    }
+
+    /// <summary>Plugins' assets still loading: registered ones, sounds and bundles.</summary>
+    private bool Loading => _toPrecache.Count > 0 || _precaching.Count > 0 || _assets.Values.Any(a => a.State == "loading");
+
+    // Each loading screen holds until plugins' assets have loaded: a task joins those the game adds
+    // for its own map and units.
+    private void HoldLoading()
+    {
+        var added = GameSurface.Type("assets.loading.add-tasks") is { } map ? ProLeak.Core.Drift.Surface.Event(map, "assets.loading.add-tasks") : null;
+        var add = GameSurface.Method("assets.loading.add-task");
+        var finish = GameSurface.Method("assets.loading.finish-task");
+        if (added == null || add == null || finish == null)
+        {
+            _warn("assets: the game's loading screen has changed; it no longer waits for plugins' assets");
+            return;
+        }
+        SimpleEvent hold = () =>
+        {
+            try
+            {
+                if (!Loading) { return; }
+                add.Invoke(null, new object[] { LoadingHold.Until(() => Loading, () => Finish(finish)) });
+            }
+            catch (Exception e) { _warn($"assets: the loading screen does not wait for plugins' assets: {e.Message}"); }
+        };
+        added.AddEventHandler(null, hold);
+    }
+
+    private void Finish(MethodInfo finish)
+    {
+        try { finish.Invoke(null, null); }
+        catch (Exception e) { _warn($"assets: the loading screen did not take the end of plugins' assets: {e.Message}"); }
     }
 
     private static IDictionary? Resources => _started ? GameSurface.Field("assets.resources")?.GetValue(null) as IDictionary : null;
