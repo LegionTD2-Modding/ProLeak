@@ -55,6 +55,7 @@ internal sealed class SceneAssets
     // The emitter showing each doodad's effect, found once per map load.
     private readonly Dictionary<Transform, PKFxEmitter?> _emitters = new();
     private readonly Dictionary<Transform, Original> _originals = new();
+    private readonly MapCover<Transform> _cover = new();
     // Where each doodad stands, as indexed or as a plugin last placed it: a near query reads
     // these rather than every transform (one that moves by itself is found where it started).
     private readonly Dictionary<Transform, Vector3> _at = new();
@@ -110,6 +111,7 @@ internal sealed class SceneAssets
         _emitters.Clear();
         _at.Clear();
         _originals.Clear();
+        _cover.Clear();
         _added.Clear();
         _mapModel = null;
         _mapScene = null;
@@ -371,7 +373,7 @@ internal sealed class SceneAssets
         }
         foreach (Transform child in _root.transform)
         {
-            if (!_likes.ContainsKey(child.name)) { child.gameObject.SetActive(_map == null && (!_originals.TryGetValue(child, out var o) || o.Active)); }
+            if (!_likes.ContainsKey(child.name)) { child.gameObject.SetActive(_cover.Shown(child, child.gameObject.activeSelf, covering: _map != null)); }
         }
         if (_map != null && _map.EndsWith(".unity", StringComparison.Ordinal))
         {
