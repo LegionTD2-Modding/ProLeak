@@ -144,34 +144,63 @@ def test_a_module_page_opens_with_its_import_and_summary(package):
 
 def test_functions_are_listed_with_their_return_and_parameter_types(package):
     out = render(package)
-    assert ('| <code>int</code> | <code><a href="#add"><b>add</b></a>(a: int, b: int &#124; None = None, *, c: str = \'x\')</code>'
+    assert ('| <code><a href="#add"><b>add</b></a>(a: int, b: int &#124; None = None, *, c: str = \'x\')</code> | <code>int</code>'
             ' | Adds them. |') in out
     assert "_hidden" not in out
 
 
 def test_a_type_documented_elsewhere_links_to_its_page(package):
     out = render(package)
-    assert '<code><a href="Other#far-class">Far</a></code> | <code><a href="#far"><b>far</b></a>()</code>' in out
+    assert '<code><a href="#far"><b>far</b></a>()</code> | <code><a href="Other#far-class">Far</a></code>' in out
 
 
-def test_each_member_is_documented_under_its_own_id(package):
+def wiki(package):
+    return apidoc.render("::: demo\n", package, pages, headings=False)
+
+
+def entry(out, start, end):
+    return out[out.index(start):out.index(end)]
+
+
+def test_each_declaration_is_titled_by_a_hidden_heading_with_its_id(package):
     out = render(package)
-    assert '<a id="add"></a>\n\n### `add`\n\n<details class="api-signature" markdown="1">' in out
-    assert '<a id="box-open"></a>\n\n#### `open`\n\n<details class="api-signature" markdown="1">' in out
-    assert "</details>\n\nAdds them. Then more words.\n" in out
+    assert ('### add { #add .api-title }\n\n<div class="api-signature" markdown="1">\n\n```python\n'
+            "# Adds them. Then more words.\ndef add(") in out
+    assert "#### open { #box-open .api-title }\n\n" in out
+    assert '<a id="add"></a>' not in out
 
 
-def test_a_function_folds_open_to_its_typed_signature_and_each_argument(package):
-    out = render(package)
-    entry = out[out.index('<a id="add"></a>'):out.index('<a id="far"></a>')]
-    assert "<summary><code><b>add</b>(a, b, *, c) -&gt; int</code></summary>" in entry
-    assert "```python\ndef add(a: int, b: int | None = None, *, c: str = 'x') -> int\n```" in entry
-    assert "| Argument | Type | Default | Description |" in entry
-    assert "| <code>a</code> | <code>int</code> | required | The first. |" in entry
-    assert "| <code>b</code> | <code>int &#124; None</code> | <code>None</code> | The second; None adds nothing. |" in entry
-    assert "| <code>c</code> | <code>str</code> | <code>'x'</code> | A [box][demo.Box] label. |" in entry
+def test_the_wiki_titles_each_declaration_by_an_anchor(package):
+    out = wiki(package)
+    assert '<a id="add"></a>\n\n<div class="api-signature" markdown="1">\n\n```python\n# Adds them.' in out
+    assert '<a id="box-open"></a>\n\n' in out
+    assert ".api-title" not in out
+
+
+def test_a_function_is_its_declaration_then_its_arguments_folded_under_details(package):
+    add = entry(render(package), "{ #add ", "{ #far ")
+    assert "```python\n# Adds them. Then more words.\ndef add(a: int, b: int | None = None, *, c: str = 'x') -> int\n```" in add
+    assert '</div>\n\n<details class="api-details" markdown="1">\n<summary>Details</summary>\n\n| Argument |' in add
+    assert "| Argument | Type | Default | Description |" in add
+    assert "| <code>a</code> | <code>int</code> | required | The first. |" in add
+    assert "| <code>b</code> | <code>int &#124; None</code> | <code>None</code> | The second; None adds nothing. |" in add
+    assert "| <code>c</code> | <code>str</code> | <code>'x'</code> | A [box][demo.Box] label. |" in add
     # No declaration repeats the heading.
-    assert "Args:" not in entry
+    assert "Args:" not in add
+
+
+def test_the_rest_of_a_docstring_folds_with_the_arguments(package):
+    box = entry(render(package), "{ #box-class ", "{ #made-class ")
+    opened = entry(box, "{ #box-open ", "</details>")
+    assert "# Opens it.\ndef open(wide: bool = False) -> None" in opened
+    assert "<summary>Details</summary>\n\n| Argument |" in opened
+
+
+def test_a_description_reads_as_a_comment_without_its_markup():
+    assert apidoc.comment("Plays [a sound][proleak.assets.Sound] as `name` (see [here](x.md)).") == [
+        "# Plays a sound as name (see here)."]
+    long = apidoc.comment("word " * 40)
+    assert len(long) == 3 and all(line.startswith("# ") and len(line) <= apidoc._COMMENT_WIDTH for line in long)
 
 
 def test_a_long_signature_puts_each_argument_on_its_own_line(package):
@@ -191,11 +220,11 @@ def test_variadic_arguments_are_described_by_their_names(package):
     assert "| <code>**named</code> | <code>int</code> | any keywords | Each named one. |" in out
 
 
-def test_a_member_without_arguments_shows_its_signature_alone(package):
-    out = render(package)
-    far = out[out.index('<a id="far"></a>'):]
-    assert far.startswith('<a id="far"></a>\n\n### `far`\n\n<div class="api-signature" markdown="1">\n\n'
-                          "```python\ndef far() -> Far\n```\n\n</div>\n\nOne from the other module.")
+def test_a_member_with_nothing_to_fold_shows_its_declaration_alone(package):
+    far = entry(render(package), "{ #far ", "{ #pick ")
+    assert far.startswith('{ #far .api-title }\n\n<div class="api-signature" markdown="1">\n\n'
+                          "```python\n# One from the other module.\ndef far() -> Far\n```\n\n</div>\n\n")
+    assert "<details" not in far
 
 
 def test_an_argument_without_a_description_fails_the_page(package, tmp_path):
@@ -256,19 +285,20 @@ def test_a_list_shows_the_first_sentence_only():
 
 def test_values_and_type_names_are_listed(package):
     out = render(package)
-    assert '| <code>int</code> | <code><a href="#limit"><b>LIMIT</b></a></code> <sub>read-only</sub> | The most there can be. |' in out
-    assert '| <code>type</code> | <code><a href="#maker"><b>Maker</b></a></code> | A function that fills a box. |' in out
-    assert "```python\nMaker = Callable[[Box], None]\n```" in out
+    assert '| <code><a href="#limit"><b>LIMIT</b></a></code> <sub>read-only</sub> | <code>int</code> | The most there can be. |' in out
+    assert '| <code><a href="#maker"><b>Maker</b></a></code> | <code>type</code> | A function that fills a box. |' in out
+    assert "```python\n# A function that fills a box.\nMaker = Callable[[Box], None]\n```" in out
 
 
 def test_a_class_lists_its_properties_and_methods(package):
     out = render(package)
-    box = out[out.index('<a id="box-class"></a>'):out.index('<a id="made-class"></a>')]
-    assert box.startswith('<a id="box-class"></a>\n\n## Box class\n\nA box. It holds things.\n')
-    assert '| <code>int</code> | <code><a href="#box-size"><b>size</b></a></code> <sub>read-only</sub> | How big it is. |' in box
-    assert '| <code>bool</code> | <code><a href="#box-lid"><b>lid</b></a></code> | Whether it has a lid. |' in box
-    assert '| <code>bool</code> | <code><a href="#box-full"><b>full</b></a></code> <sub>read-only</sub> | True when full. |' in box
-    assert "```python\nsize: int  # read-only\n```" in box
+    box = entry(out, "## Box { #box-class ", "{ #made-class ")
+    assert box.startswith('## Box { #box-class .api-title }\n\n<div class="api-signature" markdown="1">\n\n'
+                          "```python\n# A box. It holds things.\nclass Box\n```")
+    assert '| <code><a href="#box-size"><b>size</b></a></code> <sub>read-only</sub> | <code>int</code> | How big it is. |' in box
+    assert '| <code><a href="#box-lid"><b>lid</b></a></code> | <code>bool</code> | Whether it has a lid. |' in box
+    assert '| <code><a href="#box-full"><b>full</b></a></code> <sub>read-only</sub> | <code>bool</code> | True when full. |' in box
+    assert "```python\n# How big it is.\nsize: int  # read-only\n```" in box
     assert "### Detailed description\n\nBoxes open and close." in box
     # Its constructor is undocumented: a plugin never makes one.
     assert "<b>Box</b>(" not in box
@@ -276,16 +306,15 @@ def test_a_class_lists_its_properties_and_methods(package):
 
 def test_a_documented_constructor_is_listed(package):
     out = render(package)
-    assert "| | <code><b>Made</b>(name: str)</code> | A new one called `name`. |" in out
-    assert "<summary><code><b>Made</b>(name)</code></summary>" in out
-    assert "```python\nMade(name: str)\n```" in out
+    assert "| <code><b>Made</b>(name: str)</code> | | A new one called `name`. |" in out
+    assert "```python\n# A new one called name.\nMade(name: str)\n```" in out
 
 
 def test_a_typed_dict_lists_its_keys(package):
     out = render(package)
-    shape = out[out.index('<a id="shape-class"></a>'):]
+    shape = out[out.index("{ #shape-class "):]
     assert "A plain `dict` with these keys." in shape
-    assert '| <code>int</code> | <code><a href="#shape-sides"><b>sides</b></a></code> | How many sides. |' in shape
+    assert '| <code><a href="#shape-sides"><b>sides</b></a></code> | <code>int</code> | How many sides. |' in shape
 
 
 def test_exceptions_are_listed_apart(package):
@@ -307,4 +336,4 @@ def test_cross_references_link_to_the_documentation(package):
 
 def test_a_member_rendered_alone_links_its_own_page_locally(package):
     out = apidoc.render("::: demo.add\n", package, pages)
-    assert out.startswith('<a id="add"></a>\n\n### `add`\n')
+    assert out.startswith("### add { #add .api-title }\n")

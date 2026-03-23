@@ -264,7 +264,7 @@ def build(out):
         text = site_only(mkdocs_hooks.game_tables(text, path))
         # An API page lists its own members: it gets no contents list.
         api = apidoc.has_directives(text)
-        text = apidoc.render(text, package, lambda m: module_page(names, m))
+        text = apidoc.render(text, package, lambda m: module_page(names, m), headings=False)
         text = rewrite_links(text, path, names, repo, ref)
         text = autorefs(text, names, package)
         text = admonitions(text)
