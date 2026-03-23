@@ -174,6 +174,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             ["op"] = "logo.loading", ["id"] = LogHub.CoreSource + "/logo", ["show"] = loading,
         }));
         _local.BarChanged += json => runtime.Ui.Send(LogHub.CoreSource, json);
+        services.Store.ScreenChanged += (shown, done, total) => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "precache", ["id"] = LogHub.CoreSource + "/precache", ["show"] = shown, ["done"] = done, ["total"] = total,
+        }));
         services.Local = _local;
         services.GameVersion = () => _gameRunning;
         if (UiHost != null)

@@ -315,7 +315,7 @@ internal sealed class GameServices : IGameServices
 
     public IReadOnlyList<string> Loaded() => TheStore.Loaded();
 
-    public void AssetPrecache(System.Collections.Generic.IReadOnlyList<string> paths) => Store?.Precache(paths);
+    public void AssetPrecache(System.Collections.Generic.IReadOnlyList<string> paths, bool screen) => Store?.Precache(paths, screen);
 
     public string DoodadsJson(double x, double z, double radius) => Timed("doodad list", () => Scene?.DoodadsJson(x, z, radius) ?? "[]");
 

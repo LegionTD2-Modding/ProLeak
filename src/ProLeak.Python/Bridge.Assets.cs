@@ -173,7 +173,7 @@ public sealed partial class Bridge
             _s.Owners.Add(owner, new OwnedAction("asset registration", () => _registered.Remove(owner)));
         }
         mine.UnionWith(paths);
-        _s.Game.AssetPrecache(paths);
+        _s.Game.AssetPrecache(paths, screen: true);
     }
 
     private void WhileLoading(string owner, string api)

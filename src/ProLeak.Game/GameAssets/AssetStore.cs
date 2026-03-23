@@ -59,6 +59,10 @@ internal sealed class AssetStore
     private readonly Dictionary<string, ResourceRequest> _precaching = new(StringComparer.Ordinal);
     private readonly List<PKFxEffectAsset> _effects = new();
     private const int MostPrecaching = 8;
+    private readonly PrecacheScreen _screen = new();
+
+    /// <summary>The precache screen changed (shown, paths loaded, paths in all); raised on a frame, from the game's start on.</summary>
+    public event Action<bool, int, int>? ScreenChanged;
 
     private readonly Harmony _harmony;
 
@@ -133,9 +137,13 @@ internal sealed class AssetStore
     /// Loads the game's assets at <paramref name="paths"/> ahead, under the precache screen when
     /// <paramref name="screen"/>; a path already asked for is left.
     /// </summary>
-    public void Precache(IReadOnlyList<string> paths)
+    public void Precache(IReadOnlyList<string> paths, bool screen)
     {
-        foreach (var p in paths.Where(_precached.Add)) { _toPrecache.Enqueue(p); }
+        foreach (var p in paths.Where(_precached.Add))
+        {
+            _toPrecache.Enqueue(p);
+            if (screen) { _screen.Add(p); }
+        }
     }
 
     // A few loads at a time; each frame takes those done, and preloads at most one effect (the
@@ -167,6 +175,12 @@ internal sealed class AssetStore
                 if (Resources is { } cache && !cache.Contains(kv.Key)) { cache[kv.Key] = asset; }
             }
             _precaching.Remove(kv.Key);
+            _screen.Done(kv.Key);
+        }
+        if (_screen.Changed() is { } now)
+        {
+            try { ScreenChanged?.Invoke(now.Shown, now.Done, now.Total); }
+            catch (Exception e) { _warn($"assets: the precache screen: {e.Message}"); }
         }
     }
 

@@ -135,12 +135,14 @@ public class AssetsBridgeTests : IDisposable
     }
 
     [Fact]
-    public void APluginRegistersTheGamesAssetsWhileItLoadsAndTheGameLoadsThemAhead()
+    public void APluginRegistersTheGamesAssetsWhileItLoadsAndTheGameLoadsThemAheadUnderTheScreen()
     {
         _f.Game.Precached.Clear();
+        _f.Game.Screened.Clear();
         var a = Plugin("asr", "assets.register('Sounds/Effects/GoldCoins', 'Particles/VFX/Environment/FallingSnow.pkfx')", register: false);
         Assert.Equal("ok", Seen());
         Assert.Equal(new[] { "Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx" }, _f.Game.Precached);
+        Assert.Equal(_f.Game.Precached, _f.Game.Screened);
         Disable(a);
     }
 

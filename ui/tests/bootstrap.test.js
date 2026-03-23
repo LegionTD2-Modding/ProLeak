@@ -34,7 +34,7 @@ function loadBootstrap(opts) {
   global.ProLeakPanels = require('../panels.js');
   const logoCalls = [];
   global.ProLeakLogo = { create: () => ({ show: (r) => logoCalls.push(['show', r]), hide: (r) => logoCalls.push(['hide', r]),
-    stickersChanged: () => logoCalls.push(['stickers']) }) };
+    stickersChanged: () => logoCalls.push(['stickers']) }), layers: () => [] };
   engine.on('loadView', (v) => { globalState.currentView = v; seen.push([v, global.creditsMenu]); });
   delete require.cache[require.resolve('../bootstrap.js')];
   require('../bootstrap.js');
@@ -183,6 +183,21 @@ test('the host shows the logo while a local game loads', () => {
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: true });
   b.toPage({ op: 'logo.loading', id: 'core/logo', show: false });
   assert.deepStrictEqual(b.logoCalls, [['show', 'loading'], ['hide', 'loading']]);
+});
+
+test('the precache screen shows and goes as the host says, with the logo clock running', () => {
+  const b = loadBootstrap();
+  const sets = [];
+  global.ProLeakPrecache = { create: () => ({ set: (m) => sets.push([m.show, m.done, m.total]) }) };
+  try {
+    b.toPage({ op: 'precache', id: 'core/precache', show: true, done: 0, total: 2 });
+    b.toPage({ op: 'precache', id: 'core/precache', show: true, done: 1, total: 2 });
+    b.toPage({ op: 'precache', id: 'core/precache', show: false, done: 0, total: 0 });
+  } finally {
+    delete global.ProLeakPrecache;
+  }
+  assert.deepStrictEqual(sets, [[true, 0, 2], [true, 1, 2], [false, 0, 0]]);
+  assert.deepStrictEqual(b.logoCalls, [['show', 'precache'], ['show', 'precache'], ['hide', 'precache']]);
 });
 
 test('the loading screen redrawing its stickers, or the window resizing, moves the bot helmets', () => {

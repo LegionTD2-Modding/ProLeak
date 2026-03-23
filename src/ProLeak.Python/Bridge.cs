@@ -512,7 +512,7 @@ public sealed partial class Bridge
         var settings = new LocalSettings(s.GameElo, entry.Map.Length > 0 ? entry.Map : s.Map, s.AutoPick, s.AutoPickSeconds, s.Teams, s.Sandbox,
             maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal);
         // The mode's assets load while its server starts.
-        _s.Game.AssetPrecache(entry.Assets);
+        _s.Game.AssetPrecache(entry.Assets, screen: false);
         return _s.Game.PlayMode(settings, entry.Id, o => GameModes.Prepare(entry, o));
     }
 

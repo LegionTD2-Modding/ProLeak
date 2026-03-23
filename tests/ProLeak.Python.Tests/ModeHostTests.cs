@@ -388,10 +388,13 @@ b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('
         try
         {
             _f.Game.Precached.Clear();
+            _f.Game.Screened.Clear();
             _f.Main.Run(() => _f.Runtime.Tick(1));
             Assert.Equal("refused,refused", Seen());
             Play($"{a}:fx");
+            // A mode's assets load while its server starts, behind the game's loading screen.
             Assert.Equal(new[] { Snow }, _f.Game.Precached);
+            Assert.Empty(_f.Game.Screened);
             var local = new ConnectionStateMachine();
             local.OnWelcome("Custom", true, "proleak-local:1");
             _f.Conn.Current = local.Current;

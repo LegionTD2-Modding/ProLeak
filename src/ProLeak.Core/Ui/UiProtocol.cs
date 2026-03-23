@@ -68,6 +68,7 @@ public static class UiProtocol
         ["script.unload"] = new[] { "id" },
         ["unitmenu.open"] = new[] { "id" },
         ["logo.loading"] = new[] { "id" },
+        ["precache"] = new[] { "id" },
         ["playback.bar"] = new[] { "id" },
         ["modes.cards"] = new[] { "id" },
         ["history.recordings"] = new[] { "id" },

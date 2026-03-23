@@ -66,6 +66,14 @@ public class UiProtocolTests
     }
 
     [Fact]
+    public void OnlyTheCoreShowsThePrecacheScreen()
+    {
+        const string Screen = "{\"op\":\"precache\",\"id\":\"core/precache\",\"show\":true,\"done\":0,\"total\":2}";
+        Assert.Null(UiProtocol.CheckOutgoing("core", Screen));
+        Assert.NotNull(UiProtocol.CheckOutgoing("a.b", Screen));
+    }
+
+    [Fact]
     public void RefusesDeepNestingBeforeParsing()
     {
         var deep = "{\"op\":\"js\",\"id\":\"kidev.a/x\",\"evt\":\"e\",\"data\":" + new string('[', 3000) + new string(']', 3000) + "}";

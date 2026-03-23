@@ -86,7 +86,7 @@ public interface IGameServices
     /// in the background; with <paramref name="screen"/> the loading popup shows until they have
     /// loaded.
     /// </summary>
-    void AssetPrecache(IReadOnlyList<string> paths);
+    void AssetPrecache(IReadOnlyList<string> paths, bool screen);
     /// <summary>One doodad's row as <see cref="DoodadsJson"/> writes it; JSON null when the map has none at the path.</summary>
     string DoodadJson(string path);
     /// <summary>Gives a doodad (its path, or an added one's id) a look, or its own back (null), on every map that has it.</summary>
@@ -190,7 +190,7 @@ public sealed class NullGameServices : IGameServices
     public void MusicStop() { }
     public IReadOnlyList<string> Loaded() => Array.Empty<string>();
     public string DoodadsJson(double x, double z, double radius) => "[]";
-    public void AssetPrecache(IReadOnlyList<string> paths) { }
+    public void AssetPrecache(IReadOnlyList<string> paths, bool screen) { }
     public string DoodadJson(string path) => "null";
     public void DoodadSet(string path, ProLeak.Core.GameAssets.DoodadLook? look) { }
     public void DoodadAdd(string id, string like, ProLeak.Core.GameAssets.DoodadLook look) { }

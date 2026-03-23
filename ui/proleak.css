@@ -102,6 +102,18 @@
 .proleak-logo img { display: block; width: 100%; }
 .proleak-logo .proleak-logo-part { position: absolute; left: 0; top: 0; opacity: 0; }
 .proleak-logo.proleak-bot-helmet { right: auto; z-index: 60; }
+/* The precache screen: the whole page, above the game's popups, ProLeak's logo over a bar. */
+.proleak-precache { position: fixed; z-index: 10000; left: 0; top: 0; width: 100%; height: 100%; display: flex;
+  flex-direction: column; align-items: center; justify-content: center; color: white;
+  background: linear-gradient(to bottom, #1d2126, #0e1013); pointer-events: auto; }
+.proleak-precache-logo { position: relative; width: 44vh; }
+.proleak-precache-logo img { display: block; width: 100%; }
+.proleak-precache-logo .proleak-logo-part { position: absolute; left: 0; top: 0; opacity: 0; }
+.proleak-precache-title { margin-top: 5vh; font-size: 3vh; letter-spacing: 0.08em; text-shadow: 1px 1px 3px black; }
+.proleak-precache-bar { width: 36vh; height: 0.8vh; margin-top: 2.4vh; background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2); }
+.proleak-precache-fill { width: 0; height: 100%; background: #f39321; }
+.proleak-precache-count { margin-top: 1.2vh; font-size: 1.8vh; color: rgba(255, 255, 255, 0.6); }
 
 .match-history-container .match-history-row { position: relative; }
 .proleak-history-watch { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); padding: 6px 16px;

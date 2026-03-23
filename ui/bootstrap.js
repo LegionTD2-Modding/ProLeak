@@ -16,6 +16,8 @@
   }
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
+  // ProLeak's loading popup: at the game's start, and while plugins' registered assets load.
+  var Precache = null;
   // The Watch buttons on the match history's recorded games.
   var History = window.ProLeakHistory ? ProLeakHistory.create(window.document, function (m) { send(m); }, function () {
     return window.document.querySelectorAll('.match-history-container > li.match-history-row');
@@ -246,6 +248,14 @@
     'logo.loading': function (m) {
       if (!Logo) { return; }
       if (m.show) { Logo.show('loading'); } else { Logo.hide('loading'); }
+    },
+    // The popup's logo lights with the shared clock.
+    'precache': function (m) {
+      if (!Precache && window.ProLeakPrecache) {
+        Precache = ProLeakPrecache.create(window.document, window.ProLeakLogo ? ProLeakLogo.layers() : []);
+      }
+      if (Precache) { Precache.set(m); }
+      if (Logo) { if (m.show) { Logo.show('precache'); } else { Logo.hide('precache'); } }
     },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
