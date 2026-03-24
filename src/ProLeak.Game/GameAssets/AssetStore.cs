@@ -97,7 +97,10 @@ internal sealed class AssetStore
     }
 
     /// <summary>Plugins' assets still loading: registered ones, sounds and bundles.</summary>
-    private bool Loading => _toPrecache.Count > 0 || _precaching.Count > 0 || _assets.Values.Any(a => a.State == "loading");
+    public bool Loading => _toPrecache.Count > 0 || _precaching.Count > 0 || _assets.Values.Any(a => a.State == "loading");
+
+    /// <summary>How many of the plugins' assets have finished loading (or failed to).</summary>
+    public long Progress => _precached.Count - _toPrecache.Count - _precaching.Count + _assets.Values.Count(a => a.State != "loading");
 
     // Each loading screen holds until plugins' assets have loaded: a task joins those the game adds
     // for its own map and units.

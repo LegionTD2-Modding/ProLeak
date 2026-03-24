@@ -174,10 +174,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             ["op"] = "logo.loading", ["id"] = LogHub.CoreSource + "/logo", ["show"] = loading,
         }));
         _local.BarChanged += json => runtime.Ui.Send(LogHub.CoreSource, json);
-        services.Store.ScreenChanged += (shown, done, total) => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        services.Store.ScreenChanged += (shown, done, total) =>
         {
-            ["op"] = "precache", ["id"] = LogHub.CoreSource + "/precache", ["show"] = shown, ["done"] = done, ["total"] = total,
-        }));
+            _screen = (shown, done, total);
+            SendLoading();
+        };
         services.Local = _local;
         services.GameVersion = () => _gameRunning;
         if (UiHost != null)
@@ -226,6 +227,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 if (_services != null) { _services.Started = true; }
                 var n = InstallHooks(late, Skipped(unresolved));
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
+                StartupLogin.Install(_harmony, _phase, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
+                TickLoading();
                 try { Hooks.PurchaseHooks.Attach(Runtime); }
                 catch (Exception e)
                 {
@@ -261,6 +264,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     // as it first runs, all at once in a local game's first wave.
     private void StartPrecompile(ProLeak.Core.Runtime.MainThreadQueue main)
     {
+        _compiling = true;
         var thread = new System.Threading.Thread(() =>
         {
             // An exception left on this thread would end the game.
@@ -275,12 +279,20 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                     failed += f;
                 }
                 var line = $"compiled {compiled} methods ahead in {clock.ElapsedMilliseconds} ms" + (failed > 0 ? $" ({failed} could not be)" : "");
-                main.Enqueue(() => _log.Log(LogHub.CoreSource, CoreLevel.Info, line));
+                main.Enqueue(() =>
+                {
+                    _compiling = false;
+                    _log.Log(LogHub.CoreSource, CoreLevel.Info, line);
+                });
             }
             catch (Exception e)
             {
                 var problem = $"{e.GetType().Name}: {e.Message}";
-                main.Enqueue(() => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "compiling ahead stopped: " + problem));
+                main.Enqueue(() =>
+                {
+                    _compiling = false;
+                    _log.Log(LogHub.CoreSource, CoreLevel.Warning, "compiling ahead stopped: " + problem);
+                });
             }
         })
         { IsBackground = true, Priority = System.Threading.ThreadPriority.BelowNormal, Name = "ProLeak precompile" };
@@ -682,6 +694,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             TickWorld();
             Hooks.InputHooks.Poll();
             _services?.Store?.Tick();
+            TickLoading();
             _services?.Scene?.Tick();
             _local?.Tick();
         }
@@ -700,6 +713,44 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private bool _pumpSeen;
+    private readonly ProLeak.Core.GameAssets.LoadingPhase _phase = new();
+    private bool _compiling;
+    private (bool Shown, int Done, int Total) _screen;
+    private string _loadingSent = "";
+
+    // From the UI bind, the game's start waits for ProLeak's own loading (plugins' assets, the
+    // code compiled ahead, the game's data read) and for the startup checks for updates: the
+    // login goes ahead as it ends.
+    private void TickLoading()
+    {
+        if (!_uiBound || _services?.Store is not { } store) { return; }
+        var busy = store.Loading || _compiling;
+        var was = _phase.Loading;
+        var end = _phase.Update(busy, store.Progress + (_compiling ? 0 : 1), Time.realtimeSinceStartupAsDouble);
+        if (_phase.Loading != was || end != null) { SendLoading(); }
+        if (end is not { } ended) { return; }
+        if (ended.TimedOut)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning,
+                $"ProLeak's loading made no progress for {ProLeak.Core.GameAssets.LoadingPhase.Quiet.TotalSeconds:F0} s; the game goes on without waiting");
+        }
+        if (ended.Login) { StartupLogin.Release(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m)); }
+    }
+
+    // The loading popup: at the game's start, then while registered assets load.
+    private void SendLoading()
+    {
+        if (Runtime == null) { return; }
+        var startup = _phase.Loading;
+        var json = ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "loading", ["id"] = LogHub.CoreSource + "/loading", ["show"] = startup || _screen.Shown,
+            ["done"] = _screen.Done, ["total"] = _screen.Total, ["startup"] = startup,
+        });
+        if (json == _loadingSent) { return; }
+        _loadingSent = json;
+        Runtime.Ui.Send(LogHub.CoreSource, json);
+    }
     private LocalServer.LocalHost? _local;
     private GameServices? _services;
     private bool _uiBound;

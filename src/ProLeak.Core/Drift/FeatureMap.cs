@@ -39,6 +39,7 @@ public static class FeatureMap
         ("ProLeak.Game.ProLeakPlugin::StartRecording", new[] { "recorder" }),
         ("ProLeak.Game.ProLeakPlugin::WarmData", new[] { "world" }),
         ("ProLeak.Game.ProLeakPlugin", new[] { Core }),
+        ("ProLeak.Game.StartupLogin", new[] { "startup.login" }),
         ("ProLeak.Game.Ui.PovCamera", new[] { "camera" }),
         ("ProLeak.Game.Ui.", new[] { "ui" }),
         ("ProLeak.Game.World.", new[] { "world" }),

@@ -185,19 +185,19 @@ test('the host shows the logo while a local game loads', () => {
   assert.deepStrictEqual(b.logoCalls, [['show', 'loading'], ['hide', 'loading']]);
 });
 
-test('the precache screen shows and goes as the host says, with the logo clock running', () => {
+test('the loading popup shows and goes as the host says, with the logo clock running', () => {
   const b = loadBootstrap();
   const sets = [];
-  global.ProLeakPrecache = { create: () => ({ set: (m) => sets.push([m.show, m.done, m.total]) }) };
+  global.ProLeakLoading = { create: () => ({ set: (m) => sets.push([m.show, m.done, m.total, m.startup]) }) };
   try {
-    b.toPage({ op: 'precache', id: 'core/precache', show: true, done: 0, total: 2 });
-    b.toPage({ op: 'precache', id: 'core/precache', show: true, done: 1, total: 2 });
-    b.toPage({ op: 'precache', id: 'core/precache', show: false, done: 0, total: 0 });
+    b.toPage({ op: 'loading', id: 'core/loading', show: true, done: 0, total: 2, startup: true });
+    b.toPage({ op: 'loading', id: 'core/loading', show: true, done: 1, total: 2, startup: false });
+    b.toPage({ op: 'loading', id: 'core/loading', show: false, done: 0, total: 0, startup: false });
   } finally {
-    delete global.ProLeakPrecache;
+    delete global.ProLeakLoading;
   }
-  assert.deepStrictEqual(sets, [[true, 0, 2], [true, 1, 2], [false, 0, 0]]);
-  assert.deepStrictEqual(b.logoCalls, [['show', 'precache'], ['show', 'precache'], ['hide', 'precache']]);
+  assert.deepStrictEqual(sets, [[true, 0, 2, true], [true, 1, 2, false], [false, 0, 0, false]]);
+  assert.deepStrictEqual(b.logoCalls, [['show', 'loading-popup'], ['show', 'loading-popup'], ['hide', 'loading-popup']]);
 });
 
 test('the loading screen redrawing its stickers, or the window resizing, moves the bot helmets', () => {

@@ -66,9 +66,9 @@ public class UiProtocolTests
     }
 
     [Fact]
-    public void OnlyTheCoreShowsThePrecacheScreen()
+    public void OnlyTheCoreShowsTheLoadingPopup()
     {
-        const string Screen = "{\"op\":\"precache\",\"id\":\"core/precache\",\"show\":true,\"done\":0,\"total\":2}";
+        const string Screen = "{\"op\":\"loading\",\"id\":\"core/loading\",\"show\":true,\"done\":0,\"total\":2,\"startup\":true}";
         Assert.Null(UiProtocol.CheckOutgoing("core", Screen));
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", Screen));
     }
