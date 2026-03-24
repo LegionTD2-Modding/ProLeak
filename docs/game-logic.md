@@ -383,6 +383,20 @@ Shaman) of a type scores 0.
 
 The powerful mercenaries are <!-- game-table powerful_mercenaries -->.
 
+## Auto Income send
+
+The **Auto Income** choice of the send menu spends the player's mythium (a Snail's cost or more)
+just before each wave's rewards; its mercenaries go with the next wave. Wave 1 gets none, since
+the first send comes at its rewards. The choice stays on.
+
+It spends in steps of the Snail's cost. Each step picks the mercenary with the most income
+(`incomebonus`) among those the player can buy, the first in the barracks' list on a tie. The
+powerful mercenaries are picked only when nothing else can be bought.
+
+The send menu previews the send from the wave's spawn until its rewards, except on wave 21.
+The preview counts the queued mercenaries the player can pay for first (the dearest first), then
+fills the rest with at most 8 of one type.
+
 ## Proc chances
 
 An ability that procs on a chance rolls 1 to 100 against the chance in whole percent: 15.9%
