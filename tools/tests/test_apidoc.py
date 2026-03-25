@@ -136,10 +136,28 @@ def render(package):
     return apidoc.render("::: demo\n", package, pages)
 
 
-def test_a_module_page_opens_with_its_import_and_summary(package):
+def test_a_module_page_opens_with_its_import_its_description_and_its_sections(package):
     out = render(package)
-    assert out.startswith("```python\nimport demo\n```\n\nDemo things.\n")
-    assert "## Detailed description\n\nMore about the demo." in out
+    assert out.startswith("```python\nimport demo\n```\n\nDemo things.\n\nMore about the demo.\n\n"
+                          "[Classes](#classes) | [Exceptions](#exceptions) | [Functions](#functions) | [Values](#values)\n")
+
+
+def test_the_classes_come_first_each_with_its_lists_then_its_methods(package):
+    out = render(package)
+    order = ["## Classes\n\n| Class | Description |", "{ #box-class ", "| Property | Type | Description |",
+             "| Method | Returns | Description |", "{ #box-open ", "{ #made-class ", "## Exceptions", "## Functions\n\n| Function |",
+             "{ #add ", "## Values\n\n| Value |"]
+    assert [out.index(o) for o in order] == sorted(out.index(o) for o in order)
+    assert "documentation" not in out
+    assert "Detailed description" not in out
+
+
+def test_a_rule_parts_the_entries_of_one_list(package):
+    out = render(package)
+    functions = out[out.index("## Functions"):out.index("## Values")]
+    assert functions.count("\n---\n") == 3
+    assert "\n\n---\n\n### far { #far " in functions
+    assert "\n---\n" not in functions[:functions.index("{ #add ")]
 
 
 def test_functions_are_listed_with_their_return_and_parameter_types(package):
@@ -180,7 +198,7 @@ def test_the_wiki_titles_each_declaration_by_an_anchor(package):
 def test_a_function_is_its_declaration_then_its_arguments_folded_under_details(package):
     add = entry(render(package), "{ #add ", "{ #far ")
     assert "```python\n# Adds them. Then more words.\ndef add(a: int, b: int | None = None, *, c: str = 'x') -> int\n```" in add
-    assert '</div>\n\n<details class="api-details" markdown="1">\n<summary>Details</summary>\n\n| Argument |' in add
+    assert '</div>\n\n<details class="api-details" markdown="1">\n<summary><em>Details</em></summary>\n\n| Argument |' in add
     assert "| Argument | Type | Default | Description |" in add
     assert "| <code>a</code> | <code>int</code> | required | The first. |" in add
     assert "| <code>b</code> | <code>int &#124; None</code> | <code>None</code> | The second; None adds nothing. |" in add
@@ -191,9 +209,9 @@ def test_a_function_is_its_declaration_then_its_arguments_folded_under_details(p
 
 def test_the_rest_of_a_docstring_folds_with_the_arguments(package):
     box = entry(render(package), "{ #box-class ", "{ #made-class ")
-    opened = entry(box, "{ #box-open ", "</details>")
+    opened = box[box.index("{ #box-open "):]
     assert "# Opens it.\ndef open(wide: bool = False) -> None" in opened
-    assert "<summary>Details</summary>\n\n| Argument |" in opened
+    assert "<summary><em>Details</em></summary>\n\n| Argument |" in opened
 
 
 def test_a_description_reads_as_a_comment_without_its_markup():
@@ -285,21 +303,23 @@ def test_a_list_shows_the_first_sentence_only():
 
 def test_values_and_type_names_are_listed(package):
     out = render(package)
-    assert '| <code><a href="#limit"><b>LIMIT</b></a></code> <sub>read-only</sub> | <code>int</code> | The most there can be. |' in out
-    assert '| <code><a href="#maker"><b>Maker</b></a></code> | <code>type</code> | A function that fills a box. |' in out
-    assert "```python\n# A function that fills a box.\nMaker = Callable[[Box], None]\n```" in out
+    assert '| <a id="limit"></a><code><b>LIMIT</b></code> <sub>read-only</sub> | <code>int</code> | The most there can be. |' in out
+    assert '| <a id="maker"></a><code><b>Maker</b></code> | <code>type</code> | A function that fills a box. |' in out
+    # The row is the whole entry.
+    assert "Maker = Callable" not in out
 
 
 def test_a_class_lists_its_properties_and_methods(package):
     out = render(package)
-    box = entry(out, "## Box { #box-class ", "{ #made-class ")
-    assert box.startswith('## Box { #box-class .api-title }\n\n<div class="api-signature" markdown="1">\n\n'
+    box = entry(out, "### Box { #box-class ", "{ #made-class ")
+    assert box.startswith('### Box { #box-class .api-title }\n\n<div class="api-signature" markdown="1">\n\n'
                           "```python\n# A box. It holds things.\nclass Box\n```")
-    assert '| <code><a href="#box-size"><b>size</b></a></code> <sub>read-only</sub> | <code>int</code> | How big it is. |' in box
-    assert '| <code><a href="#box-lid"><b>lid</b></a></code> | <code>bool</code> | Whether it has a lid. |' in box
-    assert '| <code><a href="#box-full"><b>full</b></a></code> <sub>read-only</sub> | <code>bool</code> | True when full. |' in box
-    assert "```python\n# How big it is.\nsize: int  # read-only\n```" in box
-    assert "### Detailed description\n\nBoxes open and close." in box
+    assert '| <a id="box-size"></a><code><b>size</b></code> <sub>read-only</sub> | <code>int</code> | How big it is. |' in box
+    assert '| <a id="box-lid"></a><code><b>lid</b></code> | <code>bool</code> | Whether it has a lid. |' in box
+    assert '| <a id="box-full"></a><code><b>full</b></code> <sub>read-only</sub> | <code>bool</code> | True when full. |' in box
+    assert "size: int" not in box
+    # The rest of its docstring folds under its declaration.
+    assert '<details class="api-details" markdown="1">\n<summary><em>Details</em></summary>\n\nBoxes open and close.' in box
     # Its constructor is undocumented: a plugin never makes one.
     assert "<b>Box</b>(" not in box
 
@@ -314,7 +334,7 @@ def test_a_typed_dict_lists_its_keys(package):
     out = render(package)
     shape = out[out.index("{ #shape-class "):]
     assert "A plain `dict` with these keys." in shape
-    assert '| <code><a href="#shape-sides"><b>sides</b></a></code> | <code>int</code> | How many sides. |' in shape
+    assert '| <a id="shape-sides"></a><code><b>sides</b></code> | <code>int</code> | How many sides. |' in shape
 
 
 def test_exceptions_are_listed_apart(package):
