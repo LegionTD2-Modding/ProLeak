@@ -4,46 +4,32 @@
 // from the Mods page the x only closes the popup.
 var ProLeakLoading = (function () {
   'use strict';
-  var Title = 'Loading ProLeak';
-
-  function escapeAttr(text) {
-    return String(text).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
-  }
+  var Header = '<img src="hud/img/brand/logo.png"><br/>Loading ProLeak';
 
   // trigger: the game's engine.trigger; state: the game's globalState; cancel: the game's
   // createCancelMenu, when the page has it.
-  function create(trigger, layers, state, cancel) {
-    // The header of the popup on screen, while it is ProLeak's.
-    var header = null;
-
-    function heading() {
-      var imgs = (layers || []).map(function (layer) {
-        return '<img src="' + escapeAttr(layer.src) + '" data-part="' + escapeAttr(layer.part) + '" class="' + escapeAttr(layer.className) + '">';
-      }).join('');
-      return '<span class="proleak-loading-logo">' + imgs + '</span><br/>' + Title;
-    }
+  function create(trigger, state, cancel) {
+    var shown = false;
 
     // m: { show, startup }.
     function set(m) {
       var s = state() || {};
       if (!m.show) {
         // A popup the game showed since (its login's, say) stays.
-        if (header !== null && s.popup && s.lastPopupName === header) { trigger('hidePopup', true); }
-        header = null;
+        if (shown && s.popup && s.lastPopupName === Header) { trigger('hidePopup', true); }
+        shown = false;
         return;
       }
-      var total = Math.max(0, m.total | 0);
-      var done = Math.min(total, Math.max(0, m.done | 0));
-      var text = total > 0 ? 'Precaching assets: ' + done + ' of ' + total : '';
-      var items = m.startup && typeof cancel === 'function' ? cancel(function () { trigger('quitApplication'); }) : [];
-      header = heading();
-      trigger('loadPopupExplicit', header, text, null, items, false, false, null, true, { hasLoader: true });
+      var behavior = m.startup ? function () { trigger('quitApplication'); } : function () { };
+      var items = typeof cancel === 'function' ? cancel(behavior) : [];
+      shown = true;
+      trigger('loadPopupExplicit', Header, '', null, items, false, false, null, true, { hasLoader: true });
     }
 
-    return { set: set, shown: function () { return header !== null; } };
+    return { set: set, shown: function () { return shown; } };
   }
 
-  return { create: create, title: Title };
+  return { create: create, header: Header };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakLoading; }

@@ -68,7 +68,7 @@ public class UiProtocolTests
     [Fact]
     public void OnlyTheCoreShowsTheLoadingPopup()
     {
-        const string Screen = "{\"op\":\"loading\",\"id\":\"core/loading\",\"show\":true,\"done\":0,\"total\":2,\"startup\":true}";
+        const string Screen = "{\"op\":\"loading\",\"id\":\"core/loading\",\"show\":true,\"startup\":true}";
         Assert.Null(UiProtocol.CheckOutgoing("core", Screen));
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", Screen));
     }

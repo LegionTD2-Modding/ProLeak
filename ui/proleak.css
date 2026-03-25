@@ -102,10 +102,6 @@
 .proleak-logo img { display: block; width: 100%; }
 .proleak-logo .proleak-logo-part { position: absolute; left: 0; top: 0; opacity: 0; }
 .proleak-logo.proleak-bot-helmet { right: auto; z-index: 60; }
-/* The loading popup's logo, as tall as the game's own logo in its "Connecting to" popup. */
-.proleak-loading-logo { position: relative; display: inline-block; height: 80px; width: 222px; }
-.proleak-loading-logo img { display: block; width: 100%; height: 100%; }
-.proleak-loading-logo .proleak-logo-part { position: absolute; left: 0; top: 0; opacity: 0; }
 
 .match-history-container .match-history-row { position: relative; }
 .proleak-history-watch { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); padding: 6px 16px;

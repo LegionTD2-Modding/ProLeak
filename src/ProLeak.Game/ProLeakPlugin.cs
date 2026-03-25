@@ -744,8 +744,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var startup = _phase.Loading;
         var json = ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
-            ["op"] = "loading", ["id"] = LogHub.CoreSource + "/loading", ["show"] = startup || _screen.Shown,
-            ["done"] = _screen.Done, ["total"] = _screen.Total, ["startup"] = startup,
+            ["op"] = "loading", ["id"] = LogHub.CoreSource + "/loading", ["show"] = startup || _screen.Shown, ["startup"] = startup,
         });
         if (json == _loadingSent) { return; }
         _loadingSent = json;

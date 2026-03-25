@@ -249,14 +249,12 @@
       if (!Logo) { return; }
       if (m.show) { Logo.show('loading'); } else { Logo.hide('loading'); }
     },
-    // The popup's logo lights with the shared clock.
     'loading': function (m) {
       if (!Loading && window.ProLeakLoading) {
         Loading = ProLeakLoading.create(function () { engine.trigger.apply(engine, arguments); },
-          window.ProLeakLogo ? ProLeakLogo.layers() : [], function () { return window.globalState; }, window.createCancelMenu);
+          function () { return window.globalState; }, window.createCancelMenu);
       }
       if (Loading) { Loading.set(m); }
-      if (Logo) { if (m.show) { Logo.show('loading-popup'); } else { Logo.hide('loading-popup'); } }
     },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },

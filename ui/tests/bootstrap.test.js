@@ -185,19 +185,19 @@ test('the host shows the logo while a local game loads', () => {
   assert.deepStrictEqual(b.logoCalls, [['show', 'loading'], ['hide', 'loading']]);
 });
 
-test('the loading popup shows and goes as the host says, with the logo clock running', () => {
+test('the loading popup shows and goes as the host says', () => {
   const b = loadBootstrap();
   const sets = [];
-  global.ProLeakLoading = { create: () => ({ set: (m) => sets.push([m.show, m.done, m.total, m.startup]) }) };
+  global.ProLeakLoading = { create: () => ({ set: (m) => sets.push([m.show, m.startup]) }) };
   try {
-    b.toPage({ op: 'loading', id: 'core/loading', show: true, done: 0, total: 2, startup: true });
-    b.toPage({ op: 'loading', id: 'core/loading', show: true, done: 1, total: 2, startup: false });
-    b.toPage({ op: 'loading', id: 'core/loading', show: false, done: 0, total: 0, startup: false });
+    b.toPage({ op: 'loading', id: 'core/loading', show: true, startup: true });
+    b.toPage({ op: 'loading', id: 'core/loading', show: true, startup: false });
+    b.toPage({ op: 'loading', id: 'core/loading', show: false, startup: false });
   } finally {
     delete global.ProLeakLoading;
   }
-  assert.deepStrictEqual(sets, [[true, 0, 2, true], [true, 1, 2, false], [false, 0, 0, false]]);
-  assert.deepStrictEqual(b.logoCalls, [['show', 'loading-popup'], ['show', 'loading-popup'], ['hide', 'loading-popup']]);
+  assert.deepStrictEqual(sets, [[true, true], [true, false], [false, false]]);
+  assert.deepStrictEqual(b.logoCalls, []);
 });
 
 test('the loading screen redrawing its stickers, or the window resizing, moves the bot helmets', () => {
