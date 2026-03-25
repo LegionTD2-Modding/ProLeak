@@ -97,6 +97,8 @@ def _paragraphs(doc):
 # indented, a description going on over lines indented further.
 _ARGS = re.compile(r"^Args:[ \t]*\n((?:[ \t]+\S.*(?:\n|$)|[ \t]*\n(?=[ \t]+\S))*)", re.M)
 _ARG = re.compile(r"^(\*{0,2}\w+): ?(.*)$")
+# A docstring's example: an "Example:" line, then the code, indented; blank lines (any number) may part it.
+_EXAMPLE = re.compile(r"^Example:[ \t]*\n((?:[ \t]+\S.*(?:\n|$)|[ \t]*\n(?=[ \t]+\S))*)", re.M)
 
 
 def split_args(doc):
@@ -116,9 +118,23 @@ def split_args(doc):
     return (doc[:found.start()] + doc[found.end():]).strip(), args
 
 
+def split_example(doc):
+    """A docstring's text without its ``Example:`` section, and the example's code (empty when it
+    has none)."""
+    found = _EXAMPLE.search(doc or "")
+    if not found:
+        return (doc or "").strip(), ""
+    return (doc[:found.start()] + doc[found.end():]).strip(), textwrap.dedent(found.group(1)).strip("\n")
+
+
+def example(obj):
+    """An object's example code; empty when its docstring gives none."""
+    return split_example(obj.docstring.value if obj.docstring else "")[1]
+
+
 def text(obj):
     """An object's docstring without its arguments and its example."""
-    return split_args(obj.docstring.value if obj.docstring else "")[0]
+    return split_example(split_args(obj.docstring.value if obj.docstring else "")[0])[0]
 
 
 def brief(obj):
@@ -155,10 +171,12 @@ def undescribed(func):
     """What is wrong with a function's ``Args:``: each parameter it does not describe, each name
     it describes that is no parameter, a second ``Args:`` section. Empty when every argument is
     described once."""
-    described = split_args(func.docstring.value if func.docstring else "")[1]
+    doc = func.docstring.value if func.docstring else ""
+    described = split_args(doc)[1]
     names = [p.name for p in _arguments(func)]
     return ([f"{n} is not described" for n in names if not described.get(n)]
-            + [f"{n} is described but is no parameter" for n in described if n not in names])
+            + [f"{n} is described but is no parameter" for n in described if n not in names]
+            + (["Args: is given twice"] if len(_ARGS.findall(doc)) > 1 else []))
 
 
 class Links:
@@ -401,6 +419,12 @@ def _details(body):
     return ['<details class="api-details" markdown="1">', "<summary><em>Details</em></summary>", ""] + body + ["</details>", ""]
 
 
+def _example(obj):
+    """An object's example, folded; nothing when it has none."""
+    code = example(obj)
+    return _code(code) if code else []
+
+
 def _title(level, name, anchor_id, headings):
     """An entry's text: its whole docstring but its arguments and example."""
     if headings:
@@ -430,7 +454,7 @@ def _entry(member, links, level, headings, name=None):
     body = ([rest, ""] if rest else [])
     if member.is_function and not _is_property(member):
         body += _arguments_table(member, links, _method(member) or member.name == "__init__")
-    return lines + _details(body)
+    return lines + _details(body + _example(member))
 
 
 # Between the entries of one list.
@@ -472,7 +496,7 @@ def _class_section(cls, links, level, headings):
     if typed_dict:
         lines += ["A plain `dict` with these keys.", ""]
     rest = details(cls)
-    lines += _details([rest, ""] if rest else [])
+    lines += _details(([rest, ""] if rest else []) + _example(cls))
     nested, methods, props = _members(cls)
     # A constructor is listed when it is documented: the others are the API's own business.
     init = cls.members.get("__init__")
@@ -515,6 +539,7 @@ def render_module(module, links, headings=True):
     rest = details(module)
     if rest:
         lines += [rest, ""]
+    lines += _example(module)
     present = [t for t, items in zip(_SECTIONS, (others, exceptions, functions, values)) if items]
     if present:
         lines += [" | ".join(f"[{t}](#{t.lower()})" for t in present), ""]

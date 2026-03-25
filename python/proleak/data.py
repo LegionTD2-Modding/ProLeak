@@ -303,7 +303,13 @@ def legion(legion_id: str) -> LegionInfo | None:
 
 
 def legions() -> list[LegionInfo]:
-    """Every legion."""
+    """Every legion.
+
+    Example:
+        from proleak import data
+
+        playable = [legion.name for legion in data.legions() if legion.playable]
+    """
     return [LegionInfo(i, _raw("legions", i)) for i in _list("legions") if _raw("legions", i) is not None]
 
 

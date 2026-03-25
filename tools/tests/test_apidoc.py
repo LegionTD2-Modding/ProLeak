@@ -214,6 +214,50 @@ def test_the_rest_of_a_docstring_folds_with_the_arguments(package):
     assert "<summary><em>Details</em></summary>\n\n| Argument |" in opened
 
 
+def test_an_example_closes_the_details_as_python(package):
+    add = entry(render(package), "{ #add ", "{ #far ")
+    table = add.index("| <code>c</code> |")
+    code = add.index("```python\ntotal = add(1, 2)\n\nlabelled = add(1, c=\"y\")\n```\n\n</details>")
+    assert table < code
+    assert "Example:" not in add
+
+
+def test_a_class_example_folds_under_its_declaration(package):
+    box = entry(render(package), "{ #box-class ", "{ #box-open ")
+    assert "Boxes open and close.\n\n```python\nBox(None).open(wide=True)\n```\n\n</details>" in box
+    assert "Example:" not in box
+
+
+def test_an_example_is_read_over_its_blank_lines():
+    text, code = apidoc.split_example("Does it.\n\nExample:\n    a = 1\n\n    b = 2\n\nAfter.")
+    assert text == "Does it.\n\n\nAfter."
+    assert code == "a = 1\n\nb = 2"
+    assert apidoc.split_example("No example here.") == ("No example here.", "")
+
+
+def test_a_second_args_section_fails_the_page(package, tmp_path):
+    root = tmp_path / "twice"
+    root.mkdir()
+    (root / "__init__.py").write_text('''"""Twice."""
+
+
+def go(speed: int) -> None:
+    """Goes.
+
+    Args:
+        speed: How fast.
+
+    Args:
+        speed: How fast.
+    """
+''')
+    twice = griffe.load("twice", search_paths=[str(tmp_path)], resolve_aliases=False)
+    with pytest.raises(ValueError) as failed:
+        apidoc.render("::: twice\n", twice, lambda m: "Twice")
+    assert "twice.go: Args: is given twice" in str(failed.value)
+    assert apidoc.undescribed(griffe.load("demo", search_paths=[str(tmp_path)], resolve_aliases=False)["add"]) == []
+
+
 def test_a_description_reads_as_a_comment_without_its_markup():
     assert apidoc.comment("Plays [a sound][proleak.assets.Sound] as `name` (see [here](x.md)).") == [
         "# Plays a sound as name (see here)."]

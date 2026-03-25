@@ -656,7 +656,17 @@ def player(slot: int | None = _LOCAL) -> Player | None:
 
 
 def teams() -> list[Team]:
-    """Every team."""
+    """Every team.
+
+    Example:
+        from proleak import chat, world
+
+        @chat.command("kings")
+        def kings(cmd):
+            for team in world.teams():
+                if team.king is not None:
+                    cmd.reply(f"team {team.id}: king at {team.king.hp:.0f}")
+    """
     w = _world()
     return [Team(t["id"]) for t in w["teams"]] if w else []
 
