@@ -14,12 +14,16 @@ public sealed class LoadingPhase
     /// <summary>How long the work may go without progress before the login goes ahead.</summary>
     public static readonly TimeSpan Quiet = TimeSpan.FromSeconds(30);
 
+    /// <summary>How long the startup checks for updates may hold the login, from the phase's start.</summary>
+    public static readonly TimeSpan ChecksWait = TimeSpan.FromSeconds(10);
+
     private enum Step { Before, Loading, Over }
 
     private Step _step;
     private bool _loginAsked;
     private long _progress;
     private double _since;
+    private double _started;
 
     /// <summary>Whether the phase is on: the login waits.</summary>
     public bool Loading => _step == Step.Loading;
@@ -36,15 +40,16 @@ public sealed class LoadingPhase
     /// Each frame from the UI bind: whether work is left. The first call starts the phase when work
     /// is left. Returns, on the frame the phase ends, whether a login was asked for meanwhile; else null.
     /// </summary>
-    public (bool Login, bool TimedOut)? Update(bool busy, long progress, double now)
+    public (bool Login, bool TimedOut)? Update(bool busy, long progress, double now, bool checking = false)
     {
         if (_step == Step.Over) { return null; }
         if (_step == Step.Before)
         {
-            _step = busy ? Step.Loading : Step.Over;
-            (_progress, _since) = (progress, now);
+            _step = busy || checking ? Step.Loading : Step.Over;
+            (_progress, _since, _started) = (progress, now, now);
             return null;
         }
+        if (checking && now - _started < ChecksWait.TotalSeconds) { busy = true; }
         if (progress != _progress) { (_progress, _since) = (progress, now); }
         var timedOut = busy && now - _since >= Quiet.TotalSeconds;
         if (busy && !timedOut) { return null; }

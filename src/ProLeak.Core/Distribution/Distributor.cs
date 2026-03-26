@@ -93,6 +93,7 @@ public sealed class Distributor
     private IReadOnlyList<RegistryEntry>? _entries;
     private string? _registryError;
     private bool _checking;
+    private bool _coreChecking;
     private readonly Dictionary<string, Lookup> _lookups = new(StringComparer.Ordinal);
     private readonly HashSet<string> _looking = new(StringComparer.Ordinal);
     private readonly HashSet<string> _busy = new(StringComparer.Ordinal);
@@ -128,6 +129,12 @@ public sealed class Distributor
         if (!path.StartsWith("/", StringComparison.Ordinal)) { path = "/" + path; }
         return $"file://{path}/{repo}/{file}";
     }
+
+    /// <summary>
+    /// Main thread. Whether the startup checks still wait for an answer: the registry, ProLeak's
+    /// latest release and the latest releases of the installed registry plugins.
+    /// </summary>
+    public bool Checking => _checking || _coreChecking || _looking.Count > 0;
 
     /// <summary>Reads the registry and checks installed registry plugins and ProLeak for newer releases.</summary>
     public void Start()
@@ -423,8 +430,10 @@ public sealed class Distributor
 
     private void CheckCore()
     {
+        _coreChecking = true;
         Get(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
         {
+            _coreChecking = false;
             if (text == null) { _opt.Log($"ProLeak release check failed ({error})"); return; }
             var (release, bad) = Release.Parse(text, _opt.AllowFile);
             if (release == null) { _opt.Log($"ProLeak release check: {bad}"); return; }

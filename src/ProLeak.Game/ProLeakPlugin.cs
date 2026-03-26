@@ -316,6 +316,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }, new Distribution.HttpFetch(runtime.MainQueue, $"ProLeak/{CoreVersion}"), runtime.Plugins,
             new Distribution.ThreadPoolWorker(runtime.MainQueue));
         runtime.AttachDistribution(distributor);
+        _distributor = distributor;
         distributor.Start();
     }
 
@@ -713,6 +714,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     }
 
     private bool _pumpSeen;
+    private Distributor? _distributor;
     private readonly ProLeak.Core.GameAssets.LoadingPhase _phase = new();
     private bool _compiling;
     private (bool Shown, int Done, int Total) _screen;
@@ -724,9 +726,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private void TickLoading()
     {
         if (!_uiBound || _services?.Store is not { } store) { return; }
-        var busy = store.Loading || _compiling;
+        var busy = store.Loading || _compiling || !_dataWarm;
+        var checking = _distributor?.Checking == true;
         var was = _phase.Loading;
-        var end = _phase.Update(busy, store.Progress + (_compiling ? 0 : 1), Time.realtimeSinceStartupAsDouble);
+        var done = store.Progress + (_compiling ? 0 : 1) + (_dataWarm ? 1 : 0) + (checking ? 0 : 1);
+        var end = _phase.Update(busy, done, Time.realtimeSinceStartupAsDouble, checking);
         if (_phase.Loading != was || end != null) { SendLoading(); }
         if (end is not { } ended) { return; }
         if (ended.TimedOut)

@@ -389,6 +389,34 @@ public class DistributorTests : IDisposable
         Assert.Equal("updating", Core(d)["state"]);
     }
 
+    // The game's start waits for the startup checks: the registry, ProLeak's release and the
+    // installed registry plugins' releases.
+    [Fact]
+    public void TheStartupChecksRunUntilEveryAnswerIsIn()
+    {
+        var d = Make();
+        _fetch.Defer = true;
+        d.Start();
+        Assert.True(d.Checking);
+        while (_fetch.Pending.Count > 0)
+        {
+            Assert.True(d.Checking);
+            var next = _fetch.Pending[0];
+            _fetch.Pending.RemoveAt(0);
+            next();
+        }
+        Assert.False(d.Checking);
+    }
+
+    [Fact]
+    public void FailedStartupChecksAreOverToo()
+    {
+        _fetch.Responses.Clear();
+        var d = Make();
+        d.Start();
+        Assert.False(d.Checking);
+    }
+
     [Fact]
     public void UpdateNeedsTheInstalledPlugin()
     {
