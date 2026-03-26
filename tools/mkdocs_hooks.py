@@ -1,6 +1,7 @@
 """MkDocs hook: a link that leaves docs/ points at the file on GitHub, at the ref being built, the
 API pages are rendered from the docstrings (tools/apidoc.py), and the site's logo comes from the
 game UI's (ui/)."""
+import html
 import json
 import logging
 import os
@@ -16,6 +17,17 @@ _LOG = logging.getLogger("mkdocs.plugins.proleak_links")
 # The site's images by their path on the site, from the files the game UI draws.
 IMAGES = {"images/emblem.svg": "ui/bot-base.svg", "images/proleak-logo.svg": "ui/proleak-logo.svg",
           "images/mode-card.svg": "ui/mode-card.svg"}
+# The header's logo: the animated logo's emblem alone, in its square.
+ANIMATED_EMBLEM = "images/emblem-animated.svg"
+_EMBLEM_BOX = 'viewBox="-8.5 4 124 124" width="124" height="124"'
+
+
+def animated_emblem(logo):
+    """ui/proleak-logo.svg cut to its emblem: the wordmark falls outside the square."""
+    head = re.search(r'viewBox="[^"]*" width="\d+" height="\d+"', logo)
+    if head is None:
+        raise ValueError("ui/proleak-logo.svg has no viewBox, width and height to cut the emblem from")
+    return logo[:head.start()] + _EMBLEM_BOX + logo[head.end():]
 
 
 def rewrite(markdown, page_path, repo, ref, images=None):
@@ -162,11 +174,77 @@ def api(markdown, page_path, page_url, url_of):
     return apidoc.autorefs(apidoc.render(markdown, package, page), package, page, link)
 
 
+# A file tree: a ```tree block, one file or folder a line, two spaces deeper for each level, a
+# folder's name ending in "/", and what it holds after two spaces or more.
+_TREE = re.compile(r"^```tree\n(.*?)^```$", re.M | re.S)
+_TREE_LINE = re.compile(r"^( *)(\S(?:.*?\S)?)(?: {2,}(.*))?$")
+_ICONS = {
+    "folder": "M10 4H4c-1.11 0-2 .89-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8z",
+    "file": "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zm4 18H6V4h7v5h5z",
+}
+
+
+def _inline(text):
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text, quote=False))
+
+
+def _tree(block, page_path):
+    rows, depth = [], 0
+    for line in block.splitlines():
+        if not line.strip():
+            continue
+        indent, name, note = _TREE_LINE.match(line).groups()
+        if len(indent) % 2:
+            raise ValueError(f"{page_path}: a tree line is indented by an odd number of spaces: {line!r}")
+        level = len(indent) // 2
+        if level > depth + 1:
+            raise ValueError(f"{page_path}: a tree line is two levels deeper than the one before: {name!r}")
+        depth = level
+        icon = _ICONS["folder" if name.endswith("/") else "file"]
+        # One grid for the whole tree, so every note starts in the same column.
+        rows.append(f'<span class="pl-tree-name" style="--depth: {level}"><span class="twemoji">'
+                    f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="{icon}"/></svg></span>'
+                    f"<code>{html.escape(name, quote=False)}</code></span>"
+                    f'<span class="pl-tree-note">{_inline(note or "")}</span>')
+    return "\n".join(['<div class="pl-tree">'] + rows + ["</div>"])
+
+
+def trees(markdown, page_path):
+    """Each ```tree block of a page as a list of files and folders with their notes."""
+    return _TREE.sub(lambda m: _tree(m.group(1), page_path), markdown)
+
+
+# A table row's first cell holding a call, such as <td><code>input.key(name, shift=False)</code>.
+_FIRST_CALL = re.compile(r"(<tr>\s*<td>)<code>([^<]*?\()([^<]*)(\)[^<]*)</code>")
+# Shorter calls stay whole on their line.
+_LONG_CALL = 32
+
+
+def first_column_calls(html):
+    """Let a long call in a table's first column break between its arguments only."""
+    def split(match):
+        row, head, args, tail = match.groups()
+        if len(head) + len(args) + len(tail) <= _LONG_CALL or ", " not in args:
+            return match.group(0)
+        parts = args.split(", ")
+        spans = [f'<span class="pl-arg">{head}{parts[0]},</span>']
+        spans += [f'<span class="pl-arg">{p},</span>' for p in parts[1:-1]]
+        spans.append(f'<span class="pl-arg">{parts[-1]}{tail}</span>')
+        return f'{row}<code class="pl-call">' + " ".join(spans) + "</code>"
+
+    return _FIRST_CALL.sub(split, html)
+
+
+def on_page_content(html, page, config, files, **kwargs):
+    return first_column_calls(html)
+
+
 def on_files(files, config, **kwargs):
     from mkdocs.structure.files import File
 
     for uri, source in IMAGES.items():
         files.append(File.generated(config, uri, abs_src_path=str(_ROOT / source)))
+    files.append(File.generated(config, ANIMATED_EMBLEM, content=animated_emblem((_ROOT / "ui" / "proleak-logo.svg").read_text())))
     return files
 
 
@@ -181,5 +259,5 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         found = files.get_file_from_path(docs_path)
         return None if found is None else found.url
 
-    markdown = api(game_tables(markdown, path), path, page.url, url_of)
+    markdown = api(trees(game_tables(markdown, path), path), path, page.url, url_of)
     return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"), IMAGES)

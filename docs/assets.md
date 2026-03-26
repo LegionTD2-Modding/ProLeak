@@ -16,12 +16,16 @@ from proleak import assets
 assets.register("Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx",
                 "Models/Characters/Mech/APS", "Sounds/Music/Menu")
 theme = assets.load_sound("music/theme.ogg")
-assets.replace("Sounds/Music/Menu", theme)                 # the main menu's music
-assets.play_sound("Sounds/Effects/GoldCoins", at=(40, 60))  # a game sound at a map point
+assets.replace("Sounds/Music/Menu", theme)  # (1)!
+assets.play_sound("Sounds/Effects/GoldCoins", at=(40, 60))  # (2)!
 assets.play_effect("Particles/VFX/Environment/FallingSnow.pkfx", 40, 60, seconds=10)
-assets.place("Models/Characters/Mech/APS", 42, 61, turn=90)  # a game model on the map
+assets.place("Models/Characters/Mech/APS", 42, 61, turn=90)  # (3)!
 assets.set_lighting("night", lock=True)
 ```
+
+1. The main menu's music.
+2. A game sound at a map point.
+3. A game model on the map.
 
 ## Cosmetics
 
@@ -137,17 +141,26 @@ rather than asking again, and use `doodad(path)` for one whose path is known.
 
 ```python
 pine = assets.doodad("Trees/Pine_03")
-pine.hide()                     # or show()
-pine.move(42, 61)               # on the ground; move(42, 61, y=3) at a height
+pine.hide()  # (1)!
+pine.move(42, 61)  # (2)!
 pine.turn_to(90)
-pine.resize(1.5)                # against its own size, at most 10
+pine.resize(1.5)  # (3)!
 pine.show_effect("Particles/VFX/Environment/FallingSnow.pkfx")
-pine.reset()                    # as the game made it
+pine.reset()  # (4)!
 
-assets.place("Trees/Pine_03", 40, 60)                               # a copy of a doodad
-assets.place("Models/Doodads/CrystalCoast/Lightshafts_Day", 90, 80)  # a game model
-assets.place(bundle.model("assets/statue.prefab"), 70, 50, scale=2)  # a plugin's model
+assets.place("Trees/Pine_03", 40, 60)  # (5)!
+assets.place("Models/Doodads/CrystalCoast/Lightshafts_Day", 90, 80)  # (6)!
+assets.place(bundle.model("assets/statue.prefab"), 70, 50, scale=2)  # (7)!
 ```
+
+1. `show()` shows it again.
+2. On the ground; `move(42, 61, y=3)` puts it at a height.
+3. Against its own size, at most 10.
+4. As the game made it.
+5. A copy of a doodad.
+6. A game model.
+7. A plugin's model.
+8. A unit type's own model, as the build aimer shows it; `turn=` sets the way it faces.
 
 `place` and `place_unit` return a `Doodad` that moves, turns, resizes and hides like the map's;
 `reset()` removes it. A unit's model is a picture only: the game selects, hovers and targets

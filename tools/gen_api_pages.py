@@ -44,7 +44,7 @@ def pages():
     modules = sorted([n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))] + list(BY_NAME),
                      key=lambda n: TITLES[n])
     index = ["# API reference", "",
-             "Generated from the docstrings by [tools/gen_api_pages.py](../../tools/gen_api_pages.py).", "",
+             "Every module a plugin imports, and the event handlers of the package itself.", "",
              "| Page | Module | Description |", "|---|---|---|"]
     for name in modules:
         summary = " ".join((inspect.getdoc(getattr(proleak, name)) or "").split("\n\n")[0].split())

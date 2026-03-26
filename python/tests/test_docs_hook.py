@@ -99,3 +99,43 @@ def test_a_link_in_rendered_html_is_relative_to_the_page_url():
     assert hooks._relative_url("api/", "api/game/") == "../"
     assert hooks._relative_url("api/world/", "world/") == "../api/world/"
     assert hooks._relative_url("api/world.html", "api/game.html") == "world.html"
+
+
+def test_the_header_emblem_is_the_animated_logo_cut_to_its_square():
+    logo = (pathlib.Path(__file__).resolve().parents[2] / "ui" / "proleak-logo.svg").read_text()
+    emblem = hooks.animated_emblem(logo)
+    assert '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-8.5 4 124 124" width="124" height="124"' in emblem
+    assert "@keyframes part" in emblem and emblem.count("viewBox") == 1
+
+
+def test_a_logo_without_a_size_stops_the_build():
+    with pytest.raises(ValueError):
+        hooks.animated_emblem('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
+
+
+def test_a_long_call_in_a_first_column_breaks_between_its_arguments():
+    html = "<tr>\n<td><code>input.key(name, shift=False, ctrl=False, alt=False)</code></td>"
+    assert hooks.first_column_calls(html) == (
+        '<tr>\n<td><code class="pl-call"><span class="pl-arg">input.key(name,</span> <span class="pl-arg">shift=False,</span>'
+        ' <span class="pl-arg">ctrl=False,</span> <span class="pl-arg">alt=False)</span></code></td>')
+
+
+def test_a_short_call_and_other_cells_are_left_whole():
+    short = "<tr>\n<td><code>tasks.spawn(coro)</code></td><td><code>a(b, c, d, e, f, g, h, i, j, k)</code></td>"
+    assert hooks.first_column_calls(short) == short
+
+
+def test_a_tree_block_becomes_rows_with_their_depth_and_notes():
+    out = hooks.trees("```tree\nplugins/\n  my.toast/  the plugin\n    main.py  its `code`\nREADME.md\n```\n", "p.md")
+    assert out.startswith('<div class="pl-tree">') and out.endswith("</div>\n")
+    assert re.findall(r"--depth: (\d)", out) == ["0", "1", "2", "0"]
+    assert '<code>my.toast/</code></span><span class="pl-tree-note">the plugin</span>' in out
+    assert '<span class="pl-tree-note">its <code>code</code></span>' in out
+    assert out.count('d="M10 4H4') == 2
+
+
+def test_a_tree_line_out_of_step_stops_the_build():
+    with pytest.raises(ValueError, match="odd number"):
+        hooks.trees("```tree\na/\n   b\n```\n", "p.md")
+    with pytest.raises(ValueError, match="two levels deeper"):
+        hooks.trees("```tree\na/\n    b\n```\n", "p.md")

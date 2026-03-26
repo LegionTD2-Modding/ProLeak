@@ -85,6 +85,10 @@ hide:
 
     Every module a plugin can import, and the [events](events/index.md).
 
+-   :material-function-variant: [**Game logic**](game-logic.md){ .pl-card-link }
+
+    How the game computes power scores, bounties, leak gold, MVP and the auto sends.
+
 -   :material-github: [**Issues and requests**](https://github.com/LegionTD2-Modding/ProLeak/issues){ .pl-card-link }
 
     Report bugs and ask for what you want in ProLeak.

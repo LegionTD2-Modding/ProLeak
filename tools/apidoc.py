@@ -338,9 +338,27 @@ def _link(obj, text=None):
     return f'<a href="#{anchor(obj)}">{text or html.escape(obj.name)}</a>'
 
 
+# A call longer than this, as text, breaks between its arguments in a table's first column.
+_LONG_CALL = 32
+
+
+def _call(head, params):
+    """A call in a table's first column as HTML: whole when short, else one piece per argument, so
+    a line breaks between arguments only."""
+    plain = re.sub(r"<[^>]+>", "", head + "(" + ", ".join(params) + ")")
+    if len(html.unescape(plain)) <= _LONG_CALL or len(params) < 2:
+        return f"<code>{head}({', '.join(params)})</code>"
+    pieces = [f"{head}({params[0]},"] + [f"{p}," for p in params[1:-1]] + [f"{params[-1]})"]
+    return '<code class="pl-call">' + " ".join(f'<span class="pl-arg">{p}</span>' for p in pieces) + "</code>"
+
+
+def _params(func, links, drop_first):
+    return [mark if p is None else _parameter(mark, p, lambda a: annotation(a, links)) for mark, p in _parts(func, drop_first)]
+
+
 def _row_function(func, links):
-    signature = f"{_link(func, '<b>' + html.escape(func.name) + '</b>')}({parameters(func, links, _method(func))})"
-    return f"| <code>{_pipes(signature)}</code> | <code>{_pipes(_returns(func, links))}</code> | {_cell(summary(func))} |"
+    head = _link(func, "<b>" + html.escape(func.name) + "</b>")
+    return f"| {_pipes(_call(head, _params(func, links, _method(func))))} | <code>{_pipes(_returns(func, links))}</code> | {_cell(summary(func))} |"
 
 
 def _row_value(member, links):
@@ -372,27 +390,9 @@ def _code(source):
     return ["```python", source, "```", ""]
 
 
-# A link or a reference in a comment reads as its text, and code as itself.
-_MARKUP = ((re.compile(r"\[([^\]]+)\]\[[^\]]+\]"), r"\1"), (re.compile(r"\[([^\]]+)\]\([^)]+\)"), r"\1"),
-           (re.compile(r"`([^`]*)`"), r"\1"))
-
-
-# A comment's lines stay clear of the code block's copy button.
-_COMMENT_WIDTH = 76
-
-
-def comment(paragraph):
-    """A paragraph of a docstring as Python comment lines, its markup dropped."""
-    plain = " ".join(paragraph.split())
-    for pattern, keep in _MARKUP:
-        plain = pattern.sub(keep, plain)
-    return ["# " + line for line in textwrap.wrap(plain, _COMMENT_WIDTH - 2)]
-
-
-def _declaration(member, source):
+def _declaration(source):
     """A member's declaration as highlighted Python."""
-    described = comment(brief(member)) if brief(member) else []
-    return ['<div class="api-signature" markdown="1">', ""] + _code("\n".join(described + [source])) + ["</div>", ""]
+    return ['<div class="api-signature" markdown="1">', ""] + _code(source) + ["</div>", ""]
 
 
 def _arguments_table(func, links, drop_first):
@@ -411,23 +411,33 @@ def _arguments_table(func, links, drop_first):
     return _table("| Argument | Type | Default | Description |", rows)
 
 
-def _details(body):
-    """An entry's heading: its call or name as code, its kind beside it, its id for links, and
-    its bare name in the page's contents."""
-    if not body:
-        return []
-    return ['<details class="api-details" markdown="1">', "<summary><em>Details</em></summary>", ""] + body + ["</details>", ""]
-
-
 def _example(obj):
     """An object's example, folded; nothing when it has none."""
     code = example(obj)
-    return _code(code) if code else []
+    if not code:
+        return []
+    lines = "\n".join(_code(code)[:-1]).split("\n")
+    return ['!!! example "Example"', ""] + ["    " + line if line else "" for line in lines] + [""]
 
 
-def _title(level, name, anchor_id):
+def _title(level, name, anchor_id, kind):
+    """An entry's heading: its call or name as code, its kind beside it, its id for links, and
+    its bare name in the page's contents."""
+    return [f'{"#" * level} `{name}` {{ #{anchor_id} .api-entry data-kind="{kind}" }}', ""]
+
+
+def _kind(member):
+    if member.is_class:
+        return "exception" if is_exception(member) else "class"
+    if member.name == "__init__":
+        return "constructor"
+    return "method" if _method(member) else "function"
+
+
+def _described(member):
     """An entry's text: its whole docstring but its arguments and example."""
-    return [f"{'#' * level} {name} {{ #{anchor_id} .api-title }}", ""]
+    paragraphs = _paragraphs(text(member))
+    return ["\n\n".join(paragraphs), ""] if paragraphs else ["*Not documented.*", ""]
 
 
 def _source(member, name):
@@ -445,25 +455,17 @@ def _entry(member, links, level, name=None):
     """One function's or method's documentation: its heading, its text, its arguments, then its
     example."""
     name = name or member.name
-    lines = _title(level, name, anchor(member)) + _declaration(member, _source(member, name))
-    if not brief(member):
-        lines += ["*Not documented.*", ""]
-    rest = details(member)
-    body = ([rest, ""] if rest else [])
-    if member.is_function and not _is_property(member):
-        body += _arguments_table(member, links, _method(member) or member.name == "__init__")
-    return lines + _details(body + _example(member))
-
-
-# Between the entries of one list.
-_RULE = ["---", ""]
+    lines = _title(level, name, anchor(member), _kind(member)) + _declaration(_source(member, name))
+    lines += _described(member)
+    lines += _arguments_table(member, links, _method(member) or member.name == "__init__")
+    return lines + _example(member)
 
 
 def _entries(members, links, level, name_of=lambda m: None):
     """Each member's entry."""
     lines = []
-    for i, m in enumerate(members):
-        lines += (_RULE if i else []) + _entry(m, links, level, name_of(m))
+    for m in members:
+        lines += _entry(m, links, level, name_of(m))
     return lines
 
 
@@ -485,16 +487,14 @@ def _class_section(cls, links, level):
     typed_dict = _is_typed_dict(cls)
     bases = [b for b in cls.bases if str(b).rsplit(".", 1)[-1] not in ("object", "TypedDict")]
     named = [_plain(b).rsplit(".", 1)[-1] for b in cls.bases if str(b).rsplit(".", 1)[-1] != "object"]
-    lines = _title(level, cls.name, anchor(cls))
-    lines += _declaration(cls, f"class {cls.name}" + (f"({', '.join(named)})" if named else ""))
-    if not brief(cls):
-        lines += ["*Not documented.*", ""]
+    lines = _title(level, cls.name, anchor(cls), _kind(cls))
+    lines += _declaration(f"class {cls.name}" + (f"({', '.join(named)})" if named else ""))
+    lines += _described(cls)
     if bases:
         lines += ["Inherits " + ", ".join(f"<code>{annotation(b, links)}</code>" for b in bases) + ".", ""]
     if typed_dict:
         lines += ["A plain `dict` with these keys.", ""]
-    rest = details(cls)
-    lines += _details(([rest, ""] if rest else []) + _example(cls))
+    lines += _example(cls)
     nested, methods, props = _members(cls)
     # A constructor is listed when it is documented: the others are the API's own business.
     init = cls.members.get("__init__")
@@ -512,17 +512,13 @@ def _class_section(cls, links, level):
 
 
 def _row_constructor(cls, init, links):
-    return f"| <code>{_pipes('<b>' + html.escape(cls.name) + '</b>(' + parameters(init, links, True) + ')')}</code> | | {_cell(summary(init))} |"
+    return f"| {_pipes(_call('<b>' + html.escape(cls.name) + '</b>', _params(init, links, True)))} | | {_cell(summary(init))} |"
 
 
 def import_line(module):
     """How a plugin imports a module."""
     parent, _, name = module.path.rpartition(".")
     return f"from {parent} import {name}" if parent else f"import {name}"
-
-
-# A module page's sections, in order, by their titles.
-_SECTIONS = ("Classes", "Exceptions", "Functions", "Values")
 
 
 def render_module(module, links):
@@ -538,9 +534,6 @@ def render_module(module, links):
     if rest:
         lines += [rest, ""]
     lines += _example(module)
-    present = [t for t, items in zip(_SECTIONS, (others, exceptions, functions, values)) if items]
-    if present:
-        lines += [" | ".join(f"[{t}](#{t.lower()})" for t in present), ""]
     for title, column, listed in (("Classes", "Class", others), ("Exceptions", "Exception", exceptions)):
         if listed:
             lines += [f"## {title}", ""] + _table(f"| {column} | Description |", [_row_class(c) for c in listed])

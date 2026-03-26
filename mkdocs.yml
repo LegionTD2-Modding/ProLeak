@@ -3,8 +3,10 @@ site_description: Python plugins for Legion TD 2
 site_url: https://legiontd2-modding.github.io/ProLeak/
 repo_url: https://github.com/LegionTD2-Modding/ProLeak
 repo_name: LegionTD2-Modding/ProLeak
-edit_uri: edit/main/docs/
-copyright: ProLeak is free software under the GNU AGPL v3.0. Legion TD 2 belongs to AutoAttack Games.
+copyright: >-
+  ProLeak is free software under the GNU AGPL v3.0.
+  <a href="https://store.steampowered.com/app/469600">Legion TD 2</a> belongs to
+  <a href="https://beta.legiontd2.com/">AutoAttack Games</a>.
 docs_dir: docs
 exclude_docs: |
   specs/
@@ -21,15 +23,13 @@ validation:
 theme:
   name: material
   custom_dir: docs/overrides
-  logo: images/emblem.svg
+  logo: images/emblem-animated.svg
   favicon: images/emblem.svg
   font:
     text: Inter
     code: JetBrains Mono
   icon:
     repo: fontawesome/brands/github
-    edit: material/pencil
-    view: material/file-eye-outline
     admonition:
       note: material/information-outline
       tip: material/lightbulb-on-outline
@@ -46,13 +46,10 @@ theme:
     - navigation.tracking
     - navigation.path
     - navigation.top
-    - navigation.footer
     - toc.follow
     - search.suggest
     - search.highlight
     - search.share
-    - content.action.edit
-    - content.action.view
     - content.code.copy
     - content.code.annotate
     - content.footnote.tooltips
@@ -77,6 +74,12 @@ extra:
     - icon: fontawesome/brands/github
       link: https://github.com/LegionTD2-Modding/ProLeak
       name: ProLeak on GitHub
+    - icon: fontawesome/brands/discord
+      link: https://discord.gg/legiontd2
+      name: The Legion TD 2 Discord
+    - icon: fontawesome/brands/steam
+      link: https://store.steampowered.com/app/469600
+      name: Buy Legion TD 2 on Steam
 markdown_extensions:
   - abbr
   - admonition

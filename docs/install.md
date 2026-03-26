@@ -72,21 +72,23 @@ Plugin updates are covered in [Publishing plugins](publishing.md#updates).
 
 ## What goes where
 
-```text
-<game>/
-  winhttp.dll, doorstop_config.ini, .doorstop_version   BepInEx (Doorstop)
-  BepInEx/plugins/ProLeak/    ProLeak assemblies, pythonnet, YamlDotNet
+```tree
+Legion TD 2/  the game folder
+  winhttp.dll  BepInEx's loader (Doorstop), with `doorstop_config.ini` and `.doorstop_version`
+  BepInEx/plugins/ProLeak/  ProLeak's assemblies, pythonnet and YamlDotNet
   ProLeak/
-    python/                   embeddable CPython 3.12 (Windows build)
-    lib/proleak/              the Python API plugins import
-    plugins/<id>/             your plugins
-    config/proleak.yml        core settings and the disabled plugin list
-    config/<id>.yml           settings of each plugin
-    data/<id>/                files a plugin writes (ctx.data_dir)
-    data/stream.json          port and token of the leak stream, while it listens
-    logs/                     core.log and <id>.log
-    cache/registry.json       registry and release lookups, kept for an hour
-    .installed                the list of installed files
+    python/  embeddable CPython 3.12 (Windows build)
+    lib/proleak/  the Python API plugins import
+    plugins/<id>/  your plugins
+    config/
+      proleak.yml  core settings and the disabled plugin list
+      <id>.yml  the settings of each plugin
+    data/
+      <id>/  files a plugin writes (`ctx.data_dir`)
+      stream.json  port and token of the event stream, while it listens
+    logs/  `core.log` and `<id>.log`
+    cache/registry.json  registry and release lookups, kept for an hour
+    .installed  the list of installed files
 ```
 
 The installer installs BepInEx only when `winhttp.dll` is missing. It records which files it
@@ -101,16 +103,22 @@ ProLeak needs to run alongside the game.
 === ":fontawesome-brands-windows: Windows"
 
     ```powershell
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall          # keeps ProLeak/plugins and ProLeak/config
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge   # removes ProLeak/ entirely
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # (1)!
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge  # (2)!
     ```
+
+    1. Keeps `ProLeak/plugins` and `ProLeak/config`.
+    2. Removes `ProLeak/` entirely.
 
 === ":fontawesome-brands-linux: Linux (Proton)"
 
     ```bash
-    bash install.sh --uninstall           # keeps ProLeak/plugins and ProLeak/config
-    bash install.sh --uninstall --purge   # removes ProLeak/ entirely
+    bash install.sh --uninstall  # (1)!
+    bash install.sh --uninstall --purge  # (2)!
     ```
+
+    1. Keeps `ProLeak/plugins` and `ProLeak/config`.
+    2. Removes `ProLeak/` entirely.
 
     Remove the `WINEDLLOVERRIDES` launch option afterwards.
 

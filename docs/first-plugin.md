@@ -13,10 +13,11 @@ setting the player can change from the Mods menu. It takes about ten minutes and
 A plugin is a folder in `ProLeak/plugins/` inside the game folder. The folder name is the
 plugin id. By the end of this step it holds two files:
 
-```text
-ProLeak/plugins/my.wave-toast/
-  plugin.yml    what the plugin is: its id, name, version and the ProLeak it needs
-  main.py       its code
+```tree
+ProLeak/plugins/
+  my.wave-toast/  the plugin's folder, named as its id
+    plugin.yml  what the plugin is: its id, name, version and the ProLeak it needs
+    main.py  its code
 ```
 
 Make the folder and put a `plugin.yml` in it:

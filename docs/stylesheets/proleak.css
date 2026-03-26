@@ -35,8 +35,18 @@
   color: var(--pl-orange);
 }
 
+/* The animated emblem at the size of the title beside it. */
+.md-header__button.md-logo {
+  margin-right: 0;
+  padding-right: 0.2rem;
+}
+
 .md-header__button.md-logo img {
-  height: 1.6rem;
+  height: 1.4rem;
+}
+
+.md-header__title {
+  margin-left: 0.2rem;
 }
 
 /* The home page: the logo on the header's band, the buttons under it. */
@@ -111,7 +121,13 @@
 
 /* The "Start here" links: small cards, several to a row. */
 .md-typeset .grid.cards.pl-start {
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  grid-template-columns: repeat(3, 1fr);
+}
+
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .grid.cards.pl-start {
+    grid-template-columns: 1fr;
+  }
 }
 
 .md-typeset .grid.cards.pl-start > ul > li {
@@ -130,52 +146,73 @@
   font-size: 0.75em;
 }
 
-/* The API reference: a member's declaration is its title (its heading is hidden, kept for the
-   page's contents and links); its details fold under it. */
-.md-typeset .api-title {
-  height: 0;
-  margin: 0;
-  padding: 0;
-  overflow: hidden;
-  border: 0;
-  font-size: 0;
+/* The API reference. Each entry is a heading naming the member, its kind in a badge beside it,
+   then its declaration on the logo's orange edge, its text, its arguments and its example. */
+.md-typeset .api-entry {
+  margin-top: 2.2em;
+  padding-top: 0.9em;
+  border-top: 1px solid var(--md-default-fg-color--lightest);
+  font-weight: 600;
+}
+
+.md-typeset h2 + .api-entry,
+.md-typeset .md-typeset__scrollwrap + .api-entry {
+  border-top: 0;
+}
+
+.md-typeset .api-entry code {
+  font-size: 0.95em;
+  padding: 0.05em 0.35em;
+  color: var(--md-default-fg-color);
+  background-color: var(--md-code-bg-color);
+}
+
+.md-typeset .api-entry::after {
+  content: attr(data-kind);
+  display: inline-block;
+  margin-left: 0.6em;
+  padding: 0.1em 0.6em;
+  border-radius: 1em;
+  vertical-align: middle;
+  font-size: 0.55rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--md-default-bg-color);
+  background-color: var(--pl-steel);
+}
+
+.md-typeset .api-entry[data-kind="class"]::after,
+.md-typeset .api-entry[data-kind="constructor"]::after {
+  background-color: var(--pl-orange);
+  color: var(--pl-steel-dark);
+}
+
+.md-typeset .api-entry[data-kind="exception"]::after {
+  background-color: #c0392b;
+}
+
+.md-typeset .api-entry .headerlink {
+  margin-left: 0.3em;
 }
 
 .md-typeset div.api-signature > .highlight {
   border-left: 3px solid var(--pl-orange);
   border-radius: 0.2rem;
-  margin: 1rem 0 0.25rem;
+  margin: 0.6em 0 0.8em;
 }
 
-.md-typeset details.api-details {
-  border: 1px solid var(--md-default-fg-color--lightest);
-  border-left: 3px solid var(--md-default-fg-color--lighter);
-  border-radius: 0.2rem;
-  box-shadow: none;
+.md-typeset div.api-signature > .highlight code {
+  font-size: 0.8rem;
+}
+
+/* An entry's example: the example box, kept compact. */
+.md-typeset .api-entry ~ .admonition.example {
   font-size: 0.75rem;
-  margin: 0 0 1.5rem;
 }
 
-.md-typeset details.api-details > summary {
-  background-color: transparent;
-  padding: 0.35rem 2rem 0.35rem 0.75rem;
-  font-weight: normal;
-  color: var(--md-default-fg-color--light);
-}
-
-.md-typeset details.api-details > summary::before {
-  display: none;
-}
-
-.md-typeset details.api-details > p,
-.md-typeset details.api-details > .md-typeset__scrollwrap {
-  margin-left: 0.75rem;
-  margin-right: 0.75rem;
-}
-
-.md-typeset details.api-details table:not([class]) td:first-child code {
-  white-space: nowrap;
-  font-weight: bold;
+.md-typeset .admonition.example > .highlight {
+  margin-top: 0.4em;
 }
 
 /* Tables of members: the type column stays on one line where it can. */
@@ -227,4 +264,148 @@
 .md-typeset .pl-lost h1 {
   color: var(--pl-orange);
   margin: 0.5rem 0 0;
+}
+
+/* Hints on code lines: a question mark rather than a plus, which stays upright when open. */
+:root {
+  --md-annotation-icon: url('data:image/svg+xml;charset=utf-8,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20m1 17h-2v-2h2zm2.07-7.75-.9.92C13.45 12.9 13 13.5 13 15h-2v-.5c0-1.11.45-2.11 1.17-2.83l1.24-1.26c.37-.36.59-.86.59-1.41a2 2 0 0 0-4 0H8a4 4 0 0 1 8 0c0 .88-.36 1.67-.93 2.25"/></svg>');
+}
+
+.md-typeset .md-annotation__index::after,
+.md-tooltip--active + .md-annotation__index::after,
+.md-annotation__index:focus-within::after {
+  transform: none;
+}
+
+/* Code wraps in place: no block scrolls, either way. */
+.md-typeset pre > code {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  overflow: visible;
+  max-height: none;
+}
+
+/* Comments in code stand out from it. */
+:root {
+  --md-code-hl-comment-color: #8a5a00;
+}
+
+[data-md-color-scheme="slate"] {
+  --md-code-hl-comment-color: #f5b25c;
+}
+
+.md-typeset .highlight :is(.c, .c1, .cm, .ch, .cs) {
+  font-style: italic;
+}
+
+/* The side menus scroll without showing a bar. */
+.md-sidebar__scrollwrap {
+  scrollbar-width: none;
+}
+
+.md-sidebar__scrollwrap::-webkit-scrollbar {
+  display: none;
+}
+
+/* The first column of a table names something: it stays on one line. */
+.md-typeset table:not([class]) td:first-child > code,
+.md-typeset table:not([class]) td:first-child > a > code {
+  white-space: nowrap;
+}
+
+/* A long call in a first column breaks between its arguments only, the rest indented. */
+.md-typeset table:not([class]) td:first-child > code.pl-call {
+  display: inline-block;
+  padding-left: 1.5em;
+  text-indent: -1.5em;
+  white-space: normal;
+}
+
+.md-typeset td .pl-call > .pl-arg {
+  white-space: nowrap;
+}
+
+/* File trees: one grid for the whole tree, each name indented by its depth with a dashed guide
+   per level, its note in the second column. */
+.md-typeset .pl-tree {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  column-gap: 2em;
+  row-gap: 0.15em;
+  align-items: baseline;
+  font-size: 0.75rem;
+  margin: 1em 0;
+  padding: 0.7em 1em;
+  border-left: 3px solid var(--pl-orange);
+  background-color: var(--md-code-bg-color);
+  border-radius: 0.2rem;
+}
+
+.md-typeset .pl-tree .pl-tree-name {
+  white-space: nowrap;
+  padding-left: calc(var(--depth) * 1.4em);
+  background-image: repeating-linear-gradient(to right, var(--md-default-fg-color--lighter) 0 1px, transparent 1px 1.4em);
+  background-size: calc(var(--depth) * 1.4em) 100%;
+  background-repeat: no-repeat;
+  background-position: 0.45em 0;
+}
+
+.md-typeset .pl-tree .pl-tree-name .twemoji {
+  color: var(--pl-orange);
+  margin-right: 0.35em;
+}
+
+.md-typeset .pl-tree .pl-tree-name code {
+  background: none;
+  padding: 0;
+  font-weight: bold;
+}
+
+.md-typeset .pl-tree .pl-tree-note {
+  color: var(--md-default-fg-color--light);
+}
+
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .pl-tree {
+    grid-template-columns: 1fr;
+  }
+
+  .md-typeset .pl-tree .pl-tree-note {
+    padding-left: 2.2em;
+    margin-bottom: 0.3em;
+  }
+}
+
+/* The footer is one short line, so the side menus keep their room at the bottom of a page. */
+.md-footer-meta__inner {
+  padding: 0.2rem 0;
+}
+
+.md-footer-meta .md-copyright {
+  padding: 0.4rem 0;
+}
+
+html .md-footer-meta.md-typeset a.md-copyright__highlight,
+html .md-footer-meta .md-copyright a {
+  color: var(--pl-orange);
+}
+
+.md-footer-meta .md-social {
+  padding: 0.2rem 0;
+}
+
+/* Example boxes in the logo's steel rather than the theme's purple. */
+.md-typeset .admonition.example,
+.md-typeset details.example {
+  border-color: var(--pl-steel);
+}
+
+.md-typeset .example > .admonition-title,
+.md-typeset .example > summary {
+  background-color: color-mix(in srgb, var(--pl-steel) 12%, transparent);
+}
+
+.md-typeset .example > .admonition-title::before,
+.md-typeset .example > summary::before {
+  background-color: var(--pl-orange);
 }

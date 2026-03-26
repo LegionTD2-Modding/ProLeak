@@ -11,38 +11,24 @@ files. ProLeak's [local server](local-games.md) plays each of them as described 
 shares, the hourglass weights, the bosses' fixed bounty, the powerful mercenaries and the Mastermind
 draw's tables are read from that version's files.
 
-**Contents**
-
-- [Power score](#power-score)
-- [Shutdown bounty](#shutdown-bounty)
-- [Leak gold](#leak-gold)
-- [Target choice](#target-choice)
-- [Purchase queues](#purchase-queues)
-- [Recommended value](#recommended-value)
-- [MVP score](#mvp-score)
-- [Auto Power send](#auto-power-send)
-- [Auto Income send](#auto-income-send)
-- [Proc chances](#proc-chances)
-- [Mastermind draws](#mastermind-draws)
-- [Announcements](#announcements)
-- [Sudden death](#sudden-death)
-
 ## Power score
 
 The power score drives the scoreboard's stack rank, the shutdown bounty and the team gold split.
 The game takes it at the start of a wave and again as its rewards are given.
 
-```text
-PowerScore = NetWorth + PowerScoreValueOffset
-           - IncomeGainedThisWave
-           + 1.25 * (Mythium + MythiumSentForNextWave)
-           + IncomeMultiplier
-           + ExtraPowerScore + ExtraPowerScoreFromMastermind + ExtraPowerScoreFromFighters
-           + ExtraPowerScoreOnWave[wave]
-           + 25                 # wave 1 only
-           + 0.08 * Gold        # wave 2 only
-           + PlaystyleBias
-           + ClassicIncomeBias
+```python
+PowerScore = (
+    NetWorth + PowerScoreValueOffset
+    - IncomeGainedThisWave
+    + 1.25 * (Mythium + MythiumSentForNextWave)
+    + IncomeMultiplier
+    + ExtraPowerScore + ExtraPowerScoreFromMastermind + ExtraPowerScoreFromFighters
+    + ExtraPowerScoreOnWave[Wave]
+    + (25 if Wave == 1 else 0)
+    + (0.08 * Gold if Wave == 2 else 0)
+    + PlaystyleBias
+    + ClassicIncomeBias
+)
 ```
 
 - `NetWorth` is the value of the player's fighters, plus gold in hand, gold spent on workers and
@@ -55,14 +41,18 @@ PowerScore = NetWorth + PowerScoreValueOffset
   it, scaled down for smaller games:
 
   ```python
-  I * (3.49 + 1.38  * (1 - e^(0.06  * (w + 1))))    # 1v1
-  I * (3.49 + 0.403 * (1 - e^(0.108 * (w + 1))))    # 4v4 full
-  I * (3.49 + 0.8   * (1 - e^(0.08  * (w + 1))))    # otherwise
+  IncomeMultiplier = IncomeAtLastSpawn * (3.49 + Weight * (1 - math.exp(Rate * (Wave + 1))))
   ```
 
-  - `PlaystyleBias` covers the Mastermind playstyles whose income changes at wave 10. It follows
-    `BiasWave`, the wave number plus one while the wave's rewards are being given: linear from
-    `BiasWave` 2 to `BiasWave` 11, and held at both ends.
+  | Game | `Scale` |
+  |---|---|
+  | One against one | 1.1025 |
+  | Four against four, all eight seats playing | 1 |
+  | Any other (a 2v2, an uneven game) | 1.05 |
+
+- `PlaystyleBias` covers the Mastermind playstyles whose income changes at wave 10. It follows
+  `BiasWave`, the wave number plus one while the wave's rewards are being given: linear from
+  `BiasWave` 2 to `BiasWave` 11, and held at both ends.
 
   | Playstyle | At `BiasWave` 2 | At `BiasWave` 11 |
   |---|---|---|
@@ -74,7 +64,10 @@ PowerScore = NetWorth + PowerScoreValueOffset
   above 0. `SpecialModeWaves` is 2 in classic special mode 9 and 0 otherwise:
 
   ```python
-  -((3.49 + 0.403 * (1 - e^(0.108 * (w + 1)))) * B + B * (w - k))
+  ClassicIncomeBias = -(
+      (3.49 + 0.403 * (1 - math.exp(0.108 * (Wave + 1)))) * MatchmakingIncomeBonus
+      + MatchmakingIncomeBonus * (Wave - SpecialModeWaves)
+  )
   ```
 
 The factor that weighs `IncomeAtLastSpawn` in `IncomeMultiplier`, by wave (orange one against
@@ -101,9 +94,9 @@ A player's bounty on a wave, from the power scores of that wave:
 flowchart TD
     A[Power scores of the wave] --> B[Average of each team]
     B --> C{Higher average}
-    C -- ahead --> D["Pot: |avgLeft - avgRight| / 5.75 * players"]
+    C -- ahead --> D["Pot: abs(AverageLeft - AverageRight) / 5.75 * Players"]
     C -- behind --> X[No bounty]
-    D --> E["Weight: max(0, PowerScore - avgBehind)"]
+    D --> E["Weight: max(0, PowerScore - AverageBehind)"]
     E --> F[Pot times the share of the weights, down to 25]
 ```
 
@@ -117,18 +110,22 @@ flowchart TD
 4. The player gets the pot times their share of the weights, rounded down to a multiple of 25:
 
    ```python
-   bounty = 25 * floor(pot * weight[p] / sum(weights) / 25)
+   Bounty = 25 * math.floor(Pot * Weight[Player] / sum(Weights) / 25)
    ```
 
 Paying it, each player of the other team receives
 
 ```python
-round(bounty * receivingTeamSize * TeamGoldMultiplier(receiver))
+GoldReceived = round(Bounty * ReceivingTeamSize * TeamGoldMultiplier(Receiver))
 ```
 
 The team gold multiplier splits team gold by power score. It is taken again each time a wave
 finishes spawning (0.25 until the first one). On the classic map a team of 3 takes 0.33 each, a
 team of 2 takes 0.5 each and a player alone takes 1. A team of 4 uses
+
+```python
+LowestShare = min(1, max(0.1, LowestPowerScore / TeamPowerScoreSum))
+```
 
 | Player | Classic map | 2v2 map |
 |---|---|---|
@@ -142,7 +139,7 @@ richest, blue poorest):
 ```mermaid
 %%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#e6b44c, #4c9be6"}}}}%%
 xychart-beta
-    x-axis "s" [0.10, 0.13, 0.16, 0.19, 0.22, 0.25]
+    x-axis "LowestShare" [0.10, 0.13, 0.16, 0.19, 0.22, 0.25]
     y-axis "Share" 0 --> 1
     line [0.00, 0.05, 0.10, 0.15, 0.20, 0.25]
     line [1.00, 0.85, 0.70, 0.55, 0.40, 0.25]
@@ -187,11 +184,11 @@ Where the bounty of a leaked unit goes as it dies:
 
 ```mermaid
 flowchart LR
-    U["Leaked unit dies (bounty B)"] --> H["Other team: round(B * hourglass)"]
-    U --> L["Leaker: round(B * share)"]
+    U["Leaked unit dies"] --> H["Other team: round(Bounty * HourglassShare)"]
+    U --> L["Leaker: round(Bounty * LeakerShare)"]
     U --> K{Killed by}
-    K -- a unit --> KU["Killer: B * catch"]
-    K -- a king --> KK["King's team: round(0.10 * B)"]
+    K -- a unit --> KU["Killer: Bounty * CatchShare"]
+    K -- a king --> KK["King's team: round(0.10 * Bounty)"]
 ```
 
 As a leaked unit dies with its `Bounty`:
@@ -211,7 +208,8 @@ As a leaked unit dies with its `Bounty`:
     game's average gets more:
 
     ```python
-    share = min(1, leakerShare + 2.5 * (1 - w))      # when w < 1
+    if WorkerRatio < 1:
+        LeakerShare = min(1, LeakerShare + 2.5 * (1 - WorkerRatio))
     ```
 
     `WorkerRatio` is the player's worker score over the average of every player's. The worker score
@@ -226,6 +224,12 @@ Waves 10 and 20 hold a boss with a fixed part of its bounty, `BossFixedBounty`
 (`goldbountybossconstfactor`: <!-- game-table boss_fixed_bounties -->). The hourglass gold and the
 share back use, in place of `Bounty`:
 
+```python
+BossBounty = BossFixedBounty + LifeLeftShare * (Bounty - BossFixedBounty)
+```
+
+`LifeLeftShare` is the boss's share of life left as it leaked.
+
 ## Target choice
 
 A unit looks for a target every 0.5 seconds among the enemies within 1.2 times its radius plus
@@ -234,9 +238,11 @@ lowest wins. A [game mode](modes.md#policies) can replace the choice.
 
 A king (or any other building) scores a target by the hits it needs to kill it:
 
-```text
-score = (100 * hits + 100 * life / maxLife) / threat
-        + 1000 + distance^2          # out of range only
+```python
+HitsToKill = math.ceil(Life / Attack)
+Score = (100 * HitsToKill + 100 * Life / MaxLife) / Threat
+if not InRange:
+    Score += 1000 + Distance ** 2
 ```
 
 `Attack` holds the king's upgrades. With Giant Slayer each hit counts
@@ -282,7 +288,10 @@ player's extra recommended value. The HUD adds it to the next wave's own recomme
 is what the player's attacker can send next:
 
 ```python
-extra = 1.5 * (M + T * r * 0.1 * W) + 0.1 * G
+ExtraRecommendedValue = (
+    1.5 * (AttackerMythium + BuildSeconds * GatherRate * 0.1 * AttackerWorkers)
+    + 0.1 * AttackerGold
+)
 ```
 
 - `AttackerMythium` is the attacker's mythium plus the mythium they already sent for the next
@@ -304,17 +313,22 @@ mercenaries warp to the lanes.
 Each team's MVP is the player with the highest MVP score at the end of the game. The score is
 truncated to a whole number:
 
-```text
-MvpScore = 1.0 * WavesSavedFactor(you)
-         + 1.0 * WavesSavedFactor(your attacker)
-         + 1.0 * MythiumSpentOnKingUpgrades
-         - 5.0 * LeakPercentValue(you)
-         + 5.0 * LeakPercentValue(the player you send to)
-         + 3.0 * LeakCaughtPercentValue(you)
-         + 4.0 * ShutdownGoldEarnedFactor(you)
-         - 4.0 * ShutdownGoldEarnedFactor(your attacker)
-         + SpreadTheWealth
+```python
+MvpScore = int(
+    1.0 * WavesSavedFactor(Player)
+    + 1.0 * WavesSavedFactor(Attacker)
+    + 1.0 * MythiumSpentOnKingUpgrades
+    - 5.0 * LeakPercentValue(Player)
+    + 5.0 * LeakPercentValue(Defender)
+    + 3.0 * LeakCaughtPercentValue(Player)
+    + 4.0 * ShutdownGoldEarnedFactor(Player)
+    - 4.0 * ShutdownGoldEarnedFactor(Attacker)
+    + SpreadTheWealth
+)
 ```
+
+`Attacker` is the player who sends mercenaries to this one; `Defender` is the player this one
+sends to.
 
 The code also lists the end value, total mythium, leak values and the power score, each weighed
 0. In classic special mode 11 the weights become `0.2 * TotalMythium`, `-5 * LeakPercentValue`,
@@ -324,8 +338,8 @@ the Wealth term.
 - `WavesSavedFactor` adds, over each wave up to `LastWave`, the mythium the player kept
   unsent as that wave's mercenaries warped to the lanes, weighed by how early that was:
 
-  ```text
-  WavesSavedFactor(N) = sum(MythiumKept[k] * 1.17^(21 - k) / 7 for k in 1..N)
+  ```python
+  WavesSavedFactor = sum(MythiumKept[Wave] * 1.17 ** (21 - Wave) / 7 for Wave in range(1, LastWave + 1))
   ```
 
 - `LeakPercentValue` adds, for each wave a player's lane leaked, the share of the wave's bounty
@@ -419,9 +433,9 @@ so procs come at the stated rate but more evenly:
 ```mermaid
 %%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#e6b44c"}}}}%%
 xychart-beta
-    title "Pseudo random step C by stated chance"
+    title "Pseudo random step by stated chance"
     x-axis "Stated chance (%)" [5, 10, 15, 20, 25]
-    y-axis "C (%)" 0 --> 10
+    y-axis "Step (%)" 0 --> 10
     bar [0.2, 1.47, 3.22, 5.57, 8.47]
 ```
 

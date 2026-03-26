@@ -77,12 +77,14 @@ from proleak import chat, tasks
 
 
 def fetch():
-    ...                             # slow work, off the main thread
+    ...  # (1)!
     tasks.call_soon_main(chat.say, "done")
 
 
 tasks.run_in_thread(fetch)
 ```
+
+1. Slow work, off the main thread.
 
 ## game
 
@@ -126,13 +128,20 @@ Sounds play on this client only, on every server kind.
 ```python
 from proleak import sfx
 
-sfx.play_ui("goodjob")            # a UI sound by name; sfx.names() lists them
-sfx.announce("round-start")       # the same sounds, on the announcer's channel
-sfx.what(unit)                    # the line a unit says when selected
-sfx.play_from(path, unit)         # a sound bank path, coming from a unit
-sfx.play_at(path, x, z)           # a sound bank path, at a map point
-sfx.play_global(path)             # a sound bank path, heard everywhere
+sfx.play_ui("goodjob")  # (1)!
+sfx.announce("round-start")  # (2)!
+sfx.what(unit)  # (3)!
+sfx.play_from(path, unit)  # (4)!
+sfx.play_at(path, x, z)  # (5)!
+sfx.play_global(path)  # (6)!
 ```
+
+1. A UI sound by name; `sfx.names()` lists them.
+2. The same sounds, on the announcer's channel.
+3. The line a unit says when selected.
+4. A sound bank path, coming from a unit.
+5. A sound bank path, at a map point.
+6. A sound bank path, heard everywhere.
 
 `play_ui` and `announce` refuse a name the game does not have and suggest close ones.
 

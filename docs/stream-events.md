@@ -14,9 +14,9 @@ In the game, open **Mods**, the **Advanced** tab, and press **Turn on the stream
 is saved, so the stream starts with the game from then on. In `ProLeak/config/proleak.yml`:
 
 ```yaml
-stream: true              # listen when the game starts
-stream_port: 47600        # on 127.0.0.1
-stream_origins: ["null"]  # (1)!
+stream: true  # (1)!
+stream_port: 47600  # (2)!
+stream_origins: ["null"]  # (3)!
 ```
 
 1. Listen when the game starts.
