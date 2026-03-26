@@ -1,3 +1,7 @@
+---
+icon: material/function-variant
+---
+
 # Game logic
 
 How Legion TD 2 computes the numbers it shows or pays and the choices it makes for players, as of
@@ -28,7 +32,7 @@ draw's tables are read from that version's files.
 The power score drives the scoreboard's stack rank, the shutdown bounty and the team gold split.
 The game takes it at the start of a wave and again as its rewards are given.
 
-```python
+```text
 PowerScore = NetWorth + PowerScoreValueOffset
            - IncomeGainedThisWave
            + 1.25 * (Mythium + MythiumSentForNextWave)
@@ -230,7 +234,7 @@ lowest wins. A [game mode](modes.md#policies) can replace the choice.
 
 A king (or any other building) scores a target by the hits it needs to kill it:
 
-```python
+```text
 score = (100 * hits + 100 * life / maxLife) / threat
         + 1000 + distance^2          # out of range only
 ```
@@ -300,7 +304,7 @@ mercenaries warp to the lanes.
 Each team's MVP is the player with the highest MVP score at the end of the game. The score is
 truncated to a whole number:
 
-```python
+```text
 MvpScore = 1.0 * WavesSavedFactor(you)
          + 1.0 * WavesSavedFactor(your attacker)
          + 1.0 * MythiumSpentOnKingUpgrades
@@ -320,7 +324,7 @@ the Wealth term.
 - `WavesSavedFactor` adds, over each wave up to `LastWave`, the mythium the player kept
   unsent as that wave's mercenaries warped to the lanes, weighed by how early that was:
 
-  ```python
+  ```text
   WavesSavedFactor(N) = sum(MythiumKept[k] * 1.17^(21 - k) / 7 for k in 1..N)
   ```
 

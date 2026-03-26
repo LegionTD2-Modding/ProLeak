@@ -1,3 +1,7 @@
+---
+icon: material/package-up
+---
+
 # Publishing plugins
 
 Players install plugins from the Mods tab of the Mods menu. The tab lists the plugins of
@@ -11,6 +15,8 @@ submodule pinned to its latest approved commit. A plugin copied into `ProLeak/pl
 still loads; the Mods menu marks it "Not from the registry".
 
 ## Preparing a version
+
+Check each of these for every version:
 
 - [ ] Keep `plugin.yml` at the root of the repository. The repository must be public and belong
       to your own GitHub account: only its owner can request it (or a member of the Reviewers
@@ -31,8 +37,10 @@ still loads; the Mods menu marks it "Not from the registry".
 ProLeak downloads the repository's source archive at the approved commit and extracts only
 these files, anywhere in the tree:
 
-    plugin.yml  *.py  *.js  *.css  *.json  *.yml  *.yaml  *.txt  *.md
-    *.png  *.jpg  *.jpeg  *.ogg  *.wav
+```text
+plugin.yml  *.py  *.js  *.css  *.json  *.yml  *.yaml  *.txt  *.md
+*.png  *.jpg  *.jpeg  *.ogg  *.wav
+```
 
 Every other file is skipped and named in the log. An archive larger than 20 MB, with more
 than 2,000 entries, or with an absolute path, a `..` segment or a link is refused.

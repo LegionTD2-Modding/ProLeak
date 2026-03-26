@@ -1,3 +1,7 @@
+---
+icon: material/wrench
+---
+
 # Developer options
 
 These keys of `ProLeak/config/proleak.yml` apply in developer mode only (`dev: true`, see
@@ -26,8 +30,10 @@ object per line:
 The session ticket the client sends is a credential: its line keeps an empty `msg`. A
 thirty-wave game makes a file of about 50 MB.
 
-[`tools/scrub-capture.py`](../tools/scrub-capture.py) replaces them with placeholders (`P1`,
-`name1`) and can cut a tick range. Run it before sharing a capture or a slice of one.
+!!! warning "Captures hold account ids and names"
+
+    [`tools/scrub-capture.py`](../tools/scrub-capture.py) replaces them with placeholders (`P1`,
+    `name1`) and can cut a tick range. Run it before sharing a capture or a slice of one.
 
 ## Drift dumps
 

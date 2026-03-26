@@ -1,3 +1,7 @@
+---
+icon: material/server
+---
+
 # Local games
 
 ProLeak comes with its own game server, which runs inside the game on your computer. A local
@@ -5,8 +9,10 @@ game plays the official rules against bots, alone or in teams, with the sandbox,
 modes and the [game modes](modes.md) plugins add. The official servers never learn of a local
 game.
 
-Local games are part of developer mode for now: set `dev: true` in
-`ProLeak/config/proleak.yml` (see [Settings](settings.md#developer-mode)).
+!!! note "Developer mode"
+
+    Local games are part of developer mode for now: set `dev: true` in
+    `ProLeak/config/proleak.yml` (see [Settings](settings.md#developer-mode)).
 
 ## Starting a game
 
@@ -17,6 +23,20 @@ Local games are part of developer mode for now: set `dev: true` in
 
 The `local_*` keys of `ProLeak/config/proleak.yml` set up local games. ProLeak reads the file as
 the game starts, so a change applies after a restart. A 2v2 sandbox against bots:
+
+```yaml
+dev: true
+local_teams: 2v2              # (1)!
+local_autopick: mastermind    # (2)!
+local_bot_autopick: random    # (3)!
+local_sandbox: true           # (4)!
+```
+
+1. You in slot 1, three ProLeak bots in the other seats: see [Teams and bots](#teams-and-bots).
+2. If you have not picked when 20 seconds of wave 1's build phase remain, you get the
+    Mastermind: see [Picking legions](#picking-legions).
+3. Each bot plays any legion but the Mastermind.
+4. The official sandbox's gold, supply and chat commands: see [Sandbox](#sandbox).
 
 ## Teams and bots
 
@@ -101,18 +121,24 @@ game lets every player build there from the start.
 
 The mode and any special mode are announced a few seconds after the legion is picked.
 
-Each mercenary a player hires merges into the first one of its type still waiting, which
-grows a stack. Each stack counts for the bounty and the send, and makes some mercenaries'
-abilities stronger (the Brute's slow, the Kraken's stun and a few others).
+??? info "Giga Mercs"
 
-Mythium gathers at 0.94, each cleared wave pays every player its number squared in gold
-before the income, a king upgrade adds 5 income, and a mercenary adds a quarter of its
-mythium cost (a fifth for the stronger ones, such as the Kraken). The client shows these
-incomes in its tooltips for the length of the game.
+    Each mercenary a player hires merges into the first one of its type still waiting, which
+    grows a stack. Each stack counts for the bounty and the send, and makes some mercenaries'
+    abilities stronger (the Brute's slow, the Kraken's stun and a few others).
 
-Each wave's spawn sets the send choice back to Auto Income, and the bots send for income all
-game (with Auto Power from wave 21). In a Gold Rush, a player who keeps 20 mythium or more
-with the auto send off at a wave's rewards misses that wave's gold.
+??? info "Gold Rush"
+
+    Mythium gathers at 0.94, each cleared wave pays every player its number squared in gold
+    before the income, a king upgrade adds 5 income, and a mercenary adds a quarter of its
+    mythium cost (a fifth for the stronger ones, such as the Kraken). The client shows these
+    incomes in its tooltips for the length of the game.
+
+??? info "Income and Chill"
+
+    Each wave's spawn sets the send choice back to Auto Income, and the bots send for income all
+    game (with Auto Power from wave 21). In a Gold Rush, a player who keeps 20 mythium or more
+    with the auto send off at a wave's rewards misses that wave's gold.
 
 ## Beyond the game's rules
 

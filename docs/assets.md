@@ -1,3 +1,7 @@
+---
+icon: material/image-multiple
+---
+
 # Game assets
 
 [`proleak.assets`](api/assets.md) works with the game's assets as this player hears and sees
@@ -25,6 +29,11 @@ What players buy is a cosmetic: skins and monument cards (the `Skins/` models), 
 sounds a skin brings (its own attack, missile, aura and buff effects with their sounds), and the
 monuments' pedestals. ProLeak reads the list from the game's own store data.
 
+!!! warning "Cosmetics change in local games only"
+
+    A call that names a cosmetic works on a local ProLeak server only and raises
+    `NotAllowedHere` elsewhere. Everything else works in every game, official ones included.
+
 ## How long a change lasts
 
 Every change a plugin makes is held by that plugin: another plugin naming the same path, doodad
@@ -38,6 +47,13 @@ plays. A change made outside a game, in the menu, stays until the plugin undoes 
 plugin unloads, everything it changed goes back to the game's own.
 
 ## Registering the game's assets
+
+!!! tip "Register while loading"
+
+    A plugin registers every sound, model and effect of the game it uses with
+    `register(*paths)` while it loads (in its module or `on_load`). A call naming a path the
+    plugin did not register raises `ValueError`, and so does `register` after the plugin has
+    loaded.
 
 ProLeak loads each registered asset as the game loads its own on first use, under the game's loading
 popup reading "Loading ProLeak". At the game's start the popup comes before the game's login, which

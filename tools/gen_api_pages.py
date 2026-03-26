@@ -17,6 +17,20 @@ TITLES = {
     "settings": "Plugin settings", "sfx": "Sounds", "tasks": "Background tasks", "timers": "Timers",
     "ui": "User interface", "world": "World",
 }
+# Each page's icon in the navigation, from the theme's Material Design icons.
+ICONS = {
+    "index": "material/api", "actions": "material/cursor-default-click", "advanced": "material/console",
+    "assets": "material/image-multiple", "camera": "material/video", "chat": "material/chat",
+    "data": "material/database", "errors": "material/alert-circle", "game": "material/gamepad-square",
+    "input": "material/keyboard", "log": "material/text-box-outline", "modes": "material/gamepad-variant",
+    "plugins": "material/puzzle", "server": "material/server-network", "settings": "material/tune",
+    "sfx": "material/volume-high", "tasks": "material/timer-sand", "timers": "material/timer-outline",
+    "ui": "material/view-dashboard", "world": "material/earth",
+}
+
+
+def _front(name):
+    return f"---\nicon: {ICONS[name]}\n---\n\n"
 
 
 def pages():
@@ -40,9 +54,9 @@ def pages():
     index += ["", "## Event handlers", ""]
     for path in ("proleak._api.on", "proleak._api.off", "proleak._api.Handler", "proleak._events.Event"):
         index += [f"::: {path}", ""]
-    out = {"index.md": "\n".join(index)}
+    out = {"index.md": _front("index") + "\n".join(index)}
     for name in modules:
-        out[f"{name}.md"] = f"# {TITLES[name]}\n\n::: proleak.{name}\n"
+        out[f"{name}.md"] = _front(name) + f"# {TITLES[name]}\n\n::: proleak.{name}\n"
     return out
 
 

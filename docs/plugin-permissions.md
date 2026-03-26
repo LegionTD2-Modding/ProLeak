@@ -1,3 +1,7 @@
+---
+icon: material/shield-check
+---
+
 # Plugin permissions
 
 ProLeak decides what a plugin may do from the game you are in:
@@ -50,7 +54,9 @@ field.
 
 ## A policy boundary
 
-ProLeak's API refuses what these permissions refuse. Plugins share the game's process, so
-Python's `ctypes` or a separate BepInEx plugin can still reach the game's memory. Plugin
-modules cannot import `clr` or `Python.Runtime` directly, and the approved plugin list
-refuses plugins that work around the permissions.
+!!! danger "The API enforces these permissions; the approved list covers the rest"
+
+    ProLeak's API refuses what these permissions refuse. Plugins share the game's process, so
+    Python's `ctypes` or a separate BepInEx plugin can still reach the game's memory. Plugin
+    modules cannot import `clr` or `Python.Runtime` directly, and the approved plugin list
+    refuses plugins that work around the permissions.

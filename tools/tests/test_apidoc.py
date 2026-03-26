@@ -172,10 +172,6 @@ def test_a_type_documented_elsewhere_links_to_its_page(package):
     assert '<code><a href="#far"><b>far</b></a>()</code> | <code><a href="Other#far-class">Far</a></code>' in out
 
 
-def wiki(package):
-    return apidoc.render("::: demo\n", package, pages, headings=False)
-
-
 def entry(out, start, end):
     return out[out.index(start):out.index(end)]
 
@@ -185,14 +181,6 @@ def test_each_declaration_is_titled_by_a_hidden_heading_with_its_id(package):
     assert ('### add { #add .api-title }\n\n<div class="api-signature" markdown="1">\n\n```python\n'
             "# Adds them. Then more words.\ndef add(") in out
     assert "#### open { #box-open .api-title }\n\n" in out
-    assert '<a id="add"></a>' not in out
-
-
-def test_the_wiki_titles_each_declaration_by_an_anchor(package):
-    out = wiki(package)
-    assert '<a id="add"></a>\n\n<div class="api-signature" markdown="1">\n\n```python\n# Adds them.' in out
-    assert '<a id="box-open"></a>\n\n' in out
-    assert ".api-title" not in out
 
 
 def test_a_function_is_its_declaration_then_its_arguments_folded_under_details(package):

@@ -1,0 +1,10 @@
+{% extends "main.html" %}
+
+{% block content %}
+  <div class="pl-hero pl-lost">
+    <img src="{{ 'images/emblem.svg' | url }}" alt="">
+    <h1>Page not found</h1>
+    <p class="pl-tagline">This address has no page. It may have moved.</p>
+    <a class="md-button md-button--primary" href="{{ nav.homepage.url | url }}">Back to the home page</a>
+  </div>
+{% endblock %}

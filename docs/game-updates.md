@@ -1,3 +1,7 @@
+---
+icon: material/update
+---
+
 # Game updates
 
 When the game updates before ProLeak does, ProLeak checks what it uses in the game against what
@@ -20,7 +24,9 @@ ProLeak reads each plugin's source (outside `vendor/`) as the game starts, for w
 On a changed game, a plugin that uses something off is `unavailable`, and the Mods menu names the
 use and what changed:
 
-    proleak.actions.hire needs actions.hire, which changed in game 26.10b
+```text
+proleak.actions.hire needs actions.hire, which changed in game 26.10b
+```
 
 After the player runs the changed part anyway, reloading the plugin loads it.
 

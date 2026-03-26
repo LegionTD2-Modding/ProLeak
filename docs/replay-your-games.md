@@ -1,3 +1,7 @@
+---
+icon: material/replay
+---
+
 # Replay your games
 
 ProLeak can save every game you play, official or local, and play it back later in the game:
@@ -9,6 +13,8 @@ and share.
 ProLeak records every game unless **Record games** is off: under **Recordings** in
 `Mods > Advanced`, or `record: false` in `ProLeak/config/proleak.yml`. A change applies from the
 next game, so a recording always starts at the start of its game.
+
+If the connection drops and you rejoin the same game, the recording goes on in the same file.
 
 Each game becomes `ProLeak/recordings/<date>-<time>-<game id>.ltd2demo`. A toast ("Game saved")
 says when the file is complete, or why it could not be written.
@@ -22,20 +28,82 @@ the search (the date, the result, the queue, official or local, the board and th
 the page links, a filter (won, lost, official, local or cut short games) and **Import**. Each game
 has three buttons:
 
-- **Watch** shows the game as a spectator, starting on the recorded player's lane.
-- **Watch as player** shows it from the recorded player's seat, with their HUD.
-- **Delete** removes the file, after asking.
+:material-eye: **Watch**
+:   Shows the game as a spectator, starting on the recorded player's lane in the first build
+    phase once every player has joined, or 30 seconds before its fight if some are still missing
+    by then. The intro and the wait before pass at once. The map stays in daylight throughout.
+
+:material-account-eye: **Watch as player**
+:   Shows it from the recorded player's seat, with their HUD.
+
+:material-delete: **Delete**
+:   Removes the file, after asking.
 
 The game's own match history (`Profile > Match History`) also gets **Watch** and **Share** buttons
 on a line of their own under each game that has a recording.
 
-During playback a bar beside the top bar has **Pause**, **Play**, **Slower** and **Faster**
-(0.5x to 8x). Chat commands do the same: `-speed 2`, `-pause`, `-resume` and `-leave`. Once the
-recording has run out, **Quit** appears. Seeking back is not supported yet: leave and watch
-again to start over.
+During playback the top bar's pause button pauses and plays, with the speed slider right under
+it. The keyboard and the top bar's waves control the rest. Each chat command answers in the chat
+with what it did and the command that undoes it:
 
-ProLeak plays a recording through its own local server, so watching one reports nothing to
-the official servers. The players' names and avatars come from the recording itself.
+| Control | Chat command | Effect |
+|---|---|---|
+| Pause button | `-pause`, `-resume` | Stops and starts the replay. |
+| Speed slider | `-speed 2` | Sets the speed: normal speed (1) in the middle, 2, 4 and 8 times faster to the right, half, a quarter and an eighth to the left. |
+| ++space++ | `-standard`, `-overview` | Steps through the views: the standard view, the [overview](#the-overview), the overview looking straight down (as `-orthographic`), then the standard view again. A replay starts in the view **View at the start** sets (the overview looking straight down unless changed); the choice lasts until the next replay. |
+| ++tab++ | | Shows every player's lane (see [The watching HUD](#the-watching-hud)) while held; with autotab off, ++tab++ shows them and ++tab++ again hides them. |
+| Right click on the wave number | `-timeline` | Shows the timeline over the top bar's row of waves, which it hides; again, or a right click on the timeline, hides it. It shows from the start of a replay unless **Show the timeline at the start** is off. It stays where it is, except while ++ctrl+shift++ is held (the game's own key to move its HUD): then it is outlined as the game's own modules are, and dragging it anywhere but its line moves it, and the waves show again. Hidden and shown again, it is back over the waves. |
+| ++q++ | | Adds the legion spell and the power score to the boards and puts their leak totals in place of their resources (see [The watching HUD](#the-watching-hud)); ++q++ again takes them back. |
+| | `-numbers` | Shows the gold, healing and damage numbers over the units; `-numbers` again hides them. The choice lasts for the session. |
+| | `-autotab` | Turns autotab off in the overview (see [The watching HUD](#the-watching-hud)), or on when **Every lane's fighters in build phases** is off; `-autotab` again turns it back. The choice lasts until the next replay. |
+| | `-autoview` | Stops the view switching by itself at each build phase and fight (**View at the start**, **View when a build phase starts** and **View when a fight starts**); `-autoview` again turns it back on and switches to the view the phase playing asks for (none when it keeps the view). The choice lasts until the next replay. |
+| | `-cameras` | In [developer mode](settings.md#developer-mode), shows the 4v4 overview's camera tool (see [The overview](#the-overview)) for this game; `-cameras` again hides it. |
+| | `-orthographic`, `-perspective` | `-orthographic` makes every camera look straight down on the lanes, without perspective; clicks, box selections and the mouse over units go through that view. `-orthographic` again, or `-perspective`, goes back to the game's view. |
+| Timeline | | One line in the game's reroll window frame: the time, then the time above the line at steps that suit the recording's length (unless a wave's icon stands there), a short tick across the line where each build phase and fight starts, under the line each wave's build phase (a shield) and fight (crossed swords), each wave's icon above its build phase, and where the replay is (a yellow knob on the line). With the mouse on the line, a pale cursor follows it where a click would go, and on the third row on the left the timeline reads that point: its time, its wave and phase (`W7 fight`), and how far it is from the replay's point (`+1:20`, `-0:45`). A click on the line or anywhere in its band goes there, and the game's pointing cursor shows while the mouse is on it; a click a few pixels from the start of a phase, or on its icons, goes to the start of that phase. On the left, under the time, a row of controls: arrows to the build phase of the previous and the next wave either side of the wave playing (`W7`), a loop that plays the wave's fight again each time it ends (lit while on; going to another wave ends it; the last fight plays again where the game ends, before its end screen), and a button to the wave's other phase: crossed swords to its fight during its build phase, a shield back to its build phase during its fight. |
+| A wave on the top bar | | Goes to the build phase before that wave; from that build phase, to the wave's fight, and from the fight back to its build phase. A spinner shows until the replay is there. |
+| **Continue** | `-leave` | Leaves the replay. A recording that runs out before its end screen (a player left, the recording stopped) shows it in the middle of the screen, as the game shows its own at the end of a match, without a victory or defeat; one that reaches its end screen shows the game's own. The playback bar is part of the match's interface: it is gone while the game shows its menu, its end screen or a loading screen, and back as it was with the match. |
+
+Going to another point jumps there, forward or back, without leaving the replay. While the recording
+loads, the replay plans a keyframe for the start of each wave's build phase and fight (the loading
+screen lasts until they are planned): each unit there as it was made, last synced and last changed
+in each of its kinds of state, and the latest of each kind of game state (the wave, its timer, the
+scoreboard's sources, sends, ranks and the rest). A jump goes to the keyframe at or before the
+point: it cuts the game's history back to the start of the game and sends that keyframe, and what
+was sent just before it, which carries keyframes past it, goes out again as recorded, without its
+effects and sounds. Once the game has read it all, the board is made again from the game's own state
+there. A unit that is the same unit before and after the jump (same type and colour, alive and not
+hidden on both sides) keeps its model: it moves to its place, and only its buffs, abilities and
+flags change. Every other unit is made as the game makes a unit it has just been sent (its model,
+its place, whether it is hidden, its buffs), and shown at once without its fade.
+`replay_keep_units: false` in [`proleak.yml`](settings.md) makes every unit again instead. A jump
+sends the same small state whichever way it goes and however far. From the keyframe, the replay
+plays on, without a sound, up to the point at 8x; the speed slider shows the speed the replay goes
+on at afterwards. **Catching up after a jump** under **Replay settings** in `Mods > Advanced` can
+slow it while the game's frames run long (a crowded fight): Smooth, Balanced and Fast halve the rate
+while they do and double it again while they run short, between 1x and 8x, so the screen stays
+smooth; Normal speed does not speed up at all; see [`replay_catch_up`](settings.md). While a jump
+loads, the game plays no sound in the world (no unit, buff or effect sound, which every unit made
+again would set off), makes each unit's model once, and shows every unit that appears without its
+fade. The replay spreads what it sends and the units it makes again over several frames, so the
+spinner keeps turning. The towers on the scoreboard (and the fighter icons ++tab++ lays on the
+lanes) are then filed again from the units standing there, every quarter of a second, until two in a
+row agree (no sooner than half a second, at most five seconds). Until the replay is at the point and
+its towers have settled, the game's loading spinner shows over a slightly darkened screen, and the
+replay takes no other control: pause, play, speed, the timeline, the waves on the top bar and the
+controls all wait. A game that reads nothing more for three seconds is waited for no longer, and the
+replay goes on (the log says so). For a recording made on an older game version, going ahead plays
+every record between at once instead, and going back starts the recording again from the loading
+screen. Once a Continue shows (the game's end screen, or the replay's own where the recording
+stops), the replay goes nowhere else: the controls are gone and only Continue is left. A paused
+replay plays on past its keyframe for at least one second, so the game applies the state it is sent
+only as its clock passes (such as a tower hidden half a second after its fighter leaves), then
+pauses again at its own speed. A playing one plays on, at the same speed. While a replay is paused,
+while a jump loads and for a few frames after, the game's motion blur stays off.
+
+!!! info
+
+    ProLeak plays a recording through its own local server, so watching one reports nothing to
+    the official servers. The players' names and avatars come from the recording itself.
 
 ### What playback cannot show
 
@@ -67,8 +135,10 @@ A recording plays as it is on the game version that recorded it. On another vers
 
 Your login and session ticket are never written.
 
-Recordings hold players' names and account ids: share a file only with people you would
-show the game to.
+!!! warning "Sharing a recording"
+
+    Recordings hold players' names and account ids: share a file only with people you would
+    show the game to.
 
 A file cut short (the game crashed or closed while recording) can still be played up to its
 last ten complete seconds.
@@ -81,7 +151,9 @@ last ten complete seconds.
 describes a file: its game, how it ended, whether its checksum and its
 [chain](#the-chain-of-a-local-game) hold, and its bytes by message.
 
-    dotnet run --project tools/DemoInfo -- recordings/20261014-213005-abc123.ltd2demo
+```bash
+dotnet run --project tools/DemoInfo -- recordings/20261014-213005-abc123.ltd2demo
+```
 
 It exits with 0 for a whole file, 1 for a cut or damaged one and 2 for a file it cannot read.
 With `--against 26.10a` it also says whether the recording plays on that game version, from the

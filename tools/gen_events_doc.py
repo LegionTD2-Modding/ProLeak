@@ -51,6 +51,15 @@ def event(e):
 _SOURCE = ("Generated from [catalog/events.json](../../catalog/events.json) by "
            "[tools/gen_events_doc.py](../../tools/gen_events_doc.py).")
 
+# Each page's icon in the navigation, from the theme's Material Design icons.
+_ICONS = {"index.md": "material/lightning-bolt-outline", "curated.md": "material/lightning-bolt",
+          "net-in.md": "material/download-network", "net-out.md": "material/upload-network"}
+
+
+def _front(name):
+    return f"---\nicon: {_ICONS[name]}\n---\n\n"
+
+
 _GROUPS = (
     ("curated.md", "Game events", "Game events keep their names and fields across game updates.",
      lambda e: e["origin"] == "curated"),
@@ -74,8 +83,8 @@ def render(events):
         out = [f"# {title}", "", about, "", _SOURCE, ""]
         for e in group:
             out += event(e)
-        pages[name] = "\n".join(out).rstrip("\n") + "\n"
-    pages["index.md"] = "\n".join(index) + "\n"
+        pages[name] = _front(name) + "\n".join(out).rstrip("\n") + "\n"
+    pages["index.md"] = _front("index.md") + "\n".join(index) + "\n"
     return pages
 
 

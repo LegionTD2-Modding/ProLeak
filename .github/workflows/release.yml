@@ -59,7 +59,7 @@ jobs:
       - name: Publish
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/ProLeak_*.zip dist/SHA256SUMS dist/SHA256SUMS.sig --title "ProLeak $GITHUB_REF_NAME" --generate-notes
+        run: gh release create "$GITHUB_REF_NAME" dist/ProLeak_*.zip dist/SHA256SUMS dist/SHA256SUMS.sig install.ps1 install.sh --title "ProLeak $GITHUB_REF_NAME" --generate-notes
 
   # Needs the repository's Pages source set to GitHub Actions and a v* tag rule on the
   # github-pages environment so a tag may deploy.
@@ -77,15 +77,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      # The org's app; its tokens act for every run, push and release.
-      - id: bot
-        uses: actions/create-github-app-token@v2
-        with:
-          app-id: ${{ secrets.BOT_APP_ID }}
-          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-          owner: ${{ github.repository_owner }}
-          repositories: .github
-
       - uses: actions/checkout@v4
 
       - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
@@ -101,10 +92,3 @@ jobs:
 
       - id: deploy
         uses: actions/deploy-pages@v4
-
-      - name: Publish the wiki at this tag
-        env:
-          PROLEAK_DOCS_REF: ${{ github.ref_name }}
-          BOT_TOKEN: ${{ steps.bot.outputs.token }}
-          BOT_NAME: ${{ secrets.BOT_NAME }}
-        run: tools/wiki-publish.sh "$GITHUB_REF_NAME"

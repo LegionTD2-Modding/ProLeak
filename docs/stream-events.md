@@ -1,3 +1,7 @@
+---
+icon: material/broadcast
+---
+
 # Stream events
 
 ProLeak can send its events and log lines to programs outside the game: an OBS overlay, a
@@ -12,8 +16,13 @@ is saved, so the stream starts with the game from then on. In `ProLeak/config/pr
 ```yaml
 stream: true              # listen when the game starts
 stream_port: 47600        # on 127.0.0.1
-stream_origins: ["null"]  # browser pages allowed to connect (see Access)
+stream_origins: ["null"]  # (1)!
 ```
+
+1. Listen when the game starts.
+2. On `127.0.0.1`.
+3. The browser pages allowed to connect; `"null"` lets in a page loaded from a local file,
+    such as an OBS overlay. See [Access](#access).
 
 While the stream listens, ProLeak keeps `ProLeak/data/stream.json`:
 
@@ -37,6 +46,12 @@ new token from `stream.json`.
 - At most 8 clients connect at once.
 - Anyone who can read the game folder can read `stream.json`, and with it the stream (events
   only: the stream takes no commands).
+
+!!! warning "Listing `null`"
+
+    Every local file and every sandboxed frame on any website has the origin `null` too, so
+    once `null` is listed only the token keeps other pages out. Keep the token out of pages you
+    publish.
 
 ## Messages
 
@@ -73,43 +88,45 @@ A client that reads slowly loses messages rather than holding the game back, and
 `dropped` message before the next one it receives. A client that accepts no data for 10 s is
 disconnected.
 
+## Clients
+
 === ":material-monitor: OBS overlay"
 
-This overlay is an HTML file shown by an OBS browser source. Its URL carries the token,
-`file:///path/overlay.html?token=<token>`, copied once from `stream.json` (again after a
-**New token**), and `stream_origins` lists `"null"`:
+    This overlay is an HTML file shown by an OBS browser source. Its URL carries the token,
+    `file:///path/overlay.html?token=<token>`, copied once from `stream.json` (again after a
+    **New token**), and `stream_origins` lists `"null"`:
 
-```html
-<!doctype html>
-<meta charset="utf-8">
-<body style="color: white; font: 24px sans-serif">
-<div id="wave"></div>
-<script>
-  const token = new URLSearchParams(location.search).get("token");
-  const ws = new WebSocket(`ws://127.0.0.1:47600/?token=${token}`);
-  ws.onopen = () => ws.send(JSON.stringify({type: "subscribe", events: ["wave.started"]}));
-  ws.onmessage = (m) => {
-    const msg = JSON.parse(m.data);
-    if (msg.type === "event") {
-      document.getElementById("wave").textContent = `Wave ${msg.fields.wave}`;
-    }
-  };
-</script>
-```
+    ```html
+    <!doctype html>
+    <meta charset="utf-8">
+    <body style="color: white; font: 24px sans-serif">
+    <div id="wave"></div>
+    <script>
+      const token = new URLSearchParams(location.search).get("token");
+      const ws = new WebSocket(`ws://127.0.0.1:47600/?token=${token}`);
+      ws.onopen = () => ws.send(JSON.stringify({type: "subscribe", events: ["wave.started"]}));
+      ws.onmessage = (m) => {
+        const msg = JSON.parse(m.data);
+        if (msg.type === "event") {
+          document.getElementById("wave").textContent = `Wave ${msg.fields.wave}`;
+        }
+      };
+    </script>
+    ```
 
-## Python
+=== ":material-language-python: Python"
 
-[proleak-client](../clients/python/README.md) reads `stream.json` itself:
+    [proleak-client](../clients/python/README.md) reads `stream.json` itself:
 
-```python
-import asyncio
-import proleak_client
+    ```python
+    import asyncio
+    import proleak_client
 
-async def main():
-    async with proleak_client.connect() as client:
-        await client.subscribe(["unit.built"])
-        async for message in client:
-            print(message["name"], message["fields"])
+    async def main():
+        async with proleak_client.connect() as client:
+            await client.subscribe(["unit.built"])
+            async for message in client:
+                print(message["name"], message["fields"])
 
-asyncio.run(main())
-```
+    asyncio.run(main())
+    ```

@@ -14,7 +14,8 @@ _ROOT = pathlib.Path(__file__).resolve().parent.parent
 # MkDocs counts warnings from its own loggers, so strict mode fails on them.
 _LOG = logging.getLogger("mkdocs.plugins.proleak_links")
 # The site's images by their path on the site, from the files the game UI draws.
-IMAGES = {"images/emblem.svg": "ui/bot-base.svg", "images/proleak-logo.svg": "ui/proleak-logo.svg"}
+IMAGES = {"images/emblem.svg": "ui/bot-base.svg", "images/proleak-logo.svg": "ui/proleak-logo.svg",
+          "images/mode-card.svg": "ui/mode-card.svg"}
 
 
 def rewrite(markdown, page_path, repo, ref, images=None):
@@ -100,11 +101,21 @@ def game_tables(markdown, page_path, data_file=None):
     return _GAME_TABLE.sub(fill, markdown)
 
 
-def _repo():
+def _pin(key):
     for line in (_ROOT / "versions.yml").read_text().splitlines():
-        if line.startswith("repo:"):
+        if line.startswith(key + ":"):
             return line.split(":", 1)[1].strip().strip('"')
-    raise RuntimeError("versions.yml has no repo pin")
+    raise RuntimeError(f"versions.yml has no {key} pin")
+
+
+def _repo():
+    return _pin("repo")
+
+
+def on_config(config, **kwargs):
+    """The game version the site is built for, shown in its announcement bar."""
+    config.extra["game"] = _pin("game")
+    return config
 
 
 _PACKAGE = []

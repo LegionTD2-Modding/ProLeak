@@ -1,3 +1,7 @@
+---
+icon: material/cursor-default-click
+---
+
 # Purchases, signals and pings
 
 These events cover what the player asks the server for (mercenaries, workers, king upgrades,
@@ -11,13 +15,16 @@ from proleak import log, on, ui
 @on("mercenary.buying", pre=True)
 def no_snails(ev):
     if ev.info.name == "Snail":
-        ev.cancel()                     # the hire is never sent
+        ev.cancel()  # (1)!
 
 @on("purchase.failed")
 def short(ev):
     if ev.reason == "mythium":
         ui.toast(f"Not enough mythium for {ev.type}", header="Shop")
 ```
+
+1. The hire is never sent. Cancelling needs the `actions` capability, so this works in local
+    games only.
 
 ## Requests this player sends
 
@@ -48,11 +55,19 @@ each click raises either the request event below, as the request leaves for the 
 `queued` is True when the purchase goes into the queue, to be bought once it is affordable.
 `level` is the level the upgrade reaches. `upgrade` is `attack`, `regen` or `spell`.
 
-The game's data calls every upgrade a *research*: the `research` field holds that id, such
-as `king_attack_research_id` or `upgrade_supply_research_id`.
+!!! note
+
+    The game's data calls every upgrade a *research*: the `research` field holds that id, such
+    as `king_attack_research_id` or `upgrade_supply_research_id`.
 
 Each of these has a pre and a post phase. A pre handler may cancel the request, which keeps it
 from reaching the server.
+
+!!! warning "Local games only"
+
+    Cancelling needs the `actions` capability: it works in local games and raises
+    `NotAllowedHere` in official games (see [Plugin permissions](plugin-permissions.md)).
+    Watching works everywhere.
 
 ## What the game refused
 

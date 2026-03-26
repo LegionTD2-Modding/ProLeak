@@ -1,3 +1,7 @@
+---
+icon: material/view-dashboard
+---
+
 # User interface
 
 `proleak.ui` builds game UI from Python widgets, drawn with the game's own components. UI works
@@ -42,18 +46,22 @@ right-click on the ground still opens the wheel.
 ## Pages
 
 ```python
-mode = ui.state("fast")
+mode = ui.state("fast")  # (1)!
 
 @ui.page("settings", title="Overlay settings")
-def build(p):
+def build(p):  # (2)!
     p.add(
         ui.heading("Display"),
-        ui.toggle("Show names", bind=ui.setting("enabled")),
+        ui.toggle("Show names", bind=ui.setting("enabled")),  # (3)!
         ui.slider("Size", 1, 5, bind=ui.setting("size")),
         ui.choice("Mode", ["fast", "full"], bind=mode),
         ui.button("Close", on_click=lambda: ui.close("settings")),
     )
 ```
+
+1. A value kept in memory; the widgets bound to it redraw when it changes.
+2. The builder runs each time the page opens.
+3. Bound to the plugin's `enabled` setting: a change is validated and saved.
 
 A page opens in the game's own menu frame, with its title at the top left. Back returns to the
 menu it was opened from. The builder runs each time the page opens. `ui.open(name)` and
@@ -120,8 +128,10 @@ reference](api/ui.md) lists their options.
 
 ## Panels and scripts
 
-Panels and scripts reach the game's page directly. They can change anything on screen,
-including what the cosmetic rule protects, so the approved plugin list reviews them.
+!!! warning "Reviewed by the approved list"
+
+    Panels and scripts reach the game's page directly. They can change anything on screen,
+    including what the cosmetic rule protects, so the approved plugin list reviews them.
 
 ```python
 hud = ui.panel("score", '<button data-proleak-evt="reset">Reset</button>',

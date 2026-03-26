@@ -1,3 +1,7 @@
+---
+icon: material/cog
+---
+
 # Settings
 
 ProLeak keeps its settings in `ProLeak/config/proleak.yml`, in the game folder. The Mods menu
@@ -11,10 +15,15 @@ Each plugin keeps its own settings in `ProLeak/config/<id>.yml`, changed from th
 A small `proleak.yml` looks like this:
 
 ```yaml
-record: true
-stream: false
-disabled: [my.wave-toast]
+record: true              # (1)!
+stream: false             # (2)!
+disabled: [my.wave-toast] # (3)!
 ```
+
+1. Record no game (every game is recorded unless set): see
+   [Replay your games](replay-your-games.md).
+2. Leave the [event stream](stream-events.md) off until the Mods menu starts it.
+3. Keep the plugin `my.wave-toast` unloaded.
 
 A value of the wrong type falls back to that key's default, with a warning in the log, and the
 rest of the file still applies. An unknown key is ignored with a warning.
@@ -65,8 +74,10 @@ budgets:
 | `handler_ms` | 50 | Each event handler, UI callback and timer, in milliseconds. |
 | `load_ms` | 2000 | Loading and unloading the plugin, in milliseconds. |
 
-Raise a limit only for a plugin you trust: a handler that takes 100 ms stalls the game for
-100 ms each time it runs.
+!!! warning
+
+    Raise a limit only for a plugin you trust: a handler that takes 100 ms stalls the game for
+    100 ms each time it runs.
 
 ## Developer mode
 

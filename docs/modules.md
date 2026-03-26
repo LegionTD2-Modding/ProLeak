@@ -1,3 +1,7 @@
+---
+icon: material/view-module
+---
+
 # Chat, camera, input and more
 
 This page covers the smaller modules of the API, one section each. The [API
@@ -97,6 +101,8 @@ tasks.run_in_thread(fetch)
 
 ## actions
 
+[:material-lock: Local games only](plugin-permissions.md#capabilities){ .pl-local title="Needs the actions capability, which only local games allow" }
+
 | Call | Acts |
 |---|---|
 | `actions.build(builder_unit, unit_type, x, z)` | Places a fighter at map point `(x, z)`. |
@@ -108,8 +114,10 @@ They need `actions`, so they work in local games only (see [Plugin
 permissions](plugin-permissions.md)), and return whether the game accepted the
 request; the server may still refuse it.
 
-The game's data calls upgrades *researches*: `upgrade_id` is a research id such as
-`king_attack_research_id`. `data.king_upgrades()` lists the king's.
+!!! note
+
+    The game's data calls upgrades *researches*: `upgrade_id` is a research id such as
+    `king_attack_research_id`. `data.king_upgrades()` lists the king's.
 
 ## Sounds
 
@@ -129,6 +137,8 @@ sfx.play_global(path)             # a sound bank path, heard everywhere
 `play_ui` and `announce` refuse a name the game does not have and suggest close ones.
 
 ## camera
+
+[:material-lock: Local games only](plugin-permissions.md#capabilities){ .pl-local title="Needs the actions capability, which only local games allow" } (except `camera.get()` and the overview)
 
 `camera.get()` returns `{x, y, z, yaw, pitch, fov}`, or None while the game has no camera.
 `camera.set(...)`,
@@ -226,7 +236,11 @@ permissions](plugin-permissions.md) describes both.
 
 ## advanced
 
-Names in both calls follow the game's code and change between game versions.
+[:material-lock: Local games only](plugin-permissions.md#capabilities){ .pl-local title="Needs the actions capability, which only local games allow" }
+
+!!! warning
+
+    Names in both calls follow the game's code and change between game versions.
 
 `advanced.patch("Namespace.Type:Method", pre=None, post=None)` installs a Harmony patch with
 Python callbacks: `pre(instance, args)` may return `False` to skip the original, and

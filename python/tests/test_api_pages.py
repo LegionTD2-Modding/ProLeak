@@ -36,7 +36,12 @@ def test_each_page_is_titled_as_the_navigation_names_it():
     nav = (_root / "mkdocs.yml").read_text().split("nav:", 1)[1]
     for name, title in gen.TITLES.items():
         assert f"- {title}: api/{name}.md" in nav, name
-        assert gen.pages()[f"{name}.md"].startswith(f"# {title}\n"), name
+        assert f"\n---\n\n# {title}\n" in gen.pages()[f"{name}.md"], name
+
+
+def test_each_page_has_an_icon_in_the_navigation():
+    for name, text in gen.pages().items():
+        assert text.startswith(f"---\nicon: {gen.ICONS[name[:-3]]}\n---\n"), name
 
 
 def test_the_pages_are_listed_in_the_order_of_their_titles():

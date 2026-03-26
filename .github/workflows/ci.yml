@@ -97,9 +97,8 @@ jobs:
       - name: Strict site build
         run: tools/docs.sh build
 
-      - name: Wiki build
+      - name: API reference tests
         run: |
-          tools/wiki.sh "$RUNNER_TEMP/wiki"
           uv run --no-project --python "$(python3 tools/pin.py python)" \
             --with "griffelib==$(python3 tools/pin.py griffelib)" \
-            --with "pytest==$(python3 tools/pin.py pytest)" python -m pytest -q tools/tests/test_wiki.py tools/tests/test_apidoc.py
+            --with "pytest==$(python3 tools/pin.py pytest)" python -m pytest -q tools/tests/test_apidoc.py

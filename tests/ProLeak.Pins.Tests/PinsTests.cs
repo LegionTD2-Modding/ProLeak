@@ -114,6 +114,20 @@ public class PinsTests
             release.IndexOf("gh release create", System.StringComparison.Ordinal));
     }
 
+    // Each release carries the install scripts and serves them at the get pin's address (its
+    // get site, after the release is out), where the install page takes them from.
+    [Fact]
+    public void ReleasesCarryTheInstallers()
+    {
+        var release = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "release.yml"));
+        var create = release.Split('\n').Single(line => line.Contains("gh release create"));
+        Assert.Contains(" install.ps1 ", create);
+        Assert.Contains(" install.sh ", create);
+        var page = File.ReadAllText(Path.Combine(Root, "docs", "install.md"));
+        Assert.Contains("/releases/latest/download/install.ps1", page);
+        Assert.Contains("/releases/latest/download/install.sh", page);
+    }
+
     // Reflection by name on the game goes through the game surface (GameSurface, Core's Surface),
     // so every member ProLeak reaches has a recorded fingerprint. Reflection on ProLeak's own types
     // and the framework's, by nameof, is allowed where listed.
@@ -294,6 +308,8 @@ public class PinsTests
     [InlineData("mkdocs")]
     [InlineData("mkdocs_material")]
     [InlineData("griffelib")]
+    [InlineData("pillow")]
+    [InlineData("cairosvg")]
     public void DocsScriptReadsTheDocsPins(string key)
     {
         Assert.True(Pins().ContainsKey(key), $"versions.yml has no {key}");

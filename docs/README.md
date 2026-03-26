@@ -1,4 +1,5 @@
 ---
+icon: material/home
 hide:
   - navigation
   - toc
@@ -17,7 +18,9 @@ hide:
 
 <div class="grid cards" markdown>
 
--   **[Plugins](first-plugin.md)**
+-   :material-puzzle:{ .lg .middle } **[Plugins](first-plugin.md){ .pl-card-link }**
+
+    ---
 
     Python plugins that read and change the game. A plugin can:
 
@@ -33,16 +36,22 @@ hide:
 
 -   :material-broadcast:{ .lg .middle } **[Stream events](stream-events.md){ .pl-card-link }**
 
+    ---
+
     Waves, leaks, chat and every other game event, sent live from the game to OBS overlays,
     Twitch bots and scripts, over a local connection that a slow client never holds back.
 
 -   :material-replay:{ .lg .middle } **[Replay your games](replay-your-games.md){ .pl-card-link }**
+
+    ---
 
     ProLeak can save every game you play, official or local, to a single file you can keep and
     share. Watch it again as a spectator or from your own seat with your HUD, from the **Watch**
     button in your match history.
 
 -   :material-server:{ .lg .middle } **[Local games](local-games.md){ .pl-card-link }**
+
+    ---
 
     ProLeak comes with its own game server. A local game plays the official rules against bots
     on your computer, with the sandbox and the special modes. A plugin can turn it into a
@@ -51,13 +60,33 @@ hide:
 
 </div>
 
-In official games, plugins only watch the game and show things; anything that acts for the
-player works in local games. See [Plugin permissions](plugin-permissions.md).
+!!! abstract "Official and local games"
 
-| Start here | |
-|---|---|
-| [Install ProLeak](install.md) | Windows and Linux *(Proton)* installers |
-| [Your first plugin](first-plugin.md) | A working plugin in ten minutes |
-| [Troubleshooting](troubleshooting.md) | What to do when ProLeak or a plugin does not start |
-| [API reference](api/index.md) | Every module a plugin can import, and the [events](events/index.md) |
-| [Issues and Requests](https://github.com/LegionTD2-Modding/ProLeak/issues) | Share bugs and ask for things you want in ProLeak |
+    In official games, plugins only watch the game and show things; anything that acts for the
+    player works in local games. See [Plugin permissions](plugin-permissions.md).
+
+## Start here
+
+<div class="grid cards pl-start" markdown>
+
+-   :material-download: [**Install ProLeak**](install.md){ .pl-card-link }
+
+    Windows and Linux *(Proton)* installers.
+
+-   :material-rocket-launch: [**Your first plugin**](first-plugin.md){ .pl-card-link }
+
+    A working plugin in ten minutes.
+
+-   :material-lifebuoy: [**Troubleshooting**](troubleshooting.md){ .pl-card-link }
+
+    What to do when ProLeak or a plugin does not start.
+
+-   :material-book-open-variant: [**API reference**](api/index.md){ .pl-card-link }
+
+    Every module a plugin can import, and the [events](events/index.md).
+
+-   :material-github: [**Issues and requests**](https://github.com/LegionTD2-Modding/ProLeak/issues){ .pl-card-link }
+
+    Report bugs and ask for what you want in ProLeak.
+
+</div>

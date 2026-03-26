@@ -39,43 +39,54 @@
   height: 1.6rem;
 }
 
-/* The home page. */
-.pl-hero {
+/* The home page: the logo on the header's band, the buttons under it. */
+.md-typeset .pl-hero {
   text-align: center;
-  padding: 1.5rem 0 0.5rem;
+  margin: -1.2rem -0.8rem 2rem;
+  padding: 2.5rem 1rem 2rem;
+  background: linear-gradient(180deg, var(--md-primary-fg-color) 0%, var(--md-primary-fg-color--dark) 100%);
+  color: var(--md-primary-bg-color);
+  border-bottom: 3px solid var(--pl-orange);
+  border-radius: 0 0 0.4rem 0.4rem;
 }
 
-.pl-hero h1 {
-  margin: 0;
-}
-
-.pl-hero h1 .headerlink {
+/* The page actions would sit on the hero. */
+.md-content__inner:has(.pl-hero) > .md-content__button {
   display: none;
 }
 
-.pl-hero img {
-  width: min(22rem, 80%);
+.md-typeset .pl-hero h1 {
+  margin: 0;
+}
+
+.md-typeset .pl-hero h1 .headerlink {
+  display: none;
+}
+
+.md-typeset .pl-hero img {
+  width: min(24rem, 85%);
   height: auto;
 }
 
-.pl-hero .pl-tagline {
+.md-typeset .pl-hero .pl-tagline {
   font-size: 1.25rem;
-  margin: 0.5rem 0 1.25rem;
+  margin: 0.75rem 0 1.5rem;
+  color: var(--md-primary-bg-color);
 }
 
-.pl-hero .md-button {
+.md-typeset .pl-hero .md-button {
   margin: 0.25rem;
-  color: var(--md-typeset-a-color);
-  border-color: var(--md-typeset-a-color);
+  color: var(--md-primary-bg-color);
+  border-color: var(--md-primary-bg-color);
 }
 
-.pl-hero .md-button--primary {
+.md-typeset .pl-hero .md-button--primary {
   color: var(--md-accent-bg-color);
   background-color: var(--pl-orange);
   border-color: var(--pl-orange);
 }
 
-.pl-hero .md-button:hover {
+.md-typeset .pl-hero .md-button:hover {
   color: var(--md-accent-bg-color);
   background-color: var(--pl-orange);
   border-color: var(--pl-orange);
@@ -91,6 +102,32 @@
 
 .md-typeset .grid.cards > ul > li:hover {
   border-color: var(--pl-orange);
+}
+
+.md-typeset .grid.cards .twemoji.lg,
+.md-typeset .grid.cards > ul > li > p > .twemoji:first-child {
+  color: var(--pl-orange);
+}
+
+/* The "Start here" links: small cards, several to a row. */
+.md-typeset .grid.cards.pl-start {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+}
+
+.md-typeset .grid.cards.pl-start > ul > li {
+  border-top-width: 1px;
+  border-left: 3px solid var(--pl-orange);
+}
+
+/* Steps: a numbered list whose numbers stand out, as Material's own setup pages do. */
+.md-typeset ol > li::marker {
+  color: var(--pl-orange);
+  font-weight: bold;
+}
+
+/* Keys pressed in the game. */
+.md-typeset kbd {
+  font-size: 0.75em;
 }
 
 /* The API reference: a member's declaration is its title (its heading is hidden, kept for the
@@ -144,4 +181,50 @@
 /* Tables of members: the type column stays on one line where it can. */
 .md-typeset table:not([class]) td:nth-child(2) > code {
   white-space: nowrap;
+}
+
+/* Yes and no marks in tables. */
+.md-typeset .pl-yes {
+  color: #2e9d4f;
+}
+
+.md-typeset .pl-no {
+  color: var(--md-default-fg-color--lighter);
+}
+
+/* A wider page, so code lines of 96 columns fit beside the navigation. */
+.md-grid {
+  max-width: 1440px;
+}
+
+/* Highlighted lines in code: the logo's orange. */
+.md-typeset .highlight .hll {
+  background-color: var(--md-accent-fg-color--transparent);
+  box-shadow: 2px 0 0 0 var(--pl-orange) inset;
+}
+
+/* A badge for what works in local games only. */
+.md-typeset a.pl-local {
+  display: inline-block;
+  padding: 0.1em 0.6em;
+  border: 1px solid var(--pl-orange);
+  border-radius: 1em;
+  font-size: 0.7rem;
+  font-weight: bold;
+  color: var(--pl-orange);
+}
+
+.md-typeset a.pl-local:hover {
+  color: var(--md-accent-bg-color);
+  background-color: var(--pl-orange);
+}
+
+/* The page for a missing address. */
+.md-typeset .pl-lost img {
+  width: 8rem;
+}
+
+.md-typeset .pl-lost h1 {
+  color: var(--pl-orange);
+  margin: 0.5rem 0 0;
 }

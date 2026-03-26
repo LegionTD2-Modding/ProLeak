@@ -425,11 +425,9 @@ def _example(obj):
     return _code(code) if code else []
 
 
-def _title(level, name, anchor_id, headings):
+def _title(level, name, anchor_id):
     """An entry's text: its whole docstring but its arguments and example."""
-    if headings:
-        return [f"{'#' * level} {name} {{ #{anchor_id} .api-title }}", ""]
-    return [f'<a id="{anchor_id}"></a>', ""]
+    return [f"{'#' * level} {name} {{ #{anchor_id} .api-title }}", ""]
 
 
 def _source(member, name):
@@ -443,11 +441,11 @@ def _source(member, name):
     return f"{member.name}{': ' + kind if kind else ''}{flags}"
 
 
-def _entry(member, links, level, headings, name=None):
+def _entry(member, links, level, name=None):
     """One function's or method's documentation: its heading, its text, its arguments, then its
     example."""
     name = name or member.name
-    lines = _title(level, name, anchor(member), headings) + _declaration(member, _source(member, name))
+    lines = _title(level, name, anchor(member)) + _declaration(member, _source(member, name))
     if not brief(member):
         lines += ["*Not documented.*", ""]
     rest = details(member)
@@ -461,11 +459,11 @@ def _entry(member, links, level, headings, name=None):
 _RULE = ["---", ""]
 
 
-def _entries(members, links, level, headings, name_of=lambda m: None):
+def _entries(members, links, level, name_of=lambda m: None):
     """Each member's entry."""
     lines = []
     for i, m in enumerate(members):
-        lines += (_RULE if i else []) + _entry(m, links, level, headings, name_of(m))
+        lines += (_RULE if i else []) + _entry(m, links, level, name_of(m))
     return lines
 
 
@@ -481,13 +479,13 @@ def _members(obj):
     return classes, functions, values
 
 
-def _class_section(cls, links, level, headings):
+def _class_section(cls, links, level):
     """A class as one framed group: its heading and text, its properties and methods listed, each
     method's entry, its nested classes, then its example."""
     typed_dict = _is_typed_dict(cls)
     bases = [b for b in cls.bases if str(b).rsplit(".", 1)[-1] not in ("object", "TypedDict")]
     named = [_plain(b).rsplit(".", 1)[-1] for b in cls.bases if str(b).rsplit(".", 1)[-1] != "object"]
-    lines = _title(level, cls.name, anchor(cls), headings)
+    lines = _title(level, cls.name, anchor(cls))
     lines += _declaration(cls, f"class {cls.name}" + (f"({', '.join(named)})" if named else ""))
     if not brief(cls):
         lines += ["*Not documented.*", ""]
@@ -507,9 +505,9 @@ def _class_section(cls, links, level, headings):
                                               for m in methods])
     lines += _table("| Class | Description |", [_row_class(c) for c in nested])
     documented = [m for m in methods if m.name != "__init__" or m.docstring]
-    lines += _entries(documented, links, level + 1, headings, lambda m: cls.name if m.name == "__init__" else None)
+    lines += _entries(documented, links, level + 1, lambda m: cls.name if m.name == "__init__" else None)
     for c in nested:
-        lines += _class_section(c, links, level + 1, headings)
+        lines += _class_section(c, links, level + 1)
     return lines
 
 
@@ -527,7 +525,7 @@ def import_line(module):
 _SECTIONS = ("Classes", "Exceptions", "Functions", "Values")
 
 
-def render_module(module, links, headings=True):
+def render_module(module, links):
     """A module's whole page body, below its title: its import and text, the lists of what it
     holds (the page's own contents), then each class and function."""
     classes, functions, values = _members(module)
@@ -547,21 +545,21 @@ def render_module(module, links, headings=True):
         if listed:
             lines += [f"## {title}", ""] + _table(f"| {column} | Description |", [_row_class(c) for c in listed])
             for c in listed:
-                lines += _class_section(c, links, 3, headings)
+                lines += _class_section(c, links, 3)
     if functions:
         lines += ["## Functions", ""] + _table("| Function | Returns | Description |", [_row_function(f, links) for f in functions])
-        lines += _entries(functions, links, 3, headings)
+        lines += _entries(functions, links, 3)
     if values:
         lines += ["## Values", ""] + _table("| Value | Type | Description |", [_row_value(v, links) for v in values])
     return "\n".join(lines).rstrip() + "\n"
 
 
-def render_object(obj, links, headings=True):
+def render_object(obj, links):
     """One function or class on its own (a page that documents a member of another module)."""
     if obj.is_class:
-        return "\n".join(_class_section(obj, links, 2, headings)).rstrip() + "\n"
+        return "\n".join(_class_section(obj, links, 2)).rstrip() + "\n"
     if obj.is_function and not _is_property(obj):
-        return "\n".join(_entry(obj, links, 3, headings)).rstrip() + "\n"
+        return "\n".join(_entry(obj, links, 3)).rstrip() + "\n"
     return "\n".join(_table("| Value | Type | Description |", [_row_value(obj, links)])).rstrip() + "\n"
 
 
@@ -594,7 +592,7 @@ def check(obj):
     return [f"{f.path}: {problem}" for f in _documented_functions(obj) for problem in undescribed(f)]
 
 
-def render(markdown, package, page, headings=True):
+def render(markdown, package, page):
     """Each ``::: path`` block of a page, rendered. ``page(module_path)`` addresses a module's page;
     the module of the first block is the page's own. An argument without its description in the
     docstring's ``Args:`` raises ValueError."""
@@ -607,7 +605,7 @@ def render(markdown, package, page, headings=True):
         if problems:
             raise ValueError("arguments without a description in Args:\n" + "\n".join(problems))
         links.here = module_of(obj).path
-        return render_module(obj, links, headings) if obj.is_module else render_object(obj, links, headings)
+        return render_module(obj, links) if obj.is_module else render_object(obj, links)
 
     return _DIRECTIVE.sub(one, markdown)
 

@@ -1,3 +1,7 @@
+---
+icon: material/gamepad-variant
+---
+
 # Game modes
 
 A game mode is a plugin's own rules for ProLeak's local server. The mode sets who holds each
@@ -16,14 +20,14 @@ from proleak import modes
 @modes.mode("half", title="Half damage", subtitle="Every hit does half its damage.")
 def setup(game):
     """Runs on the server once, before the player joins."""
-    game.lanes[1].human()
+    game.lanes[1].human()  # (1)!
     game.lanes[2].bot(modes.bots.basic())
     game.lanes[5].idle()
     game.lanes[6].idle()
-    game.mercenaries.enabled = False
-    game.waves.build_seconds = lambda wave, seconds: 20
+    game.mercenaries.enabled = False  # (2)!
+    game.waves.build_seconds = lambda wave, seconds: 20  # (3)!
 
-@modes.on("unit.damaged", pre=True)
+@modes.on("unit.damaged", pre=True)  # (4)!
 def halve(ev):
     ev.damage *= 0.5
 
@@ -32,6 +36,13 @@ def bonus(ev):
     for player in ev.game.players:
         player.gold += 10
 ```
+
+1. Who holds each lane: you, a bot, or nobody. See [Lanes](#lanes).
+2. A whole system of the game, switched off. See [Systems](#systems).
+3. A policy: one rule replaced by a function. See [Policies](#policies).
+4. A server event, raised by the server itself. See [Server events](#server-events).
+
+![A mode's card without an image of its own](../ui/mode-card.svg){ align=right width=150 }
 
 The game's **Solo & Co-op** screen shows each mode as a card after the game's own cards. The card
 takes these from `modes.mode`:
@@ -68,6 +79,20 @@ A mode plugin runs code in two places of the same game process:
 - **Server scope** is the code ProLeak calls for the mode: the `setup` given to `modes.mode`,
   the handlers given to `modes.on`, and the policies and timers they set. It changes the game
   itself.
+
+```mermaid
+flowchart LR
+  subgraph process[The game process]
+    subgraph client[Client scope]
+      C["proleak.on, ui, camera, actions"]
+    end
+    subgraph server[Server scope: the local server]
+      S["setup, modes.on handlers, policies, timers"]
+    end
+    C -- "messages, as any client sends" --> S
+    S -- "messages, as any server sends" --> C
+  end
+```
 
 Only the server scope of the mode the server is playing reaches the server. A call from client
 scope, from another plugin, or with no mode playing raises `NotAllowedHere`. Server handlers
@@ -251,10 +276,12 @@ def sturdy_gates(ev):
 
 ## Randomness and time
 
-Use `game.random`, `game.after`, `game.every` and `game.tick` in a mode rather than
-Python's `random` and `time` modules. They follow the game's own seed and clock, so the same
-game played again from its commands gives the same result. A recording replays exactly
-whatever the mode does.
+!!! tip "Use the game's clock and dice"
+
+    Use `game.random`, `game.after`, `game.every` and `game.tick` in a mode rather than
+    Python's `random` and `time` modules. They follow the game's own seed and clock, so the same
+    game played again from its commands gives the same result. A recording replays exactly
+    whatever the mode does.
 
 ## Chat commands
 
@@ -313,6 +340,13 @@ and the type and wave kind commands; the server answers them all the same.
 
 ## Budgets and faults
 
-A mode that raises, runs past its handler budget, runs past the tick budget as above, or loses
-its plugin (turned off or reloaded) stops: the game ends at once with the reason across the
-screen and in the log.
+Each handler, policy and timer has the plugin's handler budget (50 ms by default), and all of a
+mode's server code shares 20 ms in each server tick. A tick past the 20 ms logs a warning naming
+the code that ran last; the third such tick within 10 s of game time is a fault, and so is a single
+tick past 1 s.
+
+!!! danger "A fault ends the game"
+
+    A mode that raises, runs past its handler budget, runs past the tick budget as above, or loses
+    its plugin (turned off or reloaded) stops: the game ends at once with the reason across the
+    screen and in the log.

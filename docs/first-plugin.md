@@ -1,3 +1,7 @@
+---
+icon: material/rocket-launch
+---
+
 # Your first plugin
 
 This guide builds a small plugin: a toast at the start of every wave, a chat command, and a
@@ -9,7 +13,15 @@ setting the player can change from the Mods menu. It takes about ten minutes and
 A plugin is a folder in `ProLeak/plugins/` inside the game folder. The folder name is the
 plugin id. By the end of this step it holds two files:
 
-```yaml
+```text
+ProLeak/plugins/my.wave-toast/
+  plugin.yml    what the plugin is: its id, name, version and the ProLeak it needs
+  main.py       its code
+```
+
+Make the folder and put a `plugin.yml` in it:
+
+```yaml title="plugin.yml"
 id: my.wave-toast
 name: Wave toast
 version: 0.1.0
@@ -21,16 +33,16 @@ proleak: ">=0.1"
 Every key is described in [Plugin basics](writing-plugins.md#pluginyml). Then a `main.py`
 beside it:
 
-```python
+```python title="main.py"
 from proleak import on, ui, world
 
 
-@on("wave.started")
+@on("wave.started")  # (1)!
 def announce(ev):
-    you = world.player()
+    you = world.player()  # (2)!
     if you is None:
         return
-    wave = ev.info
+    wave = ev.info  # (3)!
     ui.toast(f"{wave.name}: recommended value {wave.recommended_value}, yours {you.value}",
              header=f"Wave {ev.wave}")
 ```
@@ -51,8 +63,10 @@ and a toast shows at each wave.
 
 After a change to `main.py`, press **Reload** on the plugin in the Mods page.
 
-With `dev: true` in `ProLeak/config/proleak.yml`, ProLeak reloads a plugin each time a file
-in its folder changes. Save `main.py` and the new code runs at once.
+!!! tip "Reload on save"
+
+    With `dev: true` in `ProLeak/config/proleak.yml`, ProLeak reloads a plugin each time a file
+    in its folder changes. Save `main.py` and the new code runs at once.
 
 When something goes wrong the plugin shows another state with the reason, and its traceback goes to
 the **Logs** tab of `Mods` (shown in developer mode) and to `ProLeak/logs/my.wave-toast.log`. See
@@ -62,7 +76,7 @@ the **Logs** tab of `Mods` (shown in developer mode) and to `ProLeak/logs/my.wav
 
 Commands stay on your client: teammates never see them. Add to `main.py`:
 
-```python
+```python title="main.py"
 from proleak import chat
 
 
@@ -82,7 +96,7 @@ Type `!value` in the game chat and press ++enter++. The reply shows in your chat
 A setting gets a form in the Mods menu without any UI code. Make the toast optional (the
 highlighted lines are new):
 
-```python
+```python title="main.py" hl_lines="1 3 8 9"
 from proleak import settings
 
 show_toast = settings.add("show_toast", True, label="Toast each wave")
@@ -99,24 +113,53 @@ The plugin now has a **Settings** button in the Mods menu. The value is saved in
 `ProLeak/config/my.wave-toast.yml` and survives restarts. [Plugin settings](plugin-settings.md)
 covers numbers, choices, colors and keys.
 
+??? example "The whole `main.py`"
+
+    ```python title="main.py"
+    from proleak import chat, on, settings, ui, world
+
+    show_toast = settings.add("show_toast", True, label="Toast each wave")
+
+
+    @on("wave.started")
+    def announce(ev):
+        if not show_toast.value:
+            return
+        you = world.player()
+        if you is None:
+            return
+        wave = ev.info
+        ui.toast(f"{wave.name}: recommended value {wave.recommended_value}, yours {you.value}",
+                 header=f"Wave {ev.wave}")
+
+
+    @chat.command("value")
+    def value(cmd):
+        you = world.player()
+        if you is None:
+            cmd.reply("not in a game")
+            return
+        cmd.reply(f"value {you.value}, {len(you.fighters())} fighters", color="#33ff33")
+    ```
+
 ## A bigger example
 
 This plugin keeps a log of the waves you leak, toasts each leak, and lists them on `!leaks`:
 
-```python
+```python title="main.py"
 from proleak import chat, on, ui
 
-_leaks = {}             # wave -> percent leaked
+_leaks = {}  # (1)!
 
 
-@on("game.started")
+@on("game.started")  # (2)!
 def reset(ev):
     _leaks.clear()
 
 
 @on("player.leaked")
 def record(ev):
-    if not ev.player.is_local or ev.percent == 0:
+    if not ev.player.is_local or ev.percent == 0:  # (3)!
         return
     _leaks[ev.wave] = ev.percent
     ui.toast(f"You leaked {ev.percent:.0f}% of wave {ev.wave}")

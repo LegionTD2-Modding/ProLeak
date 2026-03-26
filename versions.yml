@@ -16,11 +16,12 @@ pytest: 9.1.1
 mkdocs: 1.6.1
 mkdocs_material: 9.7.7
 griffelib: 2.4.0
+pillow: 13.0.0
+cairosvg: 2.9.1
 game: "26.10a"
 unity: 2022.3.76f1
 node: 22.22.0
 repo: LegionTD2-Modding/ProLeak
-wiki: LegionTD2-Modding/.github
 authority: LegionTD2-Modding/.github
 bepinex_sha256: 82f9878551030f54657792c0740d9d51a09500eeae1fba21106b0c441e6732c4
 python_embed_sha256: 4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3

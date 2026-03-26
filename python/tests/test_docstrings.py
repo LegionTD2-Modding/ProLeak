@@ -150,18 +150,23 @@ def _server_events():
     return set(re.findall(r"^\| `([a-z_.]+)` \|", table, re.M))
 
 
+def _ours(module):
+    """Whether a module name is the API's: proleak or a module of it, never proleak_client."""
+    return module == "proleak" or module.startswith("proleak.")
+
+
 def _uses(code):
     """What an example calls: each API path it names, and each event it subscribes to as
     ``(subscriber, event)``."""
     tree = ast.parse(code)
     bound = {}
     for node in ast.walk(tree):
-        if isinstance(node, ast.ImportFrom) and (node.module or "").startswith("proleak"):
+        if isinstance(node, ast.ImportFrom) and _ours(node.module or ""):
             for alias in node.names:
                 bound[alias.asname or alias.name] = f"{node.module}.{alias.name}"
         elif isinstance(node, ast.Import):
             for alias in node.names:
-                if alias.name.startswith("proleak"):
+                if _ours(alias.name):
                     bound[alias.asname or alias.name.split(".")[0]] = alias.name if alias.asname else "proleak"
 
     def path(node):
@@ -210,3 +215,45 @@ def test_the_example_check_finds_a_wrong_name_and_a_wrong_event():
     assert "proleak.world.playerz" in paths and not _exists("proleak.world.playerz")
     assert _exists("proleak.world.player") and _exists("proleak.world.wave") and _exists("proleak.ui.main_menu.add")
     assert events == [("proleak.on", "wave.begun")]
+    assert _uses("import proleak_client\nproleak_client.connect()\n") == (set(), [])
+
+
+_FENCE = re.compile(r"^( *)```python[^\n]*\n(.*?)^\1```", re.M | re.S)
+
+
+def guide_code():
+    """(page:line, code) for each Python block of the guides; the generated pages hold none."""
+    for page in sorted((_root / "docs").glob("*.md")):
+        text = page.read_text()
+        for found in _FENCE.finditer(text):
+            line = text.count("\n", 0, found.start()) + 1
+            code = "\n".join(l[len(found.group(1)):] for l in found.group(2).splitlines())
+            yield f"{page.name}:{line}", code
+
+
+def test_every_guide_block_compiles_and_names_only_what_the_api_has():
+    events = {e["name"] for e in json.loads((_root / "catalog" / "events.json").read_text())}
+    server = _server_events()
+    blocks = list(guide_code())
+    assert len(blocks) >= 40
+    wrong = []
+    for where, code in blocks:
+        try:
+            compile(code, where, "exec")
+        except SyntaxError as e:
+            wrong.append(f"{where}: {e.msg}")
+            continue
+        paths, subscribed = _uses(code)
+        wrong += [f"{where}: {p}" for p in sorted(paths) if not _exists(p)]
+        for subscriber, event in subscribed:
+            if event is not None and event not in (server if subscriber == "proleak.modes.on" else events):
+                wrong.append(f"{where}: no event {event!r} for {subscriber}")
+    assert wrong == []
+
+
+def test_the_guide_check_reads_blocks_inside_tabs_and_admonitions():
+    blocks = dict(guide_code())
+    whole = next(code for where, code in blocks.items() if where.startswith("first-plugin.md")
+                 and "@chat.command" in code and "show_toast" in code)
+    assert whole.startswith("from proleak import chat, on, settings, ui, world\n")
+    assert any(where.startswith("stream-events.md") and "proleak_client" in code for where, code in blocks.items())

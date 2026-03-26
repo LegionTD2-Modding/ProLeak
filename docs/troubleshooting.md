@@ -1,3 +1,7 @@
+---
+icon: material/lifebuoy
+---
+
 # Troubleshooting
 
 ## Logs
@@ -11,7 +15,9 @@
 
 ## ProLeak failed to start
 
-    ProLeak failed to start; the game runs unmodified.
+```text
+ProLeak failed to start; the game runs unmodified.
+```
 
 ProLeak hit an error while starting and switched itself off: the game runs without ProLeak and
 its plugins. The rest of the line is the error. If it names `ProLeak/python` or a missing
@@ -47,8 +53,10 @@ The Mods menu shows each plugin's state, with a reason for every state except `l
 
 ## Another game version
 
-    built for game 26.10a, running 26.10b; 3 changed, 0 missing (checked in 410 ms)
-    changed: method Assets.Api.HudApi::TryHireUnit(System.Int16,System.String):System.Boolean (actions.hire): its code or signature changed
+```text
+built for game 26.10a, running 26.10b; 3 changed, 0 missing (checked in 410 ms)
+changed: method Assets.Api.HudApi::TryHireUnit(System.Int16,System.String):System.Boolean (actions.hire): its code or signature changed
+```
 
 The game updated after this ProLeak was built. At start ProLeak checks every part of the game it
 uses, and switches off only the features that depend on a part that changed (an event, a player
@@ -62,8 +70,10 @@ feature that is off and why.
 | failed | Off until the game restarts: it hit an error, and the log has it. |
 | running anyway | Turned back on. Each start says so in a toast. |
 
-If the game crashes while features run anyway, the next start leaves them off and says so;
-their **Run *feature* anyway** buttons turn them back on.
+!!! warning "A crash turns them off again"
+
+    If the game crashes while features run anyway, the next start leaves them off and says so;
+    their **Run *feature* anyway** buttons turn them back on.
 
 When the game's UI itself changed, the Game version panel cannot open. Write the parts to run
 anyway in `ProLeak/config/run-anyway.json`:

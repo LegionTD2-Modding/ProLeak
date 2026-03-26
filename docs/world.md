@@ -1,3 +1,7 @@
+---
+icon: material/earth
+---
+
 # Players, units and game data
 
 `proleak.world` reads the match as it stands: players, teams, units, the wave and the phase.
@@ -96,6 +100,20 @@ mercenaries count too, so it can pass 100.
 A placed fighter (`kind == "fighter"`) stays on its tile, hidden, during a wave and sends a separate
 unit (`kind == "wave_fighter"`) to fight. `unit.wave_fighter` and `unit.placed` link the two. The
 placed fighter keeps its handle through the wave, and through an upgrade or a downgrade.
+
+```mermaid
+flowchart LR
+  B["placed fighter<br/>kind = fighter"] -->|wave starts: hidden = True| W["wave fighter<br/>kind = wave_fighter"]
+  W -->|"unit.placed"| B
+  B -->|"unit.wave_fighter"| W
+  W -->|"dies (fighter.died) or the fight ends"| X([removed])
+```
+
+!!! warning "A handle outlives its unit"
+
+    A `Unit` keeps naming the unit it was created for. Once that unit dies, or the game gives
+    its id to a new unit, `valid` is False and every other member raises
+    `proleak.errors.UnitGone`. Check `unit.valid` before reading a handle kept across frames.
 
 An upgrade or a downgrade keeps the unit: its `type` changes and the handle stays valid. A
 `Unit` compares equal to its id and hashes by it, so it works as a dictionary key.

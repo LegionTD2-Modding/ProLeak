@@ -1,10 +1,14 @@
+---
+icon: material/folder-cog
+---
+
 # Plugin basics
 
 A plugin is a folder in `ProLeak/plugins/` holding a `plugin.yml` and Python files. The folder
 name is the plugin id. [Your first plugin](first-plugin.md) makes one step by step; this page
 describes each part.
 
-```sh
+```text
 ProLeak/plugins/my.wave-toast/
   plugin.yml        # the manifest
   main.py           # the entry file
@@ -14,8 +18,7 @@ ProLeak/plugins/my.wave-toast/
 
 ## plugin.yml
 
-```yaml
-# ProLeak/plugins/my.wave-toast/plugin.yml
+```yaml title="ProLeak/plugins/my.wave-toast/plugin.yml"
 id: my.wave-toast
 name: Wave toast
 version: 1.2.0
@@ -48,9 +51,11 @@ settings:
 ProLeak validates the manifest before running any Python. An unknown key, a missing required
 key or a bad value refuses the plugin, and the Mods menu shows the key and the reason.
 
-Two plugin ids can map to the same Python module name (`a.b` and `a-b` both become
-`proleak_plugins.a_b`). The plugin later in load order is then refused, with a reason naming
-the other one.
+!!! note "Two ids, one module"
+
+    Two plugin ids can map to the same Python module name (`a.b` and `a-b` both become
+    `proleak_plugins.a_b`). The plugin later in load order is then refused, with a reason naming
+    the other one.
 
 ## Loading and unloading
 
@@ -58,6 +63,17 @@ ProLeak imports the entry file inside the package `proleak_plugins.<id>` (with `
 the id turned into `_`), so files in the plugin folder import each other with relative imports
 (`from .waves import describe`). A `vendor/` folder inside the plugin goes on `sys.path` for
 pure-Python dependencies.
+
+A plugin goes through these steps; the Mods menu shows the state it ends in:
+
+```mermaid
+flowchart TD
+  M["plugin.yml checked,<br/>entry file found,<br/>dependencies loaded"] -->|any of them fails| R([refused])
+  M --> L["entry file imported,<br/>on_load(ctx)"]
+  L -->|raises or runs past 2 s| F([faulted])
+  L --> OK([loaded])
+  OK -->|reload, disable, quit| U["on_unload(), then everything<br/>the plugin registered is removed"]
+```
 
 Two optional functions in the entry file run as the plugin loads and unloads:
 
@@ -116,9 +132,11 @@ within 10 s, it unloads the plugin as `faulted`. A player can raise one plugin's
 An exception in a handler is logged with its traceback, and the event goes on as if that
 handler had done nothing. Five exceptions from one plugin within 10 s unload it as `faulted`.
 
-A crash inside a C extension takes the game down with it. A loop that catches
-`BaseException` swallows `PluginTimeout`, and a call blocked inside native code sees the
-timeout only when it returns.
+!!! warning "What ProLeak cannot contain"
+
+    A crash inside a C extension takes the game down with it. A loop that catches
+    `BaseException` swallows `PluginTimeout`, and a call blocked inside native code sees the
+    timeout only when it returns.
 
 ## Logging
 

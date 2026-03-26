@@ -1,3 +1,7 @@
+---
+icon: material/lightning-bolt
+---
+
 # Handling events
 
 A plugin reacts to the game through events. A handler is a function decorated with `@on`, called
@@ -7,16 +11,21 @@ with the event each time it happens.
 from proleak import on
 
 
-@on("chat.received", pre=True, priority=10)
+@on("chat.received", pre=True, priority=10)  # (1)!
 def hide_spam(ev):
     if "free gold" in ev.text:
-        ev.cancel()
+        ev.cancel()  # (2)!
 
 
-@on("unit.spawned")
+@on("unit.spawned")  # (3)!
 def spawned(ev):
     print(ev.unit, ev.type, ev.owner)
 ```
+
+1. A pre handler runs before the game acts. `priority=10` runs it before handlers of a lower
+    priority.
+2. The game never shows the message, and post handlers never see it.
+3. A post handler (the default) runs after the game acted, with the final values.
 
 [Events](events/index.md) lists every event with its fields and phases.
 
@@ -26,6 +35,21 @@ def spawned(ev):
 |---|---|---|
 | pre | `@on(name, pre=True)` | change editable fields, cancel the event |
 | post (default) | `@on(name)` | read the final values; it never sees a cancelled event |
+
+```mermaid
+sequenceDiagram
+  participant G as Game
+  participant P as Pre handlers
+  participant Q as Post handlers
+  G->>P: the event, highest priority first
+  alt a pre handler cancels
+    P-->>G: the game skips its own handling
+  else
+    P-->>G: edited fields
+    G->>G: acts on the event
+    G->>Q: the final values
+  end
+```
 
 Higher `priority` runs first; ties go by plugin load order. `proleak.off(fn)` removes the
 subscriptions of `fn`.
@@ -39,9 +63,11 @@ Some events have no pre phase, because the game has already acted when ProLeak s
 
 Subscribing to one of these with `pre=True` raises `PostOnlyEvent`.
 
-Cancelling or editing what the player sends (`net.out.*`, purchases, signals, pings) needs
-the `actions` capability, which only local games allow. See [Plugin
-permissions](plugin-permissions.md).
+!!! warning "Cancelling needs a capability"
+
+    Cancelling or editing what the player sends (`net.out.*`, purchases, signals, pings) needs
+    the `actions` capability, which only local games allow. See [Plugin
+    permissions](plugin-permissions.md).
 
 ## The event object
 
@@ -59,8 +85,10 @@ permissions](plugin-permissions.md).
 A curated field that names a player, unit, team, legion spell or playstyle arrives as the
 [world](world.md) object, so `ev.player.name` and `ev.unit.hp` work directly.
 
-`ev` is valid only during the call. Using it later raises `EventExpired`; copy the values
-you need instead.
+!!! warning "Keep values, never the event"
+
+    `ev` is valid only during the call. Using it later raises `EventExpired`; copy the values
+    you need instead.
 
 ## Kinds of events
 
@@ -70,7 +98,9 @@ you need instead.
 | [Incoming network messages](events/net-in.md) | `net.in.<Message>`: each message the server sends | Follow the game's message classes and change with them. |
 | [Outgoing network messages](events/net-out.md) | `net.out.<Message>`: each message the client sends | The same. |
 
-Prefer the game events: a plugin built on them keeps working when the game updates.
+!!! tip
+
+    Prefer the game events: a plugin built on them keeps working when the game updates.
 
 ## Errors
 

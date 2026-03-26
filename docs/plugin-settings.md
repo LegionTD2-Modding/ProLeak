@@ -1,25 +1,36 @@
+---
+icon: material/tune
+---
+
 # Plugin settings
 
 A plugin declares its settings. ProLeak saves the values between sessions and gives the plugin a
 **Settings** button in the Mods menu with a form built from the declarations.
 
-```python
+```python title="main.py"
 from proleak import settings
 
 refresh = settings.add("refresh_seconds", 60, min=10, max=600, label="Refresh every",
-                       subtitle="In seconds")
+                       subtitle="In seconds")  # (1)!
 greeting = settings.add("greeting", "", label="Greeting",
-                        help="A line said in your chat at the start of each game")
-style = settings.add("style", "small", choices=["small", "large"])
-lanes = settings.add("lanes", ["left"], choices=["left", "middle", "right"], label="Lanes")
+                        help="A line said in your chat at the start of each game")  # (2)!
+style = settings.add("style", "small", choices=["small", "large"])  # (3)!
+lanes = settings.add("lanes", ["left"], choices=["left", "middle", "right"], label="Lanes")  # (4)!
 tint = settings.add("tint", "#9146ff", type="color", label="Tint")
-key = settings.add("show_key", "F6", type="key", label="Show key")
+key = settings.add("show_key", "F6", type="key", label="Show key")  # (5)!
 
 
-@refresh.on_change
+@refresh.on_change  # (6)!
 def reschedule(value):
     ...
 ```
+
+1. An `int`, from the default, bounded to 10 to 600.
+2. Text. `help` adds a "?" box beside the label.
+3. A drop-down of two choices.
+4. A list default with choices: a drop-down with ticks.
+5. A hotkey button: the player clicks it and presses a key.
+6. Runs each time the value changes, from code or from the Mods menu.
 
 ## Declaring a setting
 
@@ -60,8 +71,10 @@ In the form, ++right-button++ on a control puts it back to its default.
 
 With `on_change` a plugin applies a change at once, during a game too.
 
-Where the UI takes a value, such as a widget's `bind=`, pass the setting rather than
-`setting.value`. The UI then follows every change.
+!!! tip "Pass the setting itself"
+
+    Where the UI takes a value, such as a widget's `bind=`, pass the setting rather than
+    `setting.value`. The UI then follows every change.
 
 ## Where values are saved
 

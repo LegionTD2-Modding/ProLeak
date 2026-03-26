@@ -13,4 +13,6 @@ exec uv run --no-project --python "$(pin python)" \
   --with "mkdocs==$(pin mkdocs)" \
   --with "mkdocs-material==$(pin mkdocs_material)" \
   --with "griffelib==$(pin griffelib)" \
+  --with "pillow==$(pin pillow)" \
+  --with "cairosvg==$(pin cairosvg)" \
   mkdocs "${args[@]}"

@@ -3,9 +3,13 @@ site_description: Python plugins for Legion TD 2
 site_url: https://legiontd2-modding.github.io/ProLeak/
 repo_url: https://github.com/LegionTD2-Modding/ProLeak
 repo_name: LegionTD2-Modding/ProLeak
+edit_uri: edit/main/docs/
+copyright: ProLeak is free software under the GNU AGPL v3.0. Legion TD 2 belongs to AutoAttack Games.
 docs_dir: docs
 exclude_docs: |
   specs/
+  overrides/
+  snippets/
 strict: true
 hooks:
   - tools/mkdocs_hooks.py
@@ -16,6 +20,7 @@ validation:
   anchors: warn
 theme:
   name: material
+  custom_dir: docs/overrides
   logo: images/emblem.svg
   favicon: images/emblem.svg
   font:
@@ -23,11 +28,20 @@ theme:
     code: JetBrains Mono
   icon:
     repo: fontawesome/brands/github
+    edit: material/pencil
+    view: material/file-eye-outline
+    admonition:
+      note: material/information-outline
+      tip: material/lightbulb-on-outline
+      example: material/code-braces
   features:
+    - announce.dismiss
     - navigation.tabs
     - navigation.tabs.sticky
+    - navigation.sections
     - navigation.indexes
     - navigation.instant
+    - navigation.instant.prefetch
     - navigation.instant.progress
     - navigation.tracking
     - navigation.path
@@ -36,7 +50,13 @@ theme:
     - toc.follow
     - search.suggest
     - search.highlight
+    - search.share
+    - content.action.edit
+    - content.action.view
     - content.code.copy
+    - content.code.annotate
+    - content.footnote.tooltips
+    - content.tabs.link
     - content.tooltips
   palette:
     - media: "(prefers-color-scheme: light)"
@@ -58,16 +78,45 @@ extra:
       link: https://github.com/LegionTD2-Modding/ProLeak
       name: ProLeak on GitHub
 markdown_extensions:
+  - abbr
   - admonition
   - attr_list
+  - def_list
+  - footnotes
   - md_in_html
   - tables
   - toc:
       permalink: true
       title: On this page
+  - material.extensions.preview:
+      targets:
+        include:
+          - api/*
+          - events/*
+  - pymdownx.betterem
+  - pymdownx.caret
+  - pymdownx.emoji:
+      emoji_index: !!python/name:material.extensions.emoji.twemoji
+      emoji_generator: !!python/name:material.extensions.emoji.to_svg
   - pymdownx.highlight:
       anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
   - pymdownx.inlinehilite
+  - pymdownx.keys
+  - pymdownx.mark
+  - pymdownx.snippets:
+      base_path: [docs/snippets]
+      auto_append: [glossary.md]
+      check_paths: true
+  - pymdownx.tabbed:
+      alternate_style: true
+      slugify: !!python/object/apply:pymdownx.slugs.slugify
+        kwds:
+          case: lower
+  - pymdownx.tasklist:
+      custom_checkbox: true
+  - pymdownx.tilde
   - pymdownx.superfences:
       custom_fences:
         - name: mermaid
@@ -75,7 +124,15 @@ markdown_extensions:
           format: !!python/name:pymdownx.superfences.fence_code_format
   - pymdownx.details
 plugins:
-  - search
+  - search:
+      separator: '[\s\-,:!=\[\]()"`/]+|\.(?!\d)|&[lg]t;|(?!\b)(?=[A-Z][a-z])'
+  - typeset
+  - privacy
+  - social:
+      cards_layout_options:
+        background_color: "#2b3037"
+        color: "#eef1f4"
+        logo: ui/bot-base.svg
 nav:
   - Home: README.md
   - Using ProLeak:

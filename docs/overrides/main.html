@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+
+{% block announce %}
+  Built for Legion TD 2 <strong>{{ config.extra.game }}</strong>.
+  After a game update, the parts of ProLeak the update changed stay off until the matching
+  release; see <a href="{{ 'game-updates/' | url }}">Game updates</a>.
+{% endblock %}
