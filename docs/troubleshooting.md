@@ -13,6 +13,22 @@ icon: material/lifebuoy
 | `ProLeak/logs/<id>.log` | One plugin. Files rotate at 5 MB, and three old files are kept. |
 | `Mods > Logs` | The last 200 lines, in the game. The tab shows in developer mode (`Mods > Advanced`). |
 
+## At the game's start
+
+While the game's popup reads "Loading ProLeak", the game's login waits for ProLeak's start. Each
+part has a time limit of its own, and a part that fails or runs past it takes down only what
+depends on it. A card at the top right of the main menu says what failed and why, and stays until
+you click it. The card is red when ProLeak itself failed.
+
+| Part | Time limit | When it fails |
+|---|---|---|
+| ProLeak itself: Python, the Mods menu, its patches | | ProLeak is off for the session, and none of its menus show. Card: "ProLeak failed to load". |
+| The game's data read | 60 s | Players, units and game data are off for plugins. Card: "ProLeak's game data failed to load". |
+| Code compiled ahead | 120 s | Nothing is off; the first local game may stutter. Card: "ProLeak's code compiled ahead failed to load". |
+| Plugins' own sounds and models | 120 s | Nothing is off; each file's state says why. Card: "ProLeak's plugin files failed to load". |
+| A plugin: its load and the game assets it registered | 60 s | That plugin is off, as `faulted` in the Mods menu. Card: "*Plugin* failed to load". Reloading it or turning it on again fails the same way while its assets are missing. |
+| The online files: the plugin registry, ProLeak and plugin updates, the donors | 60 s (20 s per request) | Nothing is off; the card says which file could not be read and why (the site offline, a file invalid). Card: "ProLeak could not read its online files". |
+
 ## ProLeak failed to start
 
 ```text

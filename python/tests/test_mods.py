@@ -732,3 +732,22 @@ def test_a_match_history_row_never_watches_outside_the_recordings_folder(bridge)
     for bad in ("../x.ltd2demo", "a\\b.ltd2demo", "", 5):
         _runtime.ui_event("core", json.dumps({"op": "history.watch", "id": "core/history", "file": bad}))
     assert bridge.watched == []
+
+
+def test_a_failed_check_for_proleak_updates_shows(bridge):
+    bridge.distribution = distribution(core={"current": "0.1.0", "latest": None, "notes": None, "state": "idle", "error": None,
+                                              "check_error": "ProLeak's latest release could not be looked up (offline)"})
+    pg = open_mods(bridge)
+    assert any(t == "ProLeak could not check for updates: ProLeak's latest release could not be looked up (offline)."
+               for t in texts_in(pg["tree"]))
+    bridge.distribution = distribution()
+    _runtime.mods_changed()
+    assert not any("could not check" in t for t in texts_in(sent(bridge, "page.set")[-1]["tree"]))
+
+
+def test_a_failed_check_for_a_plugins_update_shows_on_its_row(bridge):
+    d = distribution()
+    d["plugins"]["a.one"].update(check_error="release lookup failed (offline)")
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    assert "Could not check for updates: release lookup failed (offline)." in texts_in(group_of(pg, "One"))

@@ -94,6 +94,7 @@ public sealed class Distributor
     private string? _registryError;
     private bool _checking;
     private bool _coreChecking;
+    private string? _coreCheckError;
     private readonly Dictionary<string, Lookup> _lookups = new(StringComparer.Ordinal);
     private readonly HashSet<string> _looking = new(StringComparer.Ordinal);
     private readonly HashSet<string> _busy = new(StringComparer.Ordinal);
@@ -135,6 +136,25 @@ public sealed class Distributor
     /// latest release and the latest releases of the installed registry plugins.
     /// </summary>
     public bool Checking => _checking || _coreChecking || _looking.Count > 0;
+
+    /// <summary>
+    /// Main thread. Why each startup check that failed did: the registry, ProLeak's release, an
+    /// installed registry plugin's release. Empty when they all answered.
+    /// </summary>
+    public IReadOnlyList<string> CheckFailures
+    {
+        get
+        {
+            var failures = new List<string>();
+            if (_registryError != null) { failures.Add(_registryError); }
+            if (_coreCheckError != null) { failures.Add(_coreCheckError); }
+            foreach (var kv in _lookups.Where(kv => FromRegistry(kv.Key) && kv.Value.Release == null && kv.Value.Reason != null))
+            {
+                failures.Add($"{kv.Key}: {kv.Value.Reason}");
+            }
+            return failures;
+        }
+    }
 
     /// <summary>Reads the registry and checks installed registry plugins and ProLeak for newer releases.</summary>
     public void Start()
@@ -262,6 +282,8 @@ public sealed class Distributor
                 ["update"] = UpdateFor(kv.Key)?.ToString(),
                 ["busy"] = _busy.Contains(kv.Key),
                 ["error"] = _errors.TryGetValue(kv.Key, out var err) ? err : null,
+                ["check_error"] = FromRegistry(kv.Key) && _lookups.TryGetValue(kv.Key, out var look) && look.Release == null
+                    ? look.Reason : null,
             };
         }
         return Json.Write(new Dictionary<string, object?>
@@ -277,6 +299,7 @@ public sealed class Distributor
                 ["notes"] = _coreRelease?.HtmlUrl,
                 ["state"] = _coreState,
                 ["error"] = _coreError,
+                ["check_error"] = _coreCheckError,
             },
         });
     }
@@ -434,9 +457,10 @@ public sealed class Distributor
         Get(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
         {
             _coreChecking = false;
-            if (text == null) { _opt.Log($"ProLeak release check failed ({error})"); return; }
+            if (text == null) { CoreCheckFailed($"ProLeak's latest release could not be looked up ({error})"); return; }
             var (release, bad) = Release.Parse(text, _opt.AllowFile);
-            if (release == null) { _opt.Log($"ProLeak release check: {bad}"); return; }
+            if (release == null) { CoreCheckFailed($"ProLeak's latest release is invalid: {bad}"); return; }
+            _coreCheckError = null;
             Remember(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), text);
             if (release.Version <= _opt.CoreVersion) { return; }
             if (release.Asset(CoreAsset(release)) == null || release.Asset("SHA256SUMS") == null || release.Asset("SHA256SUMS.sig") == null)
@@ -507,6 +531,13 @@ public sealed class Distributor
             }
         }
         _installed = found;
+    }
+
+    private void CoreCheckFailed(string message)
+    {
+        _coreCheckError = message;
+        _opt.Log(message);
+        Raise();
     }
 
     private void RegistryFailed(string message)

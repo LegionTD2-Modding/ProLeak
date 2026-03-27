@@ -135,12 +135,15 @@ public sealed class ProLeakRuntime
     public void LoadPlugins()
     {
         Plugins.DiscoverAndLoad();
+        // The Mods menu is ProLeak's own: without it ProLeak cannot be run, so its failure stops ProLeak.
+        Exception? failed = null;
         Host.Run(() =>
         {
             try { Host.Runtime.InvokeMethod("install_mods_menu").Dispose(); }
-            catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
-            catch (Exception e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e); }
+            catch (PythonException e) { failed = new InvalidOperationException("the Mods menu could not be installed: " + e.Format()); }
+            catch (Exception e) { failed = new InvalidOperationException("the Mods menu could not be installed: " + e.Message, e); }
         });
+        if (failed != null) { throw failed; }
         if (Config.Dev && _devWatcher == null)
         {
             _devDebouncer = new Debouncer(new SystemClock(), TimeSpan.FromMilliseconds(300));

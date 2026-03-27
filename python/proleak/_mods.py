@@ -89,6 +89,8 @@ def _title(dist):
 
 def _core_update(dist):
     core = (dist or {}).get("core") or {}
+    if core.get("check_error"):
+        return [ui.text(f"ProLeak could not check for updates: {core['check_error']}.")]
     if not core.get("latest"):
         return []
     state = core.get("state")
@@ -403,6 +405,8 @@ def _plugin_row(pl, dist=None):
         lines.append("Not from the registry")
     if source.get("error"):
         lines.append(f"Update failed: {source['error']}")
+    if source.get("check_error"):
+        lines.append(f"Could not check for updates: {source['check_error']}.")
     if _refused.get(pid):
         lines.append(_refused[pid])
     return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"],

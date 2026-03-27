@@ -22,6 +22,19 @@ public class UiOutboxTests
         Assert.False(box.Abandoned);
     }
 
+    // ProLeak stopped at the start: nothing it queued reaches the page, and a message after does.
+    [Fact]
+    public void DiscardedMessagesNeverReachThePage()
+    {
+        var box = new UiOutbox(_clock);
+        box.Enqueue("menu.add");
+        box.Discard();
+        Assert.True(box.Enqueue("toast"));
+        box.MarkBound();
+        box.MarkReady();
+        Assert.Equal(new[] { "toast" }, box.Drain());
+    }
+
     [Fact]
     public void ABoundPageThatNeverGetsReadyStopsTheQueue()
     {

@@ -34,6 +34,35 @@ public class ModsBridgeTests
         Assert.Equal(2, _f.Game.UiSent.Count(j => System.Text.RegularExpressions.Regex.IsMatch(j, "\"label\":\\s*\"Mods\"")));
     }
 
+    // The Mods menu is ProLeak's own: a start that cannot install it fails as a whole.
+    [Fact]
+    public void AModsMenuThatCannotBeInstalledStopsTheStart()
+    {
+        _f.Main.Run(() => _f.Host.Run(() =>
+        {
+            using (Py.GIL()) { PythonEngine.Exec("import proleak._mods as m\nm._real_install = m.install\ndef _broken():\n    raise RuntimeError('no menu')\nm.install = _broken"); }
+        }));
+        try
+        {
+            var failed = Assert.Throws<System.InvalidOperationException>(() => _f.Main.Run(() => _f.Runtime.LoadPlugins()));
+            Assert.StartsWith("the Mods menu could not be installed", failed.Message);
+            Assert.Contains("no menu", failed.Message);
+        }
+        finally
+        {
+            _f.Main.Run(() => _f.Host.Run(() =>
+            {
+                using (Py.GIL()) { PythonEngine.Exec("import proleak._mods as m\nm.install = m._real_install"); }
+            }));
+        }
+    }
+
+    [Fact]
+    public void AModsMenuThatInstallsLetsTheStartGoOn()
+    {
+        _f.Main.Run(() => _f.Runtime.LoadPlugins());
+    }
+
     [Fact]
     public void OnlyTheModsMenuMayChangeOtherPlugins()
     {

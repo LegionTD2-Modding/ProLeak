@@ -54,6 +54,12 @@ public sealed class UiOutbox
         }
     }
 
+    /// <summary>Drops everything queued: ProLeak stopped before the page showed any of it.</summary>
+    public void Discard()
+    {
+        lock (_lock) { _queue.Clear(); }
+    }
+
     /// <summary>Everything queued, once the page is ready.</summary>
     public IReadOnlyList<string> Drain()
     {

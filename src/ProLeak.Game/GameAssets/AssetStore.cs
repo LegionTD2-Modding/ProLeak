@@ -64,6 +64,12 @@ internal sealed class AssetStore
     /// <summary>The precache screen changed (shown, paths loaded, paths in all); raised on a frame, from the game's start on.</summary>
     public event Action<bool, int, int>? ScreenChanged;
 
+    /// <summary>A game path asked for ahead finished loading: null when it did, else why it did not.</summary>
+    public event Action<string, string?>? Precached;
+
+    /// <summary>Whether a game path asked for ahead is still loading.</summary>
+    public bool Precaching(string path) => _precaching.ContainsKey(path) || _toPrecache.Contains(path);
+
     private readonly Harmony _harmony;
 
     private readonly Action<string> _warn;
@@ -164,6 +170,7 @@ internal sealed class AssetStore
         foreach (var kv in _precaching.Where(kv => kv.Value.isDone).ToList())
         {
             var asset = kv.Value.asset;
+            string? failure = null;
             if (asset is PKFxEffectAsset effect)
             {
                 if (effectDone) { continue; }
@@ -171,7 +178,11 @@ internal sealed class AssetStore
                 PKFxEmitter.PreloadEffectFromAsset(effect);
                 _effects.Add(effect);
             }
-            else if (asset == null) { _warn($"assets: {kv.Key} names nothing the game has"); }
+            else if (asset == null)
+            {
+                failure = $"{kv.Key} names nothing the game has";
+                _warn("assets: " + failure);
+            }
             else
             {
                 if (asset is AudioClip clip && clip.loadState == AudioDataLoadState.Unloaded) { clip.LoadAudioData(); }
@@ -179,6 +190,8 @@ internal sealed class AssetStore
             }
             _precaching.Remove(kv.Key);
             _screen.Done(kv.Key);
+            try { Precached?.Invoke(kv.Key, failure); }
+            catch (Exception e) { _warn($"assets: after loading {kv.Key}: {e.Message}"); }
         }
         if (_screen.Changed() is { } now)
         {

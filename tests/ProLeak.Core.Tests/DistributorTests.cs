@@ -418,6 +418,26 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
+    public void EachFailedStartupCheckSaysWhy()
+    {
+        _fetch.Responses.Clear();
+        var d = Make();
+        d.Start();
+        Assert.Contains(d.CheckFailures, f => f.StartsWith("the plugin registry could not be reached", StringComparison.Ordinal));
+        Assert.Contains(d.CheckFailures, f => f.StartsWith("ProLeak's latest release could not be looked up", StringComparison.Ordinal));
+        Assert.StartsWith("ProLeak's latest release could not be looked up", Core(d)["check_error"] as string);
+    }
+
+    [Fact]
+    public void StartupChecksThatAnsweredLeaveNoFailure()
+    {
+        var d = Make();
+        d.Start();
+        Assert.Empty(d.CheckFailures);
+        Assert.Null(Core(d)["check_error"]);
+    }
+
+    [Fact]
     public void UpdateNeedsTheInstalledPlugin()
     {
         var d = Make();

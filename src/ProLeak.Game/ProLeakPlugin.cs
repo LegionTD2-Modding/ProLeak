@@ -10,6 +10,7 @@ using ProLeak.Core.Hooks;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Net;
 using ProLeak.Core.Distribution;
+using ProLeak.Core.Runtime;
 using ProLeak.Core.Versioning;
 using ProLeak.Game.Gating;
 using ProLeak.Python;
@@ -35,6 +36,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     internal static readonly SemVer CoreVersion = BuildVersion.Of(typeof(ProLeakPlugin).Assembly);
 
     private readonly Harmony _harmony = new(Guid);
+    // The UI's own patches: they stay when ProLeak fails to start, so its card can still show.
+    private readonly Harmony _uiHarmony = new(Guid + ".ui");
     private readonly LogHub _log = new();
 
     internal ProLeakRuntime? Runtime { get; private set; }
@@ -62,20 +65,67 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         catch (Exception e)
         {
-            _log.Log(LogHub.CoreSource, CoreLevel.Error, "ProLeak failed to start; the game runs unmodified. " + e);
-            try { Runtime?.Shutdown(); }
-            catch (Exception shutdown) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + shutdown); }
-            Harmony.UnpatchID(Advanced.AdvancedApi.HarmonyId);
-            _harmony.UnpatchSelf();
-            Runtime = null;
+            FailToLoad(e);
         }
     }
+
+    private bool _failed;
+
+    // ProLeak could not start: none of it runs, and nothing it queued for the game page shows.
+    // Only its UI patches stay, to show the card that says why once the page is up.
+    private void FailToLoad(Exception e)
+    {
+        _log.Log(LogHub.CoreSource, CoreLevel.Error, "ProLeak failed to start; the game runs unmodified. " + e);
+        try { Runtime?.Shutdown(); }
+        catch (Exception shutdown) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + shutdown); }
+        Harmony.UnpatchID(Advanced.AdvancedApi.HarmonyId);
+        _harmony.UnpatchSelf();
+        Runtime = null;
+        _failed = true;
+        if (UiHost is not { } host) { return; }
+        host.Discard();
+        var card = new StartupFailure("core", "ProLeak", StartupSeverity.Core, Reason(e)).Card();
+        host.Bound += () => host.Send(CardJson(card));
+        StartPump();
+    }
+
+    // An exception's message as the reason a card gives: its first line, without its last stop.
+    private static string Reason(Exception e)
+    {
+        var line = (e.Message ?? e.GetType().Name).Split('\n')[0].Trim().TrimEnd('.');
+        return line.Length == 0 ? e.GetType().Name : line;
+    }
+
+    // The game's notification card, top right in the menus: it stays until the player closes it,
+    // in the game's red when ProLeak itself failed.
+    private static string CardJson((string Header, string Text) card) => ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+    {
+        ["op"] = "toast", ["header"] = card.Header, ["seconds"] = 15,
+        ["text"] = card.Text.Length == 0 ? "" : card.Text.Substring(0, 1).ToUpperInvariant() + card.Text.Substring(1),
+    });
 
     private void Boot(GamePaths paths)
     {
         CheckGameVersion(paths);
         Features = new ProLeak.Core.Drift.FeatureStates(Drift!,
             id => ProLeak.Core.Drift.EventSources.For(id, CuratedEvents.Mappings.Select(m => (m.Event, m.MessageName))));
+        // The UI host is up before anything that may fail, so a failure can say why on screen.
+        try
+        {
+            if (!Features.Allowed("ui"))
+            {
+                throw new InvalidOperationException($"the game's UI changed ({Features.Reason("ui")}); to run it anyway, write {{\"features\": [\"ui\"]}} in ProLeak/config/run-anyway.json");
+            }
+            UiHost = new Ui.UiHost(paths.GameRoot, _uiHarmony, _log);
+            UiHost.EndScreenAsked += ReopenEndScreen;
+            UiHost.PlaybackButton += button => _local?.PressPlaybackButton(button);
+            UiHost.Install();
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, "UI disabled: " + e);
+            UiHost = null;
+        }
         FinishPendingUpdates(paths);
         if (!File.Exists(paths.PythonDll))
         {
@@ -133,22 +183,6 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["op"] = "toast", ["header"] = "Game version", ["seconds"] = 8, ["text"] = text + ".",
             })));
         };
-        try
-        {
-            if (!Features.Allowed("ui"))
-            {
-                throw new InvalidOperationException($"the game's UI changed ({Features.Reason("ui")}); to run it anyway, write {{\"features\": [\"ui\"]}} in ProLeak/config/run-anyway.json");
-            }
-            UiHost = new Ui.UiHost(paths.GameRoot, _harmony, _log);
-            UiHost.EndScreenAsked += ReopenEndScreen;
-            UiHost.PlaybackButton += button => _local?.PressPlaybackButton(button);
-            UiHost.Install();
-        }
-        catch (Exception e)
-        {
-            _log.Log(LogHub.CoreSource, CoreLevel.Error, "UI disabled: " + e);
-            UiHost = null;
-        }
         var advanced = new Advanced.AdvancedApi(Runtime);
         services.Attach(Runtime, advanced);
         _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
@@ -156,6 +190,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Action<string> warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
         services.Store = new GameAssets.AssetStore(_harmony, new GameAssets.LatePatches(id => GameSurface.Method(id), warn), warn);
         services.Scene = new GameAssets.SceneAssets(services.Store, warn);
+        services.Store.Precached += (path, failure) =>
+        {
+            if (failure == null || Runtime == null) { return; }
+            foreach (var owner in Runtime.Bridge.RegisteredBy(path)) { PluginFailed(owner, failure); }
+        };
         services.Pov = new Ui.PovCamera(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m),
             m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m));
         Hooks.InputHooks.ViewHolds = () => services.Pov?.Holding == true;
@@ -221,7 +260,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             var done = false;
             UiHost.Bound += () =>
             {
-                if (done) { return; }
+                if (done || Runtime == null) { return; }
                 done = true;
                 _uiBound = true;
                 if (_services != null) { _services.Started = true; }
@@ -291,7 +330,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 main.Enqueue(() =>
                 {
                     _compiling = false;
-                    _log.Log(LogHub.CoreSource, CoreLevel.Warning, "compiling ahead stopped: " + problem);
+                    _precompileProblem = "compiling ahead stopped: " + problem;
+                    _log.Log(LogHub.CoreSource, CoreLevel.Warning, _precompileProblem);
                 });
             }
         })
@@ -664,8 +704,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     // The game does not keep BepInEx's manager object updating, so ProLeak drives its frame
     // from its own hidden object that survives scene loads.
+    private bool _pumpStarted;
+
     private void StartPump()
     {
+        if (_pumpStarted) { return; }
+        _pumpStarted = true;
         var go = new GameObject("ProLeak.Pump") { hideFlags = HideFlags.HideAndDontSave };
         DontDestroyOnLoad(go);
         go.AddComponent<FramePump>().Owner = this;
@@ -680,7 +724,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     internal void Tick()
     {
-        if (Runtime == null) { return; }
+        if (Runtime == null)
+        {
+            if (_failed) { UiHost?.Flush(); }
+            return;
+        }
         try
         {
             if (!_pumpSeen)
@@ -720,25 +768,116 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private (bool Shown, int Done, int Total) _screen;
     private string _loadingSent = "";
 
-    // From the UI bind, the game's start waits for ProLeak's own loading (plugins' assets, the
-    // code compiled ahead, the game's data read) and for the startup checks for updates: the
-    // login goes ahead as it ends.
+    // Each startup task's time limit: generous beside what each takes on a slow machine.
+    private static readonly TimeSpan PrecompileLimit = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan DataLimit = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan UpdatesLimit = TimeSpan.FromSeconds(60);
+    private static readonly TimeSpan FilesLimit = TimeSpan.FromSeconds(120);
+    private static readonly TimeSpan PluginAssetsLimit = TimeSpan.FromSeconds(60);
+
+    private readonly StartupTasks _startup = new();
+    private bool _startupBegun;
+    private string? _precompileProblem;
+    private string? _dataProblem;
+    // The game paths each plugin registered, while they load at the start.
+    private readonly Dictionary<string, IReadOnlyCollection<string>> _pluginPaths = new(StringComparer.Ordinal);
+
+    // From the UI bind, the game's start waits for every startup task: the code compiled ahead,
+    // the game's data read, the checks for updates, the plugins' files and registered assets. A
+    // task that fails or runs past its limit takes down what it belongs to, and a card says so.
     private void TickLoading()
     {
-        if (!_uiBound || _services?.Store is not { } store) { return; }
-        var busy = store.Loading || _compiling || !_dataWarm;
-        var checking = _distributor?.Checking == true;
+        if (!_uiBound || _services?.Store is not { } store || Runtime is not { } runtime) { return; }
+        var now = Time.realtimeSinceStartupAsDouble;
+        if (!_startupBegun) { BeginStartup(runtime, now); }
+        TickStartup(store);
+        foreach (var failure in _startup.Update(now)) { StartupFailed(failure); }
         var was = _phase.Loading;
-        var done = store.Progress + (_compiling ? 0 : 1) + (_dataWarm ? 1 : 0) + (checking ? 0 : 1);
-        var end = _phase.Update(busy, done, Time.realtimeSinceStartupAsDouble, checking);
-        if (_phase.Loading != was || end != null) { SendLoading(); }
-        if (end is not { } ended) { return; }
-        if (ended.TimedOut)
+        var asked = _phase.Update(_startup.Busy);
+        if (_phase.Loading != was || asked != null) { SendLoading(); }
+        if (asked == true) { StartupLogin.Release(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m)); }
+    }
+
+    private void BeginStartup(ProLeakRuntime runtime, double now)
+    {
+        _startupBegun = true;
+        if (_compiling) { _startup.Begin("precompile", "code compiled ahead", StartupSeverity.Feature, PrecompileLimit, now); }
+        _startup.Begin("data", "game data", StartupSeverity.Feature, DataLimit, now);
+        if (_distributor != null) { _startup.Begin("updates", "ProLeak", StartupSeverity.Update, UpdatesLimit, now); }
+        _startup.Begin("files", "plugin files", StartupSeverity.Feature, FilesLimit, now);
+        foreach (var plugin in runtime.Plugins.Plugins)
         {
-            _log.Log(LogHub.CoreSource, CoreLevel.Warning,
-                $"ProLeak's loading made no progress for {ProLeak.Core.GameAssets.LoadingPhase.Quiet.TotalSeconds:F0} s; the game goes on without waiting");
+            var id = "plugin:" + plugin.Id;
+            var label = plugin.Manifest?.Name ?? plugin.Id;
+            if (plugin.State is PluginState.Faulted or PluginState.Refused or PluginState.Unavailable)
+            {
+                _startup.Begin(id, label, StartupSeverity.Plugin, PluginAssetsLimit, now);
+                _startup.Fail(id, plugin.Reason.TrimEnd('.'));
+                continue;
+            }
+            var paths = runtime.Bridge.RegisteredPaths(plugin.Id);
+            if (plugin.State != PluginState.Loaded || paths.Count == 0) { continue; }
+            _startup.Begin(id, label, StartupSeverity.Plugin, PluginAssetsLimit, now);
+            _pluginPaths[plugin.Id] = paths;
         }
-        if (ended.Login) { StartupLogin.Release(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m)); }
+    }
+
+    private void TickStartup(GameAssets.AssetStore store)
+    {
+        if (!_compiling)
+        {
+            if (_precompileProblem != null) { _startup.Fail("precompile", _precompileProblem); }
+            else { _startup.Done("precompile"); }
+        }
+        if (_dataWarm)
+        {
+            if (_dataProblem != null) { _startup.Fail("data", _dataProblem); }
+            else { _startup.Done("data"); }
+        }
+        if (_distributor is { Checking: false } distributor)
+        {
+            var failures = distributor.CheckFailures;
+            if (failures.Count > 0) { _startup.Fail("updates", string.Join("; ", failures)); }
+            else { _startup.Done("updates"); }
+        }
+        if (!store.Loading) { _startup.Done("files"); }
+        foreach (var kv in _pluginPaths)
+        {
+            if (!kv.Value.Any(store.Precaching)) { _startup.Done("plugin:" + kv.Key); }
+        }
+    }
+
+    // A plugin's registered asset failed to load: the plugin is off. At the start it fails its
+    // startup task; later the card comes at once.
+    private void PluginFailed(string owner, string reason)
+    {
+        if (Runtime == null) { return; }
+        var task = "plugin:" + owner;
+        if (_startup.Has(task) && _startup.Busy)
+        {
+            _startup.Fail(task, reason);
+            return;
+        }
+        var label = Runtime.Plugins.Find(owner)?.Manifest?.Name ?? owner;
+        StartupFailed(new StartupFailure(task, label, StartupSeverity.Plugin, reason));
+    }
+
+    // What a failed task takes down, then its card.
+    private void StartupFailed(StartupFailure failure)
+    {
+        if (Runtime == null) { return; }
+        _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"{failure.Label} ({failure.Id}): {failure.Reason}");
+        switch (failure.Severity)
+        {
+            case StartupSeverity.Feature when failure.Id == "data":
+                Features.Fail("world", "the game's data could not be read: " + failure.Reason);
+                break;
+            case StartupSeverity.Plugin:
+                var id = failure.Id.Substring("plugin:".Length);
+                if (Runtime.Plugins.Find(id)?.State == PluginState.Loaded) { Runtime.Plugins.Request(PluginRequestKind.Fault, id, failure.Reason); }
+                break;
+        }
+        Runtime.Ui.Send(LogHub.CoreSource, CardJson(failure.Card()));
     }
 
     // The loading popup: at the game's start, then while registered assets load.
@@ -774,7 +913,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Runtime.Host.Run(() =>
         {
             try { Runtime.Host.Runtime.InvokeMethod("warm_data").Dispose(); }
-            catch (global::Python.Runtime.PythonException e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "game data: " + e.Format()); }
+            catch (global::Python.Runtime.PythonException e)
+            {
+                _dataProblem = "the game's data could not be read: " + e.Message;
+                _log.Log(LogHub.CoreSource, CoreLevel.Error, "game data: " + e.Format());
+            }
         });
         var ms = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
         _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game data loaded in {ms:F0} ms");

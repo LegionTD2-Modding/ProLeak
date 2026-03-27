@@ -176,6 +176,14 @@ public sealed partial class Bridge
         _s.Game.AssetPrecache(paths, screen: true);
     }
 
+    /// <summary>Main thread. The plugins that registered a game path, for a load of it that failed.</summary>
+    public IReadOnlyList<string> RegisteredBy(string path) =>
+        _registered.Where(kv => kv.Value.Contains(path)).Select(kv => kv.Key).ToList();
+
+    /// <summary>Main thread. The game paths a plugin registered.</summary>
+    public IReadOnlyCollection<string> RegisteredPaths(string owner) =>
+        _registered.TryGetValue(owner, out var mine) ? mine.ToList() : Array.Empty<string>();
+
     private void WhileLoading(string owner, string api)
     {
         if (!_s.IsLoading(owner)) { throw new InvalidOperationException($"{api} works while the plugin loads (its module or on_load)"); }

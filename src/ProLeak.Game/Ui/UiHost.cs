@@ -116,6 +116,9 @@ internal sealed class UiHost
         }
     }
 
+    /// <summary>Drops every message not shown yet: ProLeak stopped at the start.</summary>
+    public void Discard() => _outbox.Discard();
+
     public void Send(string json)
     {
         if (_enabled && !_outbox.Enqueue(json)) { LogAbandoned(); }

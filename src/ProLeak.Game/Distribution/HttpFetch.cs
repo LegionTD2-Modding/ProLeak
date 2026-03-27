@@ -20,7 +20,7 @@ internal sealed class HttpFetch : IFetch
     public HttpFetch(MainThreadQueue main, string userAgent)
     {
         _main = main;
-        _client = new HttpClient { Timeout = TimeSpan.FromSeconds(60) };
+        _client = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
         _client.DefaultRequestHeaders.UserAgent.ParseAdd(userAgent);
     }
 
