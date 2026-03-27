@@ -274,38 +274,8 @@ def _parts(func, drop_first):
     return out
 
 
-def _parameter(prefix, p, kind_of):
-    """One parameter as a signature shows it; ``kind_of(annotation)`` writes its type."""
-    typed = f": {kind_of(p.annotation)}" if p.annotation is not None else ""
-    if prefix or p.default is None:
-        return f"{prefix}{p.name}{typed}"
-    return f"{p.name}{typed} = {_default(p.default)}" if typed else f"{p.name}={_default(p.default)}"
-
-
-def parameters(func, links, drop_first):
-    """A function's parameters as HTML: names, types and defaults, with ``*`` and ``/`` marks."""
-    return ", ".join(mark if p is None else _parameter(mark, p, lambda a: annotation(a, links))
-                     for mark, p in _parts(func, drop_first))
-
-
 def _plain(expr):
     return "" if expr is None else str(expr)
-
-
-# A signature longer than this puts each parameter on its own line.
-_SIGNATURE_WIDTH = 88
-
-
-def code_signature(func, name, drop_first):
-    """A function's signature as Python, for a highlighted code block."""
-    params = [mark if p is None else _parameter(mark, p, _plain).replace("&lt;", "<").replace("&gt;", ">").replace("&amp;", "&")
-              for mark, p in _parts(func, drop_first)]
-    tail = f" -> {_plain(func.returns)}" if func.returns is not None else ""
-    head = f"def {name}" if func.name != "__init__" else name
-    line = f"{head}({', '.join(params)}){tail}"
-    if len(line) <= _SIGNATURE_WIDTH or not params:
-        return line
-    return f"{head}(\n" + "".join(f"    {p},\n" for p in params) + f"){tail}"
 
 
 def _method(func):
@@ -338,27 +308,28 @@ def _link(obj, text=None):
     return f'<a href="#{anchor(obj)}">{text or html.escape(obj.name)}</a>'
 
 
-# A call longer than this, as text, breaks between its arguments in a table's first column.
-_LONG_CALL = 32
+def _names(func, drop_first):
+    """A function's arguments by name, with their ``*`` and ``/`` marks: types and defaults are
+    in its arguments table."""
+    return ", ".join(mark if p is None else f"{mark}{p.name}" for mark, p in _parts(func, drop_first))
 
 
-def _call(head, params):
-    """A call in a table's first column as HTML: whole when short, else one piece per argument, so
-    a line breaks between arguments only."""
-    plain = re.sub(r"<[^>]+>", "", head + "(" + ", ".join(params) + ")")
-    if len(html.unescape(plain)) <= _LONG_CALL or len(params) < 2:
-        return f"<code>{head}({', '.join(params)})</code>"
-    pieces = [f"{head}({params[0]},"] + [f"{p}," for p in params[1:-1]] + [f"{params[-1]})"]
-    return '<code class="pl-call">' + " ".join(f'<span class="pl-arg">{p}</span>' for p in pieces) + "</code>"
+def _drops_first(func):
+    return _method(func) or func.name == "__init__"
 
 
-def _params(func, links, drop_first):
-    return [mark if p is None else _parameter(mark, p, lambda a: annotation(a, links)) for mark, p in _parts(func, drop_first)]
+def call(func, name=None):
+    """A function as its heading names it: its name, its arguments by name and its return type
+    (none shown for ``None``)."""
+    shown = func.returns is not None and func.name != "__init__" and _plain(func.returns) != "None"
+    returns = f" -> {_plain(func.returns)}" if shown else ""
+    return f"{name or func.name}({_names(func, _drops_first(func))}){returns}"
 
 
-def _row_function(func, links):
-    head = _link(func, "<b>" + html.escape(func.name) + "</b>")
-    return f"| {_pipes(_call(head, _params(func, links, _method(func))))} | <code>{_pipes(_returns(func, links))}</code> | {_cell(summary(func))} |"
+def _row_function(func, links, name=None):
+    head = _link(func, "<b>" + html.escape(name or func.name) + "</b>")
+    returns = "" if func.name == "__init__" else f"<code>{_pipes(_returns(func, links))}</code>"
+    return f"| <code>{head}({html.escape(_names(func, _drops_first(func)))})</code> | {returns} | {_cell(summary(func))} |"
 
 
 def _row_value(member, links):
@@ -390,16 +361,11 @@ def _code(source):
     return ["```python", source, "```", ""]
 
 
-def _declaration(source):
-    """A member's declaration as highlighted Python."""
-    return ['<div class="api-signature" markdown="1">', ""] + _code(source) + ["</div>", ""]
-
-
-def _arguments_table(func, links, drop_first):
+def _arguments_table(func, links):
     """Each argument of a function with its type, its default and what it is."""
     described = split_args(func.docstring.value if func.docstring else "")[1]
     rows = []
-    for mark, p in _parts(func, drop_first):
+    for mark, p in _parts(func, _drops_first(func)):
         if p is None:
             continue
         kind = f"<code>{_pipes(annotation(p.annotation, links))}</code>" if p.annotation is not None else ""
@@ -417,13 +383,13 @@ def _example(obj):
     if not code:
         return []
     lines = "\n".join(_code(code)[:-1]).split("\n")
-    return ['!!! example "Example"', ""] + ["    " + line if line else "" for line in lines] + [""]
+    return ['??? example "Example"', ""] + ["    " + line if line else "" for line in lines] + [""]
 
 
-def _title(level, name, anchor_id, kind):
+def _title(level, text_, anchor_id, kind, label):
     """An entry's heading: its call or name as code, its kind beside it, its id for links, and
     its bare name in the page's contents."""
-    return [f'{"#" * level} `{name}` {{ #{anchor_id} .api-entry data-kind="{kind}" }}', ""]
+    return [f'{"#" * level} `{text_}` {{ #{anchor_id} .api-entry data-kind="{kind}" data-toc-label="{label}" }}', ""]
 
 
 def _kind(member):
@@ -440,24 +406,13 @@ def _described(member):
     return ["\n\n".join(paragraphs), ""] if paragraphs else ["*Not documented.*", ""]
 
 
-def _source(member, name):
-    """A member's declaration as Python."""
-    if member.is_function and not _is_property(member):
-        return code_signature(member, name, _method(member) or member.name == "__init__")
-    if _is_alias(member):
-        return f"{member.name} = {_plain(member.value)}"
-    kind = _plain(member.annotation) if member.is_attribute else _plain(member.returns)
-    flags = "" if not _is_property(member) or _writable(member) else "  # read-only"
-    return f"{member.name}{': ' + kind if kind else ''}{flags}"
-
-
 def _entry(member, links, level, name=None):
     """One function's or method's documentation: its heading, its text, its arguments, then its
     example."""
     name = name or member.name
-    lines = _title(level, name, anchor(member), _kind(member)) + _declaration(_source(member, name))
+    lines = _title(level, call(member, name), anchor(member), _kind(member), name)
     lines += _described(member)
-    lines += _arguments_table(member, links, _method(member) or member.name == "__init__")
+    lines += _arguments_table(member, links)
     return lines + _example(member)
 
 
@@ -486,33 +441,26 @@ def _class_section(cls, links, level):
     method's entry, its nested classes, then its example."""
     typed_dict = _is_typed_dict(cls)
     bases = [b for b in cls.bases if str(b).rsplit(".", 1)[-1] not in ("object", "TypedDict")]
-    named = [_plain(b).rsplit(".", 1)[-1] for b in cls.bases if str(b).rsplit(".", 1)[-1] != "object"]
-    lines = _title(level, cls.name, anchor(cls), _kind(cls))
-    lines += _declaration(f"class {cls.name}" + (f"({', '.join(named)})" if named else ""))
+    lines = ['<div class="api-class" markdown="1">', ""]
+    lines += _title(level, cls.name, anchor(cls), _kind(cls), cls.name)
     lines += _described(cls)
     if bases:
         lines += ["Inherits " + ", ".join(f"<code>{annotation(b, links)}</code>" for b in bases) + ".", ""]
     if typed_dict:
         lines += ["A plain `dict` with these keys.", ""]
-    lines += _example(cls)
     nested, methods, props = _members(cls)
     # A constructor is listed when it is documented: the others are the API's own business.
     init = cls.members.get("__init__")
     if init is not None and init.is_function and init.docstring and not typed_dict:
         methods = [init] + methods
     lines += _table("| " + ("Key" if typed_dict else "Property") + " | Type | Description |", [_row_value(m, links) for m in props])
-    lines += _table("| Method | Returns | Description |", [_row_function(m, links) if m.name != "__init__" else _row_constructor(cls, m, links)
-                                              for m in methods])
+    lines += _table("| Method | Returns | Description |",
+                    [_row_function(m, links, cls.name if m.name == "__init__" else None) for m in methods])
     lines += _table("| Class | Description |", [_row_class(c) for c in nested])
-    documented = [m for m in methods if m.name != "__init__" or m.docstring]
-    lines += _entries(documented, links, level + 1, lambda m: cls.name if m.name == "__init__" else None)
+    lines += _entries(methods, links, level + 1, lambda m: cls.name if m.name == "__init__" else None)
     for c in nested:
         lines += _class_section(c, links, level + 1)
-    return lines
-
-
-def _row_constructor(cls, init, links):
-    return f"| {_pipes(_call('<b>' + html.escape(cls.name) + '</b>', _params(init, links, True)))} | | {_cell(summary(init))} |"
+    return lines + _example(cls) + ["</div>", ""]
 
 
 def import_line(module):
@@ -534,16 +482,17 @@ def render_module(module, links):
     if rest:
         lines += [rest, ""]
     lines += _example(module)
-    for title, column, listed in (("Classes", "Class", others), ("Exceptions", "Exception", exceptions)):
+    lines += _table("| Class | Description |", [_row_class(c) for c in others])
+    lines += _table("| Exception | Description |", [_row_class(c) for c in exceptions])
+    lines += _table("| Function | Returns | Description |", [_row_function(f, links) for f in functions])
+    lines += _table("| Value | Type | Description |", [_row_value(v, links) for v in values])
+    for title, listed in (("Classes", others), ("Exceptions", exceptions)):
         if listed:
-            lines += [f"## {title}", ""] + _table(f"| {column} | Description |", [_row_class(c) for c in listed])
+            lines += [f"## {title}", ""]
             for c in listed:
                 lines += _class_section(c, links, 3)
     if functions:
-        lines += ["## Functions", ""] + _table("| Function | Returns | Description |", [_row_function(f, links) for f in functions])
-        lines += _entries(functions, links, 3)
-    if values:
-        lines += ["## Values", ""] + _table("| Value | Type | Description |", [_row_value(v, links) for v in values])
+        lines += ["## Functions", ""] + _entries(functions, links, 3)
     return "\n".join(lines).rstrip() + "\n"
 
 

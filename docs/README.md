@@ -34,13 +34,6 @@ hide:
     sounds, chat commands and hotkeys. Players install them from the Mods menu, and each start of
     the game updates them; a plugin needs only a folder and a few lines of Python.
 
--   :material-broadcast:{ .lg .middle } **[Stream events](stream-events.md){ .pl-card-link }**
-
-    ---
-
-    Waves, leaks, chat and every other game event, sent live from the game to OBS overlays,
-    Twitch bots and scripts, over a local connection that a slow client never holds back.
-
 -   :material-replay:{ .lg .middle } **[Replay your games](replay-your-games.md){ .pl-card-link }**
 
     ---
@@ -48,6 +41,13 @@ hide:
     ProLeak can save every game you play, official or local, to a single file you can keep and
     share. Watch it again as a spectator or from your own seat with your HUD, from the **Watch**
     button in your match history.
+
+-   :material-broadcast:{ .lg .middle } **[Stream events](stream-events.md){ .pl-card-link }**
+
+    ---
+
+    Waves, leaks, chat and every other game event, sent live from the game to OBS overlays,
+    Twitch bots and scripts, over a local connection that a slow client never holds back.
 
 -   :material-server:{ .lg .middle } **[Local games](local-games.md){ .pl-card-link }**
 

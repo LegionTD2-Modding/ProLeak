@@ -146,8 +146,8 @@
   font-size: 0.75em;
 }
 
-/* The API reference. Each entry is a heading naming the member, its kind in a badge beside it,
-   then its declaration on the logo's orange edge, its text, its arguments and its example. */
+/* The API reference. Each entry is a heading naming the call, its kind in a badge beside it, then
+   its text, its arguments and its example, folded. */
 .md-typeset .api-entry {
   margin-top: 2.2em;
   padding-top: 0.9em;
@@ -196,29 +196,34 @@
   margin-left: 0.3em;
 }
 
-.md-typeset div.api-signature > .highlight {
-  border-left: 3px solid var(--pl-orange);
-  border-radius: 0.2rem;
-  margin: 0.6em 0 0.8em;
+/* A class: one framed group holding its text, its lists and its methods' entries. */
+.md-typeset .api-class {
+  margin: 1.5em 0 2.2em;
+  padding: 0 1.2em 0.8em;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-left: 4px solid var(--pl-orange);
+  border-radius: 0.3rem;
+  background-color: color-mix(in srgb, var(--md-default-fg-color) 2%, transparent);
 }
 
-.md-typeset div.api-signature > .highlight code {
-  font-size: 0.8rem;
+.md-typeset .api-class > .api-entry:first-child {
+  margin-top: 0.8em;
+  border-top: 0;
 }
 
-/* An entry's example: the example box, kept compact. */
-.md-typeset .api-entry ~ .admonition.example {
+.md-typeset .api-class .api-class {
+  border-left-color: var(--pl-steel);
+}
+
+/* An entry's example: folded, kept compact. */
+.md-typeset details.example {
   font-size: 0.75rem;
 }
 
-.md-typeset .admonition.example > .highlight {
+.md-typeset details.example > .highlight {
   margin-top: 0.4em;
 }
 
-/* Tables of members: the type column stays on one line where it can. */
-.md-typeset table:not([class]) td:nth-child(2) > code {
-  white-space: nowrap;
-}
 
 /* Yes and no marks in tables. */
 .md-typeset .pl-yes {
@@ -279,6 +284,7 @@
 
 /* Code wraps in place: no block scrolls, either way. */
 .md-typeset pre > code {
+  padding-right: 2.6em;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   overflow: visible;
@@ -307,21 +313,34 @@
   display: none;
 }
 
-/* The first column of a table names something: it stays on one line. */
-.md-typeset table:not([class]) td:first-child > code,
-.md-typeset table:not([class]) td:first-child > a > code {
+/* Code in a table (tools/mkdocs_hooks.py sorts it): never broken inside a word. Short code stays
+   whole, a long call breaks between its arguments with the rest indented, long text between its
+   words, and only a word too long for any column anywhere. */
+.md-typeset table:not([class]) code {
+  word-break: normal;
+  overflow-wrap: normal;
+}
+
+.md-typeset table:not([class]) code.pl-nowrap {
   white-space: nowrap;
 }
 
-/* A long call in a first column breaks between its arguments only, the rest indented. */
-.md-typeset table:not([class]) td:first-child > code.pl-call {
+.md-typeset table:not([class]) code.pl-words {
+  white-space: normal;
+}
+
+.md-typeset table:not([class]) code.pl-anywhere {
+  overflow-wrap: anywhere;
+}
+
+.md-typeset table:not([class]) code.pl-call {
   display: inline-block;
   padding-left: 1.5em;
   text-indent: -1.5em;
   white-space: normal;
 }
 
-.md-typeset td .pl-call > .pl-arg {
+.md-typeset table:not([class]) code.pl-call > .pl-arg {
   white-space: nowrap;
 }
 

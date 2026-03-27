@@ -74,7 +74,7 @@ The factor that weighs `IncomeAtLastSpawn` in `IncomeMultiplier`, by wave (orang
 one, blue four against four, green any other):
 
 ```mermaid
-%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#e6b44c, #4c9be6, #6cc24a"}}}}%%
+%%{init: {"xyChart": {"width": 640, "height": 300}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#f39321, #3b8fd9, #3fae5a", "titleColor": "#8b95a1", "xAxisLabelColor": "#8b95a1", "xAxisTitleColor": "#8b95a1", "xAxisTickColor": "#8b95a1", "xAxisLineColor": "#8b95a1", "yAxisLabelColor": "#8b95a1", "yAxisTitleColor": "#8b95a1", "yAxisTickColor": "#8b95a1", "yAxisLineColor": "#8b95a1"}}}}%%
 xychart-beta
     x-axis "Wave" [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21]
     y-axis "Factor" -0.5 --> 3.5
@@ -91,13 +91,14 @@ per player per wave. A player has a bounty only when their team is ahead.
 A player's bounty on a wave, from the power scores of that wave:
 
 ```mermaid
+%%{init: {"flowchart": {"padding": 24, "nodeSpacing": 40, "rankSpacing": 40}, "state": {"padding": 16}}}%%
 flowchart TD
     A[Power scores of the wave] --> B[Average of each team]
-    B --> C{Higher average}
-    C -- ahead --> D["Pot: abs(AverageLeft - AverageRight) / 5.75 * Players"]
+    B --> C{Higher<br/>average}
+    C -- ahead --> D["Pot:<br/>abs(AverageLeft - AverageRight)<br/>/ 5.75 * Players"]
     C -- behind --> X[No bounty]
-    D --> E["Weight: max(0, PowerScore - AverageBehind)"]
-    E --> F[Pot times the share of the weights, down to 25]
+    D --> E["Weight:<br/>max(0, PowerScore - AverageBehind)"]
+    E --> F["Pot times the share<br/>of the weights,<br/>down to 25"]
 ```
 
 1. Average the power scores of the playing players of each team (seats 1 to 4, 5 to 8). The
@@ -137,7 +138,7 @@ On the classic map the richest and poorest shares meet at 0.25 as the team evens
 richest, blue poorest):
 
 ```mermaid
-%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#e6b44c, #4c9be6"}}}}%%
+%%{init: {"xyChart": {"width": 640, "height": 300}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#f39321, #3b8fd9", "titleColor": "#8b95a1", "xAxisLabelColor": "#8b95a1", "xAxisTitleColor": "#8b95a1", "xAxisTickColor": "#8b95a1", "xAxisLineColor": "#8b95a1", "yAxisLabelColor": "#8b95a1", "yAxisTitleColor": "#8b95a1", "yAxisTickColor": "#8b95a1", "yAxisLineColor": "#8b95a1"}}}}%%
 xychart-beta
     x-axis "LowestShare" [0.10, 0.13, 0.16, 0.19, 0.22, 0.25]
     y-axis "Share" 0 --> 1
@@ -172,7 +173,7 @@ leaked unit killed by its own lane's player pays none of these: that player gets
 `goldbounty`, and the kill counts as no catch.
 
 ```mermaid
-%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#e6b44c"}}}}%%
+%%{init: {"xyChart": {"width": 640, "height": 300}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#f39321", "titleColor": "#8b95a1", "xAxisLabelColor": "#8b95a1", "xAxisTitleColor": "#8b95a1", "xAxisTickColor": "#8b95a1", "xAxisLineColor": "#8b95a1", "yAxisLabelColor": "#8b95a1", "yAxisTitleColor": "#8b95a1", "yAxisTickColor": "#8b95a1", "yAxisLineColor": "#8b95a1"}}}}%%
 xychart-beta
     title "Hourglass share by wave"
     x-axis "Wave" [1, 5, 10, 11, 15, 21]
@@ -183,12 +184,13 @@ xychart-beta
 Where the bounty of a leaked unit goes as it dies:
 
 ```mermaid
-flowchart LR
-    U["Leaked unit dies"] --> H["Other team: round(Bounty * HourglassShare)"]
-    U --> L["Leaker: round(Bounty * LeakerShare)"]
+%%{init: {"flowchart": {"padding": 24, "nodeSpacing": 40, "rankSpacing": 40}, "state": {"padding": 16}}}%%
+flowchart TD
+    U["Leaked unit dies"] --> H["Other team:<br/>round(Bounty * HourglassShare)"]
+    U --> L["Leaker:<br/>round(Bounty * LeakerShare)"]
     U --> K{Killed by}
-    K -- a unit --> KU["Killer: Bounty * CatchShare"]
-    K -- a king --> KK["King's team: round(0.10 * Bounty)"]
+    K -- a unit --> KU["Killer:<br/>Bounty * CatchShare"]
+    K -- a king --> KK["King's team:<br/>round(0.10 * Bounty)"]
 ```
 
 As a leaked unit dies with its `Bounty`:
@@ -431,7 +433,7 @@ so procs come at the stated rate but more evenly:
 | 25% | 8.47% |
 
 ```mermaid
-%%{init: {"themeVariables": {"xyChart": {"plotColorPalette": "#e6b44c"}}}}%%
+%%{init: {"xyChart": {"width": 640, "height": 300}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#f39321", "titleColor": "#8b95a1", "xAxisLabelColor": "#8b95a1", "xAxisTitleColor": "#8b95a1", "xAxisTickColor": "#8b95a1", "xAxisLineColor": "#8b95a1", "yAxisLabelColor": "#8b95a1", "yAxisTitleColor": "#8b95a1", "yAxisTickColor": "#8b95a1", "yAxisLineColor": "#8b95a1"}}}}%%
 xychart-beta
     title "Pseudo random step by stated chance"
     x-axis "Stated chance (%)" [5, 10, 15, 20, 25]
@@ -446,6 +448,7 @@ Above 5%, `Step` is the value whose average proc rate equals the stated chance. 
 A Mastermind offer holds 11 fighters from every legion, drawn in this order:
 
 ```mermaid
+%%{init: {"flowchart": {"padding": 24, "nodeSpacing": 40, "rankSpacing": 40}, "state": {"padding": 16}}}%%
 flowchart LR
     G[Guaranteed fighters] --> R[3 damage dealers, 3 tanks]
     R --> P[One per missing roll group]
@@ -508,11 +511,12 @@ At the end of the fourteenth sudden death, 30 Dire Toads appear at the west king
 whatever the teams.
 
 ```mermaid
+%%{init: {"flowchart": {"padding": 24, "nodeSpacing": 40, "rankSpacing": 40}, "state": {"padding": 16}}}%%
 stateDiagram-v2
     direction LR
     Wave21: Wave 21
-    SD: Sudden death n (wave 21 again, n Indomitable stacks)
-    Toads: 30 Dire Toads at the west king
+    SD: Sudden death n<br/>wave 21 again<br/>n Indomitable stacks
+    Toads: 30 Dire Toads<br/>at the west king
     Wave21 --> SD: no king fell
     SD --> SD: n + 1
     SD --> Toads: end of n = 14

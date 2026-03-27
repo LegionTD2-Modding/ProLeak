@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import logging
 import pathlib
 import re
 
@@ -113,16 +114,34 @@ def test_a_logo_without_a_size_stops_the_build():
         hooks.animated_emblem('<svg xmlns="http://www.w3.org/2000/svg"></svg>')
 
 
-def test_a_long_call_in_a_first_column_breaks_between_its_arguments():
-    html = "<tr>\n<td><code>input.key(name, shift=False, ctrl=False, alt=False)</code></td>"
-    assert hooks.first_column_calls(html) == (
-        '<tr>\n<td><code class="pl-call"><span class="pl-arg">input.key(name,</span> <span class="pl-arg">shift=False,</span>'
-        ' <span class="pl-arg">ctrl=False,</span> <span class="pl-arg">alt=False)</span></code></td>')
+def table(cell):
+    return f"<table><tr><td>{cell}</td></tr></table>"
 
 
-def test_a_short_call_and_other_cells_are_left_whole():
-    short = "<tr>\n<td><code>tasks.spawn(coro)</code></td><td><code>a(b, c, d, e, f, g, h, i, j, k)</code></td>"
-    assert hooks.first_column_calls(short) == short
+def test_short_code_in_a_table_stays_whole():
+    assert hooks.table_code(table("<code>-income N</code>")) == table('<code class="pl-nowrap">-income N</code>')
+    assert hooks.table_code(table("<code>on_change(value)</code>")) == table('<code class="pl-nowrap">on_change(value)</code>')
+
+
+def test_a_long_call_in_a_table_breaks_between_its_arguments():
+    out = hooks.table_code(table("<code>input.key(name, shift=False, ctrl=False, alt=False)</code>"))
+    assert out == table('<code class="pl-call"><span class="pl-arg">input.key(name,</span> <span class="pl-arg">shift=False,</span>'
+                        ' <span class="pl-arg">ctrl=False,</span> <span class="pl-arg">alt=False)</span></code>')
+
+
+def test_long_text_in_a_table_breaks_between_words_only():
+    message = "a ProLeak update was interrupted; the previous version was restored"
+    assert hooks.table_code(table(f"<code>{message}</code>")) == table(f'<code class="pl-words">{message}</code>')
+
+
+def test_a_very_long_word_may_break_anywhere():
+    word = "Assets.Api.HudApi::TryHireUnit(System.Int16,System.String):System.Boolean"
+    assert hooks.table_code(table(f"<code>{word}</code>")) == table(f'<code class="pl-anywhere">{word}</code>')
+
+
+def test_code_outside_tables_and_code_already_laid_out_are_left():
+    page = '<p><code>a very long sentence of code outside any table at all</code></p>' + table('<code class="pl-call">x</code>')
+    assert hooks.table_code(page) == page
 
 
 def test_a_tree_block_becomes_rows_with_their_depth_and_notes():
@@ -139,3 +158,12 @@ def test_a_tree_line_out_of_step_stops_the_build():
         hooks.trees("```tree\na/\n   b\n```\n", "p.md")
     with pytest.raises(ValueError, match="two levels deeper"):
         hooks.trees("```tree\na/\n    b\n```\n", "p.md")
+
+
+def test_the_preview_server_keeps_quiet_about_chromes_probe_only(caplog):
+    log = logging.getLogger("mkdocs.livereload")
+    log.warning('"GET /.well-known/appspecific/com.chrome.devtools.json HTTP/1.1" code 404')
+    log.warning('"GET /missing.html HTTP/1.1" code 404')
+    messages = [r.getMessage() for r in caplog.records]
+    assert not any("devtools" in m for m in messages)
+    assert any("missing.html" in m for m in messages)

@@ -14,6 +14,18 @@ _LINK = re.compile(r"(?:!\[([^\]]*))?\]\(([^)\s]+)\)")
 _ROOT = pathlib.Path(__file__).resolve().parent.parent
 # MkDocs counts warnings from its own loggers, so strict mode fails on them.
 _LOG = logging.getLogger("mkdocs.plugins.proleak_links")
+
+
+class _DevToolsProbe(logging.Filter):
+    """Chrome's developer tools ask every local server for this file; the preview server has none."""
+
+    PATH = "/.well-known/appspecific/com.chrome.devtools.json"
+
+    def filter(self, record):
+        return self.PATH not in record.getMessage()
+
+
+logging.getLogger("mkdocs.livereload").addFilter(_DevToolsProbe())
 # The site's images by their path on the site, from the files the game UI draws.
 IMAGES = {"images/emblem.svg": "ui/bot-base.svg", "images/proleak-logo.svg": "ui/proleak-logo.svg",
           "images/mode-card.svg": "ui/mode-card.svg"}
@@ -214,29 +226,46 @@ def trees(markdown, page_path):
     return _TREE.sub(lambda m: _tree(m.group(1), page_path), markdown)
 
 
-# A table row's first cell holding a call, such as <td><code>input.key(name, shift=False)</code>.
-_FIRST_CALL = re.compile(r"(<tr>\s*<td>)<code>([^<]*?\()([^<]*)(\)[^<]*)</code>")
-# Shorter calls stay whole on their line.
-_LONG_CALL = 32
+# Code in a table: what it may break at depends on its length and shape.
+_TABLE = re.compile(r"<table>.*?</table>", re.S)
+_PLAIN_CODE = re.compile(r"<code>(.*?)</code>", re.S)
+_TAG = re.compile(r"<[^>]+>")
+# Up to this many characters a code span stays on one line.
+_SHORT = 28
+# A word longer than this may break anywhere rather than widen its column past the page.
+_LONGEST_WORD = 48
 
 
-def first_column_calls(html):
-    """Let a long call in a table's first column break between its arguments only."""
-    def split(match):
-        row, head, args, tail = match.groups()
-        if len(head) + len(args) + len(tail) <= _LONG_CALL or ", " not in args:
-            return match.group(0)
-        parts = args.split(", ")
-        spans = [f'<span class="pl-arg">{head}{parts[0]},</span>']
-        spans += [f'<span class="pl-arg">{p},</span>' for p in parts[1:-1]]
-        spans.append(f'<span class="pl-arg">{parts[-1]}{tail}</span>')
-        return f'{row}<code class="pl-call">' + " ".join(spans) + "</code>"
+def _call(inner):
+    """A call as pieces that each stay whole: its name and first argument, then each argument."""
+    head, _, rest = inner.partition("(")
+    args, _, tail = rest.rpartition(")")
+    parts = args.split(", ")
+    pieces = [f"{head}({parts[0]},"] + [f"{p}," for p in parts[1:-1]] + [f"{parts[-1]}){tail}"]
+    return '<code class="pl-call">' + " ".join(f'<span class="pl-arg">{p}</span>' for p in pieces) + "</code>"
 
-    return _FIRST_CALL.sub(split, html)
+
+def _table_code(match):
+    inner = match.group(1)
+    visible = html.unescape(_TAG.sub("", inner))
+    if len(visible) <= _SHORT:
+        return f'<code class="pl-nowrap">{inner}</code>'
+    if "<" not in inner and "(" in inner and inner.rstrip().endswith(")") and ", " in inner.partition("(")[2]:
+        return _call(inner)
+    if " " not in visible:
+        kind = "pl-nowrap" if len(visible) <= _LONGEST_WORD else "pl-anywhere"
+        return f'<code class="{kind}">{inner}</code>'
+    return f'<code class="pl-words">{inner}</code>'
+
+
+def table_code(page_html):
+    """Each code span of a table: short ones whole, a long call broken between its arguments,
+    long text broken between its words only."""
+    return _TABLE.sub(lambda t: _PLAIN_CODE.sub(_table_code, t.group(0)), page_html)
 
 
 def on_page_content(html, page, config, files, **kwargs):
-    return first_column_calls(html)
+    return table_code(html)
 
 
 def on_files(files, config, **kwargs):
