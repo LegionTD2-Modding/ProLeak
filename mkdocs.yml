@@ -24,7 +24,7 @@ theme:
   name: material
   custom_dir: docs/overrides
   logo: images/emblem-animated.svg
-  favicon: images/emblem.svg
+  favicon: images/favicon.svg
   font:
     text: Inter
     code: JetBrains Mono

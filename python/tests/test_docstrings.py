@@ -110,7 +110,7 @@ def examples():
     for name, obj, doc in found:
         code = apidoc.split_example(doc)[1]
         if code:
-            yield name, obj if obj is not None else _named(name), code
+            yield name, obj, code
 
 
 def _named(dotted):
@@ -188,11 +188,26 @@ def _uses(code):
     return paths, events
 
 
+def _shown_in_a_row(name):
+    """Whether a docstring is shown in a table row only: a class's property or key. A module's
+    attribute has an entry of its own. Read from the class, so no module attribute is computed."""
+    parent, _, member = name.rpartition(".")
+    if not parent or parent == "Event":
+        return parent == "Event" and not callable(vars(Event).get(member))
+    owner = _named(parent)
+    return inspect.isclass(owner) and not callable(vars(owner).get(member))
+
+
 def test_examples_are_given_where_the_reference_shows_them():
     # A class property's docstring is shown in its row, where an example has no place.
-    assert [name for name, obj, _ in examples()
-            if not (inspect.ismodule(obj) or inspect.isclass(obj) or callable(obj))] == []
+    assert [name for name, _, _ in examples() if _shown_in_a_row(name)] == []
     assert len(list(examples())) > 100
+
+
+def test_the_row_only_check_tells_a_property_from_an_attribute_and_a_method():
+    assert _shown_in_a_row("world.Unit.hp")
+    assert not _shown_in_a_row("world.Player.fighters") and not _shown_in_a_row("world.player")
+    assert not _shown_in_a_row("tasks.loop")
 
 
 def test_every_example_compiles_and_names_only_what_the_api_has():

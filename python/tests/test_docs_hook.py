@@ -167,3 +167,16 @@ def test_the_preview_server_keeps_quiet_about_chromes_probe_only(caplog):
     messages = [r.getMessage() for r in caplog.records]
     assert not any("devtools" in m for m in messages)
     assert any("missing.html" in m for m in messages)
+
+
+def test_the_favicon_is_the_helmet_in_orange_outlined_dark_without_its_shadow():
+    helmet = (pathlib.Path(__file__).resolve().parents[2] / "ui" / "bot-base.svg").read_text()
+    icon = hooks.favicon(helmet)
+    assert 'viewBox="-1 8 112 112"' in icon
+    assert icon.count('fill="#f39321"') == 3 and "#5d6772" not in icon
+    assert 'stroke="#2b3037"' in icon and 'opacity=".45"' not in icon
+
+
+def test_a_helmet_without_its_parts_stops_the_build():
+    with pytest.raises(ValueError):
+        hooks.favicon('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" width="1" height="1"></svg>')

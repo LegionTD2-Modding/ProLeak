@@ -139,9 +139,9 @@ def render(package):
 def test_a_module_page_opens_with_its_import_its_text_and_its_lists(package):
     out = render(package)
     assert out.startswith("```python\nimport demo\n```\n\nDemo things.\n\nMore about the demo.\n\n| Class | Description |\n")
-    lists = ["| Class | Description |", "| Exception | Description |", "| Function | Returns | Description |",
-             "| Value | Type | Description |", "## Classes"]
-    assert [out.index(t) for t in lists] == sorted(out.index(t) for t in lists)
+    order = ["| Class | Description |", "| Exception | Description |", "| Function | Returns | Description |",
+             "| Attribute | Type | Description |", "## Classes", "## Exceptions", "## Functions", "## Attributes"]
+    assert [out.index(t) for t in order] == sorted(out.index(t) for t in order)
 
 
 def test_the_classes_come_first_each_with_its_lists_then_its_methods(package):
@@ -152,13 +152,15 @@ def test_the_classes_come_first_each_with_its_lists_then_its_methods(package):
     assert "## Values" not in out
 
 
-def test_each_class_is_one_framed_group_holding_its_methods(package):
+def test_every_entry_is_a_block_of_its_kind_and_a_class_holds_its_methods(package):
     out = render(package)
-    box = out[out.index('<div class="api-class" markdown="1">\n\n### `Box`'):out.index("{ #made-class ")]
-    assert "{ #box-open " in box
-    assert box.endswith('    ```\n\n</div>\n\n<div class="api-class" markdown="1">\n\n### `Made` ')
-    functions = out[out.index("## Functions"):]
-    assert "api-class" not in functions and "\n---\n" not in functions
+    box = out[out.index('<div class="api-block api-class" markdown="1">\n\n### `Box`'):out.index("{ #made-class ")]
+    assert '<div class="api-block api-method" markdown="1">\n\n#### `open(wide)` { #box-open ' in box
+    assert box.endswith('    ```\n\n</div>\n\n<div class="api-block api-class" markdown="1">\n\n### `Made` ')
+    assert '<div class="api-block api-function" markdown="1">\n\n### `add(a, b, *, c) -> int`' in out
+    assert '<div class="api-block api-exception" markdown="1">\n\n### `Broke`' in out
+    assert '<div class="api-block api-method" markdown="1">\n\n#### `Made(name)`' in out
+    assert "\n---\n" not in out
 
 
 def test_functions_are_listed_by_their_arguments_names_with_their_return_type(package):
@@ -205,9 +207,8 @@ def test_the_whole_docstring_shows_under_the_heading(package):
 def test_an_example_closes_the_entry_folded(package):
     add = entry(render(package), "{ #add ", "{ #far ")
     table = add.index("| <code>c</code> |")
-    code = add.index('??? example "Example"\n\n    ```python\n    total = add(1, 2)\n\n    labelled = add(1, c="y")\n    ```\n')
+    code = add.index('??? example "Example"\n\n    ```python\n    total = add(1, 2)\n\n    labelled = add(1, c="y")\n    ```\n\n</div>')
     assert table < code
-    assert add.endswith('    ```\n\n### `far() -> Far` ')
     assert "Example:" not in add
 
 
@@ -222,6 +223,8 @@ def test_an_example_is_read_over_its_blank_lines():
     assert text == "Does it.\n\n\nAfter."
     assert code == "a = 1\n\nb = 2"
     assert apidoc.split_example("No example here.") == ("No example here.", "")
+    text, code = apidoc.split_example("Does it.\n\nExample:\n    import a\n\n\n    def f():\n        pass\n\nAfter.")
+    assert (text, code) == ("Does it.\n\n\nAfter.", "import a\n\n\ndef f():\n    pass")
 
 
 def test_a_second_args_section_fails_the_page(package, tmp_path):
@@ -255,7 +258,7 @@ def test_variadic_arguments_are_described_by_their_names(package):
 
 def test_a_member_with_one_line_shows_its_heading_and_that_line(package):
     far = entry(render(package), "{ #far ", "{ #pick ")
-    assert far == '{ #far .api-entry data-kind="function" data-toc-label="far" }\n\nOne from the other module.\n\n### `pick(slot) -> int` '
+    assert far.startswith('{ #far .api-entry data-kind="function" data-toc-label="far" }\n\nOne from the other module.\n\n</div>\n')
 
 
 def test_an_argument_without_a_description_fails_the_page(package, tmp_path):
@@ -314,12 +317,13 @@ def test_a_list_shows_the_first_sentence_only():
     assert apidoc.summary(Obj("One only")) == "One only"
 
 
-def test_values_and_type_names_are_listed(package):
+def test_attributes_constants_and_type_names_are_listed_then_documented(package):
     out = render(package)
-    assert '| <a id="limit"></a><code><b>LIMIT</b></code> <sub>read-only</sub> | <code>int</code> | The most there can be. |' in out
-    assert '| <a id="maker"></a><code><b>Maker</b></code> | <code>type</code> | A function that fills a box. |' in out
-    # The row is the whole entry.
-    assert "Maker = Callable" not in out
+    assert '| <code><a href="#limit"><b>LIMIT</b></a></code> <sub>read-only</sub> | <code>int</code> | The most there can be. |' in out
+    assert '| <code><a href="#maker"><b>Maker</b></a></code> | <code>type</code> | A function that fills a box. |' in out
+    assert ('<div class="api-block api-attribute" markdown="1">\n\n### `LIMIT: int` { #limit .api-entry data-kind="constant" '
+            'data-toc-label="LIMIT" }\n\nThe most there can be.\n\n</div>') in out
+    assert '### `Maker = Callable[[Box], None]` { #maker .api-entry data-kind="type" data-toc-label="Maker" }' in out
 
 
 def test_a_class_lists_its_properties_and_methods(package):
@@ -366,4 +370,5 @@ def test_cross_references_link_to_the_documentation(package):
 
 def test_a_member_rendered_alone_links_its_own_page_locally(package):
     out = apidoc.render("::: demo.add\n", package, pages)
-    assert out.startswith('### `add(a, b, *, c) -> int` { #add .api-entry data-kind="function" data-toc-label="add" }\n')
+    assert out.startswith('<div class="api-block api-function" markdown="1">\n\n'
+                          '### `add(a, b, *, c) -> int` { #add .api-entry data-kind="function" data-toc-label="add" }\n')

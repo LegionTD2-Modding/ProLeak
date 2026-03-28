@@ -34,6 +34,23 @@ ANIMATED_EMBLEM = "images/emblem-animated.svg"
 _EMBLEM_BOX = 'viewBox="-8.5 4 124 124" width="124" height="124"'
 
 
+# The browser tab's icon: the helmet filled with the logo's orange, outlined dark, without its
+# shadow, in a square that it fills.
+FAVICON = "images/favicon.svg"
+_FAVICON_BOX = 'viewBox="-1 8 112 112" width="112" height="112"'
+
+
+def favicon(helmet):
+    """ui/bot-base.svg as the tab's icon, which must stand out at 16 pixels on any tab colour."""
+    head = re.search(r'viewBox="[^"]*" width="\d+" height="\d+"', helmet)
+    shadow = re.search(r'<g transform="translate\(1\.2 1\.2\)"[^>]*>.*?</g>\n?', helmet, re.S)
+    if head is None or shadow is None or 'fill="#5d6772"' not in helmet:
+        raise ValueError("ui/bot-base.svg no longer has the size, shadow and steel parts the favicon is made from")
+    out = helmet[:head.start()] + _FAVICON_BOX + helmet[head.end():shadow.start()] + helmet[shadow.end():]
+    return (out.replace('fill="#5d6772"', 'fill="#f39321"')
+               .replace('stroke="#eef1f4" stroke-width="1.5"', 'stroke="#2b3037" stroke-width="2.6"'))
+
+
 def animated_emblem(logo):
     """ui/proleak-logo.svg cut to its emblem: the wordmark falls outside the square."""
     head = re.search(r'viewBox="[^"]*" width="\d+" height="\d+"', logo)
@@ -274,6 +291,7 @@ def on_files(files, config, **kwargs):
     for uri, source in IMAGES.items():
         files.append(File.generated(config, uri, abs_src_path=str(_ROOT / source)))
     files.append(File.generated(config, ANIMATED_EMBLEM, content=animated_emblem((_ROOT / "ui" / "proleak-logo.svg").read_text())))
+    files.append(File.generated(config, FAVICON, content=favicon((_ROOT / "ui" / "bot-base.svg").read_text())))
     return files
 
 

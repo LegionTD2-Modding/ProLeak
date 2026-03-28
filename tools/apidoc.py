@@ -98,7 +98,7 @@ def _paragraphs(doc):
 _ARGS = re.compile(r"^Args:[ \t]*\n((?:[ \t]+\S.*(?:\n|$)|[ \t]*\n(?=[ \t]+\S))*)", re.M)
 _ARG = re.compile(r"^(\*{0,2}\w+): ?(.*)$")
 # A docstring's example: an "Example:" line, then the code, indented; blank lines (any number) may part it.
-_EXAMPLE = re.compile(r"^Example:[ \t]*\n((?:[ \t]+\S.*(?:\n|$)|[ \t]*\n(?=[ \t]+\S))*)", re.M)
+_EXAMPLE = re.compile(r"^Example:[ \t]*\n((?:[ \t]+\S.*(?:\n|$)|(?:[ \t]*\n)+(?=[ \t]+\S))*)", re.M)
 
 
 def split_args(doc):
@@ -332,6 +332,16 @@ def _row_function(func, links, name=None):
     return f"| <code>{head}({html.escape(_names(func, _drops_first(func)))})</code> | {returns} | {_cell(summary(func))} |"
 
 
+def _read_only(member):
+    return "" if not _is_property(member) or _writable(member) or _is_alias(member) else " <sub>read-only</sub>"
+
+
+def _row_attribute(member, links):
+    """A module attribute's row: it links to the attribute's entry."""
+    return (f"| <code>{_link(member, '<b>' + html.escape(member.name) + '</b>')}</code>{_read_only(member)} "
+            f"| <code>{_pipes(_type_of(member, links))}</code> | {_cell(summary(member))} |")
+
+
 def _row_value(member, links):
     """A property's or a key's row, its whole documentation: the row is its entry."""
     kind = _type_of(member, links)
@@ -386,6 +396,11 @@ def _example(obj):
     return ['??? example "Example"', ""] + ["    " + line if line else "" for line in lines] + [""]
 
 
+def _block(kind, lines):
+    """An entry as a block in the colour of its kind."""
+    return [f'<div class="api-block api-{kind}" markdown="1">', ""] + lines + ["</div>", ""]
+
+
 def _title(level, text_, anchor_id, kind, label):
     """An entry's heading: its call or name as code, its kind beside it, its id for links, and
     its bare name in the page's contents."""
@@ -397,7 +412,16 @@ def _kind(member):
         return "exception" if is_exception(member) else "class"
     if member.name == "__init__":
         return "constructor"
-    return "method" if _method(member) else "function"
+    if member.is_function and not _is_property(member):
+        return "method" if _method(member) else "function"
+    if _is_alias(member):
+        return "type"
+    return "constant" if member.name.isupper() else "attribute"
+
+
+# The block a kind of entry is drawn in: a constructor is one of its class's methods, and a
+# constant or a type name one of its module's attributes.
+_BLOCKS = {"constructor": "method", "constant": "attribute", "type": "attribute"}
 
 
 def _described(member):
@@ -410,10 +434,26 @@ def _entry(member, links, level, name=None):
     """One function's or method's documentation: its heading, its text, its arguments, then its
     example."""
     name = name or member.name
-    lines = _title(level, call(member, name), anchor(member), _kind(member), name)
+    kind = _kind(member)
+    lines = _title(level, call(member, name), anchor(member), kind, name)
     lines += _described(member)
     lines += _arguments_table(member, links)
-    return lines + _example(member)
+    return _block(_BLOCKS.get(kind, kind), lines + _example(member))
+
+
+def _attribute_entry(member, links, level):
+    """A module attribute's documentation: its heading (its name and type, or what a type name
+    stands for), its text, then its example."""
+    kind = _kind(member)
+    if kind == "type":
+        heading = f"{member.name} = {_plain(member.value)}"
+    else:
+        typed = _plain(member.annotation) if member.is_attribute else _plain(member.returns)
+        heading = f"{member.name}: {typed}" if typed else member.name
+    lines = _title(level, heading, anchor(member), kind, member.name) + _described(member)
+    if _read_only(member) and kind == "attribute":
+        lines += ["Read-only: a plugin reads it and never sets it.", ""]
+    return _block(_BLOCKS.get(kind, kind), lines + _example(member))
 
 
 def _entries(members, links, level, name_of=lambda m: None):
@@ -441,8 +481,7 @@ def _class_section(cls, links, level):
     method's entry, its nested classes, then its example."""
     typed_dict = _is_typed_dict(cls)
     bases = [b for b in cls.bases if str(b).rsplit(".", 1)[-1] not in ("object", "TypedDict")]
-    lines = ['<div class="api-class" markdown="1">', ""]
-    lines += _title(level, cls.name, anchor(cls), _kind(cls), cls.name)
+    lines = _title(level, cls.name, anchor(cls), _kind(cls), cls.name)
     lines += _described(cls)
     if bases:
         lines += ["Inherits " + ", ".join(f"<code>{annotation(b, links)}</code>" for b in bases) + ".", ""]
@@ -460,7 +499,7 @@ def _class_section(cls, links, level):
     lines += _entries(methods, links, level + 1, lambda m: cls.name if m.name == "__init__" else None)
     for c in nested:
         lines += _class_section(c, links, level + 1)
-    return lines + _example(cls) + ["</div>", ""]
+    return _block(_kind(cls), lines + _example(cls))
 
 
 def import_line(module):
@@ -485,7 +524,7 @@ def render_module(module, links):
     lines += _table("| Class | Description |", [_row_class(c) for c in others])
     lines += _table("| Exception | Description |", [_row_class(c) for c in exceptions])
     lines += _table("| Function | Returns | Description |", [_row_function(f, links) for f in functions])
-    lines += _table("| Value | Type | Description |", [_row_value(v, links) for v in values])
+    lines += _table("| Attribute | Type | Description |", [_row_attribute(v, links) for v in values])
     for title, listed in (("Classes", others), ("Exceptions", exceptions)):
         if listed:
             lines += [f"## {title}", ""]
@@ -493,6 +532,10 @@ def render_module(module, links):
                 lines += _class_section(c, links, 3)
     if functions:
         lines += ["## Functions", ""] + _entries(functions, links, 3)
+    if values:
+        lines += ["## Attributes", ""]
+        for v in values:
+            lines += _attribute_entry(v, links, 3)
     return "\n".join(lines).rstrip() + "\n"
 
 
@@ -502,7 +545,7 @@ def render_object(obj, links):
         return "\n".join(_class_section(obj, links, 2)).rstrip() + "\n"
     if obj.is_function and not _is_property(obj):
         return "\n".join(_entry(obj, links, 3)).rstrip() + "\n"
-    return "\n".join(_table("| Value | Type | Description |", [_row_value(obj, links)])).rstrip() + "\n"
+    return "\n".join(_attribute_entry(obj, links, 3)).rstrip() + "\n"
 
 
 _DIRECTIVE = re.compile(r"^::: (\S+)\n((?:    .*\n?)*)", re.M)

@@ -22,14 +22,6 @@ hide:
 
     ---
 
-    Python plugins that read and change the game. A plugin can:
-
-    - read every player, unit and wave, and the game's own data tables;
-    - add menus, pages, toasts and labels on units, drawn with the game's UI;
-    - answer chat commands and hotkeys, and play the game's sounds;
-    - in local games, build, upgrade and hire mercenaries for the player, and move the camera,
-      down to a first-person view from any unit.
-
     Python plugins that read and change the game: its players, units and data, its menus and
     sounds, chat commands and hotkeys. Players install them from the Mods menu, and each start of
     the game updates them; a plugin needs only a folder and a few lines of Python.
@@ -42,21 +34,20 @@ hide:
     share. Watch it again as a spectator or from your own seat with your HUD, from the **Watch**
     button in your match history.
 
+-   :material-server:{ .lg .middle } **[Local games](local-games.md){ .pl-card-link }**
+
+    ---
+
+    ProLeak's own game server plays the official rules on your computer, against bots or with
+    friends over Steam, with the sandbox and the special modes. A plugin can turn it into a
+    [new game mode](modes.md) with rules of its own.
+
 -   :material-broadcast:{ .lg .middle } **[Stream events](stream-events.md){ .pl-card-link }**
 
     ---
 
     Waves, leaks, chat and every other game event, sent live from the game to OBS overlays,
     Twitch bots and scripts, over a local connection that a slow client never holds back.
-
--   :material-server:{ .lg .middle } **[Local games](local-games.md){ .pl-card-link }**
-
-    ---
-
-    ProLeak comes with its own game server. A local game plays the official rules against bots
-    on your computer, with the sandbox and the special modes. A plugin can turn it into a
-    [new game mode](modes.md): choose who holds each lane, switch whole systems of the game off,
-    replace single rules, and drive the game from the server side.
 
 </div>
 

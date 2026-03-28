@@ -146,18 +146,47 @@
   font-size: 0.75em;
 }
 
-/* The API reference. Each entry is a heading naming the call, its kind in a badge beside it, then
-   its text, its arguments and its example, folded. */
-.md-typeset .api-entry {
-  margin-top: 2.2em;
-  padding-top: 0.9em;
-  border-top: 1px solid var(--md-default-fg-color--lightest);
-  font-weight: 600;
+/* The API reference. Every entry is a block in the colour of its kind, with that colour on its
+   left edge and on the badge beside its heading: classes the logo's orange, functions blue,
+   attributes green, exceptions red, and a class's methods steel, inside the class's block. */
+.md-typeset .api-block {
+  --api-colour: var(--pl-steel);
+  margin: 1.2em 0 1.6em;
+  padding: 0.1em 1.2em 0.8em;
+  border: 1px solid var(--md-default-fg-color--lightest);
+  border-left: 4px solid var(--api-colour);
+  border-radius: 0.3rem;
+  background-color: color-mix(in srgb, var(--api-colour) 4%, var(--md-default-bg-color));
 }
 
-.md-typeset h2 + .api-entry,
-.md-typeset .md-typeset__scrollwrap + .api-entry {
-  border-top: 0;
+.md-typeset .api-class {
+  --api-colour: var(--pl-orange);
+}
+
+.md-typeset .api-function {
+  --api-colour: #3b8fd9;
+}
+
+.md-typeset .api-attribute {
+  --api-colour: #3fae5a;
+}
+
+.md-typeset .api-exception {
+  --api-colour: #d64541;
+}
+
+.md-typeset .api-method {
+  --api-colour: var(--pl-steel);
+  margin: 1em 0;
+}
+
+[data-md-color-scheme="slate"] .md-typeset .api-method {
+  --api-colour: #8b95a1;
+}
+
+.md-typeset .api-entry {
+  margin: 0.7em 0 0.6em;
+  font-weight: 600;
 }
 
 .md-typeset .api-entry code {
@@ -178,41 +207,16 @@
   font-weight: 700;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--md-default-bg-color);
-  background-color: var(--pl-steel);
+  color: #fff;
+  background-color: var(--api-colour);
 }
 
-.md-typeset .api-entry[data-kind="class"]::after,
-.md-typeset .api-entry[data-kind="constructor"]::after {
-  background-color: var(--pl-orange);
+.md-typeset .api-class > .api-entry::after {
   color: var(--pl-steel-dark);
-}
-
-.md-typeset .api-entry[data-kind="exception"]::after {
-  background-color: #c0392b;
 }
 
 .md-typeset .api-entry .headerlink {
   margin-left: 0.3em;
-}
-
-/* A class: one framed group holding its text, its lists and its methods' entries. */
-.md-typeset .api-class {
-  margin: 1.5em 0 2.2em;
-  padding: 0 1.2em 0.8em;
-  border: 1px solid var(--md-default-fg-color--lightest);
-  border-left: 4px solid var(--pl-orange);
-  border-radius: 0.3rem;
-  background-color: color-mix(in srgb, var(--md-default-fg-color) 2%, transparent);
-}
-
-.md-typeset .api-class > .api-entry:first-child {
-  margin-top: 0.8em;
-  border-top: 0;
-}
-
-.md-typeset .api-class .api-class {
-  border-left-color: var(--pl-steel);
 }
 
 /* An entry's example: folded, kept compact. */
@@ -304,13 +308,15 @@
   font-style: italic;
 }
 
-/* The side menus scroll without showing a bar. */
+/* The side menus show a thin scrollbar whenever what they list runs past the page. */
 .md-sidebar__scrollwrap {
-  scrollbar-width: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--md-default-fg-color--lighter) transparent;
 }
 
-.md-sidebar__scrollwrap::-webkit-scrollbar {
-  display: none;
+.md-sidebar__scrollwrap:hover {
+  scrollbar-color: var(--md-default-fg-color--light) transparent;
 }
 
 /* Code in a table (tools/mkdocs_hooks.py sorts it): never broken inside a word. Short code stays
@@ -414,6 +420,10 @@ html .md-footer-meta .md-copyright a {
 }
 
 /* Example boxes in the logo's steel rather than the theme's purple. */
+.md-typeset .api-block details.example {
+  background-color: var(--md-default-bg-color);
+}
+
 .md-typeset .admonition.example,
 .md-typeset details.example {
   border-color: var(--pl-steel);
@@ -427,4 +437,10 @@ html .md-footer-meta .md-copyright a {
 .md-typeset .example > .admonition-title::before,
 .md-typeset .example > summary::before {
   background-color: var(--pl-orange);
+}
+
+/* Diagrams take the system's font: it is there when the diagram measures its labels, so no label
+   comes out wider than its box once the page's own font arrives. */
+:root {
+  --md-mermaid-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
 }
