@@ -67,6 +67,8 @@ internal sealed class AssetStore
     /// <summary>A game path asked for ahead finished loading: null when it did, else why it did not.</summary>
     public event Action<string, string?>? Precached;
 
+    private readonly ProLeak.Core.GameAssets.AssetFailures _failures = new();
+
     /// <summary>Whether a game path asked for ahead is still loading.</summary>
     public bool Precaching(string path) => _precaching.ContainsKey(path) || _toPrecache.Contains(path);
 
@@ -148,6 +150,8 @@ internal sealed class AssetStore
     /// </summary>
     public void Precache(IReadOnlyList<string> paths, bool screen)
     {
+        // A path the game loads once per session: one that failed fails again for whoever asks.
+        _failures.Asked(paths);
         foreach (var p in paths.Where(_precached.Add))
         {
             _toPrecache.Enqueue(p);
@@ -181,6 +185,7 @@ internal sealed class AssetStore
             else if (asset == null)
             {
                 failure = $"{kv.Key} names nothing the game has";
+                _failures.Failed(kv.Key, failure);
                 _warn("assets: " + failure);
             }
             else
@@ -231,6 +236,11 @@ internal sealed class AssetStore
     /// <summary>Each frame: finished loads turn ready (or failed) and take the places they were given.</summary>
     public void Tick()
     {
+        foreach (var (path, reason) in _failures.Drain())
+        {
+            try { Precached?.Invoke(path, reason); }
+            catch (Exception e) { _warn($"assets: after loading {path} again: {e.Message}"); }
+        }
         var changed = false;
         foreach (var a in _assets.Values.Where(a => a.State == "loading").ToList())
         {

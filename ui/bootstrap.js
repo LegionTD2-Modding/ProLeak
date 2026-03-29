@@ -1,6 +1,11 @@
 // ProLeak's side of the game page: talks to C#, adds menu entries, shows pages and popups.
 (function () {
   'use strict';
+  // A card kept until closed: a day, in seconds, well inside the browser's longest timer.
+  var CardDay = 86400;
+  // The game's own red for a notification that reports an error (its friend request failures).
+  var ErrorCard = { backgroundColor: 'rgba(144, 0, 0, 0.75)', border: '1px solid #ffbfbf' };
+  var ErrorHeader = { backgroundColor: 'rgba(210, 85, 85, 0.75)', color: 'white' };
   var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, opening: null, host: null, view: '',
     panels: {}, scripts: {} };
   var Host = null;
@@ -219,8 +224,10 @@
     // kept until closed stays a day (a click closes it; the game's timer cannot wait much longer),
     // an error card wears the game's own red and an update card a calm green.
     'toast': function (m) {
-      if (window.globalState && globalState.isInGame) { engine.trigger('displayGameText', m.header, m.text, m.seconds * 1000); }
-      else { engine.trigger('displayClientNotification', m.header, m.text, m.seconds); }
+      var seconds = m.until_closed ? CardDay : m.seconds;
+      if (window.globalState && globalState.isInGame) { engine.trigger('displayGameText', m.header, m.text, seconds * 1000); }
+      else if (m.tone === 'error') { engine.trigger('displayClientNotificationWithStyle', m.header, m.text, seconds, ErrorCard, ErrorHeader); }
+      else { engine.trigger('displayClientNotification', m.header, m.text, seconds); }
     },
     // The game's own right-click menu, where the click was: x and y are fractions of the screen
     // from its bottom left. Labels are plain text; the game's menu reads HTML.

@@ -84,8 +84,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _failed = true;
         if (UiHost is not { } host) { return; }
         host.Discard();
-        var card = new StartupFailure("core", "ProLeak", StartupSeverity.Core, Reason(e)).Card();
-        host.Bound += () => host.Send(CardJson(card));
+        var failure = new StartupFailure("core", "ProLeak", StartupSeverity.Core, Reason(e));
+        host.Bound += () => host.Send(CardJson(failure));
         StartPump();
     }
 
@@ -98,11 +98,16 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     // The game's notification card, top right in the menus: it stays until the player closes it,
     // in the game's red when ProLeak itself failed.
-    private static string CardJson((string Header, string Text) card) => ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+    private static string CardJson(StartupFailure failure)
     {
-        ["op"] = "toast", ["header"] = card.Header, ["seconds"] = 15,
-        ["text"] = card.Text.Length == 0 ? "" : card.Text.Substring(0, 1).ToUpperInvariant() + card.Text.Substring(1),
-    });
+        var card = failure.Card();
+        return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "toast", ["header"] = card.Header, ["seconds"] = 15, ["until_closed"] = true,
+            ["tone"] = failure.Severity == StartupSeverity.Core ? "error" : null,
+            ["text"] = card.Text.Length == 0 ? "" : card.Text.Substring(0, 1).ToUpperInvariant() + card.Text.Substring(1),
+        });
+    }
 
     private void Boot(GamePaths paths)
     {
@@ -877,7 +882,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 if (Runtime.Plugins.Find(id)?.State == PluginState.Loaded) { Runtime.Plugins.Request(PluginRequestKind.Fault, id, failure.Reason); }
                 break;
         }
-        Runtime.Ui.Send(LogHub.CoreSource, CardJson(failure.Card()));
+        Runtime.Ui.Send(LogHub.CoreSource, CardJson(failure));
     }
 
     // The loading popup: at the game's start, then while registered assets load.

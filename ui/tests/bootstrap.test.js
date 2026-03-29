@@ -114,6 +114,17 @@ test('a toast uses the launcher notification outside a game and the game feed in
   assert.deepStrictEqual(game.triggered[game.triggered.length - 1], ['displayGameText', 'H', 'T', 2000]);
 });
 
+test('a card kept until closed stays a day, and an error card is red', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'toast', header: 'H', text: 'T', seconds: 8, until_closed: true });
+  assert.deepStrictEqual(b.triggered[b.triggered.length - 1], ['displayClientNotification', 'H', 'T', 86400]);
+  b.toPage({ op: 'toast', header: 'ProLeak failed to load', text: 'T', seconds: 8, until_closed: true, tone: 'error' });
+  const [name, header, text, seconds, card, title] = b.triggered[b.triggered.length - 1];
+  assert.deepStrictEqual([name, header, text, seconds], ['displayClientNotificationWithStyle', 'ProLeak failed to load', 'T', 86400]);
+  assert.strictEqual(card.backgroundColor, 'rgba(144, 0, 0, 0.75)');
+  assert.strictEqual(title.color, 'white');
+});
+
 test('a popup removed on unload is hidden only while it is the one showing', () => {
   const b = loadBootstrap();
   b.toPage({ op: 'popup', id: 'a.b/popup/1', title: 't', text: 'x', buttons: ['OK'] });
