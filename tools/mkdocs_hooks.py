@@ -203,6 +203,24 @@ def api(markdown, page_path, page_url, url_of):
     return apidoc.autorefs(apidoc.render(markdown, package, page), package, page, link)
 
 
+# The font diagrams are drawn in (docs/stylesheets/proleak.css, --md-mermaid-font-family): each
+# diagram measures its labels in it too, so no label comes out wider than its box.
+MERMAID_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+_MERMAID = re.compile(r"^(?P<indent> *)```mermaid\n(?:(?P=indent)%%\{init: (?P<init>.*?)\}%%\n)?", re.M)
+
+
+def mermaid_font(markdown):
+    """Each diagram's settings with the font its labels are drawn in."""
+    def setting(match):
+        indent = match.group("indent")
+        init = json.loads(match.group("init")) if match.group("init") else {}
+        init["fontFamily"] = MERMAID_FONT
+        init.setdefault("themeVariables", {})["fontFamily"] = MERMAID_FONT
+        return f"{indent}```mermaid\n{indent}%%{{init: {json.dumps(init)}}}%%\n"
+
+    return _MERMAID.sub(setting, markdown)
+
+
 # A file tree: a ```tree block, one file or folder a line, two spaces deeper for each level, a
 # folder's name ending in "/", and what it holds after two spaces or more.
 _TREE = re.compile(r"^```tree\n(.*?)^```$", re.M | re.S)
@@ -281,8 +299,24 @@ def table_code(page_html):
     return _TABLE.sub(lambda t: _PLAIN_CODE.sub(_table_code, t.group(0)), page_html)
 
 
+# A link the preview extension marked, and the address it goes to.
+_PREVIEWED = re.compile(r'<a ([^>]*?)data-preview="" ([^>]*?)href="([^"]*)"')
+
+
+def own_previews(page_html):
+    """Previews only of other pages: a heading's permanent link and any link to a place on the
+    page itself would show the page the reader is on."""
+    def drop(match):
+        before, middle, href = match.groups()
+        if href.startswith("#") or 'class="headerlink"' in before + middle:
+            return f'<a {before}{middle}href="{href}"'
+        return match.group(0)
+
+    return _PREVIEWED.sub(drop, page_html)
+
+
 def on_page_content(html, page, config, files, **kwargs):
-    return table_code(html)
+    return table_code(own_previews(html))
 
 
 def on_files(files, config, **kwargs):
@@ -306,5 +340,5 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         found = files.get_file_from_path(docs_path)
         return None if found is None else found.url
 
-    markdown = api(trees(game_tables(markdown, path), path), path, page.url, url_of)
+    markdown = api(mermaid_font(trees(game_tables(markdown, path), path)), path, page.url, url_of)
     return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"), IMAGES)

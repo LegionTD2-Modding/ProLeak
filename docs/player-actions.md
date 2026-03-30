@@ -110,7 +110,8 @@ none is). `args` holds the signal's raw arguments.
 @on("signal.received")
 def plan(ev):
     if ev.key.startswith("wants_to_hire"):
-        log.info(f"{ev.player.name} wants to send {ev.info.name if ev.info else ev.type}")
+        merc = ev.info.name if ev.info else ev.type
+        log.info(f"{ev.player.name} wants to send {merc}")
 ```
 
 ## Pings

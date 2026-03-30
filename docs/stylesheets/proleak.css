@@ -286,12 +286,10 @@
   transform: none;
 }
 
-/* Code wraps in place: no block scrolls, either way. */
+/* Code is never wrapped by the browser: its lines are broken by hand to fit (a test holds them
+   to the block's width). A block is never cut short, so it never scrolls down. */
 .md-typeset pre > code {
   padding-right: 2.6em;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  overflow: visible;
   max-height: none;
 }
 
@@ -443,4 +441,14 @@ html .md-footer-meta .md-copyright a {
    comes out wider than its box once the page's own font arrives. */
 :root {
   --md-mermaid-font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+/* A link's preview closes as soon as the pointer leaves the link: the preview takes no pointer
+   (the page it shows opens with a click on the link), and it goes without fading. */
+.md-tooltip2 .md-tooltip2__inner {
+  pointer-events: none;
+}
+
+.md-tooltip2:not(.md-tooltip2--active) {
+  transition: none;
 }

@@ -59,7 +59,12 @@ Every message is a JSON text frame. On connecting, the server says hello and lis
 a client can ask for:
 
 ```json
-{"type": "hello", "protocol": 1, "proleak": "0.1.0", "events": ["chat.received", "unit.built", "..."]}
+{
+  "type": "hello",
+  "protocol": 1,
+  "proleak": "0.1.0",
+  "events": ["chat.received", "unit.built", "..."]
+}
 ```
 
 Events arrive once the client subscribes. A subscription replaces the previous one:
@@ -104,7 +109,8 @@ disconnected.
     <script>
       const token = new URLSearchParams(location.search).get("token");
       const ws = new WebSocket(`ws://127.0.0.1:47600/?token=${token}`);
-      ws.onopen = () => ws.send(JSON.stringify({type: "subscribe", events: ["wave.started"]}));
+      const subscribe = {type: "subscribe", events: ["wave.started"]};
+  ws.onopen = () => ws.send(JSON.stringify(subscribe));
       ws.onmessage = (m) => {
         const msg = JSON.parse(m.data);
         if (msg.type === "event") {

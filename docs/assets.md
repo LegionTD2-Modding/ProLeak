@@ -13,12 +13,17 @@ only.
 ```python
 from proleak import assets
 
-assets.register("Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx",
-                "Models/Characters/Mech/APS", "Sounds/Music/Menu")
+SNOW = "Particles/VFX/Environment/FallingSnow.pkfx"
+assets.register(
+    "Sounds/Effects/GoldCoins",
+    SNOW,
+    "Models/Characters/Mech/APS",
+    "Sounds/Music/Menu",
+)
 theme = assets.load_sound("music/theme.ogg")
 assets.replace("Sounds/Music/Menu", theme)  # (1)!
 assets.play_sound("Sounds/Effects/GoldCoins", at=(40, 60))  # (2)!
-assets.play_effect("Particles/VFX/Environment/FallingSnow.pkfx", 40, 60, seconds=10)
+assets.play_effect(SNOW, 40, 60, seconds=10)
 assets.place("Models/Characters/Mech/APS", 42, 61, turn=90)  # (3)!
 assets.set_lighting("night", lock=True)
 ```
@@ -103,7 +108,8 @@ next time the game loads it. `source` is a `Sound`, a bundle model, or another g
 
 ```python
 assets.replace("Sounds/Units/APS_Attack", assets.load_sound("pew.wav"))
-assets.replace("Models/Characters/Mech/APS", bundle.model("assets/robot.prefab"))
+robot = bundle.model("assets/robot.prefab")
+assets.replace("Models/Characters/Mech/APS", robot)
 assets.replace_ui_sound("Click", assets.load_sound("click.wav"))
 ```
 

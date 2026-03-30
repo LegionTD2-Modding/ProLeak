@@ -31,8 +31,11 @@ next to the game item with that name, or at the end when there is none.
 from proleak import camera, ui
 
 ui.unit_menu.add("First person", lambda unit: camera.pov(unit))
-ui.unit_menu.add("Follow", lambda unit: camera.third_person(unit),
-                 when=lambda unit: unit.owner is not None and unit.owner.is_local)
+def mine(unit):
+    return unit.owner is not None and unit.owner.is_local
+
+
+ui.unit_menu.add("Follow", lambda unit: camera.third_person(unit), when=mine)
 ```
 
 `ui.unit_menu.add(label, on_click, when=None, alt=False)` adds an entry to a menu that opens on

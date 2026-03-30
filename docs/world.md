@@ -16,7 +16,8 @@ from proleak import log, on, world
 @on("wave.ended")
 def report(ev):
     you = world.player()
-    log.info(f"wave {ev.wave} done: {len(you.fighters())} fighters, king at {you.team.king.hp:.0f}")
+    fighters, king = len(you.fighters()), you.team.king.hp
+    log.info(f"wave {ev.wave} done: {fighters} fighters, king at {king:.0f}")
 ```
 
 ## Reading the world

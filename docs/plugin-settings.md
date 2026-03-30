@@ -10,12 +10,21 @@ A plugin declares its settings. ProLeak saves the values between sessions and gi
 ```python title="main.py"
 from proleak import settings
 
-refresh = settings.add("refresh_seconds", 60, min=10, max=600, label="Refresh every",
-                       subtitle="In seconds")  # (1)!
-greeting = settings.add("greeting", "", label="Greeting",
-                        help="A line said in your chat at the start of each game")  # (2)!
+# (1)!
+refresh = settings.add(
+    "refresh_seconds", 60, min=10, max=600,
+    label="Refresh every", subtitle="In seconds",
+)
+# (2)!
+greeting = settings.add(
+    "greeting", "", label="Greeting",
+    help="A line said in your chat at the start of each game",
+)
 style = settings.add("style", "small", choices=["small", "large"])  # (3)!
-lanes = settings.add("lanes", ["left"], choices=["left", "middle", "right"], label="Lanes")  # (4)!
+# (4)!
+lanes = settings.add(
+    "lanes", ["left"], choices=["left", "middle", "right"], label="Lanes"
+)
 tint = settings.add("tint", "#9146ff", type="color", label="Tint")
 key = settings.add("show_key", "F6", type="key", label="Show key")  # (5)!
 
@@ -89,10 +98,11 @@ Settings can also be declared in `plugin.yml` under `settings:`, with the same `
 
 ```yaml
 settings:
-  refresh_seconds: {type: int, min: 10, max: 600, default: 60, label: Refresh every}
-  greeting:        {type: string, default: "", label: Greeting}
-  style:           {type: choice, values: [small, large], default: small}
-  lanes:           {type: multi, values: [left, middle, right], default: [left]}
+  refresh_seconds:
+    {type: int, min: 10, max: 600, default: 60, label: Refresh every}
+  greeting: {type: string, default: "", label: Greeting}
+  style: {type: choice, values: [small, large], default: small}
+  lanes: {type: multi, values: [left, middle, right], default: [left]}
 ```
 
 A multi-select default there is a YAML list. `settings.get`, `settings.set`,

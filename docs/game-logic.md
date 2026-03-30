@@ -22,7 +22,9 @@ PowerScore = (
     - IncomeGainedThisWave
     + 1.25 * (Mythium + MythiumSentForNextWave)
     + IncomeMultiplier
-    + ExtraPowerScore + ExtraPowerScoreFromMastermind + ExtraPowerScoreFromFighters
+    + ExtraPowerScore
+    + ExtraPowerScoreFromMastermind
+    + ExtraPowerScoreFromFighters
     + ExtraPowerScoreOnWave[Wave]
     + (25 if Wave == 1 else 0)
     + (0.08 * Gold if Wave == 2 else 0)
@@ -41,7 +43,9 @@ PowerScore = (
   it, scaled down for smaller games:
 
   ```python
-  IncomeMultiplier = IncomeAtLastSpawn * (3.49 + Weight * (1 - math.exp(Rate * (Wave + 1))))
+  IncomeMultiplier = IncomeAtLastSpawn * (
+      3.49 + Weight * (1 - math.exp(Rate * (Wave + 1)))
+  )
   ```
 
   | Game | `Scale` |
@@ -341,7 +345,10 @@ the Wealth term.
   unsent as that wave's mercenaries warped to the lanes, weighed by how early that was:
 
   ```python
-  WavesSavedFactor = sum(MythiumKept[Wave] * 1.17 ** (21 - Wave) / 7 for Wave in range(1, LastWave + 1))
+  WavesSavedFactor = sum(
+      MythiumKept[Wave] * 1.17 ** (21 - Wave) / 7
+      for Wave in range(1, LastWave + 1)
+  )
   ```
 
 - `LeakPercentValue` adds, for each wave a player's lane leaked, the share of the wave's bounty

@@ -272,3 +272,49 @@ def test_the_guide_check_reads_blocks_inside_tabs_and_admonitions():
                  and "@chat.command" in code and "show_toast" in code)
     assert whole.startswith("from proleak import chat, on, settings, ui, world\n")
     assert any(where.startswith("stream-events.md") and "proleak_client" in code for where, code in blocks.items())
+
+
+# The widest code line that fits the site's code blocks without scrolling, on a 1280-pixel
+# window with both side menus: a guide's block, and an API example (inside its entry's box).
+_GUIDE_WIDTH = 80
+_EXAMPLE_WIDTH = 76
+# A comment padded out to a column: it goes above its line, or two spaces after the code.
+_PADDED_COMMENT = re.compile(r"\S {3,}(#|//) ")
+_ANY_FENCE = re.compile(r"^( *)```(\w*)[^\n]*\n(.*?)^\1```", re.M | re.S)
+
+
+def _too_wide(where, code, width):
+    found = []
+    for n, line in enumerate(code.splitlines(), 1):
+        if len(line) > width:
+            found.append(f"{where}+{n}: {len(line)} characters")
+        if _PADDED_COMMENT.search(line):
+            found.append(f"{where}+{n}: a comment padded out to a column")
+    return found
+
+
+def guide_blocks():
+    """(page:line, code) for every code block of the guides but the diagrams and file trees."""
+    for page in sorted((_root / "docs").glob("*.md")):
+        text = page.read_text()
+        for found in _ANY_FENCE.finditer(text):
+            if found.group(2) in ("mermaid", "tree"):
+                continue
+            line = text.count("\n", 0, found.start()) + 1
+            yield f"{page.name}:{line}", "\n".join(l[len(found.group(1)):] for l in found.group(3).splitlines())
+
+
+def test_guide_code_fits_its_block_with_comments_next_to_their_code():
+    blocks = list(guide_blocks())
+    assert len(blocks) > 60
+    assert [p for where, code in blocks for p in _too_wide(where, code, _GUIDE_WIDTH)] == []
+
+
+def test_api_examples_fit_their_block_with_comments_next_to_their_code():
+    assert [p for name, _, code in examples() for p in _too_wide(name, code, _EXAMPLE_WIDTH)] == []
+
+
+def test_the_width_check_finds_a_long_line_and_a_padded_comment():
+    assert _too_wide("x", "a = 1  # fine\n" + "b" * 81, 80) == ["x+2: 81 characters"]
+    assert _too_wide("x", "a = 1       # padded", 80) == ["x+1: a comment padded out to a column"]
+    assert _too_wide("x", "a" * 80, 80) == []

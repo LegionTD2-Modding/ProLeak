@@ -170,7 +170,8 @@ describes a file: its game, how it ended, whether its checksum and its
 [chain](#the-chain-of-a-local-game) hold, and its bytes by message.
 
 ```bash
-dotnet run --project tools/DemoInfo -- recordings/20261014-213005-abc123.ltd2demo
+dotnet run --project tools/DemoInfo -- \
+    recordings/20261014-213005-abc123.ltd2demo
 ```
 
 It exits with 0 for a whole file, 1 for a cut or damaged one and 2 for a file it cannot read.
@@ -186,11 +187,14 @@ signed varint is its zigzag form.
 file    := magic header chunk* index footer trailer
 magic   := "LTD2DEMO" u16(version, 1)
 header  := u32(length) JSON
-chunk   := 'C' u32(compressed length) u32(length) i64(first tick) deflate(records)
+chunk   := 'C' u32(compressed length) u32(length) i64(first tick)
+           deflate(records)
 record  := varint(kind) signed-varint(tick - previous tick) body
-index   := 'I' varint(count) { i64(first tick) i64(offset of the chunk's 'C') varint(records) }*
+index   := 'I' varint(count)
+           { i64(first tick) i64(offset of the chunk's 'C') varint(records) }*
 footer  := 'F' u32(length) JSON
-trailer := i64(offset of 'I') u32(CRC-32 of every byte before the trailer) "LTD2DEND"
+trailer := i64(offset of 'I') u32(CRC-32 of every byte before the trailer)
+           "LTD2DEND"
 ```
 
 A record's tick is the client's estimate of the server clock in milliseconds; the first

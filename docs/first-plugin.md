@@ -44,8 +44,8 @@ def announce(ev):
     if you is None:
         return
     wave = ev.info  # (3)!
-    ui.toast(f"{wave.name}: recommended value {wave.recommended_value}, yours {you.value}",
-             header=f"Wave {ev.wave}")
+    values = f"recommended value {wave.recommended_value}, yours {you.value}"
+    ui.toast(f"{wave.name}: {values}", header=f"Wave {ev.wave}")
 ```
 
 1. `@on("wave.started")` calls `announce` each time a new wave number shows. [Handling
@@ -87,7 +87,8 @@ def value(cmd):
     if you is None:
         cmd.reply("not in a game")
         return
-    cmd.reply(f"value {you.value}, {len(you.fighters())} fighters", color="#33ff33")
+    fighters = len(you.fighters())
+    cmd.reply(f"value {you.value}, {fighters} fighters", color="#33ff33")
 ```
 
 Type `!value` in the game chat and press ++enter++. The reply shows in your chat only.
@@ -130,8 +131,8 @@ covers numbers, choices, colors and keys.
         if you is None:
             return
         wave = ev.info
-        ui.toast(f"{wave.name}: recommended value {wave.recommended_value}, yours {you.value}",
-                 header=f"Wave {ev.wave}")
+        values = f"recommended value {wave.recommended_value}, yours {you.value}"
+        ui.toast(f"{wave.name}: {values}", header=f"Wave {ev.wave}")
 
 
     @chat.command("value")
@@ -140,7 +141,8 @@ covers numbers, choices, colors and keys.
         if you is None:
             cmd.reply("not in a game")
             return
-        cmd.reply(f"value {you.value}, {len(you.fighters())} fighters", color="#33ff33")
+        fighters = len(you.fighters())
+        cmd.reply(f"value {you.value}, {fighters} fighters", color="#33ff33")
     ```
 
 ## A bigger example
@@ -171,7 +173,8 @@ def leaks(cmd):
     if not _leaks:
         cmd.reply("no leaks yet")
         return
-    cmd.reply(", ".join(f"wave {w}: {p:.0f}%" for w, p in sorted(_leaks.items())))
+    lines = [f"wave {w}: {p:.0f}%" for w, p in sorted(_leaks.items())]
+    cmd.reply(", ".join(lines))
 ```
 
 1. The percent leaked of each wave, by wave. Module-level state such as `leaked` lasts until

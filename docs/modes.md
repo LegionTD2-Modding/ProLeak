@@ -17,7 +17,9 @@ Modes run on the [local server](local-games.md) only, which for now needs develo
 ```python
 from proleak import modes
 
-@modes.mode("half", title="Half damage", subtitle="Every hit does half its damage.")
+@modes.mode(
+    "half", title="Half damage", subtitle="Every hit does half its damage."
+)
 def setup(game):
     """Runs on the server once, before the player joins."""
     game.lanes[1].human()  # (1)!
@@ -58,9 +60,18 @@ takes these from `modes.mode`:
 | `info_popup` | with `info` | the text the link opens in a popup: a blank line starts a paragraph, and a paragraph whose lines all start with `- ` is a list |
 
 ```python
-@modes.mode("tower_rush", title="Tower rush", subtitle="Twice the gold, half the time.",
-            tooltip="Build phases last 15 seconds.", hue=20, info="Rules",
-            info_popup="Every wave pays double.\n\n- 15 s build phases\n- No mercenaries")
+RULES = "Every wave pays double.\n\n- 15 s build phases\n- No mercenaries"
+
+
+@modes.mode(
+    "tower_rush",
+    title="Tower rush",
+    subtitle="Twice the gold, half the time.",
+    tooltip="Build phases last 15 seconds.",
+    hue=20,
+    info="Rules",
+    info_popup=RULES,
+)
 def setup(game):
     ...
 ```

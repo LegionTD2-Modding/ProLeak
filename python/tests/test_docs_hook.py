@@ -180,3 +180,29 @@ def test_the_favicon_is_the_helmet_in_orange_outlined_dark_without_its_shadow():
 def test_a_helmet_without_its_parts_stops_the_build():
     with pytest.raises(ValueError):
         hooks.favicon('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1" width="1" height="1"></svg>')
+
+
+def test_a_permanent_link_and_a_link_on_the_same_page_show_no_preview():
+    html = ('<a class="headerlink" data-preview="" href="#game-data" title="Permanent link">&para;</a>'
+            '<a data-preview="" href="#units">units</a>')
+    assert "data-preview" not in hooks.own_previews(html)
+
+
+def test_a_link_to_another_page_keeps_its_preview():
+    html = '<a data-preview="" href="../data/#unitinfo-class">UnitInfo</a>'
+    assert hooks.own_previews(html) == html
+
+
+def test_every_diagram_measures_its_labels_in_the_font_they_are_drawn_in():
+    plain = hooks.mermaid_font("```mermaid\nflowchart TD\n  A --> B\n```\n")
+    init = json.loads(re.search(r"%%\{init: (.*)\}%%", plain).group(1))
+    assert init["fontFamily"] == init["themeVariables"]["fontFamily"] == hooks.MERMAID_FONT
+    kept = hooks.mermaid_font('  ```mermaid\n  %%{init: {"flowchart": {"padding": 24}}}%%\n  flowchart TD\n  ```\n')
+    init = json.loads(re.search(r"%%\{init: (.*)\}%%", kept).group(1))
+    assert init["flowchart"] == {"padding": 24} and init["fontFamily"] == hooks.MERMAID_FONT
+    assert kept.startswith("  ```mermaid\n  %%{init: ") and kept.count("%%{init") == 1
+
+
+def test_the_diagram_font_is_the_one_the_stylesheet_draws_them_in():
+    css = (pathlib.Path(__file__).resolve().parents[2] / "docs" / "stylesheets" / "proleak.css").read_text()
+    assert f"--md-mermaid-font-family: {hooks.MERMAID_FONT};" in css

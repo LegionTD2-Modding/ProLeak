@@ -15,8 +15,8 @@ Each plugin keeps its own settings in `ProLeak/config/<id>.yml`, changed from th
 A small `proleak.yml` looks like this:
 
 ```yaml
-record: true              # (1)!
-stream: false             # (2)!
+record: true  # (1)!
+stream: false  # (2)!
 disabled: [my.wave-toast] # (3)!
 ```
 

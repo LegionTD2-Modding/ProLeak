@@ -188,7 +188,9 @@ def toggle(ev):
 ### Third person
 
 ```python
-camera.third_person(unit, distance=6, yaw=None, pitch=25, show_unit=True, orbit=True)
+camera.third_person(
+    unit, distance=6, yaw=None, pitch=25, show_unit=True, orbit=True
+)
 ```
 
 Follows a unit from `distance` world units away, looking at its head `pitch` degrees down;

@@ -26,10 +26,10 @@ the game starts, so a change applies after a restart. A 2v2 sandbox against bots
 
 ```yaml
 dev: true
-local_teams: 2v2              # (1)!
-local_autopick: mastermind    # (2)!
-local_bot_autopick: random    # (3)!
-local_sandbox: true           # (4)!
+local_teams: 2v2  # (1)!
+local_autopick: mastermind  # (2)!
+local_bot_autopick: random  # (3)!
+local_sandbox: true  # (4)!
 ```
 
 1. You in slot 1, three ProLeak bots in the other seats: see [Teams and bots](#teams-and-bots).
