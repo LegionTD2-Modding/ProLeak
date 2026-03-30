@@ -142,6 +142,13 @@ public interface IGameServices
 
     /// <summary>The path of the recording playing, or null.</summary>
     string? WatchingPath();
+
+    /// <summary>
+    /// Main thread. Asks where to save a copy of the recording at <paramref name="path"/> (the
+    /// system's save dialog), then writes it there without the names and ids <paramref name="keep"/>
+    /// leaves out, away from the frame; a card says how it went. Null when the dialog opened, else why not.
+    /// </summary>
+    string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep);
     /// <summary>The recording at the path has been read (or failed to be); its check answers at once.</summary>
     bool WatchRead(string path);
     /// <summary>A unit type's icon as the HUD loads it (hud/img/icons/Crab.png); empty when the game has none.</summary>
@@ -210,6 +217,7 @@ public sealed class NullGameServices : IGameServices
     public string? ShareModeImage(string owner, string path) => null;
     public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
     public string? WatchingPath() => null;
+    public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "";
     public string? Watch(string path, bool asPlayer, bool accept) => "not in game";

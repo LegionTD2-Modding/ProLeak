@@ -36,6 +36,9 @@ has three buttons:
 :material-account-eye: **Watch as player**
 :   Shows it from the recorded player's seat, with their HUD.
 
+:material-share-variant: **Share**
+:   Saves a copy to send to others: see [Sharing a recording](#sharing-a-recording).
+
 :material-delete: **Delete**
 :   Removes the file, after asking.
 
@@ -135,13 +138,28 @@ A recording plays as it is on the game version that recorded it. On another vers
 
 Your login and session ticket are never written.
 
-!!! warning "Sharing a recording"
-
-    Recordings hold players' names and account ids: share a file only with people you would
-    show the game to.
-
 A file cut short (the game crashed or closed while recording) can still be played up to its
 last ten complete seconds.
+
+## Sharing a recording
+
+A recording keeps everything: every name and account id. **Share**, in `Mods > Recordings` or in
+the game's match history, asks where to save a copy, as a browser asks where a download goes, and
+a card says when the copy is written. The copy plays like the original, with each player's
+avatar.
+
+What the copy keeps is set in `Mods > Advanced`, **Recordings**: **Shared copies keep the names
+of** and **Shared copies keep the account ids of** each tick any of You, Your teammates and Your
+opponents. By default every account id goes and only your own name stays. Each name that
+goes becomes `Player` and its slot, such as `Player 5`, in every message and text of the game,
+the end screen and the announcements included; each account id that goes becomes a stand-in of
+its slot.
+
+!!! warning "What the copy still holds"
+
+    A name a player typed into the chat in another form, such as a nickname, stays as it was
+    typed. The card says how many messages still name a player inside a text ProLeak could not
+    rewrite.
 
 ## For tool authors
 

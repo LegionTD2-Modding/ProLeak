@@ -65,6 +65,9 @@ public sealed class CoreConfig
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
 
+    /// <summary>What a shared recording keeps of the players' names and ids (<c>share_keep:</c>).</summary>
+    public ProLeak.Core.Recording.ShareKeep ShareKeep { get; set; } = ProLeak.Core.Recording.ShareKeeps.Default;
+
     /// <summary>Whether the leak stream listens (<c>stream:</c>).</summary>
     public bool Stream { get; set; }
     /// <summary>The leak stream's port on 127.0.0.1 (<c>stream_port:</c>).</summary>
@@ -178,6 +181,15 @@ public sealed class CoreConfig
                 case "record":
                     if (scalar == "true" || scalar == "false") { c.Record = scalar == "true"; }
                     else { c._warnings.Add("record: expected true or false"); }
+                    break;
+                case "share_keep":
+                    if (kv.Value is YamlSequenceNode keepNode)
+                    {
+                        c.ShareKeep = ProLeak.Core.Recording.ShareKeeps.Parse(
+                            keepNode.Children.OfType<YamlScalarNode>().Select(n => n.Value ?? ""), out var unknownKeep);
+                        foreach (var u in unknownKeep) { c._warnings.Add($"share_keep: {u} is none of " + string.Join(", ", ProLeak.Core.Recording.ShareKeeps.All.Select(a => a.Name))); }
+                    }
+                    else { c._warnings.Add("share_keep: expected a list"); }
                     break;
                 case "stream":
                     if (scalar == "true" || scalar == "false") { c.Stream = scalar == "true"; }
@@ -319,6 +331,10 @@ public sealed class CoreConfig
         if (Capture) { root.Add("capture", "true"); }
         if (DriftDump) { root.Add("drift_dump", "true"); }
         if (Record) { root.Add("record", "true"); }
+        if (ShareKeep != ProLeak.Core.Recording.ShareKeeps.Default)
+        {
+            root.Add("share_keep", new YamlSequenceNode(ProLeak.Core.Recording.ShareKeeps.Names(ShareKeep).Select(n => new YamlScalarNode(n))));
+        }
         if (Stream) { root.Add("stream", "true"); }
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
         if (StreamToken != null) { root.Add("stream_token", StreamToken); }

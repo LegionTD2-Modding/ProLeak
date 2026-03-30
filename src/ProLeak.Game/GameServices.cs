@@ -192,6 +192,49 @@ internal sealed class GameServices : IGameServices
 
     public string? WatchingPath() => Local?.WatchingPath;
 
+    /// <summary>The game's message types, to rewrite a shared recording's messages with; set by the plugin.</summary>
+    public System.Collections.Generic.IReadOnlyList<ProLeak.Core.Net.MessageInfo> Messages { get; set; } =
+        Array.Empty<ProLeak.Core.Net.MessageInfo>();
+
+    private bool _sharing;
+
+    public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep)
+    {
+        if (_runtime is not { } runtime) { return "ProLeak is not running"; }
+        if (_sharing) { return "a recording is already being shared"; }
+        _sharing = true;
+        var messages = Messages;
+        var main = runtime.MainQueue;
+        void Done(string header, string text, bool error) => main.Enqueue(() =>
+        {
+            _sharing = false;
+            runtime.Ui.Send(ProLeak.Core.Logging.LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["op"] = "toast", ["header"] = header, ["text"] = text, ["seconds"] = error ? 15 : 10, ["until_closed"] = error,
+            }));
+        });
+        Ui.SaveDialog.Ask("Share a recording", System.IO.Path.GetFileName(path), "ProLeak recording", "ltd2demo", to =>
+        {
+            if (to == null)
+            {
+                main.Enqueue(() => _sharing = false);
+                return;
+            }
+            try
+            {
+                var result = Recording.RecordingShare.Write(path, to, keep, messages);
+                var still = result.StillNamed > 0 ? $" {result.StillNamed} message(s) still hold a name inside a text ProLeak could not rewrite." : "";
+                Done("Recording shared", $"Saved to {to}.{still}", false);
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ProLeak.Core.Recording.DemoFormatException
+                                      || e is System.IO.InvalidDataException || e is InvalidOperationException)
+            {
+                Done("The recording could not be shared", e.Message, true);
+            }
+        }, problem => Done("The recording could not be shared", problem, true));
+        return null;
+    }
+
     public bool WatchRead(string path) => Local == null || Local.WatchRead(path, GameVersion());
 
     public string UnitIcon(string unitType)

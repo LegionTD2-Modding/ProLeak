@@ -627,6 +627,35 @@ public sealed partial class Bridge
         }
     }
 
+    /// <summary>
+    /// Saves a copy of the recording named <paramref name="file"/> (a name only) where the player
+    /// chooses, keeping of the players' names and ids what the Recordings tab sets. Null, or why not.
+    /// </summary>
+    public string? ShareRecording(string file)
+    {
+        RequireModsMenu("ShareRecording");
+        var (path, problem) = RecordingPath(file);
+        if (path == null) { return problem; }
+        if (_s.Record?.CurrentFile?.Invoke() is { } current && System.IO.Path.GetFullPath(current) == System.IO.Path.GetFullPath(path))
+        {
+            return "this game is still being recorded to it";
+        }
+        Require();
+        return _s.Game.ShareRecording(path, _s.Record!.ShareKeep);
+    }
+
+    /// <summary>Sets what a shared recording keeps, from the names of <c>share_keep:</c> (a JSON list). Null, or why not.</summary>
+    public string? SetShareKeep(string namesJson)
+    {
+        RequireModsMenu("SetShareKeep");
+        if (_s.Record == null) { return "recordings are not available"; }
+        if (JsonTree.Parse(namesJson) is not IReadOnlyList<object?> list || list.Any(n => n is not string)) { return "a list of names"; }
+        var keep = ProLeak.Core.Recording.ShareKeeps.Parse(list.OfType<string>(), out var unknown);
+        if (unknown.Count > 0) { return $"{unknown[0]} is none of " + string.Join(", ", ProLeak.Core.Recording.ShareKeeps.All.Select(a => a.Name)); }
+        _s.Record.SetShareKeep(keep);
+        return null;
+    }
+
     // A recording is named by its file name in the recordings folder; nothing outside it plays.
     private (string? Path, string? Problem) RecordingPath(string file)
     {
@@ -937,6 +966,7 @@ public sealed partial class Bridge
         ["PovSet"] = "camera",
         ["Sound"] = "sounds",
         ["SoundNames"] = "sounds",
+        ["ShareRecording"] = "recorder",
         ["SoundUnit"] = "sounds",
         ["UnitJson"] = "world",
         ["UnitsJson"] = "world",

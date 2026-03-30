@@ -74,7 +74,7 @@ def _build(p):
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
     p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)),
-           ui.tab("Recordings", *_watching(), *_record(), *_recordings()),
+           ui.tab("Recordings", *_watching(), *_record(), *_sharing(), *_recordings()),
            ui.tab("Advanced", *_game_version(), *_stream()), ui.tab("Logs", *log), ui._logo_tab("About", *about))
 
 
@@ -173,8 +173,7 @@ def _record():
     if status is None:
         return [ui.text("Recording games is not available.")]
     on = status.get("on")
-    lines = ["Saves each game you play, to watch it again later.",
-             f"Recordings go to {status['folder']}. They hold the players' names and account ids."]
+    lines = ["Saves each game you play, to watch it again later."]
     if status.get("file"):
         lines.append("Recording this game." if on else
                      "This game is still recorded; the change applies from the next game.")
@@ -186,6 +185,41 @@ def _record():
                else ("Start recording games", lambda: _set_record(True), "primary")]
     badge, tone = ("On", "good") if on else ("Off", "neutral")
     return [ui.entry("Record games", *lines, buttons=buttons, badge=badge, tone=tone)]
+
+
+# What a shared recording may keep, as share_keep: names it, with each toggle's label.
+_KEEPS = (("my_name", "My name"), ("my_id", "My account id"),
+          ("ally_names", "My teammates' names"), ("ally_ids", "My teammates' account ids"),
+          ("enemy_names", "My opponents' names"), ("enemy_ids", "My opponents' account ids"))
+
+
+def _sharing():
+    status = json.loads(str(_runtime.bridge().RecordStatusJson()))
+    if status is None:
+        return []
+    kept = set(status.get("share_keep") or [])
+    lines = ["Share saves a copy of a recording where you choose, to send to others. The copy keeps "
+             "only what is on below: every other name becomes Player and its slot, and every other "
+             "account id a stand-in."]
+    toggles = [ui.toggle(label, bind=ui.state(key in kept), on_change=lambda on, key=key: _set_keep(key, on))
+               for key, label in _KEEPS]
+    return [ui.entry("Share recordings", *lines),
+            ui.row(*toggles[0:2]), ui.row(*toggles[2:4]), ui.row(*toggles[4:6])]
+
+
+def _set_keep(key, on):
+    status = json.loads(str(_runtime.bridge().RecordStatusJson())) or {}
+    kept = [k for k, _ in _KEEPS if (k == key and on) or (k != key and k in (status.get("share_keep") or []))]
+    problem = _runtime.bridge().SetShareKeep(json.dumps(kept))
+    if problem:
+        ui.toast(ui._sentence(problem), header="Recordings")
+    ui.refresh("mods")
+
+
+def _share(file):
+    problem = _runtime.bridge().ShareRecording(file)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Recordings")
 
 
 def _set_record(on):
@@ -239,6 +273,7 @@ def _recording_row(r):
         game["card"] = r["card"]
     return ui._match(game, ui.row(ui.button("Watch", on_click=lambda: _watch(name, False), style="small", tone="primary"),
                                   ui.button("Watch as player", on_click=lambda: _watch(name, True), style="small"),
+                                  ui.button("Share", on_click=lambda: _share(name), style="small"),
                                   ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"),
                                   align="split"))
 

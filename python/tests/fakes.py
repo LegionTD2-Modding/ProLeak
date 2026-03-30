@@ -231,7 +231,9 @@ class FakeBridge:
         self.distribution = None
         self.stream = {"enabled": False, "running": False, "port": 47600, "clients": 0, "error": None}
         self.stream_answer = None
-        self.record = {"on": False, "folder": "recordings", "file": None, "error": None}
+        self.record = {"on": False, "folder": "recordings", "file": None, "error": None, "share_keep": ["my_name"]}
+        self.shared = []
+        self.share_answer = None
         self.record_calls = []
         self.recordings = []
         self.watched = []
@@ -332,7 +334,7 @@ class FakeBridge:
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
-             "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback",
+             "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder",
              "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
              "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetDoodadsNearJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
              "AssetLighting": "assets.lighting", "AssetLoaded": "assets.resources", "AssetMapReplace": "assets.map",
@@ -458,6 +460,15 @@ class FakeBridge:
         return None
 
     def WatchStatusJson(self): return json.dumps(self.watch_status)
+
+    def ShareRecording(self, file):
+        if self.share_answer is None:
+            self.shared.append(file)
+        return self.share_answer
+
+    def SetShareKeep(self, names_json):
+        self.record["share_keep"] = json.loads(names_json)
+        return None
 
     def DeleteRecording(self, file):
         if self.delete_answer is None:

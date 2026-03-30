@@ -249,6 +249,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             services.Data.UpgradesInto);
         services.WorldSource = _world;
         _messages = messages;
+        services.Messages = messages;
         _unresolved = unresolved;
         Features.Changed += OnFeatureChanged;
         Net.NetTaps.Install(_harmony, Runtime, messages, Tracker, Skipped(unresolved));

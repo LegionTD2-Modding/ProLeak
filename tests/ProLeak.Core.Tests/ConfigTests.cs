@@ -230,6 +230,35 @@ budgets:
     }
 
     [Fact]
+    public void ASharedRecordingKeepsOnlyMyNameUnlessSet()
+    {
+        Assert.Equal(ProLeak.Core.Recording.ShareKeep.MyName, CoreConfig.Load(Path.Combine(_dir, "none.yml")).ShareKeep);
+        var c = CoreConfig.Load(Write("keep.yml", "share_keep: [my_id, ally_names]\n"));
+        Assert.Equal(ProLeak.Core.Recording.ShareKeep.MyId | ProLeak.Core.Recording.ShareKeep.AllyNames, c.ShareKeep);
+        Assert.Equal(ProLeak.Core.Recording.ShareKeep.None, CoreConfig.Load(Write("keep-none.yml", "share_keep: []\n")).ShareKeep);
+    }
+
+    [Fact]
+    public void AnUnknownShareKeepWarnsAndTheRestApplies()
+    {
+        var c = CoreConfig.Load(Write("keep-bad.yml", "share_keep: [my_name, everyone]\n"));
+        Assert.Equal(ProLeak.Core.Recording.ShareKeep.MyName, c.ShareKeep);
+        Assert.Contains(c.Warnings, w => w.StartsWith("share_keep: everyone is none of", System.StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void ShareKeepIsSavedWhenItIsNotTheDefault()
+    {
+        var path = Path.Combine(_dir, "saved-keep.yml");
+        new CoreConfig { ShareKeep = ProLeak.Core.Recording.ShareKeep.EnemyIds }.Save(path);
+        Assert.Equal(ProLeak.Core.Recording.ShareKeep.EnemyIds, CoreConfig.Load(path).ShareKeep);
+        new CoreConfig { ShareKeep = ProLeak.Core.Recording.ShareKeep.None }.Save(path);
+        Assert.Equal(ProLeak.Core.Recording.ShareKeep.None, CoreConfig.Load(path).ShareKeep);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("share_keep", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void CaptureRunsOnlyInDevMode()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).CaptureEnabled);

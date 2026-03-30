@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using ProLeak.Core.Config;
 using ProLeak.Core.Text;
 
@@ -44,6 +45,23 @@ public sealed class RecordControl
     /// <summary>Why the recorder stopped writing, set by the game side.</summary>
     public Func<string?>? LastError { get; set; }
 
+    /// <summary>What a shared recording keeps of the players' names and account ids.</summary>
+    public ProLeak.Core.Recording.ShareKeep ShareKeep
+    {
+        get { lock (_lock) { return _config.ShareKeep; } }
+    }
+
+    /// <summary>Saves what a shared recording keeps.</summary>
+    public void SetShareKeep(ProLeak.Core.Recording.ShareKeep keep)
+    {
+        lock (_lock)
+        {
+            if (_config.ShareKeep == keep) { return; }
+            _config.ShareKeep = keep;
+            _config.Save(_configPath);
+        }
+    }
+
     /// <summary>Saves the setting; the game in progress keeps the value it started with.</summary>
     public void Set(bool on)
     {
@@ -78,5 +96,6 @@ public sealed class RecordControl
     public string StatusJson() => Json.Write(new Dictionary<string, object?>
     {
         ["on"] = On, ["folder"] = Folder, ["file"] = CurrentFile?.Invoke(), ["error"] = LastError?.Invoke(),
+        ["share_keep"] = ProLeak.Core.Recording.ShareKeeps.Names(ShareKeep).ToList(),
     });
 }

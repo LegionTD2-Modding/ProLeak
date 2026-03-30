@@ -379,7 +379,7 @@ def test_the_advanced_tab_holds_the_game_version_and_the_stream(bridge):
 def test_recorded_games_have_their_own_tab_before_advanced(bridge):
     labels = tab_labels(open_mods(bridge))
     assert labels.index("Recordings") == labels.index("Advanced") - 1
-    assert set(badges({"tree": tab(open_mods(bridge), "Recordings")})) == {"Record games", "Recordings"}
+    assert {"Record games", "Recordings"} <= set(badges({"tree": tab(open_mods(bridge), "Recordings")}))
 
 
 def test_the_log_tab_is_named_logs(bridge):
@@ -388,14 +388,14 @@ def test_the_log_tab_is_named_logs(bridge):
     assert "Log" not in labels
 
 
-def test_record_games_turns_on_and_says_where_files_go(bridge):
+def test_record_games_turns_on_and_off(bridge):
     pg = open_mods(bridge)
     assert badges({"tree": tab(pg, "Recordings")})["Record games"] == ("Off", "neutral")
     pg = click_in(pg, group_of(pg, "Record games"), "Start recording games")
     assert bridge.record_calls == [True]
     adv = tab(pg, "Recordings")
     assert badges({"tree": adv})["Record games"] == ("On", "good")
-    assert any("recordings" in t for t in texts_in(group_of(pg, "Record games")))
+    assert not any("Recordings go to" in t for t in texts_in(group_of(pg, "Record games")))
     assert not bridge.stream["running"]                       # the stream's button was not the one pressed
     click_in(pg, group_of(pg, "Record games"), "Stop recording games")
     assert bridge.record_calls == [True, False]
@@ -467,7 +467,7 @@ def test_watching_and_deleting_share_one_row_with_delete_on_the_right(bridge):
     rows = [n for n in walk(match_of(open_mods(bridge), "2026-10-14 21:30")) if n["type"] == "row"]
     assert len(rows) == 1 and rows[0]["props"]["align"] == "split"
     buttons = [b for b in walk(rows[0]) if b["type"] == "button"]
-    assert [b["props"]["label"] for b in buttons] == ["Watch", "Watch as player", "Delete"]
+    assert [b["props"]["label"] for b in buttons] == ["Watch", "Watch as player", "Share", "Delete"]
     assert buttons[-1]["props"]["tone"] == "danger"
 
 
@@ -475,7 +475,8 @@ def test_the_recordings_list_sits_apart_from_record_games(bridge):
     bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo")]
     body = tab(open_mods(bridge), "Recordings")["children"]
     kinds = [(n["type"], n["props"].get("text") if n["type"] == "heading" else None) for n in body]
-    assert kinds[-3:] == [("group", None), ("heading", "Recordings"), ("matches", None)]
+    assert kinds[:2] == [("group", None), ("group", None)]                    # Record games, Share recordings
+    assert kinds[-5:] == [("row", None)] * 3 + [("heading", "Recordings"), ("matches", None)]
     assert [m["type"] for m in body[-1]["children"]] == ["match", "match"]
 
 
@@ -751,3 +752,43 @@ def test_a_failed_check_for_a_plugins_update_shows_on_its_row(bridge):
     bridge.distribution = d
     pg = open_mods(bridge)
     assert "Could not check for updates: release lookup failed (offline)." in texts_in(group_of(pg, "One"))
+
+
+def change(pg, node, value):
+    _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": node["wid"], "kind": "change", "value": value}))
+
+
+def toggles_of(pg):
+    return {n["props"]["label"]: n for n in walk(tab(pg, "Recordings")) if n["type"] == "toggle"}
+
+
+def test_the_share_options_show_what_a_shared_recording_keeps(bridge):
+    toggles = toggles_of(open_mods(bridge))
+    assert list(toggles) == ["My name", "My account id", "My teammates' names", "My teammates' account ids",
+                             "My opponents' names", "My opponents' account ids"]
+    assert [t["props"]["value"] for t in toggles.values()] == [True, False, False, False, False, False]
+
+
+def test_a_share_option_changed_is_saved_with_the_others(bridge):
+    pg = open_mods(bridge)
+    change(pg, toggles_of(pg)["My opponents' names"], True)
+    assert bridge.record["share_keep"] == ["my_name", "enemy_names"]
+    pg = sent(bridge, "page.set")[-1]
+    change(pg, toggles_of(pg)["My name"], False)
+    assert bridge.record["share_keep"] == ["enemy_names"]
+
+
+def test_each_recording_has_a_share_button(bridge):
+    bridge.recordings = [recording()]
+    pg = open_mods(bridge)
+    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Share")
+    assert bridge.shared == ["20261014-213005-abc.ltd2demo"]
+
+
+def test_a_recording_that_cannot_be_shared_says_why(bridge):
+    bridge.recordings = [recording()]
+    bridge.share_answer = "this game is still being recorded to it"
+    pg = open_mods(bridge)
+    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Share")
+    toast = sent(bridge, "toast")[-1]
+    assert (toast["header"], toast["text"]) == ("Recordings", "This game is still being recorded to it")

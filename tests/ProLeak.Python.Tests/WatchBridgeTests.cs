@@ -160,6 +160,63 @@ public class WatchBridgeTests
     }
 
     [Fact]
+    public void ARecordingIsSharedByItsNameWithWhatTheTabKeeps()
+    {
+        Recording("20261014-150000-a.ltd2demo");
+        _f.Game.Shared.Clear();
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.SetShareKeep("[\"my_name\", \"ally_names\"]")));
+        try
+        {
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.ShareRecording("20261014-150000-a.ltd2demo")));
+            var shared = Assert.Single(_f.Game.Shared);
+            Assert.Equal("20261014-150000-a.ltd2demo", Path.GetFileName(shared.Path));
+            Assert.Equal(ProLeak.Core.Recording.ShareKeep.MyName | ProLeak.Core.Recording.ShareKeep.AllyNames, shared.Keep);
+            Assert.Contains("\"share_keep\":[\"my_name\",\"ally_names\"]", _f.Runtime.Bridge.RecordStatusJson());
+        }
+        finally { AsCore(() => _f.Runtime.Bridge.SetShareKeep("[\"my_name\"]")); }
+    }
+
+    [Theory]
+    [InlineData("../proleak.yml")]
+    [InlineData("20261014-150000-b.txt")]
+    public void NothingOutsideTheRecordingsFolderIsShared(string name)
+    {
+        File.WriteAllText(Path.Combine(_f.Runtime.Record.Folder, name), "x");
+        _f.Game.Shared.Clear();
+        Assert.Contains("file name", AsCore(() => _f.Runtime.Bridge.ShareRecording(name)));
+        Assert.Empty(_f.Game.Shared);
+    }
+
+    [Fact]
+    public void TheRecordingBeingWrittenIsNotShared()
+    {
+        var path = Recording("20261014-150000-c.ltd2demo");
+        _f.Runtime.Record.CurrentFile = () => path;
+        _f.Game.Shared.Clear();
+        try
+        {
+            Assert.Contains("still being recorded", AsCore(() => _f.Runtime.Bridge.ShareRecording("20261014-150000-c.ltd2demo")));
+            Assert.Empty(_f.Game.Shared);
+        }
+        finally { _f.Runtime.Record.CurrentFile = null; }
+    }
+
+    [Fact]
+    public void AnUnknownKeepIsRefusedAndTheSettingStays()
+    {
+        Assert.Contains("everyone is none of", AsCore(() => _f.Runtime.Bridge.SetShareKeep("[\"everyone\"]")));
+        Assert.Equal(ProLeak.Core.Recording.ShareKeep.MyName, _f.Runtime.Record.ShareKeep);
+    }
+
+    [Fact]
+    public void OnlyTheModsMenuShares()
+    {
+        Recording("20261014-150000-d.ltd2demo");
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ShareRecording("20261014-150000-d.ltd2demo")));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.SetShareKeep("[]")));
+    }
+
+    [Fact]
     public void RecordingsListAndPlayWithRecordingOff()
     {
         _f.Runtime.Record.Set(false);

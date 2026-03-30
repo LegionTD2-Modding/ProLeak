@@ -44,11 +44,12 @@ public class RecordControlTests
     }
 
     [Fact]
-    public void TheStatusNamesTheFolderAndTheCurrentFile()
+    public void TheStatusNamesTheFolderTheCurrentFileAndWhatASharedCopyKeeps()
     {
         var (c, _) = Make(on: true);
         c.CurrentFile = () => "/game/ProLeak/recordings/x.ltd2demo";
-        Assert.Equal("{\"on\":true,\"folder\":\"/game/ProLeak/recordings\",\"file\":\"/game/ProLeak/recordings/x.ltd2demo\",\"error\":null}", c.StatusJson());
+        Assert.Equal("{\"on\":true,\"folder\":\"/game/ProLeak/recordings\",\"file\":\"/game/ProLeak/recordings/x.ltd2demo\",\"error\":null,"
+            + "\"share_keep\":[\"my_name\"]}", c.StatusJson());
     }
 
     [Fact]
