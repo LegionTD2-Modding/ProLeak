@@ -44,7 +44,10 @@ var ProLeakHistory = (function () {
     }
 
     function decorate() {
-      var rows = rowsOnScreen() || [];
+      // The Mods page lists recordings in the same markup; its rows are not the history's.
+      var rows = Array.prototype.filter.call(rowsOnScreen() || [], function (row) {
+        return !/(^| )proleak-match( |$)/.test(row.className);
+      });
       var files = recorded[shown] || {};
       for (var i = 0; i < rows.length; i++) { place(rows[i], files[String(i)] || ''); }
     }

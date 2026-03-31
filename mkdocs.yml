@@ -68,6 +68,8 @@ theme:
       toggle: {icon: material/weather-sunny, name: Light theme}
 extra_css:
   - stylesheets/proleak.css
+extra_javascript:
+  - javascripts/sidebars.js
 extra:
   generator: false
   social:

@@ -287,7 +287,7 @@ def _recording_row(r):
     return ui._match(game, ui.row(ui.button("Watch", on_click=lambda: _watch(name, False), style="small", tone="primary"),
                                   ui.button("Watch as player", on_click=lambda: _watch(name, True), style="small"),
                                   ui.button("Share", on_click=lambda: _share(name), style="small"),
-                                  ui.button("Delete", on_click=lambda: _ask_delete(name), style="small"),
+                                  ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"),
                                   align="split"))
 
 

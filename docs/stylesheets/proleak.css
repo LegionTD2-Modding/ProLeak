@@ -305,14 +305,20 @@
   font-style: italic;
 }
 
-/* The side menus show a thin scrollbar whenever what they list runs past the page. */
+/* The side menus show a thin scrollbar only while what they list runs past the page
+   (javascripts/sidebars.js sets pl-scrolls). */
 .md-sidebar__scrollwrap {
   overflow-y: auto;
+  scrollbar-gutter: auto;
+  scrollbar-width: none;
+}
+
+.md-sidebar__scrollwrap.pl-scrolls {
   scrollbar-width: thin;
   scrollbar-color: var(--md-default-fg-color--lighter) transparent;
 }
 
-.md-sidebar__scrollwrap:hover {
+.md-sidebar__scrollwrap.pl-scrolls:hover {
   scrollbar-color: var(--md-default-fg-color--light) transparent;
 }
 

@@ -42,6 +42,18 @@ test('only the recorded rows of the history on screen get a Watch button, at the
   assert.strictEqual(buttonOf(list[2]), undefined);
 });
 
+test('the Mods page rows, drawn in the same markup, get no buttons and do not shift the history\'s', () => {
+  const mods = rows(2).map((li) => { li.className = 'match-history-row proleak-match'; return li; });
+  const game = rows(2);
+  const h = history(mods.concat(game), []);
+  h.set({ op: 'history.recordings', id: 'core/history', playFabId: 'ME', rows: { 0: '20261020-143230-abc.ltd2demo' } });
+  h.show('ME');
+  assert.strictEqual(actionsOf(mods[0]), undefined);
+  assert.strictEqual(actionsOf(mods[1]), undefined);
+  assert.strictEqual(actionsOf(game[0]).getAttribute('data-file'), '20261020-143230-abc.ltd2demo');
+  assert.strictEqual(actionsOf(game[1]), undefined);
+});
+
 test('another player\'s history shows its own recorded rows', () => {
   const list = rows(2);
   const h = history(list, []);

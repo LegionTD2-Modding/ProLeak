@@ -468,8 +468,7 @@ def test_watching_and_deleting_share_one_row_with_delete_on_the_right(bridge):
     assert len(rows) == 1 and rows[0]["props"]["align"] == "split"
     buttons = [b for b in walk(rows[0]) if b["type"] == "button"]
     assert [b["props"]["label"] for b in buttons] == ["Watch", "Watch as player", "Share", "Delete"]
-    # Delete looks like the others: the popup that asks first is its warning.
-    assert buttons[-1]["props"].get("tone") is None
+    assert buttons[-1]["props"]["tone"] == "danger"
 
 
 def test_the_recordings_list_sits_apart_from_record_games(bridge):

@@ -52,8 +52,8 @@
 .proleak-small.em { border-color: rgba(255, 224, 0, 1); }
 .proleak-small.proleak-quiet { background: rgba(64, 64, 64, 0.6); border-color: rgba(255, 255, 255, 0.25); color: #cfcfcf; }
 .proleak-small.proleak-quiet:hover { background: rgba(96, 96, 96, 0.75); border-color: white; color: white; }
-.proleak-small.proleak-danger { border-color: rgba(255, 92, 92, 0.8); color: #ffb3b3; }
-.proleak-small.proleak-danger:hover { border-color: #ff5c5c; background: rgba(255, 92, 92, 0.2); color: white; }
+.proleak-small.proleak-danger { background: rgba(160, 36, 36, 0.85); border-color: rgba(255, 120, 120, 0.85); color: white; }
+.proleak-small.proleak-danger:hover { background: rgba(200, 48, 48, 0.95); border-color: white; color: white; }
 .proleak-row-end { text-align: right; }
 .proleak-playback-bar { position: fixed; z-index: 40; top: 1vh; left: 1vw; white-space: nowrap; }
 #Masthead > .proleak-playback-bar { position: absolute; top: 0; right: 100%; left: auto; margin-right: 8px; }
