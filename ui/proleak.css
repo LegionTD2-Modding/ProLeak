@@ -104,10 +104,14 @@
 .proleak-logo.proleak-bot-helmet { right: auto; z-index: 60; }
 
 .match-history-container .match-history-row { position: relative; }
-.proleak-history-watch { position: absolute; right: 16px; top: 50%; transform: translateY(-50%); padding: 6px 16px;
-  border: 1px solid rgba(255, 204, 0, 0.6); border-radius: 3px; color: #ffcc00; font-size: 1.1em; line-height: normal;
-  cursor: pointer; }
+.proleak-history-actions { position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
+  display: flex; flex-direction: column; gap: 4px; }
+.proleak-history-watch, .proleak-history-share { min-width: 84px; padding: 4px 14px; border-radius: 3px; text-align: center;
+  font-size: 1.05em; line-height: normal; cursor: pointer; }
+.proleak-history-watch { border: 1px solid rgba(255, 204, 0, 0.6); color: #ffcc00; }
 .proleak-history-watch:hover { background: rgba(255, 204, 0, 0.15); color: #fff; }
+.proleak-history-share { border: 1px solid rgba(238, 241, 244, 0.35); color: #d5dbe1; }
+.proleak-history-share:hover { background: rgba(238, 241, 244, 0.12); color: #fff; }
 
 /* The Solo & Co-op cards past one row: smaller (sized by the screen's height, so two rows fit with
    room above and below), each row set apart from the next by the room its links take. Every card

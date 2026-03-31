@@ -1035,12 +1035,15 @@ def _dispatch(owner, msg):
     elif op == "modes.want" and owner == "core":
         from . import _mods
         _runtime.run_reported(owner, "mode cards", _mods._send_cards)
-    elif op == "history.watch" and owner == "core":
+    elif op in ("history.watch", "history.share") and owner == "core":
         # A Watch or Share button on a match history row: the recordings folder's file, by its bare name.
         file = msg.get("file")
         if isinstance(file, str) and file and "/" not in file and "\\" not in file:
             from . import _mods
-            _runtime.run_reported(owner, "match history", _mods._watch, file, False)
+            if op == "history.watch":
+                _runtime.run_reported(owner, "match history", _mods._watch, file, False)
+            else:
+                _runtime.run_reported(owner, "match history", _mods._share, file)
     elif op == "popup.result":
         entry = _popups.pop(msg.get("id"), None)
         if entry is None or entry[0] != owner:

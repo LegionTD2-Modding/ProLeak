@@ -4,34 +4,43 @@
 // one watches or shares the recording without opening the game's own match details.
 var ProLeakHistory = (function () {
   'use strict';
-  var Button = 'proleak-history-watch';
+  var Actions = 'proleak-history-actions';
+  // Each button: its label, its class and the message it sends.
+  var Buttons = [['Watch', 'proleak-history-watch', 'history.watch'], ['Share', 'proleak-history-share', 'history.share']];
 
   // rowsOnScreen(): the history's row elements in order, as the game draws them.
   function create(doc, send, rowsOnScreen) {
     var recorded = {};   // playFabId -> { row index: file }
     var shown = '';      // the player whose history is on screen
 
-    function press(e) {
-      // The row opens the game's match details on mousedown; the button's press stays its own.
-      if (e && e.stopPropagation) { e.stopPropagation(); }
-      if (e && typeof e.button === 'number' && e.button !== 0) { return; }
-      send({ op: 'history.watch', id: 'core/history', file: this.getAttribute('data-file') });
+    function presser(op, file) {
+      return function (e) {
+        // The row opens the game's match details on mousedown; the button's press stays its own.
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        if (e && typeof e.button === 'number' && e.button !== 0) { return; }
+        send({ op: op, id: 'core/history', file: file });
+      };
     }
 
     function place(row, file) {
       var old = null;
       for (var i = 0; i < row.children.length; i++) {
-        if (row.children[i].className === Button) { old = row.children[i]; }
+        if (row.children[i].className === Actions) { old = row.children[i]; }
       }
       if (old && old.getAttribute('data-file') === file) { return; }
       if (old) { row.removeChild(old); }
       if (!file) { return; }
-      var b = doc.createElement('span');
-      b.className = Button;
-      b.setAttribute('data-file', file);
-      b.textContent = 'Watch';
-      b.addEventListener('mousedown', press);
-      row.appendChild(b);
+      var box = doc.createElement('div');
+      box.className = Actions;
+      box.setAttribute('data-file', file);
+      for (var b = 0; b < Buttons.length; b++) {
+        var button = doc.createElement('span');
+        button.className = Buttons[b][1];
+        button.textContent = Buttons[b][0];
+        button.addEventListener('mousedown', presser(Buttons[b][2], file));
+        box.appendChild(button);
+      }
+      row.appendChild(box);
     }
 
     function decorate() {

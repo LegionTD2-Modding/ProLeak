@@ -114,7 +114,8 @@ disconnected.
       ws.onmessage = (m) => {
         const msg = JSON.parse(m.data);
         if (msg.type === "event") {
-          document.getElementById("wave").textContent = `Wave ${msg.fields.wave}`;
+          const wave = document.getElementById("wave");
+      wave.textContent = `Wave ${msg.fields.wave}`;
         }
       };
     </script>

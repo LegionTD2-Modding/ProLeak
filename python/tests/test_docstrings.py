@@ -276,7 +276,7 @@ def test_the_guide_check_reads_blocks_inside_tabs_and_admonitions():
 
 # The widest code line that fits the site's code blocks without scrolling, on a 1280-pixel
 # window with both side menus: a guide's block, and an API example (inside its entry's box).
-_GUIDE_WIDTH = 80
+_GUIDE_WIDTH = 76
 _EXAMPLE_WIDTH = 76
 # A comment padded out to a column: it goes above its line, or two spaces after the code.
 _PADDED_COMMENT = re.compile(r"\S {3,}(#|//) ")

@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using System.Collections.Generic;
 using System.Reflection;
 using ProLeak.Core.Drift;
 
@@ -37,6 +38,26 @@ internal static class PlaybackWelcome
             throw new InvalidOperationException($"the welcome has no slot {seat}");
         }
         ids[slot] = watcher;
+    }
+
+    /// <summary>
+    /// Each player of the recording as its welcome names them (name, avatar, experience, rating),
+    /// with the ratings the recording kept for their slot, but the bots and the watcher, whose own
+    /// profile stays the game's.
+    /// </summary>
+    public static IReadOnlyList<(string Id, string Avatar)> Avatars(object welcome, string watcher)
+    {
+        var type = welcome.GetType();
+        var ids = Field(type, "playback.welcome.slot-ids").GetValue(welcome) as string[] ?? Array.Empty<string>();
+        var avatars = Field(type, "playback.welcome.avatars").GetValue(welcome) as string[] ?? Array.Empty<string>();
+        var found = new List<(string, string)>();
+        for (var slot = 0; slot < ids.Length && slot < avatars.Length; slot++)
+        {
+            var id = ids[slot];
+            if (string.IsNullOrEmpty(id) || id.StartsWith("_", StringComparison.Ordinal) || id == watcher || string.IsNullOrEmpty(avatars[slot])) { continue; }
+            found.Add((id, avatars[slot]));
+        }
+        return found;
     }
 
     private static FieldInfo Field(Type type, string id) =>

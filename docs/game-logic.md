@@ -68,9 +68,9 @@ PowerScore = (
   above 0. `SpecialModeWaves` is 2 in classic special mode 9 and 0 otherwise:
 
   ```python
-  ClassicIncomeBias = -(
-      (3.49 + 0.403 * (1 - math.exp(0.108 * (Wave + 1)))) * MatchmakingIncomeBonus
-      + MatchmakingIncomeBonus * (Wave - SpecialModeWaves)
+  ClassicIncomeBias = -MatchmakingIncomeBonus * (
+      3.49 + 0.403 * (1 - math.exp(0.108 * (Wave + 1)))
+      + (Wave - SpecialModeWaves)
   )
   ```
 
@@ -121,7 +121,9 @@ flowchart TD
 Paying it, each player of the other team receives
 
 ```python
-GoldReceived = round(Bounty * ReceivingTeamSize * TeamGoldMultiplier(Receiver))
+GoldReceived = round(
+    Bounty * ReceivingTeamSize * TeamGoldMultiplier(Receiver)
+)
 ```
 
 The team gold multiplier splits team gold by power score. It is taken again each time a wave
@@ -295,7 +297,10 @@ is what the player's attacker can send next:
 
 ```python
 ExtraRecommendedValue = (
-    1.5 * (AttackerMythium + BuildSeconds * GatherRate * 0.1 * AttackerWorkers)
+    1.5 * (
+        AttackerMythium
+        + BuildSeconds * GatherRate * 0.1 * AttackerWorkers
+    )
     + 0.1 * AttackerGold
 )
 ```

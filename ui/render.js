@@ -335,7 +335,8 @@ var ProLeakRender = (function () {
         h('div', { key: 'si', className: 'spell' }, h('img', { src: c.spell_icon }))] : [];
       return h('li', { key: node.wid, className: 'match-history-row proleak-match' },
         h('div', { className: 'proleak-match-game' },
-          h('div', { className: 'wave-icon' }, c && c.wave_icon ? h('img', { src: c.wave_icon }) : h('div', { className: 'proleak-match-noicon' })),
+          h('div', { className: 'wave-icon' }, (c && c.wave_icon) || p.wave_icon ? h('img', { src: (c && c.wave_icon) || p.wave_icon })
+            : h('div', { className: 'proleak-match-noicon' })),
           h('div', { className: 'vitals' },
             h('div', { className: 'gameresult' }, result, h('span', { className: 'queue' }, String(p.queue || '')),
               p.wave ? h('div', { className: 'game-length' }, 'Wave ' + p.wave) : null,

@@ -74,8 +74,8 @@ def _build(p):
     p.title = _title(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
     p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)),
-           ui.tab("Recordings", *_watching(), *_record(), *_sharing(), *_recordings()),
-           ui.tab("Advanced", *_game_version(), *_stream()), ui.tab("Logs", *log), ui._logo_tab("About", *about))
+           ui.tab("Recordings", *_watching(), *_record(), *_recordings()),
+           ui.tab("Advanced", *_game_version(), *_stream(), *_sharing()), ui.tab("Logs", *log), ui._logo_tab("About", *about))
 
 
 def _title(dist):
@@ -187,10 +187,15 @@ def _record():
     return [ui.entry("Record games", *lines, buttons=buttons, badge=badge, tone=tone)]
 
 
-# What a shared recording may keep, as share_keep: names it, with each toggle's label.
-_KEEPS = (("my_name", "My name"), ("my_id", "My account id"),
-          ("ally_names", "My teammates' names"), ("ally_ids", "My teammates' account ids"),
-          ("enemy_names", "My opponents' names"), ("enemy_ids", "My opponents' account ids"))
+# What the log's search looks for.
+_GROUPS = (("Your own", "my_name", "my_id"), ("Your teammates'", "ally_names", "ally_ids"),
+           ("Your opponents'", "enemy_names", "enemy_ids"))
+# Whose names and ids a shared recording keeps, each group with its share_keep: names.
+# What a shared copy keeps: the players whose names it keeps, and those whose account ids it keeps,
+# each player as the choice names them, by their share_keep: name; and every name in the order the
+# setting lists them.
+_KEEP_CHOICES = {"Nothing": (False, False), "Name": (True, False), "Account id": (False, True),
+                 "Name and account id": (True, True)}
 
 
 def _sharing():
@@ -198,21 +203,27 @@ def _sharing():
     if status is None:
         return []
     kept = set(status.get("share_keep") or [])
-    lines = ["Share saves a copy of a recording where you choose, to send to others. The copy keeps "
-             "only what is on below: every other name becomes Player and its slot, and every other "
-             "account id a stand-in."]
-    toggles = [ui.toggle(label, bind=ui.state(key in kept), on_change=lambda on, key=key: _set_keep(key, on))
-               for key, label in _KEEPS]
-    return [ui.entry("Share recordings", *lines),
-            ui.row(*toggles[0:2]), ui.row(*toggles[2:4]), ui.row(*toggles[4:6])]
+    choices = []
+    for label, name_key, id_key in _GROUPS:
+        now = next(c for c, keep in _KEEP_CHOICES.items() if keep == (name_key in kept, id_key in kept))
+        choices.append(ui.choice(label, list(_KEEP_CHOICES), bind=ui.state(now),
+                                 on_change=lambda choice, keys=(name_key, id_key): _set_keep(keys, choice)))
+    return [ui.group(ui.heading("Shared recordings"),
+                     ui.text("Share, in the Recordings tab and the match history, saves a copy of a recording to "
+                             "send. The copy keeps what is chosen here; any other name becomes Player and its "
+                             "slot, and any other account id a stand-in."),
+                     *choices)]
 
 
-def _set_keep(key, on):
+def _set_keep(keys, choice):
     status = json.loads(str(_runtime.bridge().RecordStatusJson())) or {}
-    kept = [k for k, _ in _KEEPS if (k == key and on) or (k != key and k in (status.get("share_keep") or []))]
-    problem = _runtime.bridge().SetShareKeep(json.dumps(kept))
+    kept = set(status.get("share_keep") or []) - set(keys)
+    name, account = _KEEP_CHOICES[choice]
+    kept |= {key for key, on in zip(keys, (name, account)) if on}
+    order = [k for _, *pair in _GROUPS for k in pair]
+    problem = _runtime.bridge().SetShareKeep(json.dumps([k for k in order if k in kept]))
     if problem:
-        ui.toast(ui._sentence(problem), header="Recordings")
+        ui.toast(ui._sentence(problem), header="Shared recordings")
     ui.refresh("mods")
 
 
@@ -271,10 +282,12 @@ def _recording_row(r):
             "size": f"{max(r.get('size', 0), 100_000) / 1_000_000:.1f} MB"}
     if r.get("card"):
         game["card"] = r["card"]
+    if r.get("wave_icon"):
+        game["wave_icon"] = r["wave_icon"]
     return ui._match(game, ui.row(ui.button("Watch", on_click=lambda: _watch(name, False), style="small", tone="primary"),
                                   ui.button("Watch as player", on_click=lambda: _watch(name, True), style="small"),
                                   ui.button("Share", on_click=lambda: _share(name), style="small"),
-                                  ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"),
+                                  ui.button("Delete", on_click=lambda: _ask_delete(name), style="small"),
                                   align="split"))
 
 

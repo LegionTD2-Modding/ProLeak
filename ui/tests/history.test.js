@@ -24,7 +24,8 @@ function rows(n) {
   return Array.from({ length: n }, () => { const li = el('li', 'match-history-row'); li.appendChild(el('div', 'game-date')); return li; });
 }
 
-const buttonOf = (row) => row.children.find((c) => c.className === 'proleak-history-watch');
+const actionsOf = (row) => row.children.find((c) => c.className === 'proleak-history-actions');
+const buttonOf = (row, kind = 'watch') => actionsOf(row) && actionsOf(row).children.find((c) => c.className === 'proleak-history-' + kind);
 
 function history(list, sent) {
   return ProLeakHistory.create({ createElement: (t) => el(t) }, (m) => sent.push(m), () => list);
@@ -48,7 +49,7 @@ test('another player\'s history shows its own recorded rows', () => {
   h.set({ playFabId: 'FRIEND', rows: { 1: 'b.ltd2demo' } });
   h.show('FRIEND');
   assert.strictEqual(buttonOf(list[0]), undefined);
-  assert.strictEqual(buttonOf(list[1]).getAttribute('data-file'), 'b.ltd2demo');
+  assert.strictEqual(actionsOf(list[1]).getAttribute('data-file'), 'b.ltd2demo');
 });
 
 test('a press watches the recording and keeps the row from opening the game\'s match details', () => {
@@ -64,12 +65,24 @@ test('a press watches the recording and keeps the row from opening the game\'s m
   assert.deepStrictEqual(sent, [{ op: 'history.watch', id: 'core/history', file: '20261020-143230-abc.ltd2demo' }]);
 });
 
-test('drawing again keeps one button a row', () => {
+test('drawing again keeps one set of buttons a row', () => {
   const list = rows(1);
   const h = history(list, []);
   h.set({ playFabId: 'ME', rows: { 0: 'a.ltd2demo' } });
   h.show('ME');
   h.decorate();
   h.decorate();
-  assert.strictEqual(list[0].children.filter((c) => c.className === 'proleak-history-watch').length, 1);
+  assert.strictEqual(list[0].children.filter((c) => c.className === 'proleak-history-actions').length, 1);
+});
+
+test('a recorded row has Share under Watch, and a press shares the recording', () => {
+  const list = rows(1);
+  const sent = [];
+  const h = history(list, sent);
+  h.set({ playFabId: 'ME', rows: { 0: '20261020-143230-abc.ltd2demo' } });
+  h.show('ME');
+  assert.deepStrictEqual(actionsOf(list[0]).children.map((c) => c.textContent), ['Watch', 'Share']);
+  const b = buttonOf(list[0], 'share');
+  b.listeners.mousedown.call(b, { button: 0, stopPropagation() {} });
+  assert.deepStrictEqual(sent, [{ op: 'history.share', id: 'core/history', file: '20261020-143230-abc.ltd2demo' }]);
 });

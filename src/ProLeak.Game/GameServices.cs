@@ -244,6 +244,15 @@ internal sealed class GameServices : IGameServices
         catch (Exception e) when (e is ArgumentException || e is KeyNotFoundException || e is NullReferenceException) { return ""; }
     }
 
+    public string WaveIcon(int wave)
+    {
+        try { return UnitIcon(aag.Natives.Lib.Misc.WaveInfo.GetWaveInfo(wave)?.UnitType ?? ""); }
+        catch (Exception e) when (e is ArgumentException || e is IndexOutOfRangeException || e is KeyNotFoundException || e is NullReferenceException)
+        {
+            return "";
+        }
+    }
+
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
 
     public void PovSet(long handle, ProLeak.Core.World.PovView view) => Pov?.Set(handle, view);

@@ -83,6 +83,7 @@ public static class Surface
         E("playback.welcome.udp-port", SurfaceKind.Field, Natives, Welcome, "udpPort", "playback"),
         E("playback.welcome.match", SurfaceKind.Field, Natives, Welcome, "matchInfo", "playback"),
         E("playback.welcome.slot-ids", SurfaceKind.Field, Natives, Welcome, "slotIds", "playback"),
+        E("playback.welcome.avatars", SurfaceKind.Field, Natives, Welcome, "avatars", "playback"),
         E("playback.welcome.game-id", SurfaceKind.Field, Natives, Welcome, "hexGameId", "playback"),
         E("playback.welcome.server-id", SurfaceKind.Field, Natives, Welcome, "serverId", "playback"),
         E("playback.map.player", SurfaceKind.Field, Natives, "aag.Natives.Lib.Networking.Messages.MapMessage", "player", "playback"),

@@ -543,6 +543,9 @@ public sealed partial class Bridge
             ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
             ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
             ["card"] = r.Footer?.Card is { } c ? CardJson(c) : null,
+            // The creature of the wave the game ended on, as the game's match history shows it;
+            // a game left before wave 1 shows wave 1's.
+            ["wave_icon"] = _s.Game.WaveIcon(Math.Max(1, r.Footer?.Waves ?? 1)),
         }).ToList());
     }
 

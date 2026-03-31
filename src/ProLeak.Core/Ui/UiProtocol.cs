@@ -47,6 +47,7 @@ public static class UiProtocol
         ["modes.play"] = new[] { "id" },
         ["modes.want"] = new[] { "id" },
         ["history.watch"] = new[] { "id" },
+        ["history.share"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.

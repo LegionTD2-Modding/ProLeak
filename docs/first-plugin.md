@@ -44,7 +44,7 @@ def announce(ev):
     if you is None:
         return
     wave = ev.info  # (3)!
-    values = f"recommended value {wave.recommended_value}, yours {you.value}"
+    values = f"recommended {wave.recommended_value}, yours {you.value}"
     ui.toast(f"{wave.name}: {values}", header=f"Wave {ev.wave}")
 ```
 
@@ -131,7 +131,7 @@ covers numbers, choices, colors and keys.
         if you is None:
             return
         wave = ev.info
-        values = f"recommended value {wave.recommended_value}, yours {you.value}"
+        values = f"recommended {wave.recommended_value}, yours {you.value}"
         ui.toast(f"{wave.name}: {values}", header=f"Wave {ev.wave}")
 
 

@@ -103,8 +103,10 @@ ProLeak needs to run alongside the game.
 === ":fontawesome-brands-windows: Windows"
 
     ```powershell
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # (1)!
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge  # (2)!
+    # (1)!
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
+    # (2)!
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge
     ```
 
     1. Keeps `ProLeak/plugins` and `ProLeak/config`.

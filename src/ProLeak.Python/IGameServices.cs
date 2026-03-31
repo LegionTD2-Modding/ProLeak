@@ -153,6 +153,9 @@ public interface IGameServices
     bool WatchRead(string path);
     /// <summary>A unit type's icon as the HUD loads it (hud/img/icons/Crab.png); empty when the game has none.</summary>
     string UnitIcon(string unitType);
+
+    /// <summary>The icon of the creature of wave <paramref name="wave"/>, as <see cref="UnitIcon"/> gives it; empty when unknown.</summary>
+    string WaveIcon(int wave);
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
 }
@@ -220,6 +223,7 @@ public sealed class NullGameServices : IGameServices
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "";
+    public string WaveIcon(int wave) => "";
     public string? Watch(string path, bool asPlayer, bool accept) => "not in game";
     public string? WatchControl(string op, float value) => "not in game";
     public string WatchStatusJson() => "null";

@@ -17,7 +17,7 @@ from proleak import log, on, world
 def report(ev):
     you = world.player()
     fighters, king = len(you.fighters()), you.team.king.hp
-    log.info(f"wave {ev.wave} done: {fighters} fighters, king at {king:.0f}")
+    log.info(f"wave {ev.wave}: {fighters} fighters, king at {king:.0f}")
 ```
 
 ## Reading the world
@@ -243,7 +243,8 @@ A warning when your team leaks:
 @on("team.leaked")
 def leak(ev):
     if ev.team == world.player().team:
-        ui.toast(f"Leaked {ev.percent:.0f}% on wave {ev.wave}", header="Leak")
+        text = f"Leaked {ev.percent:.0f}% on wave {ev.wave}"
+        ui.toast(text, header="Leak")
 ```
 
 Wounded fighters in the current fight:

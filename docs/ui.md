@@ -35,7 +35,11 @@ def mine(unit):
     return unit.owner is not None and unit.owner.is_local
 
 
-ui.unit_menu.add("Follow", lambda unit: camera.third_person(unit), when=mine)
+def follow(unit):
+    camera.third_person(unit)
+
+
+ui.unit_menu.add("Follow", follow, when=mine)
 ```
 
 `ui.unit_menu.add(label, on_click, when=None, alt=False)` adds an entry to a menu that opens on

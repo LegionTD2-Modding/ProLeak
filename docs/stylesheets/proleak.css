@@ -289,7 +289,6 @@
 /* Code is never wrapped by the browser: its lines are broken by hand to fit (a test holds them
    to the block's width). A block is never cut short, so it never scrolls down. */
 .md-typeset pre > code {
-  padding-right: 2.6em;
   max-height: none;
 }
 
@@ -451,4 +450,10 @@ html .md-footer-meta .md-copyright a {
 
 .md-tooltip2:not(.md-tooltip2--active) {
   transition: none;
+}
+
+/* A link's preview: what it names and its description, the heading and its first paragraph. A
+   click on the link opens the rest. */
+.md-tooltip2__inner > :not(h3):not(p:first-of-type) {
+  display: none;
 }

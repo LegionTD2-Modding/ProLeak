@@ -191,7 +191,8 @@ chunk   := 'C' u32(compressed length) u32(length) i64(first tick)
            deflate(records)
 record  := varint(kind) signed-varint(tick - previous tick) body
 index   := 'I' varint(count)
-           { i64(first tick) i64(offset of the chunk's 'C') varint(records) }*
+           { i64(first tick) i64(offset of the chunk's 'C')
+             varint(records) }*
 footer  := 'F' u32(length) JSON
 trailer := i64(offset of 'I') u32(CRC-32 of every byte before the trailer)
            "LTD2DEND"

@@ -457,6 +457,11 @@ internal sealed partial class LocalHost
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
                     Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, w.Seat, Port, w.GameId);
+                    // The game caches no avatar from a local game's welcome; each player's comes from the recording.
+                    foreach (var (id, avatar) in Recording.PlaybackWelcome.Avatars(welcome, ConfigApi.PlayFabId))
+                    {
+                        Assets.Api.PlayFabApi.StringCache.Set(id, "Avatar", avatar);
+                    }
                     payload = Recording.WireBytes.Encode(welcome);
                 }
                 else if (name == nameof(MapMessage) || name == nameof(ForceSetPlayerIdMessage))

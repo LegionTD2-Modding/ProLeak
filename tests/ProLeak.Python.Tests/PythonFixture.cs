@@ -197,6 +197,7 @@ public sealed class FakeGame : IGameServices
     public readonly System.Collections.Generic.List<(string Path, ProLeak.Core.Recording.ShareKeep Keep)> Shared = new();
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "hud/img/icons/" + unitType + ".png";
+    public string WaveIcon(int wave) => $"hud/img/icons/Wave{wave}.png";
     public void UiSend(string json) => UiSent.Add(json);
     public (PyObject? Pre, PyObject? Post) LastPatch;
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)

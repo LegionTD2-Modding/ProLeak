@@ -70,7 +70,8 @@ The Mods menu shows each plugin's state, with a reason for every state except `l
 ## Another game version
 
 ```text
-built for game 26.10a, running 26.10b; 3 changed, 0 missing (checked in 410 ms)
+built for game 26.10a, running 26.10b; 3 changed, 0 missing
+  (checked in 410 ms)
 changed: method
   Assets.Api.HudApi::TryHireUnit(System.Int16,System.String):System.Boolean
   (actions.hire): its code or signature changed
