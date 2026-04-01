@@ -22,10 +22,16 @@ internal static class WireBytes
     public static byte[] Encode(object message)
     {
         var type = message.GetType();
-        var writer = Activator.CreateInstance(Find(type.Assembly, "wire.writer"), nonPublic: true)
-            ?? throw new InvalidOperationException("the game's writer could not be made");
         var serialize = Serializers.GetOrAdd(type, t => Method(t, "message.serialize"));
-        serialize.Invoke(message, new[] { writer });
+        return Write(type.Assembly, writer => serialize.Invoke(message, new[] { writer }));
+    }
+
+    /// <summary>The bytes <paramref name="write"/> puts through the game's writer (from <paramref name="natives"/>).</summary>
+    public static byte[] Write(Assembly natives, Action<object> write)
+    {
+        var writer = Activator.CreateInstance(Find(natives, "wire.writer"), nonPublic: true)
+            ?? throw new InvalidOperationException("the game's writer could not be made");
+        write(writer);
         var binary = Surface.Property(writer.GetType(), "wire.writer.base")?.GetValue(writer) as BinaryWriter
             ?? throw new InvalidOperationException("the game's writer has no binary writer");
         binary.Flush();

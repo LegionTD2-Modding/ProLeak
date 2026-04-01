@@ -1,0 +1,133 @@
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ProLeak.Core.Recording;
+
+/// <summary>A wave of a recording: when its build phase began and when the wave itself started (record ticks).</summary>
+public sealed class BoardWave
+{
+    public BoardWave(int number, long buildStart, long waveStart)
+    {
+        Number = number;
+        BuildStart = buildStart;
+        WaveStart = waveStart;
+    }
+
+    public int Number { get; }
+    public long BuildStart { get; }
+    public long WaveStart { get; }
+}
+
+/// <summary>
+/// A fighter a recording shows when it appears: the tower it fights for and where its keyframe
+/// sits (the record, and its place in that record's batch).
+/// </summary>
+public sealed class BoardFighter
+{
+    public BoardFighter(long tick, short tower, int owner, string unitType, int record, int index)
+    {
+        Tick = tick;
+        Tower = tower;
+        Owner = owner;
+        UnitType = unitType;
+        Record = record;
+        Index = index;
+    }
+
+    public long Tick { get; }
+    public short Tower { get; }
+    public int Owner { get; }
+    public string UnitType { get; }
+    public int Record { get; }
+    public int Index { get; }
+}
+
+public enum BoardStepKind
+{
+    /// <summary>The tower stands where its fighter appeared, as that fighter's type.</summary>
+    ShowTower,
+    /// <summary>The unit is hidden: a tower gone (sold), or a unit of the other team held until the build phase.</summary>
+    HideTower,
+    /// <summary>The record is sent again.</summary>
+    Resend,
+}
+
+/// <summary>One thing a spectator is shown, at a record tick: after the records of that tick that came before it, and before the next.</summary>
+public sealed class BoardStep
+{
+    public BoardStep(long tick, BoardStepKind kind, short tower, int record, int index)
+    {
+        Tick = tick;
+        Kind = kind;
+        Tower = tower;
+        Record = record;
+        Index = index;
+    }
+
+    public long Tick { get; }
+    public BoardStepKind Kind { get; }
+    public short Tower { get; }
+    /// <summary>For a tower, the record holding the fighter it stands as; for a resend, the record.</summary>
+    public int Record { get; }
+    /// <summary>For a tower, its fighter's place in the record's batch.</summary>
+    public int Index { get; }
+}
+
+/// <summary>
+/// The whole board for a spectator of a recording. A player's game is sent the other team's
+/// towers only as fighters once each wave starts, and the mercenaries and king upgrades of a wave
+/// only then. A spectator sees each tower from the start of the build phase of the wave it fights
+/// in (where and as what its fighter appears), and the wave's mercenaries and king upgrades at the
+/// same moment. When during the build phase each was placed or hired is not in the recording. As
+/// for the recorded team's towers, a tower takes no orders once its wave starts, hides while its
+/// fighter fights and shows again as the next build phase begins.
+/// </summary>
+public static class OpenBoard
+{
+    /// <summary>
+    /// <paramref name="recorded"/>: the towers the recording itself shows (the recorded player's
+    /// team's), by unit and owner, which are left as recorded. <paramref name="mentions"/>: when the
+    /// recording names a unit as made, killed or hidden; a unit number is reused once its unit is
+    /// gone, so a tower shows only after its number's last mention before its wave.
+    /// <paramref name="mercenaries"/>: the records that list each player's mercenaries and king
+    /// upgrades, by record tick.
+    /// </summary>
+    public static IReadOnlyList<BoardStep> Plan(IReadOnlyList<BoardWave> waves, IReadOnlyList<BoardFighter> fighters,
+        IReadOnlyCollection<(short Tower, int Owner)> recorded, IReadOnlyList<(long Tick, short Unit)> mentions,
+        IReadOnlyList<(long Tick, int Record)> mercenaries)
+    {
+        var steps = new List<BoardStep>();
+        var standing = new Dictionary<short, BoardFighter>();
+        var ordered = waves.OrderBy(w => w.Number).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var wave = ordered[i];
+            // The wave's fighters appear from its start until the next build phase begins.
+            var end = i + 1 < ordered.Count ? ordered[i + 1].BuildStart : long.MaxValue;
+            var towers = new Dictionary<short, BoardFighter>();
+            foreach (var f in fighters.Where(f => f.Tick >= wave.WaveStart && f.Tick < end && f.Tower >= 0 && !recorded.Contains((f.Tower, f.Owner))))
+            {
+                if (!towers.ContainsKey(f.Tower)) { towers[f.Tower] = f; }
+            }
+            // A wave the recording never reached tells nothing of its towers: they stay as they stood.
+            if (towers.Count == 0 && !fighters.Any(f => f.Tick >= wave.WaveStart && f.Tick < end)) { continue; }
+            foreach (var t in towers.Values.OrderBy(t => t.Tower))
+            {
+                if (!standing.TryGetValue(t.Tower, out var was) || was.UnitType != t.UnitType)
+                {
+                    var last = mentions.Where(m => m.Unit == t.Tower && m.Tick < wave.WaveStart).Select(m => m.Tick).DefaultIfEmpty(long.MinValue).Max();
+                    var at = last == long.MinValue ? wave.BuildStart : System.Math.Max(wave.BuildStart, last + 1);
+                    steps.Add(new BoardStep(at, BoardStepKind.ShowTower, t.Tower, t.Record, t.Index));
+                }
+            }
+            foreach (var gone in standing.Keys.Where(k => !towers.ContainsKey(k)).OrderBy(k => k))
+            {
+                steps.Add(new BoardStep(wave.BuildStart, BoardStepKind.HideTower, gone, -1, -1));
+            }
+            standing = towers;
+            var mercs = mercenaries.Where(m => m.Tick >= wave.WaveStart && m.Tick < end).OrderBy(m => m.Tick).ToList();
+            if (mercs.Count > 0) { steps.Add(new BoardStep(wave.BuildStart, BoardStepKind.Resend, -1, mercs[0].Record, -1)); }
+        }
+        return steps.OrderBy(st => st.Tick).ToList();
+    }
+}

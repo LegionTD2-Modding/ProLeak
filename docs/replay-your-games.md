@@ -105,6 +105,15 @@ while a jump loads and for a few frames after, the game's motion blur stays off.
     ProLeak plays a recording through its own local server, so watching one reports nothing to
     the official servers. The players' names and avatars come from the recording itself.
 
+### The whole board
+
+During the game the server sent you the other team's fighters only once each wave started, and
+the wave's mercenaries and king upgrades only then. Playback shows the other team's towers from
+the start of each build phase, where and as what they fight that wave, and the wave's
+mercenaries and king upgrades at the same moment. Like your own towers, each one hides while its
+fighter fights and shows again at the next build phase; a tower sold before the next wave is gone
+from it.
+
 ### What playback cannot show
 
 A recording holds what the server sent you during the game. Missing from it:

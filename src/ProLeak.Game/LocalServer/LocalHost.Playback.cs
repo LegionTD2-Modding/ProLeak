@@ -49,7 +49,12 @@ internal sealed partial class LocalHost
         // From the end screen too: each player's legion and picture, and the west's chance after each wave.
         public IReadOnlyDictionary<int, (string Legion, string Image)> Legions { get; set; } = new Dictionary<int, (string, string)>();
         public IReadOnlyList<int> WestWinPercent { get; set; } = Array.Empty<int>();
-        public IReadOnlyDictionary<int, long> WaveShown { get; set; } = new Dictionary<int, long>();
+        // When each wave's build phase began: what is filled in for a wave shows then.
+        public IReadOnlyDictionary<int, long> BuildStarts { get; set; } = new Dictionary<int, long>();
+        public IReadOnlyList<DemoRecord> Records { get; set; } = Array.Empty<DemoRecord>();
+        // The other team's towers and each wave's sends, planned once the client has a map.
+        public System.Threading.Tasks.Task<IReadOnlyList<Recording.BoardMessage>>? Board { get; set; }
+        public bool BoardQueued { get; set; }
         public Queue<(long Tick, object Output)> Pending { get; set; } = new();
         public long First { get; set; } = -1;
         public long Last { get; set; }
@@ -114,7 +119,7 @@ internal sealed partial class LocalHost
         public IReadOnlyList<FilledWave> Fill { get; set; } = Array.Empty<FilledWave>();
         public IReadOnlyDictionary<int, (string Legion, string Image)> Legions { get; set; } = new Dictionary<int, (string, string)>();
         public IReadOnlyList<int> WestWinPercent { get; set; } = Array.Empty<int>();
-        public IReadOnlyDictionary<int, long> WaveShown { get; set; } = new Dictionary<int, long>();
+        public IReadOnlyDictionary<int, long> BuildStarts { get; set; } = new Dictionary<int, long>();
         public string? EndNotice { get; set; }
     }
 
@@ -148,7 +153,7 @@ internal sealed partial class LocalHost
                 step => natives == null ? null : Recording.MessageTranslator.LiveReaderPrint(natives, step));
             var read = new ReadRecording(header, records)
             {
-                WaveShown = WaveStarts(records),
+                BuildStarts = Recording.BoardFeed.Waves(records, RecordName).ToDictionary(v => v.Number, v => v.BuildStart),
                 EndNotice = PlaybackEnd.Notice(records.Where(r => r.Kind == DemoKind.Server).Select(RecordName)),
             };
             // The end screen's data is a nicety: a recording whose end screen cannot be read still plays.
@@ -215,7 +220,8 @@ internal sealed partial class LocalHost
                 Fill = recording.Fill,
                 Legions = recording.Legions,
                 WestWinPercent = recording.WestWinPercent,
-                WaveShown = recording.WaveShown,
+                BuildStarts = recording.BuildStarts,
+                Records = records,
                 EndNotice = recording.EndNotice,
             };
             _map = loaded.Map;
@@ -313,13 +319,11 @@ internal sealed partial class LocalHost
         }
         w.Connection = connection;
         w.Player.Start(NowMillis);
-        var map = _map;
-        if (map == null) { return; }
         // The other team of the recorded player is filled in; the recorded player's team was sent.
         var recordedWest = w.Header.Slot >= 1 && w.Header.Slot <= 4;
         // A spectator also sees the chance of each side, which only spectators were ever sent.
-        var plan = RetroFill.Plan(w.Fill, w.WaveShown, slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest,
-            slot => map.TryRegion($"Lane{slot}"), connection, w.Legions, w.WestWinPercent.Count > 0 ? w.WestWinPercent : null);
+        var plan = RetroFill.Plan(w.Fill, w.BuildStarts, slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest,
+            connection, w.Legions, w.WestWinPercent.Count > 0 ? w.WestWinPercent : null);
         w.Pending = new Queue<(long, object)>(plan);
     }
 
@@ -339,7 +343,7 @@ internal sealed partial class LocalHost
     {
         if (EndScreen(records) is not { } stats) { return Array.Empty<FilledWave>(); }
         return stats.buildData.builds.Select(b => new FilledWave(b.number, b.playerBuilds.Select(p => new FilledPlayer(p.player,
-            p.fighters.Select(f => new FilledFighter(f.fighterType, f.x, f.y)).ToList(), p.value, Convert.ToInt32(p.workers), p.income,
+            p.value, Convert.ToInt32(p.workers), p.income,
             (p.rolls ?? new List<ushort>()).Select(aag.Natives.Api.MapApi.DeserializeUnitType).Where(t => !string.IsNullOrEmpty(t)).ToList())).ToList())).ToList();
     }
 
@@ -366,23 +370,6 @@ internal sealed partial class LocalHost
         if (EndScreen(records) is not { } stats || stats.graphData?.winProbability is not { Count: > 0 } chances) { return Array.Empty<int>(); }
         var west = stats.leftTeamRows.Any(r => r.number == stats.localPlayer);
         return chances.Select(c => west ? c : 100 - c).ToList();
-    }
-
-    // When each wave's timer ended, as recorded: its fighters are shown then.
-    private static IReadOnlyDictionary<int, long> WaveStarts(IReadOnlyList<DemoRecord> records)
-    {
-        var starts = new Dictionary<int, long>();
-        var wave = 0;
-        foreach (var r in records.Where(r => r.Kind == DemoKind.Server && r.Payload != null))
-        {
-            var name = RecordName(r);
-            if (name == nameof(SetWaveNumberMessage) && Recording.WireBytes.Decode(typeof(SetWaveNumberMessage), r.Payload!) is SetWaveNumberMessage n) { wave = n.waveNumber; }
-            else if (name == nameof(SetWaveTimeMessage) && wave > 0 && Recording.WireBytes.Decode(typeof(SetWaveTimeMessage), r.Payload!) is SetWaveTimeMessage t)
-            {
-                starts[wave] = t.endTick;
-            }
-        }
-        return starts;
     }
 
     // A message from the watching client: only its name matters (a session ticket is never read).
@@ -437,12 +424,18 @@ internal sealed partial class LocalHost
     {
         var w = _watching;
         if (w?.Connection is not { } connection || _server == null) { return; }
+        QueueBoard(w);
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
         if (w.Player.Timed && !w.Player.Paused)
         {
             var recorded = w.Player.RecordedNow(NowMillis);
-            while (w.Pending.Count > 0 && w.Pending.Peek().Tick <= recorded) { Apply(new[] { w.Pending.Dequeue().Output }); }
+            while (w.Pending.Count > 0 && w.Pending.Peek().Tick <= recorded)
+            {
+                var output = w.Pending.Dequeue().Output;
+                if (output is Recording.BoardMessage m) { SendRaw(m.Tag, m.Subject, m.Payload, connection); }
+                else { Apply(new[] { output }); }
+            }
         }
         foreach (var r in w.Player.Due(NowMillis))
         {
@@ -471,7 +464,13 @@ internal sealed partial class LocalHost
                 }
                 SendRaw(tag, subject, payload, connection);
                 if (PlaybackLoading.Of(name) is { } loading) { Loading?.Invoke(loading); }
-                if (name == nameof(GameStartedMessage)) { WatchFromRecordedLane(w, connection); }
+                if (name == nameof(GameStartedMessage))
+                {
+                    WatchFromRecordedLane(w, connection);
+                    Recording.PlaybackScoreboard.Ready();
+                    var records = w.Records;
+                    w.Board ??= System.Threading.Tasks.Task.Run(() => Recording.BoardFeed.Plan(records, RecordName));
+                }
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
                 // A recorded rate (the game's own pause or speed) sets the recorded clock's pace, and the
@@ -496,6 +495,21 @@ internal sealed partial class LocalHost
             }
         }
         ShowEnd(w, connection);
+    }
+
+    // What is filled in, once planned, is sent on the recorded clock; a plan that failed leaves
+    // the recording as recorded.
+    private void QueueBoard(Watching w)
+    {
+        if (w.BoardQueued || w.Board is not { IsCompleted: true } board) { return; }
+        w.BoardQueued = true;
+        if (board.IsFaulted)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL the other team's towers cannot be shown: {board.Exception?.GetBaseException().Message}");
+            return;
+        }
+        w.Pending = new Queue<(long, object)>(w.Pending.Concat(board.Result.Select<Recording.BoardMessage, (long, object)>(m => (m.Tick, m))).OrderBy(p => p.Item1));
+        Info($"LOCAL board: {board.Result.Count} messages for the other team's towers and the waves' sends");
     }
 
     // The recording ran out: the bar offers Quit, and without its end screen the watcher is told.
