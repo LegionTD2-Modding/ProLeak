@@ -385,7 +385,11 @@ internal sealed partial class LocalHost
         var server = _server;
         _server = null;
         _match = null;
-        if (_watching != null) { HideBar(); }
+        if (_watching != null)
+        {
+            HideBar();
+            Recording.PlaybackProfiles.Forget();
+        }
         _watching = null;
         Net.NetTaps.ReceiveFailed = null;
         _map = null;
@@ -1476,6 +1480,10 @@ internal sealed partial class LocalHost
             avatars[i] = "";
         }
         names[w.Slot] = w.DisplayName;
+        // The player's own avatar and experience, as the game shows them: a recording of the game keeps them.
+        avatars[w.Slot] = PlayFabApi.StringCache.GetLastValue(w.PlayFabId, "Avatar") ?? "";
+        var totalXps = new int[ids.Length];
+        totalXps[w.Slot] = PlayFabApi.TotalXpCache.TryGetValue(w.PlayFabId, out var xp) ? xp : 0;
         var me = MatchedPlayer.Create(w.PlayFabId, w.DisplayName);
         return new GameServerWelcomeMessage
         {
@@ -1488,7 +1496,7 @@ internal sealed partial class LocalHost
             udpPort = w.UdpPort,
             slotIds = ids,
             displayNames = names,
-            totalXps = new int[ids.Length],
+            totalXps = totalXps,
             ratings = new float[ids.Length],
             avatars = avatars,
             profileModifiers = new LoadingScreenProfileModifier[ids.Length],

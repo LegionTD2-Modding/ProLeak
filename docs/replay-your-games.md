@@ -33,9 +33,6 @@ has three buttons:
     phase once every player has joined, or 30 seconds before its fight if some are still missing
     by then. The intro and the wait before pass at once. The map stays in daylight throughout.
 
-:material-account-eye: **Watch as player**
-:   Shows it from the recorded player's seat, with their HUD.
-
 :material-share-variant: **Share**
 :   Saves a copy to send to others: see [Sharing a recording](#sharing-a-recording).
 

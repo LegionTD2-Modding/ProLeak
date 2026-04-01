@@ -57,7 +57,7 @@ public sealed class WrongThreadException : EventException
 public class FeatureUnavailableException : InvalidOperationException
 {
     public FeatureUnavailableException(string feature, string reason)
-        : base($"{feature} is unavailable on this game version: {reason}. It can be run anyway from Mods > Advanced > Game version")
+        : base($"{feature} is unavailable on this game version: {reason}. It can be run anyway from Mods > About > Game version")
     {
         Feature = feature;
     }

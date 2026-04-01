@@ -233,6 +233,7 @@ class FakeBridge:
         self.stream_answer = None
         self.record = {"on": False, "folder": "recordings", "file": None, "error": None, "share_keep": ["my_name"]}
         self.shared = []
+        self.opened = []
         self.share_answer = None
         self.record_calls = []
         self.recordings = []
@@ -451,8 +452,8 @@ class FakeBridge:
             return json.dumps(self.watch_checks.pop(0))
         return json.dumps(self.watch_check)
 
-    def Watch(self, file, as_player, accept=False):
-        self.watched.append((file, as_player, accept))
+    def Watch(self, file, accept=False):
+        self.watched.append((file, accept))
         return None
 
     def WatchControl(self, op, value):
@@ -460,6 +461,10 @@ class FakeBridge:
         return None
 
     def WatchStatusJson(self): return json.dumps(self.watch_status)
+
+    def OpenLink(self, name):
+        self.opened.append(name)
+        return None
 
     def ShareRecording(self, file):
         if self.share_answer is None:

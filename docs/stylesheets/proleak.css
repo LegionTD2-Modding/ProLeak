@@ -463,3 +463,11 @@ html .md-footer-meta .md-copyright a {
 .md-tooltip2__inner > :not(h3):not(p:first-of-type) {
   display: none;
 }
+
+/* The lock after a value a plugin only reads (tools/apidoc.py); its title says so on hover. */
+.md-typeset .pl-read-only {
+  color: var(--md-default-fg-color--light);
+  font-size: 0.85em;
+  vertical-align: -0.1em;
+  cursor: help;
+}

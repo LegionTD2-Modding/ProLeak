@@ -21,23 +21,17 @@ internal static class PlaybackWelcome
     /// this watch (the client ignores a welcome for the game it joined last, and saves the server id
     /// as its game id, which must never name the recorded official game).
     /// </summary>
-    public static void Apply(object welcome, string watcher, int? seat, ushort port, string gameId)
+    public static void Apply(object welcome, string watcher, ushort port, string gameId)
     {
         var type = welcome.GetType();
         Set(type, welcome, "playback.welcome.game-id", gameId);
         Set(type, welcome, "playback.welcome.server-id", gameId);
-        Set(type, welcome, "playback.welcome.spectate", seat == null);
+        Set(type, welcome, "playback.welcome.spectate", true);
         Set(type, welcome, "playback.welcome.hostname", LocalHost);
         Set(type, welcome, "playback.welcome.tcp-port", Convert.ToUInt32(port));
         Set(type, welcome, "playback.welcome.udp-port", Convert.ToUInt32(port));
         var match = Field(type, "playback.welcome.match").GetValue(welcome) ?? throw new InvalidOperationException("the welcome has no match");
         if (Field(match.GetType(), "playback.match.spectators").GetValue(match) is IList spectators && !spectators.Contains(watcher)) { spectators.Add(watcher); }
-        if (seat is not { } slot) { return; }
-        if (Field(type, "playback.welcome.slot-ids").GetValue(welcome) is not string[] ids || slot < 0 || slot >= ids.Length)
-        {
-            throw new InvalidOperationException($"the welcome has no slot {seat}");
-        }
-        ids[slot] = watcher;
     }
 
     /// <summary>
@@ -45,20 +39,25 @@ internal static class PlaybackWelcome
     /// with the ratings the recording kept for their slot, but the bots and the watcher, whose own
     /// profile stays the game's.
     /// </summary>
-    public static IReadOnlyList<(string Id, string Avatar)> Avatars(object welcome, string watcher)
+    public static IReadOnlyList<RecordedProfile> Profiles(object welcome, string watcher)
     {
         var type = welcome.GetType();
         var ids = Field(type, "playback.welcome.slot-ids").GetValue(welcome) as string[] ?? Array.Empty<string>();
+        var names = Field(type, "playback.welcome.names").GetValue(welcome) as string[] ?? Array.Empty<string>();
         var avatars = Field(type, "playback.welcome.avatars").GetValue(welcome) as string[] ?? Array.Empty<string>();
-        var found = new List<(string, string)>();
-        for (var slot = 0; slot < ids.Length && slot < avatars.Length; slot++)
+        var xps = Field(type, "playback.welcome.total-xps").GetValue(welcome) as int[] ?? Array.Empty<int>();
+        var ratings = Field(type, "playback.welcome.ratings").GetValue(welcome) as float[] ?? Array.Empty<float>();
+        var found = new List<RecordedProfile>();
+        for (var slot = 0; slot < ids.Length; slot++)
         {
             var id = ids[slot];
-            if (string.IsNullOrEmpty(id) || id.StartsWith("_", StringComparison.Ordinal) || id == watcher || string.IsNullOrEmpty(avatars[slot])) { continue; }
-            found.Add((id, avatars[slot]));
+            if (string.IsNullOrEmpty(id) || id.StartsWith("_", StringComparison.Ordinal) || id == watcher) { continue; }
+            found.Add(new RecordedProfile(id, At(names, slot) ?? "", At(avatars, slot) ?? "", At(xps, slot), At(ratings, slot)));
         }
         return found;
     }
+
+    private static T? At<T>(T[] values, int slot) => slot < values.Length ? values[slot] : default;
 
     private static FieldInfo Field(Type type, string id) =>
         Surface.Field(type, id) ?? throw new InvalidOperationException($"{type.Name} has no {Surface.Entry(id).Member} on this game version");

@@ -144,7 +144,7 @@ def test_reload_shows_until_it_lands(bridge):
 def test_about_names_the_author(bridge):
     pg = open_mods(bridge)
     texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
-    assert any(t.startswith("ProLeak ") and t.endswith(" by kidev") for t in texts)
+    assert any(t.startswith("ProLeak ") and t.endswith(" by kidev.") for t in texts)
 
 
 def test_only_a_plugin_with_settings_has_a_settings_button(bridge):
@@ -327,9 +327,26 @@ def tab(pg, label):
 def test_the_last_tab_is_the_logo_and_holds_the_about_text(bridge):
     pg = open_mods(bridge)
     tabs = [n for n in walk(pg["tree"]) if n["type"] == "tab"]
-    assert [t["props"]["label"] for t in tabs] == ["Mods", "Browse", "Recordings", "Advanced", "Logs", "About"]
-    assert [t["props"].get("logo", False) for t in tabs] == [False] * 5 + [True]
-    assert any(t.startswith("ProLeak 0.1.0 by kidev") for t in texts_in(tabs[-1]))
+    assert [t["props"]["label"] for t in tabs] == ["Mods", "Browse", "Recordings", "Advanced", "About"]
+    assert [t["props"].get("logo", False) for t in tabs] == [False] * 4 + [True]
+    about = tabs[-1]
+    assert about["children"][0]["type"] == "logo"
+    assert "ProLeak 0.1.0 by kidev." in texts_in(about)
+    assert [texts_in(g)[0] for g in about["children"] if g["type"] == "group"] == ["ProLeak", "Game version", "Credits", "Logs"]
+
+
+def test_about_links_to_the_repository_and_the_website(bridge):
+    pg = open_mods(bridge)
+    about = tab(pg, "About")
+    pg = click_in(pg, about, "GitHub")
+    click_in(pg, tab(pg, "About"), "Website")
+    assert bridge.opened == ["github", "website"]
+
+
+def test_about_ends_with_the_log(bridge):
+    logs = group_of(open_mods(bridge), "Logs")
+    assert texts_in(logs)[0] == "Logs"
+    assert len(texts_in(logs)) > 1
 
 
 def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
@@ -369,11 +386,12 @@ def click_in(pg, node, label):
     return sent(bridge_of(), "page.set")[-1]
 
 
-def test_the_advanced_tab_holds_the_game_version_the_stream_and_the_share_options(bridge):
+def test_the_advanced_tab_holds_the_stream_and_the_share_options(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Game version", "Stream", "Shared recordings"}
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Stream", "Shared recordings"}
+    assert "Game version" in badges({"tree": tab(pg, "About")})
 
 
 def test_recorded_games_have_their_own_tab_before_advanced(bridge):
@@ -382,9 +400,9 @@ def test_recorded_games_have_their_own_tab_before_advanced(bridge):
     assert {"Record games", "Recordings"} <= set(badges({"tree": tab(open_mods(bridge), "Recordings")}))
 
 
-def test_the_log_tab_is_named_logs(bridge):
+def test_the_log_is_in_the_about_tab(bridge):
     labels = tab_labels(open_mods(bridge))
-    assert "Logs" in labels
+    assert "Logs" not in labels
     assert "Log" not in labels
 
 
@@ -467,7 +485,7 @@ def test_watching_and_deleting_share_one_row_with_delete_on_the_right(bridge):
     rows = [n for n in walk(match_of(open_mods(bridge), "2026-10-14 21:30")) if n["type"] == "row"]
     assert len(rows) == 1 and rows[0]["props"]["align"] == "split"
     buttons = [b for b in walk(rows[0]) if b["type"] == "button"]
-    assert [b["props"]["label"] for b in buttons] == ["Watch", "Watch as player", "Share", "Delete"]
+    assert [b["props"]["label"] for b in buttons] == ["Watch", "Share", "Delete"]
     assert buttons[-1]["props"]["tone"] == "danger"
 
 
@@ -484,7 +502,7 @@ def test_recordings_play_with_recording_off(bridge):
     bridge.recordings = [recording()]
     pg = open_mods(bridge)
     click_in(pg, match_of(pg, "2026-10-14 21:30"), "Watch")
-    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False, False)]
+    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False)]
 
 
 def test_deleting_a_recording_asks_first(bridge):
@@ -513,14 +531,11 @@ def test_a_recording_that_cannot_be_deleted_says_why(bridge):
     assert any("It is playing" in json.dumps(t) for t in sent(bridge, "toast"))
 
 
-def test_watch_plays_a_recording_as_a_spectator_or_as_its_player(bridge):
+def test_watch_plays_a_recording_as_a_spectator(bridge):
     bridge.recordings = [recording()]
     pg = open_mods(bridge)
     click_in(pg, match_of(pg, "2026-10-14 21:30"), "Watch")
-    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False, False)]
-    pg = open_mods(bridge)
-    click_in(pg, match_of(pg, "2026-10-14 21:30"), "Watch as player")
-    assert bridge.watched[-1] == ("20261014-213005-abc.ltd2demo", True, False)
+    assert bridge.watched == [("20261014-213005-abc.ltd2demo", False)]
 
 
 def test_no_recordings_says_how_to_make_some(bridge):
@@ -528,7 +543,7 @@ def test_no_recordings_says_how_to_make_some(bridge):
 
 
 def test_a_recording_playing_has_its_controls(bridge):
-    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "seat": None, "rate": 1.0,
+    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "rate": 1.0,
                            "paused": False, "waiting": None, "seconds": 65, "length": 1800, "finished": False}
     pg = open_mods(bridge)
     group = group_of(pg, "Watching")
@@ -543,11 +558,10 @@ def test_a_recording_playing_has_its_controls(bridge):
 
 
 def test_a_paused_recording_offers_resume(bridge):
-    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "seat": 1, "rate": 2.0,
+    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "rate": 2.0,
                            "paused": True, "waiting": None, "seconds": 0, "length": 60, "finished": False}
     group = group_of(open_mods(bridge), "Watching")
     assert "Resume" in [n["props"]["label"] for n in walk(group) if n["type"] == "button"]
-    assert any("from the player's seat" in t for t in texts_in(group))
 
 
 def main_items(bridge):
@@ -625,7 +639,7 @@ def test_only_the_core_plays_a_card(bridge):
 
 def test_the_same_game_shows_one_line(bridge):
     pg = open_mods(bridge)
-    adv = tab(pg, "Advanced")
+    adv = tab(pg, "About")
     assert badges({"tree": adv})["Game version"] == ("As built", "good")
     assert "Running game 26.9, the one ProLeak was built for." in texts_in(adv)
 
@@ -637,7 +651,7 @@ def test_a_changed_game_lists_what_is_off_and_runs_it_anyway(bridge):
         {"id": "camera", "state": "Forced", "reason": "`CameraApi::MoveCamera` changed"},
     ], "unknown": []}
     pg = open_mods(bridge)
-    adv = tab(pg, "Advanced")
+    adv = tab(pg, "About")
     assert badges({"tree": adv})["Game version"] == ("Changed", "busy")
     lines = texts_in(adv)
     assert "Built for game 26.10a, running 26.10b." in lines
@@ -656,13 +670,13 @@ def test_messages_proleak_does_not_know_are_listed(bridge):
         {"name": "NewThingMessage", "tag": 2, "subject": 371, "count": 14, "detail": "ProLeak does not know it"},
         {"name": "SetWaveNumberMessage", "tag": 0, "subject": 0, "count": 1, "detail": "the game left 4 bytes of it unread"},
     ]}
-    lines = texts_in(tab(open_mods(bridge), "Advanced"))
+    lines = texts_in(tab(open_mods(bridge), "About"))
     assert "The server sent NewThingMessage (2, 371) 14 times; ProLeak does not know it." in lines
     assert "SetWaveNumberMessage: the game left 4 bytes of it unread; recordings that hold it do not play back." in lines
 
 
 def test_a_playback_the_game_could_not_read_says_where_it_stopped(bridge):
-    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "seat": None, "rate": 1.0,
+    bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "rate": 1.0,
                            "paused": True, "waiting": None, "seconds": 125, "length": 600, "finished": False,
                            "stopped": "the game could not read SetWaveTimeMessage at 2:05"}
     pg = open_mods(bridge)
@@ -680,7 +694,7 @@ def test_a_recording_of_this_game_plays_at_once(bridge):
     _recording(bridge)
     bridge.watch_check = {"kind": "Same", "lines": []}
     click(open_mods(bridge), "Watch")
-    assert bridge.watched == [("20261015-120000-a.ltd2demo", False, False)]
+    assert bridge.watched == [("20261015-120000-a.ltd2demo", False)]
     assert not sent(bridge, "popup")
 
 
@@ -695,7 +709,7 @@ def test_a_recording_of_another_version_asks_first(bridge):
     assert pop["text"] == "\n".join(lines)
     assert pop["buttons"] == ["Watch anyway", "Cancel"]
     _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
-    assert bridge.watched == [("20261015-120000-a.ltd2demo", False, True)]
+    assert bridge.watched == [("20261015-120000-a.ltd2demo", True)]
 
 
 def test_a_recording_that_cannot_play_says_why(bridge):
@@ -718,14 +732,14 @@ def test_a_long_recording_is_read_first_then_plays(bridge):
     assert bridge.watched == []
     assert any("Reading the recording" in json.dumps(t) for t in sent(bridge, "toast"))
     _runtime.mods_changed()                 # the core: the read is done
-    assert bridge.watched == [("20261015-120000-a.ltd2demo", False, False)]
+    assert bridge.watched == [("20261015-120000-a.ltd2demo", False)]
     _runtime.mods_changed()                 # once only
     assert len(bridge.watched) == 1
 
 
 def test_a_match_history_row_watches_its_recording(bridge):
     _runtime.ui_event("core", json.dumps({"op": "history.watch", "id": "core/history", "file": "20261020-143230-abc.ltd2demo"}))
-    assert bridge.watched == [("20261020-143230-abc.ltd2demo", False, False)]
+    assert bridge.watched == [("20261020-143230-abc.ltd2demo", False)]
 
 
 def test_a_match_history_row_never_watches_outside_the_recordings_folder(bridge):

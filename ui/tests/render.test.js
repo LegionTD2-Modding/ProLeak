@@ -95,6 +95,15 @@ test('a logo tab is the logo layers at the end of the bar, its label its tooltip
   delete global.ProLeakLogo;
 });
 
+test('the logo widget is the whole logo, its layers stacked', () => {
+  global.ProLeakLogo = require('../logo.js');
+  const el = page({ id: 'core/mods', title: 'Mods', tree: { type: 'logo', wid: 'core/mods/9', props: {} } }, () => {}, React, {});
+  const box = find(el, (e) => e.props && e.props.className === 'proleak-about-logo');
+  assert.deepStrictEqual(box.children.map((i) => [i.props.src, i.props['data-part']]), [['proleak/logo-base.svg', 'base'],
+    ['proleak/logo-a.svg', 'a'], ['proleak/logo-b.svg', 'b'], ['proleak/logo-c.svg', 'c']]);
+  delete global.ProLeakLogo;
+});
+
 test('unknown widget types render as a visible error, never throw', () => {
   const el = page({ id: 'a.b/p', title: 'T', tree: { type: 'marquee', wid: 'a.b/p/1', props: {} } }, () => {}, React, {});
   assert.ok(find(el, (e) => e.props && e.props.className === 'proleak-error'));

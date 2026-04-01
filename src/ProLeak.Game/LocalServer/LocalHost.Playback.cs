@@ -30,18 +30,16 @@ internal sealed partial class LocalHost
 
     private sealed class Watching
     {
-        public Watching(string path, DemoHeader header, DemoPlayer player, int? seat)
+        public Watching(string path, DemoHeader header, DemoPlayer player)
         {
             Path = path;
             Header = header;
             Player = player;
-            Seat = seat;
         }
 
         public string Path { get; }
         public DemoHeader Header { get; }
         public DemoPlayer Player { get; }
-        public int? Seat { get; }
         // The game id this watch joins: new each time, since the client ignores a welcome for the game it joined last.
         public string GameId { get; } = Guid.NewGuid().ToString("N").Substring(0, 12);
         public ushort? Connection { get; set; }
@@ -178,14 +176,14 @@ internal sealed partial class LocalHost
     }
 
     /// <summary>Plays the recording at <paramref name="path"/> on the next frame, as a spectator. Null, or why it cannot.</summary>
-    public string? Watch(string path, bool asPlayer, string gameVersion, bool accept = false)
+    public string? Watch(string path, string gameVersion, bool accept = false)
     {
-        var problem = StartWatching(path, asPlayer, gameVersion, accept);
+        var problem = StartWatching(path, gameVersion, accept);
         if (problem != null) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL will not watch {Path.GetFileName(path)}: {problem}"); }
         return problem;
     }
 
-    private string? StartWatching(string path, bool asPlayer, string gameVersion, bool accept)
+    private string? StartWatching(string path, string gameVersion, bool accept)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
@@ -198,17 +196,18 @@ internal sealed partial class LocalHost
         if (verdict.Kind == ReplayKind.Refused) { return verdict.Lines.Last(); }
         if (verdict.Kind == ReplayKind.Translated && !accept) { return "this recording is of another game version: watch it from Mods > Recordings, which asks first"; }
         if (records.Count == 0) { return "the recording holds no game"; }
-        if (asPlayer && (header.Slot < 1 || header.Slot > 8)) { return "the recording names no player's seat"; }
         var player = new DemoPlayer(records, RecordName, LoadingSteps, TimeSyncedName, new[] { (WelcomeName, TicketName) });
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
+        // The recorded players are answered from the recording; without that the game would ask PlayFab for them.
+        if (!Recording.PlaybackProfiles.Install(_harmony)) { return "this game version would look the recorded players up on PlayFab"; }
         _starting = true;
         var mapFile = MapPath(header.Map);
         AwayFromFrame("watch", () => WatchMap(mapFile), loaded =>
         {
             var problem = _listener == null ? Listen() : null;
             if (problem != null) { return problem; }
-            var w = new Watching(path, header, player, asPlayer ? header.Slot : null)
+            var w = new Watching(path, header, player)
             {
                 Translate = verdict.Translate,
                 First = records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick,
@@ -227,7 +226,7 @@ internal sealed partial class LocalHost
             _server = _listener;
             _clock = Stopwatch.StartNew();
             Active = this;
-            Info($"LOCAL watching {Path.GetFileName(path)} ({header.Map}, {header.Queue}) as {(asPlayer ? "player " + header.Slot : "spectator")}");
+            Info($"LOCAL watching {Path.GetFileName(path)} ({header.Map}, {header.Queue})");
             _main.Enqueue(() => Join(connect, _listener!));
             return null;
         });
@@ -281,7 +280,7 @@ internal sealed partial class LocalHost
         var at = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First);
         return Json.Write(new Dictionary<string, object?>
         {
-            ["file"] = Path.GetFileName(w.Path), ["map"] = w.Header.Map, ["queue"] = w.Header.Queue, ["seat"] = w.Seat,
+            ["file"] = Path.GetFileName(w.Path), ["map"] = w.Header.Map, ["queue"] = w.Header.Queue,
             ["rate"] = w.Player.Rate, ["paused"] = w.Player.Paused, ["waiting"] = w.Player.WaitingFor,
             ["seconds"] = at / 1000, ["length"] = Math.Max(0, w.Last - w.First) / 1000, ["finished"] = w.Player.Finished,
             ["stopped"] = w.Stopped,
@@ -320,7 +319,7 @@ internal sealed partial class LocalHost
         var recordedWest = w.Header.Slot >= 1 && w.Header.Slot <= 4;
         // A spectator also sees the chance of each side, which only spectators were ever sent.
         var plan = RetroFill.Plan(w.Fill, w.WaveShown, slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest,
-            slot => map.TryRegion($"Lane{slot}"), connection, w.Legions, w.Seat == null && w.WestWinPercent.Count > 0 ? w.WestWinPercent : null);
+            slot => map.TryRegion($"Lane{slot}"), connection, w.Legions, w.WestWinPercent.Count > 0 ? w.WestWinPercent : null);
         w.Pending = new Queue<(long, object)>(plan);
     }
 
@@ -452,21 +451,17 @@ internal sealed partial class LocalHost
                 var payload = r.Payload ?? Array.Empty<byte>();
                 var name = RecordName(r);
                 // What the server sent the recorded player alone: a spectator would show it or fail on it.
-                if (w.Seat == null && SpectatorFeed.LeavesOut(name)) { continue; }
+                if (SpectatorFeed.LeavesOut(name)) { continue; }
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
-                    Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, w.Seat, Port, w.GameId);
-                    // The game caches no avatar from a local game's welcome; each player's comes from the recording.
-                    foreach (var (id, avatar) in Recording.PlaybackWelcome.Avatars(welcome, ConfigApi.PlayFabId))
-                    {
-                        Assets.Api.PlayFabApi.StringCache.Set(id, "Avatar", avatar);
-                    }
+                    Recording.PlaybackProfiles.Show(Recording.PlaybackWelcome.Profiles(welcome, ConfigApi.PlayFabId));
+                    Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, Port, w.GameId);
                     payload = Recording.WireBytes.Encode(welcome);
                 }
                 else if (name == nameof(MapMessage) || name == nameof(ForceSetPlayerIdMessage))
                 {
-                    payload = Recording.PlaybackSeat.Apply(name == nameof(MapMessage) ? typeof(MapMessage) : typeof(ForceSetPlayerIdMessage), payload, w.Seat);
+                    payload = Recording.PlaybackSeat.Apply(name == nameof(MapMessage) ? typeof(MapMessage) : typeof(ForceSetPlayerIdMessage), payload);
                 }
                 var (tag, subject) = (r.Tag, r.Subject);
                 if (w.Translate.TryGetValue((r.Tag, r.Subject), out var convert) && DriftCheck.Loaded("Natives") is { } natives)
@@ -476,7 +471,7 @@ internal sealed partial class LocalHost
                 }
                 SendRaw(tag, subject, payload, connection);
                 if (PlaybackLoading.Of(name) is { } loading) { Loading?.Invoke(loading); }
-                if (name == nameof(GameStartedMessage) && w.Seat == null) { WatchFromRecordedLane(w, connection); }
+                if (name == nameof(GameStartedMessage)) { WatchFromRecordedLane(w, connection); }
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
                 // A recorded rate (the game's own pause or speed) sets the recorded clock's pace, and the

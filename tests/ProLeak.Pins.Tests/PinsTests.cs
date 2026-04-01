@@ -92,6 +92,17 @@ public class PinsTests
     }
 
     [Fact]
+    public void TheAboutLinksAndTheDocsSiteNameThePinnedRepoAndSite()
+    {
+        var links = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Core", "Distribution", "ProjectLinks.cs"));
+        Assert.Contains($"Repo = \"{Pins()["repo"]}\";", links);
+        Assert.Contains($"Site = \"{Pins()["site"]}\";", links);
+        var mkdocs = File.ReadAllText(Path.Combine(Root, "mkdocs.yml"));
+        Assert.Contains($"site_url: {Pins()["site"]}\n", mkdocs);
+        Assert.Contains($"repo_url: https://github.com/{Pins()["repo"]}\n", mkdocs);
+    }
+
+    [Fact]
     public void ThePluginRegistryComesFromThePinnedAuthorityRepo()
     {
         var source = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs"));

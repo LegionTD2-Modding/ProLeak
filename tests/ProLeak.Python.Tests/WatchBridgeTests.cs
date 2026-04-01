@@ -33,7 +33,7 @@ public class WatchBridgeTests
     public void OnlyTheModsMenuWatches()
     {
         Recording("20261014-120000-a.ltd2demo");
-        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.Watch("20261014-120000-a.ltd2demo", false));
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.Watch("20261014-120000-a.ltd2demo"));
     }
 
     [Fact]
@@ -41,8 +41,8 @@ public class WatchBridgeTests
     {
         var path = Recording("20261014-120000-b.ltd2demo");
         _f.Game.Recordings.Clear();
-        Assert.Null(AsCore(() => _f.Runtime.Bridge.Watch("20261014-120000-b.ltd2demo", true)));
-        Assert.Equal((path, true), _f.Game.Recordings.Single());
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.Watch("20261014-120000-b.ltd2demo")));
+        Assert.Equal(path, _f.Game.Recordings.Single());
     }
 
     [Theory]
@@ -54,7 +54,7 @@ public class WatchBridgeTests
     public void NothingOutsideTheRecordingsFolderPlays(string name)
     {
         _f.Game.Recordings.Clear();
-        Assert.Contains("file name", AsCore(() => _f.Runtime.Bridge.Watch(name, false)));
+        Assert.Contains("file name", AsCore(() => _f.Runtime.Bridge.Watch(name)));
         Assert.Empty(_f.Game.Recordings);
     }
 
@@ -71,7 +71,7 @@ public class WatchBridgeTests
     [Fact]
     public void AMissingRecordingIsNamed()
     {
-        Assert.Contains("no recording 20991231-000000-z.ltd2demo", AsCore(() => _f.Runtime.Bridge.Watch("20991231-000000-z.ltd2demo", false)));
+        Assert.Contains("no recording 20991231-000000-z.ltd2demo", AsCore(() => _f.Runtime.Bridge.Watch("20991231-000000-z.ltd2demo")));
     }
 
     [Fact]
@@ -223,7 +223,7 @@ public class WatchBridgeTests
         Recording("20261014-150000-i.ltd2demo");
         Assert.Contains("20261014-150000-i.ltd2demo", AsCore(() => _f.Runtime.Bridge.RecordingsJson()));
         _f.Game.Recordings.Clear();
-        Assert.Null(AsCore(() => _f.Runtime.Bridge.Watch("20261014-150000-i.ltd2demo", false)));
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.Watch("20261014-150000-i.ltd2demo")));
         Assert.Single(_f.Game.Recordings);
     }
 }

@@ -317,9 +317,12 @@ def test_a_list_shows_the_first_sentence_only():
     assert apidoc.summary(Obj("One only")) == "One only"
 
 
+LOCK = ':material-lock-outline:{ .pl-read-only title="Read only" }'
+
+
 def test_attributes_constants_and_type_names_are_listed_then_documented(package):
     out = render(package)
-    assert '| <code><a href="#limit"><b>LIMIT</b></a></code> <sub>read-only</sub> | <code>int</code> | The most there can be. |' in out
+    assert '| <code><a href="#limit"><b>LIMIT</b></a></code> ' + LOCK + ' | <code>int</code> | The most there can be. |' in out
     assert '| <code><a href="#maker"><b>Maker</b></a></code> | <code>type</code> | A function that fills a box. |' in out
     assert ('<div class="api-block api-attribute" markdown="1">\n\n### `LIMIT: int` { #limit .api-entry data-kind="constant" '
             'data-toc-label="LIMIT" }\n\nThe most there can be.\n\n</div>') in out
@@ -329,9 +332,9 @@ def test_attributes_constants_and_type_names_are_listed_then_documented(package)
 def test_a_class_lists_its_properties_and_methods(package):
     out = render(package)
     box = entry(out, "### `Box` { #box-class ", "{ #made-class ")
-    assert '| <a id="box-size"></a><code><b>size</b></code> <sub>read-only</sub> | <code>int</code> | How big it is. |' in box
+    assert '| <a id="box-size"></a><code><b>size</b></code> ' + LOCK + ' | <code>int</code> | How big it is. |' in box
     assert '| <a id="box-lid"></a><code><b>lid</b></code> | <code>bool</code> | Whether it has a lid. |' in box
-    assert '| <a id="box-full"></a><code><b>full</b></code> <sub>read-only</sub> | <code>bool</code> | True when full. |' in box
+    assert '| <a id="box-full"></a><code><b>full</b></code> ' + LOCK + ' | <code>bool</code> | True when full. |' in box
     assert '| <code><a href="#box-open"><b>open</b></a>(wide)</code> | <code>None</code> | Opens it. |' in box
     # Its constructor is undocumented: a plugin never makes one.
     assert "<b>Box</b></a>(" not in box

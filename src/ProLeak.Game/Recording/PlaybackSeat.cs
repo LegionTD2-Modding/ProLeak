@@ -20,13 +20,13 @@ internal static class PlaybackSeat
     };
 
     /// <summary><paramref name="payload"/> of a <paramref name="messageType"/> that assigns the player, with the spectator as the player.</summary>
-    public static byte[] Apply(Type messageType, byte[] payload, int? seat)
+    public static byte[] Apply(Type messageType, byte[] payload)
     {
         var id = Array.Find(Assigning, a => a.Type == messageType.FullName).Id
             ?? throw new ArgumentException($"{messageType.Name} does not assign a player", nameof(messageType));
         var message = WireBytes.Decode(messageType, payload);
         var field = Surface.Field(messageType, id) ?? throw new InvalidOperationException($"{messageType.Name} has no player on this game version");
-        field.SetValue(message, seat is { } s ? Convert.ToUInt16(s) : Spectator);
+        field.SetValue(message, Spectator);
         return WireBytes.Encode(message);
     }
 }

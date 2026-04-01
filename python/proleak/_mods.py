@@ -66,16 +66,32 @@ def _build(p):
                             "or install them from the Browse tab."))
     for pl in plugins:
         rows.append(_plugin_row(pl, dist))
-    about = [ui.text(f"ProLeak {status['version']} by kidev")]
-    if status["game_built"] != status["game_running"]:
-        about.append(ui.text(f"Built for game {status['game_built']}, running {status['game_running']}: "
-                             "see Advanced > Game version."))
-    about.extend(_core_update(dist))
     p.title = _title(dist)
-    log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
     p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)),
            ui.tab("Recordings", *_watching(), *_record(), *_recordings()),
-           ui.tab("Advanced", *_game_version(), *_stream(), *_sharing()), ui.tab("Logs", *log), ui._logo_tab("About", *about))
+           ui.tab("Advanced", *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist)))
+
+
+def _about(status, dist):
+    """The About tab: the logo, the version and links, the game version and the credits."""
+    links = [("GitHub", lambda: _open("github"), "quiet"), ("Website", lambda: _open("website"), "quiet")]
+    update = _core_update(dist)
+    log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))] or [ui.text("Nothing logged yet.")]
+    return [ui._logo(),
+            ui.entry("ProLeak", f"ProLeak {status['version']} by kidev.", "Free software under the GNU AGPL 3.0.", buttons=links),
+            *([ui.group(ui.heading("Update"), *update)] if update else []),
+            *_game_version(),
+            ui.group(ui.heading("Credits"),
+                     ui.text("Legion TD 2 is made by AutoAttack Games."),
+                     ui.text("ProLeak runs on BepInEx and HarmonyX, Python through Python.NET and CPython, "
+                             "and YAML through YamlDotNet.")),
+            ui.group(ui.heading("Logs"), *log)]
+
+
+def _open(link):
+    problem = _runtime.bridge().OpenLink(link)
+    if problem:
+        ui.toast(ui._sentence(problem), header="About")
 
 
 def _title(dist):
@@ -284,8 +300,7 @@ def _recording_row(r):
         game["card"] = r["card"]
     if r.get("wave_icon"):
         game["wave_icon"] = r["wave_icon"]
-    return ui._match(game, ui.row(ui.button("Watch", on_click=lambda: _watch(name, False), style="small", tone="primary"),
-                                  ui.button("Watch as player", on_click=lambda: _watch(name, True), style="small"),
+    return ui._match(game, ui.row(ui.button("Watch", on_click=lambda: _watch(name), style="small", tone="primary"),
                                   ui.button("Share", on_click=lambda: _share(name), style="small"),
                                   ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"),
                                   align="split"))
@@ -307,30 +322,30 @@ def _delete(file):
     ui.refresh("mods")
 
 
-_waiting_watch = None    # (file, as_player) asked for while its recording is read; the core says when it is
+_waiting_watch = None    # the file asked for while its recording is read; the core says when it is
 
 
-def _watch(file, as_player, waited=False):
+def _watch(file, waited=False):
     global _waiting_watch
     check = json.loads(str(_runtime.bridge().WatchCheck(file)))
     if check["kind"] == "Reading":
         # A long game is read away from the frame; changed() goes on once it is.
         if not waited:
             ui.toast("Reading the recording...", header="Recordings")
-        _waiting_watch = (file, as_player)
+        _waiting_watch = file
         return
     _waiting_watch = None
     if check["kind"] == "Same":
-        _start_watching(file, as_player, False)
+        _start_watching(file, False)
     elif check["kind"] == "Translated":
         ui.popup("Recordings", "\n".join(check["lines"]), buttons=("Watch anyway", "Cancel"),
-                 on_result=lambda label: _start_watching(file, as_player, True) if label == "Watch anyway" else None)
+                 on_result=lambda label: _start_watching(file, True) if label == "Watch anyway" else None)
     else:
         ui.popup("Recordings", "\n".join(check["lines"]), buttons=("Close",))
 
 
-def _start_watching(file, as_player, accept):
-    problem = _runtime.bridge().Watch(file, as_player, accept)
+def _start_watching(file, accept):
+    problem = _runtime.bridge().Watch(file, accept)
     if problem:
         ui.toast(ui._sentence(problem), header="Recordings")
     ui.refresh("mods")
@@ -340,8 +355,7 @@ def _watching():
     status = json.loads(str(_runtime.bridge().WatchStatusJson()))
     if not status:
         return []
-    seat = "as a spectator" if status.get("seat") is None else "from the player's seat"
-    lines = [f"{status['file']}, {seat}.", f"{_clock(status['seconds'])} of {_clock(status['length'])}, at {status['rate']:g}x."]
+    lines = [f"{status['file']}.", f"{_clock(status['seconds'])} of {_clock(status['length'])}, at {status['rate']:g}x."]
     if status.get("waiting"):
         lines.append("Waiting for the game to load.")
     if status.get("finished"):
@@ -467,7 +481,7 @@ def changed():
     _refused.clear()
     ui.refresh("mods")
     if _waiting_watch is not None:
-        _watch(*_waiting_watch, waited=True)
+        _watch(_waiting_watch, waited=True)
 
 
 _pending = {}       # plugin id -> enabled state asked for and not shown by the core yet

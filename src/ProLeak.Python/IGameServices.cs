@@ -134,7 +134,7 @@ public interface IGameServices
     string WatchCheck(string path);
 
     /// <summary>Plays a recording; one of another game version only with <paramref name="accept"/>. Null, or why not.</summary>
-    string? Watch(string path, bool asPlayer, bool accept);
+    string? Watch(string path, bool accept);
     /// <summary>Pause, resume, rate (0.5 to 8) or leave the recording playing. Null, or why not.</summary>
     string? WatchControl(string op, float value);
     /// <summary>JSON of the recording playing, or <c>null</c>.</summary>
@@ -156,6 +156,9 @@ public interface IGameServices
 
     /// <summary>The icon of the creature of wave <paramref name="wave"/>, as <see cref="UnitIcon"/> gives it; empty when unknown.</summary>
     string WaveIcon(int wave);
+
+    /// <summary>Main thread. Opens <paramref name="url"/> in the player's browser.</summary>
+    void OpenUrl(string url);
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
 }
@@ -224,7 +227,8 @@ public sealed class NullGameServices : IGameServices
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "";
     public string WaveIcon(int wave) => "";
-    public string? Watch(string path, bool asPlayer, bool accept) => "not in game";
+    public void OpenUrl(string url) { }
+    public string? Watch(string path, bool accept) => "not in game";
     public string? WatchControl(string op, float value) => "not in game";
     public string WatchStatusJson() => "null";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");

@@ -380,6 +380,12 @@ var ProLeakRender = (function () {
           return h('h1', { key: node.wid, className: 'proleak-heading' }, String(p.text),
             p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null);
         case 'image': return h('img', { key: node.wid, className: 'proleak-image', src: p.src });
+        // ProLeak's whole logo, its layers stacked as on the logo tab.
+        case 'logo':
+          if (typeof ProLeakLogo === 'undefined') { return null; }
+          return h('div', { key: node.wid, className: 'proleak-about-logo' }, ProLeakLogo.layers().map(function (l) {
+            return h('img', { key: l.part, src: l.src, 'data-part': l.part, className: l.className });
+          }));
         case 'button': return button(node);
         case 'toggle': return toggle(node);
         case 'choice': return dropdown(node, false);

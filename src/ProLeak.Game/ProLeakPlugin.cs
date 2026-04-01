@@ -434,14 +434,14 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             var refused = Features.Force(f);
             _log.Log(LogHub.CoreSource, CoreLevel.Warning, refused ?? $"running {f} anyway: {Features.Reason(f)}");
         }
-        if (start.Force.Count > 0) { notes.Add($"Running anyway: {string.Join(", ", start.Force)}. The game changed what they use; Mods > Advanced > Game version says what"); }
+        if (start.Force.Count > 0) { notes.Add($"Running anyway: {string.Join(", ", start.Force)}. The game changed what they use; Mods > About > Game version says what"); }
         foreach (var f in start.NoLongerNeeded) { _log.Log(LogHub.CoreSource, CoreLevel.Info, $"{f} runs on this game version as it is: no longer run anyway"); }
         foreach (var f in start.CannotRun) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"{f} can no longer run on this game version: no longer run anyway"); }
         if (start.CannotRun.Count > 0) { notes.Add($"{string.Join(", ", start.CannotRun)} can no longer run on this game version, so ProLeak stopped running them anyway"); }
         if (start.Suspended.Count > 0)
         {
             _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"the game did not close cleanly while {string.Join(", ", start.Suspended)} ran anyway: they stay off");
-            notes.Add($"The game did not close cleanly while {string.Join(", ", start.Suspended)} ran anyway, so they are off. Mods > Advanced > Game version runs them anyway again");
+            notes.Add($"The game did not close cleanly while {string.Join(", ", start.Suspended)} ran anyway, so they are off. Mods > About > Game version runs them anyway again");
         }
         if (notes.Count > 0)
         {

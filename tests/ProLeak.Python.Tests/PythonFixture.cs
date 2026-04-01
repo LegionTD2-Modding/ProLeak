@@ -182,11 +182,11 @@ public sealed class FakeGame : IGameServices
         Local = settings;
         return null;
     }
-    public System.Collections.Generic.List<(string Path, bool AsPlayer)> Recordings { get; } = new();
+    public System.Collections.Generic.List<string> Recordings { get; } = new();
     public string WatchCheck(string path) => "{\"kind\":\"Same\",\"lines\":[]}";
-    public string? Watch(string path, bool asPlayer, bool accept)
+    public string? Watch(string path, bool accept)
     {
-        Recordings.Add((path, asPlayer));
+        Recordings.Add(path);
         return null;
     }
     public string? WatchControl(string op, float value) => null;
@@ -198,6 +198,8 @@ public sealed class FakeGame : IGameServices
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "hud/img/icons/" + unitType + ".png";
     public string WaveIcon(int wave) => $"hud/img/icons/Wave{wave}.png";
+    public System.Collections.Generic.List<string> Opened { get; } = new();
+    public void OpenUrl(string url) => Opened.Add(url);
     public void UiSend(string json) => UiSent.Add(json);
     public (PyObject? Pre, PyObject? Post) LastPatch;
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post)

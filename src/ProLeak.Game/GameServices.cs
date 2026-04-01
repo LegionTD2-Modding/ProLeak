@@ -176,8 +176,8 @@ internal sealed class GameServices : IGameServices
     /// <summary>The running game's version (gameversion.txt), set by the plugin.</summary>
     public Func<string> GameVersion { get; set; } = () => "";
 
-    public string? Watch(string path, bool asPlayer, bool accept) =>
-        Local == null ? "The local server is not available." : Local.Watch(path, asPlayer, GameVersion(), accept);
+    public string? Watch(string path, bool accept) =>
+        Local == null ? "The local server is not available." : Local.Watch(path, GameVersion(), accept);
 
     public string WatchCheck(string path) => Local == null
         ? ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
@@ -252,6 +252,8 @@ internal sealed class GameServices : IGameServices
             return "";
         }
     }
+
+    public void OpenUrl(string url) => UnityEngine.Application.OpenURL(url);
 
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => Pov?.Start(UnitId(unit), view) ?? 0;
 

@@ -570,13 +570,13 @@ public sealed partial class Bridge
     /// Plays the recording named <paramref name="file"/> in the recordings folder (a name only:
     /// nothing outside the folder plays). Null, or why not.
     /// </summary>
-    public string? Watch(string file, bool asPlayer, bool accept = false)
+    public string? Watch(string file, bool accept = false)
     {
         RequireModsMenu("Watch");
         var (path, problem) = RecordingPath(file);
         if (path == null) { return problem; }
         Require();
-        return _s.Game.Watch(path, asPlayer, accept);
+        return _s.Game.Watch(path, accept);
     }
 
     /// <summary>
@@ -645,6 +645,15 @@ public sealed partial class Bridge
         }
         Require();
         return _s.Game.ShareRecording(path, _s.Record!.ShareKeep);
+    }
+
+    /// <summary>Opens one of ProLeak's own pages (github, website, kofi) in the player's browser. Null, or why not.</summary>
+    public string? OpenLink(string name)
+    {
+        RequireModsMenu("OpenLink");
+        if (ProLeak.Core.Distribution.ProjectLinks.Url(name) is not { } url) { return $"no link named {name}"; }
+        _s.Game.OpenUrl(url);
+        return null;
     }
 
     /// <summary>Sets what a shared recording keeps, from the names of <c>share_keep:</c> (a JSON list). Null, or why not.</summary>

@@ -332,8 +332,12 @@ def _row_function(func, links, name=None):
     return f"| <code>{head}({html.escape(_names(func, _drops_first(func)))})</code> | {returns} | {_cell(summary(func))} |"
 
 
+# A lock after a value a plugin only reads; hovering it says so.
+_LOCK = ' :material-lock-outline:{ .pl-read-only title="Read only" }'
+
+
 def _read_only(member):
-    return "" if not _is_property(member) or _writable(member) or _is_alias(member) else " <sub>read-only</sub>"
+    return "" if not _is_property(member) or _writable(member) or _is_alias(member) else _LOCK
 
 
 def _row_attribute(member, links):
@@ -345,7 +349,7 @@ def _row_attribute(member, links):
 def _row_value(member, links):
     """A property's or a key's row, its whole documentation: the row is its entry."""
     kind = _type_of(member, links)
-    note = "" if not _is_property(member) or _writable(member) or _is_alias(member) else " <sub>read-only</sub>"
+    note = _read_only(member)
     described = " ".join(_paragraphs(text(member))) or "*Not documented.*"
     return (f'| <a id="{anchor(member)}"></a><code><b>{html.escape(member.name)}</b></code>{note} | <code>{_pipes(kind)}</code> '
             f"| {_cell(described)} |")

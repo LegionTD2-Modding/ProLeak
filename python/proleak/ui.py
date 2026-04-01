@@ -577,6 +577,11 @@ def tab(label: str, *widgets: Widget) -> Widget:
     return Widget("tab", {"label": str(label)}, children=widgets)
 
 
+def _logo():
+    """ProLeak's whole logo, emblem and name, its parts lit in turn as on the tab."""
+    return Widget("logo", {})
+
+
 def _logo_tab(label, *widgets):
     """The Mods page's last tab: ProLeak's logo at the right end of the bar, `label` its tooltip."""
     return Widget("tab", {"label": str(label), "logo": True}, children=widgets)
@@ -1041,7 +1046,7 @@ def _dispatch(owner, msg):
         if isinstance(file, str) and file and "/" not in file and "\\" not in file:
             from . import _mods
             if op == "history.watch":
-                _runtime.run_reported(owner, "match history", _mods._watch, file, False)
+                _runtime.run_reported(owner, "match history", _mods._watch, file)
             else:
                 _runtime.run_reported(owner, "match history", _mods._share, file)
     elif op == "popup.result":
