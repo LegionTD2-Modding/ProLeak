@@ -62,8 +62,8 @@ internal static class BoardFeed
                 waveStarts[wave] = Decode<SetWaveTimeMessage>(r.Payload).endTick;
             }
         }
-        return buildStarts.Where(b => waveStarts.TryGetValue(b.Key, out var s) && s > b.Value)
-            .Select(b => new BoardWave(b.Key, b.Value, waveStarts[b.Key])).OrderBy(w => w.Number).ToList();
+        return OpenBoard.Fought(buildStarts.Where(b => waveStarts.TryGetValue(b.Key, out var s) && s > b.Value)
+            .Select(b => new BoardWave(b.Key, b.Value, waveStarts[b.Key])));
     }
 
     /// <summary>

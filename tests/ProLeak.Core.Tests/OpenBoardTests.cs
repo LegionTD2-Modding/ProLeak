@@ -146,4 +146,14 @@ public class OpenBoardTests
     {
         Assert.Empty(OpenBoard.Openings(Array.Empty<BoardWave>(), new[] { Fighter(30000, 143, "green_devil_unit_id") }));
     }
+
+    [Fact]
+    public void AMiniAndWumboGameStartsAtWaveThreeAndTakesItsOpeningThere()
+    {
+        // Wave 1's timer is set, then wave 3's build phase begins before it would start (an official game).
+        var waves = new[] { new BoardWave(1, 4700, 95000), new BoardWave(3, 5400, 50400), new BoardWave(4, 81300, 108200) };
+        Assert.Equal(new[] { 3, 4 }, OpenBoard.Fought(waves).Select(w => w.Number));
+        var openings = OpenBoard.Openings(waves, new[] { Fighter(51000, 8, "deepcoiler_unit_id") });
+        Assert.Equal("51000 5 deepcoiler_unit_id", openings.Select(o => $"{o.Tick} {o.Player} {string.Join(",", o.UnitTypes)}").Single());
+    }
 }

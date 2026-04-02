@@ -156,14 +156,24 @@ public static class OpenBoard
     }
 
     /// <summary>
+    /// The waves that were fought: a wave whose timer was set but whose start the next build phase
+    /// came before is left out (Mini &amp; Wumbo sets wave 1, then starts at wave 3).
+    /// </summary>
+    public static IReadOnlyList<BoardWave> Fought(IEnumerable<BoardWave> waves)
+    {
+        var ordered = waves.OrderBy(w => w.Number).ToList();
+        return ordered.Where((w, i) => i + 1 >= ordered.Count || w.WaveStart <= ordered[i + 1].BuildStart).ToList();
+    }
+
+    /// <summary>
     /// Each player's opening, which only a spectator is sent (SaveOpeningFighters): every fighter
     /// of theirs in the first wave fought (wave 1; wave 3 in Mini &amp; Wumbo, which starts there),
     /// once the wave's last fighter has appeared. None when the recording never saw a wave start.
     /// </summary>
-    public static IReadOnlyList<BoardOpening> Openings(IReadOnlyList<BoardWave> waves, IReadOnlyList<BoardFighter> fighters, int wave = 1)
+    public static IReadOnlyList<BoardOpening> Openings(IReadOnlyList<BoardWave> waves, IReadOnlyList<BoardFighter> fighters)
     {
-        var ordered = waves.OrderBy(w => w.Number).ToList();
-        var at = ordered.FindIndex(w => w.Number == wave);
+        var ordered = Fought(waves).ToList();
+        var at = ordered.Count > 0 ? 0 : -1;
         if (at < 0) { return new List<BoardOpening>(); }
         var end = at + 1 < ordered.Count ? ordered[at + 1].BuildStart : long.MaxValue;
         var fought = fighters.Where(f => f.Tick >= ordered[at].WaveStart && f.Tick < end && f.Tower >= 0 && f.Owner >= 1 && f.Owner <= 8).ToList();
