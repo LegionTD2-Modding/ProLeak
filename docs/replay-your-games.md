@@ -114,6 +114,22 @@ mercenaries and king upgrades at the same moment. Like your own towers, each one
 fighter fights and shows again at the next build phase; a tower sold before the next wave is gone
 from it.
 
+The scoreboard also gets what only a spectator is sent:
+
+- Every player's opening, from their fighters of the first wave (wave 3 in Mini & Wumbo).
+- Every player's fighters of the whole game, from the first build phase: each fighter they
+  placed, an upgrade shown as the fighter it was placed as. A player who joins late or has yet
+  to pick their legion shows them too.
+- The other team's value, workers, income, gold and mythium as they stood when each wave
+  started, from the start of that wave's build phase, and their total mythium (what they kept,
+  sent and spent on king upgrades). These come from the end screen, so a recording cut short
+  before it leaves them out.
+- The other team's leak gold (lost to leaks, gained from leaks, leaks covered) as it stood after
+  each wave, worked out by the game's rules from what the end screen lists of every lane's
+  leaks and catches. Lost and covered are exact; each player's gain can be a few percent off
+  (the end screen does not keep a mercenary's stacks or shutdown bounties), and the team's gain
+  adds up to what the recording says it was.
+
 ### What playback cannot show
 
 A recording holds what the server sent you during the game. Missing from it:

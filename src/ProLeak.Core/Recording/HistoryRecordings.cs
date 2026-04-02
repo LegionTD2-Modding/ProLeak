@@ -37,7 +37,7 @@ public static class HistoryRecordings
         var rows = new Dictionary<int, string>();
         for (var i = 0; i < gameIds.Count; i++)
         {
-            if (gameIds[i] is { Length: > 0 } id && byGame.TryGetValue(id, out var file)) { rows[i] = file; }
+            if (gameIds[i] is { Length: > 0 } id && byGame.TryGetValue(id, out var file)) { rows[gameIds.Count - 1 - i] = file; }
         }
         return rows;
     }

@@ -31,7 +31,16 @@ public class HistoryRecordingsTests
         var files = new[] { "20261019-100000-aaaa.ltd2demo", "20261020-100000-aaaa.ltd2demo", "20261020-110000-bbbb.ltd2demo", "readme.md" };
         var rows = HistoryRecordings.Rows(new string?[] { "cccc", "AAAA", null, "bbbb" }, files);
         Assert.Equal(2, rows.Count);
-        Assert.Equal("20261020-100000-aaaa.ltd2demo", rows[1]);
-        Assert.Equal("20261020-110000-bbbb.ltd2demo", rows[3]);
+        Assert.Equal("20261020-100000-aaaa.ltd2demo", rows[2]);
+        Assert.Equal("20261020-110000-bbbb.ltd2demo", rows[0]);
+    }
+
+    [Fact]
+    public void TheNewestStoredMatchIsTheTopRow()
+    {
+        // Stored oldest first; the game shows the newest on top.
+        var rows = HistoryRecordings.Rows(new string?[] { "aaaa", "bbbb", "cccc" }, new[] { "20261026-074031-cccc.ltd2demo" });
+        Assert.Equal("20261026-074031-cccc.ltd2demo", Assert.Single(rows).Value);
+        Assert.Equal(0, Assert.Single(rows).Key);
     }
 }

@@ -1387,7 +1387,7 @@ internal sealed partial class LocalHost
             w.Write(u.Stock.ToArray());                   // how many of each are left
             w.Write(u.Stock.Select(_ => 0f).ToArray());
             w.Write(u.ModelScale);                        // against the type's own scale
-            w.Write(NoUnit);                              // tower unit
+            w.Write(u.Tower);                             // the tower a fighter fights for
             w.Write(NoUnit);                              // summoner tower unit
             w.Write(default(AttackRange));
             w.Write(new aag.Natives.Lib.Primitives.Point(u.CreationX, u.CreationZ));   // creation position

@@ -242,7 +242,7 @@ public static class DemoShare
         using (var reader = DemoReader.Open(File.OpenRead(from)))
         {
             if (reader.Problem != null && !reader.Cut) { throw new InvalidDataException(reader.Problem); }
-            var writer = new DemoWriter(partial, plan.Header(reader.Header), background: false);
+            var writer = new DemoWriter(partial, plan.Header(reader.Header));
             foreach (var record in reader.Records())
             {
                 if (record.Kind == DemoKind.Dev)
@@ -257,10 +257,12 @@ public static class DemoShare
                     result.Rewritten++;
                     record.Payload = rewritten;
                 }
-                writer.Add(record);
+                writer.AddWaiting(record);
             }
             writer.Close(reader.Footer ?? new DemoFooter());
+            writer.Wait(System.Threading.Timeout.InfiniteTimeSpan);
             if (writer.Error is { } error) { throw new IOException(error); }
+            if (writer.Dropped > 0) { throw new IOException($"{writer.Dropped} records could not be copied"); }
         }
         if (File.Exists(to)) { File.Delete(to); }
         File.Move(partial, to);

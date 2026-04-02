@@ -153,6 +153,23 @@ def _repo():
     return _pin("repo")
 
 
+# Authority.Path and Authority.RawUrl in src/ProLeak.Core/Distribution/Registry.cs.
+AUTHORITY_PATH = "authority/authority.json"
+_PLUGIN_LIST = re.compile(r"^<!-- plugin-list -->$", re.M)
+
+
+def plugin_list(markdown, authority_repo):
+    """The plugin list's place on a page, which docs/javascripts/plugins.js fills as the page opens.
+
+    ``helmet`` is the page's relative URL of the picture a plugin without an icon shows.
+    """
+    url = f"https://raw.githubusercontent.com/{authority_repo}/main/{AUTHORITY_PATH}"
+    registry = f"https://github.com/{authority_repo}/blob/main/authority/plugins.json"
+    block = (f'<div class="pl-plugins" data-authority="{url}">\n'
+             f'<p>Reading the registry, <a href="{registry}">authority/plugins.json</a>...</p>\n</div>')
+    return _PLUGIN_LIST.sub(lambda m: block, markdown)
+
+
 def on_config(config, **kwargs):
     """The game version the site is built for, shown in its announcement bar."""
     config.extra["game"] = _pin("game")
@@ -340,5 +357,5 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         found = files.get_file_from_path(docs_path)
         return None if found is None else found.url
 
-    markdown = api(mermaid_font(trees(game_tables(markdown, path), path)), path, page.url, url_of)
+    markdown = api(mermaid_font(trees(plugin_list(game_tables(markdown, path), _pin("authority")), path)), path, page.url, url_of)
     return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"), IMAGES)

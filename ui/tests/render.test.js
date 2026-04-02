@@ -475,6 +475,19 @@ test('a recording row leaves the same room above its content as below its button
   assert.match(rule('.proleak-match-actions .proleak-small'), /margin-bottom: 0;/);
 });
 
+test('a dropdown opens under its own button, whatever the game offsets its options panels by', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = (sel) => {
+    const m = new RegExp('^' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}', 'm').exec(css);
+    assert.ok(m, sel);
+    return m[1];
+  };
+  // The wrapper is as wide as the button, and the panel spans it (the game's rule has three classes: this one has four).
+  assert.match(rule('.proleak-dropdown'), /display: inline-block;/);
+  assert.match(rule('.options-container.proleak-page .proleak-dropdown .dropdown-panel'), /left: 0; right: 0;/);
+  assert.match(rule('.options-container.proleak-page .proleak-dropdown .dropdown-item'), /width: auto;/);
+});
+
 test('a page that is one tab bar fills the frame so only the open tab scrolls; other pages scroll whole', () => {
   const tabs = { type: 'tabs', wid: 'a.b/p/2', props: {}, children: [{ type: 'tab', wid: 'a.b/p/3', props: { label: 'A' }, children: [] }] };
   const root = (children) => page({ id: 'a.b/p', title: 'T', tree: { type: 'column', wid: 'a.b/p/1', props: {}, children } }, () => {}, React, {});

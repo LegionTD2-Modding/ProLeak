@@ -86,6 +86,21 @@ public sealed class DemoWriter : IDisposable
         if (Volatile.Read(ref _closed) != 0 || !_queue.TryAdd(record)) { Interlocked.Increment(ref _dropped); }
     }
 
+    /// <summary>
+    /// With a background thread: waits while the queue is full, so nothing is dropped. Without one
+    /// it is <see cref="Add"/>.
+    /// </summary>
+    public void AddWaiting(DemoRecord record)
+    {
+        if (_thread == null || Volatile.Read(ref _closed) != 0)
+        {
+            Add(record);
+            return;
+        }
+        try { _queue.Add(record); }
+        catch (InvalidOperationException) { Interlocked.Increment(ref _dropped); }
+    }
+
     /// <summary>Counts <paramref name="count"/> messages left out of the file (they could not be recorded).</summary>
     public void Drop(long count = 1) => Interlocked.Add(ref _dropped, count);
 

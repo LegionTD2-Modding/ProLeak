@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using ProLeak.Core.Recording;
 using Xunit;
@@ -19,13 +20,17 @@ public class OpenBoardTests
 
     private static string Shown(BoardStep s) => $"{s.Tick} {s.Kind} {s.Tower} {s.Record}/{s.Index}";
 
+    // What stands and what is sent, leaving out each tower's wave (locked, hidden, back).
+    private static string[] Placed(IEnumerable<BoardStep> steps) => steps
+        .Where(s => s.Kind is BoardStepKind.ShowTower or BoardStepKind.HideTower or BoardStepKind.Resend).Select(Shown).ToArray();
+
     [Fact]
     public void AnOpponentsTowerStandsFromTheBuildPhaseOfTheWaveItFightsIn()
     {
         var fighters = new[] { Fighter(30000, 143, "green_devil_unit_id", record: 7, index: 2), Fighter(30100, 140, "sand_badger_unit_id", owner: 2) };
         var steps = OpenBoard.Plan(Waves.Take(1).ToList(), fighters, new (short, int)[] { (140, 2) }, Array.Empty<(long, short)>(), Array.Empty<(long, int)>());
         // The recorded team's tower (140) is in the recording already.
-        Assert.Equal(new[] { "1300 ShowTower 143 7/2" }, steps.Select(Shown));
+        Assert.Equal(new[] { "1300 ShowTower 143 7/2" }, Placed(steps));
     }
 
     [Fact]
@@ -37,7 +42,7 @@ public class OpenBoardTests
             Fighter(90500, 143, "green_devil_unit_id"), Fighter(90500, 144, "harpy_unit_id", owner: 6, record: 9),
         };
         var steps = OpenBoard.Plan(Waves.Take(2).ToList(), fighters, Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), Array.Empty<(long, int)>());
-        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1300 ShowTower 144 0/0", "64100 ShowTower 144 9/0" }, steps.Select(Shown));
+        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1300 ShowTower 144 0/0", "64100 ShowTower 144 9/0" }, Placed(steps));
     }
 
     [Fact]
@@ -49,7 +54,7 @@ public class OpenBoardTests
             Fighter(90500, 143, "green_devil_unit_id"),
         };
         var steps = OpenBoard.Plan(Waves.Take(2).ToList(), fighters, Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), Array.Empty<(long, int)>());
-        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1300 ShowTower 150 0/0", "64100 HideTower 150 -1/-1" }, steps.Select(Shown));
+        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1300 ShowTower 150 0/0", "64100 HideTower 150 -1/-1" }, Placed(steps));
     }
 
     [Fact]
@@ -58,7 +63,7 @@ public class OpenBoardTests
         // The game was left during wave 3's build phase: nothing tells what its towers were.
         var fighters = new[] { Fighter(30000, 143, "green_devil_unit_id"), Fighter(90500, 143, "green_devil_unit_id") };
         var steps = OpenBoard.Plan(Waves, fighters, Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), Array.Empty<(long, int)>());
-        Assert.Equal(new[] { "1300 ShowTower 143 0/0" }, steps.Select(Shown));
+        Assert.Equal(new[] { "1300 ShowTower 143 0/0" }, Placed(steps));
     }
 
     [Fact]
@@ -67,7 +72,7 @@ public class OpenBoardTests
         var mercs = new (long, int)[] { (29900, 40), (90200, 80), (90300, 81), (141800, 120) };
         var steps = OpenBoard.Plan(Waves.Take(2).ToList(), new[] { Fighter(30000, 143, "green_devil_unit_id"), Fighter(90500, 143, "green_devil_unit_id") },
             Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), mercs);
-        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1300 Resend -1 40/-1", "64100 Resend -1 80/-1" }, steps.Select(Shown));
+        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1300 Resend -1 40/-1", "64100 Resend -1 80/-1" }, Placed(steps));
     }
 
     [Fact]
@@ -88,5 +93,57 @@ public class OpenBoardTests
         var steps = OpenBoard.Plan(Waves.Take(2).ToList(), fighters, Array.Empty<(short, int)>(), mentions, Array.Empty<(long, int)>());
         Assert.Contains("64401 ShowTower 130 0/0", steps.Select(Shown));
         Assert.Equal(steps.Select(st => st.Tick).OrderBy(t => t), steps.Select(st => st.Tick));
+    }
+
+    [Fact]
+    public void ATowerHidesWhileItsFighterFightsAndShowsAgainAtTheNextBuildPhase()
+    {
+        // As the recorded team's towers: no orders from the wave's start, hidden once the fighter is out.
+        var fighters = new[] { Fighter(30000, 143, "green_devil_unit_id", record: 7, index: 2), Fighter(90500, 143, "green_devil_unit_id", record: 9) };
+        var steps = OpenBoard.Plan(Waves.Take(2).ToList(), fighters, Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), Array.Empty<(long, int)>());
+        Assert.Equal(new[]
+        {
+            "1300 ShowTower 143 7/2", "28500 LockTower 143 7/2", "30000 TowerFights 143 7/2",
+            "64100 TowerReturns 143 7/2", "89000 LockTower 143 9/0", "90500 TowerFights 143 9/0",
+        }, steps.Select(Shown));
+    }
+
+    [Fact]
+    public void AnUpgradedTowerIsShownAsItsNewTypeRatherThanReturned()
+    {
+        var fighters = new[] { Fighter(30000, 144, "berserker_unit_id"), Fighter(90500, 144, "harpy_unit_id", record: 9) };
+        var steps = OpenBoard.Plan(Waves.Take(2).ToList(), fighters, Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), Array.Empty<(long, int)>());
+        Assert.DoesNotContain(steps, s => s.Kind == BoardStepKind.TowerReturns);
+        Assert.Contains("64100 ShowTower 144 9/0", steps.Select(Shown));
+    }
+
+    [Fact]
+    public void ASoldTowerDoesNotReturn()
+    {
+        var fighters = new[] { Fighter(30000, 150, "gargoyle_unit_id"), Fighter(90500, 143, "green_devil_unit_id") };
+        var steps = OpenBoard.Plan(Waves.Take(2).ToList(), fighters, Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), Array.Empty<(long, int)>());
+        Assert.DoesNotContain(steps, s => s.Kind == BoardStepKind.TowerReturns);
+        Assert.Contains("64100 HideTower 150 -1/-1", steps.Select(Shown));
+    }
+
+    [Fact]
+    public void EachPlayersOpeningIsTheirFightersOfWaveOneOnceTheyAllAppeared()
+    {
+        var fighters = new[]
+        {
+            Fighter(30000, 143, "green_devil_unit_id"), Fighter(30100, 140, "sand_badger_unit_id", owner: 2),
+            Fighter(30200, 145, "green_devil_unit_id"), Fighter(30300, 146, "gargoyle_unit_id"),
+            Fighter(90500, 147, "harpy_unit_id"),
+        };
+        var openings = OpenBoard.Openings(Waves.Take(2).ToList(), fighters);
+        // Both teams: the recorded player's team was never sent its openings either.
+        Assert.Equal(new[] { "30300 2 sand_badger_unit_id", "30300 5 green_devil_unit_id,green_devil_unit_id,gargoyle_unit_id" },
+            openings.Select(o => $"{o.Tick} {o.Player} {string.Join(",", o.UnitTypes)}"));
+    }
+
+    [Fact]
+    public void ARecordingThatNeverSawWaveOneHasNoOpenings()
+    {
+        Assert.Empty(OpenBoard.Openings(Array.Empty<BoardWave>(), new[] { Fighter(30000, 143, "green_devil_unit_id") }));
     }
 }

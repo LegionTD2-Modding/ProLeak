@@ -1,0 +1,173 @@
+// The plugins page lists the ProLeak registry as the Browse tab of the Mods menu does, read
+// when the page opens: the authority file names the registry, the registry lists each plugin's
+// id, repository, description and approved versions, and each plugin.yml at the latest approved
+// commit gives its name and author.
+// The registry is refused whole on the same faults ProLeak refuses it on.
+var ProLeakPluginList = (function () {
+  "use strict";
+  var Schema = "1";
+  // PluginManifest.IdPattern and Registry.RepoPattern.
+  var IdPattern = /^[a-z0-9]+([.-][a-z0-9]+)*$/;
+  var RepoPattern = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+
+  function object(text, what) {
+    var root;
+    try {
+      root = JSON.parse(text);
+    } catch (e) {
+      throw new Error(what + ": not valid JSON");
+    }
+    if (!root || typeof root !== "object" || Array.isArray(root)) { throw new Error(what + ": expected a JSON object"); }
+    if (String(root.schema) !== Schema) { throw new Error(what + ": unknown schema '" + (root.schema === undefined ? "missing" : root.schema) + "'"); }
+    return root;
+  }
+
+  // The registry URL the authority file names (https only).
+  function registryUrl(text) {
+    var url = object(text, "authority").registry;
+    if (typeof url !== "string" || url.length === 0) { throw new Error("authority: no registry URL"); }
+    if (url.indexOf("https://") !== 0) { throw new Error("authority: registry URL must be https: " + url); }
+    return url;
+  }
+
+  function validRepo(repo) {
+    return RepoPattern.test(repo) && !/\/\.\.?$/.test(repo);
+  }
+
+  // Every entry, in the registry's order: { id, repo, description, version, commit } with the
+  // latest approved version and its commit.
+  function entries(text) {
+    var root = object(text, "registry");
+    if (!Array.isArray(root.plugins)) { throw new Error("registry: no plugins list"); }
+    var ids = {};
+    var repos = {};
+    return root.plugins.map(function (e) {
+      if (!e || typeof e !== "object" || Array.isArray(e)) { throw new Error("registry: each plugin must be an object"); }
+      var id = typeof e.id === "string" ? e.id : "";
+      var repo = typeof e.repo === "string" ? e.repo : "";
+      if (!IdPattern.test(id)) { throw new Error("registry: bad id '" + id + "'"); }
+      if (!validRepo(repo)) { throw new Error("registry: " + id + ": bad repo '" + repo + "' (expected owner/name)"); }
+      if (ids[id]) { throw new Error("registry: id " + id + " listed twice"); }
+      if (repos[repo.toLowerCase()]) { throw new Error("registry: repo " + repo + " listed twice"); }
+      ids[id] = true;
+      repos[repo.toLowerCase()] = true;
+      return { id: id, repo: repo, description: typeof e.description === "string" ? e.description : "" };
+    });
+  }
+
+  // The top-level scalars of a plugin.yml (name, author, description, icon); nested keys are skipped.
+  function manifest(text) {
+    var found = {};
+    String(text || "").split(/\r?\n/).forEach(function (line) {
+      var m = /^([a-z]+):[ \t]*(.*?)[ \t]*$/.exec(line);
+      if (!m || m[2].length === 0) { return; }
+      var value = m[2];
+      var quoted = /^(["'])(.*)\1$/.exec(value);
+      if (quoted) {
+        value = quoted[2];
+      } else {
+        value = value.replace(/[ \t]+#.*$/, "");
+      }
+      found[m[1]] = value;
+    });
+    return found;
+  }
+
+  // What a card shows: the manifest's name, author and icon when it has them, else the id, the
+  // owner and ProLeak's helmet (the URL in `helmet`).
+  function card(entry, man) {
+    var owner = entry.repo.split("/")[0];
+    man = man || {};
+    return {
+      id: entry.id,
+      name: man.name || entry.id,
+      author: man.author || owner,
+      description: entry.description || man.description || "",
+      source: "https://github.com/" + entry.repo,
+      repo: entry.repo,
+      icon: "https://github.com/" + owner + ".png?size=96",
+    };
+  }
+
+  function rawUrl(repo, path) {
+    return "https://raw.githubusercontent.com/" + repo + "/HEAD/" + path;
+  }
+
+  function element(doc, tag, className, text) {
+    var e = doc.createElement(tag);
+    if (className) { e.className = className; }
+    if (text !== undefined) { e.textContent = text; }
+    return e;
+  }
+
+  function render(doc, box, cards) {
+    box.textContent = "";
+    if (cards.length === 0) {
+      box.appendChild(element(doc, "p", "", "The registry lists no plugins yet."));
+      return;
+    }
+    var grid = element(doc, "div", "grid cards");
+    var list = element(doc, "ul");
+    cards.forEach(function (c) {
+      var item = element(doc, "li", "pl-plugin");
+      var icon = element(doc, "img", "pl-plugin-icon");
+      icon.setAttribute("src", c.icon);
+      icon.setAttribute("alt", "");
+      icon.setAttribute("loading", "lazy");
+      item.appendChild(icon);
+      var title = element(doc, "p", "pl-plugin-title");
+      title.appendChild(element(doc, "strong", "", c.name));
+      title.appendChild(doc.createTextNode(" by " + c.author));
+      item.appendChild(title);
+      item.appendChild(element(doc, "p", "pl-plugin-id", c.id));
+      if (c.description) { item.appendChild(element(doc, "p", "", c.description)); }
+      var link = element(doc, "a", "", c.repo);
+      link.setAttribute("href", c.source);
+      var source = element(doc, "p", "pl-plugin-source", "Source: ");
+      source.appendChild(link);
+      item.appendChild(source);
+      list.appendChild(item);
+    });
+    grid.appendChild(list);
+    box.appendChild(grid);
+  }
+
+  function fail(doc, box, error) {
+    box.textContent = "";
+    box.appendChild(element(doc, "p", "", "The plugin list could not be read (" + error.message + ")."));
+  }
+
+  function text(fetcher, url) {
+    return fetcher(url, { cache: "no-cache" }).then(function (r) {
+      if (!r.ok) { throw new Error(url + " answered " + r.status); }
+      return r.text();
+    });
+  }
+
+  // Fills each list on the page; a plugin.yml that cannot be read leaves its card to the registry.
+  function load(doc, fetcher) {
+    var boxes = doc.querySelectorAll(".pl-plugins[data-authority]");
+    return Promise.all(Array.prototype.map.call(boxes, function (box) {
+      return text(fetcher, box.getAttribute("data-authority"))
+        .then(function (authority) { return text(fetcher, registryUrl(authority)); })
+        .then(function (registry) {
+          return Promise.all(entries(registry).map(function (e) {
+            return text(fetcher, rawUrl(e.repo, "plugin.yml"))
+              .then(function (yml) { return card(e, manifest(yml)); }, function () { return card(e, null); });
+          }));
+        })
+        .then(function (cards) { render(doc, box, cards); }, function (error) { fail(doc, box, error); });
+    }));
+  }
+
+  return { registryUrl: registryUrl, entries: entries, manifest: manifest, card: card, load: load };
+}());
+
+if (typeof module !== "undefined") {
+  module.exports = ProLeakPluginList;
+} else if (typeof document$ !== "undefined") {
+  // Instant navigation swaps the page without reloading the scripts.
+  document$.subscribe(function () { ProLeakPluginList.load(document, window.fetch.bind(window)); });
+} else {
+  ProLeakPluginList.load(document, window.fetch.bind(window));
+}

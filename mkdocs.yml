@@ -70,6 +70,7 @@ extra_css:
   - stylesheets/proleak.css
 extra_javascript:
   - javascripts/sidebars.js
+  - javascripts/plugins.js
 extra:
   generator: false
   social:
@@ -142,6 +143,7 @@ nav:
   - Home: README.md
   - Using ProLeak:
       - Installing: install.md
+      - Plugins: plugins.md
       - Settings: settings.md
       - Plugin permissions: plugin-permissions.md
       - Troubleshooting: troubleshooting.md

@@ -206,3 +206,18 @@ def test_every_diagram_measures_its_labels_in_the_font_they_are_drawn_in():
 def test_the_diagram_font_is_the_one_the_stylesheet_draws_them_in():
     css = (pathlib.Path(__file__).resolve().parents[2] / "docs" / "stylesheets" / "proleak.css").read_text()
     assert f"--md-mermaid-font-family: {hooks.MERMAID_FONT};" in css
+
+
+def test_the_plugin_list_marker_becomes_the_box_the_page_script_fills():
+    md = "Intro.\n\n<!-- plugin-list -->\n\nAfter."
+    out = hooks.plugin_list(md, "LegionTD2-Modding/.github")
+    assert ('<div class="pl-plugins" data-authority="'
+            'https://raw.githubusercontent.com/LegionTD2-Modding/.github/main/authority/authority.json">') in out
+    assert out.startswith("Intro.\n\n") and out.endswith("\n\nAfter.")
+    assert hooks.plugin_list("No list here.", "a/b") == "No list here."
+
+
+def test_the_plugin_list_follows_the_authority_file_proleak_follows():
+    registry = (pathlib.Path(__file__).resolve().parents[2] / "src/ProLeak.Core/Distribution/Registry.cs").read_text()
+    assert f'public const string Path = "{hooks.AUTHORITY_PATH}";' in registry
+    assert '$"https://raw.githubusercontent.com/{repo}/main/{path}"' in registry

@@ -67,6 +67,34 @@ internal static class BoardFeed
     }
 
     /// <summary>
+    /// The mythium each player spent in each wave's build phase: the mercenaries they sent and the
+    /// king upgrades they bought, as the wave's RefreshMercenariesReceivedMessage lists them (each
+    /// upgrade costs its research's mythium). A player whose upgrade <paramref name="mythiumCost"/>
+    /// does not know is left out of that wave. Once the client has loaded a map.
+    /// </summary>
+    public static IReadOnlyDictionary<(int Wave, int Player), int> Spending(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> name,
+        IReadOnlyList<BoardWave> waves, Func<string, int?> mythiumCost)
+    {
+        var spending = new Dictionary<(int, int), int>();
+        var ordered = waves.OrderBy(w => w.Number).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var end = i + 1 < ordered.Count ? ordered[i + 1].BuildStart : long.MaxValue;
+            var record = records.FirstOrDefault(r => r.Kind == DemoKind.Server && r.Payload != null && r.Tick >= ordered[i].WaveStart && r.Tick < end
+                && name(r) == nameof(RefreshMercenariesReceivedMessage));
+            if (record == null) { continue; }
+            var m = Decode<RefreshMercenariesReceivedMessage>(record.Payload!);
+            for (var player = 1; player < Math.Min(m.mythiumSent?.Count ?? 0, m.kingUpgrades?.Count ?? 0); player++)
+            {
+                var costs = m.kingUpgrades![player].Select(u => mythiumCost(aag.Natives.Api.MapApi.DeserializeResearchType(u))).ToList();
+                if (costs.Any(c => c == null)) { continue; }
+                spending[(ordered[i].Number, player)] = m.mythiumSent![player] + costs.Sum(c => c!.Value);
+            }
+        }
+        return spending;
+    }
+
+    /// <summary>
     /// The messages to add, read from <paramref name="records"/>. Main thread or away from it, once
     /// the client has loaded a map (the unit types a keyframe names are the map's).
     /// </summary>
@@ -123,9 +151,20 @@ internal static class BoardFeed
             switch (step.Kind)
             {
                 case BoardStepKind.ShowTower:
-                    var batch = new ForceSyncUnitBatchMessage();
-                    messages.Add(new BoardMessage(step.Tick, batch.Tag, batch.Subject,
-                        TowerOf(keyframes[(step.Record, step.Index)], step.Tower, step.Tick, abilities, buffs)));
+                    messages.Add(new BoardMessage(step.Tick, Sync.Tag, Sync.Subject,
+                        TowerOf(keyframes[(step.Record, step.Index)], step.Tower, step.Tick, abilities, buffs, isNew: true)));
+                    break;
+                case BoardStepKind.LockTower:
+                    messages.Add(FlagsOf(step.Tower, step.Tick, TowerFlags(keyframes[(step.Record, step.Index)]) | TargetFilter.Uncontrollable));
+                    break;
+                case BoardStepKind.TowerFights:
+                    messages.Add(FlagsOf(step.Tower, step.Tick, TowerFlags(keyframes[(step.Record, step.Index)]) | TargetFilter.Uncontrollable | TargetFilter.Hidden));
+                    break;
+                case BoardStepKind.TowerReturns:
+                    // Shown, then synced in full: the client keeps a hidden unit out of the scene.
+                    var stood = keyframes[(step.Record, step.Index)];
+                    messages.Add(FlagsOf(step.Tower, step.Tick, TowerFlags(stood) | TargetFilter.Hidden, TowerFlags(stood)));
+                    messages.Add(new BoardMessage(step.Tick, Sync.Tag, Sync.Subject, TowerOf(stood, step.Tower, step.Tick, abilities, buffs, isNew: false)));
                     break;
                 case BoardStepKind.HideTower:
                     var hide = new ForceHideUnitMessage { tick = step.Tick, unit = step.Tower };
@@ -137,7 +176,12 @@ internal static class BoardFeed
                     break;
             }
         }
-        return messages;
+        foreach (var o in OpenBoard.Openings(waves, fighters))
+        {
+            var opening = new RefreshPlayerOpeningsMessage { player = Convert.ToUInt16(o.Player), unitTypes = o.UnitTypes.ToList() };
+            messages.Add(new BoardMessage(o.Tick, opening.Tag, opening.Subject, WireBytes.Encode(opening)));
+        }
+        return messages.OrderBy(m => m.Tick).ToList();
     }
 
     // What a placed tower carries beyond its fighter (its sell ability, its build-phase buff), as
@@ -165,11 +209,28 @@ internal static class BoardFeed
         return (Most(abilities), Most(buffs));
     }
 
+    private static ForceSyncUnitBatchMessage Sync => new();
+    private static UnitKeyframesBatchMessage Keyframes => new();
+    private const byte FlagsKeyframe = 18;
+
+    // A placed tower is a building and a ghost its player controls.
+    private static TargetFilter TowerFlags(ForceSyncUnitMessage fighter) => (fighter.flags & ~TargetFilter.Uncontrollable) | Placed;
+
+    // The tower's flags, set in turn at one tick, as the server sends them (a keyframe batch).
+    private static BoardMessage FlagsOf(short tower, long tick, params TargetFilter[] flags) =>
+        new(tick, Keyframes.Tag, Keyframes.Subject, WireBytes.Write(typeof(UnitKeyframesBatchMessage).Assembly, o =>
+        {
+            var w = o as INetworkWriter ?? throw new InvalidOperationException("the game's writer is no network writer");
+            w.Write(flags.Length);
+            foreach (var f in flags) { w.Write(new UnitKeyframeMessage(tower, FlagsKeyframe, tick, f)); }
+            w.Write(0);                                   // batch number: the client reads none
+        }));
+
     // The tower a fighter fights for, standing where the fighter was made: the fighter's keyframe
     // as the tower's (it neither moves nor fights). New, or a full sync of a tower the client has.
-    private static byte[] TowerOf(ForceSyncUnitMessage kf, short tower, long tick, IReadOnlyList<ushort> abilities, IReadOnlyList<ushort> buffs)
+    private static byte[] TowerOf(ForceSyncUnitMessage kf, short tower, long tick, IReadOnlyList<ushort> abilities, IReadOnlyList<ushort> buffs, bool isNew)
     {
-        var flags = (kf.flags & ~TargetFilter.Uncontrollable) | Placed;
+        var flags = TowerFlags(kf);
         return WireBytes.Write(typeof(ForceSyncUnitBatchMessage).Assembly, o =>
         {
             var w = o as INetworkWriter ?? throw new InvalidOperationException("the game's writer is no network writer");
@@ -177,7 +238,7 @@ internal static class BoardFeed
             w.Write(1);                                   // one unit in the batch
             w.Write(tick);
             w.Write(tower);
-            w.Write(true);                                // new to the client
+            w.Write(isNew);
             w.Write(kf.creationPosition);
             w.Write(new Velocity(0f, 0f));
             w.Write(kf.facing);

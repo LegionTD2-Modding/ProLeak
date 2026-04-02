@@ -471,3 +471,26 @@ html .md-footer-meta .md-copyright a {
   vertical-align: -0.1em;
   cursor: help;
 }
+
+/* The plugin list (plugins.md): the owner's picture beside each plugin's name and author. */
+.md-typeset .pl-plugin {
+  min-height: 4.2rem;
+}
+
+.md-typeset .pl-plugin .pl-plugin-icon {
+  float: left;
+  width: 2.4rem;
+  height: 2.4rem;
+  margin: 0.1rem 0.8rem 0.4rem 0;
+  border-radius: 0.3rem;
+}
+
+.md-typeset .pl-plugin p {
+  margin: 0.2em 0;
+}
+
+.md-typeset .pl-plugin .pl-plugin-id,
+.md-typeset .pl-plugin .pl-plugin-source {
+  color: var(--md-default-fg-color--light);
+  font-size: 0.85em;
+}

@@ -50,6 +50,12 @@ public enum BoardStepKind
     HideTower,
     /// <summary>The record is sent again.</summary>
     Resend,
+    /// <summary>The wave started: the tower takes no orders.</summary>
+    LockTower,
+    /// <summary>Its fighter appeared: the tower is hidden while the fighter fights.</summary>
+    TowerFights,
+    /// <summary>The next build phase began: the tower, unchanged, shows again and takes orders.</summary>
+    TowerReturns,
 }
 
 /// <summary>One thing a spectator is shown, at a record tick: after the records of that tick that came before it, and before the next.</summary>
@@ -71,6 +77,21 @@ public sealed class BoardStep
     public int Record { get; }
     /// <summary>For a tower, its fighter's place in the record's batch.</summary>
     public int Index { get; }
+}
+
+/// <summary>A player's opening: the fighters they had in the opening wave, as they appeared.</summary>
+public sealed class BoardOpening
+{
+    public BoardOpening(long tick, int player, IReadOnlyList<string> unitTypes)
+    {
+        Tick = tick;
+        Player = player;
+        UnitTypes = unitTypes;
+    }
+
+    public long Tick { get; }
+    public int Player { get; }
+    public IReadOnlyList<string> UnitTypes { get; }
 }
 
 /// <summary>
@@ -119,6 +140,9 @@ public static class OpenBoard
                     var at = last == long.MinValue ? wave.BuildStart : System.Math.Max(wave.BuildStart, last + 1);
                     steps.Add(new BoardStep(at, BoardStepKind.ShowTower, t.Tower, t.Record, t.Index));
                 }
+                else { steps.Add(new BoardStep(wave.BuildStart, BoardStepKind.TowerReturns, t.Tower, was.Record, was.Index)); }
+                steps.Add(new BoardStep(wave.WaveStart, BoardStepKind.LockTower, t.Tower, t.Record, t.Index));
+                steps.Add(new BoardStep(System.Math.Max(wave.WaveStart, t.Tick), BoardStepKind.TowerFights, t.Tower, t.Record, t.Index));
             }
             foreach (var gone in standing.Keys.Where(k => !towers.ContainsKey(k)).OrderBy(k => k))
             {
@@ -129,5 +153,23 @@ public static class OpenBoard
             if (mercs.Count > 0) { steps.Add(new BoardStep(wave.BuildStart, BoardStepKind.Resend, -1, mercs[0].Record, -1)); }
         }
         return steps.OrderBy(st => st.Tick).ToList();
+    }
+
+    /// <summary>
+    /// Each player's opening, which only a spectator is sent (SaveOpeningFighters): every fighter
+    /// of theirs in the first wave fought (wave 1; wave 3 in Mini &amp; Wumbo, which starts there),
+    /// once the wave's last fighter has appeared. None when the recording never saw a wave start.
+    /// </summary>
+    public static IReadOnlyList<BoardOpening> Openings(IReadOnlyList<BoardWave> waves, IReadOnlyList<BoardFighter> fighters, int wave = 1)
+    {
+        var ordered = waves.OrderBy(w => w.Number).ToList();
+        var at = ordered.FindIndex(w => w.Number == wave);
+        if (at < 0) { return new List<BoardOpening>(); }
+        var end = at + 1 < ordered.Count ? ordered[at + 1].BuildStart : long.MaxValue;
+        var fought = fighters.Where(f => f.Tick >= ordered[at].WaveStart && f.Tick < end && f.Tower >= 0 && f.Owner >= 1 && f.Owner <= 8).ToList();
+        if (fought.Count == 0) { return new List<BoardOpening>(); }
+        var spawned = fought.Max(f => f.Tick);
+        return fought.GroupBy(f => f.Owner).OrderBy(g => g.Key)
+            .Select(g => new BoardOpening(spawned, g.Key, g.OrderBy(f => f.Tick).Select(f => f.UnitType).ToList())).ToList();
     }
 }

@@ -101,6 +101,23 @@ public class DemoShareTests
     }
 
     [Fact]
+    public void ACopyOfALongGameKeepsEveryRecord()
+    {
+        // More records than a writer's queue holds: a long game's end screen comes last.
+        const int count = 100_005;
+        var from = Temp();
+        var w = new DemoWriter(from, Header);
+        for (var i = 0; i < count; i++) { w.AddWaiting(new DemoRecord { Kind = DemoKind.Server, Tick = i, Tag = 2, Subject = 4, Payload = new byte[] { 1 } }); }
+        w.Close(new DemoFooter());
+        w.Wait(System.Threading.Timeout.InfiniteTimeSpan);
+        var to = Temp();
+        DemoShare.Copy(from, to, SharePlan.Of(Header, Names, ShareKeeps.Default), _ => null);
+        using var r = DemoReader.Open(File.OpenRead(to));
+        Assert.Equal(count, r.Records().Count());
+        Assert.Equal((count, 0L), (r.Footer!.Records, r.Footer.Dropped));
+    }
+
+    [Fact]
     public void ANameInsideATextNoRewriteReachesIsCounted()
     {
         var from = Temp();
