@@ -39,6 +39,7 @@ public sealed class DemoPlayer
 
     private readonly long _holdLimit;
     private long _holdSince;
+    private long _startAt = long.MinValue;
 
     public DemoPlayer(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> nameOf, IEnumerable<string> syncs, string timedFrom,
         IEnumerable<(string After, string WaitFor)>? holds = null, long holdLimitMillis = DefaultHoldLimitMillis)
@@ -64,6 +65,13 @@ public sealed class DemoPlayer
     /// <summary>Holds passed because the live client never answered within the limit.</summary>
     public int HoldsTimedOut { get; private set; }
 
+    /// <summary>The recorded tick timed playback starts from, when it comes after the clock sync.</summary>
+    public long StartAt
+    {
+        get => _startAt;
+        set => _startAt = value;
+    }
+
     public void Start(long now)
     {
         _wallBase = now;
@@ -83,7 +91,7 @@ public sealed class DemoPlayer
             {
                 var record = _records[_next];
                 _next++;
-                Rebase(now, record.Tick);
+                Rebase(now, name == _timedFrom ? Math.Max(record.Tick, _startAt) : record.Tick);
                 if (name == _timedFrom) { _timed = true; }
             }
             return;
@@ -142,7 +150,7 @@ public sealed class DemoPlayer
                 if (name == _timedFrom && !_timed)
                 {
                     _timed = true;
-                    Rebase(now, r.Tick);
+                    Rebase(now, Math.Max(r.Tick, _startAt));
                 }
                 continue;
             }

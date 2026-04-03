@@ -131,6 +131,7 @@ public static class Surface
         E("local-server.server.bootstrap", SurfaceKind.Method, DarkRift, Server, "FinishBootstrapping", "local-server", "playback"),
         E("ui.view.send-create", SurfaceKind.Method, FirstPass, "CoherentUIGTView", "SendCreateView", "ui"),
         E("playback.history.compact", SurfaceKind.Method, Game, "Assets.Features.Hud.HudMatchHistory", "GetCompactMatchHistoryCombined", "playback"),
+        M("playback.lighting.theme", Game, "Assets.Api.EnvironmentApi", "SetLightingTheme", new[] { "System.String" }, "playback"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),

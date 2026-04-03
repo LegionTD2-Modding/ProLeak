@@ -45,6 +45,34 @@ public static class PlaybackCommands
     }
 }
 
+/// <summary>
+/// Where a recording is worth watching from: the game's start is followed by its intro while the
+/// players finish connecting, and the first build phase's countdown starts when the server sets
+/// the wave number again (with the Mastermind pick, or Mini &amp; Wumbo's wave 3).
+/// </summary>
+public static class PlaybackStart
+{
+    private const string GameStarted = "GameStartedMessage";
+    private const string WaveNumber = "SetWaveNumberMessage";
+
+    /// <summary>The tick the countdown starts at, or null when the recording does not show it.</summary>
+    public static long? Countdown(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> name)
+    {
+        long? started = null;
+        foreach (var r in records)
+        {
+            if (r.Kind != DemoKind.Server) { continue; }
+            var n = name(r);
+            if (started == null)
+            {
+                if (n == GameStarted) { started = r.Tick; }
+            }
+            else if (n == WaveNumber && r.Tick > started) { return r.Tick; }
+        }
+        return null;
+    }
+}
+
 /// <summary>What playback shows once a recording runs out.</summary>
 public static class PlaybackEnd
 {

@@ -28,6 +28,7 @@
     <Compile Include="../../src/ProLeak.Game/Recording/PlaybackWelcome.cs" Link="PlaybackWelcome.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/PlaybackSeat.cs" Link="PlaybackSeat.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/RecordedPlayers.cs" Link="RecordedPlayers.cs" />
+    <Compile Include="../../src/ProLeak.Game/Recording/PlaybackDaylight.cs" Link="PlaybackDaylight.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />

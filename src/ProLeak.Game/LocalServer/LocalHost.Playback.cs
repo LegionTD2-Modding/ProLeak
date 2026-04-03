@@ -191,10 +191,15 @@ internal sealed partial class LocalHost
         if (verdict.Kind == ReplayKind.Translated && !accept) { return "this recording is of another game version: watch it from Mods > Recordings, which asks first"; }
         if (records.Count == 0) { return "the recording holds no game"; }
         var player = new DemoPlayer(records, RecordName, LoadingSteps, TimeSyncedName, new[] { (WelcomeName, TicketName) });
+        // The intro after the game starts, while players finish connecting, passes at once, and so
+        // does the first build phase until every player has joined (or 30 seconds before its fight).
+        var countdown = PlaybackStart.Countdown(records, RecordName);
+        if (countdown is { } from) { player.StartAt = from; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         // The recorded players are answered from the recording; without that the game would ask PlayFab for them.
         if (!Recording.PlaybackProfiles.Install(_harmony)) { return "this game version would look the recorded players up on PlayFab"; }
+        Recording.PlaybackDaylight.Install(_harmony);
         _starting = true;
         var mapFile = MapPath(header.Map);
         AwayFromFrame("watch", () => WatchMap(mapFile), loaded =>
@@ -204,7 +209,7 @@ internal sealed partial class LocalHost
             var w = new Watching(path, header, player)
             {
                 Translate = verdict.Translate,
-                First = records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick,
+                First = Math.Max(records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick, countdown ?? long.MinValue),
                 Last = records[records.Count - 1].Tick,
                 Records = records,
                 EndNotice = recording.EndNotice,
@@ -214,6 +219,7 @@ internal sealed partial class LocalHost
             Net.NetTaps.ReceiveFailed = ClientReadFailed;
             GameIds.Remember(w.GameId);
             _watching = w;
+            Recording.PlaybackDaylight.On = true;
             _server = _listener;
             _clock = Stopwatch.StartNew();
             Active = this;

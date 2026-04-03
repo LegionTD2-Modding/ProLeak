@@ -389,6 +389,7 @@ internal sealed partial class LocalHost
         {
             HideBar();
             Recording.PlaybackProfiles.Forget();
+            Recording.PlaybackDaylight.On = false;
         }
         _watching = null;
         Net.NetTaps.ReceiveFailed = null;

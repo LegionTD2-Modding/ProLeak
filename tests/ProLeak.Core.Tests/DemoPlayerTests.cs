@@ -132,6 +132,36 @@ public class DemoPlayerTests
     }
 
     [Fact]
+    public void AStartPointPastTheSyncSendsWhatComesBeforeItAtOnce()
+    {
+        var p = Player();
+        p.StartAt = 14500;
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent(Ticket, 0);
+        p.ClientSent(Loaded, 0);
+        p.Due(0);
+        p.ClientSent(Synced, 1000);
+        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Due(1000)));
+        Assert.Equal(14500, p.RecordedNow(1000));
+        Assert.Equal(new ushort[] { 7 }, Subjects(p.Due(1500)));
+    }
+
+    [Fact]
+    public void AStartPointBeforeTheSyncChangesNothing()
+    {
+        var p = Player();
+        p.StartAt = 100;
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent(Ticket, 0);
+        p.ClientSent(Loaded, 0);
+        p.Due(0);
+        p.ClientSent(Synced, 1000);
+        Assert.Equal(12900, p.RecordedNow(1000));
+    }
+
+    [Fact]
     public void TheRecordedClockStartsAtTheSyncAndFollowsTheRate()
     {
         var p = Synchronised(1000);
@@ -225,5 +255,26 @@ public class DemoPlayerReconnectTests
         Assert.Empty(p.Due(4999));
         Assert.Equal(new ushort[] { 2 }, p.Due(5000).Select(r => r.Subject));
         Assert.Equal(1, p.HoldsTimedOut);
+    }
+}
+
+public class PlaybackStartTests
+{
+    private static DemoRecord R(string name, long tick) => new() { Kind = DemoKind.Server, Tag = 2, Subject = 1, Tick = tick, Payload = new byte[] { 1 }, Dev = name };
+
+    private static long? Countdown(params DemoRecord[] records) => PlaybackStart.Countdown(records, r => r.Dev!);
+
+    [Fact]
+    public void TheCountdownStartsWhenTheWaveIsSetAgainAfterTheGameStarted()
+    {
+        // An official game: the wave is set with the start, then again 32 seconds later.
+        Assert.Equal(42300, Countdown(R("SetWaveNumberMessage", 10250), R("GameStartedMessage", 10250), R("SetWaveNumberMessage", 42300)));
+    }
+
+    [Fact]
+    public void ARecordingWithoutItHasNone()
+    {
+        Assert.Null(Countdown(R("SetWaveNumberMessage", 100), R("GameStartedMessage", 10250)));
+        Assert.Null(Countdown(R("SetWaveNumberMessage", 42300)));
     }
 }
