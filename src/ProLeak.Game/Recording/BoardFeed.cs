@@ -66,6 +66,23 @@ internal static class BoardFeed
             .Select(b => new BoardWave(b.Key, b.Value, waveStarts[b.Key])));
     }
 
+    /// <summary>Each fighter the recording shows as it appears (any team), in order.</summary>
+    public static IReadOnlyList<BoardFighter> Fighters(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> name)
+    {
+        var fighters = new List<BoardFighter>();
+        for (var i = 0; i < records.Count; i++)
+        {
+            var r = records[i];
+            if (r.Kind != DemoKind.Server || r.Payload == null || name(r) != nameof(ForceSyncUnitBatchMessage)) { continue; }
+            var list = Decode<ForceSyncUnitBatchMessage>(r.Payload).keyframesList ?? new List<ForceSyncUnitMessage>();
+            for (var k = 0; k < list.Count; k++)
+            {
+                if (list[k].isNewUnit && list[k].towerUnit >= 0) { fighters.Add(new BoardFighter(r.Tick, list[k].towerUnit, list[k].owner, list[k].unitType, i, k)); }
+            }
+        }
+        return fighters;
+    }
+
     /// <summary>
     /// The mythium each player spent in each wave's build phase: the mercenaries they sent and the
     /// king upgrades they bought, as the wave's RefreshMercenariesReceivedMessage lists them (each

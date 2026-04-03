@@ -48,6 +48,9 @@ internal sealed partial class LocalHost
         // player's opening), planned once the client has a map, and what of it is still to send.
         public System.Threading.Tasks.Task<Filled>? Board { get; set; }
         public bool BoardQueued { get; set; }
+        // Every fighter each player could build or placed all game, once planned: the recorded
+        // picks are shown as these.
+        public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
         public Queue<(long Tick, object Output)> Pending { get; set; } = new();
         public long First { get; set; } = -1;
         public long Last { get; set; }
@@ -114,13 +117,15 @@ internal sealed partial class LocalHost
     // What playback adds, in time order, and why the end screen could not add its part (or null).
     private sealed class Filled
     {
-        public Filled(IReadOnlyList<(long Tick, object Output)> outputs, string? problem)
+        public Filled(IReadOnlyList<(long Tick, object Output)> outputs, IReadOnlyDictionary<int, IReadOnlyList<string>> fighters, string? problem)
         {
             Outputs = outputs;
+            Fighters = fighters;
             Problem = problem;
         }
 
         public IReadOnlyList<(long Tick, object Output)> Outputs { get; }
+        public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; }
         public string? Problem { get; }
     }
 
@@ -319,8 +324,10 @@ internal sealed partial class LocalHost
     {
         var outputs = Recording.BoardFeed.Plan(records, RecordName).Select<Recording.BoardMessage, (long Tick, object Output)>(m => (m.Tick, m)).ToList();
         string? problem = null;
+        IReadOnlyDictionary<int, IReadOnlyList<string>> fighters = new Dictionary<int, IReadOnlyList<string>>();
         try
         {
+            fighters = FightersUsed(records, map);
             var waves = Recording.BoardFeed.Waves(records, RecordName);
             var spending = Recording.BoardFeed.Spending(records, RecordName, waves,
                 research => map != null && map.Researches.TryGetValue(research, out var r) ? r.MythiumCost : null);
@@ -329,14 +336,58 @@ internal sealed partial class LocalHost
             // A spectator also sees the chance of each side, which only spectators were ever sent.
             var chances = EndScreenChances(records);
             outputs.AddRange(RetroFill.Plan(EndScreenBuilds(records, spending), waves.ToDictionary(v => v.Number, v => v.BuildStart),
-                slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest, connection, EndScreenLegions(records), chances.Count > 0 ? chances : null));
+                slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest, connection, EndScreenLegions(records), chances.Count > 0 ? chances : null,
+                fighters));
         }
         catch (Exception e) when (!(e is OutOfMemoryException))
         {
             problem = e.GetBaseException().Message;
         }
-        return new Filled(outputs.OrderBy(o => o.Tick).ToList(), problem);
+        return new Filled(outputs.OrderBy(o => o.Tick).ToList(), fighters, problem);
     }
+
+    // Each player's fighters of the whole game, in the order they first fought: every fighter the
+    // recording shows, then each wave's placed fighters on the end screen (a lane the recording never
+    // saw), each as the fighter it was placed as (an upgrade as the fighter it upgrades from).
+    private static IReadOnlyDictionary<int, IReadOnlyList<string>> FightersUsed(IReadOnlyList<DemoRecord> records, MapData? map)
+    {
+        var used = new Dictionary<int, List<string>>();
+        void Add(int player, string type)
+        {
+            if (player < 1 || player > 8 || string.IsNullOrEmpty(type)) { return; }
+            if (!used.TryGetValue(player, out var list)) { used[player] = list = new List<string>(); }
+            var placed = Placed(type, map);
+            if (!list.Contains(placed)) { list.Add(placed); }
+        }
+        foreach (var f in Recording.BoardFeed.Fighters(records, RecordName)) { Add(f.Owner, f.UnitType); }
+        if (EndScreen(records) is { } stats)
+        {
+            foreach (var b in stats.buildData.builds.OrderBy(b => b.number))
+            {
+                foreach (var p in b.playerBuilds)
+                {
+                    foreach (var f in p.fighters ?? new List<aag.Natives.Lib.ViewObjects.FighterPosition>()) { Add(p.player, aag.Natives.Api.MapApi.DeserializeUnitType(f.t)); }
+                }
+            }
+        }
+        return used.ToDictionary<KeyValuePair<int, List<string>>, int, IReadOnlyList<string>>(kv => kv.Key, kv => kv.Value);
+    }
+
+    // The fighter a unit type was placed as: its upgrades followed back (upgradesfrom).
+    private static string Placed(string type, MapData? map)
+    {
+        for (var step = 0; map != null && step < MaxUpgrades; step++)
+        {
+            string from;
+            try { from = map.Unit(type).UpgradesFrom; }
+            catch (MapDataException) { break; }
+            if (from.Length == 0) { break; }
+            type = from;
+        }
+        return type;
+    }
+
+    private const int MaxUpgrades = 8;
 
     // The recording's end screen, if it reached it.
     private static PostGameStatsMessage? EndScreen(IReadOnlyList<DemoRecord> records)
@@ -354,9 +405,7 @@ internal sealed partial class LocalHost
     {
         if (EndScreen(records) is not { } stats) { return Array.Empty<FilledWave>(); }
         return stats.buildData.builds.Select(b => new FilledWave(b.number, b.playerBuilds.Select(p => new FilledPlayer(p.player,
-            p.value, p.workers, p.income,
-            (p.rolls ?? new List<ushort>()).Select(aag.Natives.Api.MapApi.DeserializeUnitType).Where(t => !string.IsNullOrEmpty(t)).ToList(),
-            gold: p.shiftedGold, mythium: p.shiftedMythium,
+            p.value, p.workers, p.income, gold: p.shiftedGold, mythium: p.shiftedMythium,
             mythiumSpent: spending.TryGetValue((b.number, p.player), out var spent) ? spent : null)).ToList())).ToList();
     }
 
@@ -465,6 +514,10 @@ internal sealed partial class LocalHost
                     Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, Port, w.GameId);
                     payload = Recording.WireBytes.Encode(welcome);
                 }
+                else if (name == nameof(UpdatePlayerRollsTimelineMessage))
+                {
+                    payload = WholeGameFighters(w, payload);
+                }
                 else if (name == nameof(MapMessage) || name == nameof(ForceSetPlayerIdMessage))
                 {
                     payload = Recording.PlaybackSeat.Apply(name == nameof(MapMessage) ? typeof(MapMessage) : typeof(ForceSetPlayerIdMessage), payload);
@@ -510,6 +563,15 @@ internal sealed partial class LocalHost
         ShowEnd(w, connection);
     }
 
+    // A recorded player's picks, shown as every fighter they had all game.
+    private static byte[] WholeGameFighters(Watching w, byte[] payload)
+    {
+        if (Recording.WireBytes.Decode(typeof(UpdatePlayerRollsTimelineMessage), payload) is not UpdatePlayerRollsTimelineMessage m
+            || !w.Fighters.TryGetValue(m.player, out var all)) { return payload; }
+        m.value = all.ToList();
+        return Recording.WireBytes.Encode(m);
+    }
+
     // What is filled in, once planned, is sent on the recorded clock; a plan that failed leaves
     // the recording as recorded.
     private void QueueBoard(Watching w)
@@ -523,6 +585,7 @@ internal sealed partial class LocalHost
         }
         if (board.Result.Problem is { } problem) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL the end screen cannot fill in the other team: {problem}"); }
         w.Pending = new Queue<(long, object)>(board.Result.Outputs);
+        w.Fighters = board.Result.Fighters;
         Info($"LOCAL filled in: {board.Result.Outputs.Count} messages for the other team's towers, sends and stats");
     }
 
