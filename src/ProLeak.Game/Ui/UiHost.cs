@@ -29,7 +29,7 @@ internal sealed class UiHost
     public event Action? EndScreenAsked;
 
     /// <summary>A control of the playback bar was used (pause, play, rate, seek, previous, next, quit), with its value.</summary>
-    public event Action<string>? PlaybackButton;
+    public event Action<string, float>? PlaybackButton;
 
     private readonly string _aeon;
     private readonly Harmony _harmony;
@@ -220,7 +220,9 @@ internal sealed class UiHost
             {
                 if (ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> o && ProLeak.Core.Text.JsonTree.Str(o, "button") is { } pressed)
                 {
-                    PlaybackButton?.Invoke(pressed);
+                    var value = float.TryParse(ProLeak.Core.Text.JsonTree.Str(o, "value"), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : 0f;
+                    PlaybackButton?.Invoke(pressed, value);
                 }
                 return;
             }

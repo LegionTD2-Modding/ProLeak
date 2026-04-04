@@ -123,7 +123,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
             UiHost = new Ui.UiHost(paths.GameRoot, _uiHarmony, _log);
             UiHost.EndScreenAsked += ReopenEndScreen;
-            UiHost.PlaybackButton += button => _local?.PressPlaybackButton(button);
+            UiHost.PlaybackButton += (button, value) => _local?.PressPlaybackButton(button, value);
             UiHost.Install();
         }
         catch (Exception e)

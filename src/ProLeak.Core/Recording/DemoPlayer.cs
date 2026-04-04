@@ -16,7 +16,7 @@ namespace ProLeak.Core.Recording;
 /// </summary>
 public sealed class DemoPlayer
 {
-    public const float SlowestRate = 0.5f;
+    public const float SlowestRate = 0.125f;
     public const float FastestRate = 8f;
 
     private readonly IReadOnlyList<DemoRecord> _records;
@@ -106,6 +106,18 @@ public sealed class DemoPlayer
         Rate = rate;
     }
 
+    /// <summary>
+    /// Moves the recorded clock on to <paramref name="target"/> and plays: what lies before it is
+    /// due at once. False when the clock does not run yet or the target is not ahead of it.
+    /// </summary>
+    public bool Seek(long target, long now)
+    {
+        if (!_timed || target <= RecordedNow(now)) { return false; }
+        _paused = false;
+        Rebase(now, target);
+        return true;
+    }
+
     public void Pause(long now)
     {
         if (_paused) { return; }
@@ -121,7 +133,7 @@ public sealed class DemoPlayer
     }
 
     /// <summary>The server records due by wall time <paramref name="now"/>, in order: at most <paramref name="most"/>, the rest next time.</summary>
-    public IReadOnlyList<DemoRecord> Due(long now)
+    public IReadOnlyList<DemoRecord> Due(long now, int most = int.MaxValue)
     {
         var due = new List<DemoRecord>();
         if (_paused) { return due; }
@@ -131,7 +143,7 @@ public sealed class DemoPlayer
             HoldsTimedOut++;
             ClientSent(WaitingFor, now);
         }
-        while (_next < _records.Count && WaitingFor == null)
+        while (_next < _records.Count && WaitingFor == null && due.Count < most)
         {
             var r = _records[_next];
             if (r.Kind == DemoKind.Client)

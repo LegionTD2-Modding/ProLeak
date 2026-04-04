@@ -1,3 +1,4 @@
+using System.Linq;
 using ProLeak.Core.Recording;
 using Xunit;
 
@@ -8,7 +9,7 @@ public class PlaybackCommandsTests
 {
     [Theory]
     [InlineData("-playback 2.0", "rate", 2f)]
-    [InlineData("-playback 0.3", "rate", 0.5f)]          // the bar's slowest step is kept in range
+    [InlineData("-playback 0.1", "rate", 0.125f)]        // the bar's slowest step is kept in range
     [InlineData("-playback 16.0", "rate", 8f)]
     [InlineData("-speed 4", "rate", 4f)]
     [InlineData("-start", "toggle", 0f)]
@@ -101,31 +102,37 @@ public class PlaybackLoadingTests
 public class PlaybackBarTests
 {
     [Theory]
-    [InlineData("pause", 1f, false, "pause", 0f)]
-    [InlineData("play", 1f, true, "resume", 0f)]
-    [InlineData("faster", 1f, false, "rate", 2f)]
-    [InlineData("faster", 8f, false, "rate", 8f)]
-    [InlineData("slower", 2f, false, "rate", 1f)]
-    [InlineData("slower", 0.5f, false, "rate", 0.5f)]
-    [InlineData("quit", 1f, false, "leave", 0f)]
-    public void EachButtonAsksForItsControl(string button, float rate, bool paused, string op, float value)
+    [InlineData("pause", 0f, "pause", 0f)]
+    [InlineData("play", 0f, "resume", 0f)]
+    [InlineData("rate", 2f, "rate", 2f)]
+    [InlineData("rate", 0.125f, "rate", 0.125f)]
+    [InlineData("rate", 3.2f, "rate", 4f)]                 // a point between notches goes to the nearest
+    [InlineData("rate", 0.2f, "rate", 0.25f)]
+    [InlineData("rate", 100f, "rate", 8f)]
+    [InlineData("seek", 312f, "seek", 312f)]
+    [InlineData("previous", 0f, "previous", 0f)]
+    [InlineData("next", 0f, "next", 0f)]
+    [InlineData("quit", 0f, "leave", 0f)]
+    public void EachPressAsksForItsControl(string button, float value, string op, float expected)
     {
-        Assert.Equal((op, value), ProLeak.Core.Recording.PlaybackBar.Control(button, rate, paused)!.Value);
+        Assert.Equal((op, expected), ProLeak.Core.Recording.PlaybackBar.Control(button, value)!.Value);
+    }
+
+    [Theory]
+    [InlineData("eval", 0f)]
+    [InlineData("help", 0f)]
+    [InlineData("seek", -5f)]
+    public void AnythingElseAsksForNothing(string button, float value)
+    {
+        Assert.Null(ProLeak.Core.Recording.PlaybackBar.Control(button, value));
     }
 
     [Fact]
-    public void AnUnknownButtonAsksForNothing()
+    public void TheSliderRunsFromAnEighthToEightTimesWithOneInTheMiddle()
     {
-        Assert.Null(ProLeak.Core.Recording.PlaybackBar.Control("eval", 1f, false));
-        Assert.Null(ProLeak.Core.Recording.PlaybackBar.Control("help", 1f, false));
-    }
-
-    [Fact]
-    public void QuitShowsOnlyOnceTheRecordingHasRunOut()
-    {
-        Assert.DoesNotContain("quit", ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
-        Assert.Equal(new[] { "play", "slower", "faster", "quit" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: true, ended: true));
-        Assert.Equal(new[] { "pause", "slower", "faster" }, ProLeak.Core.Recording.PlaybackBar.Buttons(paused: false, ended: false));
+        Assert.Equal(new[] { 0.125f, 0.25f, 0.5f, 1f, 2f, 4f, 8f }, ProLeak.Core.Recording.PlaybackBar.Rates);
+        Assert.Equal(DemoPlayer.SlowestRate, ProLeak.Core.Recording.PlaybackBar.Rates[0]);
+        Assert.Equal(DemoPlayer.FastestRate, ProLeak.Core.Recording.PlaybackBar.Rates[6]);
     }
 }
 
@@ -150,5 +157,31 @@ public class RecordedBotsTests
         Assert.False(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: true), 3));
         Assert.False(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: true), 40));
         Assert.False(ProLeak.Core.Recording.RecordedBots.IsProLeakBot(Header(local: false), 2));
+    }
+}
+
+public class SeekFeedTests
+{
+    [Theory]
+    [InlineData("AutoAttackMissileBatchMessage")]
+    [InlineData("PlayGlobalSoundMessage")]
+    [InlineData("CreateFloatingTextMessage")]
+    [InlineData("DisplayGameTextMessage")]
+    public void WhatPassesAsItIsShownIsLeftOutOfASkip(string name) => Assert.True(SeekFeed.Passes(name));
+
+    [Theory]
+    [InlineData("ForceSyncUnitBatchMessage")]
+    [InlineData("UnitKeyframesBatchMessage")]
+    [InlineData("ForceHideUnitMessage")]
+    [InlineData("UpdatePlayerGoldTimelineMessage")]
+    [InlineData("ConsoleLogMessage")]
+    [InlineData("SyncTimeHeartbeatMessage")]
+    public void WhatStaysIsStillSent(string name) => Assert.False(SeekFeed.Passes(name));
+
+    [Fact]
+    public void EveryNameIsAMessageOfTheGame()
+    {
+        var names = ProLeak.Core.Net.MessageTable.Embedded().Keys.Select(k => k.Substring(k.LastIndexOf('.') + 1)).ToHashSet();
+        Assert.All(SeekFeed.Names, n => Assert.Contains(n, names));
     }
 }

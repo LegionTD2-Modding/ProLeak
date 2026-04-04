@@ -113,6 +113,26 @@ public static class SpectatorFeed
 }
 
 /// <summary>
+/// What playback leaves out of what it skips over (a seek, the intro): what passes as it is
+/// shown (missiles, effects, sounds, floating and popup texts, pings, build cursors) and would
+/// all go off at once. What stays (units, stats, chat) is still sent.
+/// </summary>
+public static class SeekFeed
+{
+    private static readonly HashSet<string> Passing = new(StringComparer.Ordinal)
+    {
+        "AutoAttackMissileBatchMessage", "AbilityMissileBatchMessage", "UnitSpecialEffectBatchMessage", "SpecialEffectBatchMessage",
+        "CreateFloatingTextMessage", "PlaySoundAtPointMessage", "PlayGlobalSoundMessage", "PlaySoundFromUnitMessage", "PlaySpecialThemeMessage",
+        "MapPingMessage", "DisplayGameTextMessage", "DisplayPlayerLeakedTextMessage", "UpdateBuildCursorMessage",
+    };
+
+    public static bool Passes(string messageName) => Passing.Contains(messageName);
+
+    /// <summary>Every message name left out.</summary>
+    public static IReadOnlyCollection<string> Names => Passing;
+}
+
+/// <summary>
 /// Which seats of a recording were ProLeak's own bots: the bots of a local game, whose welcome
 /// lists them by the bot account. An official game's bots stay the game's.
 /// </summary>
@@ -147,23 +167,22 @@ public static class PlaybackLoading
 /// </summary>
 public static class PlaybackBar
 {
-    private static readonly float[] Rates = { 0.5f, 1f, 2f, 4f, 8f };
+    /// <summary>The speed slider's notches, slowest first: 1x in the middle.</summary>
+    public static readonly IReadOnlyList<float> Rates = new[] { 0.125f, 0.25f, 0.5f, 1f, 2f, 4f, 8f };
 
-    /// <summary>The buttons to show, in order.</summary>
-    public static IReadOnlyList<string> Buttons(bool paused, bool ended)
-    {
-        var buttons = new List<string> { paused ? "play" : "pause", "slower", "faster" };
-        if (ended) { buttons.Add("quit"); }
-        return buttons;
-    }
+    /// <summary>The notch nearest <paramref name="rate"/>, by ratio (3.2x goes to 4x).</summary>
+    public static float Notch(float rate) =>
+        rate <= 0f || float.IsNaN(rate) ? 1f : Rates.OrderBy(r => Math.Abs(Math.Log(r) - Math.Log(rate))).First();
 
     /// <summary>The control a press asks for (as <see cref="PlaybackCommands.Parse"/> gives them), or null.</summary>
-    public static (string Op, float Value)? Control(string button, float rate, bool paused) => button switch
+    public static (string Op, float Value)? Control(string button, float value) => button switch
     {
         "pause" => ("pause", 0f),
         "play" => ("resume", 0f),
-        "faster" => ("rate", Rates.FirstOrDefault(r => r > rate + 0.01f) is var up && up > 0f ? up : Rates[Rates.Length - 1]),
-        "slower" => ("rate", Rates.LastOrDefault(r => r < rate - 0.01f) is var down && down > 0f ? down : Rates[0]),
+        "rate" => ("rate", Notch(value)),
+        "seek" when value >= 0f && !float.IsInfinity(value) => ("seek", value),
+        "previous" => ("previous", 0f),
+        "next" => ("next", 0f),
         "quit" => ("leave", 0f),
         _ => null,
     };

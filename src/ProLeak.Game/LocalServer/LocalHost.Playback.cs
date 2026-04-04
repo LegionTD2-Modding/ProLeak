@@ -40,6 +40,15 @@ internal sealed partial class LocalHost
         public string Path { get; }
         public DemoHeader Header { get; }
         public DemoPlayer Player { get; }
+        // How it was started, to start it again further back.
+        public string GameVersion { get; set; } = "";
+        public bool Accept { get; set; }
+        // Its waves, for the timeline; each wave's picture.
+        public IReadOnlyList<BoardWave> Waves { get; set; } = Array.Empty<BoardWave>();
+        public IReadOnlyDictionary<int, string> WaveIcons { get; set; } = new Dictionary<int, string>();
+        // Records before this tick were skipped over: their passing effects, sounds and texts are left out.
+        public long SeekFloor { get; set; } = long.MinValue;
+        public long BarSeconds { get; set; } = -1;
         // The game id this watch joins: new each time, since the client ignores a welcome for the game it joined last.
         public string GameId { get; } = Guid.NewGuid().ToString("N").Substring(0, 12);
         public ushort? Connection { get; set; }
@@ -177,12 +186,12 @@ internal sealed partial class LocalHost
     /// <summary>Plays the recording at <paramref name="path"/> on the next frame, as a spectator. Null, or why it cannot.</summary>
     public string? Watch(string path, string gameVersion, bool accept = false)
     {
-        var problem = StartWatching(path, gameVersion, accept);
+        var problem = StartWatching(path, gameVersion, accept, null);
         if (problem != null) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL will not watch {Path.GetFileName(path)}: {problem}"); }
         return problem;
     }
 
-    private string? StartWatching(string path, string gameVersion, bool accept)
+    private string? StartWatching(string path, string gameVersion, bool accept, long? startAt)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
@@ -199,7 +208,9 @@ internal sealed partial class LocalHost
         // The intro after the game starts, while players finish connecting, passes at once, and so
         // does the first build phase until every player has joined (or 30 seconds before its fight).
         var countdown = PlaybackStart.Countdown(records, RecordName);
-        if (countdown is { } from) { player.StartAt = from; }
+        // Started again further back: it plays from there, what comes before passing at once.
+        var from = Math.Max(countdown ?? long.MinValue, startAt ?? long.MinValue);
+        if (from > long.MinValue) { player.StartAt = from; }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         // The recorded players are answered from the recording; without that the game would ask PlayFab for them.
@@ -218,6 +229,12 @@ internal sealed partial class LocalHost
                 Last = records[records.Count - 1].Tick,
                 Records = records,
                 EndNotice = recording.EndNotice,
+                GameVersion = gameVersion,
+                Accept = accept,
+                Waves = Recording.BoardFeed.Waves(records, RecordName),
+                WaveIcons = (loaded.Map?.Waves ?? Array.Empty<WaveInfo>()).Where(v => v.Icon.Length > 0).GroupBy(v => v.Number)
+                    .ToDictionary(g => g.Key, g => "hud/img/" + g.First().Icon),
+                SeekFloor = startAt is { } back ? back - SeekQuiet : long.MinValue,
             };
             _map = loaded.Map;
             if (loaded.Problem != null) { Info("LOCAL watching without filling in: " + loaded.Problem); }
@@ -266,12 +283,69 @@ internal sealed partial class LocalHost
                 if (!w.Player.Paused) { SendRate(w, value); }
                 ShowBar(w);
                 return null;
+            case "seek":
+                if (!w.Player.Timed) { return "the recording is still loading"; }
+                return SeekTo(w, Math.Min(w.Last, w.First + Convert.ToInt64(Math.Round(value * 1000.0))));
+            case "previous":
+            case "next":
+                if (!w.Player.Timed) { return "the recording is still loading"; }
+                var recorded = w.Player.RecordedNow(now);
+                var target = op == "next" ? PlaybackTimeline.Next(w.Waves, recorded, w.First, w.Last) : PlaybackTimeline.Previous(w.Waves, recorded, w.First, w.Last);
+                return target is { } to ? SeekTo(w, to) : $"there is no {op} wave in the recording";
             case "leave":
+                _restart = null;
                 Stop();
                 return null;
             default:
                 return $"unknown control {op}";
         }
+    }
+
+    // A point ahead plays from there: the game's clock jumps there and what lies between passes
+    // at once, without its effects and sounds. A point back takes the
+    // game back there in place (ClientRewind, RewindFeed) once what was sent has reached it; where
+    // that cannot be done, the recording starts again and plays from there.
+    private string? SeekTo(Watching w, long target)
+    {
+        var now = NowMillis;
+        var at = w.Player.RecordedNow(now);
+        if (Math.Abs(target - at) < SeekSlack) { return null; }
+        if (target > at)
+        {
+            if (!w.Player.Seek(target, now)) { return "the recording cannot go there yet"; }
+            w.SeekFloor = target - SeekQuiet;
+            SendRate(w, w.Player.Rate);
+            ShowBar(w);
+            return null;
+        }
+        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target));
+        _restartClock = Stopwatch.StartNew();
+        Stop();
+        return null;
+    }
+
+    // Closer than this, a seek leaves playback where it is.
+    private const long SeekSlack = 500;
+    // What was skipped over this long before the seek's point keeps its passing effects out.
+    private const long SeekQuiet = 1500;
+    // Records sent in one frame while catching up: a long seek is spread over frames (a paused one is not).
+    private const int MostPerFrame = 3000;
+    // After a paused seek, the sound comes back this long after the game paused again.
+    private const long RestartAfterMillis = 3000;
+
+    private (string Path, string GameVersion, bool Accept, long At)? _restart;
+    private Stopwatch _restartClock = new();
+
+    // Each frame: a recording started again further back, once the game is back in its menus
+    // (as it is after the last replay left), paused and at the speed it was.
+    private void RestartIfDue()
+    {
+        if (_restart is not { } r || _restartClock.ElapsedMilliseconds < RestartAfterMillis || Active != null || _starting) { return; }
+        _restart = null;
+        var problem = StartWatching(r.Path, r.GameVersion, r.Accept, r.At);
+        if (problem == null) { return; }
+        _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not go back in {Path.GetFileName(r.Path)}: {problem}");
+        Failed?.Invoke(problem);
     }
 
     /// <summary>The playback's state as JSON, or null when none plays.</summary>
@@ -549,7 +623,7 @@ internal sealed partial class LocalHost
                 else { Apply(new[] { output }); }
             }
         }
-        foreach (var r in w.Player.Due(NowMillis))
+        foreach (var r in w.Player.Due(NowMillis, MostPerFrame))
         {
             try
             {
@@ -557,6 +631,7 @@ internal sealed partial class LocalHost
                 var name = RecordName(r);
                 // What the server sent the recorded player alone: a spectator would show it or fail on it.
                 if (SpectatorFeed.LeavesOut(name)) { continue; }
+                if (r.Tick < w.SeekFloor && SeekFeed.Passes(name)) { continue; }
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
@@ -611,6 +686,8 @@ internal sealed partial class LocalHost
             }
         }
         ShowEnd(w, connection);
+        var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
+        if (w.Player.Timed && seconds != w.BarSeconds) { ShowBar(w); }
     }
 
     // A recorded player's picks, shown as every fighter they had all game.
@@ -659,20 +736,38 @@ internal sealed partial class LocalHost
     /// <summary>The playback bar's state changed (JSON for the HUD): what it shows, or that it hides.</summary>
     public event Action<string>? BarChanged;
 
-    private void ShowBar(Watching w) => BarChanged?.Invoke(Json.Write(new Dictionary<string, object?>
+    // The bar's state: pause or play, the speed, where playback is in the recording and what the
+    // timeline marks (each wave's build phase and fight, in seconds from its start).
+    private void ShowBar(Watching w)
     {
-        ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true,
-        ["buttons"] = PlaybackBar.Buttons(w.Player.Paused, w.Player.Finished).ToList(), ["rate"] = w.Player.Rate,
-    }));
+        var recorded = w.Player.RecordedNow(NowMillis);
+        var seconds = Math.Max(0, recorded - w.First) / 1000;
+        w.BarSeconds = seconds;
+        BarChanged?.Invoke(Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true,
+            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate,
+            ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),
+            ["seconds"] = seconds, ["length"] = Math.Max(0, w.Last - w.First) / 1000,
+            ["previous"] = PlaybackTimeline.Previous(w.Waves, recorded, w.First, w.Last) != null,
+            ["next"] = PlaybackTimeline.Next(w.Waves, recorded, w.First, w.Last) != null,
+            ["marks"] = PlaybackTimeline.Marks(w.Waves, w.First, w.Last).Select<TimelineMark, object?>(m => new Dictionary<string, object?>
+            {
+                ["seconds"] = Math.Max(0, m.Tick - w.First) / 1000.0, ["wave"] = m.Wave, ["fight"] = m.Fight,
+                ["icon"] = w.WaveIcons.TryGetValue(m.Wave, out var icon) ? icon : null,
+            }).ToList(),
+        }));
+    }
 
     private void HideBar() => BarChanged?.Invoke(Json.Write(new Dictionary<string, object?> { ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = false }));
 
-    /// <summary>A button of the playback bar was pressed.</summary>
-    public void PressPlaybackButton(string button)
+    /// <summary>A control of the playback bar was used, with its value (a rate, seconds into the recording).</summary>
+    public void PressPlaybackButton(string button, float value)
     {
         var w = _watching;
-        if (w == null || PlaybackBar.Control(button, w.Player.Rate, w.Player.Paused) is not { } control) { return; }
-        Control(w, control.Op, control.Value);
+        if (w == null || PlaybackBar.Control(button, value) is not { } control) { return; }
+        var problem = WatchControl(control.Op, control.Value);
+        if (problem != null) { Info($"LOCAL playback {button}: {problem}"); }
     }
 
     private void SendRate(Watching w, float rate)

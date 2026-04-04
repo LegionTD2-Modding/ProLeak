@@ -66,7 +66,26 @@
 .proleak-playback-bar { position: fixed; z-index: 40; top: 1vh; left: 1vw; white-space: nowrap; }
 #Masthead > .proleak-playback-bar { position: absolute; top: 0; right: 100%; left: auto; margin-right: 8px; }
 .proleak-playback-bar > span { display: inline-block; margin: 3px; padding: 6px; font-size: 16px; line-height: normal; white-space: nowrap; }
-.proleak-playback-rate { cursor: default; }
+.proleak-playback-bar > span.proleak-disabled { opacity: 0.35; cursor: default; }
+.proleak-playback-bar > span.active { color: #ffcc00; }
+/* The speed slider: a notch for each rate, the knob on one of them. */
+.proleak-speed { display: inline-block; vertical-align: middle; padding: 6px 14px 14px 14px; }
+.proleak-speed-track { position: relative; display: block; width: 210px; height: 4px; margin-top: 8px; background: rgba(255, 255, 255, 0.45); cursor: pointer; }
+.proleak-speed-notch { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; background: rgba(255, 255, 255, 0.8); }
+.proleak-speed-label { position: absolute; top: 12px; width: 30px; margin-left: -15px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.8); }
+.proleak-speed-knob { position: absolute; top: -5px; width: 10px; height: 14px; margin-left: -5px; background: #ffcc00; border: 1px solid black; }
+/* The timeline: a see-through band under the top bar. */
+.proleak-timeline { position: fixed; z-index: 41; left: 10vw; right: 10vw; top: 16vh; padding: 10px 24px 30px 24px;
+  background: rgba(10, 12, 16, 0.72); border: 1px solid rgba(181, 246, 241, 0.5); color: white; }
+.proleak-timeline-now { text-align: center; font-size: 15px; margin-bottom: 8px; }
+.proleak-timeline-line { position: relative; height: 4px; margin: 52px 0 26px 0; background: rgba(255, 255, 255, 0.55); cursor: pointer; }
+.proleak-timeline-minute { position: absolute; top: 10px; width: 40px; margin-left: -20px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.7); }
+.proleak-timeline-mark { position: absolute; width: 0; cursor: pointer; }
+.proleak-timeline-build { bottom: 6px; }
+.proleak-timeline-fight { top: 6px; }
+.proleak-timeline-mark img { display: block; width: 16px; height: 16px; margin-left: -8px; }
+.proleak-timeline-build .proleak-timeline-wave { width: 20px; height: 20px; margin-left: -10px; }
+.proleak-timeline-cursor { position: absolute; top: -10px; width: 2px; height: 24px; margin-left: -1px; background: #ffcc00; pointer-events: none; }
 .proleak-row-end > * { margin-right: 0; margin-left: 1vw; }
 .proleak-row-split { display: flex; align-items: center; }
 .proleak-row-split > .proleak-row-last { margin-left: auto; margin-right: 0; }

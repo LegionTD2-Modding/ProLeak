@@ -162,6 +162,37 @@ public class DemoPlayerTests
     }
 
     [Fact]
+    public void ASeekAheadSendsWhatComesBeforeItAndPlays()
+    {
+        var p = Synchronised(1000);
+        p.Due(1000);
+        p.Pause(1100);
+        Assert.True(p.Seek(15500, 1200));
+        Assert.False(p.Paused);
+        Assert.Equal(new ushort[] { 5, 6, 7 }, Subjects(p.Due(1200)));
+        Assert.Equal(15500, p.RecordedNow(1200));
+    }
+
+    [Fact]
+    public void ASeekBackOrBeforeTheClockRunsDoesNothing()
+    {
+        var p = Synchronised(1000);
+        Assert.False(p.Seek(12000, 1000));
+        var fresh = Player();
+        fresh.Start(0);
+        Assert.False(fresh.Seek(15000, 0));
+    }
+
+    [Fact]
+    public void ALongCatchUpIsSpreadOverCalls()
+    {
+        var p = Synchronised(1000);
+        p.Seek(16500, 1000);
+        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Due(1000, most: 2)));
+        Assert.Equal(new ushort[] { 7, 8 }, Subjects(p.Due(1000, most: 2)));
+    }
+
+    [Fact]
     public void TheRecordedClockStartsAtTheSyncAndFollowsTheRate()
     {
         var p = Synchronised(1000);

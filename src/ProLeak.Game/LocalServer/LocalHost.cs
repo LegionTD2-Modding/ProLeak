@@ -377,6 +377,7 @@ internal sealed partial class LocalHost
     {
         if (_match != null) { Apply(_match.Tick(_clock.Elapsed)); }
         if (_watching != null) { FeedPlayback(); }
+        RestartIfDue();
     }
 
     public void Stop()

@@ -21,40 +21,199 @@
 var ProLeakPlaybar = (function () {
   'use strict';
   var Id = 'proleak-playback-bar';
-  var Labels = { pause: 'Pause', play: 'Play', slower: 'Slower', faster: 'Faster', quit: 'Quit' };
+  var PauseId = 'proleak-playback-pause';
+  var TimelineId = 'proleak-playback-timeline';
+  var MarkEvery = 300;   // seconds between the timeline's time marks
+  // The speed slider's labels, by rate.
+  var RateLabels = { 0.125: '\u215Bx', 0.25: '\u00BCx', 0.5: '\u00BDx', 1: '1x', 2: '2x', 4: '4x', 8: '8x' };
 
   function create(doc, send) {
-    function remove() {
-      var old = doc.getElementById(Id);
-      if (old) { old.parentNode.removeChild(old); }
+    var state = null;        // the last playback.bar message
+    var timelineOpen = false;
+    var dragging = null;     // the slider being dragged: { track, knob, index }
+
+    function control(button, value) {
+      var m = { op: 'playback.control', id: 'core/playback', button: button };
+      if (value !== undefined) { m.value = value; }
+      send(m);
     }
 
-    function button(name) {
-      var span = doc.createElement('span');
-      span.className = 'debug-link proleak-playback-' + name;
-      span.textContent = Labels[name];
-      span.addEventListener('mousedown', function () { send({ op: 'playback.control', id: 'core/playback', button: name }); });
+    function remove(id) {
+      var old = doc.getElementById(id);
+      if (old && old.parentNode) { old.parentNode.removeChild(old); }
+    }
+
+    function el(tag, className, text) {
+      var e = doc.createElement(tag);
+      if (className) { e.className = className; }
+      if (text !== undefined) { e.textContent = text; }
+      return e;
+    }
+
+    function link(label, enabled, onPress, extra) {
+      var span = el('span', 'debug-link' + (enabled ? '' : ' proleak-disabled') + (extra ? ' ' + extra : ''), label);
+      if (enabled) {
+        span.addEventListener('mousedown', function (e) {
+          if (e && e.stopPropagation) { e.stopPropagation(); }
+          onPress(e);
+        });
+      }
       return span;
     }
 
-    function set(m) {
-      remove();
-      if (!m.show) { return; }
-      var box = doc.createElement('div');
-      box.id = Id;
-      box.className = 'proleak-playback-bar';
-      (m.buttons || []).forEach(function (name) {
-        if (!Object.prototype.hasOwnProperty.call(Labels, name)) { return; }
-        box.appendChild(button(name));
-        if (name === 'slower') {
-          var rate = doc.createElement('span');
-          rate.className = 'debug-link proleak-playback-rate';
-          rate.textContent = (m.rate || 1) + 'x';
-          box.appendChild(rate);
-        }
+    function rateIndex(rates, rate) {
+      var best = 0;
+      for (var i = 1; i < rates.length; i++) {
+        if (Math.abs(Math.log(rates[i]) - Math.log(rate)) < Math.abs(Math.log(rates[best]) - Math.log(rate))) { best = i; }
+      }
+      return best;
+    }
+
+    // The notch under a point of the track, by its left edge and width.
+    function notchAt(track, x, count) {
+      var box = track.getBoundingClientRect();
+      var ratio = box.width > 0 ? (x - box.left) / box.width : 0;
+      return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
+    }
+
+    function place(knob, index, count) { knob.style.left = (count > 1 ? index / (count - 1) * 100 : 0) + '%'; }
+
+    function speed(m) {
+      var rates = m.rates || [1];
+      var box = el('span', 'proleak-speed');
+      var track = el('span', 'proleak-speed-track');
+      rates.forEach(function (r, i) {
+        var notch = el('span', 'proleak-speed-notch');
+        place(notch, i, rates.length);
+        track.appendChild(notch);
+        var label = el('span', 'proleak-speed-label', RateLabels[r] || (r + 'x'));
+        place(label, i, rates.length);
+        track.appendChild(label);
       });
-      // Under the pause button, inside the top bar as the game's own sandbox buttons are.
-      (doc.getElementById('Masthead') || doc.body).appendChild(box);
+      var knob = el('span', 'proleak-speed-knob');
+      place(knob, rateIndex(rates, m.rate || 1), rates.length);
+      track.appendChild(knob);
+      track.addEventListener('mousedown', function (e) {
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        dragging = { track: track, knob: knob, index: notchAt(track, e.clientX, rates.length) };
+        place(knob, dragging.index, rates.length);
+      });
+      box.appendChild(track);
+      return box;
+    }
+
+    function moved(e) {
+      if (!dragging || !state) { return; }
+      var count = (state.rates || [1]).length;
+      dragging.index = notchAt(dragging.track, e.clientX, count);
+      place(dragging.knob, dragging.index, count);
+    }
+
+    function released() {
+      if (!dragging || !state) { return; }
+      var rate = (state.rates || [1])[dragging.index];
+      dragging = null;
+      if (rate !== state.rate) { control('rate', rate); }
+    }
+
+    if (doc.addEventListener) {
+      doc.addEventListener('mousemove', moved);
+      doc.addEventListener('mouseup', released);
+    }
+
+    function clock(seconds) {
+      var s = Math.max(0, Math.floor(seconds));
+      return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+    }
+
+    function at(seconds, length) { return (length > 0 ? Math.max(0, Math.min(1, seconds / length)) * 100 : 0) + '%'; }
+
+    function timeline(m) {
+      var length = m.length || 0;
+      var panel = el('div', 'proleak-timeline');
+      panel.id = TimelineId;
+      panel.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      var line = el('div', 'proleak-timeline-line');
+      line.addEventListener('mousedown', function (e) {
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        var box = line.getBoundingClientRect();
+        var ratio = box.width > 0 ? Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) : 0;
+        control('seek', Math.round(ratio * length));
+      });
+      for (var t = MarkEvery; t < length; t += MarkEvery) {
+        var tick = el('span', 'proleak-timeline-minute', (t / 60) + 'mn');
+        tick.style.left = at(t, length);
+        line.appendChild(tick);
+      }
+      (m.marks || []).forEach(function (mark) {
+        var spot = el('span', 'proleak-timeline-mark ' + (mark.fight ? 'proleak-timeline-fight' : 'proleak-timeline-build'));
+        spot.style.left = at(mark.seconds, length);
+        spot.setAttribute('title', (mark.fight ? 'Wave ' : 'Build phase of wave ') + mark.wave);
+        if (!mark.fight && mark.icon) {
+          var wave = el('img', 'proleak-timeline-wave');
+          wave.setAttribute('src', mark.icon);
+          spot.appendChild(wave);
+        }
+        var phase = el('img', 'proleak-timeline-phase');
+        phase.setAttribute('src', mark.fight ? 'hud/img/small-icons/attack.png' : 'hud/img/icons/Build.png');
+        spot.appendChild(phase);
+        spot.addEventListener('mousedown', function (e) {
+          if (e && e.stopPropagation) { e.stopPropagation(); }
+          control('seek', Math.round(mark.seconds));
+        });
+        line.appendChild(spot);
+      });
+      var cursor = el('span', 'proleak-timeline-cursor');
+      cursor.style.left = at(m.seconds || 0, length);
+      line.appendChild(cursor);
+      panel.appendChild(line);
+      return panel;
+    }
+
+    // The game's own pause button, where the sandbox shows it.
+    function pause(m) {
+      var img = doc.getElementById(PauseId);
+      var home = doc.querySelector ? doc.querySelector('#Masthead .Wave') : null;
+      if (!img) {
+        img = el('img', 'pause proleak-playback-pause');
+        img.id = PauseId;
+        img.addEventListener('mousedown', function () { control(state && state.paused ? 'play' : 'pause'); });
+      }
+      img.setAttribute('src', 'hud/img/small-icons/' + (m.paused ? 'unpause.png' : 'pause.png'));
+      return { img: img, home: home };
+    }
+
+    function set(m) {
+      if (!m.show) {
+        state = null;
+        timelineOpen = false;
+        remove(Id);
+        remove(PauseId);
+        remove(TimelineId);
+        return;
+      }
+      state = m;
+      var keep = dragging ? doc.getElementById(Id) : null;
+      if (!keep) {
+        remove(Id);
+        var box = el('div', 'proleak-playback-bar');
+        box.id = Id;
+        box.appendChild(link('\u25C0 Wave', !!m.previous, function () { control('previous'); }, 'proleak-playback-previous'));
+        box.appendChild(link('Timeline', true, function () {
+          timelineOpen = !timelineOpen;
+          set(state);
+        }, 'proleak-playback-timeline-button' + (timelineOpen ? ' active' : '')));
+        box.appendChild(link('Wave \u25B6', !!m.next, function () { control('next'); }, 'proleak-playback-next'));
+        box.appendChild(speed(m));
+        if (m.finished) { box.appendChild(link('Quit', true, function () { control('quit'); }, 'proleak-playback-quit')); }
+        // Under the pause button, inside the top bar as the game's own sandbox buttons are.
+        (doc.getElementById('Masthead') || doc.body).appendChild(box);
+      }
+      var p = pause(m);
+      var home = p.home || doc.getElementById(Id);
+      if (p.img.parentNode !== home) { home.appendChild(p.img); }
+      remove(TimelineId);
+      if (timelineOpen) { doc.body.appendChild(timeline(m)); }
     }
 
     return { set: set };
