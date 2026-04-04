@@ -320,7 +320,7 @@ internal sealed partial class LocalHost
     // Main thread or away from it, once the client has a map (the unit and research types the
     // recording names are the map's). The board; then the end screen's part, a nicety a recording
     // plays without.
-    private static Filled Fill(IReadOnlyList<DemoRecord> records, int recordedSlot, MapData? map, ushort connection)
+    private static Filled Fill(IReadOnlyList<DemoRecord> records, int recordedSlot, string mapName, MapData? map, ushort connection)
     {
         var outputs = Recording.BoardFeed.Plan(records, RecordName).Select<Recording.BoardMessage, (long Tick, object Output)>(m => (m.Tick, m)).ToList();
         string? problem = null;
@@ -337,7 +337,7 @@ internal sealed partial class LocalHost
             var chances = EndScreenChances(records);
             outputs.AddRange(RetroFill.Plan(EndScreenBuilds(records, spending), waves.ToDictionary(v => v.Number, v => v.BuildStart),
                 slot => slot >= 1 && slot <= 8 && (slot <= 4) != recordedWest, connection, EndScreenLegions(records), chances.Count > 0 ? chances : null,
-                fighters));
+                fighters, map == null ? null : Leaks(records, waves, map, mapName, recordedWest)));
         }
         catch (Exception e) when (!(e is OutOfMemoryException))
         {
@@ -371,6 +371,56 @@ internal sealed partial class LocalHost
             }
         }
         return used.ToDictionary<KeyValuePair<int, List<string>>, int, IReadOnlyList<string>>(kv => kv.Key, kv => kv.Value);
+    }
+
+    // Every player's leak gold after each wave, by the game's rules from the end screen; the other
+    // team's gains add up to what the recorded team's stats say it gave (its leaks and shutdowns).
+    private static IReadOnlyDictionary<int, IReadOnlyDictionary<int, LeakTotals>>? Leaks(IReadOnlyList<DemoRecord> records, IReadOnlyList<BoardWave> fought,
+        MapData map, string mapName, bool recordedWest)
+    {
+        if (EndScreen(records) is not { } stats) { return null; }
+        int Bounty(string type)
+        {
+            try { return map.Combat(type).Bounty; }
+            catch (MapDataException) { return 0; }
+        }
+        bool Boss(string type)
+        {
+            try { return map.Combat(type).Boss; }
+            catch (MapDataException) { return false; }
+        }
+        var rows = stats.leftTeamRows.Concat(stats.rightTeamRows).ToDictionary(r => r.number);
+        var power = stats.graphData.players.ToDictionary(g => g.key, g => g.powerScore);
+        var leakWaves = new List<LeakWave>();
+        foreach (var b in stats.buildData.builds.OrderBy(b => b.number))
+        {
+            if (map.Waves.FirstOrDefault(v => v.Number == b.number) is not { } wave) { continue; }
+            var creeps = wave.Amount * Bounty(wave.Unit) + (wave.SecondUnit.Length > 0 ? wave.SecondAmount * Bounty(wave.SecondUnit) : 0);
+            var lanes = b.playerBuilds.Where(p => p.player >= 1 && p.player <= 8).Select(p => new LeakLane(p.player,
+                (p.unitsLeaked ?? new List<string>()).Select(t => new LeakedUnit(Bounty(t), Boss(t))).ToList(), p.percentLeakedThisWave,
+                rows.TryGetValue(p.player, out var row) && row.leaksCaughtByWave != null && b.number < row.leaksCaughtByWave.Length ? row.leaksCaughtByWave[b.number] : 0f,
+                power.TryGetValue(p.player.ToString(System.Globalization.CultureInfo.InvariantCulture), out var scores) && b.number - 1 < scores.Count && b.number >= 1 ? scores[b.number - 1] : 0f,
+                p.workers)).ToList();
+            leakWaves.Add(new LeakWave(b.number, wave.Leak.Hourglass, wave.Leak.Leaker, wave.Leak.Leaker1v1, wave.BossLeakConstant, creeps, lanes));
+        }
+        var attackers = new Dictionary<int, int>();
+        foreach (var r in records.Where(r => r.Kind == DemoKind.Server && r.Payload != null && RecordName(r) == nameof(UpdatePlayerAttackerPlayerTimelineMessage)))
+        {
+            if (Recording.WireBytes.Decode(typeof(UpdatePlayerAttackerPlayerTimelineMessage), r.Payload!) is UpdatePlayerAttackerPlayerTimelineMessage m) { attackers[m.player] = m.value; }
+        }
+        // The other team's whole gain after each wave: the recorded team's "enemy team gold from your leaks".
+        var given = records.Where(r => r.Kind == DemoKind.Server && r.Payload != null && RecordName(r) == nameof(UpdatePlayerTotalEnemyTeamGoldFromYourLeaksMessage))
+            .Select(r => (r.Tick, Message: Recording.WireBytes.Decode(typeof(UpdatePlayerTotalEnemyTeamGoldFromYourLeaksMessage), r.Payload!) as UpdatePlayerTotalEnemyTeamGoldFromYourLeaksMessage))
+            .Where(g => g.Message != null && g.Message.player >= 1 && g.Message.player <= 8 && (g.Message.player <= 4) == recordedWest).ToList();
+        var teamGained = new Dictionary<int, int>();
+        var ordered = fought.OrderBy(v => v.Number).ToList();
+        for (var i = 0; i < ordered.Count; i++)
+        {
+            var end = i + 1 < ordered.Count ? ordered[i + 1].BuildStart : long.MaxValue;
+            var last = given.Where(g => g.Tick <= end).Select(g => g.Message!.value).DefaultIfEmpty(-1).Last();
+            if (last >= 0) { teamGained[ordered[i].Number] = last; }
+        }
+        return RetroLeaks.Plan(leakWaves, attackers, s => s <= 4, mapName == MatchOptions.TwoVersusTwoMap, teamGained, s => s >= 1 && s <= 8 && (s <= 4) != recordedWest);
     }
 
     // The fighter a unit type was placed as: its upgrades followed back (upgradesfrom).
@@ -534,8 +584,8 @@ internal sealed partial class LocalHost
                 {
                     WatchFromRecordedLane(w, connection);
                     Recording.PlaybackScoreboard.Ready();
-                    var (records, slot, map) = (w.Records, w.Header.Slot, _map);
-                    w.Board ??= System.Threading.Tasks.Task.Run(() => Fill(records, slot, map, connection));
+                    var (records, slot, mapName, map) = (w.Records, w.Header.Slot, w.Header.Map, _map);
+                    w.Board ??= System.Threading.Tasks.Task.Run(() => Fill(records, slot, mapName, map, connection));
                 }
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
