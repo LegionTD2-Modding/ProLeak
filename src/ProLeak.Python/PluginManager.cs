@@ -513,6 +513,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                 d["version"] = m.Version.ToString();
                 d["author"] = m.Author;
                 d["description"] = m.Description;
+                d["icon_path"] = PluginIcon.File(p.Dir, m.Icon);
                 d["settings"] = SettingSpecs(p.Id).Select<SettingSpec, object?>(s => new Dictionary<string, object?>
                 {
                     ["key"] = s.Key, ["type"] = s.Type.ToString(), ["label"] = s.Label, ["subtitle"] = s.Subtitle, ["help"] = s.Help, ["default"] = s.Default,

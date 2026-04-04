@@ -129,6 +129,8 @@ public interface IGameServices
     string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare);
     /// <summary>Copies a mode's card picture where the game's UI loads it: its path from the HUD's image folder, or null.</summary>
     string? ShareModeImage(string owner, string path);
+    /// <summary>Copies a plugin's icon where the game's UI loads it: its address from the UI's root, or null.</summary>
+    string? SharePluginIcon(string id, string path);
     /// <summary>Plays a recording through the local server, as a spectator or from its player's seat. Null, or why not.</summary>
     /// <summary>Whether a recording plays on the running game: <c>{kind, lines}</c> as JSON.</summary>
     string WatchCheck(string path);
@@ -221,6 +223,7 @@ public sealed class NullGameServices : IGameServices
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings) => "not in game";
     public string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare) => "not in game";
     public string? ShareModeImage(string owner, string path) => null;
+    public string? SharePluginIcon(string id, string path) => null;
     public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
     public string? WatchingPath() => null;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";

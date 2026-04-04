@@ -824,3 +824,25 @@ def test_a_recording_without_its_end_screen_shows_the_creature_of_its_last_wave(
     bridge.recordings = [recording(waves=7, card=None, wave_icon="hud/img/icons/Wave7.png")]
     game = match_of(open_mods(bridge), "2026-10-14 21:30")["props"]
     assert game["wave_icon"] == "hud/img/icons/Wave7.png"
+
+
+def test_a_plugin_with_an_icon_shows_it_before_its_name(bridge):
+    bridge.plugins[0]["icon"] = "proleak/icons/a.one/icon.png?v=1"
+    heading = next(n for n in walk(group_of(open_mods(bridge), "One")) if n["type"] == "heading")
+    assert heading["props"]["icon"] == "proleak/icons/a.one/icon.png?v=1"
+    bridge.plugins[0]["icon"] = None
+    heading = next(n for n in walk(group_of(open_mods(bridge), "One")) if n["type"] == "heading")
+    assert "icon" not in heading["props"]
+
+
+def test_a_registry_plugin_shows_its_name_author_and_icon_once_looked_up(bridge):
+    d = distribution()
+    d["registry"][0].update(name="Names", author="kidev", icon="proleak/icons/kidev.names/icon.png?v=2")
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    names = group_of(pg, "Names")
+    heading = next(n for n in walk(names) if n["type"] == "heading")
+    assert heading["props"]["icon"] == "proleak/icons/kidev.names/icon.png?v=2"
+    assert [n["props"]["author"] for n in walk(names) if n["type"] == "byline"] == ["kidev"]
+    # Before its lookup an entry shows its id, and the helmet.
+    assert group_of(pg, "kidev.future")

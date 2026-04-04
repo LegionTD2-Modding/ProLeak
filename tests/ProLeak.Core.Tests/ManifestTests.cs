@@ -162,4 +162,37 @@ settings:
         var r = Parse(Good + "# " + new string('x', ManifestParser.MaxBytes) + "\n");
         Assert.Contains("larger", Assert.Single(r.Errors).Reason);
     }
+
+    [Theory]
+    [InlineData("icon.png")]
+    [InlineData("art/Icon_64.JPG")]
+    [InlineData("a/b/c.jpeg")]
+    public void AnIconIsAPictureInsideThePluginFolder(string icon)
+    {
+        var r = Parse(Good + "icon: " + icon + "\n");
+        Assert.Empty(r.Errors);
+        Assert.Equal(icon, r.Manifest!.Icon);
+    }
+
+    [Theory]
+    [InlineData("../icon.png")]
+    [InlineData("art/../../x.png")]
+    [InlineData("/etc/icon.png")]
+    [InlineData("C:/icon.png")]
+    [InlineData("icon.svg")]
+    [InlineData("art\\icon.png")]
+    [InlineData("https://example.com/icon.png")]
+    [InlineData(".hidden.png")]
+    public void AnIconOutsideTheFolderOrOfAnotherKindIsRefused(string icon)
+    {
+        var r = Parse(Good + "icon: '" + icon + "'\n");
+        Assert.Null(r.Manifest);
+        Assert.Contains(r.Errors, e => e.Field == "icon");
+    }
+
+    [Fact]
+    public void AManifestWithoutAnIconHasNone()
+    {
+        Assert.Null(Parse(Good).Manifest!.Icon);
+    }
 }

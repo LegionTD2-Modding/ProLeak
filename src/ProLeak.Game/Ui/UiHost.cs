@@ -63,6 +63,20 @@ internal sealed class UiHost
         return "../../" + Folder + "/modes/" + owner + "/" + name;
     }
 
+    /// <summary>
+    /// Copies a plugin's icon into ProLeak's UI folder: its address from the UI's root, which
+    /// changes with the file so the view shows a new icon.
+    /// </summary>
+    public string SharePluginIcon(string id, string path)
+    {
+        var dir = Path.Combine(_aeon, Folder, "icons", id);
+        Directory.CreateDirectory(dir);
+        var name = Path.GetFileName(path);
+        File.Copy(path, Path.Combine(dir, name), overwrite: true);
+        var stamp = File.GetLastWriteTimeUtc(path).Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return Folder + "/icons/" + id + "/" + name + "?v=" + stamp;
+    }
+
     public void Install()
     {
         Remove();

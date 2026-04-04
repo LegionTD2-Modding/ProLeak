@@ -425,7 +425,15 @@ def _registry_row(e):
         lines.append(f"Install failed: {e['error']}")
     if _refused.get(pid):
         lines.append(_refused[pid])
-    return ui.entry(pid, *lines, buttons=buttons, badge=badge, tone=tone)
+    title = e.get("name") or pid
+    return _with_icon(ui.entry(title, *lines, buttons=buttons, badge=badge, tone=tone, author=e.get("author")), e.get("icon"))
+
+
+def _with_icon(entry, icon):
+    """The registry's plugins that are not installed, after the installed ones."""
+    if icon:
+        entry.children[0].props["icon"] = icon
+    return entry
 
 
 _BADGES = {"Loaded": ("Loaded", "good"), "Disabled": ("Disabled", "bad"), "Faulted": ("Faulted", "bad"),
@@ -471,8 +479,8 @@ def _plugin_row(pl, dist=None):
         lines.append(f"Could not check for updates: {source['check_error']}.")
     if _refused.get(pid):
         lines.append(_refused[pid])
-    return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"],
-                    version=pl["version"])
+    return _with_icon(ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"],
+                               version=pl["version"]), pl.get("icon"))
 
 
 def changed():

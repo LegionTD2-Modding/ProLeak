@@ -500,3 +500,11 @@ test('a page that is one tab bar fills the frame so only the open tab scrolls; o
   assert.strictEqual(root([text, tabs]).props.className, 'options-container proleak-page');
   assert.strictEqual(root([text]).props.className, 'options-container proleak-page');
 });
+
+test('a heading with an icon shows it before its text', () => {
+  const tree = (props) => page({ id: 'a.b/p', title: 'T', tree: { type: 'heading', wid: 'a.b/p/1', props } }, () => {}, React, {});
+  const img = find(tree({ text: 'Names', icon: 'proleak/icons/a.b/icon.png?v=1' }), (e) => e.type === 'img');
+  assert.strictEqual(img.props.src, 'proleak/icons/a.b/icon.png?v=1');
+  assert.strictEqual(img.props.className, 'proleak-heading-icon');
+  assert.strictEqual(find(tree({ text: 'Names' }), (e) => e.type === 'img'), null);
+});

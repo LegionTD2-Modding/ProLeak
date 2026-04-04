@@ -9,6 +9,8 @@ var ProLeakPluginList = (function () {
   // PluginManifest.IdPattern and Registry.RepoPattern.
   var IdPattern = /^[a-z0-9]+([.-][a-z0-9]+)*$/;
   var RepoPattern = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+  // PluginManifest.IconPattern: a picture inside the plugin's folder.
+  var IconPattern = /^(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9_][A-Za-z0-9_.\/-]*\.(png|jpg|jpeg)$/i;
 
   function object(text, what) {
     var root;
@@ -85,7 +87,7 @@ var ProLeakPluginList = (function () {
       description: entry.description || man.description || "",
       source: "https://github.com/" + entry.repo,
       repo: entry.repo,
-      icon: "https://github.com/" + owner + ".png?size=96",
+      icon: man.icon && IconPattern.test(man.icon) ? rawUrl(entry.repo, man.icon) : "https://github.com/" + owner + ".png?size=96",
     };
   }
 

@@ -339,7 +339,14 @@ public sealed partial class Bridge
         return token;
     }
 
-    public string PluginsJson() => Json.Write(_s.PluginList());
+    public string PluginsJson() => Json.Write(_s.PluginList().Select(row =>
+    {
+        // A plugin's icon is copied where the game's UI reads it.
+        var shown = new Dictionary<string, object?>(row);
+        shown.Remove("icon_path");
+        shown["icon"] = row.TryGetValue("icon_path", out var path) && path is string file ? _s.Game.SharePluginIcon(row["id"] as string ?? "", file) : null;
+        return shown;
+    }).ToList());
 
     // Changing another plugin is for the Mods menu only, which runs as the core. Reading the list,
     // the status and the log stays open to every plugin.
@@ -364,7 +371,7 @@ public sealed partial class Bridge
     }
 
     /// <summary>Registry plugins, available updates and ProLeak's own update state, as JSON (null before startup).</summary>
-    public string DistributionJson() => _s.Distribution?.StatusJson() ?? "null";
+    public string DistributionJson() => _s.Distribution?.StatusJson(_s.Game.SharePluginIcon) ?? "null";
 
     public void BrowsePlugins()
     {

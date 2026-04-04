@@ -170,6 +170,7 @@ public sealed class FakeGame : IGameServices
         SharedImages.Add((owner, path));
         return "../../proleak/modes/" + owner + "/" + System.IO.Path.GetFileName(path);
     }
+    public string? SharePluginIcon(string id, string path) => "proleak/icons/" + id + "/" + System.IO.Path.GetFileName(path);
     public string? PlayMode(ProLeak.Core.Config.LocalSettings settings, string mode, Func<ProLeak.Server.MatchOptions, string?> prepare)
     {
         Local = settings;

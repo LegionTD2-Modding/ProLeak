@@ -27,6 +27,24 @@ public class ModsBridgeTests
     }
 
     [Fact]
+    public void APluginsIconIsSharedForTheMenuAndAMissingOneIsLeftOut()
+    {
+        var withIcon = PluginKit.UniqueId("icon");
+        var without = PluginKit.UniqueId("noicon");
+        var dir = PluginKit.Write(_f.Runtime.Paths.Plugins, withIcon, "", "icon: art/icon.png\n");
+        System.IO.Directory.CreateDirectory(System.IO.Path.Combine(dir, "art"));
+        System.IO.File.WriteAllBytes(System.IO.Path.Combine(dir, "art", "icon.png"), new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A });
+        PluginKit.Write(_f.Runtime.Paths.Plugins, without, "", "icon: art/icon.png\n");
+        _f.Main.Run(() => _f.Runtime.Plugins.DiscoverAndLoad());
+        var json = _f.Runtime.Bridge.PluginsJson();
+        Assert.Contains($"\"icon\":\"proleak/icons/{withIcon}/icon.png\"", json);
+        Assert.DoesNotContain("icon_path", json);
+        var rows = Assert.IsAssignableFrom<System.Collections.Generic.IReadOnlyList<object?>>(ProLeak.Core.Text.JsonTree.Parse(json));
+        var row = rows.Cast<System.Collections.Generic.IReadOnlyDictionary<string, object?>>().Single(r => r["id"] as string == without);
+        Assert.Null(row["icon"]);
+    }
+
+    [Fact]
     public void ModsMenuInstallAddsTheMenuEntries()
     {
         _f.Game.UiSent.Clear();

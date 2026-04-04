@@ -38,8 +38,9 @@ public sealed class PluginManifest
 
     public PluginManifest(string id, string name, SemVer version, string author, string description,
         SemVerRange coreRange, string entry, IReadOnlyList<Dependency> depends, string? updateGithub,
-        IReadOnlyList<SettingSpec> settings)
+        IReadOnlyList<SettingSpec> settings, string? icon = null)
     {
+        Icon = icon;
         Id = id;
         Name = name;
         Version = version;
@@ -62,6 +63,18 @@ public sealed class PluginManifest
     public IReadOnlyList<Dependency> Depends { get; }
     public string? UpdateGithub { get; }
     public IReadOnlyList<SettingSpec> Settings { get; }
+    /// <summary>The plugin's picture: a PNG or JPG in its folder, by its path there; null without one.</summary>
+    public string? Icon { get; }
+
+    /// <summary>
+    /// <c>icon</c>: a path inside the plugin folder (folders split by <c>/</c>, no <c>..</c>) to a
+    /// PNG or JPG.
+    /// </summary>
+    public static readonly Regex IconPattern = new(@"^(?!.*(^|/)\.\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*\.(png|jpg|jpeg)$",
+        RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    /// <summary>An icon may be this large.</summary>
+    public const long MostIconBytes = 512 * 1024;
 }
 
 public sealed class ManifestResult

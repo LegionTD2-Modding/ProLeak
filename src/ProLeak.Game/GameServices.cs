@@ -57,6 +57,15 @@ internal sealed class GameServices : IGameServices
     /// <summary>Copies a mode's card picture for the game's UI (set once the UI is installed).</summary>
     public Func<string, string, string>? ImageShare { get; set; }
 
+    /// <summary>Copies a plugin's icon for the game's UI (set once the UI is installed).</summary>
+    public Func<string, string, string>? IconShare { get; set; }
+
+    public string? SharePluginIcon(string id, string path)
+    {
+        try { return IconShare?.Invoke(id, path); }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return null; }
+    }
+
     public string? ShareModeImage(string owner, string path)
     {
         try { return ImageShare?.Invoke(owner, path); }

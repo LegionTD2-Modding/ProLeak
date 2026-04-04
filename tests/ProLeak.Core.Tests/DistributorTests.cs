@@ -247,6 +247,45 @@ public class DistributorTests : IDisposable
         Assert.False(Directory.Exists(Path.Combine(Plugins, "mine")));
     }
 
+    private static readonly byte[] PngBytes = { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 1, 2 };
+
+    private IReadOnlyDictionary<string, object?> EntryShared(Distributor d, string id, List<(string Id, string Path)> shared) =>
+        Assert.IsAssignableFrom<IReadOnlyList<object?>>(Obj(JsonTree.Parse(d.StatusJson((pid, path) =>
+        {
+            shared.Add((pid, path));
+            return "proleak/icons/" + pid + "/" + Path.GetFileName(path);
+        })))["registry"]).Select(Obj).Single(e => e["id"] as string == id);
+
+    [Fact]
+    public void ARegistryPluginsIconNameAndAuthorComeFromItsRelease()
+    {
+        _fetch.Set(Distributor.ManifestUrl("kidev/names", "v1.2.0"), Yml("kidev.names", "1.2.0").Replace("name: kidev.names", "name: Names") + "icon: art/icon.png\n");
+        _fetch.Responses[Distributor.IconUrl("kidev/names", "v1.2.0", "art/icon.png")] = PngBytes;
+        var d = Make();
+        d.Start();
+        d.Browse();
+        var shared = new List<(string, string)>();
+        var entry = EntryShared(d, "kidev.names", shared);
+        Assert.Equal(("Names", "a"), (entry["name"], entry["author"]));
+        Assert.Equal("proleak/icons/kidev.names/kidev.names-v1.2.0.png", entry["icon"]);
+        Assert.Equal(PngBytes, File.ReadAllBytes(Assert.Single(shared).Item2));
+    }
+
+    [Fact]
+    public void AnIconThatIsNoPictureIsLeftOut()
+    {
+        _fetch.Set(Distributor.ManifestUrl("kidev/names", "v1.2.0"), Yml("kidev.names", "1.2.0") + "icon: icon.png\n");
+        _fetch.Set(Distributor.IconUrl("kidev/names", "v1.2.0", "icon.png"), "<script>alert(1)</script>");
+        var d = Make();
+        d.Start();
+        d.Browse();
+        var shared = new List<(string, string)>();
+        Assert.Null(EntryShared(d, "kidev.names", shared)["icon"]);
+        Assert.Empty(shared);
+        // The rest of the entry is unharmed.
+        Assert.Equal("1.2.0", Entry(d, "kidev.names")["latest"]);
+    }
+
     [Fact]
     public void AFailedLookupIsTriedAgain()
     {

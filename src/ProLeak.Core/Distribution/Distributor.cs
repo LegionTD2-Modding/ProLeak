@@ -71,6 +71,9 @@ public sealed class Distributor
         public Release? Release;
         public string? Reason;
         public DateTime At;
+        // From the approved commit's plugin.yml: its name and author, and its icon once downloaded.
+        public PluginManifest? Manifest;
+        public string? IconPath;
     }
 
     // A lookup holds for the hour the cache does; one that never read a plugin.yml, for a minute.
@@ -123,6 +126,10 @@ public sealed class Distributor
 
     public static string ManifestUrl(string repo, string tag, string? releasesOverride = null) =>
         releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{tag}/plugin.yml" : FileUrl(releasesOverride, repo, "plugin.yml");
+
+    /// <summary>Where a plugin's icon is read from: the file at its approved commit.</summary>
+    public static string IconUrl(string repo, string tag, string icon, string? releasesOverride = null) =>
+        releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{tag}/{icon}" : FileUrl(releasesOverride, repo, icon);
 
     private static string FileUrl(string folder, string repo, string file)
     {
@@ -253,7 +260,11 @@ public sealed class Distributor
     }
 
 
-    public string StatusJson()
+    /// <summary>
+    /// The state the Mods menu shows. <paramref name="shareIcon"/> turns a plugin's downloaded icon
+    /// (its id, the file) into the address the menu shows it from, or null.
+    /// </summary>
+    public string StatusJson(Func<string, string, string?>? shareIcon = null)
     {
         var registry = new List<object?>();
         foreach (var e in _entries ?? Array.Empty<RegistryEntry>())
@@ -266,6 +277,9 @@ public sealed class Distributor
                 ["repo"] = e.Repo,
                 ["description"] = e.Description,
                 ["latest"] = look?.Release?.Version.ToString(),
+                ["name"] = look?.Manifest?.Name,
+                ["author"] = look?.Manifest?.Author,
+                ["icon"] = look?.IconPath is { } icon && shareIcon != null ? shareIcon(e.Id, icon) : null,
                 ["reason"] = look?.Reason,
                 ["installed"] = inst?.Version?.ToString(),
                 ["from_registry"] = FromRegistry(e.Id),
@@ -487,18 +501,52 @@ public sealed class Distributor
             var manifestUrl = ManifestUrl(entry.Repo, release.Tag, _opt.ReleasesOverride);
             Get(manifestUrl, true, ManifestParser.MaxBytes, (yml, ymlError) =>
             {
-                if (yml != null && ManifestParser.Parse(yml, entry.Id).Manifest != null) { Remember(manifestUrl, yml); }
+                var manifest = yml == null ? null : ManifestParser.Parse(yml, entry.Id).Manifest;
+                if (manifest != null) { Remember(manifestUrl, yml!); }
                 var reason = yml == null ? $"plugin.yml lookup failed ({ymlError})" : InstallCheck.Check(yml, entry, release, _opt.CoreVersion).Reason;
-                Looked(entry, release, reason);
+                if (manifest?.Icon is not { } icon)
+                {
+                    Looked(entry, release, reason, manifest, null);
+                    return;
+                }
+                // The icon is a nicety: one that cannot be read leaves the entry without it, and the
+                // Mods menu shows ProLeak's helmet.
+                var saved = IconFile(entry.Id, release.Tag, icon);
+                if (File.Exists(saved))
+                {
+                    Looked(entry, release, reason, manifest, saved);
+                    return;
+                }
+                _fetch.Fetch(IconUrl(entry.Repo, release.Tag, icon, _opt.ReleasesOverride), PluginManifest.MostIconBytes, (bytes, _) =>
+                {
+                    Looked(entry, release, reason, manifest, bytes != null && PluginIcon.IsPicture(bytes) && Save(saved, bytes) ? saved : null);
+                });
             });
         });
     }
 
-    private void Looked(RegistryEntry entry, Release? release, string? reason)
+    private void Looked(RegistryEntry entry, Release? release, string? reason, PluginManifest? manifest = null, string? iconPath = null)
     {
         _looking.Remove(entry.Id);
-        _lookups[entry.Id] = new Lookup { Release = release, Reason = reason, At = _opt.Clock() };
+        _lookups[entry.Id] = new Lookup { Release = release, Reason = reason, At = _opt.Clock(), Manifest = manifest, IconPath = iconPath };
         Raise();
+    }
+
+    // A plugin's downloaded icon, by its id and approved version (a new version brings its own).
+    private string IconFile(string id, string tag, string icon) =>
+        Path.Combine(Path.GetDirectoryName(_cachePath)!, "icons", $"{id}-{Sanitize(tag)}{Path.GetExtension(icon).ToLowerInvariant()}");
+
+    private static string Sanitize(string tag) => new(tag.Select(c => char.IsLetterOrDigit(c) || c == '.' || c == '-' ? c : '_').ToArray());
+
+    private static bool Save(string path, byte[] bytes)
+    {
+        try
+        {
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            File.WriteAllBytes(path, bytes);
+            return true;
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return false; }
     }
 
     private bool FromRegistry(string id)

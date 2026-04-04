@@ -377,7 +377,8 @@ var ProLeakRender = (function () {
             p.version ? ' ' : null,
             p.version ? h('span', { className: 'proleak-byline-version' }, '(v' + String(p.version) + ')') : null);
         case 'heading':
-          return h('h1', { key: node.wid, className: 'proleak-heading' }, String(p.text),
+          return h('h1', { key: node.wid, className: 'proleak-heading' },
+            p.icon ? h('img', { className: 'proleak-heading-icon', src: String(p.icon), alt: '' }) : null, String(p.text),
             p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null);
         case 'image': return h('img', { key: node.wid, className: 'proleak-image', src: p.src });
         // ProLeak's whole logo, its layers stacked as on the logo tab.

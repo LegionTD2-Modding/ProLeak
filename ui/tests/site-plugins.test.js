@@ -85,3 +85,11 @@ test('an empty registry says so, and one that cannot be read says why', async ()
   await List.load(doc, fetcher({ [AUTHORITY]: JSON.stringify({ schema: 1, registry: REGISTRY }) }));
   assert.strictEqual(text(box), 'The plugin list could not be read (' + REGISTRY + ' answered 404).');
 });
+
+test('a plugin.yml icon inside the repository is the card picture; any other falls back to the owner', () => {
+  const entry = { id: 'a.b', repo: 'owner/repo', description: '' };
+  assert.strictEqual(List.card(entry, { icon: 'art/icon.png' }).icon, 'https://raw.githubusercontent.com/owner/repo/HEAD/art/icon.png');
+  for (const icon of ['../x.png', 'https://evil.example/x.png', 'icon.svg', '/abs.png']) {
+    assert.strictEqual(List.card(entry, { icon }).icon, 'https://github.com/owner.png?size=96', icon);
+  }
+});
