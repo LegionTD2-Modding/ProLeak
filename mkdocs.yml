@@ -185,6 +185,7 @@ nav:
           - Raw game access: api/advanced.md
           - Server kinds: api/server.md
           - Sounds: api/sfx.md
+          - Stored values: api/store.md
           - Timers: api/timers.md
           - User interface: api/ui.md
           - World: api/world.md

@@ -107,3 +107,45 @@ settings:
 
 A multi-select default there is a YAML list. `settings.get`, `settings.set`,
 `settings.as_dict()` and `ctx.settings` work for settings declared either way.
+
+## Values that are not settings
+
+What a plugin learns or the player chooses while playing, rather than in the Mods menu, goes in
+the plugin's store ([Stored values](api/store.md)). A store holds named tables of keys and JSON
+values; ProLeak keeps them in `ProLeak/data/<id>/store.sqlite` and writes each change as it is
+made, so the plugin needs no file of its own.
+
+```python title="main.py"
+from proleak import store
+
+offsets = store.table("offsets")  # (1)!
+
+
+def offset_for(unit_type):
+    return tuple(offsets.get(unit_type, (0.0, 0.0, 0.0)))  # (2)!
+
+
+def remember(unit_type, offset):
+    offsets.set(unit_type, offset)  # (3)!
+
+
+def forget(unit_type):
+    offsets.delete(unit_type)
+```
+
+1. The plugin's table `offsets`, empty the first time. Another plugin's table of the same name
+    is its own.
+2. The saved value, or the default. A tuple is saved as a list, so `tuple()` turns it back.
+3. Saved at once, in place of the last value.
+
+| Call | Does |
+|---|---|
+| `table.get(key, default)` | The value under `key`, or `default`. |
+| `table.set(key, value)` | Saves `value` (numbers, strings, booleans, None, lists and dicts of them). |
+| `table.delete(key)` | Forgets `key`; True when something was there. |
+| `table.keys()`, `table.items()` | Every key, or every key and value, sorted by key. |
+| `table.clear()` | Forgets every key. |
+| `key in table`, `len(table)` | Whether `key` is saved, and how many keys are. |
+
+Keys are strings of at most 256 characters, and a value is at most 1 MB of JSON. A store file
+that cannot be read is kept as `store.sqlite.damaged` and the plugin starts from an empty store.

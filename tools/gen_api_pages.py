@@ -14,7 +14,7 @@ TITLES = {
     "actions": "Player actions", "advanced": "Raw game access", "assets": "Game assets", "camera": "Camera", "chat": "Chat",
     "data": "Game data", "errors": "Errors", "game": "Game state", "input": "Mouse and keyboard",
     "log": "Logging", "modes": "Game modes", "plugins": "Plugin lifecycle", "server": "Server kinds",
-    "settings": "Plugin settings", "sfx": "Sounds", "tasks": "Background tasks", "timers": "Timers",
+    "settings": "Plugin settings", "sfx": "Sounds", "store": "Stored values", "tasks": "Background tasks", "timers": "Timers",
     "ui": "User interface", "world": "World",
 }
 # Each page's icon in the navigation, from the theme's Material Design icons.
@@ -24,7 +24,7 @@ ICONS = {
     "data": "material/database", "errors": "material/alert-circle", "game": "material/gamepad-square",
     "input": "material/keyboard", "log": "material/text-box-outline", "modes": "material/gamepad-variant",
     "plugins": "material/puzzle", "server": "material/server-network", "settings": "material/tune",
-    "sfx": "material/volume-high", "tasks": "material/timer-sand", "timers": "material/timer-outline",
+    "sfx": "material/volume-high", "store": "material/database-lock", "tasks": "material/timer-sand", "timers": "material/timer-outline",
     "ui": "material/view-dashboard", "world": "material/earth",
 }
 

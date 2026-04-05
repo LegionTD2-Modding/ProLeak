@@ -240,7 +240,9 @@ def unload_plugin(plugin_id, budget_ms):
 
 
 def purge_plugin(plugin_id):
+    from . import store
     _unloaded.add(plugin_id)
+    store._close(plugin_id)
     _entries.pop(plugin_id, None)
     _plugin_dirs.pop(plugin_id, None)
     for name in [m for m, o in _module_owner.items() if o == plugin_id]:
