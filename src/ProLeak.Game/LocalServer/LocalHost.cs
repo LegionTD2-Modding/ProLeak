@@ -391,6 +391,7 @@ internal sealed partial class LocalHost
             HideBar();
             Recording.PlaybackProfiles.Forget();
             Recording.PlaybackDaylight.On = false;
+            Recording.PlaybackAudio.Unmute();
         }
         _watching = null;
         Net.NetTaps.ReceiveFailed = null;

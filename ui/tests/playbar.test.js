@@ -112,7 +112,7 @@ test('the timeline opens on its button, marks the time and the waves, and a clic
   press(byClass(doc.getElementById('proleak-playback-bar'), 'proleak-playback-timeline-button')[0]);
   const panel = doc.getElementById('proleak-playback-timeline');
   assert.ok(panel);
-  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-minute').map((t) => t.textContent), ['5mn', '10mn']);
+  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-minute').map((t) => t.textContent), ['2mn', '4mn', '6mn', '8mn', '10mn', '12mn', '14mn']);
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-build').map((m) => m.style.left), ['0%', (136.6 / 900 * 100) + '%']);
   assert.strictEqual(byClass(panel, 'proleak-timeline-fight').length, 1);
   assert.strictEqual(byClass(panel, 'proleak-timeline-cursor')[0].style.left, '10%');
@@ -141,4 +141,13 @@ test('without the top bar the pause button joins the bar', () => {
   b.set(shown({ paused: true }));
   const img = doc.getElementById('proleak-playback-pause');
   assert.strictEqual(img.parentNode, doc.getElementById('proleak-playback-bar'));
+});
+
+test('time marks come at steps that suit the length, at most eight of them', () => {
+  assert.strictEqual(ProLeakPlaybar.markStep(100), 30);
+  assert.strictEqual(ProLeakPlaybar.markStep(480), 60);
+  assert.strictEqual(ProLeakPlaybar.markStep(900), 120);
+  assert.strictEqual(ProLeakPlaybar.markStep(1850), 300);
+  assert.strictEqual(ProLeakPlaybar.markStep(5000), 900);
+  assert.deepStrictEqual([30, 60, 90, 600].map(ProLeakPlaybar.markLabel), ['30s', '1mn', '1mn30', '10mn']);
 });

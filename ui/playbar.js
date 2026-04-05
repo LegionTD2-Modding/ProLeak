@@ -23,7 +23,24 @@ var ProLeakPlaybar = (function () {
   var Id = 'proleak-playback-bar';
   var PauseId = 'proleak-playback-pause';
   var TimelineId = 'proleak-playback-timeline';
-  var MarkEvery = 300;   // seconds between the timeline's time marks
+  // The timeline's steps between time marks, in seconds: the shortest that leaves at most MostMarks.
+  var Steps = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
+  var MostMarks = 8;
+
+  function markStep(length) {
+    for (var i = 0; i < Steps.length; i++) {
+      if (length / Steps[i] <= MostMarks) { return Steps[i]; }
+    }
+    return Steps[Steps.length - 1] * Math.ceil(length / (Steps[Steps.length - 1] * MostMarks));
+  }
+
+  // A time mark's label: 30s, 1mn, 1mn30, 10mn.
+  function markLabel(seconds) {
+    var minutes = Math.floor(seconds / 60);
+    var rest = seconds % 60;
+    if (minutes === 0) { return rest + 's'; }
+    return minutes + 'mn' + (rest ? ('0' + rest).slice(-2) : '');
+  }
   // The speed slider's labels, by rate.
   var RateLabels = { 0.125: '\u215Bx', 0.25: '\u00BCx', 0.5: '\u00BDx', 1: '1x', 2: '2x', 4: '4x', 8: '8x' };
 
@@ -140,8 +157,9 @@ var ProLeakPlaybar = (function () {
         var ratio = box.width > 0 ? Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) : 0;
         control('seek', Math.round(ratio * length));
       });
-      for (var t = MarkEvery; t < length; t += MarkEvery) {
-        var tick = el('span', 'proleak-timeline-minute', (t / 60) + 'mn');
+      var step = markStep(length);
+      for (var t = step; t < length; t += step) {
+        var tick = el('span', 'proleak-timeline-minute', markLabel(t));
         tick.style.left = at(t, length);
         line.appendChild(tick);
       }
@@ -219,7 +237,7 @@ var ProLeakPlaybar = (function () {
     return { set: set };
   }
 
-  return { create: create };
+  return { create: create, markStep: markStep, markLabel: markLabel };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakPlaybar; }

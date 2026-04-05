@@ -48,6 +48,8 @@ internal sealed partial class LocalHost
         public IReadOnlyDictionary<int, string> WaveIcons { get; set; } = new Dictionary<int, string>();
         // Records before this tick were skipped over: their passing effects, sounds and texts are left out.
         public long SeekFloor { get; set; } = long.MinValue;
+        // Paused when the seek began: it catches up in one frame, sound off, then pauses again.
+        public bool HoldPaused { get; set; }
         public long BarSeconds { get; set; } = -1;
         // The game id this watch joins: new each time, since the client ignores a welcome for the game it joined last.
         public string GameId { get; } = Guid.NewGuid().ToString("N").Substring(0, 12);
@@ -191,7 +193,7 @@ internal sealed partial class LocalHost
         return problem;
     }
 
-    private string? StartWatching(string path, string gameVersion, bool accept, long? startAt)
+    private string? StartWatching(string path, string gameVersion, bool accept, long? startAt, bool paused = false, float rate = 1f)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
@@ -211,6 +213,7 @@ internal sealed partial class LocalHost
         // Started again further back: it plays from there, what comes before passing at once.
         var from = Math.Max(countdown ?? long.MinValue, startAt ?? long.MinValue);
         if (from > long.MinValue) { player.StartAt = from; }
+        if (rate != 1f) { player.SetRate(rate, 0); }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         // The recorded players are answered from the recording; without that the game would ask PlayFab for them.
@@ -235,7 +238,9 @@ internal sealed partial class LocalHost
                 WaveIcons = (loaded.Map?.Waves ?? Array.Empty<WaveInfo>()).Where(v => v.Icon.Length > 0).GroupBy(v => v.Number)
                     .ToDictionary(g => g.Key, g => "hud/img/" + g.First().Icon),
                 SeekFloor = startAt is { } back ? back - SeekQuiet : long.MinValue,
+                HoldPaused = paused,
             };
+            if (paused) { Recording.PlaybackAudio.Mute(); }
             _map = loaded.Map;
             if (loaded.Problem != null) { Info("LOCAL watching without filling in: " + loaded.Problem); }
             Net.NetTaps.ReceiveFailed = ClientReadFailed;
@@ -310,15 +315,22 @@ internal sealed partial class LocalHost
         var now = NowMillis;
         var at = w.Player.RecordedNow(now);
         if (Math.Abs(target - at) < SeekSlack) { return null; }
+        var paused = w.Player.Paused;
         if (target > at)
         {
             if (!w.Player.Seek(target, now)) { return "the recording cannot go there yet"; }
             w.SeekFloor = target - SeekQuiet;
+            // The jump makes no sound; paused, the game runs only for the frame that catches up.
+            if (paused)
+            {
+                w.HoldPaused = true;
+                Recording.PlaybackAudio.Mute();
+            }
             SendRate(w, w.Player.Rate);
             ShowBar(w);
             return null;
         }
-        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target));
+        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target), paused, w.Player.Rate);
         _restartClock = Stopwatch.StartNew();
         Stop();
         return null;
@@ -331,19 +343,23 @@ internal sealed partial class LocalHost
     // Records sent in one frame while catching up: a long seek is spread over frames (a paused one is not).
     private const int MostPerFrame = 3000;
     // After a paused seek, the sound comes back this long after the game paused again.
-    private const long RestartAfterMillis = 3000;
+    private const long SoundBackAfterMillis = 1000;
 
-    private (string Path, string GameVersion, bool Accept, long At)? _restart;
+    private (string Path, string GameVersion, bool Accept, long At, bool Paused, float Rate)? _restart;
     private Stopwatch _restartClock = new();
 
     // Each frame: a recording started again further back, once the game is back in its menus
     // (as it is after the last replay left), paused and at the speed it was.
     private void RestartIfDue()
     {
-        if (_restart is not { } r || _restartClock.ElapsedMilliseconds < RestartAfterMillis || Active != null || _starting) { return; }
+        if (_restart is not { } r || Active != null || _starting) { return; }
+        var step = PlaybackRestart.Next(Assets.Api.HudApi.CurrentView, _restartClock.ElapsedMilliseconds);
+        if (step == PlaybackRestart.Step.Wait) { return; }
         _restart = null;
-        var problem = StartWatching(r.Path, r.GameVersion, r.Accept, r.At);
+        var problem = step == PlaybackRestart.Step.GiveUp ? "the game did not get back to its menus"
+            : StartWatching(r.Path, r.GameVersion, r.Accept, r.At, r.Paused, r.Rate);
         if (problem == null) { return; }
+        Recording.PlaybackAudio.Unmute();
         _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not go back in {Path.GetFileName(r.Path)}: {problem}");
         Failed?.Invoke(problem);
     }
@@ -576,7 +592,12 @@ internal sealed partial class LocalHost
             if (w == null || sender != w.Connection) { return; }
             w.Player.ClientSent(name, NowMillis);
             // Once the client's clock is synced the playback bar shows: it controls playback.
-            if (name == TimeSyncedName) { ShowBar(w); }
+            if (name == TimeSyncedName)
+            {
+                // Started again at another speed: the game plays at it.
+                if (w.Player.Rate != 1f) { SendRate(w, w.Player.Rate); }
+                ShowBar(w);
+            }
             if (chat != null && ProLeak.Core.Recording.PlaybackCommands.Parse(chat) is { } control) { Control(w, control.Op, control.Value); }
         });
     }
@@ -613,7 +634,7 @@ internal sealed partial class LocalHost
         QueueBoard(w);
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
-        if (w.Player.Timed && !w.Player.Paused)
+        if (w.Player.Timed)
         {
             var recorded = w.Player.RecordedNow(NowMillis);
             while (w.Pending.Count > 0 && w.Pending.Peek().Tick <= recorded)
@@ -623,7 +644,7 @@ internal sealed partial class LocalHost
                 else { Apply(new[] { output }); }
             }
         }
-        foreach (var r in w.Player.Due(NowMillis, MostPerFrame))
+        foreach (var r in w.Player.Due(NowMillis, w.HoldPaused ? int.MaxValue : MostPerFrame))
         {
             try
             {
@@ -686,6 +707,16 @@ internal sealed partial class LocalHost
             }
         }
         ShowEnd(w, connection);
+        // A hold has reached its point: the game pauses there or plays on, at the watcher's rate.
+        if (w.HoldPaused && w.Player.Timed)
+        {
+            w.HoldPaused = false;
+            w.Player.Pause(NowMillis);
+            SendRate(w, 0f);
+            Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis);
+            ShowBar(w);
+        }
+        Recording.PlaybackAudio.Tick(NowMillis);
         var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
         if (w.Player.Timed && seconds != w.BarSeconds) { ShowBar(w); }
     }

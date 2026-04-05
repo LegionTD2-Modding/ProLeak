@@ -47,3 +47,16 @@ public class PlaybackTimelineTests
         Assert.Equal(81300, PlaybackTimeline.Next(waves, 20000, 5400, 200000));
     }
 }
+
+public class PlaybackRestartTests
+{
+    [Theory]
+    [InlineData("game", 100, PlaybackRestart.Step.Wait)]
+    [InlineData("loading", 100, PlaybackRestart.Step.Wait)]
+    [InlineData(null, 100, PlaybackRestart.Step.Wait)]
+    [InlineData("launcher", 100, PlaybackRestart.Step.Join)]
+    [InlineData("postgame", 0, PlaybackRestart.Step.Join)]
+    [InlineData("game", 30000, PlaybackRestart.Step.GiveUp)]
+    public void TheReplayIsJoinedAgainOnceTheGameIsBackInItsMenus(string? view, long waited, PlaybackRestart.Step step) =>
+        Assert.Equal(step, PlaybackRestart.Next(view, waited));
+}

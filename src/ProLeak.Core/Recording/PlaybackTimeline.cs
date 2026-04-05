@@ -55,3 +55,27 @@ public static class PlaybackTimeline
         return i >= 0 && i < numbers.Count ? numbers[i] : int.MinValue;
     }
 }
+
+/// <summary>
+/// Going back in a recording starts it again: the game leaves the replay, and once it is back in
+/// its menus the replay is joined again. A game that never gets back is given up on.
+/// </summary>
+public static class PlaybackRestart
+{
+    /// <summary>How long the game may take to get back to its menus.</summary>
+    public const long GiveUpAfterMillis = 30000;
+
+    public enum Step
+    {
+        Wait,
+        Join,
+        GiveUp,
+    }
+
+    /// <summary>What to do with the game's view <paramref name="view"/>, <paramref name="waited"/> ms after leaving.</summary>
+    public static Step Next(string? view, long waited)
+    {
+        if (!string.IsNullOrEmpty(view) && view != "game" && view != "loading") { return Step.Join; }
+        return waited >= GiveUpAfterMillis ? Step.GiveUp : Step.Wait;
+    }
+}
