@@ -63,6 +63,12 @@ internal sealed partial class LocalHost
         // picks are shown as these.
         public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
         public Queue<(long Tick, object Output)> Pending { get; set; } = new();
+        // The recording read for going back in it, once the board is planned (null for a
+        // translated recording, which goes back by starting again); where going back goes, and
+        // the frames left before it does.
+        public Recording.RewindFeed? Rewind { get; set; }
+        public long? RewindTo { get; set; }
+        public int RewindWait { get; set; }
         public long First { get; set; } = -1;
         public long Last { get; set; }
         // The last record sent and when (recorded seconds); why playback stopped, if the game failed to read one.
@@ -128,16 +134,21 @@ internal sealed partial class LocalHost
     // What playback adds, in time order, and why the end screen could not add its part (or null).
     private sealed class Filled
     {
-        public Filled(IReadOnlyList<(long Tick, object Output)> outputs, IReadOnlyDictionary<int, IReadOnlyList<string>> fighters, string? problem)
+        public Filled(IReadOnlyList<(long Tick, object Output)> outputs, IReadOnlyDictionary<int, IReadOnlyList<string>> fighters, string? problem,
+            Recording.RewindFeed? rewind, string? rewindProblem)
         {
             Outputs = outputs;
             Fighters = fighters;
             Problem = problem;
+            Rewind = rewind;
+            RewindProblem = rewindProblem;
         }
 
         public IReadOnlyList<(long Tick, object Output)> Outputs { get; }
         public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; }
         public string? Problem { get; }
+        public Recording.RewindFeed? Rewind { get; }
+        public string? RewindProblem { get; }
     }
 
     private System.Threading.Tasks.Task<(ReadRecording? Read, ReplayVerdict? Verdict, string? Problem)> Prepared(string path, string gameVersion)
@@ -330,10 +341,100 @@ internal sealed partial class LocalHost
             ShowBar(w);
             return null;
         }
-        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target), paused, w.Player.Rate);
+        var refused = RewindRefused(w);
+        if (refused == null)
+        {
+            w.RewindTo = Math.Max(w.First, target);
+            w.RewindWait = RewindFrames;
+            Recording.PlaybackAudio.Mute();
+            return null;
+        }
+        Info($"LOCAL going back starts the recording again: {refused}");
+        Restart(w, target);
+        return null;
+    }
+
+    private void Restart(Watching w, long target)
+    {
+        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target), w.Player.Paused, w.Player.Rate);
         _restartClock = Stopwatch.StartNew();
         Stop();
+    }
+
+    // Why the game cannot go back in place, or null.
+    private static string? RewindRefused(Watching w)
+    {
+        if (w.Rewind is not { } feed) { return w.BoardQueued ? "the recording could not be read for it" : "the recording is still being read"; }
+        if (w.Player.Position > feed.EndScreen) { return "the game is over"; }
+        return Recording.ClientRewind.Missing() is { } missing ? $"this game version lacks {missing}" : null;
+    }
+
+    // Frames left between the last message sent and going back, for those messages to reach the game.
+    private const int RewindFrames = 2;
+
+    // Takes the game back to the point: the client cut back there, its units' models made again
+    // or hidden where they changed since, the latest state sent again, then what came just before
+    // the point (it holds keyframes past it) at once.
+    private string? RewindNow(Watching w, long at, ushort connection)
+    {
+        var feed = w.Rewind!;
+        var now = NowMillis;
+        var was = w.Player.RecordedNow(now);
+        var position = w.Player.Position;
+        var settled = PlaybackRewind.Settled(feed.RecordTicks, feed.MessageTicks, at);
+        FeedPhase Phase(int message)
+        {
+            var item = feed.Items[message];
+            if (item.Board is { } b) { return b.Tick <= at ? FeedPhase.Settled : b.Tick <= was ? FeedPhase.Undone : FeedPhase.Unsent; }
+            if (item.Record < settled) { return FeedPhase.Settled; }
+            if (item.Record >= position) { return FeedPhase.Unsent; }
+            return w.Records[item.Record].Tick <= at ? FeedPhase.Window : FeedPhase.Undone;
+        }
+        var (hide, resend) = PlaybackRewind.Plan(feed.Units, Phase);
+        var state = PlaybackRewind.LatestState(feed.State, Phase, at);
+        var paused = w.Player.Paused;
+        if (!w.Player.Rewind(at, settled, now)) { return "the point lies before the recording's start"; }
+        Recording.ClientRewind.To(at);
+        var render = aag.Natives.Snapshot.RenderTime;
+        foreach (var unit in hide) { Send(new ForceHideUnitMessage { tick = render, unit = unit }, connection); }
+        var sync = new ForceSyncUnitBatchMessage();
+        foreach (var e in resend) { SendRaw(sync.Tag, sync.Subject, feed.Resync(e), connection); }
+        foreach (var m in state) { SendState(w, feed, feed.Items[m], connection); }
+        // What the fill adds: its stats up to the point again, the rest on the recorded clock.
+        if (w.Board is { IsCompleted: true, IsFaulted: false } board)
+        {
+            Apply(board.Result.Outputs.Where(o => o.Tick <= at && !(o.Output is Recording.BoardMessage)).Select(o => o.Output).ToList());
+            w.Pending = new Queue<(long, object)>(board.Result.Outputs.Where(o => o.Tick > at));
+        }
+        w.SeekFloor = at - SeekQuiet;
+        w.EndShown = false;
+        // Paused, the game plays on from there to settle, then pauses again.
+        if (paused)
+        {
+            w.Player.Resume(now);
+            w.HoldPaused = true;
+            SendRate(w, w.Player.Rate);
+        }
+        else { Recording.PlaybackAudio.UnmuteAt(now + SoundBackAfterMillis); }
+        Info($"LOCAL went back to {Math.Max(0, at - w.First) / 1000}s: {hide.Count} units hidden, {resend.Count} syncs and {state.Count} states sent again, "
+            + $"{position - settled} records again");
+        ShowBar(w);
         return null;
+    }
+
+    // A state message sent again, as playback sends it; the sends panel without its popup and sound.
+    private void SendState(Watching w, Recording.RewindFeed feed, Recording.FeedItem item, ushort connection)
+    {
+        var payload = feed.Payload(item);
+        if (item.Name == nameof(UpdatePlayerRollsTimelineMessage)) { payload = WholeGameFighters(w, payload); }
+        else if (item.Name == nameof(RefreshMercenariesReceivedMessage)
+                 && Recording.WireBytes.Decode(typeof(RefreshMercenariesReceivedMessage), payload) is RefreshMercenariesReceivedMessage sends)
+        {
+            sends.hideNotifications = true;
+            payload = Recording.WireBytes.Encode(sends);
+        }
+        var (tag, subject) = feed.Address(item);
+        SendRaw(tag, subject, payload, connection);
     }
 
     // Closer than this, a seek leaves playback where it is.
@@ -410,7 +511,7 @@ internal sealed partial class LocalHost
     // Main thread or away from it, once the client has a map (the unit and research types the
     // recording names are the map's). The board; then the end screen's part, a nicety a recording
     // plays without.
-    private static Filled Fill(IReadOnlyList<DemoRecord> records, int recordedSlot, string mapName, MapData? map, ushort connection)
+    private static Filled Fill(IReadOnlyList<DemoRecord> records, int recordedSlot, string mapName, MapData? map, ushort connection, bool translated)
     {
         var outputs = Recording.BoardFeed.Plan(records, RecordName).Select<Recording.BoardMessage, (long Tick, object Output)>(m => (m.Tick, m)).ToList();
         string? problem = null;
@@ -433,7 +534,23 @@ internal sealed partial class LocalHost
         {
             problem = e.GetBaseException().Message;
         }
-        return new Filled(outputs.OrderBy(o => o.Tick).ToList(), fighters, problem);
+        var ordered = outputs.OrderBy(o => o.Tick).ToList();
+        // Going back reads the recording as it plays (a translated one goes back by starting again).
+        Recording.RewindFeed? rewind = null;
+        string? rewindProblem = translated ? "the recording is translated to this game's messages" : null;
+        if (!translated)
+        {
+            try
+            {
+                rewind = Recording.RewindFeed.Build(records, ordered.Select(o => o.Output).OfType<Recording.BoardMessage>().ToList(), RecordName,
+                    (tag, subject) => MessageNames.TryGetValue((tag, subject), out var n) ? n : "", n => !SpectatorFeed.LeavesOut(n));
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                rewindProblem = e.GetBaseException().Message;
+            }
+        }
+        return new Filled(ordered, fighters, problem, rewind, rewindProblem);
     }
 
     // Each player's fighters of the whole game, in the order they first fought: every fighter the
@@ -632,6 +749,21 @@ internal sealed partial class LocalHost
         var w = _watching;
         if (w?.Connection is not { } connection || _server == null) { return; }
         QueueBoard(w);
+        if (w.RewindTo is { } to)
+        {
+            // Nothing is sent while what was sent reaches the game; then it goes back.
+            if (w.RewindWait-- > 0) { return; }
+            w.RewindTo = null;
+            string? problem;
+            try { problem = RewindNow(w, to, connection); }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { problem = e.GetBaseException().Message; }
+            if (problem != null)
+            {
+                Info($"LOCAL going back starts the recording again: {problem}");
+                Restart(w, to);
+                return;
+            }
+        }
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
         if (w.Player.Timed)
@@ -680,8 +812,8 @@ internal sealed partial class LocalHost
                 {
                     WatchFromRecordedLane(w, connection);
                     Recording.PlaybackScoreboard.Ready();
-                    var (records, slot, mapName, map) = (w.Records, w.Header.Slot, w.Header.Map, _map);
-                    w.Board ??= System.Threading.Tasks.Task.Run(() => Fill(records, slot, mapName, map, connection));
+                    var (records, slot, mapName, map, translated) = (w.Records, w.Header.Slot, w.Header.Map, _map, w.Translate.Count > 0);
+                    w.Board ??= System.Threading.Tasks.Task.Run(() => Fill(records, slot, mapName, map, connection, translated));
                 }
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
@@ -744,6 +876,8 @@ internal sealed partial class LocalHost
         if (board.Result.Problem is { } problem) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL the end screen cannot fill in the other team: {problem}"); }
         w.Pending = new Queue<(long, object)>(board.Result.Outputs);
         w.Fighters = board.Result.Fighters;
+        w.Rewind = board.Result.Rewind;
+        if (board.Result.RewindProblem is { } rewind) { Info($"LOCAL going back starts the recording again: {rewind}"); }
         Info($"LOCAL filled in: {board.Result.Outputs.Count} messages for the other team's towers, sends and stats");
     }
 

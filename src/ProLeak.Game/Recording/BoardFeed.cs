@@ -245,56 +245,96 @@ internal static class BoardFeed
 
     // The tower a fighter fights for, standing where the fighter was made: the fighter's keyframe
     // as the tower's (it neither moves nor fights). New, or a full sync of a tower the client has.
-    private static byte[] TowerOf(ForceSyncUnitMessage kf, short tower, long tick, IReadOnlyList<ushort> abilities, IReadOnlyList<ushort> buffs, bool isNew)
+    private static byte[] TowerOf(ForceSyncUnitMessage kf, short tower, long tick, IReadOnlyList<ushort> abilities, IReadOnlyList<ushort> buffs, bool isNew) =>
+        Batch(tick, w => WriteUnit(w, kf, new UnitWrite
+        {
+            Tick = tick, Unit = tower, IsNew = isNew, Position = kf.creationPosition, Velocity = new Velocity(0f, 0f), AttackTarget = NoUnit,
+            TargetedBy = Array.Empty<short>(), Flags = TowerFlags(kf),
+            Abilities = (kf.extraAbilities ?? new List<ushort>()).Concat(abilities).Distinct().ToArray(),
+            Buffs = (kf.extraBuffs ?? new List<ushort>()).Concat(buffs).ToArray(), Tower = NoUnit, Summoner = NoUnit,
+        }));
+
+    /// <summary>What of a unit's keyframe is written in place of its own fields.</summary>
+    internal sealed class UnitWrite
     {
-        var flags = TowerFlags(kf);
-        return WireBytes.Write(typeof(ForceSyncUnitBatchMessage).Assembly, o =>
+        public long Tick;
+        public short Unit;
+        public bool IsNew;
+        public Point Position;
+        public Velocity Velocity;
+        public short AttackTarget;
+        public short[] TargetedBy = Array.Empty<short>();
+        public TargetFilter Flags;
+        public ushort[] Abilities = Array.Empty<ushort>();
+        public ushort[] Buffs = Array.Empty<ushort>();
+        public short Tower;
+        public short Summoner;
+
+        /// <summary>The keyframe's own fields.</summary>
+        public static UnitWrite Of(ForceSyncUnitMessage kf, bool isNew) => new()
+        {
+            Tick = kf.tick, Unit = kf.unit, IsNew = isNew, Position = kf.position, Velocity = kf.lastVelocity, AttackTarget = kf.attackTarget,
+            TargetedBy = (kf.attackTargetedBy ?? new HashSet<short>()).ToArray(), Flags = kf.flags,
+            Abilities = (kf.extraAbilities ?? new List<ushort>()).ToArray(), Buffs = (kf.extraBuffs ?? new List<ushort>()).ToArray(),
+            Tower = kf.towerUnit, Summoner = kf.summonerTowerUnit,
+        };
+    }
+
+    /// <summary>A unit sync batch of the given units, as the game writes one (its tick, then each unit).</summary>
+    internal static byte[] Batch(long tick, params Action<INetworkWriter>[] units) =>
+        WireBytes.Write(typeof(ForceSyncUnitBatchMessage).Assembly, o =>
         {
             var w = o as INetworkWriter ?? throw new InvalidOperationException("the game's writer is no network writer");
             w.Write(tick);
-            w.Write(1);                                   // one unit in the batch
-            w.Write(tick);
-            w.Write(tower);
-            w.Write(isNew);
-            w.Write(kf.creationPosition);
-            w.Write(new Velocity(0f, 0f));
-            w.Write(kf.facing);
-            w.Write(aag.Natives.Api.MapApi.SerializeUnitType(kf.unitType));
-            w.Write(kf.owner);
-            w.Write(kf.color);
-            w.Write(kf.lastLife);
-            w.Write(kf.lastRegen);
-            w.Write(kf.maxLife);
-            w.Write(kf.lastMana);
-            w.Write(kf.lastManaRegen);
-            w.Write(kf.maxMana);
-            w.Write(kf.speed);
-            w.Write(kf.baseDamage);
-            w.Write(kf.bonusDamage);
-            w.Write(kf.damageReduction);
-            w.Write(kf.flatDamageReduction);
-            w.Write(kf.lifesteal);
-            w.Write(kf.flatLifesteal);
-            w.Write(NoUnit);                              // attack target
-            w.Write(Array.Empty<short>());                // targeted by
-            w.Write(flags);
-            w.Write((kf.extraAbilities ?? new List<ushort>()).Concat(abilities).Distinct().ToArray());
-            w.Write((kf.extraBuffs ?? new List<ushort>()).Concat(buffs).ToArray());
-            w.Write(kf.buildingsBuilt ?? "");
-            w.Write(kf.unitsTrained ?? "");
-            w.Write(kf.firstItemProgress);
-            w.Write((kf.trainingQueueTypes ?? new List<string>()).ToArray());
-            w.Write(kf.unitsSold ?? "");
-            w.Write((kf.supplierCounts ?? new List<int>()).ToArray());
-            w.Write((kf.supplierProgresses ?? new List<float>()).ToArray());
-            w.Write(kf.modelScale);
-            w.Write(NoUnit);                              // tower unit: it is the tower
-            w.Write(NoUnit);                              // summoner tower unit
-            w.Write(kf.attackRange);
-            w.Write(kf.creationPosition);
-            w.Write(kf.totalUnitValue);
-            w.Write(kf.extraValueFromBoosts);
+            w.Write(units.Length);
+            foreach (var unit in units) { unit(w); }
         });
+
+    // A unit's keyframe in the order the game reads one (ReadForceSyncUnit): its own fields, with
+    // those of <paramref name="o"/> in their place.
+    internal static void WriteUnit(INetworkWriter w, ForceSyncUnitMessage kf, UnitWrite o)
+    {
+        w.Write(o.Tick);
+        w.Write(o.Unit);
+        w.Write(o.IsNew);
+        w.Write(o.Position);
+        w.Write(o.Velocity);
+        w.Write(kf.facing);
+        w.Write(aag.Natives.Api.MapApi.SerializeUnitType(kf.unitType));
+        w.Write(kf.owner);
+        w.Write(kf.color);
+        w.Write(kf.lastLife);
+        w.Write(kf.lastRegen);
+        w.Write(kf.maxLife);
+        w.Write(kf.lastMana);
+        w.Write(kf.lastManaRegen);
+        w.Write(kf.maxMana);
+        w.Write(kf.speed);
+        w.Write(kf.baseDamage);
+        w.Write(kf.bonusDamage);
+        w.Write(kf.damageReduction);
+        w.Write(kf.flatDamageReduction);
+        w.Write(kf.lifesteal);
+        w.Write(kf.flatLifesteal);
+        w.Write(o.AttackTarget);
+        w.Write(o.TargetedBy);
+        w.Write(o.Flags);
+        w.Write(o.Abilities);
+        w.Write(o.Buffs);
+        w.Write(kf.buildingsBuilt ?? "");
+        w.Write(kf.unitsTrained ?? "");
+        w.Write(kf.firstItemProgress);
+        w.Write((kf.trainingQueueTypes ?? new List<string>()).ToArray());
+        w.Write(kf.unitsSold ?? "");
+        w.Write((kf.supplierCounts ?? new List<int>()).ToArray());
+        w.Write((kf.supplierProgresses ?? new List<float>()).ToArray());
+        w.Write(kf.modelScale);
+        w.Write(o.Tower);
+        w.Write(o.Summoner);
+        w.Write(kf.attackRange);
+        w.Write(kf.creationPosition);
+        w.Write(kf.totalUnitValue);
+        w.Write(kf.extraValueFromBoosts);
     }
 
     private const short NoUnit = -1;

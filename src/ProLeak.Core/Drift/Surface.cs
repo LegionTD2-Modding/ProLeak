@@ -57,6 +57,9 @@ public static class Surface
     private const string Message = "aag.Natives.Lib.Networking.Common.GenericMessage";
     private const string ReaderWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1ReaderWrapper";
     private const string WriterWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1WriterWrapper";
+    private const string Received = "Assets.Features.Core.ReceiveServerMessages";
+    private const string Timeline = "aag.Natives.Lib.Collections.Timeline`1";
+    private const string Actions = "aag.Natives.Lib.Collections.ActionTimeline";
 
     private static SurfaceEntry E(string id, SurfaceKind kind, string assembly, string type, string member, params string[] features) =>
         new(id, kind, assembly, type, member, null, features);
@@ -132,6 +135,19 @@ public static class Surface
         E("ui.view.send-create", SurfaceKind.Method, FirstPass, "CoherentUIGTView", "SendCreateView", "ui"),
         E("playback.history.compact", SurfaceKind.Method, Game, "Assets.Features.Hud.HudMatchHistory", "GetCompactMatchHistoryCombined", "playback"),
         M("playback.lighting.theme", Game, "Assets.Api.EnvironmentApi", "SetLightingTheme", new[] { "System.String" }, "playback"),
+        E("playback.rewind.force-synced", SurfaceKind.Field, Game, Received, "lastTimeForceSynced", "playback"),
+        E("playback.rewind.west-enemies", SurfaceKind.Field, Game, Received, "lastWestEnemiesMessageNumber", "playback"),
+        E("playback.rewind.east-enemies", SurfaceKind.Field, Game, Received, "lastEastEnemiesMessageNumber", "playback"),
+        E("playback.rewind.rolls-number", SurfaceKind.Field, Game, Received, "mostRecentRollsMessageNumber", "playback"),
+        E("playback.rewind.activated", SurfaceKind.Field, Game, "Assets.Features.Gameplay.UnitModels", "lastActivatedTick", "playback"),
+        E("playback.rewind.timeline-keyframes", SurfaceKind.Field, Natives, Timeline, "keyframes", "playback"),
+        E("playback.rewind.timeline-numbers", SurfaceKind.Field, Natives, Timeline, "keyframeMessageNumbers", "playback"),
+        E("playback.rewind.timeline-recent-tick", SurfaceKind.Field, Natives, Timeline, "mostRecentValueTick", "playback"),
+        E("playback.rewind.timeline-recent", SurfaceKind.Field, Natives, Timeline, "mostRecentValue", "playback"),
+        E("playback.rewind.actions-keyframes", SurfaceKind.Field, Natives, Actions, "keyframes", "playback"),
+        E("playback.rewind.actions-index", SurfaceKind.Field, Natives, Actions, "lastIndex", "playback"),
+        E("playback.rewind.actions-checked", SurfaceKind.Property, Natives, Actions, "LastTimeChecked", "playback"),
+        E("playback.rewind.pulses-actions", SurfaceKind.Field, Natives, "aag.Natives.Lib.Collections.PulseTimeline`1", "timeline", "playback"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),

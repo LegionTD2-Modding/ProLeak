@@ -40,6 +40,8 @@ public sealed class DemoPlayer
     private readonly long _holdLimit;
     private long _holdSince;
     private long _startAt = long.MinValue;
+    // The first record of timed playback: going back never goes before it.
+    private int _timedAt = int.MaxValue;
 
     public DemoPlayer(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> nameOf, IEnumerable<string> syncs, string timedFrom,
         IEnumerable<(string After, string WaitFor)>? holds = null, long holdLimitMillis = DefaultHoldLimitMillis)
@@ -92,7 +94,11 @@ public sealed class DemoPlayer
                 var record = _records[_next];
                 _next++;
                 Rebase(now, name == _timedFrom ? Math.Max(record.Tick, _startAt) : record.Tick);
-                if (name == _timedFrom) { _timed = true; }
+                if (name == _timedFrom)
+                {
+                    _timed = true;
+                    _timedAt = _next;
+                }
             }
             return;
         }
@@ -114,6 +120,23 @@ public sealed class DemoPlayer
     {
         if (!_timed || target <= RecordedNow(now)) { return false; }
         _paused = false;
+        Rebase(now, target);
+        return true;
+    }
+
+    /// <summary>Where playback is in the records: the first one not yet passed.</summary>
+    public int Position => _next;
+
+    /// <summary>
+    /// Takes the recorded clock back to <paramref name="target"/>, paused or playing as it was:
+    /// the records from <paramref name="from"/> on are due again (those up to the target at once,
+    /// the rest as the clock reaches them). False when the clock does not run yet, the target is
+    /// not behind it, or <paramref name="from"/> lies before timed playback or after where it is.
+    /// </summary>
+    public bool Rewind(long target, int from, long now)
+    {
+        if (!_timed || target >= RecordedNow(now) || from < _timedAt || from > _next) { return false; }
+        _next = from;
         Rebase(now, target);
         return true;
     }
@@ -162,6 +185,7 @@ public sealed class DemoPlayer
                 if (name == _timedFrom && !_timed)
                 {
                     _timed = true;
+                    _timedAt = _next;
                     Rebase(now, Math.Max(r.Tick, _startAt));
                 }
                 continue;
