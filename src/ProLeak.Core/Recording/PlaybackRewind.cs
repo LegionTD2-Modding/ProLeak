@@ -121,8 +121,13 @@ public static class PlaybackRewind
     private static readonly string[] StateFields = { "player", "section", "researchType" };
     private const string PerWave = "UpdatePlayerLeakedPercentOnWaveMessage";
 
+    // The game's custom events that start a fight (day) and a build phase (night): the latest of
+    // them sets the phase, its lighting and the grid overlay again.
+    private const string CustomEvent = "CustomEventMessage";
+    private static readonly int[] PhaseEvents = { 1, 3 };
+
     /// <summary>Whether a message may set state to send again when going back (<see cref="StateKey"/> tells).</summary>
-    public static bool IsState(string name) => State.Contains(name) || name.StartsWith("UpdatePlayer", StringComparison.Ordinal);
+    public static bool IsState(string name) => State.Contains(name) || name == CustomEvent || name.StartsWith("UpdatePlayer", StringComparison.Ordinal);
 
     /// <summary>
     /// A state message's key: its name, then its player, section or research when it has one
@@ -132,6 +137,7 @@ public static class PlaybackRewind
     public static string? StateKey(string name, Func<string, object?> field)
     {
         if (!IsState(name)) { return null; }
+        if (name == CustomEvent) { return field("eventIndex") is int e && PhaseEvents.Contains(e) ? CustomEvent + "/phase" : null; }
         var fields = name == PerWave ? StateFields.Append("waveNumber") : StateFields;
         var parts = fields.Select(field).Where(v => v != null).Select(v => Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture));
         return string.Join("/", new[] { name }.Concat(parts));

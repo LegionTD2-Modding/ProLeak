@@ -179,6 +179,14 @@ public class RewindStateTests
     }
 
     [Fact]
+    public void TheLatestFightOrBuildEventSetsThePhase()
+    {
+        Assert.Equal("CustomEventMessage/phase", PlaybackRewind.StateKey("CustomEventMessage", f => f == "eventIndex" ? 3 : null));
+        Assert.Equal("CustomEventMessage/phase", PlaybackRewind.StateKey("CustomEventMessage", f => f == "eventIndex" ? 1 : null));
+        Assert.Null(PlaybackRewind.StateKey("CustomEventMessage", f => f == "eventIndex" ? 2 : null));
+    }
+
+    [Fact]
     public void AnEventIsNoState()
     {
         Assert.Null(PlaybackRewind.StateKey("CreateFloatingTextMessage", _ => null));

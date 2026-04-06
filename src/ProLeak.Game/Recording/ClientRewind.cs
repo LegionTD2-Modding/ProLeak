@@ -56,7 +56,10 @@ internal static class ClientRewind
         }
         foreach (var player in Snapshot.PlayerProperties)
         {
-            if (player != null) { Walk(player, at); }
+            if (player == null) { continue; }
+            Walk(player, at);
+            // Each wave's leak share is kept apart from the timelines: every one up to the point is sent again.
+            player.LeakedPercentPerWave.Clear();
         }
         // Actions run as render time passes them; pulses as the clock does (just past it).
         CutActions(Snapshot.Actions, Snapshot.RenderTime);
