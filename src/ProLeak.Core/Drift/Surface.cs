@@ -60,6 +60,7 @@ public static class Surface
     private const string Received = "Assets.Features.Core.ReceiveServerMessages";
     private const string Timeline = "aag.Natives.Lib.Collections.Timeline`1";
     private const string Actions = "aag.Natives.Lib.Collections.ActionTimeline";
+    private const string StreamCamera = "Assets.Features.Dev.StreamCamera";
 
     private static SurfaceEntry E(string id, SurfaceKind kind, string assembly, string type, string member, params string[] features) =>
         new(id, kind, assembly, type, member, null, features);
@@ -148,6 +149,24 @@ public static class Surface
         E("playback.rewind.actions-index", SurfaceKind.Field, Natives, Actions, "lastIndex", "playback"),
         E("playback.rewind.actions-checked", SurfaceKind.Property, Natives, Actions, "LastTimeChecked", "playback"),
         E("playback.rewind.pulses-actions", SurfaceKind.Field, Natives, "aag.Natives.Lib.Collections.PulseTimeline`1", "timeline", "playback"),
+        E("playback.tournament.camera", SurfaceKind.Type, Game, StreamCamera, "", "playback"),
+        M("playback.tournament.apply-layout", Game, StreamCamera, "ApplyLayout", new[] { "System.Boolean", "System.Boolean" }, "playback"),
+        E("playback.tournament.refresh", SurfaceKind.Method, Game, StreamCamera, "Refresh", "playback"),
+        E("playback.tournament.theme", SurfaceKind.Method, Game, StreamCamera, "OnHudThemeChanged", "playback"),
+        E("playback.tournament.decided", SurfaceKind.Method, Game, StreamCamera, "OnGameDecided", "playback"),
+        E("playback.tournament.lifebars", SurfaceKind.Method, Game, StreamCamera, "DestroyLifebarOverlays", "playback"),
+        M("playback.tournament.tracking", Game, StreamCamera, "ResetCombatTracking", new[] { "System.Int32" }, "playback"),
+        E("playback.tournament.fader", SurfaceKind.Field, Game, StreamCamera, "fader", "playback"),
+        E("playback.tournament.battle", SurfaceKind.Field, Game, StreamCamera, "battlePhase", "playback"),
+        E("playback.tournament.split-left", SurfaceKind.Field, Game, StreamCamera, "splitCameraOnLeft", "playback"),
+        E("playback.tournament.west-finished", SurfaceKind.Field, Game, StreamCamera, "currentWestTeamFinished", "playback"),
+        E("playback.tournament.east-finished", SurfaceKind.Field, Game, StreamCamera, "currentEastTeamFinished", "playback"),
+        E("playback.tournament.laid-out", SurfaceKind.Field, Game, StreamCamera, "layoutInitialized", "playback"),
+        E("playback.tournament.decided-flag", SurfaceKind.Field, Game, StreamCamera, "gameDecided", "playback"),
+        E("playback.tournament.fader-type", SurfaceKind.Type, Game, "Assets.Features.Dev.StreamCameraFader", "", "playback"),
+        E("playback.tournament.fader-cancel", SurfaceKind.Method, Game, "Assets.Features.Dev.StreamCameraFader", "Cancel", "playback"),
+        E("playback.tournament.fader-banners", SurfaceKind.Method, Game, "Assets.Features.Dev.StreamCameraFader", "ClearGameEndBanners", "playback"),
+        E("playback.tournament.camera-locked", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GameCamera", "locked", "playback"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),

@@ -100,6 +100,26 @@ only as its clock passes (such as a tower hidden half a second after its fighter
 pauses again at its own speed. A playing one plays on, at the same speed. While a replay is paused,
 while a jump loads and for a few frames after, the game's motion blur stays off.
 
+### The overview
+
+The overview is the view of the game's own stream client. In a 2v2 game one camera shows all four
+lanes from high above. Once every player of a side has finished the wave, that side's half of the
+screen cuts to its king corridor, with the king at the bottom (three seconds later when the last
+of them leaked); each side cuts on its own. From wave 21 a side cuts only on the results of the
+fight under way. The next build phase brings back the wide view.
+
+While the overview shows, the players' emotes float over the map as on the game's stream, each drawn
+in the one pane nearest to it, and the minimap and the one-team scoreboard go. The sends a lane
+receives, with their mythium, float over its cave on the lane's side, larger than in the standard
+view (where they are already larger than the game draws them), where the game's stream view would
+put them under the lane. Each kind of mercenary or king upgrade shows once, with how many over its
+bottom right corner in white with a thick black outline (**Group the sends over each cave** under
+**Special settings** in `Mods > Advanced`, in every game). Sounds from the map carry twice as far
+and play at 70% of their volume, as on the game's stream, since the camera stands higher. The game
+hides its whole HUD in its stream view; ProLeak keeps the rest of it, for the playback bar and the
+boards. The overview works in any game watched as a spectator, and a plugin can switch it with
+[`camera.overview`](api/camera.md#overview).
+
 !!! info
 
     ProLeak plays a recording through its own local server, so watching one reports nothing to

@@ -49,6 +49,7 @@ internal sealed partial class LocalHost
         _main = main;
         _version = version;
         _harmony = harmony;
+        Recording.PlaybackTournament.Failed += problem => _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL the tournament view turned off: {problem}");
     }
 
     /// <summary>A local game could not start; the text says why.</summary>
@@ -391,6 +392,8 @@ internal sealed partial class LocalHost
             HideBar();
             Recording.PlaybackProfiles.Forget();
             Recording.PlaybackDaylight.On = false;
+            Recording.PlaybackTournament.Replay = false;
+            Recording.PlaybackTournament.End();
             Recording.PlaybackAudio.Unmute();
         }
         _watching = null;

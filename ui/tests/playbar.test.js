@@ -52,16 +52,27 @@ function bar(withMasthead) {
   return { doc, sent, bar: ProLeakPlaybar.create(doc, (m) => sent.push(m)) };
 }
 
-test('the bar holds the previous wave, the timeline, the next wave and the speed; Quit once the recording ran out', () => {
+test('the bar holds the previous wave, the timeline, the next wave, the speed and the tournament view; Quit once the recording ran out', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown());
   const box = doc.getElementById('proleak-playback-bar');
   assert.strictEqual(box.parentNode.id, 'Masthead');
   assert.deepStrictEqual(box.children.filter((c) => /debug-link/.test(c.className)).map((c) => c.textContent),
-    ['\u25C0 Wave', 'Timeline', 'Wave \u25B6']);
+    ['\u25C0 Wave', 'Timeline', 'Wave \u25B6', 'Tournament view']);
   assert.strictEqual(byClass(box, 'proleak-speed').length, 1);
   b.set(shown({ finished: true }));
   assert.ok(byClass(doc.getElementById('proleak-playback-bar'), 'proleak-playback-quit').length === 1);
+});
+
+test('the tournament view button turns the view on and off, and shows when it is on', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown());
+  const button = () => byClass(doc.getElementById('proleak-playback-bar'), 'proleak-playback-tournament')[0];
+  assert.doesNotMatch(button().className, /\bactive\b/);
+  press(button());
+  assert.deepStrictEqual(sent, [{ op: 'playback.control', id: 'core/playback', button: 'tournament' }]);
+  b.set(shown({ tournament: true }));
+  assert.match(button().className, /\bactive\b/);
 });
 
 test('pause is the game own pause button on the top bar, and its press pauses or plays', () => {

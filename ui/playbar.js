@@ -223,6 +223,8 @@ var ProLeakPlaybar = (function () {
         }, 'proleak-playback-timeline-button' + (timelineOpen ? ' active' : '')));
         box.appendChild(link('Wave \u25B6', !!m.next, function () { control('next'); }, 'proleak-playback-next'));
         box.appendChild(speed(m));
+        box.appendChild(link('Tournament view', true, function () { control('tournament'); },
+          'proleak-playback-tournament' + (m.tournament ? ' active' : '')));
         if (m.finished) { box.appendChild(link('Quit', true, function () { control('quit'); }, 'proleak-playback-quit')); }
         // Under the pause button, inside the top bar as the game's own sandbox buttons are.
         (doc.getElementById('Masthead') || doc.body).appendChild(box);

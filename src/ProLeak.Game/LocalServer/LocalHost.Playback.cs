@@ -258,6 +258,7 @@ internal sealed partial class LocalHost
             GameIds.Remember(w.GameId);
             _watching = w;
             Recording.PlaybackDaylight.On = true;
+            Recording.PlaybackTournament.Replay = true;
             _server = _listener;
             _clock = Stopwatch.StartNew();
             Active = this;
@@ -312,6 +313,10 @@ internal sealed partial class LocalHost
                 _restart = null;
                 Stop();
                 return null;
+            case "tournament":
+                var refused = Recording.PlaybackTournament.Set(!Recording.PlaybackTournament.On);
+                ShowBar(w);
+                return refused;
             default:
                 return $"unknown control {op}";
         }
@@ -416,6 +421,7 @@ internal sealed partial class LocalHost
             SendRate(w, w.Player.Rate);
         }
         else { Recording.PlaybackAudio.UnmuteAt(now + SoundBackAfterMillis); }
+        Recording.PlaybackTournament.Begin();
         Info($"LOCAL went back to {Math.Max(0, at - w.First) / 1000}s: {hide.Count} units hidden, {resend.Count} syncs and {state.Count} states sent again, "
             + $"{position - settled} records again");
         ShowBar(w);
@@ -911,7 +917,7 @@ internal sealed partial class LocalHost
         BarChanged?.Invoke(Json.Write(new Dictionary<string, object?>
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true,
-            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate,
+            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate, ["tournament"] = Recording.PlaybackTournament.On,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),
             ["seconds"] = seconds, ["length"] = Math.Max(0, w.Last - w.First) / 1000,
             ["previous"] = PlaybackTimeline.Previous(w.Waves, recorded, w.First, w.Last) != null,
