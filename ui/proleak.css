@@ -131,8 +131,10 @@
 .proleak-logo.proleak-bot-helmet { right: auto; z-index: 60; }
 
 .match-history-container .match-history-row { position: relative; }
-.proleak-history-actions { position: absolute; right: 16px; top: 50%; transform: translateY(-50%);
-  display: flex; flex-direction: column; gap: 4px; }
+.match-history-container .match-history-row.proleak-has-actions { display: flex; align-items: center; }
+.match-history-container .match-history-row.proleak-has-actions > * { flex: 0 0 auto; }
+.match-history-container .match-history-row.proleak-has-actions > .team { flex: 0 1 auto; min-width: 0; }
+.proleak-history-actions { display: flex; flex-direction: column; gap: 4px; margin-left: auto; padding: 0 6px 0 8px; }
 .proleak-history-watch, .proleak-history-share { min-width: 84px; padding: 4px 14px; border-radius: 3px; text-align: center;
   font-size: 1.05em; line-height: normal; cursor: pointer; }
 .proleak-history-watch { border: 1px solid rgba(255, 204, 0, 0.6); color: #ffcc00; }
