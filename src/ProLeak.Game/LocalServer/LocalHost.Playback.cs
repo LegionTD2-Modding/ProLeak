@@ -69,6 +69,9 @@ internal sealed partial class LocalHost
         public Recording.RewindFeed? Rewind { get; set; }
         public long? RewindTo { get; set; }
         public int RewindWait { get; set; }
+        // A point ahead playback jumps to: the game's clock goes there at once, and what lies
+        // between goes out in one frame.
+        public long? JumpTo { get; set; }
         public long First { get; set; } = -1;
         public long Last { get; set; }
         // The last record sent and when (recorded seconds); why playback stopped, if the game failed to read one.
@@ -336,6 +339,7 @@ internal sealed partial class LocalHost
         {
             if (!w.Player.Seek(target, now)) { return "the recording cannot go there yet"; }
             w.SeekFloor = target - SeekQuiet;
+            w.JumpTo = target;
             // The jump makes no sound; paused, the game runs only for the frame that catches up.
             if (paused)
             {
@@ -782,7 +786,10 @@ internal sealed partial class LocalHost
                 else { Apply(new[] { output }); }
             }
         }
-        foreach (var r in w.Player.Due(NowMillis, w.HoldPaused ? int.MaxValue : MostPerFrame))
+        var jump = w.JumpTo;
+        w.JumpTo = null;
+        if (jump is { } ahead) { aag.Natives.Snapshot.SetAllTime(ahead); }
+        foreach (var r in w.Player.Due(NowMillis, w.HoldPaused || jump != null ? int.MaxValue : MostPerFrame))
         {
             try
             {
@@ -791,6 +798,8 @@ internal sealed partial class LocalHost
                 // What the server sent the recorded player alone: a spectator would show it or fail on it.
                 if (SpectatorFeed.LeavesOut(name)) { continue; }
                 if (r.Tick < w.SeekFloor && SeekFeed.Passes(name)) { continue; }
+                // The clock already stands at the jump's point: a heartbeat from before would set it back.
+                if (jump is { } point && r.Tick < point && name == nameof(SyncTimeHeartbeatMessage)) { continue; }
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
