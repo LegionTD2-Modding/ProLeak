@@ -50,6 +50,9 @@ internal static class SpectatorOverview
     private static bool _hooked;
     private static bool _shown;
 
+    /// <summary>The overview lays out the game camera now.</summary>
+    public static bool Shown => _shown;
+
     /// <summary>
     /// The overview was chosen; it stays chosen for the next game watched, this session. A game
     /// watched starts in it (<see cref="ViewCycle.Start"/>).

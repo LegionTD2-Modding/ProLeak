@@ -333,7 +333,8 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
-             "CameraOverview": "camera", "CameraOverviewOn": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera", "ViewAdd": "camera", "ViewSet": "camera",
+             "ViewJson": "camera", "MainArea": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder",
@@ -594,6 +595,37 @@ class FakeBridge:
 
     def CameraOverviewOn(self):
         return self.overview
+
+    views = None
+    main_area = None
+
+    def ViewAdd(self, owner, values):
+        self.Demand("actions")
+        if self.views is None:
+            self.views = {}
+        token = 900 + len(self.views)
+        self.views[token] = json.loads(values)
+        return token
+
+    def ViewSet(self, token, values):
+        if token not in (self.views or {}):
+            raise ArgumentException("this camera view has ended")
+        self.views[token].update(json.loads(values))
+
+    def ViewRemove(self, token):
+        (self.views or {}).pop(token, None)
+
+    def ViewAlive(self, token):
+        return token in (self.views or {})
+
+    def ViewJson(self, token):
+        if token not in (self.views or {}):
+            raise ArgumentException("this camera view has ended")
+        return json.dumps({"fov": 60.0, **self.views[token]})
+
+    def MainArea(self, owner, area):
+        self.Demand("actions")
+        self.main_area = None if area is None else json.loads(area)
 
     def Action(self, owner, name, args):
         self.Demand("actions")

@@ -146,6 +146,28 @@ public sealed class FakeGame : IGameServices
         return null;
     }
     public bool CameraOverviewOn() => Overview;
+    public Dictionary<long, ProLeak.Core.World.ScreenView> Views { get; } = new();
+    private long _viewHandles;
+    public ProLeak.Core.World.ScreenArea? Main { get; private set; }
+    public long ViewAdd(ProLeak.Core.World.ScreenView view)
+    {
+        Views[++_viewHandles] = view;
+        return _viewHandles;
+    }
+    public void ViewSet(long handle, ProLeak.Core.World.ScreenView view) => Views[handle] = view;
+    public void ViewRemove(long handle) => Views.Remove(handle);
+    public ProLeak.Core.World.ScreenView? View(long handle) => Views.TryGetValue(handle, out var v) ? v : null;
+    public string ViewJson(long handle) => Views.TryGetValue(handle, out var v) ? v.Json(60f) : "null";
+    public int ViewCount() => Views.Count;
+    public bool Replay { get; set; }
+    public bool Replaying() => Replay;
+    public void MainArea(ProLeak.Core.World.ScreenArea? area) => Main = area;
+    public event Action<long>? ViewGone;
+    public void DropView(long handle)
+    {
+        Views.Remove(handle);
+        ViewGone?.Invoke(handle);
+    }
     public bool KeyWatch(string key)
     {
         // Enum.TryParse<KeyCode> takes "F8" and also any number.

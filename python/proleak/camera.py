@@ -397,3 +397,156 @@ class Pov:
         _runtime.require_main("camera.pov")
         with mapped():
             _runtime.bridge().PovEnd(self._token)
+
+
+Area = tuple[float, float, float, float]
+
+
+def _area(area):
+    if area is None:
+        return None
+    values = [float(v) for v in area]
+    if len(values) != 4:
+        raise ValueError("an area is (left, top, width, height)")
+    return values
+
+
+class View:
+    """A camera added to the screen by [add_view][proleak.camera.add_view]. Setting a property
+    moves it at once; [move][proleak.camera.View.move] changes several together.
+
+    Example:
+        from proleak import camera
+
+        view = camera.add_view(x=20, z=80, area=(0.75, 0, 0.25, 0.25))
+        view.pitch = 80
+        view.move(x=60, z=80, yaw=180)
+    """
+
+    def __init__(self, token):
+        self._token = token
+
+    def _state(self):
+        with mapped():
+            return json.loads(str(_runtime.bridge().ViewJson(self._token)))
+
+    @property
+    def alive(self) -> bool:
+        """False once the view was removed, its plugin unloaded or the game ended."""
+        return bool(_runtime.bridge().ViewAlive(self._token))
+
+    def move(self, x: float | None = None, y: float | None = None, z: float | None = None, yaw: float | None = None,
+             pitch: float | None = None, fov: float | None = None, area: Area | None = None) -> None:
+        """Change the view; omitted values stay as they are.
+
+        Args:
+            x: The map x it stands over.
+            y: Its height.
+            z: The map z it stands over.
+            yaw: The direction it faces, in degrees (0 looks along +z).
+            pitch: How far it looks down, in degrees.
+            fov: Its vertical field of view, in degrees.
+            area: `(left, top, width, height)`: the part of the screen it shows on, as fractions of
+                the screen from its top-left corner.
+        """
+        _runtime.require_main("camera.view")
+        values = {k: v for k, v in {"x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch, "fov": fov}.items() if v is not None}
+        if area is not None:
+            values["area"] = _area(area)
+        with mapped():
+            _runtime.bridge().ViewSet(self._token, json.dumps(values))
+
+    def remove(self) -> None:
+        """Take the view off the screen. Removing it twice does nothing."""
+        _runtime.require_main("camera.view")
+        _runtime.bridge().ViewRemove(self._token)
+
+    def _get(name):
+        return property(lambda self: self._state()[name],
+                        lambda self, value: self.move(**{name: value}),
+                        doc=f"The view's {name}; setting it moves the view.")
+
+    x = _get("x")
+    y = _get("y")
+    z = _get("z")
+    yaw = _get("yaw")
+    pitch = _get("pitch")
+    fov = _get("fov")
+
+    @property
+    def area(self) -> Area:
+        """`(left, top, width, height)`: the part of the screen the pane shows on, as fractions of
+        the screen from its top-left corner."""
+        return tuple(self._state()["area"])
+
+    @area.setter
+    def area(self, value):
+        self.move(area=value)
+
+    del _get
+
+
+def add_view(x: float, z: float, area: Area, y: float = 30.0, yaw: float = 0.0, pitch: float = 60.0,
+             fov: float | None = None) -> View:
+    """Add a camera of your own on part of the screen, over the game camera. It needs the
+    `actions` capability, or a replay playing. Up to four views
+    show at once (each draws the whole scene again, which costs frame time). A view ends with
+    [remove][proleak.camera.View.remove], when its plugin unloads, or when the game ends.
+
+    Together with [main_area][proleak.camera.main_area] it splits the screen any way you like.
+    Views are drawn by copies of the game camera: they show what it shows, but the game animates
+    units in detail only around its own camera.
+
+    Args:
+        x: The map x it stands over.
+        z: The map z it stands over.
+        area: `(left, top, width, height)`: the part of the screen it shows on, as fractions of the
+            screen from its top-left corner.
+        y: Its height.
+        yaw: The direction it faces, in degrees (0 looks along +z).
+        pitch: How far it looks down, in degrees.
+        fov: Its vertical field of view in degrees; None for the game camera's.
+
+    Example:
+        from proleak import camera, chat
+
+        views = []
+
+        @chat.command("split")
+        def split(cmd):
+            # The game camera on the left half, a view over each king on the right.
+            camera.main_area((0, 0, 0.5, 1))
+            king = camera.add_view(x=22, z=35, y=23, pitch=50,
+                                   area=(0.5, 0, 0.5, 0.5))
+            views.append(king)
+            king = camera.add_view(x=65, z=35, y=23, pitch=50,
+                                   area=(0.5, 0.5, 0.5, 0.5))
+            views.append(king)
+
+        @chat.command("unsplit")
+        def unsplit(cmd):
+            for view in views:
+                view.remove()
+            views.clear()
+            camera.main_area(None)
+    """
+    _runtime.require_main("camera.add_view")
+    values = {"x": x, "y": y, "z": z, "yaw": yaw, "pitch": pitch, "area": _area(area)}
+    if fov is not None:
+        values["fov"] = fov
+    with mapped():
+        return View(_runtime.bridge().ViewAdd(_runtime.owner_of(), json.dumps(values)))
+
+
+def main_area(area: Area | None) -> None:
+    """Give the game camera part of the screen only, `(left, top, width, height)` as fractions of
+    the screen from its top-left corner, or all of it again with None. One plugin holds it at a
+    time; it goes back to the whole screen when that plugin unloads. While the
+    [overview][proleak.camera.overview] shows, the overview lays out the game camera itself.
+
+    Args:
+        area: The part of the screen, or None for all of it.
+    """
+    _runtime.require_main("camera.main_area")
+    with mapped():
+        _runtime.bridge().MainArea(_runtime.owner_of(), None if area is None else json.dumps(_area(area)))

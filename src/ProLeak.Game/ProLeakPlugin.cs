@@ -752,6 +752,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             _services?.Store?.Tick();
             TickLoading();
             _services?.Scene?.Tick();
+            _services?.Views.Tick();
             _local?.Tick();
         }
         catch (Exception e)

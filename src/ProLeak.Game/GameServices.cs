@@ -176,6 +176,31 @@ internal sealed class GameServices : IGameServices
 
     public bool CameraOverviewOn() => Ui.SpectatorOverview.On;
 
+    /// <summary>The cameras plugins add to the screen.</summary>
+    public Ui.ScreenViews Views { get; } = new();
+
+    public long ViewAdd(ProLeak.Core.World.ScreenView view) => Views.Add(view);
+
+    public void ViewSet(long handle, ProLeak.Core.World.ScreenView view) => Views.Set(handle, view);
+
+    public void ViewRemove(long handle) => Views.Remove(handle);
+
+    public ProLeak.Core.World.ScreenView? View(long handle) => Views.View(handle);
+
+    public string ViewJson(long handle) => Views.Json(handle);
+
+    public int ViewCount() => Views.Count;
+
+    public bool Replaying() => Local?.IsWatching == true;
+
+    public void MainArea(ProLeak.Core.World.ScreenArea? area) => Views.MainArea(area);
+
+    public event System.Action<long>? ViewGone
+    {
+        add => Views.Gone += value;
+        remove => Views.Gone -= value;
+    }
+
     public void CameraReset() => CameraApi.ResetCamera();
 
     /// <summary>Set by the plugin at startup.</summary>

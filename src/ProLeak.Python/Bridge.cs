@@ -78,6 +78,7 @@ public sealed partial class Bridge
         GameModes = new Modes.ModeHost(host, services.Gate, owner => services.Config.BudgetFor(owner).HandlerMs, owner => services.Config.BudgetFor(owner).LoadMs);
         _s.Game.NameplateGone += OnNameplateGone;
         _s.Game.PovGone += OnPovGone;
+        _s.Game.ViewGone += OnViewGone;
     }
 
     // The game removed a nameplate (unit died, tower sold): release its token now, not at unload.
@@ -270,6 +271,101 @@ public sealed partial class Bridge
         _s.Gate.Demand(Capability.Actions);
         Require();
         _s.Game.CameraReset();
+    }
+
+    // Cameras added to the screen, by token: each owned by the plugin that added it.
+    private readonly Dictionary<long, long> _viewHandles = new();
+    private (long Token, string Owner)? _mainArea;
+
+    /// <summary>Main thread. Adds a camera on part of the screen for <paramref name="owner"/>.</summary>
+    public long ViewAdd(string owner, string json)
+    {
+        RequireMain("camera.add_view");
+        DemandViews();
+        var (view, error) = ProLeak.Core.World.ScreenView.Parse(json);
+        if (view == null) { throw new ArgumentException("camera.add_view: " + error); }
+        Require();
+        if (_s.Game.ViewCount() >= ProLeak.Core.World.ScreenView.Most)
+        {
+            throw new InvalidOperationException($"camera.add_view: at most {ProLeak.Core.World.ScreenView.Most} views show at once");
+        }
+        var handle = _s.Game.ViewAdd(view);
+        if (handle == 0) { throw new InvalidOperationException("camera.add_view: views show in a game only"); }
+        long token = 0;
+        token = _s.Owners.Add(owner, new OwnedAction("view", () =>
+        {
+            _viewHandles.Remove(token);
+            _s.Game.ViewRemove(handle);
+        }));
+        _viewHandles[token] = handle;
+        return token;
+    }
+
+    public void ViewSet(long token, string json)
+    {
+        RequireMain("camera.view");
+        Require();
+        var handle = ViewHandle(token);
+        var (view, error) = ProLeak.Core.World.ScreenView.Parse(json, _s.Game.View(handle));
+        if (view == null) { throw new ArgumentException("camera view: " + error); }
+        _s.Game.ViewSet(handle, view);
+    }
+
+    public void ViewRemove(long token)
+    {
+        RequireMain("camera.view");
+        _s.Owners.Remove(token);
+    }
+
+    public bool ViewAlive(long token) => _viewHandles.ContainsKey(token);
+
+    public string ViewJson(long token)
+    {
+        Require();
+        return _s.Game.ViewJson(ViewHandle(token));
+    }
+
+    // Views need what moving the camera needs, or a replay: its server is ProLeak's own.
+    private void DemandViews()
+    {
+        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
+    }
+
+    private long ViewHandle(long token) =>
+        _viewHandles.TryGetValue(token, out var handle) ? handle : throw new ArgumentException("this camera view has ended");
+
+    private void OnViewGone(long handle)
+    {
+        foreach (var kv in _viewHandles.Where(kv => kv.Value == handle).ToList()) { _s.Owners.Remove(kv.Key); }
+    }
+
+    /// <summary>Main thread. The part of the screen the game camera keeps (JSON area, or null for all of it); one plugin holds it at a time.</summary>
+    public void MainArea(string owner, string? json)
+    {
+        RequireMain("camera.main_area");
+        DemandViews();
+        ProLeak.Core.World.ScreenArea? area = null;
+        if (json != null)
+        {
+            var (a, error) = ProLeak.Core.World.ScreenArea.Of(ProLeak.Core.Text.JsonTree.Parse(json));
+            area = a ?? throw new ArgumentException("camera.main_area: " + error);
+        }
+        if (_mainArea is { } held && held.Owner != owner) { throw new ArgumentException($"camera.main_area: {held.Owner} holds the game camera's area"); }
+        Require();
+        if (area == null)
+        {
+            if (_mainArea is { } mine) { _s.Owners.Remove(mine.Token); }
+            return;
+        }
+        _s.Game.MainArea(area);
+        if (_mainArea != null) { return; }
+        long token = 0;
+        token = _s.Owners.Add(owner, new OwnedAction("main_area", () =>
+        {
+            if (_mainArea?.Token == token) { _mainArea = null; }
+            _s.Game.MainArea(null);
+        }));
+        _mainArea = (token, owner);
     }
 
     // One unit view at a time, held by one plugin through an owned token.
@@ -984,6 +1080,10 @@ public sealed partial class Bridge
         ["CameraJson"] = "camera",
         ["CameraOverview"] = "camera",
         ["CameraOverviewOn"] = "camera",
+        ["ViewAdd"] = "camera",
+        ["ViewSet"] = "camera",
+        ["ViewJson"] = "camera",
+        ["MainArea"] = "camera",
         ["CameraReset"] = "camera",
         ["CameraSet"] = "camera",
         ["ChatSay"] = "chat",

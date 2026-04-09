@@ -213,6 +213,56 @@ One plugin holds the view at a time. It ends with `view.end()`, when its unit le
 when the plugin unloads, or when the player moves the camera with the minimap or a camera key.
 The camera then goes back to where it was.
 
+### Views of your own
+
+```python
+camera.add_view(x, z, area, y=30, yaw=0, pitch=60, fov=None)
+camera.main_area(area)
+```
+
+`add_view` puts a camera of your own on part of the screen, over the game camera, and returns a
+`View`. An `area` is `(left, top, width, height)`, fractions of the screen from its top-left
+corner. `main_area` gives the game camera part of the screen only (`None`: all of it again), so
+the views and the game camera together split the screen any way you like.
+
+| Member | Meaning |
+|---|---|
+| `x`, `y`, `z`, `yaw`, `pitch`, `fov`, `area` | Where the view stands and looks, and where it shows. Setting one moves the view at once. |
+| `move(...)` | Changes several of them together. |
+| `alive` | False once the view has ended. |
+| `remove()` | Takes the view off the screen. |
+
+Up to four views show at once: each draws the whole scene again, which costs frame time. A view
+ends with `remove()`, when its plugin unloads, or when the game ends; the game camera gets the
+whole screen back when the plugin holding `main_area` unloads. Views are copies of the game
+camera and show what it shows, but the game animates units in detail only around its own camera.
+
+```python
+from proleak import camera, chat
+
+views = []
+
+
+@chat.command("split")
+def split(cmd):
+    # The game camera on the left half, a view over each king on the right.
+    camera.main_area((0, 0, 0.5, 1))
+    king = camera.add_view(x=22, z=35, y=23, pitch=50,
+                           area=(0.5, 0, 0.5, 0.5))
+    views.append(king)
+    king = camera.add_view(x=65, z=35, y=23, pitch=50,
+                           area=(0.5, 0.5, 0.5, 0.5))
+    views.append(king)
+
+
+@chat.command("unsplit")
+def unsplit(cmd):
+    for view in views:
+        view.remove()
+    views.clear()
+    camera.main_area(None)
+```
+
 ### The overview
 
 ```python
