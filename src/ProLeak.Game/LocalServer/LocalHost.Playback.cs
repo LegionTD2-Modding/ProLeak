@@ -340,11 +340,8 @@ internal sealed partial class LocalHost
             w.SeekFloor = target - SeekQuiet;
             w.JumpTo = target;
             // The jump makes no sound; paused, the game runs only for the frame that catches up.
-            if (paused)
-            {
-                w.HoldPaused = true;
-                Recording.PlaybackAudio.Mute();
-            }
+            Recording.PlaybackAudio.Mute();
+            if (paused) { w.HoldPaused = true; }
             SendRate(w, w.Player.Rate);
             ShowBar(w);
             return null;
@@ -852,6 +849,9 @@ internal sealed partial class LocalHost
                 _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL playback {RecordName(r)}: {e.GetBaseException().Message}; left out");
             }
         }
+        // The clock stands at the start once it runs, as after a jump, and the game's with it: run
+        // on while the game reads what came before, it would come out ahead of the recording.
+        if (jump != null && !w.HoldPaused) { Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis); }
         ShowEnd(w, connection);
         // A hold has reached its point: the game pauses there or plays on, at the watcher's rate.
         if (w.HoldPaused && w.Player.Timed)
