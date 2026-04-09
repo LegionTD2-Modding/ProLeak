@@ -333,6 +333,7 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder",
@@ -585,6 +586,14 @@ class FakeBridge:
 
     def CameraReset(self, owner):
         self.Demand("actions")
+
+    overview = False
+
+    def CameraOverview(self, owner, on):
+        self.overview = bool(on)
+
+    def CameraOverviewOn(self):
+        return self.overview
 
     def Action(self, owner, name, args):
         self.Demand("actions")

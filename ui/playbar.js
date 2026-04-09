@@ -42,7 +42,7 @@ var ProLeakPlaybar = (function () {
     return minutes + 'mn' + (rest ? ('0' + rest).slice(-2) : '');
   }
   // The speed slider's labels, by rate.
-  var RateLabels = { 0.125: '\u215Bx', 0.25: '\u00BCx', 0.5: '\u00BDx', 1: '1x', 2: '2x', 4: '4x', 8: '8x' };
+  var RateLabels = { 0.125: '\u215B', 0.25: '\u00BC', 0.5: '\u00BD', 1: '1', 2: '2', 4: '4', 8: '8' };
 
   function create(doc, send) {
     var state = null;        // the last playback.bar message
@@ -103,7 +103,7 @@ var ProLeakPlaybar = (function () {
         var notch = el('span', 'proleak-speed-notch');
         place(notch, i, rates.length);
         track.appendChild(notch);
-        var label = el('span', 'proleak-speed-label', RateLabels[r] || (r + 'x'));
+        var label = el('span', 'proleak-speed-label', RateLabels[r] || String(r));
         place(label, i, rates.length);
         track.appendChild(label);
       });
@@ -136,6 +136,18 @@ var ProLeakPlaybar = (function () {
     if (doc.addEventListener) {
       doc.addEventListener('mousemove', moved);
       doc.addEventListener('mouseup', released);
+    }
+
+    // The start of a phase within SnapPixels of a point of the line, the nearest one.
+    function view(m) {
+      var box = el('span', 'proleak-view');
+      box.appendChild(el('span', 'proleak-view-side' + (m.overview ? '' : ' active'), 'Standard'));
+      box.appendChild(el('span', 'proleak-view-side' + (m.overview ? ' active' : ''), 'Overview'));
+      box.addEventListener('mousedown', function (e) {
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        control('overview', m.overview ? 0 : 1);
+      });
+      return box;
     }
 
     function clock(seconds) {
@@ -223,8 +235,7 @@ var ProLeakPlaybar = (function () {
         }, 'proleak-playback-timeline-button' + (timelineOpen ? ' active' : '')));
         box.appendChild(link('Wave \u25B6', !!m.next, function () { control('next'); }, 'proleak-playback-next'));
         box.appendChild(speed(m));
-        box.appendChild(link('Tournament view', true, function () { control('tournament'); },
-          'proleak-playback-tournament' + (m.tournament ? ' active' : '')));
+        box.appendChild(view(m));
         if (m.finished) { box.appendChild(link('Quit', true, function () { control('quit'); }, 'proleak-playback-quit')); }
         // Under the pause button, inside the top bar as the game's own sandbox buttons are.
         (doc.getElementById('Masthead') || doc.body).appendChild(box);

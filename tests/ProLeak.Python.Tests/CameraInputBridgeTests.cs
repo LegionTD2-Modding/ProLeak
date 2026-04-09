@@ -76,4 +76,19 @@ public class CameraInputBridgeTests
         _f.Main.Run(() => _f.Runtime.Bridge.KeyWatch("t.key2", "F8"));
         _f.Runtime.Owners.ReleaseAll("t.key2");
     }
+
+    [Fact]
+    public void TheOverviewIsAllowedInAnOfficialGameAndSaysWhyWhenItCannotBeHad()
+    {
+        Kind("Normal");
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraOverview("t.cam", true));
+        Assert.True(_f.Main.Run(() => _f.Runtime.Bridge.CameraOverviewOn()));
+        _f.Game.OverviewRefused = "no stream camera";
+        var e = Assert.Throws<InvalidOperationException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraOverview("t.cam", false)));
+        Assert.Contains("no stream camera", e.Message);
+        _f.Game.OverviewRefused = null;
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraOverview("t.cam", false));
+        Assert.False(_f.Game.Overview);
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
 }

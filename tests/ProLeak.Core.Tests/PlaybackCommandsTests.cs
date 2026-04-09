@@ -18,7 +18,8 @@ public class PlaybackCommandsTests
     [InlineData("-clear", "leave", 0f)]
     [InlineData("-leave", "leave", 0f)]
     [InlineData("-help", "help", 0f)]
-    [InlineData("-tournament", "tournament", 0f)]
+    [InlineData("-overview", "overview", 1f)]
+    [InlineData("-standard", "overview", 0f)]
     public void ABarButtonOrATypedLineIsAControl(string line, string op, float value)
     {
         var c = PlaybackCommands.Parse(line);
@@ -114,7 +115,8 @@ public class PlaybackBarTests
     [InlineData("previous", 0f, "previous", 0f)]
     [InlineData("next", 0f, "next", 0f)]
     [InlineData("quit", 0f, "leave", 0f)]
-    [InlineData("tournament", 0f, "tournament", 0f)]
+    [InlineData("overview", 1f, "overview", 1f)]
+    [InlineData("overview", 0f, "overview", 0f)]
     public void EachPressAsksForItsControl(string button, float value, string op, float expected)
     {
         Assert.Equal((op, expected), ProLeak.Core.Recording.PlaybackBar.Control(button, value)!.Value);

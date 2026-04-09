@@ -93,6 +93,41 @@ def focus_unit(unit_id: int) -> None:
         _runtime.bridge().CameraFocus(_runtime.owner_of(), int(unit_id))
 
 
+def overview(on: bool = True) -> None:
+    """Show a game watched as a spectator (a replay, or a game spectated) in the overview, or
+    back in the standard view with `on=False`.
+
+    The overview is the view of the game's own stream client. In a 2v2 game one camera shows all
+    four lanes from high above; in a 4v4 game the screen splits in four, one quarter per pair of
+    lanes. Once the players of a side (or of a pair) have finished the wave, their part of the
+    screen cuts to their king corridor; at the end each half shows its king with the result. The
+    camera does not follow the mouse or the keys while it shows, and goes back where it was when
+    the overview ends.
+
+    The choice lasts for the session: set before a game is watched, the overview shows when it
+    starts. Space switches it too while a game is watched.
+
+    Args:
+        on: True for the overview, False for the standard view.
+
+    Example:
+        from proleak import camera, on
+
+        @on("game.started")
+        def watch_from_above(ev):
+            camera.overview()
+    """
+    _runtime.require_main("camera.overview")
+    with mapped():
+        _runtime.bridge().CameraOverview(_runtime.owner_of(), bool(on))
+
+
+def is_overview() -> bool:
+    """Whether the overview is chosen ([overview][proleak.camera.overview])."""
+    _runtime.require_main("camera.is_overview")
+    return bool(_runtime.bridge().CameraOverviewOn())
+
+
 def reset() -> None:
     """Return the camera to the game's default."""
     _runtime.require_main("camera.reset")

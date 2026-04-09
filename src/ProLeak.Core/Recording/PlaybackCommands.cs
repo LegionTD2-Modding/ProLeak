@@ -39,8 +39,10 @@ public static class PlaybackCommands
                 return ("leave", 0f);
             case "-help":
                 return ("help", 0f);
-            case "-tournament":
-                return ("tournament", 0f);
+            case "-overview":
+                return ("overview", 1f);
+            case "-standard":
+                return ("overview", 0f);
             default:
                 return null;
         }
@@ -186,7 +188,7 @@ public static class PlaybackBar
         "previous" => ("previous", 0f),
         "next" => ("next", 0f),
         "quit" => ("leave", 0f),
-        "tournament" => ("tournament", 0f),
+        "overview" => ("overview", value >= 0.5f ? 1f : 0f),
         _ => null,
     };
 }

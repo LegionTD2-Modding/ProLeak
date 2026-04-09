@@ -112,3 +112,11 @@ def test_first_person_can_look_around_in_a_cone(bridge):
     third = as_plugin("p.v", lambda: camera.third_person(7))
     with pytest.raises(ValueError, match="first person"):
         as_plugin("p.v", lambda: setattr(third, "look", (90, 90)))
+
+
+def test_the_overview_needs_no_capability_and_turns_on_and_off(bridge):
+    bridge.kind = "official_casual"
+    as_plugin("p.o", camera.overview)
+    assert as_plugin("p.o", camera.is_overview) is True
+    as_plugin("p.o", lambda: camera.overview(False))
+    assert as_plugin("p.o", camera.is_overview) is False

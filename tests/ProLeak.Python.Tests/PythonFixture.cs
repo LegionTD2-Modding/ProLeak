@@ -137,6 +137,15 @@ public sealed class FakeGame : IGameServices
     /// <summary>The data modules' JSON by name; "{}" (not loaded) for any other.</summary>
     public Dictionary<string, string> Data { get; } = new();
     public void CameraReset() => CameraCalls++;
+    public bool Overview { get; set; }
+    public string? OverviewRefused { get; set; }
+    public string? CameraOverview(bool on)
+    {
+        if (OverviewRefused != null) { return OverviewRefused; }
+        Overview = on;
+        return null;
+    }
+    public bool CameraOverviewOn() => Overview;
     public bool KeyWatch(string key)
     {
         // Enum.TryParse<KeyCode> takes "F8" and also any number.

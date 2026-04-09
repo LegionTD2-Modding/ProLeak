@@ -213,6 +213,29 @@ One plugin holds the view at a time. It ends with `view.end()`, when its unit le
 when the plugin unloads, or when the player moves the camera with the minimap or a camera key.
 The camera then goes back to where it was.
 
+### The overview
+
+```python
+camera.overview(on=True)
+camera.is_overview()
+```
+
+Shows a game watched as a spectator, a replay or a game spectated, the way the game's own stream
+client shows it: all lanes from high above, each side cutting to its king once its players have
+finished the wave (see [The overview](replay-your-games.md#the-overview)).
+`camera.overview(False)` goes back to the standard view. The choice lasts for the session, so a
+plugin can set it before the game starts. It needs no capability: it changes only how the
+watcher's own screen shows the game.
+
+```python
+from proleak import camera, chat
+
+
+@chat.command("overview")
+def toggle(cmd):
+    camera.overview(not camera.is_overview())
+```
+
 ## input
 
 ```python

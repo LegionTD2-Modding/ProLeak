@@ -7,7 +7,7 @@ using ProLeak.Core.Drift;
 using UnityEngine;
 using aag.Natives;
 
-namespace ProLeak.Game.Recording;
+namespace ProLeak.Game.Ui;
 
 /// <summary>
 /// The overview of a game watched as a spectator (a replay, or a game spectated). On the 2v2 map
@@ -22,26 +22,28 @@ namespace ProLeak.Game.Recording;
 /// game's cinematic mode does, without that mode's HUD. Leaving it puts the camera back where it
 /// was. Main thread.
 /// </summary>
-internal static class PlaybackTournament
+internal static class SpectatorOverview
 {
-    private static readonly MethodInfo? ApplyLayout = GameSurface.Method("playback.tournament.apply-layout");
-    private static readonly MethodInfo? Refresh = GameSurface.Method("playback.tournament.refresh");
-    private static readonly MethodInfo? Theme = GameSurface.Method("playback.tournament.theme");
-    private static readonly MethodInfo? Decided = GameSurface.Method("playback.tournament.decided");
-    private static readonly MethodInfo? Lifebars = GameSurface.Method("playback.tournament.lifebars");
-    private static readonly MethodInfo? Tracking = GameSurface.Method("playback.tournament.tracking");
-    private static readonly FieldInfo? Fader = GameSurface.Field("playback.tournament.fader");
+    private static readonly MethodInfo? ApplyLayout = GameSurface.Method("overview.apply-layout");
+    private static readonly MethodInfo? Refresh = GameSurface.Method("overview.refresh");
+    private static readonly MethodInfo? Theme = GameSurface.Method("overview.theme");
+    private static readonly MethodInfo? Decided = GameSurface.Method("overview.decided");
+    private static readonly MethodInfo? Lifebars = GameSurface.Method("overview.lifebars");
+    private static readonly MethodInfo? Tracking = GameSurface.Method("overview.tracking");
+    private static readonly FieldInfo? Fader = GameSurface.Field("overview.fader");
     private static readonly FieldInfo?[] Flags =
     {
-        GameSurface.Field("playback.tournament.battle"), GameSurface.Field("playback.tournament.split-left"),
-        GameSurface.Field("playback.tournament.west-finished"), GameSurface.Field("playback.tournament.east-finished"),
-        GameSurface.Field("playback.tournament.laid-out"), GameSurface.Field("playback.tournament.decided-flag"),
+        GameSurface.Field("overview.battle"), GameSurface.Field("overview.split-left"),
+        GameSurface.Field("overview.west-finished"), GameSurface.Field("overview.east-finished"),
+        GameSurface.Field("overview.laid-out"), GameSurface.Field("overview.decided-flag"),
     };
     private static readonly FieldInfo? Battle = Flags[0];
-    private static readonly FieldInfo? Locked = GameSurface.Field("playback.tournament.camera-locked");
-    private static readonly Type? FaderType = GameSurface.Type("playback.tournament.fader-type");
-    private static readonly MethodInfo? Cancel = FaderType == null ? null : Surface.Method(FaderType, "playback.tournament.fader-cancel");
-    private static readonly MethodInfo? Banners = FaderType == null ? null : Surface.Method(FaderType, "playback.tournament.fader-banners");
+    private static readonly FieldInfo? Locked = GameSurface.Field("overview.camera-locked");
+    // Set, the camera goes where it is put, above the highest zoom and past the map's edges.
+    private static readonly FieldInfo? Cinematic = GameSurface.Field("overview.camera-cinematic");
+    private static readonly Type? FaderType = GameSurface.Type("overview.fader-type");
+    private static readonly MethodInfo? Cancel = FaderType == null ? null : Surface.Method(FaderType, "overview.fader-cancel");
+    private static readonly MethodInfo? Banners = FaderType == null ? null : Surface.Method(FaderType, "overview.fader-banners");
     // Without its HUD the game draws further: the high camera sees the far end of the lanes.
     private const float FarClip = 280f;
 
@@ -54,16 +56,13 @@ internal static class PlaybackTournament
     /// </summary>
     public static bool On { get; private set; }
 
-    /// <summary>A replay plays: the view shows in its game.</summary>
-    public static bool Replay { get; set; }
-
     /// <summary>The game's camera failed in the overview, which turned off: why.</summary>
     public static event Action<string>? Failed;
 
     /// <summary>What of the stream camera this game version lacks, or null when it has it all.</summary>
     public static string? Missing() =>
         ApplyLayout == null || Refresh == null || Theme == null || Decided == null || Lifebars == null || Tracking == null || Fader == null
-        || Array.Exists(Flags, f => f == null) || Locked == null || FaderType == null || Cancel == null || Banners == null
+        || Array.Exists(Flags, f => f == null) || Locked == null || Cinematic == null || FaderType == null || Cancel == null || Banners == null
             ? "the stream camera"
             : null;
 
@@ -75,7 +74,7 @@ internal static class PlaybackTournament
         if (on && ConfigApi.EnableStreamControlApi) { return "the game's stream camera is already on"; }
         On = on;
         if (on) { Hook(); }
-        if (on && HudApi.CurrentView == "game") { Begin(); }
+        if (on) { Begin(); }
         if (!on) { End(); }
         return null;
     }
@@ -83,7 +82,7 @@ internal static class PlaybackTournament
     /// <summary>A watched game began, or a replay moved: the overview is laid out again from the game's state.</summary>
     public static void Begin()
     {
-        if (!On || !Replay || !ClientApi.IsSpectator() || Missing() != null) { return; }
+        if (!On || HudApi.CurrentView != "game" || !ClientApi.IsSpectator() || Missing() != null) { return; }
         Hook();
         var fader = Fader!.GetValue(null);
         if (fader == null)
@@ -96,6 +95,7 @@ internal static class PlaybackTournament
         // As the game resets its stream camera for a spectator, its HUD left on.
         foreach (var flag in Flags) { flag!.SetValue(null, false); }
         GameCamera.StreamKeepLocked = true;
+        Cinematic!.SetValue(null, true);
         Tracking!.Invoke(null, new object[] { -1 });
         Cancel!.Invoke(fader, null);
         Banners!.Invoke(fader, null);
@@ -124,6 +124,7 @@ internal static class PlaybackTournament
         GameCamera.SetLockedCameraLayout(at, splitEnabled: false, at, secondaryOnLeft: false, preservePrimaryFullScreen: false, animateTransition: false);
         GameCamera.StreamKeepLocked = false;
         Locked?.SetValue(null, false);
+        Cinematic?.SetValue(null, false);
         Lifebars?.Invoke(null, null);
         UnitLifebars.SetGameCameraRendering(enabled: false);
         foreach (var flag in Flags) { flag?.SetValue(null, false); }
@@ -164,8 +165,10 @@ internal static class PlaybackTournament
         }
     }
 
+    // The game's cinematic mode can be left (Escape): the overview stays above the highest zoom.
     private static void SeeFar()
     {
+        Cinematic?.SetValue(null, true);
         if (GameCamera.DebugMainCameraComponent is { } main) { main.farClipPlane = FarClip; }
         if (GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } split) { split.farClipPlane = FarClip; }
     }

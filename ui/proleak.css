@@ -69,14 +69,18 @@
 .proleak-playback-bar > span.proleak-disabled { opacity: 0.35; cursor: default; }
 .proleak-playback-bar > span.active { color: #ffcc00; }
 /* The speed slider: a notch for each rate, the knob on one of them. */
+.proleak-playback-bar > .proleak-view { display: inline-block; vertical-align: middle; margin: 3px; padding: 0; cursor: pointer;
+  border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 3px; }
+.proleak-view-side { display: inline-block; padding: 5px 10px; font-size: 15px; color: rgba(255, 255, 255, 0.45); }
+.proleak-view-side.active { background: rgba(255, 204, 0, 0.2); color: #ffcc00; }
 .proleak-speed { display: inline-block; vertical-align: middle; padding: 6px 14px 14px 14px; }
-.proleak-speed-track { position: relative; display: block; width: 210px; height: 4px; margin-top: 8px; background: rgba(255, 255, 255, 0.45); cursor: pointer; }
+.proleak-speed-track { position: relative; display: block; width: 168px; height: 4px; margin-top: 8px; background: rgba(255, 255, 255, 0.45); cursor: pointer; }
 .proleak-speed-notch { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; background: rgba(255, 255, 255, 0.8); }
-.proleak-speed-label { position: absolute; top: 12px; width: 30px; margin-left: -15px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.8); }
+.proleak-speed-label { position: absolute; top: 12px; width: 20px; margin-left: -10px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.8); }
 .proleak-speed-knob { position: absolute; top: -5px; width: 10px; height: 14px; margin-left: -5px; background: #ffcc00; border: 1px solid black; }
 /* The timeline: a see-through band under the top bar. */
-.proleak-timeline { position: fixed; z-index: 41; left: 10vw; right: 10vw; top: 16vh; padding: 10px 24px 30px 24px;
-  background: rgba(10, 12, 16, 0.72); border: 1px solid rgba(181, 246, 241, 0.5); color: white; }
+.proleak-timeline { position: fixed; z-index: 41; left: 10vw; right: 10vw; bottom: 2vh; padding: 10px 24px 30px 24px;
+  background: rgb(10, 12, 16); border: 1px solid rgba(181, 246, 241, 0.5); color: white; }
 .proleak-timeline-now { text-align: center; font-size: 15px; margin-bottom: 8px; }
 .proleak-timeline-line { position: relative; height: 4px; margin: 52px 0 26px 0; background: rgba(255, 255, 255, 0.55); cursor: pointer; }
 .proleak-timeline-minute { position: absolute; top: 10px; width: 40px; margin-left: -20px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.7); }

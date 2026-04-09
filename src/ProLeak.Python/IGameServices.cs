@@ -43,6 +43,9 @@ public interface IGameServices
     string CameraJson();
     void CameraSet(IDictionary<string, double> values);
     void CameraFocus(int unit);
+    /// <summary>Turns the overview (the game's stream camera, for a game watched as a spectator) on or off; null, or why it cannot be had.</summary>
+    string? CameraOverview(bool on);
+    bool CameraOverviewOn();
     bool Action(string name, IDictionary<string, string> args);
     void Sound(string kind, string name, float x, float z);
     /// <summary>A sound tied to a unit: <c>from</c> plays <paramref name="path"/> from it, <c>what</c> its own line.</summary>
@@ -190,6 +193,8 @@ public sealed class NullGameServices : IGameServices
     public string CameraJson() => throw new InvalidOperationException("not in game");
     public void CameraSet(IDictionary<string, double> values) => throw new InvalidOperationException("not in game");
     public void CameraFocus(int unit) => throw new InvalidOperationException("not in game");
+    public string? CameraOverview(bool on) => "not in game";
+    public bool CameraOverviewOn() => false;
     public bool Action(string name, IDictionary<string, string> args) => throw new InvalidOperationException("not in game");
     public void Sound(string kind, string name, float x, float z) => throw new InvalidOperationException("not in game");
     public void SoundUnit(string kind, string path, int unit) => throw new InvalidOperationException("not in game");

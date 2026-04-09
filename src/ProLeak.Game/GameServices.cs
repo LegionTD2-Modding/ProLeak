@@ -172,6 +172,10 @@ internal sealed class GameServices : IGameServices
 
     public void CameraFocus(int unit) => CameraApi.FocusCameraOnUnit(UnitId(unit), true);
 
+    public string? CameraOverview(bool on) => Ui.SpectatorOverview.Set(on);
+
+    public bool CameraOverviewOn() => Ui.SpectatorOverview.On;
+
     public void CameraReset() => CameraApi.ResetCamera();
 
     /// <summary>Set by the plugin at startup.</summary>

@@ -249,6 +249,21 @@ public sealed partial class Bridge
         _s.Game.CameraFocus(unit);
     }
 
+    // The overview only changes how the watcher's own screen shows a game they spectate: no capability.
+    public void CameraOverview(string owner, bool on)
+    {
+        RequireMain("camera.overview");
+        Require();
+        if (_s.Game.CameraOverview(on) is { } refused) { throw new InvalidOperationException($"the overview cannot be had: {refused}"); }
+    }
+
+    public bool CameraOverviewOn()
+    {
+        RequireMain("camera.is_overview");
+        Require();
+        return _s.Game.CameraOverviewOn();
+    }
+
     public void CameraReset(string owner)
     {
         RequireMain("camera.reset");
@@ -967,6 +982,8 @@ public sealed partial class Bridge
         ["AssetSoundLoad"] = "assets.sounds",
         ["CameraFocus"] = "camera",
         ["CameraJson"] = "camera",
+        ["CameraOverview"] = "camera",
+        ["CameraOverviewOn"] = "camera",
         ["CameraReset"] = "camera",
         ["CameraSet"] = "camera",
         ["ChatSay"] = "chat",
