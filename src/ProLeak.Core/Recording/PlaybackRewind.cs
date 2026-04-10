@@ -189,7 +189,7 @@ public static class PlaybackRewind
         "SetWaveNumberMessage", "SetWaveTimeMessage", "SetHudSourceMessage", "SetMinimapImageMessage", "SetWestEnemiesRemainingTextMessage",
         "SetEastEnemiesRemainingTextMessage", "UpdateResearchLevelMessage", "SetResearchLevelsMessage", "ForceSyncPlayerMessage",
         "RefreshMercenariesReceivedMessage", "RefreshPlayerStackrankMessage", "RefreshLeakRatioMessage", "RefreshPlayerOpeningsMessage",
-        "RefreshGoldBountyRemainingMessage", "RefreshPlayerDamageTrackerMessage", "RefreshSuddenDeathCountMessage", "RefreshMonumentsMessage",
+        "RefreshGoldBountyRemainingMessage", "RefreshPlayerDamageTrackerMessage", "RefreshSuddenDeathCountMessage",
     };
 
     // The fields that tell one message of a kind of state from another of the same kind (a

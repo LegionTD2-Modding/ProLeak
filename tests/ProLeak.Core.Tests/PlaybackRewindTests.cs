@@ -192,6 +192,8 @@ public class RewindStateTests
         Assert.Null(PlaybackRewind.StateKey("CreateFloatingTextMessage", _ => null));
         Assert.Null(PlaybackRewind.StateKey("ForceSyncUnitBatchMessage", _ => null));
         Assert.Null(PlaybackRewind.StateKey("RefreshPlaybackRateMessage", _ => null));
+        // Loading the monuments again raises them: they are sent once, as recorded.
+        Assert.Null(PlaybackRewind.StateKey("RefreshMonumentsMessage", f => f == "player" ? 1 : null));
     }
 }
 
