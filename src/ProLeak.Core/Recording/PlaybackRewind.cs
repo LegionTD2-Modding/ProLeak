@@ -12,6 +12,8 @@ public enum UnitEventKind
     Synced,
     /// <summary>It was hidden: gone until the number is created again.</summary>
     Hidden,
+    /// <summary>One of its keyframes: one kind of its state (place, life, buffs...) from then on.</summary>
+    Keyframe,
 }
 
 /// <summary>
@@ -19,23 +21,26 @@ public enum UnitEventKind
 /// once to reach the point (window), skipped over (its state is sent in its place), or not sent
 /// yet.
 /// </summary>
-public enum FeedPhase { Settled, Window, Undone, Unsent }
+public enum FeedPhase { Settled, Window, Undone, Skipped, Unsent }
 
 /// <summary>Something the feed says of a unit, and where: the message (its place in the feed) and the unit's place in it.</summary>
 public readonly struct UnitEvent
 {
-    public UnitEvent(int message, int index, short unit, UnitEventKind kind)
+    public UnitEvent(int message, int index, short unit, UnitEventKind kind, byte keyframeType = 0)
     {
         Message = message;
         Index = index;
         Unit = unit;
         Kind = kind;
+        KeyframeType = keyframeType;
     }
 
     public int Message { get; }
     public int Index { get; }
     public short Unit { get; }
     public UnitEventKind Kind { get; }
+    /// <summary>A keyframe's type: which kind of the unit's state it sets.</summary>
+    public byte KeyframeType { get; }
 }
 
 /// <summary>
@@ -73,6 +78,7 @@ public static class PlaybackRewind
         var changed = new HashSet<short>();
         foreach (var e in events)
         {
+            if (e.Kind == UnitEventKind.Keyframe) { continue; }
             var p = phase(e.Message);
             if (p == FeedPhase.Settled)
             {
@@ -99,6 +105,78 @@ public static class PlaybackRewind
             .SelectMany(l => l.Value.Synced is { } s ? new[] { l.Value.Created, s } : new[] { l.Value.Created })
             .OrderBy(e => e.Message).ThenBy(e => e.Index).ToList();
         return (hide, resend);
+    }
+
+    /// <summary>
+    /// Going ahead without sending what lies between: the units to hide, and what to send in its
+    /// place, in feed order. For each unit alive at the point whose state changed in the skipped
+    /// messages: its creation when that was skipped, its last full sync when skipped, then the
+    /// latest keyframe of each type that came after them (a keyframe sets one kind of state, so the
+    /// latest of each is the state at the point). A unit the client shows that is not alive at the
+    /// point is hidden. Units the window makes or hides are left to it.
+    /// </summary>
+    public static (IReadOnlyList<short> Hide, IReadOnlyList<UnitEvent> Send) PlanAhead(IReadOnlyList<UnitEvent> events, Func<int, FeedPhase> phase)
+    {
+        var lives = new Dictionary<short, Life>();
+        var shown = new Dictionary<short, bool>();
+        var window = new HashSet<short>();
+        foreach (var e in events)
+        {
+            var p = phase(e.Message);
+            if (p == FeedPhase.Window && e.Kind is UnitEventKind.Created or UnitEventKind.Hidden) { window.Add(e.Unit); }
+            if (p != FeedPhase.Settled && p != FeedPhase.Skipped) { continue; }
+            if (p == FeedPhase.Settled && e.Kind is UnitEventKind.Created or UnitEventKind.Hidden) { shown[e.Unit] = e.Kind == UnitEventKind.Created; }
+            switch (e.Kind)
+            {
+                case UnitEventKind.Created:
+                    lives[e.Unit] = new Life(e, p == FeedPhase.Skipped);
+                    break;
+                case UnitEventKind.Hidden:
+                    lives.Remove(e.Unit);
+                    break;
+                case UnitEventKind.Synced:
+                    if (lives.TryGetValue(e.Unit, out var synced)) { synced.Sync(e, p == FeedPhase.Skipped); }
+                    break;
+                default:
+                    if (lives.TryGetValue(e.Unit, out var keyed)) { keyed.Key(e, p == FeedPhase.Skipped); }
+                    break;
+            }
+        }
+        var hide = shown.Where(s => s.Value && !lives.ContainsKey(s.Key) && !window.Contains(s.Key)).Select(s => s.Key).OrderBy(u => u).ToList();
+        var send = lives.Where(l => !window.Contains(l.Key)).SelectMany(l => l.Value.Skipped())
+            .OrderBy(e => e.Message).ThenBy(e => e.Index).ToList();
+        return (hide, send);
+    }
+
+    // One life of a unit number, as far as the messages go: what of it was skipped.
+    private sealed class Life
+    {
+        private readonly UnitEvent _created;
+        private readonly bool _createdSkipped;
+        private UnitEvent? _synced;
+        private readonly Dictionary<byte, (UnitEvent Event, bool Skipped)> _keys = new();
+
+        public Life(UnitEvent created, bool skipped)
+        {
+            _created = created;
+            _createdSkipped = skipped;
+        }
+
+        // A full sync sets every kind of state: the keyframes before it no longer count.
+        public void Sync(UnitEvent e, bool skipped)
+        {
+            _synced = skipped ? e : null;
+            _keys.Clear();
+        }
+
+        public void Key(UnitEvent e, bool skipped) => _keys[e.KeyframeType] = (e, skipped);
+
+        public IEnumerable<UnitEvent> Skipped()
+        {
+            if (_createdSkipped) { yield return _created; }
+            if (_synced is { } s) { yield return s; }
+            foreach (var k in _keys.Values.Where(k => k.Skipped)) { yield return k.Event; }
+        }
     }
 
     // What the client keeps of a game besides its units and timelines, set again by the latest
@@ -150,13 +228,14 @@ public static class PlaybackRewind
     /// sent ahead of when it is gathered; the cut took it away). Going ahead takes the skipped
     /// ones (<paramref name="from"/>) in their place: the client has the settled ones.
     /// </summary>
-    public static IReadOnlyList<int> LatestState(IReadOnlyList<(int Message, string Key, long Tick)> state, Func<int, FeedPhase> phase, long at)
+    public static IReadOnlyList<int> LatestState(IReadOnlyList<(int Message, string Key, long Tick)> state, Func<int, FeedPhase> phase, long at,
+        FeedPhase from = FeedPhase.Settled)
     {
         var latest = new Dictionary<string, int>();
         var ahead = new List<int>();
         foreach (var (message, key, tick) in state)
         {
-            if (phase(message) != FeedPhase.Settled) { continue; }
+            if (phase(message) != from) { continue; }
             latest[key] = message;
             if (tick > at) { ahead.Add(message); }
         }

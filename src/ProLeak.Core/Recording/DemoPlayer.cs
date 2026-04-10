@@ -141,6 +141,20 @@ public sealed class DemoPlayer
         return true;
     }
 
+    /// <summary>
+    /// Takes the recorded clock ahead to <paramref name="target"/>, paused or playing as it was,
+    /// past the records before <paramref name="from"/> (they are never sent): the records from it
+    /// up to the target are due at once. False when the clock does not run yet, the target is not
+    /// ahead of it, or <paramref name="from"/> lies before where playback is.
+    /// </summary>
+    public bool Ahead(long target, int from, long now)
+    {
+        if (!_timed || target <= RecordedNow(now) || from < _next || from > _records.Count) { return false; }
+        _next = from;
+        Rebase(now, target);
+        return true;
+    }
+
     public void Pause(long now)
     {
         if (_paused) { return; }

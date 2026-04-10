@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Linq;
 using ProLeak.Core.Net;
 using ProLeak.Core.Recording;
+using aag.Natives;
+using UnitEvent = ProLeak.Core.Recording.UnitEvent;
 using aag.Natives.Lib.Networking.Common;
 using aag.Natives.Lib.Networking.Messages;
 using aag.Natives.Lib.Primitives;
@@ -93,7 +95,12 @@ internal sealed class RewindFeed
                     units.Add(new UnitEvent(at, 0, hide.unit, UnitEventKind.Hidden));
                     break;
                 case nameof(UnitKeyframesBatchMessage):
-                    foreach (var kf in Decode<UnitKeyframesBatchMessage>(payload).keyframesList ?? new List<UnitKeyframeMessage>()) { latest = Math.Max(latest, kf.tick); }
+                    var keys = Decode<UnitKeyframesBatchMessage>(payload).keyframesList ?? new List<UnitKeyframeMessage>();
+                    for (var k = 0; k < keys.Count; k++)
+                    {
+                        latest = Math.Max(latest, keys[k].tick);
+                        units.Add(new UnitEvent(at, k, keys[k].unit, UnitEventKind.Keyframe, keys[k].keyframeType));
+                    }
                     break;
                 default:
                     var isState = PlaybackRewind.IsState(item.Name);
@@ -140,6 +147,34 @@ internal sealed class RewindFeed
         var kf = (Decode<ForceSyncUnitBatchMessage>(Payload(Items[e.Message])).keyframesList ?? new List<ForceSyncUnitMessage>())[e.Index];
         return BoardFeed.Batch(kf.tick, w => BoardFeed.WriteUnit(w, kf, BoardFeed.UnitWrite.Of(kf, e.Kind == UnitEventKind.Created)));
     }
+
+    /// <summary>Keyframes sent again, in batches as the game's server sends them (their count, each keyframe, the batch number).</summary>
+    public IEnumerable<byte[]> Keyframes(IEnumerable<UnitEvent> keyframes)
+    {
+        var decoded = new Dictionary<int, IList<UnitKeyframeMessage>>();
+        var chosen = new List<UnitKeyframeMessage>();
+        foreach (var e in keyframes)
+        {
+            if (!decoded.TryGetValue(e.Message, out var list))
+            {
+                decoded[e.Message] = list = Decode<UnitKeyframesBatchMessage>(Payload(Items[e.Message])).keyframesList ?? new List<UnitKeyframeMessage>();
+            }
+            chosen.Add(list[e.Index]);
+        }
+        for (var start = 0; start < chosen.Count; start += KeyframesPerBatch)
+        {
+            var batch = chosen.Skip(start).Take(KeyframesPerBatch).ToList();
+            yield return WireBytes.Write(typeof(UnitKeyframesBatchMessage).Assembly, o =>
+            {
+                var w = o as INetworkWriter ?? throw new InvalidOperationException("the game's writer is no network writer");
+                w.Write(batch.Count);
+                foreach (var kf in batch) { w.Write(kf); }
+                w.Write(0);                                   // batch number: the client reads none
+            });
+        }
+    }
+
+    private const int KeyframesPerBatch = 200;
 
     private static T Decode<T>(byte[] payload) where T : class =>
         WireBytes.Decode(typeof(T), payload) as T ?? throw new InvalidOperationException($"{typeof(T).Name} could not be read");

@@ -194,3 +194,101 @@ public class RewindStateTests
         Assert.Null(PlaybackRewind.StateKey("RefreshPlaybackRateMessage", _ => null));
     }
 }
+
+public class PlaybackAheadTests
+{
+    private static UnitEvent E(int message, short unit, UnitEventKind kind, byte type = 0, int index = 0) => new(message, index, unit, kind, type);
+
+    // Messages 0-2 the client has, 3-6 skipped, 7 sent at once to reach the point, 8 not sent yet.
+    private static FeedPhase Phase(int message) => message switch
+    {
+        <= 2 => FeedPhase.Settled,
+        <= 6 => FeedPhase.Skipped,
+        7 => FeedPhase.Window,
+        _ => FeedPhase.Unsent,
+    };
+
+    private static string Shown(UnitEvent e) => $"{e.Unit}@{e.Message}{e.Kind.ToString()[0]}{(e.Kind == UnitEventKind.Keyframe ? e.KeyframeType.ToString() : "")}";
+
+    [Fact]
+    public void AUnitMadeInTheSkippedPartIsMadeWithItsLatestStateOfEachKind()
+    {
+        var events = new[]
+        {
+            E(3, 9, UnitEventKind.Created), E(4, 9, UnitEventKind.Keyframe, 24), E(5, 9, UnitEventKind.Keyframe, 5),
+            E(6, 9, UnitEventKind.Keyframe, 24),
+        };
+        var (hide, send) = PlaybackRewind.PlanAhead(events, Phase);
+        Assert.Empty(hide);
+        Assert.Equal(new[] { "9@3C", "9@5K5", "9@6K24" }, send.Select(Shown));
+    }
+
+    [Fact]
+    public void AFullSyncLeavesOutTheKeyframesBeforeIt()
+    {
+        var events = new[]
+        {
+            E(0, 7, UnitEventKind.Created), E(3, 7, UnitEventKind.Keyframe, 5), E(4, 7, UnitEventKind.Synced), E(5, 7, UnitEventKind.Keyframe, 18),
+        };
+        Assert.Equal(new[] { "7@4S", "7@5K18" }, PlaybackRewind.PlanAhead(events, Phase).Send.Select(Shown));
+    }
+
+    [Fact]
+    public void AUnitTheClientHasAndNothingSkippedChangedIsLeftAlone()
+    {
+        var events = new[] { E(0, 7, UnitEventKind.Created), E(1, 7, UnitEventKind.Keyframe, 5), E(8, 7, UnitEventKind.Keyframe, 5) };
+        Assert.Empty(PlaybackRewind.PlanAhead(events, Phase).Send);
+    }
+
+    [Fact]
+    public void AUnitGoneByThePointIsHiddenAndAReusedNumberIsTheNewUnit()
+    {
+        var events = new[]
+        {
+            E(0, 4, UnitEventKind.Created), E(3, 4, UnitEventKind.Hidden),
+            E(1, 5, UnitEventKind.Created), E(4, 5, UnitEventKind.Hidden), E(5, 5, UnitEventKind.Created),
+            E(2, 6, UnitEventKind.Created), E(7, 6, UnitEventKind.Hidden),
+        };
+        var (hide, send) = PlaybackRewind.PlanAhead(events, Phase);
+        Assert.Equal(new short[] { 4 }, hide);
+        Assert.Equal(new[] { "5@5C" }, send.Select(Shown));
+    }
+
+    [Fact]
+    public void GoingAheadSendsTheSkippedStateNotWhatTheClientHas()
+    {
+        var state = new (int, string, long)[] { (1, "wave", 100), (3, "wave", 300), (4, "gold/1", 400), (5, "gold/1", 9000), (8, "wave", 900) };
+        Assert.Equal(new[] { 3, 5 }, PlaybackRewind.LatestState(state, Phase, 600, FeedPhase.Skipped));
+    }
+
+    [Fact]
+    public void KeyframesDoNotChangeGoingBack()
+    {
+        FeedPhase Back(int m) => m <= 1 ? FeedPhase.Settled : FeedPhase.Undone;
+        var events = new[] { E(0, 7, UnitEventKind.Created), E(1, 7, UnitEventKind.Keyframe, 5), E(2, 7, UnitEventKind.Keyframe, 5) };
+        var (hide, resend) = PlaybackRewind.Plan(events, Back);
+        Assert.Empty(hide);
+        Assert.Empty(resend);
+    }
+}
+
+public class DemoPlayerAheadTests
+{
+    private static DemoRecord S(ushort subject, long tick) => new() { Kind = DemoKind.Server, Tag = 2, Subject = subject, Tick = tick, Payload = new byte[] { 1 } };
+    private static DemoRecord C(long tick) => new() { Kind = DemoKind.Client, Tag = 1, Subject = 11, Tick = tick, Payload = new byte[] { 1 } };
+
+    [Fact]
+    public void GoingAheadNeverSendsTheRecordsBeforeItsStartAndSendsTheRestUpToThePointAtOnce()
+    {
+        var records = new[] { S(1, 0), C(1000), S(5, 1100), S(6, 2000), S(7, 3000), S(8, 4000), S(9, 6000) };
+        var p = new DemoPlayer(records, r => r.Kind == DemoKind.Client ? "Synced" : "Other", syncs: new[] { "Synced" }, timedFrom: "Synced");
+        p.Start(0);
+        p.Due(0);
+        p.ClientSent("Synced", 0);
+        Assert.Equal(new ushort[] { 5 }, p.Due(100).Select(r => r.Subject));
+        Assert.False(p.Ahead(4500, 1, 100));
+        Assert.True(p.Ahead(4500, 4, 100));
+        Assert.Equal(new ushort[] { 7, 8 }, p.Due(100).Select(r => r.Subject));
+        Assert.Equal(new ushort[] { 9 }, p.Due(1600).Select(r => r.Subject));
+    }
+}

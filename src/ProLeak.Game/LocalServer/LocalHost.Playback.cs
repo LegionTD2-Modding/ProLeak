@@ -336,12 +336,24 @@ internal sealed partial class LocalHost
         var paused = w.Player.Paused;
         if (target > at)
         {
-            if (!w.Player.Seek(target, now)) { return "the recording cannot go there yet"; }
-            w.SeekFloor = target - SeekQuiet;
-            w.JumpTo = target;
             // The jump makes no sound; paused, the game runs only for the frame that catches up.
             Recording.PlaybackAudio.Mute();
-            if (paused) { w.HoldPaused = true; }
+            // Far enough ahead, the state there is sent in place of what lies between; otherwise
+            // (or when the recording was not read for it) what lies between goes out at once.
+            var ahead = RewindRefused(w) == null && w.Connection is { } connection && AheadNow(w, target, connection);
+            if (!ahead && !w.Player.Seek(target, now))
+            {
+                Recording.PlaybackAudio.Unmute();
+                return "the recording cannot go there yet";
+            }
+            w.SeekFloor = target - SeekQuiet;
+            w.JumpTo = target;
+            if (paused)
+            {
+                // Seek plays; going ahead keeps the pause, after the game has settled there.
+                w.Player.Resume(now);
+                w.HoldPaused = true;
+            }
             SendRate(w, w.Player.Rate);
             ShowBar(w);
             return null;
@@ -428,6 +440,47 @@ internal sealed partial class LocalHost
         return null;
     }
 
+    // Takes the game ahead to the point without what lies between: its units as they stand there
+    // (made, synced, hidden, each kind of their state at its latest), the latest state, what the
+    // fill adds up to there; then what came just before the point at once. False when nothing
+    // between is worth leaving out.
+    private bool AheadNow(Watching w, long target, ushort connection)
+    {
+        var feed = w.Rewind!;
+        var now = NowMillis;
+        var was = w.Player.RecordedNow(now);
+        var position = w.Player.Position;
+        var settled = PlaybackRewind.Settled(feed.RecordTicks, feed.MessageTicks, target);
+        if (settled <= position) { return false; }
+        FeedPhase Phase(int message)
+        {
+            var item = feed.Items[message];
+            if (item.Board is { } b) { return b.Tick <= was ? FeedPhase.Settled : b.Tick <= target ? FeedPhase.Skipped : FeedPhase.Unsent; }
+            if (item.Record < position) { return FeedPhase.Settled; }
+            if (item.Record < settled) { return FeedPhase.Skipped; }
+            return w.Records[item.Record].Tick <= target ? FeedPhase.Window : FeedPhase.Unsent;
+        }
+        var (hide, send) = PlaybackRewind.PlanAhead(feed.Units, Phase);
+        var state = PlaybackRewind.LatestState(feed.State, Phase, target, FeedPhase.Skipped);
+        if (!w.Player.Ahead(target, settled, now)) { return false; }
+        aag.Natives.Snapshot.SetAllTime(target);
+        var render = aag.Natives.Snapshot.RenderTime;
+        foreach (var unit in hide) { Send(new ForceHideUnitMessage { tick = render, unit = unit }, connection); }
+        var sync = new ForceSyncUnitBatchMessage();
+        foreach (var e in send.Where(e => e.Kind != UnitEventKind.Keyframe)) { SendRaw(sync.Tag, sync.Subject, feed.Resync(e), connection); }
+        var keys = new UnitKeyframesBatchMessage();
+        foreach (var batch in feed.Keyframes(send.Where(e => e.Kind == UnitEventKind.Keyframe))) { SendRaw(keys.Tag, keys.Subject, batch, connection); }
+        foreach (var m in state) { SendState(w, feed, feed.Items[m], connection); }
+        if (w.Board is { IsCompleted: true, IsFaulted: false } board)
+        {
+            Apply(board.Result.Outputs.Where(o => o.Tick > was && o.Tick <= target && !(o.Output is Recording.BoardMessage)).Select(o => o.Output).ToList());
+            w.Pending = new Queue<(long, object)>(board.Result.Outputs.Where(o => o.Tick > target));
+        }
+        Info($"LOCAL went ahead to {Math.Max(0, target - w.First) / 1000}s: {hide.Count} units hidden, {send.Count} syncs and keyframes and {state.Count} states "
+            + $"in place of {settled - position} records");
+        return true;
+    }
+
     // A state message sent again, as playback sends it; the sends panel without its popup and sound.
     private void SendState(Watching w, Recording.RewindFeed feed, Recording.FeedItem item, ushort connection)
     {
@@ -443,6 +496,8 @@ internal sealed partial class LocalHost
         SendRaw(tag, subject, payload, connection);
     }
 
+    // How far past a heartbeat the game's clock runs before it waits for the next (as the game sets it).
+    private const long HeartbeatGrace = 1100;
     // Closer than this, a seek leaves playback where it is.
     private const long SeekSlack = 500;
     // What was skipped over this long before the seek's point keeps its passing effects out.
@@ -784,7 +839,13 @@ internal sealed partial class LocalHost
         }
         var jump = w.JumpTo;
         w.JumpTo = null;
-        if (jump is { } ahead) { aag.Natives.Snapshot.SetAllTime(ahead); }
+        if (jump is { } ahead)
+        {
+            aag.Natives.Snapshot.SetAllTime(ahead);
+            // As a heartbeat from there would: once the game's clock runs again, it runs on until
+            // the next one comes.
+            aag.Natives.Snapshot.ExpirationTime = ahead + HeartbeatGrace;
+        }
         foreach (var r in w.Player.Due(NowMillis, w.HoldPaused || jump != null ? int.MaxValue : MostPerFrame))
         {
             try
