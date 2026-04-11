@@ -5,7 +5,6 @@
 var ProLeakHistory = (function () {
   'use strict';
   var Actions = 'proleak-history-actions';
-  var WithActions = 'proleak-has-actions';
   // Each button: its label, its class and the message it sends.
   var Buttons = [['Watch', 'proleak-history-watch', 'history.watch'], ['Share', 'proleak-history-share', 'history.share']];
 
@@ -30,8 +29,6 @@ var ProLeakHistory = (function () {
       }
       if (old && old.getAttribute('data-file') === file) { return; }
       if (old) { row.removeChild(old); }
-      var others = (row.className || '').split(' ').filter(function (c) { return c && c !== WithActions; });
-      row.className = (file ? others.concat([WithActions]) : others).join(' ');
       if (!file) { return; }
       var box = doc.createElement('div');
       box.className = Actions;

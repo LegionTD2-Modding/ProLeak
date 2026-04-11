@@ -99,14 +99,11 @@ test('a recorded row has Share under Watch, and a press shares the recording', (
   assert.deepStrictEqual(sent, [{ op: 'history.share', id: 'core/history', file: '20261020-143230-abc.ltd2demo' }]);
 });
 
-test('a row with buttons is marked for their column, keeps its own classes, and loses the mark with them', () => {
-  const list = rows(2).map((li) => { li.className = 'match-history-row'; return li; });
+test('a row whose recording is gone loses its buttons', () => {
+  const list = rows(1);
   const h = history(list, []);
   h.set({ playFabId: 'ME', rows: { 0: 'a.ltd2demo' } });
   h.show('ME');
-  assert.strictEqual(list[0].className, 'match-history-row proleak-has-actions');
-  assert.strictEqual(list[1].className, 'match-history-row');
   h.set({ playFabId: 'ME', rows: {} });
-  assert.strictEqual(list[0].className, 'match-history-row');
   assert.strictEqual(actionsOf(list[0]), undefined);
 });
