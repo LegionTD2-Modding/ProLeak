@@ -122,6 +122,20 @@ test('a group is one framed row and a small button is a compact game button', ()
   assert.deepStrictEqual(sent, [{ op: 'event', page: 'a.b/p', wid: 'a.b/p/2', kind: 'click' }]);
 });
 
+test('an entry with an icon shows it framed on its left, and an empty frame without one', () => {
+  const tree = (icon) => ({ type: 'group', wid: 'a.b/p/1', props: { icon }, children: [
+    { type: 'heading', wid: 'a.b/p/2', props: { text: 'Unit view' } }] });
+  const el = page({ id: 'a.b/p', title: 'T', tree: tree('proleak/icons/a/icon.png') }, () => {}, React, {});
+  const group = find(el, field('proleak-group-with-icon'));
+  assert.strictEqual(group.children[0].type, 'img');
+  assert.strictEqual(group.children[0].props.src, 'proleak/icons/a/icon.png');
+  assert.ok(find(group.children[1], field('proleak-heading')), 'the entry itself sits beside the icon');
+  const empty = find(page({ id: 'a.b/p', title: 'T', tree: tree('') }, () => {}, React, {}), field('proleak-group-with-icon'));
+  assert.strictEqual(empty.children[0].type, 'div');
+  assert.strictEqual(find(page({ id: 'a.b/p', title: 'T', tree: { type: 'group', wid: 'x', props: {}, children: [] } }, () => {}, React, {}),
+    field('proleak-group-with-icon')), null);
+});
+
 test('the color plane and hue strip pick a color, sent once on release', () => {
   const sent = [];
   const pg = { id: 'a.b/p', title: 'T', tree: { type: 'color', wid: 'a.b/p/1',

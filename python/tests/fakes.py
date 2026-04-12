@@ -496,6 +496,10 @@ class FakeBridge:
         self.installs.append(("update", pid))
         return self.install_answer
 
+    def UninstallPlugin(self, pid):
+        self.installs.append(("uninstall", pid))
+        return self.install_answer
+
     def UpdateProLeak(self):
         self.installs.append(("core", None))
         return self.install_answer

@@ -67,6 +67,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     private readonly Dictionary<string, PluginInfo> _plugins = new(StringComparer.Ordinal);
     private readonly ConcurrentQueue<(PluginRequestKind Kind, string Id, string Reason)> _requests = new();
     private readonly ConcurrentQueue<(string Id, Action Swap, Action Rollback, Action<string?> Done)> _replacements = new();
+    private readonly ConcurrentQueue<(string Id, Action Delete, Action<string?> Done)> _removals = new();
     private int _nextRank;
 
     public PluginManager(PythonHost host, PluginPaths paths, CoreConfig config, OwnershipRegistry owners,
@@ -352,6 +353,8 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     public void Replace(string id, Action swap, Action rollback, Action<string?> done) =>
         _replacements.Enqueue((id, swap, rollback, done));
 
+    public void Remove(string id, Action delete, Action<string?> done) => _removals.Enqueue((id, delete, done));
+
     /// <summary>Applies queued requests. Main thread, outside any dispatch (the frame boundary).</summary>
     public void ProcessRequests()
     {
@@ -402,6 +405,18 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                 _log.Log(LogHub.CoreSource, LogLevel.Error, $"{r.Id}: after replacing its files: {e}");
             }
         }
+        while (_removals.TryDequeue(out var r))
+        {
+            var result = ApplyRemoval(r.Id, r.Delete);
+            try
+            {
+                r.Done(result);
+            }
+            catch (Exception e)
+            {
+                _log.Log(LogHub.CoreSource, LogLevel.Error, $"{r.Id}: after removing its files: {e}");
+            }
+        }
     }
 
     // Swaps the files of one plugin and loads them; puts the old files back when they do not load.
@@ -411,7 +426,12 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         var p = found ?? new PluginInfo(id, Path.Combine(_paths.Plugins, id));
         var dependents = existed ? DependentsLoaded(id) : Array.Empty<string>();
         if (existed) { Unload(p, PluginState.Discovered, ""); }
-        else { _plugins[id] = p; }
+        else
+        {
+            _plugins[id] = p;
+            // A plugin installed anew starts enabled, whatever an earlier copy was set to.
+            Enable(id);
+        }
         string? reason = null;
         try
         {
@@ -458,6 +478,36 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             _plugins.Remove(id);
         }
         return reason;
+    }
+
+    // Unloads a plugin and what depends on it, and deletes its files; it keeps them, loaded again, when they cannot go.
+    private string? ApplyRemoval(string id, Action delete)
+    {
+        var dependents = _plugins.ContainsKey(id) ? DependentsLoaded(id) : Array.Empty<string>();
+        foreach (var d in dependents) { Unload(_plugins[d], PluginState.Disabled, $"{id} was uninstalled"); }
+        if (_plugins.TryGetValue(id, out var p)) { Unload(p, PluginState.Discovered, ""); }
+        try
+        {
+            delete();
+        }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            if (p != null)
+            {
+                ReadManifest(p);
+                LoadSet(new[] { id });
+            }
+            return "could not remove its files: " + e.Message;
+        }
+        _plugins.Remove(id);
+        Enable(id);
+        return null;
+    }
+
+    // Forgets that a plugin was disabled: one installed or uninstalled starts from its default.
+    private void Enable(string id)
+    {
+        if (_config.Disabled.Remove(id)) { _config.Save(_paths.CoreConfigPath); }
     }
 
     public void UnloadAll()

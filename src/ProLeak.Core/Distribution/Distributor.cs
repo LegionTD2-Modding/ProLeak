@@ -34,6 +34,12 @@ public interface IPluginHost
     /// again and calls <paramref name="done"/> with the reason; otherwise with null.
     /// </summary>
     void Replace(string id, Action swap, Action rollback, Action<string?> done);
+
+    /// <summary>
+    /// Unloads plugin <paramref name="id"/> (and what depends on it), runs <paramref name="delete"/>
+    /// and forgets it; calls <paramref name="done"/> with why the files could not go, or null.
+    /// </summary>
+    void Remove(string id, Action delete, Action<string?> done);
 }
 
 public sealed class DistributorOptions
@@ -207,6 +213,28 @@ public sealed class Distributor
     /// release. Null when started, else why it cannot be.
     /// </summary>
     public string? Update(string id) => Begin(id, mustBeInstalled: true);
+
+    /// <summary>
+    /// Uninstalls a plugin, from the registry or put in by hand: it unloads and its folder goes
+    /// (its saved data stays). Null when started, else why it cannot be.
+    /// </summary>
+    public string? Uninstall(string id)
+    {
+        if (_busy.Contains(id)) { return $"busy: {id} is being installed"; }
+        Rescan();
+        if (!_installed.ContainsKey(id) && !Directory.Exists(_folders.Live(id))) { return $"{id} is not installed"; }
+        _busy.Add(id);
+        _errors.Remove(id);
+        Raise();
+        _host.Remove(id, () => PluginFolders.DeleteDir(_folders.Live(id)), error =>
+        {
+            _busy.Remove(id);
+            if (error != null) { _errors[id] = error; }
+            Rescan();
+            Raise();
+        });
+        return null;
+    }
 
     /// <summary>Replaces ProLeak's files with its latest release. Null when started, else why it cannot be.</summary>
     public string? UpdateCore()

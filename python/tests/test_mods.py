@@ -70,7 +70,7 @@ def test_mods_menu_exists_with_zero_plugins(bridge):
     bridge.plugins = []
     pg = open_mods(bridge)
     texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
-    assert any("No plugins installed" in t for t in texts)
+    assert any("No plugins yet" in t for t in texts)
 
 
 def test_each_plugin_sits_in_its_own_group_with_small_buttons(bridge):
@@ -201,10 +201,13 @@ def tab_labels(pg):
     return [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
 
 
-def test_browse_lists_registry_plugins_with_install_or_the_reason(bridge):
+def test_the_mods_tab_lists_the_registry_plugins_after_the_installed_ones(bridge):
     bridge.distribution = distribution()
     pg = open_mods(bridge)
-    assert "Browse" in tab_labels(pg)
+    assert "Browse" not in tab_labels(pg)
+    mods = next(n for n in walk(pg["tree"]) if n["type"] == "tab" and n["props"]["label"] == "Mods")
+    titles = [texts_in(g)[0] for g in mods["children"] if g["type"] == "group"]
+    assert titles[-2:] == ["kidev.names", "kidev.future"] and titles.index("One") < titles.index("kidev.names")
     assert bridge.browsed >= 1
     names = group_of(pg, "kidev.names")
     assert "Names above units." in texts_in(names)
@@ -249,9 +252,11 @@ def test_browse_says_when_the_registry_cannot_be_reached(bridge):
     assert any("could not be reached" in t for t in texts_in(pg["tree"]))
 
 
-def test_browse_without_distribution_says_so(bridge):
+def test_without_distribution_the_mods_tab_lists_the_installed_plugins_alone(bridge):
     pg = open_mods(bridge)
-    assert any("not available" in t for t in texts_in(pg["tree"]))
+    assert not [n for n in walk(pg["tree"]) if n["type"] == "button" and n["props"]["label"] in ("Uninstall",) or
+                n["type"] == "button" and n["props"]["label"].startswith("Install")]
+    assert group_of(pg, "One")
 
 
 def test_an_installed_registry_plugin_offers_its_update(bridge):
@@ -327,8 +332,8 @@ def tab(pg, label):
 def test_the_last_tab_is_the_logo_and_holds_the_about_text(bridge):
     pg = open_mods(bridge)
     tabs = [n for n in walk(pg["tree"]) if n["type"] == "tab"]
-    assert [t["props"]["label"] for t in tabs] == ["Mods", "Browse", "Recordings", "Advanced", "About"]
-    assert [t["props"].get("logo", False) for t in tabs] == [False] * 4 + [True]
+    assert [t["props"]["label"] for t in tabs] == ["Mods", "Recordings", "Advanced", "About"]
+    assert [t["props"].get("logo", False) for t in tabs] == [False] * 3 + [True]
     about = tabs[-1]
     assert about["children"][0]["type"] == "logo"
     assert "ProLeak 0.1.0 by kidev." in texts_in(about)
@@ -826,13 +831,11 @@ def test_a_recording_without_its_end_screen_shows_the_creature_of_its_last_wave(
     assert game["wave_icon"] == "hud/img/icons/Wave7.png"
 
 
-def test_a_plugin_with_an_icon_shows_it_before_its_name(bridge):
+def test_a_plugin_shows_its_icon_on_the_left_or_an_empty_frame(bridge):
     bridge.plugins[0]["icon"] = "proleak/icons/a.one/icon.png?v=1"
-    heading = next(n for n in walk(group_of(open_mods(bridge), "One")) if n["type"] == "heading")
-    assert heading["props"]["icon"] == "proleak/icons/a.one/icon.png?v=1"
+    assert group_of(open_mods(bridge), "One")["props"]["icon"] == "proleak/icons/a.one/icon.png?v=1"
     bridge.plugins[0]["icon"] = None
-    heading = next(n for n in walk(group_of(open_mods(bridge), "One")) if n["type"] == "heading")
-    assert "icon" not in heading["props"]
+    assert group_of(open_mods(bridge), "One")["props"]["icon"] == ""
 
 
 def test_a_registry_plugin_shows_its_name_author_and_icon_once_looked_up(bridge):
@@ -841,8 +844,19 @@ def test_a_registry_plugin_shows_its_name_author_and_icon_once_looked_up(bridge)
     bridge.distribution = d
     pg = open_mods(bridge)
     names = group_of(pg, "Names")
-    heading = next(n for n in walk(names) if n["type"] == "heading")
-    assert heading["props"]["icon"] == "proleak/icons/kidev.names/icon.png?v=2"
+    assert names["props"]["icon"] == "proleak/icons/kidev.names/icon.png?v=2"
     assert [n["props"]["author"] for n in walk(names) if n["type"] == "byline"] == ["kidev"]
     # Before its lookup an entry shows its id, and the helmet.
     assert group_of(pg, "kidev.future")
+
+
+def test_an_installed_plugin_is_uninstalled_once_confirmed(bridge):
+    bridge.distribution = distribution()
+    pg = open_mods(bridge)
+    click(pg, "Uninstall")
+    popup = sent(bridge, "popup")[-1]
+    assert "Uninstall One?" in str(popup)
+    assert bridge.installs == []
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": popup["id"], "index": 0}))
+    assert bridge.installs == [("uninstall", "a.one")]
+    assert badges(sent(bridge, "page.set")[-1])["One"] == ("Uninstalling...", "busy")

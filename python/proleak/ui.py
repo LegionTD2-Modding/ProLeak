@@ -453,7 +453,7 @@ _TONES = ("neutral", "good", "bad", "busy")
 
 
 def entry(title: str, *lines: str, buttons: list[tuple] = (), badge: str | None = None, tone: str = "neutral",
-          author: str | None = None, version: str | None = None) -> Widget:
+          author: str | None = None, version: str | None = None, icon: str | None = None) -> Widget:
     """One entry of a list: a framed box with a heading, lines of text and small buttons.
 
     `author` and `version` close the entry as "By author (vversion)".
@@ -502,7 +502,10 @@ def entry(title: str, *lines: str, buttons: list[tuple] = (), badge: str | None 
     if buttons:
         parts.append(row(*[button(b[0], on_click=b[1], style="small", tone=b[2] if len(b) > 2 else None)
                            for b in buttons]))
-    return group(*parts)
+    box = group(*parts)
+    if icon is not None:
+        box.props["icon"] = str(icon)
+    return box
 
 
 _SETTING_KINDS = {"Int": "int", "Float": "float", "Bool": "bool", "String": "string", "Choice": "choice",

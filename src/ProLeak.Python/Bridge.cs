@@ -503,6 +503,12 @@ public sealed partial class Bridge
         return _s.Distribution == null ? NoDistribution : _s.Distribution.Update(id);
     }
 
+    public string? UninstallPlugin(string id)
+    {
+        RequireModsMenu("UninstallPlugin");
+        return _s.Distribution == null ? NoDistribution : _s.Distribution.Uninstall(id);
+    }
+
     public string? UpdateProLeak()
     {
         RequireModsMenu("UpdateProLeak");

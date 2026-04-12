@@ -60,14 +60,12 @@ def _build(p):
     dist = _distribution()
     if dist is not None:
         _runtime.bridge().BrowsePlugins()
-    rows = []
-    if not plugins:
-        rows.append(ui.text("No plugins installed. Put plugins in the ProLeak/plugins folder, "
-                            "or install them from the Browse tab."))
-    for pl in plugins:
-        rows.append(_plugin_row(pl, dist))
+    rows = [_plugin_row(pl, dist) for pl in plugins]
+    rows += _available(dist, {pl["id"] for pl in plugins})
+    if not rows:
+        rows.append(ui.text("No plugins yet. Put plugins in the ProLeak/plugins folder."))
     p.title = _title(dist)
-    p.tabs(ui.tab("Mods", *rows), ui.tab("Browse", *_browse(dist)),
+    p.tabs(ui.tab("Mods", *rows),
            ui.tab("Recordings", *_watching(), *_record(), *_recordings()),
            ui.tab("Advanced", *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist)))
 
@@ -391,17 +389,15 @@ def _renew_token():
     ui.refresh("mods")
 
 
-def _browse(dist):
+def _available(dist, installed):
+    """The registry's plugins that are not installed, after the installed ones."""
     if dist is None:
-        return [ui.text("Installing plugins is not available.")]
+        return []
     if dist.get("error"):
         return [ui.text(ui._sentence(dist["error"]))]
     if dist.get("checking"):
         return [ui.text("Reading the plugin registry...")]
-    entries = dist.get("registry") or []
-    if not entries:
-        return [ui.text("The plugin registry lists no plugins yet.")]
-    return [_registry_row(e) for e in entries]
+    return [_registry_row(e) for e in dist.get("registry") or [] if e["id"] not in installed]
 
 
 def _registry_row(e):
@@ -426,14 +422,7 @@ def _registry_row(e):
     if _refused.get(pid):
         lines.append(_refused[pid])
     title = e.get("name") or pid
-    return _with_icon(ui.entry(title, *lines, buttons=buttons, badge=badge, tone=tone, author=e.get("author")), e.get("icon"))
-
-
-def _with_icon(entry, icon):
-    """The registry's plugins that are not installed, after the installed ones."""
-    if icon:
-        entry.children[0].props["icon"] = icon
-    return entry
+    return ui.entry(title, *lines, buttons=buttons, badge=badge, tone=tone, author=e.get("author"), icon=e.get("icon") or "")
 
 
 _BADGES = {"Loaded": ("Loaded", "good"), "Disabled": ("Disabled", "bad"), "Faulted": ("Faulted", "bad"),
@@ -458,6 +447,8 @@ def _plugin_row(pl, dist=None):
         reason = ""
     elif pid in _reloading:
         badge, tone, reason = "Reloading...", "busy", ""
+    elif pid in _removing:
+        badge, tone, reason = "Uninstalling...", "busy", ""
     elif source.get("busy"):
         badge, tone = "Updating...", "busy"
     buttons = []
@@ -470,6 +461,8 @@ def _plugin_row(pl, dist=None):
     update = source.get("update")
     if update and not source.get("busy"):
         buttons.append((f"Update to {update}", lambda: _update(pid)))
+    if dist is not None and pid not in _removing:
+        buttons.append(("Uninstall", lambda: _ask_uninstall(pl), "quiet"))
     lines = [reason, pl.get("description", "")]
     if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry"):
         lines.append("Not from the registry")
@@ -479,13 +472,14 @@ def _plugin_row(pl, dist=None):
         lines.append(f"Could not check for updates: {source['check_error']}.")
     if _refused.get(pid):
         lines.append(_refused[pid])
-    return _with_icon(ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"],
-                               version=pl["version"]), pl.get("icon"))
+    return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"], version=pl["version"],
+                    icon=pl.get("icon") or "")
 
 
 def changed():
     """The core changed a plugin's state, or read a recording asked for: show it, and go on watching."""
     _reloading.clear()
+    _removing.intersection_update(pl["id"] for pl in _plugins())
     _refused.clear()
     ui.refresh("mods")
     if _waiting_watch is not None:
@@ -495,6 +489,7 @@ def changed():
 _pending = {}       # plugin id -> enabled state asked for and not shown by the core yet
 _reloading = set()  # plugin ids asked to reload; the core reloads them at the next frame
 _refused = {}       # plugin id (or "core") -> why the last install or update could not start
+_removing = set()   # plugin ids asked to uninstall and still installed
 
 
 def _start(key, answer):
@@ -507,6 +502,18 @@ def _start(key, answer):
 
 def _install(pid):
     _start(pid, _runtime.bridge().InstallPlugin(pid))
+
+
+def _ask_uninstall(pl):
+    ui.popup("Mods", f"Uninstall {pl['name']}? Its files are deleted; its settings and saved values stay.",
+             buttons=("Uninstall", "Cancel"), on_result=lambda label: _uninstall(pl["id"]) if label == "Uninstall" else None)
+
+
+def _uninstall(pid):
+    answer = _runtime.bridge().UninstallPlugin(pid)
+    if answer is None:
+        _removing.add(pid)
+    _start(pid, answer)
 
 
 def _update(pid):

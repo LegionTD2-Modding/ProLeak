@@ -55,6 +55,21 @@ public class DistributorTests : IDisposable
             }
             else { done(null); }
         }
+
+        public readonly List<string> Removed = new();
+        public string? RemoveFails;
+
+        public void Remove(string id, Action delete, Action<string?> done)
+        {
+            Removed.Add(id);
+            if (RemoveFails != null)
+            {
+                done(RemoveFails);
+                return;
+            }
+            delete();
+            done(null);
+        }
     }
 
     // Runs jobs at once, or holds them until Pump when Defer is set (a worker thread that has not finished).
@@ -352,6 +367,43 @@ public class DistributorTests : IDisposable
         Assert.True(changes >= 2);
         Assert.Contains(_log, l => l.Contains("run.exe"));
         Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "staging", "kidev.names")));
+    }
+
+    [Fact]
+    public void UninstallRemovesAnInstalledPluginsFolder()
+    {
+        var d = Make();
+        d.Start();
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Null(d.Uninstall("kidev.names"));
+        Assert.Equal(new[] { "kidev.names" }, _host.Removed);
+        Assert.False(Directory.Exists(Path.Combine(Plugins, "kidev.names")));
+        Assert.Null(Entry(d, "kidev.names")["installed"]);
+    }
+
+    [Fact]
+    public void UninstallRemovesAPluginPutInByHand()
+    {
+        var d = Make();
+        d.Start();
+        Directory.CreateDirectory(Path.Combine(Plugins, "kidev.hand"));
+        File.WriteAllText(Path.Combine(Plugins, "kidev.hand", "plugin.yml"), Yml("kidev.hand", "0.1.0"));
+        Assert.Null(d.Uninstall("kidev.hand"));
+        Assert.False(Directory.Exists(Path.Combine(Plugins, "kidev.hand")));
+    }
+
+    [Fact]
+    public void UninstallRefusesWhatIsNotThereAndSaysWhyFilesStayed()
+    {
+        var d = Make();
+        d.Start();
+        Assert.Equal("kidev.names is not installed", d.Uninstall("kidev.names"));
+        Assert.Empty(_host.Removed);
+        Assert.Null(d.Install("kidev.names"));
+        _host.RemoveFails = "could not remove its files: in use";
+        Assert.Null(d.Uninstall("kidev.names"));
+        Assert.True(Directory.Exists(Path.Combine(Plugins, "kidev.names")));
+        Assert.Equal("could not remove its files: in use", Plugin(d, "kidev.names")["error"]);
     }
 
     [Fact]

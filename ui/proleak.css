@@ -32,6 +32,9 @@
 .proleak-table td, .proleak-table th { padding: 0.2vh 0.8vw; text-align: left; }
 .proleak-error { color: #ff6666; }
 .proleak-group { display: block; }
+.proleak-group.proleak-group-with-icon { display: flex; align-items: flex-start; }
+.proleak-entry-icon { flex: 0 0 auto; width: 64px; height: 64px; margin: 4px 16px 4px 0; border: 1px solid rgba(255, 255, 255, 0.5); }
+.proleak-entry-body { flex: 1 1 auto; min-width: 0; }
 .proleak-group .proleak-heading { margin: 0 0 0.5vh 0; }
 /* The label (with its subtitle) and the control sit centred on each other, whatever the control. */
 .proleak-field .description, .proleak-field .value { vertical-align: middle; }

@@ -146,7 +146,8 @@ public sealed class PluginFolders
         }
     }
 
-    private static void DeleteDir(string dir)
+    /// <summary>Deletes a folder and all it holds, when it is there.</summary>
+    public static void DeleteDir(string dir)
     {
         if (Directory.Exists(dir)) { Directory.Delete(dir, true); }
     }
