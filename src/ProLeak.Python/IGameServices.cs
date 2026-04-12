@@ -46,20 +46,19 @@ public interface IGameServices
     /// <summary>Turns the overview (the game's stream camera, for a game watched as a spectator) on or off; null, or why it cannot be had.</summary>
     string? CameraOverview(bool on);
     bool CameraOverviewOn();
-    /// <summary>Adds a camera on part of the screen; 0 outside a game.</summary>
-    long ViewAdd(ProLeak.Core.World.ScreenView view);
-    void ViewSet(long handle, ProLeak.Core.World.ScreenView view);
-    void ViewRemove(long handle);
-    /// <summary>The view as it stands, or null once it has ended.</summary>
-    ProLeak.Core.World.ScreenView? View(long handle);
-    string ViewJson(long handle);
-    int ViewCount();
+    /// <summary>Splits the screen into panes, the game camera in the first; false outside a game or while the overview holds the screen.</summary>
+    bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas);
+    /// <summary>Back to the game camera alone.</summary>
+    void Unsplit();
+    void PaneLook(int pane, ProLeak.Core.World.PaneLook look);
+    /// <summary>Points a pane so a part of the map fills it.</summary>
+    void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ);
+    /// <summary>Where a pane looks, or null.</summary>
+    string PaneJson(int pane);
+    /// <summary>A plugin's split ended without it asking (the game ended, or the overview took the screen).</summary>
+    event Action? SplitGone;
     /// <summary>A recording plays through ProLeak's own server.</summary>
     bool Replaying();
-    /// <summary>The part of the screen the game camera shows on; null for all of it.</summary>
-    void MainArea(ProLeak.Core.World.ScreenArea? area);
-    /// <summary>A view ended on its own (the game ended): its handle.</summary>
-    event Action<long>? ViewGone;
     bool Action(string name, IDictionary<string, string> args);
     void Sound(string kind, string name, float x, float z);
     /// <summary>A sound tied to a unit: <c>from</c> plays <paramref name="path"/> from it, <c>what</c> its own line.</summary>
@@ -209,15 +208,13 @@ public sealed class NullGameServices : IGameServices
     public void CameraFocus(int unit) => throw new InvalidOperationException("not in game");
     public string? CameraOverview(bool on) => "not in game";
     public bool CameraOverviewOn() => false;
-    public long ViewAdd(ProLeak.Core.World.ScreenView view) => throw new InvalidOperationException("not in game");
-    public void ViewSet(long handle, ProLeak.Core.World.ScreenView view) { }
-    public void ViewRemove(long handle) { }
-    public ProLeak.Core.World.ScreenView? View(long handle) => null;
-    public string ViewJson(long handle) => "null";
-    public int ViewCount() => 0;
+    public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas) => false;
+    public void Unsplit() { }
+    public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) { }
+    public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) { }
+    public string PaneJson(int pane) => "null";
     public bool Replaying() => false;
-    public void MainArea(ProLeak.Core.World.ScreenArea? area) { }
-    public event Action<long>? ViewGone { add { } remove { } }
+    public event Action? SplitGone { add { } remove { } }
     public bool Action(string name, IDictionary<string, string> args) => throw new InvalidOperationException("not in game");
     public void Sound(string kind, string name, float x, float z) => throw new InvalidOperationException("not in game");
     public void SoundUnit(string kind, string path, int unit) => throw new InvalidOperationException("not in game");

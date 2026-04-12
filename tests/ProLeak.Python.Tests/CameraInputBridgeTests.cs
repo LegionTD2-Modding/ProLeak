@@ -93,35 +93,35 @@ public class CameraInputBridgeTests
         _f.Conn.Current = ConnectionSnapshot.Menu;
     }
 
-    private const string Half = "{\"x\": 20, \"z\": 80, \"area\": [0.5, 0, 0.5, 1]}";
+    private const string Halves = "[[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]]";
 
     [Fact]
-    public void AViewIsRefusedInOfficialGamesAndAddedInLocalOnes()
+    public void ASplitIsRefusedInOfficialGamesAndMadeInLocalOnes()
     {
         Kind("Normal");
-        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ViewAdd("t.view", Half)));
-        Assert.Empty(_f.Game.Views);
+        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves)));
+        Assert.Null(_f.Game.Panes);
         Local();
-        var token = _f.Main.Run(() => _f.Runtime.Bridge.ViewAdd("t.view", Half));
-        Assert.Single(_f.Game.Views);
-        _f.Main.Run(() => _f.Runtime.Bridge.ViewSet(token, "{\"y\": 50}"));
-        Assert.Equal((20f, 50f), (_f.Game.Views.Values.Single().X, _f.Game.Views.Values.Single().Y));
-        _f.Main.Run(() => _f.Runtime.Bridge.ViewRemove(token));
-        Assert.Empty(_f.Game.Views);
-        Assert.False(_f.Runtime.Bridge.ViewAlive(token));
+        var token = _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves));
+        Assert.Equal(2, _f.Game.Panes!.Count);
+        _f.Main.Run(() => _f.Runtime.Bridge.PaneLook(token, 1, "{\"x\": 22, \"z\": 48, \"zoom\": 23}"));
+        Assert.Equal((22f, 23f), (_f.Game.Looks[1].X, _f.Game.Looks[1].Zoom!.Value));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.PaneLook(token, 2, "{\"x\": 1, \"z\": 1}")));
+        _f.Main.Run(() => _f.Runtime.Bridge.Unsplit(token));
+        Assert.Null(_f.Game.Panes);
+        Assert.False(_f.Runtime.Bridge.SplitAlive(token));
         _f.Conn.Current = ConnectionSnapshot.Menu;
     }
 
     [Fact]
-    public void AViewIsAddedInAReplayWhoseServerIsNotLocal()
+    public void ASplitIsMadeInAReplayWhoseServerIsNotLocal()
     {
         Kind("Normal");
         _f.Game.Replay = true;
         try
         {
-            var token = _f.Main.Run(() => _f.Runtime.Bridge.ViewAdd("t.replay", Half));
-            _f.Main.Run(() => _f.Runtime.Bridge.MainArea("t.replay", "[0, 0, 0.5, 1]"));
-            Assert.True(_f.Runtime.Bridge.ViewAlive(token));
+            var token = _f.Main.Run(() => _f.Runtime.Bridge.Split("t.replay", Halves));
+            Assert.True(_f.Runtime.Bridge.SplitAlive(token));
         }
         finally
         {
@@ -132,38 +132,43 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
-    public void AtMostFourViewsShowAndAPluginUnloadingTakesItsOwnAway()
+    public void OnePluginHoldsTheSplitUntilItUnloads()
     {
         Local();
-        for (var i = 0; i < ProLeak.Core.World.ScreenView.Most; i++) { _f.Main.Run(() => _f.Runtime.Bridge.ViewAdd("t.view4", Half)); }
-        Assert.Throws<InvalidOperationException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ViewAdd("t.view5", Half)));
-        _f.Runtime.Owners.ReleaseAll("t.view4");
-        Assert.Empty(_f.Game.Views);
+        _f.Main.Run(() => _f.Runtime.Bridge.Split("t.one", Halves));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.Split("t.two", Halves)));
+        _f.Runtime.Owners.ReleaseAll("t.one");
+        Assert.Null(_f.Game.Panes);
+        _f.Main.Run(() => _f.Runtime.Bridge.Split("t.two", Halves));
+        _f.Runtime.Owners.ReleaseAll("t.two");
         _f.Conn.Current = ConnectionSnapshot.Menu;
     }
 
     [Fact]
-    public void AViewTheGameEndsIsNoLongerAlive()
+    public void ASplitTheGameEndsIsNoLongerAlive()
     {
         Local();
-        var token = _f.Main.Run(() => _f.Runtime.Bridge.ViewAdd("t.view", Half));
-        _f.Game.DropView(_f.Game.Views.Keys.Single());
-        Assert.False(_f.Runtime.Bridge.ViewAlive(token));
-        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ViewSet(token, "{\"y\": 50}")));
+        var token = _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves));
+        _f.Game.EndSplit();
+        Assert.False(_f.Runtime.Bridge.SplitAlive(token));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.PaneLook(token, 0, "{\"x\": 1, \"z\": 1}")));
         _f.Conn.Current = ConnectionSnapshot.Menu;
     }
 
     [Fact]
-    public void OnePluginHoldsTheGameCameraAreaUntilItUnloads()
+    public void ASplitTheGameRefusesSaysWhy()
     {
         Local();
-        _f.Main.Run(() => _f.Runtime.Bridge.MainArea("t.area", "[0, 0, 0.5, 1]"));
-        Assert.Equal(0.5f, _f.Game.Main!.Value.Width);
-        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.MainArea("t.other", "[0, 0, 1, 1]")));
-        _f.Runtime.Owners.ReleaseAll("t.area");
-        Assert.Null(_f.Game.Main);
-        _f.Main.Run(() => _f.Runtime.Bridge.MainArea("t.other", "[0, 0, 1, 0.5]"));
-        _f.Runtime.Owners.ReleaseAll("t.other");
-        _f.Conn.Current = ConnectionSnapshot.Menu;
+        _f.Game.SplitRefused = true;
+        try
+        {
+            var e = Assert.Throws<InvalidOperationException>(() => _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves)));
+            Assert.Contains("overview", e.Message);
+        }
+        finally
+        {
+            _f.Game.SplitRefused = false;
+            _f.Conn.Current = ConnectionSnapshot.Menu;
+        }
     }
 }

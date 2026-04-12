@@ -333,8 +333,8 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
-             "CameraOverview": "camera", "CameraOverviewOn": "camera", "ViewAdd": "camera", "ViewSet": "camera",
-             "ViewJson": "camera", "MainArea": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "PaneLook": "camera",
+             "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder",
@@ -600,36 +600,37 @@ class FakeBridge:
     def CameraOverviewOn(self):
         return self.overview
 
-    views = None
-    main_area = None
+    split = None
+    split_token = 0
+    panes = None
 
-    def ViewAdd(self, owner, values):
+    def Split(self, owner, areas):
         self.Demand("actions")
-        if self.views is None:
-            self.views = {}
-        token = 900 + len(self.views)
-        self.views[token] = json.loads(values)
-        return token
+        self.split_token += 1
+        self.split = (self.split_token, owner, json.loads(areas))
+        self.panes = [{"x": 0.0, "z": 0.0, "zoom": 30.0, "area": a} for a in self.split[2]]
+        return self.split_token
 
-    def ViewSet(self, token, values):
-        if token not in (self.views or {}):
-            raise ArgumentException("this camera view has ended")
-        self.views[token].update(json.loads(values))
+    def _pane(self, token, pane):
+        if not self.split or self.split[0] != token:
+            raise ArgumentException("this split has ended")
+        return self.panes[pane]
 
-    def ViewRemove(self, token):
-        (self.views or {}).pop(token, None)
+    def Unsplit(self, token):
+        if self.split and self.split[0] == token:
+            self.split = None
 
-    def ViewAlive(self, token):
-        return token in (self.views or {})
+    def SplitAlive(self, token):
+        return bool(self.split) and self.split[0] == token
 
-    def ViewJson(self, token):
-        if token not in (self.views or {}):
-            raise ArgumentException("this camera view has ended")
-        return json.dumps({"fov": 60.0, **self.views[token]})
+    def PaneLook(self, token, pane, look):
+        self._pane(token, pane).update(json.loads(look))
 
-    def MainArea(self, owner, area):
-        self.Demand("actions")
-        self.main_area = None if area is None else json.loads(area)
+    def PaneFit(self, token, pane, min_x, min_z, max_x, max_z):
+        self._pane(token, pane).update({"x": (min_x + max_x) / 2, "z": (min_z + max_z) / 2})
+
+    def PaneJson(self, token, pane):
+        return json.dumps(self._pane(token, pane))
 
     def Action(self, owner, name, args):
         self.Demand("actions")

@@ -218,6 +218,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             ["op"] = "logo.loading", ["id"] = LogHub.CoreSource + "/logo", ["show"] = loading,
         }));
         _local.BarChanged += json => runtime.Ui.Send(LogHub.CoreSource, json);
+        // A watched game's HUD: whether the overview shows, where the boards go, the players' sends,
+        // the waves, and the lanes under the mouse.
+        Ui.SpectatorOverview.ShownChanged += shown => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = shown,
+        }));
         services.Store.ScreenChanged += (shown, done, total) =>
         {
             _screen = (shown, done, total);
@@ -752,7 +758,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             _services?.Store?.Tick();
             TickLoading();
             _services?.Scene?.Tick();
-            _services?.Views.Tick();
+            Ui.ScreenPanes.Shared.Tick();
+            Ui.SpectatorOverview.Tick();
             _local?.Tick();
         }
         catch (Exception e)

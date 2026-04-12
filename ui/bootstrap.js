@@ -21,6 +21,9 @@
   }
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
+  // While the overview shows: the HUD laid out for watching, the scoreboard split per pane, a
+  // player's lane under the mouse.
+  var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document) : null;
   // ProLeak's loading popup: at the game's start, and while plugins' registered assets load.
   var Loading = null;
   // The Watch buttons on the match history's recorded games.
@@ -247,6 +250,9 @@
       P.modeCards = cards;
       try { if (window.ProLeakCards) { ProLeakCards.applyHues(window.document, cards); } } catch (e) { /* the cards show in the game's colour */ }
       if (changed && P.view === 'training') { engine.trigger('loadView', 'training'); }
+    },
+    'overview.shown': function (m) {
+      if (Overview) { Overview.set(!!m.shown); }
     },
     'playback.bar': function (m) {
       if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }

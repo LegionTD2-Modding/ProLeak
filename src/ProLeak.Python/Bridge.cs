@@ -78,7 +78,7 @@ public sealed partial class Bridge
         GameModes = new Modes.ModeHost(host, services.Gate, owner => services.Config.BudgetFor(owner).HandlerMs, owner => services.Config.BudgetFor(owner).LoadMs);
         _s.Game.NameplateGone += OnNameplateGone;
         _s.Game.PovGone += OnPovGone;
-        _s.Game.ViewGone += OnViewGone;
+        _s.Game.SplitGone += OnSplitGone;
     }
 
     // The game removed a nameplate (unit died, tower sold): release its token now, not at unload.
@@ -273,99 +273,82 @@ public sealed partial class Bridge
         _s.Game.CameraReset();
     }
 
-    // Cameras added to the screen, by token: each owned by the plugin that added it.
-    private readonly Dictionary<long, long> _viewHandles = new();
-    private (long Token, string Owner)? _mainArea;
+    // The screen's split, held by one plugin through an owned token.
+    private (long Token, string Owner, int Panes)? _split;
 
-    /// <summary>Main thread. Adds a camera on part of the screen for <paramref name="owner"/>.</summary>
-    public long ViewAdd(string owner, string json)
+    /// <summary>
+    /// Main thread. Splits the screen into panes for <paramref name="owner"/> (JSON list of areas);
+    /// the game camera keeps the first, or with <paramref name="followMouse"/> the pane under the
+    /// mouse. Showing more of the map changes nothing in the game: allowed everywhere.
+    /// </summary>
+    public long Split(string owner, string json)
     {
-        RequireMain("camera.add_view");
-        DemandViews();
-        var (view, error) = ProLeak.Core.World.ScreenView.Parse(json);
-        if (view == null) { throw new ArgumentException("camera.add_view: " + error); }
+        RequireMain("camera.split");
+        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
+        var (areas, error) = ProLeak.Core.World.ScreenSplit.Parse(json);
+        if (areas == null) { throw new ArgumentException("camera.split: " + error); }
+        if (_split is { } held && held.Owner != owner) { throw new ArgumentException($"camera.split: {held.Owner} holds the split"); }
         Require();
-        if (_s.Game.ViewCount() >= ProLeak.Core.World.ScreenView.Most)
-        {
-            throw new InvalidOperationException($"camera.add_view: at most {ProLeak.Core.World.ScreenView.Most} views show at once");
-        }
-        var handle = _s.Game.ViewAdd(view);
-        if (handle == 0) { throw new InvalidOperationException("camera.add_view: views show in a game only"); }
+        if (!_s.Game.Split(areas)) { throw new InvalidOperationException("camera.split: the screen splits in a game only, while the overview does not show"); }
+        if (_split is { } mine) { _s.Owners.Remove(mine.Token); }
         long token = 0;
-        token = _s.Owners.Add(owner, new OwnedAction("view", () =>
+        token = _s.Owners.Add(owner, new OwnedAction("split", () =>
         {
-            _viewHandles.Remove(token);
-            _s.Game.ViewRemove(handle);
+            if (_split?.Token != token) { return; }
+            _split = null;
+            _s.Game.Unsplit();
         }));
-        _viewHandles[token] = handle;
+        _split = (token, owner, areas.Count);
         return token;
     }
 
-    public void ViewSet(long token, string json)
+    public void Unsplit(long token)
     {
-        RequireMain("camera.view");
-        Require();
-        var handle = ViewHandle(token);
-        var (view, error) = ProLeak.Core.World.ScreenView.Parse(json, _s.Game.View(handle));
-        if (view == null) { throw new ArgumentException("camera view: " + error); }
-        _s.Game.ViewSet(handle, view);
-    }
-
-    public void ViewRemove(long token)
-    {
-        RequireMain("camera.view");
+        RequireMain("camera.unsplit");
         _s.Owners.Remove(token);
     }
 
-    public bool ViewAlive(long token) => _viewHandles.ContainsKey(token);
+    public bool SplitAlive(long token) => _split?.Token == token;
 
-    public string ViewJson(long token)
+    public void PaneLook(long token, int pane, string json)
+    {
+        RequireMain("camera.pane");
+        Require();
+        CheckPane(token, pane);
+        var (look, error) = ProLeak.Core.World.PaneLook.Parse(json);
+        if (look == null) { throw new ArgumentException("pane.look_at: " + error); }
+        _s.Game.PaneLook(pane, look);
+    }
+
+    public void PaneFit(long token, int pane, double minX, double minZ, double maxX, double maxZ)
+    {
+        RequireMain("camera.pane");
+        Require();
+        CheckPane(token, pane);
+        if (!(minX < maxX && minZ < maxZ)) { throw new ArgumentException("pane.show: the part of the map runs from its smaller x and z to its larger ones"); }
+        _s.Game.PaneFit(pane, Convert.ToSingle(minX), Convert.ToSingle(minZ), Convert.ToSingle(maxX), Convert.ToSingle(maxZ));
+    }
+
+    public string PaneJson(long token, int pane)
     {
         Require();
-        return _s.Game.ViewJson(ViewHandle(token));
+        CheckPane(token, pane);
+        return _s.Game.PaneJson(pane);
     }
 
-    // Views need what moving the camera needs, or a replay: its server is ProLeak's own.
-    private void DemandViews()
+    private void CheckPane(long token, int pane)
     {
-        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
+        if (_split is not { } held || held.Token != token) { throw new ArgumentException("this split has ended"); }
+        if (pane < 0 || pane >= held.Panes) { throw new ArgumentException($"the split has {held.Panes} panes"); }
     }
 
-    private long ViewHandle(long token) =>
-        _viewHandles.TryGetValue(token, out var handle) ? handle : throw new ArgumentException("this camera view has ended");
-
-    private void OnViewGone(long handle)
+    private void OnSplitGone()
     {
-        foreach (var kv in _viewHandles.Where(kv => kv.Value == handle).ToList()) { _s.Owners.Remove(kv.Key); }
-    }
-
-    /// <summary>Main thread. The part of the screen the game camera keeps (JSON area, or null for all of it); one plugin holds it at a time.</summary>
-    public void MainArea(string owner, string? json)
-    {
-        RequireMain("camera.main_area");
-        DemandViews();
-        ProLeak.Core.World.ScreenArea? area = null;
-        if (json != null)
+        if (_split is { } held)
         {
-            var (a, error) = ProLeak.Core.World.ScreenArea.Of(ProLeak.Core.Text.JsonTree.Parse(json));
-            area = a ?? throw new ArgumentException("camera.main_area: " + error);
+            _split = null;
+            _s.Owners.Remove(held.Token);
         }
-        if (_mainArea is { } held && held.Owner != owner) { throw new ArgumentException($"camera.main_area: {held.Owner} holds the game camera's area"); }
-        Require();
-        if (area == null)
-        {
-            if (_mainArea is { } mine) { _s.Owners.Remove(mine.Token); }
-            return;
-        }
-        _s.Game.MainArea(area);
-        if (_mainArea != null) { return; }
-        long token = 0;
-        token = _s.Owners.Add(owner, new OwnedAction("main_area", () =>
-        {
-            if (_mainArea?.Token == token) { _mainArea = null; }
-            _s.Game.MainArea(null);
-        }));
-        _mainArea = (token, owner);
     }
 
     // One unit view at a time, held by one plugin through an owned token.
@@ -1086,10 +1069,10 @@ public sealed partial class Bridge
         ["CameraJson"] = "camera",
         ["CameraOverview"] = "camera",
         ["CameraOverviewOn"] = "camera",
-        ["ViewAdd"] = "camera",
-        ["ViewSet"] = "camera",
-        ["ViewJson"] = "camera",
-        ["MainArea"] = "camera",
+        ["Split"] = "camera",
+        ["PaneLook"] = "camera",
+        ["PaneFit"] = "camera",
+        ["PaneJson"] = "camera",
         ["CameraReset"] = "camera",
         ["CameraSet"] = "camera",
         ["ChatSay"] = "chat",

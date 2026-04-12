@@ -122,25 +122,28 @@ def test_the_overview_needs_no_capability_and_turns_on_and_off(bridge):
     assert as_plugin("p.o", camera.is_overview) is False
 
 
-def test_a_view_needs_actions_and_moves_where_it_is_told(bridge):
+
+def test_a_split_needs_actions_and_gives_one_pane_per_part(bridge):
     bridge.kind = "official_casual"
     with pytest.raises(NotAllowedHere):
-        as_plugin("p.w", lambda: camera.add_view(x=20, z=80, area=(0.5, 0, 0.5, 1)))
+        as_plugin("p.s", lambda: camera.split(2))
     bridge.kind = "local"
-    view = as_plugin("p.w", lambda: camera.add_view(x=20, z=80, area=(0.5, 0, 0.5, 1)))
-    assert (view.x, view.y, view.pitch, view.area) == (20, 30.0, 60.0, (0.5, 0.0, 0.5, 1.0))
-    as_plugin("p.w", lambda: setattr(view, "yaw", 180))
-    as_plugin("p.w", lambda: view.move(x=60, area=(0, 0, 0.25, 0.25)))
-    assert (view.x, view.yaw, view.area) == (60, 180, (0.0, 0.0, 0.25, 0.25))
-    as_plugin("p.w", view.remove)
-    assert not view.alive
+    lanes, king = as_plugin("p.s", lambda: camera.split(2))
+    assert (lanes.index, king.index) == (0, 1)
+    assert king.area == (0.5, 0.0, 0.5, 1.0)
+    as_plugin("p.s", lambda: king.look_at(x=22, z=48, zoom=23))
+    assert (king.x, king.z, king.zoom) == (22, 48, 23)
+    as_plugin("p.s", lambda: lanes.show(8, 77, 37, 92))
+    assert (lanes.x, lanes.z) == (22.5, 84.5)
+    as_plugin("p.s", camera.unsplit)
+    assert not king.alive
+    as_plugin("p.s", camera.unsplit)
 
 
-def test_the_game_camera_area_is_set_and_given_back(bridge):
+def test_a_grid_is_in_reading_order_and_at_most_four_panes(bridge):
     bridge.kind = "local"
-    as_plugin("p.w", lambda: camera.main_area((0, 0, 0.5, 1)))
-    assert bridge.main_area == [0.0, 0.0, 0.5, 1.0]
-    as_plugin("p.w", lambda: camera.main_area(None))
-    assert bridge.main_area is None
+    panes = as_plugin("p.s", lambda: camera.split(2, 2))
+    assert [p.area[:2] for p in panes] == [(0.0, 0.0), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)]
     with pytest.raises(ValueError):
-        as_plugin("p.w", lambda: camera.main_area((0, 0, 1)))
+        as_plugin("p.s", lambda: camera.split(3, 2))
+    as_plugin("p.s", camera.unsplit)

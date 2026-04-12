@@ -176,30 +176,41 @@ internal sealed class GameServices : IGameServices
 
     public bool CameraOverviewOn() => Ui.SpectatorOverview.On;
 
-    /// <summary>The cameras plugins add to the screen.</summary>
-    public Ui.ScreenViews Views { get; } = new();
+    public bool Split(System.Collections.Generic.IReadOnlyList<ProLeak.Core.World.ScreenArea> areas) =>
+        !Ui.SpectatorOverview.Shown && Ui.ScreenPanes.Shared.Begin(areas, "plugin");
 
-    public long ViewAdd(ProLeak.Core.World.ScreenView view) => Views.Add(view);
+    public void Unsplit()
+    {
+        if (Ui.ScreenPanes.Shared.Holder == "plugin") { Ui.ScreenPanes.Shared.End(); }
+    }
 
-    public void ViewSet(long handle, ProLeak.Core.World.ScreenView view) => Views.Set(handle, view);
+    public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) => Ui.ScreenPanes.Shared.Look(pane, look);
 
-    public void ViewRemove(long handle) => Views.Remove(handle);
+    public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) => Ui.ScreenPanes.Shared.Fit(pane, minX, minZ, maxX, maxZ);
 
-    public ProLeak.Core.World.ScreenView? View(long handle) => Views.View(handle);
+    public string PaneJson(int pane) => Ui.ScreenPanes.Shared.Json(pane);
 
-    public string ViewJson(long handle) => Views.Json(handle);
+    private System.Action? _splitGone;
+    private bool _splitWatched;
 
-    public int ViewCount() => Views.Count;
+    public event System.Action? SplitGone
+    {
+        add
+        {
+            if (!_splitWatched)
+            {
+                _splitWatched = true;
+                Ui.ScreenPanes.Shared.Gone += holder =>
+                {
+                    if (holder == "plugin") { _splitGone?.Invoke(); }
+                };
+            }
+            _splitGone += value;
+        }
+        remove => _splitGone -= value;
+    }
 
     public bool Replaying() => Local?.IsWatching == true;
-
-    public void MainArea(ProLeak.Core.World.ScreenArea? area) => Views.MainArea(area);
-
-    public event System.Action<long>? ViewGone
-    {
-        add => Views.Gone += value;
-        remove => Views.Gone -= value;
-    }
 
     public void CameraReset() => CameraApi.ResetCamera();
 

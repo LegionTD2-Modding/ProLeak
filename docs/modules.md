@@ -213,54 +213,59 @@ One plugin holds the view at a time. It ends with `view.end()`, when its unit le
 when the plugin unloads, or when the player moves the camera with the minimap or a camera key.
 The camera then goes back to where it was.
 
-### Views of your own
+### A split screen
 
 ```python
-camera.add_view(x, z, area, y=30, yaw=0, pitch=60, fov=None)
-camera.main_area(area)
+camera.split(columns=2, rows=1, areas=None)
+camera.unsplit()
 ```
 
-`add_view` puts a camera of your own on part of the screen, over the game camera, and returns a
-`View`. An `area` is `(left, top, width, height)`, fractions of the screen from its top-left
-corner. `main_area` gives the game camera part of the screen only (`None`: all of it again), so
-the views and the game camera together split the screen any way you like.
+`split` cuts the screen into panes, each showing the map through its own camera, and returns
+them in reading order: left to right, then top to bottom. The first pane is the game camera's,
+and the player keeps moving it. Pass `areas` in place of a grid to shape the panes yourself, each
+as `(left, top, width, height)` in fractions of the screen from its top-left corner. `unsplit`
+gives the whole screen back to the game camera.
 
-| Member | Meaning |
+Every pane looks the way the game camera looks. Life bars, effects and units show in each pane
+as they do in the game's own view, and units move in detail everywhere while the screen is
+split.
+
+| Pane member | Meaning |
 |---|---|
-| `x`, `y`, `z`, `yaw`, `pitch`, `fov`, `area` | Where the view stands and looks, and where it shows. Setting one moves the view at once. |
-| `move(...)` | Changes several of them together. |
-| `alive` | False once the view has ended. |
-| `remove()` | Takes the view off the screen. |
+| `look_at(x, z, zoom=None)` | Centres the pane on a map point; `zoom` is the camera's height, as the scroll wheel sets it. |
+| `show(min_x, min_z, max_x, max_z)` | Fits a part of the map in the pane, as close as it can come. |
+| `x`, `z`, `zoom` | Where the pane looks now. |
+| `area` | The part of the screen the pane shows on. |
+| `alive` | False once the split has ended. |
 
-Up to four views show at once: each draws the whole scene again, which costs frame time. A view
-ends with `remove()`, when its plugin unloads, or when the game ends; the game camera gets the
-whole screen back when the plugin holding `main_area` unloads. Views are copies of the game
-camera and show what it shows, but the game animates units in detail only around its own camera.
+Up to four panes show at once: each draws the whole scene again, which costs frame time. One
+plugin holds the split at a time. It ends with `unsplit()`, when the plugin unloads, when the game
+ends, or when the [overview](#the-overview) takes the screen.
+
+The game camera on the left half, and the two kings of a 2v2 game on the right:
 
 ```python
 from proleak import camera, chat
 
-views = []
+
+@chat.command("kings")
+def kings(cmd):
+    lanes, west, east = camera.split(areas=[
+        (0, 0, 0.5, 1), (0.5, 0, 0.5, 0.5), (0.5, 0.5, 0.5, 0.5)])
+    west.look_at(x=22, z=48, zoom=23)
+    east.look_at(x=65, z=48, zoom=23)
 
 
-@chat.command("split")
-def split(cmd):
-    # The game camera on the left half, a view over each king on the right.
-    camera.main_area((0, 0, 0.5, 1))
-    king = camera.add_view(x=22, z=35, y=23, pitch=50,
-                           area=(0.5, 0, 0.5, 0.5))
-    views.append(king)
-    king = camera.add_view(x=65, z=35, y=23, pitch=50,
-                           area=(0.5, 0.5, 0.5, 0.5))
-    views.append(king)
+@chat.command("one")
+def one(cmd):
+    camera.unsplit()
+```
 
+Two halves, the right one showing the east team's two lanes of a 2v2 map:
 
-@chat.command("unsplit")
-def unsplit(cmd):
-    for view in views:
-        view.remove()
-    views.clear()
-    camera.main_area(None)
+```python
+left, right = camera.split(2)
+right.show(51, 74, 80, 102)
 ```
 
 ### The overview

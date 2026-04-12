@@ -146,27 +146,27 @@ public sealed class FakeGame : IGameServices
         return null;
     }
     public bool CameraOverviewOn() => Overview;
-    public Dictionary<long, ProLeak.Core.World.ScreenView> Views { get; } = new();
-    private long _viewHandles;
-    public ProLeak.Core.World.ScreenArea? Main { get; private set; }
-    public long ViewAdd(ProLeak.Core.World.ScreenView view)
+    public IReadOnlyList<ProLeak.Core.World.ScreenArea>? Panes { get; private set; }
+    public Dictionary<int, ProLeak.Core.World.PaneLook> Looks { get; } = new();
+    public bool SplitRefused { get; set; }
+    public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas)
     {
-        Views[++_viewHandles] = view;
-        return _viewHandles;
+        if (SplitRefused) { return false; }
+        Panes = areas;
+        return true;
     }
-    public void ViewSet(long handle, ProLeak.Core.World.ScreenView view) => Views[handle] = view;
-    public void ViewRemove(long handle) => Views.Remove(handle);
-    public ProLeak.Core.World.ScreenView? View(long handle) => Views.TryGetValue(handle, out var v) ? v : null;
-    public string ViewJson(long handle) => Views.TryGetValue(handle, out var v) ? v.Json(60f) : "null";
-    public int ViewCount() => Views.Count;
+    public void Unsplit() => Panes = null;
+    public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) => Looks[pane] = look;
+    public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) =>
+        Looks[pane] = ProLeak.Core.World.PaneLook.At((minX + maxX) / 2, (minZ + maxZ) / 2, null);
+    public string PaneJson(int pane) => "null";
+    public event Action? SplitGone;
     public bool Replay { get; set; }
     public bool Replaying() => Replay;
-    public void MainArea(ProLeak.Core.World.ScreenArea? area) => Main = area;
-    public event Action<long>? ViewGone;
-    public void DropView(long handle)
+    public void EndSplit()
     {
-        Views.Remove(handle);
-        ViewGone?.Invoke(handle);
+        Panes = null;
+        SplitGone?.Invoke();
     }
     public bool KeyWatch(string key)
     {

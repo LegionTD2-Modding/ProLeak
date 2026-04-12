@@ -1,0 +1,240 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using Assets.Api;
+using Assets.Features.Gameplay;
+using ProLeak.Core.World;
+using UnityEngine;
+using aag.Natives.Lib.Primitives;
+
+namespace ProLeak.Game.Ui;
+
+/// <summary>
+/// The screen split into panes, as the game's stream client splits it: the game camera keeps the
+/// first pane, and each other pane is a copy of the game's own split camera (its effects and
+/// post-processing included) looking the same way. While split, the cameras draw the units' life
+/// bars themselves, each over its own pane, and the game animates units everywhere rather than
+/// only around its camera. Main thread.
+/// </summary>
+internal sealed class ScreenPanes
+{
+    // The layer the game puts life bars in when its cameras draw them.
+    private const int LifebarLayer = 1 << 24;
+    // A pane fitted to a part of the map leaves this much room around it.
+    private const float FitMargin = 1.1f;
+
+    private static readonly MethodInfo? Overlay = GameSurface.Method("panes.lifebar-overlay");
+    private static readonly FieldInfo? AllUnitsAnimate = GameSurface.Field("panes.aoi-off");
+
+    /// <summary>The one split of the screen: a plugin's, or the overview's.</summary>
+    public static ScreenPanes Shared { get; } = new();
+
+    private readonly List<(ScreenArea Area, Camera? Camera)> _panes = new();
+    private Camera? _mainOverlay;
+    private int _savedMask;
+    private object? _savedAllAnimate;
+
+    public bool Split => _panes.Count > 0;
+
+    public int Count => _panes.Count;
+
+    /// <summary>Who split the screen: <c>overview</c>, or a plugin.</summary>
+    public string? Holder { get; private set; }
+
+    /// <summary>The split ended without its holder asking (the game ended, or the overview took the screen): its holder.</summary>
+    public event Action<string>? Gone;
+
+    /// <summary>What of the game this version lacks for splitting the screen, or null.</summary>
+    public static string? Missing() => Overlay == null || AllUnitsAnimate == null ? "the stream camera's life bar overlay" : null;
+
+    /// <summary>
+    /// Splits the screen into <paramref name="areas"/>, the game camera in the first, or with
+    /// <paramref name="followMouse"/> in whichever the mouse is over, each pane seeing, with
+    /// <paramref name="narrow"/>, the shares of its view the camera tool keeps (<see cref="Narrow"/>);
+    /// false outside a game.
+    /// </summary>
+    public bool Begin(IReadOnlyList<ScreenArea> areas, string holder)
+    {
+        var main = GameCamera.DebugMainCameraComponent;
+        if (main == null || HudApi.CurrentView != "game" || areas.Count == 0) { return false; }
+        if (Holder is { } before && before != holder)
+        {
+            End();
+            Gone?.Invoke(before);
+        }
+        End();
+        Holder = holder;
+        _savedMask = main.cullingMask;
+        UnitLifebars.SetGameCameraRendering(enabled: true);
+        _savedAllAnimate = AllUnitsAnimate?.GetValue(null);
+        AllUnitsAnimate?.SetValue(null, true);
+        main.cullingMask = _savedMask & ~LifebarLayer;
+        _mainOverlay = Overlay?.Invoke(null, new object[] { main, "ProLeakPaneLifebars0" }) as Camera;
+        Show(main, areas[0]);
+        _panes.Add((areas[0], null));
+        var template = GameObject.Find("SplitCamera");
+        for (var i = 1; i < areas.Count; i++)
+        {
+            var copy = template != null ? UnityEngine.Object.Instantiate(template) : new GameObject();
+            copy.name = "ProLeakPane" + i.ToString(CultureInfo.InvariantCulture);
+            copy.transform.SetParent(null, worldPositionStays: true);
+            // The template's own overlays stay with the template.
+            foreach (var child in copy.GetComponentsInChildren<Camera>(includeInactive: true).Where(c => c.gameObject != copy)) { UnityEngine.Object.Destroy(child.gameObject); }
+            var camera = copy.GetComponent<Camera>() ?? copy.AddComponent<Camera>();
+            if (template == null) { camera.CopyFrom(main); }
+            camera.enabled = true;
+            camera.depth = main.depth + i;
+            camera.cullingMask = main.cullingMask;
+            camera.fieldOfView = main.fieldOfView;
+            camera.farClipPlane = main.farClipPlane;
+            copy.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
+            Show(camera, areas[i]);
+            Overlay?.Invoke(null, new object[] { camera, "ProLeakPaneLifebars" + i.ToString(CultureInfo.InvariantCulture) });
+            _panes.Add((areas[i], camera));
+        }
+        return true;
+    }
+
+    /// <summary>Back to the game camera alone, on the whole screen.</summary>
+    public void End()
+    {
+        if (_panes.Count == 0) { return; }
+        Holder = null;
+        foreach (var (_, camera) in _panes)
+        {
+            if (camera != null) { UnityEngine.Object.Destroy(camera.gameObject); }
+        }
+        _panes.Clear();
+        if (_mainOverlay != null) { UnityEngine.Object.Destroy(_mainOverlay.gameObject); }
+        _mainOverlay = null;
+        if (GameCamera.DebugMainCameraComponent is { } main)
+        {
+            main.cullingMask = _savedMask;
+            Show(main, ScreenArea.Full);
+        }
+        UnitLifebars.SetGameCameraRendering(enabled: false);
+        if (_savedAllAnimate != null) { AllUnitsAnimate?.SetValue(null, _savedAllAnimate); }
+    }
+
+    /// <summary>Points pane <paramref name="pane"/> at a map point, from the height given or its own.</summary>
+    public void Look(int pane, PaneLook look)
+    {
+        if (!Pane(pane, out var camera) || GameCamera.DebugMainCameraComponent is not { } main) { return; }
+        var zoom = look.Zoom ?? camera.transform.position.y - Offset(main).y;
+        Place(pane, camera, Placed(main, look.X, look.Z, zoom), main);
+    }
+
+    /// <summary>Puts pane <paramref name="pane"/>'s camera where the game camera stands for its anchor at <paramref name="anchor"/>.</summary>
+    public void LookFrom(int pane, Vector3 anchor)
+    {
+        if (!Pane(pane, out var camera) || GameCamera.DebugMainCameraComponent is not { } main) { return; }
+        Place(pane, camera, anchor + Offset(main), main);
+    }
+
+    /// <summary>Points pane <paramref name="pane"/> so a part of the map fills it, from <paramref name="zoom"/> times as far.</summary>
+    public void Fit(int pane, float minX, float minZ, float maxX, float maxZ)
+    {
+        if (!Pane(pane, out var camera) || GameCamera.DebugMainCameraComponent is not { } main) { return; }
+        var forward = main.transform.forward;
+        var halfV = camera.fieldOfView * 0.5f * Mathf.Deg2Rad;
+        var halfH = Mathf.Atan(Mathf.Tan(halfV) * camera.aspect);
+        var down = Mathf.Asin(Mathf.Clamp(-forward.y, 0.05f, 1f));
+        var forWidth = (maxX - minX) * 0.5f / Mathf.Tan(halfH);
+        var forDepth = (maxZ - minZ) * 0.5f * Mathf.Sin(down) / Mathf.Tan(halfV);
+        var distance = Mathf.Max(forWidth, forDepth) * FitMargin;
+        var x = (minX + maxX) * 0.5f;
+        var z = (minZ + maxZ) * 0.5f;
+        var centre = new Vector3(x, Ground(x, z), z);
+        Place(pane, camera, centre - forward * distance, main);
+    }
+
+    /// <summary>Where pane <paramref name="pane"/> looks, as plugins read it.</summary>
+    public string Json(int pane)
+    {
+        if (!Pane(pane, out var camera) || GameCamera.DebugMainCameraComponent is not { } main) { return "null"; }
+        var (x, z) = Centre(camera);
+        return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["x"] = x, ["z"] = z, ["zoom"] = camera.transform.position.y - Offset(main).y, ["area"] = _panes[pane].Area.ToList(),
+        });
+    }
+
+    /// <summary>Each frame: the split ends with the game; copies keep the game camera's way of looking.</summary>
+    public void Tick()
+    {
+        if (_panes.Count == 0) { return; }
+        if (HudApi.CurrentView != "game" || GameCamera.DebugMainCameraComponent is not { } main)
+        {
+            var holder = Holder ?? "";
+            End();
+            Gone?.Invoke(holder);
+            return;
+        }
+        Show(main, _panes[0].Area);
+        foreach (var (_, camera) in _panes)
+        {
+            if (camera == null) { continue; }
+            camera.transform.rotation = main.transform.rotation;
+            camera.fieldOfView = main.fieldOfView;
+        }
+    }
+
+    private bool Pane(int pane, out Camera camera)
+    {
+        camera = null!;
+        if (pane < 0 || pane >= _panes.Count) { return false; }
+        camera = _panes[pane].Camera ?? GameCamera.DebugMainCameraComponent;
+        return camera != null;
+    }
+
+    // The game camera moves by its anchor, within the zoom the player has (or anywhere while the
+    // overview holds it); a copy moves itself.
+    private static void Place(int pane, Camera camera, Vector3 position, Camera main)
+    {
+        if (pane != 0)
+        {
+            camera.transform.position = position;
+            return;
+        }
+        var anchor = position - Offset(main);
+        if (GameCamera.StreamKeepLocked)
+        {
+            GameCamera.SetLockedCameraLayout(anchor, splitEnabled: false, anchor, secondaryOnLeft: false, preservePrimaryFullScreen: false, animateTransition: false);
+        }
+        else { CameraApi.SetCameraPosition(anchor); }
+    }
+
+    // Where a camera looking the game camera's way stands to centre (x, z) from a height (the anchor's, as the game's zoom).
+    private static Vector3 Placed(Camera main, float x, float z, float zoom)
+    {
+        var forward = main.transform.forward;
+        var y = zoom + Offset(main).y;
+        var along = (Ground(x, z) - y) / Mathf.Min(forward.y, -0.05f);
+        return new Vector3(x - forward.x * along, y, z - forward.z * along);
+    }
+
+    private static (float X, float Z) Centre(Camera camera)
+    {
+        var p = camera.transform.position;
+        var forward = camera.transform.forward;
+        var along = (Ground(p.x, p.z) - p.y) / Mathf.Min(forward.y, -0.05f);
+        return (p.x + forward.x * along, p.z + forward.z * along);
+    }
+
+    // The game camera sits below its anchor, which the game moves.
+    private static Vector3 Offset(Camera main) => main.transform.parent != null ? main.transform.position - main.transform.parent.position : Vector3.zero;
+
+    private static float Ground(float x, float z) => EnvironmentApi.GetRenderPosition(new Point(x, z)).y;
+
+    private static void Show(Camera camera, ScreenArea area)
+    {
+        var (x, y, w, h) = area.Viewport;
+        var rect = new Rect(x, y, w, h);
+        if (camera.rect == rect) { return; }
+        camera.rect = rect;
+        // A copied or split projection keeps the old shape: the camera's own follows its new area.
+        camera.ResetProjectionMatrix();
+    }
+}

@@ -108,6 +108,28 @@ screen cuts to its king corridor, with the king at the bottom (three seconds lat
 of them leaked); each side cuts on its own. From wave 21 a side cuts only on the results of the
 fight under way. The next build phase brings back the wide view.
 
+The game's stream client knows only the 2v2 map. In a 4v4 game the overview splits the screen in
+four the same way: the AB and CD lanes on the left, EF and GH on the right. Each quarter shows its
+pair's two lanes, or only the lane it builds on when the pair builds together, and cuts to its
+side's king once both of its players have finished the wave. When both quarters of a side show the
+king, they become one half. Turned on again in a fight (from the standard view), the overview shows
+at once the king of each pair that has already finished. Each quarter looks a little past the foot
+of its lanes, toward the king, from three notches of the mouse wheel out, and the wheel brings all
+four closer or farther at once. Each quarter sees 80% of its camera's width (80% of its horizontal
+angle in perspective, of the width it covers straight down), about the same middle, stretched across
+the quarter: the lanes beside its own and the void past the map stay out, and the camera keeps its
+place and its height of view. A gap of 4 pixels in the boards' title colour parts the left quarters
+from the right ones. The cameras leave it between the quarters, so the top bar, its phase pictures
+and everything else the game draws over its cameras covers it. The game's sounds play half as loud
+as in the 2v2 overview. A click picks a unit in whichever quarter it is in, and a box selection
+picks within the quarter it starts in. A selected unit's range circles show in every quarter.
+
+When the game is decided in the overview, each half shows its side's king with the victory or defeat
+banner, and the victory music plays whichever side the recorded player was on. Decided in the
+standard view, the game ends as recorded: the recorded player's result, its music, and the camera on
+the king that falls. While the overview shows, the camera does not follow the mouse or the keys;
+leaving it puts the camera back where it was.
+
 While the overview shows, the players' emotes float over the map as on the game's stream, each drawn
 in the one pane nearest to it, and the minimap and the one-team scoreboard go. The sends a lane
 receives, with their mythium, float over its cave on the lane's side, larger than in the standard
