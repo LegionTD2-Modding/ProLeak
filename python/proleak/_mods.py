@@ -472,8 +472,10 @@ def _plugin_row(pl, dist=None):
         lines.append(f"Could not check for updates: {source['check_error']}.")
     if _refused.get(pid):
         lines.append(_refused[pid])
+    # Without an icon of its own, the picture the registry shows for it (its owner's).
+    listed = next((e for e in (dist or {}).get("registry") or [] if e["id"] == pid), {})
     return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"], version=pl["version"],
-                    icon=pl.get("icon") or "")
+                    icon=pl.get("icon") or listed.get("icon") or "")
 
 
 def changed():

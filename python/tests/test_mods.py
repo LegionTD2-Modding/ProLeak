@@ -860,3 +860,13 @@ def test_an_installed_plugin_is_uninstalled_once_confirmed(bridge):
     _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": popup["id"], "index": 0}))
     assert bridge.installs == [("uninstall", "a.one")]
     assert badges(sent(bridge, "page.set")[-1])["One"] == ("Uninstalling...", "busy")
+
+
+def test_an_installed_plugin_without_an_icon_shows_the_registry_picture(bridge):
+    d = distribution()
+    d["registry"].append({"id": "a.one", "repo": "a/one", "description": "", "latest": "0.1.0", "reason": None,
+                          "installed": "0.1.0", "from_registry": True, "busy": False, "error": None,
+                          "icon": "proleak/icons/a.one/a.one-owner.png"})
+    bridge.distribution = d
+    bridge.plugins[0]["icon"] = None
+    assert group_of(open_mods(bridge), "One")["props"]["icon"] == "proleak/icons/a.one/a.one-owner.png"
