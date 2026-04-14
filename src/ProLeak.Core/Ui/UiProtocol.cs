@@ -48,6 +48,7 @@ public static class UiProtocol
         ["modes.want"] = new[] { "id" },
         ["history.watch"] = new[] { "id" },
         ["history.share"] = new[] { "id" },
+        ["overview.hover"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.
@@ -73,6 +74,9 @@ public static class UiProtocol
         ["playback.bar"] = new[] { "id" },
         ["modes.cards"] = new[] { "id" },
         ["history.recordings"] = new[] { "id" },
+        ["overview.shown"] = new[] { "id" },
+        ["overview.layout"] = new[] { "id" },
+        ["overview.hover"] = new[] { "id" },
     };
 
     [ThreadStatic] private static string? _lastRefusal;

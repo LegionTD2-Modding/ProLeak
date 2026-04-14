@@ -220,10 +220,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _local.BarChanged += json => runtime.Ui.Send(LogHub.CoreSource, json);
         // A watched game's HUD: whether the overview shows, where the boards go, the players' sends,
         // the waves, and the lanes under the mouse.
-        Ui.SpectatorOverview.ShownChanged += shown => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
-        {
-            ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = shown,
-        }));
+        Ui.SpectatorOverview.ToUi += json => runtime.Ui.Send(LogHub.CoreSource, json);
         services.Store.ScreenChanged += (shown, done, total) =>
         {
             _screen = (shown, done, total);

@@ -21,7 +21,10 @@ namespace ProLeak.Game.Ui;
 internal sealed class ScreenPanes
 {
     // The layer the game puts life bars in when its cameras draw them.
-    private const int LifebarLayer = 1 << 24;
+    internal const int LifebarLayer = 1 << 24;
+    // How far above its camera a life bar overlay draws: above the panes, below everything the game
+    // draws over its camera (the HUD, the intro's cards), which the game's stream client hides.
+    internal const float OverlayAbove = 0.01f;
     // A pane fitted to a part of the map leaves this much room around it.
     private const float FitMargin = 1.1f;
 
@@ -71,7 +74,7 @@ internal sealed class ScreenPanes
         _savedAllAnimate = AllUnitsAnimate?.GetValue(null);
         AllUnitsAnimate?.SetValue(null, true);
         main.cullingMask = _savedMask & ~LifebarLayer;
-        _mainOverlay = Overlay?.Invoke(null, new object[] { main, "ProLeakPaneLifebars0" }) as Camera;
+        _mainOverlay = Lifebars(main, 0);
         Show(main, areas[0]);
         _panes.Add((areas[0], null));
         var template = GameObject.Find("SplitCamera");
@@ -85,16 +88,25 @@ internal sealed class ScreenPanes
             var camera = copy.GetComponent<Camera>() ?? copy.AddComponent<Camera>();
             if (template == null) { camera.CopyFrom(main); }
             camera.enabled = true;
-            camera.depth = main.depth + i;
+            // The panes do not overlap: drawn with the game camera, under what the game draws over it.
+            camera.depth = main.depth;
             camera.cullingMask = main.cullingMask;
             camera.fieldOfView = main.fieldOfView;
             camera.farClipPlane = main.farClipPlane;
             copy.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
             Show(camera, areas[i]);
-            Overlay?.Invoke(null, new object[] { camera, "ProLeakPaneLifebars" + i.ToString(CultureInfo.InvariantCulture) });
+            Lifebars(camera, i);
             _panes.Add((areas[i], camera));
         }
         return true;
+    }
+
+    // The game's life bar overlay for a camera, drawn right above it.
+    private static Camera? Lifebars(Camera source, int pane)
+    {
+        if (Overlay?.Invoke(null, new object[] { source, "ProLeakPaneLifebars" + pane.ToString(CultureInfo.InvariantCulture) }) is not Camera overlay) { return null; }
+        overlay.depth = source.depth + OverlayAbove;
+        return overlay;
     }
 
     /// <summary>Back to the game camera alone, on the whole screen.</summary>

@@ -164,3 +164,30 @@
 .billboards .regular-billboards.proleak-card-rows .button.billboard .description { padding: 4px 8px 8px 8px; font-size: 1.35vh; }
 .billboards .regular-billboards.proleak-card-rows .button.billboard .billboard-description { height: 11vh; }
 .billboards .regular-billboards.proleak-card-rows .billboard-attached-link { max-width: 14vh; margin: 1.5vh auto; }
+
+/* The overview: the HUD laid out for watching. */
+.proleak-overview .Module.minimap, .proleak-overview .Module.miniscoreboard, .proleak-overview #SpectatorScoreboard { display: none !important; }
+.proleak-overview .Module.stackrank { position: fixed !important; left: 50% !important; top: 50% !important; right: auto !important;
+  bottom: auto !important; transform: translate(-50%, -50%) !important; }
+.proleak-overview-boards { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
+.proleak-board { position: fixed; display: block; pointer-events: auto; cursor: pointer; }
+.proleak-board-table { margin: 0 auto 2px auto; border-collapse: collapse; background: rgba(10, 12, 16, 0.85);
+  border: 1px solid rgba(128, 128, 128, 0.5); font-size: 12px; color: #fff; }
+.proleak-board-cell { padding: 1px 5px; text-align: right; white-space: nowrap; }
+.proleak-board-head .proleak-board-cell { color: #ccc; font-size: 10px; text-transform: uppercase; text-align: center; }
+.proleak-board-name { text-align: left; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
+.proleak-board-row:hover { background: rgba(255, 255, 255, 0.08); }
+.proleak-board-icon { width: 16px; height: 16px; vertical-align: middle; }
+.proleak-board-fighters .proleak-board-icon { margin-right: 1px; }
+.proleak-board-more { font-size: 10px; color: #ccc; margin-left: 2px; }
+.proleak-overview-hover { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 31; }
+.proleak-hover-fighter { position: fixed; transform: translate(-50%, -50%); border: 1px solid rgba(0, 0, 0, 0.8); }
+.proleak-hover-label { position: fixed; transform: translateX(-50%); padding: 2px 6px; white-space: nowrap;
+  background: rgba(10, 12, 16, 0.85); border: 1px solid rgba(128, 128, 128, 0.5); font-size: 12px; color: #fff; }
+.proleak-hover-decision { margin-right: 6px; font-weight: bold; }
+.proleak-hover-save { color: #8fd3ff; }
+.proleak-hover-income { color: #33ff33; }
+.proleak-hover-power { color: #ff3333; }
+.proleak-hover-merc { margin-left: 4px; }
+.proleak-hover-merc.queued { opacity: 0.4; }
+.proleak-hover-amount { margin-left: -6px; text-shadow: 2px 1px black; }

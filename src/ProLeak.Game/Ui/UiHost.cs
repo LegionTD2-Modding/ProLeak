@@ -217,6 +217,15 @@ internal sealed class UiHost
                 EndScreenAsked?.Invoke();
                 return;
             }
+            if (m.Op == "overview.hover")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> hover
+                    && int.TryParse(ProLeak.Core.Text.JsonTree.Str(hover, "player"), out var player))
+                {
+                    SpectatorOverview.Hover(player);
+                }
+                return;
+            }
             if (m.Op == "playback.control")
             {
                 if (ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> o && ProLeak.Core.Text.JsonTree.Str(o, "button") is { } pressed)

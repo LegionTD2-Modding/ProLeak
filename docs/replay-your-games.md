@@ -130,6 +130,19 @@ standard view, the game ends as recorded: the recorded player's result, its musi
 the king that falls. While the overview shows, the camera does not follow the mouse or the keys;
 leaving it puts the camera back where it was.
 
+The HUD changes for watching:
+
+- The scoreboard splits: each pane has its own under it, listing the players whose lanes the
+  pane shows (a whole team in 2v2, a pair in 4v4, a team again once its quarters become one). A
+  click on it, or ++q++, shows the next view: fighters and resources, then leak and mythium
+  totals, then the last waves' leaks.
+- The mouse on a player's name, in that scoreboard or in the power scores, shows their fighters
+  over their lane, and under it whether they save (SAVE) or send automatically (AUTO in green for
+  income, in red for power) and the mercenaries they will send. A pane showing a king shows none.
+- The power scores sit in the middle of the screen; the minimap and the one-team scoreboard go.
+  The menu buttons on the right stay.
+- The sends a lane receives show larger over its cave, as on the game's stream.
+
 While the overview shows, the players' emotes float over the map as on the game's stream, each drawn
 in the one pane nearest to it, and the minimap and the one-team scoreboard go. The sends a lane
 receives, with their mythium, float over its cave on the lane's side, larger than in the standard

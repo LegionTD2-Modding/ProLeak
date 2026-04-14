@@ -45,6 +45,12 @@ public class UiProtocolTests
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"exec\",\"id\":\"a.b/x\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"playback.bar\",\"id\":\"core/playback\",\"show\":true}"));
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"playback.bar\",\"id\":\"core/playback\",\"show\":true}"));
+        foreach (var op in new[] { "overview.shown", "overview.layout", "overview.hover" })
+        {
+            Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
+            Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
+        }
+        Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"overview.hover\",\"id\":\"core/overview\",\"player\":3}")!.Owner);
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"page.open\",\"id\":\"core/mods\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"toast\",\"header\":\"h\",\"text\":\"t\",\"seconds\":3}"));
     }

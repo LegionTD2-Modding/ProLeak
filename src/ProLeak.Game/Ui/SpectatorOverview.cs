@@ -59,6 +59,7 @@ internal static class SpectatorOverview
     private static bool _shown;
     private static bool _lanes;
     private static Vector3 _cameraWas;
+    private static float? _splitDepth;
 
     /// <summary>The overview lays out the game camera now.</summary>
     public static bool Shown => _shown;
@@ -73,7 +74,7 @@ internal static class SpectatorOverview
     public static event Action<string>? Failed;
 
     /// <summary>A message for the game's page (JSON): the overview shows or not, its panes, a player's lane under the mouse.</summary>
-    public static event Action<bool>? ShownChanged;
+    public static event Action<string>? ToUi;
 
     /// <summary>What of the stream camera this game version lacks, or null when it has it all.</summary>
     public static string? Missing() =>
@@ -127,7 +128,13 @@ internal static class SpectatorOverview
         var was = _shown;
         _shown = true;
         SeeFar();
-        if (!was) { ShownChanged?.Invoke(true); }
+        if (!was)
+        {
+            Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = true });
+            Mercenaries.Enlarge();
+        }
+        _layout = "";
+        Publish();
     }
 
     /// <summary>The overview was turned off or the game left: the camera is the player's again, where it was.</summary>
@@ -154,7 +161,12 @@ internal static class SpectatorOverview
         GameCamera.SetLockedCameraLayout(_cameraWas, splitEnabled: false, _cameraWas, secondaryOnLeft: false, preservePrimaryFullScreen: false,
             animateTransition: false);
         Locked?.SetValue(null, false);
-        ShownChanged?.Invoke(false);
+        Mercenaries.Restore();
+        if (_splitDepth is { } depth && GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } half) { half.depth = depth; }
+        _splitDepth = null;
+        _hover = 0;
+        _layout = "";
+        Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false });
     }
 
     /// <summary>
@@ -163,8 +175,69 @@ internal static class SpectatorOverview
     /// </summary>
     public static void Tick()
     {
-        if (_shown && _lanes) { Guard(Lanes.Tick); }
+        if (!_shown) { return; }
+        if (HudApi.CurrentView != "game")
+        {
+            End();
+            return;
+        }
+        if (_lanes) { Guard(Lanes.Tick); }
+        Mercenaries.Tick();
+        if (Time.unscaledTime < _nextHud) { return; }
+        _nextHud = Time.unscaledTime + HudSeconds;
+        Guard(() =>
+        {
+            Publish();
+            if (_hover > 0) { Send(OverviewHover.For(_hover) ?? NoHover()); }
+        });
     }
+
+    /// <summary>The mouse rests on a player's name (0: on none): their grid shows over their lane.</summary>
+    public static void Hover(int player)
+    {
+        _hover = Convert.ToUInt16(player >= 1 && player <= 8 ? player : 0);
+        if (!_shown) { return; }
+        Guard(() => Send(_hover > 0 ? OverviewHover.For(_hover) ?? NoHover() : NoHover()));
+    }
+
+    private static Dictionary<string, object?> NoHover() => new() { ["op"] = "overview.hover", ["id"] = "core/overview", ["player"] = 0 };
+
+    // How often the page's panes and hovered lane follow the game.
+    private const float HudSeconds = 0.25f;
+    private static float _nextHud;
+    private static ushort _hover;
+    private static string _layout = "";
+
+    private static void Send(Dictionary<string, object?> message) => ToUi?.Invoke(ProLeak.Core.Text.Json.Write(message));
+
+    /// <summary>The panes as the page places its boards: each pane's area, whose lanes it shows, and whether it shows a king in their place.</summary>
+    private static void Publish()
+    {
+        var panes = _lanes ? Lanes.Panes() : StreamPanes();
+        var json = ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["op"] = "overview.layout", ["id"] = "core/overview", ["panes"] = panes });
+        if (json == _layout) { return; }
+        _layout = json;
+        ToUi?.Invoke(json);
+    }
+
+    // The stream camera's two halves: the west team on the left, the east team on the right.
+    private static List<object?> StreamPanes()
+    {
+        var decided = Flags[5]?.GetValue(null) is true;
+        var west = decided || Flags[2]?.GetValue(null) is true;
+        var east = decided || Flags[3]?.GetValue(null) is true;
+        var playing = PlayerApi.GetPlayingPlayers().ToList();
+        return new List<object?>
+        {
+            Pane(new ScreenArea(0f, 0f, 0.5f, 1f), playing.Where(p => p <= 4), west),
+            Pane(new ScreenArea(0.5f, 0f, 0.5f, 1f), playing.Where(p => p > 4), east),
+        };
+    }
+
+    private static Dictionary<string, object?> Pane(ScreenArea area, IEnumerable<ushort> players, bool king) => new()
+    {
+        ["area"] = area.ToList(), ["players"] = players.Select<ushort, object?>(p => Convert.ToInt32(p)).ToList(), ["king"] = king,
+    };
 
     private static object TheFader()
     {
@@ -188,6 +261,7 @@ internal static class SpectatorOverview
         PostGameStats.OnGameDecidedInGame += m => Each(() => Decided, m);
         LevelData.OnGameBegun += _ => Guard(Begin);
         Snapshot.OnReset += End;
+        Assets.Features.Core.ReceiveServerMessages.OnMercenariesReceivedUpdated += () => Guard(Mercenaries.Tick);
     }
 
     // A game event: the stream camera's handler on the 2v2 map, the lanes' own on the 4v4 map.
@@ -221,9 +295,25 @@ internal static class SpectatorOverview
     }
 
     // The game's cinematic mode can be left (Escape): the overview stays above the highest zoom.
+    // The stream camera draws its life bar overlays ten steps over their cameras, over the HUD it
+    // hides; the overview keeps the HUD, so they go right above their cameras, and the HUD (Tab's
+    // scoreboard included) over all of them.
     private static void SeeFar()
     {
         Cinematic?.SetValue(null, true);
+        // The halves do not overlap: the split camera draws with the game camera, under the HUD.
+        if (GameCamera.DebugMainCameraComponent is { } game && GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } half)
+        {
+            _splitDepth ??= half.depth;
+            half.depth = game.depth;
+        }
+        foreach (var name in new[] { "StreamLifebarOverlayMain", "StreamLifebarOverlaySplit" })
+        {
+            if (GameObject.Find(name) is { } overlay && overlay.GetComponent<Camera>() is { } camera && overlay.transform.parent?.GetComponent<Camera>() is { } source)
+            {
+                camera.depth = source.depth + ScreenPanes.OverlayAbove;
+            }
+        }
         if (GameCamera.DebugMainCameraComponent is { } main) { main.farClipPlane = FarClip; }
         if (GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } split) { split.farClipPlane = FarClip; }
     }
@@ -240,7 +330,7 @@ internal static class SpectatorOverview
     private static class Lanes
     {
         // The pairs: AB and CD on the left (west), top then bottom; EF and GH on the right (east).
-        private static readonly (ushort A, ushort B)[] Pairs = { (1, 2), (5, 6), (3, 4), (7, 8) };
+        private static readonly (ushort A, ushort B)[] Pairs = { (1, 2), (3, 4), (5, 6), (7, 8) };
         // The king camera of the game's stream camera, from its 2v2 king: its anchor stands this far
         // from the king, this high.
         private static readonly Vector3 FromKing = new(-0.14f, 23.44f, -6.59f);
@@ -252,23 +342,33 @@ internal static class SpectatorOverview
         // How often the panes follow who builds where.
         private const float FollowSeconds = 1f;
 
+        private sealed class Slot
+        {
+            public ScreenArea Area;
+            public int[] Pairs = Array.Empty<int>();
+            public bool King;
+            public bool West;
+        }
+
         private static readonly float?[] KingAt = new float?[4];
         private static int _wave = -1;
         private static bool _decided;
         private static float _nextFollow;
+        private static string _split = "";
+        private static List<Slot> _slots = new();
 
         public static void Begin()
         {
             _decided = false;
             _wave = -1;
+            _split = "";
             Array.Clear(KingAt, 0, KingAt.Length);
-            var (grid, _) = ScreenSplit.Grid(2, 2);
-            ScreenPanes.Shared.Begin(grid!, "overview");
             Layout();
         }
 
         public static void End()
         {
+            _split = "";
             if (ScreenPanes.Shared.Holder == "overview") { ScreenPanes.Shared.End(); }
         }
 
@@ -289,6 +389,13 @@ internal static class SpectatorOverview
             Layout();
         }
 
+        public static List<object?> Panes()
+        {
+            var playing = PlayerApi.GetPlayingPlayers().ToList();
+            return _slots.Select<Slot, object?>(slot => Pane(slot.Area,
+                slot.Pairs.SelectMany(i => new[] { Pairs[i].A, Pairs[i].B }).Where(playing.Contains), slot.King)).ToList();
+        }
+
         private static void Layout()
         {
             if (_decided) { return; }
@@ -299,17 +406,42 @@ internal static class SpectatorOverview
                 _wave = wave;
                 Array.Clear(KingAt, 0, KingAt.Length);
             }
-            for (var pane = 0; pane < Pairs.Length; pane++)
+            var king = Enumerable.Range(0, Pairs.Length).Select(i => battle && Finished(i, wave)).ToArray();
+            var slots = new List<Slot>();
+            foreach (var (west, top, bottom, left) in new[] { (true, 0, 1, 0f), (false, 2, 3, 0.5f) })
             {
-                if (battle && Finished(pane, wave)) { Look(pane, West(pane) ? HudSection.LeftKing : HudSection.RightKing); }
-                else { Show(pane); }
+                if (king[top] && king[bottom])
+                {
+                    slots.Add(new Slot { Area = new ScreenArea(left, 0f, 0.5f, 1f), Pairs = new[] { top, bottom }, King = true, West = west });
+                    continue;
+                }
+                slots.Add(new Slot { Area = new ScreenArea(left, 0f, 0.5f, 0.5f), Pairs = new[] { top }, King = king[top], West = west });
+                slots.Add(new Slot { Area = new ScreenArea(left, 0.5f, 0.5f, 0.5f), Pairs = new[] { bottom }, King = king[bottom], West = west });
+            }
+            Place(slots);
+        }
+
+        // Splits the screen again when the panes change, then points each.
+        private static void Place(List<Slot> slots)
+        {
+            var split = string.Join(";", slots.Select(s => $"{s.Area.Left},{s.Area.Top},{s.Area.Width},{s.Area.Height}"));
+            if (split != _split || !ScreenPanes.Shared.Split)
+            {
+                _split = split;
+                ScreenPanes.Shared.Begin(slots.Select(s => s.Area).ToList(), "overview");
+            }
+            _slots = slots;
+            for (var pane = 0; pane < slots.Count; pane++)
+            {
+                if (slots[pane].King) { Look(pane, slots[pane].West ? HudSection.LeftKing : HudSection.RightKing); }
+                else { Show(pane, slots[pane].Pairs[0]); }
             }
         }
 
         // Both players of the pair finished the wave, the cut waiting a moment after a leak.
-        private static bool Finished(int pane, int wave)
+        private static bool Finished(int pair, int wave)
         {
-            var (a, b) = Pairs[pane];
+            var (a, b) = Pairs[pair];
             var playing = PlayerApi.GetPlayingPlayers().Where(p => p == a || p == b).ToList();
             if (playing.Count == 0) { return false; }
             var leaked = 0f;
@@ -318,11 +450,9 @@ internal static class SpectatorOverview
                 if (!Snapshot.PlayerProperties[p].LeakedPercentPerWave.TryGetValue(wave, out var percent)) { return false; }
                 leaked += percent;
             }
-            KingAt[pane] ??= Time.unscaledTime + (leaked > 0f ? AfterLeak : 0f);
-            return Time.unscaledTime >= KingAt[pane];
+            KingAt[pair] ??= Time.unscaledTime + (leaked > 0f ? AfterLeak : 0f);
+            return Time.unscaledTime >= KingAt[pair];
         }
-
-        private static bool West(int pane) => Pairs[pane].A <= 4;
 
         private static void Look(int pane, HudSection side)
         {
@@ -333,9 +463,9 @@ internal static class SpectatorOverview
         }
 
         // The pair's lanes, or the one it builds on together.
-        private static void Show(int pane)
+        private static void Show(int pane, int pair)
         {
-            var (a, b) = Pairs[pane];
+            var (a, b) = Pairs[pair];
             var lanes = new[] { SquareApi.GetRegion("Lane" + a).Area, SquareApi.GetRegion("Lane" + b).Area }.Where(r => r.Width > 0f).ToArray();
             if (lanes.Length == 0) { return; }
             if (lanes.Length == 2 && (Snapshot.PlayerProperties[a].IsDualBuilding.Get() || Snapshot.PlayerProperties[b].IsDualBuilding.Get()))
@@ -363,14 +493,66 @@ internal static class SpectatorOverview
         private static void Decide(aag.Natives.Lib.Networking.Messages.PostGameStatsMessage m)
         {
             _decided = true;
-            var (halves, _) = ScreenSplit.Grid(2, 1);
-            ScreenPanes.Shared.Begin(halves!, "overview");
-            Look(0, HudSection.LeftKing);
-            Look(1, HudSection.RightKing);
+            Place(new List<Slot>
+            {
+                new() { Area = new ScreenArea(0f, 0f, 0.5f, 1f), Pairs = new[] { 0, 1 }, King = true, West = true },
+                new() { Area = new ScreenArea(0.5f, 0f, 0.5f, 1f), Pairs = new[] { 2, 3 }, King = true, West = false },
+            });
             if (m.postGameResult == PostGameResult.LeftTeamWon || m.postGameResult == PostGameResult.RightTeamWon)
             {
                 Results!.Invoke(TheFader(), new object[] { m.postGameResult == PostGameResult.LeftTeamWon });
             }
+        }
+    }
+
+    /// <summary>
+    /// The sends a lane receives and their mythium, shown over its cave larger than the game's
+    /// stream client shows them (which makes them half as large again), and lower, so they stay
+    /// clear of the cave. The game places them at each wave; they are lowered again each time.
+    /// </summary>
+    private static class Mercenaries
+    {
+        private const float Larger = 1.5f;
+        private const float Lower = 0.75f;
+        private static readonly Dictionary<Assets.States.Components.MercenaryIconHandler, (Vector3 Scale, Vector3 Placed)> Shown = new();
+
+        public static void Enlarge()
+        {
+            foreach (var icon in UnityEngine.Object.FindObjectsOfType<Assets.States.Components.MercenaryIconHandler>())
+            {
+                if (Shown.ContainsKey(icon)) { continue; }
+                var scale = icon.transform.localScale;
+                icon.transform.localScale = scale * Larger;
+                icon.transform.position += Vector3.down * Lower;
+                Shown[icon] = (scale, icon.transform.position);
+            }
+        }
+
+        // Where the game placed one again, it goes lower again.
+        public static void Tick()
+        {
+            foreach (var icon in Shown.Keys.ToList())
+            {
+                if (icon == null)
+                {
+                    Shown.Remove(icon!);
+                    continue;
+                }
+                if (icon.transform.position == Shown[icon].Placed) { continue; }
+                icon.transform.position += Vector3.down * Lower;
+                Shown[icon] = (Shown[icon].Scale, icon.transform.position);
+            }
+        }
+
+        public static void Restore()
+        {
+            foreach (var kv in Shown)
+            {
+                if (kv.Key == null) { continue; }
+                kv.Key.transform.localScale = kv.Value.Scale;
+                kv.Key.transform.position += Vector3.up * Lower;
+            }
+            Shown.Clear();
         }
     }
 }

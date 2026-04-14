@@ -23,7 +23,7 @@
   var Playbar = null;
   // While the overview shows: the HUD laid out for watching, the scoreboard split per pane, a
   // player's lane under the mouse.
-  var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document) : null;
+  var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine) : null;
   // ProLeak's loading popup: at the game's start, and while plugins' registered assets load.
   var Loading = null;
   // The Watch buttons on the match history's recorded games.
@@ -253,6 +253,12 @@
     },
     'overview.shown': function (m) {
       if (Overview) { Overview.set(!!m.shown); }
+    },
+    'overview.layout': function (m) {
+      if (Overview) { Overview.layout(m); }
+    },
+    'overview.hover': function (m) {
+      if (Overview) { Overview.hover(m); }
     },
     'playback.bar': function (m) {
       if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
