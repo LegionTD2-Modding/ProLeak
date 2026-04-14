@@ -52,17 +52,19 @@ function bar(withMasthead) {
   return { doc, sent, bar: ProLeakPlaybar.create(doc, (m) => sent.push(m)) };
 }
 
-test('the bar holds the previous wave, the timeline, the next wave, the speed and the camera switch; Quit once the recording ran out', () => {
+test('the bar sits in three rows: the waves and the timeline, the camera switch, the speed; Quit once the recording ran out', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown());
   const box = doc.getElementById('proleak-playback-bar');
   assert.strictEqual(box.parentNode.id, 'Masthead');
-  assert.deepStrictEqual(box.children.filter((c) => /debug-link/.test(c.className)).map((c) => c.textContent),
-    ['\u25C0 Wave', 'Timeline', 'Wave \u25B6']);
-  assert.strictEqual(byClass(box, 'proleak-speed').length, 1);
-  assert.strictEqual(byClass(box, 'proleak-view').length, 1);
+  const rows = box.children.filter((c) => /proleak-playback-row/.test(c.className));
+  assert.strictEqual(rows.length, 3);
+  assert.deepStrictEqual(rows[0].children.map((c) => c.textContent), ['\u25C0 Wave', 'Timeline', 'Wave \u25B6']);
+  assert.strictEqual(byClass(rows[1], 'proleak-view').length, 1);
+  assert.strictEqual(byClass(rows[2], 'proleak-speed').length, 1);
   b.set(shown({ finished: true }));
-  assert.ok(byClass(doc.getElementById('proleak-playback-bar'), 'proleak-playback-quit').length === 1);
+  const first = doc.getElementById('proleak-playback-bar').children[0];
+  assert.deepStrictEqual(first.children.map((c) => c.textContent), ['\u25C0 Wave', 'Timeline', 'Wave \u25B6', 'Quit']);
 });
 
 test('the camera switch names both views, lights the one in use, and a press changes to the other', () => {

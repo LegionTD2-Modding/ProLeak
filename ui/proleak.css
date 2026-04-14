@@ -66,13 +66,16 @@
 .proleak-small.proleak-danger { background: rgba(160, 36, 36, 0.85); border-color: rgba(255, 120, 120, 0.85); color: white; }
 .proleak-small.proleak-danger:hover { background: rgba(200, 48, 48, 0.95); border-color: white; color: white; }
 .proleak-row-end { text-align: right; }
-.proleak-playback-bar { position: fixed; z-index: 40; top: 1vh; left: 1vw; white-space: nowrap; }
-#Masthead > .proleak-playback-bar { position: absolute; top: 0; right: 100%; left: auto; margin-right: 8px; }
-.proleak-playback-bar > span { display: inline-block; margin: 3px; padding: 6px; font-size: 16px; line-height: normal; white-space: nowrap; }
-.proleak-playback-bar > span.proleak-disabled { opacity: 0.35; cursor: default; }
-.proleak-playback-bar > span.active { color: #ffcc00; }
+.proleak-playback-bar { position: fixed; z-index: 40; top: 1vh; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; }
+#Masthead > .proleak-playback-bar { position: absolute; top: 100%; left: 50%; right: auto; margin-top: 4px; }
+.proleak-playback-row { position: relative; display: block; text-align: center; line-height: normal; }
+.proleak-playback-row > span.debug-link { display: inline-block; margin: 2px; padding: 3px 8px; font-size: 13px; line-height: normal; white-space: nowrap; }
+.proleak-playback-row > span.proleak-playback-previous, .proleak-playback-row > span.proleak-playback-next { min-width: 64px; }
+.proleak-playback-row > span.proleak-playback-quit { position: absolute; left: 100%; top: 0; }
+.proleak-playback-row > span.proleak-disabled { opacity: 0.35; cursor: default; }
+.proleak-playback-row > span.active { color: #ffcc00; }
 /* The speed slider: a notch for each rate, the knob on one of them. */
-.proleak-playback-bar > .proleak-view { display: inline-block; vertical-align: middle; margin: 3px; padding: 0; cursor: pointer;
+.proleak-playback-row > .proleak-view { display: inline-block; vertical-align: middle; margin: 3px; padding: 0; cursor: pointer;
   border: 1px solid rgba(255, 255, 255, 0.45); border-radius: 3px; }
 .proleak-view-side { display: inline-block; padding: 5px 10px; font-size: 15px; color: rgba(255, 255, 255, 0.45); }
 .proleak-view-side.active { background: rgba(255, 204, 0, 0.2); color: #ffcc00; }

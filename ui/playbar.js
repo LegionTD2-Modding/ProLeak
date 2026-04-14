@@ -228,15 +228,21 @@ var ProLeakPlaybar = (function () {
         remove(Id);
         var box = el('div', 'proleak-playback-bar');
         box.id = Id;
-        box.appendChild(link('\u25C0 Wave', !!m.previous, function () { control('previous'); }, 'proleak-playback-previous'));
-        box.appendChild(link('Timeline', true, function () {
+        var waves = el('div', 'proleak-playback-row');
+        waves.appendChild(link('\u25C0 Wave', !!m.previous, function () { control('previous'); }, 'proleak-playback-previous'));
+        waves.appendChild(link('Timeline', true, function () {
           timelineOpen = !timelineOpen;
           set(state);
         }, 'proleak-playback-timeline-button' + (timelineOpen ? ' active' : '')));
-        box.appendChild(link('Wave \u25B6', !!m.next, function () { control('next'); }, 'proleak-playback-next'));
-        box.appendChild(speed(m));
-        box.appendChild(view(m));
-        if (m.finished) { box.appendChild(link('Quit', true, function () { control('quit'); }, 'proleak-playback-quit')); }
+        waves.appendChild(link('Wave \u25B6', !!m.next, function () { control('next'); }, 'proleak-playback-next'));
+        if (m.finished) { waves.appendChild(link('Quit', true, function () { control('quit'); }, 'proleak-playback-quit')); }
+        var camera = el('div', 'proleak-playback-row');
+        camera.appendChild(view(m));
+        var rates = el('div', 'proleak-playback-row');
+        rates.appendChild(speed(m));
+        box.appendChild(waves);
+        box.appendChild(camera);
+        box.appendChild(rates);
         // Under the pause button, inside the top bar as the game's own sandbox buttons are.
         (doc.getElementById('Masthead') || doc.body).appendChild(box);
       }
