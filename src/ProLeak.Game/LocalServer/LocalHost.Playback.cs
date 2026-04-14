@@ -879,6 +879,10 @@ internal sealed partial class LocalHost
                     (tag, subject) = (convert.Live.Tag, convert.Live.Subject);
                 }
                 SendRaw(tag, subject, payload, connection);
+                // A build phase begins. The game shows a spectator the grid at the night event that
+                // ends a wave; the first build phase's comes while the game still loads, before the
+                // grid exists, so it shows here.
+                if (name == nameof(SetWaveNumberMessage) && HudApi.CurrentView == "game") { EnvironmentApi.EnableGridOverlay(enabled: true); }
                 if (PlaybackLoading.Of(name) is { } loading) { Loading?.Invoke(loading); }
                 if (name == nameof(GameStartedMessage))
                 {
