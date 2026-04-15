@@ -1,0 +1,57 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const ProLeakHudChat = require('../hudchat.js');
+
+function node(tag, className, rect) {
+  return {
+    tagName: tag.toUpperCase(), className: className || '', id: '', style: {}, attrs: {}, children: [], parentNode: null, listeners: {},
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; },
+    addEventListener(name, fn) { this.listeners[name] = fn; },
+    getBoundingClientRect() { return rect || { left: 0, top: 0, width: 0, height: 0 }; },
+  };
+}
+
+const all = (n) => [n].concat(...n.children.map(all));
+
+function page(withButtons) {
+  const body = node('body');
+  const buttons = withButtons ? [node('div', 'hud-button', { left: 1880, top: 900, width: 32, height: 32 }),
+    node('div', 'hud-button', { left: 1880, top: 860, width: 32, height: 32 }), node('div', 'hud-button', { left: 1880, top: 0, width: 0, height: 0 })] : [];
+  const doc = {
+    body,
+    createElement: (t) => node(t),
+    getElementById: (id) => all(body).find((n) => n.id === id) || null,
+    querySelectorAll: (sel) => (sel === '.Module.menubuttons .hud-button' ? buttons : []),
+  };
+  return { doc, chat: ProLeakHudChat.create(doc, () => 1, () => {}) };
+}
+
+test('while a game is watched the chat icon sits right above the highest menu button the game shows', () => {
+  const { doc, chat } = page(true);
+  chat.set(true);
+  const button = doc.getElementById('proleak-chat-switch');
+  assert.strictEqual(button.children[0].attrs.src, 'hud/img/scoreboard/name-chat.png');
+  assert.deepStrictEqual([button.style.left, button.style.top], ['1880px', '816px']);
+  chat.set(false);
+  assert.strictEqual(doc.getElementById('proleak-chat-switch'), null);
+});
+
+test('a click hides the chat and the game messages, with the muted icon; another brings them back', () => {
+  const { doc, chat } = page(false);
+  chat.set(true);
+  const button = doc.getElementById('proleak-chat-switch');
+  assert.strictEqual(button.style.bottom, '226px');
+  button.listeners.mousedown({ stopPropagation() {} });
+  assert.match(doc.body.className, /proleak-chat-muted/);
+  assert.strictEqual(button.children[0].attrs.src, 'hud/img/scoreboard/name-chat-muted.png');
+  // Leaving the watched game shows the chat again; the next one starts hidden as left.
+  chat.set(false);
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+  chat.set(true);
+  assert.match(doc.body.className, /proleak-chat-muted/);
+  doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+});

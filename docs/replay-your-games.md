@@ -130,19 +130,6 @@ standard view, the game ends as recorded: the recorded player's result, its musi
 the king that falls. While the overview shows, the camera does not follow the mouse or the keys;
 leaving it puts the camera back where it was.
 
-The HUD changes for watching:
-
-- The scoreboard splits: each pane has its own under it, listing the players whose lanes the
-  pane shows (a whole team in 2v2, a pair in 4v4, a team again once its quarters become one). A
-  click on it, or ++q++, shows the next view: fighters and resources, then leak and mythium
-  totals, then the last waves' leaks.
-- The mouse on a player's name, in that scoreboard or in the power scores, shows their fighters
-  over their lane, and under it whether they save (SAVE) or send automatically (AUTO in green for
-  income, in red for power) and the mercenaries they will send. A pane showing a king shows none.
-- The power scores sit in the middle of the screen; the minimap and the one-team scoreboard go.
-  The menu buttons on the right stay.
-- The sends a lane receives show larger over its cave, as on the game's stream.
-
 While the overview shows, the players' emotes float over the map as on the game's stream, each drawn
 in the one pane nearest to it, and the minimap and the one-team scoreboard go. The sends a lane
 receives, with their mythium, float over its cave on the lane's side, larger than in the standard
@@ -154,6 +141,121 @@ and play at 70% of their volume, as on the game's stream, since the camera stand
 hides its whole HUD in its stream view; ProLeak keeps the rest of it, for the playback bar and the
 boards. The overview works in any game watched as a spectator, and a plugin can switch it with
 [`camera.overview`](api/camera.md#overview).
+
+### The watching HUD
+
+In a game watched as a spectator, in the standard view or the overview, ProLeak's boards replace the
+game's scoreboard and power scores (in a replay, from its loading screen on: the game's never
+shows). The standard view has one board across the bottom of the screen. In the overview each pane
+has its own at its foot, listing the players whose lanes the pane shows, under its own column
+titles. In a replay each column is as wide from the start as its widest entry of the whole recording
+(the longest name, the largest gold any player reaches), on every board, so a board keeps its place
+as the game goes. In a game watched live, a column is as wide as its widest entry so far and never
+narrows. Read top to bottom, a board lists the players as their lanes stand from left to right.
+Every board shows its text and icons at one size, split screen or not. The name, legion and fighters
+columns have no title; each other column title is one short word or the game's icon, with the game's
+own words under the mouse. A click on a line takes the camera, in the standard view (never looking
+straight down), where the game's camera bookmark for that player points: their fighters fighting in
+a fight; in the build phase, the middle of their fighters as their lane shows them, or their lane
+without any. The game's block of the team's value and workers (bottom left) hides while a game is
+watched. The versus screen of the players' cards at the start shows in the standard view; the
+overview leaves it out, with its sound.
+
+A player's line holds, from left to right:
+
+- how they send, then their name in the player's own colour, the icon of their rank at the game's
+  start as the loading screen showed it, with their rating under the mouse (unless they hide it),
+  then a flame when the player is worth a shutdown bounty, as the game's power scores show it. How
+  they send is a green tick when they send for income, a red one when they send for power, the
+  save ping's icon when they save, nothing when the game has not said. The server tells a player
+  only their own team's choices, so a recording shows them for the recorded player's team;
+- their legion's icon; the mouse on it shows every legion spell they have: those they chose, then
+  those a special mode gave them (Superhero after waves 6 and 16, Mini & Wumbo's four at the
+  start) while one of their towers or fighters carries them. Their fighters on the ground show
+  the spells placed on them twice as large meanwhile;
+- their latest eight fighters, then how many older ones the line leaves out, the opening ones
+  outlined in white; the mouse on them shows, in a box over the board, each fighter of their roll
+  with how many stand on their lane (faint with none), each upgrade on the lane right after the
+  fighter it comes from, with its own icon as it shows now and its count;
+- their gold, mythium, workers (then the workers queued, smaller and grey: `3 +2`), income and
+  value, the value coloured as the game colours the recommended value (green near it, yellow a
+  little off, red far off);
+- their rerolls left out of all they get.
+
+The mouse on a line shows, for that player:
+
+- beside the board on the left, drawn as its lines are, the name of the player they send to and
+  an arrow, both in that player's colour, then the mercenaries they send and the king upgrades
+  they buy for the wave; beside it on the right, the mercenaries the player sending to them sends,
+  then an arrow and that player's name, in their colour. Each count stands on its icon's bottom
+  right corner in white with a thick black outline, the icon faded while queued. A click on the
+  left strip takes the mouse to the line of the player they send to; one on the right strip, to
+  the line of the player sending to them;
+- their fighters' icons on the ground of their lane, each covering its square, with the icons of
+  the legion spells placed on it at its top right corner, each framed in black (while the mouse
+  is on the player's legion, twice as large, a quarter of them past the icon's top and right, and
+  the fighter and each spell framed black, then white inside); in a replay's build phase, a player
+  of the team the recording never saw shows the fighters they set out for the coming wave, from the
+  recording's end screen;
+- the name card the loading screen showed of them, past the top of their lane, whole and bordered
+  in their colour; the cards of the player they send to and of the player sending to them stay
+  faint, and every other card goes;
+- in the overview, the game's enemy lane glow along the walls of the lane they send to, and the
+  crossed swords in their colour over the two flags at its cave, as the game marks the lane a player
+  sends to, with the game's crossed swords in white either side of that lane's name card; and white
+  chevrons either side of the name card of the player sending to them (on one side only where the
+  other would lie over a card shown). The swords and chevrons show whole, whatever their card's
+  look. The recorded player's own glow and swords never show in the overview; the standard view
+  shows only those, as the recorded player saw them;
+- in the overview, the whole map at night, shaded dark blue over the ground and what stands on it,
+  but for the player's own lane, the one they send to and the one sending to them, and the name
+  cards shown with their swords and chevrons, which lie over the night with the dark ground around
+  them. The lane they send to and the one sending to them take a light tint of their players'
+  colours, under the red glow; the player's own lane is framed and tinted in their colour, and
+  slowly fades down and back up every 2.4 seconds while the mouse stays. Every unit stays visible,
+  and the life bars keep their light. A pane showing the player's king in place of their lane
+  (their pair has finished the wave) stays out of the night;
+- every wave of the game on the top bar in place of the usual five, a green tick on each wave they
+  cleared, the percent in red on each they leaked, and at the top of each wave reached the
+  mythium sent to them, all inside the wave's icon.
+
+++tab++ does the same for every player at once, without the lane glow, swords and chevrons (they
+would mark every lane). The mouse on the top bar's waves also shows them all. In the overview,
+autotab does what ++tab++ does through each build phase: every lane fades in as the build phase
+starts and fades out as the fight starts. `-autotab` turns it off.
+
+When a lane leaks, the middle of the lane reads LEAK in red over the percent, over the units and
+their life bars, until the fight ends (before the fighters go back to their lanes); a pro leak (17%
+or less, as the game's coach calls it) shows the proleak emote over the percent in white instead,
+and a lane that kills the whole wave before any of it leaks reads CLEARED in green. **Lane results
+on the ground** under **Replay settings** picks what the mark shows: the result (as above), the
+time into the fight it came, and on a clear the share of the lane's fighters still standing (such
+as `75%  0:42`, the percent as a leak's is); with nothing ticked there is no mark. A name card lies
+on the floor past the top of the lane, under the units, without the flag, as far from the lane as
+the sends under its foot; a pair building together shows both cards side by side. The guild emblem
+the game stands under each lane is hidden while a game is watched, and so is the yellow arrow it
+raises over the recorded player's towers that gold can upgrade, the orange arrow a targeted legion
+spell raises over each tower its player may pick, and the line the game floats over the flag at a
+lane's foot when the mouse rests on it. These marks lie on the map itself: they keep their place and
+size as the camera moves or zooms, in every view and every pane of the overview. In a replay both
+teams' fighters leave their lanes together as the build phase begins (the recording hides the other
+team's a moment earlier, as the fight's end takes them from the recorded player's sight), and
+nothing of the recorded player's fog of war shows. A replay also leaves out the teammates' build
+cursors (where each aims, with their name over it). In any game watched as a spectator, the pings
+players place on the map show without their sound, as on the game's stream (the pings for a leak or
+for the king reached keep their sound), no pointers float over the units a selected fighter's
+ability would take, and no gold, healing or damage numbers float over the units (in a replay,
+`-numbers` shows them). The build grid stays on through the fights. A replay leaves out the recorded
+player's trophies (such as reached wave 21) and their own research levels, which the game would add
+to their king's upgrade bar on the top bar. The overview also leaves out the game's alarm when a
+king is under attack (the colour fringes and corner smoke it lays over the whole screen), which
+would cloud its panes. The Hide interface button (the chat icon over the menu buttons) hides the
+chat (it empties and takes no message, so it stays out of sight, but its input works and a chat
+command's answer still shows in it), its sounds, the game's messages above it, the damage tracker
+and wave guide buttons and a replay's speed slider, and brings them back. A replay starts with the
+interface hidden unless **Hide the interface at the start** is off; a game watched live hides it
+while the overview shows, until the button is first used. From then on it stays as left until the
+next replay.
 
 !!! info
 

@@ -1,0 +1,205 @@
+// The top bar's waves while a game is watched. The game shows five of them (two before the current
+// one, it, two after); while watching they keep their five places to the end of the game (fewer waves
+// left leave the places on the right empty), and each sudden death, which plays wave 21 again, adds a
+// wave 21 (a replay knows them all from the start, a game watched live adds each as it comes). Every
+// wave of the game shows while the mouse is on them, on a player's name, or while Tab shows every
+// lane; the waves shown before stay where they were, the others added on each side. On a player's
+// name each wave they cleared gets a green tick and each they leaked the percent in red, with the
+// mythium sent to them along the top of the wave; nothing shows of a wave not reached yet. During a
+// replay a click on a wave goes to the build phase before it, or between that build phase and the
+// wave's fight (playbar.js). In any game a plugin can show every wave and put a short text on each,
+// until the game is left.
+var ProLeakWaves = (function () {
+  'use strict';
+  var BadgesId = 'proleak-waves-badges';
+  var OpenClass = 'proleak-waves-open';
+  var Cleared = 'hud/img/ui/accept-check.png';
+  var LookEvery = 250;
+
+  // The game's colours for a leak: yellow, orange from 40%, red from 80%.
+  function leakColor(percent) { return percent >= 80 ? '#ff3333' : percent >= 40 ? '#ff8800' : '#ffff33'; }
+
+  // holder: the object the game keeps its bindings on; seek(wave) goes to the build phase before
+  // the wave, true when it could; wave() the wave the game is at.
+  function create(doc, holder, seek, every, stop) {
+    var real = null;
+    var own = [];
+    var all = [];
+    var shownList = [];
+    var watching = false;
+    var mouse = false;
+    var advanced = false;
+    var player = 0;
+    var results = {};
+    var received = {};
+    var timer = null;
+
+    function el(tag, className, text) {
+      var e = doc.createElement(tag);
+      if (className) { e.className = className; }
+      if (text !== undefined) { e.textContent = text; }
+      return e;
+    }
+
+    function remove(id) {
+      var old = doc.getElementById(id);
+      if (old && old.parentNode) { old.parentNode.removeChild(old); }
+    }
+
+    function bodyClass(on) {
+      var body = doc.body;
+      var others = (body.className || '').split(' ').filter(function (c) { return c && c !== OpenClass; });
+      body.className = (on ? others.concat([OpenClass]) : others).join(' ');
+    }
+
+    function isOpen() { return watching && all.length > 0 && (mouse || advanced || player !== 0); }
+
+    // Every wave, as the game's own entries, with the mythium the game showed for the waves it
+    // had; on a player's name the badges show theirs, above the waves.
+    function full() {
+      var mine = {};
+      own.forEach(function (w) { mine[w.waveNumber] = w.mythiumReceived; });
+      return all.map(function (w) {
+        var mythium = player ? (received[w.waveNumber] >= 0 ? received[w.waveNumber] : -1) : (mine[w.waveNumber] >= 0 ? mine[w.waveNumber] : -1);
+        return { icon: w.icon, waveNumber: w.waveNumber, tooltipText: w.tooltipText || '', mythiumReceived: mythium };
+      });
+    }
+
+    function containers() {
+      return doc.querySelectorAll ? Array.prototype.slice.call(doc.querySelectorAll('#Masthead .waves-bar .waves-bar-icon-container')) : [];
+    }
+
+    // Over the waves shown: the player's results (a tick, or the percent leaked) and the mythium
+    // sent to them above the wave, and each plugin's text on the wave, one line each.
+    function badges() {
+      remove(BadgesId);
+      if (!isOpen() || !player) { return; }
+      var layer = el('div', 'proleak-waves-badges');
+      layer.id = BadgesId;
+      containers().forEach(function (c, i) {
+        var wave = shownList[i] && shownList[i].waveNumber;
+        var result = results[wave];
+        if (result === undefined || result < 0) { return; }
+        var r = c.getBoundingClientRect ? c.getBoundingClientRect() : null;
+        if (!r) { return; }
+        var badge = el('div', 'proleak-waves-badge');
+        badge.style.left = r.left + 'px';
+        badge.style.top = r.top + 'px';
+        badge.style.width = r.width + 'px';
+        badge.style.height = r.height + 'px';
+        if (result === 0) {
+          var tick = el('img', 'proleak-waves-cleared');
+          tick.setAttribute('src', Cleared);
+          badge.appendChild(tick);
+        } else {
+          var leak = el('span', 'proleak-waves-leak', result + '%');
+          leak.style.color = leakColor(result);
+          badge.appendChild(leak);
+        }
+        layer.appendChild(badge);
+      });
+      doc.body.appendChild(layer);
+    }
+
+    function show() {
+      var open = isOpen();
+      bodyClass(open);
+      shownList = open ? full() : own;
+      if (real) { real.call(holder, shownList); }
+      badges();
+      if (open && timer === null) { timer = (every || setInterval)(badges, LookEvery); }
+      if (!open && timer !== null) {
+        (stop || clearInterval)(timer);
+        timer = null;
+      }
+    }
+
+    // The game assigns its own function each time its top bar mounts: ProLeak hears every call.
+    function relay(waves) {
+      own = waves || [];
+      if (isOpen()) { show(); } else {
+        shownList = own;
+        if (real) { real.call(holder, own); }
+      }
+    }
+    if (holder) {
+      var current = holder.refreshMastheadWavesBar;
+      real = typeof current === 'function' ? current : null;
+      try {
+        Object.defineProperty(holder, 'refreshMastheadWavesBar', {
+          configurable: true,
+          get: function () { return relay; },
+          set: function (fn) { real = typeof fn === 'function' ? fn : null; },
+        });
+      } catch (e) { real = null; }
+    }
+
+    function within(node, className) {
+      for (var n = node; n; n = n.parentNode) {
+        if ((' ' + (n.className || '') + ' ').indexOf(' ' + className + ' ') >= 0) { return n; }
+      }
+      return null;
+    }
+
+    function over(e) {
+      if (!watching) { return; }
+      var on = !!within(e && e.target, 'waves-bar');
+      if (on === mouse) { return; }
+      mouse = on;
+      show();
+    }
+
+    // A left click on a wave: the replay goes to the build phase before it, in place of the game's ping.
+    function press(e) {
+      if (!watching || !e || (e.button !== undefined && e.button !== 0)) { return; }
+      var box = within(e.target, 'waves-bar-icon-container');
+      if (!box || !within(box, 'waves-bar')) { return; }
+      var index = containers().indexOf(box);
+      var wave = index >= 0 && shownList[index] ? shownList[index].waveNumber : 0;
+      if (wave && seek(wave)) {
+        if (e.stopPropagation) { e.stopPropagation(); }
+        if (e.preventDefault) { e.preventDefault(); }
+      }
+    }
+
+    if (doc.addEventListener) {
+      doc.addEventListener('mouseover', over);
+      doc.addEventListener('mousedown', press, true);
+    }
+
+    return {
+      // Every wave of the game: [{ waveNumber, icon, tooltipText }]; none once the game is left,
+      // which ends every plugin's wish.
+      waves: function (m) {
+        all = (m.waves || []).slice();
+        if (isOpen()) { show(); }
+      },
+      watching: function (on) {
+        if (watching === on) { return; }
+        watching = on;
+        if (!on) {
+          mouse = false;
+          advanced = false;
+          player = 0;
+          all = [];
+        }
+        show();
+      },
+      // The player on the name (0: none), the waves they cleared (0) or leaked (percent), and the mythium sent to them.
+      focus: function (p, r, mythium) {
+        player = p || 0;
+        results = r || {};
+        received = mythium || {};
+        show();
+      },
+      advanced: function (on) {
+        advanced = !!on;
+        show();
+      },
+    };
+  }
+
+  return { create: create, leakColor: leakColor };
+}());
+
+if (typeof module !== 'undefined') { module.exports = ProLeakWaves; }

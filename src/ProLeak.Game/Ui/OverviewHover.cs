@@ -20,7 +20,7 @@ internal static class OverviewHover
 {
     // A fighter stands on two by two grid cells, centred on its place.
     private const float CellsPerUnit = 2f;
-    private const float FighterUnits = 1f;
+    private const float HalfFighter = 0.5f;
     // The line under the lane stands this far below the lane's foot.
     private const float UnderLane = 1.5f;
 
@@ -35,30 +35,25 @@ internal static class OverviewHover
             if (string.IsNullOrEmpty(kv.Value.Image)) { continue; }
             var x = lane.BottomLeft.x + kv.Key.x / CellsPerUnit;
             var z = lane.BottomLeft.z + kv.Key.y / CellsPerUnit;
-            if (Screen(camera, x, z) is not { } at) { continue; }
-            var size = Screen(camera, x + FighterUnits, z) is { } right ? Mathf.Abs(right.x - at.x) : 0f;
-            cells.Add(new Dictionary<string, object?> { ["x"] = at.x, ["y"] = at.y, ["size"] = size, ["image"] = kv.Value.Image });
+            if (Screen(camera, x, z) is not { } at || Square(camera, x, z) is not { } size) { continue; }
+            cells.Add(new Dictionary<string, object?> { ["x"] = at.x, ["y"] = at.y, ["w"] = size.x, ["h"] = size.y, ["image"] = kv.Value.Image });
         }
-        var label = Screen(camera, lane.Center.x, lane.BottomLeft.z - UnderLane);
-        var mercenaries = new List<object?>();
-        foreach (var box in Scoreboard.GetBottomBoxData(player).Values)
-        {
-            mercenaries.Add(new Dictionary<string, object?> { ["image"] = box.Image, ["amount"] = box.Amount, ["queued"] = false });
-        }
-        if (player < UnitPurchasingQueues.AlliedMercenaryQueueCounts.Length && UnitPurchasingQueues.AlliedMercenaryQueueCounts[player] is { } queued)
-        {
-            foreach (var kv in queued)
-            {
-                string icon = MapApi.Get("units", kv.Key, "iconpath");
-                mercenaries.Add(new Dictionary<string, object?> { ["image"] = icon, ["amount"] = kv.Value, ["queued"] = true });
-            }
-        }
+        var under = Screen(camera, lane.Center.x, lane.BottomLeft.z - UnderLane);
+        var unit = Square(camera, lane.Center.x, lane.BottomLeft.z);
         return new Dictionary<string, object?>
         {
-            ["op"] = "overview.hover", ["id"] = "core/overview", ["player"] = Convert.ToInt32(player), ["cells"] = cells,
-            ["label"] = label is { } l ? new Dictionary<string, object?> { ["x"] = l.x, ["y"] = l.y } : null,
-            ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(player)), ["mercenaries"] = mercenaries,
+            ["player"] = Convert.ToInt32(player), ["cells"] = cells,
+            ["label"] = under is { } l && unit is { } u ? new Dictionary<string, object?> { ["x"] = l.x, ["y"] = l.y, ["w"] = u.x, ["h"] = u.y } : null,
         };
+    }
+
+    // A fighter's square around a map point as the camera shows it: its width and height as
+    // fractions of the screen's.
+    private static Vector2? Square(Camera camera, float x, float z)
+    {
+        if (Screen(camera, x - HalfFighter, z) is not { } left || Screen(camera, x + HalfFighter, z) is not { } right
+            || Screen(camera, x, z - HalfFighter) is not { } near || Screen(camera, x, z + HalfFighter) is not { } far) { return null; }
+        return new Vector2(Mathf.Abs(right.x - left.x), Mathf.Abs(near.y - far.y));
     }
 
     // The camera whose part of the screen shows the lane's middle: the game camera, its split

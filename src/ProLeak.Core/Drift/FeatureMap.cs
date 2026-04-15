@@ -43,6 +43,7 @@ public static class FeatureMap
         ("ProLeak.Game.Ui.PovCamera", new[] { "camera" }),
         ("ProLeak.Game.Ui.SpectatorOverview", new[] { "camera" }),
         ("ProLeak.Game.Ui.ScreenPanes", new[] { "camera" }),
+        ("ProLeak.Game.Ui.WatchHud", new[] { "camera" }),
         ("ProLeak.Game.Ui.", new[] { "ui" }),
         ("ProLeak.Game.World.", new[] { "world" }),
         ("ProLeak.Game.Advanced.", new[] { "advanced" }),

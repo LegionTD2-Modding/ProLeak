@@ -1,0 +1,347 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using Assets;
+using Assets.Api;
+using Assets.Features.Gameplay;
+using Assets.Features.Hud;
+using Assets.States.Objects;
+using ProLeak.Core.World;
+using UnityEngine;
+using aag.Natives;
+using aag.Natives.Api;
+using aag.Natives.Lib.Misc;
+
+namespace ProLeak.Game.Ui;
+
+/// <summary>
+/// The HUD of a game watched as a spectator (a replay, or a game spectated), in the standard view
+/// and in the overview. The page learns whether a game is watched, where its boards go (under the
+/// overview's panes, or across the bottom of the screen), each player's send target, sends and
+/// king upgrades, the game's waves, and the lanes under the mouse. Space switches the camera
+/// between the standard view and the overview; Tab, which shows the game's scoreboard otherwise,
+/// asks the page for every lane at once, and in the overview autotab does through each build phase
+/// (<c>-autotab</c> turns it off or on). The build grid stays on through the fights, and each
+/// lane's leak is marked at its foot (LeakMarks). Main thread.
+/// </summary>
+internal static class WatchHud
+{
+    // How often the page follows the game.
+    private const float HudSeconds = 0.25f;
+    // The waves the game's top bar can show (HudMasthead.BuildWavesBar).
+    private const int LastWave = 21;
+    private const string Fight = "day";
+
+    private static readonly MethodInfo? WaveTooltip = GameSurface.Method("watch.wave-tooltip");
+
+    private static bool _watching;
+    private static readonly KeptGrid Grid = new();
+    private static bool _hooked;
+    private static bool _wavesSent;
+    private static bool _failedOnce;
+    private static float _next;
+    private static string _state = "";
+    private static string _layout = "";
+    private static string _players = "";
+    private static ushort _hover;
+    private static bool _hoverAll;
+    private static bool _hoverShown;
+
+    /// <summary>A message for the game's page (JSON).</summary>
+    public static event Action<string>? ToUi;
+
+    /// <summary>Something went wrong (or Space could not switch the camera): why.</summary>
+    public static event Action<string>? Problem;
+
+    /// <summary>A game is watched as a spectator, its HUD in view.</summary>
+    public static bool Watching => _watching;
+
+    /// <summary>
+    /// Each frame: follows the game watched, and the keys the watching HUD takes. Nothing of the
+    /// game is read until <paramref name="started"/> (its UI bound): reading its HUD earlier runs
+    /// static constructors that need what the game has not loaded yet, and breaks them for good.
+    /// </summary>
+    public static void Tick()
+    {
+        var watching = HudApi.CurrentView == "game" && ClientApi.IsSpectator();
+        if (watching != _watching)
+        {
+            if (watching) { Begin(); }
+            else { End(); }
+        }
+        if (!_watching) { return; }
+        if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
+        if (Time.unscaledTime < _next) { return; }
+        _next = Time.unscaledTime + HudSeconds;
+        Guard(Publish);
+    }
+
+    /// <summary>The overview turned on or off: the page lays out its boards again now.</summary>
+    public static void Changed()
+    {
+        _layout = "";
+        _state = "";
+        if (_watching) { Guard(Publish); }
+    }
+
+    /// <summary>
+    /// The mouse rests on a player's name (0: on none), or every lane is asked for, by autotab
+    /// (<paramref name="auto"/>) or Tab; autotab fades the lanes' marks "in" or "out", and Tab or the
+    /// mouse shows them at once. With <paramref name="legion"/>, the mouse is on that player's
+    /// legion: the spells on their fighters show larger.
+    /// </summary>
+    public static void Hover(int player, bool all)
+    {
+        _hover = Convert.ToUInt16(player >= 1 && player <= 8 ? player : 0);
+        _hoverAll = all;
+        if (_watching) { Guard(SendHover); }
+    }
+
+    private static void Begin()
+    {
+        _watching = true;
+        _wavesSent = false;
+        Grid.Begin();
+        _state = _layout = _players = "";
+        _next = 0f;
+        Hook();
+    }
+
+    private static void End()
+    {
+        _watching = false;
+        _hover = 0;
+        _hoverAll = false;
+        _hoverShown = false;
+        Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
+        _state = "";
+    }
+
+    private static void Publish()
+    {
+        State();
+        Layout();
+        Players();
+        Waves();
+        if (_hoverAll || _hover > 0 || _hoverShown) { SendHover(); }
+    }
+
+    // The game's own events that turn the grid off or build it again: it comes back on.
+    private static void Hook()
+    {
+        if (_hooked) { return; }
+        _hooked = true;
+        EnvironmentApi.OnEnableGridOverlay += enabled => Grid.Turned(enabled, _watching);
+        LevelData.OnFloorplansDoneLoading += Grid.Rebuilt;
+        Snapshot.OnReset += Grid.Rebuilt;
+        BindKeys();
+    }
+
+    private static void State()
+    {
+        var json = Json(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true });
+        if (json == _state) { return; }
+        _state = json;
+        ToUi?.Invoke(json);
+    }
+
+    // The boards' places: one under each pane of the overview, or one for the whole game across
+    // the bottom of the screen in the standard view.
+    private static void Layout()
+    {
+        var panes = SpectatorOverview.Shown ? SpectatorOverview.Panes()
+            : new List<object?> { Pane(ScreenArea.Full, PlayerApi.GetPlayingPlayers(), king: false) };
+        var json = Json(new Dictionary<string, object?>
+        {
+            ["op"] = "overview.layout", ["id"] = "core/overview", ["panes"] = panes, ["standard"] = !SpectatorOverview.Shown,
+        });
+        if (json == _layout) { return; }
+        _layout = json;
+        ToUi?.Invoke(json);
+    }
+
+    /// <summary>A pane as the page lays out its board: its area, its players as their lanes stand from left to right, and whether it shows a king.</summary>
+    public static Dictionary<string, object?> Pane(ScreenArea area, IEnumerable<ushort> players, bool king) => new()
+    {
+        ["area"] = area.ToList(), ["players"] = LeftToRight(players).Select<ushort, object?>(p => Convert.ToInt32(p)).ToList(), ["king"] = king,
+    };
+
+    /// <summary>Players in the order their lanes stand on the map, from left to right.</summary>
+    public static IEnumerable<ushort> LeftToRight(IEnumerable<ushort> players) =>
+        players.OrderBy(p => SquareApi.GetRegion("Lane" + p).Area.Center.x).ThenBy(p => p);
+
+    // Each player's send target and attacker, how they send (save, or automatically for income or
+    // for power), their sends and king upgrades of the wave, the mythium sent to them each wave,
+    // and their rating at the game's start as the loading screen showed it.
+    private static void Players()
+    {
+        var playing = PlayerApi.GetPlayingPlayers().ToList();
+        var wave = HudApi.GetWaveNumber();
+        var fight = HudApi.HudTheme == Fight;
+        var defenders = playing.ToDictionary(p => p, Defender);
+        var players = new List<object?>();
+        foreach (var p in playing)
+        {
+            var defender = defenders[p];
+            var attacker = playing.FirstOrDefault(q => q != p && defenders[q] == p);
+            players.Add(new Dictionary<string, object?>
+            {
+                ["player"] = Convert.ToInt32(p), ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
+                ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(p)),
+                ["mercenaries"] = Mercenaries(p, defender, wave, fight), ["king"] = KingUpgrades(p, defender, wave, fight),
+                ["received"] = Snapshot.PlayerProperties[p].MythiumReceivedPerWave.ToDictionary<KeyValuePair<int, int>, string, object?>(
+                    kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => kv.Value),
+            });
+        }
+        var json = Json(new Dictionary<string, object?> { ["op"] = "overview.players", ["id"] = "core/overview", ["players"] = players });
+        if (json == _players) { return; }
+        _players = json;
+        ToUi?.Invoke(json);
+    }
+
+    // The player whose lane a player sends to, with the game's own fallback while the game has not said.
+    private static ushort Defender(ushort player)
+    {
+        var defender = Snapshot.PlayerProperties[player].DefenderPlayer.Get();
+        return defender == ushort.MaxValue ? Extensions.GetFallbackDefenderPlayer(player) : defender;
+    }
+
+    // What the target lane receives for the wave, as the game files it: in a replay, from the
+    // start of the build phase (the recording's sends of the wave, sent ahead); shown faded, as the
+    // game shows a queued send, until the wave starts. Without it, as the game's teammates block
+    // lists them: the sends shown for the wave, then those still queued.
+    private static List<object?> Mercenaries(ushort player, ushort defender, int wave, bool fight)
+    {
+        var list = new List<object?>();
+        if (fight && defender <= 8 && Snapshot.PlayerProperties[defender].MercenariesReceivedPerWave.TryGetValue(wave, out var received))
+        {
+            foreach (var g in received.GroupBy(t => t)) { list.Add(Icon(CosmeticInfo.GetCosmeticInfo(g.Key).Icon, g.Count(), queued: false)); }
+        }
+        else
+        {
+            foreach (var box in Scoreboard.GetBottomBoxData(player).Values) { list.Add(Icon(box.Image, box.Amount, queued: false)); }
+        }
+        if (player < UnitPurchasingQueues.AlliedMercenaryQueueCounts.Length && UnitPurchasingQueues.AlliedMercenaryQueueCounts[player] is { } queued)
+        {
+            foreach (var kv in queued) { list.Add(Icon(MapApi.Get("units", kv.Key, "iconpath"), kv.Value, queued: true)); }
+        }
+        return list;
+    }
+
+    // The king upgrades a player bought for the wave, from what the target lane receives as for
+    // the sends; without it, those still queued.
+    private static List<object?> KingUpgrades(ushort player, ushort defender, int wave, bool fight)
+    {
+        var list = new List<object?>();
+        if (fight && defender <= 8 && Snapshot.PlayerProperties[defender].OpponentKingUpgradesPerWave.TryGetValue(wave, out var bought))
+        {
+            foreach (var g in bought.GroupBy(t => t)) { list.Add(Icon(MapApi.Get("researches", g.Key, "iconpath"), g.Count(), queued: false)); }
+        }
+        if (player < UnitPurchasingQueues.AlliedResearchQueueCounts.Length && UnitPurchasingQueues.AlliedResearchQueueCounts[player] is { } queued)
+        {
+            foreach (var kv in queued) { list.Add(Icon(MapApi.Get("researches", kv.Key, "iconpath"), kv.Value, queued: true)); }
+        }
+        return list;
+    }
+
+    private static Dictionary<string, object?> Icon(string image, int amount, bool queued) =>
+        new() { ["image"] = image, ["amount"] = amount, ["queued"] = queued };
+
+    // The game's waves, as its top bar shows them, once a game: each one's icon and tooltip. The
+    // game reads them from the map once it has loaded; asked before, it would keep empty ones.
+    private static void Waves()
+    {
+        if (_wavesSent || !aag.GameData.Reader.ReaderApi.Loaded || HudApi.GetWaveNumber() < 1) { return; }
+        var waves = new List<object?>();
+        for (var i = 1; i <= LastWave; i++)
+        {
+            var info = WaveInfo.GetWaveInfo(i);
+            if (info == null || string.IsNullOrEmpty(info.Icon)) { continue; }
+            var tooltip = WaveTooltip?.Invoke(null, new object[] { i }) is string text ? StyledText.Create(text).ToString() : "";
+            waves.Add(new Dictionary<string, object?> { ["waveNumber"] = info.WaveNumber, ["icon"] = info.Icon, ["tooltipText"] = tooltip });
+        }
+        if (waves.Count == 0) { return; }
+        _wavesSent = true;
+        Send(new Dictionary<string, object?> { ["op"] = "overview.waves", ["id"] = "core/overview", ["waves"] = waves });
+    }
+
+    private static void SendHover()
+    {
+        var players = _hoverAll ? PlayerApi.GetPlayingPlayers().ToList() : _hover > 0 ? new List<ushort> { _hover } : new List<ushort>();
+        var lanes = players.Select(OverviewHover.For).Where(l => l != null).Select<Dictionary<string, object?>?, object?>(l => l).ToList();
+        _hoverShown = lanes.Count > 0;
+        Send(new Dictionary<string, object?>
+        {
+            ["op"] = "overview.hover", ["id"] = "core/overview", ["player"] = Convert.ToInt32(_hover), ["all"] = _hoverAll, ["lanes"] = lanes,
+        });
+    }
+
+    // Space, Tab, Q and Ctrl, through the game's own input, which leaves out its keys while a menu,
+    // the chat or a popup is open.
+    private static void BindKeys()
+    {
+        InputApi.BindHardcodedKey(KeyCode.Space, InputPressedType.Down, InputType.DisabledIfMenuOrChat, () =>
+        {
+            if (!_watching) { return; }
+            Guard(() =>
+            {
+                if (SpectatorOverview.Set(!SpectatorOverview.On) is { } refused) { Problem?.Invoke("the overview: " + refused); }
+                Changed();
+            });
+        });
+        InputApi.BindHardcodedKey(KeyCode.Tab, InputPressedType.Down, InputType.DisabledIfMenuOrChat, () =>
+        {
+            if (_watching) { Send(new Dictionary<string, object?> { ["op"] = "overview.key", ["id"] = "core/overview", ["key"] = "tab" }); }
+        });
+    }
+
+    // While a game is watched, Tab shows every lane in place of the game's scoreboard.
+    [PatchBody]
+    private static bool ScoreboardPrefix(bool enabled, MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return !(enabled && _watching); }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
+    // While a game is watched, Space switches the camera rather than jumping to the selected unit.
+    [PatchBody]
+    private static bool FocusPrefix(MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return !_watching; }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
+    /// <summary>The game's methods the watching HUD steps in front of, installed once the game has started.</summary>
+    public static void Patch(GameAssets.LatePatches late)
+    {
+        late.Prefix("watch.scoreboard", "camera", typeof(WatchHud), nameof(ScoreboardPrefix));
+        late.Prefix("watch.focus", "camera", typeof(WatchHud), nameof(FocusPrefix));
+    }
+
+    private static void Send(Dictionary<string, object?> message) => ToUi?.Invoke(Json(message));
+
+    private static string Json(Dictionary<string, object?> message) => ProLeak.Core.Text.Json.Write(message);
+
+    // A failure is told once; the game and the rest of the HUD go on.
+    private static void Guard(Action step)
+    {
+        try { step(); }
+        catch (Exception e) when (!(e is OutOfMemoryException))
+        {
+            if (_failedOnce) { return; }
+            _failedOnce = true;
+            Problem?.Invoke(e.GetBaseException().Message);
+        }
+    }
+}

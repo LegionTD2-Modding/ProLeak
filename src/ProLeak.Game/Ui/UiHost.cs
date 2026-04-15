@@ -20,8 +20,9 @@ internal sealed class UiHost
     private const string Gateway = "proleak_gateway.html";
     private static readonly string[] Assets =
     {
-        "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "cards.js", "proleak.css",
-        "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg", "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif",
+        "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
+        "cards.js", "proleak.css", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg", "bot-base.svg",
+        "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif",
     };
     private static UiHost? _instance;
 
@@ -90,6 +91,8 @@ internal sealed class UiHost
                    + "<script src=\"proleak/loading.js\"></script>"
                    + "<script src=\"proleak/history.js\"></script>"
                    + "<script src=\"proleak/overview.js\"></script>"
+                   + "<script src=\"proleak/waves.js\"></script>"
+                   + "<script src=\"proleak/hudchat.js\"></script>"
                    + "<script src=\"proleak/cards.js\"></script>"
                    + "<script src=\"proleak/bootstrap.js\"></script>";
         var injected = GatewayInjector.Inject(html, tags);
@@ -219,10 +222,10 @@ internal sealed class UiHost
             }
             if (m.Op == "overview.hover")
             {
-                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> hover
-                    && int.TryParse(ProLeak.Core.Text.JsonTree.Str(hover, "player"), out var player))
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> hover)
                 {
-                    SpectatorOverview.Hover(player);
+                    var player = int.TryParse(ProLeak.Core.Text.JsonTree.Str(hover, "player"), out var p) ? p : 0;
+                    WatchHud.Hover(player, ProLeak.Core.Text.JsonTree.Str(hover, "all") == "true");
                 }
                 return;
             }

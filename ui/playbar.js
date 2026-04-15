@@ -26,6 +26,10 @@ var ProLeakPlaybar = (function () {
   // The timeline's steps between time marks, in seconds: the shortest that leaves at most MostMarks.
   var Steps = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
   var MostMarks = 8;
+  // A click this close to the start of a phase goes to it.
+  var SnapPixels = 6;
+  var BuildIcon = 'hud/img/ui/defense_wht.png';
+  var FightIcon = 'hud/img/ui/attack_wht.png';
 
   function markStep(length) {
     for (var i = 0; i < Steps.length; i++) {
@@ -67,14 +71,12 @@ var ProLeakPlaybar = (function () {
       return e;
     }
 
-    function link(label, enabled, onPress, extra) {
-      var span = el('span', 'debug-link' + (enabled ? '' : ' proleak-disabled') + (extra ? ' ' + extra : ''), label);
-      if (enabled) {
-        span.addEventListener('mousedown', function (e) {
-          if (e && e.stopPropagation) { e.stopPropagation(); }
-          onPress(e);
-        });
-      }
+    function link(label, onPress, extra) {
+      var span = el('span', 'debug-link' + (extra ? ' ' + extra : ''), label);
+      span.addEventListener('mousedown', function (e) {
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        onPress(e);
+      });
       return span;
     }
 
@@ -138,24 +140,23 @@ var ProLeakPlaybar = (function () {
       doc.addEventListener('mouseup', released);
     }
 
-    // The start of a phase within SnapPixels of a point of the line, the nearest one.
-    function view(m) {
-      var box = el('span', 'proleak-view');
-      box.appendChild(el('span', 'proleak-view-side' + (m.overview ? '' : ' active'), 'Standard'));
-      box.appendChild(el('span', 'proleak-view-side' + (m.overview ? ' active' : ''), 'Overview'));
-      box.addEventListener('mousedown', function (e) {
-        if (e && e.stopPropagation) { e.stopPropagation(); }
-        control('overview', m.overview ? 0 : 1);
-      });
-      return box;
-    }
-
     function clock(seconds) {
       var s = Math.max(0, Math.floor(seconds));
       return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
     }
 
     function at(seconds, length) { return (length > 0 ? Math.max(0, Math.min(1, seconds / length)) * 100 : 0) + '%'; }
+
+    // The start of a phase within SnapPixels of a point of the line, the nearest one.
+    function nearest(marks, x, width, length) {
+      var best = null;
+      marks.forEach(function (mark) {
+        var at = length > 0 ? mark.seconds / length * width : 0;
+        var d = Math.abs(at - x);
+        if (d <= SnapPixels && (best === null || d < best.d)) { best = { d: d, seconds: mark.seconds }; }
+      });
+      return best;
+    }
 
     function timeline(m) {
       var length = m.length || 0;
@@ -167,7 +168,8 @@ var ProLeakPlaybar = (function () {
         if (e && e.stopPropagation) { e.stopPropagation(); }
         var box = line.getBoundingClientRect();
         var ratio = box.width > 0 ? Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) : 0;
-        control('seek', Math.round(ratio * length));
+        var near = nearest(m.marks || [], ratio * box.width, box.width, length);
+        control('seek', near ? near.seconds : Math.round(ratio * length));
       });
       var step = markStep(length);
       for (var t = step; t < length; t += step) {
@@ -185,11 +187,11 @@ var ProLeakPlaybar = (function () {
           spot.appendChild(wave);
         }
         var phase = el('img', 'proleak-timeline-phase');
-        phase.setAttribute('src', mark.fight ? 'hud/img/small-icons/attack.png' : 'hud/img/icons/Build.png');
+        phase.setAttribute('src', mark.fight ? FightIcon : BuildIcon);
         spot.appendChild(phase);
         spot.addEventListener('mousedown', function (e) {
           if (e && e.stopPropagation) { e.stopPropagation(); }
-          control('seek', Math.round(mark.seconds));
+          control('seek', mark.seconds);
         });
         line.appendChild(spot);
       });
@@ -216,44 +218,48 @@ var ProLeakPlaybar = (function () {
     function set(m) {
       if (!m.show) {
         state = null;
-        timelineOpen = false;
         remove(Id);
         remove(PauseId);
         remove(TimelineId);
         return;
       }
       state = m;
+      var p = pause(m);
       var keep = dragging ? doc.getElementById(Id) : null;
       if (!keep) {
         remove(Id);
         var box = el('div', 'proleak-playback-bar');
         box.id = Id;
-        var waves = el('div', 'proleak-playback-row');
-        waves.appendChild(link('\u25C0 Wave', !!m.previous, function () { control('previous'); }, 'proleak-playback-previous'));
-        waves.appendChild(link('Timeline', true, function () {
-          timelineOpen = !timelineOpen;
-          set(state);
-        }, 'proleak-playback-timeline-button' + (timelineOpen ? ' active' : '')));
-        waves.appendChild(link('Wave \u25B6', !!m.next, function () { control('next'); }, 'proleak-playback-next'));
-        if (m.finished) { waves.appendChild(link('Quit', true, function () { control('quit'); }, 'proleak-playback-quit')); }
-        var camera = el('div', 'proleak-playback-row');
-        camera.appendChild(view(m));
-        var rates = el('div', 'proleak-playback-row');
-        rates.appendChild(speed(m));
-        box.appendChild(waves);
-        box.appendChild(camera);
-        box.appendChild(rates);
+        var row = el('div', 'proleak-playback-row');
+        row.appendChild(speed(m));
+        if (m.finished) { row.appendChild(link('Quit', function () { control('quit'); }, 'proleak-playback-quit')); }
+        box.appendChild(row);
         // Under the pause button, inside the top bar as the game's own sandbox buttons are.
-        (doc.getElementById('Masthead') || doc.body).appendChild(box);
+        (p.home || doc.getElementById('Masthead') || doc.body).appendChild(box);
       }
-      var p = pause(m);
       var home = p.home || doc.getElementById(Id);
       if (p.img.parentNode !== home) { home.appendChild(p.img); }
       remove(TimelineId);
       if (timelineOpen) { doc.body.appendChild(timeline(m)); }
     }
 
-    return { set: set };
+    // The timeline shows, or not (while Tab shows every lane).
+    function showTimeline(on) {
+      timelineOpen = !!on;
+      if (state) { set(state); }
+    }
+
+    // Goes to the build phase before a wave; from that build phase, to the wave's fight, and from
+    // the fight back to its build phase. False when the recording does not hold the wave.
+    function seekWave(wave) {
+      if (!state) { return false; }
+      var mark = (state.marks || []).filter(function (k) { return !k.fight && k.wave === wave; })[0];
+      if (!mark) { return false; }
+      control('seek', mark.seconds);
+      return true;
+    }
+
+    return { set: set, timeline: showTimeline, seekWave: seekWave };
   }
 
   return { create: create, markStep: markStep, markLabel: markLabel };

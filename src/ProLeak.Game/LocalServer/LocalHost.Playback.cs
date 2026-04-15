@@ -990,11 +990,9 @@ internal sealed partial class LocalHost
         BarChanged?.Invoke(Json.Write(new Dictionary<string, object?>
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true,
-            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate, ["overview"] = Ui.SpectatorOverview.On,
+            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),
             ["seconds"] = seconds, ["length"] = Math.Max(0, w.Last - w.First) / 1000,
-            ["previous"] = PlaybackTimeline.Previous(w.Waves, recorded, w.First, w.Last) != null,
-            ["next"] = PlaybackTimeline.Next(w.Waves, recorded, w.First, w.Last) != null,
             ["marks"] = PlaybackTimeline.Marks(w.Waves, w.First, w.Last).Select<TimelineMark, object?>(m => new Dictionary<string, object?>
             {
                 ["seconds"] = Math.Max(0, m.Tick - w.First) / 1000.0, ["wave"] = m.Wave, ["fight"] = m.Fight,

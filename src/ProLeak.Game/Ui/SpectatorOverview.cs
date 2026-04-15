@@ -73,9 +73,6 @@ internal static class SpectatorOverview
     /// <summary>The game's camera failed in the overview, which turned off: why.</summary>
     public static event Action<string>? Failed;
 
-    /// <summary>A message for the game's page (JSON): the overview shows or not, its panes, a player's lane under the mouse.</summary>
-    public static event Action<string>? ToUi;
-
     /// <summary>What of the stream camera this game version lacks, or null when it has it all.</summary>
     public static string? Missing() =>
         ApplyLayout == null || Refresh == null || Theme == null || Decided == null || Lifebars == null || Tracking == null || Fader == null
@@ -128,13 +125,8 @@ internal static class SpectatorOverview
         var was = _shown;
         _shown = true;
         SeeFar();
-        if (!was)
-        {
-            Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = true });
-            Mercenaries.Enlarge();
-        }
-        _layout = "";
-        Publish();
+        if (!was) { Mercenaries.Enlarge(); }
+        WatchHud.Changed();
     }
 
     /// <summary>The overview was turned off or the game left: the camera is the player's again, where it was.</summary>
@@ -164,9 +156,7 @@ internal static class SpectatorOverview
         Mercenaries.Restore();
         if (_splitDepth is { } depth && GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } half) { half.depth = depth; }
         _splitDepth = null;
-        _hover = 0;
-        _layout = "";
-        Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false });
+        WatchHud.Changed();
     }
 
     /// <summary>
@@ -183,42 +173,10 @@ internal static class SpectatorOverview
         }
         if (_lanes) { Guard(Lanes.Tick); }
         Mercenaries.Tick();
-        if (Time.unscaledTime < _nextHud) { return; }
-        _nextHud = Time.unscaledTime + HudSeconds;
-        Guard(() =>
-        {
-            Publish();
-            if (_hover > 0) { Send(OverviewHover.For(_hover) ?? NoHover()); }
-        });
     }
-
-    /// <summary>The mouse rests on a player's name (0: on none): their grid shows over their lane.</summary>
-    public static void Hover(int player)
-    {
-        _hover = Convert.ToUInt16(player >= 1 && player <= 8 ? player : 0);
-        if (!_shown) { return; }
-        Guard(() => Send(_hover > 0 ? OverviewHover.For(_hover) ?? NoHover() : NoHover()));
-    }
-
-    private static Dictionary<string, object?> NoHover() => new() { ["op"] = "overview.hover", ["id"] = "core/overview", ["player"] = 0 };
-
-    // How often the page's panes and hovered lane follow the game.
-    private const float HudSeconds = 0.25f;
-    private static float _nextHud;
-    private static ushort _hover;
-    private static string _layout = "";
-
-    private static void Send(Dictionary<string, object?> message) => ToUi?.Invoke(ProLeak.Core.Text.Json.Write(message));
 
     /// <summary>The panes as the page places its boards: each pane's area, whose lanes it shows, and whether it shows a king in their place.</summary>
-    private static void Publish()
-    {
-        var panes = _lanes ? Lanes.Panes() : StreamPanes();
-        var json = ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["op"] = "overview.layout", ["id"] = "core/overview", ["panes"] = panes });
-        if (json == _layout) { return; }
-        _layout = json;
-        ToUi?.Invoke(json);
-    }
+    public static List<object?> Panes() => _lanes ? Lanes.Panes() : StreamPanes();
 
     // The stream camera's two halves: the west team on the left, the east team on the right.
     private static List<object?> StreamPanes()
@@ -229,15 +187,10 @@ internal static class SpectatorOverview
         var playing = PlayerApi.GetPlayingPlayers().ToList();
         return new List<object?>
         {
-            Pane(new ScreenArea(0f, 0f, 0.5f, 1f), playing.Where(p => p <= 4), west),
-            Pane(new ScreenArea(0.5f, 0f, 0.5f, 1f), playing.Where(p => p > 4), east),
+            WatchHud.Pane(new ScreenArea(0f, 0f, 0.5f, 1f), playing.Where(p => p <= 4), west),
+            WatchHud.Pane(new ScreenArea(0.5f, 0f, 0.5f, 1f), playing.Where(p => p > 4), east),
         };
     }
-
-    private static Dictionary<string, object?> Pane(ScreenArea area, IEnumerable<ushort> players, bool king) => new()
-    {
-        ["area"] = area.ToList(), ["players"] = players.Select<ushort, object?>(p => Convert.ToInt32(p)).ToList(), ["king"] = king,
-    };
 
     private static object TheFader()
     {
@@ -392,7 +345,7 @@ internal static class SpectatorOverview
         public static List<object?> Panes()
         {
             var playing = PlayerApi.GetPlayingPlayers().ToList();
-            return _slots.Select<Slot, object?>(slot => Pane(slot.Area,
+            return _slots.Select<Slot, object?>(slot => WatchHud.Pane(slot.Area,
                 slot.Pairs.SelectMany(i => new[] { Pairs[i].A, Pairs[i].B }).Where(playing.Contains), slot.King)).ToList();
         }
 
@@ -512,8 +465,8 @@ internal static class SpectatorOverview
     /// </summary>
     private static class Mercenaries
     {
-        private const float Larger = 1.5f;
-        private const float Lower = 0.75f;
+        private const float Larger = 2.25f;
+        private const float Lower = 1.125f;
         private static readonly Dictionary<Assets.States.Components.MercenaryIconHandler, (Vector3 Scale, Vector3 Placed)> Shown = new();
 
         public static void Enlarge()

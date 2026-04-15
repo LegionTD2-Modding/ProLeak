@@ -21,9 +21,27 @@
   }
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
-  // While the overview shows: the HUD laid out for watching, the scoreboard split per pane, a
-  // player's lane under the mouse.
-  var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine) : null;
+  // A watched game's top bar: every wave, a player's results on them, a click to go there.
+  var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
+    return Playbar ? Playbar.seekWave(wave) : false;
+  }) : null;
+  // A watched game's chat switch, over the menu buttons.
+  // The game's own in-game chat empties when the switch hides it.
+  var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document) : null;
+  // A watched game's HUD: ProLeak's boards in place of the game's scoreboards, a player's lane
+  // under the mouse, every lane on Tab.
+  var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine, null, null, {
+    text: function (key, fallback) { return typeof window.loc === 'function' ? String(window.loc(key, fallback)) : fallback; },
+    ratingImage: typeof window.getRatingImage === 'function' ? function (r, classic) { return window.getRatingImage(r, classic); } : null,
+    queue: function () { return window.globalState ? globalState.matchmakerQueue : ''; },
+    number: typeof window.nFormatter === 'function' ? function (n) { return String(window.nFormatter(n, 1)); } : null,
+    height: function () { return window.innerHeight; },
+    focus: function (player, results, received) { if (Waves) { Waves.focus(player, results, received); } },
+    advanced: function (on) {
+      if (Waves) { Waves.advanced(on); }
+      if (Playbar) { Playbar.timeline(on); }
+    },
+  }) : null;
   // ProLeak's loading popup: at the game's start, and while plugins' registered assets load.
   var Loading = null;
   // The Watch buttons on the match history's recorded games.
@@ -252,7 +270,18 @@
       if (changed && P.view === 'training') { engine.trigger('loadView', 'training'); }
     },
     'overview.shown': function (m) {
-      if (Overview) { Overview.set(!!m.shown); }
+      if (Overview) { Overview.state(m); }
+      if (Waves) { Waves.watching(!!m.watching); }
+      if (HudChat) { HudChat.set(!!m.watching); }
+    },
+    'overview.players': function (m) {
+      if (Overview) { Overview.players(m); }
+    },
+    'overview.waves': function (m) {
+      if (Waves) { Waves.waves(m); }
+    },
+    'overview.key': function (m) {
+      if (Overview) { Overview.key(m); }
     },
     'overview.layout': function (m) {
       if (Overview) { Overview.layout(m); }
@@ -261,7 +290,10 @@
       if (Overview) { Overview.hover(m); }
     },
     'playback.bar': function (m) {
-      if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
+      if (!Playbar && window.ProLeakPlaybar) {
+        Playbar = ProLeakPlaybar.create(window.document, send);
+        Playbar.timeline(Overview ? Overview.advanced() : false);
+      }
       if (Playbar) { Playbar.set(m); }
     },
     'logo.loading': function (m) {

@@ -1,0 +1,121 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert');
+const ProLeakWaves = require('../waves.js');
+
+function node(tag, className) {
+  return {
+    tagName: tag.toUpperCase(), className: className || '', id: '', style: {}, attrs: {}, children: [], parentNode: null, textContent: '',
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
+    removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; },
+    getBoundingClientRect() { return { left: 10 * this.index, top: 5, width: 32, height: 32 }; },
+  };
+}
+
+const all = (n) => [n].concat(...n.children.map(all));
+const byClass = (root, cls) => all(root).filter((n) => (' ' + n.className + ' ').indexOf(' ' + cls + ' ') >= 0);
+
+// The game's top bar, drawn by the game's own function from the list it is given.
+function page() {
+  const body = node('body');
+  const masthead = body.appendChild(node('div'));
+  masthead.id = 'Masthead';
+  const bar = masthead.appendChild(node('div', 'waves-bar '));
+  const drawn = [];
+  const holder = {};
+  holder.refreshMastheadWavesBar = function (waves) {
+    drawn.push(waves.map((w) => w.waveNumber));
+    bar.children = [];
+    waves.forEach((w, i) => { const c = bar.appendChild(node('span', 'waves-bar-icon-container')); c.index = i; c.appendChild(node('img', 'waves-bar-icon')); });
+  };
+  const listeners = {};
+  const doc = {
+    body,
+    createElement: (t) => node(t),
+    getElementById: (id) => all(body).find((n) => n.id === id) || null,
+    querySelectorAll: (sel) => (sel === '#Masthead .waves-bar .waves-bar-icon-container' ? bar.children.slice() : []),
+    addEventListener(name, fn) { listeners[name] = fn; },
+  };
+  const seeks = [];
+  const w = ProLeakWaves.create(doc, holder, (wave) => { seeks.push(wave); return wave !== 21; }, () => 1, () => {});
+  return { doc, holder, bar, drawn, listeners, seeks, w };
+}
+
+const WAVES = { waves: Array.from({ length: 21 }, (_, i) => ({ waveNumber: i + 1, icon: 'icons/W' + (i + 1) + '.png', tooltipText: 'Wave ' + (i + 1) })) };
+const FIVE = [3, 4, 5, 6, 7].map((n) => ({ waveNumber: n, icon: 'icons/W' + n + '.png', mythiumReceived: -1, tooltipText: '' }));
+
+test('the game shows its five waves until the mouse is on them; then every wave shows, until it leaves', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.strictEqual(p.drawn.pop().length, 21);
+  assert.match(p.doc.body.className, /proleak-waves-open/);
+  // The game draws its five again while the waves are open: every wave stays.
+  p.holder.refreshMastheadWavesBar(FIVE);
+  assert.strictEqual(p.drawn.pop().length, 21);
+  p.listeners.mouseover({ target: p.doc.body });
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  assert.doesNotMatch(p.doc.body.className, /proleak-waves-open/);
+});
+
+test('on a player, every wave shows with a tick where they cleared, the percent where they leaked, and the mythium sent to them', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.w.focus(4, { 1: 0, 2: 45, 3: 90 }, { 2: 40 });
+  assert.strictEqual(p.drawn.pop().length, 21);
+  const badges = byClass(p.doc.getElementById('proleak-waves-badges'), 'proleak-waves-badge');
+  assert.strictEqual(badges.length, 3);
+  assert.strictEqual(byClass(badges[0], 'proleak-waves-cleared')[0].attrs.src, 'hud/img/ui/accept-check.png');
+  const leaks = byClass(badges[1], 'proleak-waves-leak').concat(byClass(badges[2], 'proleak-waves-leak'));
+  assert.deepStrictEqual(leaks.map((l) => [l.textContent, l.style.color]), [['45%', '#ff8800'], ['90%', '#ff3333']]);
+  assert.strictEqual(badges[1].style.left, '10px');
+  p.w.focus(0, {}, {});
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  assert.strictEqual(p.doc.getElementById('proleak-waves-badges'), null);
+});
+
+test('the full list carries each wave mythium sent to the player on the name', () => {
+  const p = page();
+  const lists = [];
+  p.holder.refreshMastheadWavesBar = (waves) => lists.push(waves);
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.w.focus(4, {}, { 2: 40 });
+  const list = lists.pop();
+  assert.deepStrictEqual(list.slice(0, 3).map((w) => w.mythiumReceived), [-1, 40, -1]);
+  assert.strictEqual(list[1].tooltipText, 'Wave 2');
+});
+
+test('Tab shows every wave; a click on a wave goes to its build phase in place of the game ping', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.w.advanced(true);
+  let stopped = 0;
+  const click = (i) => p.listeners.mousedown({ button: 0, target: p.bar.children[i].children[0], stopPropagation() { stopped++; }, preventDefault() {} });
+  click(4);
+  click(20);
+  assert.deepStrictEqual(p.seeks, [5, 21]);
+  // Wave 21 could not be gone to: the game's own click goes on.
+  assert.strictEqual(stopped, 1);
+  p.listeners.mousedown({ button: 2, target: p.bar.children[3], stopPropagation() { stopped++; } });
+  assert.deepStrictEqual(p.seeks, [5, 21]);
+});
+
+test('once the game is no longer watched, the game has its own waves back and clicks are its own', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.w.advanced(true);
+  p.w.watching(false);
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  p.listeners.mousedown({ button: 0, target: p.bar.children[0], stopPropagation() {} });
+  assert.deepStrictEqual(p.seeks, []);
+});

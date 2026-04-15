@@ -236,11 +236,38 @@ test('other game calls pass as they are', () => {
 
 test('the playback bar follows what ProLeak sends', () => {
   const sets = [];
-  global.ProLeakPlaybar = { create: () => ({ set: (m) => sets.push(m) }) };
+  const timelines = [];
+  global.ProLeakPlaybar = { create: () => ({ set: (m) => sets.push(m), timeline: (on) => timelines.push(on) }) };
   const b = loadBootstrap();
   b.toPage({ op: 'playback.bar', id: 'core/playback', show: true, buttons: ['pause'], rate: 1 });
   assert.deepStrictEqual(sets.map((m) => m.show), [true]);
+  assert.deepStrictEqual(timelines, [false]);
   delete global.ProLeakPlaybar;
+});
+
+test('a watched game reaches the boards, the top bar waves and the chat switch; Tab opens the timeline and every wave', () => {
+  const got = [];
+  let hooks = null;
+  global.ProLeakOverview = { create: (doc, send, engine, every, stop, h) => {
+    hooks = h;
+    return { state: (m) => got.push(['state', m.watching]), players: () => got.push(['players']), key: (m) => got.push(['key', m.key]),
+      layout: () => {}, hover: () => {}, advanced: () => false };
+  } };
+  global.ProLeakWaves = { create: () => ({ watching: (on) => got.push(['waves', on]), waves: () => got.push(['wave list']),
+    focus: (p) => got.push(['focus', p]), advanced: (on) => got.push(['waves advanced', on]) }) };
+  global.ProLeakHudChat = { create: () => ({ set: (on) => got.push(['chat', on]) }) };
+  global.ProLeakPlaybar = { create: () => ({ set: () => {}, timeline: (on) => got.push(['timeline', on]) }) };
+  const b = loadBootstrap();
+  b.toPage({ op: 'overview.shown', id: 'core/overview', shown: false, watching: true });
+  b.toPage({ op: 'overview.players', id: 'core/overview', players: [] });
+  b.toPage({ op: 'overview.waves', id: 'core/overview', waves: [] });
+  b.toPage({ op: 'overview.key', id: 'core/overview', key: 'tab' });
+  b.toPage({ op: 'playback.bar', id: 'core/playback', show: true });
+  hooks.advanced(true);
+  hooks.focus(3, {}, {});
+  assert.deepStrictEqual(got, [['state', true], ['waves', true], ['chat', true], ['players'], ['wave list'], ['key', 'tab'], ['timeline', false],
+    ['waves advanced', true], ['timeline', true], ['focus', 3]]);
+  ['ProLeakOverview', 'ProLeakWaves', 'ProLeakHudChat', 'ProLeakPlaybar'].forEach((n) => { delete global[n]; });
 });
 
 test('the Solo and Co-op screen asks for the modes and shows them after the game cards', () => {
