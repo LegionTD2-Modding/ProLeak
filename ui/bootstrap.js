@@ -42,6 +42,13 @@
       if (Playbar) { Playbar.timeline(on); }
     },
   }) : null;
+  // Donors' name cards on loading screens.
+  var Stickers = window.ProLeakStickers ? ProLeakStickers.create(window.document) : null;
+  if (Stickers) {
+    ['refreshLoadingSticker', 'refreshLoadingStickerProgress'].forEach(function (name) {
+      engine.on(name, function () { setTimeout(Stickers.changed, 0); });
+    });
+  }
   // ProLeak's loading popup: at the game's start, and while plugins' registered assets load.
   var Loading = null;
   // The Watch buttons on the match history's recorded games.
