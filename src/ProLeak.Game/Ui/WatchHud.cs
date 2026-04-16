@@ -71,6 +71,7 @@ internal static class WatchHud
             else { End(); }
         }
         if (!_watching) { return; }
+        Guard(LeakMarks.Tick);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
         _next = Time.unscaledTime + HudSeconds;
@@ -106,6 +107,7 @@ internal static class WatchHud
         _state = _layout = _players = "";
         _next = 0f;
         Hook();
+        Guard(LeakMarks.Begin);
     }
 
     private static void End()
@@ -114,6 +116,7 @@ internal static class WatchHud
         _hover = 0;
         _hoverAll = false;
         _hoverShown = false;
+        LeakMarks.End();
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
     }

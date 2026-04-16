@@ -12,6 +12,9 @@ internal static class PlaybackAudio
     private static float _volume = 1f;
     private static long _backAt = long.MaxValue;
 
+    /// <summary>The game is silent while it catches up.</summary>
+    public static bool Muted => _muted;
+
     public static void Mute()
     {
         _backAt = long.MaxValue;
