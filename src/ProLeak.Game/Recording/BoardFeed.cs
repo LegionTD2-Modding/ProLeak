@@ -189,7 +189,7 @@ internal static class BoardFeed
                     break;
                 case BoardStepKind.Resend:
                     var again = records[step.Record];
-                    messages.Add(new BoardMessage(step.Tick, again.Tag, again.Subject, again.Payload!));
+                    messages.Add(new BoardMessage(step.Tick, again.Tag, again.Subject, Quiet(again.Payload!)));
                     break;
             }
         }
@@ -338,6 +338,19 @@ internal static class BoardFeed
     }
 
     private const short NoUnit = -1;
+
+    /// <summary>
+    /// A wave's sends shown ahead of the wave: without the game's notices, which come with the
+    /// wave, and without the icons beyond the sends, which the game counts each time they come (a
+    /// Kingsguard bought).
+    /// </summary>
+    public static byte[] Quiet(byte[] payload)
+    {
+        var m = Decode<RefreshMercenariesReceivedMessage>(payload);
+        m.hideNotifications = true;
+        m.opponentExtraIcons = (m.opponentExtraIcons ?? new List<List<string>>()).Select(_ => new List<string>()).ToList();
+        return WireBytes.Encode(m);
+    }
 
     private static T Decode<T>(byte[] payload) where T : class =>
         WireBytes.Decode(typeof(T), payload) as T ?? throw new InvalidOperationException($"{typeof(T).Name} could not be read");

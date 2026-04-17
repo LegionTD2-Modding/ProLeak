@@ -72,7 +72,8 @@ public class OpenBoardTests
         var mercs = new (long, int)[] { (29900, 40), (90200, 80), (90300, 81), (141800, 120) };
         var steps = OpenBoard.Plan(Waves.Take(2).ToList(), new[] { Fighter(30000, 143, "green_devil_unit_id"), Fighter(90500, 143, "green_devil_unit_id") },
             Array.Empty<(short, int)>(), Array.Empty<(long, short)>(), mercs);
-        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1300 Resend -1 40/-1", "64100 Resend -1 80/-1" }, Placed(steps));
+        // A tick after the build phase begins: the game files the sends under the wave it is at.
+        Assert.Equal(new[] { "1300 ShowTower 143 0/0", "1301 Resend -1 40/-1", "64101 Resend -1 80/-1" }, Placed(steps));
     }
 
     [Fact]

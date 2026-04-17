@@ -163,6 +163,8 @@
 .proleak-watching #SpectatorScoreboard, .proleak-watching .Module.spectator, .proleak-watching .Module.stackrank { display: none !important; }
 /* The overview: the HUD laid out for watching. */
 .proleak-overview .Module.minimap, .proleak-overview .Module.miniscoreboard, .proleak-overview .Module.ReadyButton { display: none !important; }
+/* A replay: the Ready button's line ("Waiting for ...") goes in both views. */
+.proleak-replay .Module.ReadyButton { display: none !important; }
 .proleak-chat-muted .Module.console, .proleak-chat-muted .Module.feed { visibility: hidden !important; }
 .proleak-overview-boards { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
 .proleak-board { position: fixed; display: block; }

@@ -217,14 +217,12 @@ internal static class WatchHud
     private static List<object?> Mercenaries(ushort player, ushort defender, int wave, bool fight)
     {
         var list = new List<object?>();
-        if (fight && defender <= 8 && Snapshot.PlayerProperties[defender].MercenariesReceivedPerWave.TryGetValue(wave, out var received))
+        if (defender <= 8 && Snapshot.PlayerProperties[defender].MercenariesReceivedPerWave.TryGetValue(wave, out var received))
         {
-            foreach (var g in received.GroupBy(t => t)) { list.Add(Icon(CosmeticInfo.GetCosmeticInfo(g.Key).Icon, g.Count(), queued: false)); }
+            foreach (var g in received.GroupBy(t => t)) { list.Add(Icon(CosmeticInfo.GetCosmeticInfo(g.Key).Icon, g.Count(), queued: !fight)); }
+            return list;
         }
-        else
-        {
-            foreach (var box in Scoreboard.GetBottomBoxData(player).Values) { list.Add(Icon(box.Image, box.Amount, queued: false)); }
-        }
+        foreach (var box in Scoreboard.GetBottomBoxData(player).Values) { list.Add(Icon(box.Image, box.Amount, queued: false)); }
         if (player < UnitPurchasingQueues.AlliedMercenaryQueueCounts.Length && UnitPurchasingQueues.AlliedMercenaryQueueCounts[player] is { } queued)
         {
             foreach (var kv in queued) { list.Add(Icon(MapApi.Get("units", kv.Key, "iconpath"), kv.Value, queued: true)); }
@@ -237,9 +235,10 @@ internal static class WatchHud
     private static List<object?> KingUpgrades(ushort player, ushort defender, int wave, bool fight)
     {
         var list = new List<object?>();
-        if (fight && defender <= 8 && Snapshot.PlayerProperties[defender].OpponentKingUpgradesPerWave.TryGetValue(wave, out var bought))
+        if (defender <= 8 && Snapshot.PlayerProperties[defender].OpponentKingUpgradesPerWave.TryGetValue(wave, out var bought))
         {
-            foreach (var g in bought.GroupBy(t => t)) { list.Add(Icon(MapApi.Get("researches", g.Key, "iconpath"), g.Count(), queued: false)); }
+            foreach (var g in bought.GroupBy(t => t)) { list.Add(Icon(MapApi.Get("researches", g.Key, "iconpath"), g.Count(), queued: !fight)); }
+            return list;
         }
         if (player < UnitPurchasingQueues.AlliedResearchQueueCounts.Length && UnitPurchasingQueues.AlliedResearchQueueCounts[player] is { } queued)
         {

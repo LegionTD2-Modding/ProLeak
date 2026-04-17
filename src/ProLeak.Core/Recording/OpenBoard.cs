@@ -150,7 +150,8 @@ public static class OpenBoard
             }
             standing = towers;
             var mercs = mercenaries.Where(m => m.Tick >= wave.WaveStart && m.Tick < end).OrderBy(m => m.Tick).ToList();
-            if (mercs.Count > 0) { steps.Add(new BoardStep(wave.BuildStart, BoardStepKind.Resend, -1, mercs[0].Record, -1)); }
+            // Right after the build phase's own messages: the game files sends under the wave it is at.
+            if (mercs.Count > 0) { steps.Add(new BoardStep(wave.BuildStart + 1, BoardStepKind.Resend, -1, mercs[0].Record, -1)); }
         }
         return steps.OrderBy(st => st.Tick).ToList();
     }

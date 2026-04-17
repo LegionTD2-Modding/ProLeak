@@ -93,6 +93,32 @@ public class DemoPlayerTests
     }
 
     [Fact]
+    public void ARecordLetGoEarlyGoesOutOnceAheadOfTheRestAndIsPassedWhenReached()
+    {
+        var p = Synchronised(0);                                            // the recorded clock stands at 12900
+        Assert.Equal(new ushort[] { 6 }, Subjects(p.Early(0, 2000, r => r.Subject is 6 or 7)));
+        // The client's clock stands 300 ms past the heartbeat's time; a live client's stands 100 past.
+        Assert.Empty(p.Early(0, 2000, r => r.Subject is 6 or 7));
+        Assert.Equal(new ushort[] { 5 }, Subjects(p.Due(100)));
+        Assert.Empty(p.Due(1100));
+        Assert.Equal(new ushort[] { 7 }, Subjects(p.Due(2100)));
+    }
+
+    [Fact]
+    public void NothingGoesEarlyWhilePausedAndGoingBackSendsItAgain()
+    {
+        var p = Synchronised(0);
+        p.Pause(0);
+        Assert.Empty(p.Early(0, 2000, _ => true));
+        p.Resume(0);
+        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Early(0, 2000, r => r.Subject is 5 or 6)));
+        Assert.Empty(p.Due(1100));
+        // Ahead of it: the lead comes back down, never below 0, never past the most.
+        Assert.True(p.Rewind(12950, 6, 1100));
+        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Due(2200)));
+    }
+
+    [Fact]
     public void AHigherRateFeedsFaster()
     {
         var p = Synchronised(0);

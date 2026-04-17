@@ -58,6 +58,14 @@
 
   var call = engine.call;
 
+  // A replay plays: the HUD leaves out what only a player needs (proleak.css).
+  function replayClass(on) {
+    var body = window.document && window.document.body;
+    if (!body) { return; }
+    var others = (body.className || '').split(' ').filter(function (c) { return c && c !== 'proleak-replay'; });
+    body.className = (on ? others.concat(['proleak-replay']) : others).join(' ');
+  }
+
   function send(msg) {
     try { call.call(engine, 'ProLeakCall', JSON.stringify(msg)); } catch (e) { /* binding not ready */ }
   }
@@ -302,6 +310,7 @@
         Playbar.timeline(Overview ? Overview.advanced() : false);
       }
       if (Playbar) { Playbar.set(m); }
+      replayClass(!!m.show);
     },
     'logo.loading': function (m) {
       if (!Logo) { return; }

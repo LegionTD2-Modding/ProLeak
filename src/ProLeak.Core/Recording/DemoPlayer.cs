@@ -27,6 +27,8 @@ public sealed class DemoPlayer
     private readonly HashSet<string> _sent = new(StringComparer.Ordinal);
     private readonly HashSet<string> _opened = new(StringComparer.Ordinal);
     private int _next;
+    // Records ahead of where playback is that went out early (Early): passed when reached.
+    private readonly HashSet<int> _early = new();
     private bool _timed;
     private long _wallBase;
     private long _recordedBase;
@@ -137,6 +139,7 @@ public sealed class DemoPlayer
     {
         if (!_timed || target >= RecordedNow(now) || from < _timedAt || from > _next) { return false; }
         _next = from;
+        _early.RemoveWhere(i => i >= from);
         Rebase(now, target);
         return true;
     }
@@ -151,6 +154,7 @@ public sealed class DemoPlayer
     {
         if (!_timed || target <= RecordedNow(now) || from < _next || from > _records.Count) { return false; }
         _next = from;
+        _early.RemoveWhere(i => i < from);
         Rebase(now, target);
         return true;
     }
@@ -211,6 +215,7 @@ public sealed class DemoPlayer
             }
             if (_timed && r.Tick > RecordedNow(now)) { break; }
             _next++;
+            if (_early.Remove(_next - 1)) { continue; }
             var serverName = _nameOf(r);
             // A record that opens a hold (the welcome) comes once: a recorded reconnect's is left out.
             if (_holds.ContainsKey(serverName) && !_opened.Add(serverName)) { continue; }
@@ -223,6 +228,26 @@ public sealed class DemoPlayer
             }
         }
         return due;
+    }
+
+    /// <summary>
+    /// The server records within <paramref name="window"/> ticks ahead of the recorded clock that
+    /// <paramref name="ready"/> lets go ahead of their time, in order; each goes out once (Due
+    /// passes it). None while playback is paused, untimed or holding.
+    /// </summary>
+    public IReadOnlyList<DemoRecord> Early(long now, long window, Func<DemoRecord, bool> ready)
+    {
+        var early = new List<DemoRecord>();
+        if (_paused || !_timed || WaitingFor != null) { return early; }
+        var until = RecordedNow(now) + window;
+        for (var i = _next; i < _records.Count && _records[i].Tick <= until; i++)
+        {
+            var r = _records[i];
+            if (r.Kind != DemoKind.Server || _early.Contains(i) || _holds.ContainsKey(_nameOf(r)) || !ready(r)) { continue; }
+            _early.Add(i);
+            early.Add(r);
+        }
+        return early;
     }
 
     private void Rebase(long now, long recorded)

@@ -182,6 +182,8 @@ A player's line holds, from left to right:
   little off, red far off);
 - their rerolls left out of all they get.
 
+A replay also leaves out the Ready button's line ("Waiting for ...").
+
 The mouse on a line shows, for that player:
 
 - beside the board on the left, drawn as its lines are, the name of the player they send to and

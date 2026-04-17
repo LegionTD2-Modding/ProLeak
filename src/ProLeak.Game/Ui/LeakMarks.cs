@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using Assets;
 using Assets.Api;
 using Assets.Features.Gameplay;
 using Assets.States.Components;
@@ -29,6 +30,11 @@ internal static class LeakMarks
     private const float Seconds = 3f;
     // Inside the lane, this far above its foot.
     private const float FromFoot = 1f;
+    // An emote stands this high, a stream spectator's higher, in the floating layer and unlit (EmoteIconHandler).
+    private const float Ground = 0.1f;
+    private const float Floating = 3f;
+    private const string Lit = "Coherent/TransparentDiffuse";
+    private const string Unlit = "Coherent/TransparentUnlit";
     // The emote ping's own size, from the camera's height (EmoteIconHandler.AdaptToCamera).
     private const float LowestCamera = 6f;
     private const float HighestCamera = 24f;
@@ -41,7 +47,10 @@ internal static class LeakMarks
             Holder = holder;
             View = view;
             Degrees = degrees;
+            Layer = holder.layer;
         }
+
+        public int Layer { get; }
 
         public GameObject Holder { get; }
         public CoherentUIGTView View { get; }
@@ -114,7 +123,13 @@ internal static class LeakMarks
         var lane = SquareApi.GetRegion("Lane" + leak.Player).Area;
         if (lane.Width <= 0f) { return; }
         var foot = EnvironmentApi.GetRenderPosition(new Point(lane.Center.x, lane.BottomLeft.z + FromFoot));
-        mark.Holder.transform.position = foot + new Vector3(0f, 0.1f, 0f);
+        var stream = SpectatorOverview.Shown;
+        mark.Holder.transform.position = foot + new Vector3(0f, stream ? Floating : Ground, 0f);
+        mark.Holder.layer = stream ? Helpers.LayerToInt(ClickLayer.Floating) : mark.Layer;
+        if (mark.Holder.GetComponent<Renderer>() is { } renderer && renderer.material != null && Shader.Find(stream ? Unlit : Lit) is { } shader)
+        {
+            renderer.material.shader = shader;
+        }
         mark.Until = Time.unscaledTime + Seconds;
         Say(mark, leak.Pro ? "pro" : "leak", Mathf.RoundToInt(leak.Percent).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%");
     }

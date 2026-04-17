@@ -827,16 +827,7 @@ internal sealed partial class LocalHost
         }
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
-        if (w.Player.Timed)
-        {
-            var recorded = w.Player.RecordedNow(NowMillis);
-            while (w.Pending.Count > 0 && w.Pending.Peek().Tick <= recorded)
-            {
-                var output = w.Pending.Dequeue().Output;
-                if (output is Recording.BoardMessage m) { SendRaw(m.Tag, m.Subject, m.Payload, connection); }
-                else { Apply(new[] { output }); }
-            }
-        }
+        long? recorded = w.Player.Timed ? w.Player.RecordedNow(NowMillis) : null;
         var jump = w.JumpTo;
         w.JumpTo = null;
         if (jump is { } ahead)
@@ -846,17 +837,59 @@ internal sealed partial class LocalHost
             // the next one comes.
             aag.Natives.Snapshot.ExpirationTime = ahead + HeartbeatGrace;
         }
-        foreach (var r in w.Player.Due(NowMillis, w.HoldPaused || jump != null ? int.MaxValue : MostPerFrame))
+        // A heartbeat goes out as the game's own clock reaches its time, as a live game gets it: the
+        // game stops its clock 1.1 s past the last heartbeat's time, and the recording's come about
+        // a second apart, so one sent on the recorded clock alone came that much too late.
+        if (jump == null)
+        {
+            foreach (var beat in w.Player.Early(NowMillis, HeartbeatWindow, HeartbeatDue))
+            {
+                if (!FeedRecord(beat)) { return; }
+            }
+        }
+        var stopped = false;
+        ProLeak.Core.Recording.FeedOrder.Send(w.Player.Due(NowMillis, w.HoldPaused || jump != null ? int.MaxValue : MostPerFrame), r => r.Tick, w.Pending, recorded,
+            r =>
+            {
+                if (FeedRecord(r)) { return true; }
+                stopped = true;
+                return false;
+            },
+            output =>
+            {
+                if (output is Recording.BoardMessage m) { SendRaw(m.Tag, m.Subject, m.Payload, connection); }
+                else { Apply(new[] { output }); }
+            });
+        if (stopped) { return; }
+        // The clock stands at the start once it runs, as after a jump, and the game's with it: run
+        // on while the game reads what came before, it would come out ahead of the recording.
+        if (jump != null && !w.HoldPaused) { Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis); }
+        ShowEnd(w, connection);
+        // A hold has reached its point: the game pauses there or plays on, at the watcher's rate.
+        if (w.HoldPaused && w.Player.Timed)
+        {
+            w.HoldPaused = false;
+            w.Player.Pause(NowMillis);
+            SendRate(w, 0f);
+            Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis);
+            ShowBar(w);
+        }
+        Recording.PlaybackAudio.Tick(NowMillis);
+        var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
+        if (w.Player.Timed && seconds != w.BarSeconds) { ShowBar(w); }
+
+        // A record as the game takes it from a spectator's server; false once playback has ended.
+        bool FeedRecord(DemoRecord r)
         {
             try
             {
                 var payload = r.Payload ?? Array.Empty<byte>();
                 var name = RecordName(r);
                 // What the server sent the recorded player alone: a spectator would show it or fail on it.
-                if (SpectatorFeed.LeavesOut(name)) { continue; }
-                if (r.Tick < w.SeekFloor && SeekFeed.Passes(name)) { continue; }
+                if (SpectatorFeed.LeavesOut(name)) { return true; }
+                if (r.Tick < w.SeekFloor && SeekFeed.Passes(name)) { return true; }
                 // The clock already stands at the jump's point: a heartbeat from before would set it back.
-                if (jump is { } point && r.Tick < point && name == nameof(SyncTimeHeartbeatMessage)) { continue; }
+                if (jump is { } point && r.Tick < point && name == nameof(SyncTimeHeartbeatMessage)) { return true; }
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
@@ -909,27 +942,29 @@ internal sealed partial class LocalHost
                     _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL " + problem);
                     Stop();
                     Failed?.Invoke(problem);
-                    return;
+                    return false;
                 }
                 _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL playback {RecordName(r)}: {e.GetBaseException().Message}; left out");
             }
+            return true;
         }
-        // The clock stands at the start once it runs, as after a jump, and the game's with it: run
-        // on while the game reads what came before, it would come out ahead of the recording.
-        if (jump != null && !w.HoldPaused) { Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis); }
-        ShowEnd(w, connection);
-        // A hold has reached its point: the game pauses there or plays on, at the watcher's rate.
-        if (w.HoldPaused && w.Player.Timed)
+    }
+
+    // A live game gets a heartbeat this long after the time it carries (the game's clock, set
+    // right, stands that far ahead); a heartbeat this far ahead of the recorded clock may go out.
+    private const long HeartbeatLead = 100;
+    private const long HeartbeatWindow = 2000;
+
+    // A recorded heartbeat the game's clock has reached; a forced one keeps its place, as it sets the clock.
+    private bool HeartbeatDue(DemoRecord r)
+    {
+        if (r.Payload == null || RecordName(r) != nameof(SyncTimeHeartbeatMessage)) { return false; }
+        try
         {
-            w.HoldPaused = false;
-            w.Player.Pause(NowMillis);
-            SendRate(w, 0f);
-            Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis);
-            ShowBar(w);
+            return Recording.WireBytes.Decode(typeof(SyncTimeHeartbeatMessage), r.Payload) is SyncTimeHeartbeatMessage m && !m.forced
+                && aag.Natives.Snapshot.CurrentTime >= m.currentTime + HeartbeatLead;
         }
-        Recording.PlaybackAudio.Tick(NowMillis);
-        var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
-        if (w.Player.Timed && seconds != w.BarSeconds) { ShowBar(w); }
+        catch (Exception e) when (!(e is OutOfMemoryException)) { return false; }
     }
 
     // A recorded player's picks, shown as every fighter they had all game.

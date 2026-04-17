@@ -239,10 +239,16 @@ test('the playback bar follows what ProLeak sends', () => {
   const timelines = [];
   global.ProLeakPlaybar = { create: () => ({ set: (m) => sets.push(m), timeline: (on) => timelines.push(on) }) };
   const b = loadBootstrap();
+  global.document = { body: { className: 'game' } };
   b.toPage({ op: 'playback.bar', id: 'core/playback', show: true, buttons: ['pause'], rate: 1 });
   assert.deepStrictEqual(sets.map((m) => m.show), [true]);
   assert.deepStrictEqual(timelines, [false]);
+  // While the replay plays, the HUD is a replay's.
+  assert.strictEqual(document.body.className, 'game proleak-replay');
+  b.toPage({ op: 'playback.bar', id: 'core/playback', show: false });
+  assert.strictEqual(document.body.className, 'game');
   delete global.ProLeakPlaybar;
+  delete global.document;
 });
 
 test('a watched game reaches the boards, the top bar waves and the chat switch; Tab opens the timeline and every wave', () => {
