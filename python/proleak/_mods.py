@@ -274,9 +274,16 @@ def _queue(name):
 
 def _recordings():
     entries = json.loads(str(_runtime.bridge().RecordingsJson()))
+    head = [ui.heading("Recordings"), ui.row(ui.button("Import", on_click=_import, style="small"))]
     if not entries:
-        return [ui.heading("Recordings"), ui.text("No recordings yet. Press Start recording games, then play a game.")]
-    return [ui.heading("Recordings"), ui._matches(*[_recording_row(r) for r in entries])]
+        return [*head, ui.text("No recordings yet. Press Start recording games, then play a game, or import one.")]
+    return [*head, ui._matches(*[_recording_row(r) for r in entries])]
+
+
+def _import():
+    problem = _runtime.bridge().ImportRecording()
+    if problem:
+        ui.toast(ui._sentence(problem), header="Recordings")
 
 
 def _recording_row(r):

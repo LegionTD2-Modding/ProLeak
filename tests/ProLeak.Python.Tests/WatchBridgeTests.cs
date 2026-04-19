@@ -176,6 +176,26 @@ public class WatchBridgeTests
         finally { AsCore(() => _f.Runtime.Bridge.SetShareKeep("[\"my_name\"]")); }
     }
 
+    [Fact]
+    public void ImportCopiesIntoTheRecordingsFolderAndTheModsMenuHearsOnceItIsIn()
+    {
+        _f.Game.Imports.Clear();
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.ImportRecording()));
+        Assert.Equal(_f.Runtime.Record.Folder, Assert.Single(_f.Game.Imports));
+        Assert.False(_f.Runtime.Bridge.ImportedNow());
+        _f.Game.Imported!();
+        Assert.True(_f.Runtime.Bridge.ImportedNow());
+        Assert.False(_f.Runtime.Bridge.ImportedNow());
+    }
+
+    [Fact]
+    public void OnlyTheModsMenuImports()
+    {
+        _f.Game.Imports.Clear();
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ImportRecording()));
+        Assert.Empty(_f.Game.Imports);
+    }
+
     [Theory]
     [InlineData("../proleak.yml")]
     [InlineData("20261014-150000-b.txt")]

@@ -167,6 +167,14 @@ public interface IGameServices
     /// leaves out, away from the frame; a card says how it went. Null when the dialog opened, else why not.
     /// </summary>
     string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep);
+
+    /// <summary>
+    /// Main thread. Asks which recording to import (the system's open dialog), then copies it into
+    /// <paramref name="folder"/> away from the frame (<see cref="ProLeak.Core.Recording.RecordingImport"/>);
+    /// a card says how it went, and <paramref name="imported"/> runs on the main thread once a file is in.
+    /// Null when the dialog opened, else why not.
+    /// </summary>
+    string? ImportRecording(string folder, Action imported);
     /// <summary>The recording at the path has been read (or failed to be); its check answers at once.</summary>
     bool WatchRead(string path);
     /// <summary>A unit type's icon as the HUD loads it (hud/img/icons/Crab.png); empty when the game has none.</summary>
@@ -252,6 +260,7 @@ public sealed class NullGameServices : IGameServices
     public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
     public string? WatchingPath() => null;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";
+    public string? ImportRecording(string folder, Action imported) => "not in game";
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "";
     public string WaveIcon(int wave) => "";

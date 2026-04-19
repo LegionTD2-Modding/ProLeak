@@ -233,6 +233,8 @@ class FakeBridge:
         self.stream_answer = None
         self.record = {"on": False, "folder": "recordings", "file": None, "error": None, "share_keep": ["my_name"]}
         self.shared = []
+        self.imports = 0
+        self.import_answer = None
         self.opened = []
         self.share_answer = None
         self.record_calls = []
@@ -467,6 +469,10 @@ class FakeBridge:
     def OpenLink(self, name):
         self.opened.append(name)
         return None
+
+    def ImportRecording(self):
+        self.imports += 1
+        return self.import_answer
 
     def ShareRecording(self, file):
         if self.share_answer is None:

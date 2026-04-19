@@ -226,6 +226,14 @@ public sealed class FakeGame : IGameServices
     public string? Watching { get; set; }
     public string? WatchingPath() => Watching;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) { Shared.Add((path, keep)); return null; }
+    public List<string> Imports { get; } = new();
+    public Action? Imported { get; private set; }
+    public string? ImportRecording(string folder, Action imported)
+    {
+        Imports.Add(folder);
+        Imported = imported;
+        return null;
+    }
     public readonly System.Collections.Generic.List<(string Path, ProLeak.Core.Recording.ShareKeep Keep)> Shared = new();
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "hud/img/icons/" + unitType + ".png";

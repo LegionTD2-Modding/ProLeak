@@ -262,7 +262,7 @@ internal sealed class GameServices : IGameServices
                 ["op"] = "toast", ["header"] = header, ["text"] = text, ["seconds"] = error ? 15 : 10, ["until_closed"] = error,
             }));
         });
-        Ui.SaveDialog.Ask("Share a recording", System.IO.Path.GetFileName(path), "ProLeak recording", "ltd2demo", to =>
+        Ui.FileDialog.Save("Share a recording", System.IO.Path.GetFileName(path), "ProLeak recording", "ltd2demo", to =>
         {
             if (to == null)
             {
@@ -283,6 +283,47 @@ internal sealed class GameServices : IGameServices
         }, problem => Done("The recording could not be shared", problem, true));
         return null;
     }
+
+    private bool _importing;
+
+    public string? ImportRecording(string folder, Action imported)
+    {
+        if (_runtime is not { } runtime) { return "ProLeak is not running"; }
+        if (_importing) { return "a recording is already being imported"; }
+        _importing = true;
+        var main = runtime.MainQueue;
+        void Done(string header, string text, bool error, bool copied) => main.Enqueue(() =>
+        {
+            _importing = false;
+            runtime.Ui.Send(ProLeak.Core.Logging.LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["op"] = "toast", ["header"] = header, ["text"] = text, ["seconds"] = error ? 15 : 10, ["until_closed"] = error,
+            }));
+            if (copied) { imported(); }
+        });
+        Ui.FileDialog.Open("Import a recording", "ProLeak recording", "ltd2demo", from =>
+        {
+            if (from == null)
+            {
+                main.Enqueue(() => _importing = false);
+                return;
+            }
+            try
+            {
+                var result = ProLeak.Core.Recording.RecordingImport.Copy(from, folder, DateTime.Now);
+                if (result.Problem is { } problem) { Done("The recording could not be imported", Sentence(problem), true, false); }
+                else if (result.Already) { Done("Recording imported", $"Your recordings already hold it, as {result.Name}.", false, false); }
+                else { Done("Recording imported", $"It is in Mods > Recordings, as {result.Name}.", false, true); }
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
+            {
+                Done("The recording could not be imported", e.Message, true, false);
+            }
+        }, problem => Done("The recording could not be imported", problem, true, false));
+        return null;
+    }
+
+    private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1) + ".";
 
     public bool WatchRead(string path) => Local == null || Local.WatchRead(path, GameVersion());
 

@@ -177,6 +177,8 @@ public sealed class ProLeakRuntime
         Plugins.ProcessRequests();
         // A recording the Mods menu waits for has been read: the menu goes on with it.
         if (Bridge.WatchReadNow()) { _pluginsChanged = true; }
+        // A recording has been imported: the Recordings tab lists it.
+        if (Bridge.ImportedNow()) { _pluginsChanged = true; }
         if (_pluginsChanged)
         {
             // Told once per frame, after every request has landed.

@@ -754,6 +754,27 @@ public sealed partial class Bridge
         return _s.Game.ShareRecording(path, _s.Record!.ShareKeep);
     }
 
+    /// <summary>
+    /// Asks which recording to import, then copies it into the recordings folder; the Mods menu is
+    /// told once it is in. Null when the dialog opened, else why not.
+    /// </summary>
+    public string? ImportRecording()
+    {
+        RequireModsMenu("ImportRecording");
+        if (_s.Record == null) { return "recordings are not available"; }
+        return _s.Game.ImportRecording(_s.Record.Folder, () => _imported = true);
+    }
+
+    private bool _imported;
+
+    /// <summary>True once, when a recording has been imported: the Mods menu shows it.</summary>
+    internal bool ImportedNow()
+    {
+        var now = _imported;
+        _imported = false;
+        return now;
+    }
+
     /// <summary>Opens one of ProLeak's own pages (github, website, kofi) in the player's browser. Null, or why not.</summary>
     public string? OpenLink(string name)
     {

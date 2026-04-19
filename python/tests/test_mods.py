@@ -498,8 +498,18 @@ def test_the_recordings_list_sits_apart_from_record_games(bridge):
     bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo")]
     body = tab(open_mods(bridge), "Recordings")["children"]
     kinds = [(n["type"], n["props"].get("text") if n["type"] == "heading" else None) for n in body]
-    assert kinds[-3:] == [("group", None), ("heading", "Recordings"), ("matches", None)]
+    assert kinds[-4:] == [("group", None), ("heading", "Recordings"), ("row", None), ("matches", None)]
     assert [m["type"] for m in body[-1]["children"]] == ["match", "match"]
+
+
+def test_import_asks_the_core_for_a_recording_and_says_why_it_cannot(bridge):
+    bridge.recordings = []
+    pg = open_mods(bridge)
+    click_in(pg, tab(pg, "Recordings"), "Import")
+    assert bridge.imports == 1
+    bridge.import_answer = "a recording is already being imported"
+    click_in(pg, tab(pg, "Recordings"), "Import")
+    assert sent(bridge, "toast")[-1]["text"] == "A recording is already being imported"
 
 
 def test_recordings_play_with_recording_off(bridge):

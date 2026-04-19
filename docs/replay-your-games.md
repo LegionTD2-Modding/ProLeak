@@ -39,6 +39,12 @@ has three buttons:
 :material-delete: **Delete**
 :   Removes the file, after asking.
 
+**Import**, at the end of the line over the list, brings in a recording someone shared with you: it
+asks for the file, as a browser asks which file to upload, and copies it into `ProLeak/recordings/`,
+where it lists and plays like your own. A file that is not a ProLeak recording is left out, with the
+reason; the same file twice is kept once. For a local game, the import also says whether the file
+still matches its [chain](#the-chain-of-a-local-game).
+
 The game's own match history (`Profile > Match History`) also gets **Watch** and **Share** buttons
 on a line of their own under each game that has a recording.
 

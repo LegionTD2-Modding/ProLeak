@@ -9,7 +9,7 @@ namespace ProLeak.Game.Ui;
 /// Proton), as a browser asks where a download goes or which file to upload. Each runs on a thread
 /// of its own, owned by the game's window, so the game keeps drawing while the player chooses.
 /// </summary>
-internal static class SaveDialog
+internal static class FileDialog
 {
     // The longest path the dialog returns, in characters.
     private const int MaxPath = 1024;
@@ -17,6 +17,7 @@ internal static class SaveDialog
     private const int OverwritePrompt = 0x2;
     private const int NoChangeDir = 0x8;
     private const int PathMustExist = 0x800;
+    private const int FileMustExist = 0x1000;
     private const int Explorer = 0x80000;
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -50,6 +51,9 @@ internal static class SaveDialog
     [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     private static extern bool GetSaveFileNameW(ref OpenFileName ofn);
 
+    [DllImport("comdlg32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool GetOpenFileNameW(ref OpenFileName ofn);
+
     [DllImport("comdlg32.dll")]
     private static extern int CommDlgExtendedError();
 
@@ -62,7 +66,14 @@ internal static class SaveDialog
     /// <paramref name="chosen"/> gets the path, or null when the player cancelled; <paramref name="failed"/>
     /// gets why the dialog could not open. Both are called on the dialog's thread.
     /// </summary>
-    public static void Ask(string title, string suggested, string filter, string extension, Action<string?> chosen, Action<string> failed)
+    public static void Save(string title, string suggested, string filter, string extension, Action<string?> chosen, Action<string> failed) =>
+        Ask(title, suggested, filter, extension, save: true, chosen, failed);
+
+    /// <summary>Main thread. Opens the "Open" dialog for an existing file of the type <paramref name="filter"/> describes; as <see cref="Save"/>.</summary>
+    public static void Open(string title, string filter, string extension, Action<string?> chosen, Action<string> failed) =>
+        Ask(title, "", filter, extension, save: false, chosen, failed);
+
+    private static void Ask(string title, string suggested, string filter, string extension, bool save, Action<string?> chosen, Action<string> failed)
     {
         var owner = IntPtr.Zero;
         try { owner = GetActiveWindow(); }
@@ -70,16 +81,16 @@ internal static class SaveDialog
         var thread = new Thread(() =>
         {
             // An exception left on this thread would end the game.
-            try { chosen(Run(owner, title, suggested, filter, extension)); }
+            try { chosen(Run(owner, title, suggested, filter, extension, save)); }
             catch (Exception e) { failed($"{e.GetType().Name}: {e.Message}"); }
         })
-        { IsBackground = true, Name = "ProLeak save dialog" };
+        { IsBackground = true, Name = "ProLeak file dialog" };
         try { thread.SetApartmentState(ApartmentState.STA); }
         catch (Exception) { /* a runtime without apartments runs the dialog all the same */ }
         thread.Start();
     }
 
-    private static string? Run(IntPtr owner, string title, string suggested, string filter, string extension)
+    private static string? Run(IntPtr owner, string title, string suggested, string filter, string extension, bool save)
     {
         var buffer = Marshal.AllocHGlobal(MaxPath * 2);
         try
@@ -95,12 +106,12 @@ internal static class SaveDialog
                 lpstrFile = buffer,
                 nMaxFile = MaxPath,
                 lpstrTitle = title,
-                Flags = OverwritePrompt | NoChangeDir | PathMustExist | Explorer,
+                Flags = (save ? OverwritePrompt : FileMustExist) | NoChangeDir | PathMustExist | Explorer,
                 lpstrDefExt = extension,
             };
-            if (GetSaveFileNameW(ref ofn)) { return Marshal.PtrToStringUni(buffer); }
+            if (save ? GetSaveFileNameW(ref ofn) : GetOpenFileNameW(ref ofn)) { return Marshal.PtrToStringUni(buffer); }
             var error = CommDlgExtendedError();
-            if (error != 0) { throw new InvalidOperationException($"the save dialog failed (error {error})"); }
+            if (error != 0) { throw new InvalidOperationException($"the {(save ? "save" : "open")} dialog failed (error {error})"); }
             return null;
         }
         finally { Marshal.FreeHGlobal(buffer); }
