@@ -759,7 +759,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             _services?.Scene?.Tick();
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
-            Ui.WatchHud.Tick();
+            Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();
         }
         catch (Exception e)

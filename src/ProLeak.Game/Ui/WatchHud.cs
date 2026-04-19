@@ -62,8 +62,9 @@ internal static class WatchHud
     /// game is read until <paramref name="started"/> (its UI bound): reading its HUD earlier runs
     /// static constructors that need what the game has not loaded yet, and breaks them for good.
     /// </summary>
-    public static void Tick()
+    public static void Tick(bool started)
     {
+        if (!started) { return; }
         var watching = HudApi.CurrentView == "game" && ClientApi.IsSpectator();
         if (watching != _watching)
         {
