@@ -27,8 +27,6 @@ public sealed class DemoPlayer
     private readonly HashSet<string> _sent = new(StringComparer.Ordinal);
     private readonly HashSet<string> _opened = new(StringComparer.Ordinal);
     private int _next;
-    // Records ahead of where playback is that went out early (Early): passed when reached.
-    private readonly HashSet<int> _early = new();
     private bool _timed;
     private long _wallBase;
     private long _recordedBase;
@@ -55,6 +53,13 @@ public sealed class DemoPlayer
         _timedFrom = timedFrom;
         foreach (var (after, waitFor) in holds ?? Array.Empty<(string, string)>()) { _holds[after] = waitFor; }
     }
+
+    /// <summary>
+    /// How far ahead of the recorded clock timed records go out, in recorded milliseconds: the
+    /// client renders behind its own clock and needs what it draws a little before it draws it.
+    /// The clock itself (bar, seeks) is not moved.
+    /// </summary>
+    public long Lead { get; set; }
 
     /// <summary>The live client's message playback waits for, or null.</summary>
     public string? WaitingFor { get; private set; }
@@ -139,7 +144,6 @@ public sealed class DemoPlayer
     {
         if (!_timed || target >= RecordedNow(now) || from < _timedAt || from > _next) { return false; }
         _next = from;
-        _early.RemoveWhere(i => i >= from);
         Rebase(now, target);
         return true;
     }
@@ -154,7 +158,6 @@ public sealed class DemoPlayer
     {
         if (!_timed || target <= RecordedNow(now) || from < _next || from > _records.Count) { return false; }
         _next = from;
-        _early.RemoveWhere(i => i < from);
         Rebase(now, target);
         return true;
     }
@@ -213,9 +216,8 @@ public sealed class DemoPlayer
                 _next++;
                 continue;
             }
-            if (_timed && r.Tick > RecordedNow(now)) { break; }
+            if (_timed && r.Tick > RecordedNow(now) + Lead) { break; }
             _next++;
-            if (_early.Remove(_next - 1)) { continue; }
             var serverName = _nameOf(r);
             // A record that opens a hold (the welcome) comes once: a recorded reconnect's is left out.
             if (_holds.ContainsKey(serverName) && !_opened.Add(serverName)) { continue; }
@@ -230,24 +232,21 @@ public sealed class DemoPlayer
         return due;
     }
 
+    /// <summary>A live client gets a heartbeat this long after the time it carries (its clock, set right, stands that far ahead).</summary>
+    public const long HeartbeatLate = 100;
+
+    /// <summary>The longest <see cref="Lead"/> playback takes.</summary>
+    public const long MostLead = 1000;
+
     /// <summary>
-    /// The server records within <paramref name="window"/> ticks ahead of the recorded clock that
-    /// <paramref name="ready"/> lets go ahead of their time, in order; each goes out once (Due
-    /// passes it). None while playback is paused, untimed or holding.
+    /// A heartbeat carrying <paramref name="serverTime"/> went out while the client's clock read
+    /// <paramref name="clientTime"/>: the lead moves a quarter of the way to where the client gets
+    /// it as a live client does (its clock moves in steps, so one reading alone is not trusted).
     /// </summary>
-    public IReadOnlyList<DemoRecord> Early(long now, long window, Func<DemoRecord, bool> ready)
+    public void HeartbeatSent(long serverTime, long clientTime)
     {
-        var early = new List<DemoRecord>();
-        if (_paused || !_timed || WaitingFor != null) { return early; }
-        var until = RecordedNow(now) + window;
-        for (var i = _next; i < _records.Count && _records[i].Tick <= until; i++)
-        {
-            var r = _records[i];
-            if (r.Kind != DemoKind.Server || _early.Contains(i) || _holds.ContainsKey(_nameOf(r)) || !ready(r)) { continue; }
-            _early.Add(i);
-            early.Add(r);
-        }
-        return early;
+        var ahead = clientTime - serverTime - HeartbeatLate;
+        Lead = Math.Max(0, Math.Min(MostLead, Lead + ahead / 4));
     }
 
     private void Rebase(long now, long recorded)

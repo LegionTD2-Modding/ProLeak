@@ -93,29 +93,27 @@ public class DemoPlayerTests
     }
 
     [Fact]
-    public void ARecordLetGoEarlyGoesOutOnceAheadOfTheRestAndIsPassedWhenReached()
+    public void TimedRecordsGoOutTheLeadAheadOfTheRecordedClock()
     {
         var p = Synchronised(0);                                            // the recorded clock stands at 12900
-        Assert.Equal(new ushort[] { 6 }, Subjects(p.Early(0, 2000, r => r.Subject is 6 or 7)));
-        // The client's clock stands 300 ms past the heartbeat's time; a live client's stands 100 past.
-        Assert.Empty(p.Early(0, 2000, r => r.Subject is 6 or 7));
-        Assert.Equal(new ushort[] { 5 }, Subjects(p.Due(100)));
-        Assert.Empty(p.Due(1100));
-        Assert.Equal(new ushort[] { 7 }, Subjects(p.Due(2100)));
+        p.Lead = 200;
+        Assert.Equal(new ushort[] { 5 }, Subjects(p.Due(0)));               // 13000 is within 200 ms
+        Assert.Equal(new ushort[] { 6 }, Subjects(p.Due(900)));             // 14000 at 13800 + 200
+        Assert.Equal(12900 + 900, p.RecordedNow(900));                       // the clock itself does not move
     }
 
     [Fact]
-    public void NothingGoesEarlyWhilePausedAndGoingBackSendsItAgain()
+    public void TheLeadFollowsHowLateTheClientGetsItsHeartbeats()
     {
         var p = Synchronised(0);
-        p.Pause(0);
-        Assert.Empty(p.Early(0, 2000, _ => true));
-        p.Resume(0);
-        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Early(0, 2000, r => r.Subject is 5 or 6)));
-        Assert.Empty(p.Due(1100));
+        // The client's clock stands 300 ms past the heartbeat's time; a live client's stands 100 past.
+        for (var i = 0; i < 20; i++) { p.HeartbeatSent(50000, 50300 - p.Lead); }
+        Assert.InRange(p.Lead, 190, 200);
         // Ahead of it: the lead comes back down, never below 0, never past the most.
-        Assert.True(p.Rewind(12950, 6, 1100));
-        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Due(2200)));
+        for (var i = 0; i < 40; i++) { p.HeartbeatSent(50000, 49000); }
+        Assert.Equal(0, p.Lead);
+        for (var i = 0; i < 40; i++) { p.HeartbeatSent(50000, 60000); }
+        Assert.Equal(DemoPlayer.MostLead, p.Lead);
     }
 
     [Fact]

@@ -64,6 +64,7 @@ public class SpectatorFeedTests
     [InlineData("MatchmakingPlayerAllReadyMessage")]       // a spectator loads at once; a second load plays its sound twice
     [InlineData("MatchmakingPlayerReadyMessage")]
     [InlineData("LoadViewMessage")]                         // the legion pick the server opened for the player
+    [InlineData("UpdateBuildCursorMessage")]                // a teammate's aim with their name over it
     public void TheRecordedPlayersOwnPromptsAreLeftOutForASpectator(string name)
     {
         Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));

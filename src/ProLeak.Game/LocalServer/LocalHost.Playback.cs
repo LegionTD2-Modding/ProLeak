@@ -827,7 +827,7 @@ internal sealed partial class LocalHost
         }
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
-        long? recorded = w.Player.Timed ? w.Player.RecordedNow(NowMillis) : null;
+        long? recorded = w.Player.Timed ? w.Player.RecordedNow(NowMillis) + w.Player.Lead : null;
         var jump = w.JumpTo;
         w.JumpTo = null;
         if (jump is { } ahead)
@@ -836,16 +836,6 @@ internal sealed partial class LocalHost
             // As a heartbeat from there would: once the game's clock runs again, it runs on until
             // the next one comes.
             aag.Natives.Snapshot.ExpirationTime = ahead + HeartbeatGrace;
-        }
-        // A heartbeat goes out as the game's own clock reaches its time, as a live game gets it: the
-        // game stops its clock 1.1 s past the last heartbeat's time, and the recording's come about
-        // a second apart, so one sent on the recorded clock alone came that much too late.
-        if (jump == null)
-        {
-            foreach (var beat in w.Player.Early(NowMillis, HeartbeatWindow, HeartbeatDue))
-            {
-                if (!FeedRecord(beat)) { return; }
-            }
         }
         var stopped = false;
         ProLeak.Core.Recording.FeedOrder.Send(w.Player.Due(NowMillis, w.HoldPaused || jump != null ? int.MaxValue : MostPerFrame), r => r.Tick, w.Pending, recorded,
@@ -912,6 +902,7 @@ internal sealed partial class LocalHost
                     (tag, subject) = (convert.Live.Tag, convert.Live.Subject);
                 }
                 SendRaw(tag, subject, payload, connection);
+                if (name == nameof(SyncTimeHeartbeatMessage)) { Heard(w, payload); }
                 // A build phase begins. The game shows a spectator the grid at the night event that
                 // ends a wave; the first build phase's comes while the game still loads, before the
                 // grid exists, so it shows here.
@@ -950,21 +941,14 @@ internal sealed partial class LocalHost
         }
     }
 
-    // A live game gets a heartbeat this long after the time it carries (the game's clock, set
-    // right, stands that far ahead); a heartbeat this far ahead of the recorded clock may go out.
-    private const long HeartbeatLead = 100;
-    private const long HeartbeatWindow = 2000;
-
-    // A recorded heartbeat the game's clock has reached; a forced one keeps its place, as it sets the clock.
-    private bool HeartbeatDue(DemoRecord r)
+    // The game's clock as a heartbeat goes out: while it runs ahead of the recording, it runs a
+    // little slower (ClockTrim), so it never stops to wait for a heartbeat.
+    private static void Heard(Watching w, byte[] payload)
     {
-        if (r.Payload == null || RecordName(r) != nameof(SyncTimeHeartbeatMessage)) { return false; }
-        try
+        if (Recording.WireBytes.Decode(typeof(SyncTimeHeartbeatMessage), payload) is SyncTimeHeartbeatMessage m && !m.forced)
         {
-            return Recording.WireBytes.Decode(typeof(SyncTimeHeartbeatMessage), r.Payload) is SyncTimeHeartbeatMessage m && !m.forced
-                && aag.Natives.Snapshot.CurrentTime >= m.currentTime + HeartbeatLead;
+            w.Player.HeartbeatSent(m.currentTime, aag.Natives.Snapshot.CurrentTime);
         }
-        catch (Exception e) when (!(e is OutOfMemoryException)) { return false; }
     }
 
     // A recorded player's picks, shown as every fighter they had all game.
