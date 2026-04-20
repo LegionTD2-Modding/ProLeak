@@ -1,8 +1,11 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using Assets;
 using Assets.Features.Gameplay;
 using Assets.States.Components;
 using Coherent.UIGT;
+using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives;
 
@@ -34,6 +37,11 @@ internal sealed class GroundView
     private readonly int _layer;
     private readonly float _scale;
     private Action<View>? _waiting;
+    private bool _floating;
+
+    // Every view standing, for the panes' cameras to choose which draws each.
+    private static readonly List<GroundView> Standing = new();
+    private static bool _hooked;
 
     private GroundView(GameObject holder, CoherentUIGTView view, float degrees, float scale)
     {
@@ -70,7 +78,35 @@ internal sealed class GroundView
         view.Page = own.Substring(0, own.LastIndexOf('/') + 1) + page;
         holder.SetParent(SceneManagement.UI_Objects);
         holder.transform.position = Hidden;
-        return new GroundView(holder, view, degrees, scale);
+        var made = new GroundView(holder, view, degrees, scale);
+        Standing.Add(made);
+        if (!_hooked)
+        {
+            _hooked = true;
+            Camera.onPreCull += BeforeCull;
+        }
+        return made;
+    }
+
+    // A pane's life bar camera is about to draw the floating layer: each floating view and emote
+    // shows in it only when it is the pane that owns it.
+    private static void BeforeCull(Camera camera)
+    {
+        if (camera.cullingMask != ScreenPanes.LifebarLayer || Standing.Count == 0) { return; }
+        var panes = Camera.allCameras.Where(c => c.enabled && c.cullingMask == ScreenPanes.LifebarLayer).ToList();
+        foreach (var view in Standing)
+        {
+            if (!view._floating || view._holder == null || view._holder.GetComponent<Renderer>() is not { } renderer) { continue; }
+            var at = view._holder.transform.position;
+            var owner = PaneOwner.Of(panes.Select(c => (InView(c, at), (c.transform.position - at).sqrMagnitude)).ToList());
+            renderer.enabled = owner >= 0 && panes[owner] == camera;
+        }
+    }
+
+    private static bool InView(Camera camera, Vector3 at)
+    {
+        var p = camera.WorldToViewportPoint(at);
+        return p.z > 0f && p.x >= 0f && p.x <= 1f && p.y >= 0f && p.y <= 1f;
     }
 
     public bool Gone => _holder == null;
@@ -79,11 +115,13 @@ internal sealed class GroundView
     public void Place(Vector3 ground)
     {
         var stream = SpectatorOverview.Shown;
+        _floating = stream;
         _holder.transform.position = ground + new Vector3(0f, stream ? Floating : Ground, 0f);
         _holder.layer = stream ? Helpers.LayerToInt(ClickLayer.Floating) : _layer;
-        if (_holder.GetComponent<Renderer>() is { } renderer && renderer.material != null && Shader.Find(stream ? Unlit : Lit) is { } shader)
+        if (_holder.GetComponent<Renderer>() is { } renderer)
         {
-            renderer.material.shader = shader;
+            renderer.enabled = true;
+            if (renderer.material != null && Shader.Find(stream ? Unlit : Lit) is { } shader) { renderer.material.shader = shader; }
         }
     }
 
@@ -111,6 +149,7 @@ internal sealed class GroundView
 
     public void Destroy()
     {
+        Standing.Remove(this);
         if (_holder != null) { UnityEngine.Object.Destroy(_holder); }
     }
 }
