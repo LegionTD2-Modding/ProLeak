@@ -271,6 +271,19 @@ internal static class SpectatorOverview
         if (GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } split) { split.farClipPlane = FarClip; }
     }
 
+    /// <summary>Whether either player has a tower standing in the lane.</summary>
+    internal static bool BuiltOn(Rectangle lane, ushort a, ushort b)
+    {
+        for (short unit = 0; unit < Snapshot.UnitProperties.Length; unit++)
+        {
+            var p = Snapshot.UnitProperties[unit];
+            if (p == null || !Snapshot.CachedActive[unit] || (p.Flags.Get() & TargetFilter.Building) == 0) { continue; }
+            var owner = p.Owner.Get();
+            if ((owner == a || owner == b) && lane.ContainsPoint(Snapshot.CachedPosition[unit])) { return true; }
+        }
+        return false;
+    }
+
     /// <summary>
     /// The 4v4 overview: four panes, one per pair of lanes, laid out as the stream camera lays out
     /// its two halves. A pair's pane shows its two lanes from the build area to where the wave
@@ -428,18 +441,6 @@ internal static class SpectatorOverview
             }
             ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot,
                 lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop);
-        }
-
-        private static bool BuiltOn(Rectangle lane, ushort a, ushort b)
-        {
-            for (short unit = 0; unit < Snapshot.UnitProperties.Length; unit++)
-            {
-                var p = Snapshot.UnitProperties[unit];
-                if (p == null || !Snapshot.CachedActive[unit] || (p.Flags.Get() & TargetFilter.Building) == 0) { continue; }
-                var owner = p.Owner.Get();
-                if ((owner == a || owner == b) && lane.ContainsPoint(Snapshot.CachedPosition[unit])) { return true; }
-            }
-            return false;
         }
 
         // The end: each side's king in its half, with the game's banners.

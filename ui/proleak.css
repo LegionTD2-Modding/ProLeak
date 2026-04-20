@@ -68,7 +68,7 @@
 .proleak-row-end { text-align: right; }
 .proleak-playback-bar { position: fixed; z-index: 40; top: 1vh; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; }
 /* Right under the top bar's pause button. */
-#Masthead .Wave > .proleak-playback-bar, #Masthead > .proleak-playback-bar { position: absolute; top: 100%; left: 50%; right: auto; margin-top: 2px; }
+#Masthead > .proleak-playback-bar { position: absolute; top: 100%; left: 50%; right: auto; margin-top: 2px; }
 .proleak-playback-row { position: relative; display: block; text-align: center; line-height: normal; }
 .proleak-playback-row > span.debug-link { display: inline-block; margin: 2px; padding: 3px 8px; font-size: 13px; line-height: normal; white-space: nowrap; }
 .proleak-playback-row > span.proleak-playback-quit { position: absolute; left: 100%; top: 4px; }
@@ -168,25 +168,32 @@
 .proleak-chat-muted .Module.console, .proleak-chat-muted .Module.feed { visibility: hidden !important; }
 .proleak-overview-boards { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
 .proleak-board { position: fixed; display: block; }
-.proleak-board-table { margin: 0 auto 2px auto; border-collapse: collapse; background: rgba(10, 12, 16, 0.85); pointer-events: auto;
-  border: 1px solid rgba(128, 128, 128, 0.5); font-size: 12px; color: #fff; }
+.proleak-board-table { margin: 0 auto 2px auto; border-collapse: collapse; background: none; pointer-events: auto; font-size: 12px; color: #fff; }
+/* The board itself is opaque, so the game takes a click on it as a click on its HUD. */
 .proleak-board-cell { padding: 1px 4px; text-align: right; white-space: nowrap; vertical-align: middle; }
+.proleak-board-in { background: rgb(10, 12, 16); border-left: 1px solid rgba(255, 255, 255, 0.1); }
+.proleak-board-row .proleak-board-in { border-top: 1px solid rgba(255, 255, 255, 0.1); }
+.proleak-board-out { background: none; border: none; }
+.proleak-board-out-left { text-align: right; padding-right: 4px; }
+.proleak-board-out-right { text-align: left; padding-left: 4px; }
 .proleak-board-head .proleak-board-cell { color: #ccc; font-size: 9px; line-height: 10px; text-transform: uppercase; text-align: center;
   white-space: normal; max-width: 52px; padding-top: 3px; padding-bottom: 3px; }
 .proleak-board-head .proleak-board-icon { width: 16px; height: 16px; }
 .proleak-board-name { text-align: left; max-width: 110px; overflow: hidden; text-overflow: ellipsis; }
-.proleak-board-row:hover, .proleak-board-row.open { background: rgba(255, 255, 255, 0.08); }
+.proleak-board-row:hover .proleak-board-in, .proleak-board-row.open .proleak-board-in { background: rgb(28, 31, 38); }
 .proleak-board-icon { width: 16px; height: 16px; vertical-align: middle; }
-/* The fighters sit against the name; an open line shows them all over more lines in the same width. */
+/* The fighters sit against the name: the latest ones, after how many older ones are left out. */
 .proleak-board-fighters-cell, .proleak-board-fighters-head { text-align: left; }
-.proleak-board-fighters { display: inline-block; max-width: 162px; white-space: nowrap; text-align: left; }
-.proleak-board-fighters.open { white-space: normal; }
-.proleak-board-fighters .proleak-board-icon { margin: 1px 1px 1px 0; }
-.proleak-board-fighters .proleak-board-opener { outline: 1px solid white; outline-offset: -1px; }
-.proleak-board-more { font-size: 10px; color: #ccc; margin-left: 2px; }
+.proleak-board-fighters { display: inline-block; white-space: nowrap; text-align: left; }
+.proleak-board-fighters .proleak-board-icon, .proleak-board-all-fighters .proleak-board-icon { margin: 1px 1px 1px 0; }
+.proleak-board-opener { outline: 1px solid white; outline-offset: -1px; }
+.proleak-board-more { font-size: 10px; color: #ccc; margin-right: 3px; }
+/* Every fighter of a line, in a box over the board: nothing under it moves. */
+.proleak-board-all-fighters { position: fixed; z-index: 36; max-width: 324px; padding: 3px; background: rgb(10, 12, 16);
+  border: 1px solid rgba(181, 246, 241, 0.6); pointer-events: none; white-space: normal; line-height: 0; }
 .proleak-board-rank { position: relative; display: inline-block; min-width: 16px; }
 .proleak-board-elo { display: none; position: absolute; z-index: 2; left: 50%; bottom: 100%; transform: translateX(-50%); padding: 1px 4px;
-  background: rgba(10, 12, 16, 0.95); border: 1px solid rgba(128, 128, 128, 0.6); color: #ffcc00; font-size: 11px; }
+  background: rgb(10, 12, 16); border: 1px solid rgba(128, 128, 128, 0.6); color: #ffcc00; font-size: 11px; }
 .proleak-board-rank:hover .proleak-board-elo { display: block; }
 .proleak-board-ratio { color: #dbbe64; }
 .proleak-board-send { font-size: 11px; font-weight: bold; }
@@ -196,15 +203,12 @@
 .proleak-board-count { position: relative; display: inline-block; margin-left: 2px; }
 .proleak-board-count.queued { opacity: 0.4; }
 .proleak-board-amount { position: absolute; right: -2px; bottom: -3px; font-size: 10px; text-shadow: 1px 1px 1px black, -1px -1px 1px black; }
-/* Who sends to the player, and whom they send to: outside the board, either side of the line. */
-.proleak-board-king, .proleak-board-mercs { position: relative; }
-.proleak-board-edge { position: relative; display: inline-block; }
-.proleak-board-king .proleak-board-edge { text-align: right; }
-.proleak-board-mercs .proleak-board-edge { text-align: left; }
-.proleak-board-link { position: absolute; top: 50%; transform: translateY(-50%); padding: 1px 6px; white-space: nowrap;
-  background: rgba(10, 12, 16, 0.85); border: 1px solid rgba(128, 128, 128, 0.5); font-weight: bold; }
-.proleak-board-link-from { right: 100%; margin-right: 6px; }
-.proleak-board-link-to { left: 100%; margin-left: 6px; }
+/* Who sends to the player, and whom they send to: past the king upgrades and the sends. */
+.proleak-board-edge { position: relative; display: block; height: 18px; line-height: 18px; white-space: nowrap; }
+.proleak-board-link { position: absolute; top: 0; height: 18px; line-height: 18px; padding: 0 6px; white-space: nowrap;
+  background: rgb(10, 12, 16); border: 1px solid rgba(128, 128, 128, 0.5); box-sizing: border-box; font-weight: bold; }
+.proleak-board-link-from { right: 100%; margin-right: 4px; }
+.proleak-board-link-to { left: 100%; margin-left: 4px; }
 .proleak-board-arrow { font-size: 14px; }
 .proleak-overview-hover { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 31; }
 .proleak-hover-fighter { position: fixed; transform: translate(-50%, -50%); border: 1px solid rgba(0, 0, 0, 0.8); box-sizing: border-box; }

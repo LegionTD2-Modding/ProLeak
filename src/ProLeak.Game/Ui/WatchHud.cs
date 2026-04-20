@@ -73,6 +73,7 @@ internal static class WatchHud
         }
         if (!_watching) { return; }
         Guard(LeakMarks.Tick);
+        Guard(LaneCardViews.Tick);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
         _next = Time.unscaledTime + HudSeconds;
@@ -118,6 +119,7 @@ internal static class WatchHud
         _hoverAll = false;
         _hoverShown = false;
         LeakMarks.End();
+        LaneCardViews.End();
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
     }
@@ -191,7 +193,9 @@ internal static class WatchHud
             var attacker = playing.FirstOrDefault(q => q != p && defenders[q] == p);
             players.Add(new Dictionary<string, object?>
             {
-                ["player"] = Convert.ToInt32(p), ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
+                ["player"] = Convert.ToInt32(p), ["name"] = StyledName.Plain(Scoreboard.GetName(p)), ["color"] = "#" + Snapshot.PlayerProperties[p].Color.Hex,
+                ["recommended"] = Recommended(p),
+                ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
                 ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(p)),
                 ["mercenaries"] = Mercenaries(p, defender, wave, fight), ["king"] = KingUpgrades(p, defender, wave, fight),
                 ["received"] = Snapshot.PlayerProperties[p].MythiumReceivedPerWave.ToDictionary<KeyValuePair<int, int>, string, object?>(
@@ -202,6 +206,16 @@ internal static class WatchHud
         if (json == _players) { return; }
         _players = json;
         ToUi?.Invoke(json);
+    }
+
+    // The value the game recommends a player for the next wave, as its thresholds (HudRecommendedValue).
+    private static Dictionary<string, object?>? Recommended(ushort player)
+    {
+        var next = HudApi.GetNextWaveNumber();
+        if (next < 1) { return null; }
+        var recommended = Snapshot.PlayerProperties[player].GetRecommendedValue(next);
+        var t = WaveInfo.GetWaveInfo(next).GetRecommendedValueThresholds(player, recommended);
+        return new Dictionary<string, object?> { ["yellowMin"] = t.yellowMin, ["greenMin"] = t.greenMin, ["greenMax"] = t.greenMax, ["yellowMax"] = t.yellowMax };
     }
 
     // The player whose lane a player sends to, with the game's own fallback while the game has not said.

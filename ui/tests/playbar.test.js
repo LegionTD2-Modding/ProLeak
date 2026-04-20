@@ -12,7 +12,7 @@ function fakeDocument(withMasthead) {
       appendChild(c) { if (c.parentNode) { c.parentNode.removeChild(c); } c.parentNode = this; this.children.push(c); return c; },
       removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; },
       addEventListener(name, fn) { this.listeners[name] = fn; },
-      getBoundingClientRect() { return { left: 100, width: 600 }; },
+      getBoundingClientRect() { return { left: 100, width: 600, top: this.id === 'Masthead' ? 0 : 600, height: 100 }; },
     };
   }
   const body = el('body');
@@ -56,7 +56,10 @@ test('the bar is the speed slider right under the pause button, with Quit beside
   const { doc, bar: b } = bar(true);
   b.set(shown());
   const box = doc.getElementById('proleak-playback-bar');
-  assert.strictEqual(box.parentNode, doc.wave);
+  // Beside the game's waves, not in them (the game shows the wave tooltip over anything inside),
+  // right under the pause button at the waves' foot.
+  assert.strictEqual(box.parentNode.id, 'Masthead');
+  assert.strictEqual(box.style.top, '700px');
   const rows = box.children.filter((c) => /proleak-playback-row/.test(c.className));
   assert.strictEqual(rows.length, 1);
   assert.strictEqual(byClass(rows[0], 'proleak-speed').length, 1);

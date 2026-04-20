@@ -45,6 +45,8 @@ public static class FeatureMap
         ("ProLeak.Game.Ui.ScreenPanes", new[] { "camera" }),
         ("ProLeak.Game.Ui.WatchHud", new[] { "camera" }),
         ("ProLeak.Game.Ui.LeakMarks", new[] { "camera" }),
+        ("ProLeak.Game.Ui.GroundView", new[] { "camera" }),
+        ("ProLeak.Game.Ui.LaneCardViews", new[] { "camera" }),
         ("ProLeak.Game.Ui.", new[] { "ui" }),
         ("ProLeak.Game.World.", new[] { "world" }),
         ("ProLeak.Game.Advanced.", new[] { "advanced" }),

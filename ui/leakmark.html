@@ -4,6 +4,11 @@
     <meta charset="UTF-8" />
     <link rel="stylesheet" type="text/css" href="../hud/css/style.css" />
     <style>
+        /* Each line centred under the one above, whatever its width. */
+        #EmotePing.proleak-mark { display: block; width: 100vw; text-align: center; }
+        #EmotePing.proleak-mark .centered-text-wrapper { display: block; width: 100%; text-align: center; }
+        #EmotePing.proleak-mark .name { display: block; width: 100%; margin: 0 auto; text-align: center; }
+        #EmotePing.proleak-mark .emote-image-container { display: inline-block; }
         #EmotePing .proleak-mark-word { font-size: 96px; font-weight: bold; color: #ff3333; }
         #EmotePing .proleak-mark-percent { font-size: 72px; color: #ff3333; }
         #EmotePing.proleak-mark-pro .proleak-mark-percent { color: white; }
@@ -35,7 +40,7 @@
             engine.on('proleakMark', function (kind, percent) {
                 while (main.firstChild) { main.removeChild(main.firstChild); }
                 if (kind !== 'leak' && kind !== 'pro') { return; }
-                var box = el('div', 'centered-text' + (kind === 'pro' ? ' proleak-mark-pro' : ''));
+                var box = el('div', 'centered-text proleak-mark' + (kind === 'pro' ? ' proleak-mark-pro' : ''));
                 box.id = 'EmotePing';
                 var wrapper = box.appendChild(el('div', 'centered-text-wrapper'));
                 if (kind === 'pro') {

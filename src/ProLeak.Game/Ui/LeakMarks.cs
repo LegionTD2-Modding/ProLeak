@@ -1,9 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
-using Assets;
 using Assets.Api;
-using Assets.Features.Gameplay;
-using Assets.States.Components;
 using Coherent.UIGT;
 using ProLeak.Core.World;
 using UnityEngine;
@@ -24,39 +21,18 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class LeakMarks
 {
-    private const string Prefab = "Extra/EmotePing";
     private const string Page = "proleak/leakmark.html";
     // As long as an emote shows.
     private const float Seconds = 3f;
     // Inside the lane, this far above its foot.
     private const float FromFoot = 1f;
-    // An emote stands this high, a stream spectator's higher, in the floating layer and unlit (EmoteIconHandler).
-    private const float Ground = 0.1f;
-    private const float Floating = 3f;
-    private const string Lit = "Coherent/TransparentDiffuse";
-    private const string Unlit = "Coherent/TransparentUnlit";
-    // The emote ping's own size, from the camera's height (EmoteIconHandler.AdaptToCamera).
-    private const float LowestCamera = 6f;
-    private const float HighestCamera = 24f;
-    private static readonly Vector3 Hidden = new(500f, 500f, 500f);
 
     private sealed class Mark
     {
-        public Mark(GameObject holder, CoherentUIGTView view, float degrees)
-        {
-            Holder = holder;
-            View = view;
-            Degrees = degrees;
-            Layer = holder.layer;
-        }
+        public Mark(GroundView view) => View = view;
 
-        public int Layer { get; }
-
-        public GameObject Holder { get; }
-        public CoherentUIGTView View { get; }
-        public float Degrees { get; }
+        public GroundView View { get; }
         public float Until { get; set; }
-        public (string Kind, string Percent)? Waiting { get; set; }
     }
 
     private static readonly LaneLeaks Leaks = new();
@@ -69,17 +45,14 @@ internal static class LeakMarks
         Leaks.Skip(Leaked());
         foreach (var player in PlayerApi.GetPlayingPlayers())
         {
-            if (!Marks.ContainsKey(player) && Create() is { } mark) { Marks[player] = mark; }
+            if (!Marks.ContainsKey(player) && GroundView.Create("ProLeak Leak Mark", Page) is { } view) { Marks[player] = new Mark(view); }
         }
     }
 
     /// <summary>The game is no longer watched: the marks go.</summary>
     public static void End()
     {
-        foreach (var mark in Marks.Values)
-        {
-            if (mark.Holder != null) { UnityEngine.Object.Destroy(mark.Holder); }
-        }
+        foreach (var mark in Marks.Values) { mark.View.Destroy(); }
         Marks.Clear();
         Leaks.Clear();
     }
@@ -95,75 +68,32 @@ internal static class LeakMarks
         }
         foreach (var mark in Marks.Values)
         {
-            if (mark.Holder == null) { continue; }
-            if (mark.Waiting is { } waiting && mark.View.IsReadyForBindings && mark.View.View != null)
-            {
-                mark.View.View.TriggerEvent("proleakMark", waiting.Kind, waiting.Percent);
-                mark.Waiting = null;
-            }
+            if (mark.View.Gone) { continue; }
             if (mark.Until > 0f && Time.unscaledTime >= mark.Until)
             {
                 mark.Until = 0f;
                 Say(mark, "", "");
-                mark.Holder.transform.position = Hidden;
+                mark.View.Hide();
             }
-            mark.Holder.transform.rotation = Quaternion.Euler(mark.Degrees, 0f, 0f);
-            var size = Mathf.Clamp(GameCamera.CameraPosition.y, LowestCamera, HighestCamera) * global::Assets.Presets.Emote_Scaling_Size;
-            mark.Holder.transform.localScale = new Vector3(-0.01f, 0.01f, 0.01f) * size;
+            mark.View.Tick();
         }
     }
 
     private static void Show(LaneLeak leak)
     {
-        if (!Marks.TryGetValue(leak.Player, out var mark) || mark.Holder == null)
+        if (!Marks.TryGetValue(leak.Player, out var mark) || mark.View.Gone)
         {
-            if (Create() is not { } made) { return; }
-            Marks[leak.Player] = mark = made;
+            if (GroundView.Create("ProLeak Leak Mark", Page) is not { } view) { return; }
+            Marks[leak.Player] = mark = new Mark(view);
         }
         var lane = SquareApi.GetRegion("Lane" + leak.Player).Area;
         if (lane.Width <= 0f) { return; }
-        var foot = EnvironmentApi.GetRenderPosition(new Point(lane.Center.x, lane.BottomLeft.z + FromFoot));
-        var stream = SpectatorOverview.Shown;
-        mark.Holder.transform.position = foot + new Vector3(0f, stream ? Floating : Ground, 0f);
-        mark.Holder.layer = stream ? Helpers.LayerToInt(ClickLayer.Floating) : mark.Layer;
-        if (mark.Holder.GetComponent<Renderer>() is { } renderer && renderer.material != null && Shader.Find(stream ? Unlit : Lit) is { } shader)
-        {
-            renderer.material.shader = shader;
-        }
+        mark.View.Place(EnvironmentApi.GetRenderPosition(new Point(lane.Center.x, lane.BottomLeft.z + FromFoot)));
         mark.Until = Time.unscaledTime + Seconds;
         Say(mark, leak.Pro ? "pro" : "leak", Mathf.RoundToInt(leak.Percent).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%");
     }
 
-    private static void Say(Mark mark, string kind, string percent)
-    {
-        if (mark.View.IsReadyForBindings && mark.View.View != null) { mark.View.View.TriggerEvent("proleakMark", kind, percent); }
-        else { mark.Waiting = (kind, percent); }
-    }
-
-    // A copy of the game's emote ping showing ProLeak's page: its own handler goes, so no emote
-    // reaches it and the game's events about its player never ask for a player it does not have.
-    private static Mark? Create()
-    {
-        var holder = Extensions.LoadObject(Prefab);
-        if (holder == null) { return null; }
-        holder.name = "ProLeak Leak Mark";
-        var degrees = 0f;
-        if (holder.GetComponent<EmoteIconHandler>() is { } handler)
-        {
-            degrees = handler.degrees;
-            UnityEngine.Object.DestroyImmediate(handler);
-        }
-        if (holder.GetComponent<CoherentUIGTView>() is not { } view)
-        {
-            UnityEngine.Object.Destroy(holder);
-            return null;
-        }
-        var page = view.Page ?? "";
-        view.Page = page.Substring(0, page.LastIndexOf('/') + 1) + Page;
-        holder.SetParent(SceneManagement.UI_Objects);
-        holder.transform.position = Hidden;
-        return new Mark(holder, view, degrees);
-    }
+    private static void Say(Mark mark, string kind, string percent) => mark.View.Say(v => v.TriggerEvent("proleakMark", kind, percent));
 
     // Each playing player's leaked percent per wave, as the game holds them.
     private static IReadOnlyDictionary<ushort, IReadOnlyDictionary<int, float>> Leaked() =>

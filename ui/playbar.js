@@ -234,13 +234,24 @@ var ProLeakPlaybar = (function () {
         row.appendChild(speed(m));
         if (m.finished) { row.appendChild(link('Quit', function () { control('quit'); }, 'proleak-playback-quit')); }
         box.appendChild(row);
-        // Under the pause button, inside the top bar as the game's own sandbox buttons are.
-        (p.home || doc.getElementById('Masthead') || doc.body).appendChild(box);
+        // In the top bar as the game's own sandbox buttons are, beside its waves rather than in
+        // them: the game shows the wave's tooltip while the mouse is anywhere in its waves.
+        (doc.getElementById('Masthead') || doc.body).appendChild(box);
       }
+      under(doc.getElementById(Id), p.home);
       var home = p.home || doc.getElementById(Id);
       if (p.img.parentNode !== home) { home.appendChild(p.img); }
       remove(TimelineId);
       if (timelineOpen) { doc.body.appendChild(timeline(m)); }
+    }
+
+    // The bar right under the pause button: the bottom of the game's waves, in the top bar.
+    function under(box, wave) {
+      var masthead = box && box.parentNode;
+      if (!wave || !masthead || !wave.getBoundingClientRect || !masthead.getBoundingClientRect) { return; }
+      var w = wave.getBoundingClientRect();
+      var m = masthead.getBoundingClientRect();
+      box.style.top = (w.top + w.height - m.top) + 'px';
     }
 
     // The timeline shows, or not (while Tab shows every lane).

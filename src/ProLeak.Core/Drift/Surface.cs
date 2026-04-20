@@ -174,6 +174,7 @@ public static class Surface
         M("watch.scoreboard", Game, "Assets.Api.HudApi", "EnableScoreboard", new[] { "System.Boolean" }, "camera"),
         M("watch.focus", Game, "Assets.Api.CameraApi", "FocusCameraOnSelectedUnitOrBuilder", Array.Empty<string>(), "camera"),
         M("watch.wave-tooltip", Game, "Assets.Features.Hud.HudMasthead", "GetWaveTooltipText", new[] { "System.Int32" }, "camera"),
+        E("watch.loading-stickers", SurfaceKind.Field, Game, "Assets.Features.Hud.HudLoadingScreen", "lastLoadingStickerProperties", "camera"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),

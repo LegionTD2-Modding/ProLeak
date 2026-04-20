@@ -44,6 +44,7 @@ var ProLeakOverview = (function () {
   var Color = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
   var BoardsId = 'proleak-overview-boards';
   var HoverId = 'proleak-overview-hover';
+  var FightersId = 'proleak-board-all-fighters';
 
   // hooks: text(key, fallback) for the game's words, simpleRatingImage(rating, classic), queue(),
   // number(value) as the game writes a power score, focus(player, results, received) and
@@ -61,6 +62,8 @@ var ProLeakOverview = (function () {
     var players = {};
     var lanes = [];
     var hovered = 0;
+    var fightersOf = 0;
+    var fightersAt = null;
     var advanced = false;
 
     function text(key, fallback) { return game.text ? game.text(key, fallback) : fallback; }
@@ -124,8 +127,8 @@ var ProLeakOverview = (function () {
 
     // A player's own colour, as the game gives each player; white for one the page cannot trust.
     function colorOf(player) {
-      var entry = rankOf(player);
-      return entry && Color.test(String(entry.color || '')) ? String(entry.color) : '#ffffff';
+      var data = players[player];
+      return data && Color.test(String(data.color || '')) ? String(data.color) : '#ffffff';
     }
 
     function plain(html) {
@@ -135,10 +138,10 @@ var ProLeakOverview = (function () {
 
     // The name alone (the game's carries a flag), as text: a recording can come from anyone.
     function nameOf(player) {
+      var data = players[player];
+      if (data && data.name) { return String(data.name); }
       var row = rowsByPlayer()[player];
-      if (row) { return plain(row.name); }
-      var entry = rankOf(player);
-      return entry ? plain(entry.playerNameHtml) : '';
+      return row ? plain(row.name) : '';
     }
 
     function icon(src, className) {
@@ -147,8 +150,9 @@ var ProLeakOverview = (function () {
       return img;
     }
 
+    // A cell of the black board, in column `key`, at least as wide as that column has been.
     function cell(row, content, className) {
-      var td = el('td', 'proleak-board-cell' + (className ? ' ' + className : ''));
+      var td = el('td', 'proleak-board-cell' + (/proleak-board-out/.test(className || '') ? '' : ' proleak-board-in') + (className ? ' ' + className : ''));
       if (content && content.nodeType) { td.appendChild(content); } else { td.textContent = content === undefined || content === null ? '' : String(content); }
       row.appendChild(td);
       return td;
@@ -158,17 +162,44 @@ var ProLeakOverview = (function () {
 
     function baseName(path) { return String(path || '').split('/').pop(); }
 
-    // The fighters, the opening ones outlined: a few, then how many more; all of them once open.
-    function fighters(row, all) {
-      var box = el('span', 'proleak-board-fighters' + (all ? ' open' : ''));
+    function openers(row) {
       var opening = {};
       (row.opening || []).forEach(function (o) { if (o && o.count > 0) { opening[baseName(o.icon)] = true; } });
+      return opening;
+    }
+
+    function fighter(r, opening) {
+      return icon('hud/img/' + r, 'proleak-board-icon' + (opening[baseName(r)] ? ' proleak-board-opener' : ''));
+    }
+
+    // The fighters, the opening ones outlined: the latest ones (those still played), after how
+    // many older ones the line leaves out. The mouse on them shows them all over the board.
+    function fighters(row) {
+      var box = el('span', 'proleak-board-fighters');
+      var opening = openers(row);
       var rolls = row.rolls || [];
-      (all ? rolls : rolls.slice(0, MostFighters)).forEach(function (r) {
-        box.appendChild(icon('hud/img/' + r, 'proleak-board-icon' + (opening[baseName(r)] ? ' proleak-board-opener' : '')));
-      });
-      if (!all && rolls.length > MostFighters) { box.appendChild(el('span', 'proleak-board-more', '+' + (rolls.length - MostFighters))); }
+      if (rolls.length > MostFighters) { box.appendChild(el('span', 'proleak-board-more', '+' + (rolls.length - MostFighters))); }
+      rolls.slice(Math.max(0, rolls.length - MostFighters)).forEach(function (r) { box.appendChild(fighter(r, opening)); });
       return box;
+    }
+
+    // The fighters of the player whose line's fighters are under the mouse, in a box over the
+    // board (nothing below moves): each fighter of their roll with how many stand on their lane,
+    // each upgrade on the lane right after the fighter it comes from, with its own icon (as it
+    // shows now) and count; a fighter of the roll with none on the lane is faint. Without the
+    // lane's counts yet, the roll as the line has it.
+    function drawFighters() {
+      remove(FightersId);
+      var row = fightersOf ? rowsByPlayer()[fightersOf] : null;
+      var at = fightersAt;
+      if (!watching || !row || !at || (row.rolls || []).length <= MostFighters) { return; }
+      var box = el('div', 'proleak-board-all-fighters');
+      box.id = FightersId;
+      var opening = openers(row);
+      (row.rolls || []).forEach(function (r) { box.appendChild(fighter(r, opening)); });
+      box.style.left = at.left + 'px';
+      box.style.bottom = ((game.height ? game.height() : 0) - at.top + 2) + 'px';
+      doc.body.appendChild(box);
     }
 
     // Icons with how many of each, those still queued faded, as the game's teammates block shows them.
@@ -233,14 +264,14 @@ var ProLeakOverview = (function () {
 
     function header(table) {
       var tr = el('tr', 'proleak-board-head');
-      cell(tr, '');
+      cell(tr, '', 'proleak-board-out proleak-board-out-left');
       cell(tr, '');
       cell(tr, '');
       cell(tr, text('fighters', 'Fighters'), 'proleak-board-fighters-head');
       Stats.forEach(function (s) { cell(tr, typeof s[0] === 'string' ? icon(s[0]) : text(s[0][0], s[0][1])); });
       cell(tr, text('power_score', 'Power Score'));
       cell(tr, '');
-      cell(tr, '');
+      cell(tr, '', 'proleak-board-out proleak-board-out-right');
       table.appendChild(tr);
       return tr;
     }
@@ -250,24 +281,37 @@ var ProLeakOverview = (function () {
       var all = open(player);
       var tr = el('tr', 'proleak-board-row' + (all ? ' open' : ''));
       tr.setAttribute('data-proleak-player', String(player));
-      var first = cell(tr, '', 'proleak-board-king');
-      var inner = el('span', 'proleak-board-edge');
+      var first = cell(tr, '', 'proleak-board-out proleak-board-out-left');
+      var inner = el('div', 'proleak-board-edge');
       if (all) { inner.appendChild(link(data.attacker, false)); }
       inner.appendChild(icons(data.king, 'proleak-board-icons'));
       first.appendChild(inner);
       cell(tr, rank(player), 'proleak-board-rank-cell');
       var name = cell(tr, nameOf(player), 'proleak-board-name');
       name.style.color = colorOf(player);
-      cell(tr, fighters(row, all), 'proleak-board-fighters-cell');
-      Stats.forEach(function (s) { cell(tr, s[1] === 'workers' ? Math.round(row.workers * 10) / 10 : row[s[1]]); });
+      var crew = cell(tr, fighters(row), 'proleak-board-fighters-cell');
+      crew.setAttribute('data-proleak-fighters', String(player));
+      Stats.forEach(function (s) {
+        var c = cell(tr, s[1] === 'workers' ? Math.round(row.workers * 10) / 10 : row[s[1]]);
+        if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
+      });
       cell(tr, power(player));
       cell(tr, decision(data));
-      var last = cell(tr, '', 'proleak-board-mercs');
-      var edge = el('span', 'proleak-board-edge');
+      var last = cell(tr, '', 'proleak-board-out proleak-board-out-right');
+      var edge = el('div', 'proleak-board-edge');
       edge.appendChild(icons(data.mercenaries, 'proleak-board-icons'));
       if (all) { edge.appendChild(link(data.defender, true)); }
       last.appendChild(edge);
       table.appendChild(tr);
+    }
+
+    // A value as the game colours the recommended value: green near it, yellow a little off, red
+    // far off; white without a recommendation.
+    function valueColor(value, r) {
+      if (!r || !(r.greenMax > 0)) { return '#ffffff'; }
+      if (value >= r.greenMin && value <= r.greenMax) { return '#8ff110'; }
+      if (value >= r.yellowMin && value <= r.yellowMax) { return '#ffff33'; }
+      return '#ff3333';
     }
 
     // The boards: one per pane, or one per column of two stacked panes (in their seam).
@@ -311,6 +355,7 @@ var ProLeakOverview = (function () {
     }
 
     function draw() {
+      drawFighters();
       remove(BoardsId);
       if (!watching || !panes.length || !info) { return; }
       var rows = rowsByPlayer();
@@ -368,8 +413,24 @@ var ProLeakOverview = (function () {
       send({ op: 'overview.hover', id: 'core/overview', player: hovered, all: advanced });
     }
 
+    // The line whose fighters are under the mouse, and where that cell stands.
+    function fightersUnder(target) {
+      for (var node = target; node && node !== doc.body; node = node.parentNode) {
+        if (node.getAttribute && node.getAttribute('data-proleak-fighters') !== null) {
+          return { player: parseInt(node.getAttribute('data-proleak-fighters'), 10), at: node.getBoundingClientRect ? node.getBoundingClientRect() : null };
+        }
+      }
+      return { player: 0, at: null };
+    }
+
     function over(e) {
       if (!watching) { return; }
+      var crew = fightersUnder(e && e.target);
+      if (crew.player !== fightersOf) {
+        fightersOf = crew.player;
+        fightersAt = crew.at;
+        drawFighters();
+      }
       var player = playerAt(e && e.target) || 0;
       if (player === hovered) { return; }
       hovered = player;
@@ -440,6 +501,7 @@ var ProLeakOverview = (function () {
         }
         if (!watching) {
           hovered = 0;
+          fightersOf = 0;
           lanes = [];
           players = {};
           remove(HoverId);

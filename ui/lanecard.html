@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8" />
+    <link rel="stylesheet" type="text/css" href="../hud/css/style.css" />
+    <link rel="stylesheet" type="text/css" href="../lib/flag-icon/flag-icon.css" />
+    <style>
+        /* The loading screen's name cards, faint on the ground, side by side for a pair. */
+        body { margin: 0; background: transparent; }
+        #main { width: 100vw; text-align: center; opacity: 0.55; }
+        .proleak-card { display: inline-block; position: relative; vertical-align: top; margin: 0 24px; text-align: left; }
+        .proleak-card .loadingSticker { position: relative; }
+    </style>
+    <title>ProLeak Lane Card</title>
+</head>
+<body>
+    <div id="main"></div>
+    <script type="text/javascript" src="../lib/coherent/coherent.js"></script>
+    <script type="text/javascript" src="../hud/js/icons.js"></script>
+    <script type="text/javascript" src="../hud/js/functions.js"></script>
+    <script type="text/javascript">
+        // A player's name card as the game's loading screen draws it (its classes, its rank border,
+        // its avatar frame), every text as text: a recording can come from anyone.
+        (function () {
+            'use strict';
+            var main = document.getElementById('main');
+            var Path = /^[A-Za-z0-9_ .\/-]+$/;
+            var Country = /^[a-z]{2}$/;
+            var Color = /^#[0-9a-fA-F]{3,8}$/;
+
+            function el(tag, className, text) {
+                var e = document.createElement(tag);
+                if (className) { e.className = className; }
+                if (text !== undefined) { e.textContent = text; }
+                return e;
+            }
+
+            function call(name, fallback) {
+                try {
+                    var fn = window[name];
+                    return typeof fn === 'function' ? fn.apply(null, Array.prototype.slice.call(arguments, 2)) : fallback;
+                } catch (e) { return fallback; }
+            }
+
+            function card(c) {
+                var ratingClass = call('getRatingClass', 'rating-none', c.lastSeasonRating || 0, false, true);
+                var outer = el('div', 'proleak-card');
+                var sticker = outer.appendChild(el('div', 'loadingSticker done ' + ratingClass));
+                var border = typeof icons === 'object' && icons ? icons['border_' + ratingClass] : null;
+                if (c.showRanks && border && Path.test(border)) {
+                    var frame = sticker.appendChild(el('img', 'loadingBorder'));
+                    frame.setAttribute('src', '../' + border);
+                }
+                sticker.appendChild(el('div')).style.height = '12px';
+                var names = sticker.appendChild(el('div', 'loadingStickerNameContainer'));
+                if (c.guild) { names.appendChild(el('div', 'loadingStickerGuild', c.guild)); } else { names.appendChild(el('div')).style.height = '20px'; }
+                var line = names.appendChild(el('div', 'loadingStickerName'));
+                if (Country.test(c.countryCode || '')) { line.appendChild(el('span', 'flag-icon flag-icon-' + c.countryCode)); }
+                var name = line.appendChild(el('span', '', ' ' + (c.name || '')));
+                if (Color.test(c.color || '')) { name.style.color = c.color; }
+                var tag = names.appendChild(el('div', 'loadingStickerTagline', c.tagline || ''));
+                tag.style.paddingLeft = '8px';
+                var picture = sticker.appendChild(el('div', 'loadingStickerImageContainer'));
+                var stacks = picture.appendChild(el('div', call('getAvatarStacksClass', '', c.avatarStacks || 0)));
+                if (Path.test(c.image || '')) {
+                    var avatar = stacks.appendChild(el('img', 'loadingStickerImage'));
+                    avatar.setAttribute('src', '../hud/img/' + c.image);
+                }
+                return outer;
+            }
+
+            engine.on('proleakCards', function (json) {
+                while (main.firstChild) { main.removeChild(main.firstChild); }
+                var cards;
+                try { cards = JSON.parse(json); } catch (e) { return; }
+                (cards || []).forEach(function (c) { main.appendChild(card(c || {})); });
+            });
+        }());
+    </script>
+</body>
+</html>

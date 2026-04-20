@@ -57,11 +57,12 @@ const INFO = {
 const STACKRANK = [{ number: 1, color: '#ff0303', score: 1520, rating: 2310, leakRatioFirstNumber: 2, leakRatioSecondNumber: 1, clientOnlyExtras: {} },
   { number: 5, color: 'red; background: url(x)', score: 900, rating: 0, leakRatioFirstNumber: 0, leakRatioSecondNumber: 3, clientOnlyExtras: {} }];
 const PLAYERS = { players: [
-  { player: 1, defender: 5, attacker: 6, decision: 2, mercenaries: [{ image: 'icons/Snail.png', amount: 2, queued: false }],
-    king: [{ image: 'icons/KingAttack.png', amount: 1, queued: true }], received: { 3: 40 } },
-  { player: 2, defender: 6, attacker: 5, decision: 3, mercenaries: [], king: [] },
-  { player: 5, defender: 2, attacker: 1, decision: 1, mercenaries: [], king: [] },
-  { player: 6, defender: 1, attacker: 2, decision: 1, mercenaries: [], king: [] },
+  { player: 1, name: 'Kidev', color: '#ff0303', defender: 5, attacker: 6, decision: 2, mercenaries: [{ image: 'icons/Snail.png', amount: 2, queued: false }],
+    king: [{ image: 'icons/KingAttack.png', amount: 1, queued: true }], received: { 3: 40 },
+    recommended: { yellowMin: 300, greenMin: 380, greenMax: 470, yellowMax: 520 } },
+  { player: 2, name: 'Bot', color: '#0042ff', defender: 6, attacker: 5, decision: 3, mercenaries: [], king: [] },
+  { player: 5, name: 'East', color: 'red; background: url(x)', defender: 2, attacker: 1, decision: 1, mercenaries: [], king: [] },
+  { player: 6, name: 'Six', color: '#e55bb0', defender: 1, attacker: 2, decision: 1, mercenaries: [], king: [] },
 ] };
 const HALVES = { panes: [{ area: [0, 0, 0.5, 1], players: [1, 2], king: false }, { area: [0.5, 0, 0.5, 1], players: [5, 6], king: true }] };
 
@@ -101,14 +102,14 @@ test('the standard view gets one board across the bottom, every player in the or
   assert.deepStrictEqual(texts(boards[0], 'proleak-board-name'), ['Bot', 'Kidev', 'East', 'Six']);
 });
 
-test('each pane gets its own board under it, names as text in their colour, a colour the page cannot trust left white', () => {
+test('each pane gets its own board under it, names alone in each player own colour, a colour the page cannot trust left white', () => {
   const p = page();
   watched(p);
   const boards = byClass(p.doc.body, 'proleak-board');
   assert.deepStrictEqual(boards.map((b) => b.style.left), ['0vw', '50vw']);
   assert.deepStrictEqual(texts(boards[0], 'proleak-board-name'), ['Kidev', 'Bot']);
   const names = byClass(boards[0], 'proleak-board-name').concat(byClass(boards[1], 'proleak-board-name'));
-  assert.deepStrictEqual(names.map((n) => n.style.color), ['#ff0303', '#ffffff', '#ffffff', '#ffffff']);
+  assert.deepStrictEqual(names.map((n) => n.style.color), ['#ff0303', '#0042ff', '#ffffff', '#e55bb0']);
   // A line under a king's pane still names its player for the mouse.
   assert.strictEqual(byClass(boards[1], 'proleak-board-row')[0].getAttribute('data-proleak-player'), '5');
 });
@@ -143,20 +144,38 @@ test('a line holds the resources, the leak totals, the power score with its leak
   assert.strictEqual(byClass(lines[2], 'proleak-board-send')[0].children.length, 0);
 });
 
-test('the opening fighters are outlined; past eight fighters the line says how many more, and shows them all once open', () => {
-  const p = page();
+test('a line shows its latest fighters after how many older ones it leaves out; the mouse on them shows all, over the board', () => {
+  const p = page({ height: () => 1000 });
   const rows = Object.assign({}, INFO, { westRows: [Object.assign({}, INFO.westRows[0], { rolls: 'ABCDEFGHIJ'.split('').map((c) => 'icons/' + c + '.png') })] });
   p.o.state({ shown: false, watching: true });
   p.handlers.refreshSpectatorScoreboard(rows);
   p.o.layout({ panes: [{ area: [0, 0, 1, 1], players: [1], king: false }] });
   const fighters = () => byClass(p.doc.body, 'proleak-board-fighters')[0];
-  assert.strictEqual(byClass(fighters(), 'proleak-board-icon').length, 8);
   assert.deepStrictEqual(texts(fighters(), 'proleak-board-more'), ['+2']);
-  assert.deepStrictEqual(byClass(fighters(), 'proleak-board-opener').map((i) => i.attrs.src), ['hud/img/icons/B.png']);
-  p.doc.listeners.mouseover({ target: byClass(p.doc.body, 'proleak-board-row')[0].children[2] });
-  assert.strictEqual(byClass(fighters(), 'proleak-board-icon').length, 10);
-  assert.match(fighters().className, /\bopen\b/);
-  assert.strictEqual(byClass(fighters(), 'proleak-board-more').length, 0);
+  assert.deepStrictEqual(byClass(fighters(), 'proleak-board-icon').map((i) => i.attrs.src.slice(-5)), 'CDEFGHIJ'.split('').map((c) => c + '.png'));
+  assert.strictEqual(byClass(fighters(), 'proleak-board-opener').length, 0);
+  const cell = byClass(p.doc.body, 'proleak-board-fighters-cell')[0];
+  cell.getBoundingClientRect = () => ({ left: 300, top: 900, width: 150, height: 18 });
+  p.doc.listeners.mouseover({ target: fighters().children[1] });
+  const all = p.doc.getElementById('proleak-board-all-fighters');
+  assert.strictEqual(byClass(all, 'proleak-board-icon').length, 10);
+  assert.deepStrictEqual(byClass(all, 'proleak-board-opener').map((i) => i.attrs.src), ['hud/img/icons/B.png']);
+  assert.deepStrictEqual([all.style.left, all.style.bottom], ['300px', '102px']);
+  // The line itself keeps its size.
+  assert.strictEqual(byClass(fighters(), 'proleak-board-icon').length, 8);
+  p.doc.listeners.mouseover({ target: p.doc.body });
+  assert.strictEqual(p.doc.getElementById('proleak-board-all-fighters'), null);
+});
+
+test('the value shows as the game colours the recommended value; the king upgrades and the sends stand outside the board', () => {
+  const p = page();
+  watched(p);
+  const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
+  assert.strictEqual(line.children[8].textContent, '425');
+  assert.strictEqual(line.children[8].style.color, '#8ff110');
+  const outside = line.children.filter((c) => /proleak-board-out/.test(c.className));
+  assert.deepStrictEqual(outside.map((c) => [line.children.indexOf(c), /proleak-board-in/.test(c.className)]), [[0, false], [line.children.length - 1, false]]);
+  assert.ok(line.children.slice(1, -1).every((c) => /proleak-board-in/.test(c.className)));
 });
 
 test('the mouse on a line asks for that lane, names who sends to the player and whom they send to, and shows their waves', () => {
@@ -169,7 +188,7 @@ test('the mouse on a line asks for that lane, names who sends to the player and 
   const open = byClass(p.doc.body, 'proleak-board-row')[0];
   assert.deepStrictEqual(texts(open, 'proleak-board-link-name'), ['Six', 'East']);
   assert.deepStrictEqual(texts(open, 'proleak-board-arrow'), [' \u2192', '\u2192 ']);
-  assert.deepStrictEqual(byClass(open, 'proleak-board-arrow').map((a) => a.style.color), ['#ffffff', '#ffffff']);
+  assert.deepStrictEqual(byClass(open, 'proleak-board-arrow').map((a) => a.style.color), ['#e55bb0', '#ffffff']);
   assert.deepStrictEqual(p.calls.filter((c) => c[0] === 'focus').pop(), ['focus', 1, { 1: 0, 2: 35 }, { 3: 40 }]);
   p.doc.listeners.mouseover({ target: p.doc.body });
   assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 0, all: false });
