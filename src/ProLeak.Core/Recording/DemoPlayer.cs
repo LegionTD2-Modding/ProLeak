@@ -54,13 +54,6 @@ public sealed class DemoPlayer
         foreach (var (after, waitFor) in holds ?? Array.Empty<(string, string)>()) { _holds[after] = waitFor; }
     }
 
-    /// <summary>
-    /// How far ahead of the recorded clock timed records go out, in recorded milliseconds: the
-    /// client renders behind its own clock and needs what it draws a little before it draws it.
-    /// The clock itself (bar, seeks) is not moved.
-    /// </summary>
-    public long Lead { get; set; }
-
     /// <summary>The live client's message playback waits for, or null.</summary>
     public string? WaitingFor { get; private set; }
 
@@ -216,7 +209,7 @@ public sealed class DemoPlayer
                 _next++;
                 continue;
             }
-            if (_timed && r.Tick > RecordedNow(now) + Lead) { break; }
+            if (_timed && r.Tick > RecordedNow(now)) { break; }
             _next++;
             var serverName = _nameOf(r);
             // A record that opens a hold (the welcome) comes once: a recorded reconnect's is left out.
@@ -230,23 +223,6 @@ public sealed class DemoPlayer
             }
         }
         return due;
-    }
-
-    /// <summary>A live client gets a heartbeat this long after the time it carries (its clock, set right, stands that far ahead).</summary>
-    public const long HeartbeatLate = 100;
-
-    /// <summary>The longest <see cref="Lead"/> playback takes.</summary>
-    public const long MostLead = 1000;
-
-    /// <summary>
-    /// A heartbeat carrying <paramref name="serverTime"/> went out while the client's clock read
-    /// <paramref name="clientTime"/>: the lead moves a quarter of the way to where the client gets
-    /// it as a live client does (its clock moves in steps, so one reading alone is not trusted).
-    /// </summary>
-    public void HeartbeatSent(long serverTime, long clientTime)
-    {
-        var ahead = clientTime - serverTime - HeartbeatLate;
-        Lead = Math.Max(0, Math.Min(MostLead, Lead + ahead / 4));
     }
 
     private void Rebase(long now, long recorded)

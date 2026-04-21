@@ -50,6 +50,8 @@ internal sealed partial class LocalHost
         public long SeekFloor { get; set; } = long.MinValue;
         // Paused when the seek began: it catches up in one frame, sound off, then pauses again.
         public bool HoldPaused { get; set; }
+        // The game's clock kept from running ahead of the recording.
+        public ProLeak.Core.Recording.ClockTrim Trim { get; } = new();
         public long BarSeconds { get; set; } = -1;
         // The game id this watch joins: new each time, since the client ignores a welcome for the game it joined last.
         public string GameId { get; } = Guid.NewGuid().ToString("N").Substring(0, 12);
@@ -827,7 +829,7 @@ internal sealed partial class LocalHost
         }
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
-        long? recorded = w.Player.Timed ? w.Player.RecordedNow(NowMillis) + w.Player.Lead : null;
+        long? recorded = w.Player.Timed ? w.Player.RecordedNow(NowMillis) : null;
         var jump = w.JumpTo;
         w.JumpTo = null;
         if (jump is { } ahead)
@@ -943,11 +945,12 @@ internal sealed partial class LocalHost
 
     // The game's clock as a heartbeat goes out: while it runs ahead of the recording, it runs a
     // little slower (ClockTrim), so it never stops to wait for a heartbeat.
-    private static void Heard(Watching w, byte[] payload)
+    private void Heard(Watching w, byte[] payload)
     {
         if (Recording.WireBytes.Decode(typeof(SyncTimeHeartbeatMessage), payload) is SyncTimeHeartbeatMessage m && !m.forced)
         {
-            w.Player.HeartbeatSent(m.currentTime, aag.Natives.Snapshot.CurrentTime);
+            if (w.Player.Paused || w.HoldPaused) { return; }
+            if (w.Trim.Heartbeat(m.currentTime, aag.Natives.Snapshot.CurrentTime)) { SendRate(w, w.Player.Rate); }
         }
     }
 
@@ -1033,7 +1036,7 @@ internal sealed partial class LocalHost
 
     private void SendRate(Watching w, float rate)
     {
-        if (w.Connection is { } c) { Send(new RefreshPlaybackRateMessage { playbackRate = rate }, c); }
+        if (w.Connection is { } c) { Send(new RefreshPlaybackRateMessage { playbackRate = rate > 0f ? w.Trim.Rate(rate) : rate }, c); }
     }
 
     // A message's recorded bytes, sent as they are.
