@@ -150,6 +150,7 @@ public static class Surface
         E("playback.rewind.actions-checked", SurfaceKind.Property, Natives, Actions, "LastTimeChecked", "playback"),
         E("playback.rewind.pulses-actions", SurfaceKind.Field, Natives, "aag.Natives.Lib.Collections.PulseTimeline`1", "timeline", "playback"),
         M("panes.lifebar-overlay", Game, StreamCamera, "CreateLifebarOverlay", new[] { "UnityEngine.Camera", "System.String" }, "camera"),
+        E("panes.lifebar-sync", SurfaceKind.Type, Game, "Assets.Features.Dev.StreamLifebarOverlaySync", "", "camera"),
         E("panes.aoi-off", SurfaceKind.Field, Game, "Assets.Features.Gameplay.AreaOfInterest", "forceDisableAOI", "camera"),
         E("overview.camera", SurfaceKind.Type, Game, StreamCamera, "", "camera"),
         M("overview.apply-layout", Game, StreamCamera, "ApplyLayout", new[] { "System.Boolean", "System.Boolean" }, "camera"),

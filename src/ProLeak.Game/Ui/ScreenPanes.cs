@@ -30,11 +30,14 @@ internal sealed class ScreenPanes
 
     private static readonly MethodInfo? Overlay = GameSurface.Method("panes.lifebar-overlay");
     private static readonly FieldInfo? AllUnitsAnimate = GameSurface.Field("panes.aoi-off");
+    // The game's keeper of a life bar overlay (its place, and which of two halves shows each emote).
+    private static readonly Type? OverlaySync = GameSurface.Type("panes.lifebar-sync");
 
     /// <summary>The one split of the screen: a plugin's, or the overview's.</summary>
     public static ScreenPanes Shared { get; } = new();
 
     private readonly List<(ScreenArea Area, Camera? Camera)> _panes = new();
+    private readonly List<(Camera Overlay, Camera Source)> _overlays = new();
     private Camera? _mainOverlay;
     private int _savedMask;
     private object? _savedAllAnimate;
@@ -75,6 +78,7 @@ internal sealed class ScreenPanes
         AllUnitsAnimate?.SetValue(null, true);
         main.cullingMask = _savedMask & ~LifebarLayer;
         _mainOverlay = Lifebars(main, 0);
+        if (_mainOverlay != null) { _overlays.Add((_mainOverlay, main)); }
         Show(main, areas[0]);
         _panes.Add((areas[0], null));
         var template = GameObject.Find("SplitCamera");
@@ -95,18 +99,35 @@ internal sealed class ScreenPanes
             camera.farClipPlane = main.farClipPlane;
             copy.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
             Show(camera, areas[i]);
-            Lifebars(camera, i);
+            if (Lifebars(camera, i) is { } overlay) { _overlays.Add((overlay, camera)); }
             _panes.Add((areas[i], camera));
         }
         return true;
     }
 
-    // The game's life bar overlay for a camera, drawn right above it.
+    // The game's life bar overlay for a camera, drawn right above it. Its keeper goes: it chooses
+    // between two halves only, so with more panes it shows each emote in all of them; ProLeak keeps
+    // the overlay in place itself (LateTick), and one pane draws each floating thing (GroundView).
     private static Camera? Lifebars(Camera source, int pane)
     {
         if (Overlay?.Invoke(null, new object[] { source, "ProLeakPaneLifebars" + pane.ToString(CultureInfo.InvariantCulture) }) is not Camera overlay) { return null; }
         overlay.depth = source.depth + OverlayAbove;
+        if (OverlaySync != null && overlay.GetComponent(OverlaySync) is { } keeper) { UnityEngine.Object.DestroyImmediate(keeper); }
         return overlay;
+    }
+
+    /// <summary>After the frame's updates: each life bar overlay draws over its pane, as the game's keeper kept it.</summary>
+    public void LateTick()
+    {
+        foreach (var (overlay, source) in _overlays)
+        {
+            if (overlay == null || source == null) { continue; }
+            overlay.rect = source.rect;
+            overlay.projectionMatrix = source.projectionMatrix;
+            overlay.clearFlags = CameraClearFlags.Depth;
+            overlay.cullingMask = LifebarLayer;
+            overlay.enabled = source.enabled && source.rect.width >= 0.01f && source.rect.x < 1f;
+        }
     }
 
     /// <summary>Back to the game camera alone, on the whole screen.</summary>
@@ -119,6 +140,7 @@ internal sealed class ScreenPanes
             if (camera != null) { UnityEngine.Object.Destroy(camera.gameObject); }
         }
         _panes.Clear();
+        _overlays.Clear();
         if (_mainOverlay != null) { UnityEngine.Object.Destroy(_mainOverlay.gameObject); }
         _mainOverlay = null;
         if (GameCamera.DebugMainCameraComponent is { } main)

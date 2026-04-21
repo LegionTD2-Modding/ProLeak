@@ -3,11 +3,13 @@ using System.Collections.Generic;
 using System.Linq;
 using Assets;
 using Assets.Features.Gameplay;
+using Assets.Features.Hud;
 using Assets.States.Components;
 using Coherent.UIGT;
 using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives;
+using aag.Natives.Lib.Primitives;
 
 namespace ProLeak.Game.Ui;
 
@@ -84,20 +86,38 @@ internal sealed class GroundView
         {
             _hooked = true;
             Camera.onPreCull += BeforeCull;
+            HudPlayerStackrank.OnTriggerEmote += (player, _, _, point) => FloatEmote(player, point);
         }
         return made;
+    }
+
+    // In the overview a player's emote floats, as the game's stream view shows a spectator's
+    // (EmoteIconHandler): its handler has just placed it on the ground.
+    private static void FloatEmote(ushort player, Point point)
+    {
+        if (!SpectatorOverview.Shown || point == Point.Zero) { return; }
+        foreach (var emote in EmoteIconHandler.Active.Where(e => e != null && e.player == player))
+        {
+            emote.transform.position = point + new Vector3(0f, Floating, 0f);
+            emote.gameObject.layer = Helpers.LayerToInt(ClickLayer.Floating);
+            if (emote.Renderer is { } renderer && renderer.material != null && Shader.Find(Unlit) is { } shader) { renderer.material.shader = shader; }
+        }
     }
 
     // A pane's life bar camera is about to draw the floating layer: each floating view and emote
     // shows in it only when it is the pane that owns it.
     private static void BeforeCull(Camera camera)
     {
-        if (camera.cullingMask != ScreenPanes.LifebarLayer || Standing.Count == 0) { return; }
+        if (camera.cullingMask != ScreenPanes.LifebarLayer) { return; }
+        var floating = Helpers.LayerToInt(ClickLayer.Floating);
+        var shown = Standing.Where(v => v._floating && v._holder != null).Select(v => v._holder.GetComponent<Renderer>())
+            .Concat(EmoteIconHandler.Active.Where(e => e != null && e.gameObject.layer == floating).Select(e => e.Renderer))
+            .Where(r => r != null).ToList();
+        if (shown.Count == 0) { return; }
         var panes = Camera.allCameras.Where(c => c.enabled && c.cullingMask == ScreenPanes.LifebarLayer).ToList();
-        foreach (var view in Standing)
+        foreach (var renderer in shown)
         {
-            if (!view._floating || view._holder == null || view._holder.GetComponent<Renderer>() is not { } renderer) { continue; }
-            var at = view._holder.transform.position;
+            var at = renderer.transform.position;
             var owner = PaneOwner.Of(panes.Select(c => (InView(c, at), (c.transform.position - at).sqrMagnitude)).ToList());
             renderer.enabled = owner >= 0 && panes[owner] == camera;
         }
