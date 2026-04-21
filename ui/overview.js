@@ -40,8 +40,18 @@ var ProLeakOverview = (function () {
     [['gained_from_leaks', 'Gained from Leaks'], 'gainedFromLeaks'], [['leak_value', 'Leak Value'], 'leakValue'],
     [['catch_value', 'Catch Value'], 'catchValue'], [['total_mythium', 'Total Mythium'], 'totalMythium'],
   ];
+  // Every board's columns, each at a width set ahead (pixels), so a board never moves as its numbers
+  // change and the boards of a game are all one size; text aligns left only in the name and the
+  // fighters.
+  var Columns = [
+    ['legion', 22], ['rank', 22], ['name', 112, 'left'], ['fighters', 18 * MostFighters + 30, 'left'],
+    ['gold', 42], ['mythium', 42], ['workers', 42], ['income', 42], ['value', 48],
+    ['netWorth', 52], ['lostToLeaks', 52], ['gainedFromLeaks', 52], ['leakValue', 52], ['catchValue', 52], ['totalMythium', 52],
+    ['power', 78], ['send', 58],
+  ];
   var Arrow = '\u2192';
   var Color = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
+  var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
   var BoardsId = 'proleak-overview-boards';
   var HoverId = 'proleak-overview-hover';
   var FightersId = 'proleak-board-all-fighters';
@@ -152,7 +162,10 @@ var ProLeakOverview = (function () {
 
     // A cell of the black board, in column `key`, at least as wide as that column has been.
     function cell(row, content, className) {
-      var td = el('td', 'proleak-board-cell' + (/proleak-board-out/.test(className || '') ? '' : ' proleak-board-in') + (className ? ' ' + className : ''));
+      var column = Columns[row.children.length] || ['', 0];
+      var td = el('td', 'proleak-board-cell proleak-board-in' + (className ? ' ' + className : ''));
+      td.style.width = td.style.minWidth = td.style.maxWidth = column[1] + 'px';
+      td.style.textAlign = column[2] || 'center';
       if (content && content.nodeType) { td.appendChild(content); } else { td.textContent = content === undefined || content === null ? '' : String(content); }
       row.appendChild(td);
       return td;
@@ -178,8 +191,14 @@ var ProLeakOverview = (function () {
       var box = el('span', 'proleak-board-fighters');
       var opening = openers(row);
       var rolls = row.rolls || [];
-      if (rolls.length > MostFighters) { box.appendChild(el('span', 'proleak-board-more', '+' + (rolls.length - MostFighters))); }
       rolls.slice(Math.max(0, rolls.length - MostFighters)).forEach(function (r) { box.appendChild(fighter(r, opening)); });
+      if (rolls.length > MostFighters) { box.appendChild(el('span', 'proleak-board-more', '+' + (rolls.length - MostFighters))); }
+      return box;
+    }
+
+    function legion(data) {
+      var box = el('span', 'proleak-board-legion');
+      if (data.legion && Path.test(String(data.legion))) { box.appendChild(icon('hud/img/' + data.legion)); }
       return box;
     }
 
@@ -264,16 +283,25 @@ var ProLeakOverview = (function () {
 
     function header(table) {
       var tr = el('tr', 'proleak-board-head');
-      cell(tr, '', 'proleak-board-out proleak-board-out-left');
+      cell(tr, '');
       cell(tr, '');
       cell(tr, '');
       cell(tr, text('fighters', 'Fighters'), 'proleak-board-fighters-head');
       Stats.forEach(function (s) { cell(tr, typeof s[0] === 'string' ? icon(s[0]) : text(s[0][0], s[0][1])); });
       cell(tr, text('power_score', 'Power Score'));
       cell(tr, '');
-      cell(tr, '', 'proleak-board-out proleak-board-out-right');
       table.appendChild(tr);
       return tr;
+    }
+
+    // Outside the board, either side of the line, as tall as it: what the player sends and to whom
+    // on the left, who sends to the player and what on the right. They never count in its width.
+    function outside(td, side, content) {
+      var edge = el('div', 'proleak-board-edge');
+      var out = edge.appendChild(el('div', 'proleak-board-outside proleak-board-outside-' + side));
+      content.forEach(function (c) { out.appendChild(c); });
+      td.appendChild(edge);
+      return out;
     }
 
     function line(table, player, row) {
@@ -281,11 +309,8 @@ var ProLeakOverview = (function () {
       var all = open(player);
       var tr = el('tr', 'proleak-board-row' + (all ? ' open' : ''));
       tr.setAttribute('data-proleak-player', String(player));
-      var first = cell(tr, '', 'proleak-board-out proleak-board-out-left');
-      var inner = el('div', 'proleak-board-edge');
-      if (all) { inner.appendChild(link(data.attacker, false)); }
-      inner.appendChild(icons(data.king, 'proleak-board-icons'));
-      first.appendChild(inner);
+      var first = cell(tr, legion(data), 'proleak-board-legion-cell');
+      outside(first, 'left', all ? [link(data.attacker, false), icons(data.king, 'proleak-board-icons')] : [icons(data.king, 'proleak-board-icons')]);
       cell(tr, rank(player), 'proleak-board-rank-cell');
       var name = cell(tr, nameOf(player), 'proleak-board-name');
       name.style.color = colorOf(player);
@@ -296,12 +321,8 @@ var ProLeakOverview = (function () {
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
       });
       cell(tr, power(player));
-      cell(tr, decision(data));
-      var last = cell(tr, '', 'proleak-board-out proleak-board-out-right');
-      var edge = el('div', 'proleak-board-edge');
-      edge.appendChild(icons(data.mercenaries, 'proleak-board-icons'));
-      if (all) { edge.appendChild(link(data.defender, true)); }
-      last.appendChild(edge);
+      var last = cell(tr, decision(data), 'proleak-board-send-cell');
+      outside(last, 'right', all ? [icons(data.mercenaries, 'proleak-board-icons'), link(data.defender, true)] : [icons(data.mercenaries, 'proleak-board-icons')]);
       table.appendChild(tr);
     }
 
@@ -314,46 +335,10 @@ var ProLeakOverview = (function () {
       return '#ff3333';
     }
 
-    // The boards: one per pane, or one per column of two stacked panes (in their seam).
-    function groups() {
-      var used = [];
-      var out = [];
-      panes.forEach(function (pane, i) {
-        if (used[i]) { return; }
-        var a = pane.area;
-        var below = -1;
-        panes.forEach(function (other, j) {
-          var b = other.area;
-          if (j === i || used[j] || below >= 0) { return; }
-          if (Math.abs(b[0] - a[0]) < 0.001 && Math.abs(b[2] - a[2]) < 0.001 && Math.abs(b[1] - (a[1] + a[3])) < 0.001) { below = j; }
-        });
-        used[i] = true;
-        if (below >= 0) {
-          used[below] = true;
-          out.push({ left: a[0], width: a[2], seam: a[1] + a[3], top: pane.players || [], bottom: panes[below].players || [] });
-        } else {
-          out.push({ left: a[0], width: a[2], foot: a[1] + a[3], top: pane.players || [], bottom: null });
-        }
-      });
-      return out;
-    }
-
-    // A board's place: across the bottom of its pane, or with its titles on the seam.
-    function place(board, g, head) {
-      board.style.left = (g.left * 100) + 'vw';
-      var right = g.left + g.width >= 0.999 ? MenuRoom : 0;
-      board.style.width = 'calc(' + (g.width * 100) + 'vw - ' + right + 'px)';
-      if (g.bottom === null) {
-        board.style.bottom = ((1 - g.foot) * 100) + 'vh';
-        return;
-      }
-      var height = game.height ? game.height() : 0;
-      var b = board.getBoundingClientRect ? board.getBoundingClientRect() : null;
-      var h = head.getBoundingClientRect ? head.getBoundingClientRect() : null;
-      var shift = b && h ? (h.top - b.top) + h.height / 2 : 0;
-      board.style.top = (g.seam * height - shift) + 'px';
-    }
-
+    // One board per pane, across its foot; its columns as wide as they have been this game.
+    // The bar between the left panes and the right ones, from the foot of the top of the page
+    // down, first on the page so all else covers it; none in the standard view, or without panes
+    // either side of the middle.
     function draw() {
       drawFighters();
       remove(BoardsId);
@@ -362,24 +347,22 @@ var ProLeakOverview = (function () {
       var holder = el('div', 'proleak-overview-boards');
       holder.id = BoardsId;
       doc.body.appendChild(holder);
-      groups().forEach(function (g) {
-        var top = g.top.filter(function (p) { return rows[p]; });
-        var bottom = (g.bottom || []).filter(function (p) { return rows[p]; });
-        if (!top.length && !bottom.length) { return; }
-        var board = el('div', 'proleak-board' + (g.bottom === null ? '' : ' proleak-board-seam'));
+      var width = Columns.reduce(function (sum, c) { return sum + c[1]; }, 0);
+      panes.forEach(function (pane) {
+        var players = (pane.players || []).filter(function (p) { return rows[p]; });
+        if (!players.length) { return; }
+        var a = pane.area;
+        var board = el('div', 'proleak-board');
+        board.style.left = (a[0] * 100) + 'vw';
+        var right = a[0] + a[2] >= 0.999 ? MenuRoom : 0;
+        board.style.width = 'calc(' + (a[2] * 100) + 'vw - ' + right + 'px)';
+        board.style.bottom = ((1 - a[1] - a[3]) * 100) + 'vh';
         var table = el('table', 'proleak-board-table');
-        var head;
-        if (g.bottom === null) {
-          head = header(table);
-          top.forEach(function (p) { line(table, p, rows[p]); });
-        } else {
-          top.forEach(function (p) { line(table, p, rows[p]); });
-          head = header(table);
-          bottom.forEach(function (p) { line(table, p, rows[p]); });
-        }
+        table.style.width = width + 'px';
+        header(table);
+        players.forEach(function (p) { line(table, p, rows[p]); });
         board.appendChild(table);
         holder.appendChild(board);
-        place(board, g, head);
       });
     }
 
@@ -447,14 +430,6 @@ var ProLeakOverview = (function () {
       var layer = el('div', 'proleak-overview-hover');
       layer.id = HoverId;
       lanes.forEach(function (lane) {
-        (lane.cells || []).forEach(function (c) {
-          var img = icon('hud/img/' + c.image, 'proleak-hover-fighter');
-          img.style.left = (c.x * 100) + 'vw';
-          img.style.top = (c.y * 100) + 'vh';
-          img.style.width = (c.w * 100) + 'vw';
-          img.style.height = (c.h * 100) + 'vh';
-          layer.appendChild(img);
-        });
         var data = players[lane.player];
         if (!lane.label || !data) { return; }
         var label = el('div', 'proleak-hover-label');

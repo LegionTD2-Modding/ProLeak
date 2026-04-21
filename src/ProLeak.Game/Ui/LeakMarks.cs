@@ -1,12 +1,10 @@
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Api;
-using Coherent.UIGT;
 using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives;
 using aag.Natives.Api;
-using aag.Natives.Lib.Primitives;
 
 namespace ProLeak.Game.Ui;
 
@@ -21,40 +19,29 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class LeakMarks
 {
-    private const string Page = "proleak/leakmark.html";
+    private const string Owner = "leaks";
     // As long as an emote shows.
     private const float Seconds = 3f;
-    // Inside the lane, this far above its foot.
-    private const float FromFoot = 1f;
-
-    private sealed class Mark
-    {
-        public Mark(GroundView view) => View = view;
-
-        public GroundView View { get; }
-        public float Until { get; set; }
-    }
+    // The mark's share of the lane's width, and its depth against its width.
+    private const float Width = 4f;
+    private const float Depth = 2.5f;
+    private const float FromFoot = 0.5f;
 
     private static readonly LaneLeaks Leaks = new();
-    private static readonly Dictionary<ushort, Mark> Marks = new();
+    private static readonly Dictionary<ushort, (LaneLeak Leak, float Until)> Shown = new();
 
-    /// <summary>A game is watched: each playing lane gets its mark, ready before its first leak.</summary>
+    /// <summary>A game is watched: what leaked before is not marked.</summary>
     public static void Begin()
     {
         Leaks.Clear();
         Leaks.Skip(Leaked());
-        foreach (var player in PlayerApi.GetPlayingPlayers())
-        {
-            if (!Marks.ContainsKey(player) && GroundView.Create("ProLeak Leak Mark", Page) is { } view) { Marks[player] = new Mark(view); }
-        }
     }
 
-    /// <summary>The game is no longer watched: the marks go.</summary>
     public static void End()
     {
-        foreach (var mark in Marks.Values) { mark.View.Destroy(); }
-        Marks.Clear();
+        Shown.Clear();
         Leaks.Clear();
+        GroundOverlay.Set(Owner, new List<object?>());
     }
 
     /// <summary>Each frame while watching: new leaks and clears are marked; they all go when the fight ends.</summary>
@@ -64,36 +51,22 @@ internal static class LeakMarks
         if (Recording.PlaybackAudio.Muted) { Leaks.Skip(leaked); }
         else
         {
-            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked)) { Show(leak); }
+            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked)) { Shown[leak.Player] = (leak, Time.unscaledTime + Seconds); }
         }
-        foreach (var mark in Marks.Values)
+        foreach (var gone in Shown.Where(kv => Time.unscaledTime >= kv.Value.Until).Select(kv => kv.Key).ToList()) { Shown.Remove(gone); }
+        var items = new List<object?>();
+        foreach (var kv in Shown.OrderBy(kv => kv.Key))
         {
-            if (mark.View.Gone) { continue; }
-            if (mark.Until > 0f && Time.unscaledTime >= mark.Until)
+            var lane = SquareApi.GetRegion("Lane" + kv.Key).Area;
+            if (lane.Width <= 0f) { continue; }
+            var near = lane.BottomLeft.z + FromFoot;
+            items.Add(GroundOverlay.Item("leak", lane.Center.x - Width / 2f, near, lane.Center.x + Width / 2f, near + Depth, new Dictionary<string, object?>
             {
-                mark.Until = 0f;
-                Say(mark, "", "");
-                mark.View.Hide();
-            }
-            mark.View.Tick();
+                ["pro"] = kv.Value.Leak.Pro, ["percent"] = Mathf.RoundToInt(kv.Value.Leak.Percent),
+            }));
         }
+        GroundOverlay.Set(Owner, items);
     }
-
-    private static void Show(LaneLeak leak)
-    {
-        if (!Marks.TryGetValue(leak.Player, out var mark) || mark.View.Gone)
-        {
-            if (GroundView.Create("ProLeak Leak Mark", Page) is not { } view) { return; }
-            Marks[leak.Player] = mark = new Mark(view);
-        }
-        var lane = SquareApi.GetRegion("Lane" + leak.Player).Area;
-        if (lane.Width <= 0f) { return; }
-        mark.View.Place(EnvironmentApi.GetRenderPosition(new Point(lane.Center.x, lane.BottomLeft.z + FromFoot)));
-        mark.Until = Time.unscaledTime + Seconds;
-        Say(mark, leak.Pro ? "pro" : "leak", Mathf.RoundToInt(leak.Percent).ToString(System.Globalization.CultureInfo.InvariantCulture) + "%");
-    }
-
-    private static void Say(Mark mark, string kind, string percent) => mark.View.Say(v => v.TriggerEvent("proleakMark", kind, percent));
 
     // Each playing player's leaked percent per wave, as the game holds them.
     private static IReadOnlyDictionary<ushort, IReadOnlyDictionary<int, float>> Leaked() =>

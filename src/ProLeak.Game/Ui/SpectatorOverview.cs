@@ -175,6 +175,15 @@ internal static class SpectatorOverview
         Mercenaries.Tick();
     }
 
+    /// <summary>The wheel turned over the overview: its 4v4 panes zoom together.</summary>
+    public static void Zoom(float notches)
+    {
+        if (_shown && _lanes && notches != 0f) { Guard(() => Lanes.Zoom(notches)); }
+    }
+
+    /// <summary>The sends' icons floating over the caves in the overview.</summary>
+    public static IEnumerable<Renderer> FloatingIcons() => Mercenaries.Renderers();
+
     /// <summary>The panes as the page places its boards: each pane's area, whose lanes it shows, and whether it shows a king in their place.</summary>
     public static List<object?> Panes() => _lanes ? Lanes.Panes() : StreamPanes();
 
@@ -307,6 +316,13 @@ internal static class SpectatorOverview
         private const float AfterLeak = 3f;
         // How often the panes follow who builds where.
         private const float FollowSeconds = 1f;
+        // The wheel zooms every pane (PaneTuning.Zoom); each shows as far toward its king as the
+        // camera tool has it.
+        private const float TowardKing = 1f;
+        private const float ZoomStep = 0.06f;
+        private const float Closest = 0.6f;
+        private const float Farthest = 1.6f;
+        private static float _zoom = 1f;
 
         private sealed class Slot
         {
@@ -346,6 +362,13 @@ internal static class SpectatorOverview
                 return;
             }
             Layout();
+        }
+
+        /// <summary>The wheel turned: every pane comes closer (up) or goes farther (down), at once.</summary>
+        public static void Zoom(float notches)
+        {
+            _zoom = Mathf.Clamp(_zoom * (1f - ZoomStep * notches), Closest, Farthest);
+            if (_decided) { Place(_slots); } else { Layout(); }
         }
 
         public static void Tick()
@@ -425,7 +448,7 @@ internal static class SpectatorOverview
             var king = HudApi.GetHudSourceUnit(side);
             if (king < 0) { return; }
             var at = Snapshot.UnitProperties[king].Position.GetMostRecentPosition();
-            ScreenPanes.Shared.LookFrom(pane, new Vector3(at.x, 0f, at.z) + FromKing);
+            ScreenPanes.Shared.LookFrom(pane, new Vector3(at.x, 0f, at.z) + FromKing * _zoom);
         }
 
         // The pair's lanes, or the one it builds on together.
@@ -439,8 +462,8 @@ internal static class SpectatorOverview
                 var built = lanes.Where(r => BuiltOn(r, a, b)).ToArray();
                 if (built.Length == 1) { lanes = built; }
             }
-            ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot,
-                lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop);
+            ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot - TowardKing,
+                lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop - TowardKing, _zoom);
         }
 
         // The end: each side's king in its half, with the game's banners.
@@ -468,19 +491,29 @@ internal static class SpectatorOverview
     {
         private const float Larger = 2.25f;
         private const float Lower = 1.125f;
-        private static readonly Dictionary<Assets.States.Components.MercenaryIconHandler, (Vector3 Scale, Vector3 Placed)> Shown = new();
+        private static readonly Dictionary<Assets.States.Components.MercenaryIconHandler, (Vector3 Scale, Vector3 Placed, int Layer, Shader? Shader)> Shown = new();
 
+        // They float (PaneFloats): the cave's geometry never hides them.
         public static void Enlarge()
         {
             foreach (var icon in UnityEngine.Object.FindObjectsOfType<Assets.States.Components.MercenaryIconHandler>())
             {
                 if (Shown.ContainsKey(icon)) { continue; }
                 var scale = icon.transform.localScale;
+                var renderer = icon.GetComponent<Renderer>();
+                var shader = renderer != null && renderer.material != null ? renderer.material.shader : null;
+                var layer = icon.gameObject.layer;
                 icon.transform.localScale = scale * Larger;
                 icon.transform.position += Vector3.down * Lower;
-                Shown[icon] = (scale, icon.transform.position);
+                icon.gameObject.layer = PaneFloats.Layer;
+                PaneFloats.Unlight(renderer);
+                Shown[icon] = (scale, icon.transform.position, layer, shader);
             }
         }
+
+        /// <summary>The floating icons' renderers.</summary>
+        public static IEnumerable<Renderer> Renderers() =>
+            Shown.Keys.Where(i => i != null).Select(i => i.GetComponent<Renderer>()).Where(r => r != null);
 
         // Where the game placed one again, it goes lower again.
         public static void Tick()
@@ -494,7 +527,7 @@ internal static class SpectatorOverview
                 }
                 if (icon.transform.position == Shown[icon].Placed) { continue; }
                 icon.transform.position += Vector3.down * Lower;
-                Shown[icon] = (Shown[icon].Scale, icon.transform.position);
+                Shown[icon] = (Shown[icon].Scale, icon.transform.position, Shown[icon].Layer, Shown[icon].Shader);
             }
         }
 
@@ -505,6 +538,12 @@ internal static class SpectatorOverview
                 if (kv.Key == null) { continue; }
                 kv.Key.transform.localScale = kv.Value.Scale;
                 kv.Key.transform.position += Vector3.up * Lower;
+                kv.Key.gameObject.layer = kv.Value.Layer;
+                if (kv.Key.GetComponent<Renderer>() is { } renderer)
+                {
+                    renderer.enabled = true;
+                    if (kv.Value.Shader != null && renderer.material != null) { renderer.material.shader = kv.Value.Shader; }
+                }
             }
             Shown.Clear();
         }

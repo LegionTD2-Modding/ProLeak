@@ -16,9 +16,6 @@ var ProLeakWaves = (function () {
   var Cleared = 'hud/img/ui/accept-check.png';
   var LookEvery = 250;
 
-  // The game's colours for a leak: yellow, orange from 40%, red from 80%.
-  function leakColor(percent) { return percent >= 80 ? '#ff3333' : percent >= 40 ? '#ff8800' : '#ffff33'; }
-
   // holder: the object the game keeps its bindings on; seek(wave) goes to the build phase before
   // the wave, true when it could; wave() the wave the game is at.
   function create(doc, holder, seek, every, stop) {
@@ -92,9 +89,10 @@ var ProLeakWaves = (function () {
           tick.setAttribute('src', Cleared);
           badge.appendChild(tick);
         } else {
-          var leak = el('span', 'proleak-waves-leak', result + '%');
-          leak.style.color = leakColor(result);
-          badge.appendChild(leak);
+          var cross = badge.appendChild(el('span', 'proleak-waves-cross'));
+          cross.appendChild(el('span', 'proleak-waves-cross-bar one'));
+          cross.appendChild(el('span', 'proleak-waves-cross-bar two'));
+          badge.appendChild(el('span', 'proleak-waves-leak', result + '%'));
         }
         layer.appendChild(badge);
       });
@@ -199,7 +197,7 @@ var ProLeakWaves = (function () {
     };
   }
 
-  return { create: create, leakColor: leakColor };
+  return { create: create };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakWaves; }

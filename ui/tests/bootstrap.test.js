@@ -236,13 +236,11 @@ test('other game calls pass as they are', () => {
 
 test('the playback bar follows what ProLeak sends', () => {
   const sets = [];
-  const timelines = [];
-  global.ProLeakPlaybar = { create: () => ({ set: (m) => sets.push(m), timeline: (on) => timelines.push(on) }) };
+  global.ProLeakPlaybar = { create: () => ({ set: (m) => sets.push(m) }) };
   const b = loadBootstrap();
   global.document = { body: { className: 'game' } };
   b.toPage({ op: 'playback.bar', id: 'core/playback', show: true, buttons: ['pause'], rate: 1 });
   assert.deepStrictEqual(sets.map((m) => m.show), [true]);
-  assert.deepStrictEqual(timelines, [false]);
   // While the replay plays, the HUD is a replay's.
   assert.strictEqual(document.body.className, 'game proleak-replay');
   b.toPage({ op: 'playback.bar', id: 'core/playback', show: false });
@@ -251,7 +249,7 @@ test('the playback bar follows what ProLeak sends', () => {
   delete global.document;
 });
 
-test('a watched game reaches the boards, the top bar waves and the chat switch; Tab opens the timeline and every wave', () => {
+test('a watched game reaches the boards, the top bar waves and the chat switch; Tab opens every wave', () => {
   const got = [];
   let hooks = null;
   global.ProLeakOverview = { create: (doc, send, engine, every, stop, h) => {
@@ -262,7 +260,7 @@ test('a watched game reaches the boards, the top bar waves and the chat switch; 
   global.ProLeakWaves = { create: () => ({ watching: (on) => got.push(['waves', on]), waves: () => got.push(['wave list']),
     focus: (p) => got.push(['focus', p]), advanced: (on) => got.push(['waves advanced', on]) }) };
   global.ProLeakHudChat = { create: () => ({ set: (on) => got.push(['chat', on]) }) };
-  global.ProLeakPlaybar = { create: () => ({ set: () => {}, timeline: (on) => got.push(['timeline', on]) }) };
+  global.ProLeakPlaybar = { create: () => ({ set: () => {} }) };
   const b = loadBootstrap();
   b.toPage({ op: 'overview.shown', id: 'core/overview', shown: false, watching: true });
   b.toPage({ op: 'overview.players', id: 'core/overview', players: [] });
@@ -271,8 +269,8 @@ test('a watched game reaches the boards, the top bar waves and the chat switch; 
   b.toPage({ op: 'playback.bar', id: 'core/playback', show: true });
   hooks.advanced(true);
   hooks.focus(3, {}, {});
-  assert.deepStrictEqual(got, [['state', true], ['waves', true], ['chat', true], ['players'], ['wave list'], ['key', 'tab'], ['timeline', false],
-    ['waves advanced', true], ['timeline', true], ['focus', 3]]);
+  assert.deepStrictEqual(got, [['state', true], ['waves', true], ['chat', true], ['players'], ['wave list'], ['key', 'tab'],
+    ['waves advanced', true], ['focus', 3]]);
   ['ProLeakOverview', 'ProLeakWaves', 'ProLeakHudChat', 'ProLeakPlaybar'].forEach((n) => { delete global[n]; });
 });
 

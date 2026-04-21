@@ -19,6 +19,7 @@ public class PlaybackCommandsTests
     [InlineData("-leave", "leave", 0f)]
     [InlineData("-help", "help", 0f)]
     [InlineData("-overview", "overview", 1f)]
+    [InlineData("-timeline", "timeline", 0f)]
     [InlineData("-standard", "overview", 0f)]
     public void ABarButtonOrATypedLineIsAControl(string line, string op, float value)
     {

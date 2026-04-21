@@ -95,6 +95,8 @@ internal sealed class ScreenPanes
             // The panes do not overlap: drawn with the game camera, under what the game draws over it.
             camera.depth = main.depth;
             camera.cullingMask = main.cullingMask;
+            // The mouse finds units through the pane under it, as through the game camera.
+            camera.eventMask = main.eventMask;
             camera.fieldOfView = main.fieldOfView;
             camera.farClipPlane = main.farClipPlane;
             copy.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
@@ -112,6 +114,8 @@ internal sealed class ScreenPanes
     {
         if (Overlay?.Invoke(null, new object[] { source, "ProLeakPaneLifebars" + pane.ToString(CultureInfo.InvariantCulture) }) is not Camera overlay) { return null; }
         overlay.depth = source.depth + OverlayAbove;
+        // The overlay draws over its pane; the mouse finds nothing through it.
+        overlay.eventMask = 0;
         if (OverlaySync != null && overlay.GetComponent(OverlaySync) is { } keeper) { UnityEngine.Object.DestroyImmediate(keeper); }
         return overlay;
     }
@@ -168,7 +172,7 @@ internal sealed class ScreenPanes
     }
 
     /// <summary>Points pane <paramref name="pane"/> so a part of the map fills it, from <paramref name="zoom"/> times as far.</summary>
-    public void Fit(int pane, float minX, float minZ, float maxX, float maxZ)
+    public void Fit(int pane, float minX, float minZ, float maxX, float maxZ, float zoom = 1f)
     {
         if (!Pane(pane, out var camera) || GameCamera.DebugMainCameraComponent is not { } main) { return; }
         var forward = main.transform.forward;
@@ -177,7 +181,7 @@ internal sealed class ScreenPanes
         var down = Mathf.Asin(Mathf.Clamp(-forward.y, 0.05f, 1f));
         var forWidth = (maxX - minX) * 0.5f / Mathf.Tan(halfH);
         var forDepth = (maxZ - minZ) * 0.5f * Mathf.Sin(down) / Mathf.Tan(halfV);
-        var distance = Mathf.Max(forWidth, forDepth) * FitMargin;
+        var distance = Mathf.Max(forWidth, forDepth) * FitMargin * zoom;
         var x = (minX + maxX) * 0.5f;
         var z = (minZ + maxZ) * 0.5f;
         var centre = new Vector3(x, Ground(x, z), z);

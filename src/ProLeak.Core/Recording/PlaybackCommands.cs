@@ -43,6 +43,8 @@ public static class PlaybackCommands
                 return ("overview", 1f);
             case "-standard":
                 return ("overview", 0f);
+            case "-timeline":
+                return ("timeline", 0f);
             default:
                 return null;
         }

@@ -62,7 +62,7 @@ test('the game shows its five waves until the mouse is on them; then every wave 
   assert.doesNotMatch(p.doc.body.className, /proleak-waves-open/);
 });
 
-test('on a player, every wave shows with a tick where they cleared, the percent where they leaked, and the mythium sent to them', () => {
+test('on a player, every wave shows with a tick where they cleared, a red cross under the percent where they leaked, and the mythium sent to them', () => {
   const p = page();
   p.w.watching(true);
   p.w.waves(WAVES);
@@ -73,7 +73,8 @@ test('on a player, every wave shows with a tick where they cleared, the percent 
   assert.strictEqual(badges.length, 3);
   assert.strictEqual(byClass(badges[0], 'proleak-waves-cleared')[0].attrs.src, 'hud/img/ui/accept-check.png');
   const leaks = byClass(badges[1], 'proleak-waves-leak').concat(byClass(badges[2], 'proleak-waves-leak'));
-  assert.deepStrictEqual(leaks.map((l) => [l.textContent, l.style.color]), [['45%', '#ff8800'], ['90%', '#ff3333']]);
+  assert.deepStrictEqual(leaks.map((l) => l.textContent), ['45%', '90%']);
+  assert.strictEqual(byClass(badges[1], 'proleak-waves-cross').length, 1);
   assert.strictEqual(badges[1].style.left, '10px');
   p.w.focus(0, {}, {});
   assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);

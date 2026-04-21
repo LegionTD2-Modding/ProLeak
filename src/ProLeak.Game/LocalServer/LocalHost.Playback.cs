@@ -50,6 +50,8 @@ internal sealed partial class LocalHost
         public long SeekFloor { get; set; } = long.MinValue;
         // Paused when the seek began: it catches up in one frame, sound off, then pauses again.
         public bool HoldPaused { get; set; }
+        // The timeline shows (-timeline); from the start as replay_start_timeline says.
+        public bool Timeline { get; set; }
         // The game's clock kept from running ahead of the recording.
         public ProLeak.Core.Recording.ClockTrim Trim { get; } = new();
         public long BarSeconds { get; set; } = -1;
@@ -316,6 +318,10 @@ internal sealed partial class LocalHost
             case "leave":
                 _restart = null;
                 Stop();
+                return null;
+            case "timeline":
+                w.Timeline = !w.Timeline;
+                ShowBar(w);
                 return null;
             case "overview":
                 var refused = Ui.SpectatorOverview.Set(value >= 0.5f);
@@ -1012,7 +1018,7 @@ internal sealed partial class LocalHost
         BarChanged?.Invoke(Json.Write(new Dictionary<string, object?>
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true,
-            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate,
+            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate, ["timeline"] = w.Timeline,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),
             ["seconds"] = seconds, ["length"] = Math.Max(0, w.Last - w.First) / 1000,
             ["marks"] = PlaybackTimeline.Marks(w.Waves, w.First, w.Last).Select<TimelineMark, object?>(m => new Dictionary<string, object?>

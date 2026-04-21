@@ -35,6 +35,6 @@
     <EmbeddedResource Include="$(RefsDir)VERSION" LogicalName="ProLeak.Game.refs.VERSION" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../../ui/*.js;../../ui/*.css;../../ui/*.svg;../../ui/*.html;../../ui/mode-card.gif" LogicalName="ProLeak.Game.ui.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../ui/*.js;../../ui/*.css;../../ui/*.svg;../../ui/mode-card.gif" LogicalName="ProLeak.Game.ui.%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

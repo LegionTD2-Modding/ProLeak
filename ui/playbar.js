@@ -51,6 +51,8 @@ var ProLeakPlaybar = (function () {
   function create(doc, send) {
     var state = null;        // the last playback.bar message
     var timelineOpen = false;
+    var placed = null;       // where the timeline was dragged to: { left, top } in pixels
+    var moving = null;       // the timeline being dragged: { dx, dy } from its corner to the mouse
     var dragging = null;     // the slider being dragged: { track, knob, index }
 
     function control(button, value) {
@@ -122,6 +124,16 @@ var ProLeakPlaybar = (function () {
     }
 
     function moved(e) {
+      if (moving) {
+        placed = { left: Math.max(0, e.clientX - moving.dx), top: Math.max(0, e.clientY - moving.dy) };
+        var panel = doc.getElementById(TimelineId);
+        if (panel) {
+          panel.style.left = placed.left + 'px';
+          panel.style.top = placed.top + 'px';
+          panel.style.right = panel.style.bottom = 'auto';
+        }
+        return;
+      }
       if (!dragging || !state) { return; }
       var count = (state.rates || [1]).length;
       dragging.index = notchAt(dragging.track, e.clientX, count);
@@ -129,6 +141,7 @@ var ProLeakPlaybar = (function () {
     }
 
     function released() {
+      moving = null;
       if (!dragging || !state) { return; }
       var rate = (state.rates || [1])[dragging.index];
       dragging = null;
@@ -162,7 +175,17 @@ var ProLeakPlaybar = (function () {
       var length = m.length || 0;
       var panel = el('div', 'proleak-timeline');
       panel.id = TimelineId;
-      panel.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      var now = panel.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      now.addEventListener('mousedown', function (e) {
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        var box = panel.getBoundingClientRect();
+        moving = { dx: e.clientX - box.left, dy: e.clientY - box.top };
+      });
+      if (placed) {
+        panel.style.left = placed.left + 'px';
+        panel.style.top = placed.top + 'px';
+        panel.style.right = panel.style.bottom = 'auto';
+      }
       var line = el('div', 'proleak-timeline-line');
       line.addEventListener('mousedown', function (e) {
         if (e && e.stopPropagation) { e.stopPropagation(); }
@@ -224,6 +247,7 @@ var ProLeakPlaybar = (function () {
         return;
       }
       state = m;
+      timelineOpen = !!m.timeline;
       var p = pause(m);
       var keep = dragging ? doc.getElementById(Id) : null;
       if (!keep) {
@@ -254,12 +278,6 @@ var ProLeakPlaybar = (function () {
       box.style.top = (w.top + w.height - m.top) + 'px';
     }
 
-    // The timeline shows, or not (while Tab shows every lane).
-    function showTimeline(on) {
-      timelineOpen = !!on;
-      if (state) { set(state); }
-    }
-
     // Goes to the build phase before a wave; from that build phase, to the wave's fight, and from
     // the fight back to its build phase. False when the recording does not hold the wave.
     function seekWave(wave) {
@@ -270,7 +288,7 @@ var ProLeakPlaybar = (function () {
       return true;
     }
 
-    return { set: set, timeline: showTimeline, seekWave: seekWave };
+    return { set: set, seekWave: seekWave };
   }
 
   return { create: create, markStep: markStep, markLabel: markLabel };

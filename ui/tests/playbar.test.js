@@ -104,7 +104,7 @@ test('the timeline shows while asked for: the time, each build phase as a shield
   const { doc, bar: b } = bar(true);
   b.set(shown());
   assert.strictEqual(doc.getElementById('proleak-playback-timeline'), null);
-  b.timeline(true);
+  b.set(shown({ timeline: true }));
   const panel = doc.getElementById('proleak-playback-timeline');
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-minute').map((t) => t.textContent), ['2mn', '4mn', '6mn', '8mn', '10mn', '12mn', '14mn']);
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-build').map((m) => m.style.left), ['0%', (136.6 / 900 * 100) + '%']);
@@ -112,16 +112,15 @@ test('the timeline shows while asked for: the time, each build phase as a shield
     ['hud/img/ui/defense_wht.png', 'hud/img/ui/attack_wht.png', 'hud/img/ui/defense_wht.png']);
   assert.strictEqual(byClass(panel, 'proleak-timeline-cursor')[0].style.left, '10%');
   // It stays as playback goes on, until it is no longer asked for.
-  b.set(shown({ seconds: 95 }));
+  b.set(shown({ seconds: 95, timeline: true }));
   assert.ok(doc.getElementById('proleak-playback-timeline'));
-  b.timeline(false);
+  b.set(shown({ timeline: false }));
   assert.strictEqual(doc.getElementById('proleak-playback-timeline'), null);
 });
 
 test('a click on the timeline goes there; a few pixels from the start of a phase, or on its icon, to that start exactly', () => {
   const { doc, sent, bar: b } = bar(true);
-  b.set(shown());
-  b.timeline(true);
+  b.set(shown({ timeline: true }));
   const panel = doc.getElementById('proleak-playback-timeline');
   const line = byClass(panel, 'proleak-timeline-line')[0];
   // The line spans 100 to 700 for 900 seconds: wave 2's build phase (136.6 s) is at 191.07.
@@ -130,6 +129,21 @@ test('a click on the timeline goes there; a few pixels from the start of a phase
   press(line, 210);
   press(byClass(panel, 'proleak-timeline-fight')[0]);
   assert.deepStrictEqual(sent.map((m) => [m.button, m.value]), [['seek', 450], ['seek', 136.6], ['seek', 165], ['seek', 78]]);
+});
+
+test('the timeline is dragged by its top line, and stays where it was left as playback goes on', () => {
+  const { doc, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  const now = byClass(doc.getElementById('proleak-playback-timeline'), 'proleak-timeline-now')[0];
+  // The panel's corner is at (100, 600), 600 wide: the mouse takes it there plus 20, 10.
+  now.listeners.mousedown({ clientX: 120, clientY: 610, stopPropagation() {} });
+  doc.docListeners.mousemove({ clientX: 320, clientY: 210 });
+  doc.docListeners.mouseup({});
+  const panel = doc.getElementById('proleak-playback-timeline');
+  assert.deepStrictEqual([panel.style.left, panel.style.top], ['300px', '200px']);
+  b.set(shown({ timeline: true, seconds: 120 }));
+  const again = doc.getElementById('proleak-playback-timeline');
+  assert.deepStrictEqual([again.style.left, again.style.top], ['300px', '200px']);
 });
 
 test('a wave is gone to at its build phase, when the recording holds it', () => {
@@ -143,8 +157,7 @@ test('a wave is gone to at its build phase, when the recording holds it', () => 
 
 test('hiding the bar takes it, the pause button and the timeline away', () => {
   const { doc, bar: b } = bar(true);
-  b.set(shown());
-  b.timeline(true);
+  b.set(shown({ timeline: true }));
   b.set({ op: 'playback.bar', id: 'core/playback', show: false });
   ['proleak-playback-bar', 'proleak-playback-pause', 'proleak-playback-timeline'].forEach((id) => assert.strictEqual(doc.getElementById(id), null));
 });

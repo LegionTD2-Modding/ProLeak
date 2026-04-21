@@ -25,6 +25,12 @@
   var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
     return Playbar ? Playbar.seekWave(wave) : false;
   }) : null;
+  // Things laid on the map's ground, in every camera that shows them.
+  var Ground = window.ProLeakGround && window.ProLeakGroundArt ? ProLeakGround.create(window.document, ProLeakGroundArt.create({
+    ratingClass: function (r) { return typeof window.getRatingClass === 'function' ? window.getRatingClass(r, false, true) : 'rating-none'; },
+    border: function (c) { return window.icons ? window.icons['border_' + c] : null; },
+    stacksClass: function (s) { return typeof window.getAvatarStacksClass === 'function' ? window.getAvatarStacksClass(s) : ''; },
+  }), function () { return [window.innerWidth, window.innerHeight]; }) : null;
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
   var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document) : null;
@@ -39,7 +45,6 @@
     focus: function (player, results, received) { if (Waves) { Waves.focus(player, results, received); } },
     advanced: function (on) {
       if (Waves) { Waves.advanced(on); }
-      if (Playbar) { Playbar.timeline(on); }
     },
   }) : null;
   // Donors' name cards on loading screens.
@@ -289,6 +294,12 @@
       if (Waves) { Waves.watching(!!m.watching); }
       if (HudChat) { HudChat.set(!!m.watching); }
     },
+    'ground.cameras': function (m) {
+      if (Ground) { Ground.cameras(m); }
+    },
+    'ground.items': function (m) {
+      if (Ground) { Ground.items(m); }
+    },
     'overview.players': function (m) {
       if (Overview) { Overview.players(m); }
     },
@@ -305,10 +316,7 @@
       if (Overview) { Overview.hover(m); }
     },
     'playback.bar': function (m) {
-      if (!Playbar && window.ProLeakPlaybar) {
-        Playbar = ProLeakPlaybar.create(window.document, send);
-        Playbar.timeline(Overview ? Overview.advanced() : false);
-      }
+      if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
       if (Playbar) { Playbar.set(m); }
       replayClass(!!m.show);
     },

@@ -72,8 +72,11 @@ internal static class WatchHud
             else { End(); }
         }
         if (!_watching) { return; }
+        if (SpectatorOverview.Shown && Input.mouseScrollDelta.y != 0f) { SpectatorOverview.Zoom(Input.mouseScrollDelta.y); }
         Guard(LeakMarks.Tick);
-        Guard(LaneCardViews.Tick);
+        Guard(GroundCards.Tick);
+        Guard(GroundSwords.Tick);
+        Guard(GroundOverlay.Tick);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
         _next = Time.unscaledTime + HudSeconds;
@@ -119,7 +122,10 @@ internal static class WatchHud
         _hoverAll = false;
         _hoverShown = false;
         LeakMarks.End();
-        LaneCardViews.End();
+        GroundCards.End();
+        GroundSwords.End();
+        GroundOverlay.Set(Fighters, new List<object?>());
+        GroundOverlay.Clear();
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
     }
@@ -142,6 +148,7 @@ internal static class WatchHud
         LevelData.OnFloorplansDoneLoading += Grid.Rebuilt;
         Snapshot.OnReset += Grid.Rebuilt;
         BindKeys();
+        PaneFloats.Hook();
     }
 
     private static void State()
@@ -195,11 +202,13 @@ internal static class WatchHud
             {
                 ["player"] = Convert.ToInt32(p), ["name"] = StyledName.Plain(Scoreboard.GetName(p)), ["color"] = "#" + Snapshot.PlayerProperties[p].Color.Hex,
                 ["recommended"] = Recommended(p),
+                ["legion"] = Snapshot.PlayerProperties[p].Image.Get(),
                 ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
                 ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(p)),
                 ["mercenaries"] = Mercenaries(p, defender, wave, fight), ["king"] = KingUpgrades(p, defender, wave, fight),
-                ["received"] = Snapshot.PlayerProperties[p].MythiumReceivedPerWave.ToDictionary<KeyValuePair<int, int>, string, object?>(
-                    kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => kv.Value),
+                // Only the waves reached: a replay knows a wave's sends from its build phase on.
+                ["received"] = Snapshot.PlayerProperties[p].MythiumReceivedPerWave.Where(kv => kv.Key < wave || (kv.Key == wave && fight))
+                    .ToDictionary<KeyValuePair<int, int>, string, object?>(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => kv.Value),
             });
         }
         var json = Json(new Dictionary<string, object?> { ["op"] = "overview.players", ["id"] = "core/overview", ["players"] = players });
@@ -219,7 +228,7 @@ internal static class WatchHud
     }
 
     // The player whose lane a player sends to, with the game's own fallback while the game has not said.
-    private static ushort Defender(ushort player)
+    internal static ushort Defender(ushort player)
     {
         var defender = Snapshot.PlayerProperties[player].DefenderPlayer.Get();
         return defender == ushort.MaxValue ? Extensions.GetFallbackDefenderPlayer(player) : defender;
@@ -283,11 +292,22 @@ internal static class WatchHud
         Send(new Dictionary<string, object?> { ["op"] = "overview.waves", ["id"] = "core/overview", ["waves"] = waves });
     }
 
+    private const string Fighters = "fighters";
+
+    // The lanes asked for: their fighters on the ground (GroundOverlay), and with every lane asked
+    // for (Tab, or autotab), the game's bars hidden over each fighter whose icon shows (FighterBars)
+    // and each lane's sends and king upgrades of the wave under it (the boards show them beside
+    // each line too).
+    // Ctrl held shows each fighter's types against the wave in place of its icon (TypeMarks).
+    // While autotab shows every lane, the icons lie where replay_autotab_icons says: over the units,
+    // alone (the units and what they carry hidden: FighterBodies), or on the ground under the units.
     private static void SendHover()
     {
         var players = _hoverAll ? PlayerApi.GetPlayingPlayers().ToList() : _hover > 0 ? new List<ushort> { _hover } : new List<ushort>();
-        var lanes = players.Select(OverviewHover.For).Where(l => l != null).Select<Dictionary<string, object?>?, object?>(l => l).ToList();
-        _hoverShown = lanes.Count > 0;
+        GroundOverlay.Set(Fighters, players.SelectMany(OverviewHover.Fighters).ToList());
+        var lanes = SpectatorOverview.Shown ? new List<object?>()
+            : players.Select(OverviewHover.For).Where(l => l != null).Select<Dictionary<string, object?>?, object?>(l => l).ToList();
+        _hoverShown = lanes.Count > 0 || players.Count > 0;
         Send(new Dictionary<string, object?>
         {
             ["op"] = "overview.hover", ["id"] = "core/overview", ["player"] = Convert.ToInt32(_hover), ["all"] = _hoverAll, ["lanes"] = lanes,

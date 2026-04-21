@@ -80,6 +80,8 @@ public static class UiProtocol
         ["overview.players"] = new[] { "id" },
         ["overview.waves"] = new[] { "id" },
         ["overview.key"] = new[] { "id" },
+        ["ground.cameras"] = new[] { "id" },
+        ["ground.items"] = new[] { "id" },
     };
 
     [ThreadStatic] private static string? _lastRefusal;

@@ -24,25 +24,30 @@ internal static class OverviewHover
     // The line under the lane stands this far below the lane's foot.
     private const float UnderLane = 1.5f;
 
-    /// <summary>Where the line under the player's lane goes, for the page, or null when no camera shows the lane.</summary>
-    public static Dictionary<string, object?>? For(ushort player)
+    /// <summary>The player's fighters, each on its square of the lane, as ground items.</summary>
+    public static IEnumerable<object?> Fighters(ushort player)
     {
         var lane = SquareApi.GetRegion("Lane" + player).Area;
-        if (lane.Width <= 0f || ShowingCamera(lane) is not { } camera) { return null; }
-        var cells = new List<object?>();
+        if (lane.Width <= 0f) { yield break; }
         foreach (var kv in Scoreboard.GetGridData(player))
         {
             if (string.IsNullOrEmpty(kv.Value.Image)) { continue; }
             var x = lane.BottomLeft.x + kv.Key.x / CellsPerUnit;
             var z = lane.BottomLeft.z + kv.Key.y / CellsPerUnit;
-            if (Screen(camera, x, z) is not { } at || Square(camera, x, z) is not { } size) { continue; }
-            cells.Add(new Dictionary<string, object?> { ["x"] = at.x, ["y"] = at.y, ["w"] = size.x, ["h"] = size.y, ["image"] = kv.Value.Image });
+            yield return GroundOverlay.At("fighter", x, z, 2f * HalfFighter, 2f * HalfFighter, new Dictionary<string, object?> { ["image"] = kv.Value.Image });
         }
+    }
+
+    /// <summary>Where the line under the player's lane goes, for the page, or null when no camera shows the lane.</summary>
+    public static Dictionary<string, object?>? For(ushort player)
+    {
+        var lane = SquareApi.GetRegion("Lane" + player).Area;
+        if (lane.Width <= 0f || ShowingCamera(lane) is not { } camera) { return null; }
         var under = Screen(camera, lane.Center.x, lane.BottomLeft.z - UnderLane);
         var unit = Square(camera, lane.Center.x, lane.BottomLeft.z);
         return new Dictionary<string, object?>
         {
-            ["player"] = Convert.ToInt32(player), ["cells"] = cells,
+            ["player"] = Convert.ToInt32(player),
             ["label"] = under is { } l && unit is { } u ? new Dictionary<string, object?> { ["x"] = l.x, ["y"] = l.y, ["w"] = u.x, ["h"] = u.y } : null,
         };
     }
