@@ -145,6 +145,30 @@ internal sealed class GameServices : IGameServices
 
     public void NameplateRemove(long handle) => Plates?.Remove(handle);
 
+    public event System.Action<long>? GroundMarkGone
+    {
+        add => Ui.GroundMarks.Gone += value;
+        remove => Ui.GroundMarks.Gone -= value;
+    }
+
+    public long GroundMark(string owner, string kind, double x, double z, double width, double depth, double opacity,
+        System.Collections.Generic.Dictionary<string, object?> data) =>
+        Timed($"ground mark of {owner}", () => Ui.GroundMarks.Add(owner, kind, Convert.ToSingle(x), Convert.ToSingle(z), Convert.ToSingle(width),
+            Convert.ToSingle(depth), Convert.ToSingle(opacity), data));
+
+    public void GroundMarkMove(long handle, double x, double z) => Ui.GroundMarks.Move(handle, Convert.ToSingle(x), Convert.ToSingle(z));
+
+    public void GroundMarkRemove(long handle) => Ui.GroundMarks.Remove(handle);
+
+    /// <summary>Copies a plugin's picture for the ground (set once the UI is installed).</summary>
+    public Func<string, string, string>? GroundImageShare { get; set; }
+
+    public string? ShareGroundImage(string owner, string path)
+    {
+        try { return GroundImageShare?.Invoke(owner, path); }
+        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return null; }
+    }
+
     public string CameraJson()
     {
         var cam = UnityEngine.Camera.main;

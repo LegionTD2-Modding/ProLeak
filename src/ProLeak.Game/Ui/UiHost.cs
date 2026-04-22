@@ -21,7 +21,7 @@ internal sealed class UiHost
     private static readonly string[] Assets =
     {
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
-        "stickers.js", "cards.js", "proleak.css", "ground.js", "groundart.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
+        "stickers.js", "cards.js", "proleak.css", "ground.js", "groundart.js", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
         "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif",
     };
     private static UiHost? _instance;
@@ -64,6 +64,16 @@ internal sealed class UiHost
         return "../../" + Folder + "/modes/" + owner + "/" + name;
     }
 
+    /// <summary>A plugin's picture for the ground, copied into ProLeak's UI folder: its address from the UI's root.</summary>
+    public string ShareGroundImage(string owner, string path)
+    {
+        var dir = Path.Combine(_aeon, Folder, "ground", owner);
+        Directory.CreateDirectory(dir);
+        var name = Path.GetFileName(path);
+        File.Copy(path, Path.Combine(dir, name), overwrite: true);
+        return Folder + "/ground/" + owner + "/" + name;
+    }
+
     /// <summary>
     /// Copies a plugin's icon into ProLeak's UI folder: its address from the UI's root, which
     /// changes with the file so the view shows a new icon.
@@ -94,6 +104,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/waves.js\"></script>"
                    + "<script src=\"proleak/ground.js\"></script>"
                    + "<script src=\"proleak/groundart.js\"></script>"
+                   + "<script src=\"proleak/boards.js\"></script>"
                    + "<script src=\"proleak/hudchat.js\"></script>"
                    + "<script src=\"proleak/stickers.js\"></script>"
                    + "<script src=\"proleak/cards.js\"></script>"

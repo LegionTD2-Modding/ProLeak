@@ -49,6 +49,25 @@ public sealed class FakeGame : IGameServices
     public void DropPlate(long handle) => NameplateGone?.Invoke(handle);
     public void NameplateStyle(long handle, string? color, double? size, double? spacing) => LastStyle = (handle, color, size, spacing);
     public long WorldText(string owner, double x, double z, string text, string color, double size) => 71;
+    public event Action<long>? GroundMarkGone;
+    public bool InGame { get; set; } = true;
+    public readonly Dictionary<long, (string Owner, string Kind, double X, double Z, double Width, double Depth, double Opacity, Dictionary<string, object?> Data)> GroundMarks = new();
+    private long _nextMark = 100;
+    public long GroundMark(string owner, string kind, double x, double z, double width, double depth, double opacity, Dictionary<string, object?> data)
+    {
+        if (!InGame) { return 0; }
+        GroundMarks[++_nextMark] = (owner, kind, x, z, width, depth, opacity, data);
+        return _nextMark;
+    }
+    public void GroundMarkMove(long handle, double x, double z) => GroundMarks[handle] = GroundMarks[handle] with { X = x, Z = z };
+    public void GroundMarkRemove(long handle) => GroundMarks.Remove(handle);
+    public void LeaveGame()
+    {
+        var gone = new List<long>(GroundMarks.Keys);
+        GroundMarks.Clear();
+        foreach (var h in gone) { GroundMarkGone?.Invoke(h); }
+    }
+    public string? ShareGroundImage(string owner, string path) => "proleak/ground/" + owner + "/" + System.IO.Path.GetFileName(path);
     public readonly List<long> PlatesRemoved = new();
     public IDictionary<string, double>? CameraValues;
     public readonly List<string> Watched = new();

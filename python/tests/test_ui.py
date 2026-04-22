@@ -284,3 +284,53 @@ def test_settings_form_builds_the_plugins_own_settings(bridge):
     widgets = as_plugin("p.f1", ui.settings_form)
     assert [w.type for w in widgets] == ["slider", "color"]
     assert widgets[0].props["label"] == "N"
+
+
+def test_ground_marks_go_to_the_game_with_their_data_and_the_same_name_replaces_one(bridge):
+    text = as_plugin("p.gr", lambda: ui.ground_text("sign", 3, -4, "<b>hi</b>", width=6, depth=2, color="#ffd700", size=1.5))
+    mark = bridge.ground[text._token]
+    assert (mark["kind"], mark["x"], mark["z"], mark["width"], mark["depth"]) == ("text", 3.0, -4.0, 6.0, 2.0)
+    assert mark["data"] == {"text": "<b>hi</b>", "color": "#ffd700", "size": 1.5}
+    again = as_plugin("p.gr", lambda: ui.ground_text("sign", 0, 0, "bye"))
+    assert not text.alive and again.alive
+    assert [m["data"]["text"] for m in bridge.ground.values()] == ["bye"]
+    as_plugin("p.gr", lambda: again.move(5, 6))
+    assert (bridge.ground[again._token]["x"], bridge.ground[again._token]["z"]) == (5.0, 6.0)
+    pic = as_plugin("p.gr", lambda: ui.ground_image("pic", 1, 1, file="pics/a.png", width=2, depth=2))
+    assert bridge.ground[pic._token]["data"] == {"file": "pics/a.png"}
+    with pytest.raises(ValueError):
+        as_plugin("p.gr", lambda: ui.ground_image("pic", 1, 1))
+    board = as_plugin("p.gr", lambda: ui.ground_board("b", 0, 0, ["A", "B"], [[1, {"text": 2, "color": "#00ff00"}], [None]], row_depth=0.5))
+    assert bridge.ground[board._token]["depth"] == 1.5
+    assert bridge.ground[board._token]["data"]["rows"] == [["1", {"text": "2", "color": "#00ff00"}], [""]]
+    assert {m.name for m in as_plugin("p.gr", ui.ground_marks)} == {"sign", "pic", "b"}
+    bridge.release_owner("p.gr")
+    assert bridge.ground == {}
+
+
+def test_a_board_is_placed_by_fractions_and_anchor_and_goes_with_the_plugin(bridge):
+    brd = as_plugin("p.brd", lambda: ui.board("tally", ["Wave", {"title": "Leaked", "align": "right"}], [[1, "0%"]],
+                                              x=0.5, y=0, anchor="top", pane=2))
+    msg = sent(bridge, "board.set")[-1]
+    assert msg["id"] == "p.brd/board/tally" and (msg["x"], msg["y"], msg["anchor"], msg["pane"]) == (0.5, 0.0, "top", 2)
+    assert msg["columns"] == ["Wave", {"title": "Leaked", "width": None, "align": "right"}] and msg["rows"] == [["1", "0%"]]
+    as_plugin("p.brd", lambda: brd.set(rows=[[2, "5%"]]))
+    assert sent(bridge, "board.set")[-1]["rows"] == [["2", "5%"]]
+    as_plugin("p.brd", lambda: brd.move(y=1, anchor="bottom"))
+    msg = sent(bridge, "board.set")[-1]
+    assert (msg["x"], msg["y"], msg["anchor"], msg["pane"]) == (0.5, 1.0, "bottom", 2)
+    for bad in ({"x": 2}, {"anchor": "middle"}, {"pane": -1}, {"pane": True}):
+        with pytest.raises(ValueError):
+            as_plugin("p.brd", lambda b=bad: ui.board("x", ["A"], [], **b))
+    bridge.release_owner("p.brd")
+    assert sent(bridge, "board.remove")[-1]["id"] == "p.brd/board/tally"
+
+
+def test_the_waves_bar_takes_each_plugins_wish_and_gives_it_back_on_unload(bridge):
+    as_plugin("p.wv", lambda: ui.waves_bar(expanded=True, labels={3: "+120", 4: "a long label here"}, color="#33ff33"))
+    msg = sent(bridge, "waves.set")[-1]
+    assert msg == {"op": "waves.set", "id": "p.wv/waves", "expanded": True, "labels": {"3": "+120", "4": "a long label"}, "color": "#33ff33"}
+    with pytest.raises(ValueError):
+        as_plugin("p.wv", lambda: ui.waves_bar(labels={"3": "x"}))
+    bridge.release_owner("p.wv")
+    assert sent(bridge, "waves.set")[-1] == {"op": "waves.set", "id": "p.wv/waves", "expanded": False, "labels": {}}

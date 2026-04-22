@@ -1407,3 +1407,370 @@ def world_text(x: float, z: float, text: str, color: str | None = None, size: fl
     with mapped():
         return Nameplate(_runtime.bridge().WorldText(owner, float(x), float(z), str(text), color or "", float(size)),
                          owner, None, text)
+
+
+_ground = {}            # (owner, name) -> GroundMark
+
+
+class GroundMark:
+    """A text, picture or black board lying on the map's ground, from
+    [ground_text][proleak.ui.ground_text], [ground_image][proleak.ui.ground_image] or
+    [ground_board][proleak.ui.ground_board].
+
+    It keeps its place and size on the ground as the camera moves or zooms, in every view and in
+    every pane of the overview, over the units. It goes when the plugin removes it, when the player
+    leaves the game, or when the plugin unloads; `alive` tells whether it still lies there.
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.started")
+        def mark(ev):
+            sign = ui.ground_text("wave", 0, 0, f"Wave {ev.wave}", width=8, depth=2)
+            sign.move(0, 4)
+    """
+
+    def __init__(self, token, owner, name, kind):
+        self._token = token
+        self.owner: str = owner
+        """The id of the plugin that owns it."""
+        self.name: str = name
+        """Its name within the plugin."""
+        self.kind: str = kind
+        """`"text"`, `"image"` or `"board"`."""
+
+    @property
+    def alive(self) -> bool:
+        """False once the game or the plugin removed the mark."""
+        return self._token is not None and bool(_runtime.bridge().GroundMarkAlive(self._token))
+
+    def move(self, x: float, z: float) -> None:
+        """Move the mark's centre to another map point.
+
+        Args:
+            x: The map point's x.
+            z: The map point's z.
+        """
+        with mapped():
+            _runtime.bridge().GroundMarkMove(self._token, float(x), float(z))
+
+    def remove(self) -> None:
+        """Take the mark off the ground now."""
+        if _ground.get((self.owner, self.name)) is self:
+            del _ground[(self.owner, self.name)]
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+
+def _ground_mark(where, name, kind, x, z, width, depth, opacity, data):
+    _runtime.require_main(where)
+    owner = _runtime.owner_of()
+    key = (owner, str(name))
+    old = _ground.get(key)
+    with mapped():
+        token = _runtime.bridge().GroundMark(owner, kind, float(x), float(z), float(width), float(depth), float(opacity),
+                                             json.dumps(data))
+    if old is not None:
+        old.remove()
+    mark = GroundMark(token, owner, str(name), kind)
+    _ground[key] = mark
+    return mark
+
+
+def ground_text(name: str, x: float, z: float, text: str, *, width: float = 4.0, depth: float = 1.0,
+                color: str | None = None, size: float = 1.0, opacity: float = 1.0) -> GroundMark:
+    """Write `text` on the map's ground, centred on `(x, z)`. Returns a [GroundMark][proleak.ui.GroundMark].
+
+    The text lies in a `width` by `depth` rectangle of the ground (map units; a cell of the build
+    grid is 1), its top toward the far side of the map, and keeps that size as the camera zooms.
+    Calling it again with the same name replaces that mark.
+
+    Args:
+        name: The mark's name within the plugin.
+        x: The centre's x on the map.
+        z: The centre's z on the map.
+        text: The text, at most 200 characters, shown as text (never as markup).
+        width: The rectangle's width in map units, above 0 and at most 64.
+        depth: The rectangle's depth in map units, above 0 and at most 64; the text's height is
+            two thirds of it at size 1.
+        color: The colour as `"#rrggbb"`. None: white.
+        size: The text's height against the default, above 0 and at most 4.
+        opacity: From 0 (unseen) to 1 (solid).
+
+    Example:
+        from proleak import on, ui
+
+        @on("ping.received")
+        def label(ev):
+            mark = f"ping-{ev.player.slot}"
+            ui.ground_text(mark, ev.x, ev.z, ev.player.name, color="#ffd700")
+    """
+    return _ground_mark("ui.ground_text", name, "text", x, z, width, depth, opacity,
+                        {"text": str(text), "color": color, "size": float(size)})
+
+
+def ground_image(name: str, x: float, z: float, image: str | None = None, *, file: str | None = None,
+                 width: float = 1.0, depth: float = 1.0, opacity: float = 1.0) -> GroundMark:
+    """Lay a picture on the map's ground, centred on `(x, z)`. Returns a [GroundMark][proleak.ui.GroundMark].
+
+    The picture is one of the game's HUD images (`image`, such as a unit's icon from
+    [proleak.data][proleak.data]) or a PNG or JPG of at most 2 MB in the plugin's folder
+    (`file`). It fills a `width` by `depth` rectangle of the ground. Calling it again with the
+    same name replaces that mark.
+
+    Args:
+        name: The mark's name within the plugin.
+        x: The centre's x on the map.
+        z: The centre's z on the map.
+        image: A path inside the game's HUD images, such as `"icons/Crab.png"`.
+        file: A path inside the plugin's folder, in place of `image`.
+        width: The rectangle's width in map units, above 0 and at most 64.
+        depth: The rectangle's depth in map units, above 0 and at most 64.
+        opacity: From 0 (unseen) to 1 (solid).
+
+    Example:
+        from proleak import on, ui
+
+        @on("ping.received")
+        def flag(ev):
+            ui.ground_image("flag", ev.x, ev.z, file="pics/flag.png", width=2)
+    """
+    if (image is None) == (file is None):
+        raise ValueError("a ground image is either a game image or a file of the plugin")
+    data = {"image": str(image)} if image is not None else {"file": str(file)}
+    return _ground_mark("ui.ground_image", name, "image", x, z, width, depth, opacity, data)
+
+
+def ground_board(name: str, x: float, z: float, columns: list[str], rows: list[list[object]], *, width: float = 8.0,
+                 row_depth: float = 0.5, opacity: float = 1.0) -> GroundMark:
+    """Lay a black board on the map's ground, centred on `(x, z)`. Returns a [GroundMark][proleak.ui.GroundMark].
+
+    The board has a row of column titles, then `rows`; each row takes `row_depth` map units of
+    the ground. Calling it again with the same name replaces that mark.
+
+    Args:
+        name: The mark's name within the plugin.
+        x: The centre's x on the map.
+        z: The centre's z on the map.
+        columns: The titles, 1 to 16.
+        rows: At most 24 rows, each a list of cells: a value, or `{"text": ..., "color": "#rrggbb"}`.
+            A cell's text is at most 40 characters.
+        width: The board's width in map units, above 0 and at most 64.
+        row_depth: Each row's depth in map units.
+        opacity: From 0 (unseen) to 1 (solid).
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.ended")
+        def tally(ev):
+            leaked = {"text": "12%", "color": "#ff3333"}
+            ui.ground_board("tally", 0, 10, ["Wave", "Leaked"], [[ev.wave, leaked]])
+    """
+    rows = [list(r) for r in rows]
+    data = {"columns": [str(c) for c in columns], "rows": [[_cell(c) for c in r] for r in rows]}
+    return _ground_mark("ui.ground_board", name, "board", x, z, width, (len(rows) + 1) * float(row_depth), opacity, data)
+
+
+def _cell(value):
+    if isinstance(value, dict):
+        return {"text": "" if value.get("text") is None else str(value.get("text")), "color": value.get("color")}
+    return "" if value is None else str(value)
+
+
+def ground_marks() -> list[GroundMark]:
+    """The calling plugin's marks still lying on the ground.
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.started")
+        def clear(ev):
+            for mark in ui.ground_marks():
+                mark.remove()
+    """
+    owner = _runtime.owner_of()
+    live = []
+    for key, mark in list(_ground.items()):
+        if key[0] != owner:
+            continue
+        if mark.alive:
+            live.append(mark)
+        else:
+            del _ground[key]
+    return live
+
+
+_Anchors = ("top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right")
+_boards = {}            # board id -> Board
+
+
+class Board:
+    """A black board on the screen, from [board][proleak.ui.board], drawn as ProLeak draws its
+    own boards when a game is watched.
+
+    Example:
+        from proleak import on, ui
+
+        score = ui.board("score", ["Player", "Kills"], [])
+
+        @on("wave.ended")
+        def update(ev):
+            score.set(rows=[["You", ev.wave]])
+    """
+
+    def __init__(self, owner, name):
+        self.owner: str = owner
+        """The id of the plugin that owns it."""
+        self.name: str = name
+        """Its name within the plugin."""
+        self.id: str = f"{owner}/board/{name}"
+        """Its id on the page."""
+        self._token = None
+        self._state = {}
+
+    def _send(self):
+        _send(self.owner, dict(self._state, op="board.set", id=self.id))
+
+    def set(self, columns: list[object] | None = None, rows: list[list[object]] | None = None) -> None:
+        """Change the columns or rows; None keeps the current ones.
+
+        Args:
+            columns: The new columns (see [board][proleak.ui.board]).
+            rows: The new rows.
+        """
+        if columns is not None:
+            self._state["columns"] = _columns(columns)
+        if rows is not None:
+            self._state["rows"] = [[_cell(c) for c in r] for r in rows]
+        self._send()
+
+    def move(self, x: float | None = None, y: float | None = None, anchor: str | None = None, pane: int | None = None) -> None:
+        """Place the board elsewhere; None keeps the current value.
+
+        Args:
+            x: The point's x, from 0 (left) to 1 (right) of the screen or pane.
+            y: The point's y, from 0 (top) to 1 (bottom) of the screen or pane.
+            anchor: Which point of the board sits there (see [board][proleak.ui.board]).
+            pane: The pane of the watched game's overview it is placed in.
+        """
+        self._state.update(_place(self._state["x"] if x is None else x, self._state["y"] if y is None else y,
+                                  self._state["anchor"] if anchor is None else anchor,
+                                  self._state["pane"] if pane is None else pane))
+        self._send()
+
+    def remove(self) -> None:
+        """Remove the board now."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+
+def _columns(columns):
+    out = []
+    for c in columns:
+        if isinstance(c, dict):
+            out.append({"title": str(c.get("title", "")), "width": c.get("width"), "align": c.get("align", "center")})
+        else:
+            out.append(str(c))
+    return out
+
+
+def _place(x, y, anchor, pane):
+    x, y = float(x), float(y)
+    if not (0 <= x <= 1 and 0 <= y <= 1):
+        raise ValueError("a board's x and y are fractions from 0 to 1")
+    if anchor not in _Anchors:
+        raise ValueError(f"a board's anchor is one of {', '.join(_Anchors)}")
+    if pane is not None and (isinstance(pane, bool) or not isinstance(pane, int) or pane < 0):
+        raise ValueError("a board's pane is a pane's index, from 0")
+    return {"x": x, "y": y, "anchor": anchor, "pane": pane}
+
+
+def board(name: str, columns: list[object], rows: list[list[object]], *, x: float = 0.5, y: float = 0.5,
+          anchor: str = "center", pane: int | None = None) -> Board:
+    """A black board on the screen: a row of column titles over `rows`. Returns a [Board][proleak.ui.Board].
+
+    `x` and `y` place the board as fractions of the screen, or of one pane of the overview while a
+    game is watched. The panes count from 0: a 2v2 overview has its left half then its right half;
+    a 4v4 one has its top-left, bottom-left, top-right and bottom-right quarters, a side showing
+    its king taking one half in place of its two quarters. A pane that is not shown means the
+    whole screen. `anchor` says which point of the board sits there. Every cell is shown as text.
+    Calling it again with the same name replaces that board.
+
+    Args:
+        name: The board's name within the plugin.
+        columns: The columns: a title, or `{"title": ..., "width": pixels, "align": "left" | "center" | "right"}`.
+        rows: The rows, each a list of cells: a value, or `{"text": ..., "color": "#rrggbb"}`.
+        x: The point's x, from 0 (left) to 1 (right).
+        y: The point's y, from 0 (top) to 1 (bottom).
+        anchor: `top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`,
+            `bottom` or `bottom-right`.
+        pane: The overview's pane it is placed in. None: the whole screen.
+
+    Example:
+        from proleak import ui
+
+        leaked = {"title": "Leaked", "align": "right"}
+        rows = [[1, "0%"], [2, {"text": "12%", "color": "#ff3333"}]]
+        ui.board("tally", ["Wave", leaked], rows, x=0.5, y=0, anchor="top", pane=0)
+    """
+    _runtime.require_main("ui.board")
+    owner = _runtime.owner_of()
+    bid = f"{owner}/board/{name}"
+    brd = _boards.get(bid)
+    if brd is None or brd._token is None:
+        brd = Board(owner, str(name))
+    brd._state = dict(_place(x, y, anchor, pane), columns=_columns(columns), rows=[[_cell(c) for c in r] for r in rows])
+    brd._send()
+    if brd._token is None:
+        _boards[bid] = brd
+
+        def release():
+            _boards.pop(bid, None)
+            _send(owner, {"op": "board.remove", "id": bid})
+
+        brd._token = _runtime.own(owner, "ui_board", release)
+    return brd
+
+
+_waves = {}             # owner -> release token
+
+
+def waves_bar(expanded: bool = False, labels: dict[int, object] | None = None, color: str | None = None) -> None:
+    """Show every wave of the game on the top bar, and put a short text on some waves.
+
+    It works in every game. The plugin's wish holds until it calls again or the game is left;
+    `waves_bar()` with no argument gives the bar back to the game. Each plugin's texts take their
+    own line on the wave.
+
+    Args:
+        expanded: True shows every wave of the game in place of the game's five.
+        labels: A text for some waves, by wave number: at most 12 characters each, shown as text.
+        color: The texts' colour as `"#rrggbb"`. None: white.
+
+    Example:
+        from proleak import on, ui
+
+        sent = {}
+
+        @on("wave.ended")
+        def tally(ev):
+            sent[ev.wave] = f"+{ev.wave * 10}"
+            ui.waves_bar(expanded=True, labels=sent, color="#33ff33")
+    """
+    _runtime.require_main("ui.waves_bar")
+    owner = _runtime.owner_of()
+    shown = {}
+    for wave, text in (labels or {}).items():
+        if isinstance(wave, bool) or not isinstance(wave, int) or not 1 <= wave <= 99:
+            raise ValueError("a wave label's key is a wave number")
+        shown[str(wave)] = str(text)[:12]
+    _send(owner, {"op": "waves.set", "id": f"{owner}/waves", "expanded": bool(expanded), "labels": shown, "color": color})
+    if owner not in _waves:
+        def release():
+            _waves.pop(owner, None)
+            _send(owner, {"op": "waves.set", "id": f"{owner}/waves", "expanded": False, "labels": {}})
+
+        _waves[owner] = _runtime.own(owner, "ui_waves", release)

@@ -338,7 +338,7 @@ class FakeBridge:
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
-             "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server",
+             "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
              "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder",
              "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
              "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetDoodadsNearJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
@@ -527,6 +527,19 @@ class FakeBridge:
     def NameplateText(self, token, text): self.plate_text = (token, text)
 
     def NameplateAlive(self, token): return token in self.owned
+
+    def GroundMark(self, owner, kind, x, z, width, depth, opacity, data):
+        ground = self.__dict__.setdefault("ground", {})
+        t = self.Own(owner, "ground mark", lambda: None)
+        ground[t] = {"owner": owner, "kind": kind, "x": x, "z": z, "width": width, "depth": depth, "opacity": opacity,
+                     "data": json.loads(data)}
+        self.owned[t] = (owner, "ground mark", lambda: ground.pop(t, None))
+        return t
+
+    def GroundMarkMove(self, token, x, z):
+        self.ground[token].update(x=x, z=z)
+
+    def GroundMarkAlive(self, token): return token in self.owned
 
     def WorldJson(self):
         self.world_calls += 1

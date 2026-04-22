@@ -40,6 +40,14 @@ public interface IGameServices
     long WorldText(string owner, double x, double z, string text, string color, double size);
     void NameplateText(long handle, string text);
     void NameplateRemove(long handle);
+    /// <summary>A ground mark the game took away (the player left the game).</summary>
+    event Action<long>? GroundMarkGone;
+    /// <summary>Lays a mark on the ground, its data as the page draws it: its handle, or 0 outside a game.</summary>
+    long GroundMark(string owner, string kind, double x, double z, double width, double depth, double opacity, Dictionary<string, object?> data);
+    void GroundMarkMove(long handle, double x, double z);
+    void GroundMarkRemove(long handle);
+    /// <summary>Copies a plugin's picture where the page loads it for the ground: its address from the UI's root, or null.</summary>
+    string? ShareGroundImage(string owner, string path);
     string CameraJson();
     void CameraSet(IDictionary<string, double> values);
     void CameraFocus(int unit);
@@ -196,6 +204,12 @@ public sealed class NullGameServices : IGameServices
     public long Frame => 0;
     public event Action<long>? NameplateGone { add { } remove { } }
     public event Action<long>? PovGone { add { } remove { } }
+    public event Action<long>? GroundMarkGone { add { } remove { } }
+    public long GroundMark(string owner, string kind, double x, double z, double width, double depth, double opacity, Dictionary<string, object?> data) =>
+        throw new InvalidOperationException("not in game");
+    public void GroundMarkMove(long handle, double x, double z) { }
+    public void GroundMarkRemove(long handle) { }
+    public string? ShareGroundImage(string owner, string path) => null;
     public string? WorldJson() => null;
     public long WorldStamp() => 0;
     public string DataModuleJson(string module) => "{}";

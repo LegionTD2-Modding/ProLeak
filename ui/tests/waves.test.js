@@ -120,3 +120,23 @@ test('once the game is no longer watched, the game has its own waves back and cl
   p.listeners.mousedown({ button: 0, target: p.bar.children[0], stopPropagation() {} });
   assert.deepStrictEqual(p.seeks, []);
 });
+
+test('a plugin shows every wave in a game it plays, and puts its texts on waves, each plugin on its own line', () => {
+  const p = page();
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  p.w.set({ id: 'tally/waves', expanded: true, labels: {} });
+  assert.strictEqual(p.drawn.pop().length, 21);
+  p.w.set({ id: 'tally/waves', expanded: false, labels: { 4: '+120', 99: 'x', abc: 'y' }, color: '#33ff33' });
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  p.w.set({ id: 'coach/waves', expanded: false, labels: { 4: '<b>ok</b>' }, color: 'red; x' });
+  const badges = byClass(p.doc.getElementById('proleak-waves-badges'), 'proleak-waves-badge');
+  assert.strictEqual(badges.length, 1);
+  const lines = byClass(badges[0], 'proleak-waves-label');
+  assert.deepStrictEqual(lines.map((l) => l.textContent), ['<b>ok</b>', '+120']);
+  assert.deepStrictEqual(lines.map((l) => l.style.color), [undefined, '#33ff33']);
+  p.w.set({ id: 'tally/waves', expanded: false, labels: {} });
+  p.w.set({ id: 'coach/waves', expanded: false, labels: {} });
+  assert.strictEqual(p.doc.getElementById('proleak-waves-badges'), null);
+});

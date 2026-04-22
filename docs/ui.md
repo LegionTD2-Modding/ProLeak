@@ -133,6 +133,40 @@ ui.world_text(x, z, "rally here")
 is sold, and `ui.world_text(x, z, text)` places one at a map point. The [User interface
 reference](api/ui.md) lists their options.
 
+## Marks on the ground
+
+```python
+ui.ground_text("rally", x, z, "rally here", width=6, color="#ffd700")
+ui.ground_image("crab", x, z, image="icons/Crab.png")
+ui.ground_board("tally", x, z, ["Wave", "Leaked"], [[3, "12%"]])
+```
+
+A ground mark lies flat on the map: a text, a picture (one of the game's HUD images, or a PNG or
+JPG from the plugin's folder with `file=`) or a black board. It fills a rectangle centred on
+`(x, z)`, its width and depth in map units (a cell of the build grid is 1). It keeps its place
+and size on the ground as the camera moves or zooms, in the game's view, its split view and each
+pane of the spectator overview, and draws over the units. The same name again replaces a mark;
+`mark.move(x, z)` moves it and `mark.remove()` takes it away. Every mark goes when the player
+leaves the game.
+
+## Boards and the waves bar
+
+```python
+board = ui.board("tally", ["Wave", "Leaked"], [[3, "12%"]], anchor="top")
+board.set(rows=[[3, "12%"], [4, "0%"]])
+ui.waves_bar(expanded=True, labels={3: "+120", 4: "+40"})
+```
+
+`ui.board` draws a black board in the style of the spectator boards. `x` and `y` place it as
+fractions of the screen, `anchor` names the point of the board that sits there, and `pane`
+places it in one pane of the spectator overview in place of the whole screen. Every cell shows
+as text.
+
+`ui.waves_bar(expanded=True)` shows every wave of the game on the top bar in place of the five
+the game shows, and `labels` puts a short text (12 characters at most) on some waves; each
+plugin's texts get their own line. `ui.waves_bar()` gives the bar back to the game, and so does
+leaving the game.
+
 ## Panels and scripts
 
 !!! warning "Reviewed by the approved list"

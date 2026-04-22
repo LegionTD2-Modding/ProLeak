@@ -9,6 +9,8 @@ var ProLeakGroundArt = (function () {
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
   var Country = /^[a-z]{2}$/;
   var Color = /^#[0-9a-fA-F]{3,8}$/;
+  // A plugin's picture: one of the game's HUD images, or one ProLeak copied from the plugin's folder.
+  var Picture = /^(hud\/img|proleak\/ground\/[a-z0-9]+([.-][a-z0-9]+)*)\/(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
 
   function create(game) {
     var g = game || {};
@@ -69,7 +71,40 @@ var ProLeakGroundArt = (function () {
       return disc;
     }
 
-    return { fighter: fighter, leak: leak, card: card, swords: swords };
+    // A plugin's text, its height a share of the box (size 1: two thirds).
+    function text(doc, data, w, h) {
+      var box = el(doc, 'div', 'proleak-ground-text', String(data.text || ''));
+      box.style.fontSize = Math.max(1, Math.round(h * 0.66 * (Number(data.size) > 0 ? Number(data.size) : 1))) + 'px';
+      if (Color.test(data.color || '')) { box.style.color = data.color; }
+      return box;
+    }
+
+    function picture(doc, data) {
+      return Picture.test(data.src || '') ? image(doc, data.src, 'proleak-ground-picture') : null;
+    }
+
+    // A plugin's black board, its rows sharing the box's height.
+    function board(doc, data, w, h) {
+      var columns = data.columns || [];
+      var rows = data.rows || [];
+      var t = el(doc, 'table', 'proleak-board-table proleak-ground-board');
+      var line = Math.max(1, Math.floor(h / (rows.length + 1)));
+      t.style.fontSize = Math.round(line * 0.55) + 'px';
+      [columns].concat(rows).forEach(function (row, r) {
+        var tr = t.appendChild(el(doc, 'tr', r === 0 ? 'proleak-board-head' : 'proleak-board-row'));
+        tr.style.height = line + 'px';
+        columns.forEach(function (c, i) {
+          var v = (row || [])[i];
+          var cellData = typeof v === 'object' && v !== null ? v : { text: v };
+          var td = tr.appendChild(el(doc, 'td', 'proleak-board-cell proleak-board-in',
+            cellData.text === undefined || cellData.text === null ? '' : String(cellData.text)));
+          if (r > 0 && Color.test(cellData.color || '')) { td.style.color = cellData.color; }
+        });
+      });
+      return t;
+    }
+
+    return { fighter: fighter, leak: leak, card: card, swords: swords, text: text, image: picture, board: board };
   }
 
   return { create: create };

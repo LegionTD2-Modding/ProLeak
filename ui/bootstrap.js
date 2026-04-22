@@ -31,6 +31,9 @@
     border: function (c) { return window.icons ? window.icons['border_' + c] : null; },
     stacksClass: function (s) { return typeof window.getAvatarStacksClass === 'function' ? window.getAvatarStacksClass(s) : ''; },
   }), function () { return [window.innerWidth, window.innerHeight]; }) : null;
+  // Plugins' black boards, placed on the screen or in a pane of the overview.
+  var Boards = window.ProLeakBoards ? ProLeakBoards.create(window.document, function () { return [window.innerWidth, window.innerHeight]; }) : null;
+  if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
   var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document) : null;
@@ -293,6 +296,7 @@
       if (Overview) { Overview.state(m); }
       if (Waves) { Waves.watching(!!m.watching); }
       if (HudChat) { HudChat.set(!!m.watching); }
+      if (Boards && !m.watching) { Boards.layout([]); }
     },
     'ground.cameras': function (m) {
       if (Ground) { Ground.cameras(m); }
@@ -311,6 +315,7 @@
     },
     'overview.layout': function (m) {
       if (Overview) { Overview.layout(m); }
+      if (Boards) { Boards.layout(m.panes); }
     },
     'overview.hover': function (m) {
       if (Overview) { Overview.hover(m); }
@@ -331,6 +336,9 @@
       }
       if (Loading) { Loading.set(m); }
     },
+    'board.set': function (m) { if (Boards) { Boards.set(m); } },
+    'board.remove': function (m) { if (Boards) { Boards.remove(m); } },
+    'waves.set': function (m) { if (Waves) { Waves.set(m); } },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
     'panel.send': function (m) { ProLeakPanels.deliver(m.id, m.evt, m.data); },

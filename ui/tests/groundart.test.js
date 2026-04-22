@@ -45,3 +45,18 @@ test('swords wear the sender colour; a fighter fills its square, nothing drawn f
   assert.strictEqual(art.fighter(doc, { image: '../../x"' }), null);
   assert.strictEqual(art.fighter(doc, { image: '../proleak/x.png' }), null);
 });
+
+test('a plugin\'s text is set as text at the box\'s size; a picture only from the game\'s images or ProLeak\'s copy; a board shares the box\'s height', () => {
+  const art = ProLeakGroundArt.create();
+  const text = art.text(doc, { text: '<b>hi</b>', color: '#ff0000', size: 0.5 }, 256, 64);
+  assert.strictEqual(text.textContent, '<b>hi</b>');
+  assert.strictEqual(text.style.fontSize, '21px');
+  assert.strictEqual(text.style.color, '#ff0000');
+  assert.strictEqual(art.image(doc, { src: 'hud/img/icons/Crab.png' }).attrs.src, 'hud/img/icons/Crab.png');
+  assert.strictEqual(art.image(doc, { src: 'proleak/ground/tally/pic.png' }).attrs.src, 'proleak/ground/tally/pic.png');
+  assert.strictEqual(art.image(doc, { src: 'proleak/ground/tally/../../x.png' }), null);
+  assert.strictEqual(art.image(doc, { src: 'http://x/y.png' }), null);
+  const board = art.board(doc, { columns: ['A', 'B'], rows: [['1', { text: 2, color: '#00ff00' }]] }, 512, 128);
+  assert.deepStrictEqual(board.children.map((r) => r.style.height), ['64px', '64px']);
+  assert.deepStrictEqual(all(board).filter((n) => n.tagName === 'TD').map((n) => n.textContent), ['A', 'B', '1', '2']);
+});

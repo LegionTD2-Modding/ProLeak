@@ -1,0 +1,132 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.RegularExpressions;
+using ProLeak.Core.Text;
+
+namespace ProLeak.Core.Ui;
+
+/// <summary>
+/// What a plugin may lay on the map's ground: a text, a picture or a black board, centred on a map
+/// point, a size in map units. Each is checked here and given in the form the page draws it
+/// (ui/groundart.js); every text stays text there.
+/// </summary>
+public static class GroundMarkSpec
+{
+    public const double MostSize = 64;
+    public const int MostText = 200;
+    public const int MostColumns = 16;
+    public const int MostRows = 24;
+    public const int MostCell = 40;
+
+    public static readonly IReadOnlyList<string> Kinds = new[] { "text", "image", "board" };
+
+    private static readonly Regex Color = new("^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant);
+    private static readonly Regex GamePath = new(@"^(?!.*\.\.)[A-Za-z0-9_ ./-]+\.(png|jpg)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
+
+    /// <summary>Null when a mark of this place, size and opacity can be drawn, else why.</summary>
+    public static string? Place(double x, double z, double width, double depth, double opacity)
+    {
+        if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(z) || double.IsInfinity(z)) { return "a ground mark's centre is a map point"; }
+        if (!(width > 0 && width <= MostSize) || !(depth > 0 && depth <= MostSize))
+        {
+            return $"a ground mark's width and depth are above 0 and at most {MostSize.ToString(CultureInfo.InvariantCulture)} map units";
+        }
+        if (!(opacity >= 0 && opacity <= 1)) { return "a ground mark's opacity is from 0 to 1"; }
+        return null;
+    }
+
+    /// <summary>
+    /// The data of a mark of <paramref name="kind"/> as the page draws it, from the plugin's JSON:
+    /// text {text, color, size}; image {image (a game HUD image)} or {file (in the plugin's
+    /// folder)}, given to the page as {src}, <paramref name="share"/> handing a plugin file to the
+    /// page; board {columns: [title], rows: [[text or {text, color}]]}. Or why it is refused.
+    /// </summary>
+    public static (Dictionary<string, object?>? Data, string? Error) Data(string kind, string json, Func<string, string> share)
+    {
+        if (!Kinds.Contains(kind)) { return (null, $"a ground mark is one of {string.Join(", ", Kinds)}, not {kind}"); }
+        IReadOnlyDictionary<string, object?> d;
+        try
+        {
+            if (JsonTree.Parse(json) is not IReadOnlyDictionary<string, object?> map) { return (null, "a ground mark's data is a JSON object"); }
+            d = map;
+        }
+        catch (ArgumentException e) { return (null, e.Message); }
+        try
+        {
+            return kind switch
+            {
+                "text" => (Text(d), null),
+                "image" => (Image(d, share), null),
+                _ => (Board(d), null),
+            };
+        }
+        catch (ArgumentException e) { return (null, e.Message); }
+    }
+
+    private static Dictionary<string, object?> Text(IReadOnlyDictionary<string, object?> d)
+    {
+        var text = d.TryGetValue("text", out var t) && t is string s ? s : throw new ArgumentException("a ground text has a text");
+        if (text.Length > MostText) { throw new ArgumentException($"a ground text is at most {MostText} characters"); }
+        var size = 1.0;
+        if (d.TryGetValue("size", out var z) && z != null
+            && (!double.TryParse(z as string, NumberStyles.Float, CultureInfo.InvariantCulture, out size) || !(size > 0 && size <= 4)))
+        {
+            throw new ArgumentException("a ground text's size is above 0 and at most 4");
+        }
+        return new Dictionary<string, object?> { ["text"] = text, ["color"] = ColorOf(d), ["size"] = size };
+    }
+
+    private static Dictionary<string, object?> Image(IReadOnlyDictionary<string, object?> d, Func<string, string> share)
+    {
+        if (d.TryGetValue("image", out var i) && i is string game)
+        {
+            if (!GamePath.IsMatch(game)) { throw new ArgumentException($"a game image is a PNG or JPG path inside the game's HUD images: {game}"); }
+            return new Dictionary<string, object?> { ["src"] = "hud/img/" + game };
+        }
+        if (d.TryGetValue("file", out var f) && f is string file) { return new Dictionary<string, object?> { ["src"] = share(file) }; }
+        throw new ArgumentException("a ground image names a game image or a file of the plugin");
+    }
+
+    private static Dictionary<string, object?> Board(IReadOnlyDictionary<string, object?> d)
+    {
+        if (!d.TryGetValue("columns", out var c) || c is not IReadOnlyList<object?> columns || columns.Count == 0 || columns.Count > MostColumns)
+        {
+            throw new ArgumentException($"a ground board has 1 to {MostColumns} columns");
+        }
+        var rows = d.TryGetValue("rows", out var r) && r is IReadOnlyList<object?> list ? list : Array.Empty<object?>();
+        if (rows.Count > MostRows) { throw new ArgumentException($"a ground board has at most {MostRows} rows"); }
+        return new Dictionary<string, object?>
+        {
+            ["columns"] = columns.Select<object?, object?>(CellText).ToList(),
+            ["rows"] = rows.Select<object?, object?>(row => row is IReadOnlyList<object?> cells && cells.Count <= MostColumns
+                ? cells.Select<object?, object?>(Cell).ToList()
+                : throw new ArgumentException($"a ground board's row is a list of at most {MostColumns} cells")).ToList(),
+        };
+    }
+
+    // A cell: its text, or {text, color}.
+    private static object? Cell(object? value) => new Dictionary<string, object?>
+    {
+        ["text"] = CellText(value), ["color"] = value is IReadOnlyDictionary<string, object?> map ? ColorOf(map) : null,
+    };
+
+    private static string CellText(object? value)
+    {
+        var text = value switch
+        {
+            null => "",
+            string s => s,
+            IReadOnlyDictionary<string, object?> m => m.TryGetValue("text", out var t) ? t as string ?? "" : "",
+            _ => throw new ArgumentException("a board cell is a text or {text, color}"),
+        };
+        return text.Length <= MostCell ? text : throw new ArgumentException($"a board cell is at most {MostCell} characters");
+    }
+
+    private static string? ColorOf(IReadOnlyDictionary<string, object?> d)
+    {
+        if (!d.TryGetValue("color", out var c) || c == null) { return null; }
+        return c is string s && Color.IsMatch(s) ? s.ToLowerInvariant() : throw new ArgumentException("a colour is #rrggbb");
+    }
+}

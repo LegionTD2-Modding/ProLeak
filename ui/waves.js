@@ -15,6 +15,7 @@ var ProLeakWaves = (function () {
   var OpenClass = 'proleak-waves-open';
   var Cleared = 'hud/img/ui/accept-check.png';
   var LookEvery = 250;
+  var Color = /^#[0-9a-fA-F]{6}$/;
 
   // holder: the object the game keeps its bindings on; seek(wave) goes to the build phase before
   // the wave, true when it could; wave() the wave the game is at.
@@ -30,6 +31,8 @@ var ProLeakWaves = (function () {
     var results = {};
     var received = {};
     var timer = null;
+    // Each plugin's wish: { expanded, labels: { wave: text }, color }.
+    var plugins = {};
 
     function el(tag, className, text) {
       var e = doc.createElement(tag);
@@ -49,7 +52,11 @@ var ProLeakWaves = (function () {
       body.className = (on ? others.concat([OpenClass]) : others).join(' ');
     }
 
-    function isOpen() { return watching && all.length > 0 && (mouse || advanced || player !== 0); }
+    function expanded() { return Object.keys(plugins).some(function (o) { return plugins[o].expanded; }); }
+
+    function labelled() { return Object.keys(plugins).some(function (o) { return Object.keys(plugins[o].labels).length > 0; }); }
+
+    function isOpen() { return all.length > 0 && ((watching && (mouse || advanced || player !== 0)) || expanded()); }
 
     // Every wave, as the game's own entries, with the mythium the game showed for the waves it
     // had; on a player's name the badges show theirs, above the waves.
@@ -70,13 +77,15 @@ var ProLeakWaves = (function () {
     // sent to them above the wave, and each plugin's text on the wave, one line each.
     function badges() {
       remove(BadgesId);
-      if (!isOpen() || !player) { return; }
+      var shown = isOpen() && player;
+      if (!shown && !labelled()) { return; }
       var layer = el('div', 'proleak-waves-badges');
       layer.id = BadgesId;
       containers().forEach(function (c, i) {
         var wave = shownList[i] && shownList[i].waveNumber;
-        var result = results[wave];
-        if (result === undefined || result < 0) { return; }
+        var result = shown ? results[wave] : undefined;
+        var texts = Object.keys(plugins).sort().filter(function (o) { return plugins[o].labels[wave] !== undefined; });
+        if ((result === undefined || result < 0) && !texts.length) { return; }
         var r = c.getBoundingClientRect ? c.getBoundingClientRect() : null;
         if (!r) { return; }
         var badge = el('div', 'proleak-waves-badge');
@@ -88,11 +97,18 @@ var ProLeakWaves = (function () {
           var tick = el('img', 'proleak-waves-cleared');
           tick.setAttribute('src', Cleared);
           badge.appendChild(tick);
-        } else {
+        } else if (result > 0) {
           var cross = badge.appendChild(el('span', 'proleak-waves-cross'));
           cross.appendChild(el('span', 'proleak-waves-cross-bar one'));
           cross.appendChild(el('span', 'proleak-waves-cross-bar two'));
           badge.appendChild(el('span', 'proleak-waves-leak', result + '%'));
+        }
+        if (texts.length) {
+          var lines = badge.appendChild(el('div', 'proleak-waves-labels'));
+          texts.forEach(function (o) {
+            var line = lines.appendChild(el('div', 'proleak-waves-label', plugins[o].labels[wave]));
+            if (plugins[o].color) { line.style.color = plugins[o].color; }
+          });
         }
         layer.appendChild(badge);
       });
@@ -105,8 +121,9 @@ var ProLeakWaves = (function () {
       shownList = open ? full() : own;
       if (real) { real.call(holder, shownList); }
       badges();
-      if (open && timer === null) { timer = (every || setInterval)(badges, LookEvery); }
-      if (!open && timer !== null) {
+      var looking = open || labelled();
+      if (looking && timer === null) { timer = (every || setInterval)(badges, LookEvery); }
+      if (!looking && timer !== null) {
         (stop || clearInterval)(timer);
         timer = null;
       }
@@ -192,6 +209,19 @@ var ProLeakWaves = (function () {
       },
       advanced: function (on) {
         advanced = !!on;
+        show();
+      },
+      // A plugin's wish (m.id: '<plugin>/waves'): every wave shown, and a short text on some.
+      set: function (m) {
+        var owner = String(m.id || '').split('/')[0];
+        if (!owner) { return; }
+        var labels = {};
+        Object.keys(m.labels || {}).forEach(function (w) {
+          if (/^[0-9]{1,2}$/.test(w)) { labels[Number(w)] = String(m.labels[w]).slice(0, 12); }
+        });
+        if (!m.expanded && !Object.keys(labels).length) { delete plugins[owner]; } else {
+          plugins[owner] = { expanded: !!m.expanded, labels: labels, color: Color.test(m.color || '') ? m.color : '' };
+        }
         show();
       },
     };

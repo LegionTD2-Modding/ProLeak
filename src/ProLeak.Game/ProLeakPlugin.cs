@@ -235,6 +235,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         {
             services.UiSink = UiHost.Send;
             services.ImageShare = UiHost.ShareModeImage;
+            services.GroundImageShare = UiHost.ShareGroundImage;
             services.IconShare = UiHost.SharePluginIcon;
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
         }

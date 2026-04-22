@@ -77,6 +77,7 @@ public sealed partial class Bridge
         _host = host;
         GameModes = new Modes.ModeHost(host, services.Gate, owner => services.Config.BudgetFor(owner).HandlerMs, owner => services.Config.BudgetFor(owner).LoadMs);
         _s.Game.NameplateGone += OnNameplateGone;
+        _s.Game.GroundMarkGone += OnGroundMarkGone;
         _s.Game.PovGone += OnPovGone;
         _s.Game.SplitGone += OnSplitGone;
     }
@@ -185,6 +186,58 @@ public sealed partial class Bridge
         RequireMain("world");
         Require();
         return _s.Game.WorldStamp();
+    }
+
+    /// <summary>
+    /// Main thread. Lays a mark of <paramref name="kind"/> (text, image, board) on the ground,
+    /// centred on (x, z): its token. <paramref name="json"/> is the mark's data (GroundMarkSpec).
+    /// </summary>
+    public long GroundMark(string owner, string kind, double x, double z, double width, double depth, double opacity, string json)
+    {
+        RequireMain("ui.ground");
+        Require();
+        if (ProLeak.Core.Ui.GroundMarkSpec.Place(x, z, width, depth, opacity) is { } problem) { throw new ArgumentException(problem); }
+        var (data, error) = ProLeak.Core.Ui.GroundMarkSpec.Data(kind, json, file => ShareGroundImage(owner, file));
+        if (error != null) { throw new ArgumentException(error); }
+        var handle = _s.Game.GroundMark(owner, kind, x, z, width, depth, opacity, data!);
+        if (handle == 0) { throw new ArgumentException("ground marks are laid during a game"); }
+        long token = 0;
+        token = _s.Owners.Add(owner, new OwnedAction("ground mark", () =>
+        {
+            _markHandles.Remove(token);
+            _s.Game.GroundMarkRemove(handle);
+        }));
+        _markHandles[token] = handle;
+        return token;
+    }
+
+    /// <summary>Main thread. The mark goes to another map point.</summary>
+    public void GroundMarkMove(long token, double x, double z)
+    {
+        RequireMain("ui.ground");
+        if (!_markHandles.TryGetValue(token, out var h)) { throw new ArgumentException("no such ground mark"); }
+        if (double.IsNaN(x) || double.IsInfinity(x) || double.IsNaN(z) || double.IsInfinity(z)) { throw new ArgumentException("a ground mark's centre is a map point"); }
+        _s.Game.GroundMarkMove(h, x, z);
+    }
+
+    /// <summary>False once the game or the plugin removed the mark.</summary>
+    public bool GroundMarkAlive(long token) => _markHandles.ContainsKey(token);
+
+    // A picture of the plugin for the ground: the page's address of ProLeak's copy.
+    private string ShareGroundImage(string owner, string image)
+    {
+        var path = PluginPicture(owner, image, "a ground image");
+        if (!GroundFileName.IsMatch(Path.GetFileName(path))) { throw new ArgumentException($"a ground image's file name is letters, digits, spaces and _ . -: {image}"); }
+        return _s.Game.ShareGroundImage(owner, path) ?? throw new ArgumentException("the game's UI cannot load pictures yet");
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex GroundFileName = new("^[A-Za-z0-9_ .-]+$");
+    private readonly Dictionary<long, long> _markHandles = new();
+
+    // The game took marks away (the player left the game): release their tokens now.
+    private void OnGroundMarkGone(long handle)
+    {
+        foreach (var kv in _markHandles.Where(kv => kv.Value == handle).ToList()) { _s.Owners.Remove(kv.Key); }
     }
 
     /// <summary>False once the game or the plugin removed the nameplate.</summary>
@@ -573,17 +626,20 @@ public sealed partial class Bridge
     }
 
     // A picture in the plugin's own folder, handed to the game's UI; refused with the reason otherwise.
-    private string ShareModeImage(string owner, string image)
+    private string ShareModeImage(string owner, string image) => _s.Game.ShareModeImage(owner, PluginPicture(owner, image, "a mode's image")) ?? "";
+
+    // The full path of a PNG or JPG of at most 2 MB inside the plugin's folder; refused with the reason otherwise.
+    private string PluginPicture(string owner, string image, string what)
     {
-        var dir = _s.PluginDir(owner) ?? throw new ArgumentException("the mode's plugin folder is not known");
+        var dir = _s.PluginDir(owner) ?? throw new ArgumentException("the plugin's folder is not known");
         var root = Path.GetFullPath(dir).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var path = Path.GetFullPath(Path.Combine(root, image));
-        if (!path.StartsWith(root, StringComparison.Ordinal)) { throw new ArgumentException($"a mode's image is a file inside its plugin folder: {image}"); }
+        if (!path.StartsWith(root, StringComparison.Ordinal)) { throw new ArgumentException($"{what} is a file inside its plugin folder: {image}"); }
         if (!File.Exists(path)) { throw new ArgumentException($"there is no file {image} in the plugin folder"); }
         var ext = Path.GetExtension(path).ToLowerInvariant();
-        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") { throw new ArgumentException($"a mode's image is a PNG or JPG: {image}"); }
-        if (new FileInfo(path).Length > MostModeImageBytes) { throw new ArgumentException($"a mode's image is at most 2 MB: {image}"); }
-        return _s.Game.ShareModeImage(owner, path) ?? "";
+        if (ext != ".png" && ext != ".jpg" && ext != ".jpeg") { throw new ArgumentException($"{what} is a PNG or JPG: {image}"); }
+        if (new FileInfo(path).Length > MostModeImageBytes) { throw new ArgumentException($"{what} is at most 2 MB: {image}"); }
+        return path;
     }
 
     /// <summary>The modes, as JSON: the default game first, then each plugin's.</summary>
@@ -1090,6 +1146,7 @@ public sealed partial class Bridge
         ["CameraJson"] = "camera",
         ["CameraOverview"] = "camera",
         ["CameraOverviewOn"] = "camera",
+        ["GroundMark"] = "camera",
         ["Split"] = "camera",
         ["PaneLook"] = "camera",
         ["PaneFit"] = "camera",

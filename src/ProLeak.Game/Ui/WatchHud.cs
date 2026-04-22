@@ -39,6 +39,7 @@ internal static class WatchHud
     private static readonly KeptGrid Grid = new();
     private static bool _hooked;
     private static bool _wavesSent;
+    private static bool _inGame;
     private static bool _failedOnce;
     private static float _next;
     private static string _state = "";
@@ -65,18 +66,31 @@ internal static class WatchHud
     public static void Tick(bool started)
     {
         if (!started) { return; }
-        var watching = HudApi.CurrentView == "game" && ClientApi.IsSpectator();
+        var inGame = HudApi.CurrentView == "game";
+        if (inGame != _inGame)
+        {
+            _inGame = inGame;
+            _wavesSent = false;
+        }
+        Guard(() => GroundMarks.Tick(inGame));
+        if (inGame) { Guard(Waves); }
+        var watching = inGame && ClientApi.IsSpectator();
         if (watching != _watching)
         {
             if (watching) { Begin(); }
             else { End(); }
         }
-        if (!_watching) { return; }
+        if (_watching) { Guard(Follow); }
+        if (inGame) { Guard(GroundOverlay.Tick); }
+    }
+
+    // A frame of the game watched: the marks on its ground, the build grid, and the page every so often.
+    private static void Follow()
+    {
         if (SpectatorOverview.Shown && Input.mouseScrollDelta.y != 0f) { SpectatorOverview.Zoom(Input.mouseScrollDelta.y); }
         Guard(LeakMarks.Tick);
         Guard(GroundCards.Tick);
         Guard(GroundSwords.Tick);
-        Guard(GroundOverlay.Tick);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
         _next = Time.unscaledTime + HudSeconds;
@@ -107,7 +121,6 @@ internal static class WatchHud
     private static void Begin()
     {
         _watching = true;
-        _wavesSent = false;
         Grid.Begin();
         _state = _layout = _players = "";
         _next = 0f;
@@ -125,7 +138,6 @@ internal static class WatchHud
         GroundCards.End();
         GroundSwords.End();
         GroundOverlay.Set(Fighters, new List<object?>());
-        GroundOverlay.Clear();
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
     }
@@ -135,7 +147,6 @@ internal static class WatchHud
         State();
         Layout();
         Players();
-        Waves();
         if (_hoverAll || _hover > 0 || _hoverShown) { SendHover(); }
     }
 
