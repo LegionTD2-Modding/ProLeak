@@ -16,42 +16,33 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class GroundOverlay
 {
-    private const string Id = "core/ground";
-
     private static readonly Dictionary<string, string> Sent = new(StringComparer.Ordinal);
-    private static string _cameras = "";
-
-    /// <summary>A message for the game's page (JSON).</summary>
-    public static event Action<string>? ToUi;
-
-    /// <summary>Each frame something is drawn: the cameras' views, when they changed.</summary>
-    public static void Tick()
-    {
-        if (Sent.Count == 0) { return; }
-        var cameras = Camera.allCameras.Where(Draws).OrderBy(c => c == GameCamera.DebugMainCameraComponent ? "" : c.name, StringComparer.Ordinal)
-            .Select<Camera, object?>(View).ToList();
-        var json = Json(new Dictionary<string, object?> { ["op"] = "ground.cameras", ["id"] = Id, ["cameras"] = cameras });
-        if (json == _cameras) { return; }
-        _cameras = json;
-        ToUi?.Invoke(json);
-    }
+    private static readonly Dictionary<string, List<GameObject>> Drawn = new(StringComparer.Ordinal);
 
     /// <summary>The items of <paramref name="owner"/>, in place of its earlier ones (none: it draws nothing).</summary>
     public static void Set(string owner, IReadOnlyList<object?> items)
     {
-        var json = Json(new Dictionary<string, object?> { ["op"] = "ground.items", ["id"] = Id, ["owner"] = owner, ["items"] = items });
-        if (Sent.TryGetValue(owner, out var was) && was == json) { return; }
+        var json = ProLeak.Core.Text.Json.Write(items);
+        if (Sent.TryGetValue(owner, out var was) && was == json && Drawn.TryGetValue(owner, out var drawn) && drawn.All(g => g != null)) { return; }
         if (items.Count == 0 && !Sent.ContainsKey(owner)) { return; }
-        if (items.Count == 0) { Sent.Remove(owner); } else { Sent[owner] = json; }
-        _cameras = "";
-        ToUi?.Invoke(json);
+        Remove(owner);
+        if (items.Count == 0) { return; }
+        Sent[owner] = json;
+        Drawn[owner] = items.OfType<IReadOnlyDictionary<string, object?>>().Select(GroundArt.Draw).Where(g => g != null).Select(g => g!).ToList();
     }
 
     /// <summary>Every owner's items go.</summary>
     public static void Clear()
     {
-        foreach (var owner in Sent.Keys.ToList()) { Set(owner, Array.Empty<object?>()); }
-        _cameras = "";
+        foreach (var owner in Sent.Keys.ToList()) { Remove(owner); }
+    }
+
+    private static void Remove(string owner)
+    {
+        Sent.Remove(owner);
+        if (!Drawn.TryGetValue(owner, out var drawn)) { return; }
+        Drawn.Remove(owner);
+        foreach (var go in drawn.Where(g => g != null)) { UnityEngine.Object.Destroy(go); }
     }
 
     /// <summary>
@@ -75,24 +66,4 @@ internal static class GroundOverlay
         var p = EnvironmentApi.GetRenderPosition(new Point(x, z));
         return new List<object?> { p.x, p.y, p.z };
     }
-
-    // A camera that draws the map: the game camera, its split camera, or a pane.
-    private static bool Draws(Camera c) => c.enabled && !c.orthographic && c.targetTexture == null
-        && (c == GameCamera.DebugMainCameraComponent || c.name == "SplitCamera" || c.name.StartsWith("ProLeakPane", StringComparison.Ordinal))
-        && c.cullingMask != ScreenPanes.LifebarLayer;
-
-    // Its part of the screen from the top-left corner, and map to clip space (row-major).
-    private static Dictionary<string, object?> View(Camera c)
-    {
-        var m = c.projectionMatrix * c.worldToCameraMatrix;
-        var r = c.rect;
-        var values = new List<object?>();
-        for (var row = 0; row < 4; row++)
-        {
-            for (var col = 0; col < 4; col++) { values.Add(Math.Round(m[row, col], 5)); }
-        }
-        return new Dictionary<string, object?> { ["rect"] = new List<object?> { r.x, 1f - r.y - r.height, r.width, r.height }, ["m"] = values };
-    }
-
-    private static string Json(Dictionary<string, object?> message) => ProLeak.Core.Text.Json.Write(message);
 }

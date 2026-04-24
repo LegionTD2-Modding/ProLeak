@@ -15,6 +15,7 @@ var ProLeakHudChat = (function () {
   // Where the switch goes without the menu buttons: as far from the screen's corner as they stand.
   var Right = 6;
   var Bottom = 226;
+  var Gap = 12;
 
   function create(doc, every, stop) {
     var shown = false;
@@ -32,14 +33,15 @@ var ProLeakHudChat = (function () {
       var button = doc.getElementById(Id);
       if (!button) { return; }
       var others = doc.querySelectorAll ? Array.prototype.slice.call(doc.querySelectorAll('.Module.menubuttons .hud-button')) : [];
-      var top = null;
-      others.forEach(function (b) {
-        var r = b.getBoundingClientRect ? b.getBoundingClientRect() : null;
-        if (r && r.height > 0 && (top === null || r.top < top.top)) { top = r; }
-      });
+      var rects = others.map(function (b) { return b.getBoundingClientRect ? b.getBoundingClientRect() : null; })
+        .filter(function (r) { return r && r.height > 0; })
+        .sort(function (a, b) { return a.top - b.top; });
+      var top = rects[0];
       if (top) {
+        // The same gap as between the game's own buttons, whatever the game's UI scale.
+        var gap = rects.length > 1 ? rects[1].top - (top.top + top.height) : Gap;
         button.style.left = top.left + 'px';
-        button.style.top = (top.top - top.height - 12) + 'px';
+        button.style.top = (top.top - top.height - gap) + 'px';
         button.style.right = button.style.bottom = 'auto';
       } else {
         button.style.left = button.style.top = 'auto';
@@ -58,9 +60,10 @@ var ProLeakHudChat = (function () {
       if (!button) {
         button = doc.createElement('div');
         button.id = Id;
-        button.className = 'proleak-chat-switch';
-        var img = doc.createElement('img');
-        button.appendChild(img);
+        // One of the game's HUD buttons, as the menu buttons under it: their size at every UI scale.
+        button.className = 'hud-button proleak-chat-switch';
+        button.style.backgroundSize = '100% 100%';
+        button.style.margin = '0';
         button.addEventListener('mousedown', function (e) {
           if (e && e.stopPropagation) { e.stopPropagation(); }
           muted = !muted;
@@ -68,7 +71,7 @@ var ProLeakHudChat = (function () {
         });
         doc.body.appendChild(button);
       }
-      button.children[0].setAttribute('src', muted ? Hidden : Shown);
+      button.style.backgroundImage = 'url(' + (muted ? Hidden : Shown) + ')';
       bodyClass(muted);
       place();
     }

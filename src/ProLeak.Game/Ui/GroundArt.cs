@@ -1,0 +1,282 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+
+namespace ProLeak.Game.Ui;
+
+/// <summary>
+/// Draws one item of <see cref="GroundOverlay"/> in the scene: a flat box lying on the ground, its
+/// top edge toward the far side of the map, holding the game's HUD pictures (quads) and text
+/// (TextMeshPro). Every camera that shows its ground draws it there, at the map's scale, in its layer
+/// (<see cref="GroundLayers"/>). A name card and the marks beside it lie on the floor, under the
+/// units and the walls, drawn over the night; a plugin's mark shows over everything; a leak shows
+/// over everything, the life bars too, in the layer they are drawn in; a fighter's icon floats in the
+/// layer the life bar cameras draw, or lies under the units as a name card does
+/// (<c>replay_autotab_icons: ground</c>). The kinds: a fighter's icon filling its square, the legion
+/// spells placed on it at its top right (with Tab, the game's bars over its unit hidden:
+/// <see cref="FighterBars"/>; Tab held, its attack and armor types against the wave at its top
+/// corners: <see cref="TypeMarks"/>); a leak (LEAK over the percent in red, or the proleak emote over
+/// it in white) or a clear (CLEARED in green); a player's name card (picked out: bordered in their
+/// colour); a lane's sends, each count outlined in black over its icon (Tab held, each send's types
+/// as a fighter's); chevrons in a colour; the game's crossed swords, white; the night over the
+/// ground; a lane tinted in its player's colour and the lane of the player under the mouse, framed in
+/// their colour, both under every effect (the enemy lane glow along its walls among them); a plugin's
+/// text, picture or black board. Main thread.
+/// </summary>
+internal static class GroundArt
+{
+    // Above the ground, against flicker where the ground is uneven.
+    private const float Lift = 0.05f;
+    // Each layer of a box draws this much nearer the camera than the one under it.
+    private const float Step = 0.002f;
+    private const string HudImages = "hud/img/";
+    private static readonly Color Board = new(10f / 255f, 12f / 255f, 16f / 255f, 1f);
+    private static readonly Color BoardHead = new(24f / 255f, 52f / 255f, 56f / 255f, 1f);
+    private static readonly Color HeadText = new(216f / 255f, 240f / 255f, 238f / 255f, 1f);
+    private static readonly Color LeakRed = new(1f, 0.2f, 0.2f, 1f);
+    private static readonly Color CardBack = new(0f, 0f, 0f, 0.7f);
+    private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
+
+    private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
+    private static Mesh? _quad;
+    private static Material? _flat;
+    private static MaterialPropertyBlock? _block;
+
+    /// <summary>The game's UI folder (AeonGT), where the HUD's pictures are read from.</summary>
+    public static string Root { get; set; } = "";
+
+    /// <summary>The item drawn: its root object, or null for an item that draws nothing.</summary>
+    public static GameObject? Draw(IReadOnlyDictionary<string, object?> item)
+    {
+        if (!item.TryGetValue("corners", out var c) || c is not IReadOnlyList<object?> corners || corners.Count != 4) { return null; }
+        var points = corners.Select(Point).ToList();
+        var w = Number(item, "width");
+        var h = Number(item, "height");
+        if (!(w > 0f) || !(h > 0f)) { return null; }
+        var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
+        var root = new GameObject("ProLeak.Ground." + (item.TryGetValue("kind", out var k) ? k : ""));
+        root.layer = PaneFloats.Layer;
+        root.transform.position = new Vector3(centre.x, points.Max(p => p.y) + Lift, centre.z);
+        root.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
+        var box = new Box(root.transform, w, h, item.ContainsKey("opacity") ? Number(item, "opacity") : 1f);
+        var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
+        switch (k as string)
+        {
+            case "fighter": Fighter(box, data); break;
+            case "leak": Leak(box, data); break;
+            case "card": Card(box, data); break;
+            case "text": Text(box, data); break;
+            case "image": box.Picture(Texture(Str(data, "src")), 0f, 0f, w, h); break;
+            case "board": BoardOf(box, data); break;
+            default: break;
+        }
+        return root;
+    }
+
+    private static void Fighter(Box box, IReadOnlyDictionary<string, object?> data)
+    {
+        var edge = box.Height * 0.06f;
+        box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
+        box.Picture(Texture(HudImages + Str(data, "image")), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
+    }
+
+    private static void Leak(Box box, IReadOnlyDictionary<string, object?> data)
+    {
+        var percent = Convert.ToInt32(Number(data, "percent"), CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "%";
+        var upper = box.Height * 0.58f;
+        if (data.TryGetValue("pro", out var p) && p is true)
+        {
+            var side = upper * 0.95f;
+            box.Picture(Texture(HudImages + "emotesbig/proleak.png"), (box.Width - side) / 2f, box.Height - side, side, side);
+            box.Text(percent, Color.white, 0f, 0f, box.Width, box.Height - upper);
+            return;
+        }
+        box.Text("LEAK", LeakRed, 0f, box.Height - upper, box.Width, upper);
+        box.Text(percent, LeakRed, 0f, 0f, box.Width, box.Height - upper);
+    }
+
+    // As the loading screen shows a player: avatar, name in their colour, guild or tagline,
+    // straight on the floor. The flag is left out: the game's flags are SVG files, which a texture
+    // cannot read.
+    private static void Card(Box box, IReadOnlyDictionary<string, object?> data)
+    {
+        var w = box.Width;
+        var h = box.Height;
+        var pad = h * 0.08f;
+        box.Fill(CardBack, 0f, 0f, w, h);
+        var side = h - 2f * pad;
+        box.Picture(Texture(HudImages + Str(data, "image")), pad, pad, side, side);
+        var rank = data.TryGetValue("showRanks", out var s) && s is true ? Convert.ToInt32(Number(data, "lastSeasonRating"), CultureInfo.InvariantCulture) : 0;
+        var right = w - pad;
+        if (rank > 0)
+        {
+            var icon = h * 0.5f;
+            box.Picture(Texture(HudImages + aag.Natives.Extensions.GetRatingImage(rank)), right - icon, (h - icon) / 2f, icon, icon);
+            right -= icon + pad;
+        }
+        var left = pad * 2f + side;
+        var color = ColorUtility.TryParseHtmlString(Str(data, "color"), out var c) ? c : Color.white;
+        box.Text(Str(data, "name"), color, left, h * 0.45f, right - left, h * 0.45f, alignLeft: true);
+        var under = Str(data, "guild");
+        box.Text(under.Length > 0 ? under : Str(data, "tagline"), Tagline, left, pad, right - left, h * 0.3f, alignLeft: true);
+    }
+
+    private static void Text(Box box, IReadOnlyDictionary<string, object?> data)
+    {
+        var size = Number(data, "size");
+        var scale = size > 0f ? size : 1f;
+        var color = ColorUtility.TryParseHtmlString(Str(data, "color"), out var c) ? c : Color.white;
+        var h = Mathf.Min(box.Height, box.Height * 0.66f * scale);
+        box.Text(Str(data, "text"), color, 0f, (box.Height - h) / 2f, box.Width, h);
+    }
+
+    // A black board: the column titles, then each row, sharing the box's height.
+    private static void BoardOf(Box box, IReadOnlyDictionary<string, object?> data)
+    {
+        var columns = data.TryGetValue("columns", out var c) && c is IReadOnlyList<object?> cl ? cl : Array.Empty<object?>();
+        var rows = data.TryGetValue("rows", out var r) && r is IReadOnlyList<object?> rl ? rl : Array.Empty<object?>();
+        if (columns.Count == 0) { return; }
+        var line = box.Height / (rows.Count + 1);
+        var width = box.Width / columns.Count;
+        box.Fill(BoardHead, 0f, box.Height - line, box.Width, line);
+        box.Fill(Board, 0f, 0f, box.Width, box.Height - line);
+        for (var i = 0; i < columns.Count; i++)
+        {
+            box.Text(Convert.ToString(columns[i], CultureInfo.InvariantCulture) ?? "", HeadText, i * width, box.Height - line, width, line, inset: 0.15f);
+        }
+        for (var row = 0; row < rows.Count; row++)
+        {
+            if (rows[row] is not IReadOnlyList<object?> cells) { continue; }
+            for (var i = 0; i < columns.Count && i < cells.Count; i++)
+            {
+                var (text, color) = cells[i] is IReadOnlyDictionary<string, object?> m
+                    ? (Str(m, "text"), ColorUtility.TryParseHtmlString(Str(m, "color"), out var cc) ? cc : Color.white)
+                    : (Convert.ToString(cells[i], CultureInfo.InvariantCulture) ?? "", Color.white);
+                box.Text(text, color, i * width, box.Height - (row + 2) * line, width, line, inset: 0.15f);
+            }
+        }
+    }
+
+    // A picture of the game's UI folder, read once (when solid, its copy with every pixel of any
+    // opacity fully opaque, made once: SolidPixels); null when it cannot be read.
+    private static Texture2D? Texture(string path)
+    {
+        if (Pictures.TryGetValue(path, out var known)) { return known; }
+        Texture2D? texture = null;
+        var file = Path.GetFullPath(Path.Combine(Root, path));
+        var inside = Root.Length > 0 && file.StartsWith(Path.GetFullPath(Root), StringComparison.Ordinal);
+        if (inside && !path.Contains("..") && File.Exists(file))
+        {
+            texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true) { wrapMode = TextureWrapMode.Clamp, name = "ProLeak.Ground." + path };
+            if (!texture.LoadImage(File.ReadAllBytes(file)))
+            {
+                UnityEngine.Object.Destroy(texture);
+                texture = null;
+            }
+        }
+        Pictures[path] = texture;
+        return texture;
+    }
+
+    private static Vector3 Point(object? corner) => corner is IReadOnlyList<object?> p && p.Count == 3
+        ? new Vector3(Convert.ToSingle(p[0], CultureInfo.InvariantCulture), Convert.ToSingle(p[1], CultureInfo.InvariantCulture), Convert.ToSingle(p[2], CultureInfo.InvariantCulture))
+        : Vector3.zero;
+
+    private static float Number(IReadOnlyDictionary<string, object?> d, string key) =>
+        d.TryGetValue(key, out var v) && v != null ? Convert.ToSingle(v, CultureInfo.InvariantCulture) : 0f;
+
+    private static string Str(IReadOnlyDictionary<string, object?> d, string key) =>
+        d.TryGetValue(key, out var v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) ?? "" : "";
+
+    private static Mesh Quad()
+    {
+        if (_quad != null) { return _quad; }
+        _quad = new Mesh { name = "ProLeak.Ground.Quad" };
+        _quad.vertices = new[] { new Vector3(0f, 0f, 0f), new Vector3(1f, 0f, 0f), new Vector3(1f, 1f, 0f), new Vector3(0f, 1f, 0f) };
+        _quad.uv = new[] { new Vector2(0f, 0f), new Vector2(1f, 0f), new Vector2(1f, 1f), new Vector2(0f, 1f) };
+        _quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
+        _quad.RecalculateBounds();
+        return _quad;
+    }
+
+    private static Material Flat() => _flat ??= new Material(Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default")) { name = "ProLeak.Ground" };
+
+    /// <summary>A box of the given size in map units, its origin at its bottom-left corner, its parts laid in order, each over the last.</summary>
+    private sealed class Box
+    {
+        private readonly Transform _root;
+        private readonly float _opacity;
+        private int _order;
+
+        public Box(Transform root, float width, float height, float opacity)
+        {
+            _root = root;
+            Width = width;
+            Height = height;
+            _opacity = Mathf.Clamp01(opacity);
+        }
+
+        public float Width { get; }
+        public float Height { get; }
+
+        private GameObject Part(string name, float x, float y)
+        {
+            var go = new GameObject(name) { layer = _root.gameObject.layer };
+            go.transform.SetParent(_root, worldPositionStays: false);
+            go.transform.localPosition = new Vector3(x - Width / 2f, y - Height / 2f, -Step * ++_order);
+            go.transform.localRotation = Quaternion.identity;
+            return go;
+        }
+
+        public void Fill(Color color, float x, float y, float w, float h) => Quad(null, color, x, y, w, h);
+
+        public void Picture(Texture2D? texture, float x, float y, float w, float h)
+        {
+            if (texture != null) { Quad(texture, Color.white, x, y, w, h); }
+        }
+
+        private void Quad(Texture2D? texture, Color color, float x, float y, float w, float h)
+        {
+            var go = Part("Quad", x, y);
+            go.transform.localScale = new Vector3(w, h, 1f);
+            go.AddComponent<MeshFilter>().sharedMesh = GroundArt.Quad();
+            var r = go.AddComponent<MeshRenderer>();
+            r.sharedMaterial = Flat();
+            r.sortingOrder = _order;
+            var block = _block ??= new MaterialPropertyBlock();
+            block.Clear();
+            block.SetTexture("_MainTex", texture != null ? texture : Texture2D.whiteTexture);
+            block.SetColor("_Color", new Color(color.r, color.g, color.b, color.a * _opacity));
+            r.SetPropertyBlock(block);
+        }
+
+        // Text fitted to its rectangle (less an inset on each side, a share of its height), bold,
+        // outlined in black (a share of the glyphs' size, as TextMeshPro's outline width); at
+        // <paramref name="size"/> when given.
+        public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f)
+        {
+            if (text.Length == 0) { return; }
+            var pad = h * inset;
+            var go = Part("Text", x + w / 2f, y + h / 2f);
+            var tmp = go.AddComponent<TextMeshPro>();
+            tmp.rectTransform.sizeDelta = new Vector2(Mathf.Max(0.01f, w - 2f * pad), Mathf.Max(0.01f, h - 2f * pad));
+            tmp.text = text;
+            tmp.richText = false;
+            tmp.enableWordWrapping = false;
+            tmp.overflowMode = TextOverflowModes.Ellipsis;
+            tmp.enableAutoSizing = true;
+            tmp.fontSizeMin = 0.05f;
+            tmp.fontSizeMax = 200f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = alignLeft ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;
+            tmp.color = new Color(color.r, color.g, color.b, color.a * _opacity);
+            tmp.outlineWidth = 0.2f;
+            tmp.outlineColor = new Color32(0, 0, 0, 255);
+            tmp.sortingOrder = _order;
+        }
+    }
+}

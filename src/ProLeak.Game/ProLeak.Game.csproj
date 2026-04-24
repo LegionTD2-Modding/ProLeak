@@ -27,6 +27,7 @@
     <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(RefsDir)UnityEngine.AssetBundleModule.dll" Private="false" />
     <Reference Include="UnityEngine.TerrainModule" HintPath="$(RefsDir)UnityEngine.TerrainModule.dll" Private="false" />
     <Reference Include="UnityEngine.UI" HintPath="$(RefsDir)UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(RefsDir)UnityEngine.ImageConversionModule.dll" Private="false" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../ProLeak.Core/ProLeak.Core.csproj" />

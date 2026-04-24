@@ -23,9 +23,8 @@ internal static class LeakMarks
     // As long as an emote shows.
     private const float Seconds = 3f;
     // The mark's share of the lane's width, and its depth against its width.
-    private const float Width = 4f;
-    private const float Depth = 2.5f;
-    private const float FromFoot = 0.5f;
+    private const float Share = 0.8f;
+    private const float Aspect = 0.6f;
 
     private static readonly LaneLeaks Leaks = new();
     private static readonly Dictionary<ushort, (LaneLeak Leak, float Until)> Shown = new();
@@ -59,8 +58,8 @@ internal static class LeakMarks
         {
             var lane = SquareApi.GetRegion("Lane" + kv.Key).Area;
             if (lane.Width <= 0f) { continue; }
-            var near = lane.BottomLeft.z + FromFoot;
-            items.Add(GroundOverlay.Item("leak", lane.Center.x - Width / 2f, near, lane.Center.x + Width / 2f, near + Depth, new Dictionary<string, object?>
+            var width = lane.Width * Share;
+            items.Add(GroundOverlay.At("leak", lane.Center.x, lane.Center.z, width, width * Aspect, new Dictionary<string, object?>
             {
                 ["pro"] = kv.Value.Leak.Pro, ["percent"] = Mathf.RoundToInt(kv.Value.Leak.Percent),
             }));

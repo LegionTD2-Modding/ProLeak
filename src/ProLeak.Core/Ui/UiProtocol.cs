@@ -49,6 +49,7 @@ public static class UiProtocol
         ["history.watch"] = new[] { "id" },
         ["history.share"] = new[] { "id" },
         ["overview.hover"] = new[] { "id" },
+        ["overview.go"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.
@@ -80,8 +81,6 @@ public static class UiProtocol
         ["overview.players"] = new[] { "id" },
         ["overview.waves"] = new[] { "id" },
         ["overview.key"] = new[] { "id" },
-        ["ground.cameras"] = new[] { "id" },
-        ["ground.items"] = new[] { "id" },
         ["board.set"] = new[] { "id" },
         ["board.remove"] = new[] { "id" },
         ["waves.set"] = new[] { "id" },

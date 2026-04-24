@@ -168,6 +168,8 @@ test('a unit menu opens in the game context menu where the click was, and a pick
   const menu = calls[0];
   assert.deepStrictEqual([menu.header, menu.left, menu.top], ['Mudman', 250, 125]);
   assert.deepStrictEqual(menu.actions.map((a) => a.displayName), ['First &lt;b&gt;person&lt;/b&gt;', 'Third person']);
+  // The game's buttons read their name on hover.
+  assert.ok(menu.actions.every((a) => typeof a.name === 'string' && a.name.length > 0));
   menu.actions[1].behavior();
   assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'unitmenu.pick', id: 'core/unitmenu/2' });
 });
@@ -315,4 +317,11 @@ test('the same cards again leave the screen as it is, and reopening asks once mo
   engine.trigger('loadView', 'training');
   assert.strictEqual(b.sent.filter((m) => m.op === 'modes.want').length, asked + 1);
   delete global.ProLeakCards;
+});
+
+test('every popup button has a name, which the game reads when the mouse enters it', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'popup', id: 'a.b/popup/1', title: 't', text: 'x', buttons: ['Watch anyway', 'Cancel'] });
+  const shown = b.triggered.find((t) => t[0] === 'loadPopupExplicit');
+  assert.ok(shown[4].every((it) => typeof it.name === 'string' && it.name.length > 0));
 });

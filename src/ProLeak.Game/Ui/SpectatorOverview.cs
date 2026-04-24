@@ -125,7 +125,6 @@ internal static class SpectatorOverview
         var was = _shown;
         _shown = true;
         SeeFar();
-        if (!was) { Mercenaries.Enlarge(); }
         WatchHud.Changed();
     }
 
@@ -153,7 +152,6 @@ internal static class SpectatorOverview
         GameCamera.SetLockedCameraLayout(_cameraWas, splitEnabled: false, _cameraWas, secondaryOnLeft: false, preservePrimaryFullScreen: false,
             animateTransition: false);
         Locked?.SetValue(null, false);
-        Mercenaries.Restore();
         if (_splitDepth is { } depth && GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } half) { half.depth = depth; }
         _splitDepth = null;
         WatchHud.Changed();
@@ -172,7 +170,6 @@ internal static class SpectatorOverview
             return;
         }
         if (_lanes) { Guard(Lanes.Tick); }
-        Mercenaries.Tick();
     }
 
     /// <summary>The wheel turned over the overview: its 4v4 panes zoom together.</summary>
@@ -181,8 +178,6 @@ internal static class SpectatorOverview
         if (_shown && _lanes && notches != 0f) { Guard(() => Lanes.Zoom(notches)); }
     }
 
-    /// <summary>The sends' icons floating over the caves in the overview.</summary>
-    public static IEnumerable<Renderer> FloatingIcons() => Mercenaries.Renderers();
 
     /// <summary>The panes as the page places its boards: each pane's area, whose lanes it shows, and whether it shows a king in their place.</summary>
     public static List<object?> Panes() => _lanes ? Lanes.Panes() : StreamPanes();
@@ -223,7 +218,6 @@ internal static class SpectatorOverview
         PostGameStats.OnGameDecidedInGame += m => Each(() => Decided, m);
         LevelData.OnGameBegun += _ => Guard(Begin);
         Snapshot.OnReset += End;
-        Assets.Features.Core.ReceiveServerMessages.OnMercenariesReceivedUpdated += () => Guard(Mercenaries.Tick);
     }
 
     // A game event: the stream camera's handler on the 2v2 map, the lanes' own on the 4v4 map.
@@ -479,73 +473,6 @@ internal static class SpectatorOverview
             {
                 Results!.Invoke(TheFader(), new object[] { m.postGameResult == PostGameResult.LeftTeamWon });
             }
-        }
-    }
-
-    /// <summary>
-    /// The sends a lane receives and their mythium, shown over its cave larger than the game's
-    /// stream client shows them (which makes them half as large again), and lower, so they stay
-    /// clear of the cave. The game places them at each wave; they are lowered again each time.
-    /// </summary>
-    private static class Mercenaries
-    {
-        private const float Larger = 2.25f;
-        private const float Lower = 1.125f;
-        private static readonly Dictionary<Assets.States.Components.MercenaryIconHandler, (Vector3 Scale, Vector3 Placed, int Layer, Shader? Shader)> Shown = new();
-
-        // They float (PaneFloats): the cave's geometry never hides them.
-        public static void Enlarge()
-        {
-            foreach (var icon in UnityEngine.Object.FindObjectsOfType<Assets.States.Components.MercenaryIconHandler>())
-            {
-                if (Shown.ContainsKey(icon)) { continue; }
-                var scale = icon.transform.localScale;
-                var renderer = icon.GetComponent<Renderer>();
-                var shader = renderer != null && renderer.material != null ? renderer.material.shader : null;
-                var layer = icon.gameObject.layer;
-                icon.transform.localScale = scale * Larger;
-                icon.transform.position += Vector3.down * Lower;
-                icon.gameObject.layer = PaneFloats.Layer;
-                PaneFloats.Unlight(renderer);
-                Shown[icon] = (scale, icon.transform.position, layer, shader);
-            }
-        }
-
-        /// <summary>The floating icons' renderers.</summary>
-        public static IEnumerable<Renderer> Renderers() =>
-            Shown.Keys.Where(i => i != null).Select(i => i.GetComponent<Renderer>()).Where(r => r != null);
-
-        // Where the game placed one again, it goes lower again.
-        public static void Tick()
-        {
-            foreach (var icon in Shown.Keys.ToList())
-            {
-                if (icon == null)
-                {
-                    Shown.Remove(icon!);
-                    continue;
-                }
-                if (icon.transform.position == Shown[icon].Placed) { continue; }
-                icon.transform.position += Vector3.down * Lower;
-                Shown[icon] = (Shown[icon].Scale, icon.transform.position, Shown[icon].Layer, Shown[icon].Shader);
-            }
-        }
-
-        public static void Restore()
-        {
-            foreach (var kv in Shown)
-            {
-                if (kv.Key == null) { continue; }
-                kv.Key.transform.localScale = kv.Value.Scale;
-                kv.Key.transform.position += Vector3.up * Lower;
-                kv.Key.gameObject.layer = kv.Value.Layer;
-                if (kv.Key.GetComponent<Renderer>() is { } renderer)
-                {
-                    renderer.enabled = true;
-                    if (kv.Value.Shader != null && renderer.material != null) { renderer.material.shader = kv.Value.Shader; }
-                }
-            }
-            Shown.Clear();
         }
     }
 }

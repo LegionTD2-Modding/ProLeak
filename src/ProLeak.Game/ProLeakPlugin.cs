@@ -122,6 +122,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 throw new InvalidOperationException($"the game's UI changed ({Features.Reason("ui")}); to run it anyway, write {{\"features\": [\"ui\"]}} in ProLeak/config/run-anyway.json");
             }
             UiHost = new Ui.UiHost(paths.GameRoot, _uiHarmony, _log);
+            Ui.GroundArt.Root = UiHost.Aeon;
             UiHost.EndScreenAsked += ReopenEndScreen;
             UiHost.PlaybackButton += (button, value) => _local?.PressPlaybackButton(button, value);
             UiHost.Install();
@@ -221,8 +222,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         // A watched game's HUD: whether the overview shows, where the boards go, the players' sends,
         // the waves, and the lanes under the mouse.
         Ui.WatchHud.ToUi += json => runtime.Ui.Send(LogHub.CoreSource, json);
-        Ui.GroundOverlay.ToUi += json => runtime.Ui.Send(LogHub.CoreSource, json);
         Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "watching: " + problem);
+        Ui.GroundSwords.Told += note => _log.Log(LogHub.CoreSource, CoreLevel.Info, "watching: " + note);
         Ui.WatchHud.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>
         {

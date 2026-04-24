@@ -25,12 +25,6 @@
   var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
     return Playbar ? Playbar.seekWave(wave) : false;
   }) : null;
-  // Things laid on the map's ground, in every camera that shows them.
-  var Ground = window.ProLeakGround && window.ProLeakGroundArt ? ProLeakGround.create(window.document, ProLeakGroundArt.create({
-    ratingClass: function (r) { return typeof window.getRatingClass === 'function' ? window.getRatingClass(r, false, true) : 'rating-none'; },
-    border: function (c) { return window.icons ? window.icons['border_' + c] : null; },
-    stacksClass: function (s) { return typeof window.getAvatarStacksClass === 'function' ? window.getAvatarStacksClass(s) : ''; },
-  }), function () { return [window.innerWidth, window.innerHeight]; }) : null;
   // Plugins' black boards, placed on the screen or in a pane of the overview.
   var Boards = window.ProLeakBoards ? ProLeakBoards.create(window.document, function () { return [window.innerWidth, window.innerHeight]; }) : null;
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
@@ -250,7 +244,7 @@
     },
     'popup': function (m) {
       var items = (m.buttons || ['OK']).map(function (label, i) {
-        return { key: 'proleak-' + i, menuId: 'proleak-' + i, displayName: label, behavior: function () {
+        return { key: 'proleak-' + i, menuId: 'proleak-' + i, name: 'proleak-' + i, displayName: label, behavior: function () {
           P.popup = null;
           engine.trigger('hidePopup');
           send({ op: 'popup.result', id: m.id, index: i });
@@ -278,7 +272,7 @@
     'unitmenu.open': function (m) {
       if (typeof window.openContextMenu !== 'function') { return; }
       var actions = (m.items || []).map(function (it) {
-        return { menuId: it.id, displayName: escapeHtml(it.label),
+        return { menuId: it.id, name: String(it.id), displayName: escapeHtml(it.label),
           behavior: function () { send({ op: 'unitmenu.pick', id: it.id }); } };
       });
       window.openContextMenu('', m.header, function () { return actions; },
@@ -297,12 +291,6 @@
       if (Waves) { Waves.watching(!!m.watching); }
       if (HudChat) { HudChat.set(!!m.watching); }
       if (Boards && !m.watching) { Boards.layout([]); }
-    },
-    'ground.cameras': function (m) {
-      if (Ground) { Ground.cameras(m); }
-    },
-    'ground.items': function (m) {
-      if (Ground) { Ground.items(m); }
     },
     'overview.players': function (m) {
       if (Overview) { Overview.players(m); }

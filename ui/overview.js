@@ -36,18 +36,18 @@ var ProLeakOverview = (function () {
   var Stats = [
     ['hud/img/icons/Gold.png', 'gold'], ['hud/img/icons/Mythium.png', 'mythium'], ['hud/img/icons/Worker.png', 'workers'],
     ['hud/img/icons/Income.png', 'income'], ['hud/img/icons/Value32.png', 'value'],
-    [['net_worth', 'Net Worth'], 'netWorth'], [['lost_to_leaks', 'Lost To Leaks'], 'lostToLeaks'],
-    [['gained_from_leaks', 'Gained from Leaks'], 'gainedFromLeaks'], [['leak_value', 'Leak Value'], 'leakValue'],
-    [['catch_value', 'Catch Value'], 'catchValue'], [['total_mythium', 'Total Mythium'], 'totalMythium'],
+    [['net_worth', 'Net Worth', 'Worth'], 'netWorth'], [['lost_to_leaks', 'Lost To Leaks', 'Lost'], 'lostToLeaks'],
+    [['gained_from_leaks', 'Gained from Leaks', 'Gained'], 'gainedFromLeaks'], [['leak_value', 'Leak Value', 'Leak'], 'leakValue'],
+    [['catch_value', 'Catch Value', 'Catch'], 'catchValue'], [['total_mythium', 'Total Mythium', 'Mythium'], 'totalMythium'],
   ];
   // Every board's columns, each at a width set ahead (pixels), so a board never moves as its numbers
   // change and the boards of a game are all one size; text aligns left only in the name and the
   // fighters.
   var Columns = [
-    ['legion', 22], ['rank', 22], ['name', 112, 'left'], ['fighters', 18 * MostFighters + 30, 'left'],
+    ['legion', 22], ['name', 134, 'left'], ['fighters', 18 * MostFighters + 30, 'left'],
     ['gold', 42], ['mythium', 42], ['workers', 42], ['income', 42], ['value', 48],
     ['netWorth', 52], ['lostToLeaks', 52], ['gainedFromLeaks', 52], ['leakValue', 52], ['catchValue', 52], ['totalMythium', 52],
-    ['power', 78], ['send', 58],
+    ['power', 78],
   ];
   var Arrow = '\u2192';
   var Color = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
@@ -66,6 +66,7 @@ var ProLeakOverview = (function () {
     var shown = false;
     var timer = null;
     var panes = [];
+    var standard = false;
     var info = null;
     var leaks = null;
     var stackrank = [];
@@ -285,11 +286,16 @@ var ProLeakOverview = (function () {
       var tr = el('tr', 'proleak-board-head');
       cell(tr, '');
       cell(tr, '');
-      cell(tr, '');
       cell(tr, text('fighters', 'Fighters'), 'proleak-board-fighters-head');
-      Stats.forEach(function (s) { cell(tr, typeof s[0] === 'string' ? icon(s[0]) : text(s[0][0], s[0][1])); });
-      cell(tr, text('power_score', 'Power Score'));
-      cell(tr, '');
+      Stats.forEach(function (s) {
+        if (typeof s[0] === 'string') {
+          cell(tr, icon(s[0]));
+          return;
+        }
+        // One short line each; the game's own words under the mouse.
+        cell(tr, s[0][2]).setAttribute('title', text(s[0][0], s[0][1]));
+      });
+      cell(tr, 'Power').setAttribute('title', text('power_score', 'Power Score'));
       table.appendChild(tr);
       return tr;
     }
@@ -311,18 +317,18 @@ var ProLeakOverview = (function () {
       tr.setAttribute('data-proleak-player', String(player));
       var first = cell(tr, legion(data), 'proleak-board-legion-cell');
       outside(first, 'left', all ? [link(data.attacker, false), icons(data.king, 'proleak-board-icons')] : [icons(data.king, 'proleak-board-icons')]);
-      cell(tr, rank(player), 'proleak-board-rank-cell');
-      var name = cell(tr, nameOf(player), 'proleak-board-name');
-      name.style.color = colorOf(player);
+      var ranked = rank(player);
+      var name = cell(tr, ranked.children.length ? ranked : '', 'proleak-board-name');
+      name.appendChild(el('span', 'proleak-board-name-text', nameOf(player))).style.color = colorOf(player);
       var crew = cell(tr, fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
       Stats.forEach(function (s) {
         var c = cell(tr, s[1] === 'workers' ? Math.round(row.workers * 10) / 10 : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
       });
-      cell(tr, power(player));
-      var last = cell(tr, decision(data), 'proleak-board-send-cell');
-      outside(last, 'right', all ? [icons(data.mercenaries, 'proleak-board-icons'), link(data.defender, true)] : [icons(data.mercenaries, 'proleak-board-icons')]);
+      var last = cell(tr, power(player), 'proleak-board-power-cell');
+      var sends = [decision(data), icons(data.mercenaries, 'proleak-board-icons')];
+      outside(last, 'right', all ? sends.concat([link(data.defender, true)]) : sends);
       table.appendChild(tr);
     }
 
@@ -352,7 +358,7 @@ var ProLeakOverview = (function () {
         var players = (pane.players || []).filter(function (p) { return rows[p]; });
         if (!players.length) { return; }
         var a = pane.area;
-        var board = el('div', 'proleak-board');
+        var board = el('div', 'proleak-board' + (standard ? ' proleak-board-standard' : ''));
         board.style.left = (a[0] * 100) + 'vw';
         var right = a[0] + a[2] >= 0.999 ? MenuRoom : 0;
         board.style.width = 'calc(' + (a[2] * 100) + 'vw - ' + right + 'px)';
@@ -456,7 +462,18 @@ var ProLeakOverview = (function () {
       engine.on('refreshSpectatorLeaks', function (l) { leaks = l; if (hovered) { focus(); } });
       engine.on('refreshPlayerStackrank', function (r) { stackrank = r || []; draw(); });
     }
-    if (doc.addEventListener) { doc.addEventListener('mouseover', over); }
+    // A left click on a line: the camera goes to that player's lane; on a strip beside a line, the
+    // mouse goes to the line of the player its sends go to or come from.
+    function press(e) {
+      if (!watching || !e || (e.button !== undefined && e.button !== 0)) { return; }
+      var player = playerAt(e.target);
+      if (player) { send({ op: 'overview.go', id: 'core/overview', player: player }); }
+    }
+
+    if (doc.addEventListener) {
+      doc.addEventListener('mouseover', over);
+      doc.addEventListener('mousedown', press);
+    }
 
     return {
       // m: { shown, watching }: a game is watched; the overview shows.
@@ -487,6 +504,7 @@ var ProLeakOverview = (function () {
       },
       layout: function (m) {
         panes = m.panes || [];
+        standard = !!m.standard;
         draw();
       },
       players: function (m) {

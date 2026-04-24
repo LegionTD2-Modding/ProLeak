@@ -81,13 +81,14 @@ internal static class WatchHud
             else { End(); }
         }
         if (_watching) { Guard(Follow); }
-        if (inGame) { Guard(GroundOverlay.Tick); }
     }
 
     // A frame of the game watched: the marks on its ground, the build grid, and the page every so often.
     private static void Follow()
     {
-        if (SpectatorOverview.Shown && Input.mouseScrollDelta.y != 0f) { SpectatorOverview.Zoom(Input.mouseScrollDelta.y); }
+        // One notch a turn of the wheel, whatever size the system gives it.
+        // The camera tool reads the zoom at once.
+        if (SpectatorOverview.Shown && Input.mouseScrollDelta.y != 0f) { SpectatorOverview.Zoom(Mathf.Sign(Input.mouseScrollDelta.y)); }
         Guard(LeakMarks.Tick);
         Guard(GroundCards.Tick);
         Guard(GroundSwords.Tick);
@@ -103,6 +104,25 @@ internal static class WatchHud
         _layout = "";
         _state = "";
         if (_watching) { Guard(Publish); }
+    }
+
+    /// <summary>
+    /// A click on a player's line: the standard view (never looking straight down), panned where the
+    /// game's camera bookmark for that player points.
+    /// </summary>
+    public static void Go(int player)
+    {
+        if (!_watching || player < 1 || player > 8) { return; }
+        Guard(() =>
+        {
+            if (SpectatorOverview.On && SpectatorOverview.Set(false) is { } refused)
+            {
+                Problem?.Invoke("the overview: " + refused);
+                return;
+            }
+            HudApi.ApplyCameraBookmark(player, indexIsPlayer: true);
+            Changed();
+        });
     }
 
     /// <summary>
@@ -137,6 +157,7 @@ internal static class WatchHud
         LeakMarks.End();
         GroundCards.End();
         GroundSwords.End();
+        SendIcons.End();
         GroundOverlay.Set(Fighters, new List<object?>());
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
@@ -144,6 +165,7 @@ internal static class WatchHud
 
     private static void Publish()
     {
+        SendIcons.Tick();
         State();
         Layout();
         Players();

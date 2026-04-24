@@ -29,12 +29,13 @@ function page(withButtons) {
   return { doc, chat: ProLeakHudChat.create(doc, () => 1, () => {}) };
 }
 
-test('while a game is watched the chat icon sits right above the highest menu button the game shows', () => {
+test('while a game is watched the chat icon is one of the game\'s HUD buttons, above the highest menu button, as far as they stand apart', () => {
   const { doc, chat } = page(true);
   chat.set(true);
   const button = doc.getElementById('proleak-chat-switch');
-  assert.strictEqual(button.children[0].attrs.src, 'hud/img/scoreboard/name-chat.png');
-  assert.deepStrictEqual([button.style.left, button.style.top], ['1880px', '816px']);
+  assert.match(button.className, /\bhud-button\b/);
+  assert.strictEqual(button.style.backgroundImage, 'url(hud/img/scoreboard/name-chat.png)');
+  assert.deepStrictEqual([button.style.left, button.style.top], ['1880px', '820px']);
   chat.set(false);
   assert.strictEqual(doc.getElementById('proleak-chat-switch'), null);
 });
@@ -46,7 +47,7 @@ test('a click hides the chat and the game messages, with the muted icon; another
   assert.strictEqual(button.style.bottom, '226px');
   button.listeners.mousedown({ stopPropagation() {} });
   assert.match(doc.body.className, /proleak-chat-muted/);
-  assert.strictEqual(button.children[0].attrs.src, 'hud/img/scoreboard/name-chat-muted.png');
+  assert.strictEqual(button.style.backgroundImage, 'url(hud/img/scoreboard/name-chat-muted.png)');
   // Leaving the watched game shows the chat again; the next one starts hidden as left.
   chat.set(false);
   assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
