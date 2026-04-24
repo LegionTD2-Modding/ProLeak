@@ -164,7 +164,7 @@ def distribution(**over):
     d = {
         "checking": False, "error": None,
         "registry": [
-            {"id": "kidev.names", "repo": "kidev/names", "description": "Names above units.", "latest": "1.2.0",
+            {"id": "kidev.names", "repo": "kidev/names", "description": "Names above units.", "latest": "1.2.0", "author": "kidev",
              "reason": None, "installed": None, "from_registry": False, "busy": False, "error": None},
             {"id": "kidev.future", "repo": "kidev/future", "description": "Needs a newer core.", "latest": "2.0.0",
              "reason": "needs ProLeak >=0.9", "installed": None, "from_registry": False, "busy": False, "error": None},
@@ -211,11 +211,14 @@ def test_the_mods_tab_lists_the_registry_plugins_after_the_installed_ones(bridge
     assert bridge.browsed >= 1
     names = group_of(pg, "kidev.names")
     assert "Names above units." in texts_in(names)
-    assert [n["props"]["label"] for n in walk(names) if n["type"] == "button"] == ["Install 1.2.0"]
+    assert [n["props"]["label"] for n in walk(names) if n["type"] == "button"] == ["Install"]
+    # The version closes the entry as an installed one's does: "By author (vversion)".
+    byline = next(n for n in walk(names) if n["type"] == "byline")
+    assert byline["props"]["version"] == "1.2.0"
     future = group_of(pg, "kidev.future")
     assert any("Needs ProLeak >=0.9" in t for t in texts_in(future))
     assert not [n for n in walk(future) if n["type"] == "button"]
-    click(pg, "Install 1.2.0")
+    click(pg, "Install")
     assert bridge.installs == [("install", "kidev.names")]
 
 
@@ -234,7 +237,7 @@ def test_a_refused_install_says_why(bridge):
     bridge.distribution = distribution()
     bridge.install_answer = "a plugin with the id kidev.names is already installed by hand"
     pg = open_mods(bridge)
-    pg = click(pg, "Install 1.2.0")
+    pg = click(pg, "Install")
     assert any("already installed by hand" in t for t in texts_in(group_of(pg, "kidev.names")))
 
 
@@ -498,7 +501,11 @@ def test_the_recordings_list_sits_apart_from_record_games(bridge):
     bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo")]
     body = tab(open_mods(bridge), "Recordings")["children"]
     kinds = [(n["type"], n["props"].get("text") if n["type"] == "heading" else None) for n in body]
-    assert kinds[-4:] == [("group", None), ("heading", "Recordings"), ("row", None), ("matches", None)]
+    assert kinds[-3:] == [("group", None), ("row", None), ("matches", None)]
+    # A searched page asks for its own recordings by name, never more than a page.
+    head = body[-2]
+    assert head["props"]["align"] == "split"
+    assert [c["type"] for c in head["children"]] == ["heading", "button"]
     assert [m["type"] for m in body[-1]["children"]] == ["match", "match"]
 
 

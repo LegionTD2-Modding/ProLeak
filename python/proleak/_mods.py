@@ -274,7 +274,7 @@ def _queue(name):
 
 def _recordings():
     entries = json.loads(str(_runtime.bridge().RecordingsJson()))
-    head = [ui.heading("Recordings"), ui.row(ui.button("Import", on_click=_import, style="small"))]
+    head = [ui.row(ui.heading("Recordings"), ui.button("Import", on_click=_import, style="small"), align="split")]
     if not entries:
         return [*head, ui.text("No recordings yet. Press Start recording games, then play a game, or import one.")]
     return [*head, ui._matches(*[_recording_row(r) for r in entries])]
@@ -421,7 +421,7 @@ def _registry_row(e):
     elif e.get("reason"):
         lines.append(ui._sentence(e["reason"]))
     elif e.get("latest"):
-        buttons.append((f"Install {e['latest']}", lambda: _install(pid)))
+        buttons.append(("Install", lambda: _install(pid)))
     else:
         lines.append("Looking up the latest release...")
     if e.get("error"):
@@ -429,7 +429,8 @@ def _registry_row(e):
     if _refused.get(pid):
         lines.append(_refused[pid])
     title = e.get("name") or pid
-    return ui.entry(title, *lines, buttons=buttons, badge=badge, tone=tone, author=e.get("author"), icon=e.get("icon") or "")
+    return ui.entry(title, *lines, buttons=buttons, badge=badge, tone=tone, author=e.get("author"), version=e.get("latest"),
+                    icon=e.get("icon") or "")
 
 
 _BADGES = {"Loaded": ("Loaded", "good"), "Disabled": ("Disabled", "bad"), "Faulted": ("Faulted", "bad"),
