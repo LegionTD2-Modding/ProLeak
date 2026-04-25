@@ -12,6 +12,8 @@ using UnityEngine;
 using aag.Natives;
 using aag.Natives.Api;
 using aag.Natives.Lib.Misc;
+using aag.Natives.Lib.Primitives;
+using ProLeak.Game.World;
 
 namespace ProLeak.Game.Ui;
 
@@ -55,6 +57,27 @@ internal static class WatchHud
     /// <summary>Something went wrong (or Space could not switch the camera): why.</summary>
     public static event Action<string>? Problem;
 
+    /// <summary>What the overview found of how the game draws things, told once a session.</summary>
+    public static event Action<string>? Told;
+
+    private static bool _toldTexts;
+
+    // The game's floating texts (damage, healing, gold) as the overview's panes draw them: the layer
+    // of the first one seen, and each camera that draws that layer, with its part of the screen.
+    private static void TellTexts()
+    {
+        if (_toldTexts || !SpectatorOverview.Shown) { return; }
+        var text = UnityEngine.Object.FindObjectsOfType<Canvas>().FirstOrDefault(c => c.renderMode == RenderMode.WorldSpace && c.isActiveAndEnabled
+            && c.GetComponentInChildren<UnityEngine.UI.Text>() != null);
+        if (text == null) { return; }
+        _toldTexts = true;
+        var layer = text.gameObject.layer;
+        var cameras = Camera.allCameras.Where(c => (c.cullingMask & (1 << layer)) != 0)
+            .Select(c => $"{c.name} {c.rect.x:0.##},{c.rect.y:0.##},{c.rect.width:0.##},{c.rect.height:0.##} depth {c.depth:0.##}");
+        Told?.Invoke($"floating text {text.name}: layer {layer} ({LayerMask.LayerToName(layer)}), canvas camera {(text.worldCamera != null ? text.worldCamera.name : "none")}; "
+            + $"drawn by {string.Join("; ", cameras)}");
+    }
+
     /// <summary>A game is watched as a spectator, its HUD in view.</summary>
     public static bool Watching => _watching;
 
@@ -92,6 +115,8 @@ internal static class WatchHud
         Guard(LeakMarks.Tick);
         Guard(GroundCards.Tick);
         Guard(GroundSwords.Tick);
+        Guard(SendIcons.Tick);
+        Guard(TellTexts);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
         _next = Time.unscaledTime + HudSeconds;
@@ -120,9 +145,39 @@ internal static class WatchHud
                 Problem?.Invoke("the overview: " + refused);
                 return;
             }
-            HudApi.ApplyCameraBookmark(player, indexIsPlayer: true);
+            // The game asks its server where a camera bookmark points; a recording plays without one.
+            var point = Bookmark(Convert.ToUInt16(player));
+            if (point != Point.Zero) { CameraApi.FocusCameraOnPoint(point, GameCamera.CameraPosition.y, BookmarkPan); }
             Changed();
         });
+    }
+
+    // How long the camera pans to a bookmark, as the game pans to the point its server sends.
+    private const float BookmarkPan = 0.2f;
+    // Just after a wave starts the fighters are not out yet: a bookmark points at the lane.
+    private const long FightersOut = 2000;
+    private static long _fightFrom;
+
+    /// <summary>
+    /// Where the game's server points a player's camera bookmark: the centre of the player's
+    /// fighters (in the build phase, the fighters on their lane, each where the lane shows it:
+    /// <see cref="LaneFocus"/>; in a fight, the units fighting); without any, the lane in the build
+    /// phase or just after a wave starts, else their side's gate.
+    /// </summary>
+    internal static Point Bookmark(ushort owner)
+    {
+        var theme = HudApi.HudTheme;
+        var fighters = GameWorld.LiveUnits().Where(u =>
+        {
+            var p = Snapshot.UnitProperties[u];
+            if (p.Owner.Get() != owner) { return false; }
+            var building = (p.Flags.Get() & TargetFilter.Building) != 0;
+            if ((theme == Fight && building) || (theme == "night" && !building)) { return false; }
+            return MapApi.Get("units", p.UnitType.Get(), "unitclass") == "ai_fighter";
+        }).ToList();
+        if (fighters.Count > 0) { return Extensions.GetCenterOfMass(fighters); }
+        if (Snapshot.CurrentTime - _fightFrom <= FightersOut || theme == "night") { return SquareApi.GetRegion("Lane" + owner).Area.Center; }
+        return SquareApi.GetRegion(PlayerApi.IsPlayerAlly(owner, 1) ? "LCorridorTop" : "RCorridorTop").Area.Center;
     }
 
     /// <summary>
@@ -141,11 +196,14 @@ internal static class WatchHud
     private static void Begin()
     {
         _watching = true;
+        // The page forgets the waves when a watched game ends: they go again.
+        _wavesSent = false;
         Grid.Begin();
         _state = _layout = _players = "";
         _next = 0f;
         Hook();
         Guard(LeakMarks.Begin);
+        Guard(GroundSwords.Begin);
     }
 
     private static void End()
@@ -165,7 +223,6 @@ internal static class WatchHud
 
     private static void Publish()
     {
-        SendIcons.Tick();
         State();
         Layout();
         Players();
@@ -182,6 +239,10 @@ internal static class WatchHud
         Snapshot.OnReset += Grid.Rebuilt;
         BindKeys();
         PaneFloats.Hook();
+        HudApi.OnSetHudTheme += theme =>
+        {
+            if (theme == Fight) { _fightFrom = Snapshot.CurrentTime; }
+        };
     }
 
     private static void State()

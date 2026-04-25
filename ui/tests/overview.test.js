@@ -100,6 +100,8 @@ test('the standard view gets one board across the bottom, every player in the or
   assert.strictEqual(boards.length, 1);
   assert.strictEqual(boards[0].style.bottom, '0vh');
   assert.match(boards[0].className, /\bproleak-board-standard\b/);
+  // Larger at its own size, never scaled: its columns are wider.
+  assert.strictEqual(byClass(boards[0], 'proleak-board-row')[0].children[0].style.width, '31px');
   assert.deepStrictEqual(texts(boards[0], 'proleak-board-name-text'), ['Bot', 'Kidev', 'East', 'Six']);
 });
 
@@ -109,6 +111,7 @@ test('each pane gets its own board under it, names alone in each player own colo
   const boards = byClass(p.doc.body, 'proleak-board');
   assert.deepStrictEqual(boards.map((b) => b.style.left), ['0vw', '50vw']);
   assert.doesNotMatch(boards[0].className, /\bproleak-board-standard\b/);
+  assert.strictEqual(byClass(boards[0], 'proleak-board-row')[0].children[0].style.width, '22px');
   assert.deepStrictEqual(texts(boards[0], 'proleak-board-name-text'), ['Kidev', 'Bot']);
   const names = byClass(boards[0], 'proleak-board-name-text').concat(byClass(boards[1], 'proleak-board-name-text'));
   assert.deepStrictEqual(names.map((n) => n.style.color), ['#ff0303', '#0042ff', '#ffffff', '#e55bb0']);

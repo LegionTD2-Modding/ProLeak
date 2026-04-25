@@ -116,6 +116,15 @@ public static class SpectatorFeed
     };
 
     public static bool LeavesOut(string messageName) => PlayerOnly.Contains(messageName);
+
+    /// <summary>
+    /// The records a spectator's playback sends later than recorded (OpenBoard.HoldHides): as a
+    /// fight ends, the fog over the recorded player's sight comes with a hide of each unit of the
+    /// other team (the same record tick). A spectator sees those units until the next build phase
+    /// sends every fighter home. Indices into <paramref name="records"/> (each one's record tick
+    /// and message name).
+    /// </summary>
+    public static bool Holds(string messageName) => messageName == "SetRegionHiddenMessage";
 }
 
 /// <summary>

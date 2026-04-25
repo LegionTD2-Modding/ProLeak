@@ -131,19 +131,18 @@ test('a click on the timeline goes there; a few pixels from the start of a phase
   assert.deepStrictEqual(sent.map((m) => [m.button, m.value]), [['seek', 450], ['seek', 136.6], ['seek', 165], ['seek', 78]]);
 });
 
-test('the timeline is dragged by its top line, and stays where it was left as playback goes on', () => {
+test('the timeline is dragged from anywhere on it but its line, keeps its width, and stays where it was left', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown({ timeline: true }));
-  const now = byClass(doc.getElementById('proleak-playback-timeline'), 'proleak-timeline-now')[0];
+  const panel = doc.getElementById('proleak-playback-timeline');
   // The panel's corner is at (100, 600), 600 wide: the mouse takes it there plus 20, 10.
-  now.listeners.mousedown({ clientX: 120, clientY: 610, stopPropagation() {} });
+  panel.listeners.mousedown({ clientX: 120, clientY: 610, stopPropagation() {} });
   doc.docListeners.mousemove({ clientX: 320, clientY: 210 });
   doc.docListeners.mouseup({});
-  const panel = doc.getElementById('proleak-playback-timeline');
-  assert.deepStrictEqual([panel.style.left, panel.style.top], ['300px', '200px']);
+  assert.deepStrictEqual([panel.style.left, panel.style.top, panel.style.width], ['300px', '200px', '600px']);
   b.set(shown({ timeline: true, seconds: 120 }));
   const again = doc.getElementById('proleak-playback-timeline');
-  assert.deepStrictEqual([again.style.left, again.style.top], ['300px', '200px']);
+  assert.deepStrictEqual([again.style.left, again.style.top, again.style.width], ['300px', '200px', '600px']);
 });
 
 test('a wave is gone to at its build phase, when the recording holds it', () => {

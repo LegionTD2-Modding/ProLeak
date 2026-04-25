@@ -81,6 +81,15 @@ public class SpectatorFeedTests
     {
         Assert.False(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));
     }
+
+    [Fact]
+    public void OnlyTheFogAsAFightEndsIsHeldAndItIsNotLeftOut()
+    {
+        Assert.True(ProLeak.Core.Recording.SpectatorFeed.Holds("SetRegionHiddenMessage"));
+        Assert.False(ProLeak.Core.Recording.SpectatorFeed.LeavesOut("SetRegionHiddenMessage"));
+        Assert.False(ProLeak.Core.Recording.SpectatorFeed.Holds("SetRegionVisibleMessage"));
+        Assert.False(ProLeak.Core.Recording.SpectatorFeed.Holds("UnitKeyframesBatchMessage"));
+    }
 }
 
 public class PlaybackLoadingTests

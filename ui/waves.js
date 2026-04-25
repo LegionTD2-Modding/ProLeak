@@ -64,10 +64,13 @@ var ProLeakWaves = (function () {
       var mine = {};
       own.forEach(function (w) { mine[w.waveNumber] = w.mythiumReceived; });
       return all.map(function (w) {
-        var mythium = player ? (received[w.waveNumber] >= 0 ? received[w.waveNumber] : -1) : (mine[w.waveNumber] >= 0 ? mine[w.waveNumber] : -1);
+        var mythium = !player && mine[w.waveNumber] >= 0 ? mine[w.waveNumber] : -1;
         return { icon: w.icon, waveNumber: w.waveNumber, tooltipText: w.tooltipText || '', mythiumReceived: mythium };
       });
     }
+
+    // Mythium as the game writes it on a wave: up to 999, then in thousands.
+    function amount(n) { return n < 1000 ? String(n) : (n / 1000).toFixed(1) + 'k'; }
 
     function containers() {
       return doc.querySelectorAll ? Array.prototype.slice.call(doc.querySelectorAll('#Masthead .waves-bar .waves-bar-icon-container')) : [];
@@ -84,8 +87,9 @@ var ProLeakWaves = (function () {
       containers().forEach(function (c, i) {
         var wave = shownList[i] && shownList[i].waveNumber;
         var result = shown ? results[wave] : undefined;
+        var mythium = shown && received[wave] >= 0 ? received[wave] : -1;
         var texts = Object.keys(plugins).sort().filter(function (o) { return plugins[o].labels[wave] !== undefined; });
-        if ((result === undefined || result < 0) && !texts.length) { return; }
+        if ((result === undefined || result < 0) && mythium < 0 && !texts.length) { return; }
         var r = c.getBoundingClientRect ? c.getBoundingClientRect() : null;
         if (!r) { return; }
         var badge = el('div', 'proleak-waves-badge');
@@ -98,11 +102,9 @@ var ProLeakWaves = (function () {
           tick.setAttribute('src', Cleared);
           badge.appendChild(tick);
         } else if (result > 0) {
-          var cross = badge.appendChild(el('span', 'proleak-waves-cross'));
-          cross.appendChild(el('span', 'proleak-waves-cross-bar one'));
-          cross.appendChild(el('span', 'proleak-waves-cross-bar two'));
           badge.appendChild(el('span', 'proleak-waves-leak', result + '%'));
         }
+        if (mythium >= 0) { badge.appendChild(el('span', 'proleak-waves-mythium', amount(mythium))); }
         if (texts.length) {
           var lines = badge.appendChild(el('div', 'proleak-waves-labels'));
           texts.forEach(function (o) {

@@ -51,7 +51,7 @@ var ProLeakPlaybar = (function () {
   function create(doc, send) {
     var state = null;        // the last playback.bar message
     var timelineOpen = false;
-    var placed = null;       // where the timeline was dragged to: { left, top } in pixels
+    var placed = null;       // where the timeline was dragged to: { left, top, width } in pixels
     var moving = null;       // the timeline being dragged: { dx, dy } from its corner to the mouse
     var dragging = null;     // the slider being dragged: { track, knob, index }
 
@@ -125,13 +125,9 @@ var ProLeakPlaybar = (function () {
 
     function moved(e) {
       if (moving) {
-        placed = { left: Math.max(0, e.clientX - moving.dx), top: Math.max(0, e.clientY - moving.dy) };
+        placed = { left: Math.max(0, e.clientX - moving.dx), top: Math.max(0, e.clientY - moving.dy), width: moving.width };
         var panel = doc.getElementById(TimelineId);
-        if (panel) {
-          panel.style.left = placed.left + 'px';
-          panel.style.top = placed.top + 'px';
-          panel.style.right = panel.style.bottom = 'auto';
-        }
+        if (panel) { put(panel); }
         return;
       }
       if (!dragging || !state) { return; }
@@ -151,6 +147,13 @@ var ProLeakPlaybar = (function () {
     if (doc.addEventListener) {
       doc.addEventListener('mousemove', moved);
       doc.addEventListener('mouseup', released);
+    }
+
+    function put(panel) {
+      panel.style.left = placed.left + 'px';
+      panel.style.top = placed.top + 'px';
+      if (placed.width > 0) { panel.style.width = placed.width + 'px'; }
+      panel.style.right = panel.style.bottom = 'auto';
     }
 
     function clock(seconds) {
@@ -175,17 +178,15 @@ var ProLeakPlaybar = (function () {
       var length = m.length || 0;
       var panel = el('div', 'proleak-timeline');
       panel.id = TimelineId;
-      var now = panel.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
-      now.addEventListener('mousedown', function (e) {
+      panel.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      // While the game lets its HUD be moved, anywhere on the panel but its line moves it, at the
+      // width it had, outlined as the game outlines its own modules then; otherwise it stays put.
+      panel.addEventListener('mousedown', function (e) {
         if (e && e.stopPropagation) { e.stopPropagation(); }
         var box = panel.getBoundingClientRect();
-        moving = { dx: e.clientX - box.left, dy: e.clientY - box.top };
+        moving = { dx: e.clientX - box.left, dy: e.clientY - box.top, width: box.width };
       });
-      if (placed) {
-        panel.style.left = placed.left + 'px';
-        panel.style.top = placed.top + 'px';
-        panel.style.right = panel.style.bottom = 'auto';
-      }
+      if (placed) { put(panel); }
       var line = el('div', 'proleak-timeline-line');
       line.addEventListener('mousedown', function (e) {
         if (e && e.stopPropagation) { e.stopPropagation(); }

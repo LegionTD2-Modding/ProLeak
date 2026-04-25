@@ -38,13 +38,24 @@ internal static class GroundArt
     private static readonly Color BoardHead = new(24f / 255f, 52f / 255f, 56f / 255f, 1f);
     private static readonly Color HeadText = new(216f / 255f, 240f / 255f, 238f / 255f, 1f);
     private static readonly Color LeakRed = new(1f, 0.2f, 0.2f, 1f);
-    private static readonly Color CardBack = new(0f, 0f, 0f, 0.7f);
     private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
     private static Mesh? _quad;
-    private static Material? _flat;
+    private static readonly Dictionary<Mode, Material> Flats = new();
     private static MaterialPropertyBlock? _block;
+
+    // Under the units (depth tested), on the ground under every effect (depth tested, drawn before
+    // anything transparent), over everything (no depth test, drawn last), in the floating layer,
+    // which each life bar camera draws over its view, or over the life bars (in their layer, no
+    // depth test, drawn last).
+    private enum Mode { Floor, Top, Floating }
+
+    // The depth test of the shaders below (UI/Default, TextMeshPro): CompareFunction.LessEqual, Always.
+    private const float DepthTested = 4f;
+    private const float Undepth = 8f;
+    private const int OverEverything = 4000;
+    private const int Transparent = 3000;
 
     /// <summary>The game's UI folder (AeonGT), where the HUD's pictures are read from.</summary>
     public static string Root { get; set; } = "";
@@ -58,13 +69,15 @@ internal static class GroundArt
         var h = Number(item, "height");
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
-        var root = new GameObject("ProLeak.Ground." + (item.TryGetValue("kind", out var k) ? k : ""));
-        root.layer = PaneFloats.Layer;
+        var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
+        var mode = kind switch { "card" => Mode.Floor, "fighter" => Mode.Floating, _ => Mode.Top };
+        var root = new GameObject("ProLeak.Ground." + kind);
+        root.layer = mode == Mode.Floating ? PaneFloats.Layer : 0;
         root.transform.position = new Vector3(centre.x, points.Max(p => p.y) + Lift, centre.z);
         root.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
-        var box = new Box(root.transform, w, h, item.ContainsKey("opacity") ? Number(item, "opacity") : 1f);
+        var box = new Box(root.transform, w, h, item.ContainsKey("opacity") ? Number(item, "opacity") : 1f, mode);
         var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
-        switch (k as string)
+        switch (kind)
         {
             case "fighter": Fighter(box, data); break;
             case "leak": Leak(box, data); break;
@@ -90,8 +103,11 @@ internal static class GroundArt
         var upper = box.Height * 0.58f;
         if (data.TryGetValue("pro", out var p) && p is true)
         {
-            var side = upper * 0.95f;
-            box.Picture(Texture(HudImages + "emotesbig/proleak.png"), (box.Width - side) / 2f, box.Height - side, side, side);
+            // The emote at its own shape, as high as LEAK stands.
+            var emote = Texture(HudImages + "emotesbig/proleak.png");
+            var tall = upper * 0.95f;
+            var wide = emote != null && emote.height > 0 ? Mathf.Min(box.Width, tall * emote.width / emote.height) : tall;
+            box.Picture(emote, (box.Width - wide) / 2f, box.Height - tall, wide, tall);
             box.Text(percent, Color.white, 0f, 0f, box.Width, box.Height - upper);
             return;
         }
@@ -107,7 +123,6 @@ internal static class GroundArt
         var w = box.Width;
         var h = box.Height;
         var pad = h * 0.08f;
-        box.Fill(CardBack, 0f, 0f, w, h);
         var side = h - 2f * pad;
         box.Picture(Texture(HudImages + Str(data, "image")), pad, pad, side, side);
         var rank = data.TryGetValue("showRanks", out var s) && s is true ? Convert.ToInt32(Number(data, "lastSeasonRating"), CultureInfo.InvariantCulture) : 0;
@@ -203,18 +218,33 @@ internal static class GroundArt
         return _quad;
     }
 
-    private static Material Flat() => _flat ??= new Material(Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default")) { name = "ProLeak.Ground" };
+    private static Material Flat(Mode mode)
+    {
+        if (Flats.TryGetValue(mode, out var known) && known != null) { return known; }
+        var material = new Material(Shader.Find("UI/Default")) { name = "ProLeak.Ground." + mode };
+        Depth(material, mode);
+        Flats[mode] = material;
+        return material;
+    }
+
+    private static void Depth(Material material, Mode mode)
+    {
+        material.SetFloat("unity_GUIZTestMode", mode == Mode.Top ? Undepth : DepthTested);
+        material.renderQueue = mode == Mode.Top ? OverEverything : Transparent;
+    }
 
     /// <summary>A box of the given size in map units, its origin at its bottom-left corner, its parts laid in order, each over the last.</summary>
     private sealed class Box
     {
         private readonly Transform _root;
         private readonly float _opacity;
+        private readonly Mode _mode;
         private int _order;
 
-        public Box(Transform root, float width, float height, float opacity)
+        public Box(Transform root, float width, float height, float opacity, Mode mode)
         {
             _root = root;
+            _mode = mode;
             Width = width;
             Height = height;
             _opacity = Mathf.Clamp01(opacity);
@@ -245,7 +275,7 @@ internal static class GroundArt
             go.transform.localScale = new Vector3(w, h, 1f);
             go.AddComponent<MeshFilter>().sharedMesh = GroundArt.Quad();
             var r = go.AddComponent<MeshRenderer>();
-            r.sharedMaterial = Flat();
+            r.sharedMaterial = Flat(_mode);
             r.sortingOrder = _order;
             var block = _block ??= new MaterialPropertyBlock();
             block.Clear();
@@ -277,6 +307,8 @@ internal static class GroundArt
             tmp.outlineWidth = 0.2f;
             tmp.outlineColor = new Color32(0, 0, 0, 255);
             tmp.sortingOrder = _order;
+            Depth(tmp.fontMaterial, _mode);
+            tmp.fontMaterial.renderQueue += _order;
         }
     }
 }

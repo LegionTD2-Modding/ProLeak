@@ -13,7 +13,7 @@ namespace ProLeak.Game.GameAssets;
 /// </summary>
 internal sealed class LatePatches
 {
-    private readonly List<(string Surface, string Feature, Type Owner, string Prefix)> _waiting = new();
+    private readonly List<(string Surface, string Feature, Type Owner, string Prefix, string? Finalizer)> _waiting = new();
     private readonly Func<string, MethodBase?> _resolve;
     private readonly Action<string> _warn;
     private bool _installed;
@@ -26,14 +26,20 @@ internal sealed class LatePatches
     }
 
     /// <summary>A prefix of <paramref name="owner"/> for the game method at <paramref name="surface"/>, installed once the game starts.</summary>
-    public void Prefix(string surface, string feature, Type owner, string prefix)
+    public void Prefix(string surface, string feature, Type owner, string prefix) => Around(surface, feature, owner, prefix, null);
+
+    /// <summary>
+    /// A prefix and a finalizer of <paramref name="owner"/> for the game method at
+    /// <paramref name="surface"/>: the finalizer runs after the method, even when it throws.
+    /// </summary>
+    public void Around(string surface, string feature, Type owner, string prefix, string? finalizer)
     {
-        _waiting.Add((surface, feature, owner, prefix));
+        _waiting.Add((surface, feature, owner, prefix, finalizer));
         if (_installed) { Install(_waiting.Count - 1); }
     }
 
     /// <summary>The game has started: every waiting patch goes in through <paramref name="patch"/>.</summary>
-    public void Install(Action<MethodBase, string, Type, string> patch)
+    public void Install(Action<MethodBase, string, Type, string, string?> patch)
     {
         if (_installed) { return; }
         _installed = true;
@@ -42,17 +48,18 @@ internal sealed class LatePatches
     }
 
     /// <summary>The game's way in: a Harmony prefix (and finalizer) owned by its feature.</summary>
-    public static Action<MethodBase, string, Type, string> WithHarmony(Harmony harmony) =>
-        (method, feature, owner, prefix) => Patches.Install(harmony, method, feature, prefix: new HarmonyMethod(owner, prefix));
+    public static Action<MethodBase, string, Type, string, string?> WithHarmony(Harmony harmony) =>
+        (method, feature, owner, prefix, finalizer) => Patches.Install(harmony, method, feature, prefix: new HarmonyMethod(owner, prefix),
+            finalizer: finalizer == null ? null : new HarmonyMethod(owner, finalizer));
 
-    private Action<MethodBase, string, Type, string>? _patch;
+    private Action<MethodBase, string, Type, string, string?>? _patch;
 
     private void Install(int i)
     {
-        var (surface, feature, owner, prefix) = _waiting[i];
+        var (surface, feature, owner, prefix, finalizer) = _waiting[i];
         try
         {
-            if (_resolve(surface) is { } method) { _patch!(method, feature, owner, prefix); }
+            if (_resolve(surface) is { } method) { _patch!(method, feature, owner, prefix, finalizer); }
             else { _warn($"assets: the game has no {surface}; {feature} is off"); }
         }
         catch (Exception e) { _warn($"assets: {surface} could not be patched; {feature} is off: {e.GetBaseException().Message}"); }

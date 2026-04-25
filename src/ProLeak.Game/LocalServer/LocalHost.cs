@@ -394,6 +394,7 @@ internal sealed partial class LocalHost
             Recording.PlaybackDaylight.On = false;
             Ui.SpectatorOverview.End();
             Recording.PlaybackAudio.Unmute();
+            Ui.PlannedBuilds.Clear();
         }
         _watching = null;
         Net.NetTaps.ReceiveFailed = null;

@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -6,9 +5,7 @@ using Assets;
 using Assets.Api;
 using PopcornFX;
 using UnityEngine;
-using aag.Natives;
 using aag.Natives.Api;
-using aag.Natives.Lib.Primitives;
 
 namespace ProLeak.Game.Ui;
 
@@ -29,81 +26,71 @@ internal static class GroundSwords
     private const string Fight = "day";
 
     private static readonly FieldInfo? GameGlows = GameSurface.Field("watch.enemy-lane-glows");
-    private static readonly Dictionary<(ushort Attacker, ushort Defender), GameObject[]> Glows = new();
-    private static bool _told;
+    private static readonly Dictionary<ushort, PKFxEmitter[]> Glows = new();
+    private static bool _hooked;
+    private static bool _watching;
+    private static bool _fight;
 
     // The swords' side, in map units; the HUD's crossed swords (white, to take a colour).
-    public static event Action<string>? Told;
+    public static void Begin()
+    {
+        _watching = true;
+        _fight = HudApi.HudTheme == Fight;
+        if (_hooked) { return; }
+        _hooked = true;
+        // White chevrons either side of a sender's name card, or on the floor of their cave while none lies there.
+        HudApi.OnSetHudTheme += theme =>
+        {
+            if (!_watching) { return; }
+            _fight = theme == Fight;
+            foreach (var fx in Glows.Values.SelectMany(g => g).Where(f => f != null))
+            {
+                if (_fight) { fx.StartEffect(); } else { fx.StopEffect(); }
+            }
+        };
+    }
 
     public static void End()
     {
-        foreach (var key in Glows.Keys.ToList()) { Drop(key); }
+        _watching = false;
+        foreach (var lane in Glows.Keys.ToList()) { Drop(lane); }
         GameOwn(start: HudApi.HudTheme == Fight);
     }
 
-    // White chevrons either side of a sender's name card, or on the floor of their cave while none lies there.
+    /// <summary>Each frame while watching: the marks of the view shown.</summary>
     public static void Tick()
     {
         GameOwn(start: false);
-        var wanted = new HashSet<(ushort, ushort)>();
-        if (HudApi.HudTheme == Fight)
+        var playing = PlayerApi.GetPlayingPlayers().ToList();
+        var lanes = playing.Select(WatchHud.Defender).Where(playing.Contains).ToHashSet();
+        foreach (var lane in Glows.Keys.Where(l => !lanes.Contains(l)).ToList()) { Drop(lane); }
+        foreach (var lane in lanes.Where(l => !Glows.ContainsKey(l)))
         {
-            var playing = PlayerApi.GetPlayingPlayers().ToList();
-            foreach (var attacker in playing)
-            {
-                var defender = WatchHud.Defender(attacker);
-                if (playing.Contains(defender)) { wanted.Add((attacker, defender)); }
-            }
-        }
-        foreach (var key in Glows.Keys.Where(k => !wanted.Contains(k)).ToList()) { Drop(key); }
-        foreach (var key in wanted.Where(k => !Glows.ContainsKey(k)))
-        {
-            var lane = SquareApi.GetRegion("Lane" + key.Item2).Area;
-            if (lane.Width <= 0f) { continue; }
-            var color = ColorUtility.TryParseHtmlString("#" + Snapshot.PlayerProperties[key.Item1].Color.Hex, out var c) ? c : Color.white;
-            Glows[key] = new[] { new Point(lane.TopLeft.x, lane.Center.z), new Point(lane.TopRight.x, lane.Center.z) }
-                .Select(p => Glow(p, color)).ToArray();
+            var area = SquareApi.GetRegion("Lane" + lane).Area;
+            if (area.Width <= 0f) { continue; }
+            Glows[lane] = new[] { Glow(area.TopLeft.x, area.Center.z), Glow(area.TopRight.x, area.Center.z) };
         }
     }
 
     // As GridOverlay makes one: an emitter at the point.
-    private static GameObject Glow(Point at, Color color)
+    private static PKFxEmitter Glow(float x, float z)
     {
         var go = new GameObject("ProLeak.LaneGlow");
-        go.transform.position = new Vector3(at.x, 0f, at.z);
+        go.transform.position = new Vector3(x, 0f, z);
         var fx = go.AddComponent<PKFxEmitter>();
         fx.InitializeVfx(Effect);
-        Tint(fx, color);
-        fx.StartEffect();
-        return go;
+        if (_fight) { fx.StartEffect(); }
+        return fx;
     }
 
-    /// <summary>Each frame while watching: the marks of the view shown.</summary>
-    private static void Tint(PKFxEmitter fx, Color c)
+    private static void Drop(ushort lane)
     {
-        var attributes = fx.EffectAsset?.m_AttributeDescs ?? new List<PKFxEffectAsset.AttributeDesc>();
-        if (!_told)
+        if (!Glows.TryGetValue(lane, out var glows)) { return; }
+        Glows.Remove(lane);
+        foreach (var fx in glows.Where(f => f != null))
         {
-            _told = true;
-            Told?.Invoke("enemy lane glow attributes: " + (attributes.Count == 0 ? "none" : string.Join(", ", attributes.Select(a => a.m_Name + " " + a.m_Type))));
-        }
-        foreach (var a in attributes.Where(a => a.m_Name.IndexOf("color", StringComparison.OrdinalIgnoreCase) >= 0
-            || a.m_Name.IndexOf("colour", StringComparison.OrdinalIgnoreCase) >= 0 || a.m_Name.IndexOf("tint", StringComparison.OrdinalIgnoreCase) >= 0))
-        {
-            if (a.m_Type == EAttributeType.Float4) { fx.SetAttributeSafe(a.m_Name, c.r, c.g, c.b, 1f); }
-            else if (a.m_Type == EAttributeType.Float3) { fx.SetAttributeSafe(a.m_Name, c.r, c.g, c.b); }
-        }
-    }
-
-    private static void Drop((ushort, ushort) key)
-    {
-        if (!Glows.TryGetValue(key, out var glows)) { return; }
-        Glows.Remove(key);
-        foreach (var go in glows.Where(g => g != null))
-        {
-            var fx = go.GetComponent<PKFxEmitter>();
-            if (fx != null) { fx.KillEffect(); }
-            UnityEngine.Object.Destroy(go);
+            fx.KillEffect();
+            Object.Destroy(fx.gameObject);
         }
     }
 

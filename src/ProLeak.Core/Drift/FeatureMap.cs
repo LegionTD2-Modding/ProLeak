@@ -52,6 +52,7 @@ public static class FeatureMap
         ("ProLeak.Game.Ui.GroundSwords", new[] { "camera" }),
         ("ProLeak.Game.Ui.GroundArt", new[] { "camera" }),
         ("ProLeak.Game.Ui.SendIcons", new[] { "camera" }),
+        ("ProLeak.Game.Ui.PanePicking", new[] { "camera" }),
         ("ProLeak.Game.Ui.", new[] { "ui" }),
         ("ProLeak.Game.World.", new[] { "world" }),
         ("ProLeak.Game.Advanced.", new[] { "advanced" }),

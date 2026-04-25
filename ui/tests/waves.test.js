@@ -14,6 +14,7 @@ function node(tag, className) {
 }
 
 const all = (n) => [n].concat(...n.children.map(all));
+const texts = (root, cls) => byClass(root, cls).map((n) => n.textContent);
 const byClass = (root, cls) => all(root).filter((n) => (' ' + n.className + ' ').indexOf(' ' + cls + ' ') >= 0);
 
 // The game's top bar, drawn by the game's own function from the list it is given.
@@ -62,26 +63,26 @@ test('the game shows its five waves until the mouse is on them; then every wave 
   assert.doesNotMatch(p.doc.body.className, /proleak-waves-open/);
 });
 
-test('on a player, every wave shows with a tick where they cleared, a red cross under the percent where they leaked, and the mythium sent to them', () => {
+test('on a player, every wave shows with a green tick where they cleared, the percent in red where they leaked, and the mythium sent to them above', () => {
   const p = page();
   p.w.watching(true);
   p.w.waves(WAVES);
   p.holder.refreshMastheadWavesBar(FIVE);
-  p.w.focus(4, { 1: 0, 2: 45, 3: 90 }, { 2: 40 });
+  p.w.focus(4, { 1: 0, 2: 45, 3: 90 }, { 2: 40, 4: 1250 });
   assert.strictEqual(p.drawn.pop().length, 21);
   const badges = byClass(p.doc.getElementById('proleak-waves-badges'), 'proleak-waves-badge');
-  assert.strictEqual(badges.length, 3);
+  assert.strictEqual(badges.length, 4);
   assert.strictEqual(byClass(badges[0], 'proleak-waves-cleared')[0].attrs.src, 'hud/img/ui/accept-check.png');
   const leaks = byClass(badges[1], 'proleak-waves-leak').concat(byClass(badges[2], 'proleak-waves-leak'));
   assert.deepStrictEqual(leaks.map((l) => l.textContent), ['45%', '90%']);
-  assert.strictEqual(byClass(badges[1], 'proleak-waves-cross').length, 1);
+  assert.deepStrictEqual(badges.map((b) => texts(b, 'proleak-waves-mythium').join()), ['', '40', '', '1.3k']);
   assert.strictEqual(badges[1].style.left, '10px');
   p.w.focus(0, {}, {});
   assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
   assert.strictEqual(p.doc.getElementById('proleak-waves-badges'), null);
 });
 
-test('the full list carries each wave mythium sent to the player on the name', () => {
+test('on a player the game draws no mythium of its own on the waves: the badges show theirs above', () => {
   const p = page();
   const lists = [];
   p.holder.refreshMastheadWavesBar = (waves) => lists.push(waves);
@@ -89,7 +90,7 @@ test('the full list carries each wave mythium sent to the player on the name', (
   p.w.waves(WAVES);
   p.w.focus(4, {}, { 2: 40 });
   const list = lists.pop();
-  assert.deepStrictEqual(list.slice(0, 3).map((w) => w.mythiumReceived), [-1, 40, -1]);
+  assert.deepStrictEqual(list.slice(0, 3).map((w) => w.mythiumReceived), [-1, -1, -1]);
   assert.strictEqual(list[1].tooltipText, 'Wave 2');
 });
 

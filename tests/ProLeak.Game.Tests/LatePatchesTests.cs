@@ -35,7 +35,7 @@ public class LatePatchesTests
         public static void Before() { }
     }
 
-    private static Action<MethodBase, string, Type, string> AsHarmony(List<string> patched) => (method, feature, owner, prefix) =>
+    private static Action<MethodBase, string, Type, string, string?> AsHarmony(List<string> patched) => (method, feature, owner, prefix, finalizer) =>
     {
         RuntimeHelpers.RunClassConstructor(method.DeclaringType!.TypeHandle);
         patched.Add(feature);

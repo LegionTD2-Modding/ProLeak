@@ -188,6 +188,18 @@ internal sealed class ScreenPanes
         Place(pane, camera, centre - forward * distance, main);
     }
 
+    /// <summary>The camera drawing the pane under a screen point (pixels from the bottom left), or null when the screen is not split.</summary>
+    public Camera? CameraAt(Vector3 screen)
+    {
+        if (_panes.Count == 0 || GameCamera.DebugMainCameraComponent is not { } main) { return null; }
+        foreach (var (_, pane) in _panes)
+        {
+            var camera = pane != null ? pane : main;
+            if (camera.enabled && camera.pixelRect.Contains(screen)) { return camera; }
+        }
+        return null;
+    }
+
     /// <summary>Where pane <paramref name="pane"/> looks, as plugins read it.</summary>
     public string Json(int pane)
     {

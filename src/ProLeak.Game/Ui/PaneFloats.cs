@@ -60,7 +60,7 @@ internal static class PaneFloats
         if (camera.cullingMask != ScreenPanes.LifebarLayer) { return; }
         var layer = Layer;
         var shown = EmoteIconHandler.Active.Where(e => e != null && e.gameObject.layer == layer).Select(e => e.Renderer)
-            .Where(r => r != null).ToList();
+            .Concat(SendIcons.Floating()).Where(r => r != null).ToList();
         if (shown.Count == 0) { return; }
         var panes = Camera.allCameras.Where(c => c.enabled && c.cullingMask == ScreenPanes.LifebarLayer).ToList();
         foreach (var renderer in shown)

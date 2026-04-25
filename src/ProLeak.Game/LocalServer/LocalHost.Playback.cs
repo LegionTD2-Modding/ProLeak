@@ -142,10 +142,11 @@ internal sealed partial class LocalHost
     private sealed class Filled
     {
         public Filled(IReadOnlyList<(long Tick, object Output)> outputs, IReadOnlyDictionary<int, IReadOnlyList<string>> fighters, string? problem,
-            Recording.RewindFeed? rewind, string? rewindProblem)
+            Recording.RewindFeed? rewind, string? rewindProblem, IReadOnlyDictionary<(int Wave, int Player), IReadOnlyList<(float X, float Y, string Type)>> plans)
         {
             Outputs = outputs;
             Fighters = fighters;
+            Plans = plans;
             Problem = problem;
             Rewind = rewind;
             RewindProblem = rewindProblem;
@@ -153,6 +154,8 @@ internal sealed partial class LocalHost
 
         public IReadOnlyList<(long Tick, object Output)> Outputs { get; }
         public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; }
+        /// <summary>The fighters each player of the team the recording never saw set out for each wave.</summary>
+        public IReadOnlyDictionary<(int Wave, int Player), IReadOnlyList<(float X, float Y, string Type)>> Plans { get; }
         public string? Problem { get; }
         public Recording.RewindFeed? Rewind { get; }
         public string? RewindProblem { get; }
@@ -585,9 +588,12 @@ internal sealed partial class LocalHost
         var outputs = Recording.BoardFeed.Plan(records, RecordName).Select<Recording.BoardMessage, (long Tick, object Output)>(m => (m.Tick, m)).ToList();
         string? problem = null;
         IReadOnlyDictionary<int, IReadOnlyList<string>> fighters = new Dictionary<int, IReadOnlyList<string>>();
+        IReadOnlyDictionary<(int, int), IReadOnlyList<(float, float, string)>> plans = new Dictionary<(int, int), IReadOnlyList<(float, float, string)>>();
         try
         {
             fighters = FightersUsed(records, map);
+            var unseenWest = !(recordedSlot >= 1 && recordedSlot <= 4);
+            plans = Plans(records, slot => slot >= 1 && slot <= 8 && (slot <= 4) == unseenWest);
             var waves = Recording.BoardFeed.Waves(records, RecordName);
             var spending = Recording.BoardFeed.Spending(records, RecordName, waves,
                 research => map != null && map.Researches.TryGetValue(research, out var r) ? r.MythiumCost : null);
@@ -612,14 +618,15 @@ internal sealed partial class LocalHost
             try
             {
                 rewind = Recording.RewindFeed.Build(records, ordered.Select(o => o.Output).OfType<Recording.BoardMessage>().ToList(), RecordName,
-                    (tag, subject) => MessageNames.TryGetValue((tag, subject), out var n) ? n : "", n => !SpectatorFeed.LeavesOut(n));
+                    (tag, subject) => MessageNames.TryGetValue((tag, subject), out var n) ? n : "",
+                    n => !SpectatorFeed.LeavesOut(n) && !SpectatorFeed.Holds(n));
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
                 rewindProblem = e.GetBaseException().Message;
             }
         }
-        return new Filled(ordered, fighters, problem, rewind, rewindProblem);
+        return new Filled(ordered, fighters, problem, rewind, rewindProblem, plans);
     }
 
     // Each player's fighters of the whole game, in the order they first fought: every fighter the
@@ -647,6 +654,24 @@ internal sealed partial class LocalHost
             }
         }
         return used.ToDictionary<KeyValuePair<int, List<string>>, int, IReadOnlyList<string>>(kv => kv.Key, kv => kv.Value);
+    }
+
+    // Each wave's fighters of every player <paramref name="unseen"/> keeps, from the end screen: where
+    // each stood in its lane as the wave started (map units from the lane's bottom-left corner).
+    private static IReadOnlyDictionary<(int Wave, int Player), IReadOnlyList<(float X, float Y, string Type)>> Plans(IReadOnlyList<DemoRecord> records,
+        Func<int, bool> unseen)
+    {
+        var plans = new Dictionary<(int, int), IReadOnlyList<(float, float, string)>>();
+        if (EndScreen(records) is not { } stats) { return plans; }
+        foreach (var b in stats.buildData.builds)
+        {
+            foreach (var p in b.playerBuilds.Where(p => unseen(p.player)))
+            {
+                plans[(b.number, p.player)] = (p.fighters ?? new List<aag.Natives.Lib.ViewObjects.FighterPosition>())
+                    .Select(f => (f.x, f.y, aag.Natives.Api.MapApi.DeserializeUnitType(f.t))).ToList();
+            }
+        }
+        return plans;
     }
 
     // Every player's leak gold after each wave, by the game's rules from the end screen; the other
@@ -884,7 +909,7 @@ internal sealed partial class LocalHost
                 var payload = r.Payload ?? Array.Empty<byte>();
                 var name = RecordName(r);
                 // What the server sent the recorded player alone: a spectator would show it or fail on it.
-                if (SpectatorFeed.LeavesOut(name)) { return true; }
+                if (SpectatorFeed.LeavesOut(name) || SpectatorFeed.Holds(name)) { return true; }
                 if (r.Tick < w.SeekFloor && SeekFeed.Passes(name)) { return true; }
                 // The clock already stands at the jump's point: a heartbeat from before would set it back.
                 if (jump is { } point && r.Tick < point && name == nameof(SyncTimeHeartbeatMessage)) { return true; }
@@ -983,6 +1008,7 @@ internal sealed partial class LocalHost
         if (board.Result.Problem is { } problem) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL the end screen cannot fill in the other team: {problem}"); }
         w.Pending = new Queue<(long, object)>(board.Result.Outputs);
         w.Fighters = board.Result.Fighters;
+        Ui.PlannedBuilds.Set(board.Result.Plans);
         w.Rewind = board.Result.Rewind;
         if (board.Result.RewindProblem is { } rewind) { Info($"LOCAL going back starts the recording again: {rewind}"); }
         Info($"LOCAL filled in: {board.Result.Outputs.Count} messages for the other team's towers, sends and stats");

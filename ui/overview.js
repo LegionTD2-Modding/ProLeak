@@ -38,7 +38,7 @@ var ProLeakOverview = (function () {
     ['hud/img/icons/Income.png', 'income'], ['hud/img/icons/Value32.png', 'value'],
     [['net_worth', 'Net Worth', 'Worth'], 'netWorth'], [['lost_to_leaks', 'Lost To Leaks', 'Lost'], 'lostToLeaks'],
     [['gained_from_leaks', 'Gained from Leaks', 'Gained'], 'gainedFromLeaks'], [['leak_value', 'Leak Value', 'Leak'], 'leakValue'],
-    [['catch_value', 'Catch Value', 'Catch'], 'catchValue'], [['total_mythium', 'Total Mythium', 'Mythium'], 'totalMythium'],
+    [['catch_value', 'Catch Value', 'Catch'], 'catchValue'], [['total_mythium', 'Total Mythium', 'Total'], 'totalMythium'],
   ];
   // Every board's columns, each at a width set ahead (pixels), so a board never moves as its numbers
   // change and the boards of a game are all one size; text aligns left only in the name and the
@@ -49,6 +49,8 @@ var ProLeakOverview = (function () {
     ['netWorth', 52], ['lostToLeaks', 52], ['gainedFromLeaks', 52], ['leakValue', 52], ['catchValue', 52], ['totalMythium', 52],
     ['power', 78],
   ];
+  // The standard view's one board is this much larger: its columns, text and icons.
+  var Larger = 1.4;
   var Arrow = '\u2192';
   var Color = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
@@ -165,7 +167,7 @@ var ProLeakOverview = (function () {
     function cell(row, content, className) {
       var column = Columns[row.children.length] || ['', 0];
       var td = el('td', 'proleak-board-cell proleak-board-in' + (className ? ' ' + className : ''));
-      td.style.width = td.style.minWidth = td.style.maxWidth = column[1] + 'px';
+      td.style.width = td.style.minWidth = td.style.maxWidth = Math.round(column[1] * (standard ? Larger : 1)) + 'px';
       td.style.textAlign = column[2] || 'center';
       if (content && content.nodeType) { td.appendChild(content); } else { td.textContent = content === undefined || content === null ? '' : String(content); }
       row.appendChild(td);
@@ -353,7 +355,7 @@ var ProLeakOverview = (function () {
       var holder = el('div', 'proleak-overview-boards');
       holder.id = BoardsId;
       doc.body.appendChild(holder);
-      var width = Columns.reduce(function (sum, c) { return sum + c[1]; }, 0);
+      var width = Columns.reduce(function (sum, c) { return sum + Math.round(c[1] * (standard ? Larger : 1)); }, 0);
       panes.forEach(function (pane) {
         var players = (pane.players || []).filter(function (p) { return rows[p]; });
         if (!players.length) { return; }
