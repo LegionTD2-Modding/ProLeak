@@ -33,6 +33,10 @@ var ProLeakWaves = (function () {
     var timer = null;
     // Each plugin's wish: { expanded, labels: { wave: text }, color }.
     var plugins = {};
+    // While open: the first wave shown before and where it was, the bar moved to keep it there.
+    var anchor = null;
+    var moved = null;
+    var shift = 0;
 
     function el(tag, className, text) {
       var e = doc.createElement(tag);
@@ -79,6 +83,7 @@ var ProLeakWaves = (function () {
     // Over the waves shown: the player's results (a tick, or the percent leaked) and the mythium
     // sent to them above the wave, and each plugin's text on the wave, one line each.
     function badges() {
+      if (isOpen()) { hold(); }
       remove(BadgesId);
       var shown = isOpen() && player;
       if (!shown && !labelled()) { return; }
@@ -117,11 +122,43 @@ var ProLeakWaves = (function () {
       doc.body.appendChild(layer);
     }
 
+    // The bar opens: the first wave it shows now is the one to keep in place.
+    function keep() {
+      var first = containers()[0];
+      var r = first && first.getBoundingClientRect ? first.getBoundingClientRect() : null;
+      anchor = r && shownList[0] ? { wave: shownList[0].waveNumber, left: r.left } : null;
+    }
+
+    // The open bar moved so the kept wave is where it was.
+    function hold() {
+      var list = containers();
+      var at = anchor ? shownList.map(function (w) { return w.waveNumber; }).indexOf(anchor.wave) : -1;
+      var box = at >= 0 ? list[at] : null;
+      if (!box || !box.getBoundingClientRect || !box.parentNode) { return; }
+      if (moved !== box.parentNode) { release(); }
+      moved = box.parentNode;
+      shift += anchor.left - box.getBoundingClientRect().left;
+      moved.style.marginLeft = shift + 'px';
+    }
+
+    function release() {
+      if (moved) { moved.style.marginLeft = ''; }
+      moved = null;
+      shift = 0;
+    }
+
     function show() {
       var open = isOpen();
+      var opening = open && anchor === null;
+      if (opening) { keep(); }
+      if (!open) {
+        anchor = null;
+        release();
+      }
       bodyClass(open);
       shownList = open ? full() : own;
       if (real) { real.call(holder, shownList); }
+      if (open) { hold(); }
       badges();
       var looking = open || labelled();
       if (looking && timer === null) { timer = (every || setInterval)(badges, LookEvery); }
@@ -189,6 +226,11 @@ var ProLeakWaves = (function () {
       // which ends every plugin's wish.
       waves: function (m) {
         all = (m.waves || []).slice();
+        if (!all.length && Object.keys(plugins).length) {
+          plugins = {};
+          show();
+          return;
+        }
         if (isOpen()) { show(); }
       },
       watching: function (on) {

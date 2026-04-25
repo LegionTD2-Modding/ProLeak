@@ -112,7 +112,7 @@ public static class SpectatorFeed
         "ConfirmUnitHiredMessage", "ConfirmUnitTrainedMessage", "SyncQueueStateMessage",
         "RefreshInGameCoachMessage", "EarnIngameAchievementMessage", "RefreshAutosendStatusMessage", "RefreshAutoSendMercsMessage",
         "RefreshExtraGoldCountersMessage", "MatchmakingPlayerReadyMessage", "MatchmakingPlayerAllReadyMessage",
-        "LoadViewMessage", "UpdateBuildCursorMessage",
+        "LoadViewMessage", "UpdateBuildCursorMessage", "SetRegionHiddenMessage", "SetRegionVisibleMessage",
     };
 
     public static bool LeavesOut(string messageName) => PlayerOnly.Contains(messageName);
@@ -124,7 +124,11 @@ public static class SpectatorFeed
     /// sends every fighter home. Indices into <paramref name="records"/> (each one's record tick
     /// and message name).
     /// </summary>
-    public static bool Holds(string messageName) => messageName == "SetRegionHiddenMessage";
+    public static IReadOnlyList<int> Held(IReadOnlyList<(long Tick, string Name)> records)
+    {
+        var fogs = new HashSet<long>(records.Where(r => r.Name == "SetRegionHiddenMessage").Select(r => r.Tick));
+        return Enumerable.Range(0, records.Count).Where(i => records[i].Name == "ForceHideUnitMessage" && fogs.Contains(records[i].Tick)).ToList();
+    }
 }
 
 /// <summary>

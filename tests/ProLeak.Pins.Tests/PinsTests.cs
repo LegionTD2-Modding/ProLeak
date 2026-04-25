@@ -206,6 +206,17 @@ public class PinsTests
         Assert.True(found.Count == 0, string.Join("\n", found));
     }
 
+    // A jump ahead tells the game where it landed after anything sent before it (a heartbeat still
+    // on its way set the clock back), and its records go out with the recorded clock standing at
+    // the point. Going back plays the recording again up to the point.
+    [Fact]
+    public void AJumpAheadLandsAfterWhatWasSentAndReplacesAWaitingRewind()
+    {
+        var text = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("w.RewindTo = null;", Block(text, "private string? SeekTo(", "if (Math.Abs(target - at) < SeekSlack)"));
+        Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", Block(text, "if (jump is { } ahead)", "var stopped"));
+    }
+
     private static string Block(string text, string start, string end = "};")
     {
         var from = text.IndexOf(start, System.StringComparison.Ordinal) + start.Length;

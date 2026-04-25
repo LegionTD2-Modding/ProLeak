@@ -9,7 +9,12 @@ function node(tag, className) {
     setAttribute(k, v) { this.attrs[k] = String(v); },
     appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
     removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; },
-    getBoundingClientRect() { return { left: 10 * this.index, top: 5, width: 32, height: 32 }; },
+    // Where the bar draws it: its place in the bar, moved with the bar; a wave's icon, in its
+    // container, as far down as the container sets it.
+    getBoundingClientRect() {
+      const moved = this.parentNode ? parseFloat(this.parentNode.style.marginLeft || '0') : 0;
+      return { left: 10 * this.index + moved, top: 5, width: 32, height: 32 };
+    },
   };
 }
 
@@ -76,10 +81,27 @@ test('on a player, every wave shows with a green tick where they cleared, the pe
   const leaks = byClass(badges[1], 'proleak-waves-leak').concat(byClass(badges[2], 'proleak-waves-leak'));
   assert.deepStrictEqual(leaks.map((l) => l.textContent), ['45%', '90%']);
   assert.deepStrictEqual(badges.map((b) => texts(b, 'proleak-waves-mythium').join()), ['', '40', '', '1.3k']);
-  assert.strictEqual(badges[1].style.left, '10px');
+  // Wave 3, first of the five shown before, stays where it was: wave 2 is one place to its left.
+  assert.strictEqual(badges[1].style.left, '-10px');
   p.w.focus(0, {}, {});
   assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
   assert.strictEqual(p.doc.getElementById('proleak-waves-badges'), null);
+});
+
+test('the waves shown before stay where they were as every wave shows, and the bar goes back as it closes', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  const left = (wave) => p.bar.children[p.drawn[p.drawn.length - 1].indexOf(wave)].getBoundingClientRect().left;
+  const before = [3, 4, 5, 6, 7].map(left);
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.strictEqual(p.drawn[p.drawn.length - 1].length, 21);
+  assert.deepStrictEqual([3, 4, 5, 6, 7].map(left), before);
+  assert.ok(left(1) < before[0] && left(21) > before[4]);
+  p.listeners.mouseover({ target: p.doc.body });
+  assert.strictEqual(p.bar.style.marginLeft, '');
+  assert.deepStrictEqual([3, 4, 5, 6, 7].map(left), before);
 });
 
 test('on a player the game draws no mythium of its own on the waves: the badges show theirs above', () => {
@@ -139,5 +161,18 @@ test('a plugin shows every wave in a game it plays, and puts its texts on waves,
   assert.deepStrictEqual(lines.map((l) => l.style.color), [undefined, '#33ff33']);
   p.w.set({ id: 'tally/waves', expanded: false, labels: {} });
   p.w.set({ id: 'coach/waves', expanded: false, labels: {} });
+  assert.strictEqual(p.doc.getElementById('proleak-waves-badges'), null);
+});
+
+test('leaving the game ends every plugin\'s wish: the game has its five waves back, with no text', () => {
+  const p = page();
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.w.set({ id: 'a/waves', expanded: true, labels: { 3: 'x' } });
+  assert.strictEqual(p.drawn[p.drawn.length - 1].length, 21);
+  const drawn = p.drawn.length;
+  p.w.waves({ waves: [] });
+  assert.strictEqual(p.drawn.length, drawn + 1);
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
   assert.strictEqual(p.doc.getElementById('proleak-waves-badges'), null);
 });

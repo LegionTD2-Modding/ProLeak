@@ -13,12 +13,19 @@ namespace ProLeak.Game.Ui;
 internal static class PanePicking
 {
     private static readonly PropertyInfo? GameCameraOf = GameSurface.Property("panes.game-camera");
+    private const string BoxStart = "StartBoxSelection";
+    private const string BoxEnd = "EndBoxSelection";
     private static Camera? _was;
+    private static Camera? _box;
+    // Handlings under way (a click's may run a key's): the camera is the game's again once all end.
+    private static int _depth;
 
     public static void Patch(GameAssets.LatePatches late)
     {
-        late.Around("panes.pick", "camera", typeof(PanePicking), nameof(Before), nameof(After));
-        late.Around("panes.pick-held", "camera", typeof(PanePicking), nameof(Before), nameof(After));
+        foreach (var id in new[] { "panes.pick", "panes.pick-held", "panes.click", "panes.box-start", "panes.box-begin", "panes.box-drag", "panes.box-end" })
+        {
+            late.Around(id, "camera", typeof(PanePicking), nameof(Before), nameof(After));
+        }
     }
 
     [PatchBody]
@@ -27,7 +34,11 @@ internal static class PanePicking
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
-            if (GameCameraOf == null || ScreenPanes.Shared.CameraAt(Input.mousePosition) is not { } under) { return; }
+            if (_depth++ > 0 || GameCameraOf == null) { return; }
+            var under = ScreenPanes.Shared.CameraAt(Input.mousePosition);
+            if (__originalMethod.Name == BoxStart) { _box = under; }
+            else if (_box != null && __originalMethod.DeclaringType?.Name == "SelectionApi") { under = _box; }
+            if (under == null) { return; }
             var current = GameCameraOf.GetValue(null) as Camera;
             if (current == null || under == current) { return; }
             _was = current;
@@ -41,9 +52,11 @@ internal static class PanePicking
     [PatchBody]
     private static void After(MethodBase __originalMethod)
     {
-        if (_was == null && !PatchGuard.Active(__originalMethod)) { return; }
+        if (_depth == 0 && !PatchGuard.Active(__originalMethod)) { return; }
         try
         {
+            if (_depth > 0 && --_depth > 0) { return; }
+            if (__originalMethod.Name == BoxEnd) { _box = null; }
             if (_was == null) { return; }
             var was = _was;
             _was = null;

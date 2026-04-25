@@ -57,27 +57,6 @@ internal static class WatchHud
     /// <summary>Something went wrong (or Space could not switch the camera): why.</summary>
     public static event Action<string>? Problem;
 
-    /// <summary>What the overview found of how the game draws things, told once a session.</summary>
-    public static event Action<string>? Told;
-
-    private static bool _toldTexts;
-
-    // The game's floating texts (damage, healing, gold) as the overview's panes draw them: the layer
-    // of the first one seen, and each camera that draws that layer, with its part of the screen.
-    private static void TellTexts()
-    {
-        if (_toldTexts || !SpectatorOverview.Shown) { return; }
-        var text = UnityEngine.Object.FindObjectsOfType<Canvas>().FirstOrDefault(c => c.renderMode == RenderMode.WorldSpace && c.isActiveAndEnabled
-            && c.GetComponentInChildren<UnityEngine.UI.Text>() != null);
-        if (text == null) { return; }
-        _toldTexts = true;
-        var layer = text.gameObject.layer;
-        var cameras = Camera.allCameras.Where(c => (c.cullingMask & (1 << layer)) != 0)
-            .Select(c => $"{c.name} {c.rect.x:0.##},{c.rect.y:0.##},{c.rect.width:0.##},{c.rect.height:0.##} depth {c.depth:0.##}");
-        Told?.Invoke($"floating text {text.name}: layer {layer} ({LayerMask.LayerToName(layer)}), canvas camera {(text.worldCamera != null ? text.worldCamera.name : "none")}; "
-            + $"drawn by {string.Join("; ", cameras)}");
-    }
-
     /// <summary>A game is watched as a spectator, its HUD in view.</summary>
     public static bool Watching => _watching;
 
@@ -94,6 +73,8 @@ internal static class WatchHud
         {
             _inGame = inGame;
             _wavesSent = false;
+            // The game is left: its waves, and the plugins' texts on them, go with it.
+            if (!inGame) { Send(new Dictionary<string, object?> { ["op"] = "overview.waves", ["id"] = "core/overview", ["waves"] = new List<object?>() }); }
         }
         Guard(() => GroundMarks.Tick(inGame));
         if (inGame) { Guard(Waves); }
@@ -116,7 +97,8 @@ internal static class WatchHud
         Guard(GroundCards.Tick);
         Guard(GroundSwords.Tick);
         Guard(SendIcons.Tick);
-        Guard(TellTexts);
+        Guard(PaneFloats.Overlays);
+        Guard(GoIfDue);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
         _next = Time.unscaledTime + HudSeconds;
@@ -140,16 +122,34 @@ internal static class WatchHud
         if (!_watching || player < 1 || player > 8) { return; }
         Guard(() =>
         {
-            if (SpectatorOverview.On && SpectatorOverview.Set(false) is { } refused)
+            var leaving = SpectatorOverview.On;
+            if (leaving && SpectatorOverview.Set(false) is { } refused)
             {
                 Problem?.Invoke("the overview: " + refused);
                 return;
             }
-            // The game asks its server where a camera bookmark points; a recording plays without one.
-            var point = Bookmark(Convert.ToUInt16(player));
-            if (point != Point.Zero) { CameraApi.FocusCameraOnPoint(point, GameCamera.CameraPosition.y, BookmarkPan); }
+            // Leaving the overview lays the game camera out again over the next frames: the camera
+            // goes once that is done.
+            _going = Convert.ToUInt16(player);
+            _goAt = Time.frameCount + (leaving ? GoAfterFrames : 0);
+            GoIfDue();
             Changed();
         });
+    }
+
+    // Frames the camera waits after the overview ends before it goes to a player.
+    private const int GoAfterFrames = 3;
+    private static ushort _going;
+    private static int _goAt;
+
+    private static void GoIfDue()
+    {
+        if (_going == 0 || Time.frameCount < _goAt) { return; }
+        var owner = _going;
+        _going = 0;
+        // The game asks its server where a camera bookmark points; a recording plays without one.
+        var point = Bookmark(owner);
+        if (point != Point.Zero) { CameraApi.FocusCameraOnPoint(point, GameCamera.CameraPosition.y, BookmarkPan); }
     }
 
     // How long the camera pans to a bookmark, as the game pans to the point its server sends.
@@ -181,6 +181,12 @@ internal static class WatchHud
     }
 
     /// <summary>
+    /// The one player whose name the mouse rests on, or 0: none, or every lane asked for by Tab.
+    /// While autotab shows every lane, the player under the mouse is still the one.
+    /// </summary>
+    internal static int HoveredOne => _hoverAll ? 0 : _hover;
+
+    /// <summary>
     /// The mouse rests on a player's name (0: on none), or every lane is asked for, by autotab
     /// (<paramref name="auto"/>) or Tab; autotab fades the lanes' marks "in" or "out", and Tab or the
     /// mouse shows them at once. With <paramref name="legion"/>, the mouse is on that player's
@@ -203,7 +209,6 @@ internal static class WatchHud
         _next = 0f;
         Hook();
         Guard(LeakMarks.Begin);
-        Guard(GroundSwords.Begin);
     }
 
     private static void End()
@@ -212,6 +217,7 @@ internal static class WatchHud
         _hover = 0;
         _hoverAll = false;
         _hoverShown = false;
+        _going = 0;
         LeakMarks.End();
         GroundCards.End();
         GroundSwords.End();

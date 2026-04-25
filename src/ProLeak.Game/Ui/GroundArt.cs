@@ -70,7 +70,7 @@ internal static class GroundArt
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
         var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
-        var mode = kind switch { "card" => Mode.Floor, "fighter" => Mode.Floating, _ => Mode.Top };
+        var mode = kind switch { "card" or "swords" => Mode.Floor, "fighter" => Mode.Floating, _ => Mode.Top };
         var root = new GameObject("ProLeak.Ground." + kind);
         root.layer = mode == Mode.Floating ? PaneFloats.Layer : 0;
         root.transform.position = new Vector3(centre.x, points.Max(p => p.y) + Lift, centre.z);
@@ -84,6 +84,7 @@ internal static class GroundArt
             case "card": Card(box, data); break;
             case "text": Text(box, data); break;
             case "image": box.Picture(Texture(Str(data, "src")), 0f, 0f, w, h); break;
+            case "swords": Swords(box, data); break;
             case "board": BoardOf(box, data); break;
             default: break;
         }
@@ -178,6 +179,34 @@ internal static class GroundArt
 
     // A picture of the game's UI folder, read once (when solid, its copy with every pixel of any
     // opacity fully opaque, made once: SolidPixels); null when it cannot be read.
+    private static void Swords(Box box, IReadOnlyDictionary<string, object?> data)
+    {
+        var color = ColorUtility.TryParseHtmlString(Str(data, "color"), out var c) ? c : Color.white;
+        box.Picture(Solid(HudImages + Str(data, "image")), 0f, 0f, box.Width, box.Height, color);
+    }
+
+    // A picture whose most solid pixel is fully opaque, the others in proportion.
+    private static Texture2D? Solid(string path)
+    {
+        var key = "solid:" + path;
+        if (Pictures.TryGetValue(key, out var known)) { return known; }
+        Texture2D? solid = null;
+        if (Texture(path) is { isReadable: true } source)
+        {
+            var pixels = source.GetPixels32();
+            var most = pixels.Length == 0 ? 0 : pixels.Max(p => p.a);
+            if (most > 0)
+            {
+                for (var i = 0; i < pixels.Length; i++) { pixels[i].a = Convert.ToByte(Math.Min(255, pixels[i].a * 255 / most)); }
+                solid = new Texture2D(source.width, source.height, TextureFormat.RGBA32, mipChain: true) { wrapMode = TextureWrapMode.Clamp, name = "ProLeak.Ground." + key };
+                solid.SetPixels32(pixels);
+                solid.Apply(updateMipmaps: true);
+            }
+        }
+        Pictures[key] = solid;
+        return solid;
+    }
+
     private static Texture2D? Texture(string path)
     {
         if (Pictures.TryGetValue(path, out var known)) { return known; }
@@ -264,9 +293,11 @@ internal static class GroundArt
 
         public void Fill(Color color, float x, float y, float w, float h) => Quad(null, color, x, y, w, h);
 
-        public void Picture(Texture2D? texture, float x, float y, float w, float h)
+        public void Picture(Texture2D? texture, float x, float y, float w, float h) => Picture(texture, x, y, w, h, Color.white);
+
+        public void Picture(Texture2D? texture, float x, float y, float w, float h, Color tint)
         {
-            if (texture != null) { Quad(texture, Color.white, x, y, w, h); }
+            if (texture != null) { Quad(texture, tint, x, y, w, h); }
         }
 
         private void Quad(Texture2D? texture, Color color, float x, float y, float w, float h)

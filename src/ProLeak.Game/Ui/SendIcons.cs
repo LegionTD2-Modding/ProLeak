@@ -23,7 +23,9 @@ internal static class SendIcons
     private const float OverCave = 3f;
     private const float InFront = -2.75f;
     private const float Tilt = -30f;
-    private const float Larger = 1.5f;
+    // Their size while watching, and in the overview, to the game's.
+    private const float Watching = 1.75f;
+    private const float Larger = 2.75f;
     private const float FindSeconds = 1f;
 
     private static readonly FieldInfo? Owner = GameSurface.Field("watch.merc-icon-player");
@@ -82,7 +84,7 @@ internal static class SendIcons
     private static void Size(MercenaryIconHandler icon, bool large)
     {
         var was = Known[icon];
-        icon.transform.localScale = large ? was.Scale * Larger : was.Scale;
+        icon.transform.localScale = was.Scale * (large ? Larger : Watching);
         icon.gameObject.layer = large ? PaneFloats.Layer : was.Layer;
         var renderer = icon.GetComponent<Renderer>();
         if (large) { PaneFloats.Unlight(renderer); }

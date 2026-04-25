@@ -83,12 +83,16 @@ public class SpectatorFeedTests
     }
 
     [Fact]
-    public void OnlyTheFogAsAFightEndsIsHeldAndItIsNotLeftOut()
+    public void TheFogIsLeftOutAndOnlyTheHidesThatComeWithItAreHeld()
     {
-        Assert.True(ProLeak.Core.Recording.SpectatorFeed.Holds("SetRegionHiddenMessage"));
-        Assert.False(ProLeak.Core.Recording.SpectatorFeed.LeavesOut("SetRegionHiddenMessage"));
-        Assert.False(ProLeak.Core.Recording.SpectatorFeed.Holds("SetRegionVisibleMessage"));
-        Assert.False(ProLeak.Core.Recording.SpectatorFeed.Holds("UnitKeyframesBatchMessage"));
+        Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut("SetRegionHiddenMessage"));
+        Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut("SetRegionVisibleMessage"));
+        var records = new[]
+        {
+            (176300L, "ForceHideUnitMessage"), (176400L, "SetRegionHiddenMessage"), (176400L, "ForceHideUnitMessage"),
+            (176400L, "UnitKilledEventMessage"), (176400L, "ForceHideUnitMessage"), (178800L, "ForceHideUnitMessage"),
+        };
+        Assert.Equal(new[] { 2, 4 }, ProLeak.Core.Recording.SpectatorFeed.Held(records));
     }
 }
 

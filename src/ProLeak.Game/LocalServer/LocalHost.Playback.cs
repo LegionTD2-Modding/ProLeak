@@ -59,6 +59,8 @@ internal sealed partial class LocalHost
         public string GameId { get; } = Guid.NewGuid().ToString("N").Substring(0, 12);
         public ushort? Connection { get; set; }
         public IReadOnlyList<DemoRecord> Records { get; set; } = Array.Empty<DemoRecord>();
+        // What the board sends later than recorded (SpectatorFeed.Held), left out where recorded.
+        public HashSet<DemoRecord> Held { get; set; } = new();
         // What the recorded player was never sent (the other team's towers, sends and stats, every
         // player's opening), planned once the client has a map, and what of it is still to send.
         public System.Threading.Tasks.Task<Filled>? Board { get; set; }
@@ -252,6 +254,7 @@ internal sealed partial class LocalHost
                 First = Math.Max(records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick, countdown ?? long.MinValue),
                 Last = records[records.Count - 1].Tick,
                 Records = records,
+                Held = new HashSet<DemoRecord>(HeldRecords(records).Select(i => records[i])),
                 EndNotice = recording.EndNotice,
                 GameVersion = gameVersion,
                 Accept = accept,
@@ -343,6 +346,12 @@ internal sealed partial class LocalHost
     {
         var now = NowMillis;
         var at = w.Player.RecordedNow(now);
+        // A seek while the game waits to go back replaces that going back (nothing was sent for it yet).
+        if (w.RewindTo != null)
+        {
+            w.RewindTo = null;
+            Recording.PlaybackAudio.Unmute();
+        }
         if (Math.Abs(target - at) < SeekSlack) { return null; }
         var paused = w.Player.Paused;
         if (target > at)
@@ -617,9 +626,10 @@ internal sealed partial class LocalHost
         {
             try
             {
+                var held = new HashSet<int>(HeldRecords(records));
                 rewind = Recording.RewindFeed.Build(records, ordered.Select(o => o.Output).OfType<Recording.BoardMessage>().ToList(), RecordName,
                     (tag, subject) => MessageNames.TryGetValue((tag, subject), out var n) ? n : "",
-                    n => !SpectatorFeed.LeavesOut(n) && !SpectatorFeed.Holds(n));
+                    (i, n) => !SpectatorFeed.LeavesOut(n) && !held.Contains(i));
             }
             catch (Exception e) when (!(e is OutOfMemoryException))
             {
@@ -628,6 +638,9 @@ internal sealed partial class LocalHost
         }
         return new Filled(ordered, fighters, problem, rewind, rewindProblem, plans);
     }
+
+    private static IReadOnlyList<int> HeldRecords(IReadOnlyList<DemoRecord> records) =>
+        SpectatorFeed.Held(records.Select(r => (r.Tick, r.Kind == DemoKind.Server && r.Payload != null ? RecordName(r) : "")).ToList());
 
     // Each player's fighters of the whole game, in the order they first fought: every fighter the
     // recording shows, then each wave's placed fighters on the end screen (a lane the recording never
@@ -869,6 +882,9 @@ internal sealed partial class LocalHost
             // As a heartbeat from there would: once the game's clock runs again, it runs on until
             // the next one comes.
             aag.Natives.Snapshot.ExpirationTime = ahead + HeartbeatGrace;
+            // A heartbeat sent before the jump may still be on its way and would set the clock
+            // back: this one comes after it.
+            Send(Recording.PlaybackJump.Landing(ahead), connection);
         }
         var stopped = false;
         ProLeak.Core.Recording.FeedOrder.Send(w.Player.Due(NowMillis, w.HoldPaused || jump != null ? int.MaxValue : MostPerFrame), r => r.Tick, w.Pending, recorded,
@@ -909,7 +925,7 @@ internal sealed partial class LocalHost
                 var payload = r.Payload ?? Array.Empty<byte>();
                 var name = RecordName(r);
                 // What the server sent the recorded player alone: a spectator would show it or fail on it.
-                if (SpectatorFeed.LeavesOut(name) || SpectatorFeed.Holds(name)) { return true; }
+                if (SpectatorFeed.LeavesOut(name) || w.Held.Contains(r)) { return true; }
                 if (r.Tick < w.SeekFloor && SeekFeed.Passes(name)) { return true; }
                 // The clock already stands at the jump's point: a heartbeat from before would set it back.
                 if (jump is { } point && r.Tick < point && name == nameof(SyncTimeHeartbeatMessage)) { return true; }

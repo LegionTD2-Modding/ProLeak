@@ -159,12 +159,12 @@ public class OpenBoardTests
     }
 
     [Fact]
-    public void TheFogAsAFightEndsIsHeldUntilTheNextBuildPhaseAndTheLastGoesAsRecorded()
+    public void TheOtherTeamsUnitsHiddenAsAFightEndsAreHiddenAtTheNextBuildPhaseAndTheLastAtItsTick()
     {
         // As a 4v4 recording has it: each fight's hides about 2.5 s before the next build phase.
         var waves = new[] { new BoardWave(1, 10250, 127800), new BoardWave(2, 178900, 203800), new BoardWave(3, 269500, 295400) };
-        var steps = OpenBoard.HoldFog(waves, new[] { (176400L, 7), (266900L, 9), (373600L, 11) });
-        Assert.Equal(new[] { (178900L, 7), (269500L, 9), (373600L, 11) }, steps.Select(s => (s.Tick, s.Record)).ToArray());
-        Assert.All(steps, s => Assert.Equal(BoardStepKind.Held, s.Kind));
+        var steps = OpenBoard.HoldHides(waves, new (long, short)[] { (176400, 162), (266900, 70), (373600, 81) });
+        Assert.Equal(new (long, short)[] { (178900, 162), (269500, 70), (373600, 81) }, steps.Select(s => (s.Tick, s.Tower)).ToArray());
+        Assert.All(steps, s => Assert.Equal(BoardStepKind.HideTower, s.Kind));
     }
 }

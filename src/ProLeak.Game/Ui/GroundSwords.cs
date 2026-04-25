@@ -4,7 +4,9 @@ using System.Reflection;
 using Assets;
 using Assets.Api;
 using PopcornFX;
+using ProLeak.Core.Ui;
 using UnityEngine;
+using aag.Natives;
 using aag.Natives.Api;
 
 namespace ProLeak.Game.Ui;
@@ -23,37 +25,20 @@ namespace ProLeak.Game.Ui;
 internal static class GroundSwords
 {
     private const string Effect = "Particles/VFX/Environment/EnemyLaneGlow.pkfx";
+    private const string Owner = "swords";
+    // The swords' side, in map units; the HUD's crossed swords (white, to take a colour).
+    private const float Size = 4f;
+    private const string Image = "ui/attack_wht.png";
     private const string Fight = "day";
 
     private static readonly FieldInfo? GameGlows = GameSurface.Field("watch.enemy-lane-glows");
-    private static readonly Dictionary<ushort, PKFxEmitter[]> Glows = new();
-    private static bool _hooked;
-    private static bool _watching;
-    private static bool _fight;
-
-    // The swords' side, in map units; the HUD's crossed swords (white, to take a colour).
-    public static void Begin()
-    {
-        _watching = true;
-        _fight = HudApi.HudTheme == Fight;
-        if (_hooked) { return; }
-        _hooked = true;
-        // White chevrons either side of a sender's name card, or on the floor of their cave while none lies there.
-        HudApi.OnSetHudTheme += theme =>
-        {
-            if (!_watching) { return; }
-            _fight = theme == Fight;
-            foreach (var fx in Glows.Values.SelectMany(g => g).Where(f => f != null))
-            {
-                if (_fight) { fx.StartEffect(); } else { fx.StopEffect(); }
-            }
-        };
-    }
+    private static readonly List<PKFxEmitter> Glows = new();
+    private static int? _glowing;
 
     public static void End()
     {
-        _watching = false;
-        foreach (var lane in Glows.Keys.ToList()) { Drop(lane); }
+        Drop();
+        GroundOverlay.Set(Owner, new List<object?>());
         GameOwn(start: HudApi.HudTheme == Fight);
     }
 
@@ -61,15 +46,31 @@ internal static class GroundSwords
     public static void Tick()
     {
         GameOwn(start: false);
-        var playing = PlayerApi.GetPlayingPlayers().ToList();
-        var lanes = playing.Select(WatchHud.Defender).Where(playing.Contains).ToHashSet();
-        foreach (var lane in Glows.Keys.Where(l => !lanes.Contains(l)).ToList()) { Drop(lane); }
-        foreach (var lane in lanes.Where(l => !Glows.ContainsKey(l)))
+        var playing = PlayerApi.GetPlayingPlayers().Select(p => System.Convert.ToInt32(p)).ToList();
+        var (glow, swords) = HoverLanes.Of(WatchHud.HoveredOne, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)));
+        if (glow != _glowing)
         {
-            var area = SquareApi.GetRegion("Lane" + lane).Area;
-            if (area.Width <= 0f) { continue; }
-            Glows[lane] = new[] { Glow(area.TopLeft.x, area.Center.z), Glow(area.TopRight.x, area.Center.z) };
+            Drop();
+            if (glow is { } lane && SquareApi.GetRegion("Lane" + lane).Area is var area && area.Width > 0f)
+            {
+                Glows.Add(Glow(area.TopLeft.x, area.Center.z));
+                Glows.Add(Glow(area.TopRight.x, area.Center.z));
+            }
+            _glowing = glow;
         }
+        GroundOverlay.Set(Owner, swords.Select(Swords).Where(i => i != null).ToList());
+    }
+
+    // White chevrons either side of a sender's name card, or on the floor of their cave while none lies there.
+    private static object? Swords(int sender)
+    {
+        var cave = SquareApi.GetRegion("Spawn" + sender).Area;
+        if (cave.Width <= 0f) { return null; }
+        var data = new Dictionary<string, object?>
+        {
+            ["image"] = Image, ["color"] = "#" + Snapshot.PlayerProperties[System.Convert.ToUInt16(sender)].Color.Hex,
+        };
+        return GroundOverlay.At("swords", cave.Center.x, cave.Center.z, Size, Size, data);
     }
 
     // As GridOverlay makes one: an emitter at the point.
@@ -79,19 +80,19 @@ internal static class GroundSwords
         go.transform.position = new Vector3(x, 0f, z);
         var fx = go.AddComponent<PKFxEmitter>();
         fx.InitializeVfx(Effect);
-        if (_fight) { fx.StartEffect(); }
+        fx.StartEffect();
         return fx;
     }
 
-    private static void Drop(ushort lane)
+    private static void Drop()
     {
-        if (!Glows.TryGetValue(lane, out var glows)) { return; }
-        Glows.Remove(lane);
-        foreach (var fx in glows.Where(f => f != null))
+        foreach (var fx in Glows.Where(f => f != null))
         {
             fx.KillEffect();
             Object.Destroy(fx.gameObject);
         }
+        Glows.Clear();
+        _glowing = null;
     }
 
     // The game's own glows: stopped while watching, started again at the end during a fight.
@@ -100,7 +101,7 @@ internal static class GroundSwords
         if (GameGlows?.GetValue(null) is not List<PKFxEmitter> own) { return; }
         foreach (var fx in own.Where(f => f != null))
         {
-            if (start) { fx.StartEffect(); } else if (fx.Alive) { fx.StopEffect(); }
+            if (start && !fx.Alive) { fx.StartEffect(); } else if (!start && fx.Alive) { fx.StopEffect(); }
         }
     }
 }

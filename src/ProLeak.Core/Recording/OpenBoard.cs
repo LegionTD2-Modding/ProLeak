@@ -56,8 +56,6 @@ public enum BoardStepKind
     TowerFights,
     /// <summary>The next build phase began: the tower, unchanged, shows again and takes orders.</summary>
     TowerReturns,
-    /// <summary>The record is sent as recorded, later than recorded.</summary>
-    Held,
 }
 
 /// <summary>One thing a spectator is shown, at a record tick: after the records of that tick that came before it, and before the next.</summary>
@@ -164,10 +162,10 @@ public static class OpenBoard
     /// fighters stay on their lanes until then, so both teams leave together. A hide after the
     /// last build phase goes at its own tick.
     /// </summary>
-    public static IReadOnlyList<BoardStep> HoldFog(IReadOnlyList<BoardWave> waves, IReadOnlyList<(long Tick, int Record)> fogs)
+    public static IReadOnlyList<BoardStep> HoldHides(IReadOnlyList<BoardWave> waves, IReadOnlyList<(long Tick, short Unit)> hides)
     {
         var starts = waves.Select(w => w.BuildStart).OrderBy(t => t).ToList();
-        return fogs.Select(f => new BoardStep(starts.Where(s => s >= f.Tick).DefaultIfEmpty(f.Tick).First(), BoardStepKind.Held, -1, f.Record, -1))
+        return hides.Select(h => new BoardStep(starts.Where(s => s >= h.Tick).DefaultIfEmpty(h.Tick).First(), BoardStepKind.HideTower, h.Unit, -1, -1))
             .ToList();
     }
 

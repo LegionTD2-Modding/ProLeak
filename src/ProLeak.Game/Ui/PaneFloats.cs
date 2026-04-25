@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using Assets;
+using Assets.Features.Gameplay;
 using Assets.Features.Hud;
 using Assets.States.Components;
 using ProLeak.Core.World;
@@ -17,6 +18,13 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class PaneFloats
 {
+    private static readonly System.Reflection.FieldInfo?[] Circles =
+    {
+        GameSurface.Field("panes.range-circles"), GameSurface.Field("panes.ability-range-circles"), GameSurface.Field("panes.aura-containers"),
+    };
+    // What Overlays moved to the floating layer, each from the HUD camera's layer.
+    private static readonly List<GameObject> Moved = new();
+
     // A stream spectator's emote floats this high (EmoteIconHandler).
     private const float Floating = 3f;
     private const string Unlit = "Coherent/TransparentUnlit";
@@ -34,6 +42,49 @@ internal static class PaneFloats
 
     /// <summary>The floating layer, as a game object's layer.</summary>
     public static int Layer => Helpers.LayerToInt(ClickLayer.Floating);
+
+    /// <summary>
+    /// Each frame: while the screen is split (the overview, or a plugin's split), what the game
+    /// draws over the map through its HUD camera (the floating damage, healing and gold, the range
+    /// circles and auras of a selected unit or of a fighter being placed) is drawn in the floating
+    /// layer, by every pane over its own part of the screen (<see cref="PaneOwner.FloatsOverPanes"/>).
+    /// Once the split ends they go back.
+    /// </summary>
+    public static void Overlays()
+    {
+        if (!SpectatorOverview.Shown)
+        {
+            foreach (var o in Moved.Where(o => o != null)) { o.layer = Hud; }
+            Moved.Clear();
+            return;
+        }
+        if (SceneManagement.Texts is { } texts)
+        {
+            foreach (Transform t in texts.transform) { Float(t.gameObject); }
+        }
+        foreach (var field in Circles)
+        {
+            if (field?.GetValue(null) is not GameObject[] all) { continue; }
+            foreach (var o in all)
+            {
+                if (o != null && o.activeSelf) { Float(o); }
+            }
+        }
+    }
+
+    private static int Hud => Helpers.LayerToInt(ClickLayer.Menu);
+
+    private static void Float(GameObject root)
+    {
+        if (root.layer != Hud) { return; }
+        var layer = Layer;
+        foreach (var t in root.GetComponentsInChildren<Transform>(includeInactive: true))
+        {
+            if (t.gameObject.layer != Hud) { continue; }
+            t.gameObject.layer = layer;
+            Moved.Add(t.gameObject);
+        }
+    }
 
     /// <summary>Draws a renderer unlit, as floating things are.</summary>
     public static void Unlight(Renderer? renderer)

@@ -123,7 +123,8 @@ internal static class BoardFeed
         var mentions = new List<(long, short)>();
         var pairs = new List<(ForceSyncUnitMessage Fighter, short Tower)>();
         var mercenaries = new List<(long, int)>();
-        var fogs = new List<(long, int)>();
+        var held = new HashSet<int>(SpectatorFeed.Held(records.Select(r => (r.Tick, r.Kind == DemoKind.Server && r.Payload != null ? name(r) : "")).ToList()));
+        var hides = new List<(long, short)>();
         for (var i = 0; i < records.Count; i++)
         {
             var r = records[i];
@@ -133,14 +134,13 @@ internal static class BoardFeed
                 case nameof(RefreshMercenariesReceivedMessage):
                     mercenaries.Add((r.Tick, i));
                     break;
-                case nameof(SetRegionHiddenMessage):
-                    fogs.Add((r.Tick, i));
-                    break;
                 case nameof(UnitKilledEventMessage):
                     mentions.Add((r.Tick, Decode<UnitKilledEventMessage>(r.Payload).unit));
                     break;
                 case nameof(ForceHideUnitMessage):
-                    mentions.Add((r.Tick, Decode<ForceHideUnitMessage>(r.Payload).unit));
+                    var hidden = Decode<ForceHideUnitMessage>(r.Payload).unit;
+                    mentions.Add((r.Tick, hidden));
+                    if (held.Contains(i)) { hides.Add((r.Tick, hidden)); }
                     break;
                 case nameof(ForceSyncUnitBatchMessage):
                     var batch = Decode<ForceSyncUnitBatchMessage>(r.Payload);
@@ -167,7 +167,7 @@ internal static class BoardFeed
         var waves = Waves(records, name);
         var (abilities, buffs) = TowerOnly(pairs.Where(p => towers.ContainsKey((p.Tower, p.Fighter.owner))).Select(p => (p.Fighter, towers[(p.Tower, p.Fighter.owner)])));
         var messages = new List<BoardMessage>();
-        foreach (var step in OpenBoard.Plan(waves, fighters, towers.Keys.ToList(), mentions, mercenaries).Concat(OpenBoard.HoldFog(waves, fogs)))
+        foreach (var step in OpenBoard.Plan(waves, fighters, towers.Keys.ToList(), mentions, mercenaries).Concat(OpenBoard.HoldHides(waves, hides)))
         {
             switch (step.Kind)
             {
@@ -194,10 +194,6 @@ internal static class BoardFeed
                 case BoardStepKind.Resend:
                     var again = records[step.Record];
                     messages.Add(new BoardMessage(step.Tick, again.Tag, again.Subject, Quiet(again.Payload!)));
-                    break;
-                case BoardStepKind.Held:
-                    var held = records[step.Record];
-                    messages.Add(new BoardMessage(step.Tick, held.Tag, held.Subject, held.Payload!));
                     break;
             }
         }

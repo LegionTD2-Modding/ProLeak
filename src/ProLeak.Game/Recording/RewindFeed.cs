@@ -62,7 +62,7 @@ internal sealed class RewindFeed
     /// what only its player was).
     /// </summary>
     public static RewindFeed Build(IReadOnlyList<DemoRecord> records, IReadOnlyList<BoardMessage> added, Func<DemoRecord, string> name,
-        Func<byte, ushort, string> addedName, Func<string, bool> sent)
+        Func<byte, ushort, string> addedName, Func<int, string, bool> sent)
     {
         var types = RuntimeMessages.Build(_ => { }).ToDictionary(m => m.Name, m => m.Type, StringComparer.Ordinal);
         var items = new List<FeedItem>();
@@ -122,7 +122,7 @@ internal sealed class RewindFeed
             if (r.Kind != DemoKind.Server || r.Payload == null) { continue; }
             var n = name(r);
             if (n == nameof(PostGameStatsMessage)) { endScreen = Math.Min(endScreen, i); }
-            if (!sent(n)) { continue; }
+            if (!sent(i, n)) { continue; }
             // What playback adds before this record goes out first, as it does in playback.
             while (next < added.Count && added[next].Tick < r.Tick)
             {
