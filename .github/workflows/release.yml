@@ -20,23 +20,23 @@ jobs:
     steps:
       # The org's app; its tokens act for every run, push and release.
       - id: bot
-        uses: actions/create-github-app-token@v2
+        uses: actions/create-github-app-token@v3
         with:
-          app-id: ${{ secrets.BOT_APP_ID }}
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ProLeak,ProLeakServer
 
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The local server's sources.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           repository: LegionTD2-Modding/ProLeakServer
           token: ${{ steps.bot.outputs.token }}
           path: ProLeakServer
 
-      - uses: actions/setup-dotnet@v4
+      - uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
@@ -77,18 +77,18 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
 
       - name: Build the site at this tag
         env:
           PROLEAK_DOCS_REF: ${{ github.ref_name }}
         run: tools/docs.sh build
 
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: site
 
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
