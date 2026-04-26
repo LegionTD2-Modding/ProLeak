@@ -30,6 +30,14 @@ var ProLeakPlaybar = (function () {
   var SnapPixels = 6;
   var BuildIcon = 'hud/img/ui/defense_wht.png';
   var FightIcon = 'hud/img/ui/attack_wht.png';
+  var SeekingId = 'proleak-playback-seeking';
+  var Spinner = 'hud/img/ui/loading.gif';
+  // The spinner is drawn, and the screen darkened, before the seek goes out: the game stands
+  // still while it jumps.
+  var DrawnMillis = 50;
+  // Playback this close to where it went has arrived; the spinner goes after GiveUpMillis anyway.
+  var ArrivedSeconds = 2;
+  var GiveUpMillis = 15000;
 
   function markStep(length) {
     for (var i = 0; i < Steps.length; i++) {
@@ -48,8 +56,11 @@ var ProLeakPlaybar = (function () {
   // The speed slider's labels, by rate.
   var RateLabels = { 0.125: '\u215B', 0.25: '\u00BC', 0.5: '\u00BD', 1: '1', 2: '2', 4: '4', 8: '8' };
 
-  function create(doc, send) {
+  // later(fn, ms): runs fn after ms (setTimeout by default).
+  function create(doc, send, later) {
+    var after = later || function (fn, ms) { setTimeout(fn, ms); };
     var state = null;        // the last playback.bar message
+    var going = null;        // the seconds a seek goes to, until playback is there
     var timelineOpen = false;
     var placed = null;       // where the timeline was dragged to: { left, top, width } in pixels
     var moving = null;       // the timeline being dragged: { dx, dy } from its corner to the mouse
@@ -64,6 +75,26 @@ var ProLeakPlaybar = (function () {
     function remove(id) {
       var old = doc.getElementById(id);
       if (old && old.parentNode) { old.parentNode.removeChild(old); }
+    }
+
+    function arrived() {
+      going = null;
+      remove(SeekingId);
+    }
+
+    // Playback goes to a second of the recording: the spinner shows, then the seek goes out. A
+    // second playback is already at goes nowhere.
+    function seek(seconds) {
+      var target = { seconds: seconds };
+      going = target;
+      if (!doc.getElementById(SeekingId)) {
+        var spin = el('img', 'proleak-playback-seeking');
+        spin.id = SeekingId;
+        spin.setAttribute('src', Spinner);
+        doc.body.appendChild(spin);
+      }
+      after(function () { control('seek', seconds); }, DrawnMillis);
+      after(function () { if (going === target) { arrived(); } }, GiveUpMillis);
     }
 
     function el(tag, className, text) {
@@ -193,7 +224,7 @@ var ProLeakPlaybar = (function () {
         var box = line.getBoundingClientRect();
         var ratio = box.width > 0 ? Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) : 0;
         var near = nearest(m.marks || [], ratio * box.width, box.width, length);
-        control('seek', near ? near.seconds : Math.round(ratio * length));
+        seek(near ? near.seconds : Math.round(ratio * length));
       });
       var step = markStep(length);
       for (var t = step; t < length; t += step) {
@@ -215,7 +246,7 @@ var ProLeakPlaybar = (function () {
         spot.appendChild(phase);
         spot.addEventListener('mousedown', function (e) {
           if (e && e.stopPropagation) { e.stopPropagation(); }
-          control('seek', mark.seconds);
+          seek(mark.seconds);
         });
         line.appendChild(spot);
       });
@@ -240,6 +271,7 @@ var ProLeakPlaybar = (function () {
     }
 
     function set(m) {
+      if (!m.show || (going && Math.abs(m.seconds - going.seconds) <= ArrivedSeconds)) { arrived(); }
       if (!m.show) {
         state = null;
         remove(Id);
@@ -283,9 +315,14 @@ var ProLeakPlaybar = (function () {
     // the fight back to its build phase. False when the recording does not hold the wave.
     function seekWave(wave) {
       if (!state) { return false; }
-      var mark = (state.marks || []).filter(function (k) { return !k.fight && k.wave === wave; })[0];
-      if (!mark) { return false; }
-      control('seek', mark.seconds);
+      var marks = state.marks || [];
+      var build = marks.filter(function (k) { return !k.fight && k.wave === wave; })[0];
+      if (!build) { return false; }
+      var fight = marks.filter(function (k) { return k.fight && k.wave === wave; })[0];
+      // The bar counts whole seconds: playback just sent to the build phase reads a second short.
+      var at = going ? going.seconds : state.seconds;
+      var inBuild = fight && at > build.seconds - 1 && at < fight.seconds;
+      seek(inBuild ? fight.seconds : build.seconds);
       return true;
     }
 

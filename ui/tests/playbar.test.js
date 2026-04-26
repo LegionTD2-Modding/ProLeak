@@ -49,7 +49,8 @@ function shown(over) {
 function bar(withMasthead) {
   const doc = fakeDocument(withMasthead);
   const sent = [];
-  return { doc, sent, bar: ProLeakPlaybar.create(doc, (m) => sent.push(m)) };
+    // Each delayed step at once: the spinner's own steps are tested with a held clock.
+  return { doc, sent, bar: ProLeakPlaybar.create(doc, (m) => sent.push(m), (fn, ms) => { if (ms < 1000) { fn(); } }) };
 }
 
 test('the bar is the speed slider right under the pause button, with Quit beside it once the recording ran out', () => {
@@ -152,6 +153,49 @@ test('a wave is gone to at its build phase, when the recording holds it', () => 
   assert.strictEqual(b.seekWave(2), true);
   assert.strictEqual(b.seekWave(9), false);
   assert.deepStrictEqual(sent, [{ op: 'playback.control', id: 'core/playback', button: 'seek', value: 136.6 }]);
+});
+
+test('a wave clicked again goes from its build phase to its fight, and from its fight back to its build phase', () => {
+  const { sent, bar: b } = bar(true);
+  const seeks = () => sent.map((m) => m.value);
+  // Wave 1 builds from 0 and fights from 78; wave 2 builds from 136.6. Each seek arrives.
+  b.set(shown({ seconds: 30 }));
+  b.seekWave(1);
+  b.set(shown({ seconds: 78 }));
+  b.seekWave(1);
+  b.set(shown({ seconds: 0 }));
+  b.seekWave(1);
+  b.set(shown({ seconds: 140 }));
+  b.seekWave(1);
+  b.set(shown({ seconds: 0 }));
+  b.seekWave(2);
+  assert.deepStrictEqual(seeks(), [78, 0, 78, 0, 136.6]);
+});
+
+test('while playback goes somewhere the game spinner shows, drawn before the seek goes out, until playback is there', () => {
+  const doc = fakeDocument(true);
+  const sent = [];
+  const waiting = [];
+  const b = ProLeakPlaybar.create(doc, (m) => sent.push(m), (fn, ms) => waiting.push({ fn, ms }));
+  b.set(shown({ seconds: 30 }));
+  b.seekWave(2);
+  const spin = doc.getElementById('proleak-playback-seeking');
+  assert.strictEqual(spin.attrs.src, 'hud/img/ui/loading.gif');
+  assert.strictEqual(sent.length, 0);
+  waiting.shift().fn();
+  assert.deepStrictEqual(sent.map((m) => m.value), [136.6]);
+  b.set(shown({ seconds: 31 }));
+  assert.ok(doc.getElementById('proleak-playback-seeking'));
+  b.set(shown({ seconds: 136 }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+  // A seek that never arrives gives the spinner up.
+  waiting.length = 0;
+  b.seekWave(1);
+  waiting[0].fn();
+  assert.ok(doc.getElementById('proleak-playback-seeking'));
+  assert.strictEqual(waiting[1].ms, 15000);
+  waiting[1].fn();
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
 });
 
 test('hiding the bar takes it, the pause button and the timeline away', () => {

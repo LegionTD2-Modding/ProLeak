@@ -110,12 +110,12 @@ disconnected.
       const token = new URLSearchParams(location.search).get("token");
       const ws = new WebSocket(`ws://127.0.0.1:47600/?token=${token}`);
       const subscribe = {type: "subscribe", events: ["wave.started"]};
-  ws.onopen = () => ws.send(JSON.stringify(subscribe));
+      ws.onopen = () => ws.send(JSON.stringify(subscribe));
       ws.onmessage = (m) => {
         const msg = JSON.parse(m.data);
         if (msg.type === "event") {
           const wave = document.getElementById("wave");
-      wave.textContent = `Wave ${msg.fields.wave}`;
+          wave.textContent = `Wave ${msg.fields.wave}`;
         }
       };
     </script>
