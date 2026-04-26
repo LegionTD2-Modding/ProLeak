@@ -110,6 +110,16 @@ public class PinsTests
     }
 
     [Fact]
+    public void TheRegistryChecksReadThePinnedRegistryRepo()
+    {
+        var tests = File.ReadAllText(Path.Combine(Root, "tests", "ProLeak.Core.Tests", "RegistryTests.cs"));
+        Assert.Contains($"RegistryRepo = \"{Pins()["registry"]}\";", tests);
+        var ci = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "ci.yml"));
+        Assert.Contains($"repository: {Pins()["registry"]}\n", ci);
+        Assert.Contains($"repository: {Pins()["authority"]}\n", ci);
+    }
+
+    [Fact]
     public void ReleasesAreSignedAndCheckedBeforePublishing()
     {
         var release = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "release.yml"));

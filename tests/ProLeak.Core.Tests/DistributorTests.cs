@@ -287,15 +287,15 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
-    public void APluginWithoutAnIconShowsItsOwnersPictureAsThePluginListDoes()
+    public void APluginWithoutAnIconFetchesNoPicture()
     {
-        _fetch.Responses[Distributor.OwnerPictureUrl("kidev/names")] = PngBytes;
         var d = Make();
         d.Start();
         d.Browse();
         var shared = new List<(string, string)>();
-        Assert.Equal("https://github.com/kidev.png?size=96", Distributor.OwnerPictureUrl("kidev/names"));
-        Assert.Equal("proleak/icons/kidev.names/kidev.names-owner.png", EntryShared(d, "kidev.names", shared)["icon"]);
+        Assert.Null(EntryShared(d, "kidev.names", shared)["icon"]);
+        Assert.Empty(shared);
+        Assert.DoesNotContain(_fetch.Calls, url => url.Contains(".png", StringComparison.Ordinal));
     }
 
     [Fact]

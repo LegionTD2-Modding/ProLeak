@@ -29,6 +29,8 @@ logging.getLogger("mkdocs.livereload").addFilter(_DevToolsProbe())
 # The site's images by their path on the site, from the files the game UI draws.
 IMAGES = {"images/emblem.svg": "ui/bot-base.svg", "images/proleak-logo.svg": "ui/proleak-logo.svg",
           "images/mode-card.svg": "ui/mode-card.svg"}
+# The picture of a plugin without an icon: ProLeak's helmet, as the Mods menu shows it.
+HELMET = "images/emblem.svg"
 # The header's logo: the animated logo's emblem alone, in its square.
 ANIMATED_EMBLEM = "images/emblem-animated.svg"
 _EMBLEM_BOX = 'viewBox="-8.5 4 124 124" width="124" height="124"'
@@ -158,15 +160,19 @@ AUTHORITY_PATH = "authority/authority.json"
 _PLUGIN_LIST = re.compile(r"^<!-- plugin-list -->$", re.M)
 
 
-def plugin_list(markdown, authority_repo):
+# The registry's file in its repository (the `registry` pin), which the authority file names.
+REGISTRY_PATH = "approved.json"
+
+
+def plugin_list(markdown, authority_repo, registry_repo, helmet):
     """The plugin list's place on a page, which docs/javascripts/plugins.js fills as the page opens.
 
     ``helmet`` is the page's relative URL of the picture a plugin without an icon shows.
     """
     url = f"https://raw.githubusercontent.com/{authority_repo}/main/{AUTHORITY_PATH}"
-    registry = f"https://github.com/{authority_repo}/blob/main/authority/plugins.json"
-    block = (f'<div class="pl-plugins" data-authority="{url}">\n'
-             f'<p>Reading the registry, <a href="{registry}">authority/plugins.json</a>...</p>\n</div>')
+    registry = f"https://github.com/{registry_repo}/blob/main/{REGISTRY_PATH}"
+    block = (f'<div class="pl-plugins" data-authority="{url}" data-helmet="{helmet}">\n'
+             f'<p>Reading the registry, <a href="{registry}">{REGISTRY_PATH}</a>...</p>\n</div>')
     return _PLUGIN_LIST.sub(lambda m: block, markdown)
 
 
@@ -357,5 +363,6 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         found = files.get_file_from_path(docs_path)
         return None if found is None else found.url
 
-    markdown = api(mermaid_font(trees(plugin_list(game_tables(markdown, path), _pin("authority")), path)), path, page.url, url_of)
+    markdown = api(mermaid_font(trees(plugin_list(game_tables(markdown, path), _pin("authority"), _pin("registry"),
+                                                   _relative_url(HELMET, page.url)), path)), path, page.url, url_of)
     return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"), IMAGES)

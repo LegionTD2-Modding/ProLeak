@@ -133,9 +133,6 @@ public sealed class Distributor
     public static string ManifestUrl(string repo, string tag, string? releasesOverride = null) =>
         releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{tag}/plugin.yml" : FileUrl(releasesOverride, repo, "plugin.yml");
 
-    /// <summary>The picture of a plugin without an icon, as the plugin list shows it: its GitHub owner's.</summary>
-    public static string OwnerPictureUrl(string repo) => $"https://github.com/{repo.Split('/')[0]}.png?size=96";
-
     /// <summary>Where a plugin's icon is read from: the file at its approved commit.</summary>
     public static string IconUrl(string repo, string tag, string icon, string? releasesOverride = null) =>
         releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{tag}/{icon}" : FileUrl(releasesOverride, repo, icon);
@@ -538,19 +535,18 @@ public sealed class Distributor
                 // The icon is a nicety: one that cannot be read leaves the entry without it, and the
                 // Mods menu shows ProLeak's helmet.
                 var icon = manifest?.Icon;
-                if (icon == null && _opt.ReleasesOverride != null)
+                if (icon == null)
                 {
                     Looked(entry, release, reason, manifest, null);
                     return;
                 }
-                var saved = IconFile(entry.Id, icon == null ? "owner" : release.Tag, icon ?? ".png");
+                var saved = IconFile(entry.Id, release.Tag, icon);
                 if (File.Exists(saved))
                 {
                     Looked(entry, release, reason, manifest, saved);
                     return;
                 }
-                var from = icon == null ? OwnerPictureUrl(entry.Repo) : IconUrl(entry.Repo, release.Tag, icon, _opt.ReleasesOverride);
-                _fetch.Fetch(from, PluginManifest.MostIconBytes, (bytes, _) =>
+                _fetch.Fetch(IconUrl(entry.Repo, release.Tag, icon, _opt.ReleasesOverride), PluginManifest.MostIconBytes, (bytes, _) =>
                 {
                     Looked(entry, release, reason, manifest, bytes != null && PluginIcon.IsPicture(bytes) && Save(saved, bytes) ? saved : null);
                 });

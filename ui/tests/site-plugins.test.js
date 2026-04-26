@@ -4,7 +4,8 @@ const assert = require('node:assert');
 const List = require('../../docs/javascripts/plugins.js');
 
 const AUTHORITY = 'https://raw.githubusercontent.com/LegionTD2-Modding/.github/main/authority/authority.json';
-const REGISTRY = 'https://raw.githubusercontent.com/LegionTD2-Modding/.github/main/authority/plugins.json';
+const REGISTRY = 'https://raw.githubusercontent.com/LegionTD2-Modding/ProLeakApprovedPlugins/main/approved.json';
+const HELMET = '../images/emblem.svg';
 
 const registry = (plugins) => JSON.stringify({ schema: 1, plugins });
 
@@ -32,10 +33,10 @@ test('a plugin.yml gives its top-level name, author and description, quoted or n
   assert.deepStrictEqual([m.name, m.author, m.description], ['Unit tags', 'kidev', 'Says: hi']);
 });
 
-test('a card falls back to the id and the owner, and links only to the repository on GitHub', () => {
+test('a card falls back to the id, the owner and the helmet, and links only to the repository on GitHub', () => {
   const entry = { id: 'a.b', repo: 'owner/repo', description: '' };
-  assert.deepStrictEqual(List.card(entry, null), { id: 'a.b', name: 'a.b', author: 'owner', description: '', source: 'https://github.com/owner/repo',
-    repo: 'owner/repo', icon: 'https://github.com/owner.png?size=96' });
+  assert.deepStrictEqual(List.card(entry, null, HELMET), { id: 'a.b', name: 'a.b', author: 'owner', description: '', source: 'https://github.com/owner/repo',
+    repo: 'owner/repo', icon: HELMET });
   const named = List.card(Object.assign({}, entry, { description: 'From the registry.' }), { name: 'AB', author: 'Someone', description: 'From the manifest.' });
   assert.deepStrictEqual([named.name, named.author, named.description], ['AB', 'Someone', 'From the registry.']);
 });
@@ -47,6 +48,7 @@ function page() {
     appendChild(c) { this.children.push(c); return c; } });
   const box = make('div');
   box.setAttribute('data-authority', AUTHORITY);
+  box.setAttribute('data-helmet', HELMET);
   Object.defineProperty(box, 'textContent', { get() { return ''; }, set() { box.children = []; } });
   const doc = { createElement: make, createTextNode: (t) => ({ tag: '#text', textContent: t }), querySelectorAll: () => [box] };
   return { doc, box };
@@ -74,7 +76,7 @@ test('the list follows the authority to the registry and each plugin.yml, with t
   // The second plugin.yml is missing: its card keeps to the registry.
   assert.match(text(cards[1]), /^c\.d by youc\.dSource: you\/cd$/);
   assert.deepStrictEqual(all(box, 'a').map((a) => a.attrs.href), ['https://github.com/me/ab', 'https://github.com/you/cd']);
-  assert.deepStrictEqual(all(box, 'img').map((i) => i.attrs.src), ['https://github.com/me.png?size=96', 'https://github.com/you.png?size=96']);
+  assert.deepStrictEqual(all(box, 'img').map((i) => i.attrs.src), [HELMET, HELMET]);
 });
 
 test('an empty registry says so, and one that cannot be read says why', async () => {
@@ -86,10 +88,10 @@ test('an empty registry says so, and one that cannot be read says why', async ()
   assert.strictEqual(text(box), 'The plugin list could not be read (' + REGISTRY + ' answered 404).');
 });
 
-test('a plugin.yml icon inside the repository is the card picture; any other falls back to the owner', () => {
+test('a plugin.yml icon inside the repository is the card picture; any other falls back to the helmet', () => {
   const entry = { id: 'a.b', repo: 'owner/repo', description: '' };
-  assert.strictEqual(List.card(entry, { icon: 'art/icon.png' }).icon, 'https://raw.githubusercontent.com/owner/repo/HEAD/art/icon.png');
+  assert.strictEqual(List.card(entry, { icon: 'art/icon.png' }, HELMET).icon, 'https://raw.githubusercontent.com/owner/repo/HEAD/art/icon.png');
   for (const icon of ['../x.png', 'https://evil.example/x.png', 'icon.svg', '/abs.png']) {
-    assert.strictEqual(List.card(entry, { icon }).icon, 'https://github.com/owner.png?size=96', icon);
+    assert.strictEqual(List.card(entry, { icon }, HELMET).icon, HELMET, icon);
   }
 });

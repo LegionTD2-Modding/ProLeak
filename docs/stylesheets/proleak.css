@@ -472,7 +472,7 @@ html .md-footer-meta .md-copyright a {
   cursor: help;
 }
 
-/* The plugin list (plugins.md): the owner's picture beside each plugin's name and author. */
+/* The plugin list (plugins.md): each plugin's icon beside its name and author. */
 .md-typeset .pl-plugin {
   min-height: 4.2rem;
 }

@@ -210,11 +210,17 @@ def test_the_diagram_font_is_the_one_the_stylesheet_draws_them_in():
 
 def test_the_plugin_list_marker_becomes_the_box_the_page_script_fills():
     md = "Intro.\n\n<!-- plugin-list -->\n\nAfter."
-    out = hooks.plugin_list(md, "LegionTD2-Modding/.github")
+    out = hooks.plugin_list(md, "LegionTD2-Modding/.github", "LegionTD2-Modding/ProLeakApprovedPlugins", "../images/emblem.svg")
     assert ('<div class="pl-plugins" data-authority="'
-            'https://raw.githubusercontent.com/LegionTD2-Modding/.github/main/authority/authority.json">') in out
+            'https://raw.githubusercontent.com/LegionTD2-Modding/.github/main/authority/authority.json"'
+            ' data-helmet="../images/emblem.svg">') in out
+    assert '<a href="https://github.com/LegionTD2-Modding/ProLeakApprovedPlugins/blob/main/approved.json">' in out
     assert out.startswith("Intro.\n\n") and out.endswith("\n\nAfter.")
-    assert hooks.plugin_list("No list here.", "a/b") == "No list here."
+    assert hooks.plugin_list("No list here.", "a/b", "c/d", "x.svg") == "No list here."
+
+
+def test_a_plugin_without_an_icon_shows_the_helmet_the_mods_menu_shows():
+    assert hooks.IMAGES[hooks.HELMET] == "ui/bot-base.svg"
 
 
 def test_the_plugin_list_follows_the_authority_file_proleak_follows():

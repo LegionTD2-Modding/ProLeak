@@ -92,15 +92,27 @@ public class RegistryTests
         Assert.Contains(reason, error);
     }
 
+    // The registry's repository (the `registry` pin) and its file, which the authority file names.
+    public const string RegistryRepo = "LegionTD2-Modding/ProLeakApprovedPlugins";
+    public const string RegistryFile = "approved.json";
+
     [Fact]
-    public void ThePublishedAuthorityFilesValidate()
+    public void ThePublishedAuthorityFileValidates()
     {
         // ProLeakAuthorityDir is a checkout's authority/ folder; CI sets it, a plain run without one skips.
         var dir = Environment.GetEnvironmentVariable("ProLeakAuthorityDir");
         if (string.IsNullOrEmpty(dir)) { return; }
         var (url, error) = Authority.Parse(File.ReadAllText(Path.Combine(dir, "authority.json")), allowFile: false);
         Assert.Null(error);
-        Assert.Equal(Authority.RawUrl("LegionTD2-Modding/.github", "authority/plugins.json"), url);
-        Assert.Null(Registry.Parse(File.ReadAllText(Path.Combine(dir, "plugins.json"))).Error);
+        Assert.Equal(Authority.RawUrl(RegistryRepo, RegistryFile), url);
+    }
+
+    [Fact]
+    public void ThePublishedRegistryValidates()
+    {
+        // ProLeakRegistryDir is a checkout of the registry's repository; CI sets it, a plain run without one skips.
+        var dir = Environment.GetEnvironmentVariable("ProLeakRegistryDir");
+        if (string.IsNullOrEmpty(dir)) { return; }
+        Assert.Null(Registry.Parse(File.ReadAllText(Path.Combine(dir, RegistryFile))).Error);
     }
 }

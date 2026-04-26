@@ -1,4 +1,5 @@
 import json
+import pathlib
 
 from proleak import _mods, _runtime
 
@@ -848,11 +849,11 @@ def test_a_recording_without_its_end_screen_shows_the_creature_of_its_last_wave(
     assert game["wave_icon"] == "hud/img/icons/Wave7.png"
 
 
-def test_a_plugin_shows_its_icon_on_the_left_or_an_empty_frame(bridge):
+def test_a_plugin_shows_its_icon_on_the_left_or_the_helmet(bridge):
     bridge.plugins[0]["icon"] = "proleak/icons/a.one/icon.png?v=1"
     assert group_of(open_mods(bridge), "One")["props"]["icon"] == "proleak/icons/a.one/icon.png?v=1"
     bridge.plugins[0]["icon"] = None
-    assert group_of(open_mods(bridge), "One")["props"]["icon"] == ""
+    assert group_of(open_mods(bridge), "One")["props"]["icon"] == "proleak/bot-base.svg"
 
 
 def test_a_registry_plugin_shows_its_name_author_and_icon_once_looked_up(bridge):
@@ -864,7 +865,12 @@ def test_a_registry_plugin_shows_its_name_author_and_icon_once_looked_up(bridge)
     assert names["props"]["icon"] == "proleak/icons/kidev.names/icon.png?v=2"
     assert [n["props"]["author"] for n in walk(names) if n["type"] == "byline"] == ["kidev"]
     # Before its lookup an entry shows its id, and the helmet.
-    assert group_of(pg, "kidev.future")
+    assert group_of(pg, "kidev.future")["props"]["icon"] == "proleak/bot-base.svg"
+
+
+def test_the_helmet_is_a_file_the_game_ui_has():
+    ui_host = (pathlib.Path(__file__).resolve().parents[2] / "src/ProLeak.Game/Ui/UiHost.cs").read_text()
+    assert '"bot-base.svg"' in ui_host and 'Folder = "proleak"' in ui_host
 
 
 def test_an_installed_plugin_is_uninstalled_once_confirmed(bridge):
@@ -879,11 +885,11 @@ def test_an_installed_plugin_is_uninstalled_once_confirmed(bridge):
     assert badges(sent(bridge, "page.set")[-1])["One"] == ("Uninstalling...", "busy")
 
 
-def test_an_installed_plugin_without_an_icon_shows_the_registry_picture(bridge):
+def test_an_installed_plugin_without_an_icon_shows_its_latest_releases(bridge):
     d = distribution()
     d["registry"].append({"id": "a.one", "repo": "a/one", "description": "", "latest": "0.1.0", "reason": None,
                           "installed": "0.1.0", "from_registry": True, "busy": False, "error": None,
-                          "icon": "proleak/icons/a.one/a.one-owner.png"})
+                          "icon": "proleak/icons/a.one/a.one-v0.2.0.png"})
     bridge.distribution = d
     bridge.plugins[0]["icon"] = None
-    assert group_of(open_mods(bridge), "One")["props"]["icon"] == "proleak/icons/a.one/a.one-owner.png"
+    assert group_of(open_mods(bridge), "One")["props"]["icon"] == "proleak/icons/a.one/a.one-v0.2.0.png"

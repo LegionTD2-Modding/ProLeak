@@ -77,7 +77,7 @@ var ProLeakPluginList = (function () {
 
   // What a card shows: the manifest's name, author and icon when it has them, else the id, the
   // owner and ProLeak's helmet (the URL in `helmet`).
-  function card(entry, man) {
+  function card(entry, man, helmet) {
     var owner = entry.repo.split("/")[0];
     man = man || {};
     return {
@@ -87,7 +87,7 @@ var ProLeakPluginList = (function () {
       description: entry.description || man.description || "",
       source: "https://github.com/" + entry.repo,
       repo: entry.repo,
-      icon: man.icon && IconPattern.test(man.icon) ? rawUrl(entry.repo, man.icon) : "https://github.com/" + owner + ".png?size=96",
+      icon: man.icon && IconPattern.test(man.icon) ? rawUrl(entry.repo, man.icon) : helmet,
     };
   }
 
@@ -150,12 +150,13 @@ var ProLeakPluginList = (function () {
   function load(doc, fetcher) {
     var boxes = doc.querySelectorAll(".pl-plugins[data-authority]");
     return Promise.all(Array.prototype.map.call(boxes, function (box) {
+      var helmet = box.getAttribute("data-helmet") || "";
       return text(fetcher, box.getAttribute("data-authority"))
         .then(function (authority) { return text(fetcher, registryUrl(authority)); })
         .then(function (registry) {
           return Promise.all(entries(registry).map(function (e) {
             return text(fetcher, rawUrl(e.repo, "plugin.yml"))
-              .then(function (yml) { return card(e, manifest(yml)); }, function () { return card(e, null); });
+              .then(function (yml) { return card(e, manifest(yml), helmet); }, function () { return card(e, null, helmet); });
           }));
         })
         .then(function (cards) { render(doc, box, cards); }, function (error) { fail(doc, box, error); });
