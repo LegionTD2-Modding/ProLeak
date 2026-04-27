@@ -57,24 +57,24 @@ public class ReleaseTests
     private static Release Rel(string tag = "v1.2.0") => Release.Parse(ReleaseJson(tag), allowFile: false).Release!;
 
     [Fact]
-    public void AMatchingReleasePasses()
+    public void AMatchingVersionPasses()
     {
-        var (m, reason) = InstallCheck.Check(Yml(), Entry, Rel(), Core);
+        var (m, reason) = InstallCheck.Check(Yml(), Entry, Entry.Latest, Core);
         Assert.Null(reason);
         Assert.Equal("kidev.names", m!.Id);
-        Assert.Null(InstallCheck.Check(Yml(github: ""), Entry, Rel(), Core).Reason);
-        Assert.Null(InstallCheck.Check(Yml(version: "1.2"), Entry, Rel(), Core).Reason);
+        Assert.Null(InstallCheck.Check(Yml(github: ""), Entry, Entry.Latest, Core).Reason);
+        Assert.Null(InstallCheck.Check(Yml(version: "1.2"), Entry, Entry.Latest, Core).Reason);
     }
 
     [Theory]
-    [InlineData("1.1.0", "kidev.names", ">=0.3", "kidev/ltd2-names", "tag v1.2.0 does not match plugin.yml 1.1.0")]
+    [InlineData("1.1.0", "kidev.names", ">=0.3", "kidev/ltd2-names", "plugin.yml 1.1.0 is not the approved 1.2.0")]
     [InlineData("1.2.0", "kidev.other", ">=0.3", "kidev/ltd2-names", "id")]
     [InlineData("1.2.0", "kidev.names", ">=0.3", "someone/else", "update.github")]
     [InlineData("1.2.0", "kidev.names", ">=0.4", "kidev/ltd2-names", "needs ProLeak >=0.4")]
     [InlineData("1.2.0", "kidev.names", ">=0.1,<0.3", "kidev/ltd2-names", "needs ProLeak >=0.1,<0.3")]
     public void MismatchesAreRefusedWithTheirReason(string version, string id, string range, string github, string reason)
     {
-        var (m, why) = InstallCheck.Check(Yml(version, id, range, github), Entry, Rel(), Core);
+        var (m, why) = InstallCheck.Check(Yml(version, id, range, github), Entry, Entry.Latest, Core);
         Assert.Null(m);
         Assert.Contains(reason, why);
     }
@@ -82,8 +82,8 @@ public class ReleaseTests
     [Fact]
     public void AnInvalidManifestIsRefused()
     {
-        Assert.Contains("plugin.yml", InstallCheck.Check("id: kidev.names\n", Entry, Rel(), Core).Reason);
-        Assert.Contains("plugin.yml", InstallCheck.Check(null, Entry, Rel(), Core).Reason);
+        Assert.Contains("plugin.yml", InstallCheck.Check("id: kidev.names\n", Entry, Entry.Latest, Core).Reason);
+        Assert.Contains("plugin.yml", InstallCheck.Check(null, Entry, Entry.Latest, Core).Reason);
     }
 
     private static string Hex(byte[] data)

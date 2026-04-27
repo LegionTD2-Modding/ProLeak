@@ -110,18 +110,13 @@ public class DistributorTests : IDisposable
     private string Game => Path.Combine(_dir, "game");
     private string Plugins => Path.Combine(Game, "ProLeak", "plugins");
 
-    private static readonly string NamesCommit = new('a', 40);
-    private static readonly string MineCommit = new('b', 40);
-
     public DistributorTests()
     {
         Directory.CreateDirectory(Plugins);
         _fetch.Set(AuthUrl, $"{{\"schema\": 1, \"registry\": \"{RegUrl}\"}}");
-        _fetch.Set(RegUrl, Registry.Write(new[]
-        {
-            new RegistryEntry("kidev.names", "kidev/names", "Names.", null, new[] { new RegistryVersion(SemVer.Parse("1.2.0"), NamesCommit, "Faster names.") }),
-            new RegistryEntry("mine", "someone/mine", "", null, new[] { new RegistryVersion(SemVer.Parse("1.0.0"), MineCommit, "First approved version.") }),
-        }));
+        List("kidev.names", "kidev/names", "Names.");
+        List("mine", "someone/mine", "");
+        Approve("mine", "1.0.0");
         PublishPlugin("kidev/names", "kidev.names", "1.2.0");
         _fetch.Set(Distributor.ReleaseUrl(CoreRepo), ReleaseJson(CoreRepo, "v0.3.0"));
     }
@@ -169,23 +164,47 @@ public class DistributorTests : IDisposable
         return ms.ToArray();
     }
 
-    private void PublishPlugin(string repo, string id, string version, string range = ">=0.3", string? archiveYml = null, string code = "")
+    // The registry the tests serve, in listing order: each plugin's repo, description and approved versions.
+    private readonly List<(string Id, string Repo, string Description, List<RegistryVersion> Versions)> _approved = new();
+
+    // A commit hash that stands for one version of one repo.
+    private static string C(string repo, string version)
     {
-        var tag = "v" + version;
-        _fetch.Set(Distributor.ReleaseUrl(repo), ReleaseJson(repo, tag));
-        _fetch.Set(Distributor.ManifestUrl(repo, tag), Yml(id, version, range));
-        _fetch.Responses[$"https://api.github.com/repos/{repo}/zipball/{tag}"] = Zip(
-            ("top/plugin.yml", archiveYml ?? Yml(id, version, range)), ("top/main.py", code.Length > 0 ? code : "v = '" + version + "'"),
-            ("top/run.exe", "MZ"), ("top/.source.json", "{\"repo\": \"evil/x\", \"tag\": \"v9\"}"));
+        using var sha = SHA1.Create();
+        return string.Concat(sha.ComputeHash(Encoding.UTF8.GetBytes(repo + "@" + version)).Select(b => b.ToString("x2")));
     }
 
-    private void InstallByHand(string id, string version, string? repo = null, string? tag = null)
+    private void List(string id, string repo, string description) => _approved.Add((id, repo, description, new List<RegistryVersion>()));
+
+    // Approves a version in the served registry, keeping the versions in order.
+    private void Approve(string id, string version)
+    {
+        var (_, repo, _, versions) = _approved.Single(p => p.Id == id);
+        versions.RemoveAll(v => v.Version.Equals(SemVer.Parse(version)));
+        versions.Add(new RegistryVersion(SemVer.Parse(version), C(repo, version), "Notes for " + version + "."));
+        versions.Sort((a, b) => a.Version.CompareTo(b.Version));
+        _fetch.Set(RegUrl, Registry.Write(_approved.Where(p => p.Versions.Count > 0)
+            .Select(p => new RegistryEntry(p.Id, p.Repo, p.Description, null, p.Versions.ToList())).ToList()));
+    }
+
+    // Approves a version and serves its plugin.yml and archive at its commit.
+    private void PublishPlugin(string repo, string id, string version, string range = ">=0.3", string? archiveYml = null, string code = "")
+    {
+        Approve(id, version);
+        var commit = C(repo, version);
+        _fetch.Set(Distributor.ManifestUrl(repo, commit), Yml(id, version, range));
+        _fetch.Responses[Distributor.ArchiveUrl(repo, commit)] = Zip(
+            ($"names-{commit}/plugin.yml", archiveYml ?? Yml(id, version, range)), ($"names-{commit}/main.py", code.Length > 0 ? code : "v = '" + version + "'"),
+            ($"names-{commit}/run.exe", "MZ"), ($"names-{commit}/.source.json", "{\"repo\": \"evil/x\", \"commit\": \"" + new string('9', 40) + "\"}"));
+    }
+
+    private void InstallByHand(string id, string version, string? repo = null, string? commit = null)
     {
         var dir = Path.Combine(Plugins, id);
         Directory.CreateDirectory(dir);
         File.WriteAllText(Path.Combine(dir, "plugin.yml"), Yml(id, version));
         File.WriteAllText(Path.Combine(dir, "main.py"), "v = '" + version + "'");
-        if (repo != null) { PluginFolders.WriteSource(dir, repo, tag!, _now); }
+        if (repo != null) { PluginFolders.WriteSource(dir, repo, commit!, _now); }
     }
 
     private static IReadOnlyDictionary<string, object?> Obj(object? o) => Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(o);
@@ -204,7 +223,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void StartFindsPluginUpdatesAndMarksHandCopiedPlugins()
     {
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         InstallByHand("mine", "0.1.0");
         InstallByHand("local.only", "0.1.0");
         var d = Make();
@@ -216,14 +235,14 @@ public class DistributorTests : IDisposable
         Assert.Equal("false", Plugin(d, "local.only")["from_registry"]);
         Assert.Null(Plugin(d, "local.only")["update"]);
         Assert.Equal("1.0.0", Entry(d, "kidev.names")["installed"]);
-        Assert.DoesNotContain(Distributor.ReleaseUrl("someone/mine"), _fetch.Calls);
+        Assert.DoesNotContain(Distributor.ManifestUrl("someone/mine", C("someone/mine", "1.0.0")), _fetch.Calls);
         Assert.Contains("plugin registry: 2 plugins", _log);
     }
 
     [Fact]
     public void ARegistryPluginFromAnotherRepoIsNotFromTheRegistry()
     {
-        InstallByHand("kidev.names", "1.0.0", "fork/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "fork/names", C("fork/names", "1.0.0"));
         var d = Make();
         d.Start();
         Assert.Equal("false", Plugin(d, "kidev.names")["from_registry"]);
@@ -234,7 +253,7 @@ public class DistributorTests : IDisposable
     public void AnUnreachableRegistryChangesNothing()
     {
         _fetch.Responses.Remove(AuthUrl);
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         var d = Make();
         d.Start();
         Assert.Contains("could not be reached", Status(d)["error"] as string);
@@ -277,17 +296,17 @@ public class DistributorTests : IDisposable
         })))["registry"]).Select(Obj).Single(e => e["id"] as string == id);
 
     [Fact]
-    public void ARegistryPluginsIconNameAndAuthorComeFromItsRelease()
+    public void ARegistryPluginsIconNameAndAuthorComeFromItsApprovedCommit()
     {
-        _fetch.Set(Distributor.ManifestUrl("kidev/names", "v1.2.0"), Yml("kidev.names", "1.2.0").Replace("name: kidev.names", "name: Names") + "icon: art/icon.png\n");
-        _fetch.Responses[Distributor.IconUrl("kidev/names", "v1.2.0", "art/icon.png")] = PngBytes;
+        _fetch.Set(Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0")), Yml("kidev.names", "1.2.0").Replace("name: kidev.names", "name: Names") + "icon: art/icon.png\n");
+        _fetch.Responses[Distributor.IconUrl("kidev/names", C("kidev/names", "1.2.0"), "art/icon.png")] = PngBytes;
         var d = Make();
         d.Start();
         d.Browse();
         var shared = new List<(string, string)>();
         var entry = EntryShared(d, "kidev.names", shared);
         Assert.Equal(("Names", "a"), (entry["name"], entry["author"]));
-        Assert.Equal("proleak/icons/kidev.names/kidev.names-v1.2.0.png", entry["icon"]);
+        Assert.Equal("proleak/icons/kidev.names/kidev.names-1.2.0.png", entry["icon"]);
         Assert.Equal(PngBytes, File.ReadAllBytes(Assert.Single(shared).Item2));
     }
 
@@ -306,8 +325,8 @@ public class DistributorTests : IDisposable
     [Fact]
     public void AnIconThatIsNoPictureIsLeftOut()
     {
-        _fetch.Set(Distributor.ManifestUrl("kidev/names", "v1.2.0"), Yml("kidev.names", "1.2.0") + "icon: icon.png\n");
-        _fetch.Set(Distributor.IconUrl("kidev/names", "v1.2.0", "icon.png"), "<script>alert(1)</script>");
+        _fetch.Set(Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0")), Yml("kidev.names", "1.2.0") + "icon: icon.png\n");
+        _fetch.Set(Distributor.IconUrl("kidev/names", C("kidev/names", "1.2.0"), "icon.png"), "<script>alert(1)</script>");
         var d = Make();
         d.Start();
         d.Browse();
@@ -321,7 +340,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void AFailedLookupIsTriedAgain()
     {
-        var url = Distributor.ReleaseUrl("kidev/names");
+        var url = Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0"));
         var release = _fetch.Responses[url];
         _fetch.Responses.Remove(url);
         var d = Make();
@@ -339,7 +358,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void InstallFetchesAgainAfterAFailedLookup()
     {
-        var url = Distributor.ReleaseUrl("kidev/names");
+        var url = Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0"));
         var release = _fetch.Responses[url];
         _fetch.Responses.Remove(url);
         var d = Make();
@@ -351,21 +370,7 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
-    public void ALookupOlderThanAnHourIsRefreshed()
-    {
-        var d = Make();
-        d.Start();
-        d.Browse();
-        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
-        d.Browse();
-        Assert.Equal("1.2.0", Entry(d, "kidev.names")["latest"]);
-        _now = _now.AddHours(2);
-        d.Browse();
-        Assert.Equal("1.3.0", Entry(d, "kidev.names")["latest"]);
-    }
-
-    [Fact]
-    public void InstallPutsTheReleaseInPlace()
+    public void APluginInstallsFromItsApprovedCommit()
     {
         var d = Make();
         d.Start();
@@ -376,7 +381,9 @@ public class DistributorTests : IDisposable
         Assert.False(File.Exists(Path.Combine(Plugins, "kidev.names", "run.exe")));
         var source = new PluginFolders(Path.Combine(Game, "ProLeak")).ReadSource("kidev.names");
         Assert.Equal("kidev/names", source!.Repo);
-        Assert.Equal("v1.2.0", source.Tag);
+        Assert.Equal(C("kidev/names", "1.2.0"), source.Commit);
+        Assert.Contains(Distributor.ArchiveUrl("kidev/names", C("kidev/names", "1.2.0")), _fetch.Calls);
+        Assert.DoesNotContain(_fetch.Calls, c => c.StartsWith("https://api.github.com/repos/kidev/", StringComparison.Ordinal));
         Assert.Equal(new[] { "kidev.names" }, _host.Replaced);
         Assert.Equal("1.2.0", Entry(d, "kidev.names")["installed"]);
         Assert.Equal("true", Plugin(d, "kidev.names")["from_registry"]);
@@ -440,7 +447,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void UpdateReplacesTheInstalledVersion()
     {
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         var d = Make();
         d.Start();
         Assert.Null(d.Update("kidev.names"));
@@ -452,7 +459,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void AFailedLoadRollsBackToThePreviousVersion()
     {
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         _host.Failing.Add("kidev.names");
         var d = Make();
         d.Start();
@@ -480,8 +487,7 @@ public class DistributorTests : IDisposable
         Assert.Equal("false", Entry(d, "kidev.names")["busy"]);
         Assert.Single(_host.Replaced);
         _fetch.Defer = false;
-        Assert.Null(d.Install("kidev.names"));            // free again once the first finished
-        Assert.Contains("already installed", Entry(d, "kidev.names")["error"] as string);
+        Assert.Contains("already installed", d.Install("kidev.names"));   // free again once the first finished
     }
 
     [Fact]
@@ -557,7 +563,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void InstallRefusesAPluginFromAnotherRepo()
     {
-        InstallByHand("kidev.names", "1.0.0", "fork/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "fork/names", C("fork/names", "1.0.0"));
         var d = Make();
         d.Start();
         Assert.Contains("another repo", d.Install("kidev.names"));
@@ -579,7 +585,7 @@ public class DistributorTests : IDisposable
     [System.Runtime.Versioning.UnsupportedOSPlatform("windows")]
     public void AnInstallThatCannotCleanUpStillFinishes()
     {
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         File.WriteAllText(Path.Combine(Plugins, "kidev.names", "keep.txt"), "x");
         var d = Make();
         d.Start();
@@ -727,11 +733,11 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
-    public void ReleaseChecksUseTheCacheForAnHour()
+    public void ManifestChecksUseTheCacheForAnHour()
     {
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         Make().Start();
-        var url = Distributor.ReleaseUrl("kidev/names");
+        var url = Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0"));
         Assert.Single(_fetch.Calls, url);
         _now = _now.AddMinutes(30);
         var d = Make();
@@ -746,13 +752,9 @@ public class DistributorTests : IDisposable
     [Fact]
     public void LocalFilesAreReadEveryTime()
     {
-        var url = Distributor.ReleaseUrl("kidev/names", "/r");
-        _fetch.Set(url, ReleaseJson("kidev/names", "v1.2.0"));
-        _fetch.Set(RegUrl, Registry.Write(new[]
-        {
-            new RegistryEntry("kidev.names", "kidev/names", "", null, new[] { new RegistryVersion(SemVer.Parse("1.2.0"), NamesCommit, "Faster names.") }),
-        }));
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
+        var url = Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0"), "/r");
+        _fetch.Set(url, Yml("kidev.names", "1.2.0"));
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         Distributor Local() => new(new DistributorOptions
         {
             GameRoot = Game, CoreVersion = SemVer.Parse("0.3.0"), CoreRepo = CoreRepo, AuthorityUrl = AuthUrl,
@@ -832,7 +834,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void AnUpToDatePluginIsNotReinstalled()
     {
-        InstallByHand("kidev.names", "1.2.0", "kidev/names", "v1.2.0");
+        InstallByHand("kidev.names", "1.2.0", "kidev/names", C("kidev/names", "1.2.0"));
         var d = Make();
         d.Start();
         Assert.Contains("already installed", d.Install("kidev.names"));
@@ -841,26 +843,14 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
-    public void AnOlderLatestReleaseIsNotADowngrade()
+    public void AnOlderApprovedVersionIsNotADowngrade()
     {
-        InstallByHand("kidev.names", "1.5.0", "kidev/names", "v1.5.0");
+        InstallByHand("kidev.names", "1.5.0", "kidev/names", C("kidev/names", "1.5.0"));
         var d = Make();
         d.Start();
         Assert.Null(Plugin(d, "kidev.names")["update"]);
         Assert.Contains("1.5.0 is already installed", d.Update("kidev.names"));
         Assert.Equal("v = '1.5.0'", LiveCode("kidev.names"));
-    }
-
-    [Fact]
-    public void ANewerReleaseFoundOnlyAtInstallTimeStillInstalls()
-    {
-        InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
-        var d = Make();
-        d.Start();
-        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
-        _now = _now.AddHours(2);
-        Assert.Null(d.Update("kidev.names"));
-        Assert.Equal("v = '1.3.0'", LiveCode("kidev.names"));
     }
 
     [Fact]
@@ -917,9 +907,46 @@ public class DistributorTests : IDisposable
     [Fact]
     public void TheReleasesOverrideReadsALocalFolder()
     {
-        Assert.Equal("file:///r/kidev/names/release.json", Distributor.ReleaseUrl("kidev/names", "/r"));
-        Assert.Equal("file:///r/kidev/names/plugin.yml", Distributor.ManifestUrl("kidev/names", "v1", "/r"));
-        Assert.Equal("https://api.github.com/repos/kidev/names/releases/latest", Distributor.ReleaseUrl("kidev/names"));
-        Assert.Equal("https://raw.githubusercontent.com/kidev/names/v1/plugin.yml", Distributor.ManifestUrl("kidev/names", "v1"));
+        var c = new string('c', 40);
+        Assert.Equal("file:///r/LegionTD2-Modding/ProLeak/release.json", Distributor.ReleaseUrl(CoreRepo, "/r"));
+        Assert.Equal($"file:///r/kidev/names/{c}/plugin.yml", Distributor.ManifestUrl("kidev/names", c, "/r"));
+        Assert.Equal($"file:///r/kidev/names/{c}.zip", Distributor.ArchiveUrl("kidev/names", c, "/r"));
+        Assert.Equal($"file:///r/kidev/names/{c}/art/i.png", Distributor.IconUrl("kidev/names", c, "art/i.png", "/r"));
+        Assert.Equal($"https://raw.githubusercontent.com/kidev/names/{c}/plugin.yml", Distributor.ManifestUrl("kidev/names", c));
+        Assert.Equal($"https://codeload.github.com/kidev/names/zip/{c}", Distributor.ArchiveUrl("kidev/names", c));
+    }
+
+    [Fact]
+    public void AnUpdateIsTheRegistrysLatestVersion()
+    {
+        PublishPlugin("kidev/names", "kidev.names", "1.1.0");
+        InstallByHand("kidev.names", "1.1.0", "kidev/names", C("kidev/names", "1.1.0"));
+        var d = Make();
+        d.Start();
+        Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
+        Assert.Null(d.Update("kidev.names"));
+        Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+        Assert.Equal(C("kidev/names", "1.2.0"), new PluginFolders(Path.Combine(Game, "ProLeak")).ReadSource("kidev.names")!.Commit);
+    }
+
+    [Fact]
+    public void APluginYmlWhoseVersionIsNotTheApprovedOneIsRefused()
+    {
+        PublishPlugin("kidev/names", "kidev.names", "1.2.0", archiveYml: Yml("kidev.names", "1.1.0"));
+        var d = Make();
+        d.Start();
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Contains("is not the approved 1.2.0", Entry(d, "kidev.names")["error"] as string);
+        Assert.False(Directory.Exists(Path.Combine(Plugins, "kidev.names")));
+    }
+
+    [Fact]
+    public void ASourceFileWithoutACommitIsNotFromTheRegistry()
+    {
+        InstallByHand("kidev.names", "1.1.0");
+        File.WriteAllText(Path.Combine(Plugins, "kidev.names", PluginFolders.SourceFile), "{\"repo\": \"kidev/names\", \"tag\": \"v1.1.0\"}");
+        var d = Make();
+        d.Start();
+        Assert.Equal("false", Plugin(d, "kidev.names")["from_registry"]);
     }
 }

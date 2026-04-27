@@ -425,7 +425,7 @@ def _registry_row(e):
     elif e.get("latest"):
         buttons.append(("Install", lambda: _install(pid)))
     else:
-        lines.append("Looking up the latest release...")
+        lines.append("Looking up the approved version...")
     if e.get("error"):
         lines.append(f"Install failed: {e['error']}")
     if _refused.get(pid):

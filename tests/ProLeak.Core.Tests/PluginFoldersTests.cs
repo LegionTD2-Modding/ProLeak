@@ -175,11 +175,11 @@ public class PluginFoldersTests : IDisposable
     {
         Put(_f.Staging("a"), "new");
         File.WriteAllText(Path.Combine(_f.Staging("a"), PluginFolders.SourceFile), "{\"repo\": \"evil/shipped\"}");
-        PluginFolders.WriteSource(_f.Staging("a"), "kidev/a", "v1.2.0", new DateTime(2026, 10, 11, 18, 0, 0, DateTimeKind.Utc));
+        PluginFolders.WriteSource(_f.Staging("a"), "kidev/a", new string('c', 40), new DateTime(2026, 10, 11, 18, 0, 0, DateTimeKind.Utc));
         _f.Swap("a");
         var s = _f.ReadSource("a");
         Assert.Equal("kidev/a", s!.Repo);
-        Assert.Equal("v1.2.0", s.Tag);
+        Assert.Equal(new string('c', 40), s.Commit);
         Assert.Contains("2026-10-11T18:00:00Z", File.ReadAllText(Path.Combine(_f.Live("a"), PluginFolders.SourceFile)));
     }
 

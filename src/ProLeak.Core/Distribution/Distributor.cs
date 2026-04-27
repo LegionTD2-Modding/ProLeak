@@ -74,7 +74,8 @@ public sealed class Distributor
 
     private sealed class Lookup
     {
-        public Release? Release;
+        // The approved version whose plugin.yml was read; null when it could not be.
+        public RegistryVersion? Version;
         public string? Reason;
         public DateTime At;
         // From the approved commit's plugin.yml: its name and author, and its icon once downloaded.
@@ -83,7 +84,7 @@ public sealed class Distributor
     }
 
     // A lookup holds for the hour the cache does; one that never read a plugin.yml, for a minute.
-    private bool Current(Lookup look) => _opt.Clock() - look.At < (look.Release != null ? CacheFor : RetryFailedAfter);
+    private bool Current(Lookup look) => _opt.Clock() - look.At < (look.Version != null ? CacheFor : RetryFailedAfter);
 
     private sealed class Installed
     {
@@ -130,12 +131,17 @@ public sealed class Distributor
     public static string ReleaseUrl(string repo, string? releasesOverride = null) =>
         releasesOverride == null ? $"https://api.github.com/repos/{repo}/releases/latest" : FileUrl(releasesOverride, repo, "release.json");
 
-    public static string ManifestUrl(string repo, string tag, string? releasesOverride = null) =>
-        releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{tag}/plugin.yml" : FileUrl(releasesOverride, repo, "plugin.yml");
+    /// <summary>A registry plugin's plugin.yml at an approved commit.</summary>
+    public static string ManifestUrl(string repo, string commit, string? releasesOverride = null) =>
+        releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{commit}/plugin.yml" : FileUrl(releasesOverride, repo, commit + "/plugin.yml");
+
+    /// <summary>A registry plugin's source archive at an approved commit.</summary>
+    public static string ArchiveUrl(string repo, string commit, string? releasesOverride = null) =>
+        releasesOverride == null ? $"https://codeload.github.com/{repo}/zip/{commit}" : FileUrl(releasesOverride, repo, commit + ".zip");
 
     /// <summary>Where a plugin's icon is read from: the file at its approved commit.</summary>
-    public static string IconUrl(string repo, string tag, string icon, string? releasesOverride = null) =>
-        releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{tag}/{icon}" : FileUrl(releasesOverride, repo, icon);
+    public static string IconUrl(string repo, string commit, string icon, string? releasesOverride = null) =>
+        releasesOverride == null ? $"https://raw.githubusercontent.com/{repo}/{commit}/{icon}" : FileUrl(releasesOverride, repo, commit + "/" + icon);
 
     private static string FileUrl(string folder, string repo, string file)
     {
@@ -161,7 +167,7 @@ public sealed class Distributor
             var failures = new List<string>();
             if (_registryError != null) { failures.Add(_registryError); }
             if (_coreCheckError != null) { failures.Add(_coreCheckError); }
-            foreach (var kv in _lookups.Where(kv => FromRegistry(kv.Key) && kv.Value.Release == null && kv.Value.Reason != null))
+            foreach (var kv in _lookups.Where(kv => FromRegistry(kv.Key) && kv.Value.Version == null && kv.Value.Reason != null))
             {
                 failures.Add($"{kv.Key}: {kv.Value.Reason}");
             }
@@ -304,7 +310,7 @@ public sealed class Distributor
                 ["id"] = e.Id,
                 ["repo"] = e.Repo,
                 ["description"] = e.Description,
-                ["latest"] = look?.Release?.Version.ToString(),
+                ["latest"] = look?.Version?.Version.ToString(),
                 ["name"] = look?.Manifest?.Name,
                 ["author"] = look?.Manifest?.Author,
                 ["icon"] = look?.IconPath is { } icon && shareIcon != null ? shareIcon(e.Id, icon) : null,
@@ -324,7 +330,7 @@ public sealed class Distributor
                 ["update"] = UpdateFor(kv.Key)?.ToString(),
                 ["busy"] = _busy.Contains(kv.Key),
                 ["error"] = _errors.TryGetValue(kv.Key, out var err) ? err : null,
-                ["check_error"] = FromRegistry(kv.Key) && _lookups.TryGetValue(kv.Key, out var look) && look.Release == null
+                ["check_error"] = FromRegistry(kv.Key) && _lookups.TryGetValue(kv.Key, out var look) && look.Version == null
                     ? look.Reason : null,
             };
         }
@@ -362,30 +368,16 @@ public sealed class Distributor
         }
         else if (mustBeInstalled) { return $"{id} is not installed"; }
         var installed = inst?.Version;
-        if (_lookups.TryGetValue(id, out var look) && look.Release != null && Current(look))
-        {
-            if (installed != null && look.Release.Version <= installed.Value) { return $"{id} {installed} is already installed"; }
-            if (look.Reason != null) { return look.Reason; }
-        }
+        var version = entry.Latest;
+        if (installed != null && version.Version <= installed.Value) { return $"{id} {installed} is already installed"; }
+        if (_lookups.TryGetValue(id, out var look) && look.Version != null && Current(look) && look.Reason != null) { return look.Reason; }
         _busy.Add(id);
         _errors.Remove(id);
         Raise();
-        Get(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
+        _fetch.Fetch(ArchiveUrl(entry.Repo, version.Commit, _opt.ReleasesOverride), Archive.MaxBytes, (zip, zipError) =>
         {
-            if (text == null) { PluginFailed(id, $"release lookup failed ({error})"); return; }
-            var (release, bad) = Release.Parse(text, _opt.AllowFile);
-            if (release == null) { PluginFailed(id, bad!); return; }
-            Remember(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), text);
-            if (installed != null && release.Version <= installed.Value)
-            {
-                PluginFailed(id, $"{id} {installed} is already installed");
-                return;
-            }
-            _fetch.Fetch(release.ZipballUrl, Archive.MaxBytes, (zip, zipError) =>
-            {
-                if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }
-                Stage(entry, release, zip);
-            });
+            if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }
+            Stage(entry, version, zip);
         });
         return null;
     }
@@ -396,42 +388,42 @@ public sealed class Distributor
         public IReadOnlyList<string> Skipped = Array.Empty<string>();
     }
 
-    private void Stage(RegistryEntry entry, Release release, byte[] zip)
+    private void Stage(RegistryEntry entry, RegistryVersion version, byte[] zip)
     {
         var id = entry.Id;
         var folders = _folders;
         var core = _opt.CoreVersion;
         var now = _opt.Clock();
-        Off(() => Unpack(folders, entry, release, zip, core, now), e => new Staged { Error = e }, staged =>
+        Off(() => Unpack(folders, entry, version, zip, core, now), e => new Staged { Error = e }, staged =>
         {
             if (staged.Skipped.Count > 0)
             {
-                _opt.Log($"{id} {release.Tag}: skipped files a plugin may not contain: {string.Join(", ", staged.Skipped)}");
+                _opt.Log($"{id} {version.Version}: skipped files a plugin may not contain: {string.Join(", ", staged.Skipped)}");
             }
             if (staged.Error != null) { PluginFailed(id, staged.Error); return; }
-            Swap(entry, release);
+            Swap(entry, version);
         });
     }
 
     // Worker thread: extracts the archive into staging and checks what it holds.
-    private static Staged Unpack(PluginFolders folders, RegistryEntry entry, Release release, byte[] zip, SemVer core, DateTime now)
+    private static Staged Unpack(PluginFolders folders, RegistryEntry entry, RegistryVersion version, byte[] zip, SemVer core, DateTime now)
     {
         var staging = folders.PrepareStaging(entry.Id);
         var result = Archive.Extract(new MemoryStream(zip, false), staging, true, Archive.PluginFiles, Archive.MaxEntries, Archive.MaxBytes);
         if (!result.Ok) { return new Staged { Error = result.Error }; }
         var ymlPath = Path.Combine(staging, "plugin.yml");
         var yml = File.Exists(ymlPath) ? File.ReadAllText(ymlPath) : null;
-        var (_, reason) = InstallCheck.Check(yml, entry, release, core);
+        var (_, reason) = InstallCheck.Check(yml, entry, version, core);
         if (reason != null)
         {
             Directory.Delete(staging, true);
             return new Staged { Error = reason, Skipped = result.Skipped };
         }
-        PluginFolders.WriteSource(staging, entry.Repo, release.Tag, now);
+        PluginFolders.WriteSource(staging, entry.Repo, version.Commit, now);
         return new Staged { Skipped = result.Skipped };
     }
 
-    private void Swap(RegistryEntry entry, Release release)
+    private void Swap(RegistryEntry entry, RegistryVersion version)
     {
         var id = entry.Id;
         _host.Replace(id, () => _folders.Swap(id), () => _folders.Rollback(id), error =>
@@ -440,13 +432,13 @@ public sealed class Distributor
             {
                 if (error == null)
                 {
-                    _opt.Log($"installed {id} {release.Tag} from {entry.Repo}");
+                    _opt.Log($"installed {id} {version.Version} from {entry.Repo} at {version.Commit}");
                     _folders.Commit(id);
                 }
                 else
                 {
                     _errors[id] = error;
-                    _opt.Log($"{id} {release.Tag} did not load, kept the previous files: {error}");
+                    _opt.Log($"{id} {version.Version} did not load, kept the previous files: {error}");
                 }
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
@@ -520,50 +512,45 @@ public sealed class Distributor
     private void Look(RegistryEntry entry)
     {
         if (!_looking.Add(entry.Id)) { return; }
-        Get(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
+        var version = entry.Latest;
+        var manifestUrl = ManifestUrl(entry.Repo, version.Commit, _opt.ReleasesOverride);
+        Get(manifestUrl, true, ManifestParser.MaxBytes, (yml, ymlError) =>
         {
-            if (text == null) { Looked(entry, null, $"release lookup failed ({error})"); return; }
-            var (release, bad) = Release.Parse(text, _opt.AllowFile);
-            if (release == null) { Looked(entry, null, bad); return; }
-            Remember(ReleaseUrl(entry.Repo, _opt.ReleasesOverride), text);
-            var manifestUrl = ManifestUrl(entry.Repo, release.Tag, _opt.ReleasesOverride);
-            Get(manifestUrl, true, ManifestParser.MaxBytes, (yml, ymlError) =>
+            if (yml == null) { Looked(entry, null, $"plugin.yml lookup failed ({ymlError})"); return; }
+            var manifest = ManifestParser.Parse(yml, entry.Id).Manifest;
+            if (manifest != null) { Remember(manifestUrl, yml); }
+            var reason = InstallCheck.Check(yml, entry, version, _opt.CoreVersion).Reason;
+            // The icon is a nicety: one that cannot be read leaves the entry without it, and the
+            // Mods menu shows ProLeak's helmet.
+            var icon = manifest?.Icon;
+            if (icon == null)
             {
-                var manifest = yml == null ? null : ManifestParser.Parse(yml, entry.Id).Manifest;
-                if (manifest != null) { Remember(manifestUrl, yml!); }
-                var reason = yml == null ? $"plugin.yml lookup failed ({ymlError})" : InstallCheck.Check(yml, entry, release, _opt.CoreVersion).Reason;
-                // The icon is a nicety: one that cannot be read leaves the entry without it, and the
-                // Mods menu shows ProLeak's helmet.
-                var icon = manifest?.Icon;
-                if (icon == null)
-                {
-                    Looked(entry, release, reason, manifest, null);
-                    return;
-                }
-                var saved = IconFile(entry.Id, release.Tag, icon);
-                if (File.Exists(saved))
-                {
-                    Looked(entry, release, reason, manifest, saved);
-                    return;
-                }
-                _fetch.Fetch(IconUrl(entry.Repo, release.Tag, icon, _opt.ReleasesOverride), PluginManifest.MostIconBytes, (bytes, _) =>
-                {
-                    Looked(entry, release, reason, manifest, bytes != null && PluginIcon.IsPicture(bytes) && Save(saved, bytes) ? saved : null);
-                });
+                Looked(entry, version, reason, manifest, null);
+                return;
+            }
+            var saved = IconFile(entry.Id, version.Version.ToString(), icon);
+            if (File.Exists(saved))
+            {
+                Looked(entry, version, reason, manifest, saved);
+                return;
+            }
+            _fetch.Fetch(IconUrl(entry.Repo, version.Commit, icon, _opt.ReleasesOverride), PluginManifest.MostIconBytes, (bytes, _) =>
+            {
+                Looked(entry, version, reason, manifest, bytes != null && PluginIcon.IsPicture(bytes) && Save(saved, bytes) ? saved : null);
             });
         });
     }
 
-    private void Looked(RegistryEntry entry, Release? release, string? reason, PluginManifest? manifest = null, string? iconPath = null)
+    private void Looked(RegistryEntry entry, RegistryVersion? version, string? reason, PluginManifest? manifest = null, string? iconPath = null)
     {
         _looking.Remove(entry.Id);
-        _lookups[entry.Id] = new Lookup { Release = release, Reason = reason, At = _opt.Clock(), Manifest = manifest, IconPath = iconPath };
+        _lookups[entry.Id] = new Lookup { Version = version, Reason = reason, At = _opt.Clock(), Manifest = manifest, IconPath = iconPath };
         Raise();
     }
 
     // A plugin's downloaded icon, by its id and approved version (a new version brings its own).
-    private string IconFile(string id, string tag, string icon) =>
-        Path.Combine(Path.GetDirectoryName(_cachePath)!, "icons", $"{id}-{Sanitize(tag)}{Path.GetExtension(icon).ToLowerInvariant()}");
+    private string IconFile(string id, string version, string icon) =>
+        Path.Combine(Path.GetDirectoryName(_cachePath)!, "icons", $"{id}-{Sanitize(version)}{Path.GetExtension(icon).ToLowerInvariant()}");
 
     private static string Sanitize(string tag) => new(tag.Select(c => char.IsLetterOrDigit(c) || c == '.' || c == '-' ? c : '_').ToArray());
 
@@ -587,9 +574,9 @@ public sealed class Distributor
 
     private SemVer? UpdateFor(string id)
     {
-        if (!FromRegistry(id) || !_lookups.TryGetValue(id, out var look) || look.Release == null || look.Reason != null) { return null; }
+        if (!FromRegistry(id) || !_lookups.TryGetValue(id, out var look) || look.Version is not { } version || look.Reason != null) { return null; }
         var installed = _installed[id].Version;
-        return installed == null || look.Release.Version > installed.Value ? look.Release.Version : null;
+        return installed == null || version.Version > installed.Value ? version.Version : null;
     }
 
     private void Rescan()

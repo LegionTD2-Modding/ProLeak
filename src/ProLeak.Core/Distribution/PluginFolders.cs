@@ -9,14 +9,16 @@ namespace ProLeak.Core.Distribution;
 /// <summary>Where a registry install came from, read from its <c>.source.json</c>.</summary>
 public sealed class PluginSource
 {
-    public PluginSource(string repo, string tag)
+    public PluginSource(string repo, string commit)
     {
         Repo = repo;
-        Tag = tag;
+        Commit = commit;
     }
 
     public string Repo { get; }
-    public string Tag { get; }
+
+    /// <summary>The approved commit the plugin was installed from; empty for a developer-mode import.</summary>
+    public string Commit { get; }
 }
 
 /// <summary>
@@ -117,12 +119,12 @@ public sealed class PluginFolders
     }
 
     /// <summary>Records a registry install in <paramref name="dir"/>, replacing any file the archive shipped.</summary>
-    public static void WriteSource(string dir, string repo, string tag, DateTime installedUtc)
+    public static void WriteSource(string dir, string repo, string commit, DateTime installedUtc)
     {
         var data = new Dictionary<string, object?>
         {
             ["repo"] = repo,
-            ["tag"] = tag,
+            ["commit"] = commit,
             ["installed"] = installedUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
         };
         File.WriteAllText(Path.Combine(dir, SourceFile), Json.Write(data));
@@ -137,8 +139,8 @@ public sealed class PluginFolders
         {
             if (JsonTree.Parse(File.ReadAllText(path)) is not IReadOnlyDictionary<string, object?> obj) { return null; }
             var repo = JsonTree.Str(obj, "repo");
-            var tag = JsonTree.Str(obj, "tag");
-            return repo == null || tag == null ? null : new PluginSource(repo, tag);
+            var commit = JsonTree.Str(obj, "commit");
+            return repo == null || commit == null ? null : new PluginSource(repo, commit);
         }
         catch (Exception e) when (e is ArgumentException || e is IOException)
         {

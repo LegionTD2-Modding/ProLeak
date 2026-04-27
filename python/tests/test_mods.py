@@ -888,7 +888,7 @@ def test_an_installed_plugin_is_uninstalled_once_confirmed(bridge):
     assert badges(sent(bridge, "page.set")[-1])["One"] == ("Uninstalling...", "busy")
 
 
-def test_an_installed_plugin_without_an_icon_shows_its_latest_releases(bridge):
+def test_an_installed_plugin_without_an_icon_shows_its_latest_versions(bridge):
     d = distribution()
     d["registry"].append({"id": "a.one", "repo": "a/one", "description": "", "latest": "0.1.0", "reason": None,
                           "installed": "0.1.0", "from_registry": True, "busy": False, "error": None,

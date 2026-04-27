@@ -14,9 +14,9 @@ public static class InstallCheck
     /// an <c>update.github</c> other than the registry's repo, or a <c>proleak:</c> range that
     /// excludes <paramref name="core"/>.
     /// </summary>
-    public static (PluginManifest? Manifest, string? Reason) Check(string? pluginYml, RegistryEntry entry, Release release, SemVer core)
+    public static (PluginManifest? Manifest, string? Reason) Check(string? pluginYml, RegistryEntry entry, RegistryVersion version, SemVer core)
     {
-        if (pluginYml == null) { return (null, "the release has no plugin.yml"); }
+        if (pluginYml == null) { return (null, "the approved commit has no plugin.yml"); }
         var parsed = ManifestParser.Parse(pluginYml, entry.Id);
         if (parsed.Manifest == null)
         {
@@ -24,9 +24,9 @@ public static class InstallCheck
         }
         var m = parsed.Manifest;
         if (m.Id != entry.Id) { return (null, $"plugin.yml id {m.Id} is not the registry's {entry.Id}"); }
-        if (!release.Version.Equals(m.Version))
+        if (!version.Version.Equals(m.Version))
         {
-            return (null, $"tag {release.Tag} does not match plugin.yml {m.Version}");
+            return (null, $"plugin.yml {m.Version} is not the approved {version.Version}");
         }
         if (m.UpdateGithub != null && !string.Equals(m.UpdateGithub, entry.Repo, StringComparison.OrdinalIgnoreCase))
         {
