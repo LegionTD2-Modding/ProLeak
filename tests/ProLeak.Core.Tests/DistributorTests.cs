@@ -110,13 +110,18 @@ public class DistributorTests : IDisposable
     private string Game => Path.Combine(_dir, "game");
     private string Plugins => Path.Combine(Game, "ProLeak", "plugins");
 
+    private static readonly string NamesCommit = new('a', 40);
+    private static readonly string MineCommit = new('b', 40);
+
     public DistributorTests()
     {
         Directory.CreateDirectory(Plugins);
         _fetch.Set(AuthUrl, $"{{\"schema\": 1, \"registry\": \"{RegUrl}\"}}");
-        _fetch.Set(RegUrl, @"{""schema"": 1, ""plugins"": [
-            {""id"": ""kidev.names"", ""repo"": ""kidev/names"", ""description"": ""Names.""},
-            {""id"": ""mine"", ""repo"": ""someone/mine""}]}");
+        _fetch.Set(RegUrl, Registry.Write(new[]
+        {
+            new RegistryEntry("kidev.names", "kidev/names", "Names.", null, new[] { new RegistryVersion(SemVer.Parse("1.2.0"), NamesCommit, "Faster names.") }),
+            new RegistryEntry("mine", "someone/mine", "", null, new[] { new RegistryVersion(SemVer.Parse("1.0.0"), MineCommit, "First approved version.") }),
+        }));
         PublishPlugin("kidev/names", "kidev.names", "1.2.0");
         _fetch.Set(Distributor.ReleaseUrl(CoreRepo), ReleaseJson(CoreRepo, "v0.3.0"));
     }
@@ -241,7 +246,7 @@ public class DistributorTests : IDisposable
     [Fact]
     public void ABadRegistryIsRefusedWithItsReason()
     {
-        _fetch.Set(RegUrl, "{\"schema\": 2, \"plugins\": []}");
+        _fetch.Set(RegUrl, "{\"schema\": 1, \"plugins\": []}");
         var d = Make();
         d.Start();
         Assert.Contains("schema", Status(d)["error"] as string);
@@ -743,7 +748,10 @@ public class DistributorTests : IDisposable
     {
         var url = Distributor.ReleaseUrl("kidev/names", "/r");
         _fetch.Set(url, ReleaseJson("kidev/names", "v1.2.0"));
-        _fetch.Set(RegUrl, @"{""schema"": 1, ""plugins"": [{""id"": ""kidev.names"", ""repo"": ""kidev/names""}]}");
+        _fetch.Set(RegUrl, Registry.Write(new[]
+        {
+            new RegistryEntry("kidev.names", "kidev/names", "", null, new[] { new RegistryVersion(SemVer.Parse("1.2.0"), NamesCommit, "Faster names.") }),
+        }));
         InstallByHand("kidev.names", "1.0.0", "kidev/names", "v1.0.0");
         Distributor Local() => new(new DistributorOptions
         {
@@ -760,7 +768,7 @@ public class DistributorTests : IDisposable
     {
         _fetch.Set(RegUrl, "<html>sign in to the wifi</html>");
         Make().Start();
-        _fetch.Set(RegUrl, @"{""schema"": 1, ""plugins"": []}");
+        _fetch.Set(RegUrl, Registry.Write(Array.Empty<RegistryEntry>()));
         var d = Make();
         d.Start();
         Assert.Null(Status(d)["error"]);

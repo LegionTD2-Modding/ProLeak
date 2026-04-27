@@ -5,14 +5,17 @@
 // The registry is refused whole on the same faults ProLeak refuses it on.
 var ProLeakPluginList = (function () {
   "use strict";
-  var Schema = "1";
+  var AuthoritySchema = "1";
+  var RegistrySchema = "2";
   // PluginManifest.IdPattern and Registry.RepoPattern.
   var IdPattern = /^[a-z0-9]+([.-][a-z0-9]+)*$/;
   var RepoPattern = /^[A-Za-z0-9-]+\/[A-Za-z0-9._-]+$/;
+  // Registry.CommitPattern.
+  var CommitPattern = /^[0-9a-f]{40}$/;
   // PluginManifest.IconPattern: a picture inside the plugin's folder.
   var IconPattern = /^(?!.*(^|\/)\.\.?(\/|$))[A-Za-z0-9_][A-Za-z0-9_.\/-]*\.(png|jpg|jpeg)$/i;
 
-  function object(text, what) {
+  function object(text, what, schema) {
     var root;
     try {
       root = JSON.parse(text);
@@ -20,13 +23,13 @@ var ProLeakPluginList = (function () {
       throw new Error(what + ": not valid JSON");
     }
     if (!root || typeof root !== "object" || Array.isArray(root)) { throw new Error(what + ": expected a JSON object"); }
-    if (String(root.schema) !== Schema) { throw new Error(what + ": unknown schema '" + (root.schema === undefined ? "missing" : root.schema) + "'"); }
+    if (String(root.schema) !== schema) { throw new Error(what + ": unknown schema '" + (root.schema === undefined ? "missing" : root.schema) + "'"); }
     return root;
   }
 
   // The registry URL the authority file names (https only).
   function registryUrl(text) {
-    var url = object(text, "authority").registry;
+    var url = object(text, "authority", AuthoritySchema).registry;
     if (typeof url !== "string" || url.length === 0) { throw new Error("authority: no registry URL"); }
     if (url.indexOf("https://") !== 0) { throw new Error("authority: registry URL must be https: " + url); }
     return url;
@@ -39,7 +42,7 @@ var ProLeakPluginList = (function () {
   // Every entry, in the registry's order: { id, repo, description, version, commit } with the
   // latest approved version and its commit.
   function entries(text) {
-    var root = object(text, "registry");
+    var root = object(text, "registry", RegistrySchema);
     if (!Array.isArray(root.plugins)) { throw new Error("registry: no plugins list"); }
     var ids = {};
     var repos = {};
@@ -51,9 +54,14 @@ var ProLeakPluginList = (function () {
       if (!validRepo(repo)) { throw new Error("registry: " + id + ": bad repo '" + repo + "' (expected owner/name)"); }
       if (ids[id]) { throw new Error("registry: id " + id + " listed twice"); }
       if (repos[repo.toLowerCase()]) { throw new Error("registry: repo " + repo + " listed twice"); }
+      if (!Array.isArray(e.versions) || e.versions.length === 0) { throw new Error("registry: " + id + ": no versions"); }
+      var latest = e.versions[e.versions.length - 1] || {};
+      var commit = typeof latest.commit === "string" ? latest.commit : "";
+      if (!CommitPattern.test(commit)) { throw new Error("registry: " + id + ": bad commit '" + commit + "'"); }
       ids[id] = true;
       repos[repo.toLowerCase()] = true;
-      return { id: id, repo: repo, description: typeof e.description === "string" ? e.description : "" };
+      return { id: id, repo: repo, description: typeof e.description === "string" ? e.description : "",
+        version: String(latest.version || ""), commit: commit };
     });
   }
 
@@ -87,12 +95,12 @@ var ProLeakPluginList = (function () {
       description: entry.description || man.description || "",
       source: "https://github.com/" + entry.repo,
       repo: entry.repo,
-      icon: man.icon && IconPattern.test(man.icon) ? rawUrl(entry.repo, man.icon) : helmet,
+      icon: man.icon && IconPattern.test(man.icon) ? rawUrl(entry.repo, entry.commit, man.icon) : helmet,
     };
   }
 
-  function rawUrl(repo, path) {
-    return "https://raw.githubusercontent.com/" + repo + "/HEAD/" + path;
+  function rawUrl(repo, commit, path) {
+    return "https://raw.githubusercontent.com/" + repo + "/" + commit + "/" + path;
   }
 
   function element(doc, tag, className, text) {
@@ -155,7 +163,7 @@ var ProLeakPluginList = (function () {
         .then(function (authority) { return text(fetcher, registryUrl(authority)); })
         .then(function (registry) {
           return Promise.all(entries(registry).map(function (e) {
-            return text(fetcher, rawUrl(e.repo, "plugin.yml"))
+            return text(fetcher, rawUrl(e.repo, e.commit, "plugin.yml"))
               .then(function (yml) { return card(e, manifest(yml), helmet); }, function () { return card(e, null, helmet); });
           }));
         })

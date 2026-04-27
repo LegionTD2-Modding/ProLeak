@@ -46,7 +46,8 @@ public class ReleaseTests
         Assert.NotNull(Release.Parse(ReleaseJson("v1.2.0", "file:///x.zip"), allowFile: true).Release);
     }
 
-    private static readonly RegistryEntry Entry = new("kidev.names", "kidev/ltd2-names", "Names.");
+    private static readonly RegistryEntry Entry = new("kidev.names", "kidev/ltd2-names", "Names.", null,
+        new[] { new RegistryVersion(SemVer.Parse("1.2.0"), new string('a', 40), "First approved version.") });
     private static readonly SemVer Core = SemVer.Parse("0.3.0");
 
     private static string Yml(string version = "1.2.0", string id = "kidev.names", string range = ">=0.3", string github = "kidev/ltd2-names") =>

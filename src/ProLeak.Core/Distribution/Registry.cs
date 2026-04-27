@@ -1,28 +1,67 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text;
 using System.Text.RegularExpressions;
 using ProLeak.Core.Manifest;
 using ProLeak.Core.Text;
+using ProLeak.Core.Versioning;
 
 namespace ProLeak.Core.Distribution;
+
+/// <summary>One approved version of a registry plugin: its version, its commit and what it changes.</summary>
+public readonly struct RegistryVersion : IEquatable<RegistryVersion>
+{
+    public RegistryVersion(SemVer version, string commit, string notes)
+    {
+        Version = version;
+        Commit = commit;
+        Notes = notes;
+    }
+
+    public SemVer Version { get; }
+
+    /// <summary>The full 40-character commit hash the version installs from.</summary>
+    public string Commit { get; }
+
+    /// <summary>What the version changes, as its update notice shows it.</summary>
+    public string Notes { get; }
+
+    public bool Equals(RegistryVersion o) => Version.Equals(o.Version) && Commit == o.Commit && Notes == o.Notes;
+    public override bool Equals(object? obj) => obj is RegistryVersion v && Equals(v);
+    public override int GetHashCode() => (Version, Commit, Notes).GetHashCode();
+}
 
 /// <summary>One installable plugin listed in the registry, with every version approved for it.</summary>
 public readonly struct RegistryEntry : IEquatable<RegistryEntry>
 {
-    public RegistryEntry(string id, string repo, string description)
+    public RegistryEntry(string id, string repo, string description, int? issue, IReadOnlyList<RegistryVersion> versions)
     {
         Id = id;
         Repo = repo;
         Description = description;
+        Issue = issue;
+        Versions = versions;
     }
 
     public string Id { get; }
     public string Repo { get; }
     public string Description { get; }
 
-    public bool Equals(RegistryEntry o) => Id == o.Id && Repo == o.Repo && Description == o.Description;
+    /// <summary>The approval request's issue number, or null for a plugin listed by hand.</summary>
+    public int? Issue { get; }
+
+    /// <summary>Oldest first; never empty in a parsed registry.</summary>
+    public IReadOnlyList<RegistryVersion> Versions { get; }
+
+    /// <summary>The version a player installs.</summary>
+    public RegistryVersion Latest => Versions[Versions.Count - 1];
+
+    public bool Equals(RegistryEntry o) => Id == o.Id && Repo == o.Repo && Description == o.Description && Issue == o.Issue &&
+        (Versions ?? Array.Empty<RegistryVersion>()).SequenceEqual(o.Versions ?? Array.Empty<RegistryVersion>());
     public override bool Equals(object? obj) => obj is RegistryEntry e && Equals(e);
-    public override int GetHashCode() => (Id, Repo, Description).GetHashCode();
+    public override int GetHashCode() => (Id, Repo, Description, Issue).GetHashCode();
 }
 
 /// <summary>The authority file: the one link ProLeak follows to find the registry.</summary>
@@ -52,10 +91,13 @@ public static class Authority
 /// <summary>The registry file: the plugins installable from the Mods menu.</summary>
 public static class Registry
 {
-    public const int Schema = 1;
+    public const int Schema = 2;
 
     /// <summary><c>owner/name</c> as GitHub allows them.</summary>
     public static readonly Regex RepoPattern = new(@"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$", RegexOptions.CultureInvariant);
+
+    /// <summary>A full commit hash, lowercase.</summary>
+    public static readonly Regex CommitPattern = new("^[0-9a-f]{40}$", RegexOptions.CultureInvariant);
 
     public static bool ValidRepo(string repo) =>
         RepoPattern.IsMatch(repo) && !repo.EndsWith("/.", StringComparison.Ordinal) && !repo.EndsWith("/..", StringComparison.Ordinal);
@@ -82,10 +124,77 @@ public static class Registry
             if (!ValidRepo(repo)) { return (none, $"registry: {id}: bad repo '{repo}' (expected owner/name)"); }
             if (!ids.Add(id)) { return (none, $"registry: id {id} listed twice"); }
             if (!repos.Add(repo)) { return (none, $"registry: repo {repo} listed twice"); }
-            entries.Add(new RegistryEntry(id, repo, JsonTree.Str(e, "description") ?? ""));
+            int? issue = null;
+            if (e.ContainsKey("issue"))
+            {
+                if (!int.TryParse(JsonTree.Str(e, "issue"), NumberStyles.None, CultureInfo.InvariantCulture, out var n) || n < 1)
+                {
+                    return (none, $"registry: {id}: bad issue number");
+                }
+                issue = n;
+            }
+            var (versions, bad) = Versions(id, e);
+            if (versions == null) { return (none, bad); }
+            entries.Add(new RegistryEntry(id, repo, JsonTree.Str(e, "description") ?? "", issue, versions));
         }
         return (entries, null);
     }
+
+    private static (IReadOnlyList<RegistryVersion>? Versions, string? Error) Versions(string id, IReadOnlyDictionary<string, object?> e)
+    {
+        if (!e.TryGetValue("versions", out var raw) || raw is not IReadOnlyList<object?> list || list.Count == 0)
+        {
+            return (null, $"registry: {id}: no versions");
+        }
+        var versions = new List<RegistryVersion>();
+        foreach (var item in list)
+        {
+            if (item is not IReadOnlyDictionary<string, object?> v) { return (null, $"registry: {id}: each version must be an object"); }
+            if (!SemVer.TryParse(JsonTree.Str(v, "version"), out var version)) { return (null, $"registry: {id}: bad version '{JsonTree.Str(v, "version")}'"); }
+            var commit = JsonTree.Str(v, "commit") ?? "";
+            if (!CommitPattern.IsMatch(commit)) { return (null, $"registry: {id} {version}: bad commit '{commit}' (expected 40 lowercase hex digits)"); }
+            var notes = JsonTree.Str(v, "notes") ?? "";
+            if (notes.Trim().Length == 0) { return (null, $"registry: {id} {version}: no notes"); }
+            if (versions.Count > 0 && version <= versions[versions.Count - 1].Version)
+            {
+                return (null, $"registry: {id}: versions must be increasing ({version} after {versions[versions.Count - 1].Version})");
+            }
+            versions.Add(new RegistryVersion(version, commit, notes));
+        }
+        return (versions, null);
+    }
+
+    /// <summary>The registry file for <paramref name="entries"/>, as it is kept in its repository.</summary>
+    public static string Write(IReadOnlyList<RegistryEntry> entries)
+    {
+        var sb = new StringBuilder();
+        sb.Append("{\n  \"schema\": ").Append(Schema.ToString(CultureInfo.InvariantCulture)).Append(",\n  \"plugins\": [");
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var e = entries[i];
+            sb.Append(i == 0 ? "\n" : ",\n").Append("    {\n");
+            Field(sb, 6, "id", Json.Write(e.Id), false);
+            Field(sb, 6, "repo", Json.Write(e.Repo), false);
+            Field(sb, 6, "description", Json.Write(e.Description), false);
+            if (e.Issue is { } issue) { Field(sb, 6, "issue", issue.ToString(CultureInfo.InvariantCulture), false); }
+            sb.Append("      \"versions\": [");
+            for (var j = 0; j < e.Versions.Count; j++)
+            {
+                var v = e.Versions[j];
+                sb.Append(j == 0 ? "\n" : ",\n").Append("        {\n");
+                Field(sb, 10, "version", Json.Write(v.Version.ToString()), false);
+                Field(sb, 10, "commit", Json.Write(v.Commit), false);
+                Field(sb, 10, "notes", Json.Write(v.Notes), true);
+                sb.Append("        }");
+            }
+            sb.Append("\n      ]\n    }");
+        }
+        sb.Append(entries.Count == 0 ? "]\n}\n" : "\n  ]\n}\n");
+        return sb.ToString();
+    }
+
+    private static void Field(StringBuilder sb, int indent, string key, string value, bool last) =>
+        sb.Append(' ', indent).Append('"').Append(key).Append("\": ").Append(value).Append(last ? "\n" : ",\n");
 }
 
 internal static class Formats

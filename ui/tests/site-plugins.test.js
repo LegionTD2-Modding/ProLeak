@@ -7,7 +7,12 @@ const AUTHORITY = 'https://raw.githubusercontent.com/LegionTD2-Modding/.github/m
 const REGISTRY = 'https://raw.githubusercontent.com/LegionTD2-Modding/ProLeakApprovedPlugins/main/approved.json';
 const HELMET = '../images/emblem.svg';
 
-const registry = (plugins) => JSON.stringify({ schema: 1, plugins });
+const A = 'a'.repeat(40);
+const B = 'b'.repeat(40);
+const v = (version, commit, notes) => ({ version, commit, notes: notes === undefined ? 'Notes.' : notes });
+// A registry plugin with one approved version unless it names its own.
+const plugin = (p) => Object.assign({ versions: [v('1.0.0', A)] }, p);
+const registry = (plugins) => JSON.stringify({ schema: 2, plugins: plugins.map(plugin) });
 
 test('the authority file names the registry, over https only', () => {
   assert.strictEqual(List.registryUrl(JSON.stringify({ schema: 1, registry: REGISTRY })), REGISTRY);
@@ -18,14 +23,19 @@ test('the authority file names the registry, over https only', () => {
 
 test('the registry is read as ProLeak reads it, and refused whole on the same faults', () => {
   const ok = { id: 'kidev.unit-tags', repo: 'kidev/ltd2-unit-tags', description: 'Names above fighters.' };
-  assert.deepStrictEqual(List.entries(registry([ok])), [ok]);
+  assert.deepStrictEqual(List.entries(registry([Object.assign({ versions: [v('0.1.0', A), v('0.2.0', B)] }, ok)])),
+    [Object.assign({ version: '0.2.0', commit: B }, ok)]);
+  assert.throws(() => List.entries(JSON.stringify({ schema: 1, plugins: [] })), /unknown schema '1'/);
+  assert.throws(() => List.entries(registry([Object.assign({}, ok, { versions: [] })])), /no versions/);
+  assert.throws(() => List.entries(registry([Object.assign({}, ok, { versions: [v('1.0.0', 'abc1234')] })])), /bad commit/);
+  assert.throws(() => List.entries(registry([Object.assign({}, ok, { versions: [v('1.0.0', A.toUpperCase())] })])), /bad commit/);
   assert.deepStrictEqual(List.entries(registry([])), []);
   assert.throws(() => List.entries(registry([{ id: 'Bad Id', repo: 'a/b' }])), /bad id/);
   assert.throws(() => List.entries(registry([{ id: 'a.b', repo: 'a/..' }])), /bad repo/);
   assert.throws(() => List.entries(registry([{ id: 'a.b', repo: 'javascript:alert(1)' }])), /bad repo/);
   assert.throws(() => List.entries(registry([ok, Object.assign({}, ok, { repo: 'x/y' })])), /listed twice/);
   assert.throws(() => List.entries(registry([ok, Object.assign({}, ok, { id: 'other.id', repo: 'KIDEV/ltd2-unit-tags' })])), /listed twice/);
-  assert.throws(() => List.entries(JSON.stringify({ schema: 1 })), /no plugins list/);
+  assert.throws(() => List.entries(JSON.stringify({ schema: 2 })), /no plugins list/);
 });
 
 test('a plugin.yml gives its top-level name, author and description, quoted or not', () => {
@@ -68,7 +78,7 @@ test('the list follows the authority to the registry and each plugin.yml, with t
   await List.load(doc, fetcher({
     [AUTHORITY]: JSON.stringify({ schema: 1, registry: REGISTRY }),
     [REGISTRY]: registry([{ id: 'a.b', repo: 'me/ab', description: '<img src=x onerror=alert(1)>' }, { id: 'c.d', repo: 'you/cd' }]),
-    'https://raw.githubusercontent.com/me/ab/HEAD/plugin.yml': 'name: AB\nauthor: Me\n',
+    ['https://raw.githubusercontent.com/me/ab/' + A + '/plugin.yml']: 'name: AB\nauthor: Me\n',
   }));
   const cards = all(box, 'li');
   assert.strictEqual(cards.length, 2);
@@ -89,9 +99,22 @@ test('an empty registry says so, and one that cannot be read says why', async ()
 });
 
 test('a plugin.yml icon inside the repository is the card picture; any other falls back to the helmet', () => {
-  const entry = { id: 'a.b', repo: 'owner/repo', description: '' };
-  assert.strictEqual(List.card(entry, { icon: 'art/icon.png' }, HELMET).icon, 'https://raw.githubusercontent.com/owner/repo/HEAD/art/icon.png');
+  const entry = { id: 'a.b', repo: 'owner/repo', description: '', version: '1.0.0', commit: A };
+  assert.strictEqual(List.card(entry, { icon: 'art/icon.png' }, HELMET).icon, 'https://raw.githubusercontent.com/owner/repo/' + A + '/art/icon.png');
   for (const icon of ['../x.png', 'https://evil.example/x.png', 'icon.svg', '/abs.png']) {
     assert.strictEqual(List.card(entry, { icon }, HELMET).icon, HELMET, icon);
   }
+});
+
+test('the card reads plugin.yml and the icon at the approved commit', async () => {
+  const { doc, box } = page();
+  const asked = [];
+  const files = {
+    [AUTHORITY]: JSON.stringify({ schema: 1, registry: REGISTRY }),
+    [REGISTRY]: registry([{ id: 'a.b', repo: 'me/ab', versions: [v('1.0.0', A), v('1.1.0', B)] }]),
+    ['https://raw.githubusercontent.com/me/ab/' + B + '/plugin.yml']: 'name: AB\nicon: icon.png\n',
+  };
+  await List.load(doc, (url, opts) => { asked.push(url); return fetcher(files)(url, opts); });
+  assert.ok(asked.includes('https://raw.githubusercontent.com/me/ab/' + B + '/plugin.yml'));
+  assert.deepStrictEqual(all(box, 'img').map((i) => i.attrs.src), ['https://raw.githubusercontent.com/me/ab/' + B + '/icon.png']);
 });

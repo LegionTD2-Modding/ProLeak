@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using ProLeak.Core.Distribution;
 using ProLeak.Core.Text;
 using Xunit;
@@ -61,30 +62,108 @@ public class RegistryTests
         Assert.Null(Authority.Parse(json, allowFile: false).Url);
     }
 
-    private const string Valid = @"{""schema"": 1, ""plugins"": [
-        {""id"": ""kidev.names"", ""repo"": ""kidev/ltd2-names"", ""description"": ""Names.""},
-        {""id"": ""other"", ""repo"": ""someone/other-plugin""}]}";
+    private static readonly string A = new('a', 40);
+    private static readonly string B = new('b', 40);
+
+    private static string One(string id, string repo, string versions, string extra = "") =>
+        $"{{\"id\": \"{id}\", \"repo\": \"{repo}\"{extra}, \"versions\": [{versions}]}}";
+
+    private static string V(string version, string commit, string notes = "Notes.") =>
+        $"{{\"version\": \"{version}\", \"commit\": \"{commit}\", \"notes\": \"{notes}\"}}";
+
+    private static string Reg(params string[] plugins) => "{\"schema\": 2, \"plugins\": [" + string.Join(", ", plugins) + "]}";
+
+    // The registry as the bot writes it.
+    private const string Sample = """
+        {
+          "schema": 2,
+          "plugins": [
+            {
+              "id": "kidev.unit-pov",
+              "repo": "LegionTD2-Modding/Unit-POV",
+              "description": "See the game through the eyes of any unit.",
+              "issue": 3,
+              "versions": [
+                {
+                  "version": "0.3.0",
+                  "commit": "8b96e2000000000000000000000000000000beef",
+                  "notes": "First approved version."
+                },
+                {
+                  "version": "0.4.0",
+                  "commit": "1a2b3c4000000000000000000000000000000000",
+                  "notes": "Adds a free camera."
+                }
+              ]
+            },
+            {
+              "id": "kidev.unit-tags",
+              "repo": "LegionTD2-Modding/unit-tags",
+              "description": "",
+              "versions": [
+                {
+                  "version": "0.1.1",
+                  "commit": "86ddd3c000000000000000000000000000000000",
+                  "notes": "First approved version."
+                }
+              ]
+            }
+          ]
+        }
+
+        """;
 
     [Fact]
-    public void RegistryParsesEntries()
+    public void ASchema2EntryGivesItsVersionsOldestFirst()
     {
-        var (entries, error) = Registry.Parse(Valid);
+        var (entries, error) = Registry.Parse(Sample);
         Assert.Null(error);
         Assert.Equal(2, entries.Count);
-        Assert.Equal(new RegistryEntry("kidev.names", "kidev/ltd2-names", "Names."), entries[0]);
+        var pov = entries[0];
+        Assert.Equal(("kidev.unit-pov", "LegionTD2-Modding/Unit-POV", 3), (pov.Id, pov.Repo, pov.Issue));
+        Assert.Equal(new[] { "0.3.0", "0.4.0" }, pov.Versions.Select(v => v.Version.ToString()));
+        Assert.Equal("0.4.0", pov.Latest.Version.ToString());
+        Assert.Equal("1a2b3c4000000000000000000000000000000000", pov.Latest.Commit);
+        Assert.Equal("Adds a free camera.", pov.Latest.Notes);
+        Assert.Null(entries[1].Issue);
         Assert.Equal("", entries[1].Description);
     }
 
+    [Fact]
+    public void WriteThenParseIsTheSameRegistry()
+    {
+        var entries = Registry.Parse(Sample).Entries;
+        Assert.Equal(Sample, Registry.Write(entries));
+        Assert.Equal(entries, Registry.Parse(Registry.Write(entries)).Entries);
+        Assert.Equal("{\n  \"schema\": 2,\n  \"plugins\": []\n}\n", Registry.Write(Array.Empty<RegistryEntry>()));
+    }
+
+    public static IEnumerable<object[]> Refused() => new[]
+    {
+        new object[] { "{\"schema\": 1, \"plugins\": []}", "unknown schema" },
+        new object[] { "{\"schema\": 3, \"plugins\": []}", "schema" },
+        new object[] { "{\"schema\": 2}", "plugins" },
+        new object[] { Reg(One("Bad Id", "a/b", V("1.0.0", A))), "id" },
+        new object[] { Reg(One("a", "nope", V("1.0.0", A))), "repo" },
+        new object[] { Reg(One("a", "a/b/c", V("1.0.0", A))), "repo" },
+        new object[] { Reg(One("a", "../b", V("1.0.0", A))), "repo" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", A)), One("a", "c/d", V("1.0.0", A))), "twice" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", A)), One("c", "A/B", V("1.0.0", A))), "twice" },
+        new object[] { "{\"schema\": 2, \"plugins\": [\"a\"]}", "object" },
+        new object[] { Reg(One("a", "a/b", "")), "no versions" },
+        new object[] { Reg("{\"id\": \"a\", \"repo\": \"a/b\"}"), "no versions" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", A) + ", " + V("1.0.0", B))), "increasing" },
+        new object[] { Reg(One("a", "a/b", V("1.1.0", A) + ", " + V("1.0.0", B))), "increasing" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", "8b96e20"))), "commit" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", A.ToUpperInvariant()))), "commit" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", A, ""))), "notes" },
+        new object[] { Reg(One("a", "a/b", V("one", A))), "version" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", A), ", \"issue\": 0")), "issue" },
+        new object[] { Reg(One("a", "a/b", V("1.0.0", A), ", \"issue\": \"x\"")), "issue" },
+    };
+
     [Theory]
-    [InlineData("{\"schema\": 3, \"plugins\": []}", "schema")]
-    [InlineData("{\"schema\": 1}", "plugins")]
-    [InlineData("{\"schema\": 1, \"plugins\": [{\"id\": \"Bad Id\", \"repo\": \"a/b\"}]}", "id")]
-    [InlineData("{\"schema\": 1, \"plugins\": [{\"id\": \"a\", \"repo\": \"nope\"}]}", "repo")]
-    [InlineData("{\"schema\": 1, \"plugins\": [{\"id\": \"a\", \"repo\": \"a/b/c\"}]}", "repo")]
-    [InlineData("{\"schema\": 1, \"plugins\": [{\"id\": \"a\", \"repo\": \"../b\"}]}", "repo")]
-    [InlineData("{\"schema\": 1, \"plugins\": [{\"id\": \"a\", \"repo\": \"a/b\"}, {\"id\": \"a\", \"repo\": \"c/d\"}]}", "twice")]
-    [InlineData("{\"schema\": 1, \"plugins\": [{\"id\": \"a\", \"repo\": \"a/b\"}, {\"id\": \"c\", \"repo\": \"A/B\"}]}", "twice")]
-    [InlineData("{\"schema\": 1, \"plugins\": [\"a\"]}", "object")]
+    [MemberData(nameof(Refused))]
     public void RegistryRefusals(string json, string reason)
     {
         var (entries, error) = Registry.Parse(json);
