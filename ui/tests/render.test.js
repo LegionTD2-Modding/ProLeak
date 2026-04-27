@@ -354,11 +354,11 @@ test('a byline reads "By author (vversion)" with the author in gold', () => {
 });
 
 test('a small button shows its tone', () => {
-  const tones = ['primary', 'quiet', undefined].map((tone) => {
+  const tones = ['primary', 'quiet', 'kofi', undefined].map((tone) => {
     const { el } = render({ type: 'button', wid: 'a.b/p/1', props: { label: 'Go', style: 'small', tone } }, []);
     return find(el, field('proleak-small')).props.className;
   });
-  assert.deepStrictEqual(tones, ['button proleak-small em', 'button proleak-small proleak-quiet', 'button proleak-small']);
+  assert.deepStrictEqual(tones, ['button proleak-small em', 'button proleak-small proleak-quiet', 'button proleak-small proleak-kofi', 'button proleak-small']);
 });
 
 test('the chosen tab stays chosen when the page is built again with new widget ids', () => {

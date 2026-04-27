@@ -344,12 +344,15 @@ def test_the_last_tab_is_the_logo_and_holds_the_about_text(bridge):
     assert [texts_in(g)[0] for g in about["children"] if g["type"] == "group"] == ["ProLeak", "Game version", "Credits", "Logs"]
 
 
-def test_about_links_to_the_repository_and_the_website(bridge):
+def test_about_links_to_the_repository_the_website_and_ko_fi(bridge):
     pg = open_mods(bridge)
     about = tab(pg, "About")
     pg = click_in(pg, about, "GitHub")
-    click_in(pg, tab(pg, "About"), "Website")
-    assert bridge.opened == ["github", "website"]
+    pg = click_in(pg, tab(pg, "About"), "Website")
+    click_in(pg, tab(pg, "About"), "Support ProLeak on Ko-fi")
+    assert bridge.opened == ["github", "website", "kofi"]
+    kofi = [n for n in walk(tab(pg, "About")) if n["type"] == "button" and n["props"]["label"] == "Support ProLeak on Ko-fi"]
+    assert kofi[0]["props"]["tone"] == "kofi"
 
 
 def test_about_ends_with_the_log(bridge):

@@ -75,8 +75,10 @@ def _about(status, dist):
     links = [("GitHub", lambda: _open("github"), "quiet"), ("Website", lambda: _open("website"), "quiet")]
     update = _core_update(dist)
     log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))] or [ui.text("Nothing logged yet.")]
+    about = ui.entry("ProLeak", f"ProLeak {status['version']} by kidev.", "Free software under the GNU AGPL 3.0.", buttons=links)
+    about.children[-1].children.append(ui._kofi(lambda: _open("kofi")))
     return [ui._logo(),
-            ui.entry("ProLeak", f"ProLeak {status['version']} by kidev.", "Free software under the GNU AGPL 3.0.", buttons=links),
+            about,
             *([ui.group(ui.heading("Update"), *update)] if update else []),
             *_game_version(),
             ui.group(ui.heading("Credits"),

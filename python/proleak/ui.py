@@ -585,6 +585,11 @@ def _logo():
     return Widget("logo", {})
 
 
+def _kofi(on_click):
+    """The About tab's Ko-fi button, in Ko-fi's colours."""
+    return Widget("button", {"label": "Support ProLeak on Ko-fi", "style": "small", "tone": "kofi"}, on_click=on_click)
+
+
 def _logo_tab(label, *widgets):
     """The Mods page's last tab: ProLeak's logo at the right end of the bar, `label` its tooltip."""
     return Widget("tab", {"label": str(label), "logo": True}, children=widgets)

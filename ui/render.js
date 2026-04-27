@@ -25,7 +25,7 @@ var ProLeakRender = (function () {
       var click = function () { event(node.wid, 'click'); };
       var style = p.style || 'standard';
       if (style === 'small') {
-        var tone = { primary: ' em', quiet: ' proleak-quiet', danger: ' proleak-danger' }[p.tone] || '';
+        var tone = { primary: ' em', quiet: ' proleak-quiet', danger: ' proleak-danger', kofi: ' proleak-kofi' }[p.tone] || '';
         return h('div', { key: node.wid, className: 'button proleak-small' + tone, onMouseDown: click }, p.label);
       }
       var gameName = { standard: 'StandardMenuButton', emphasized: 'EmphasizedMenuButton', text: 'TextMenuButton' }[style];

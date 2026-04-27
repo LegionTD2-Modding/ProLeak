@@ -22,7 +22,9 @@ public class AboutBridgeTests
         _f.Game.Opened.Clear();
         Assert.Null(AsCore(() => _f.Runtime.Bridge.OpenLink("github")));
         Assert.Null(AsCore(() => _f.Runtime.Bridge.OpenLink("website")));
-        Assert.Equal(new[] { "https://github.com/LegionTD2-Modding/ProLeak", "https://proleak.kidev.org/" }, _f.Game.Opened);
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.OpenLink("kofi")));
+        Assert.Equal(new[] { "https://github.com/LegionTD2-Modding/ProLeak", "https://proleak.kidev.org/", "https://ko-fi.com/I0H3297ZTK" },
+            _f.Game.Opened);
     }
 
     [Fact]
