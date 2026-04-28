@@ -58,6 +58,12 @@ public sealed class DistributorOptions
     public IReadOnlyList<ReleaseKey> TrustedKeys { get; set; } = Array.Empty<ReleaseKey>();
     public Func<DateTime> Clock { get; set; } = () => DateTime.UtcNow;
     public Action<string> Log { get; set; } = _ => { };
+
+    /// <summary>
+    /// Whether <see cref="Distributor.Start"/> applies updates itself: ProLeak first, then each
+    /// installed registry plugin whose approved update fits the running ProLeak.
+    /// </summary>
+    public bool UpdateAtStart { get; set; } = true;
 }
 
 /// <summary>
@@ -112,6 +118,7 @@ public sealed class Distributor
     private Dictionary<string, Installed> _installed = new(StringComparer.Ordinal);
 
     private Release? _coreRelease;
+    private bool _startUpdatesDone;
     private string _coreState = "idle";
     private string? _coreError;
 
@@ -124,6 +131,9 @@ public sealed class Distributor
         _folders = new PluginFolders(Path.Combine(options.GameRoot, "ProLeak"));
         _cachePath = Path.Combine(options.GameRoot, "ProLeak", "cache", "registry.json");
     }
+
+    /// <summary>Raised on the main thread when an update was applied (a plugin, or ProLeak for the next launch).</summary>
+    public event Action<UpdateNotice>? Updated;
 
     /// <summary>Raised on the main thread whenever <see cref="StatusJson"/> would change.</summary>
     public event Action? Changed;
@@ -180,6 +190,8 @@ public sealed class Distributor
     {
         Rescan();
         _checking = true;
+        // ProLeak's own check counts from now, so plugin updates at start wait for it.
+        _coreChecking = true;
         Raise();
         Get(_opt.AuthorityUrl, true, MaxTextBytes, (text, error) =>
         {
@@ -199,6 +211,7 @@ public sealed class Distributor
                 _checking = false;
                 foreach (var e in entries.Where(e => FromRegistry(e.Id))) { Look(e); }
                 Raise();
+                UpdateAtStartWhenReady();
             });
         });
         CheckCore();
@@ -289,6 +302,8 @@ public sealed class Distributor
                     _coreState = "restart";
                     _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
                     Raise();
+                    Updated?.Invoke(UpdateNotice.ForCore(release));
+                    UpdateAtStartWhenReady();
                 });
         });
     }
@@ -377,7 +392,7 @@ public sealed class Distributor
         _fetch.Fetch(ArchiveUrl(entry.Repo, version.Commit, _opt.ReleasesOverride), Archive.MaxBytes, (zip, zipError) =>
         {
             if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }
-            Stage(entry, version, zip);
+            Stage(entry, version, zip, installed != null);
         });
         return null;
     }
@@ -386,9 +401,11 @@ public sealed class Distributor
     {
         public string? Error;
         public IReadOnlyList<string> Skipped = Array.Empty<string>();
+        // The plugin's name in the staged plugin.yml.
+        public string Name = "";
     }
 
-    private void Stage(RegistryEntry entry, RegistryVersion version, byte[] zip)
+    private void Stage(RegistryEntry entry, RegistryVersion version, byte[] zip, bool update)
     {
         var id = entry.Id;
         var folders = _folders;
@@ -401,7 +418,7 @@ public sealed class Distributor
                 _opt.Log($"{id} {version.Version}: skipped files a plugin may not contain: {string.Join(", ", staged.Skipped)}");
             }
             if (staged.Error != null) { PluginFailed(id, staged.Error); return; }
-            Swap(entry, version);
+            Swap(entry, version, update ? staged.Name : null);
         });
     }
 
@@ -413,17 +430,18 @@ public sealed class Distributor
         if (!result.Ok) { return new Staged { Error = result.Error }; }
         var ymlPath = Path.Combine(staging, "plugin.yml");
         var yml = File.Exists(ymlPath) ? File.ReadAllText(ymlPath) : null;
-        var (_, reason) = InstallCheck.Check(yml, entry, version, core);
+        var (manifest, reason) = InstallCheck.Check(yml, entry, version, core);
         if (reason != null)
         {
             Directory.Delete(staging, true);
             return new Staged { Error = reason, Skipped = result.Skipped };
         }
         PluginFolders.WriteSource(staging, entry.Repo, version.Commit, now);
-        return new Staged { Skipped = result.Skipped };
+        return new Staged { Skipped = result.Skipped, Name = manifest!.Name };
     }
 
-    private void Swap(RegistryEntry entry, RegistryVersion version)
+    // Puts the staged files in place; an update (named by <paramref name="updatedName"/>) that loads raises its notice.
+    private void Swap(RegistryEntry entry, RegistryVersion version, string? updatedName)
     {
         var id = entry.Id;
         _host.Replace(id, () => _folders.Swap(id), () => _folders.Rollback(id), error =>
@@ -434,6 +452,7 @@ public sealed class Distributor
                 {
                     _opt.Log($"installed {id} {version.Version} from {entry.Repo} at {version.Commit}");
                     _folders.Commit(id);
+                    if (updatedName != null) { Updated?.Invoke(UpdateNotice.ForPlugin(updatedName, version)); }
                 }
                 else
                 {
@@ -491,20 +510,42 @@ public sealed class Distributor
         Get(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
         {
             _coreChecking = false;
-            if (text == null) { CoreCheckFailed($"ProLeak's latest release could not be looked up ({error})"); return; }
-            var (release, bad) = Release.Parse(text, _opt.AllowFile);
-            if (release == null) { CoreCheckFailed($"ProLeak's latest release is invalid: {bad}"); return; }
-            _coreCheckError = null;
-            Remember(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), text);
-            if (release.Version <= _opt.CoreVersion) { return; }
-            if (release.Asset(CoreAsset(release)) == null || release.Asset("SHA256SUMS") == null || release.Asset("SHA256SUMS.sig") == null)
-            {
-                _opt.Log($"ProLeak {release.Tag} lacks {CoreAsset(release)}, SHA256SUMS or SHA256SUMS.sig; not offered");
-                return;
-            }
-            _coreRelease = release;
-            Raise();
+            try { CoreLooked(text, error); }
+            finally { UpdateAtStartWhenReady(); }
         });
+    }
+
+    private void CoreLooked(string? text, string? error)
+    {
+        if (text == null) { CoreCheckFailed($"ProLeak's latest release could not be looked up ({error})"); return; }
+        var (release, bad) = Release.Parse(text, _opt.AllowFile);
+        if (release == null) { CoreCheckFailed($"ProLeak's latest release is invalid: {bad}"); return; }
+        _coreCheckError = null;
+        Remember(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), text);
+        if (release.Version <= _opt.CoreVersion) { return; }
+        if (release.Asset(CoreAsset(release)) == null || release.Asset("SHA256SUMS") == null || release.Asset("SHA256SUMS.sig") == null)
+        {
+            _opt.Log($"ProLeak {release.Tag} lacks {CoreAsset(release)}, SHA256SUMS or SHA256SUMS.sig; not offered");
+            return;
+        }
+        _coreRelease = release;
+        Raise();
+        if (_opt.UpdateAtStart && _opt.TrustedKeys.Count > 0 && UpdateCore() is { } why) { _opt.Log($"ProLeak update at start: {why}"); }
+    }
+
+    // Once the registry, ProLeak's release and every installed registry plugin's lookup are in,
+    // and a ProLeak update started at start has finished: each installed registry plugin with an
+    // approved update that fits the running ProLeak updates. After a ProLeak update they wait for
+    // the restart.
+    private void UpdateAtStartWhenReady()
+    {
+        if (!_opt.UpdateAtStart || _startUpdatesDone || _entries == null || _coreChecking || _looking.Count > 0 || _coreState == "updating") { return; }
+        _startUpdatesDone = true;
+        if (_coreState == "restart") { return; }
+        foreach (var id in _installed.Keys.Where(id => UpdateFor(id) != null).ToList())
+        {
+            if (Update(id) is { } why) { _opt.Log($"{id}: update at start: {why}"); }
+        }
     }
 
     private static string CoreAsset(Release release) => $"ProLeak_{release.Version}.zip";
@@ -546,6 +587,7 @@ public sealed class Distributor
         _looking.Remove(entry.Id);
         _lookups[entry.Id] = new Lookup { Version = version, Reason = reason, At = _opt.Clock(), Manifest = manifest, IconPath = iconPath };
         Raise();
+        UpdateAtStartWhenReady();
     }
 
     // A plugin's downloaded icon, by its id and approved version (a new version brings its own).
@@ -626,6 +668,7 @@ public sealed class Distributor
         _coreError = message;
         _opt.Log($"ProLeak update failed: {message}");
         Raise();
+        UpdateAtStartWhenReady();
     }
 
     private void Raise() => Changed?.Invoke();

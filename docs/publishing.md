@@ -65,11 +65,18 @@ so a malformed entry fails before players see it.
 
 ## Updates
 
-At startup ProLeak checks the latest release of every plugin installed from the registry.
-When a newer release fits the running ProLeak, the plugin's entry in the Mods menu shows
-"Update to x.y.z". The update unloads the plugin, swaps in the new files and loads them. If
-the new version fails to load (its `plugin.yml` is refused or `on_load` raises), ProLeak puts
-the previous files back, loads them again and shows the reason.
+Each start of the game applies updates before the main menu. ProLeak updates itself first
+when a newer signed release exists; that update takes effect at the next launch, so plugin
+updates wait for it. Then every plugin installed from the registry whose latest approved
+version is newer and fits the running ProLeak updates: ProLeak unloads it, swaps in the files
+of the approved commit and loads them. A plugin whose new version needs a newer ProLeak keeps
+its current version, and the Mods menu says which ProLeak it needs.
+
+Each applied update shows one card in the main menu, in green, with the notes approved for that
+version (for ProLeak, the first paragraph of its release notes). If a new version fails to load
+(its `plugin.yml` is refused or `on_load` raises), ProLeak puts the previous files back, loads
+them again and shows the reason; the plugin's entry in the Mods menu then offers
+"Update to x.y.z" to try again.
 
 Installs and updates leave the plugin's settings (`ProLeak/config/<id>.yml`) and its files in
 `ProLeak/data/<id>/` alone.

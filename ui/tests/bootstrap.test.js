@@ -114,6 +114,15 @@ test('a toast uses the launcher notification outside a game and the game feed in
   assert.deepStrictEqual(game.triggered[game.triggered.length - 1], ['displayGameText', 'H', 'T', 2000]);
 });
 
+test('an update card wears a calm green, not the error red', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'toast', header: 'Unit view updated to 0.4.0', text: 'Adds a free camera.', seconds: 15, until_closed: true, tone: 'update' });
+  const [name, header, text, seconds, card, title] = b.triggered[b.triggered.length - 1];
+  assert.deepStrictEqual([name, header, text, seconds], ['displayClientNotificationWithStyle', 'Unit view updated to 0.4.0', 'Adds a free camera.', 86400]);
+  assert.deepStrictEqual(card, { backgroundColor: 'rgba(24, 96, 52, 0.75)', border: '1px solid #b6f2c8' });
+  assert.deepStrictEqual(title, { backgroundColor: 'rgba(46, 160, 67, 0.75)', color: 'white' });
+});
+
 test('a card kept until closed stays a day, and an error card is red', () => {
   const b = loadBootstrap();
   b.toPage({ op: 'toast', header: 'H', text: 'T', seconds: 8, until_closed: true });

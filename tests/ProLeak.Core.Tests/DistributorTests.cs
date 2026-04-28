@@ -123,7 +123,8 @@ public class DistributorTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, true);
 
-    private Distributor Make() => new(new DistributorOptions
+    // Updates at start are off unless a test turns them on, so the rest can watch each step.
+    private Distributor Make(bool updateAtStart = false) => new(new DistributorOptions
     {
         GameRoot = Game,
         CoreVersion = SemVer.Parse("0.3.0"),
@@ -132,6 +133,7 @@ public class DistributorTests : IDisposable
         TrustedKeys = _keys,
         Clock = () => _now,
         Log = _log.Add,
+        UpdateAtStart = updateAtStart,
     }, _fetch, _host, _worker);
 
     private static string Yml(string id, string version, string range = ">=0.3") =>
@@ -948,5 +950,88 @@ public class DistributorTests : IDisposable
         var d = Make();
         d.Start();
         Assert.Equal("false", Plugin(d, "kidev.names")["from_registry"]);
+    }
+
+    [Fact]
+    public void AtStartEveryInstalledPluginWithAnApprovedUpdateUpdates()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        PublishPlugin("someone/mine", "mine", "1.0.0");
+        InstallByHand("mine", "1.0.0", "someone/mine", C("someone/mine", "1.0.0"));
+        var d = Make(updateAtStart: true);
+        var notices = new List<UpdateNotice>();
+        d.Updated += notices.Add;
+        d.Start();
+        Assert.Equal(new[] { "kidev.names" }, _host.Replaced);
+        Assert.Equal("v = '1.2.0'", LiveCode("kidev.names"));
+        var notice = Assert.Single(notices);
+        Assert.Equal(("kidev.names updated to 1.2.0", "Notes for 1.2.0."), (notice.Header, notice.Text));
+    }
+
+    [Fact]
+    public void AnUpdateThatNeedsANewerProLeakWaits()
+    {
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0", range: ">=0.9");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        var d = Make(updateAtStart: true);
+        var notices = new List<UpdateNotice>();
+        d.Updated += notices.Add;
+        d.Start();
+        Assert.Empty(_host.Replaced);
+        Assert.Empty(notices);
+        Assert.Contains("needs ProLeak", Entry(d, "kidev.names")["reason"] as string);
+    }
+
+    [Fact]
+    public void ANewerProLeakAppliesAtStartAndPluginsWaitForTheRestart()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        var d = Make(updateAtStart: true);
+        var notices = new List<UpdateNotice>();
+        d.Updated += notices.Add;
+        d.Start();
+        Assert.Equal("restart", Core(d)["state"]);
+        Assert.Empty(_host.Replaced);
+        var notice = Assert.Single(notices);
+        Assert.Equal("ProLeak updated to 0.4.0", notice.Header);
+        Assert.Equal("notes Restart the game to use it.", notice.Text);
+    }
+
+    [Fact]
+    public void WithoutUpdatesAtStartNothingIsReplaced()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        var d = Make();
+        d.Start();
+        Assert.Empty(_host.Replaced);
+        Assert.Equal("idle", Core(d)["state"]);
+    }
+
+    [Fact]
+    public void AFailedUpdateGivesNoNotice()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        _host.Failing.Add("kidev.names");
+        var d = Make(updateAtStart: true);
+        var notices = new List<UpdateNotice>();
+        d.Updated += notices.Add;
+        d.Start();
+        Assert.Empty(notices);
+        Assert.Contains("faulted", Plugin(d, "kidev.names")["error"] as string);
+    }
+
+    [Fact]
+    public void AFreshInstallGivesNoUpdateNotice()
+    {
+        var d = Make();
+        var notices = new List<UpdateNotice>();
+        d.Updated += notices.Add;
+        d.Start();
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Empty(notices);
     }
 }

@@ -372,6 +372,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             new Distribution.ThreadPoolWorker(runtime.MainQueue));
         runtime.AttachDistribution(distributor);
         _distributor = distributor;
+        // One card per applied update, queued until the menu's UI is ready.
+        distributor.Updated += notice => runtime.Ui.Send(LogHub.CoreSource, notice.ToastJson());
         distributor.Start();
     }
 

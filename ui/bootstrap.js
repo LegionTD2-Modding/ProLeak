@@ -6,6 +6,9 @@
   // The game's own red for a notification that reports an error (its friend request failures).
   var ErrorCard = { backgroundColor: 'rgba(144, 0, 0, 0.75)', border: '1px solid #ffbfbf' };
   var ErrorHeader = { backgroundColor: 'rgba(210, 85, 85, 0.75)', color: 'white' };
+  // An update card: a calm green, so it reads as news rather than a fault.
+  var UpdateCard = { backgroundColor: 'rgba(24, 96, 52, 0.75)', border: '1px solid #b6f2c8' };
+  var UpdateHeader = { backgroundColor: 'rgba(46, 160, 67, 0.75)', color: 'white' };
   var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, opening: null, host: null, view: '',
     panels: {}, scripts: {} };
   var Host = null;
@@ -265,6 +268,7 @@
       var seconds = m.until_closed ? CardDay : m.seconds;
       if (window.globalState && globalState.isInGame) { engine.trigger('displayGameText', m.header, m.text, seconds * 1000); }
       else if (m.tone === 'error') { engine.trigger('displayClientNotificationWithStyle', m.header, m.text, seconds, ErrorCard, ErrorHeader); }
+      else if (m.tone === 'update') { engine.trigger('displayClientNotificationWithStyle', m.header, m.text, seconds, UpdateCard, UpdateHeader); }
       else { engine.trigger('displayClientNotification', m.header, m.text, seconds); }
     },
     // The game's own right-click menu, where the click was: x and y are fractions of the screen
