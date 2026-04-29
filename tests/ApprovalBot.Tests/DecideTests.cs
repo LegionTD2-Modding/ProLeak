@@ -1,0 +1,247 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using ProLeak.ApprovalBot;
+using ProLeak.Core.Manifest;
+using ProLeak.Core.Versioning;
+using Xunit;
+
+namespace ProLeak.ApprovalBot.Tests;
+
+public class DecideTests
+{
+    private const string Repo = "LegionTD2-Modding/Unit-POV";
+    private static readonly string C030 = RequestFormTests.Commit;
+    private static readonly string C040 = new('4', 40);
+
+    private static Request Req(string version = "0.3.0", string commit = "", string notes = "") =>
+        new(Repo, commit.Length > 0 ? commit : C030, SemVer.Parse(version), "See the game.", notes);
+
+    private static Checked Ok(string version = "0.3.0", bool update = false, string notes = "First approved version.") =>
+        new(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml(version), "kidev.unit-pov").Manifest!, update, notes);
+
+    private static Edited Edit(Request r, Checked? ok, params string[] problems) =>
+        new Edited("kidev", r, ok, problems, Key: r.Repo + r.Commit + r.Version + r.Description + r.Notes, Force: false);
+
+    private static T One<T>(IReadOnlyList<BotAction> actions) => Assert.Single(actions.OfType<T>());
+
+    private static IReadOnlyList<string> Labels(IReadOnlyList<BotAction> actions) => One<SetIssueLabels>(actions).Labels;
+
+    // A request whose PR is open and waiting for review.
+    private static BotState Pending(bool listed = false)
+    {
+        var s = Decide.Next(Edit(Req(), Ok()), new BotState()).Next;
+        s.OpenPr = 4;
+        if (listed) { s.Listed = true; s.ListedVersion = "0.3.0"; s.Phase = Phase.Pending; }
+        return s;
+    }
+
+    [Fact]
+    public void AValidFirstRequestOpensAPrAndAsksTheReviewers()
+    {
+        var (s, actions) = Decide.Next(Edit(Req(), Ok()), new BotState());
+        Assert.Equal(1, One<OpenPr>(actions).Sequence);
+        Assert.Equal(new[] { BotLabels.Pending }, Labels(actions));
+        Assert.Equal(BotLabels.NewPlugin, One<SetPrLabel>(actions).Label);
+        var note = One<Note>(actions);
+        Assert.NotNull(note.Comment);
+        Assert.Equal("kidev requests approval for Unit view v0.3.0 (8b96e20): See the game.", note.History);
+        Assert.True(note.LinkPr);
+        Assert.Equal(Phase.Pending, s.Phase);
+        Assert.Equal(1, s.PrCount);
+    }
+
+    [Fact]
+    public void AnEditWithAnOpenPrUpdatesIt()
+    {
+        var s = Pending();
+        var (_, actions) = Decide.Next(Edit(Req(commit: C040), Ok()), s);
+        Assert.Empty(actions.OfType<OpenPr>());
+        Assert.Equal(4, One<UpdatePr>(actions).Pr);
+        Assert.Equal(4, One<MarkReady>(actions).Pr);
+        Assert.Equal(4, One<RequestReview>(actions).Pr);
+        Assert.Null(One<Note>(actions).Comment);
+    }
+
+    [Fact]
+    public void AnEditAfterAMergeOpensANewPr()
+    {
+        var s = Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), Pending()).Next;
+        var (next, actions) = Decide.Next(Edit(Req("0.4.0", C040, "Adds a free camera."), Ok("0.4.0", true, "Adds a free camera.")), s);
+        Assert.Equal(2, One<OpenPr>(actions).Sequence);
+        Assert.Equal(new[] { BotLabels.Approved, BotLabels.UpdatePending }, Labels(actions));
+        Assert.Equal(BotLabels.PluginUpdate, One<SetPrLabel>(actions).Label);
+        Assert.Equal("kidev requests approval for updating Unit view to v0.4.0 (4444444): Adds a free camera.", One<Note>(actions).History);
+        Assert.Null(next.OpenPr);
+    }
+
+    [Fact]
+    public void AFailedRequestOpensNoPrAndSaysSo()
+    {
+        var (s, actions) = Decide.Next(Edit(Req(), null, "Commit: missing"), new BotState());
+        Assert.Empty(actions.OfType<OpenPr>());
+        Assert.Equal(new[] { BotLabels.Changes }, Labels(actions));
+        var comment = One<Note>(actions).Comment!;
+        Assert.Contains("Commit: missing", comment);
+        Assert.Contains("No pull request is opened until the request passes", comment);
+        Assert.Equal(Phase.Changes, s.Phase);
+    }
+
+    [Fact]
+    public void AFailedEditMakesTheOpenPrADraft()
+    {
+        var (_, actions) = Decide.Next(Edit(Req(commit: C040), null, "Commit: not in the repo"), Pending());
+        Assert.Equal(4, One<MarkDraft>(actions).Pr);
+        Assert.Empty(actions.OfType<ClosePr>());
+        Assert.Contains("draft", One<Note>(actions).Comment!);
+    }
+
+    [Fact]
+    public void OnlyAReviewerApprovingAReadyPrMerges()
+    {
+        var s = Pending();
+        Assert.Empty(Decide.Next(Review("approved", isReviewer: false), s).Actions);
+        Assert.Empty(Decide.Next(Review("approved", draft: true), s).Actions);
+        Assert.Empty(Decide.Next(Review("approved", pr: 9), s).Actions);
+        Assert.Empty(Decide.Next(Review("commented"), s).Actions);
+        var (next, actions) = Decide.Next(Review("approved"), s);
+        Assert.Equal(4, One<EnableAutoMerge>(actions).Pr);
+        Assert.Equal("reviewer", next.ApprovedBy);
+    }
+
+    private static Reviewed Review(string kind, bool isReviewer = true, bool draft = false, int pr = 4, string body = "Looks good.",
+        IReadOnlyList<InlineComment>? inline = null) =>
+        new(pr, "reviewer", isReviewer, kind, body, inline ?? Array.Empty<InlineComment>(), "https://github.com/x/pull/4#review-1", draft);
+
+    [Fact]
+    public void AMergeLabelsApprovedAndAddsTheHistoryLine()
+    {
+        var s = Decide.Next(Review("approved"), Pending()).Next;
+        var (next, actions) = Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), s);
+        Assert.Equal(new[] { BotLabels.Approved }, Labels(actions));
+        var note = One<Note>(actions);
+        Assert.Equal("Plugin Unit view (v0.3.0) approved by reviewer and added", note.History);
+        Assert.True(note.LinkPr);
+        Assert.NotNull(note.Comment);
+        Assert.True(next.Listed);
+        Assert.Equal("0.3.0", next.ListedVersion);
+        Assert.Null(next.OpenPr);
+        Assert.Equal(Phase.Approved, next.Phase);
+    }
+
+    [Fact]
+    public void RequestedChangesAreRelayedFromTheReview()
+    {
+        var inline = new[] { new InlineComment("main.py", 12, "This reads the session ticket.") };
+        var (s, actions) = Decide.Next(Review("changes_requested", body: "Two things first.\nSee below.", inline: inline), Pending());
+        Assert.Empty(actions.OfType<ClosePr>());
+        Assert.Equal(new[] { BotLabels.Changes }, Labels(actions));
+        var note = One<Note>(actions);
+        Assert.Contains("> Two things first.", note.Comment!);
+        Assert.Contains("`main.py:12`", note.Comment!);
+        Assert.Contains("> This reads the session ticket.", note.Comment!);
+        Assert.Equal("Plugin approval denied, the maintainer requests changes first: Two things first.", note.History);
+        Assert.Equal("https://github.com/x/pull/4#review-1", note.ReviewUrl);
+        Assert.Equal(Phase.Changes, s.Phase);
+        Assert.Equal(4, s.OpenPr);
+    }
+
+    [Fact]
+    public void ClosingThePrUnapprovesClosesAndLocks()
+    {
+        var (s, actions) = Decide.Next(new PrClosed(4, Merged: false, ByBot: false, By: "reviewer"), Pending());
+        Assert.Single(actions.OfType<CloseIssue>());
+        Assert.Single(actions.OfType<LockIssue>());
+        Assert.Equal(new[] { BotLabels.Unapproved }, Labels(actions));
+        Assert.Equal("Plugin unapproved, decision is final", One<Note>(actions).History);
+        Assert.Equal(Phase.Unapproved, s.Phase);
+    }
+
+    [Fact]
+    public void AMaintainerClosingTheIssueUnapprovesClosesThePrAndLocks()
+    {
+        var (s, actions) = Decide.Next(new IssueClosed("reviewer", ByAuthor: false, ByBot: false), Pending());
+        Assert.Equal(4, One<ClosePr>(actions).Pr);
+        Assert.Single(actions.OfType<LockIssue>());
+        Assert.Empty(actions.OfType<CloseIssue>());
+        Assert.Equal(new[] { BotLabels.Unapproved }, Labels(actions));
+        Assert.Equal(Phase.Unapproved, s.Phase);
+    }
+
+    [Fact]
+    public void TheAuthorClosingWithdrawsWithoutLocking()
+    {
+        var (s, actions) = Decide.Next(new IssueClosed("kidev", ByAuthor: true, ByBot: false), Pending());
+        Assert.Equal(4, One<ClosePr>(actions).Pr);
+        Assert.Empty(actions.OfType<LockIssue>());
+        Assert.Equal(new[] { BotLabels.Withdrawn }, Labels(actions));
+        Assert.Equal("Request withdrawn by the author", One<Note>(actions).History);
+        Assert.Equal(Phase.Withdrawn, s.Phase);
+    }
+
+    [Fact]
+    public void AWithdrawnListedPluginKeepsItsApprovedLabel()
+    {
+        var (_, actions) = Decide.Next(new IssueClosed("kidev", ByAuthor: true, ByBot: false), Pending(listed: true));
+        Assert.Equal(new[] { BotLabels.Approved, BotLabels.Withdrawn }, Labels(actions));
+    }
+
+    [Fact]
+    public void TheBotsOwnCloseChangesNothing()
+    {
+        Assert.Empty(Decide.Next(new PrClosed(4, Merged: false, ByBot: true, By: "bot"), Pending()).Actions);
+        Assert.Empty(Decide.Next(new IssueClosed("bot", ByAuthor: false, ByBot: true), Pending()).Actions);
+        Assert.Empty(Decide.Next(new PrClosed(9, Merged: false, ByBot: false, By: "x"), Pending()).Actions);
+    }
+
+    [Fact]
+    public void AnEditThatChangesNoFieldIsIgnored()
+    {
+        var s = Pending();
+        Assert.Empty(Decide.Next(Edit(Req(), Ok()), s).Actions);
+        Assert.NotEmpty(Decide.Next(Edit(Req(), Ok()) with { Force = true }, s).Actions);
+    }
+
+    [Fact]
+    public void EditsAfterUnapprovedOrWithdrawnAreIgnored()
+    {
+        var unapproved = Decide.Next(new PrClosed(4, Merged: false, ByBot: false, By: "reviewer"), Pending()).Next;
+        Assert.Empty(Decide.Next(Edit(Req(commit: C040), Ok()), unapproved).Actions);
+        var withdrawn = Decide.Next(new IssueClosed("kidev", ByAuthor: true, ByBot: false), Pending()).Next;
+        Assert.Empty(Decide.Next(Edit(Req(commit: C040), Ok()), withdrawn).Actions);
+    }
+
+    [Fact]
+    public void AReopenRunsTheChecksAgain()
+    {
+        var unapproved = Decide.Next(new PrClosed(4, Merged: false, ByBot: false, By: "reviewer"), Pending()).Next;
+        var (s, actions) = Decide.Next(new Reopened("kidev", Req(), Ok(), Array.Empty<string>(), "key"), unapproved);
+        Assert.Single(actions.OfType<UnlockIssue>());
+        Assert.Equal(2, One<OpenPr>(actions).Sequence);
+        Assert.Equal(Phase.Pending, s.Phase);
+    }
+
+    [Fact]
+    public void QuotedTextCannotMentionOrInjectMarkup()
+    {
+        var block = Quote.Block("Ping @kidev and @org/team\n<img src=x onerror=alert(1)>\n```\n</details>");
+        Assert.DoesNotContain("<", block);
+        Assert.Contains("`@kidev`", block);
+        Assert.Contains("`@org/team`", block);
+        Assert.All(block.Split('\n'), line => Assert.StartsWith(">", line));
+        var inline = Quote.Inline("a\nb @x <b> [y](javascript:z)");
+        Assert.DoesNotContain("\n", inline);
+        Assert.DoesNotContain("<", inline);
+        Assert.Contains("`@x`", inline);
+        Assert.DoesNotContain("](", inline);
+    }
+
+    [Fact]
+    public void TheAuthorsTextIsQuotedInTheHistory()
+    {
+        var (_, actions) = Decide.Next(Edit(Req() with { Description = "Hi @everyone <b>" }, Ok()), new BotState());
+        var history = One<Note>(actions).History;
+        Assert.Contains("`@everyone`", history);
+        Assert.DoesNotContain("<", history);
+    }
+}
