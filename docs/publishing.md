@@ -45,23 +45,66 @@ plugin.yml  *.py  *.js  *.css  *.json  *.yml  *.yaml  *.txt  *.md
 Every other file is skipped and named in the log. An archive larger than 20 MB, with more
 than 2,000 entries, or with an absolute path, a `..` segment or a link is refused.
 
-## Getting listed
+## Requesting approval
 
-Open a pull request against
-[approved.json](https://github.com/LegionTD2-Modding/ProLeakApprovedPlugins/blob/main/approved.json)
-that adds one entry:
+Open a [plugin approval request](https://github.com/LegionTD2-Modding/ProLeakApprovedPlugins/issues/new?template=plugin-approval.yml)
+and fill in the form: the repository, the full commit hash, the version, a one-line
+description, and what the version changes (players see it when the version installs; the
+first version may leave it empty). That issue is the plugin's request for good: the first
+version and every update after it go through it.
 
-```json
-{
-  "id": "my.wave-toast",
-  "repo": "me/ltd2-wave-toast",
-  "description": "Says what each wave is and how your value compares."
-}
-```
+The bot answers at once with a status comment, which it keeps up to date: where the request
+stands, the plugin, and the history of everything that happened to it, each line linked to
+the comment and the pull request it concerns. It checks the request first:
 
-`id` must equal the id in `plugin.yml`, and `repo` is the GitHub `owner/name`. Each id and
-each repository appears once. The repository's CI checks the file with ProLeak's own parser,
-so a malformed entry fails before players see it.
+- the repository exists, is public and belongs to the account that opened the request (unless
+  that account is a reviewer or a maintainer), and the commit is in it;
+- the tag `v<version>` points at the commit;
+- `plugin.yml` at the commit is valid, its version is the requested one and its id follows the
+  rule above;
+- the icon, when there is one, is a PNG or JPG of at most 512 KB;
+- the source archive passes the limits ProLeak installs with;
+- the id and the repository are not listed for another request;
+- the repository is the one the request first passed with (a renamed repository still counts
+  as the same one);
+- for an update: the repository is the listed one, the commit is new, the version is higher
+  than the last approved one, the request says what it changes, and every approved version's
+  tag still points at its approved commit.
+
+When a check fails, the bot lists the problems and opens no pull request until the request
+passes. When every check passes, it opens a pull request in ProLeakApprovedPlugins that adds
+the plugin's submodule at the commit and its entry in `approved.json`, and asks the Reviewers
+team to review it. Only the bot touches git.
+
+| Issue label | Meaning |
+|---|---|
+| Pending review | the plugin's pull request waits for a maintainer |
+| Approved | the plugin is listed |
+| Update pending review | with Approved: an update's pull request waits for a maintainer |
+| Changes required | a check failed, or a maintainer asked for changes |
+| Unapproved | a maintainer closed the request: the decision is final |
+| Withdrawn | the author closed the request |
+| Duplicate | the repository already has a request: the bot closed this one |
+
+A maintainer decides in the pull request:
+
+- An approving review merges it once the registry check passes. The plugin is listed, and the
+  bot says so in the issue.
+- A review that requests changes leaves the pull request open; the bot copies the review and
+  its comments on lines of code into the issue, so the author never has to open the pull
+  request.
+- Closing the pull request, or the issue, rejects the request for good: the bot closes the
+  other one and locks the issue. A plugin that was already listed stays at its last approved
+  version.
+
+Closing the issue yourself withdraws the request; reopening it takes it up again.
+
+### Changing a request, and updating a plugin
+
+Edit the first post of the issue; the bot reads every edit as the new request. While a pull
+request is open, the bot rebuilds it from the edit (and makes it a draft while the edit fails a
+check). The repository stays the one the request first passed with; a plugin that moves to
+another repository needs a new request.
 
 ## Updates
 
