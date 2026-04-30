@@ -192,6 +192,22 @@ public class RegistryTests
         // ProLeakRegistryDir is a checkout of the registry's repository; CI sets it, a plain run without one skips.
         var dir = Environment.GetEnvironmentVariable("ProLeakRegistryDir");
         if (string.IsNullOrEmpty(dir)) { return; }
-        Assert.Null(Registry.Parse(File.ReadAllText(Path.Combine(dir, RegistryFile))).Error);
+        var (entries, error) = Registry.Parse(File.ReadAllText(Path.Combine(dir, RegistryFile)));
+        Assert.Null(error);
+        if (!Directory.Exists(Path.Combine(dir, ".git"))) { return; }
+        // Each plugin's submodule is its latest approved commit, and no other submodule is there.
+        Assert.Equal(entries.Select(e => $"160000 commit {e.Latest.Commit}\tplugins/{e.Id}").OrderBy(l => l, StringComparer.Ordinal),
+            GitLinks(dir).OrderBy(l => l, StringComparer.Ordinal));
+    }
+
+    private static IEnumerable<string> GitLinks(string dir)
+    {
+        var psi = new System.Diagnostics.ProcessStartInfo("git") { RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in new[] { "-C", dir, "ls-tree", "HEAD", "plugins/" }) { psi.ArgumentList.Add(a); }
+        using var p = System.Diagnostics.Process.Start(psi)!;
+        var output = p.StandardOutput.ReadToEnd();
+        p.WaitForExit();
+        Assert.Equal(0, p.ExitCode);
+        return output.Split('\n', StringSplitOptions.RemoveEmptyEntries);
     }
 }
