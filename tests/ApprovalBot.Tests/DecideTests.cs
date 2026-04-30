@@ -105,13 +105,15 @@ public class DecideTests
         Assert.Empty(Decide.Next(Review("approved", pr: 9), s).Actions);
         Assert.Empty(Decide.Next(Review("commented"), s).Actions);
         var (next, actions) = Decide.Next(Review("approved"), s);
-        Assert.Equal(4, One<EnableAutoMerge>(actions).Pr);
+        Assert.Equal(new EnableAutoMerge(4, Head), One<EnableAutoMerge>(actions));
         Assert.Equal("reviewer", next.ApprovedBy);
     }
 
     private static Reviewed Review(string kind, bool isReviewer = true, bool draft = false, int pr = 4, string body = "Looks good.",
         IReadOnlyList<InlineComment>? inline = null) =>
-        new(pr, "reviewer", isReviewer, kind, body, inline ?? Array.Empty<InlineComment>(), "https://github.com/x/pull/4#review-1", draft);
+        new(pr, "reviewer", isReviewer, kind, body, inline ?? Array.Empty<InlineComment>(), "https://github.com/x/pull/4#review-1", draft, Head);
+
+    private static readonly string Head = new('e', 40);
 
     [Fact]
     public void AMergeLabelsApprovedAndAddsTheHistoryLine()
@@ -243,5 +245,24 @@ public class DecideTests
         var history = One<Note>(actions).History;
         Assert.Contains("`@everyone`", history);
         Assert.DoesNotContain("<", history);
+    }
+
+    [Fact]
+    public void AnEditOfAnApprovedPrStopsItsAutoMergeBeforeTheNewCommitLands()
+    {
+        var approved = Decide.Next(Review("approved"), Pending()).Next;
+        var (_, actions) = Decide.Next(Edit(Req(commit: C040), Ok()), approved);
+        var order = actions.Select(a => a.GetType().Name).ToList();
+        Assert.True(order.IndexOf(nameof(DisableAutoMerge)) >= 0 && order.IndexOf(nameof(DisableAutoMerge)) < order.IndexOf(nameof(UpdatePr)));
+        var (_, failed) = Decide.Next(Edit(Req(commit: C040), null, "Commit: not in the repo"), approved);
+        Assert.Equal(4, One<DisableAutoMerge>(failed).Pr);
+        Assert.Null(Decide.Next(Edit(Req(commit: C040), Ok()), approved).Next.ApprovedBy);
+    }
+
+    [Fact]
+    public void RequestedChangesStopAnAutoMergeAnEarlierApprovalStarted()
+    {
+        var approved = Decide.Next(Review("approved"), Pending()).Next;
+        Assert.Equal(4, One<DisableAutoMerge>(Decide.Next(Review("changes_requested"), approved).Actions).Pr);
     }
 }

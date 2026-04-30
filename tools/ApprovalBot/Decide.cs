@@ -26,7 +26,7 @@ internal sealed record InlineComment(string Path, int Line, string Text);
 /// changes_requested or commented.
 /// </summary>
 internal sealed record Reviewed(int Pr, string By, bool IsReviewer, string Kind, string Body, IReadOnlyList<InlineComment> Inline, string Url,
-    bool PrIsDraft) : BotEvent;
+    bool PrIsDraft, string Head) : BotEvent;
 
 internal sealed record PrClosed(int Pr, bool Merged, bool ByBot, string By) : BotEvent;
 
@@ -45,7 +45,11 @@ internal sealed record MarkReady(int Pr) : BotAction;
 
 internal sealed record RequestReview(int Pr) : BotAction;
 
-internal sealed record EnableAutoMerge(int Pr) : BotAction;
+/// <summary>Merges the pull request at <c>Head</c>, the reviewed commit: at once, or once its checks pass.</summary>
+internal sealed record EnableAutoMerge(int Pr, string Head) : BotAction;
+
+/// <summary>Stops a pending auto-merge: the pull request is about to change, or is no longer approved.</summary>
+internal sealed record DisableAutoMerge(int Pr) : BotAction;
 
 internal sealed record ClosePr(int Pr) : BotAction;
 
@@ -97,7 +101,12 @@ internal static class Decide
         if (e.Ok is not { } ok || e.Request is not { } r)
         {
             n.Phase = Phase.Changes;
-            if (n.OpenPr is { } draft) { actions.Add(new MarkDraft(draft)); }
+            if (n.OpenPr is { } draft)
+            {
+                actions.Add(new DisableAutoMerge(draft));
+                actions.Add(new MarkDraft(draft));
+            }
+            n.ApprovedBy = null;
             actions.Add(new SetIssueLabels(With(n.Listed, BotLabels.Changes)));
             var list = string.Join("\n", e.Problems.Select(p => "- " + Quote.Inline(p)));
             var next = n.OpenPr != null
@@ -117,6 +126,8 @@ internal static class Decide
         n.ApprovedBy = null;
         if (n.OpenPr is { } pr)
         {
+            // An approval covered the commit reviewed, not the one this edit brings.
+            actions.Add(new DisableAutoMerge(pr));
             actions.Add(new UpdatePr(pr));
             actions.Add(new MarkReady(pr));
             actions.Add(new RequestReview(pr));
@@ -158,9 +169,10 @@ internal static class Decide
         {
             case "approved" when !r.PrIsDraft && s.Phase == Phase.Pending:
                 n.ApprovedBy = r.By;
-                return (n, new BotAction[] { new EnableAutoMerge(r.Pr) });
+                return (n, new BotAction[] { new EnableAutoMerge(r.Pr, r.Head) });
             case "changes_requested":
                 n.Phase = Phase.Changes;
+                n.ApprovedBy = null;
                 var parts = new List<string> { "A maintainer asked for changes before approving:" };
                 if (r.Body.Trim().Length > 0) { parts.Add(Quote.Block(r.Body)); }
                 foreach (var c in r.Inline)
@@ -172,6 +184,7 @@ internal static class Decide
                 var summary = r.Body.Replace("\r\n", "\n").Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.Length > 0);
                 return (n, new BotAction[]
                 {
+                    new DisableAutoMerge(r.Pr),
                     new SetIssueLabels(With(n.Listed, BotLabels.Changes)),
                     new Note(string.Join("\n\n", parts),
                         "Plugin approval denied, the maintainer requests changes first: " + (summary == null ? "see the review" : Quote.Inline(summary)), true, r.Url),

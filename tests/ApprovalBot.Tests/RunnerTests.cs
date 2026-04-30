@@ -1,0 +1,130 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using ProLeak.ApprovalBot;
+using ProLeak.Core.Distribution;
+using Xunit;
+
+namespace ProLeak.ApprovalBot.Tests;
+
+public class RunnerTests : IDisposable
+{
+    private const string Api = "https://api.github.com";
+    private const string Reg = "LegionTD2-Modding/ProLeakApprovedPlugins";
+    private const string Plugin = "LegionTD2-Modding/Unit-POV";
+    private const string Bot = "proleak-dev-coach[bot]";
+    private static readonly string Sha = RequestFormTests.Commit;
+    private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-approval-run-" + Guid.NewGuid().ToString("N"));
+    private readonly FakeHandler _h = new();
+
+    public void Dispose()
+    {
+        foreach (var f in Directory.EnumerateFiles(_dir, "*", SearchOption.AllDirectories)) { File.SetAttributes(f, FileAttributes.Normal); }
+        Directory.Delete(_dir, true);
+    }
+
+    private static void Git(string dir, params string[] args)
+    {
+        var psi = new ProcessStartInfo("git") { WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true };
+        foreach (var a in new[] { "-c", "user.name=t", "-c", "user.email=t@example.com" }.Concat(args)) { psi.ArgumentList.Add(a); }
+        using var p = Process.Start(psi)!;
+        p.StandardOutput.ReadToEnd();
+        var error = p.StandardError.ReadToEnd();
+        p.WaitForExit();
+        if (p.ExitCode != 0) { throw new InvalidOperationException(error); }
+    }
+
+    // A registry repository with an empty registry on main, and the bot's clone of it.
+    private string Registry_()
+    {
+        var origin = Path.Combine(_dir, "origin.git");
+        var seed = Path.Combine(_dir, "seed");
+        var work = Path.Combine(_dir, "work");
+        Directory.CreateDirectory(seed);
+        Git(_dir, "init", "--bare", "-b", "main", origin);
+        Git(seed, "init", "-b", "main");
+        File.WriteAllText(Path.Combine(seed, "approved.json"), Registry.Write(Array.Empty<RegistryEntry>()));
+        Git(seed, "add", "approved.json");
+        Git(seed, "commit", "-m", "seed");
+        Git(seed, "push", origin, "main");
+        Git(_dir, "clone", origin, work);
+        return work;
+    }
+
+    private void PluginOnGitHub()
+    {
+        _h.Json($"GET {Api}/repos/{Plugin}", "{\"full_name\": \"" + Plugin + "\", \"private\": false}");
+        _h.Json($"GET {Api}/repos/{Plugin}/commits/{Sha}", "{\"sha\": \"" + Sha + "\"}");
+        _h.Json($"GET {Api}/repos/{Plugin}/git/ref/tags/v0.3.0", "{\"object\": {\"type\": \"commit\", \"sha\": \"" + Sha + "\"}}");
+        _h.Answers[$"GET https://raw.githubusercontent.com/{Plugin}/{Sha}/plugin.yml"] = (HttpStatusCode.OK, Encoding.UTF8.GetBytes(RequestCheckTests.Yml("0.3.0")));
+        _h.Answers[$"GET https://codeload.github.com/{Plugin}/zip/{Sha}"] = (HttpStatusCode.OK,
+            RequestCheckTests.Zip(("Unit-POV-x/plugin.yml", RequestCheckTests.Yml("0.3.0")), ("Unit-POV-x/main.py", "x = 1")));
+    }
+
+    private void RegistryOnGitHub()
+    {
+        _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=1", "[]");
+        _h.Json($"GET {Api}/repos/{Reg}/labels?per_page=100&page=1", "[]");
+        _h.Json($"POST {Api}/repos/{Reg}/labels", "{}", HttpStatusCode.Created);
+        _h.Json($"POST {Api}/repos/{Reg}/issues/3/comments", "{\"id\": 501, \"html_url\": \"https://github.com/" + Reg + "/issues/3#c501\"}", HttpStatusCode.Created);
+        _h.Json($"PATCH {Api}/repos/{Reg}/issues/comments/501", "{}");
+        _h.Json($"POST {Api}/repos/{Reg}/pulls", "{\"number\": 4, \"html_url\": \"https://github.com/" + Reg + "/pull/4\"}", HttpStatusCode.Created);
+        _h.Json($"POST {Api}/repos/{Reg}/pulls/4/requested_reviewers", "{}", HttpStatusCode.Created);
+        foreach (var n in new[] { 3, 4 })
+        {
+            _h.Json($"GET {Api}/repos/{Reg}/issues/{n}/labels?per_page=100", "[]");
+            _h.Json($"PUT {Api}/repos/{Reg}/issues/{n}/labels", "[]");
+        }
+    }
+
+    private static string Opened(string body) =>
+        ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["action"] = "opened",
+            ["sender"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
+            ["issue"] = new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["number"] = 3, ["body"] = body, ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
+            },
+        });
+
+    [Fact]
+    public async Task AValidRequestGetsItsStatusThenItsPrAndItsHistory()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        var runner = new Runner(new GitHub(new HttpClient(_h), "t", Reg), Reg, work, Bot, "bot@example.com", "reviewers",
+            () => new DateTime(2026, 10, 27, 12, 0, 0, DateTimeKind.Utc));
+        await runner.Run("issues", Opened(RequestFormTests.Body()));
+
+        var posts = _h.Sent.Where(s => s.Key == $"POST {Api}/repos/{Reg}/issues/3/comments").ToList();
+        Assert.StartsWith("{\"body\":\"" + StatusComment.Marker, posts[0].Body);
+        Assert.Equal(2, posts.Count);
+        var pr = _h.Sent.Single(s => s.Key == $"POST {Api}/repos/{Reg}/pulls").Body;
+        Assert.Contains("\"head\":\"approval/3-1\"", pr);
+        Assert.Contains("\"title\":\"Approve Unit view v0.3.0 (kidev.unit-pov)\"", pr);
+        Assert.Contains($"POST {Api}/repos/{Reg}/pulls/4/requested_reviewers", _h.Sent.Select(s => s.Key));
+        var status = _h.Sent.Last(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/comments/501").Body;
+        Assert.Contains("2026-10-27 kidev requests approval for Unit view v0.3.0 (8b96e20): See the game through the eyes of any unit.", status);
+        Assert.Contains($"[PR #4](https://github.com/{Reg}/pull/4)", status);
+        Assert.Contains("\\\"open_pr\\\":4", status.Replace("\\u0022", "\\\""));
+        var labels = _h.Sent.Where(s => s.Key == $"PUT {Api}/repos/{Reg}/issues/3/labels").Select(s => s.Body).Last();
+        Assert.Equal("{\"labels\":[\"Pending review\"]}", labels);
+    }
+
+    [Fact]
+    public async Task AnIssueThatIsNoRequestIsLeftAlone()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        var runner = new Runner(new GitHub(new HttpClient(_h), "t", Reg), Reg, work, Bot, "bot@example.com", "reviewers", () => DateTime.UtcNow);
+        await runner.Run("issues", Opened("How do I install a plugin?"));
+        Assert.DoesNotContain(_h.Sent, s => !s.Key.StartsWith("GET", StringComparison.Ordinal));
+    }
+}

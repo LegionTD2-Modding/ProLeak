@@ -1,0 +1,269 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Net.Http;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Threading.Tasks;
+using ProLeak.Core.Distribution;
+using ProLeak.Core.Manifest;
+using ProLeak.Core.Text;
+
+namespace ProLeak.ApprovalBot;
+
+/// <summary>A GitHub call that failed: the run stops, and the next event starts again from the stored state.</summary>
+internal sealed class GitHubException : Exception
+{
+    public GitHubException(string message) : base(message) { }
+}
+
+/// <summary>
+/// The GitHub calls the bot makes. The token goes only to the API; plugin files and archives are
+/// read from public repositories without it, each within a size limit.
+/// </summary>
+internal sealed class GitHub : IGitHubReader
+{
+    private const string Api = "https://api.github.com";
+    private const string Raw = "https://raw.githubusercontent.com";
+    private const string Codeload = "https://codeload.github.com";
+
+    // The labels' colours on GitHub.
+    private static readonly Dictionary<string, string> Colours = new()
+    {
+        [BotLabels.Pending] = "fbca04", [BotLabels.Approved] = "2ea043", [BotLabels.UpdatePending] = "fbca04", [BotLabels.Changes] = "d93f0b",
+        [BotLabels.Unapproved] = "b60205", [BotLabels.Withdrawn] = "8b949e", [BotLabels.NewPlugin] = "1f6feb", [BotLabels.PluginUpdate] = "5319e7",
+    };
+
+    private readonly HttpClient _http;
+    private readonly string _token;
+    private readonly string _registry;
+
+    public GitHub(HttpClient http, string token, string registryRepo)
+    {
+        _http = http;
+        _token = token;
+        _registry = registryRepo;
+    }
+
+    private string Org => _registry.Split('/')[0];
+
+    private string Repo(string path) => $"{Api}/repos/{_registry}{path}";
+
+    // An API call: the status and the parsed answer (null when empty or not JSON).
+    private async Task<(HttpStatusCode Status, object? Json)> Call(HttpMethod method, string url, object? body = null)
+    {
+        using var request = new HttpRequestMessage(method, url);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _token);
+        request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
+        request.Headers.UserAgent.Add(new ProductInfoHeaderValue("proleak-approval-bot", "1"));
+        request.Headers.Add("X-GitHub-Api-Version", "2022-11-28");
+        if (body != null) { request.Content = new StringContent(Json.Write(body), Encoding.UTF8, "application/json"); }
+        using var response = await _http.SendAsync(request);
+        var text = await response.Content.ReadAsStringAsync();
+        object? json = null;
+        if (text.Length > 0)
+        {
+            try { json = JsonTree.Parse(text); }
+            catch (ArgumentException) { json = null; }
+        }
+        return (response.StatusCode, json);
+    }
+
+    // A call that must succeed.
+    private async Task<object?> Must(HttpMethod method, string url, object? body = null)
+    {
+        var (status, json) = await Call(method, url, body);
+        if (Convert.ToInt32(status) / 100 != 2)
+        {
+            var message = json is IReadOnlyDictionary<string, object?> o ? JsonTree.Str(o, "message") : null;
+            throw new GitHubException($"{method} {url}: {Convert.ToInt32(status)} {message}");
+        }
+        return json;
+    }
+
+    private static IReadOnlyDictionary<string, object?> Obj(object? json) =>
+        json as IReadOnlyDictionary<string, object?> ?? throw new GitHubException("GitHub answered something other than an object");
+
+    private static IReadOnlyList<object?> List(object? json) =>
+        json as IReadOnlyList<object?> ?? throw new GitHubException("GitHub answered something other than a list");
+
+    private static IReadOnlyDictionary<string, object?>? Sub(IReadOnlyDictionary<string, object?> o, string key) =>
+        o.TryGetValue(key, out var v) ? v as IReadOnlyDictionary<string, object?> : null;
+
+    // A public file, read without the token, or null when missing or larger than maxBytes.
+    private async Task<byte[]?> Download(string url, long maxBytes)
+    {
+        using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead);
+        if (!response.IsSuccessStatusCode) { return null; }
+        using var stream = await response.Content.ReadAsStreamAsync();
+        var buffer = new MemoryStream();
+        var chunk = new byte[81920];
+        int read;
+        while ((read = await stream.ReadAsync(chunk, 0, chunk.Length)) > 0)
+        {
+            buffer.Write(chunk, 0, read);
+            if (buffer.Length > maxBytes) { return null; }
+        }
+        return buffer.ToArray();
+    }
+
+    public async Task<string?> CanonicalRepo(string repo)
+    {
+        var (status, json) = await Call(HttpMethod.Get, $"{Api}/repos/{repo}");
+        if (status != HttpStatusCode.OK || json is not IReadOnlyDictionary<string, object?> o || JsonTree.Str(o, "private") != "false") { return null; }
+        return JsonTree.Str(o, "full_name");
+    }
+
+    public async Task<bool> CommitExists(string repo, string sha)
+    {
+        var (status, json) = await Call(HttpMethod.Get, $"{Api}/repos/{repo}/commits/{sha}");
+        return status == HttpStatusCode.OK && json is IReadOnlyDictionary<string, object?> o && JsonTree.Str(o, "sha") == sha;
+    }
+
+    public async Task<string?> TagCommit(string repo, string tag)
+    {
+        var (status, json) = await Call(HttpMethod.Get, $"{Api}/repos/{repo}/git/ref/tags/{tag}");
+        if (status != HttpStatusCode.OK || json is not IReadOnlyDictionary<string, object?> o) { return null; }
+        // An annotated tag points at a tag object; follow it to the commit.
+        for (var depth = 0; depth < 5 && Sub(o, "object") is { } target; depth++)
+        {
+            var sha = JsonTree.Str(target, "sha");
+            if (JsonTree.Str(target, "type") == "commit") { return sha; }
+            if (JsonTree.Str(target, "type") != "tag") { return null; }
+            var (s, j) = await Call(HttpMethod.Get, $"{Api}/repos/{repo}/git/tags/{sha}");
+            if (s != HttpStatusCode.OK || j is not IReadOnlyDictionary<string, object?> next) { return null; }
+            o = next;
+        }
+        return null;
+    }
+
+    public Task<byte[]?> FileAt(string repo, string sha, string path) =>
+        Download($"{Raw}/{repo}/{sha}/{path}", Math.Max(PluginManifest.MostIconBytes, ManifestParser.MaxBytes));
+
+    public Task<byte[]?> ArchiveAt(string repo, string sha) => Download($"{Codeload}/{repo}/zip/{sha}", Archive.MaxBytes);
+
+    /// <summary>The issue's comments, oldest first: id, author, body and address.</summary>
+    public async Task<IReadOnlyList<(long Id, string User, string Body, string Url)>> Comments(int issue)
+    {
+        var all = new List<(long, string, string, string)>();
+        for (var page = 1; ; page++)
+        {
+            var list = List(await Must(HttpMethod.Get, Repo($"/issues/{issue}/comments?per_page=100&page={page}")));
+            if (list.Count == 0) { return all; }
+            foreach (var c in list.OfType<IReadOnlyDictionary<string, object?>>())
+            {
+                all.Add((long.Parse(JsonTree.Str(c, "id") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
+                    Sub(c, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(c, "body") ?? "", JsonTree.Str(c, "html_url") ?? ""));
+            }
+        }
+    }
+
+    public async Task<(long Id, string Url)> PostComment(int issue, string body)
+    {
+        var o = Obj(await Must(HttpMethod.Post, Repo($"/issues/{issue}/comments"), new Dictionary<string, object?> { ["body"] = body }));
+        return (long.Parse(JsonTree.Str(o, "id") ?? "0", System.Globalization.CultureInfo.InvariantCulture), JsonTree.Str(o, "html_url") ?? "");
+    }
+
+    public Task EditComment(long id, string body) =>
+        Must(HttpMethod.Patch, Repo($"/issues/comments/{id}"), new Dictionary<string, object?> { ["body"] = body });
+
+    /// <summary>The issue's or pull request's labels from <paramref name="botSet"/> become <paramref name="labels"/>; others stay.</summary>
+    public async Task SetBotLabels(int number, IReadOnlyList<string> labels, IReadOnlyList<string> botSet)
+    {
+        var current = List(await Must(HttpMethod.Get, Repo($"/issues/{number}/labels?per_page=100")))
+            .OfType<IReadOnlyDictionary<string, object?>>().Select(l => JsonTree.Str(l, "name") ?? "").ToList();
+        var kept = current.Where(l => !botSet.Contains(l)).Concat(labels).Distinct().ToList<object?>();
+        await Must(HttpMethod.Put, Repo($"/issues/{number}/labels"), new Dictionary<string, object?> { ["labels"] = kept });
+    }
+
+    /// <summary>Creates each bot label the repository lacks.</summary>
+    public async Task EnsureLabels()
+    {
+        var have = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        for (var page = 1; ; page++)
+        {
+            var list = List(await Must(HttpMethod.Get, Repo($"/labels?per_page=100&page={page}")));
+            if (list.Count == 0) { break; }
+            foreach (var l in list.OfType<IReadOnlyDictionary<string, object?>>()) { have.Add(JsonTree.Str(l, "name") ?? ""); }
+        }
+        foreach (var name in BotLabels.Issue.Concat(BotLabels.Pr).Where(n => !have.Contains(n)))
+        {
+            await Must(HttpMethod.Post, Repo("/labels"), new Dictionary<string, object?> { ["name"] = name, ["color"] = Colours[name] });
+        }
+    }
+
+    public Task Lock(int issue) => Must(HttpMethod.Put, Repo($"/issues/{issue}/lock"), new Dictionary<string, object?> { ["lock_reason"] = "resolved" });
+
+    public Task Unlock(int issue) => Must(HttpMethod.Delete, Repo($"/issues/{issue}/lock"));
+
+    public Task CloseIssue(int issue) => Must(HttpMethod.Patch, Repo($"/issues/{issue}"), new Dictionary<string, object?> { ["state"] = "closed" });
+
+    public Task ClosePr(int pr) => Must(HttpMethod.Patch, Repo($"/pulls/{pr}"), new Dictionary<string, object?> { ["state"] = "closed" });
+
+    public async Task<(int Number, string Url)> CreatePr(string title, string head, string body)
+    {
+        var o = Obj(await Must(HttpMethod.Post, Repo("/pulls"), new Dictionary<string, object?>
+        {
+            ["title"] = title, ["head"] = head, ["base"] = "main", ["body"] = body, ["maintainer_can_modify"] = false,
+        }));
+        return (int.Parse(JsonTree.Str(o, "number") ?? "0", System.Globalization.CultureInfo.InvariantCulture), JsonTree.Str(o, "html_url") ?? "");
+    }
+
+    public Task EditPr(int pr, string title, string body) =>
+        Must(HttpMethod.Patch, Repo($"/pulls/{pr}"), new Dictionary<string, object?> { ["title"] = title, ["body"] = body });
+
+    /// <summary>A pull request's node id (for GraphQL), whether it is a draft, and whether auto-merge is on.</summary>
+    public async Task<(string NodeId, bool Draft, bool AutoMerge)> Pr(int pr)
+    {
+        var o = Obj(await Must(HttpMethod.Get, Repo($"/pulls/{pr}")));
+        return (JsonTree.Str(o, "node_id") ?? "", JsonTree.Str(o, "draft") == "true", Sub(o, "auto_merge") != null);
+    }
+
+    public Task RequestTeamReview(int pr, string team) =>
+        Must(HttpMethod.Post, Repo($"/pulls/{pr}/requested_reviewers"), new Dictionary<string, object?> { ["team_reviewers"] = new List<object?> { team } });
+
+    /// <summary>An active member of the reviewers team, or an admin of the registry repository.</summary>
+    public async Task<bool> IsReviewer(string user, string team)
+    {
+        var (status, json) = await Call(HttpMethod.Get, $"{Api}/orgs/{Org}/teams/{team}/memberships/{user}");
+        if (status == HttpStatusCode.OK && json is IReadOnlyDictionary<string, object?> m && JsonTree.Str(m, "state") == "active") { return true; }
+        var (s, j) = await Call(HttpMethod.Get, Repo($"/collaborators/{user}/permission"));
+        return s == HttpStatusCode.OK && j is IReadOnlyDictionary<string, object?> p && JsonTree.Str(p, "permission") == "admin";
+    }
+
+    /// <summary>The comments a review left on lines of the pull request.</summary>
+    public async Task<IReadOnlyList<InlineComment>> ReviewComments(int pr, long review)
+    {
+        var list = List(await Must(HttpMethod.Get, Repo($"/pulls/{pr}/reviews/{review}/comments?per_page=100")));
+        return list.OfType<IReadOnlyDictionary<string, object?>>().Select(c => new InlineComment(JsonTree.Str(c, "path") ?? "",
+            int.TryParse(JsonTree.Str(c, "line") ?? JsonTree.Str(c, "original_line"), out var n) ? n : 0, JsonTree.Str(c, "body") ?? "")).ToList();
+    }
+
+    private async Task GraphQl(string query, Dictionary<string, object?> variables)
+    {
+        var o = Obj(await Must(HttpMethod.Post, $"{Api}/graphql", new Dictionary<string, object?> { ["query"] = query, ["variables"] = variables }));
+        if (o.TryGetValue("errors", out var errors) && errors is IReadOnlyList<object?> list && list.Count > 0)
+        {
+            throw new GitHubException("GraphQL: " + string.Join("; ", list.OfType<IReadOnlyDictionary<string, object?>>().Select(e => JsonTree.Str(e, "message"))));
+        }
+    }
+
+    /// <summary>Squash-merges once the checks pass, only while the head is still <paramref name="expectedHead"/>.</summary>
+    public Task EnableAutoMerge(string nodeId, string? expectedHead = null) => GraphQl(
+        "mutation($id: ID!, $head: GitObjectID) { enablePullRequestAutoMerge(input: {pullRequestId: $id, mergeMethod: SQUASH, expectedHeadOid: $head}) { clientMutationId } }",
+        new Dictionary<string, object?> { ["id"] = nodeId, ["head"] = expectedHead });
+
+    public Task DisableAutoMerge(string nodeId) => GraphQl(
+        "mutation($id: ID!) { disablePullRequestAutoMerge(input: {pullRequestId: $id}) { clientMutationId } }",
+        new Dictionary<string, object?> { ["id"] = nodeId });
+
+    public Task MarkDraft(string nodeId) => GraphQl(
+        "mutation($id: ID!) { convertPullRequestToDraft(input: {pullRequestId: $id}) { clientMutationId } }",
+        new Dictionary<string, object?> { ["id"] = nodeId });
+
+    public Task MarkReady(string nodeId) => GraphQl(
+        "mutation($id: ID!) { markPullRequestReadyForReview(input: {pullRequestId: $id}) { clientMutationId } }",
+        new Dictionary<string, object?> { ["id"] = nodeId });
+}
