@@ -127,4 +127,34 @@ public class RunnerTests : IDisposable
         await runner.Run("issues", Opened("How do I install a plugin?"));
         Assert.DoesNotContain(_h.Sent, s => !s.Key.StartsWith("GET", StringComparison.Ordinal));
     }
+
+    [Fact]
+    public async Task AMissedMergeIsAppliedBeforeTheNextEvent()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        var state = new BotState
+        {
+            Phase = Phase.Pending, OpenPr = 4, PrCount = 1, Key = "k", Id = "kidev.unit-pov", Name = "Unit view", Repo = Plugin, PendingVersion = "0.3.0",
+            ApprovedBy = "rev",
+        };
+        var status = StatusComment.Render(state, "https://github.com/" + Reg);
+        _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=1", "[" + ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["id"] = 501, ["body"] = status, ["html_url"] = "https://c/501",
+            ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = Bot },
+        }) + "]");
+        _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=2", "[]");
+        _h.Json($"GET {Api}/repos/{Reg}/pulls/4", "{\"state\": \"closed\", \"merged\": true, \"merged_by\": {\"login\": \"" + Bot + "\"}, \"node_id\": \"n\", \"draft\": false}");
+        var runner = new Runner(new GitHub(new HttpClient(_h), "t", Reg), Reg, work, Bot, "bot@example.com", "reviewers",
+            () => new DateTime(2026, 10, 28, 12, 0, 0, DateTimeKind.Utc));
+        var closed = Opened("x").Replace("\"opened\"", "\"closed\"");
+        await runner.Run("issues", closed);
+
+        Assert.DoesNotContain(_h.Sent, s => s.Key == $"PATCH {Api}/repos/{Reg}/pulls/4");
+        var final = _h.Sent.Last(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/comments/501").Body;
+        Assert.Contains("Plugin Unit view (v0.3.0) approved by rev and added", final);
+        Assert.Contains("Request withdrawn by the author", final);
+        Assert.Equal("{\"labels\":[\"Approved\",\"Withdrawn\"]}", _h.Sent.Last(s => s.Key == $"PUT {Api}/repos/{Reg}/issues/3/labels").Body);
+    }
 }

@@ -6,7 +6,7 @@ namespace ProLeak.ApprovalBot;
 internal static class PrText
 {
     public static string Title(Checked c, Request r) =>
-        c.IsUpdate ? $"Update {c.Manifest.Name} to v{r.Version} ({c.Id})" : $"Approve {c.Manifest.Name} v{r.Version} ({c.Id})";
+        c.IsUpdate ? $"Update {Quote.Inline(c.Manifest.Name)} to v{r.Version} ({c.Id})" : $"Approve {Quote.Inline(c.Manifest.Name)} v{r.Version} ({c.Id})";
 
     /// <summary>The description; <paramref name="listed"/> is the plugin as the registry lists it, if it does.</summary>
     public static string Body(Checked c, Request r, int issue, string? previousCommit)

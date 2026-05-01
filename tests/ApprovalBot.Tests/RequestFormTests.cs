@@ -82,4 +82,8 @@ public class RequestFormTests
     [InlineData("A.B", ".x.", "a-b.x")]
     public void TheIdIsTheAuthorAndTheRepositoryName(string author, string repoName, string id) =>
         Assert.Equal(id, PluginId.From(author, repoName));
+
+    [Fact]
+    public void NotesAreAtMost2000Characters() =>
+        Assert.Contains(RequestForm.Parse(Body(notes: new string('a', 2001))).Problems, p => p.StartsWith("What this version changes", System.StringComparison.Ordinal));
 }

@@ -265,4 +265,36 @@ public class DecideTests
         var approved = Decide.Next(Review("approved"), Pending()).Next;
         Assert.Equal(4, One<DisableAutoMerge>(Decide.Next(Review("changes_requested"), approved).Actions).Pr);
     }
+
+    [Fact]
+    public void IssueReferencesCannotCloseOtherRequests()
+    {
+        var block = Quote.Block("Fixes #5 and closes LegionTD2-Modding/x#6, resolves GH-7");
+        Assert.Contains("`#5`", block);
+        Assert.Contains("`LegionTD2-Modding/x#6`", block);
+        Assert.Contains("`GH-7`", block);
+        Assert.Contains("`#5`", Quote.Inline("fixes #5"));
+    }
+
+    [Fact]
+    public void TheApprovedCommentQuotesThePluginsName()
+    {
+        var s = Pending();
+        s.Name = "@org/reviewers <b>";
+        var comment = One<Note>(Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), s).Actions).Comment!;
+        Assert.Contains("`@org/reviewers`", comment);
+        Assert.DoesNotContain("<b>", comment);
+    }
+
+    [Fact]
+    public void AHistoryLineKeepsTheFirstLineOfLongNotes()
+    {
+        var notes = "Adds a free camera.\n\n" + new string('x', 3000);
+        var listed = Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), Pending()).Next;
+        var history = One<Note>(Decide.Next(Edit(Req("0.4.0", C040, notes), Ok("0.4.0", true, notes)), listed).Actions).History;
+        Assert.EndsWith(": Adds a free camera.", history);
+        var long_ = new string('y', 500);
+        var h2 = One<Note>(Decide.Next(Edit(Req("0.4.0", C040, long_), Ok("0.4.0", true, long_)), listed).Actions).History;
+        Assert.True(h2.Length < 400, h2.Length.ToString());
+    }
 }

@@ -92,6 +92,15 @@ internal static class Decide
 
     private static string Short(string sha) => sha.Substring(0, 7);
 
+    private const int MostHistoryChars = 200;
+
+    // Author text in a history line: its first line, cut short, so the status comment stays small.
+    private static string Brief(string text)
+    {
+        var line = Quote.Inline(text.Replace("\r\n", "\n").Split('\n')[0]);
+        return line.Length <= MostHistoryChars ? line : line.Substring(0, MostHistoryChars) + "...";
+    }
+
     private static (BotState, IReadOnlyList<BotAction>) Edit(Edited e, BotState s)
     {
         if (s.Final || (!e.Force && e.Key == s.Key)) { return None(s); }
@@ -140,8 +149,8 @@ internal static class Decide
         actions.Add(new SetPrLabel(ok.IsUpdate ? BotLabels.PluginUpdate : BotLabels.NewPlugin));
         actions.Add(new SetIssueLabels(n.Listed ? new[] { BotLabels.Approved, BotLabels.UpdatePending } : new[] { BotLabels.Pending }));
         var history = ok.IsUpdate
-            ? $"{e.Author} requests approval for updating {Quote.Inline(ok.Manifest.Name)} to v{r.Version} ({Short(r.Commit)}): {Quote.Inline(ok.Notes)}"
-            : $"{e.Author} requests approval for {Quote.Inline(ok.Manifest.Name)} v{r.Version} ({Short(r.Commit)}): {Quote.Inline(r.Description)}";
+            ? $"{e.Author} requests approval for updating {Quote.Inline(ok.Manifest.Name)} to v{r.Version} ({Short(r.Commit)}): {Brief(ok.Notes)}"
+            : $"{e.Author} requests approval for {Quote.Inline(ok.Manifest.Name)} v{r.Version} ({Short(r.Commit)}): {Brief(r.Description)}";
         var comment = wasPending ? null
             : ok.IsUpdate
                 ? $"The update to v{r.Version} passed every check and waits for a maintainer's review. {EditHint}"
@@ -187,7 +196,7 @@ internal static class Decide
                     new DisableAutoMerge(r.Pr),
                     new SetIssueLabels(With(n.Listed, BotLabels.Changes)),
                     new Note(string.Join("\n\n", parts),
-                        "Plugin approval denied, the maintainer requests changes first: " + (summary == null ? "see the review" : Quote.Inline(summary)), true, r.Url),
+                        "Plugin approval denied, the maintainer requests changes first: " + (summary == null ? "see the review" : Brief(summary)), true, r.Url),
                 });
             default:
                 return None(s);
@@ -207,7 +216,7 @@ internal static class Decide
             return (n, new BotAction[]
             {
                 new SetIssueLabels(new[] { BotLabels.Approved }),
-                new Note($"Approved: {n.Name} v{n.ListedVersion} is in the registry. Players can install it from the Mods menu, and installed copies " +
+                new Note($"Approved: {Quote.Inline(n.Name ?? n.Id ?? "")} v{n.ListedVersion} is in the registry. Players can install it from the Mods menu, and installed copies " +
                     "update at their next game start. To publish an update, edit the first post of this issue with the new commit, its version " +
                     "and what it changes.",
                     $"Plugin {Quote.Inline(n.Name ?? n.Id ?? "")} (v{n.ListedVersion}) approved by {n.ApprovedBy ?? c.By} and added", true),

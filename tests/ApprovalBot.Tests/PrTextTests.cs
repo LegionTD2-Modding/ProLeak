@@ -36,4 +36,12 @@ public class PrTextTests
         Assert.Contains($"https://github.com/{Repo}/tree/{new string('4', 40)}", body);
         Assert.DoesNotContain("/compare/", body);
     }
+
+    [Fact]
+    public void ThePrTitleCannotCloseAnIssue()
+    {
+        var c = new Checked(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: \"x fixes #5\""),
+            "kidev.unit-pov").Manifest!, false, "n");
+        Assert.Contains("`#5`", PrText.Title(c, Req()));
+    }
 }

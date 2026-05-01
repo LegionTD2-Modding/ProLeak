@@ -11,6 +11,8 @@ namespace ProLeak.ApprovalBot;
 internal static class Quote
 {
     private static readonly Regex Mention = new(@"@[A-Za-z0-9][A-Za-z0-9-]*(/[A-Za-z0-9._-]+)?", RegexOptions.CultureInvariant);
+    // An issue reference GitHub links, and closes after "fixes" when a pull request merges.
+    private static readonly Regex IssueRef = new(@"([A-Za-z0-9-]+/[A-Za-z0-9._-]+)?#[0-9]+|\bGH-[0-9]+", RegexOptions.CultureInvariant);
 
     /// <summary><paramref name="text"/> as a Markdown block quote, every line of it.</summary>
     public static string Block(string text) =>
@@ -23,6 +25,7 @@ internal static class Quote
     {
         var s = text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("`", "'");
         s = s.Replace("](", "] (");
+        s = IssueRef.Replace(s, m => "`" + m.Value + "`");
         return Mention.Replace(s, m => "`" + m.Value + "`");
     }
 }

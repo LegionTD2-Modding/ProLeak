@@ -80,12 +80,39 @@ internal sealed class Runner
                 break;
         }
         if (ev == null) { return; }
+
+        // A merge or close of the open pull request whose event never ran (a busy queue drops waiting
+        // runs) is applied first, so the incoming event meets the request as it really is.
+        var missed = new List<BotAction>();
+        int? missedPr = null;
+        if (state.OpenPr is { } open && !(ev is PrClosed c && c.Pr == open))
+        {
+            var (closed, merged, mergedBy) = await _gh.PrStatus(open);
+            if (closed)
+            {
+                (state, var caught) = Decide.Next(new PrClosed(open, merged, false, mergedBy ?? "a maintainer"), state);
+                missed.AddRange(caught);
+                missedPr = open;
+            }
+        }
         var (next, actions) = Decide.Next(ev, state);
-        if (actions.Count == 0) { return; }
+        if (actions.Count == 0 && missed.Count == 0) { return; }
 
         await _gh.EnsureLabels();
         var statusId = status.Body != null ? status.Id : (await _gh.PostComment(e.Issue, StatusComment.Render(next, RegistryUrl))).Id;
-        var pr = next.OpenPr ?? e.Pr ?? state.OpenPr;
+        if (missed.Count > 0)
+        {
+            var caughtUp = state;
+            await Execute(missed, caughtUp, e, statusId, missedPr, null, null);
+            next.History = caughtUp.History;
+        }
+        await Execute(actions, next, e, statusId, next.OpenPr ?? e.Pr ?? state.OpenPr, request, ok);
+        await _gh.EditComment(statusId, StatusComment.Render(next, RegistryUrl));
+    }
+
+    // Carries out the actions in order on GitHub and the registry repository, recording history in next.
+    private async Task Execute(IReadOnlyList<BotAction> actions, BotState next, Incoming e, long statusId, int? pr, Request? request, Checked? ok)
+    {
         foreach (var action in actions)
         {
             switch (action)
@@ -116,7 +143,7 @@ internal sealed class Runner
                     if (merging) { await _gh.DisableAutoMerge(offNode); }
                     break;
                 case EnableAutoMerge on:
-                    await _gh.EnableAutoMerge((await _gh.Pr(on.Pr)).NodeId, on.Head);
+                    await _gh.MergeWhenReady(on.Pr, (await _gh.Pr(on.Pr)).NodeId, on.Head);
                     break;
                 case RequestReview rr:
                     await _gh.RequestTeamReview(rr.Pr, _team);
@@ -148,7 +175,6 @@ internal sealed class Runner
                     break;
             }
         }
-        await _gh.EditComment(statusId, StatusComment.Render(next, RegistryUrl));
     }
 
     private void Build(string branch, Checked ok, Request r, int issue)

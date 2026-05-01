@@ -20,6 +20,7 @@ internal static class RequestForm
     public const string NotesField = "What this version changes";
     public const string ChecklistField = "Checklist";
     public const int MostDescriptionChars = 200;
+    public const int MostNotesChars = 2000;
 
     private const string NoResponse = "_No response_";
     private static readonly Regex Heading = new(@"^### (.+?)\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant);
@@ -44,6 +45,7 @@ internal static class RequestForm
         if (description.Length == 0) { problems.Add($"{DescriptionField}: missing"); }
         else if (description.Contains('\n')) { problems.Add($"{DescriptionField}: one line only"); }
         else if (description.Length > MostDescriptionChars) { problems.Add($"{DescriptionField}: at most {MostDescriptionChars} characters"); }
+        if (Field(fields, NotesField).Length > MostNotesChars) { problems.Add($"{NotesField}: at most {MostNotesChars} characters"); }
         if (fields.TryGetValue(ChecklistField, out var checklist) && checklist.Contains("- [ ]")) { problems.Add($"{ChecklistField}: every box must be ticked"); }
         if (problems.Count > 0) { return (null, problems); }
         return (new Request(repo!, commit, version, description, Field(fields, NotesField)), problems);

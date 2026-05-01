@@ -13,6 +13,14 @@ using ProLeak.Core.Text;
 
 namespace ProLeak.ApprovalBot;
 
+/// <summary>What an approval did: merged now, merges once the checks pass, or nothing (the head moved since the review).</summary>
+internal enum MergeResult
+{
+    Merged,
+    Queued,
+    Stale,
+}
+
 /// <summary>A GitHub call that failed: the run stops, and the next event starts again from the stored state.</summary>
 internal sealed class GitHubException : Exception
 {
@@ -248,6 +256,36 @@ internal sealed class GitHub : IGitHubReader
         {
             throw new GitHubException("GraphQL: " + string.Join("; ", list.OfType<IReadOnlyDictionary<string, object?>>().Select(e => JsonTree.Str(e, "message"))));
         }
+    }
+
+    /// <summary>
+    /// Squash-merges an approved pull request at <paramref name="head"/>, the reviewed commit: at once
+    /// when it can merge, else once its checks pass. A head that moved since the review merges nothing.
+    /// </summary>
+    public async Task<MergeResult> MergeWhenReady(int pr, string nodeId, string head)
+    {
+        var (status, json) = await Call(HttpMethod.Put, Repo($"/pulls/{pr}/merge"),
+            new Dictionary<string, object?> { ["sha"] = head, ["merge_method"] = "squash" });
+        switch (status)
+        {
+            case HttpStatusCode.OK:
+                return MergeResult.Merged;
+            case HttpStatusCode.Conflict:
+                return MergeResult.Stale;
+            case HttpStatusCode.MethodNotAllowed:
+                await EnableAutoMerge(nodeId, head);
+                return MergeResult.Queued;
+            default:
+                throw new GitHubException($"PUT /pulls/{pr}/merge: {Convert.ToInt32(status)} " +
+                    (json is IReadOnlyDictionary<string, object?> o ? JsonTree.Str(o, "message") : ""));
+        }
+    }
+
+    /// <summary>Whether a pull request is closed, whether it was merged, and by whom.</summary>
+    public async Task<(bool Closed, bool Merged, string? MergedBy)> PrStatus(int pr)
+    {
+        var o = Obj(await Must(HttpMethod.Get, Repo($"/pulls/{pr}")));
+        return (JsonTree.Str(o, "state") == "closed", JsonTree.Str(o, "merged") == "true", Sub(o, "merged_by") is { } u ? JsonTree.Str(u, "login") : null);
     }
 
     /// <summary>Squash-merges once the checks pass, only while the head is still <paramref name="expectedHead"/>.</summary>

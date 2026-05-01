@@ -66,6 +66,35 @@ public class GitHubTests
         Assert.Equal("PR_node", Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(Field(body, "variables"))["id"]);
     }
 
+    private const string Head = "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee";
+
+    [Fact]
+    public async Task AnApprovedPrWhoseChecksPassedMergesAtOnceAtTheReviewedCommit()
+    {
+        _h.Json($"PUT {Api}/repos/{Registry_}/pulls/4/merge", "{\"merged\": true}");
+        Assert.Equal(MergeResult.Merged, await Gh().MergeWhenReady(4, "PR_node", Head));
+        var put = Assert.Single(_h.Sent);
+        Assert.Equal((Head, "squash"), (Field(put.Body, "sha") as string, Field(put.Body, "merge_method") as string));
+    }
+
+    [Fact]
+    public async Task AnApprovedPrWithChecksPendingMergesWhenTheyPass()
+    {
+        _h.Json($"PUT {Api}/repos/{Registry_}/pulls/4/merge", "{\"message\": \"Base branch was modified\"}", HttpStatusCode.MethodNotAllowed);
+        _h.Json($"POST {Api}/graphql", "{\"data\": {}}");
+        Assert.Equal(MergeResult.Queued, await Gh().MergeWhenReady(4, "PR_node", Head));
+        var vars = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(Field(_h.Sent.Last().Body, "variables"));
+        Assert.Equal(Head, vars["head"]);
+    }
+
+    [Fact]
+    public async Task AnApprovalOfAnOlderCommitMergesNothing()
+    {
+        _h.Json($"PUT {Api}/repos/{Registry_}/pulls/4/merge", "{\"message\": \"Head branch was modified\"}", HttpStatusCode.Conflict);
+        Assert.Equal(MergeResult.Stale, await Gh().MergeWhenReady(4, "PR_node", Head));
+        Assert.DoesNotContain(_h.Sent, s => s.Key.Contains("graphql", StringComparison.Ordinal));
+    }
+
     [Fact]
     public async Task AGraphQlErrorFailsTheRun()
     {
