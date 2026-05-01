@@ -53,6 +53,14 @@ description, and what the version changes (players see it when the version insta
 first version may leave it empty). That issue is the plugin's request for good: the first
 version and every update after it go through it.
 
+Each repository has one request, opened by its owner (or by a reviewer or a maintainer). The bot
+closes a second request for a repository that already has one, labels it Duplicate and points to the
+first; continue there (if you withdrew it, reopen it).
+
+The description is plain text: each run of characters other than letters, digits, spaces and
+`. , : ; ' " ! ? ( ) / % + -` becomes one space. The bot writes the plugin's name the same way
+in the issue and the pull request.
+
 The bot answers at once with a status comment, which it keeps up to date: where the request
 stands, the plugin, and the history of everything that happened to it, each line linked to
 the comment and the pull request it concerns. It checks the request first:
@@ -86,6 +94,8 @@ team to review it. Only the bot touches git.
 | Withdrawn | the author closed the request |
 | Duplicate | the repository already has a request: the bot closed this one |
 
+The pull request carries New plugin, Plugin update or Description change.
+
 A maintainer decides in the pull request:
 
 - An approving review merges it once the registry check passes. The plugin is listed, and the
@@ -97,6 +107,9 @@ A maintainer decides in the pull request:
   other one and locks the issue. A plugin that was already listed stays at its last approved
   version.
 
+An approval given while the author owes changes, on a draft, or on a commit older than the
+pull request's head merges nothing; the bot says so in the pull request.
+
 Closing the issue yourself withdraws the request; reopening it takes it up again.
 
 ### Changing a request, and updating a plugin
@@ -105,6 +118,13 @@ Edit the first post of the issue; the bot reads every edit as the new request. W
 request is open, the bot rebuilds it from the edit (and makes it a draft while the edit fails a
 check). The repository stays the one the request first passed with; a plugin that moves to
 another repository needs a new request.
+
+Once a version is approved, the next edit with a new commit, a higher version and what it
+changes is an update request: the bot opens a new pull request, and the maintainer reviews the
+difference between the two commits. An edit that keeps the approved commit and version but
+changes the description is a description change: its pull request, labelled Description
+change, changes only the listed description. An edit back to exactly what is listed drops a
+pending change and closes its pull request.
 
 ## Updates
 

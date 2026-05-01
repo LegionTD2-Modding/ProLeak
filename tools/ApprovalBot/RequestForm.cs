@@ -41,14 +41,22 @@ internal static class RequestForm
         SemVer version = default;
         if (versionText.Length == 0) { problems.Add($"{VersionField}: missing"); }
         else if (!SemVer.TryParse(versionText, out version)) { problems.Add($"{VersionField}: '{versionText}' is not a version such as 1.2.0"); }
-        var description = Field(fields, DescriptionField);
+        var rawDescription = Field(fields, DescriptionField);
+        var description = Quote.Plain(rawDescription);
         if (description.Length == 0) { problems.Add($"{DescriptionField}: missing"); }
-        else if (description.Contains('\n')) { problems.Add($"{DescriptionField}: one line only"); }
+        else if (rawDescription.Contains('\n')) { problems.Add($"{DescriptionField}: one line only"); }
         else if (description.Length > MostDescriptionChars) { problems.Add($"{DescriptionField}: at most {MostDescriptionChars} characters"); }
         if (Field(fields, NotesField).Length > MostNotesChars) { problems.Add($"{NotesField}: at most {MostNotesChars} characters"); }
         if (fields.TryGetValue(ChecklistField, out var checklist) && checklist.Contains("- [ ]")) { problems.Add($"{ChecklistField}: every box must be ticked"); }
         if (problems.Count > 0) { return (null, problems); }
         return (new Request(repo!, commit, version, description, Field(fields, NotesField)), problems);
+    }
+
+    /// <summary>The repository a request names, or null when it names none.</summary>
+    public static string? RepoOf(string body)
+    {
+        var text = Field(Fields(body), RepositoryField);
+        return text.Length == 0 ? null : Repo(text, new List<string>());
     }
 
     // Each "### Heading" and the text under it, trimmed, with "_No response_" as empty.

@@ -15,6 +15,7 @@ public class StatusCommentTests
         {
             Phase = Phase.Pending, Listed = true, ListedVersion = "0.3.0", OpenPr = 7, PrCount = 2, Key = "k --> <x>",
             Id = "kidev.unit-pov", Name = "Unit view", Repo = "LegionTD2-Modding/Unit-POV", PendingVersion = "0.4.0", ApprovedBy = "reviewer",
+            PendingChange = Change.Description, DuplicateOf = 2,
         };
         s.History.Add(new HistoryLine("2026-10-27", "kidev requests approval for Unit view v0.3.0 (8b96e20): See the game.", "https://c/1", 4, "https://p/4", null));
         s.History.Add(new HistoryLine("2026-11-03", "Plugin approval denied, the maintainer requests changes first: `@x` --> end", "https://c/2", 7, "https://p/7", "https://r/1"));
@@ -31,6 +32,7 @@ public class StatusCommentTests
         Assert.Equal((s.Phase, s.Listed, s.ListedVersion, s.OpenPr, s.PrCount, s.Key, s.Id, s.Name, s.Repo, s.PendingVersion, s.ApprovedBy),
             (back.Phase, back.Listed, back.ListedVersion, back.OpenPr, back.PrCount, back.Key, back.Id, back.Name, back.Repo, back.PendingVersion, back.ApprovedBy));
         Assert.Equal(s.History, back.History);
+        Assert.Equal((s.PendingChange, s.DuplicateOf), (back.PendingChange, back.DuplicateOf));
     }
 
     [Fact]
@@ -59,8 +61,9 @@ public class RegistryEditTests
 {
     private const string Repo = "LegionTD2-Modding/Unit-POV";
 
-    private static Checked Ok(string version, bool update, string notes) =>
-        new(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml(version), "kidev.unit-pov").Manifest!, update, notes);
+    private static Checked Ok(string version, bool update, string notes, Change? kind = null) =>
+        new(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml(version), "kidev.unit-pov").Manifest!,
+            kind ?? (update ? Change.Update : Change.NewPlugin), notes);
 
     private static Request Req(string version, string commit, string description = "See the game.") =>
         new(Repo, commit, SemVer.Parse(version), description, "");
@@ -85,6 +88,16 @@ public class RegistryEditTests
         Assert.Equal(new[] { "0.3.0", "0.4.0" }, e.Versions.Select(v => v.Version.ToString()));
         Assert.Equal("Now with a camera.", e.Description);
         Assert.Equal(new string('3', 40), e.Versions[0].Commit);
+    }
+
+    [Fact]
+    public void ADescriptionChangeKeepsTheVersions()
+    {
+        var first = RegistryEdit.Apply(Registry.Write(System.Array.Empty<RegistryEntry>()), Ok("0.3.0", false, "First approved version."), Req("0.3.0", new string('3', 40)), 7);
+        var json = RegistryEdit.Apply(first, Ok("0.3.0", true, "ignored", Change.Description), Req("0.3.0", new string('3', 40), "See it all."), 7);
+        var e = Assert.Single(Registry.Parse(json).Entries);
+        Assert.Equal("See it all.", e.Description);
+        Assert.Equal(("0.3.0", "First approved version."), (Assert.Single(e.Versions).Version.ToString(), e.Versions[0].Notes));
     }
 
     [Fact]

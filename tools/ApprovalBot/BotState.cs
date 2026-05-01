@@ -17,6 +17,8 @@ internal enum Phase
     Unapproved,
     /// <summary>The author closed the issue.</summary>
     Withdrawn,
+    /// <summary>Another request already holds the plugin's repository; the issue is closed.</summary>
+    Duplicate,
 }
 
 /// <summary>One line of a request's history: what happened, and the links that show it.</summary>
@@ -36,16 +38,19 @@ internal sealed class BotState
     public string? Name;
     public string? Repo;
     public string? PendingVersion;
+    public Change? PendingChange;
     public string? ApprovedBy;
+    public int? DuplicateOf;
     public List<HistoryLine> History = new();
 
     public BotState Copy() => new()
     {
         Phase = Phase, Listed = Listed, ListedVersion = ListedVersion, OpenPr = OpenPr, PrCount = PrCount, Key = Key, Id = Id,
-        Name = Name, Repo = Repo, PendingVersion = PendingVersion, ApprovedBy = ApprovedBy, History = new List<HistoryLine>(History),
+        Name = Name, Repo = Repo, PendingVersion = PendingVersion, PendingChange = PendingChange, ApprovedBy = ApprovedBy, DuplicateOf = DuplicateOf,
+        History = new List<HistoryLine>(History),
     };
 
-    public bool Final => Phase is Phase.Unapproved or Phase.Withdrawn;
+    public bool Final => Phase is Phase.Unapproved or Phase.Withdrawn or Phase.Duplicate;
 }
 
 /// <summary>The labels the bot sets; any other label on an issue or a pull request is left alone.</summary>
@@ -59,7 +64,9 @@ internal static class BotLabels
     public const string Withdrawn = "Withdrawn";
     public const string NewPlugin = "New plugin";
     public const string PluginUpdate = "Plugin update";
+    public const string DescriptionChange = "Description change";
+    public const string Duplicate = "Duplicate";
 
-    public static readonly string[] Issue = { Pending, Approved, UpdatePending, Changes, Unapproved, Withdrawn };
-    public static readonly string[] Pr = { NewPlugin, PluginUpdate };
+    public static readonly string[] Issue = { Pending, Approved, UpdatePending, Changes, Unapproved, Withdrawn, Duplicate };
+    public static readonly string[] Pr = { NewPlugin, PluginUpdate, DescriptionChange };
 }

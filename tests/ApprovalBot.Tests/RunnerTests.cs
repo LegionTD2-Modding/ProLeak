@@ -69,6 +69,7 @@ public class RunnerTests : IDisposable
     private void RegistryOnGitHub()
     {
         _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=1", "[]");
+        _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=1", "[]");
         _h.Json($"GET {Api}/repos/{Reg}/labels?per_page=100&page=1", "[]");
         _h.Json($"POST {Api}/repos/{Reg}/labels", "{}", HttpStatusCode.Created);
         _h.Json($"POST {Api}/repos/{Reg}/issues/3/comments", "{\"id\": 501, \"html_url\": \"https://github.com/" + Reg + "/issues/3#c501\"}", HttpStatusCode.Created);
@@ -144,7 +145,6 @@ public class RunnerTests : IDisposable
             ["id"] = 501, ["body"] = status, ["html_url"] = "https://c/501",
             ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = Bot },
         }) + "]");
-        _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=2", "[]");
         _h.Json($"GET {Api}/repos/{Reg}/pulls/4", "{\"state\": \"closed\", \"merged\": true, \"merged_by\": {\"login\": \"" + Bot + "\"}, \"node_id\": \"n\", \"draft\": false}");
         var runner = new Runner(new GitHub(new HttpClient(_h), "t", Reg), Reg, work, Bot, "bot@example.com", "reviewers",
             () => new DateTime(2026, 10, 28, 12, 0, 0, DateTimeKind.Utc));
@@ -156,5 +156,67 @@ public class RunnerTests : IDisposable
         Assert.Contains("Plugin Unit view (v0.3.0) approved by rev and added", final);
         Assert.Contains("Request withdrawn by the author", final);
         Assert.Equal("{\"labels\":[\"Approved\",\"Withdrawn\"]}", _h.Sent.Last(s => s.Key == $"PUT {Api}/repos/{Reg}/issues/3/labels").Body);
+    }
+
+    private Runner Runner_(string work) => new(new GitHub(new HttpClient(_h), "t", Reg), Reg, work, Bot, "bot@example.com", "reviewers",
+        () => new DateTime(2026, 10, 28, 12, 0, 0, DateTimeKind.Utc));
+
+    [Fact]
+    public async Task ASecondRequestForARepositoryIsClosedAsADuplicate()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=1", "[" + ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["number"] = 2, ["body"] = RequestFormTests.Body(repo: Plugin), ["labels"] = new System.Collections.Generic.List<object?>(),
+        }) + "]");
+        _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=2", "[]");
+        _h.Json($"PATCH {Api}/repos/{Reg}/issues/3", "{}");
+        await Runner_(work).Run("issues", Opened(RequestFormTests.Body()));
+
+        Assert.DoesNotContain(_h.Sent, s => s.Key == $"POST {Api}/repos/{Reg}/pulls");
+        Assert.Equal("{\"state\":\"closed\"}", _h.Sent.Single(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/3").Body);
+        Assert.Equal("{\"labels\":[\"Duplicate\"]}", _h.Sent.Last(s => s.Key == $"PUT {Api}/repos/{Reg}/issues/3/labels").Body);
+        Assert.Contains("#2", _h.Sent.Where(s => s.Key == $"POST {Api}/repos/{Reg}/issues/3/comments").Last().Body);
+    }
+
+    [Fact]
+    public async Task AnApprovalOfAnOlderCommitSaysSoOnThePr()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        var state = new BotState
+        {
+            Phase = Phase.Pending, OpenPr = 4, PrCount = 1, Key = "k", Id = "kidev.unit-pov", Name = "Unit view", Repo = Plugin, PendingVersion = "0.3.0",
+        };
+        _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=1", "[" + ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["id"] = 501, ["body"] = StatusComment.Render(state, "https://github.com/" + Reg), ["html_url"] = "https://c/501",
+            ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = Bot },
+        }) + "]");
+        _h.Json($"GET {Api}/orgs/LegionTD2-Modding/teams/reviewers/memberships/rev", "{\"state\": \"active\"}");
+        _h.Json($"GET {Api}/repos/{Reg}/pulls/4", "{\"state\": \"open\", \"merged\": false, \"node_id\": \"n\", \"draft\": false}");
+        _h.Json($"PUT {Api}/repos/{Reg}/pulls/4/merge", "{\"message\": \"Head branch was modified\"}", HttpStatusCode.Conflict);
+        _h.Json($"POST {Api}/repos/{Reg}/issues/4/comments", "{\"id\": 9, \"html_url\": \"https://c/9\"}", HttpStatusCode.Created);
+        var review = ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["action"] = "submitted",
+            ["sender"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "rev" },
+            ["review"] = new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["id"] = 11, ["state"] = "approved", ["body"] = "ok", ["html_url"] = "https://r/11", ["commit_id"] = new string('e', 40),
+            },
+            ["pull_request"] = new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["number"] = 4, ["draft"] = false, ["merged"] = false,
+                ["head"] = new System.Collections.Generic.Dictionary<string, object?>
+                {
+                    ["ref"] = "approval/3-1", ["repo"] = new System.Collections.Generic.Dictionary<string, object?> { ["full_name"] = Reg },
+                },
+            },
+        });
+        await Runner_(work).Run("pull_request_review", review);
+
+        Assert.Contains("not applied", _h.Sent.Single(s => s.Key == $"POST {Api}/repos/{Reg}/issues/4/comments").Body);
     }
 }

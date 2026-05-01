@@ -28,6 +28,22 @@ public class RequestFormTests
     }
 
     [Fact]
+    public void TheDescriptionIsPlainText()
+    {
+        var (r, problems) = RequestForm.Parse(Body(description: "See | the [game]: <b>@all</b>"));
+        Assert.Empty(problems);
+        Assert.Equal("See the game : b all /b", r!.Description);
+    }
+
+    [Fact]
+    public void TheRepositoryIsReadAlone()
+    {
+        Assert.Equal("LegionTD2-Modding/Unit-POV", RequestForm.RepoOf(Body(repo: "https://github.com/LegionTD2-Modding/Unit-POV", commit: "x")));
+        Assert.Null(RequestForm.RepoOf(Body(repo: "not a repo")));
+        Assert.Null(RequestForm.RepoOf("How do I install a plugin?"));
+    }
+
+    [Fact]
     public void NotesKeepTheirLines()
     {
         var (r, _) = RequestForm.Parse(Body(notes: "Adds a free camera.\r\n\r\nFixes the zoom."));

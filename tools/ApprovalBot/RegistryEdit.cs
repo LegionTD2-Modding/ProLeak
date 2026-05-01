@@ -27,7 +27,8 @@ internal static class RegistryEdit
         else
         {
             var e = list[at];
-            list[at] = new RegistryEntry(e.Id, c.Repo, r.Description, issue, e.Versions.Concat(new[] { version }).ToList());
+            IReadOnlyList<RegistryVersion> versions = c.Kind == Change.Description ? e.Versions : e.Versions.Concat(new[] { version }).ToList();
+            list[at] = new RegistryEntry(e.Id, c.Repo, r.Description, issue, versions);
         }
         return Registry.Write(list);
     }

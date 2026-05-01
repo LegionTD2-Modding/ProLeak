@@ -103,6 +103,35 @@ public class GitHubTests
         Assert.Contains("auto-merge is not allowed", e.Message);
     }
 
+    private static string Comment(long id, string user, string body) => Json.Write(new Dictionary<string, object?>
+    {
+        ["id"] = id, ["body"] = body, ["html_url"] = "https://c/" + id, ["user"] = new Dictionary<string, object?> { ["login"] = user },
+    });
+
+    [Fact]
+    public async Task TheStatusCommentIsTheBotsFirstAndEndsTheSearch()
+    {
+        const string bot = "proleak-dev-coach[bot]";
+        var url = $"GET {Api}/repos/{Registry_}/issues/3/comments?per_page=100&page=";
+        _h.Json(url + "1", "[" + Comment(1, "kidev", "hi") + "]");
+        _h.Json(url + "2", "[" + Comment(2, bot, StatusComment.Marker + "\nx") + "," + Comment(3, "kidev", "more") + "]");
+        Assert.Equal(2, (await Gh().StatusComment(3, bot))!.Value.Id);
+        Assert.DoesNotContain(_h.Sent, s => s.Key == url + "3");
+        _h.Json(url + "2", "[" + Comment(2, bot, "not the status") + "]");
+        Assert.Null(await Gh().StatusComment(3, bot));
+        Assert.DoesNotContain(_h.Sent, s => s.Key == url + "3");
+    }
+
+    [Fact]
+    public async Task IssuesAreListedWithoutPullRequests()
+    {
+        var url = $"GET {Api}/repos/{Registry_}/issues?state=all&per_page=100&page=";
+        _h.Json(url + "1", "[{\"number\": 3, \"body\": \"b\", \"labels\": [{\"name\": \"Duplicate\"}]}, {\"number\": 4, \"body\": null, \"pull_request\": {}}]");
+        _h.Json(url + "2", "[]");
+        var issue = Assert.Single(await Gh().Issues());
+        Assert.Equal((3, "b", "Duplicate"), (issue.Number, issue.Body, Assert.Single(issue.Labels)));
+    }
+
     [Fact]
     public async Task AnAnnotatedTagIsPeeled()
     {

@@ -10,11 +10,24 @@ using YamlDotNet.RepresentationModel;
 
 namespace ProLeak.ApprovalBot;
 
+/// <summary>What a passed request changes in the registry.</summary>
+internal enum Change
+{
+    /// <summary>Lists a plugin.</summary>
+    NewPlugin,
+    /// <summary>Adds a version to a listed plugin.</summary>
+    Update,
+    /// <summary>Changes only the listed plugin's description.</summary>
+    Description,
+    /// <summary>Matches the listed plugin: nothing to change.</summary>
+    Unchanged,
+}
+
 /// <summary>
 /// A request that passed every check: the repository under its current name, the plugin's id,
 /// its manifest at the commit, what it changes, and the notes it ships with.
 /// </summary>
-internal sealed record Checked(string Repo, string Id, PluginManifest Manifest, bool IsUpdate, string Notes);
+internal sealed record Checked(string Repo, string Id, PluginManifest Manifest, Change Kind, string Notes);
 
 /// <summary>Everything the bot checks before a maintainer is asked to look at a request.</summary>
 internal static class RequestCheck
@@ -28,11 +41,16 @@ internal static class RequestCheck
     /// repository (<paramref name="anyOwner"/>: a reviewer or a maintainer), and a request that
     /// once passed stays on its repository, <paramref name="ownRepo"/>.
     /// </summary>
-    public static async Task<(Checked? Ok, IReadOnlyList<string> Problems)> Run(Request r, int issue, IReadOnlyList<RegistryEntry> all, IGitHubReader gh)
+    public static async Task<(Checked? Ok, IReadOnlyList<string> Problems)> Run(Request r, int issue, string? ownRepo, IReadOnlyList<RegistryEntry> all,
+        IGitHubReader gh)
     {
         var problems = new List<string>();
         var repo = await gh.CanonicalRepo(r.Repo);
         if (repo == null) { return (null, new[] { $"{RequestForm.RepositoryField}: {r.Repo} does not exist or is not public" }); }
+        if (ownRepo != null && !Same(await gh.CanonicalRepo(ownRepo) ?? ownRepo, repo))
+        {
+            return (null, new[] { $"{RequestForm.RepositoryField}: this request is for {ownRepo} and cannot move to {repo}; put {ownRepo} back, or open a new request for {repo}" });
+        }
         if (!await gh.CommitExists(repo, r.Commit))
         {
             return (null, new[] { $"{RequestForm.CommitField}: {r.Commit} is not in {repo}" });
@@ -56,28 +74,38 @@ internal static class RequestCheck
 
         var id = PluginId.From(manifest.Author, repo.Split('/')[1]);
         RegistryEntry? listed = all.Any(e => e.Id == id) ? all.First(e => e.Id == id) : null;
-        var sameRepo = all.FirstOrDefault(e => string.Equals(e.Repo, repo, StringComparison.OrdinalIgnoreCase));
+        var sameRepo = all.FirstOrDefault(e => Same(e.Repo, repo));
         if (sameRepo.Id != null && sameRepo.Id != id) { problems.Add($"{RequestForm.RepositoryField}: {repo} is already listed as {sameRepo.Id}"); }
-        var isUpdate = false;
+        var kind = Change.NewPlugin;
         if (listed is { } entry)
         {
-            var ours = entry.Issue == issue || (entry.Issue == null && string.Equals(entry.Repo, repo, StringComparison.OrdinalIgnoreCase));
+            var ours = entry.Issue == issue || (entry.Issue == null && Same(entry.Repo, repo));
             if (!ours)
             {
                 problems.Add($"{id} is already listed" + (entry.Issue is { } n ? $" through #{n}" : $" from {entry.Repo}"));
             }
+            else if (!Same(await gh.CanonicalRepo(entry.Repo) ?? entry.Repo, repo))
+            {
+                problems.Add($"{RequestForm.RepositoryField}: {id} is listed from {entry.Repo}; an update cannot move it to {repo}");
+            }
+            else if (r.Commit == entry.Latest.Commit && r.Version.Equals(entry.Latest.Version))
+            {
+                kind = r.Description == entry.Description ? Change.Unchanged : Change.Description;
+            }
             else
             {
-                isUpdate = true;
+                kind = Change.Update;
                 await UpdateProblems(gh, entry, r, problems);
             }
         }
         if (problems.Count > 0) { return (null, problems); }
         var notes = r.Notes.Length > 0 ? r.Notes : FirstNotes;
-        return (new Checked(repo, id, manifest, isUpdate, notes), problems);
+        return (new Checked(repo, id, manifest, kind, notes), problems);
     }
 
     private static string Short(string sha) => sha.Length > 7 ? sha.Substring(0, 7) : sha;
+
+    private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
     // plugin.yml at the commit, read by ProLeak's own parser; its version and id must be the request's.
     private static async Task<PluginManifest?> Manifest(IGitHubReader gh, string repo, Request r, List<string> problems)
@@ -131,6 +159,10 @@ internal static class RequestCheck
     // An update: a higher version at a new commit, notes, and every approved (commit, version) pair still as approved.
     private static async Task UpdateProblems(IGitHubReader gh, RegistryEntry entry, Request r, List<string> problems)
     {
+        foreach (var used in entry.Versions.Where(v => v.Commit == r.Commit))
+        {
+            problems.Add($"{RequestForm.CommitField}: {Short(r.Commit)} is already approved as v{used.Version}; an update needs a new commit");
+        }
         var last = entry.Latest.Version;
         if (r.Version <= last) { problems.Add($"{RequestForm.VersionField}: an update must be higher than {last}, the last approved version"); }
         if (r.Notes.Length == 0) { problems.Add($"{RequestForm.NotesField}: an update must say what it changes; players see it when it installs"); }

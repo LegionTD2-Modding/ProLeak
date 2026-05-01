@@ -12,10 +12,12 @@ internal abstract record BotEvent;
 /// could not be read), the checks' result, and the fields' key. <c>Force</c> reads it even unchanged.
 /// <c>DuplicateOf</c> is the earlier request that already holds the repository.
 /// </summary>
-internal sealed record Edited(string Author, Request? Request, Checked? Ok, IReadOnlyList<string> Problems, string Key, bool Force) : BotEvent;
+internal sealed record Edited(string Author, Request? Request, Checked? Ok, IReadOnlyList<string> Problems, string Key, bool Force,
+    int? DuplicateOf = null) : BotEvent;
 
 /// <summary>The issue was reopened; the request is read and checked again.</summary>
-internal sealed record Reopened(string Author, Request? Request, Checked? Ok, IReadOnlyList<string> Problems, string Key) : BotEvent;
+internal sealed record Reopened(string Author, Request? Request, Checked? Ok, IReadOnlyList<string> Problems, string Key,
+    int? DuplicateOf = null) : BotEvent;
 
 internal sealed record IssueClosed(string By, bool ByAuthor, bool ByBot) : BotEvent;
 
@@ -52,6 +54,9 @@ internal sealed record EnableAutoMerge(int Pr, string Head) : BotAction;
 internal sealed record DisableAutoMerge(int Pr) : BotAction;
 
 internal sealed record ClosePr(int Pr) : BotAction;
+
+/// <summary>A comment on the pull request, for its reviewers.</summary>
+internal sealed record PrComment(int Pr, string Text) : BotAction;
 
 internal sealed record CloseIssue : BotAction;
 
@@ -107,6 +112,23 @@ internal static class Decide
         var n = s.Copy();
         n.Key = e.Key;
         var actions = new List<BotAction>();
+        if (e.DuplicateOf is { } first)
+        {
+            n.Phase = Phase.Duplicate;
+            n.DuplicateOf = first;
+            if (n.OpenPr is { } open)
+            {
+                actions.Add(new DisableAutoMerge(open));
+                actions.Add(new ClosePr(open));
+                n.OpenPr = null;
+            }
+            actions.Add(new SetIssueLabels(new[] { BotLabels.Duplicate }));
+            actions.Add(new Note($"This plugin's repository already has a request: #{first}. Each plugin keeps one request for its whole life, " +
+                $"so this issue is closed. Continue in #{first}; if its author withdrew it, they can reopen it.",
+                $"Closed as a duplicate of #{first}", false));
+            actions.Add(new CloseIssue());
+            return (n, actions);
+        }
         if (e.Ok is not { } ok || e.Request is not { } r)
         {
             n.Phase = Phase.Changes;
@@ -125,9 +147,11 @@ internal static class Decide
                 $"The request cannot go to review yet: {e.Problems.Count} problem(s) to fix", n.OpenPr != null));
             return (n, actions);
         }
+        if (ok.Kind == Change.Unchanged) { return BackToListing(n, actions); }
         var wasPending = s.Phase == Phase.Pending && s.OpenPr != null;
-        if (ok.IsUpdate) { n.Listed = true; }
+        if (ok.Kind != Change.NewPlugin) { n.Listed = true; }
         n.Phase = Phase.Pending;
+        n.PendingChange = ok.Kind;
         n.Id = ok.Id;
         n.Name = ok.Manifest.Name;
         n.Repo = ok.Repo;
@@ -146,26 +170,60 @@ internal static class Decide
             n.PrCount++;
             actions.Add(new OpenPr(n.PrCount));
         }
-        actions.Add(new SetPrLabel(ok.IsUpdate ? BotLabels.PluginUpdate : BotLabels.NewPlugin));
+        actions.Add(new SetPrLabel(ok.Kind switch
+        {
+            Change.Update => BotLabels.PluginUpdate,
+            Change.Description => BotLabels.DescriptionChange,
+            _ => BotLabels.NewPlugin,
+        }));
         actions.Add(new SetIssueLabels(n.Listed ? new[] { BotLabels.Approved, BotLabels.UpdatePending } : new[] { BotLabels.Pending }));
-        var history = ok.IsUpdate
-            ? $"{e.Author} requests approval for updating {Quote.Inline(ok.Manifest.Name)} to v{r.Version} ({Short(r.Commit)}): {Brief(ok.Notes)}"
-            : $"{e.Author} requests approval for {Quote.Inline(ok.Manifest.Name)} v{r.Version} ({Short(r.Commit)}): {Brief(r.Description)}";
-        var comment = wasPending ? null
-            : ok.IsUpdate
-                ? $"The update to v{r.Version} passed every check and waits for a maintainer's review. {EditHint}"
-                : $"Every check passed: the request waits for a maintainer's review. {EditHint}";
+        var name = Quote.Plain(ok.Manifest.Name);
+        var history = ok.Kind switch
+        {
+            Change.Update => $"{e.Author} requests approval for updating {name} to v{r.Version} ({Short(r.Commit)}): {Brief(ok.Notes)}",
+            Change.Description => $"{e.Author} requests a description change for {name}: {Brief(r.Description)}",
+            _ => $"{e.Author} requests approval for {name} v{r.Version} ({Short(r.Commit)}): {Brief(r.Description)}",
+        };
+        var comment = wasPending ? null : ok.Kind switch
+        {
+            Change.Update => $"The update to v{r.Version} passed every check and waits for a maintainer's review. {EditHint}",
+            Change.Description => $"The new description waits for a maintainer's review. {EditHint}",
+            _ => $"Every check passed: the request waits for a maintainer's review. {EditHint}",
+        };
         actions.Add(new Note(comment, history, true));
+        return (n, actions);
+    }
+
+    // The request matches the listed plugin again: a pending change is dropped, and nothing else happens.
+    private static (BotState, IReadOnlyList<BotAction>) BackToListing(BotState n, List<BotAction> actions)
+    {
+        var wasChanging = n.Phase is Phase.Pending or Phase.Changes;
+        n.Phase = Phase.Approved;
+        n.PendingVersion = n.ListedVersion;
+        n.PendingChange = null;
+        n.ApprovedBy = null;
+        if (!wasChanging) { return (n, actions); }
+        var hadPr = n.OpenPr != null;
+        if (n.OpenPr is { } pr)
+        {
+            actions.Add(new DisableAutoMerge(pr));
+            actions.Add(new ClosePr(pr));
+        }
+        actions.Add(new SetIssueLabels(new[] { BotLabels.Approved }));
+        actions.Add(new Note(hadPr ? "The request matches the listed version again: the bot dropped the pending change and closed its pull request." : null,
+            "The request matches the listed version again: nothing to change", hadPr));
+        n.OpenPr = null;
         return (n, actions);
     }
 
     private static (BotState, IReadOnlyList<BotAction>) Reopen(Reopened e, BotState s)
     {
-        var edit = new Edited(e.Author, e.Request, e.Ok, e.Problems, e.Key, Force: true);
+        var edit = new Edited(e.Author, e.Request, e.Ok, e.Problems, e.Key, Force: true, e.DuplicateOf);
         if (!s.Final) { return Edit(edit, s); }
         var n = s.Copy();
         var unlocked = n.Phase == Phase.Unapproved;
         n.Phase = n.Listed ? Phase.Approved : Phase.New;
+        n.DuplicateOf = null;
         var (next, actions) = Edit(edit, n);
         return (next, unlocked ? new BotAction[] { new UnlockIssue() }.Concat(actions).ToList() : actions);
     }
@@ -179,6 +237,12 @@ internal static class Decide
             case "approved" when !r.PrIsDraft && s.Phase == Phase.Pending:
                 n.ApprovedBy = r.By;
                 return (n, new BotAction[] { new EnableAutoMerge(r.Pr, r.Head) });
+            case "approved":
+                return (s, new BotAction[]
+                {
+                    new PrComment(r.Pr, "This approval is not applied: the request waits for the author's changes, so this pull request can still change. " +
+                        "Approve again once the bot marks it ready for review."),
+                });
             case "changes_requested":
                 n.Phase = Phase.Changes;
                 n.ApprovedBy = null;
@@ -209,17 +273,23 @@ internal static class Decide
         var n = s.Copy();
         if (c.Merged)
         {
+            var name = Quote.Plain(n.Name ?? n.Id ?? "");
+            var described = n.PendingChange == Change.Description;
             n.Listed = true;
             n.ListedVersion = n.PendingVersion;
             n.Phase = Phase.Approved;
             n.OpenPr = null;
+            n.PendingChange = null;
             return (n, new BotAction[]
             {
                 new SetIssueLabels(new[] { BotLabels.Approved }),
-                new Note($"Approved: {Quote.Inline(n.Name ?? n.Id ?? "")} v{n.ListedVersion} is in the registry. Players can install it from the Mods menu, and installed copies " +
-                    "update at their next game start. To publish an update, edit the first post of this issue with the new commit, its version " +
-                    "and what it changes.",
-                    $"Plugin {Quote.Inline(n.Name ?? n.Id ?? "")} (v{n.ListedVersion}) approved by {n.ApprovedBy ?? c.By} and added", true),
+                described
+                    ? new Note($"Approved: the new description of {name} is in the registry.",
+                        $"Description of {name} approved by {n.ApprovedBy ?? c.By} and changed", true)
+                    : new Note($"Approved: {name} v{n.ListedVersion} is in the registry. Players can install it from the Mods menu, and installed copies " +
+                        "update at their next game start. To publish an update, edit the first post of this issue with the new commit, its version " +
+                        "and what it changes.",
+                        $"Plugin {name} (v{n.ListedVersion}) approved by {n.ApprovedBy ?? c.By} and added", true),
             });
         }
         n.Phase = Phase.Unapproved;

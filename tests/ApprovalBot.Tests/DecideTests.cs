@@ -17,8 +17,9 @@ public class DecideTests
     private static Request Req(string version = "0.3.0", string commit = "", string notes = "") =>
         new(Repo, commit.Length > 0 ? commit : C030, SemVer.Parse(version), "See the game.", notes);
 
-    private static Checked Ok(string version = "0.3.0", bool update = false, string notes = "First approved version.") =>
-        new(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml(version), "kidev.unit-pov").Manifest!, update, notes);
+    private static Checked Ok(string version = "0.3.0", bool update = false, string notes = "First approved version.", Change? kind = null) =>
+        new(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml(version), "kidev.unit-pov").Manifest!,
+            kind ?? (update ? Change.Update : Change.NewPlugin), notes);
 
     private static Edited Edit(Request r, Checked? ok, params string[] problems) =>
         new Edited("kidev", r, ok, problems, Key: r.Repo + r.Commit + r.Version + r.Description + r.Notes, Force: false);
@@ -101,7 +102,7 @@ public class DecideTests
     {
         var s = Pending();
         Assert.Empty(Decide.Next(Review("approved", isReviewer: false), s).Actions);
-        Assert.Empty(Decide.Next(Review("approved", draft: true), s).Actions);
+        Assert.Empty(Decide.Next(Review("approved", draft: true), s).Actions.OfType<EnableAutoMerge>());
         Assert.Empty(Decide.Next(Review("approved", pr: 9), s).Actions);
         Assert.Empty(Decide.Next(Review("commented"), s).Actions);
         var (next, actions) = Decide.Next(Review("approved"), s);
@@ -267,6 +268,23 @@ public class DecideTests
     }
 
     [Fact]
+    public void PlainTextKeepsOnlyLettersDigitsAndPunctuation()
+    {
+        Assert.Equal("Unit view", Quote.Plain("Unit | view"));
+        Assert.Equal("Shows DPS : per wave (beta), 50% faster!", Quote.Plain("Shows *DPS*: per wave (beta), 50% faster!"));
+        var plain = Quote.Plain("a [x]: <b> @all #5 `c` _e_ ~f~ \\ | {g}\nh");
+        foreach (var c in "[]<>@#`_~\\|{}\n") { Assert.DoesNotContain(c, plain); }
+    }
+
+    [Fact]
+    public void AQuoteCannotDefineAReferenceLink()
+    {
+        var block = Quote.Block("See [the docs][1].\n[1]: https://example.com/evil\n  [docs]:https://example.com/evil");
+        Assert.DoesNotContain("]:", block);
+        Assert.DoesNotContain("]:", Quote.Inline("[1]: https://example.com/evil"));
+    }
+
+    [Fact]
     public void IssueReferencesCannotCloseOtherRequests()
     {
         var block = Quote.Block("Fixes #5 and closes LegionTD2-Modding/x#6, resolves GH-7");
@@ -277,13 +295,12 @@ public class DecideTests
     }
 
     [Fact]
-    public void TheApprovedCommentQuotesThePluginsName()
+    public void TheApprovedCommentShowsThePluginsNameAsPlainText()
     {
         var s = Pending();
         s.Name = "@org/reviewers <b>";
         var comment = One<Note>(Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), s).Actions).Comment!;
-        Assert.Contains("`@org/reviewers`", comment);
-        Assert.DoesNotContain("<b>", comment);
+        Assert.Contains("Approved: org/reviewers b v0.3.0", comment);
     }
 
     [Fact]
@@ -296,5 +313,69 @@ public class DecideTests
         var long_ = new string('y', 500);
         var h2 = One<Note>(Decide.Next(Edit(Req("0.4.0", C040, long_), Ok("0.4.0", true, long_)), listed).Actions).History;
         Assert.True(h2.Length < 400, h2.Length.ToString());
+    }
+
+    // A listed plugin with nothing pending.
+    private static BotState Listed() => Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), Pending()).Next;
+
+    [Fact]
+    public void ADescriptionChangeIsFlaggedAsSuchAndKeepsTheVersion()
+    {
+        var edit = Edit(Req() with { Description = "See it all." }, Ok(kind: Change.Description));
+        var (s, actions) = Decide.Next(edit, Listed());
+        Assert.Equal(2, One<OpenPr>(actions).Sequence);
+        Assert.Equal(BotLabels.DescriptionChange, One<SetPrLabel>(actions).Label);
+        Assert.Equal(new[] { BotLabels.Approved, BotLabels.UpdatePending }, Labels(actions));
+        Assert.Equal("kidev requests a description change for Unit view: See it all.", One<Note>(actions).History);
+        s.OpenPr = 5;
+        var (merged, done) = Decide.Next(new PrClosed(5, Merged: true, ByBot: false, By: "reviewer"), s);
+        Assert.Equal("Description of Unit view approved by reviewer and changed", One<Note>(done).History);
+        Assert.Equal("0.3.0", merged.ListedVersion);
+    }
+
+    [Fact]
+    public void ARequestBackToTheListingClosesThePendingChange()
+    {
+        var s = Listed();
+        s.OpenPr = 5;
+        s.Phase = Phase.Changes;
+        var (next, actions) = Decide.Next(Edit(Req() with { Notes = "typo" }, Ok(kind: Change.Unchanged)), s);
+        Assert.Equal(5, One<ClosePr>(actions).Pr);
+        Assert.Equal(5, One<DisableAutoMerge>(actions).Pr);
+        Assert.Equal(new[] { BotLabels.Approved }, Labels(actions));
+        Assert.Equal(Phase.Approved, next.Phase);
+        Assert.Null(next.OpenPr);
+        Assert.Empty(Decide.Next(Edit(Req() with { Notes = "typo" }, Ok(kind: Change.Unchanged)), Listed()).Actions);
+    }
+
+    [Fact]
+    public void ADuplicateRequestIsClosedAndPointsToTheFirst()
+    {
+        var (s, actions) = Decide.Next(Edit(Req(), null, "ignored") with { DuplicateOf = 3 }, new BotState());
+        Assert.Single(actions.OfType<CloseIssue>());
+        Assert.Empty(actions.OfType<OpenPr>());
+        Assert.Empty(actions.OfType<LockIssue>());
+        Assert.Equal(new[] { BotLabels.Duplicate }, Labels(actions));
+        var note = One<Note>(actions);
+        Assert.Contains("#3", note.Comment!);
+        Assert.Equal("Closed as a duplicate of #3", note.History);
+        Assert.Equal((Phase.Duplicate, 3), (s.Phase, s.DuplicateOf));
+        Assert.Empty(Decide.Next(Edit(Req(commit: C040), Ok()), s).Actions);
+        Assert.Empty(Decide.Next(new IssueClosed("kidev", ByAuthor: true, ByBot: false), s).Actions);
+        var (reopened, again) = Decide.Next(new Reopened("kidev", Req(), Ok(), Array.Empty<string>(), "key"), s);
+        Assert.Equal(1, One<OpenPr>(again).Sequence);
+        Assert.Equal(Phase.Pending, reopened.Phase);
+    }
+
+    [Fact]
+    public void AnApprovalThatCannotApplySaysSoOnThePr()
+    {
+        var changes = Decide.Next(Review("changes_requested"), Pending()).Next;
+        var (_, actions) = Decide.Next(Review("approved"), changes);
+        Assert.Empty(actions.OfType<EnableAutoMerge>());
+        var said = One<PrComment>(actions);
+        Assert.Equal(4, said.Pr);
+        Assert.Contains("not applied", said.Text);
+        Assert.Equal(4, One<PrComment>(Decide.Next(Review("approved", draft: true), Pending()).Actions).Pr);
     }
 }

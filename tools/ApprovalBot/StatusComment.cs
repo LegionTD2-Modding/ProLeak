@@ -26,6 +26,7 @@ internal static class StatusComment
         [Phase.Approved] = "Approved and listed. Edit the first post to request an update.",
         [Phase.Unapproved] = "Not approved. The decision is final.",
         [Phase.Withdrawn] = "Withdrawn by the author.",
+        [Phase.Duplicate] = "Closed: the plugin's repository already has a request.",
     };
 
     /// <summary>The comment for <paramref name="s"/>; <paramref name="registryUrl"/> is the registry repository's page.</summary>
@@ -38,7 +39,7 @@ internal static class StatusComment
         if (s.Id != null)
         {
             sb.Append("| | |\n|---|---|\n");
-            sb.Append("| Plugin | ").Append(Quote.Inline(s.Name ?? s.Id)).Append(" (`").Append(s.Id).Append("`) |\n");
+            sb.Append("| Plugin | ").Append(Quote.Plain(s.Name ?? s.Id)).Append(" (`").Append(s.Id).Append("`) |\n");
             if (s.Repo != null) { sb.Append("| Repository | https://github.com/").Append(s.Repo).Append(" |\n"); }
             if (s.ListedVersion != null) { sb.Append("| Listed version | ").Append(s.ListedVersion).Append(" |\n"); }
             if (s.Phase is Phase.Pending or Phase.Changes && s.PendingVersion != null && s.PendingVersion != s.ListedVersion)
@@ -48,6 +49,7 @@ internal static class StatusComment
             if (s.OpenPr is { } pr) { sb.Append("| Pull request | ").Append(registryUrl).Append("/pull/").Append(pr).Append(" |\n"); }
             sb.Append('\n');
         }
+        if (s.DuplicateOf is { } first) { sb.Append("**Request:** #").Append(first).Append("\n\n"); }
         if (s.History.Count > 0)
         {
             sb.Append("<details><summary>History</summary>\n\n");
@@ -88,7 +90,8 @@ internal static class StatusComment
     {
         ["phase"] = s.Phase.ToString(), ["listed"] = s.Listed, ["listed_version"] = s.ListedVersion, ["open_pr"] = s.OpenPr,
         ["pr_count"] = s.PrCount, ["key"] = s.Key, ["id"] = s.Id, ["name"] = s.Name, ["repo"] = s.Repo,
-        ["pending_version"] = s.PendingVersion, ["approved_by"] = s.ApprovedBy,
+        ["pending_version"] = s.PendingVersion, ["pending_change"] = s.PendingChange?.ToString(), ["approved_by"] = s.ApprovedBy,
+        ["duplicate_of"] = s.DuplicateOf,
         ["history"] = s.History.Select(h => new Dictionary<string, object?>
         {
             ["date"] = h.Date, ["text"] = h.Text, ["comment"] = h.CommentUrl, ["pr"] = h.Pr, ["pr_url"] = h.PrUrl, ["review"] = h.ReviewUrl,
@@ -109,7 +112,9 @@ internal static class StatusComment
             Name = JsonTree.Str(o, "name"),
             Repo = JsonTree.Str(o, "repo"),
             PendingVersion = JsonTree.Str(o, "pending_version"),
+            PendingChange = Enum.TryParse<Change>(JsonTree.Str(o, "pending_change"), out var c) ? c : null,
             ApprovedBy = JsonTree.Str(o, "approved_by"),
+            DuplicateOf = Int(JsonTree.Str(o, "duplicate_of")),
         };
         if (o.TryGetValue("history", out var raw) && raw is IReadOnlyList<object?> list)
         {

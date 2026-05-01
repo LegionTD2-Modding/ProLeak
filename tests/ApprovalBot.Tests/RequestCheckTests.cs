@@ -71,7 +71,7 @@ public class RequestCheckTests
         new(Id, repo, "See the game.", issue, new[] { new RegistryVersion(SemVer.Parse("0.3.0"), C030, "First approved version.") });
 
     private Task<(Checked? Ok, IReadOnlyList<string> Problems)> Run(Request r, int issue = 7, params RegistryEntry[] all) =>
-        RequestCheck.Run(r, issue, all, _gh);
+        RequestCheck.Run(r, issue, null, all, _gh);
 
     [Fact]
     public async Task AValidFirstRequestPasses()
@@ -79,7 +79,7 @@ public class RequestCheckTests
         Publish("0.3.0", C030);
         var (ok, problems) = await Run(Req("0.3.0", C030));
         Assert.Empty(problems);
-        Assert.Equal((Repo, Id, false, "First approved version."), (ok!.Repo, ok.Id, ok.IsUpdate, ok.Notes));
+        Assert.Equal((Repo, Id, Change.NewPlugin, "First approved version."), (ok!.Repo, ok.Id, ok.Kind, ok.Notes));
         Assert.Equal("Unit view", ok.Manifest.Name);
     }
 
@@ -90,7 +90,7 @@ public class RequestCheckTests
         Publish("0.4.0", C040);
         var (ok, problems) = await Run(Req("0.4.0", C040, "Adds a free camera."), 7, Listed(7));
         Assert.Empty(problems);
-        Assert.True(ok!.IsUpdate);
+        Assert.Equal(Change.Update, ok!.Kind);
         Assert.Equal("Adds a free camera.", ok.Notes);
     }
 
@@ -180,7 +180,7 @@ public class RequestCheckTests
         Publish("0.4.0", C040);
         var (ok, problems) = await Run(Req("0.4.0", C040, "Adds a free camera."), 9, Listed(null));
         Assert.Empty(problems);
-        Assert.True(ok!.IsUpdate);
+        Assert.Equal(Change.Update, ok!.Kind);
         Assert.Contains((await Run(Req("0.4.0", C040, "x"), 9, Listed(null, "someone/else"))).Problems, p => p.Contains("already listed"));
     }
 
@@ -188,7 +188,8 @@ public class RequestCheckTests
     public async Task AnUpdateMustBeHigherAndSayWhatChanges()
     {
         Publish("0.3.0", C030);
-        Assert.Contains((await Run(Req("0.3.0", C030, "Again."), 7, Listed(7))).Problems, p => p.Contains("higher than 0.3.0"));
+        Publish("0.3.0", C040);
+        Assert.Contains((await Run(Req("0.3.0", C040, "Again."), 7, Listed(7))).Problems, p => p.Contains("higher than 0.3.0"));
         Publish("0.4.0", C040);
         Assert.Contains((await Run(Req("0.4.0", C040), 7, Listed(7))).Problems, p => p.StartsWith("What this version changes", StringComparison.Ordinal));
     }
@@ -203,5 +204,52 @@ public class RequestCheckTests
         _gh.Tags[Repo + "@v0.3.0"] = C030;
         _gh.Commits.Remove(Repo + "@" + C030);
         Assert.Contains((await Run(Req("0.4.0", C040, "x"), 7, Listed(7))).Problems, p => p.Contains("0.3.0") && p.Contains("approved"));
+    }
+
+    [Fact]
+    public async Task ANewDescriptionForTheListedVersionIsADescriptionChange()
+    {
+        Publish("0.3.0", C030);
+        var (ok, problems) = await Run(Req("0.3.0", C030), 7, Listed(7));
+        Assert.Empty(problems);
+        Assert.Equal(Change.Description, ok!.Kind);
+    }
+
+    [Fact]
+    public async Task TheListedVersionAndDescriptionChangeNothing()
+    {
+        Publish("0.3.0", C030);
+        var (ok, problems) = await Run(Req("0.3.0", C030) with { Description = "See the game." }, 7, Listed(7));
+        Assert.Empty(problems);
+        Assert.Equal(Change.Unchanged, ok!.Kind);
+    }
+
+    [Fact]
+    public async Task AnApprovedCommitCannotComeBackAsAnotherVersion()
+    {
+        Publish("0.3.0", C030);
+        Assert.Contains((await Run(Req("0.4.0", C030, "x"), 7, Listed(7))).Problems, p => p.Contains("8b96e20 is already approved as v0.3.0"));
+    }
+
+    [Fact]
+    public async Task AnUpdateCannotMoveTheListedPluginToAnotherRepository()
+    {
+        Publish("0.3.0", C030);
+        Publish("0.4.0", C040);
+        _gh.Repos["someone/Unit-POV"] = "someone/Unit-POV";
+        Assert.Contains((await Run(Req("0.4.0", C040, "x"), 7, Listed(7, "someone/Unit-POV"))).Problems,
+            p => p.StartsWith("Repository:", StringComparison.Ordinal) && p.Contains("someone/Unit-POV"));
+    }
+
+    [Fact]
+    public async Task ARequestStaysOnItsFirstRepository()
+    {
+        Publish("0.3.0", C030);
+        _gh.Repos["kidev/other"] = "kidev/other";
+        var (ok, problems) = await RequestCheck.Run(Req("0.3.0", C030), 7, "kidev/other", Array.Empty<RegistryEntry>(), _gh);
+        Assert.Null(ok);
+        Assert.Contains(problems, p => p.StartsWith("Repository:", StringComparison.Ordinal) && p.Contains("kidev/other"));
+        _gh.Repos["kidev/old-pov"] = Repo;
+        Assert.Empty((await RequestCheck.Run(Req("0.3.0", C030), 7, "kidev/old-pov", Array.Empty<RegistryEntry>(), _gh)).Problems);
     }
 }

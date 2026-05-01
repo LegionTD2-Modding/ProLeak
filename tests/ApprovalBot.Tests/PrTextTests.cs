@@ -1,4 +1,5 @@
 using ProLeak.ApprovalBot;
+using ProLeak.Core.Distribution;
 using ProLeak.Core.Manifest;
 using ProLeak.Core.Versioning;
 using Xunit;
@@ -8,22 +9,28 @@ namespace ProLeak.ApprovalBot.Tests;
 public class PrTextTests
 {
     private const string Repo = "LegionTD2-Modding/Unit-POV";
+    private static readonly string C030 = new('3', 40);
+    private static readonly string C040 = new('4', 40);
 
-    private static Checked Ok(bool update, string notes) =>
-        new(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml("0.4.0"), "kidev.unit-pov").Manifest!, update, notes);
+    private static Checked Ok(bool update, string notes, string yml = "", Change? kind = null) =>
+        new(Repo, "kidev.unit-pov", ManifestParser.Parse(yml.Length > 0 ? yml : RequestCheckTests.Yml("0.4.0"), "kidev.unit-pov").Manifest!,
+            kind ?? (update ? Change.Update : Change.NewPlugin), notes);
 
-    private static Request Req() => new(Repo, new string('4', 40), SemVer.Parse("0.4.0"), "See @all <b>.", "");
+    private static Request Req() => new(Repo, C040, SemVer.Parse("0.4.0"), "See @all <b>.", "");
+
+    private static RegistryEntry Listed(string commit, string version) =>
+        new("kidev.unit-pov", Repo, "See the game.", 7, new[] { new RegistryVersion(SemVer.Parse(version), commit, "First approved version.") });
 
     [Fact]
     public void ThePrBodyLinksItsIssueAndComparesAnUpdate()
     {
-        var body = PrText.Body(Ok(true, "Adds a free camera."), Req(), 7, new string('3', 40));
+        var body = PrText.Body(Ok(true, "Adds a free camera."), Req(), 7, Listed(C030, "0.3.0"));
         Assert.StartsWith("<!-- proleak-approval:issue=7 -->", body);
         Assert.Contains("Request: #7", body);
         Assert.DoesNotContain("Closes", body);
-        Assert.Contains($"https://github.com/{Repo}/compare/{new string('3', 40)}...{new string('4', 40)}", body);
+        Assert.Contains($"https://github.com/{Repo}/compare/{C030}...{C040}", body);
         Assert.Contains("> Adds a free camera.", body);
-        Assert.Contains("`@all`", body);
+        Assert.DoesNotContain("@all", body);
         Assert.DoesNotContain("<b>", body);
         Assert.Equal("Update Unit view to v0.4.0 (kidev.unit-pov)", PrText.Title(Ok(true, "x"), Req()));
         Assert.Equal("Approve Unit view v0.4.0 (kidev.unit-pov)", PrText.Title(Ok(false, "x"), Req()));
@@ -33,15 +40,36 @@ public class PrTextTests
     public void ANewPluginLinksItsTreeAtTheCommit()
     {
         var body = PrText.Body(Ok(false, "First approved version."), Req(), 7, null);
-        Assert.Contains($"https://github.com/{Repo}/tree/{new string('4', 40)}", body);
+        Assert.Contains($"https://github.com/{Repo}/tree/{C040}", body);
         Assert.DoesNotContain("/compare/", body);
     }
 
     [Fact]
     public void ThePrTitleCannotCloseAnIssue()
     {
-        var c = new Checked(Repo, "kidev.unit-pov", ManifestParser.Parse(RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: \"x fixes #5\""),
-            "kidev.unit-pov").Manifest!, false, "n");
-        Assert.Contains("`#5`", PrText.Title(c, Req()));
+        var c = Ok(false, "n", RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: \"x fixes #5\""));
+        Assert.DoesNotContain("#5", PrText.Title(c, Req()));
+    }
+
+    [Fact]
+    public void ANameCannotBreakTheTable()
+    {
+        var c = Ok(false, "n", RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: \"Unit | view\""));
+        Assert.Equal("Approve Unit view v0.4.0 (kidev.unit-pov)", PrText.Title(c, Req()));
+        Assert.Contains("| Plugin | Unit view (`kidev.unit-pov`) |", PrText.Body(c, Req(), 7, null));
+    }
+
+    [Fact]
+    public void ADescriptionChangeIsNoApprovalRequest()
+    {
+        var c = Ok(true, "First approved version.", kind: Change.Description);
+        var r = new Request(Repo, C040, SemVer.Parse("0.4.0"), "See the game through the eyes of any unit.", "");
+        Assert.Equal("Change the description of Unit view (kidev.unit-pov)", PrText.Title(c, r));
+        var body = PrText.Body(c, r, 7, Listed(C040, "0.4.0"));
+        Assert.Contains("| Listed description | See the game. |", body);
+        Assert.Contains("| Description | See the game through the eyes of any unit. |", body);
+        Assert.Contains("only the description", body);
+        Assert.DoesNotContain("/compare/", body);
+        Assert.DoesNotContain("What this version changes", body);
     }
 }

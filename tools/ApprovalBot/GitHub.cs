@@ -42,6 +42,7 @@ internal sealed class GitHub : IGitHubReader
     {
         [BotLabels.Pending] = "fbca04", [BotLabels.Approved] = "2ea043", [BotLabels.UpdatePending] = "fbca04", [BotLabels.Changes] = "d93f0b",
         [BotLabels.Unapproved] = "b60205", [BotLabels.Withdrawn] = "8b949e", [BotLabels.NewPlugin] = "1f6feb", [BotLabels.PluginUpdate] = "5319e7",
+        [BotLabels.Duplicate] = "cfd3d7", [BotLabels.DescriptionChange] = "0e8a16",
     };
 
     private readonly HttpClient _http;
@@ -152,18 +153,41 @@ internal sealed class GitHub : IGitHubReader
 
     public Task<byte[]?> ArchiveAt(string repo, string sha) => Download($"{Codeload}/{repo}/zip/{sha}", Archive.MaxBytes);
 
-    /// <summary>The issue's comments, oldest first: id, author, body and address.</summary>
-    public async Task<IReadOnlyList<(long Id, string User, string Body, string Url)>> Comments(int issue)
+    /// <summary>
+    /// The request's status comment: the first comment <paramref name="bot"/> made on the issue, when
+    /// it is one. Comments after the bot's first are never read.
+    /// </summary>
+    public async Task<(long Id, string Body)?> StatusComment(int issue, string bot)
     {
-        var all = new List<(long, string, string, string)>();
         for (var page = 1; ; page++)
         {
             var list = List(await Must(HttpMethod.Get, Repo($"/issues/{issue}/comments?per_page=100&page={page}")));
-            if (list.Count == 0) { return all; }
+            if (list.Count == 0) { return null; }
             foreach (var c in list.OfType<IReadOnlyDictionary<string, object?>>())
             {
-                all.Add((long.Parse(JsonTree.Str(c, "id") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
-                    Sub(c, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(c, "body") ?? "", JsonTree.Str(c, "html_url") ?? ""));
+                if ((Sub(c, "user") is { } u ? JsonTree.Str(u, "login") : null) != bot) { continue; }
+                var body = JsonTree.Str(c, "body") ?? "";
+                if (!body.StartsWith(ApprovalBot.StatusComment.Marker, StringComparison.Ordinal)) { return null; }
+                return (long.Parse(JsonTree.Str(c, "id") ?? "0", System.Globalization.CultureInfo.InvariantCulture), body);
+            }
+        }
+    }
+
+    /// <summary>Every issue of the registry repository, open or closed, without its pull requests.</summary>
+    public async Task<IReadOnlyList<IssueSummary>> Issues()
+    {
+        var all = new List<IssueSummary>();
+        for (var page = 1; ; page++)
+        {
+            var list = List(await Must(HttpMethod.Get, Repo($"/issues?state=all&per_page=100&page={page}")));
+            if (list.Count == 0) { return all; }
+            foreach (var i in list.OfType<IReadOnlyDictionary<string, object?>>().Where(i => !i.ContainsKey("pull_request")))
+            {
+                var labels = i.TryGetValue("labels", out var raw) && raw is IReadOnlyList<object?> l
+                    ? l.OfType<IReadOnlyDictionary<string, object?>>().Select(x => JsonTree.Str(x, "name") ?? "").ToList()
+                    : new List<string>();
+                all.Add(new IssueSummary(int.Parse(JsonTree.Str(i, "number") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
+                    JsonTree.Str(i, "body") ?? "", labels));
             }
         }
     }
@@ -182,7 +206,7 @@ internal sealed class GitHub : IGitHubReader
     {
         var current = List(await Must(HttpMethod.Get, Repo($"/issues/{number}/labels?per_page=100")))
             .OfType<IReadOnlyDictionary<string, object?>>().Select(l => JsonTree.Str(l, "name") ?? "").ToList();
-        var kept = current.Where(l => !botSet.Contains(l)).Concat(labels).Distinct().ToList<object?>();
+        var kept = current.Where(l => !botSet.Contains(l, StringComparer.OrdinalIgnoreCase)).Concat(labels).Distinct().ToList<object?>();
         await Must(HttpMethod.Put, Repo($"/issues/{number}/labels"), new Dictionary<string, object?> { ["labels"] = kept });
     }
 

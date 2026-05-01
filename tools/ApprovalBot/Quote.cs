@@ -21,10 +21,19 @@ internal static class Quote
     /// <summary><paramref name="text"/> on one line, for the history.</summary>
     public static string Inline(string text) => Regex.Replace(Inert(text), @"\s+", " ").Trim();
 
+    // Characters Markdown and HTML give no meaning to here.
+    private static readonly Regex Special = new(@"[^\p{L}\p{N} .,:;'""!?()/%+-]+", RegexOptions.CultureInvariant);
+
+    /// <summary>
+    /// <paramref name="text"/> on one line, each run of characters other than letters, digits, spaces
+    /// and <c>. , : ; ' " ! ? ( ) / % + -</c> turned into one space: a plugin's name or description.
+    /// </summary>
+    public static string Plain(string text) => Regex.Replace(Special.Replace(text, " "), @"\s+", " ").Trim();
+
     private static string Inert(string text)
     {
         var s = text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("`", "'");
-        s = s.Replace("](", "] (");
+        s = s.Replace("](", "] (").Replace("]:", "] :");
         s = IssueRef.Replace(s, m => "`" + m.Value + "`");
         return Mention.Replace(s, m => "`" + m.Value + "`");
     }

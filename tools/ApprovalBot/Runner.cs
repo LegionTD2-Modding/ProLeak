@@ -40,9 +40,8 @@ internal sealed class Runner
     public async Task Run(string eventName, string payload)
     {
         if (Incoming.Read(eventName, payload, _registryRepo) is not { } e || e.Issue <= 0) { return; }
-        var comments = await _gh.Comments(e.Issue);
-        var status = comments.FirstOrDefault(c => c.User == _botLogin && c.Body.StartsWith(StatusComment.Marker, StringComparison.Ordinal));
-        var state = status.Body == null ? null : StatusComment.Read(status.Body);
+        var status = await _gh.StatusComment(e.Issue, _botLogin);
+        var state = status is { } found ? StatusComment.Read(found.Body) : null;
         if (state == null && (e.Event != "issues" || !e.Body.Contains("### " + RequestForm.RepositoryField))) { return; }
         state ??= new BotState();
 
@@ -55,16 +54,26 @@ internal sealed class Runner
                 var (r, problems) = RequestForm.Parse(e.Body);
                 var key = Key(r, e.Body);
                 var force = e.Action != "edited";
-                if (!force && key == state.Key) { return; }
+                if ((!force && key == state.Key) || (state.Final && e.Action != "reopened")) { return; }
+                int? duplicateOf = null;
                 if (r != null)
                 {
-                    var (passed, checkProblems) = await RequestCheck.Run(r, e.Issue, Registry.Parse(PrBranch.MainRegistry(_registryDir)).Entries, _gh);
-                    (ok, problems) = (passed, checkProblems);
+                    var entries = Registry.Parse(PrBranch.MainRegistry(_registryDir)).Entries;
+                    // A request holds its repository once it passed; until then another request may hold it first.
+                    if (state.Repo == null)
+                    {
+                        duplicateOf = Duplicates.Of(e.Issue, r.Repo, await _gh.CanonicalRepo(r.Repo), await _gh.Issues(), entries);
+                    }
+                    if (duplicateOf == null)
+                    {
+                        var (passed, checkProblems) = await RequestCheck.Run(r, e.Issue, state.Repo, entries, _gh);
+                        (ok, problems) = (passed, checkProblems);
+                    }
                 }
                 request = r;
                 ev = e.Action == "reopened"
-                    ? new Reopened(e.Author, r, ok, problems, key)
-                    : new Edited(e.Author, r, ok, problems, key, force);
+                    ? new Reopened(e.Author, r, ok, problems, key, duplicateOf)
+                    : new Edited(e.Author, r, ok, problems, key, force, duplicateOf);
                 break;
             case ("issues", "closed"):
                 ev = new IssueClosed(e.Sender, e.Sender == e.Author, e.Sender == _botLogin);
@@ -99,7 +108,7 @@ internal sealed class Runner
         if (actions.Count == 0 && missed.Count == 0) { return; }
 
         await _gh.EnsureLabels();
-        var statusId = status.Body != null ? status.Id : (await _gh.PostComment(e.Issue, StatusComment.Render(next, RegistryUrl))).Id;
+        var statusId = status is { } kept ? kept.Id : (await _gh.PostComment(e.Issue, StatusComment.Render(next, RegistryUrl))).Id;
         if (missed.Count > 0)
         {
             var caughtUp = state;
@@ -120,7 +129,7 @@ internal sealed class Runner
                 case OpenPr open:
                     var branch = $"approval/{e.Issue}-{open.Sequence}";
                     Build(branch, ok!, request!, e.Issue);
-                    var (number, _) = await _gh.CreatePr(PrText.Title(ok!, request!), branch, PrText.Body(ok!, request!, e.Issue, PreviousCommit(ok!)));
+                    var (number, _) = await _gh.CreatePr(PrText.Title(ok!, request!), branch, PrText.Body(ok!, request!, e.Issue, Listed(ok!)));
                     next.OpenPr = pr = number;
                     // The new number is kept at once: a later failure must not open a second pull request.
                     await _gh.EditComment(statusId, StatusComment.Render(next, RegistryUrl));
@@ -128,7 +137,7 @@ internal sealed class Runner
                     break;
                 case UpdatePr update:
                     Build($"approval/{e.Issue}-{next.PrCount}", ok!, request!, e.Issue);
-                    await _gh.EditPr(update.Pr, PrText.Title(ok!, request!), PrText.Body(ok!, request!, e.Issue, PreviousCommit(ok!)));
+                    await _gh.EditPr(update.Pr, PrText.Title(ok!, request!), PrText.Body(ok!, request!, e.Issue, Listed(ok!)));
                     break;
                 case MarkDraft d:
                     var (draftNode, isDraft, _) = await _gh.Pr(d.Pr);
@@ -143,7 +152,13 @@ internal sealed class Runner
                     if (merging) { await _gh.DisableAutoMerge(offNode); }
                     break;
                 case EnableAutoMerge on:
-                    await _gh.MergeWhenReady(on.Pr, (await _gh.Pr(on.Pr)).NodeId, on.Head);
+                    if (await _gh.MergeWhenReady(on.Pr, (await _gh.Pr(on.Pr)).NodeId, on.Head) == MergeResult.Stale)
+                    {
+                        await _gh.PostComment(on.Pr, "This approval is not applied: the pull request changed after the review. Review its current commit.");
+                    }
+                    break;
+                case PrComment said:
+                    await _gh.PostComment(said.Pr, said.Text);
                     break;
                 case RequestReview rr:
                     await _gh.RequestTeamReview(rr.Pr, _team);
@@ -180,10 +195,19 @@ internal sealed class Runner
     private void Build(string branch, Checked ok, Request r, int issue)
     {
         var json = RegistryEdit.Apply(PrBranch.MainRegistry(_registryDir), ok, r, issue);
-        PrBranch.Build(_registryDir, branch, ok.Id, ok.Repo, r.Commit, json, $"{(ok.IsUpdate ? "Update" : "Approve")} {ok.Id} {r.Version}",
-            _botLogin, _botEmail);
+        var message = ok.Kind switch
+        {
+            Change.Update => $"Update {ok.Id} {r.Version}",
+            Change.Description => $"Describe {ok.Id}",
+            _ => $"Approve {ok.Id} {r.Version}",
+        };
+        PrBranch.Build(_registryDir, branch, ok.Id, ok.Repo, r.Commit, json, message, _botLogin, _botEmail);
     }
 
-    private string? PreviousCommit(Checked ok) =>
-        ok.IsUpdate ? Registry.Parse(PrBranch.MainRegistry(_registryDir)).Entries.Where(x => x.Id == ok.Id).Select(x => x.Latest.Commit).FirstOrDefault() : null;
+    // The plugin as main lists it, or null for a new plugin.
+    private RegistryEntry? Listed(Checked ok)
+    {
+        var entries = Registry.Parse(PrBranch.MainRegistry(_registryDir)).Entries;
+        return entries.Any(x => x.Id == ok.Id) ? entries.First(x => x.Id == ok.Id) : null;
+    }
 }
