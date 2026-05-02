@@ -126,10 +126,10 @@ public class GitHubTests
     public async Task IssuesAreListedWithoutPullRequests()
     {
         var url = $"GET {Api}/repos/{Registry_}/issues?state=all&per_page=100&page=";
-        _h.Json(url + "1", "[{\"number\": 3, \"body\": \"b\", \"labels\": [{\"name\": \"Duplicate\"}]}, {\"number\": 4, \"body\": null, \"pull_request\": {}}]");
+        _h.Json(url + "1", "[{\"number\": 3, \"user\": {\"login\": \"kidev\"}, \"body\": \"b\", \"labels\": [{\"name\": \"Duplicate\"}]}, {\"number\": 4, \"body\": null, \"pull_request\": {}}]");
         _h.Json(url + "2", "[]");
         var issue = Assert.Single(await Gh().Issues());
-        Assert.Equal((3, "b", "Duplicate"), (issue.Number, issue.Body, Assert.Single(issue.Labels)));
+        Assert.Equal((3, "kidev", "b", "Duplicate"), (issue.Number, issue.Author, issue.Body, Assert.Single(issue.Labels)));
     }
 
     [Fact]

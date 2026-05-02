@@ -187,7 +187,7 @@ internal sealed class GitHub : IGitHubReader
                     ? l.OfType<IReadOnlyDictionary<string, object?>>().Select(x => JsonTree.Str(x, "name") ?? "").ToList()
                     : new List<string>();
                 all.Add(new IssueSummary(int.Parse(JsonTree.Str(i, "number") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
-                    JsonTree.Str(i, "body") ?? "", labels));
+                    Sub(i, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(i, "body") ?? "", labels));
             }
         }
     }

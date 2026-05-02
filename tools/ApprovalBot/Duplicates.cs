@@ -6,7 +6,7 @@ using ProLeak.Core.Distribution;
 namespace ProLeak.ApprovalBot;
 
 /// <summary>An issue of the registry repository: its number, who opened it, its first post and its labels.</summary>
-internal sealed record IssueSummary(int Number, string Body, IReadOnlyList<string> Labels);
+internal sealed record IssueSummary(int Number, string Author, string Body, IReadOnlyList<string> Labels);
 
 /// <summary>Finds the request that already holds a plugin's repository: each repository has one request.</summary>
 internal static class Duplicates
@@ -21,9 +21,11 @@ internal static class Duplicates
     {
         bool Named(string? other) =>
             other != null && (string.Equals(other, repo, StringComparison.OrdinalIgnoreCase) || string.Equals(other, canonical, StringComparison.OrdinalIgnoreCase));
+        var owner = (canonical ?? repo).Split('/')[0];
 
         var earlier = issues
-            .Where(i => i.Number < issue && !i.Labels.Contains(BotLabels.Duplicate, StringComparer.OrdinalIgnoreCase) && Named(RequestForm.RepoOf(i.Body)))
+            .Where(i => i.Number < issue && string.Equals(i.Author, owner, StringComparison.OrdinalIgnoreCase)
+                && !i.Labels.Contains(BotLabels.Duplicate, StringComparer.OrdinalIgnoreCase) && Named(RequestForm.RepoOf(i.Body)))
             .Select(i => i.Number);
         var listed = all.Where(e => e.Issue is { } n && n != issue && Named(e.Repo)).Select(e => e.Issue!.Value);
         var first = earlier.Concat(listed).DefaultIfEmpty(0).Min();

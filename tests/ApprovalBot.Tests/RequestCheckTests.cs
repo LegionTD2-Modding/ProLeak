@@ -30,7 +30,7 @@ internal sealed class FakeReader : IGitHubReader
 
 public class RequestCheckTests
 {
-    private const string Repo = "LegionTD2-Modding/Unit-POV";
+    private const string Repo = "kidev/Unit-POV";
     private const string Id = "kidev.unit-pov";
     private static readonly string C030 = RequestFormTests.Commit;
     private static readonly string C040 = new('4', 40);
@@ -71,7 +71,7 @@ public class RequestCheckTests
         new(Id, repo, "See the game.", issue, new[] { new RegistryVersion(SemVer.Parse("0.3.0"), C030, "First approved version.") });
 
     private Task<(Checked? Ok, IReadOnlyList<string> Problems)> Run(Request r, int issue = 7, params RegistryEntry[] all) =>
-        RequestCheck.Run(r, issue, null, all, _gh);
+        RequestCheck.Run(r, issue, "kidev", null, all, _gh);
 
     [Fact]
     public async Task AValidFirstRequestPasses()
@@ -246,10 +246,23 @@ public class RequestCheckTests
     {
         Publish("0.3.0", C030);
         _gh.Repos["kidev/other"] = "kidev/other";
-        var (ok, problems) = await RequestCheck.Run(Req("0.3.0", C030), 7, "kidev/other", Array.Empty<RegistryEntry>(), _gh);
+        var (ok, problems) = await RequestCheck.Run(Req("0.3.0", C030), 7, "kidev", "kidev/other", Array.Empty<RegistryEntry>(), _gh);
         Assert.Null(ok);
         Assert.Contains(problems, p => p.StartsWith("Repository:", StringComparison.Ordinal) && p.Contains("kidev/other"));
         _gh.Repos["kidev/old-pov"] = Repo;
-        Assert.Empty((await RequestCheck.Run(Req("0.3.0", C030), 7, "kidev/old-pov", Array.Empty<RegistryEntry>(), _gh)).Problems);
+        Assert.Empty((await RequestCheck.Run(Req("0.3.0", C030), 7, "kidev", "kidev/old-pov", Array.Empty<RegistryEntry>(), _gh)).Problems);
+    }
+
+    [Fact]
+    public async Task OnlyTheRepositorysOwnerCanRequestIt()
+    {
+        Publish("0.3.0", C030);
+        var (ok, problems) = await RequestCheck.Run(Req("0.3.0", C030), 7, "troll", null, Array.Empty<RegistryEntry>(), _gh);
+        Assert.Null(ok);
+        Assert.Equal(new[] { $"Repository: {Repo} belongs to kidev; only kidev can request it" }, problems);
+        _gh.Repos["LegionTD2-Modding/Unit-POV"] = "LegionTD2-Modding/Unit-POV";
+        Assert.Contains((await RequestCheck.Run(Req("0.3.0", C030) with { Repo = "LegionTD2-Modding/Unit-POV" }, 7, "kidev", null,
+            Array.Empty<RegistryEntry>(), _gh)).Problems, p => p.Contains("only LegionTD2-Modding can request it"));
+        Assert.Empty((await RequestCheck.Run(Req("0.3.0", C030), 7, "KiDev", null, Array.Empty<RegistryEntry>(), _gh)).Problems);
     }
 }

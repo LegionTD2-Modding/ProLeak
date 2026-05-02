@@ -16,7 +16,7 @@ public class RunnerTests : IDisposable
 {
     private const string Api = "https://api.github.com";
     private const string Reg = "LegionTD2-Modding/ProLeakApprovedPlugins";
-    private const string Plugin = "LegionTD2-Modding/Unit-POV";
+    private const string Plugin = "kidev/Unit-POV";
     private const string Bot = "proleak-dev-coach[bot]";
     private static readonly string Sha = RequestFormTests.Commit;
     private readonly string _dir = Path.Combine(Path.GetTempPath(), "proleak-approval-run-" + Guid.NewGuid().ToString("N"));
@@ -102,7 +102,7 @@ public class RunnerTests : IDisposable
         RegistryOnGitHub();
         var runner = new Runner(new GitHub(new HttpClient(_h), "t", Reg), Reg, work, Bot, "bot@example.com", "reviewers",
             () => new DateTime(2026, 10, 27, 12, 0, 0, DateTimeKind.Utc));
-        await runner.Run("issues", Opened(RequestFormTests.Body()));
+        await runner.Run("issues", Opened(RequestFormTests.Body(repo: Plugin)));
 
         var posts = _h.Sent.Where(s => s.Key == $"POST {Api}/repos/{Reg}/issues/3/comments").ToList();
         Assert.StartsWith("{\"body\":\"" + StatusComment.Marker, posts[0].Body);
@@ -169,10 +169,11 @@ public class RunnerTests : IDisposable
         _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=1", "[" + ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
         {
             ["number"] = 2, ["body"] = RequestFormTests.Body(repo: Plugin), ["labels"] = new System.Collections.Generic.List<object?>(),
+            ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
         }) + "]");
         _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=2", "[]");
         _h.Json($"PATCH {Api}/repos/{Reg}/issues/3", "{}");
-        await Runner_(work).Run("issues", Opened(RequestFormTests.Body()));
+        await Runner_(work).Run("issues", Opened(RequestFormTests.Body(repo: Plugin)));
 
         Assert.DoesNotContain(_h.Sent, s => s.Key == $"POST {Api}/repos/{Reg}/pulls");
         Assert.Equal("{\"state\":\"closed\"}", _h.Sent.Single(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/3").Body);

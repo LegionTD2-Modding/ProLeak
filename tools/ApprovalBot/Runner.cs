@@ -66,7 +66,7 @@ internal sealed class Runner
                     }
                     if (duplicateOf == null)
                     {
-                        var (passed, checkProblems) = await RequestCheck.Run(r, e.Issue, state.Repo, entries, _gh);
+                        var (passed, checkProblems) = await RequestCheck.Run(r, e.Issue, e.Author, state.Repo, entries, _gh);
                         (ok, problems) = (passed, checkProblems);
                     }
                 }
