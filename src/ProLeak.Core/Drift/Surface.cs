@@ -169,6 +169,8 @@ public static class Surface
         M("overview.apply-layout", Game, StreamCamera, "ApplyLayout", new[] { "System.Boolean", "System.Boolean" }, "camera"),
         E("overview.refresh", SurfaceKind.Method, Game, StreamCamera, "Refresh", "camera"),
         E("overview.theme", SurfaceKind.Method, Game, StreamCamera, "OnHudThemeChanged", "camera"),
+        E("overview.lighting", SurfaceKind.Method, Game, StreamCamera, "OnLightingThemeChanged", "camera"),
+        E("overview.wave", SurfaceKind.Method, Game, StreamCamera, "OnWaveNumberChanged", "camera"),
         E("overview.decided", SurfaceKind.Method, Game, StreamCamera, "OnGameDecided", "camera"),
         E("overview.lifebars", SurfaceKind.Method, Game, StreamCamera, "DestroyLifebarOverlays", "camera"),
         M("overview.tracking", Game, StreamCamera, "ResetCombatTracking", new[] { "System.Int32" }, "camera"),

@@ -6,6 +6,7 @@ using Assets.Api;
 using Assets.Features.Gameplay;
 using Assets.Features.Lobby;
 using ProLeak.Core.Drift;
+using ProLeak.Core.Ui;
 using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives;
@@ -32,6 +33,8 @@ internal static class SpectatorOverview
     private static readonly MethodInfo? ApplyLayout = GameSurface.Method("overview.apply-layout");
     private static readonly MethodInfo? Refresh = GameSurface.Method("overview.refresh");
     private static readonly MethodInfo? Theme = GameSurface.Method("overview.theme");
+    private static readonly MethodInfo? Lighting = GameSurface.Method("overview.lighting");
+    private static readonly MethodInfo? Wave = GameSurface.Method("overview.wave");
     private static readonly MethodInfo? Decided = GameSurface.Method("overview.decided");
     private static readonly MethodInfo? Lifebars = GameSurface.Method("overview.lifebars");
     private static readonly MethodInfo? Tracking = GameSurface.Method("overview.tracking");
@@ -75,7 +78,7 @@ internal static class SpectatorOverview
 
     /// <summary>What of the stream camera this game version lacks, or null when it has it all.</summary>
     public static string? Missing() =>
-        ApplyLayout == null || Refresh == null || Theme == null || Decided == null || Lifebars == null || Tracking == null || Fader == null
+        ApplyLayout == null || Refresh == null || Theme == null || Lighting == null || Wave == null || Decided == null || Lifebars == null || Tracking == null || Fader == null
         || Array.Exists(Flags, f => f == null) || Locked == null || Cinematic == null || FaderType == null || Cancel == null || Banners == null
         || Results == null || ScreenPanes.Missing() != null
             ? "the stream camera"
@@ -213,7 +216,8 @@ internal static class SpectatorOverview
         if (_hooked) { return; }
         _hooked = true;
         HudApi.OnSetHudTheme += theme => Each(() => Theme, theme);
-        HudApi.OnSetWaveNumber += _ => Each(() => Refresh);
+        EnvironmentApi.OnSetLightingTheme += theme => Each(() => Lighting, theme);
+        HudApi.OnSetWaveNumber += wave => Each(() => Wave, wave);
         HudApi.OnRefreshSpectatorLeaks += () => Each(() => Refresh);
         PostGameStats.OnGameDecidedInGame += m => Each(() => Decided, m);
         LevelData.OnGameBegun += _ => Guard(Begin);
@@ -327,6 +331,7 @@ internal static class SpectatorOverview
         }
 
         private static readonly float?[] KingAt = new float?[4];
+        private static readonly OverviewPhase Phase = new();
         private static int _wave = -1;
         private static bool _decided;
         private static float _nextFollow;
@@ -335,6 +340,7 @@ internal static class SpectatorOverview
 
         public static void Begin()
         {
+            Phase.Reset(HudApi.HudTheme == "day");
             _decided = false;
             _wave = -1;
             _split = "";
@@ -355,6 +361,8 @@ internal static class SpectatorOverview
                 Decide(m);
                 return;
             }
+            if (arg is string theme) { Phase.Theme(theme); }
+            if (arg is int) { Phase.Wave(); }
             Layout();
         }
 
@@ -383,11 +391,16 @@ internal static class SpectatorOverview
         {
             if (_decided) { return; }
             var wave = HudApi.GetWaveNumber();
-            var battle = HudApi.HudTheme == "day";
+            var battle = Phase.Battle;
             if (wave != _wave || !battle)
             {
                 _wave = wave;
                 Array.Clear(KingAt, 0, KingAt.Length);
+            }
+            if (Phase.ForgetStaleLeaks(wave))
+            {
+                Array.Clear(KingAt, 0, KingAt.Length);
+                foreach (var p in PlayerApi.GetPlayingPlayers()) { Snapshot.PlayerProperties[p].LeakedPercentPerWave.Remove(wave); }
             }
             var king = Enumerable.Range(0, Pairs.Length).Select(i => battle && Finished(i, wave)).ToArray();
             var slots = new List<Slot>();
