@@ -80,6 +80,22 @@ public class LatePatchesTests
     }
 
     [Fact]
+    public void AMethodFoundOnceTheGameStartedIsPatchedOrItsFeatureGoesOff()
+    {
+        var warned = new List<string>();
+        var patched = new List<string>();
+        var late = new LatePatches(Resolve, warned.Add);
+        var asked = 0;
+        late.Found("ready handler", () => { asked++; return typeof(Ready).GetMethod(nameof(Ready.Theme)); }, "watch.pings", typeof(Prefixes),
+            nameof(Prefixes.Before));
+        late.Found("missing handler", () => null, "watch.other", typeof(Prefixes), nameof(Prefixes.Before));
+        Assert.Equal(0, asked);
+        late.Install(AsHarmony(patched));
+        Assert.Equal(new[] { "watch.pings" }, patched);
+        Assert.Contains("assets: the game has no missing handler; watch.other is off", warned);
+    }
+
+    [Fact]
     public void AssetCodePatchesTheGameOnlyThroughLatePatches()
     {
         var dir = Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "src", "ProLeak.Game", "GameAssets");

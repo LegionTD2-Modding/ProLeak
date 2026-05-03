@@ -210,6 +210,29 @@ internal static class SpectatorOverview
         return fader;
     }
 
+    /// <summary>The game's sound player and versus screen, stepped in front of once the game has started.</summary>
+    public static void Patch(GameAssets.LatePatches late) =>
+        late.Prefix("overview.hearing", "camera", typeof(SpectatorOverview), nameof(HearingPrefix));
+
+    // In the overview a world sound carries as far, and as loud, as in the game's stream view.
+    [PatchBody]
+    private static bool HearingPrefix(AudioSource source, MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try
+        {
+            if (!OverviewHearing.Applies(_shown, ConfigApi.EnableStreamControlApi, ClientApi.IsSpectator())) { return true; }
+            source.maxDistance = OverviewHearing.Range;
+            source.volume *= OverviewHearing.Volume;
+            return false;
+        }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
     // The game's events the stream camera follows, as it subscribes to them itself.
     private static void Hook()
     {

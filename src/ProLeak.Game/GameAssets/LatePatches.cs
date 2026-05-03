@@ -13,7 +13,7 @@ namespace ProLeak.Game.GameAssets;
 /// </summary>
 internal sealed class LatePatches
 {
-    private readonly List<(string Surface, string Feature, Type Owner, string Prefix, string? Finalizer)> _waiting = new();
+    private readonly List<(string What, Func<MethodBase?> Find, string Feature, Type Owner, string Prefix, string? Finalizer)> _waiting = new();
     private readonly Func<string, MethodBase?> _resolve;
     private readonly Action<string> _warn;
     private bool _installed;
@@ -32,9 +32,20 @@ internal sealed class LatePatches
     /// A prefix and a finalizer of <paramref name="owner"/> for the game method at
     /// <paramref name="surface"/>: the finalizer runs after the method, even when it throws.
     /// </summary>
-    public void Around(string surface, string feature, Type owner, string prefix, string? finalizer)
+    public void Around(string surface, string feature, Type owner, string prefix, string? finalizer) =>
+        Add(surface, () => _resolve(surface), feature, owner, prefix, finalizer);
+
+    /// <summary>
+    /// A prefix of <paramref name="owner"/> for the game method <paramref name="find"/> returns once
+    /// the game has started (a handler the game subscribed to one of its events, say);
+    /// <paramref name="what"/> names it in the warning when there is none.
+    /// </summary>
+    public void Found(string what, Func<MethodBase?> find, string feature, Type owner, string prefix) =>
+        Add(what, find, feature, owner, prefix, null);
+
+    private void Add(string what, Func<MethodBase?> find, string feature, Type owner, string prefix, string? finalizer)
     {
-        _waiting.Add((surface, feature, owner, prefix, finalizer));
+        _waiting.Add((what, find, feature, owner, prefix, finalizer));
         if (_installed) { Install(_waiting.Count - 1); }
     }
 
@@ -56,12 +67,12 @@ internal sealed class LatePatches
 
     private void Install(int i)
     {
-        var (surface, feature, owner, prefix, finalizer) = _waiting[i];
+        var (what, find, feature, owner, prefix, finalizer) = _waiting[i];
         try
         {
-            if (_resolve(surface) is { } method) { _patch!(method, feature, owner, prefix, finalizer); }
-            else { _warn($"assets: the game has no {surface}; {feature} is off"); }
+            if (find() is { } method) { _patch!(method, feature, owner, prefix, finalizer); }
+            else { _warn($"assets: the game has no {what}; {feature} is off"); }
         }
-        catch (Exception e) { _warn($"assets: {surface} could not be patched; {feature} is off: {e.GetBaseException().Message}"); }
+        catch (Exception e) { _warn($"assets: {what} could not be patched; {feature} is off: {e.GetBaseException().Message}"); }
     }
 }

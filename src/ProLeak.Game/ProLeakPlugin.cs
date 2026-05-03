@@ -225,6 +225,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "watching: " + problem);
         Ui.WatchHud.Patch(services.Store.Late);
         Ui.PanePicking.Patch(services.Store.Late);
+        Ui.SpectatorOverview.Patch(services.Store.Late);
+        Ui.SpectatorPings.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>
         {
             _screen = (shown, done, total);
