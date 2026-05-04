@@ -265,6 +265,19 @@ internal sealed class GitHub : IGitHubReader
         return s == HttpStatusCode.OK && j is IReadOnlyDictionary<string, object?> p && JsonTree.Str(p, "permission") == "admin";
     }
 
+    /// <summary>
+    /// An active member of the reviewers team, or a maintainer or admin of the registry repository:
+    /// someone who may request a plugin from a repository they do not own.
+    /// </summary>
+    public async Task<bool> MayRequestAny(string user, string team)
+    {
+        var (status, json) = await Call(HttpMethod.Get, $"{Api}/orgs/{Org}/teams/{team}/memberships/{user}");
+        if (status == HttpStatusCode.OK && json is IReadOnlyDictionary<string, object?> m && JsonTree.Str(m, "state") == "active") { return true; }
+        var (s, j) = await Call(HttpMethod.Get, Repo($"/collaborators/{user}/permission"));
+        return s == HttpStatusCode.OK && j is IReadOnlyDictionary<string, object?> p
+            && (JsonTree.Str(p, "permission") == "admin" || JsonTree.Str(p, "role_name") is "admin" or "maintain");
+    }
+
     /// <summary>The comments a review left on lines of the pull request.</summary>
     public async Task<IReadOnlyList<InlineComment>> ReviewComments(int pr, long review)
     {

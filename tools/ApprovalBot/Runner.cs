@@ -62,11 +62,22 @@ internal sealed class Runner
                     // A request holds its repository once it passed; until then another request may hold it first.
                     if (state.Repo == null)
                     {
-                        duplicateOf = Duplicates.Of(e.Issue, r.Repo, await _gh.CanonicalRepo(r.Repo), await _gh.Issues(), entries);
+                        var canonical = await _gh.CanonicalRepo(r.Repo);
+                        var issues = await _gh.Issues();
+                        // Who, among those who opened an earlier request for the repository, may request any repository.
+                        var named = issues.Where(i => i.Number < e.Issue && RequestForm.RepoOf(i.Body) is { } x
+                            && (string.Equals(x, r.Repo, StringComparison.OrdinalIgnoreCase) || string.Equals(x, canonical, StringComparison.OrdinalIgnoreCase)));
+                        var privileged = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+                        foreach (var author in named.Select(i => i.Author).Distinct(StringComparer.OrdinalIgnoreCase))
+                        {
+                            if (await _gh.MayRequestAny(author, _team)) { privileged.Add(author); }
+                        }
+                        duplicateOf = Duplicates.Of(e.Issue, r.Repo, canonical, issues, entries, privileged.Contains);
                     }
                     if (duplicateOf == null)
                     {
-                        var (passed, checkProblems) = await RequestCheck.Run(r, e.Issue, e.Author, state.Repo, entries, _gh);
+                        var anyOwner = await _gh.MayRequestAny(e.Author, _team);
+                        var (passed, checkProblems) = await RequestCheck.Run(r, e.Issue, e.Author, anyOwner, state.Repo, entries, _gh);
                         (ok, problems) = (passed, checkProblems);
                     }
                 }

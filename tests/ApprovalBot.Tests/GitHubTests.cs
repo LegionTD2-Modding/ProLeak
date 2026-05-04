@@ -188,6 +188,20 @@ public class GitHubTests
     }
 
     [Fact]
+    public async Task AReviewerOrAMaintainerMayRequestAnyRepository()
+    {
+        _h.Json($"GET {Api}/orgs/LegionTD2-Modding/teams/reviewers/memberships/rev", "{\"state\": \"active\"}");
+        _h.Json($"GET {Api}/repos/{Registry_}/collaborators/maint/permission", "{\"permission\": \"write\", \"role_name\": \"maintain\"}");
+        _h.Json($"GET {Api}/repos/{Registry_}/collaborators/owner/permission", "{\"permission\": \"admin\", \"role_name\": \"admin\"}");
+        _h.Json($"GET {Api}/repos/{Registry_}/collaborators/writer/permission", "{\"permission\": \"write\", \"role_name\": \"write\"}");
+        Assert.True(await Gh().MayRequestAny("rev", "reviewers"));
+        Assert.True(await Gh().MayRequestAny("maint", "reviewers"));
+        Assert.True(await Gh().MayRequestAny("owner", "reviewers"));
+        Assert.False(await Gh().MayRequestAny("writer", "reviewers"));
+        Assert.False(await Gh().MayRequestAny("stranger", "reviewers"));
+    }
+
+    [Fact]
     public async Task OnlyAnActiveTeamMemberOrAnAdminReviews()
     {
         _h.Json($"GET {Api}/orgs/LegionTD2-Modding/teams/reviewers/memberships/rev", "{\"state\": \"active\"}");

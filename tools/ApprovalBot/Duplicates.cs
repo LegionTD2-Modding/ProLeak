@@ -17,14 +17,15 @@ internal static class Duplicates
     /// its owner or by someone who <paramref name="mayRequestAny"/> repository, or the request the
     /// registry lists it through. Null when there is none.
     /// </summary>
-    public static int? Of(int issue, string repo, string? canonical, IEnumerable<IssueSummary> issues, IReadOnlyList<RegistryEntry> all)
+    public static int? Of(int issue, string repo, string? canonical, IEnumerable<IssueSummary> issues, IReadOnlyList<RegistryEntry> all,
+        Func<string, bool> mayRequestAny)
     {
         bool Named(string? other) =>
             other != null && (string.Equals(other, repo, StringComparison.OrdinalIgnoreCase) || string.Equals(other, canonical, StringComparison.OrdinalIgnoreCase));
         var owner = (canonical ?? repo).Split('/')[0];
 
         var earlier = issues
-            .Where(i => i.Number < issue && string.Equals(i.Author, owner, StringComparison.OrdinalIgnoreCase)
+            .Where(i => i.Number < issue && (string.Equals(i.Author, owner, StringComparison.OrdinalIgnoreCase) || mayRequestAny(i.Author))
                 && !i.Labels.Contains(BotLabels.Duplicate, StringComparer.OrdinalIgnoreCase) && Named(RequestForm.RepoOf(i.Body)))
             .Select(i => i.Number);
         var listed = all.Where(e => e.Issue is { } n && n != issue && Named(e.Repo)).Select(e => e.Issue!.Value);

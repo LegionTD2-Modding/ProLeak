@@ -17,7 +17,7 @@ public class DuplicatesTests
         new("kidev.unit-pov", repo, "", issue, new[] { new RegistryVersion(SemVer.Parse("0.3.0"), RequestFormTests.Commit, "x") });
 
     private static int? Of(int issue, string? canonical, IssueSummary[] issues, params RegistryEntry[] all) =>
-        Duplicates.Of(issue, Repo, canonical, issues, all);
+        Duplicates.Of(issue, Repo, canonical, issues, all, _ => false);
 
     [Fact]
     public void AnEarlierRequestForTheSameRepositoryMakesADuplicate()
@@ -40,7 +40,7 @@ public class DuplicatesTests
     [Fact]
     public void ARenamedRepositoryMatchesByItsCurrentName()
     {
-        Assert.Equal(3, Duplicates.Of(9, "kidev/old-pov", Repo, new[] { Issue(3, Repo) }, Array.Empty<RegistryEntry>()));
+        Assert.Equal(3, Duplicates.Of(9, "kidev/old-pov", Repo, new[] { Issue(3, Repo) }, Array.Empty<RegistryEntry>(), _ => false));
     }
 
     [Fact]
@@ -57,5 +57,12 @@ public class DuplicatesTests
         var squat = new IssueSummary(2, "troll", RequestFormTests.Body(repo: Repo), Array.Empty<string>());
         Assert.Null(Of(9, Repo, new[] { squat }));
         Assert.Equal(2, Of(9, Repo, new[] { squat with { Author = "KIDEV" } }));
+    }
+
+    [Fact]
+    public void ARequestFromAReviewerOrMaintainerHoldsTheRepository()
+    {
+        var made = new IssueSummary(2, "rev", RequestFormTests.Body(repo: Repo), Array.Empty<string>());
+        Assert.Equal(2, Duplicates.Of(9, Repo, Repo, new[] { made }, Array.Empty<RegistryEntry>(), user => user == "rev"));
     }
 }

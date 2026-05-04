@@ -83,14 +83,14 @@ public class RunnerTests : IDisposable
         }
     }
 
-    private static string Opened(string body) =>
+    private static string Opened(string body, string by = "kidev") =>
         ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
         {
             ["action"] = "opened",
-            ["sender"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
+            ["sender"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = by },
             ["issue"] = new System.Collections.Generic.Dictionary<string, object?>
             {
-                ["number"] = 3, ["body"] = body, ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
+                ["number"] = 3, ["body"] = body, ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = by },
             },
         });
 
@@ -219,5 +219,27 @@ public class RunnerTests : IDisposable
         await Runner_(work).Run("pull_request_review", review);
 
         Assert.Contains("not applied", _h.Sent.Single(s => s.Key == $"POST {Api}/repos/{Reg}/issues/4/comments").Body);
+    }
+
+    [Fact]
+    public async Task AReviewerMayRequestARepositoryTheyDoNotOwn()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        _h.Json($"GET {Api}/orgs/LegionTD2-Modding/teams/reviewers/memberships/rev", "{\"state\": \"active\"}");
+        await Runner_(work).Run("issues", Opened(RequestFormTests.Body(repo: Plugin), by: "rev"));
+        Assert.Contains(_h.Sent, s => s.Key == $"POST {Api}/repos/{Reg}/pulls");
+    }
+
+    [Fact]
+    public async Task SomeoneElseMayNotRequestARepositoryTheyDoNotOwn()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        await Runner_(work).Run("issues", Opened(RequestFormTests.Body(repo: Plugin), by: "stranger"));
+        Assert.DoesNotContain(_h.Sent, s => s.Key == $"POST {Api}/repos/{Reg}/pulls");
+        Assert.Contains("only kidev can request it", _h.Sent.Last(s => s.Key == $"POST {Api}/repos/{Reg}/issues/3/comments").Body);
     }
 }

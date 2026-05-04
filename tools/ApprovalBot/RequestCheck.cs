@@ -41,14 +41,14 @@ internal static class RequestCheck
     /// repository (<paramref name="anyOwner"/>: a reviewer or a maintainer), and a request that
     /// once passed stays on its repository, <paramref name="ownRepo"/>.
     /// </summary>
-    public static async Task<(Checked? Ok, IReadOnlyList<string> Problems)> Run(Request r, int issue, string author, string? ownRepo,
+    public static async Task<(Checked? Ok, IReadOnlyList<string> Problems)> Run(Request r, int issue, string author, bool anyOwner, string? ownRepo,
         IReadOnlyList<RegistryEntry> all, IGitHubReader gh)
     {
         var problems = new List<string>();
         var repo = await gh.CanonicalRepo(r.Repo);
         if (repo == null) { return (null, new[] { $"{RequestForm.RepositoryField}: {r.Repo} does not exist or is not public" }); }
         var owner = repo.Split('/')[0];
-        if (!Same(owner, author))
+        if (!anyOwner && !Same(owner, author))
         {
             return (null, new[] { $"{RequestForm.RepositoryField}: {repo} belongs to {owner}; only {owner} can request it" });
         }
