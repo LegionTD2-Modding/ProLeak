@@ -32,6 +32,13 @@ internal sealed record Reviewed(int Pr, string By, bool IsReviewer, string Kind,
 
 internal sealed record PrClosed(int Pr, bool Merged, bool ByBot, string By) : BotEvent;
 
+/// <summary>
+/// The registry's main moved past the open pull request's branch (another plugin merged): the
+/// request as its first post reads now, checked again against main. <c>ApprovalLost</c>: a
+/// reviewer approved the branch built before.
+/// </summary>
+internal sealed record MainMoved(string Author, Request? Request, Checked? Ok, IReadOnlyList<string> Problems, string Key, bool ApprovalLost) : BotEvent;
+
 /// <summary>Something the bot does on GitHub.</summary>
 internal abstract record BotAction;
 
@@ -88,6 +95,7 @@ internal static class Decide
         Reviewed r => Review(r, s),
         PrClosed c => ClosePr(c, s),
         IssueClosed c => CloseIssue(c, s),
+        MainMoved m => Rebuild(m, s),
         _ => (s, Array.Empty<BotAction>()),
     };
 
@@ -265,6 +273,36 @@ internal static class Decide
             default:
                 return None(s);
         }
+    }
+
+    // A pending pull request is rebuilt on main as it is now. An approval covered the commit it saw,
+    // so it is asked again; a queued merge of the old commit stops before the branch changes.
+    private static (BotState, IReadOnlyList<BotAction>) Rebuild(MainMoved m, BotState s)
+    {
+        if (s.Final || s.Phase != Phase.Pending || s.OpenPr is not { } pr) { return None(s); }
+        var lost = m.ApprovalLost || s.ApprovedBy != null;
+        BotState n;
+        List<BotAction> actions;
+        if (m.Key != s.Key || m.Ok == null)
+        {
+            // The first post changed since it was last read, or no longer passes: read as an edit.
+            var (edited, editActions) = Edit(new Edited(m.Author, m.Request, m.Ok, m.Problems, m.Key, Force: true), s);
+            (n, actions) = (edited, editActions.ToList());
+        }
+        else
+        {
+            n = s.Copy();
+            n.ApprovedBy = null;
+            actions = new List<BotAction> { new DisableAutoMerge(pr), new UpdatePr(pr) };
+            if (lost) { actions.Add(new RequestReview(pr)); }
+            actions.Add(new Note(null, "Pull request rebuilt on the registry's updated main", true));
+        }
+        if (lost && actions.OfType<UpdatePr>().Any())
+        {
+            actions.Add(new PrComment(pr, "Another plugin merged first, so this pull request was rebuilt on the registry's updated main. " +
+                "An approval covers the commit it saw: review the new commit and approve again."));
+        }
+        return (n, actions);
     }
 
     private static (BotState, IReadOnlyList<BotAction>) ClosePr(PrClosed c, BotState s)

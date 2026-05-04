@@ -13,7 +13,8 @@ namespace ProLeak.ApprovalBot;
 internal sealed record Incoming(string Event, string Action, int Issue, int? Pr, string Sender, string Author, string Body, bool Merged,
     string? MergedBy, bool Draft, string? ReviewKind, long ReviewId, string? ReviewUrl, string? ReviewCommit)
 {
-    private static readonly Regex Branch = new(@"^approval/(?<issue>[1-9][0-9]*)-[1-9][0-9]*$", RegexOptions.CultureInvariant);
+    /// <summary>A request's branch: <c>approval/&lt;issue&gt;-&lt;n&gt;</c>.</summary>
+    public static readonly Regex Branch = new(@"^approval/(?<issue>[1-9][0-9]*)-[1-9][0-9]*$", RegexOptions.CultureInvariant);
 
     /// <summary>The event, or null when it concerns no request.</summary>
     public static Incoming? Read(string eventName, string payload, string registryRepo)

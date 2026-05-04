@@ -110,6 +110,11 @@ A maintainer decides in the pull request:
 An approval given while the author owes changes, on a draft, or on a commit older than the
 pull request's head merges nothing; the bot says so in the pull request.
 
+Each pull request is built on the registry as it stands. When another plugin merges first, the
+bot rebuilds every pull request still waiting for review on the updated registry (and checks
+its request again). An approval covers the commit it saw: one given before a rebuild, or of a
+pull request the registry has moved past, merges nothing, and the bot asks for a new review.
+
 Closing the issue yourself withdraws the request; reopening it takes it up again.
 
 ### Changing a request, and updating a plugin
@@ -161,15 +166,14 @@ release_key: /home/me/test-release.pem
 
 `authority` names the file that holds the registry's URL, in the same format as
 [authority/authority.json](https://github.com/LegionTD2-Modding/.github/blob/main/authority/authority.json);
-in dev mode that URL may also be
-`file://`. Its `donors` key links to the donors file
+in dev mode that URL may also be `file://`. Its `donors` key links to the donors file
 ([authority/donors.json](https://github.com/LegionTD2-Modding/.github/blob/main/authority/donors.json)):
 each entry names a player and one of the game's animations (a `.webm` file name of the game's
-`hud/videos/animations/` folder, and nothing else), which their name card wears on loading
-screens. `releases` is a folder with one subfolder per repository, `<owner>/<name>/`. For a
-plugin, it holds `<commit>/plugin.yml` (and the icon under `<commit>/`) and the source archive
-`<commit>.zip` for each approved commit the registry lists. For ProLeak itself, it holds the
-`release.json` that the GitHub API would return for the latest release, whose download URLs may
-be `file://`. `release_key` names a PEM public key that ProLeak trusts for its own updates
-besides the built-in ones, so a locally signed ProLeak release can be installed. Outside dev
-mode these keys are ignored, with a warning in the log.
+`hud/videos/animations/` folder, and nothing else), which their name card wears on loading screens.
+`releases` is a folder with one subfolder per repository, `<owner>/<name>/`. For a plugin, it holds
+`<commit>/plugin.yml` (and the icon under `<commit>/`) and the source archive `<commit>.zip` for
+each approved commit the registry lists. For ProLeak itself, it holds the `release.json` that the
+GitHub API would return for the latest release, whose download URLs may be `file://`. `release_key`
+names a PEM public key that ProLeak trusts for its own updates besides the built-in ones, so a
+locally signed ProLeak release can be installed. Outside dev mode these keys are ignored, with a
+warning in the log.

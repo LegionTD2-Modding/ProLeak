@@ -123,6 +123,25 @@ public class GitHubTests
     }
 
     [Fact]
+    public async Task AnIssueIsReadWithItsAuthor()
+    {
+        _h.Json($"GET {Api}/repos/{Registry_}/issues/5", "{\"user\": {\"login\": \"kidev\"}, \"body\": \"b\"}");
+        Assert.Equal(("kidev", "b"), await Gh().Issue(5));
+    }
+
+    [Fact]
+    public async Task OpenApprovalPullRequestsAreTheBotsOwnBranches()
+    {
+        var url = $"GET {Api}/repos/{Registry_}/pulls?state=open&per_page=100&page=";
+        _h.Json(url + "1", "[" +
+            "{\"number\": 6, \"head\": {\"ref\": \"approval/5-2\", \"repo\": {\"full_name\": \"" + Registry_ + "\"}}}," +
+            "{\"number\": 7, \"head\": {\"ref\": \"approval/8-1\", \"repo\": {\"full_name\": \"someone/fork\"}}}," +
+            "{\"number\": 9, \"head\": {\"ref\": \"docs\", \"repo\": {\"full_name\": \"" + Registry_ + "\"}}}]");
+        _h.Json(url + "2", "[]");
+        Assert.Equal(new[] { (6, 5, "approval/5-2") }, await Gh().OpenApprovalPrs());
+    }
+
+    [Fact]
     public async Task IssuesAreListedWithoutPullRequests()
     {
         var url = $"GET {Api}/repos/{Registry_}/issues?state=all&per_page=100&page=";
@@ -271,5 +290,31 @@ public class PrBranchTests : IDisposable
         PrBranch.Build(work, "approval/3-1", "kidev.unit-pov", "LegionTD2-Modding/Unit-POV", commit, json, "Approve kidev.unit-pov 0.3.0",
             "proleak-dev-coach[bot]", "bot@example.com");
         Assert.Equal("2", Git(work, "rev-list", "--count", "origin/approval/3-1").Trim());
+        }
+
+    [Fact]
+    public void ABranchKnowsWhetherItIsBuiltOnTheCurrentMain()
+    {
+        var origin = Path.Combine(_dir, "origin.git");
+        var seed = Path.Combine(_dir, "seed");
+        var work = Path.Combine(_dir, "work");
+        Directory.CreateDirectory(seed);
+        Git(_dir, "init", "--bare", "-b", "main", origin);
+        Git(seed, "init", "-b", "main");
+        File.WriteAllText(Path.Combine(seed, "approved.json"), Registry.Write(Array.Empty<RegistryEntry>()));
+        Git(seed, "add", "approved.json");
+        Git(seed, "commit", "-m", "seed");
+        Git(seed, "push", origin, "main");
+        Git(_dir, "clone", origin, work);
+        var json = Registry.Write(Array.Empty<RegistryEntry>());
+        PrBranch.Build(work, "approval/3-1", "kidev.unit-pov", "kidev/Unit-POV", new string('8', 40), json, "m", "bot", "bot@example.com");
+        Assert.True(PrBranch.IsOnMain(work, "approval/3-1"));
+        File.WriteAllText(Path.Combine(seed, "other.txt"), "x");
+        Git(seed, "add", "other.txt");
+        Git(seed, "commit", "-m", "another merge");
+        Git(seed, "push", origin, "main");
+        Assert.False(PrBranch.IsOnMain(work, "approval/3-1"));
+        PrBranch.Build(work, "approval/3-1", "kidev.unit-pov", "kidev/Unit-POV", new string('8', 40), json, "m", "bot", "bot@example.com");
+        Assert.True(PrBranch.IsOnMain(work, "approval/3-1"));
     }
 }

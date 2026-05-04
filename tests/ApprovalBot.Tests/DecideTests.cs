@@ -378,4 +378,51 @@ public class DecideTests
         Assert.Contains("not applied", said.Text);
         Assert.Equal(4, One<PrComment>(Decide.Next(Review("approved", draft: true), Pending()).Actions).Pr);
     }
+
+    private static MainMoved Moved(BotState s, bool lost = false, Checked? ok = null, string? key = null) =>
+        new("kidev", Req(), ok ?? Ok(), Array.Empty<string>(), key ?? s.Key!, lost);
+
+    [Fact]
+    public void APendingPrBehindMainIsRebuiltWithItsQueuedMergeStoppedFirst()
+    {
+        var s = Pending();
+        var (next, actions) = Decide.Next(Moved(s), s);
+        var order = actions.Select(a => a.GetType().Name).ToList();
+        Assert.True(order.IndexOf(nameof(DisableAutoMerge)) >= 0 && order.IndexOf(nameof(DisableAutoMerge)) < order.IndexOf(nameof(UpdatePr)));
+        Assert.Equal(4, One<UpdatePr>(actions).Pr);
+        Assert.Empty(actions.OfType<PrComment>());
+        Assert.Null(One<Note>(actions).Comment);
+        Assert.Equal("Pull request rebuilt on the registry's updated main", One<Note>(actions).History);
+        Assert.Equal(Phase.Pending, next.Phase);
+    }
+
+    [Fact]
+    public void AnApprovalOfTheOldBuildIsAskedAgain()
+    {
+        var approved = Decide.Next(Review("approved"), Pending()).Next;
+        var (next, actions) = Decide.Next(Moved(approved), approved);
+        Assert.Null(next.ApprovedBy);
+        Assert.Equal(4, One<RequestReview>(actions).Pr);
+        Assert.Contains("approve again", One<PrComment>(actions).Text);
+        Assert.Contains("approve again", One<PrComment>(Decide.Next(Moved(Pending(), lost: true), Pending()).Actions).Text);
+    }
+
+    [Fact]
+    public void ARebuildThatNoLongerPassesMakesTheDraftAndTellsTheAuthor()
+    {
+        var s = Pending();
+        var (next, actions) = Decide.Next(new MainMoved("kidev", Req(), null, new[] { "Commit: gone" }, s.Key!, false), s);
+        Assert.Equal(4, One<MarkDraft>(actions).Pr);
+        Assert.Contains("Commit: gone", One<Note>(actions).Comment!);
+        Assert.Equal(Phase.Changes, next.Phase);
+    }
+
+    [Fact]
+    public void OnlyAPendingPrIsRebuilt()
+    {
+        var changes = Decide.Next(Review("changes_requested"), Pending()).Next;
+        Assert.Empty(Decide.Next(Moved(changes), changes).Actions);
+        var listed = Listed();
+        Assert.Empty(Decide.Next(Moved(listed), listed).Actions);
+    }
 }

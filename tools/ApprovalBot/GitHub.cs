@@ -173,6 +173,33 @@ internal sealed class GitHub : IGitHubReader
         }
     }
 
+    /// <summary>An issue's author and first post.</summary>
+    public async Task<(string Author, string Body)> Issue(int issue)
+    {
+        var o = Obj(await Must(HttpMethod.Get, Repo($"/issues/{issue}")));
+        return (Sub(o, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(o, "body") ?? "");
+    }
+
+    /// <summary>The open pull requests of requests: each one's number, its request's issue and its branch.</summary>
+    public async Task<IReadOnlyList<(int Pr, int Issue, string Branch)>> OpenApprovalPrs()
+    {
+        var all = new List<(int, int, string)>();
+        for (var page = 1; ; page++)
+        {
+            var list = List(await Must(HttpMethod.Get, Repo($"/pulls?state=open&per_page=100&page={page}")));
+            if (list.Count == 0) { return all; }
+            foreach (var p in list.OfType<IReadOnlyDictionary<string, object?>>())
+            {
+                var head = Sub(p, "head");
+                var branch = head == null ? "" : JsonTree.Str(head, "ref") ?? "";
+                var m = Incoming.Branch.Match(branch);
+                if (!m.Success || head == null || Sub(head, "repo") is not { } repo || JsonTree.Str(repo, "full_name") != _registry) { continue; }
+                all.Add((int.Parse(JsonTree.Str(p, "number") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
+                    int.Parse(m.Groups["issue"].Value, System.Globalization.CultureInfo.InvariantCulture), branch));
+            }
+        }
+    }
+
     /// <summary>Every issue of the registry repository, open or closed, without its pull requests.</summary>
     public async Task<IReadOnlyList<IssueSummary>> Issues()
     {

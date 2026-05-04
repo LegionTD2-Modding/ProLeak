@@ -70,6 +70,7 @@ public class RunnerTests : IDisposable
     {
         _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=1", "[]");
         _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=1", "[]");
+        _h.Json($"GET {Api}/repos/{Reg}/pulls?state=open&per_page=100&page=1", "[]");
         _h.Json($"GET {Api}/repos/{Reg}/labels?per_page=100&page=1", "[]");
         _h.Json($"POST {Api}/repos/{Reg}/labels", "{}", HttpStatusCode.Created);
         _h.Json($"POST {Api}/repos/{Reg}/issues/3/comments", "{\"id\": 501, \"html_url\": \"https://github.com/" + Reg + "/issues/3#c501\"}", HttpStatusCode.Created);
@@ -198,6 +199,7 @@ public class RunnerTests : IDisposable
         _h.Json($"GET {Api}/orgs/LegionTD2-Modding/teams/reviewers/memberships/rev", "{\"state\": \"active\"}");
         _h.Json($"GET {Api}/repos/{Reg}/pulls/4", "{\"state\": \"open\", \"merged\": false, \"node_id\": \"n\", \"draft\": false}");
         _h.Json($"PUT {Api}/repos/{Reg}/pulls/4/merge", "{\"message\": \"Head branch was modified\"}", HttpStatusCode.Conflict);
+        PrBranch.Build(work, "approval/3-1", "kidev.unit-pov", Plugin, Sha, Registry.Write(Array.Empty<RegistryEntry>()), "Approve", Bot, "bot@example.com");
         _h.Json($"POST {Api}/repos/{Reg}/issues/4/comments", "{\"id\": 9, \"html_url\": \"https://c/9\"}", HttpStatusCode.Created);
         var review = ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
         {
@@ -241,5 +243,110 @@ public class RunnerTests : IDisposable
         await Runner_(work).Run("issues", Opened(RequestFormTests.Body(repo: Plugin), by: "stranger"));
         Assert.DoesNotContain(_h.Sent, s => s.Key == $"POST {Api}/repos/{Reg}/pulls");
         Assert.Contains("only kidev can request it", _h.Sent.Last(s => s.Key == $"POST {Api}/repos/{Reg}/issues/3/comments").Body);
+    }
+
+    // Another plugin merged: main moves on, and every branch built before falls behind it.
+    private void MoveMain()
+    {
+        var seed = Path.Combine(_dir, "seed");
+        File.WriteAllText(Path.Combine(seed, "other.txt"), "another merge");
+        Git(seed, "add", "other.txt");
+        Git(seed, "commit", "-m", "another merge");
+        Git(seed, "push", Path.Combine(_dir, "origin.git"), "main");
+    }
+
+    // A request of issue n waiting for review in pull request pr, its branch built on main as it was.
+    private void PendingRequest(string work, int n, int pr, long statusId, bool approved = false)
+    {
+        var body = RequestFormTests.Body(repo: Plugin);
+        var state = new BotState
+        {
+            Phase = Phase.Pending, OpenPr = pr, PrCount = 1, Key = Runner.Key(RequestForm.Parse(body).Request, body), Id = "kidev.unit-pov",
+            Name = "Unit view", Repo = Plugin, PendingVersion = "0.3.0", PendingChange = Change.NewPlugin, ApprovedBy = approved ? "rev" : null,
+        };
+        _h.Json($"GET {Api}/repos/{Reg}/issues/{n}/comments?per_page=100&page=1", "[" + ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["id"] = statusId, ["body"] = StatusComment.Render(state, "https://github.com/" + Reg), ["html_url"] = "https://c/" + statusId,
+            ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = Bot },
+        }) + "]");
+        _h.Json($"PATCH {Api}/repos/{Reg}/issues/comments/{statusId}", "{}");
+        _h.Json($"GET {Api}/repos/{Reg}/issues/{n}", ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["body"] = body, ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
+        }));
+        _h.Json($"GET {Api}/repos/{Reg}/pulls/{pr}", "{\"state\": \"open\", \"merged\": false, \"node_id\": \"n" + pr + "\", \"draft\": false}");
+        _h.Json($"PATCH {Api}/repos/{Reg}/pulls/{pr}", "{}");
+        _h.Json($"POST {Api}/repos/{Reg}/pulls/{pr}/requested_reviewers", "{}", HttpStatusCode.Created);
+        _h.Json($"POST {Api}/repos/{Reg}/issues/{pr}/comments", "{\"id\": 9, \"html_url\": \"https://c/9\"}", HttpStatusCode.Created);
+        PrBranch.Build(work, $"approval/{n}-1", "kidev.unit-pov", Plugin, Sha, Registry.Write(Array.Empty<RegistryEntry>()), "Approve", Bot, "bot@example.com");
+    }
+
+    private static string ReviewOf(int pr, int issue, string head) => ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+    {
+        ["action"] = "submitted",
+        ["sender"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "rev" },
+        ["review"] = new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["id"] = 11, ["state"] = "approved", ["body"] = "ok", ["html_url"] = "https://r/11", ["commit_id"] = head,
+        },
+        ["pull_request"] = new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["number"] = pr, ["draft"] = false, ["merged"] = false,
+            ["head"] = new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["ref"] = $"approval/{issue}-1", ["repo"] = new System.Collections.Generic.Dictionary<string, object?> { ["full_name"] = Reg },
+            },
+        },
+    });
+
+    [Fact]
+    public async Task AnApprovalOfABranchBehindMainRebuildsItAndMergesNothing()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        PendingRequest(work, 3, 4, 501);
+        MoveMain();
+        _h.Json($"GET {Api}/orgs/LegionTD2-Modding/teams/reviewers/memberships/rev", "{\"state\": \"active\"}");
+        await Runner_(work).Run("pull_request_review", ReviewOf(4, 3, new string('e', 40)));
+
+        Assert.DoesNotContain(_h.Sent, s => s.Key.EndsWith("/pulls/4/merge", StringComparison.Ordinal));
+        Assert.Contains(_h.Sent, s => s.Key == $"PATCH {Api}/repos/{Reg}/pulls/4");
+        Assert.Contains("approve again", _h.Sent.Single(s => s.Key == $"POST {Api}/repos/{Reg}/issues/4/comments").Body);
+        Assert.True(PrBranch.IsOnMain(work, "approval/3-1"));
+    }
+
+    [Fact]
+    public async Task AMergeRebuildsEveryOtherPendingRequestBehindMain()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        PendingRequest(work, 3, 4, 501);
+        PendingRequest(work, 5, 6, 502);
+        MoveMain();
+        var url = $"GET {Api}/repos/{Reg}/pulls?state=open&per_page=100&page=";
+        _h.Json(url + "1", "[{\"number\": 6, \"head\": {\"ref\": \"approval/5-1\", \"repo\": {\"full_name\": \"" + Reg + "\"}}}]");
+        _h.Json(url + "2", "[]");
+        var merged = ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["action"] = "closed",
+            ["sender"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "rev" },
+            ["pull_request"] = new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["number"] = 4, ["draft"] = false, ["merged"] = true,
+                ["merged_by"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "rev" },
+                ["head"] = new System.Collections.Generic.Dictionary<string, object?>
+                {
+                    ["ref"] = "approval/3-1", ["repo"] = new System.Collections.Generic.Dictionary<string, object?> { ["full_name"] = Reg },
+                },
+            },
+        });
+        await Runner_(work).Run("pull_request", merged);
+
+        Assert.Contains(_h.Sent, s => s.Key == $"PATCH {Api}/repos/{Reg}/pulls/6");
+        Assert.True(PrBranch.IsOnMain(work, "approval/5-1"));
+        Assert.Contains("rebuilt on the registry", _h.Sent.Last(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/comments/502").Body);
+        Assert.DoesNotContain(_h.Sent, s => s.Key == $"POST {Api}/repos/{Reg}/issues/6/comments");
     }
 }

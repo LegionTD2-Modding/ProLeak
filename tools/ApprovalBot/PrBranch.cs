@@ -36,7 +36,21 @@ internal static class PrBranch
         Git(dir, "fetch", "origin", branch);
     }
 
+    /// <summary>Whether <paramref name="branch"/> on origin is built on origin's main as it is now; both are fetched first.</summary>
+    public static bool IsOnMain(string dir, string branch)
+    {
+        Git(dir, "fetch", "origin", "main", branch);
+        return Run(dir, "merge-base", "--is-ancestor", "origin/main", "origin/" + branch).ExitCode == 0;
+    }
+
     private static string Git(string dir, params string[] args)
+    {
+        var (exit, output, error) = Run(dir, args);
+        if (exit != 0) { throw new InvalidOperationException($"git {string.Join(" ", args)}: {error.Trim()}"); }
+        return output;
+    }
+
+    private static (int ExitCode, string Output, string Error) Run(string dir, params string[] args)
     {
         var psi = new ProcessStartInfo("git") { WorkingDirectory = dir, RedirectStandardOutput = true, RedirectStandardError = true };
         foreach (var a in args) { psi.ArgumentList.Add(a); }
@@ -44,7 +58,6 @@ internal static class PrBranch
         var output = p.StandardOutput.ReadToEnd();
         var error = p.StandardError.ReadToEnd();
         p.WaitForExit();
-        if (p.ExitCode != 0) { throw new InvalidOperationException($"git {string.Join(" ", args)}: {error.Trim()}"); }
-        return output;
+        return (p.ExitCode, output, error);
     }
 }
