@@ -79,17 +79,15 @@ test('while the overview shows, the HUD is laid out for watching and the end ban
   p.o.state({ shown: true, watching: true });
   assert.match(p.doc.body.className, /\bproleak-overview\b/);
   assert.match(p.doc.body.className, /\bproleak-watching\b/);
-  assert.strictEqual(p.banner.style.visibility, 'hidden');
-  assert.strictEqual(p.header.style.background, 'none');
-  assert.strictEqual(p.row.style.visibility, undefined);
   // The whole header goes, its emblem (its background) with the title.
-  p.header.style.background = 'url(hud/img/victory/DefeatBG.png)';
-  p.o.state({ shown: true, watching: true });
+  assert.strictEqual(p.header.style.visibility, 'hidden');
+  assert.strictEqual(p.header.style.background, 'url(hud/img/victory/DefeatBG.png)');
+  assert.strictEqual(p.row.style.visibility, undefined);
   p.o.state({ shown: false, watching: true });
   assert.doesNotMatch(p.doc.body.className, /\bproleak-overview\b/);
   assert.match(p.doc.body.className, /\bproleak-watching\b/);
-  assert.strictEqual(p.header.style.background, 'url(hud/img/victory/DefeatBG.png)');
-  assert.strictEqual(p.banner.style.visibility, '');
+  assert.strictEqual(p.header.style.visibility, '');
+  assert.strictEqual(p.header.getAttribute('data-proleak-banner'), null);
 });
 
 test('the standard view gets one board across the bottom, every player in the order the panes give', () => {

@@ -16,6 +16,8 @@ var ProLeakHudChat = (function () {
   var Right = 6;
   var Bottom = 226;
   var Gap = 12;
+  // The menu buttons hidden with the chat, by their icons: the damage tracker and the wave guide.
+  var HiddenButtons = ['small-icons/stats.png', 'small-icons/guide.png'];
 
   function create(doc, every, stop) {
     var shown = false;
@@ -28,12 +30,25 @@ var ProLeakHudChat = (function () {
       body.className = (on ? others.concat([MutedClass]) : others).join(' ');
     }
 
+    function menuButtons() {
+      return doc.querySelectorAll ? Array.prototype.slice.call(doc.querySelectorAll('.Module.menubuttons .hud-button')) : [];
+    }
+
+    // The game redraws its buttons: they are hidden again each time, in place, so the others keep theirs.
+    function hideButtons() {
+      menuButtons().forEach(function (b) {
+        var icon = [b.style.backgroundImage, b.style.background, b.getAttribute ? b.getAttribute('style') : ''].join(' ');
+        var hidden = HiddenButtons.some(function (h) { return icon.indexOf(h) >= 0; });
+        if (hidden) { b.style.display = shown && muted ? 'none' : ''; }
+      });
+    }
+
     // Right above the highest of the menu buttons the game shows.
     function place() {
+      hideButtons();
       var button = doc.getElementById(Id);
       if (!button) { return; }
-      var others = doc.querySelectorAll ? Array.prototype.slice.call(doc.querySelectorAll('.Module.menubuttons .hud-button')) : [];
-      var rects = others.map(function (b) { return b.getBoundingClientRect ? b.getBoundingClientRect() : null; })
+      var rects = menuButtons().map(function (b) { return b.getBoundingClientRect ? b.getBoundingClientRect() : null; })
         .filter(function (r) { return r && r.height > 0; })
         .sort(function (a, b) { return a.top - b.top; });
       var top = rects[0];
@@ -55,6 +70,7 @@ var ProLeakHudChat = (function () {
       if (!shown) {
         if (button && button.parentNode) { button.parentNode.removeChild(button); }
         bodyClass(false);
+        hideButtons();
         return;
       }
       if (!button) {

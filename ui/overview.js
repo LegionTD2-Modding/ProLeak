@@ -109,20 +109,17 @@ var ProLeakOverview = (function () {
         var art = header && header.style && String(header.style.background || '').indexOf(BannerArt) >= 0;
         var marked = header && header.getAttribute && header.getAttribute('data-proleak-banner') !== null;
         if (!(title.style && title.style.paddingTop === BannerTop) && !art && !marked) { continue; }
-        if (header && header.style && !marked) {
-          header.setAttribute('data-proleak-banner', header.style.background || '');
-        }
-        title.style.visibility = 'hidden';
-        if (header && header.style) { header.style.background = 'none'; }
+        if (!header || !header.style) { continue; }
+        header.setAttribute('data-proleak-banner', '');
+        header.style.visibility = 'hidden';
       }
     }
 
     function restoreBanner() {
       var headers = doc.querySelectorAll ? doc.querySelectorAll('[data-proleak-banner]') : [];
       for (var i = 0; i < headers.length; i++) {
-        headers[i].style.background = headers[i].getAttribute('data-proleak-banner');
+        headers[i].style.visibility = '';
         headers[i].removeAttribute('data-proleak-banner');
-        for (var c = 0; c < headers[i].children.length; c++) { headers[i].children[c].style.visibility = ''; }
       }
     }
 

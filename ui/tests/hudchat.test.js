@@ -56,3 +56,32 @@ test('a click hides the chat and the game messages, with the muted icon; another
   doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });
   assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
 });
+
+test('while the chat is hidden, so are the damage tracker and wave guide buttons; the others stay', () => {
+  const body = node('body');
+  const at = (top) => ({ left: 1880, top: top, width: 32, height: 32 });
+  const tracker = node('div', 'hud-button', at(820));
+  tracker.style.background = 'url(hud/img/small-icons/stats.png)';
+  const guide = node('div', 'hud-button', at(860));
+  guide.style.background = 'url(hud/img/small-icons/guide.png)';
+  const options = node('div', 'hud-button', at(900));
+  options.style.background = 'url(hud/img/small-icons/options.png)';
+  const buttons = [tracker, guide, options];
+  const doc = {
+    body,
+    createElement: (t) => node(t),
+    getElementById: (id) => all(body).find((n) => n.id === id) || null,
+    querySelectorAll: (sel) => (sel === '.Module.menubuttons .hud-button' ? buttons : []),
+  };
+  const chat = ProLeakHudChat.create(doc, () => 1, () => {});
+  chat.set(true);
+  const button = doc.getElementById('proleak-chat-switch');
+  button.listeners.mousedown({ stopPropagation() {} });
+  assert.deepStrictEqual(buttons.map((b) => b.style.display), ['none', 'none', undefined]);
+  button.listeners.mousedown({ stopPropagation() {} });
+  assert.deepStrictEqual(buttons.map((b) => b.style.display), ['', '', undefined]);
+  button.listeners.mousedown({ stopPropagation() {} });
+  // Leaving the watched game brings them back.
+  chat.set(false);
+  assert.deepStrictEqual(buttons.map((b) => b.style.display), ['', '', undefined]);
+});
