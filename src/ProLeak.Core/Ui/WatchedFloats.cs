@@ -10,11 +10,16 @@ namespace ProLeak.Core.Ui;
 /// other floating texts (mana, mythium, buffs, dodges) still show. The <c>-numbers</c> chat command
 /// shows them, and hides them again, for the session.
 /// </summary>
-public static class WatchedFloats
+public sealed class WatchedFloats
 {
     /// <summary>The VfxApi methods whose text a spectator does not see. Take one out to show its text again.</summary>
     public static readonly IReadOnlyCollection<string> Hidden = new[] { "CreateBountyText", "CreateHealText", "CreateDamageText" };
 
+    private bool _shown;
+
+    /// <summary>Shows the numbers, or hides them again: whether they show now.</summary>
+    public bool Toggle() => _shown = !_shown;
+
     /// <summary>Whether the text made by the VfxApi method <paramref name="maker"/> shows.</summary>
-    public static bool Shows(string maker, bool spectator) => !(spectator && Hidden.Contains(maker, StringComparer.Ordinal));
+    public bool Shows(string maker, bool spectator) => _shown || !(spectator && Hidden.Contains(maker, StringComparer.Ordinal));
 }

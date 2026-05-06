@@ -20,11 +20,14 @@ public static class HoverLanes
     /// (0 for none) among the players <paramref name="playing"/>, each sending to
     /// <paramref name="defender"/>'s lane, in the overview or not (<paramref name="overview"/>).
     /// </summary>
-    public static (int? Glow, IReadOnlyList<int> Senders) Of(int hovered, IReadOnlyCollection<int> playing, Func<int, int> defender)
+    public static (int? Glow, IReadOnlyList<int> Senders) Of(int hovered, IReadOnlyCollection<int> playing, Func<int, int> defender, bool overview)
     {
-        if (!playing.Contains(hovered)) { return (null, Array.Empty<int>()); }
+        if (!overview || !playing.Contains(hovered)) { return (null, Array.Empty<int>()); }
         var target = defender(hovered);
         int? glow = target != hovered && playing.Contains(target) ? target : null;
         return (glow, playing.Where(p => p != hovered && defender(p) == hovered).OrderBy(p => p).ToList());
     }
+
+    /// <summary>Whether the recorded player's own lane glow and swords show: in the standard view only.</summary>
+    public static bool RecordedShown(bool overview) => !overview;
 }

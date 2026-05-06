@@ -13,7 +13,7 @@ public class HoverLanesTests
     [Fact]
     public void TheLaneAPlayerSendsToGlowsAndTheLaneSendingToThemShowsChevrons()
     {
-        var (glow, senders) = HoverLanes.Of(2, Playing, Across);
+        var (glow, senders) = HoverLanes.Of(2, Playing, Across, overview: true);
         Assert.Equal(6, glow);
         Assert.Equal(new[] { 6 }, senders);
     }
@@ -23,10 +23,10 @@ public class HoverLanesTests
     {
         // Player 5 left: player 6 sends to lane 1 as well as to lane 2.
         var playing = new[] { 1, 2, 6 };
-        var (glow, senders) = HoverLanes.Of(1, playing, p => p == 6 ? 1 : Across(p));
+        var (glow, senders) = HoverLanes.Of(1, playing, p => p == 6 ? 1 : Across(p), overview: true);
         Assert.Null(glow);
         Assert.Equal(new[] { 6 }, senders);
-        Assert.Equal(new[] { 6 }, HoverLanes.Of(2, playing, p => p == 6 ? 2 : Across(p)).Senders);
+        Assert.Equal(new[] { 6 }, HoverLanes.Of(2, playing, p => p == 6 ? 2 : Across(p), overview: true).Senders);
     }
 
     [Theory]
@@ -34,8 +34,20 @@ public class HoverLanesTests
     [InlineData(9)]
     public void NoOneAskedForMarksNothing(int hovered)
     {
-        var (glow, senders) = HoverLanes.Of(hovered, Playing, Across);
+        var (glow, senders) = HoverLanes.Of(hovered, Playing, Across, overview: true);
         Assert.Null(glow);
         Assert.Empty(senders);
     }
+
+    [Fact]
+    public void TheStandardViewMarksNoHoveredLaneAndShowsTheRecordedOnes()
+    {
+        var (glow, senders) = HoverLanes.Of(2, Playing, Across, overview: false);
+        Assert.Null(glow);
+        Assert.Empty(senders);
+        Assert.True(HoverLanes.RecordedShown(overview: false));
+    }
+
+    [Fact]
+    public void TheOverviewHidesTheRecordedLaneMarks() => Assert.False(HoverLanes.RecordedShown(overview: true));
 }

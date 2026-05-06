@@ -13,6 +13,9 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class SpectatorFloats
 {
+    /// <summary>Whether the numbers show, for the session.</summary>
+    public static readonly WatchedFloats Floats = new();
+
     /// <summary>The game's makers of those numbers, stepped in front of once the game has started.</summary>
     public static void Patch(LatePatches late)
     {
@@ -27,7 +30,7 @@ internal static class SpectatorFloats
         if (!PatchGuard.Active(__originalMethod)) { return true; }
         try
         {
-            return WatchedFloats.Shows(__originalMethod.Name, ClientApi.IsSpectator());
+            return Floats.Shows(__originalMethod.Name, ClientApi.IsSpectator());
         }
         catch (Exception e)
         {

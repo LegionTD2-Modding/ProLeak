@@ -5,6 +5,7 @@ using Assets;
 using Assets.Api;
 using PopcornFX;
 using ProLeak.Core.Ui;
+using ProLeak.Game.World;
 using UnityEngine;
 using aag.Natives;
 using aag.Natives.Api;
@@ -27,42 +28,65 @@ internal static class GroundSwords
     private const string Effect = "Particles/VFX/Environment/EnemyLaneGlow.pkfx";
     // The server's cave arrow effect (cave_arrow_effect_id), attached to each cave flag.
     private const string Arrow = "Particles/VFX/Environment/CaveArrow.pkfx";
+    private const string ArrowName = "CaveArrow";
+    private const string CaveFlag = "cave_flag_unit_id";
+    private const string Ours = "ProLeak.LaneGlow";
     private const string Owner = "swords";
     // The chevrons' side at a cave, in map units.
     private const float Size = 2f;
     private const string Fight = "day";
+    // How often the cave flags are looked for again (the server makes new ones when a lane's attacker changes).
+    private const float LookSeconds = 0.5f;
 
     private static readonly FieldInfo? GameGlows = GameSurface.Field("watch.enemy-lane-glows");
     private static readonly List<PKFxEmitter> Glows = new();
-    private static int? _glowing;
+    private static List<short> _flags = new();
+    private static string _marked = "";
+    private static bool? _overview;
+    private static float _nextLook;
 
     public static void End()
     {
         Drop();
         GroundOverlay.Set(Owner, new List<object?>());
+        Recorded(_flags, show: true);
+        _flags = new List<short>();
+        _overview = null;
+        _nextLook = 0f;
         GameOwn(start: HudApi.HudTheme == Fight);
     }
 
     /// <summary>Each frame while watching: the marks of the view shown.</summary>
     public static void Tick()
     {
-        GameOwn(start: false);
+        var overview = SpectatorOverview.Shown;
+        var recorded = HoverLanes.RecordedShown(overview);
+        GameOwn(start: recorded && HudApi.HudTheme == Fight);
+        if (overview != _overview || Time.unscaledTime >= _nextLook)
+        {
+            _flags = CaveFlags();
+            Recorded(_flags, recorded);
+            _overview = overview;
+            _nextLook = Time.unscaledTime + LookSeconds;
+        }
         var playing = PlayerApi.GetPlayingPlayers().Select(p => System.Convert.ToInt32(p)).ToList();
-        var (glow, senders) = HoverLanes.Of(WatchHud.HoveredOne, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)));
-        if (glow != _glowing)
+        var hovered = WatchHud.HoveredOne;
+        var (glow, senders) = HoverLanes.Of(hovered, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)), overview);
+        var flags = glow is { } attacked ? _flags.Where(f => Snapshot.UnitProperties[f].Owner.Get() == attacked).ToList() : new List<short>();
+        var marked = glow + ":" + hovered + ":" + string.Join(",", flags);
+        if (marked != _marked)
         {
             Drop();
             if (glow is { } lane && SquareApi.GetRegion("Lane" + lane).Area is var area && area.Width > 0f)
             {
-                Glows.Add(Emitter(Effect, new Vector3(area.TopLeft.x, 0f, area.Center.z)));
-                Glows.Add(Emitter(Effect, new Vector3(area.TopRight.x, 0f, area.Center.z)));
+                Glows.Add(Emitter(new Vector3(area.TopLeft.x, 0f, area.Center.z)));
+                Glows.Add(Emitter(new Vector3(area.TopRight.x, 0f, area.Center.z)));
             }
-            if (glow is { } attacked && SquareApi.GetRegion("Spawn" + attacked + "_Inner").Area is var cave && cave.Width > 0f)
+            foreach (var flag in flags)
             {
-                Glows.Add(Emitter(Arrow, EnvironmentApi.GetRenderPosition(cave.BottomLeft)));
-                Glows.Add(Emitter(Arrow, EnvironmentApi.GetRenderPosition(cave.BottomRight)));
+                if (Swords(flag, System.Convert.ToUInt16(hovered)) is { } fx) { Glows.Add(fx); }
             }
-            _glowing = glow;
+            _marked = marked;
         }
         GroundOverlay.Set(Owner, senders.Select(Chevrons).Where(i => i != null).ToList());
     }
@@ -77,14 +101,56 @@ internal static class GroundSwords
     }
 
     // As GridOverlay makes one: an emitter at the point.
-    private static PKFxEmitter Emitter(string effect, Vector3 at)
+    private static PKFxEmitter Emitter(Vector3 at)
     {
-        var go = new GameObject("ProLeak.LaneGlow");
+        var go = new GameObject(Ours);
         go.transform.position = at;
         var fx = go.AddComponent<PKFxEmitter>();
-        fx.InitializeVfx(effect);
+        fx.InitializeVfx(Effect);
         fx.StartEffect();
         return fx;
+    }
+
+    // The crossed swords on a cave flag, in the attacker's colour, as the game attaches its effect (EffectVfx).
+    private static PKFxEmitter? Swords(short flag, ushort attacker)
+    {
+        var origin = GameWorld.UnitObject(flag)?.AttachmentPoints?.Origin;
+        if (origin == null) { return null; }
+        var go = new GameObject(Ours);
+        var fx = go.AddComponent<PKFxEmitter>();
+        fx.InitializeVfx(Arrow);
+        fx.StartEffect();
+        fx.UpdateAttribute("Scale", VfxApi.GetAttachmentPointScale(AttachmentPoint.Origin, Snapshot.UnitProperties[flag].VfxScaleMultiplier));
+        fx.UpdateAttribute("PlayerColor", Snapshot.PlayerProperties[attacker].Color.Color);
+        go.transform.SetParent(origin, worldPositionStays: false);
+        return fx;
+    }
+
+    // The cave flags standing: one at each corner of every playing lane's cave.
+    private static List<short> CaveFlags()
+    {
+        var flags = new List<short>();
+        for (short unit = 0; unit < Snapshot.UnitProperties.Length; unit++)
+        {
+            var p = Snapshot.UnitProperties[unit];
+            if (p != null && Snapshot.CachedActive[unit] && p.UnitType.Get() == CaveFlag) { flags.Add(unit); }
+        }
+        return flags;
+    }
+
+    // The recorded player's swords (the game's own effect on the flags of the lane they send to): shown or stopped.
+    private static void Recorded(IEnumerable<short> flags, bool show)
+    {
+        foreach (var flag in flags)
+        {
+            var origin = GameWorld.UnitObject(flag)?.AttachmentPoints?.Origin;
+            if (origin == null) { continue; }
+            foreach (var fx in origin.GetComponentsInChildren<PKFxEmitter>(includeInactive: true))
+            {
+                if (fx == null || fx.gameObject.name == Ours || fx.EffectName?.Contains(ArrowName) != true) { continue; }
+                if (show && !fx.Alive) { fx.StartEffect(); } else if (!show && fx.Alive) { fx.StopEffect(); }
+            }
+        }
     }
 
     private static void Drop()
@@ -95,10 +161,10 @@ internal static class GroundSwords
             Object.Destroy(fx.gameObject);
         }
         Glows.Clear();
-        _glowing = null;
+        _marked = "";
     }
 
-    // The game's own glows: stopped while watching, started again at the end during a fight.
+    // The game's own glows (the recorded player's): stopped, or started during a fight as the game starts them.
     private static void GameOwn(bool start)
     {
         if (GameGlows?.GetValue(null) is not List<PKFxEmitter> own) { return; }

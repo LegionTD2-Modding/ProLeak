@@ -329,6 +329,9 @@ internal sealed partial class LocalHost
                 w.Timeline = !w.Timeline;
                 ShowBar(w);
                 return null;
+            case "numbers":
+                Ui.SpectatorFloats.Floats.Toggle();
+                return null;
             case "overview":
                 var refused = Ui.SpectatorOverview.Set(value >= 0.5f);
                 ShowBar(w);

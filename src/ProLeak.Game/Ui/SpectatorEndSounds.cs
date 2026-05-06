@@ -30,7 +30,7 @@ internal static class SpectatorEndSounds
         if (!PatchGuard.Active(original)) { return; }
         try
         {
-            sound = EndSounds.Heard(sound, ClientApi.IsSpectator());
+            sound = EndSounds.Heard(sound, ClientApi.IsSpectator() && SpectatorOverview.Shown);
         }
         catch (Exception e)
         {

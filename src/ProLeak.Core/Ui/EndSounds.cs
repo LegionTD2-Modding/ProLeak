@@ -18,5 +18,5 @@ public static class EndSounds
     };
 
     /// <summary>The sound played in place of <paramref name="sound"/>.</summary>
-    public static string Heard(string sound, bool spectator) => spectator && Victory.TryGetValue(sound, out var won) ? won : sound;
+    public static string Heard(string sound, bool overview) => overview && Victory.TryGetValue(sound, out var won) ? won : sound;
 }

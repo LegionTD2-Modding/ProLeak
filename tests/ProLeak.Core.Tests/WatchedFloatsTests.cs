@@ -8,16 +8,28 @@ public class WatchedFloatsTests
     [Fact]
     public void ASpectatorSeesNoGoldHealingOrDamageNumbers()
     {
-        Assert.False(WatchedFloats.Shows("CreateBountyText", spectator: true));
-        Assert.False(WatchedFloats.Shows("CreateHealText", spectator: true));
-        Assert.False(WatchedFloats.Shows("CreateDamageText", spectator: true));
+        var floats = new WatchedFloats();
+        Assert.False(floats.Shows("CreateBountyText", spectator: true));
+        Assert.False(floats.Shows("CreateHealText", spectator: true));
+        Assert.False(floats.Shows("CreateDamageText", spectator: true));
     }
 
     [Fact]
     public void APlayerSeesThemAndASpectatorSeesTheOtherTexts()
     {
-        Assert.True(WatchedFloats.Shows("CreateBountyText", spectator: false));
-        Assert.True(WatchedFloats.Shows("CreateManaText", spectator: true));
-        Assert.True(WatchedFloats.Shows("CreateBuffText", spectator: true));
+        var floats = new WatchedFloats();
+        Assert.True(floats.Shows("CreateBountyText", spectator: false));
+        Assert.True(floats.Shows("CreateManaText", spectator: true));
+        Assert.True(floats.Shows("CreateBuffText", spectator: true));
+    }
+
+    [Fact]
+    public void TheNumbersCommandShowsThemAndHidesThemAgain()
+    {
+        var floats = new WatchedFloats();
+        Assert.True(floats.Toggle());
+        Assert.True(floats.Shows("CreateDamageText", spectator: true));
+        Assert.False(floats.Toggle());
+        Assert.False(floats.Shows("CreateDamageText", spectator: true));
     }
 }
