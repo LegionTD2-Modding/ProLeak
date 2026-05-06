@@ -1,0 +1,20 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ProLeak.Core.Ui;
+
+/// <summary>
+/// The game's floating numbers a spectator does not see, as in the game's stream view: the gold a
+/// kill earns, healing and damage. The game makes each kind with its own method of VfxApi; the
+/// other floating texts (mana, mythium, buffs, dodges) still show. The <c>-numbers</c> chat command
+/// shows them, and hides them again, for the session.
+/// </summary>
+public static class WatchedFloats
+{
+    /// <summary>The VfxApi methods whose text a spectator does not see. Take one out to show its text again.</summary>
+    public static readonly IReadOnlyCollection<string> Hidden = new[] { "CreateBountyText", "CreateHealText", "CreateDamageText" };
+
+    /// <summary>Whether the text made by the VfxApi method <paramref name="maker"/> shows.</summary>
+    public static bool Shows(string maker, bool spectator) => !(spectator && Hidden.Contains(maker, StringComparer.Ordinal));
+}

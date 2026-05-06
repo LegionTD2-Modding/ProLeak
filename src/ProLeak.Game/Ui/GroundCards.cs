@@ -28,7 +28,7 @@ internal static class GroundCards
     private const float PairWidth = 4.5f;
     private const float Depth = 2.25f;
     private const float PastTop = 1.5f;
-    private const float Faint = 0.55f;
+    private const float Faint = 0.75f;
     // How often the cards follow who builds where.
     private const float FollowSeconds = 1f;
 
@@ -77,8 +77,8 @@ internal static class GroundCards
         {
             ["name"] = StyledName.Plain(string.IsNullOrEmpty(s?.name) ? Scoreboard.GetName(player) : s!.name),
             ["tagline"] = StyledName.Plain(s?.tagline), ["image"] = s?.image ?? Snapshot.PlayerProperties[player].Image.Get(),
-            ["countryCode"] = s?.countryCode ?? "", ["rating"] = s?.rating ?? 0, ["lastSeasonRating"] = s?.lastSeasonRating ?? 0,
-            ["avatarStacks"] = s?.avatarStacks ?? 0, ["showRanks"] = s?.showRanks ?? false, ["guild"] = StyledName.Plain(s?.guild),
+            ["countryCode"] = s?.countryCode ?? "", ["rating"] = s?.rating ?? 0, ["avatarStacks"] = s?.avatarStacks ?? 0,
+            ["guild"] = StyledName.Plain(s?.guild),
             ["color"] = "#" + Snapshot.PlayerProperties[player].Color.Hex,
         };
     }

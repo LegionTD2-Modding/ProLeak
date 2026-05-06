@@ -61,7 +61,7 @@ internal static class LeakMarks
             var width = lane.Width * Share;
             items.Add(GroundOverlay.At("leak", lane.Center.x, lane.Center.z, width, width * Aspect, new Dictionary<string, object?>
             {
-                ["pro"] = kv.Value.Leak.Pro, ["percent"] = Mathf.RoundToInt(kv.Value.Leak.Percent),
+                ["pro"] = kv.Value.Leak.Pro, ["percent"] = Mathf.RoundToInt(kv.Value.Leak.Percent), ["overview"] = SpectatorOverview.Shown,
             }));
         }
         GroundOverlay.Set(Owner, items);

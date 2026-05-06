@@ -20,7 +20,7 @@ public static class HoverLanes
     /// (0 for none) among the players <paramref name="playing"/>, each sending to
     /// <paramref name="defender"/>'s lane, in the overview or not (<paramref name="overview"/>).
     /// </summary>
-    public static (int? Glow, IReadOnlyList<int> Swords) Of(int hovered, IReadOnlyCollection<int> playing, Func<int, int> defender)
+    public static (int? Glow, IReadOnlyList<int> Senders) Of(int hovered, IReadOnlyCollection<int> playing, Func<int, int> defender)
     {
         if (!playing.Contains(hovered)) { return (null, Array.Empty<int>()); }
         var target = defender(hovered);

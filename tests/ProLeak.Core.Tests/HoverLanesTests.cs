@@ -11,22 +11,22 @@ public class HoverLanesTests
     private static int Across(int p) => p <= 4 ? p + 4 : p - 4;
 
     [Fact]
-    public void TheLaneAPlayerSendsToGlowsAndTheLaneSendingToThemShowsSwords()
+    public void TheLaneAPlayerSendsToGlowsAndTheLaneSendingToThemShowsChevrons()
     {
-        var (glow, swords) = HoverLanes.Of(2, Playing, Across);
+        var (glow, senders) = HoverLanes.Of(2, Playing, Across);
         Assert.Equal(6, glow);
-        Assert.Equal(new[] { 6 }, swords);
+        Assert.Equal(new[] { 6 }, senders);
     }
 
     [Fact]
-    public void ALaneWhoseSenderLeftShowsNoSwordsAndEveryOneSendingShows()
+    public void ALaneWhoseSenderLeftShowsNoChevronsAndEveryOneSendingShows()
     {
         // Player 5 left: player 6 sends to lane 1 as well as to lane 2.
         var playing = new[] { 1, 2, 6 };
-        var (glow, swords) = HoverLanes.Of(1, playing, p => p == 6 ? 1 : Across(p));
+        var (glow, senders) = HoverLanes.Of(1, playing, p => p == 6 ? 1 : Across(p));
         Assert.Null(glow);
-        Assert.Equal(new[] { 6 }, swords);
-        Assert.Equal(new[] { 6 }, HoverLanes.Of(2, playing, p => p == 6 ? 2 : Across(p)).Swords);
+        Assert.Equal(new[] { 6 }, senders);
+        Assert.Equal(new[] { 6 }, HoverLanes.Of(2, playing, p => p == 6 ? 2 : Across(p)).Senders);
     }
 
     [Theory]
@@ -34,8 +34,8 @@ public class HoverLanesTests
     [InlineData(9)]
     public void NoOneAskedForMarksNothing(int hovered)
     {
-        var (glow, swords) = HoverLanes.Of(hovered, Playing, Across);
+        var (glow, senders) = HoverLanes.Of(hovered, Playing, Across);
         Assert.Null(glow);
-        Assert.Empty(swords);
+        Assert.Empty(senders);
     }
 }

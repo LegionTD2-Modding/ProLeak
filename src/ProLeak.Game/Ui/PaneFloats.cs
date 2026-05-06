@@ -43,6 +43,9 @@ internal static class PaneFloats
     /// <summary>The floating layer, as a game object's layer.</summary>
     public static int Layer => Helpers.LayerToInt(ClickLayer.Floating);
 
+    /// <summary>The layer the HUD camera draws over the whole screen, as a game object's layer.</summary>
+    public static int HudLayer => Hud;
+
     /// <summary>
     /// Each frame: while the screen is split (the overview, or a plugin's split), what the game
     /// draws over the map through its HUD camera (the floating damage, healing and gold, the range

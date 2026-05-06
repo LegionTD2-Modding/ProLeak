@@ -25,10 +25,11 @@ namespace ProLeak.Game.Ui;
 internal static class GroundSwords
 {
     private const string Effect = "Particles/VFX/Environment/EnemyLaneGlow.pkfx";
+    // The server's cave arrow effect (cave_arrow_effect_id), attached to each cave flag.
+    private const string Arrow = "Particles/VFX/Environment/CaveArrow.pkfx";
     private const string Owner = "swords";
-    // The swords' side, in map units; the HUD's crossed swords (white, to take a colour).
-    private const float Size = 4f;
-    private const string Image = "ui/attack_wht.png";
+    // The chevrons' side at a cave, in map units.
+    private const float Size = 2f;
     private const string Fight = "day";
 
     private static readonly FieldInfo? GameGlows = GameSurface.Field("watch.enemy-lane-glows");
@@ -47,39 +48,41 @@ internal static class GroundSwords
     {
         GameOwn(start: false);
         var playing = PlayerApi.GetPlayingPlayers().Select(p => System.Convert.ToInt32(p)).ToList();
-        var (glow, swords) = HoverLanes.Of(WatchHud.HoveredOne, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)));
+        var (glow, senders) = HoverLanes.Of(WatchHud.HoveredOne, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)));
         if (glow != _glowing)
         {
             Drop();
             if (glow is { } lane && SquareApi.GetRegion("Lane" + lane).Area is var area && area.Width > 0f)
             {
-                Glows.Add(Glow(area.TopLeft.x, area.Center.z));
-                Glows.Add(Glow(area.TopRight.x, area.Center.z));
+                Glows.Add(Emitter(Effect, new Vector3(area.TopLeft.x, 0f, area.Center.z)));
+                Glows.Add(Emitter(Effect, new Vector3(area.TopRight.x, 0f, area.Center.z)));
+            }
+            if (glow is { } attacked && SquareApi.GetRegion("Spawn" + attacked + "_Inner").Area is var cave && cave.Width > 0f)
+            {
+                Glows.Add(Emitter(Arrow, EnvironmentApi.GetRenderPosition(cave.BottomLeft)));
+                Glows.Add(Emitter(Arrow, EnvironmentApi.GetRenderPosition(cave.BottomRight)));
             }
             _glowing = glow;
         }
-        GroundOverlay.Set(Owner, swords.Select(Swords).Where(i => i != null).ToList());
+        GroundOverlay.Set(Owner, senders.Select(Chevrons).Where(i => i != null).ToList());
     }
 
     // White chevrons either side of a sender's name card, or on the floor of their cave while none lies there.
-    private static object? Swords(int sender)
+    private static object? Chevrons(int sender)
     {
         var cave = SquareApi.GetRegion("Spawn" + sender).Area;
         if (cave.Width <= 0f) { return null; }
-        var data = new Dictionary<string, object?>
-        {
-            ["image"] = Image, ["color"] = "#" + Snapshot.PlayerProperties[System.Convert.ToUInt16(sender)].Color.Hex,
-        };
-        return GroundOverlay.At("swords", cave.Center.x, cave.Center.z, Size, Size, data);
+        var data = new Dictionary<string, object?> { ["color"] = "#" + Snapshot.PlayerProperties[System.Convert.ToUInt16(sender)].Color.Hex };
+        return GroundOverlay.At("chevrons", cave.Center.x, cave.Center.z, Size, Size, data);
     }
 
     // As GridOverlay makes one: an emitter at the point.
-    private static PKFxEmitter Glow(float x, float z)
+    private static PKFxEmitter Emitter(string effect, Vector3 at)
     {
         var go = new GameObject("ProLeak.LaneGlow");
-        go.transform.position = new Vector3(x, 0f, z);
+        go.transform.position = at;
         var fx = go.AddComponent<PKFxEmitter>();
-        fx.InitializeVfx(Effect);
+        fx.InitializeVfx(effect);
         fx.StartEffect();
         return fx;
     }

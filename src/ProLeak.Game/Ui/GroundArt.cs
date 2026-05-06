@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using ProLeak.Core.Ui;
 using TMPro;
 using UnityEngine;
 
@@ -33,7 +34,8 @@ internal static class GroundArt
     private const float Lift = 0.05f;
     // Each layer of a box draws this much nearer the camera than the one under it.
     private const float Step = 0.002f;
-    private const string HudImages = "hud/img/";
+    // The chevrons' picture, this many pixels a side.
+    private const int ChevronSide = 64;
     private static readonly Color Board = new(10f / 255f, 12f / 255f, 16f / 255f, 1f);
     private static readonly Color BoardHead = new(24f / 255f, 52f / 255f, 56f / 255f, 1f);
     private static readonly Color HeadText = new(216f / 255f, 240f / 255f, 238f / 255f, 1f);
@@ -49,7 +51,7 @@ internal static class GroundArt
     // anything transparent), over everything (no depth test, drawn last), in the floating layer,
     // which each life bar camera draws over its view, or over the life bars (in their layer, no
     // depth test, drawn last).
-    private enum Mode { Floor, Top, Floating }
+    private enum Mode { Floor, Top, Floating, OverBars }
 
     // The depth test of the shaders below (UI/Default, TextMeshPro): CompareFunction.LessEqual, Always.
     private const float DepthTested = 4f;
@@ -70,13 +72,19 @@ internal static class GroundArt
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
         var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
-        var mode = kind switch { "card" or "swords" => Mode.Floor, "fighter" => Mode.Floating, _ => Mode.Top };
+        var mode = kind switch { "card" or "chevrons" => Mode.Floor, "fighter" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
+        var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
         var root = new GameObject("ProLeak.Ground." + kind);
-        root.layer = mode == Mode.Floating ? PaneFloats.Layer : 0;
+        // The life bars are in the floating layer in the overview, and the HUD camera's out of it.
+        root.layer = mode switch
+        {
+            Mode.Floating => PaneFloats.Layer,
+            Mode.OverBars => data.TryGetValue("overview", out var o) && o is true ? PaneFloats.Layer : PaneFloats.HudLayer,
+            _ => 0,
+        };
         root.transform.position = new Vector3(centre.x, points.Max(p => p.y) + Lift, centre.z);
         root.transform.rotation = Quaternion.Euler(90f, 0f, 0f);
         var box = new Box(root.transform, w, h, item.ContainsKey("opacity") ? Number(item, "opacity") : 1f, mode);
-        var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
         switch (kind)
         {
             case "fighter": Fighter(box, data); break;
@@ -84,7 +92,7 @@ internal static class GroundArt
             case "card": Card(box, data); break;
             case "text": Text(box, data); break;
             case "image": box.Picture(Texture(Str(data, "src")), 0f, 0f, w, h); break;
-            case "swords": Swords(box, data); break;
+            case "chevrons": box.Picture(ChevronPicture(), 0f, 0f, w, h, Tint(data)); break;
             case "board": BoardOf(box, data); break;
             default: break;
         }
@@ -95,7 +103,7 @@ internal static class GroundArt
     {
         var edge = box.Height * 0.06f;
         box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
-        box.Picture(Texture(HudImages + Str(data, "image")), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
+        box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
     }
 
     private static void Leak(Box box, IReadOnlyDictionary<string, object?> data)
@@ -105,7 +113,7 @@ internal static class GroundArt
         if (data.TryGetValue("pro", out var p) && p is true)
         {
             // The emote at its own shape, as high as LEAK stands.
-            var emote = Texture(HudImages + "emotesbig/proleak.png");
+            var emote = Texture(HudPictures.Path("emotesbig/proleak.png"));
             var tall = upper * 0.95f;
             var wide = emote != null && emote.height > 0 ? Mathf.Min(box.Width, tall * emote.width / emote.height) : tall;
             box.Picture(emote, (box.Width - wide) / 2f, box.Height - tall, wide, tall);
@@ -125,18 +133,21 @@ internal static class GroundArt
         var h = box.Height;
         var pad = h * 0.08f;
         var side = h - 2f * pad;
-        box.Picture(Texture(HudImages + Str(data, "image")), pad, pad, side, side);
-        var rank = data.TryGetValue("showRanks", out var s) && s is true ? Convert.ToInt32(Number(data, "lastSeasonRating"), CultureInfo.InvariantCulture) : 0;
-        var right = w - pad;
-        if (rank > 0)
-        {
-            var icon = h * 0.5f;
-            box.Picture(Texture(HudImages + aag.Natives.Extensions.GetRatingImage(rank)), right - icon, (h - icon) / 2f, icon, icon);
-            right -= icon + pad;
-        }
+        box.Picture(Texture(HudPictures.Path(Str(data, "image"))), pad, pad, side, side);
         var left = pad * 2f + side;
-        var color = ColorUtility.TryParseHtmlString(Str(data, "color"), out var c) ? c : Color.white;
-        box.Text(Str(data, "name"), color, left, h * 0.45f, right - left, h * 0.45f, alignLeft: true);
+        var right = w - pad;
+        var line = h * 0.45f;
+        var rank = SimpleRanks.Icon(Convert.ToInt32(Number(data, "rating"), CultureInfo.InvariantCulture)) is { } r ? Texture(HudPictures.Path(r)) : null;
+        // The icon a little shorter than the name's line, a space after the name.
+        var icon = line * 0.8f;
+        var gap = icon * 0.3f;
+        var name = box.Text(Str(data, "name"), Tint(data), left, line, right - left - (rank != null ? icon + gap : 0f), line, alignLeft: true);
+        if (rank != null && name != null)
+        {
+            name.ForceMeshUpdate();
+            var end = left + line * 0.05f + Mathf.Min(name.textBounds.size.x, name.rectTransform.sizeDelta.x);
+            box.Picture(rank, end + gap, line + (line - icon) / 2f, icon, icon);
+        }
         var under = Str(data, "guild");
         box.Text(under.Length > 0 ? under : Str(data, "tagline"), Tagline, left, pad, right - left, h * 0.3f, alignLeft: true);
     }
@@ -177,36 +188,30 @@ internal static class GroundArt
         }
     }
 
+    // The item's colour, white without one.
+    private static Color Tint(IReadOnlyDictionary<string, object?> data) => ColorUtility.TryParseHtmlString(Str(data, "color"), out var c) ? c : Color.white;
+
+    // Two chevrons pointing down, white, drawn once.
+    private static Texture2D ChevronPicture()
+    {
+        const string key = "chevrons";
+        if (Pictures.TryGetValue(key, out var known) && known != null) { return known; }
+        var mask = Chevrons.Mask(ChevronSide);
+        var pixels = new Color32[mask.Length];
+        // A texture's rows run from the bottom.
+        for (var y = 0; y < ChevronSide; y++)
+        {
+            for (var x = 0; x < ChevronSide; x++) { pixels[(ChevronSide - 1 - y) * ChevronSide + x] = new Color32(255, 255, 255, mask[y * ChevronSide + x]); }
+        }
+        var texture = new Texture2D(ChevronSide, ChevronSide, TextureFormat.RGBA32, mipChain: true) { wrapMode = TextureWrapMode.Clamp, name = "ProLeak.Ground." + key };
+        texture.SetPixels32(pixels);
+        texture.Apply(updateMipmaps: true);
+        Pictures[key] = texture;
+        return texture;
+    }
+
     // A picture of the game's UI folder, read once (when solid, its copy with every pixel of any
     // opacity fully opaque, made once: SolidPixels); null when it cannot be read.
-    private static void Swords(Box box, IReadOnlyDictionary<string, object?> data)
-    {
-        var color = ColorUtility.TryParseHtmlString(Str(data, "color"), out var c) ? c : Color.white;
-        box.Picture(Solid(HudImages + Str(data, "image")), 0f, 0f, box.Width, box.Height, color);
-    }
-
-    // A picture whose most solid pixel is fully opaque, the others in proportion.
-    private static Texture2D? Solid(string path)
-    {
-        var key = "solid:" + path;
-        if (Pictures.TryGetValue(key, out var known)) { return known; }
-        Texture2D? solid = null;
-        if (Texture(path) is { isReadable: true } source)
-        {
-            var pixels = source.GetPixels32();
-            var most = pixels.Length == 0 ? 0 : pixels.Max(p => p.a);
-            if (most > 0)
-            {
-                for (var i = 0; i < pixels.Length; i++) { pixels[i].a = Convert.ToByte(Math.Min(255, pixels[i].a * 255 / most)); }
-                solid = new Texture2D(source.width, source.height, TextureFormat.RGBA32, mipChain: true) { wrapMode = TextureWrapMode.Clamp, name = "ProLeak.Ground." + key };
-                solid.SetPixels32(pixels);
-                solid.Apply(updateMipmaps: true);
-            }
-        }
-        Pictures[key] = solid;
-        return solid;
-    }
-
     private static Texture2D? Texture(string path)
     {
         if (Pictures.TryGetValue(path, out var known)) { return known; }
@@ -258,8 +263,9 @@ internal static class GroundArt
 
     private static void Depth(Material material, Mode mode)
     {
-        material.SetFloat("unity_GUIZTestMode", mode == Mode.Top ? Undepth : DepthTested);
-        material.renderQueue = mode == Mode.Top ? OverEverything : Transparent;
+        var over = mode == Mode.Top || mode == Mode.OverBars;
+        material.SetFloat("unity_GUIZTestMode", over ? Undepth : DepthTested);
+        material.renderQueue = over ? OverEverything : Transparent;
     }
 
     /// <summary>A box of the given size in map units, its origin at its bottom-left corner, its parts laid in order, each over the last.</summary>
@@ -318,9 +324,9 @@ internal static class GroundArt
         // Text fitted to its rectangle (less an inset on each side, a share of its height), bold,
         // outlined in black (a share of the glyphs' size, as TextMeshPro's outline width); at
         // <paramref name="size"/> when given.
-        public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f)
+        public TextMeshPro? Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f)
         {
-            if (text.Length == 0) { return; }
+            if (text.Length == 0) { return null; }
             var pad = h * inset;
             var go = Part("Text", x + w / 2f, y + h / 2f);
             var tmp = go.AddComponent<TextMeshPro>();
@@ -340,6 +346,7 @@ internal static class GroundArt
             tmp.sortingOrder = _order;
             Depth(tmp.fontMaterial, _mode);
             tmp.fontMaterial.renderQueue += _order;
+            return tmp;
         }
     }
 }
