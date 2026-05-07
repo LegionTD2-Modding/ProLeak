@@ -502,6 +502,15 @@ class FakeBridge:
         self.installs.append(("update", pid))
         return self.install_answer
 
+    def SetDevMode(self, on):
+        self.dev_sets = getattr(self, "dev_sets", []) + [on]
+        self.dev = on
+        return None
+
+    def ImportDevPlugin(self):
+        self.dev_imports = getattr(self, "dev_imports", 0) + 1
+        return None
+
     def UninstallPlugin(self, pid):
         self.installs.append(("uninstall", pid))
         return self.install_answer

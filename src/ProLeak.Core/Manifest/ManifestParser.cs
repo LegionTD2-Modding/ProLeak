@@ -23,6 +23,23 @@ public static class ManifestParser
     /// <summary>The largest <c>plugin.yml</c> read, in characters.</summary>
     public const int MaxBytes = 64 * 1024;
 
+    /// <summary>The <c>id</c> a plugin.yml declares, or null when it declares none it could be read for.</summary>
+    public static string? DeclaredId(string yaml)
+    {
+        if (YamlShape.Check(yaml, MaxBytes) != null) { return null; }
+        try
+        {
+            var stream = new YamlStream();
+            stream.Load(new StringReader(yaml));
+            return stream.Documents.FirstOrDefault()?.RootNode is YamlMappingNode root
+                && root.Children.TryGetValue(new YamlScalarNode("id"), out var id) && id is YamlScalarNode s ? s.Value : null;
+        }
+        catch (Exception e) when (e is YamlException || e is InvalidOperationException)
+        {
+            return null;
+        }
+    }
+
     public static ManifestResult Parse(string yaml, string folderName)
     {
         var shape = YamlShape.Check(yaml, MaxBytes);

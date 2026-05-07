@@ -60,6 +60,8 @@ public sealed class CoreServices
     public Func<string> Status { get; set; } = () => "{}";
     public Action<string, SettingSpec> DefineSetting { get; set; } = (_, _) => { };
     public Distributor? Distribution { get; set; }
+    /// <summary>Turns developer mode on or off and saves it: null, or why not.</summary>
+    public Func<bool, string?> SetDev { get; set; } = _ => "developer mode cannot be changed here";
     public StreamControl? Stream { get; set; }
     public RecordControl? Record { get; set; }
     public ProLeak.Core.Ui.UnitMenuGate UnitMenu { get; } = new();
@@ -537,6 +539,24 @@ public sealed partial class Bridge
     {
         RequireModsMenu("UpdatePlugin");
         return _s.Distribution == null ? NoDistribution : _s.Distribution.Update(id);
+    }
+
+    /// <summary>Turns developer mode on or off and saves it; turned off, the imported plugins are disabled. Null, or why not.</summary>
+    public string? SetDevMode(bool on)
+    {
+        RequireModsMenu("SetDevMode");
+        return _s.SetDev(on);
+    }
+
+    /// <summary>
+    /// Developer mode: asks which folder holds a plugin, then imports it into the plugins folder;
+    /// a card says how it went. Null when the dialog opened, else why not.
+    /// </summary>
+    public string? ImportDevPlugin()
+    {
+        RequireModsMenu("ImportDevPlugin");
+        if (_s.Distribution is not { } distribution) { return NoDistribution; }
+        return _s.Game.ImportPlugin((folder, finished) => distribution.Import(folder, finished));
     }
 
     public string? UninstallPlugin(string id)

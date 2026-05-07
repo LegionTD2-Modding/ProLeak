@@ -183,6 +183,13 @@ public interface IGameServices
     /// Null when the dialog opened, else why not.
     /// </summary>
     string? ImportRecording(string folder, Action imported);
+    /// <summary>
+    /// Main thread. Asks which folder holds a plugin (the system's folder dialog), then hands it to
+    /// <paramref name="import"/> on the main thread, which starts the import (null) or says why
+    /// not, and calls back once it loaded (null) or did not; a card says how it went. Null when the
+    /// dialog opened, else why not.
+    /// </summary>
+    string? ImportPlugin(Func<string, Action<string?>, string?> import);
     /// <summary>The recording at the path has been read (or failed to be); its check answers at once.</summary>
     bool WatchRead(string path);
     /// <summary>A unit type's icon as the HUD loads it (hud/img/icons/Crab.png); empty when the game has none.</summary>
@@ -275,6 +282,7 @@ public sealed class NullGameServices : IGameServices
     public string? WatchingPath() => null;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";
     public string? ImportRecording(string folder, Action imported) => "not in game";
+    public string? ImportPlugin(Func<string, Action<string?>, string?> import) => "not in game";
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "";
     public string WaveIcon(int wave) => "";

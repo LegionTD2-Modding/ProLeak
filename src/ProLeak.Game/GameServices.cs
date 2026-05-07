@@ -309,6 +309,36 @@ internal sealed class GameServices : IGameServices
     }
 
     private bool _importing;
+    private bool _importingPlugin;
+
+    public string? ImportPlugin(Func<string, Action<string?>, string?> import)
+    {
+        if (_runtime is not { } runtime) { return "ProLeak is not running"; }
+        if (_importingPlugin) { return "a plugin is already being imported"; }
+        _importingPlugin = true;
+        var main = runtime.MainQueue;
+        void Toast(string header, string text, bool error) => runtime.Ui.Send(ProLeak.Core.Logging.LogHub.CoreSource, ProLeak.Core.Text.Json.Write(
+            new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["op"] = "toast", ["header"] = header, ["text"] = text, ["seconds"] = error ? 15 : 10, ["until_closed"] = error,
+            }));
+        Ui.FileDialog.Folder("Add a plugin: choose the folder that holds its plugin.yml", folder => main.Enqueue(() =>
+        {
+            _importingPlugin = false;
+            if (folder == null) { return; }
+            var problem = import(folder, error =>
+            {
+                if (error == null) { Toast("Plugin added", "It is in Mods, marked Developer.", false); }
+                else { Toast("The plugin could not be added", Sentence(error), true); }
+            });
+            if (problem != null) { Toast("The plugin could not be added", Sentence(problem), true); }
+        }), problem => main.Enqueue(() =>
+        {
+            _importingPlugin = false;
+            Toast("The plugin could not be added", problem, true);
+        }));
+        return null;
+    }
 
     public string? ImportRecording(string folder, Action imported)
     {

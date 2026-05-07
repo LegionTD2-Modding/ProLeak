@@ -94,3 +94,21 @@ Advanced**, which saves the key. The block shows the rest of developer mode only
 - `-cameras` in a replay's chat shows the 4v4 overview's [camera
   tool](replay-your-games.md#the-overview) for that game;
 - the [developer options](developer.md) apply.
+
+### Adding a plugin from a folder
+
+**Add a plugin** asks for a folder that holds a `plugin.yml`, then copies the plugin into
+`ProLeak/plugins/<id>` (the `id` of its `plugin.yml`) and loads it. Only the files a plugin
+release may hold are copied; hidden files and folders (such as `.git`) stay behind. A folder
+inside the game's folder, or one that holds it, is refused. Adding the same plugin again replaces
+the copy; a plugin with the same id from the registry or copied in by hand is never replaced.
+
+In **Mods** the plugin shows with the others, marked **Local** in its top right corner. Its
+**Delete** button deletes the copy in `ProLeak/plugins/<id>` (**Disable** keeps it); the folder it
+came from stays. A plugin with `update.github` in its `plugin.yml` shows **Update to** when its
+repo's latest release is newer than the copy: the update downloads that release's source archive,
+whose `plugin.yml` must have the release's version, and loads it again if it was enabled. It never
+updates by itself.
+
+Turning developer mode off disables these plugins and hides them from **Mods**; their files
+stay. They stay disabled until enabled again in developer mode.

@@ -6,19 +6,27 @@ using ProLeak.Core.Text;
 
 namespace ProLeak.Core.Distribution;
 
-/// <summary>Where a registry install came from, read from its <c>.source.json</c>.</summary>
+/// <summary>
+/// Where an installed plugin came from, read from its <c>.source.json</c>: a registry repo at an
+/// approved commit, or a folder imported in developer mode.
+/// </summary>
 public sealed class PluginSource
 {
-    public PluginSource(string repo, string commit)
+    public PluginSource(string repo, string commit, bool dev = false)
     {
         Repo = repo;
         Commit = commit;
+        Dev = dev;
     }
 
+    /// <summary>The registry repo; empty for a developer-mode import.</summary>
     public string Repo { get; }
 
     /// <summary>The approved commit the plugin was installed from; empty for a developer-mode import.</summary>
     public string Commit { get; }
+
+    /// <summary>The plugin was imported in developer mode (<see cref="DevPlugins"/>).</summary>
+    public bool Dev { get; }
 }
 
 /// <summary>
@@ -130,14 +138,30 @@ public sealed class PluginFolders
         File.WriteAllText(Path.Combine(dir, SourceFile), Json.Write(data));
     }
 
-    /// <summary>Where the installed plugin came from, or null for a plugin copied in by hand.</summary>
-    public PluginSource? ReadSource(string id)
+    /// <summary>Records a developer-mode import in <paramref name="dir"/>: the folder or release it came from.</summary>
+    public static void WriteDevSource(string dir, string from, DateTime installedUtc)
     {
-        var path = Path.Combine(Live(id), SourceFile);
+        var data = new Dictionary<string, object?>
+        {
+            ["dev"] = true,
+            ["from"] = from,
+            ["installed"] = installedUtc.ToUniversalTime().ToString("yyyy-MM-dd'T'HH:mm:ss'Z'", CultureInfo.InvariantCulture),
+        };
+        File.WriteAllText(Path.Combine(dir, SourceFile), Json.Write(data));
+    }
+
+    /// <summary>Where the installed plugin came from, or null for a plugin copied in by hand.</summary>
+    public PluginSource? ReadSource(string id) => ReadSourceIn(Live(id));
+
+    /// <summary>Where the plugin in <paramref name="dir"/> came from, or null for a plugin copied in by hand.</summary>
+    public static PluginSource? ReadSourceIn(string dir)
+    {
+        var path = Path.Combine(dir, SourceFile);
         if (!File.Exists(path)) { return null; }
         try
         {
             if (JsonTree.Parse(File.ReadAllText(path)) is not IReadOnlyDictionary<string, object?> obj) { return null; }
+            if (JsonTree.Str(obj, "dev") == "true") { return new PluginSource("", "", dev: true); }
             var repo = JsonTree.Str(obj, "repo");
             var commit = JsonTree.Str(obj, "commit");
             return repo == null || commit == null ? null : new PluginSource(repo, commit);

@@ -57,6 +57,35 @@ internal static class FileDialog
     [DllImport("comdlg32.dll")]
     private static extern int CommDlgExtendedError();
 
+    // The folder dialog: folders of the file system only, in its newer, resizable form.
+    private const uint OnlyFolders = 0x1;
+    private const uint NewStyle = 0x40;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct BrowseInfo
+    {
+        public IntPtr hwndOwner;
+        public IntPtr pidlRoot;
+        public IntPtr pszDisplayName;
+        public string lpszTitle;
+        public uint ulFlags;
+        public IntPtr lpfn;
+        public IntPtr lParam;
+        public int iImage;
+    }
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern IntPtr SHBrowseForFolderW(ref BrowseInfo info);
+
+    [DllImport("shell32.dll", CharSet = CharSet.Unicode)]
+    private static extern bool SHGetPathFromIDListW(IntPtr pidl, IntPtr path);
+
+    [DllImport("ole32.dll")]
+    private static extern void CoTaskMemFree(IntPtr pointer);
+
+    [DllImport("ole32.dll")]
+    private static extern int CoInitializeEx(IntPtr reserved, uint mode);
+
     [DllImport("user32.dll")]
     private static extern IntPtr GetActiveWindow();
 
@@ -73,7 +102,14 @@ internal static class FileDialog
     public static void Open(string title, string filter, string extension, Action<string?> chosen, Action<string> failed) =>
         Ask(title, "", filter, extension, save: false, chosen, failed);
 
-    private static void Ask(string title, string suggested, string filter, string extension, bool save, Action<string?> chosen, Action<string> failed)
+    /// <summary>Main thread. Opens the folder dialog; as <see cref="Save"/>, with the folder chosen.</summary>
+    public static void Folder(string title, Action<string?> chosen, Action<string> failed) =>
+        OnOwnThread(owner => chosen(RunFolder(owner, title)), failed);
+
+    private static void Ask(string title, string suggested, string filter, string extension, bool save, Action<string?> chosen, Action<string> failed) =>
+        OnOwnThread(owner => chosen(Run(owner, title, suggested, filter, extension, save)), failed);
+
+    private static void OnOwnThread(Action<IntPtr> run, Action<string> failed)
     {
         var owner = IntPtr.Zero;
         try { owner = GetActiveWindow(); }
@@ -81,13 +117,29 @@ internal static class FileDialog
         var thread = new Thread(() =>
         {
             // An exception left on this thread would end the game.
-            try { chosen(Run(owner, title, suggested, filter, extension, save)); }
+            try { run(owner); }
             catch (Exception e) { failed($"{e.GetType().Name}: {e.Message}"); }
         })
         { IsBackground = true, Name = "ProLeak file dialog" };
         try { thread.SetApartmentState(ApartmentState.STA); }
         catch (Exception) { /* a runtime without apartments runs the dialog all the same */ }
         thread.Start();
+    }
+
+    private static string? RunFolder(IntPtr owner, string title)
+    {
+        // The folder dialog needs COM on its thread, single-threaded.
+        CoInitializeEx(IntPtr.Zero, 0x2);
+        var info = new BrowseInfo { hwndOwner = owner, lpszTitle = title, ulFlags = OnlyFolders | NewStyle };
+        var pidl = SHBrowseForFolderW(ref info);
+        if (pidl == IntPtr.Zero) { return null; }
+        var buffer = Marshal.AllocHGlobal(MaxPath * 2);
+        try { return SHGetPathFromIDListW(pidl, buffer) ? Marshal.PtrToStringUni(buffer) : null; }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+            CoTaskMemFree(pidl);
+        }
     }
 
     private static string? Run(IntPtr owner, string title, string suggested, string filter, string extension, bool save)

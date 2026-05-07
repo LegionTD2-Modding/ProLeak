@@ -402,7 +402,7 @@ def test_the_advanced_tab_holds_the_stream_and_the_share_options(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Stream", "Shared recordings"}
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Developer mode", "Stream", "Shared recordings"}
     assert "Game version" in badges({"tree": tab(pg, "About")})
 
 
@@ -896,3 +896,51 @@ def test_an_installed_plugin_without_an_icon_shows_its_latest_versions(bridge):
     bridge.distribution = d
     bridge.plugins[0]["icon"] = None
     assert group_of(open_mods(bridge), "One")["props"]["icon"] == "proleak/icons/a.one/a.one-v0.2.0.png"
+
+
+def advanced_entry(pg, title):
+    return group_of(pg, title)
+
+
+def test_developer_mode_is_turned_on_and_off_in_the_advanced_tab(bridge):
+    bridge.distribution = distribution()
+    pg = open_mods(bridge)
+    dev = advanced_entry(pg, "Developer mode")
+    assert "Add a plugin" not in [n["props"]["label"] for n in walk(dev) if n["type"] == "button"]
+    pg = click(pg, "Turn on developer mode")
+    assert bridge.dev_sets == [True]
+    labels = [n["props"]["label"] for n in walk(advanced_entry(pg, "Developer mode")) if n["type"] == "button"]
+    assert labels == ["Turn off developer mode", "Add a plugin"]
+    click(pg, "Add a plugin")
+    assert bridge.dev_imports == 1
+
+
+def test_a_developer_plugin_is_marked_and_deleted_with_a_warning(bridge):
+    _mods._removing.clear()
+    bridge.dev = True
+    d = distribution()
+    d["plugins"]["a.one"].update(dev=True, from_registry=False)
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    one = group_of(pg, "One")
+    assert any(t.startswith("Developer") for t in texts_in(one))
+    labels = [n["props"]["label"] for n in walk(one) if n["type"] == "button"]
+    assert "Delete" in labels and "Uninstall" not in labels
+    click(pg, "Delete")
+    popup = str(sent(bridge, "popup")[-1])
+    assert "ProLeak/plugins/a.one" in popup and "Disable" in popup
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": sent(bridge, "popup")[-1]["id"], "index": 0}))
+    assert bridge.installs == [("uninstall", "a.one")]
+
+
+def test_without_developer_mode_a_developer_plugin_is_hidden(bridge):
+    d = distribution()
+    d["plugins"]["a.one"].update(dev=True, from_registry=False)
+    bridge.distribution = d
+    pg = open_mods(bridge)
+    try:
+        group_of(pg, "One")
+        raise AssertionError("the developer plugin shows")
+    except AssertionError as e:
+        assert "no entry titled One" in str(e)
+

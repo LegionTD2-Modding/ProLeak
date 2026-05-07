@@ -124,8 +124,9 @@ public class DistributorTests : IDisposable
     public void Dispose() => Directory.Delete(_dir, true);
 
     // Updates at start are off unless a test turns them on, so the rest can watch each step.
-    private Distributor Make(bool updateAtStart = false) => new(new DistributorOptions
+    private Distributor Make(bool updateAtStart = false, bool dev = false) => new(new DistributorOptions
     {
+        Dev = () => dev,
         GameRoot = Game,
         CoreVersion = SemVer.Parse("0.3.0"),
         CoreRepo = CoreRepo,
@@ -1033,5 +1034,79 @@ public class DistributorTests : IDisposable
         d.Start();
         Assert.Null(d.Install("kidev.names"));
         Assert.Empty(notices);
+    }
+
+    // A plugin's folder on the player's computer, outside the game.
+    private string DevFolder(string id, string version, string? github = null)
+    {
+        var dir = Path.Combine(_dir, "work", id);
+        Directory.CreateDirectory(Path.Combine(dir, ".git"));
+        File.WriteAllText(Path.Combine(dir, "plugin.yml"), Yml(id, version) + (github == null ? "" : $"update:\n  github: {github}\n"));
+        File.WriteAllText(Path.Combine(dir, "main.py"), "v = '" + version + "'");
+        File.WriteAllText(Path.Combine(dir, "run.exe"), "MZ");
+        File.WriteAllText(Path.Combine(dir, ".git", "HEAD.py"), "");
+        return dir;
+    }
+
+    [Fact]
+    public void ADevImportCopiesTheFolderIntoPluginsMarkedAsDev()
+    {
+        var d = Make(dev: true);
+        string? finished = "not yet";
+        Assert.Null(d.Import(DevFolder("dev.thing", "1.0.0"), e => finished = e));
+        Assert.Null(finished);
+        Assert.Equal(new[] { "dev.thing" }, _host.Replaced);
+        Assert.Equal("v = '1.0.0'", LiveCode("dev.thing"));
+        Assert.False(File.Exists(Path.Combine(Plugins, "dev.thing", "run.exe")));
+        Assert.False(Directory.Exists(Path.Combine(Plugins, "dev.thing", ".git")));
+        Assert.Equal("true", Plugin(d, "dev.thing")["dev"]);
+        // Importing it again replaces it.
+        Assert.Null(d.Import(DevFolder("dev.thing", "1.0.1")));
+        Assert.Equal("v = '1.0.1'", LiveCode("dev.thing"));
+    }
+
+    [Fact]
+    public void ADevImportRefusesTheGamesFoldersAnotherPluginsIdAndABadPluginYml()
+    {
+        var d = Make(dev: true);
+        var inGame = Path.Combine(Game, "mine");
+        Directory.CreateDirectory(inGame);
+        File.WriteAllText(Path.Combine(inGame, "plugin.yml"), Yml("dev.in", "1.0.0"));
+        Assert.Contains("game", d.Import(inGame));
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        Assert.Contains("already installed", d.Import(DevFolder("kidev.names", "2.0.0")));
+        var bad = DevFolder("dev.bad", "1.0.0");
+        File.WriteAllText(Path.Combine(bad, "plugin.yml"), "id: dev.bad\n");
+        Assert.Contains("plugin.yml", d.Import(bad));
+        Assert.Contains("developer mode", Make(dev: false).Import(DevFolder("dev.off", "1.0.0")));
+        Assert.Empty(_host.Replaced);
+    }
+
+    [Fact]
+    public void ADevPluginOffersItsNewerGithubReleaseAndUpdatesOnlyWhenAsked()
+    {
+        Make(dev: true).Import(DevFolder("dev.thing", "1.0.0", "me/thing"));
+        _fetch.Set(Distributor.ReleaseUrl("me/thing"), ReleaseJson("me/thing", "v1.1.0"));
+        _fetch.Responses["https://api.github.com/repos/me/thing/zipball/v1.1.0"] = Zip(
+            ("me-thing-abc/plugin.yml", Yml("dev.thing", "1.1.0") + "update:\n  github: me/thing\n"), ("me-thing-abc/main.py", "v = '1.1.0'"));
+        var d = Make(updateAtStart: true, dev: true);
+        d.Start();
+        Assert.Equal("1.1.0", Plugin(d, "dev.thing")["update"]);
+        Assert.Equal("v = '1.0.0'", LiveCode("dev.thing"));
+        Assert.Null(d.Update("dev.thing"));
+        Assert.Equal("v = '1.1.0'", LiveCode("dev.thing"));
+        Assert.Equal("true", Plugin(d, "dev.thing")["dev"]);
+        Assert.Null(Plugin(d, "dev.thing")["update"]);
+    }
+
+    [Fact]
+    public void WithoutDeveloperModeADevPluginIsNotCheckedForUpdates()
+    {
+        Make(dev: true).Import(DevFolder("dev.thing", "1.0.0", "me/thing"));
+        _fetch.Set(Distributor.ReleaseUrl("me/thing"), ReleaseJson("me/thing", "v1.1.0"));
+        var d = Make(dev: false);
+        d.Start();
+        Assert.DoesNotContain(Distributor.ReleaseUrl("me/thing"), _fetch.Calls);
+        Assert.Null(Plugin(d, "dev.thing")["update"]);
     }
 }

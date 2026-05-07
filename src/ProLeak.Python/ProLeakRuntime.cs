@@ -113,6 +113,7 @@ public sealed class ProLeakRuntime
         bridge.Ui = ui;
         host.Install(bridge);
         var runtime = new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge, services) { Ui = ui };
+        services.SetDev = runtime.SetDev;
         runtime.Stream = new StreamControl(config, paths.CoreConfigPath, paths.Data, registry, bus, o.Log, () => runtime.Frame,
             o.CoreVersion.ToString());
         services.Stream = runtime.Stream;
@@ -134,6 +135,8 @@ public sealed class ProLeakRuntime
 
     public void LoadPlugins()
     {
+        // With developer mode off, the plugins imported in it stay disabled.
+        if (ProLeak.Core.Distribution.DevPlugins.DisableWhenOff(Config, Paths.Plugins)) { Config.Save(Paths.CoreConfigPath); }
         Plugins.DiscoverAndLoad();
         // The Mods menu is ProLeak's own: without it ProLeak cannot be run, so its failure stops ProLeak.
         Exception? failed = null;
@@ -144,13 +147,39 @@ public sealed class ProLeakRuntime
             catch (Exception e) { failed = new InvalidOperationException("the Mods menu could not be installed: " + e.Message, e); }
         });
         if (failed != null) { throw failed; }
-        if (Config.Dev && _devWatcher == null)
+        if (Config.Dev) { WatchPlugins(); }
+    }
+
+    private void WatchPlugins()
+    {
+        if (_devWatcher != null) { return; }
+        _devDebouncer = new Debouncer(new SystemClock(), TimeSpan.FromMilliseconds(300));
+        _devWatcher = new DevWatcher(Paths.Plugins, _devDebouncer);
+        _devWatcher.Start();
+        Log.Log(LogHub.CoreSource, LogLevel.Info, "dev mode: plugins reload when their files change");
+    }
+
+    /// <summary>
+    /// Main thread. Turns developer mode on or off and saves it. On, plugins reload when their
+    /// files change; off, they stop doing so and every plugin imported in developer mode is
+    /// disabled (its files stay). Null, or why not.
+    /// </summary>
+    public string? SetDev(bool on)
+    {
+        if (Config.Dev == on) { return null; }
+        Config.Dev = on;
+        Config.Save(Paths.CoreConfigPath);
+        if (on)
         {
-            _devDebouncer = new Debouncer(new SystemClock(), TimeSpan.FromMilliseconds(300));
-            _devWatcher = new DevWatcher(Paths.Plugins, _devDebouncer);
-            _devWatcher.Start();
-            Log.Log(LogHub.CoreSource, LogLevel.Info, "dev mode: plugins reload when their files change");
+            WatchPlugins();
+            return null;
         }
+        _devWatcher?.Dispose();
+        _devWatcher = null;
+        _devDebouncer = null;
+        foreach (var id in ProLeak.Core.Distribution.DevPlugins.Ids(Paths.Plugins)) { Plugins.Request(PluginRequestKind.Disable, id, "developer mode is off"); }
+        Log.Log(LogHub.CoreSource, LogLevel.Info, "dev mode off: the plugins imported in it are disabled");
+        return null;
     }
 
     /// <summary>Main thread. Gives the Mods menu the distributor; its changes refresh the menu at the next frame.</summary>

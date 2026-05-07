@@ -64,6 +64,12 @@ public sealed class DistributorOptions
     /// installed registry plugin whose approved update fits the running ProLeak.
     /// </summary>
     public bool UpdateAtStart { get; set; } = true;
+
+    /// <summary>
+    /// Whether developer mode is on, read each time: it lets a plugin folder be imported
+    /// (<see cref="Distributor.Import"/>) and checks the imported plugins for newer GitHub releases.
+    /// </summary>
+    public Func<bool> Dev { get; set; } = () => false;
 }
 
 /// <summary>
@@ -96,7 +102,11 @@ public sealed class Distributor
     {
         public SemVer? Version;
         public PluginSource? Source;
+        // The plugin.yml's update.github, which a developer-mode import is checked against.
+        public string? Github;
     }
+
+    private bool IsDev(string id) => _installed.TryGetValue(id, out var inst) && inst.Source?.Dev == true;
 
     private readonly DistributorOptions _opt;
     private readonly IFetch _fetch;
@@ -115,6 +125,9 @@ public sealed class Distributor
     private readonly HashSet<string> _looking = new(StringComparer.Ordinal);
     private readonly HashSet<string> _busy = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _errors = new(StringComparer.Ordinal);
+    // Developer-mode imports: the newer GitHub release each offers, or why its lookup failed.
+    private readonly Dictionary<string, Release> _devReleases = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, string> _devCheckErrors = new(StringComparer.Ordinal);
     private Dictionary<string, Installed> _installed = new(StringComparer.Ordinal);
 
     private Release? _coreRelease;
@@ -188,6 +201,7 @@ public sealed class Distributor
     /// <summary>Reads the registry and checks installed registry plugins and ProLeak for newer releases.</summary>
     public void Start()
     {
+        LookDev();
         Rescan();
         _checking = true;
         // ProLeak's own check counts from now, so plugin updates at start wait for it.
@@ -220,8 +234,64 @@ public sealed class Distributor
     /// <summary>Looks up the latest release of every registry plugin without a current lookup, and of every developer-mode import.</summary>
     public void Browse()
     {
+        LookDev();
         if (_entries == null) { return; }
         foreach (var e in _entries.Where(e => !_lookups.TryGetValue(e.Id, out var look) || !Current(look))) { Look(e); }
+    }
+
+    /// <summary>
+    /// Developer mode: copies the plugin in <paramref name="folder"/> (one holding a plugin.yml)
+    /// into <c>plugins/&lt;id&gt;</c> and loads it, in place of an earlier import of the same
+    /// plugin. Null when started, else why it cannot be; <paramref name="finished"/> then gets
+    /// null once it loaded, or why it did not.
+    /// </summary>
+    public string? Import(string folder, Action<string?>? finished = null)
+    {
+        if (!_opt.Dev()) { return "developer mode is off"; }
+        if (DevPlugins.Refused(folder, _opt.GameRoot) is { } refused) { return refused; }
+        var ymlPath = Path.Combine(folder, "plugin.yml");
+        if (!File.Exists(ymlPath)) { return "the folder has no plugin.yml"; }
+        string yml;
+        try { yml = File.ReadAllText(ymlPath); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException) { return "plugin.yml could not be read: " + e.Message; }
+        var id = ManifestParser.DeclaredId(yml) ?? "";
+        var parsed = ManifestParser.Parse(yml, id);
+        if (parsed.Manifest is not { } manifest) { return "plugin.yml: " + string.Join("; ", parsed.Errors.Select(e => e.ToString())); }
+        if (!manifest.CoreRange.Includes(_opt.CoreVersion)) { return $"{id} needs ProLeak {manifest.CoreRange}"; }
+        Rescan();
+        if (_installed.TryGetValue(id, out var inst) && inst.Source?.Dev != true)
+        {
+            return $"a plugin with the id {id} is already installed" + (inst.Source == null ? " by hand" : " from the registry");
+        }
+        if (_busy.Contains(id)) { return $"busy: {id} is being installed"; }
+        _busy.Add(id);
+        _errors.Remove(id);
+        Raise();
+        var folders = _folders;
+        var now = _opt.Clock();
+        Off(() =>
+        {
+            var staging = folders.PrepareStaging(id);
+            var (skipped, error) = DevPlugins.Copy(folder, staging);
+            if (error != null)
+            {
+                PluginFolders.DeleteDir(staging);
+                return error;
+            }
+            PluginFolders.WriteDevSource(staging, folder, now);
+            return skipped.Count > 0 ? "skipped:" + string.Join(", ", skipped) : null;
+        }, error =>
+        {
+            if (error != null && !error.StartsWith("skipped:", StringComparison.Ordinal))
+            {
+                PluginFailed(id, error);
+                finished?.Invoke(error);
+                return;
+            }
+            if (error != null) { _opt.Log($"{id}: left out files a plugin may not contain: {error.Substring("skipped:".Length)}"); }
+            SwapDev(id, $"imported {id} {manifest.Version} from {folder}", finished);
+        });
+        return null;
     }
 
     /// <summary>Installs (or updates) a registry plugin. Null when started, else why it cannot be.</summary>
@@ -231,7 +301,119 @@ public sealed class Distributor
     /// Updates an installed registry plugin, or a developer-mode import to its newer GitHub
     /// release. Null when started, else why it cannot be.
     /// </summary>
-    public string? Update(string id) => Begin(id, mustBeInstalled: true);
+    public string? Update(string id)
+    {
+        Rescan();
+        return IsDev(id) ? UpdateDev(id) : Begin(id, mustBeInstalled: true);
+    }
+
+    // A developer-mode import's newer release: its source archive, whose plugin.yml must have the
+    // plugin's id and the release's version.
+    private string? UpdateDev(string id)
+    {
+        if (!_opt.Dev()) { return "developer mode is off"; }
+        if (_busy.Contains(id)) { return $"busy: {id} is already being updated"; }
+        if (!_devReleases.TryGetValue(id, out var release)) { return $"no newer release of {id}"; }
+        _busy.Add(id);
+        _errors.Remove(id);
+        Raise();
+        _fetch.Fetch(release.ZipballUrl, Archive.MaxBytes, (zip, zipError) =>
+        {
+            if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }
+            var folders = _folders;
+            var core = _opt.CoreVersion;
+            var now = _opt.Clock();
+            Off(() => UnpackDev(folders, id, release, zip, core, now), error =>
+            {
+                if (error != null) { PluginFailed(id, error); return; }
+                _devReleases.Remove(id);
+                SwapDev(id, $"updated {id} to {release.Version} from {release.HtmlUrl}", null);
+            });
+        });
+        return null;
+    }
+
+    // Worker thread: extracts a developer-mode import's release into staging. Null, or why it cannot go in.
+    private static string? UnpackDev(PluginFolders folders, string id, Release release, byte[] zip, SemVer core, DateTime now)
+    {
+        var staging = folders.PrepareStaging(id);
+        var result = Archive.Extract(new MemoryStream(zip, false), staging, true, Archive.PluginFiles, Archive.MaxEntries, Archive.MaxBytes);
+        if (!result.Ok) { return result.Error; }
+        var ymlPath = Path.Combine(staging, "plugin.yml");
+        var parsed = File.Exists(ymlPath) ? ManifestParser.Parse(File.ReadAllText(ymlPath), id) : null;
+        string? reason = null;
+        if (parsed?.Manifest is not { } m) { reason = parsed == null ? "the release has no plugin.yml" : "plugin.yml: " + string.Join("; ", parsed.Errors.Select(e => e.ToString())); }
+        else if (!m.Version.Equals(release.Version)) { reason = $"plugin.yml {m.Version} is not the release's {release.Version}"; }
+        else if (!m.CoreRange.Includes(core)) { reason = $"needs ProLeak {m.CoreRange}"; }
+        if (reason != null)
+        {
+            PluginFolders.DeleteDir(staging);
+            return reason;
+        }
+        PluginFolders.WriteDevSource(staging, release.HtmlUrl, now);
+        return null;
+    }
+
+    // Puts a developer-mode import's staged files in place: loaded again when it was enabled.
+    private void SwapDev(string id, string done, Action<string?>? finished)
+    {
+        _host.Replace(id, () => _folders.Swap(id), () => _folders.Rollback(id), error =>
+        {
+            try
+            {
+                if (error == null)
+                {
+                    _opt.Log(done);
+                    _folders.Commit(id);
+                }
+                else
+                {
+                    _errors[id] = error;
+                    _opt.Log($"{id} did not load, kept the previous files: {error}");
+                }
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                _opt.Log($"{id}: could not delete the previous version yet, the next start does ({e.Message})");
+            }
+            finally
+            {
+                _busy.Remove(id);
+                Rescan();
+                Raise();
+                finished?.Invoke(error);
+            }
+        });
+    }
+
+    // Developer mode: each import with an update.github repo is checked for a newer release.
+    private void LookDev()
+    {
+        if (!_opt.Dev()) { return; }
+        Rescan();
+        foreach (var kv in _installed.Where(kv => kv.Value.Source?.Dev == true && kv.Value.Github != null).ToList())
+        {
+            var id = kv.Key;
+            var installed = kv.Value.Version;
+            var url = ReleaseUrl(kv.Value.Github!, _opt.ReleasesOverride);
+            Get(url, true, MaxTextBytes, (text, error) =>
+            {
+                var (release, bad) = text == null ? (null, $"release lookup failed ({error})") : Release.Parse(text, _opt.AllowFile);
+                if (release == null)
+                {
+                    _devCheckErrors[id] = bad ?? "no release";
+                    _devReleases.Remove(id);
+                }
+                else
+                {
+                    Remember(url, text!);
+                    _devCheckErrors.Remove(id);
+                    if (installed == null || release.Version > installed.Value) { _devReleases[id] = release; } else { _devReleases.Remove(id); }
+                }
+                Raise();
+            });
+        }
+    }
 
     /// <summary>
     /// Uninstalls a plugin, from the registry or put in by hand: it unloads and its folder goes
@@ -339,14 +521,16 @@ public sealed class Distributor
         var plugins = new Dictionary<string, object?>();
         foreach (var kv in _installed)
         {
+            var dev = kv.Value.Source?.Dev == true;
             plugins[kv.Key] = new Dictionary<string, object?>
             {
                 ["from_registry"] = FromRegistry(kv.Key),
+                ["dev"] = dev,
                 ["update"] = UpdateFor(kv.Key)?.ToString(),
                 ["busy"] = _busy.Contains(kv.Key),
                 ["error"] = _errors.TryGetValue(kv.Key, out var err) ? err : null,
-                ["check_error"] = FromRegistry(kv.Key) && _lookups.TryGetValue(kv.Key, out var look) && look.Version == null
-                    ? look.Reason : null,
+                ["check_error"] = dev ? (_devCheckErrors.TryGetValue(kv.Key, out var devError) ? devError : null)
+                    : FromRegistry(kv.Key) && _lookups.TryGetValue(kv.Key, out var look) && look.Version == null ? look.Reason : null,
             };
         }
         return Json.Write(new Dictionary<string, object?>
@@ -379,6 +563,7 @@ public sealed class Distributor
         if (_installed.TryGetValue(id, out var inst))
         {
             if (inst.Source == null) { return $"a plugin with the id {id} is already installed by hand"; }
+            if (inst.Source.Dev) { return $"{id} was imported in developer mode"; }
             if (!FromRegistry(id)) { return $"{id} was installed from another repo ({inst.Source.Repo})"; }
         }
         else if (mustBeInstalled) { return $"{id} is not installed"; }
@@ -542,7 +727,8 @@ public sealed class Distributor
         if (!_opt.UpdateAtStart || _startUpdatesDone || _entries == null || _coreChecking || _looking.Count > 0 || _coreState == "updating") { return; }
         _startUpdatesDone = true;
         if (_coreState == "restart") { return; }
-        foreach (var id in _installed.Keys.Where(id => UpdateFor(id) != null).ToList())
+        // A developer-mode import updates only when asked.
+        foreach (var id in _installed.Keys.Where(id => !IsDev(id) && UpdateFor(id) != null).ToList())
         {
             if (Update(id) is { } why) { _opt.Log($"{id}: update at start: {why}"); }
         }
@@ -616,6 +802,11 @@ public sealed class Distributor
 
     private SemVer? UpdateFor(string id)
     {
+        if (IsDev(id))
+        {
+            return _opt.Dev() && _devReleases.TryGetValue(id, out var release)
+                && (_installed[id].Version is not { } have || release.Version > have) ? release.Version : null;
+        }
         if (!FromRegistry(id) || !_lookups.TryGetValue(id, out var look) || look.Version is not { } version || look.Reason != null) { return null; }
         var installed = _installed[id].Version;
         return installed == null || version.Version > installed.Value ? version.Version : null;
@@ -631,9 +822,8 @@ public sealed class Distributor
             {
                 var id = Path.GetFileName(dir);
                 var yml = Path.Combine(dir, "plugin.yml");
-                SemVer? version = null;
-                if (File.Exists(yml)) { version = ManifestParser.Parse(File.ReadAllText(yml), id).Manifest?.Version; }
-                found[id] = new Installed { Version = version, Source = _folders.ReadSource(id) };
+                var manifest = File.Exists(yml) ? ManifestParser.Parse(File.ReadAllText(yml), id).Manifest : null;
+                found[id] = new Installed { Version = manifest?.Version, Source = _folders.ReadSource(id), Github = manifest?.UpdateGithub };
             }
         }
         _installed = found;

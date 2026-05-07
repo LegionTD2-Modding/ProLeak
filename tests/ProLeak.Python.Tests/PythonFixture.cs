@@ -253,6 +253,13 @@ public sealed class FakeGame : IGameServices
         Imported = imported;
         return null;
     }
+    /// <summary>The folder the player picks in the folder dialog (null: they cancel).</summary>
+    public string? PickedFolder { get; set; }
+    public string? ImportPlugin(Func<string, Action<string?>, string?> import)
+    {
+        if (PickedFolder != null) { import(PickedFolder, _ => { }); }
+        return null;
+    }
     public readonly System.Collections.Generic.List<(string Path, ProLeak.Core.Recording.ShareKeep Keep)> Shared = new();
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "hud/img/icons/" + unitType + ".png";

@@ -60,14 +60,48 @@ def _build(p):
     dist = _distribution()
     if dist is not None:
         _runtime.bridge().BrowsePlugins()
-    rows = [_plugin_row(pl, dist) for pl in plugins]
+    # A plugin added in developer mode shows only while developer mode is on.
+    shown = [pl for pl in plugins if status.get("dev") or not _imported(pl["id"], dist)]
+    rows = [_plugin_row(pl, dist) for pl in shown]
     rows += _available(dist, {pl["id"] for pl in plugins})
     if not rows:
         rows.append(ui.text("No plugins yet. Put plugins in the ProLeak/plugins folder."))
     p.title = _title(dist)
     p.tabs(ui.tab("Mods", *rows),
            ui.tab("Recordings", *_watching(), *_record(), *_recordings()),
-           ui.tab("Advanced", *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist)))
+           ui.tab("Advanced", *_developer(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist)))
+
+
+def _imported(pid, dist):
+    """Whether the plugin was added in developer mode, from a folder on this computer."""
+    return bool((((dist or {}).get("plugins") or {}).get(pid) or {}).get("dev"))
+
+
+def _developer(status):
+    """The developer mode switch, and on, the way to add a plugin from a folder on this computer."""
+    on = bool(status.get("dev"))
+    lines = ["Plugins reload when their files change, local games show in Solo & Co-op, and a plugin can be added "
+             "from a folder on this computer (outside the game's folder). Turned off, the plugins added that way "
+             "are disabled and hidden; their files stay."]
+    buttons = [("Turn off developer mode", lambda: _set_dev(False), "primary") if on
+               else ("Turn on developer mode", lambda: _set_dev(True), "primary")]
+    if on:
+        buttons.append(("Add a plugin", _add_plugin, "quiet"))
+    badge, tone = ("On", "good") if on else ("Off", "neutral")
+    return [ui.entry("Developer mode", *lines, buttons=buttons, badge=badge, tone=tone)]
+
+
+def _set_dev(on):
+    problem = _runtime.bridge().SetDevMode(on)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Developer mode")
+    ui.refresh("mods")
+
+
+def _add_plugin():
+    problem = _runtime.bridge().ImportDevPlugin()
+    if problem:
+        ui.toast(ui._sentence(problem), header="Developer mode")
 
 
 def _about(status, dist):
@@ -474,10 +508,13 @@ def _plugin_row(pl, dist=None):
     update = source.get("update")
     if update and not source.get("busy"):
         buttons.append((f"Update to {update}", lambda: _update(pid)))
+    dev = bool(source.get("dev"))
     if dist is not None and pid not in _removing:
-        buttons.append(("Uninstall", lambda: _ask_uninstall(pl), "quiet"))
+        buttons.append(("Delete", lambda: _ask_delete_plugin(pl), "quiet") if dev else ("Uninstall", lambda: _ask_uninstall(pl), "quiet"))
     lines = [reason, pl.get("description", "")]
-    if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry"):
+    if dev:
+        lines.append("Developer: added from a folder on this computer.")
+    if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry") and not dev:
         lines.append("Not from the registry")
     if source.get("error"):
         lines.append(f"Update failed: {source['error']}")
@@ -522,6 +559,12 @@ def _install(pid):
 def _ask_uninstall(pl):
     ui.popup("Mods", f"Uninstall {pl['name']}? Its files are deleted; its settings and saved values stay.",
              buttons=("Uninstall", "Cancel"), on_result=lambda label: _uninstall(pl["id"]) if label == "Uninstall" else None)
+
+
+def _ask_delete_plugin(pl):
+    ui.popup("Mods", f"Delete {pl['name']}? This deletes its folder, ProLeak/plugins/{pl['id']}, from the disk; Disable "
+             "keeps the files. The folder it was added from stays. Its settings and saved values stay.",
+             buttons=("Delete", "Cancel"), on_result=lambda label: _uninstall(pl["id"]) if label == "Delete" else None)
 
 
 def _uninstall(pid):

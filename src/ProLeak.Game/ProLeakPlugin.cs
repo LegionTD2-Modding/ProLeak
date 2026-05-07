@@ -370,6 +370,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             CoreRepo = Repo,
             AuthorityUrl = config.AuthorityOverride ?? Authority.RawUrl(AuthorityRepo, Authority.Path),
             AllowFile = config.Dev,
+            Dev = () => config.Dev,
             ReleasesOverride = config.ReleasesOverride,
             TrustedKeys = ReleaseKeys.Trusted(config.ReleaseKeyOverride, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)),
             Log = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
