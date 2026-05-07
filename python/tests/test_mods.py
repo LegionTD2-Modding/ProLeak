@@ -923,7 +923,8 @@ def test_a_developer_plugin_is_marked_and_deleted_with_a_warning(bridge):
     bridge.distribution = d
     pg = open_mods(bridge)
     one = group_of(pg, "One")
-    assert any(t.startswith("Developer") for t in texts_in(one))
+    assert one["props"]["corner"] == "Local"
+    assert "corner" not in group_of(pg, "kidev.names")["props"]
     labels = [n["props"]["label"] for n in walk(one) if n["type"] == "button"]
     assert "Delete" in labels and "Uninstall" not in labels
     click(pg, "Delete")

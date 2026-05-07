@@ -512,8 +512,6 @@ def _plugin_row(pl, dist=None):
     if dist is not None and pid not in _removing:
         buttons.append(("Delete", lambda: _ask_delete_plugin(pl), "quiet") if dev else ("Uninstall", lambda: _ask_uninstall(pl), "quiet"))
     lines = [reason, pl.get("description", "")]
-    if dev:
-        lines.append("Developer: added from a folder on this computer.")
     if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry") and not dev:
         lines.append("Not from the registry")
     if source.get("error"):
@@ -524,8 +522,9 @@ def _plugin_row(pl, dist=None):
         lines.append(_refused[pid])
     # Without an icon of its own, the one its latest approved version has, else ProLeak's helmet.
     listed = next((e for e in (dist or {}).get("registry") or [] if e["id"] == pid), {})
+    # A plugin added from a folder on this computer is marked Local, top right.
     return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"], version=pl["version"],
-                    icon=pl.get("icon") or listed.get("icon") or _HELMET)
+                    icon=pl.get("icon") or listed.get("icon") or _HELMET, corner="Local" if dev else None)
 
 
 def changed():

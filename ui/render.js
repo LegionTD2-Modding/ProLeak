@@ -369,12 +369,15 @@ var ProLeakRender = (function () {
         }
         case 'matches': return h('ul', { key: node.wid, className: 'match-history-container proleak-matches' }, kids());
         case 'match': return match(node, kids);
-        case 'group':
-          if (p.icon === undefined) { return h('li', { key: node.wid, className: 'proleak-group' }, kids()); }
+        case 'group': {
+          // A short label in the entry's top right corner.
+          var corner = p.corner ? h('span', { className: 'proleak-entry-corner' }, String(p.corner)) : null;
+          if (p.icon === undefined) { return h('li', { key: node.wid, className: 'proleak-group' }, corner, kids()); }
           // An entry with its icon on the left, framed (empty when it has none, to line up with the rest).
           return h('li', { key: node.wid, className: 'proleak-group proleak-group-with-icon' },
             p.icon ? h('img', { className: 'proleak-entry-icon', src: String(p.icon), alt: '' }) : h('div', { className: 'proleak-entry-icon' }),
-            h('div', { className: 'proleak-entry-body' }, kids()));
+            h('div', { className: 'proleak-entry-body' }, kids()), corner);
+        }
         case 'text': return h('p', { key: node.wid, className: 'proleak-text' }, String(p.text));
         case 'byline':
           return h('p', { key: node.wid, className: 'proleak-byline' },

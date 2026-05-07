@@ -522,3 +522,15 @@ test('a heading with an icon shows it before its text', () => {
   assert.strictEqual(img.props.className, 'proleak-heading-icon');
   assert.strictEqual(find(tree({ text: 'Names' }), (e) => e.type === 'img'), null);
 });
+
+test('an entry can carry a short label in its top right corner', () => {
+  const tree = { type: 'group', wid: 'a.b/p/1', props: { icon: '', corner: 'Local' }, children: [
+    { type: 'heading', wid: 'a.b/p/2', props: { text: 'Unit view' } }] };
+  const group = find(page({ id: 'a.b/p', title: 'T', tree }, () => {}, React, {}), field('proleak-group-with-icon'));
+  const corner = find(group, field('proleak-entry-corner'));
+  assert.ok(corner, 'the label shows');
+  assert.strictEqual(corner.children[0], 'Local');
+  const plain = find(page({ id: 'a.b/p', title: 'T', tree: { type: 'group', wid: 'x', props: {}, children: [] } }, () => {}, React, {}),
+    field('proleak-entry-corner'));
+  assert.strictEqual(plain, null);
+});

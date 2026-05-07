@@ -31,7 +31,9 @@
 .proleak-table { color: white; }
 .proleak-table td, .proleak-table th { padding: 0.2vh 0.8vw; text-align: left; }
 .proleak-error { color: #ff6666; }
-.proleak-group { display: block; }
+.proleak-group { display: block; position: relative; }
+.proleak-entry-corner { position: absolute; top: 0.6vh; right: 0.8vw; padding: 0.1rem 0.6rem; font-size: 0.8rem;
+  color: #e6b44c; border: 1px solid rgba(230, 180, 76, 0.6); border-radius: 3px; }
 .proleak-group.proleak-group-with-icon { display: flex; align-items: flex-start; }
 .proleak-entry-icon { flex: 0 0 auto; width: 64px; height: 64px; margin: 4px 16px 4px 0; border: 1px solid rgba(255, 255, 255, 0.5); }
 .proleak-entry-body { flex: 1 1 auto; min-width: 0; }
