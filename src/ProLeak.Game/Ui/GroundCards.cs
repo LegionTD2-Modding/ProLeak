@@ -64,6 +64,10 @@ internal static class GroundCards
         GroundOverlay.Set(Owner, items);
     }
 
+    /// <summary>The card the loading screen showed of a player, or null when it never drew one.</summary>
+    internal static LoadingStickerProperties? Sticker(ushort player) =>
+        Stickers?.GetValue(null) is LoadingStickerProperties[] stickers && player < stickers.Length ? stickers[player] : null;
+
     private static ushort? Partner(ushort player) =>
         Snapshot.PlayerProperties[player].IsDualBuilding.Get() && player < PlayerProperties.CrossPartner.Length ? PlayerProperties.CrossPartner[player] : null;
 

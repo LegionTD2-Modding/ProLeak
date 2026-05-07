@@ -47,6 +47,8 @@ public static class PlaybackCommands
                 return ("timeline", 0f);
             case "-numbers":
                 return ("numbers", 0f);
+            case "-autotab":
+                return ("autotab", 0f);
             default:
                 return null;
         }

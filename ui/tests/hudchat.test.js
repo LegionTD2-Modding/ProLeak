@@ -16,7 +16,7 @@ function node(tag, className, rect) {
 
 const all = (n) => [n].concat(...n.children.map(all));
 
-function page(withButtons) {
+function page(withButtons, send) {
   const body = node('body');
   const buttons = withButtons ? [node('div', 'hud-button', { left: 1880, top: 900, width: 32, height: 32 }),
     node('div', 'hud-button', { left: 1880, top: 860, width: 32, height: 32 }), node('div', 'hud-button', { left: 1880, top: 0, width: 0, height: 0 })] : [];
@@ -26,7 +26,7 @@ function page(withButtons) {
     getElementById: (id) => all(body).find((n) => n.id === id) || null,
     querySelectorAll: (sel) => (sel === '.Module.menubuttons .hud-button' ? buttons : []),
   };
-  return { doc, chat: ProLeakHudChat.create(doc, () => 1, () => {}) };
+  return { doc, chat: ProLeakHudChat.create(doc, () => 1, () => {}, send) };
 }
 
 test('while a game is watched the chat icon is one of the game\'s HUD buttons, above the highest menu button, as far as they stand apart', () => {
@@ -57,7 +57,7 @@ test('a click hides the chat and the game messages, with the muted icon; another
   assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
 });
 
-test('while the chat is hidden, so are the damage tracker and wave guide buttons; the others stay', () => {
+test('while the chat is hidden, the damage tracker and wave guide buttons hide in place, and the switch sits on the gear', () => {
   const body = node('body');
   const at = (top) => ({ left: 1880, top: top, width: 32, height: 32 });
   const tracker = node('div', 'hud-button', at(820));
@@ -74,14 +74,39 @@ test('while the chat is hidden, so are the damage tracker and wave guide buttons
     querySelectorAll: (sel) => (sel === '.Module.menubuttons .hud-button' ? buttons : []),
   };
   const chat = ProLeakHudChat.create(doc, () => 1, () => {});
-  chat.set(true);
+  chat.set(true, false);
   const button = doc.getElementById('proleak-chat-switch');
+  assert.strictEqual(button.style.top, '780px');
   button.listeners.mousedown({ stopPropagation() {} });
-  assert.deepStrictEqual(buttons.map((b) => b.style.display), ['none', 'none', undefined]);
+  assert.deepStrictEqual(buttons.map((b) => b.style.visibility), ['hidden', 'hidden', undefined]);
+  // The gear stays where it is; the switch comes down onto it, as far apart as the buttons stand.
+  assert.deepStrictEqual(buttons.map((b) => b.style.display), [undefined, undefined, undefined]);
+  assert.strictEqual(button.style.top, '860px');
   button.listeners.mousedown({ stopPropagation() {} });
-  assert.deepStrictEqual(buttons.map((b) => b.style.display), ['', '', undefined]);
+  assert.deepStrictEqual(buttons.map((b) => b.style.visibility), ['', '', undefined]);
+  assert.strictEqual(button.style.top, '780px');
   button.listeners.mousedown({ stopPropagation() {} });
   // Leaving the watched game brings them back.
-  chat.set(false);
-  assert.deepStrictEqual(buttons.map((b) => b.style.display), ['', '', undefined]);
+  chat.set(false, false);
+  assert.deepStrictEqual(buttons.map((b) => b.style.visibility), ['', '', undefined]);
+});
+
+test('the overview hides the chat until the switch is used once; from then on it stays as left', () => {
+  const sent = [];
+  const { doc, chat } = page(false, (m) => sent.push(m));
+  chat.set(true, false);
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+  chat.set(true, true);
+  assert.match(doc.body.className, /proleak-chat-muted/);
+  chat.set(true, false);
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+  chat.set(true, true);
+  doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+  chat.set(true, false);
+  chat.set(true, true);
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+  // The game hears whether the chat is hidden, each time that changes.
+  assert.deepStrictEqual(sent.map((m) => m.muted), [true, false, true, false]);
+  assert.deepStrictEqual(sent[0], { op: 'chat.muted', id: 'core/chat', muted: true });
 });

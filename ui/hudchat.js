@@ -19,9 +19,12 @@ var ProLeakHudChat = (function () {
   // The menu buttons hidden with the chat, by their icons: the damage tracker and the wave guide.
   var HiddenButtons = ['small-icons/stats.png', 'small-icons/guide.png'];
 
-  function create(doc, every, stop) {
+  // send(message) tells the game whether the chat is hidden; clear() empties the game's chat.
+  function create(doc, every, stop, send) {
     var shown = false;
     var muted = false;
+    var touched = false;
+    var told = false;
     var timer = null;
 
     function bodyClass(on) {
@@ -39,8 +42,14 @@ var ProLeakHudChat = (function () {
       menuButtons().forEach(function (b) {
         var icon = [b.style.backgroundImage, b.style.background, b.getAttribute ? b.getAttribute('style') : ''].join(' ');
         var hidden = HiddenButtons.some(function (h) { return icon.indexOf(h) >= 0; });
-        if (hidden) { b.style.display = shown && muted ? 'none' : ''; }
+        if (hidden) { b.style.visibility = shown && muted ? 'hidden' : ''; }
       });
+    }
+
+    function rectsOf(buttons) {
+      return buttons.map(function (b) { return b.getBoundingClientRect ? b.getBoundingClientRect() : null; })
+        .filter(function (r) { return r && r.height > 0; })
+        .sort(function (a, b) { return a.top - b.top; });
     }
 
     // Right above the highest of the menu buttons the game shows.
@@ -48,13 +57,12 @@ var ProLeakHudChat = (function () {
       hideButtons();
       var button = doc.getElementById(Id);
       if (!button) { return; }
-      var rects = menuButtons().map(function (b) { return b.getBoundingClientRect ? b.getBoundingClientRect() : null; })
-        .filter(function (r) { return r && r.height > 0; })
-        .sort(function (a, b) { return a.top - b.top; });
-      var top = rects[0];
+      var buttons = menuButtons();
+      var every = rectsOf(buttons);
+      var top = rectsOf(buttons.filter(function (b) { return b.style.visibility !== 'hidden'; }))[0];
       if (top) {
         // The same gap as between the game's own buttons, whatever the game's UI scale.
-        var gap = rects.length > 1 ? rects[1].top - (top.top + top.height) : Gap;
+        var gap = every.length > 1 ? every[1].top - (every[0].top + every[0].height) : Gap;
         button.style.left = top.left + 'px';
         button.style.top = (top.top - top.height - gap) + 'px';
         button.style.right = button.style.bottom = 'auto';
@@ -65,7 +73,15 @@ var ProLeakHudChat = (function () {
       }
     }
 
+    function tell() {
+      var now = shown && muted;
+      if (now === told) { return; }
+      told = now;
+      if (send) { send({ op: 'chat.muted', id: 'core/chat', muted: now }); }
+    }
+
     function draw() {
+      tell();
       var button = doc.getElementById(Id);
       if (!shown) {
         if (button && button.parentNode) { button.parentNode.removeChild(button); }
@@ -82,6 +98,7 @@ var ProLeakHudChat = (function () {
         button.style.margin = '0';
         button.addEventListener('mousedown', function (e) {
           if (e && e.stopPropagation) { e.stopPropagation(); }
+          touched = true;
           muted = !muted;
           draw();
         });
@@ -94,8 +111,9 @@ var ProLeakHudChat = (function () {
 
     return {
       // While a game is watched; whether the overview shows.
-      set: function (on) {
+      set: function (on, overview) {
         shown = !!on;
+        if (!touched) { muted = shown && !!overview; }
         draw();
         if (shown && timer === null) { timer = (every || setInterval)(place, LookEvery); }
         if (!shown && timer !== null) {

@@ -13,6 +13,7 @@ var ProLeakWaves = (function () {
   'use strict';
   var BadgesId = 'proleak-waves-badges';
   var OpenClass = 'proleak-waves-open';
+  var ExtraClass = 'proleak-waves-extra';
   var Cleared = 'hud/img/ui/accept-check.png';
   var LookEvery = 250;
   var Color = /^#[0-9a-fA-F]{6}$/;
@@ -83,7 +84,10 @@ var ProLeakWaves = (function () {
     // Over the waves shown: the player's results (a tick, or the percent leaked) and the mythium
     // sent to them above the wave, and each plugin's text on the wave, one line each.
     function badges() {
-      if (isOpen()) { hold(); }
+      if (isOpen()) {
+        hold();
+        markExtras();
+      }
       remove(BadgesId);
       var shown = isOpen() && player;
       if (!shown && !labelled()) { return; }
@@ -147,6 +151,17 @@ var ProLeakWaves = (function () {
       shift = 0;
     }
 
+    // The waves the open bar adds to the game's five, marked for autotab's fade.
+    function markExtras() {
+      var base = own.map(function (w) { return w.waveNumber; });
+      containers().forEach(function (c, i) {
+        var w = shownList[i];
+        var extra = isOpen() && !!w && base.indexOf(w.waveNumber) < 0;
+        var others = (c.className || '').split(' ').filter(function (n) { return n && n !== ExtraClass; });
+        c.className = (extra ? others.concat([ExtraClass]) : others).join(' ');
+      });
+    }
+
     function show() {
       var open = isOpen();
       var opening = open && anchor === null;
@@ -159,6 +174,7 @@ var ProLeakWaves = (function () {
       shownList = open ? full() : own;
       if (real) { real.call(holder, shownList); }
       if (open) { hold(); }
+      markExtras();
       badges();
       var looking = open || labelled();
       if (looking && timer === null) { timer = (every || setInterval)(badges, LookEvery); }

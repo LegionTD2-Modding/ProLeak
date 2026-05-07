@@ -24,6 +24,8 @@ var ProLeakOverview = (function () {
   var BannerTop = '35.18vh';
   var BannerArt = 'img/victory/';
   var LookEvery = 250;
+  // How long autotab fades the lanes in or out, and how often a fade steps, in milliseconds.
+  var Fade = 250;
   // A line shows this many fighters, then how many more; open, it shows them all.
   var MostFighters = 8;
   // The bottom right menu buttons stay clear of the right boards.
@@ -78,6 +80,9 @@ var ProLeakOverview = (function () {
     var fightersOf = 0;
     var fightersAt = null;
     var advanced = false;
+    // Autotab: every lane shown through each build phase of the overview. forced: the lanes it showed.
+    var autoWanted = false;
+    var forced = false;
 
     function text(key, fallback) { return game.text ? game.text(key, fallback) : fallback; }
 
@@ -238,14 +243,17 @@ var ProLeakOverview = (function () {
     // hides it.
     function rank(player) {
       var entry = rankOf(player);
+      var data = players[player] || {};
+      var rating = data.rating > 0 ? data.rating : entry ? entry.rating : 0;
       var box = el('span', 'proleak-board-rank');
-      if (!entry || !(entry.rating > 0) || !game.ratingImage) { return box; }
+      if (!(rating > 0) || !game.simpleRatingImage) { return box; }
       var classic = Classic.indexOf(game.queue ? game.queue() : '') >= 0;
-      if (classic && entry.clientOnlyExtras && entry.clientOnlyExtras.showRanks === 'False') { return box; }
-      var src = game.ratingImage(entry.rating, classic);
-      if (!src) { return box; }
+      var hidden = data.showRanks === false || (entry && entry.clientOnlyExtras && entry.clientOnlyExtras.showRanks === 'False');
+      if (classic && hidden) { return box; }
+      var src = game.simpleRatingImage(rating, classic);
+      if (!src || !Path.test(String(src))) { return box; }
       box.appendChild(icon(src));
-      box.appendChild(el('span', 'proleak-board-elo', String(Math.round(entry.rating))));
+      box.appendChild(el('span', 'proleak-board-elo', String(Math.round(rating))));
       return box;
     }
 
@@ -316,9 +324,10 @@ var ProLeakOverview = (function () {
       tr.setAttribute('data-proleak-player', String(player));
       var first = cell(tr, legion(data), 'proleak-board-legion-cell');
       outside(first, 'left', all ? [link(data.attacker, false), icons(data.king, 'proleak-board-icons')] : [icons(data.king, 'proleak-board-icons')]);
+      var name = cell(tr, el('span', 'proleak-board-name-text', nameOf(player)), 'proleak-board-name');
+      name.children[0].style.color = colorOf(player);
       var ranked = rank(player);
-      var name = cell(tr, ranked.children.length ? ranked : '', 'proleak-board-name');
-      name.appendChild(el('span', 'proleak-board-name-text', nameOf(player))).style.color = colorOf(player);
+      if (ranked.children.length) { name.appendChild(ranked); }
       var crew = cell(tr, fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
       Stats.forEach(function (s) {
@@ -397,8 +406,39 @@ var ProLeakOverview = (function () {
       if (hovered) { game.focus(hovered, results(hovered), (players[hovered] || {}).received || {}); } else { game.focus(0, {}, {}); }
     }
 
-    function ask() {
-      send({ op: 'overview.hover', id: 'core/overview', player: hovered, all: advanced });
+    // fade: 'in' or 'out' while autotab fades the lanes in or out; nothing for Tab, which shows them at once.
+    function ask(fade) {
+      var m = { op: 'overview.hover', id: 'core/overview', player: hovered, all: advanced };
+      if (fade) { m.fade = fade; }
+      send(m);
+    }
+
+    function later(fn) { (game.later || setTimeout)(fn, Fade); }
+
+    // At a build phase's start in the overview autotab fades every lane in; at its end, out.
+    function autotab(m) {
+      var want = shown && !!m.autotab && !!m.build;
+      if (want === autoWanted) { return; }
+      autoWanted = want;
+      if (want && !advanced) {
+        forced = true;
+        bodyClass('proleak-autotab-in', true);
+        advanced = true;
+        ask('in');
+        draw();
+        if (game.advanced) { game.advanced(true); }
+        later(function () { bodyClass('proleak-autotab-in', false); });
+      } else if (!want && forced && advanced) {
+        forced = false;
+        bodyClass('proleak-autotab-out', true);
+        ask('out');
+        later(function () {
+          bodyClass('proleak-autotab-out', false);
+          if (!autoWanted) { setAdvanced(false); }
+        });
+      } else if (!want) {
+        forced = false;
+      }
     }
 
     // The line whose fighters are under the mouse, and where that cell stands.
@@ -490,6 +530,7 @@ var ProLeakOverview = (function () {
           timer = null;
           if (was) { restoreBanner(); }
         }
+        autotab(m);
         if (!watching) {
           hovered = 0;
           fightersOf = 0;
@@ -517,7 +558,10 @@ var ProLeakOverview = (function () {
         drawHover();
       },
       key: function (m) {
-        if (watching && m.key === 'tab') { setAdvanced(!advanced); }
+        if (watching && m.key === 'tab') {
+          forced = false;
+          setAdvanced(!advanced);
+        }
       },
       advanced: function () { return advanced; },
     };

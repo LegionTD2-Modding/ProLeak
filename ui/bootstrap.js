@@ -33,12 +33,13 @@
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
-  var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document) : null;
+  var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document, null, null, function (m) { send(m); }) : null;
   // A watched game's HUD: ProLeak's boards in place of the game's scoreboards, a player's lane
   // under the mouse, every lane on Tab.
   var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine, null, null, {
     text: function (key, fallback) { return typeof window.loc === 'function' ? String(window.loc(key, fallback)) : fallback; },
-    ratingImage: typeof window.getRatingImage === 'function' ? function (r, classic) { return window.getRatingImage(r, classic); } : null,
+    simpleRatingImage: typeof window.getRatingImageSimplified === 'function'
+      ? function (r, classic) { return window.getRatingImageSimplified(r, classic, true); } : null,
     queue: function () { return window.globalState ? globalState.matchmakerQueue : ''; },
     number: typeof window.nFormatter === 'function' ? function (n) { return String(window.nFormatter(n, 1)); } : null,
     height: function () { return window.innerHeight; },
@@ -293,7 +294,7 @@
     'overview.shown': function (m) {
       if (Overview) { Overview.state(m); }
       if (Waves) { Waves.watching(!!m.watching); }
-      if (HudChat) { HudChat.set(!!m.watching); }
+      if (HudChat) { HudChat.set(!!m.watching, !!m.shown); }
       if (Boards && !m.watching) { Boards.layout([]); }
     },
     'overview.players': function (m) {

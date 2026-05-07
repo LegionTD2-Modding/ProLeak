@@ -18,6 +18,10 @@ internal static class GroundOverlay
 {
     private static readonly Dictionary<string, string> Sent = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, List<GameObject>> Drawn = new(StringComparer.Ordinal);
+    // Each owner's fade: from, to, when it started (unscaled seconds), how long it lasts; its parts' own colours.
+    private static readonly Dictionary<string, (float From, float To, float Start, float Seconds)> Fades = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, List<(Renderer Part, Color Base)>> Parts = new(StringComparer.Ordinal);
+    private static MaterialPropertyBlock? _block;
 
     /// <summary>The items of <paramref name="owner"/>, in place of its earlier ones (none: it draws nothing).</summary>
     public static void Set(string owner, IReadOnlyList<object?> items)
@@ -29,6 +33,56 @@ internal static class GroundOverlay
         if (items.Count == 0) { return; }
         Sent[owner] = json;
         Drawn[owner] = items.OfType<IReadOnlyDictionary<string, object?>>().Select(GroundArt.Draw).Where(g => g != null).Select(g => g!).ToList();
+        if (Fades.ContainsKey(owner)) { Apply(owner); }
+    }
+
+    /// <summary>The owner's items fade from <paramref name="from"/> to <paramref name="to"/> opacity over <paramref name="seconds"/> (0: at once).</summary>
+    public static void Fade(string owner, float from, float to, float seconds) => Fades[owner] = (from, to, Time.unscaledTime, seconds);
+
+    /// <summary>The owner's items' opacity now, as its fade has it (1 without one).</summary>
+    public static float Opacity(string owner) =>
+        Fades.TryGetValue(owner, out var f) ? ProLeak.Core.Ui.FadeCurve.At(f.From, f.To, Time.unscaledTime - f.Start, f.Seconds) : 1f;
+
+    /// <summary>Each frame: the fades under way go on.</summary>
+    public static void Tick()
+    {
+        foreach (var owner in Fades.Keys.ToList())
+        {
+            Apply(owner);
+            var f = Fades[owner];
+            if (Time.unscaledTime - f.Start >= f.Seconds && f.To >= 1f) { Fades.Remove(owner); }
+        }
+    }
+
+    // The owner's quads at the opacity of its fade, each over its own colour.
+    private static void Apply(string owner)
+    {
+        if (!Drawn.TryGetValue(owner, out var drawn)) { return; }
+        if (!Parts.TryGetValue(owner, out var parts) || parts.Any(p => p.Part == null) || parts.Count == 0)
+        {
+            parts = Capture(drawn);
+            Parts[owner] = parts;
+        }
+        var alpha = Opacity(owner);
+        var block = _block ??= new MaterialPropertyBlock();
+        foreach (var (part, color) in parts)
+        {
+            part.GetPropertyBlock(block);
+            block.SetColor("_Color", new Color(color.r, color.g, color.b, color.a * alpha));
+            part.SetPropertyBlock(block);
+        }
+    }
+
+    private static List<(Renderer, Color)> Capture(List<GameObject> drawn)
+    {
+        var block = _block ??= new MaterialPropertyBlock();
+        var parts = new List<(Renderer, Color)>();
+        foreach (var renderer in drawn.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<MeshRenderer>()))
+        {
+            renderer.GetPropertyBlock(block);
+            parts.Add((renderer, block.GetColor("_Color")));
+        }
+        return parts;
     }
 
     /// <summary>Every owner's items go.</summary>
@@ -40,6 +94,7 @@ internal static class GroundOverlay
     private static void Remove(string owner)
     {
         Sent.Remove(owner);
+        Parts.Remove(owner);
         if (!Drawn.TryGetValue(owner, out var drawn)) { return; }
         Drawn.Remove(owner);
         foreach (var go in drawn.Where(g => g != null)) { UnityEngine.Object.Destroy(go); }

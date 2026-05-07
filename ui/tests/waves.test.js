@@ -176,3 +176,15 @@ test('leaving the game ends every plugin\'s wish: the game has its five waves ba
   assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
   assert.strictEqual(p.doc.getElementById('proleak-waves-badges'), null);
 });
+
+test('the waves the open bar adds to the game\'s five are marked, for autotab to fade them', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.w.advanced(true);
+  const extras = () => p.bar.children.map((c, i) => (/\bproleak-waves-extra\b/.test(c.className) ? i + 1 : 0)).filter((n) => n);
+  assert.deepStrictEqual(extras(), [1, 2, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21]);
+  p.w.advanced(false);
+  assert.deepStrictEqual(extras(), []);
+});

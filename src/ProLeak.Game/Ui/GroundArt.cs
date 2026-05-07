@@ -40,6 +40,7 @@ internal static class GroundArt
     private static readonly Color BoardHead = new(24f / 255f, 52f / 255f, 56f / 255f, 1f);
     private static readonly Color HeadText = new(216f / 255f, 240f / 255f, 238f / 255f, 1f);
     private static readonly Color LeakRed = new(1f, 0.2f, 0.2f, 1f);
+    private static readonly Color ClearGreen = new(0.2f, 1f, 0.2f, 1f);
     private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
@@ -110,6 +111,14 @@ internal static class GroundArt
     {
         var percent = Convert.ToInt32(Number(data, "percent"), CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "%";
         var upper = box.Height * 0.58f;
+        if (data.TryGetValue("cleared", out var cleared) && cleared is true)
+        {
+            // A lane's result (LeakMarks): its large line (LEAK, the pro leak emote or CLEARED) over its
+            // small one (the percent, the time, the fighters still standing), in the result's colour. A mark
+            // with one line alone stands it in the middle, as tall as the large line.
+            box.Text("CLEARED", ClearGreen, 0f, (box.Height - upper) / 2f, box.Width, upper);
+            return;
+        }
         if (data.TryGetValue("pro", out var p) && p is true)
         {
             // The emote at its own shape, as high as LEAK stands.
@@ -136,18 +145,7 @@ internal static class GroundArt
         box.Picture(Texture(HudPictures.Path(Str(data, "image"))), pad, pad, side, side);
         var left = pad * 2f + side;
         var right = w - pad;
-        var line = h * 0.45f;
-        var rank = SimpleRanks.Icon(Convert.ToInt32(Number(data, "rating"), CultureInfo.InvariantCulture)) is { } r ? Texture(HudPictures.Path(r)) : null;
-        // The icon a little shorter than the name's line, a space after the name.
-        var icon = line * 0.8f;
-        var gap = icon * 0.3f;
-        var name = box.Text(Str(data, "name"), Tint(data), left, line, right - left - (rank != null ? icon + gap : 0f), line, alignLeft: true);
-        if (rank != null && name != null)
-        {
-            name.ForceMeshUpdate();
-            var end = left + line * 0.05f + Mathf.Min(name.textBounds.size.x, name.rectTransform.sizeDelta.x);
-            box.Picture(rank, end + gap, line + (line - icon) / 2f, icon, icon);
-        }
+        box.Text(Str(data, "name"), Tint(data), left, h * 0.45f, right - left, h * 0.45f, alignLeft: true);
         var under = Str(data, "guild");
         box.Text(under.Length > 0 ? under : Str(data, "tagline"), Tagline, left, pad, right - left, h * 0.3f, alignLeft: true);
     }
@@ -324,9 +322,9 @@ internal static class GroundArt
         // Text fitted to its rectangle (less an inset on each side, a share of its height), bold,
         // outlined in black (a share of the glyphs' size, as TextMeshPro's outline width); at
         // <paramref name="size"/> when given.
-        public TextMeshPro? Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f)
+        public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f)
         {
-            if (text.Length == 0) { return null; }
+            if (text.Length == 0) { return; }
             var pad = h * inset;
             var go = Part("Text", x + w / 2f, y + h / 2f);
             var tmp = go.AddComponent<TextMeshPro>();
@@ -346,7 +344,6 @@ internal static class GroundArt
             tmp.sortingOrder = _order;
             Depth(tmp.fontMaterial, _mode);
             tmp.fontMaterial.renderQueue += _order;
-            return tmp;
         }
     }
 }

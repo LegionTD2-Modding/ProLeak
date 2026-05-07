@@ -21,8 +21,11 @@ public readonly struct LaneLeak
     public int Wave { get; }
     public float Percent { get; }
 
+    /// <summary>The lane cleared the wave.</summary>
+    public bool Cleared => Percent <= 0f;
+
     /// <summary>A leak the game's in-game coach calls a pro leak: 17% of the wave or less.</summary>
-    public bool Pro => Percent <= LaneLeaks.ProLeakMost;
+    public bool Pro => !Cleared && Percent <= LaneLeaks.ProLeakMost;
 }
 
 /// <summary>
@@ -46,7 +49,7 @@ public sealed class LaneLeaks
         var fresh = new List<LaneLeak>();
         foreach (var kv in leaked.OrderBy(kv => kv.Key))
         {
-            if (!kv.Value.TryGetValue(wave, out var percent) || percent <= 0f || !_told.Add((kv.Key, wave))) { continue; }
+            if (!kv.Value.TryGetValue(wave, out var percent) || !_told.Add((kv.Key, wave))) { continue; }
             fresh.Add(new LaneLeak(kv.Key, wave, percent));
         }
         return fresh;

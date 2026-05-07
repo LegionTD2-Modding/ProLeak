@@ -22,7 +22,7 @@ public class LaneLeaksTests
     {
         var leaks = new LaneLeaks();
         var first = leaks.Fresh(3, Leaked((1, 2, 40f), (1, 3, 25f), (5, 3, 0f)));
-        Assert.Equal(new[] { (1, 3, 25f) }, first.Select(l => (Number(l.Player), l.Wave, l.Percent)));
+        Assert.Equal(new[] { (1, 3, 25f), (5, 3, 0f) }, first.Select(l => (Number(l.Player), l.Wave, l.Percent)));
         Assert.Empty(leaks.Fresh(3, Leaked((1, 2, 40f), (1, 3, 25f), (5, 3, 0f))));
         Assert.Equal(new[] { 6 }, leaks.Fresh(3, Leaked((1, 3, 25f), (6, 3, 80f))).Select(l => Number(l.Player)));
     }
@@ -54,6 +54,14 @@ public class LaneLeaksTests
     public void AProLeakIsSeventeenPercentOrLess(float percent, bool pro)
     {
         Assert.Equal(pro, new LaneLeak(1, 1, percent).Pro);
+    }
+
+    [Fact]
+    public void ALaneClearingTheWaveIsToldAsCleared()
+    {
+        var leaks = new LaneLeaks();
+        var told = leaks.Fresh(5, Leaked((2, 5, 0f), (3, 5, 12f)));
+        Assert.Equal(new[] { (2, true, false), (3, false, true) }, told.Select(l => (Number(l.Player), l.Cleared, l.Pro)));
     }
 
     private static int Number(ushort player) => player;

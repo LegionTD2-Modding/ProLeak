@@ -172,8 +172,8 @@
 .proleak-overview .Module.minimap, .proleak-overview .Module.ReadyButton { display: none !important; }
 /* A replay: the Ready button's line ("Waiting for ...") goes in both views. */
 .proleak-replay .Module.ReadyButton { display: none !important; }
-/* A watched game skips the versus screen of the players' cards at its start. */
-.proleak-watching #Versus { display: none !important; }
+/* The overview skips the versus screen of the players' cards at a game's start. */
+.proleak-overview #Versus { display: none !important; }
 .proleak-chat-muted .Module.console, .proleak-chat-muted .Module.feed { visibility: hidden !important; }
 /* The end screen fits its width: it scrolls only up and down. */
 .postgame-container { overflow-x: hidden !important; }
@@ -200,7 +200,8 @@
 .proleak-board-standard .proleak-board-more { font-size: 13px; }
 .proleak-board-head .proleak-board-icon { width: 16px; height: 16px; }
 .proleak-board-name { text-overflow: ellipsis; }
-.proleak-board-name .proleak-board-rank { margin-right: 4px; }
+/* One space after the name. */
+.proleak-board-name .proleak-board-rank { margin-left: 0.3em; }
 .proleak-board-row:hover .proleak-board-in, .proleak-board-row.open .proleak-board-in { background: rgb(28, 31, 38); }
 .proleak-board-icon { width: 16px; height: 16px; vertical-align: middle; }
 /* The fighters sit against the name: the latest ones, after how many older ones are left out. */
@@ -240,6 +241,13 @@
 .proleak-hover-label .proleak-board-amount { font-size: 0.8em; }
 /* The top bar's waves, all of them. */
 .proleak-waves-open #Masthead .waves-bar { width: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+/* Autotab fades every lane's marks in at a build phase's start and out at its end. */
+@keyframes proleak-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes proleak-fade-out { from { opacity: 1; } to { opacity: 0; } }
+.proleak-autotab-in .proleak-board-link, .proleak-autotab-in .proleak-waves-extra, .proleak-autotab-in .proleak-waves-badges {
+  animation: proleak-fade-in 0.25s; }
+.proleak-autotab-out .proleak-board-link, .proleak-autotab-out .proleak-waves-extra, .proleak-autotab-out .proleak-waves-badges {
+  animation: proleak-fade-out 0.25s forwards; }
 .proleak-waves-badges { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 45; }
 .proleak-waves-badge { position: fixed; text-align: center; }
 .proleak-waves-cleared { position: absolute; left: 50%; bottom: 0; width: 18px; height: 18px; margin-left: -9px; }

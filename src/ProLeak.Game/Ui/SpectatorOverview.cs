@@ -211,8 +211,11 @@ internal static class SpectatorOverview
     }
 
     /// <summary>The game's sound player and versus screen, stepped in front of once the game has started.</summary>
-    public static void Patch(GameAssets.LatePatches late) =>
+    public static void Patch(GameAssets.LatePatches late)
+    {
         late.Prefix("overview.hearing", "camera", typeof(SpectatorOverview), nameof(HearingPrefix));
+        late.Prefix("watch.versus", "camera", typeof(SpectatorOverview), nameof(VersusPrefix));
+    }
 
     // In the overview a world sound carries as far, and as loud, as in the game's stream view.
     [PatchBody]
@@ -226,6 +229,19 @@ internal static class SpectatorOverview
             source.volume *= OverviewHearing.Volume;
             return false;
         }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
+    // In the overview the versus screen at the game's start, and its sound, are left out.
+    [PatchBody]
+    private static bool VersusPrefix(MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return OverviewVersus.Shows(_shown, ClientApi.IsSpectator()); }
         catch (Exception e)
         {
             PatchGuard.Fail(__originalMethod, e);

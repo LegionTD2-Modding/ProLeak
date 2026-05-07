@@ -50,6 +50,7 @@ public static class UiProtocol
         ["history.share"] = new[] { "id" },
         ["overview.hover"] = new[] { "id" },
         ["overview.go"] = new[] { "id" },
+        ["chat.muted"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.

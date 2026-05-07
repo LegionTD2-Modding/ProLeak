@@ -192,6 +192,8 @@ public static class Surface
         M("watch.focus", Game, "Assets.Api.CameraApi", "FocusCameraOnSelectedUnitOrBuilder", Array.Empty<string>(), "camera"),
         E("watch.ping-event", SurfaceKind.Field, Game, "Assets.Features.Hud.MinimapGraphics", "OnPing", "camera"),
         E("watch.ping-sounds", SurfaceKind.Type, Game, "Assets.Features.Hud.HudSounds", "", "camera"),
+        M("watch.versus", Game, "Assets.Features.Hud.HudMasteries", "ShowVersusWindow", new[] { "Coherent.UIGT.View" }, "camera"),
+        E("watch.chat-rendered", SurfaceKind.Field, Game, "Assets.Features.Chat.ChatInGame", "OnChatMessageRendered", "camera"),
         M("watch.player-ping", Game, "Assets.Features.Hud.HudSounds", "IsPlayerPlacedPing", new[] { "aag.Natives.PingType" }, "camera"),
         M("watch.bounty-text", Game, "Assets.Api.VfxApi", "CreateBountyText", new[] { "System.String", "aag.Natives.Lib.Primitives.Point" }, "camera"),
         M("watch.heal-text", Game, "Assets.Api.VfxApi", "CreateHealText", new[] { "System.String", "aag.Natives.Lib.Primitives.Point" }, "camera"),

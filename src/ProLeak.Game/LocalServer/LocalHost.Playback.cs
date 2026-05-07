@@ -332,6 +332,10 @@ internal sealed partial class LocalHost
             case "numbers":
                 Ui.SpectatorFloats.Floats.Toggle();
                 return null;
+            case "autotab":
+                Ui.WatchHud.AutoTab = !Ui.WatchHud.AutoTab;
+                Ui.WatchHud.Changed();
+                return null;
             case "overview":
                 var refused = Ui.SpectatorOverview.Set(value >= 0.5f);
                 ShowBar(w);

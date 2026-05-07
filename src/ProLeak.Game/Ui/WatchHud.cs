@@ -31,6 +31,8 @@ internal static class WatchHud
 {
     // How often the page follows the game.
     private const float HudSeconds = 0.25f;
+    // How long autotab fades the lanes' marks in or out, as the page fades its part.
+    private const float FadeSeconds = 0.25f;
     // The waves the game's top bar can show (HudMasthead.BuildWavesBar).
     private const int LastWave = 21;
     private const string Fight = "day";
@@ -50,6 +52,12 @@ internal static class WatchHud
     private static ushort _hover;
     private static bool _hoverAll;
     private static bool _hoverShown;
+
+    /// <summary>
+    /// Autotab: every lane shown through each build phase of the overview, as <c>replay_autotab:</c>
+    /// says (<see cref="AutotabSetting"/>); set (<c>-autotab</c>), it holds until the next replay starts.
+    /// </summary>
+    public static bool AutoTab { get; set; } = true;
 
     /// <summary>A message for the game's page (JSON).</summary>
     public static event Action<string>? ToUi;
@@ -98,6 +106,7 @@ internal static class WatchHud
         Guard(GroundSwords.Tick);
         Guard(SendIcons.Tick);
         Guard(PaneFloats.Overlays);
+        Guard(GroundOverlay.Tick);
         Guard(GoIfDue);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
@@ -192,11 +201,19 @@ internal static class WatchHud
     /// mouse shows them at once. With <paramref name="legion"/>, the mouse is on that player's
     /// legion: the spells on their fighters show larger.
     /// </summary>
-    public static void Hover(int player, bool all)
+    public static void Hover(int player, bool all, string fade = "")
     {
         _hover = Convert.ToUInt16(player >= 1 && player <= 8 ? player : 0);
         _hoverAll = all;
-        if (_watching) { Guard(SendHover); }
+        if (!_watching) { return; }
+        // The fade first: marks drawn now start at its opacity.
+        Guard(() =>
+        {
+            if (fade == "in") { GroundOverlay.Fade(Fighters, 0f, 1f, FadeSeconds); }
+            else if (fade == "out") { GroundOverlay.Fade(Fighters, GroundOverlay.Opacity(Fighters), 0f, FadeSeconds); }
+            else { GroundOverlay.Fade(Fighters, 1f, 1f, 0f); }
+        });
+        Guard(SendHover);
     }
 
     private static void Begin()
@@ -253,7 +270,11 @@ internal static class WatchHud
 
     private static void State()
     {
-        var json = Json(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true });
+        var json = Json(new Dictionary<string, object?>
+        {
+            ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true,
+            ["build"] = HudApi.HudTheme != Fight, ["autotab"] = AutoTab,
+        });
         if (json == _state) { return; }
         _state = json;
         ToUi?.Invoke(json);
@@ -303,6 +324,7 @@ internal static class WatchHud
                 ["player"] = Convert.ToInt32(p), ["name"] = StyledName.Plain(Scoreboard.GetName(p)), ["color"] = "#" + Snapshot.PlayerProperties[p].Color.Hex,
                 ["recommended"] = Recommended(p),
                 ["legion"] = Snapshot.PlayerProperties[p].Image.Get(),
+                ["rating"] = GroundCards.Sticker(p)?.rating ?? 0, ["showRanks"] = GroundCards.Sticker(p)?.showRanks ?? true,
                 ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
                 ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(p)),
                 ["mercenaries"] = Mercenaries(p, defender, wave, fight), ["king"] = KingUpgrades(p, defender, wave, fight),

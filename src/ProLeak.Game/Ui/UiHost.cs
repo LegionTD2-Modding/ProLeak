@@ -240,7 +240,15 @@ internal sealed class UiHost
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> hover)
                 {
                     var player = int.TryParse(ProLeak.Core.Text.JsonTree.Str(hover, "player"), out var p) ? p : 0;
-                    WatchHud.Hover(player, ProLeak.Core.Text.JsonTree.Str(hover, "all") == "true");
+                    WatchHud.Hover(player, ProLeak.Core.Text.JsonTree.Str(hover, "all") == "true", ProLeak.Core.Text.JsonTree.Str(hover, "fade") ?? "");
+                }
+                return;
+            }
+            if (m.Op == "chat.muted")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> chat)
+                {
+                    SpectatorChat.Muted = ProLeak.Core.Text.JsonTree.Str(chat, "muted") == "true";
                 }
                 return;
             }
