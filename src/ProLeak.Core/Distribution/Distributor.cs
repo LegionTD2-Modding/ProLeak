@@ -128,6 +128,10 @@ public sealed class Distributor
     // Developer-mode imports: the newer GitHub release each offers, or why its lookup failed.
     private readonly Dictionary<string, Release> _devReleases = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _devCheckErrors = new(StringComparer.Ordinal);
+    // When each import was last looked up, and whether that answered: an answer holds for the hour
+    // the cache does, a failure for a minute. The Mods menu asks on every redraw.
+    private readonly Dictionary<string, (DateTime At, bool Answered)> _devLooked = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _devLooking = new(StringComparer.Ordinal);
     private Dictionary<string, Installed> _installed = new(StringComparer.Ordinal);
 
     private Release? _coreRelease;
@@ -391,14 +395,20 @@ public sealed class Distributor
     {
         if (!_opt.Dev()) { return; }
         Rescan();
+        var now = _opt.Clock();
         foreach (var kv in _installed.Where(kv => kv.Value.Source?.Dev == true && kv.Value.Github != null).ToList())
         {
             var id = kv.Key;
+            if (_devLooking.Contains(id)) { continue; }
+            if (_devLooked.TryGetValue(id, out var last) && now - last.At < (last.Answered ? CacheFor : RetryFailedAfter)) { continue; }
+            _devLooking.Add(id);
             var installed = kv.Value.Version;
             var url = ReleaseUrl(kv.Value.Github!, _opt.ReleasesOverride);
             Get(url, true, MaxTextBytes, (text, error) =>
             {
+                _devLooking.Remove(id);
                 var (release, bad) = text == null ? (null, $"release lookup failed ({error})") : Release.Parse(text, _opt.AllowFile);
+                _devLooked[id] = (_opt.Clock(), release != null);
                 if (release == null)
                 {
                     _devCheckErrors[id] = bad ?? "no release";

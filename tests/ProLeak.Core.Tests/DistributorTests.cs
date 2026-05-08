@@ -1109,4 +1109,22 @@ public class DistributorTests : IDisposable
         Assert.DoesNotContain(Distributor.ReleaseUrl("me/thing"), _fetch.Calls);
         Assert.Null(Plugin(d, "dev.thing")["update"]);
     }
+
+    [Fact]
+    public void TheModsMenuRedrawingOnEachChangeLooksADevPluginUpOnlyOnce()
+    {
+        Make(dev: true).Import(DevFolder("dev.thing", "1.0.0", "me/thing"));
+        var d = Make(dev: true);
+        var redraws = 0;
+        // The Mods menu asks for lookups each time it draws, and draws again on each change.
+        d.Changed += () => { if (++redraws < 50) { d.Browse(); } };
+        d.Browse();
+        Assert.True(redraws < 50, $"redrew {redraws} times");
+        Assert.Single(_fetch.Calls, c => c == Distributor.ReleaseUrl("me/thing"));
+        // A failed lookup is tried again a minute later, as a registry plugin's is.
+        _now = _now.AddMinutes(2);
+        d.Browse();
+        Assert.Equal(2, _fetch.Calls.Count(c => c == Distributor.ReleaseUrl("me/thing")));
+    }
 }
+
