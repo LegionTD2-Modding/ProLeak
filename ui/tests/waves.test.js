@@ -188,3 +188,15 @@ test('the waves the open bar adds to the game\'s five are marked, for autotab to
   p.w.advanced(false);
   assert.deepStrictEqual(extras(), []);
 });
+
+test('the waves Tab adds take the opacity autotab fades them to; the game\'s own five keep theirs', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.w.advanced(true);
+  p.w.fade(0.5);
+  assert.deepStrictEqual([p.bar.children[0].style.opacity, p.bar.children[4].style.opacity], ['0.5', '']);
+  p.w.fade(1);
+  assert.strictEqual(p.bar.children[0].style.opacity, '1');
+});

@@ -336,6 +336,12 @@ internal sealed partial class LocalHost
                 Ui.WatchHud.AutoTab = !Ui.WatchHud.AutoTab;
                 Ui.WatchHud.Changed();
                 return null;
+            case "orthographic":
+                Ui.TopDown.Set(!Ui.TopDown.On);
+                return null;
+            case "perspective":
+                Ui.TopDown.Set(false);
+                return null;
             case "overview":
                 var refused = Ui.SpectatorOverview.Set(value >= 0.5f);
                 ShowBar(w);
@@ -838,7 +844,8 @@ internal sealed partial class LocalHost
         switch (op)
         {
             case "toggle":
-                WatchControl(w.Player.Paused ? "resume" : "pause", 0f);
+                var paused = w.Player.Paused;
+                Reply(w, paused ? "resume" : "pause", WatchControl(paused ? "resume" : "pause", 0f));
                 return;
             case "help":
                 if (w.Connection is { } c)
@@ -852,10 +859,32 @@ internal sealed partial class LocalHost
                 }
                 return;
             default:
-                WatchControl(op, value);
+                Reply(w, op, WatchControl(op, value));
                 return;
         }
     }
+
+    // A typed command's answer in the chat: what it did and how to undo it, or why it could not.
+    private static void Reply(Watching w, string op, string? refused)
+    {
+        var line = refused != null ? Sentence(refused) : op switch
+        {
+            "pause" or "resume" => ProLeak.Core.Recording.PlaybackReplies.Line("pause", w.Player.Paused, 0f),
+            "perspective" => ProLeak.Core.Recording.PlaybackReplies.Line("orthographic", Ui.TopDown.On, 0f),
+            _ => ProLeak.Core.Recording.PlaybackReplies.Line(op, op switch
+            {
+                "autotab" => Ui.WatchHud.AutoTab,
+                "timeline" => w.Timeline,
+                "numbers" => Ui.SpectatorFloats.Floats.Shown,
+                "orthographic" => Ui.TopDown.On,
+                "overview" => Ui.SpectatorOverview.On,
+                _ => true,
+            }, w.Player.Rate),
+        };
+        if (line != null) { HudApi.WriteChatOutput("|c(ffcc00):ProLeak|r: " + line); }
+    }
+
+    private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1) + ".";
 
     // Each frame: the records due, as recorded; the welcome for the watcher.
     private void FeedPlayback()

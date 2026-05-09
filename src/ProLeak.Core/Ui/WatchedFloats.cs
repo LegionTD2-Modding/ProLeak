@@ -17,6 +17,9 @@ public sealed class WatchedFloats
 
     private bool _shown;
 
+    /// <summary>Whether <c>-numbers</c> shows the numbers now.</summary>
+    public bool Shown => _shown;
+
     /// <summary>Shows the numbers, or hides them again: whether they show now.</summary>
     public bool Toggle() => _shown = !_shown;
 

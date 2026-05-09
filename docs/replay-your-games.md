@@ -227,10 +227,33 @@ The mouse on a line shows, for that player:
   cleared, the percent in red on each they leaked, and at the top of each wave reached the
   mythium sent to them, all inside the wave's icon.
 
-++tab++ does the same for every player at once, without the lane glow, swords and chevrons (they
-would mark every lane). The mouse on the top bar's waves also shows them all. In the overview,
-autotab does what ++tab++ does through each build phase: every lane fades in as the build phase
-starts and fades out as the fight starts. `-autotab` turns it off.
+++tab++ does the same for every player at once, without the lane glow, swords, chevrons and night
+(they would mark every lane), with each name card whole and bordered in its player's colour, and
+only the mercenaries and king upgrades each player sends beside the board, on the left (no name, no
+arrow; a click still takes the mouse to the line of the player they go to). It also lays under each lane the mercenaries its player sends and the king
+upgrades they bought for the wave, faded while queued, and draws each fighter's mana bar (for a
+fighter with mana) along the foot of its icon on the ground, in place of the game's bars over the
+unit. ++tab++ held (autotab never) also marks each fighter's icon and each mercenary sent under
+the lanes with its attack type at its top left and its armor type at its top right, each with how
+it fares against the wave the game's unit tooltip compares it with (the next wave, the one under
+way in a fight), as the tooltip writes it: the attack's bonus or loss of damage against the
+wave's armor, and the armor's against the wave's attack, in green when it helps the unit and red
+when it hurts, none when even. A unit that deals no damage shows no attack type. With ++tab++ on, the mouse on a line still
+marks that player's lanes and shows their waves on the top bar, shows their line's sides whole,
+and shows their name card whole and bordered and only the two cards tied to theirs, faint. With
+neither ++tab++ nor a name under the mouse, every name card shows faint and plain. In a replay the sends show from the start of
+the build phase (the recording learns of the other team's only at the wave's start, and playback
+shows them early).
+The mouse on the top bar's waves also shows every wave.
+
+In the overview, autotab does what ++tab++ does through each build phase: every lane fades in over
+half a second as the build phase starts and fades out as the fight starts. The top bar keeps its
+five waves: only ++tab++ or the mouse on a name shows them all. While autotab shows the lanes, the
+mouse on a name also marks that player's lanes (glow, swords, chevrons) and their waves. With
+autotab on, ++tab++ shows every lane while held; `-autotab` turns autotab off. While autotab shows
+the lanes, the fighters' icons show as **Fighter icons in build phases** sets: over the units (as
+++tab++ shows them), alone (the units and the effects they carry hidden, only the icons on the
+grid), or on the ground under the units.
 
 When a lane leaks, the middle of the lane reads LEAK in red over the percent, over the units and
 their life bars, until the fight ends (before the fighters go back to their lanes); a pro leak (17%

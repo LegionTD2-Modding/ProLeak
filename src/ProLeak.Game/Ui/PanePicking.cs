@@ -16,6 +16,8 @@ internal static class PanePicking
     private const string BoxStart = "StartBoxSelection";
     private const string BoxEnd = "EndBoxSelection";
     private static Camera? _was;
+    // The camera turned top-down for the length of a handling.
+    private static Camera? _topDown;
     private static Camera? _box;
     // Handlings under way (a click's may run a key's): the camera is the game's again once all end.
     private static int _depth;
@@ -38,9 +40,14 @@ internal static class PanePicking
             var under = ScreenPanes.Shared.CameraAt(Input.mousePosition);
             if (__originalMethod.Name == BoxStart) { _box = under; }
             else if (_box != null && __originalMethod.DeclaringType?.Name == "SelectionApi") { under = _box; }
-            if (under == null) { return; }
             var current = GameCameraOf.GetValue(null) as Camera;
-            if (current == null || under == current) { return; }
+            var looking = under ?? current;
+            if (TopDown.On && WatchHud.Watching && looking != null)
+            {
+                TopDown.Hold(looking);
+                _topDown = looking;
+            }
+            if (under == null || current == null || under == current) { return; }
             _was = current;
             GameCameraOf.SetValue(null, under);
         }
@@ -57,6 +64,11 @@ internal static class PanePicking
         {
             if (_depth > 0 && --_depth > 0) { return; }
             if (__originalMethod.Name == BoxEnd) { _box = null; }
+            if (_topDown != null)
+            {
+                TopDown.Release(_topDown);
+                _topDown = null;
+            }
             if (_was == null) { return; }
             var was = _was;
             _was = null;

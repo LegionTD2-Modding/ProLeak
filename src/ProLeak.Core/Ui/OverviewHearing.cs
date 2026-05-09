@@ -14,6 +14,12 @@ public static class OverviewHearing
     public const float Volume = 0.7f;
 
     /// <summary>
+    /// The factor on each world sound's volume: on the 4v4 map, whose overview shows four panes of
+    /// fighting at once, half the 2v2 map's.
+    /// </summary>
+    public static float VolumeFor(bool twoVsTwo) => twoVsTwo ? Volume : Volume / 2f;
+
+    /// <summary>
     /// Whether the overview's hearing applies: the overview is shown to a spectator, and the
     /// game's own stream view (which applies it itself) is off.
     /// </summary>

@@ -22,7 +22,8 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class GroundCards
 {
-    private const string Owner = "cards";
+    /// <summary>The cards' owner in <see cref="GroundOverlay"/>.</summary>
+    public const string Owner = "cards";
     // A card's size on the ground, this far past the lane's top, in map units.
     private const float Width = 6f;
     private const float PairWidth = 4.5f;
@@ -34,20 +35,32 @@ internal static class GroundCards
 
     private static readonly FieldInfo? Stickers = GameSurface.Field("watch.loading-stickers");
     private static float _next;
+    private static readonly List<(ushort Player, Dictionary<string, object?> Item)> Laid = new();
 
     public static void End()
     {
         _next = 0f;
+        Laid.Clear();
         GroundOverlay.Set(Owner, new List<object?>());
     }
 
     /// <summary>Each frame while watching: each card as it shows now; each second they follow who builds where.</summary>
     public static void Tick()
     {
-        if (Time.unscaledTime < _next) { return; }
-        _next = Time.unscaledTime + FollowSeconds;
+        if (Time.unscaledTime >= _next)
+        {
+            _next = Time.unscaledTime + FollowSeconds;
+            Lay();
+        }
+        var asked = WatchHud.Asked();
+        GroundOverlay.Set(Owner, Laid.Where(c => asked.Contains(c.Player)).Select(c => c.Item).ToList());
+    }
+
+    // Where each player's card lies, by who builds on which lane.
+    private static void Lay()
+    {
         var stickers = Stickers?.GetValue(null) as LoadingStickerProperties[];
-        var items = new List<object?>();
+        Laid.Clear();
         foreach (var kv in LaneCards.Of(PlayerApi.GetPlayingPlayers(), Partner, BuiltOn).OrderBy(kv => kv.Key))
         {
             var lane = SquareApi.GetRegion("Lane" + kv.Key).Area;
@@ -58,10 +71,9 @@ internal static class GroundCards
             for (var i = 0; i < kv.Value.Count; i++)
             {
                 var x = left + i * width;
-                items.Add(GroundOverlay.Item("card", x, near, x + width, near + Depth, Card(kv.Value[i], stickers), Faint));
+                Laid.Add((kv.Value[i], GroundOverlay.Item("card", x, near, x + width, near + Depth, Card(kv.Value[i], stickers), Faint)));
             }
         }
-        GroundOverlay.Set(Owner, items);
     }
 
     /// <summary>The card the loading screen showed of a player, or null when it never drew one.</summary>

@@ -25,7 +25,8 @@ var ProLeakOverview = (function () {
   var BannerArt = 'img/victory/';
   var LookEvery = 250;
   // How long autotab fades the lanes in or out, and how often a fade steps, in milliseconds.
-  var Fade = 250;
+  var FadeMs = 500;
+  var FadeStep = 25;
   // A line shows this many fighters, then how many more; open, it shows them all.
   var MostFighters = 8;
   // The bottom right menu buttons stay clear of the right boards.
@@ -57,7 +58,6 @@ var ProLeakOverview = (function () {
   var Color = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
   var BoardsId = 'proleak-overview-boards';
-  var HoverId = 'proleak-overview-hover';
   var FightersId = 'proleak-board-all-fighters';
 
   // hooks: text(key, fallback) for the game's words, simpleRatingImage(rating, classic), queue(),
@@ -75,14 +75,22 @@ var ProLeakOverview = (function () {
     var leaks = null;
     var stackrank = [];
     var players = {};
-    var lanes = [];
     var hovered = 0;
     var fightersOf = 0;
     var fightersAt = null;
     var advanced = false;
-    // Autotab: every lane shown through each build phase of the overview. forced: the lanes it showed.
-    var autoWanted = false;
-    var forced = false;
+    // What shows every lane (advanced): with autotab on (-autotab), each build phase of the
+    // overview (auto) and Tab while held; with it off, Tab, which toggles. Autotab fades the lanes
+    // in and out (fade: their opacity now).
+    var autotabOn = false;
+    var build = false;
+    var held = false;
+    var toggled = false;
+    var auto = false;
+    var fade = 1;
+    var fading = 0;
+    // The strips either side of the lines drawn now, which autotab fades.
+    var linkNames = [];
 
     function text(key, fallback) { return game.text ? game.text(key, fallback) : fallback; }
 
@@ -104,13 +112,21 @@ var ProLeakOverview = (function () {
       body.className = (on ? others.concat([name]) : others).join(' ');
     }
 
+    // The popup's header that holds a title (an h1 holds the title, the header the h1), or the title's parent.
+    function headerOf(title) {
+      for (var n = title.parentNode, up = 0; n && up < 4; n = n.parentNode, up++) {
+        if ((' ' + (n.className || '') + ' ').indexOf(' header ') >= 0) { return n; }
+      }
+      return title.parentNode;
+    }
+
     // The game draws its banner again whenever the popup redraws: it is hidden each time. The
     // banner is the popup's header, its emblem the header's background: the whole header hides.
     function hideBanner() {
       var titles = doc.querySelectorAll ? doc.querySelectorAll('div.victory, div.defeat') : [];
       for (var i = 0; i < titles.length; i++) {
         var title = titles[i];
-        var header = title.parentNode;
+        var header = headerOf(title);
         var art = header && header.style && String(header.style.background || '').indexOf(BannerArt) >= 0;
         var marked = header && header.getAttribute && header.getAttribute('data-proleak-banner') !== null;
         if (!(title.style && title.style.paddingTop === BannerTop) && !art && !marked) { continue; }
@@ -226,18 +242,6 @@ var ProLeakOverview = (function () {
       doc.body.appendChild(box);
     }
 
-    // Icons with how many of each, those still queued faded, as the game's teammates block shows them.
-    function icons(list, className) {
-      var box = el('span', className);
-      (list || []).forEach(function (m) {
-        var one = el('span', 'proleak-board-count' + (m.queued ? ' queued' : ''));
-        one.appendChild(icon('hud/img/' + m.image));
-        if (m.amount > 1) { one.appendChild(el('span', 'proleak-board-amount', String(m.amount))); }
-        box.appendChild(one);
-      });
-      return box;
-    }
-
     // The player's rank at the game's start (the loading screen's, else the game's scores), as
     // the loading screen's simple icon, its rating shown under the mouse; nothing where the player
     // hides it.
@@ -279,6 +283,8 @@ var ProLeakOverview = (function () {
     // Who sends to the player, or whom the player sends to, named in their colour with an arrow.
     function link(player, toward) {
       var box = el('span', 'proleak-board-link proleak-board-link-' + (toward ? 'to' : 'from'));
+      box.style.opacity = String(fade);
+      linkNames.push(box);
       if (!player) { return box; }
       var color = colorOf(player);
       var name = el('span', 'proleak-board-link-name', nameOf(player));
@@ -323,7 +329,8 @@ var ProLeakOverview = (function () {
       var tr = el('tr', 'proleak-board-row' + (all ? ' open' : ''));
       tr.setAttribute('data-proleak-player', String(player));
       var first = cell(tr, legion(data), 'proleak-board-legion-cell');
-      outside(first, 'left', all ? [link(data.attacker, false), icons(data.king, 'proleak-board-icons')] : [icons(data.king, 'proleak-board-icons')]);
+      // The sends and king upgrades lie on the ground under the lane (Tab), not on the board.
+      outside(first, 'left', all ? [link(data.attacker, false)] : []);
       var name = cell(tr, el('span', 'proleak-board-name-text', nameOf(player)), 'proleak-board-name');
       name.children[0].style.color = colorOf(player);
       var ranked = rank(player);
@@ -335,7 +342,7 @@ var ProLeakOverview = (function () {
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
       });
       var last = cell(tr, power(player), 'proleak-board-power-cell');
-      var sends = [decision(data), icons(data.mercenaries, 'proleak-board-icons')];
+      var sends = [decision(data)];
       outside(last, 'right', all ? sends.concat([link(data.defender, true)]) : sends);
       table.appendChild(tr);
     }
@@ -356,6 +363,7 @@ var ProLeakOverview = (function () {
     function draw() {
       drawFighters();
       remove(BoardsId);
+      linkNames = [];
       if (!watching || !panes.length || !info) { return; }
       var rows = rowsByPlayer();
       var holder = el('div', 'proleak-overview-boards');
@@ -406,39 +414,73 @@ var ProLeakOverview = (function () {
       if (hovered) { game.focus(hovered, results(hovered), (players[hovered] || {}).received || {}); } else { game.focus(0, {}, {}); }
     }
 
-    // fade: 'in' or 'out' while autotab fades the lanes in or out; nothing for Tab, which shows them at once.
-    function ask(fade) {
+    // auto: every lane shows through autotab (the game then marks a player under the mouse as for
+    // a lone player); fadeTo: 'in' or 'out' while autotab fades the lanes, nothing for what shows at once.
+    function ask(fadeTo) {
       var m = { op: 'overview.hover', id: 'core/overview', player: hovered, all: advanced };
-      if (fade) { m.fade = fade; }
+      if (advanced && auto) { m.auto = true; }
+      if (fadeTo) { m.fade = fadeTo; }
       send(m);
     }
 
-    function later(fn) { (game.later || setTimeout)(fn, Fade); }
+    function now() { return game.now ? game.now() : Date.now(); }
 
-    // At a build phase's start in the overview autotab fades every lane in; at its end, out.
-    function autotab(m) {
-      var want = shown && !!m.autotab && !!m.build;
-      if (want === autoWanted) { return; }
-      autoWanted = want;
-      if (want && !advanced) {
-        forced = true;
-        bodyClass('proleak-autotab-in', true);
+    function later(fn, ms) { (game.later || setTimeout)(fn, ms); }
+
+    // What autotab fades: the names either side of each line, and through the game, the waves Tab adds.
+    function applyFade() {
+      linkNames.forEach(function (n) { n.style.opacity = String(fade); });
+      if (game.fade) { game.fade(fade); }
+    }
+
+    // Fades the lanes from their opacity now to `to` over FadeMs; done() runs once there.
+    function fadeTo(to, done) {
+      var run = ++fading;
+      var from = fade;
+      var start = now();
+      function step() {
+        if (run !== fading) { return; }
+        var t = Math.min(1, (now() - start) / FadeMs);
+        fade = from + (to - from) * t;
+        applyFade();
+        if (t < 1) { later(step, FadeStep); } else if (done) { done(); }
+      }
+      step();
+    }
+
+    // Every lane shows, or goes, as Tab and autotab now ask.
+    function sync() {
+      var forced = shown && autotabOn && build;
+      var on = autotabOn ? forced || held : toggled;
+      var byAutotab = forced !== auto && !held;
+      auto = forced;
+      if (on === advanced) {
+        if (on) { ask(); }
+        return;
+      }
+      if (on) {
+        fading++;
+        fade = byAutotab ? 0 : 1;
         advanced = true;
-        ask('in');
+        ask(byAutotab ? 'in' : '');
         draw();
         if (game.advanced) { game.advanced(true); }
-        later(function () { bodyClass('proleak-autotab-in', false); });
-      } else if (!want && forced && advanced) {
-        forced = false;
-        bodyClass('proleak-autotab-out', true);
-        ask('out');
-        later(function () {
-          bodyClass('proleak-autotab-out', false);
-          if (!autoWanted) { setAdvanced(false); }
-        });
-      } else if (!want) {
-        forced = false;
+        if (byAutotab) { fadeTo(1); } else { applyFade(); }
+        return;
       }
+      if (byAutotab && watching) {
+        // The lanes stay while they fade out, then go.
+        auto = true;
+        ask('out');
+        auto = false;
+        fadeTo(0, function () {
+          if (!(autotabOn ? (shown && autotabOn && build) || held : toggled)) { setAdvanced(false); }
+        });
+        return;
+      }
+      fading++;
+      fade = 1;
+      setAdvanced(false);
     }
 
     // The line whose fighters are under the mouse, and where that cell stands.
@@ -467,32 +509,13 @@ var ProLeakOverview = (function () {
       focus();
     }
 
-    // Under each lane asked for (its fighters are laid on the ground: ground.js), how the player
-    // sends and what.
-    function drawHover() {
-      remove(HoverId);
-      if (!watching || !lanes.length) { return; }
-      var layer = el('div', 'proleak-overview-hover');
-      layer.id = HoverId;
-      lanes.forEach(function (lane) {
-        var data = players[lane.player];
-        if (!lane.label || !data) { return; }
-        var label = el('div', 'proleak-hover-label');
-        label.style.left = (lane.label.x * 100) + 'vw';
-        label.style.top = (lane.label.y * 100) + 'vh';
-        label.style.fontSize = (lane.label.w * 50) + 'vw';
-        label.appendChild(decision(data));
-        label.appendChild(icons(data.mercenaries, 'proleak-board-icons'));
-        layer.appendChild(label);
-      });
-      doc.body.appendChild(layer);
-    }
-
     function setAdvanced(on) {
       if (advanced === on) { return; }
       advanced = on;
+      fade = 1;
       if (watching) { ask(); }
       draw();
+      applyFade();
       if (game.advanced) { game.advanced(on); }
     }
 
@@ -530,15 +553,20 @@ var ProLeakOverview = (function () {
           timer = null;
           if (was) { restoreBanner(); }
         }
-        autotab(m);
+        autotabOn = !!m.autotab;
+        build = !!m.build;
         if (!watching) {
           hovered = 0;
           fightersOf = 0;
-          lanes = [];
           players = {};
-          remove(HoverId);
+          held = false;
+          toggled = false;
+          auto = false;
+          fading++;
           setAdvanced(false);
           focus();
+        } else {
+          sync();
         }
         draw();
       },
@@ -551,17 +579,21 @@ var ProLeakOverview = (function () {
         players = {};
         (m.players || []).forEach(function (p) { players[p.player] = p; });
         draw();
-        drawHover();
       },
-      hover: function (m) {
-        lanes = m.lanes || [];
-        drawHover();
-      },
+      // Tab pressed ('tab') or let go ('tab-up'): with autotab on, every lane shows while it is held;
+      // with it off, each press shows them or hides them. Q ('q') puts the leak totals in place of
+      // the resources, and back.
       key: function (m) {
-        if (watching && m.key === 'tab') {
-          forced = false;
-          setAdvanced(!advanced);
+        if (!watching) { return; }
+        if (m.key === 'tab') {
+          held = autotabOn;
+          if (!autotabOn) { toggled = !toggled; }
+        } else if (m.key === 'tab-up') {
+          held = false;
+        } else {
+          return;
         }
+        sync();
       },
       advanced: function () { return advanced; },
     };

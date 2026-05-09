@@ -282,6 +282,12 @@ test('a watched game reaches the boards, the top bar waves and the chat switch; 
   hooks.focus(3, {}, {});
   assert.deepStrictEqual(got, [['state', true], ['waves', true], ['chat', true], ['players'], ['wave list'], ['key', 'tab'],
     ['waves advanced', true], ['focus', 3]]);
+  // The game's rank pictures are asked for when a rank is drawn: its scripts may come after ProLeak's.
+  delete global.getRatingImageSimplified;
+  assert.strictEqual(hooks.simpleRatingImage(1650, false), '');
+  global.getRatingImageSimplified = (r, classic, loading) => (loading && !classic && r >= 1600 ? 'hud/img/icons/Ranks/Simple/Platinum.png' : '');
+  assert.strictEqual(hooks.simpleRatingImage(1650, false), 'hud/img/icons/Ranks/Simple/Platinum.png');
+  delete global.getRatingImageSimplified;
   ['ProLeakOverview', 'ProLeakWaves', 'ProLeakHudChat', 'ProLeakPlaybar'].forEach((n) => { delete global[n]; });
 });
 

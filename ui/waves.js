@@ -38,6 +38,8 @@ var ProLeakWaves = (function () {
     var anchor = null;
     var moved = null;
     var shift = 0;
+    // The opacity of the waves Tab adds and of their badges, as autotab fades them.
+    var opacity = 1;
 
     function el(tag, className, text) {
       var e = doc.createElement(tag);
@@ -92,6 +94,7 @@ var ProLeakWaves = (function () {
       var shown = isOpen() && player;
       if (!shown && !labelled()) { return; }
       var layer = el('div', 'proleak-waves-badges');
+      layer.style.opacity = String(opacity);
       layer.id = BadgesId;
       containers().forEach(function (c, i) {
         var wave = shownList[i] && shownList[i].waveNumber;
@@ -159,6 +162,7 @@ var ProLeakWaves = (function () {
         var extra = isOpen() && !!w && base.indexOf(w.waveNumber) < 0;
         var others = (c.className || '').split(' ').filter(function (n) { return n && n !== ExtraClass; });
         c.className = (extra ? others.concat([ExtraClass]) : others).join(' ');
+        c.style.opacity = extra ? String(opacity) : '';
       });
     }
 
@@ -270,6 +274,13 @@ var ProLeakWaves = (function () {
       advanced: function (on) {
         advanced = !!on;
         show();
+      },
+      // How far autotab has faded in the waves Tab adds (0 to 1).
+      fade: function (level) {
+        opacity = level;
+        markExtras();
+        var layer = doc.getElementById(BadgesId);
+        if (layer) { layer.style.opacity = String(opacity); }
       },
       // A plugin's wish (m.id: '<plugin>/waves'): every wave shown, and a short text on some.
       set: function (m) {

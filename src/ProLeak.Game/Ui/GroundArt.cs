@@ -41,6 +41,8 @@ internal static class GroundArt
     private static readonly Color HeadText = new(216f / 255f, 240f / 255f, 238f / 255f, 1f);
     private static readonly Color LeakRed = new(1f, 0.2f, 0.2f, 1f);
     private static readonly Color ClearGreen = new(0.2f, 1f, 0.2f, 1f);
+    // A send still queued shows this faint, as the game's teammates block shows one.
+    private const float QueuedFaint = 0.4f;
     private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
@@ -73,7 +75,7 @@ internal static class GroundArt
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
         var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
-        var mode = kind switch { "card" or "chevrons" => Mode.Floor, "fighter" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
+        var mode = kind switch { "card" or "chevrons" => Mode.Floor, "fighter" or "sends" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
         var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
         var root = new GameObject("ProLeak.Ground." + kind);
         // The life bars are in the floating layer in the overview, and the HUD camera's out of it.
@@ -94,6 +96,7 @@ internal static class GroundArt
             case "text": Text(box, data); break;
             case "image": box.Picture(Texture(Str(data, "src")), 0f, 0f, w, h); break;
             case "chevrons": box.Picture(ChevronPicture(), 0f, 0f, w, h, Tint(data)); break;
+            case "sends": Sends(box, data); break;
             case "board": BoardOf(box, data); break;
             default: break;
         }
@@ -105,6 +108,29 @@ internal static class GroundArt
         var edge = box.Height * 0.06f;
         box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
         box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
+    }
+
+    // A lane's sends and king upgrades, side by side in the middle of the box, each with how many
+    // over its corner in a thick black outline, those still queued faded, as the game's teammates
+    // block shows them.
+    private static void Sends(Box box, IReadOnlyDictionary<string, object?> data)
+    {
+        var icons = data.TryGetValue("icons", out var i) && i is IReadOnlyList<object?> list ? list.OfType<IReadOnlyDictionary<string, object?>>().ToList()
+            : new List<IReadOnlyDictionary<string, object?>>();
+        if (icons.Count == 0) { return; }
+        var gap = box.Height * 0.1f;
+        var side = Mathf.Min(box.Height, (box.Width - gap * (icons.Count - 1)) / icons.Count);
+        var x = (box.Width - icons.Count * side - (icons.Count - 1) * gap) / 2f;
+        foreach (var icon in icons)
+        {
+            var queued = icon.TryGetValue("queued", out var q) && q is true;
+            var faint = new Color(1f, 1f, 1f, queued ? QueuedFaint : 1f);
+            box.Fill(new Color(0f, 0f, 0f, queued ? QueuedFaint : 1f), x, (box.Height - side) / 2f, side, side);
+            box.Picture(Texture(HudPictures.Path(Str(icon, "image"))), x + side * 0.06f, (box.Height - side) / 2f + side * 0.06f, side * 0.88f, side * 0.88f, faint);
+            var amount = Convert.ToInt32(Number(icon, "amount"), CultureInfo.InvariantCulture);
+            if (amount > 1) { box.Text(amount.ToString(CultureInfo.InvariantCulture), Color.white, x + side * 0.5f, (box.Height - side) / 2f, side * 0.5f, side * 0.45f); }
+            x += side + gap;
+        }
     }
 
     private static void Leak(Box box, IReadOnlyDictionary<string, object?> data)

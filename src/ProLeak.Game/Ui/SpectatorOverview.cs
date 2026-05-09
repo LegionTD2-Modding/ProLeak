@@ -226,7 +226,7 @@ internal static class SpectatorOverview
         {
             if (!OverviewHearing.Applies(_shown, ConfigApi.EnableStreamControlApi, ClientApi.IsSpectator())) { return true; }
             source.maxDistance = OverviewHearing.Range;
-            source.volume *= OverviewHearing.Volume;
+            source.volume *= OverviewHearing.VolumeFor(ClientApi.Is2v2Map());
             return false;
         }
         catch (Exception e)
@@ -359,7 +359,8 @@ internal static class SpectatorOverview
         private const float ZoomStep = 0.06f;
         private const float Closest = 0.6f;
         private const float Farthest = 1.6f;
-        private static float _zoom = 1f;
+        // The panes start three notches of the wheel out (a notch out multiplies by 1 + ZoomStep).
+        private static float _zoom = (1f + ZoomStep) * (1f + ZoomStep) * (1f + ZoomStep);
 
         private sealed class Slot
         {

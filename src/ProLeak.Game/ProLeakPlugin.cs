@@ -230,6 +230,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.SpectatorFloats.Patch(services.Store.Late);
         Ui.SpectatorEndSounds.Patch(services.Store.Late);
         Ui.SpectatorChat.Patch(services.Store.Late);
+        Ui.SpectatorPointers.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>
         {
             _screen = (shown, done, total);

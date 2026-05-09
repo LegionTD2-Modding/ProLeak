@@ -21,6 +21,7 @@ internal static class GroundOverlay
     // Each owner's fade: from, to, when it started (unscaled seconds), how long it lasts; its parts' own colours.
     private static readonly Dictionary<string, (float From, float To, float Start, float Seconds)> Fades = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, List<(Renderer Part, Color Base)>> Parts = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, List<(TMPro.TMP_Text Text, Color Base)>> Texts = new(StringComparer.Ordinal);
     private static MaterialPropertyBlock? _block;
 
     /// <summary>The items of <paramref name="owner"/>, in place of its earlier ones (none: it draws nothing).</summary>
@@ -58,10 +59,13 @@ internal static class GroundOverlay
     private static void Apply(string owner)
     {
         if (!Drawn.TryGetValue(owner, out var drawn)) { return; }
-        if (!Parts.TryGetValue(owner, out var parts) || parts.Any(p => p.Part == null) || parts.Count == 0)
+        if (!Parts.TryGetValue(owner, out var parts) || !Texts.TryGetValue(owner, out var texts) || parts.Any(p => p.Part == null)
+            || texts.Any(t => t.Text == null) || parts.Count + texts.Count == 0)
         {
             parts = Capture(drawn);
             Parts[owner] = parts;
+            texts = drawn.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<TMPro.TMP_Text>()).Select(t => (t, t.color)).ToList();
+            Texts[owner] = texts;
         }
         var alpha = Opacity(owner);
         var block = _block ??= new MaterialPropertyBlock();
@@ -71,13 +75,15 @@ internal static class GroundOverlay
             block.SetColor("_Color", new Color(color.r, color.g, color.b, color.a * alpha));
             part.SetPropertyBlock(block);
         }
+        foreach (var (text, color) in texts) { text.color = new Color(color.r, color.g, color.b, color.a * alpha); }
     }
 
     private static List<(Renderer, Color)> Capture(List<GameObject> drawn)
     {
         var block = _block ??= new MaterialPropertyBlock();
         var parts = new List<(Renderer, Color)>();
-        foreach (var renderer in drawn.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<MeshRenderer>()))
+        // A text's renderer draws its own colours: the text fades through its colour.
+        foreach (var renderer in drawn.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<MeshRenderer>()).Where(r => r.GetComponent<TMPro.TMP_Text>() == null))
         {
             renderer.GetPropertyBlock(block);
             parts.Add((renderer, block.GetColor("_Color")));
@@ -95,6 +101,7 @@ internal static class GroundOverlay
     {
         Sent.Remove(owner);
         Parts.Remove(owner);
+        Texts.Remove(owner);
         if (!Drawn.TryGetValue(owner, out var drawn)) { return; }
         Drawn.Remove(owner);
         foreach (var go in drawn.Where(g => g != null)) { UnityEngine.Object.Destroy(go); }

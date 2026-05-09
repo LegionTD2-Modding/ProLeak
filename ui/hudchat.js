@@ -59,12 +59,16 @@ var ProLeakHudChat = (function () {
       if (!button) { return; }
       var buttons = menuButtons();
       var every = rectsOf(buttons);
-      var top = rectsOf(buttons.filter(function (b) { return b.style.visibility !== 'hidden'; }))[0];
+      var visible = rectsOf(buttons.filter(function (b) { return b.style.visibility !== 'hidden'; }));
+      var top = visible[0];
       if (top) {
         // The same gap as between the game's own buttons, whatever the game's UI scale.
         var gap = every.length > 1 ? every[1].top - (every[0].top + every[0].height) : Gap;
+        var above = top.top - top.height - gap;
+        // Without room above them (the overview puts them at the top of the screen), under the lowest.
+        var low = visible[visible.length - 1];
         button.style.left = top.left + 'px';
-        button.style.top = (top.top - top.height - gap) + 'px';
+        button.style.top = (above >= 0 ? above : low.top + low.height + gap) + 'px';
         button.style.right = button.style.bottom = 'auto';
       } else {
         button.style.left = button.style.top = 'auto';

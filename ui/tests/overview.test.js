@@ -22,8 +22,9 @@ const texts = (root, cls) => byClass(root, cls).map((n) => n.textContent);
 
 function page(hooks) {
   const body = node('body');
+  // The game's popup: its header (the emblem is its background) holds an h1, which holds the title.
   const header = body.appendChild(node('div', 'header', { background: 'url(hud/img/victory/DefeatBG.png)' }));
-  const banner = header.appendChild(node('div', 'defeat', { paddingTop: '35.18vh' }));
+  const banner = header.appendChild(node('h1')).appendChild(node('div', 'defeat', { paddingTop: '35.18vh' }));
   const row = body.appendChild(node('div', 'defeat'));        // a match history row's result: not the banner
   const handlers = {};
   const doc = {
@@ -142,8 +143,8 @@ test('a line holds the resources, the leak totals, the power score with its leak
   assert.strictEqual(byClass(line.children[line.children.length - 1], 'proleak-board-send').length, 1);
   assert.deepStrictEqual(texts(line, 'proleak-board-ratio'), [' (2/1)']);
   assert.ok(byClass(line, 'proleak-board-income').length === 1);
-  assert.deepStrictEqual(texts(line, 'proleak-board-amount'), ['2']);
-  assert.strictEqual(byClass(line, 'queued').length, 1);
+  // The sends and king upgrades lie under the lanes on the ground (Tab): the board leaves them out.
+  assert.strictEqual(byClass(line, 'proleak-board-icons').length, 0);
   assert.deepStrictEqual(texts(line, 'proleak-board-elo'), ['1650']);
   // The second player sends for power, the third saves.
   const lines = byClass(p.doc.body, 'proleak-board-row');
@@ -223,26 +224,12 @@ test('Tab opens every line and asks for every lane; Tab again goes back', () => 
   assert.strictEqual(p.o.advanced(), false);
 });
 
-test('under a lane asked for, the line says how the player sends and what, sized to the lane', () => {
-  const p = page();
-  watched(p);
-  p.o.hover({ player: 2, lanes: [{ player: 2, label: { x: 0.25, y: 0.8, w: 0.04, h: 0.03 } }] });
-  const layer = p.doc.getElementById('proleak-overview-hover');
-  const label = byClass(layer, 'proleak-hover-label')[0];
-  assert.deepStrictEqual([label.style.left, label.style.top, label.style.fontSize], ['25vw', '80vh', '2vw']);
-  assert.strictEqual(byClass(label, 'proleak-board-power').length, 1);
-  p.o.hover({ player: 0, lanes: [] });
-  assert.strictEqual(p.doc.getElementById('proleak-overview-hover'), null);
-});
-
 test('leaving the watched game takes the boards, the lanes and Tab away', () => {
   const p = page();
   watched(p);
   p.o.key({ key: 'tab' });
-  p.o.hover({ player: 0, all: true, lanes: [{ player: 1, cells: [], label: null }] });
   p.o.state({ shown: false, watching: false });
   assert.strictEqual(p.doc.getElementById('proleak-overview-boards'), null);
-  assert.strictEqual(p.doc.getElementById('proleak-overview-hover'), null);
   assert.strictEqual(p.o.advanced(), false);
   assert.doesNotMatch(p.doc.body.className, /proleak-watching/);
 });
@@ -260,47 +247,93 @@ test('a left click on a line asks the camera to go to that player; a right click
 
 function autotabPage() {
   const timers = [];
-  const p = page({ later: (fn, ms) => timers.push([fn, ms]), advanced: (on) => p.calls.push(['advanced', on]) });
+  const p = page({ later: (fn, ms) => timers.push([fn, ms]), now: () => p.clock, advanced: (on) => p.calls.push(['advanced', on]),
+    fade: (level) => p.calls.push(['fade', level]) });
+  p.clock = 0;
   p.timers = timers;
-  p.run = () => { const due = timers.splice(0); due.forEach((t) => t[0]()); };
+  // Time passes: every step due runs, as a page's timers would.
+  p.pass = (ms) => {
+    const end = p.clock + ms;
+    while (timers.length && p.clock < end) {
+      const [fn, wait] = timers.shift();
+      p.clock = Math.min(end, p.clock + wait);
+      fn();
+    }
+    p.clock = end;
+  };
+  p.links = () => byClass(p.doc.body, 'proleak-board-link').filter((l) => l.children.length);
   return p;
 }
 
-test('in the overview, autotab shows every lane through each build phase, fading in and out', () => {
+const BUILD = { shown: true, watching: true, build: true, autotab: true };
+const FIGHT = { shown: true, watching: true, build: false, autotab: true };
+
+function autowatched(p, m) {
+  p.o.state(m);
+  p.handlers.refreshSpectatorScoreboard(INFO);
+  p.o.players(PLAYERS);
+  p.o.layout(HALVES);
+}
+
+test('in the overview, autotab fades every lane in through each build phase and out as the fight starts, every round', () => {
   const p = autotabPage();
-  p.o.state({ shown: true, watching: true, build: false, autotab: true });
-  assert.strictEqual(p.o.advanced(), false);
-  p.o.state({ shown: true, watching: true, build: true, autotab: true });
-  assert.strictEqual(p.o.advanced(), true);
-  assert.match(p.doc.body.className, /\bproleak-autotab-in\b/);
-  assert.deepStrictEqual(p.sent.slice(-1), [{ op: 'overview.hover', id: 'core/overview', player: 0, all: true, fade: 'in' }]);
-  assert.deepStrictEqual(p.timers.map((t) => t[1]), [250]);
-  p.run();
-  assert.doesNotMatch(p.doc.body.className, /\bproleak-autotab-in\b/);
-  // The fight starts: everything fades out, then goes.
-  p.o.state({ shown: true, watching: true, build: false, autotab: true });
-  assert.match(p.doc.body.className, /\bproleak-autotab-out\b/);
-  assert.strictEqual(p.o.advanced(), true);
-  assert.deepStrictEqual(p.sent.slice(-1), [{ op: 'overview.hover', id: 'core/overview', player: 0, all: true, fade: 'out' }]);
-  p.run();
-  assert.strictEqual(p.o.advanced(), false);
-  assert.doesNotMatch(p.doc.body.className, /\bproleak-autotab-out\b/);
-  assert.deepStrictEqual(p.sent.slice(-1), [{ op: 'overview.hover', id: 'core/overview', player: 0, all: false }]);
+  autowatched(p, FIGHT);
+  for (let round = 0; round < 3; round++) {
+    p.o.state(BUILD);
+    assert.strictEqual(p.o.advanced(), true);
+    assert.deepStrictEqual(p.sent.filter((m) => m.op === 'overview.hover').pop(),
+      { op: 'overview.hover', id: 'core/overview', player: 0, all: true, auto: true, fade: 'in' });
+    assert.ok(p.links().every((l) => Number(l.style.opacity) < 0.2), 'the names start faded out');
+    p.pass(250);
+    assert.ok(p.links().every((l) => Math.abs(Number(l.style.opacity) - 0.5) < 0.1), 'half way after a quarter second');
+    p.pass(300);
+    assert.ok(p.links().every((l) => Number(l.style.opacity) === 1), 'whole after half a second');
+    p.o.state(FIGHT);
+    assert.strictEqual(p.o.advanced(), true, 'the lanes stay while they fade out');
+    assert.deepStrictEqual(p.sent.filter((m) => m.op === 'overview.hover').pop(),
+      { op: 'overview.hover', id: 'core/overview', player: 0, all: true, auto: true, fade: 'out' });
+    p.pass(600);
+    assert.strictEqual(p.o.advanced(), false);
+    assert.deepStrictEqual(p.sent.filter((m) => m.op === 'overview.hover').pop(), { op: 'overview.hover', id: 'core/overview', player: 0, all: false });
+  }
+  // The waves Tab adds fade with the names, down to nothing before they go.
+  assert.ok(p.calls.some((c) => c[0] === 'fade' && c[1] === 0));
 });
 
-test('autotab waits for the overview and for -autotab, and Tab takes over from it', () => {
+test('with autotab on, Tab shows every lane while held; the mouse on a name in a build phase marks that player', () => {
   const p = autotabPage();
-  p.o.state({ shown: false, watching: true, build: true, autotab: true });
+  autowatched(p, FIGHT);
+  p.o.key({ key: 'tab' });
+  assert.strictEqual(p.o.advanced(), true);
+  assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 0, all: true });
+  p.o.key({ key: 'tab-up' });
+  assert.strictEqual(p.o.advanced(), false);
+  // Neither Tab nor the mouse stops autotab.
+  p.o.state(BUILD);
+  p.pass(600);
+  const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
+  p.doc.listeners.mouseover({ target: line.children[2] });
+  assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 1, all: true, auto: true });
+  p.doc.listeners.mouseover({ target: p.doc.body });
+  p.o.key({ key: 'tab' });
+  p.o.key({ key: 'tab-up' });
+  assert.strictEqual(p.o.advanced(), true, 'releasing Tab leaves what autotab shows');
+  p.o.state(FIGHT);
+  p.pass(600);
+  assert.strictEqual(p.o.advanced(), false);
+  p.o.state(BUILD);
+  assert.strictEqual(p.o.advanced(), true);
+});
+
+test('autotab waits for the overview and for -autotab; without it Tab toggles', () => {
+  const p = autotabPage();
+  autowatched(p, { shown: false, watching: true, build: true, autotab: true });
   assert.strictEqual(p.o.advanced(), false);
   p.o.state({ shown: true, watching: true, build: true, autotab: false });
   assert.strictEqual(p.o.advanced(), false);
-  p.o.state({ shown: true, watching: true, build: true, autotab: true });
+  p.o.key({ key: 'tab' });
+  p.o.key({ key: 'tab-up' });
   assert.strictEqual(p.o.advanced(), true);
-  p.run();
-  // Tab hides the lanes at once; the fight's start leaves them hidden.
   p.o.key({ key: 'tab' });
   assert.strictEqual(p.o.advanced(), false);
-  p.o.state({ shown: true, watching: true, build: false, autotab: true });
-  assert.doesNotMatch(p.doc.body.className, /\bproleak-autotab-out\b/);
-  assert.strictEqual(p.timers.length, 0);
 });

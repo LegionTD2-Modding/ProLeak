@@ -22,6 +22,8 @@ public class PlaybackCommandsTests
     [InlineData("-timeline", "timeline", 0f)]
     [InlineData("-numbers", "numbers", 0f)]
     [InlineData("-autotab", "autotab", 0f)]
+    [InlineData("-orthographic", "orthographic", 0f)]
+    [InlineData("-perspective", "perspective", 0f)]
     [InlineData("-standard", "overview", 0f)]
     public void ABarButtonOrATypedLineIsAControl(string line, string op, float value)
     {
@@ -68,6 +70,7 @@ public class SpectatorFeedTests
     [InlineData("MatchmakingPlayerReadyMessage")]
     [InlineData("LoadViewMessage")]                         // the legion pick the server opened for the player
     [InlineData("UpdateBuildCursorMessage")]                // a teammate's aim with their name over it
+    [InlineData("AddMatchModifierMessage")]                 // the player's trophies (reached wave 21, Unbreakable)
     public void TheRecordedPlayersOwnPromptsAreLeftOutForASpectator(string name)
     {
         Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));

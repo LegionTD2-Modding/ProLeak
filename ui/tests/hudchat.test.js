@@ -110,3 +110,12 @@ test('the overview hides the chat until the switch is used once; from then on it
   assert.deepStrictEqual(sent.map((m) => m.muted), [true, false, true, false]);
   assert.deepStrictEqual(sent[0], { op: 'chat.muted', id: 'core/chat', muted: true });
 });
+
+test('with the menu buttons at the top of the screen, the switch goes under the lowest one', () => {
+  const at = (top) => ({ left: 1880, top: top, width: 32, height: 32 });
+  const { doc, chat } = page(false);
+  const buttons = [node('div', 'hud-button', at(20)), node('div', 'hud-button', at(60))];
+  doc.querySelectorAll = (sel) => (sel === '.Module.menubuttons .hud-button' ? buttons : []);
+  chat.set(true, false);
+  assert.strictEqual(doc.getElementById('proleak-chat-switch').style.top, '100px');
+});

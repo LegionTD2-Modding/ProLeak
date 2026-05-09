@@ -49,6 +49,10 @@ public static class PlaybackCommands
                 return ("numbers", 0f);
             case "-autotab":
                 return ("autotab", 0f);
+            case "-orthographic":
+                return ("orthographic", 0f);
+            case "-perspective":
+                return ("perspective", 0f);
             default:
                 return null;
         }
@@ -116,7 +120,7 @@ public static class SpectatorFeed
         "ConfirmUnitHiredMessage", "ConfirmUnitTrainedMessage", "SyncQueueStateMessage",
         "RefreshInGameCoachMessage", "EarnIngameAchievementMessage", "RefreshAutosendStatusMessage", "RefreshAutoSendMercsMessage",
         "RefreshExtraGoldCountersMessage", "MatchmakingPlayerReadyMessage", "MatchmakingPlayerAllReadyMessage",
-        "LoadViewMessage", "UpdateBuildCursorMessage", "SetRegionHiddenMessage", "SetRegionVisibleMessage",
+        "LoadViewMessage", "UpdateBuildCursorMessage", "SetRegionHiddenMessage", "SetRegionVisibleMessage", "AddMatchModifierMessage",
     };
 
     public static bool LeavesOut(string messageName) => PlayerOnly.Contains(messageName);

@@ -32,7 +32,7 @@ internal static class WatchHud
     // How often the page follows the game.
     private const float HudSeconds = 0.25f;
     // How long autotab fades the lanes' marks in or out, as the page fades its part.
-    private const float FadeSeconds = 0.25f;
+    private const float FadeSeconds = 0.5f;
     // The waves the game's top bar can show (HudMasthead.BuildWavesBar).
     private const int LastWave = 21;
     private const string Fight = "day";
@@ -52,6 +52,8 @@ internal static class WatchHud
     private static ushort _hover;
     private static bool _hoverAll;
     private static bool _hoverShown;
+    // Every lane is shown through autotab: a player under the mouse is marked as a lone one is.
+    private static bool _hoverAuto;
 
     /// <summary>
     /// Autotab: every lane shown through each build phase of the overview, as <c>replay_autotab:</c>
@@ -193,7 +195,11 @@ internal static class WatchHud
     /// The one player whose name the mouse rests on, or 0: none, or every lane asked for by Tab.
     /// While autotab shows every lane, the player under the mouse is still the one.
     /// </summary>
-    internal static int HoveredOne => _hoverAll ? 0 : _hover;
+    internal static int HoveredOne => _hoverAll && !_hoverAuto ? 0 : _hover;
+
+    /// <summary>The players whose lanes show their marks (fighters, name cards, sends): every one, the one under the mouse, or none.</summary>
+    internal static IReadOnlyList<ushort> Asked() =>
+        !_watching ? Array.Empty<ushort>() : _hoverAll ? PlayerApi.GetPlayingPlayers().ToList() : _hover > 0 ? new List<ushort> { _hover } : new List<ushort>();
 
     /// <summary>
     /// The mouse rests on a player's name (0: on none), or every lane is asked for, by autotab
@@ -201,17 +207,21 @@ internal static class WatchHud
     /// mouse shows them at once. With <paramref name="legion"/>, the mouse is on that player's
     /// legion: the spells on their fighters show larger.
     /// </summary>
-    public static void Hover(int player, bool all, string fade = "")
+    public static void Hover(int player, bool all, string fade = "", bool auto = false)
     {
         _hover = Convert.ToUInt16(player >= 1 && player <= 8 ? player : 0);
         _hoverAll = all;
+        _hoverAuto = all && auto;
         if (!_watching) { return; }
         // The fade first: marks drawn now start at its opacity.
         Guard(() =>
         {
-            if (fade == "in") { GroundOverlay.Fade(Fighters, 0f, 1f, FadeSeconds); }
-            else if (fade == "out") { GroundOverlay.Fade(Fighters, GroundOverlay.Opacity(Fighters), 0f, FadeSeconds); }
-            else { GroundOverlay.Fade(Fighters, 1f, 1f, 0f); }
+            foreach (var owner in Faded)
+            {
+                if (fade == "in") { GroundOverlay.Fade(owner, 0f, 1f, FadeSeconds); }
+                else if (fade == "out") { GroundOverlay.Fade(owner, GroundOverlay.Opacity(owner), 0f, FadeSeconds); }
+                else { GroundOverlay.Fade(owner, 1f, 1f, 0f); }
+            }
         });
         Guard(SendHover);
     }
@@ -240,6 +250,7 @@ internal static class WatchHud
         GroundSwords.End();
         SendIcons.End();
         GroundOverlay.Set(Fighters, new List<object?>());
+        GroundOverlay.Set(Sends, new List<object?>());
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
     }
@@ -415,6 +426,12 @@ internal static class WatchHud
     }
 
     private const string Fighters = "fighters";
+    private const string Sends = "sends";
+    // The marks autotab fades with the lanes (the name cards stay, each changing its look).
+    private static readonly string[] Faded = { Fighters, Sends, GroundCards.Owner };
+    // Standard, overview, overview straight down, standard again.
+    private const float UnderLane = 1.4f;
+    private const float SendsDepth = 1f;
 
     // The lanes asked for: their fighters on the ground (GroundOverlay), and with every lane asked
     // for (Tab, or autotab), the game's bars hidden over each fighter whose icon shows (FighterBars)
@@ -425,15 +442,24 @@ internal static class WatchHud
     // alone (the units and what they carry hidden: FighterBodies), or on the ground under the units.
     private static void SendHover()
     {
-        var players = _hoverAll ? PlayerApi.GetPlayingPlayers().ToList() : _hover > 0 ? new List<ushort> { _hover } : new List<ushort>();
+        var players = Asked();
         GroundOverlay.Set(Fighters, players.SelectMany(OverviewHover.Fighters).ToList());
-        var lanes = SpectatorOverview.Shown ? new List<object?>()
-            : players.Select(OverviewHover.For).Where(l => l != null).Select<Dictionary<string, object?>?, object?>(l => l).ToList();
-        _hoverShown = lanes.Count > 0 || players.Count > 0;
-        Send(new Dictionary<string, object?>
-        {
-            ["op"] = "overview.hover", ["id"] = "core/overview", ["player"] = Convert.ToInt32(_hover), ["all"] = _hoverAll, ["lanes"] = lanes,
-        });
+        GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
+        _hoverShown = players.Count > 0;
+    }
+
+    // Under a lane: what its player sends to their target and the king upgrades they bought, for the wave.
+    private static object? SendsUnder(ushort player)
+    {
+        var lane = SquareApi.GetRegion("Lane" + player).Area;
+        if (lane.Width <= 0f) { return null; }
+        var wave = HudApi.GetWaveNumber();
+        var fight = HudApi.HudTheme == Fight;
+        var defender = Defender(player);
+        var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
+        if (icons.Count == 0) { return null; }
+        var near = lane.BottomLeft.z - UnderLane - SendsDepth;
+        return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, near + SendsDepth, new Dictionary<string, object?> { ["icons"] = icons });
     }
 
     // Space, Tab, Q and Ctrl, through the game's own input, which leaves out its keys while a menu,
@@ -452,6 +478,11 @@ internal static class WatchHud
         InputApi.BindHardcodedKey(KeyCode.Tab, InputPressedType.Down, InputType.DisabledIfMenuOrChat, () =>
         {
             if (_watching) { Send(new Dictionary<string, object?> { ["op"] = "overview.key", ["id"] = "core/overview", ["key"] = "tab" }); }
+        });
+        // Let go whatever is open, so a Tab held never stays held.
+        InputApi.BindHardcodedKey(KeyCode.Tab, InputPressedType.Up, InputType.Hardcoded, () =>
+        {
+            if (_watching) { Send(new Dictionary<string, object?> { ["op"] = "overview.key", ["id"] = "core/overview", ["key"] = "tab-up" }); }
         });
     }
 

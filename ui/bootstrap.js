@@ -38,12 +38,17 @@
   // under the mouse, every lane on Tab.
   var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine, null, null, {
     text: function (key, fallback) { return typeof window.loc === 'function' ? String(window.loc(key, fallback)) : fallback; },
-    simpleRatingImage: typeof window.getRatingImageSimplified === 'function'
-      ? function (r, classic) { return window.getRatingImageSimplified(r, classic, true); } : null,
+    // Looked up at each call: the game's scripts may define it after this one runs.
+    simpleRatingImage: function (r, classic) {
+      return typeof window.getRatingImageSimplified === 'function' ? window.getRatingImageSimplified(r, classic, true) : '';
+    },
     queue: function () { return window.globalState ? globalState.matchmakerQueue : ''; },
     number: typeof window.nFormatter === 'function' ? function (n) { return String(window.nFormatter(n, 1)); } : null,
     height: function () { return window.innerHeight; },
     focus: function (player, results, received) { if (Waves) { Waves.focus(player, results, received); } },
+    fade: function (level) {
+      if (Waves && Waves.fade) { Waves.fade(level); }
+    },
     advanced: function (on) {
       if (Waves) { Waves.advanced(on); }
     },

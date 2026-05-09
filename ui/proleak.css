@@ -172,6 +172,9 @@
 .proleak-watching .Module.miniscoreboard { display: none !important; }
 /* The overview: the HUD laid out for watching. */
 .proleak-overview .Module.minimap, .proleak-overview .Module.ReadyButton { display: none !important; }
+/* The overview: the menu buttons in the minimap's place, top right. */
+.proleak-overview .Module.menubuttons { position: fixed !important; top: 2vh !important; right: 1vw !important; bottom: auto !important;
+  left: auto !important; }
 /* A replay: the Ready button's line ("Waiting for ...") goes in both views. */
 .proleak-replay .Module.ReadyButton { display: none !important; }
 /* The overview skips the versus screen of the players' cards at a game's start. */
@@ -223,9 +226,6 @@
 .proleak-board-send .proleak-board-icon { width: 14px; height: 14px; margin-right: 1px; }
 .proleak-board-income { color: #33ff33; }
 .proleak-board-power { color: #ff3333; }
-.proleak-board-count { position: relative; display: inline-block; margin-left: 2px; }
-.proleak-board-count.queued { opacity: 0.4; }
-.proleak-board-amount { position: absolute; right: -2px; bottom: -3px; font-size: 10px; text-shadow: 1px 1px 1px black, -1px -1px 1px black; }
 /* Outside the board, either side of a line: king upgrades and who sends to the player on the left,
    sends and whom the player sends to on the right; never counted in the board's width. */
 .proleak-board-edge { position: absolute; left: 0; right: 0; top: 50%; height: 0; }
@@ -236,20 +236,8 @@
 .proleak-board-link { display: inline-block; vertical-align: top; height: 18px; line-height: 16px; padding: 0 6px; margin: 0 4px; white-space: nowrap;
   background: rgb(10, 12, 16); border: 1px solid rgba(128, 128, 128, 0.5); box-sizing: border-box; font-weight: bold; }
 .proleak-board-arrow { font-size: 14px; }
-.proleak-overview-hover { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 31; }
-.proleak-hover-label { position: fixed; transform: translateX(-50%); padding: 2px 6px; white-space: nowrap;
-  background: rgba(10, 12, 16, 0.85); border: 1px solid rgba(128, 128, 128, 0.5); color: #fff; }
-.proleak-hover-label .proleak-board-icon, .proleak-hover-label .proleak-board-send .proleak-board-icon { width: 2em; height: 2em; }
-.proleak-hover-label .proleak-board-amount { font-size: 0.8em; }
 /* The top bar's waves, all of them. */
 .proleak-waves-open #Masthead .waves-bar { width: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
-/* Autotab fades every lane's marks in at a build phase's start and out at its end. */
-@keyframes proleak-fade-in { from { opacity: 0; } to { opacity: 1; } }
-@keyframes proleak-fade-out { from { opacity: 1; } to { opacity: 0; } }
-.proleak-autotab-in .proleak-board-link, .proleak-autotab-in .proleak-waves-extra, .proleak-autotab-in .proleak-waves-badges {
-  animation: proleak-fade-in 0.25s; }
-.proleak-autotab-out .proleak-board-link, .proleak-autotab-out .proleak-waves-extra, .proleak-autotab-out .proleak-waves-badges {
-  animation: proleak-fade-out 0.25s forwards; }
 .proleak-waves-badges { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 45; }
 .proleak-waves-badge { position: fixed; text-align: center; }
 .proleak-waves-cleared { position: absolute; left: 50%; bottom: 0; width: 18px; height: 18px; margin-left: -9px; }
