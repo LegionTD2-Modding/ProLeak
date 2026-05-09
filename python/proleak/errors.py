@@ -168,7 +168,7 @@ def mapped() -> Iterator[None]:
         yield
     except ProLeakError:
         raise
-    except Exception as e:  # noqa: BLE001
+    except Exception as e: # noqa: BLE001
         target = _DOTNET.get(type(e).__name__)
         if target is None:
             raise

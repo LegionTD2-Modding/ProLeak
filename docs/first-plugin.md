@@ -162,7 +162,7 @@ def reset(ev):
 
 @on("player.leaked")
 def record(ev):
-    if not ev.player.is_local or ev.percent == 0:  # (3)!
+    if not ev.player.is_local or ev.percent == 0: # (3)!
         return
     _leaks[ev.wave] = ev.percent
     ui.toast(f"You leaked {ev.percent:.0f}% of wave {ev.wave}")

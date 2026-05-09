@@ -24,14 +24,14 @@ ProLeak's latest release into the game folder. Installing again over an install 
 
 === ":fontawesome-brands-linux: Linux (Proton)"
 
-    1.  Download [install.sh](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh)
+    1. Download [install.sh](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh)
         from the latest release, then run it:
 
         ```bash
         bash install.sh
         ```
 
-    2.  In Steam, open the game's **Properties**, **General**, and set its launch options to:
+    2. In Steam, open the game's **Properties**, **General**, and set its launch options to:
 
         ```text
         WINEDLLOVERRIDES="winhttp=n,b" %command%

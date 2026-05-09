@@ -143,7 +143,7 @@ def test_handler_that_swallows_the_timeout_is_still_charged(bridge):
             try:
                 while True:
                     pass
-            except BaseException:  # noqa: BLE001  (a plugin's catch-all retry loop)
+            except BaseException: # noqa: BLE001  (a plugin's catch-all retry loop)
                 pass
         return "escaped"
 

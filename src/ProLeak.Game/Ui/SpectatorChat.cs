@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using System.Reflection;
+using ProLeak.Core.Ui;
 using ProLeak.Game.GameAssets;
 
 namespace ProLeak.Game.Ui;
@@ -20,11 +21,23 @@ internal static class SpectatorChat
     /// <summary>The page hides the chat.</summary>
     public static bool Muted { get; set; }
 
+    // ProLeak's own answer is being written.
+    private static bool _saying;
+
+    /// <summary>Main thread. Writes ProLeak's answer to a command in the chat, hidden or not.</summary>
+    public static void Say(string line)
+    {
+        _saying = true;
+        try { Assets.Api.HudApi.WriteChatOutput("|c(ffcc00):ProLeak|r: " + line); }
+        finally { _saying = false; }
+    }
+
     /// <summary>The game's chat sounds, stepped in front of once the game has started.</summary>
     public static void Patch(LatePatches late)
     {
         late.Found("chat click sound handler", () => Handler(0), "camera", typeof(SpectatorChat), nameof(Prefix));
         late.Found("chat wheel sound handler", () => Handler(1), "camera", typeof(SpectatorChat), nameof(Prefix));
+        late.Prefix("watch.chat-output", "camera", typeof(SpectatorChat), nameof(LinePrefix));
     }
 
     // The handlers HudSounds subscribed to the chat's rendered message, in the order it subscribed them.
@@ -33,6 +46,19 @@ internal static class SpectatorChat
             ? null
             : rendered.GetInvocationList().Select(h => h.Method)
                 .Where(m => m.DeclaringType == Sounds || m.DeclaringType?.DeclaringType == Sounds).ElementAtOrDefault(index);
+
+    // A line on its way to the chat: none while the chat is hidden, but ProLeak's answer.
+    [PatchBody]
+    private static bool LinePrefix(MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return ChatGate.Writes(Muted, _saying); }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
 
     [PatchBody]
     private static bool Prefix(MethodBase __originalMethod)

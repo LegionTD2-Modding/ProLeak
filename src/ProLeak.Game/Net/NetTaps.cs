@@ -199,7 +199,7 @@ internal static class NetTaps
     private static bool CuratedActive(List<CuratedMapping>? maps) =>
         maps != null && maps.Any(m => _bus.HasHandlers(m.Event, Phase.Pre) || _bus.HasHandlers(m.Event, Phase.Post));
 
-    // ---- incoming --------------------------------------------------------
+    // incoming
 
     [PatchBody]
     private static void ReceivePrefix(object __instance, byte tag, ushort subject, INetworkReader reader, MethodBase __originalMethod)
@@ -340,7 +340,7 @@ internal static class NetTaps
         }
     }
 
-    // ---- outgoing --------------------------------------------------------
+    // outgoing
 
     [PatchBody]
     private static bool SendPrefix(GenericMessage m, out SendState? __state, MethodBase __originalMethod)

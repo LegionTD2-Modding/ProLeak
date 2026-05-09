@@ -132,7 +132,7 @@ class Setting(SettingBinding):
         return f"Setting({self.key!r}, {self.value!r})"
 
 
-def _kind(default, type, choices):  # noqa: A002
+def _kind(default, type, choices): # noqa: A002
     if type is not None:
         if type not in _TYPES:
             raise ValueError(f"type must be one of {', '.join(_TYPES)}, got {type!r}")
@@ -223,7 +223,7 @@ def get(key: str, default: object = None) -> object:
     return Settings(_runtime.owner_of()).get(key, default)
 
 
-def set(key: str, value: object) -> None:  # noqa: A001
+def set(key: str, value: object) -> None: # noqa: A001
     """Set `key` for the calling plugin.
 
     Args:

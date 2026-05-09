@@ -58,7 +58,7 @@ def patch(target: str, pre: Callable | None = None, post: Callable | None = None
         return Patch(_runtime.bridge().AdvancedPatch(owner, str(target), pre, post))
 
 
-def type(name: str) -> object:  # noqa: A001
+def type(name: str) -> object: # noqa: A001
     """The .NET class `name` (for example `"Assets.Api.UnitApi"`), to call game APIs directly.
 
     Local servers only; raises `NotAllowedHere` elsewhere.

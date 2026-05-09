@@ -56,7 +56,7 @@ right-click on the ground still opens the wheel.
 mode = ui.state("fast")  # (1)!
 
 @ui.page("settings", title="Overlay settings")
-def build(p):  # (2)!
+def build(p): # (2)!
     p.add(
         ui.heading("Display"),
         ui.toggle("Show names", bind=ui.setting("enabled")),  # (3)!

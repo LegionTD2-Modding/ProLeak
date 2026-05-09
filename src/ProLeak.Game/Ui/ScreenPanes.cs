@@ -99,7 +99,8 @@ internal sealed class ScreenPanes
             camera.eventMask = main.eventMask;
             camera.fieldOfView = main.fieldOfView;
             camera.farClipPlane = main.farClipPlane;
-            copy.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
+            var (from, facing) = TopDown.Perspective(main);
+            copy.transform.SetPositionAndRotation(from, facing);
             Show(camera, areas[i]);
             if (Lifebars(camera, i) is { } overlay) { _overlays.Add((overlay, camera)); }
             _panes.Add((areas[i], camera));
@@ -160,7 +161,7 @@ internal sealed class ScreenPanes
     public void Look(int pane, PaneLook look)
     {
         if (!Pane(pane, out var camera) || GameCamera.DebugMainCameraComponent is not { } main) { return; }
-        var zoom = look.Zoom ?? camera.transform.position.y - Offset(main).y;
+        var zoom = look.Zoom ?? TopDown.Perspective(camera).Position.y - Offset(main).y;
         Place(pane, camera, Placed(main, look.X, look.Z, zoom), main);
     }
 
@@ -175,7 +176,7 @@ internal sealed class ScreenPanes
     public void Fit(int pane, float minX, float minZ, float maxX, float maxZ, float zoom = 1f)
     {
         if (!Pane(pane, out var camera) || GameCamera.DebugMainCameraComponent is not { } main) { return; }
-        var forward = main.transform.forward;
+        var forward = TopDown.Perspective(main).Rotation * Vector3.forward;
         var halfV = camera.fieldOfView * 0.5f * Mathf.Deg2Rad;
         var halfH = Mathf.Atan(Mathf.Tan(halfV) * camera.aspect);
         var down = Mathf.Asin(Mathf.Clamp(-forward.y, 0.05f, 1f));
@@ -207,7 +208,7 @@ internal sealed class ScreenPanes
         var (x, z) = Centre(camera);
         return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
-            ["x"] = x, ["z"] = z, ["zoom"] = camera.transform.position.y - Offset(main).y, ["area"] = _panes[pane].Area.ToList(),
+            ["x"] = x, ["z"] = z, ["zoom"] = TopDown.Perspective(camera).Position.y - Offset(main).y, ["area"] = _panes[pane].Area.ToList(),
         });
     }
 
@@ -226,7 +227,7 @@ internal sealed class ScreenPanes
         foreach (var (_, camera) in _panes)
         {
             if (camera == null) { continue; }
-            camera.transform.rotation = main.transform.rotation;
+            TopDown.Move(camera, null, TopDown.Perspective(main).Rotation);
             camera.fieldOfView = main.fieldOfView;
         }
     }
@@ -245,7 +246,7 @@ internal sealed class ScreenPanes
     {
         if (pane != 0)
         {
-            camera.transform.position = position;
+            TopDown.Move(camera, position, null);
             return;
         }
         var anchor = position - Offset(main);
@@ -259,7 +260,7 @@ internal sealed class ScreenPanes
     // Where a camera looking the game camera's way stands to centre (x, z) from a height (the anchor's, as the game's zoom).
     private static Vector3 Placed(Camera main, float x, float z, float zoom)
     {
-        var forward = main.transform.forward;
+        var forward = TopDown.Perspective(main).Rotation * Vector3.forward;
         var y = zoom + Offset(main).y;
         var along = (Ground(x, z) - y) / Mathf.Min(forward.y, -0.05f);
         return new Vector3(x - forward.x * along, y, z - forward.z * along);
@@ -267,14 +268,15 @@ internal sealed class ScreenPanes
 
     private static (float X, float Z) Centre(Camera camera)
     {
-        var p = camera.transform.position;
-        var forward = camera.transform.forward;
+        var (p, facing) = TopDown.Perspective(camera);
+        var forward = facing * Vector3.forward;
         var along = (Ground(p.x, p.z) - p.y) / Mathf.Min(forward.y, -0.05f);
         return (p.x + forward.x * along, p.z + forward.z * along);
     }
 
     // The game camera sits below its anchor, which the game moves.
-    private static Vector3 Offset(Camera main) => main.transform.parent != null ? main.transform.position - main.transform.parent.position : Vector3.zero;
+    private static Vector3 Offset(Camera main) =>
+        main.transform.parent != null ? TopDown.Perspective(main).Position - main.transform.parent.position : Vector3.zero;
 
     private static float Ground(float x, float z) => EnvironmentApi.GetRenderPosition(new Point(x, z)).y;
 

@@ -198,6 +198,7 @@ public static class Surface
         E("watch.mindwarp-pointers", SurfaceKind.Type, Game, "Assets.Features.Gameplay.MindwarpVfx", "", "camera"),
         E("watch.devotion-pointers", SurfaceKind.Type, Game, "Assets.Features.Gameplay.DevotionVfx", "", "camera"),
         E("watch.dominion-pointers", SurfaceKind.Type, Game, "Assets.Features.Gameplay.DominionVfx", "", "camera"),
+        M("watch.chat-output", Game, "Assets.Api.HudApi", "WriteGameChatOutput", new[] { "System.String" }, "camera"),
         E("watch.chat-rendered", SurfaceKind.Field, Game, "Assets.Features.Chat.ChatInGame", "OnChatMessageRendered", "camera"),
         M("watch.player-ping", Game, "Assets.Features.Hud.HudSounds", "IsPlayerPlacedPing", new[] { "aag.Natives.PingType" }, "camera"),
         M("watch.bounty-text", Game, "Assets.Api.VfxApi", "CreateBountyText", new[] { "System.String", "aag.Natives.Lib.Primitives.Point" }, "camera"),

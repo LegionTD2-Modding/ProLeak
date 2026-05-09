@@ -152,7 +152,7 @@ public sealed partial class Bridge
         if (_holds.TryGetValue(key, out var h) && h.Owner == owner) { _s.Owners.Remove(h.Token); }
     }
 
-    // ---- Registering ----
+    // Registering
 
     // The game paths each plugin registered while it loaded: the only game assets it may name.
     private readonly Dictionary<string, HashSet<string>> _registered = new(StringComparer.Ordinal);
@@ -222,7 +222,7 @@ public sealed partial class Bridge
         throw new ArgumentException($"{api}: {path} is not registered; register it with assets.register while the plugin loads");
     }
 
-    // ---- Loading ----
+    // Loading
 
     /// <summary>Starts loading a WAV or OGG file of the calling plugin's folder; its handle.</summary>
     public long AssetSoundLoad(string file)
@@ -311,7 +311,7 @@ public sealed partial class Bridge
         return (source, Array.Empty<long>());
     }
 
-    // ---- Replacing ----
+    // Replacing
 
     /// <summary>
     /// Puts a source (a game path, a sound or a bundle model of the calling plugin) in place of the
@@ -357,7 +357,7 @@ public sealed partial class Bridge
         return Json.Write(_s.Game.Loaded().ToList());
     }
 
-    // ---- Playing ----
+    // Playing
 
     /// <summary>Plays a sound (a game path or a plugin sound's path) everywhere, at a map point, or from a unit.</summary>
     public void AssetPlaySound(string path, string where, double x, double z, int unit)
@@ -429,7 +429,7 @@ public sealed partial class Bridge
     /// <summary>The game shows its own effect at <paramref name="from"/> again.</summary>
     public void AssetEffectRestore(string from) => Let(Plugin("assets.restore_effect"), "effect:" + from);
 
-    // ---- Music ----
+    // Music
 
     /// <summary>Adds a sound of the calling plugin to the music of a game, after the game's own tracks.</summary>
     public void AssetMusicAdd(long sound)
@@ -467,7 +467,7 @@ public sealed partial class Bridge
         _s.Game.MusicStop();
     }
 
-    // ---- The map ----
+    // The map
 
     /// <summary>The map's doodads as JSON.</summary>
     public string AssetDoodadsJson()

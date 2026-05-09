@@ -62,7 +62,7 @@ def install(bridge_obj, route_stdio=True):
     _installed = True
 
 
-# ---- call boundary -------------------------------------------------------
+# call boundary
 
 def _active_invokes():
     """Number of invoke frames below the current one (the true nesting depth)."""
@@ -174,7 +174,7 @@ def run_reported(owner, where, fn, *args):
     """Run a Python-scheduled callback; failures go to the owner's fault count."""
     try:
         return invoke(owner, _bridge.HandlerBudgetMs(owner), fn, *args)
-    except (Exception, PluginTimeout) as e:  # noqa: BLE001
+    except (Exception, PluginTimeout) as e: # noqa: BLE001
         report(owner, where, e)
         return None
 
@@ -325,7 +325,7 @@ def owner_of(fn=None):
     raise RuntimeError("the ProLeak API can only be used from a plugin")
 
 
-# ---- blocking-call guards ----------------------------------------------
+# blocking-call guards
 
 def _in_main_handler():
     return bool(_deadlines) and threading.get_ident() == MAIN_IDENT
@@ -427,7 +427,7 @@ def _install_guards():
     _guard(builtins, "input")
 
 
-# ---- import guard --------------------------------------------------------
+# import guard
 
 _BLOCKED_ROOTS = frozenset({
     "clr", "clr_loader", "pythonnet", "Python", "System", "Microsoft", "Mono", "UnityEngine",

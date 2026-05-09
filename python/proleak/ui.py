@@ -699,7 +699,7 @@ def _find_page(owner, name):
     return pg
 
 
-def open(name: str) -> None:  # noqa: A001
+def open(name: str) -> None: # noqa: A001
     """Show the page `name` of the calling plugin.
 
     Args:

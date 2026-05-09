@@ -33,7 +33,7 @@ _SYSTEMS = {
 
 def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tooltip: str | None = None,
          hue: float | None = None, info: str | None = None, info_popup: str | None = None,
-         map: str | None = None, players: int | None = None, assets: list[str] | None = None) -> Callable[[Setup], Setup]:  # noqa: A002
+         map: str | None = None, players: int | None = None, assets: list[str] | None = None) -> Callable[[Setup], Setup]: # noqa: A002
     """Registers a game mode of this plugin; decorates its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
@@ -186,7 +186,7 @@ class Bot:
         self.king_heal = king_heal
 
 
-class bots:  # noqa: N801
+class bots: # noqa: N801
     """The bots a mode seats on its lanes."""
 
     @staticmethod
@@ -739,7 +739,7 @@ class Game:
     def _player(self, slot):
         return next((p for p in self.players if p.slot == slot), None)
 
-    def units(self, owner: int | None = None, lane: int | None = None, type: str | None = None) -> list[Unit]:  # noqa: A002
+    def units(self, owner: int | None = None, lane: int | None = None, type: str | None = None) -> list[Unit]: # noqa: A002
         """The units alive; given `owner` (a slot), `lane` (a slot) or `type`, only those that match.
 
         Args:
@@ -769,7 +769,7 @@ class Game:
         with mapped():
             return Gate(self._raw.Gate(side == "west"))
 
-    def unit(self, id: int) -> Unit:  # noqa: A002
+    def unit(self, id: int) -> Unit: # noqa: A002
         """The unit with this id.
 
         Args:
@@ -881,7 +881,7 @@ class Game:
         with mapped():
             _runtime.bridge().ModeCancel(int(timer))
 
-    def spawn(self, type: str, owner: int, x: float, z: float) -> Unit:  # noqa: A002
+    def spawn(self, type: str, owner: int, x: float, z: float) -> Unit: # noqa: A002
         """A new unit of `type` for the `owner` slot at (x, z); it stands until ordered.
 
         Args:

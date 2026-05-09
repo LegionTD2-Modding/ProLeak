@@ -193,7 +193,7 @@ public static class PlayerActionSpecs
     /// <summary>The purchase.failed kind of an upgrade (a research in the game's data).</summary>
     public static string UpgradeKind(string research) => IsKing(research) ? "king_upgrade" : "upgrade";
 
-    // ---- mappings ---------------------------------------------------------------------------
+    // mappings
 
     private static readonly IReadOnlyDictionary<string, object?> NoConstants = new Dictionary<string, object?>();
     private static readonly Func<IEventPayload, object?> LocalPlayer = _ => GameLookups.LocalPlayer();

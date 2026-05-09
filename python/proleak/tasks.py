@@ -188,7 +188,7 @@ def spawn(coro: Coroutine) -> concurrent.futures.Future:
     def done(_f):
         try:
             _runtime.bridge().Release(token)
-        except Exception:  # noqa: BLE001
+        except Exception: # noqa: BLE001
             pass
 
     fut.add_done_callback(done)

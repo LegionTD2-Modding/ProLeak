@@ -80,7 +80,7 @@ class StreamClient:
         await self._ws.close()
 
 
-class connect:  # noqa: N801  (used as `async with connect() as client`)
+class connect: # noqa: N801  (used as `async with connect() as client`)
     """Connect to the stream of the game in `game_dir` (see [find]), or to `port` with `token`."""
 
     def __init__(self, game_dir=None, *, port=None, token=None):

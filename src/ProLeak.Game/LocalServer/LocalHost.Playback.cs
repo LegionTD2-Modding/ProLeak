@@ -881,7 +881,7 @@ internal sealed partial class LocalHost
                 _ => true,
             }, w.Player.Rate),
         };
-        if (line != null) { HudApi.WriteChatOutput("|c(ffcc00):ProLeak|r: " + line); }
+        if (line != null) { Ui.SpectatorChat.Say(line); }
     }
 
     private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1) + ".";

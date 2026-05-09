@@ -179,7 +179,8 @@
 .proleak-replay .Module.ReadyButton { display: none !important; }
 /* The overview skips the versus screen of the players' cards at a game's start. */
 .proleak-overview #Versus { display: none !important; }
-.proleak-chat-muted .Module.console, .proleak-chat-muted .Module.feed { visibility: hidden !important; }
+/* The hidden chat takes no line (the game keeps it empty); the game's messages above it go. */
+.proleak-chat-muted .Module.feed { visibility: hidden !important; }
 /* The end screen fits its width: it scrolls only up and down. */
 .postgame-container { overflow-x: hidden !important; }
 .proleak-overview-boards { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
