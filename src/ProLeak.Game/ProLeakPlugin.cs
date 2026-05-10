@@ -655,6 +655,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                                 if (Recording.RecordingCards.Of(stats) is { } card) { session.Card(card); }
                             }
                             catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, "recording card: " + e.Message); }
+                            try { session.Ranks(Recording.RecordingRanks.Collect()); }
+                            catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, "recording ranks: " + e.Message); }
                             break;
                     }
                 }

@@ -40,6 +40,7 @@ internal sealed partial class LocalHost
         public string Path { get; }
         public DemoHeader Header { get; }
         public DemoPlayer Player { get; }
+        public IReadOnlyList<RecordedRank> Ranks { get; set; } = Array.Empty<RecordedRank>();
         // How it was started, to start it again further back.
         public string GameVersion { get; set; } = "";
         public bool Accept { get; set; }
@@ -138,6 +139,8 @@ internal sealed partial class LocalHost
         public DemoHeader Header { get; }
         public List<DemoRecord> Records { get; }
         public string? EndNotice { get; set; }
+        // Each player's ratings as the recorded loading screen had them; none in an older recording.
+        public IReadOnlyList<RecordedRank> Ranks { get; set; } = Array.Empty<RecordedRank>();
     }
 
     // What playback adds, in time order, and why the end screen could not add its part (or null).
@@ -194,6 +197,7 @@ internal sealed partial class LocalHost
             var read = new ReadRecording(header, records)
             {
                 EndNotice = PlaybackEnd.Notice(records.Where(r => r.Kind == DemoKind.Server).Select(RecordName)),
+                Ranks = reader.Footer?.Ranks ?? Array.Empty<RecordedRank>(),
             };
             return (read, verdict, null);
         }
@@ -256,6 +260,7 @@ internal sealed partial class LocalHost
                 Records = records,
                 Held = new HashSet<DemoRecord>(HeldRecords(records).Select(i => records[i])),
                 EndNotice = recording.EndNotice,
+                Ranks = recording.Ranks,
                 GameVersion = gameVersion,
                 Accept = accept,
                 Waves = Recording.BoardFeed.Waves(records, RecordName),
@@ -968,7 +973,7 @@ internal sealed partial class LocalHost
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
-                    Recording.PlaybackProfiles.Show(Recording.PlaybackWelcome.Profiles(welcome, ConfigApi.PlayFabId));
+                    Recording.PlaybackProfiles.Show(Recording.PlaybackWelcome.Profiles(welcome, ConfigApi.PlayFabId, w.Ranks));
                     Recording.PlaybackWelcome.Apply(welcome, ConfigApi.PlayFabId, Port, w.GameId);
                     payload = Recording.WireBytes.Encode(welcome);
                 }

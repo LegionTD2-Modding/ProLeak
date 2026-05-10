@@ -11,14 +11,17 @@ namespace ProLeak.Game.Recording;
 /// </summary>
 internal sealed class RecordedProfile
 {
-    public RecordedProfile(string id, string name, string avatar, int totalXp, float rating)
+    public RecordedProfile(string id, string name, string avatar, int totalXp, float rating, ProLeak.Core.Recording.RecordedRank? rank = null)
     {
         Id = id;
         Name = name;
         Avatar = avatar;
         TotalXp = totalXp;
         Rating = rating;
+        Rank = rank;
     }
+
+    public ProLeak.Core.Recording.RecordedRank? Rank { get; }
 
     public string Id { get; }
     public string Name { get; }

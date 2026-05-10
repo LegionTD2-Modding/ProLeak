@@ -68,10 +68,13 @@ internal static class PlaybackProfiles
         PlayFabApi.StringCache.Set(p.Id, "DisplayName", p.Name);
         PlayFabApi.StringCache.Set(p.Id, "Avatar", p.Avatar);
         PlayFabApi.StringCache.Set(p.Id, "CountryCode", "");
-        PlayFabApi.IntCache.Set(p.Id, "Elo", Convert.ToInt32(Math.Round(p.Rating)));
+        PlayFabApi.IntCache.Set(p.Id, "Elo", p.Rank?.Elo ?? Convert.ToInt32(Math.Round(p.Rating)));
         PlayFabApi.XpTableCache.Set(p.Id, "TotalXp", new XpTable(p.TotalXp));
         PlayFabApi.EmailCache.Set(p.Id, "Email", PlayerEmailEncodedInfo.Empty);
-        PlayFabApi.UserStatsCache.Set(p.Id, "Stats", new Dictionary<string, int>());
+        // Last season's peak, which picks the loading card's border: none when the recording did not keep it.
+        var stats = new Dictionary<string, int>();
+        if (p.Rank?.PeakLastSeason is { } peak && peak > 0) { stats["overallPeakEloLastSeason"] = peak; }
+        PlayFabApi.UserStatsCache.Set(p.Id, "Stats", stats);
         PlayFabApi.UserRanksCache.Set(p.Id, "Ranks", new Dictionary<string, int>());
         SetEmpty("playback.playfab.items-cache", p.Id, "Inventory");
         SetEmpty("playback.playfab.user-data-cache", p.Id, "UserData");

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using ProLeak.Core.Drift;
 
@@ -39,7 +40,7 @@ internal static class PlaybackWelcome
     /// with the ratings the recording kept for their slot, but the bots and the watcher, whose own
     /// profile stays the game's.
     /// </summary>
-    public static IReadOnlyList<RecordedProfile> Profiles(object welcome, string watcher)
+    public static IReadOnlyList<RecordedProfile> Profiles(object welcome, string watcher, IReadOnlyList<ProLeak.Core.Recording.RecordedRank> ranks)
     {
         var type = welcome.GetType();
         var ids = Field(type, "playback.welcome.slot-ids").GetValue(welcome) as string[] ?? Array.Empty<string>();
@@ -52,7 +53,8 @@ internal static class PlaybackWelcome
         {
             var id = ids[slot];
             if (string.IsNullOrEmpty(id) || id.StartsWith("_", StringComparison.Ordinal) || id == watcher) { continue; }
-            found.Add(new RecordedProfile(id, At(names, slot) ?? "", At(avatars, slot) ?? "", At(xps, slot), At(ratings, slot)));
+            found.Add(new RecordedProfile(id, At(names, slot) ?? "", At(avatars, slot) ?? "", At(xps, slot), At(ratings, slot),
+                ranks.FirstOrDefault(r => r.Slot == slot)));
         }
         return found;
     }

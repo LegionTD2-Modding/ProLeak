@@ -84,4 +84,22 @@ public class DemoFormatTests
         var f = DemoFormat.ParseFooter(DemoFormat.FooterJson(new DemoFooter { Result = "Lost", Waves = 21, Records = 1234, Dropped = 2 }));
         Assert.Equal(("Lost", 21, 1234L, 2L), (f.Result, f.Waves, f.Records, f.Dropped));
     }
+
+    [Fact]
+    public void TheFooterKeepsEachPlayersRatingsAsTheLoadingScreenHadThem()
+    {
+        var ranks = new[]
+        {
+            new RecordedRank(1, elo: 1834, rating: 1834, peakLastSeason: 2012, showRanks: true),
+            new RecordedRank(5, elo: null, rating: 1200, peakLastSeason: null, showRanks: false),
+        };
+        var back = DemoFormat.ParseFooter(DemoFormat.FooterJson(new DemoFooter { Result = "Won", Ranks = ranks })).Ranks;
+        var expected = new (int, int?, int?, int?, bool?)[] { (1, 1834, 1834, 2012, true), (5, null, 1200, null, false) };
+        Assert.Equal(expected, back.Select(r => (r.Slot, r.Elo, r.Rating, r.PeakLastSeason, r.ShowRanks)));
+    }
+
+    [Fact]
+    public void AnOlderRecordingKnowsNoRanks() =>
+        Assert.Empty(DemoFormat.ParseFooter("{\"result\":\"Won\",\"waves\":3}").Ranks);
 }
+

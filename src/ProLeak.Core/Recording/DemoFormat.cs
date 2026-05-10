@@ -71,6 +71,31 @@ public sealed class DemoFooter
     public IReadOnlyList<string> Broken { get; set; } = Array.Empty<string>();
     /// <summary>The recorded player's line of the game, from its end screen (<c>card</c>); none for a game cut before it.</summary>
     public RecordingCard? Card { get; set; }
+    /// <summary>Each player's ratings as the loading screen had them (<c>ranks</c>); none in an older recording.</summary>
+    public IReadOnlyList<RecordedRank> Ranks { get; set; } = Array.Empty<RecordedRank>();
+}
+
+/// <summary>
+/// A player's ratings as the recorded player's loading screen had them: the account's exact rating
+/// (its Elo on PlayFab), the rating its card showed, last season's peak (the card's border), and
+/// whether the card showed ranks. A value the recording did not learn is null.
+/// </summary>
+public sealed class RecordedRank
+{
+    public RecordedRank(int slot, int? elo, int? rating, int? peakLastSeason, bool? showRanks)
+    {
+        Slot = slot;
+        Elo = elo;
+        Rating = rating;
+        PeakLastSeason = peakLastSeason;
+        ShowRanks = showRanks;
+    }
+
+    public int Slot { get; }
+    public int? Elo { get; }
+    public int? Rating { get; }
+    public int? PeakLastSeason { get; }
+    public bool? ShowRanks { get; }
 }
 
 /// <summary>
@@ -160,6 +185,10 @@ public static class DemoFormat
             StringComparer.Ordinal),
         ["broken"] = f.Broken.ToList(),
         ["card"] = f.Card == null ? null : CardJson(f.Card),
+        ["ranks"] = f.Ranks.Select<RecordedRank, object?>(r => new Dictionary<string, object?>
+        {
+            ["slot"] = r.Slot, ["elo"] = r.Elo, ["rating"] = r.Rating, ["peak_last_season"] = r.PeakLastSeason, ["show_ranks"] = r.ShowRanks,
+        }).ToList(),
     });
 
     private static Dictionary<string, object?> CardJson(RecordingCard c) => new()
@@ -202,7 +231,19 @@ public static class DemoFormat
                 : new Dictionary<string, ProLeak.Core.Drift.MessageFormat>(),
             Broken = Strings(o, "broken"),
             Card = ParseCard(o),
+            Ranks = ParseRanks(o),
         };
+    }
+
+    private static IReadOnlyList<RecordedRank> ParseRanks(IReadOnlyDictionary<string, object?> o)
+    {
+        if (!o.TryGetValue("ranks", out var r) || r is not IReadOnlyList<object?> list) { return Array.Empty<RecordedRank>(); }
+        int? Number(IReadOnlyDictionary<string, object?> e, string key) =>
+            int.TryParse(JsonTree.Str(e, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var n) ? n : null;
+        return list.OfType<IReadOnlyDictionary<string, object?>>().Where(e => Number(e, "slot") is not null)
+            .Select(e => new RecordedRank(Number(e, "slot")!.Value, Number(e, "elo"), Number(e, "rating"), Number(e, "peak_last_season"),
+                JsonTree.Str(e, "show_ranks") is { } shown ? shown == "true" : null))
+            .ToList();
     }
 
     /// <summary>

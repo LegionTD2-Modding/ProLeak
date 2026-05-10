@@ -51,6 +51,20 @@ public class RecordingSessionTests
     }
 
     [Fact]
+    public void ThePlayersRanksAreWrittenWithTheEnd()
+    {
+        var s = new RecordingSession(dev: false, background: false);
+        var path = TempFile();
+        s.Welcome("game1r", path, new DemoHeader());
+        s.Add("A", Msg(10));
+        s.Ranks(new[] { new RecordedRank(3, 1702, 1702, 1890, true) });
+        s.End();
+        using var r = Read(path);
+        r.Records().ToList();
+        Assert.Equal((3, 1890), (r.Footer!.Ranks.Single().Slot, r.Footer.Ranks.Single().PeakLastSeason!.Value));
+    }
+
+    [Fact]
     public void TheLoginServerEndsTheGameBeforeItsLine()
     {
         var s = new RecordingSession(dev: false, background: false);

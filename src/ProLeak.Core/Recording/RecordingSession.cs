@@ -146,6 +146,15 @@ public sealed class RecordingSession
         }
     }
 
+    /// <summary>Each player's ratings as the loading screen had them, written with the footer.</summary>
+    public void Ranks(IReadOnlyList<RecordedRank> ranks)
+    {
+        lock (_lock)
+        {
+            if (_game != null) { _game.Ranks = ranks; }
+        }
+    }
+
     /// <summary>
     /// A message by its name. In dev mode <paramref name="devLine"/> gives its decoded line, kept
     /// as a dev record right after it; outside dev mode it is never called.
@@ -232,7 +241,7 @@ public sealed class RecordingSession
         }
         Dictionary<string, ProLeak.Core.Drift.MessageFormat> formats;
         lock (_lock) { formats = new Dictionary<string, ProLeak.Core.Drift.MessageFormat>(game.Formats, StringComparer.Ordinal); }
-        writer.Close(new DemoFooter { Result = game.Result, Waves = game.Waves, Messages = formats, Broken = Broken(), Card = game.Card });
+        writer.Close(new DemoFooter { Result = game.Result, Waves = game.Waves, Messages = formats, Broken = Broken(), Card = game.Card, Ranks = game.Ranks });
     }
 
     private sealed class Game
@@ -253,6 +262,7 @@ public sealed class RecordingSession
         public long HeldDropped { get; set; }
         public string Result { get; set; } = "";
         public RecordingCard? Card { get; set; }
+        public IReadOnlyList<RecordedRank> Ranks { get; set; } = Array.Empty<RecordedRank>();
         public Dictionary<string, ProLeak.Core.Drift.MessageFormat> Formats { get; } = new(StringComparer.Ordinal);
     }
 }
