@@ -33,7 +33,12 @@
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
-  var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document, null, null, function (m) { send(m); }) : null;
+  function clearGameChat() {
+    if (window.bindings && bindings.clearChat && window.ChatType && typeof bindings.clearChat[ChatType.ingame] === 'function') {
+      bindings.clearChat[ChatType.ingame]();
+    }
+  }
+  var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document, null, null, function (m) { send(m); }, clearGameChat) : null;
   // A watched game's HUD: ProLeak's boards in place of the game's scoreboards, a player's lane
   // under the mouse, every lane on Tab.
   var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine, null, null, {

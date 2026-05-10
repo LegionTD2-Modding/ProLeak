@@ -55,6 +55,13 @@ internal static class WatchHud
     // Every lane is shown through autotab: a player under the mouse is marked as a lone one is.
     private static bool _hoverAuto;
 
+    // Whether a fight is on, as the overview tracks it: the HUD's theme alone does not say, as a
+    // spectator's comes back to night only through the recorded player's own wave.
+    private static readonly ProLeak.Core.Ui.OverviewPhase Phase = new();
+
+    /// <summary>A wave is being fought (from its start to the next build phase).</summary>
+    internal static bool Fighting => Phase.Battle;
+
     /// <summary>
     /// Autotab: every lane shown through each build phase of the overview, as <c>replay_autotab:</c>
     /// says (<see cref="AutotabSetting"/>); set (<c>-autotab</c>), it holds until the next replay starts.
@@ -235,6 +242,7 @@ internal static class WatchHud
         _state = _layout = _players = "";
         _next = 0f;
         Hook();
+        Phase.Reset(HudApi.HudTheme == Fight);
         Guard(LeakMarks.Begin);
     }
 
@@ -276,7 +284,10 @@ internal static class WatchHud
         HudApi.OnSetHudTheme += theme =>
         {
             if (theme == Fight) { _fightFrom = Snapshot.CurrentTime; }
+            Phase.Theme(theme);
         };
+        EnvironmentApi.OnSetLightingTheme += Phase.Theme;
+        HudApi.OnSetWaveNumber += _ => Phase.Wave();
     }
 
     private static void State()
@@ -284,7 +295,7 @@ internal static class WatchHud
         var json = Json(new Dictionary<string, object?>
         {
             ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true,
-            ["build"] = HudApi.HudTheme != Fight, ["autotab"] = AutoTab,
+            ["build"] = !Phase.Battle, ["autotab"] = AutoTab,
         });
         if (json == _state) { return; }
         _state = json;
@@ -336,6 +347,7 @@ internal static class WatchHud
                 ["recommended"] = Recommended(p),
                 ["legion"] = Snapshot.PlayerProperties[p].Image.Get(),
                 ["rating"] = GroundCards.Sticker(p)?.rating ?? 0, ["showRanks"] = GroundCards.Sticker(p)?.showRanks ?? true,
+                ["rankIcon"] = ProLeak.Core.Ui.SimpleRanks.Icon(GroundCards.Sticker(p)?.rating ?? 0) is { } rank ? "hud/img/" + rank : null,
                 ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
                 ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(p)),
                 ["mercenaries"] = Mercenaries(p, defender, wave, fight), ["king"] = KingUpgrades(p, defender, wave, fight),

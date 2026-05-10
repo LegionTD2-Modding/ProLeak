@@ -337,3 +337,11 @@ test('autotab waits for the overview and for -autotab; without it Tab toggles', 
   p.o.key({ key: 'tab' });
   assert.strictEqual(p.o.advanced(), false);
 });
+
+test('without the game\'s rank picker on the page, the rank shows the icon the game sent', () => {
+  const p = page({ simpleRatingImage: () => '' });
+  watched(p);
+  p.o.players({ players: PLAYERS.players.map((x) => (x.player === 1 ? Object.assign({}, x, { rankIcon: 'hud/img/icons/Ranks/Simple/Gold.png' }) : x)) });
+  const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
+  assert.strictEqual(byClass(line, 'proleak-board-rank')[0].children[0].attrs.src, 'hud/img/icons/Ranks/Simple/Gold.png');
+});

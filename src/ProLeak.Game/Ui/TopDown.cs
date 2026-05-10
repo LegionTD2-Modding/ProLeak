@@ -148,7 +148,6 @@ internal static class TopDown
     private static bool ShowsMap(Camera camera)
     {
         if (camera.targetTexture != null || camera.cullingMask == ScreenPanes.LifebarLayer) { return false; }
-        if (camera.orthographic && !Held.ContainsKey(camera)) { return false; }
         var name = camera.name;
         return camera == GameCamera.DebugMainCameraComponent || name == "SplitCamera" || name == HudCamera
             || name.StartsWith("ProLeakPane", System.StringComparison.Ordinal);

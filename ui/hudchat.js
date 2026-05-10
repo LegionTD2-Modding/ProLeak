@@ -20,7 +20,7 @@ var ProLeakHudChat = (function () {
   var HiddenButtons = ['small-icons/stats.png', 'small-icons/guide.png'];
 
   // send(message) tells the game whether the chat is hidden; clear() empties the game's chat.
-  function create(doc, every, stop, send) {
+  function create(doc, every, stop, send, clear) {
     var shown = false;
     var muted = false;
     var touched = false;
@@ -82,6 +82,7 @@ var ProLeakHudChat = (function () {
       if (now === told) { return; }
       told = now;
       if (send) { send({ op: 'chat.muted', id: 'core/chat', muted: now }); }
+      if (now && clear) { clear(); }
     }
 
     function draw() {

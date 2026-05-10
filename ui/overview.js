@@ -250,11 +250,12 @@ var ProLeakOverview = (function () {
       var data = players[player] || {};
       var rating = data.rating > 0 ? data.rating : entry ? entry.rating : 0;
       var box = el('span', 'proleak-board-rank');
-      if (!(rating > 0) || !game.simpleRatingImage) { return box; }
+      if (!(rating > 0)) { return box; }
       var classic = Classic.indexOf(game.queue ? game.queue() : '') >= 0;
       var hidden = data.showRanks === false || (entry && entry.clientOnlyExtras && entry.clientOnlyExtras.showRanks === 'False');
       if (classic && hidden) { return box; }
-      var src = game.simpleRatingImage(rating, classic);
+      // The game says which icon: the page's own when it has the game's picker, else what the game sent.
+      var src = (game.simpleRatingImage && game.simpleRatingImage(rating, classic)) || (data.rating > 0 ? data.rankIcon : '');
       if (!src || !Path.test(String(src))) { return box; }
       box.appendChild(icon(src));
       box.appendChild(el('span', 'proleak-board-elo', String(Math.round(rating))));

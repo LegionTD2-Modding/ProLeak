@@ -91,6 +91,9 @@ internal sealed class ScreenPanes
             foreach (var child in copy.GetComponentsInChildren<Camera>(includeInactive: true).Where(c => c.gameObject != copy)) { UnityEngine.Object.Destroy(child.gameObject); }
             var camera = copy.GetComponent<Camera>() ?? copy.AddComponent<Camera>();
             if (template == null) { camera.CopyFrom(main); }
+            // A copy of a camera the top-down view holds comes without perspective: a pane starts with it.
+            camera.orthographic = false;
+            camera.ResetProjectionMatrix();
             camera.enabled = true;
             // The panes do not overlap: drawn with the game camera, under what the game draws over it.
             camera.depth = main.depth;

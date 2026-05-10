@@ -119,3 +119,15 @@ test('with the menu buttons at the top of the screen, the switch goes under the 
   chat.set(true, false);
   assert.strictEqual(doc.getElementById('proleak-chat-switch').style.top, '100px');
 });
+
+test('hiding the chat empties it; showing it again leaves it as it is', () => {
+  let cleared = 0;
+  const { doc } = page(false);
+  const chat = ProLeakHudChat.create(doc, () => 1, () => {}, () => {}, () => { cleared++; });
+  chat.set(true, true);
+  assert.strictEqual(cleared, 1);
+  doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });
+  assert.strictEqual(cleared, 1);
+  doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });
+  assert.strictEqual(cleared, 2);
+});

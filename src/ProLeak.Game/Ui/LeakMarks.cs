@@ -20,14 +20,12 @@ namespace ProLeak.Game.Ui;
 internal static class LeakMarks
 {
     private const string Owner = "leaks";
-    // As long as an emote shows.
-    private const float Seconds = 3f;
     // The mark's share of the lane's width, and its depth against its width.
     private const float Share = 0.8f;
     private const float Aspect = 0.6f;
 
     private static readonly LaneLeaks Leaks = new();
-    private static readonly Dictionary<ushort, (LaneLeak Leak, float Until)> Shown = new();
+    private static readonly Dictionary<ushort, LaneLeak> Shown = new();
 
     /// <summary>A game is watched: what leaked before is not marked.</summary>
     public static void Begin()
@@ -50,9 +48,9 @@ internal static class LeakMarks
         if (Recording.PlaybackAudio.Muted) { Leaks.Skip(leaked); }
         else
         {
-            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked)) { Shown[leak.Player] = (leak, Time.unscaledTime + Seconds); }
+            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked)) { Shown[leak.Player] = leak; }
         }
-        foreach (var gone in Shown.Where(kv => Time.unscaledTime >= kv.Value.Until).Select(kv => kv.Key).ToList()) { Shown.Remove(gone); }
+        if (!WatchHud.Fighting) { Shown.Clear(); }
         var items = new List<object?>();
         foreach (var kv in Shown.OrderBy(kv => kv.Key))
         {
@@ -61,7 +59,7 @@ internal static class LeakMarks
             var width = lane.Width * Share;
             items.Add(GroundOverlay.At("leak", lane.Center.x, lane.Center.z, width, width * Aspect, new Dictionary<string, object?>
             {
-                ["pro"] = kv.Value.Leak.Pro, ["cleared"] = kv.Value.Leak.Cleared, ["percent"] = Mathf.RoundToInt(kv.Value.Leak.Percent), ["overview"] = SpectatorOverview.Shown,
+                ["pro"] = kv.Value.Pro, ["cleared"] = kv.Value.Cleared, ["percent"] = Mathf.RoundToInt(kv.Value.Percent), ["overview"] = SpectatorOverview.Shown,
             }));
         }
         GroundOverlay.Set(Owner, items);
