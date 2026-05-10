@@ -81,6 +81,7 @@ public class SpectatorFeedTests
     [InlineData("UpdatePlayerRollsTimelineMessage")]
     [InlineData("PostGameStatsMessage")]
     [InlineData("SetHudSourceMessage")]          // it also places the kings on the top bar
+    [InlineData("RefreshAutosendStatusMessage")] // the recorded team's send decisions, which the server also tells spectators
     [InlineData("")]
     public void EverythingElseIsSent(string name)
     {
