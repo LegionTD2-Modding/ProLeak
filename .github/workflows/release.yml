@@ -61,6 +61,31 @@ jobs:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/ProLeak_*.zip dist/SHA256SUMS dist/SHA256SUMS.sig install.ps1 install.sh --title "ProLeak $GITHUB_REF_NAME" --generate-notes
 
+  # Publishes through PyPI's trusted publishing: the proleak project needs this repository,
+  # release.yml and the pypi environment as its publisher.
+  pypi:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    environment:
+      name: pypi
+      url: https://pypi.org/project/proleak/
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+
+      - name: Build the plugin API package at the tag's version
+        working-directory: python
+        run: |
+          uv version --frozen "${GITHUB_REF_NAME#v}"
+          uv build --out-dir ../dist-pypi
+
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: dist-pypi
+
   # Needs the repository's Pages source set to GitHub Actions and a v* tag rule on the
   # github-pages environment so a tag may deploy.
   docs:

@@ -34,6 +34,11 @@ proleak: ">=0.1"
 Every key is described in [Plugin basics](writing-plugins.md#pluginyml). Then a `main.py`
 beside it:
 
+!!! tip
+    `pip install proleak` puts the plugin API's modules in your editor's reach, for completion and
+    type checks. Calls that reach the game only work inside it.
+
+
 ```python title="main.py"
 from proleak import on, ui, world
 

@@ -317,6 +317,14 @@ public class PinsTests
         Assert.Contains("$(python3 ../../tools/pin.py websockets)", ci);
     }
 
+    [Fact]
+    public void ThePluginApiPackageCarriesThePins()
+    {
+        var project = File.ReadAllText(Path.Combine(Root, "python", "pyproject.toml"));
+        Assert.Contains($"\"hatchling=={Pins()["hatchling"]}\"", project);
+        Assert.Contains($"requires-python = \">={string.Join(".", Pins()["python"].Split('.').Take(2))}\"", project);
+    }
+
     // A plugin's asset bundle must be built with the game's Unity: the docs name the pinned one.
     [Fact]
     public void TheBundleDocsNameTheUnityPin()

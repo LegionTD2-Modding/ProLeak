@@ -1,3 +1,26 @@
+[build-system]
+requires = ["hatchling==1.27.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "proleak"
+# The release job sets the version from the tag.
+version = "0.0.0"
+description = "The plugin API of ProLeak, the mod loader for Legion TD 2."
+readme = "README.md"
+license = "AGPL-3.0-only"
+requires-python = ">=3.12"
+
+[project.urls]
+Documentation = "https://proleak.kidev.org/"
+Source = "https://github.com/LegionTD2-Modding/ProLeak"
+
+[tool.hatch.build.targets.wheel]
+packages = ["proleak"]
+
+[tool.hatch.build.targets.sdist]
+include = ["proleak", "README.md"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
