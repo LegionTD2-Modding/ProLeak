@@ -110,6 +110,20 @@ def test_players_units_and_the_clock(bridge):
     assert spawned.id == 99
 
 
+def test_a_sent_unit_walks_a_lane_from_its_spawn_or_a_point(bridge):
+    game = modes.Game(bridge.server_game)
+    scout = game.send("crab_unit_id", 2, fight=False)
+    raw = bridge.server_game.units[98]
+    assert (scout.id, raw.Lane, raw.X, raw.Z, scout.fights) == (98, 2, None, None, False)
+    scout.fights = True
+    assert raw.Fights is True
+    game.send("crab_unit_id", 1, 12.5, 80.0)
+    raw = bridge.server_game.units[98]
+    assert (raw.Lane, raw.X, raw.Z, raw.Fights) == (1, 12.5, 80.0, True)
+    with pytest.raises(TypeError):
+        game.send("crab_unit_id", 1, 12.5)
+
+
 def test_gates_open_close_and_take_a_life(bridge):
     game = modes.Game(bridge.server_game)
     west = game.gate("west")

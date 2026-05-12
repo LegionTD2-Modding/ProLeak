@@ -369,6 +369,18 @@ class Unit:
         with mapped():
             self._raw.Controlled = bool(value)
 
+    @property
+    def fights(self) -> bool:
+        """Whether it takes targets of its own. A unit that does not still walks its route and
+        follows `order_move` and `order_attack`."""
+        with mapped():
+            return bool(self._raw.Fights)
+
+    @fights.setter
+    def fights(self, value):
+        with mapped():
+            self._raw.Fights = bool(value)
+
     def order_move(self, x: float, z: float) -> None:
         """Walk to map point `(x, z)`.
 
@@ -900,6 +912,32 @@ class Game:
         """
         with mapped():
             return Unit(self._raw.Spawn(str(type), int(owner), float(x), float(z)))
+
+    def send(self, type: str, lane: int, x: float | None = None, z: float | None = None, *, fight: bool = True) -> Unit: # noqa: A002
+        """A new unit of `type` that walks `lane` as its waves do, belonging to the side that
+        attacks that lane.
+
+        Args:
+            type: The unit type id, such as `crab_unit_id`.
+            lane: The open lane it walks, 1 to 8.
+            x: Where it starts on the lane's route; None: the lane's spawn. Give `x` and `z`
+                together.
+            z: The start's z.
+            fight: False walks it to the end of the lane without taking a target of its own; see
+                [Unit.fights][proleak.modes.Unit.fights].
+
+        Example:
+            from proleak import modes
+
+            @modes.on("wave.started")
+            def scouts(ev):
+                for lane in (1, 2):
+                    ev.game.send("crab_unit_id", lane, fight=False)
+        """
+        if (x is None) != (z is None):
+            raise TypeError("send starts at the lane's spawn, or at a point given by both x and z")
+        with mapped():
+            return Unit(self._raw.Send(str(type), int(lane), None if x is None else float(x), None if z is None else float(z), bool(fight)))
 
 
 class ServerEvent(Event):
