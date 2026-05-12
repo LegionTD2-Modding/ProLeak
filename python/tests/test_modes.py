@@ -110,6 +110,13 @@ def test_players_units_and_the_clock(bridge):
     assert spawned.id == 99
 
 
+def test_a_monument_names_its_lane_flag_unit_and_pedestal(bridge):
+    game = modes.Game(bridge.server_game)
+    game.monument(1, 3, "proton_unit_id", "gold")
+    game.monument(1, 3, None)
+    assert bridge.server_game.monuments == [(1, 3, "proton_unit_id", "gold"), (1, 3, None, "")]
+
+
 def test_a_sent_unit_walks_a_lane_from_its_spawn_or_a_point(bridge):
     game = modes.Game(bridge.server_game)
     scout = game.send("crab_unit_id", 2, fight=False)

@@ -913,6 +913,28 @@ class Game:
         with mapped():
             return Unit(self._raw.Spawn(str(type), int(owner), float(x), float(z)))
 
+    def monument(self, slot: int, flag: int, unit_type: str | None, pedestal: str = "") -> None:
+        """Shows a monument of `unit_type` on a lane's flag, in place of what the player's cards
+        put there; set in `setup` or at any time in the game.
+
+        Args:
+            slot: The lane, 1 to 8.
+            flag: The flag, 1 to 10, in the order the player's monument slots fill them.
+            unit_type: The unit type id the monument shows, such as `proton_unit_id`; `""` a bare
+                flag; None gives the flag back to the player's cards.
+            pedestal: `""` (plain), `"silver"`, `"gold"`, `"platinum"` or `"ruby"`.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("wave.ended")
+            def trophy(ev):
+                if ev.wave == 10:
+                    ev.game.monument(1, 1, "proton_unit_id", "gold")
+        """
+        with mapped():
+            self._raw.Monument(int(slot), int(flag), None if unit_type is None else str(unit_type), str(pedestal))
+
     def send(self, type: str, lane: int, x: float | None = None, z: float | None = None, *, fight: bool = True) -> Unit: # noqa: A002
         """A new unit of `type` that walks `lane` as its waves do, belonging to the side that
         attacks that lane.

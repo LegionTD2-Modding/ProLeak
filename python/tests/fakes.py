@@ -174,6 +174,9 @@ class FakeServerGame:
         u = FakeServerUnit(99, type_, owner, 0)
         self.units[99] = u
         return u
+    def Monument(self, slot, flag, unit_type, pedestal):
+        self.monuments = getattr(self, "monuments", [])
+        self.monuments.append((slot, flag, unit_type, pedestal))
     def Send(self, type_, lane, x, z, fight):
         u = FakeServerUnit(98, type_, 11, lane)
         u.X, u.Z, u.Fights = x, z, fight

@@ -1430,7 +1430,7 @@ internal sealed partial class LocalHost
         {
             if (_map != null && _map.Cards.TryGetValue(card.Key, out var unit)) { slots[unit] = card.Value; }
         }
-        var monuments = Monuments.Build(slots, mo.Flags);
+        var monuments = Monuments.Build(slots, mo.Flags, mo.Set);
         Info("LOCAL monuments: " + string.Join(", ", monuments.Skip(1).Select(m => m.UnitType.Length == 0 ? "-" : m.UnitType + " " + m.Pedestal)));
         return new RefreshMonumentsMessage
         {
