@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <AssemblyName>rules_a</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <Nullable>disable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../RulesShared/*.cs" />
+    <Compile Include="*.A.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="../RulesHost/RulesHost.csproj" Private="false" />
+  </ItemGroup>
+</Project>

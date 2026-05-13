@@ -5,6 +5,7 @@ bepinex_core_nuget: 5.4.21
 python: 3.12.10
 pythonnet: 3.2.0
 yamldotnet: 18.1.0
+cecil: 0.10.4
 microsoft_csharp: 4.7.0
 refasmer: 2.0.3
 assembly_publicizer: 0.4.3

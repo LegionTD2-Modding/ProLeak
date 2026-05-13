@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <RootNamespace>ProLeak.Rules</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- BepInEx ships Mono.Cecil in BepInEx/core: the game resolves it there, so it is never copied out. -->
+    <PackageReference Include="Mono.Cecil" />
+  </ItemGroup>
+</Project>

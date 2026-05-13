@@ -32,6 +32,7 @@ public class PinsTests
         ["BepInEx.Core"] = "bepinex_core_nuget",
         ["pythonnet"] = "pythonnet",
         ["YamlDotNet"] = "yamldotnet",
+        ["Mono.Cecil"] = "cecil",
         ["Microsoft.CSharp"] = "microsoft_csharp",
         ["xunit"] = "xunit",
         ["xunit.runner.visualstudio"] = "xunit_runner",

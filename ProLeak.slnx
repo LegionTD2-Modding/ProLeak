@@ -3,6 +3,7 @@
     <Project Path="src/ProLeak.Core/ProLeak.Core.csproj" />
     <Project Path="src/ProLeak.Game/ProLeak.Game.csproj" />
     <Project Path="src/ProLeak.Python/ProLeak.Python.csproj" />
+    <Project Path="src/ProLeak.Rules/ProLeak.Rules.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/ProLeak.Core.Tests/ProLeak.Core.Tests.csproj" />
