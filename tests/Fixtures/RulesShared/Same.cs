@@ -18,3 +18,19 @@ namespace server_triggers.Gameplay
         public static void Call() => RulesHost.Aeon.DoThing();
     }
 }
+
+namespace server_triggers.Other
+{
+    public static class Twin
+    {
+        public static int One() => 1;
+    }
+}
+
+namespace server_triggers.Gameplay
+{
+    public static class Twin
+    {
+        public static int Two() => 2;
+    }
+}

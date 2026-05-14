@@ -34,10 +34,22 @@ public static class IlText
         var lines = new List<string> { "method " + Normalize(m.FullName) };
         if (!m.HasBody) { return lines; }
         var body = m.Body;
+        // A nop does nothing (debug builds are full of them): a branch to one counts as a branch
+        // to the next instruction that does something.
         var index = new Dictionary<Instruction, int>();
-        for (var i = 0; i < body.Instructions.Count; i++) { index[body.Instructions[i]] = i; }
+        var kept = 0;
+        for (var i = body.Instructions.Count - 1; i >= 0; i--)
+        {
+            if (body.Instructions[i].OpCode.Code != Code.Nop) { kept++; }
+        }
+        var next = kept;
+        for (var i = body.Instructions.Count - 1; i >= 0; i--)
+        {
+            if (body.Instructions[i].OpCode.Code != Code.Nop) { next--; }
+            index[body.Instructions[i]] = next;
+        }
         string At(Instruction? ins) => ins != null && index.TryGetValue(ins, out var i) ? "@" + i.ToString(CultureInfo.InvariantCulture) : "@end";
-        foreach (var ins in body.Instructions)
+        foreach (var ins in body.Instructions.Where(i => i.OpCode.Code != Code.Nop))
         {
             lines.Add(ins.OpCode.Name + Operand(ins.Operand, At));
         }

@@ -51,11 +51,12 @@ public sealed class RuleSet
         var lines = new Dictionary<string, List<List<string>>>(StringComparer.Ordinal);
         var hosts = new SortedSet<string>(StringComparer.Ordinal);
         var typeNames = new SortedSet<string>(StringComparer.Ordinal);
+        var shared = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var type in module.GetTypes())
         {
             var user = UserType(type);
             if (user == null || user.Name == "<Module>") { continue; }
-            typeNames.Add(TypeName(user));
+            if (user == type && !typeNames.Add(TypeName(user))) { shared.Add(TypeName(user)); }
             foreach (var m in type.Methods)
             {
                 var owner = OwnerMethod(m, type, user);
@@ -78,6 +79,7 @@ public sealed class RuleSet
                 .SelectMany(l => l).ToList()), StringComparer.Ordinal);
         HostCalls = hosts;
         TypeNames = typeNames;
+        SharedTypeNames = shared;
     }
 
     /// <summary>Every rule by name.</summary>
@@ -88,6 +90,9 @@ public sealed class RuleSet
 
     /// <summary>The rules' own types, by rule type name.</summary>
     public IReadOnlyCollection<string> TypeNames { get; }
+
+    /// <summary>The rule type names two types of different namespaces share: their rules are merged under one name.</summary>
+    public IReadOnlyCollection<string> SharedTypeNames { get; }
 
     public static RuleSet Read(Stream dll)
     {

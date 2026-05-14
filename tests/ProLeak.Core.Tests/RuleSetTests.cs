@@ -47,6 +47,31 @@ public class RuleSetTests
         Assert.Contains("RulesHost.Aeon::DoThing", A.Value.HostCalls);
     }
 
+    // A method returning 1 after a branch, written with or without the nops a debug build adds.
+    private static System.Collections.Generic.List<string> Branching(bool nops)
+    {
+        var module = Mono.Cecil.ModuleDefinition.ReadModule(Path.Combine(AppContext.BaseDirectory, "rules_a.dll"));
+        var type = new Mono.Cecil.TypeDefinition("server_triggers", "Nops", Mono.Cecil.TypeAttributes.Public, module.TypeSystem.Object);
+        module.Types.Add(type);
+        var m = new Mono.Cecil.MethodDefinition("One", Mono.Cecil.MethodAttributes.Public | Mono.Cecil.MethodAttributes.Static, module.TypeSystem.Int32);
+        type.Methods.Add(m);
+        var il = m.Body.GetILProcessor();
+        var target = il.Create(Mono.Cecil.Cil.OpCodes.Nop);
+        var one = il.Create(Mono.Cecil.Cil.OpCodes.Ldc_I4_1);
+        if (nops) { il.Append(il.Create(Mono.Cecil.Cil.OpCodes.Nop)); }
+        il.Append(il.Create(Mono.Cecil.Cil.OpCodes.Br, nops ? target : one));
+        if (nops) { il.Append(target); }
+        il.Append(one);
+        il.Append(il.Create(Mono.Cecil.Cil.OpCodes.Ret));
+        return IlText.Lines(m);
+    }
+
+    [Fact]
+    public void NopsChangeNothing() => Assert.Equal(Branching(nops: false), Branching(nops: true));
+
+    [Fact]
+    public void TypesSharingASimpleNameAreNamed() => Assert.Equal(new[] { "Twin" }, A.Value.SharedTypeNames);
+
     [Fact]
     public void NestedTypesJoinWithPlus() => Assert.Contains("Outer+Inner.Method", A.Value.Rules.Keys);
 
