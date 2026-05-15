@@ -41,6 +41,8 @@ internal sealed class ScreenPanes
     private Camera? _mainOverlay;
     private int _savedMask;
     private object? _savedAllAnimate;
+    // The game camera moves to whichever pane the mouse is over, so the player's controls move that one.
+    private bool _follow;
 
     public bool Split => _panes.Count > 0;
 
@@ -61,7 +63,7 @@ internal sealed class ScreenPanes
     /// <paramref name="narrow"/>, the shares of its view the camera tool keeps (<see cref="Narrow"/>);
     /// false outside a game.
     /// </summary>
-    public bool Begin(IReadOnlyList<ScreenArea> areas, string holder)
+    public bool Begin(IReadOnlyList<ScreenArea> areas, string holder, bool followMouse = false)
     {
         var main = GameCamera.DebugMainCameraComponent;
         if (main == null || HudApi.CurrentView != "game" || areas.Count == 0) { return false; }
@@ -72,6 +74,7 @@ internal sealed class ScreenPanes
         }
         End();
         Holder = holder;
+        _follow = followMouse;
         _savedMask = main.cullingMask;
         UnitLifebars.SetGameCameraRendering(enabled: true);
         _savedAllAnimate = AllUnitsAnimate?.GetValue(null);
@@ -233,6 +236,30 @@ internal sealed class ScreenPanes
             TopDown.Move(camera, null, TopDown.Perspective(main).Rotation);
             camera.fieldOfView = main.fieldOfView;
         }
+        if (_follow) { FollowMouse(main); }
+    }
+
+    // The mouse went over another pane, no button held: the game camera takes that pane's place
+    // and view, and the pane's camera takes the game camera's, so the picture stays and the
+    // player's controls move the pane under the mouse. While a button is held, a drag stays with
+    // the pane it started in (the game steers its camera from where the drag began).
+    private void FollowMouse(Camera main)
+    {
+        var mouse = Input.mousePosition;
+        var under = -1;
+        for (var i = 1; i < _panes.Count; i++)
+        {
+            if (_panes[i].Camera is { } c && c.pixelRect.Contains(mouse)) { under = i; }
+        }
+        if (under < 0 || main.pixelRect.Contains(mouse)) { return; }
+        var copy = _panes[under].Camera!;
+        var (from, _) = TopDown.Perspective(main);
+        var (x, z) = Centre(copy);
+        Place(0, main, Placed(main, x, z, from.y - Offset(main).y), main);
+        TopDown.Move(copy, from, null);
+        (_panes[0], _panes[under]) = ((_panes[under].Area, null), (_panes[0].Area, copy));
+        Show(main, _panes[0].Area);
+        Show(copy, _panes[under].Area);
     }
 
     private bool Pane(int pane, out Camera camera)

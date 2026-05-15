@@ -55,7 +55,7 @@ public interface IGameServices
     string? CameraOverview(bool on);
     bool CameraOverviewOn();
     /// <summary>Splits the screen into panes, the game camera in the first; false outside a game or while the overview holds the screen.</summary>
-    bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas);
+    bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false);
     /// <summary>Back to the game camera alone.</summary>
     void Unsplit();
     void PaneLook(int pane, ProLeak.Core.World.PaneLook look);
@@ -237,7 +237,7 @@ public sealed class NullGameServices : IGameServices
     public void CameraFocus(int unit) => throw new InvalidOperationException("not in game");
     public string? CameraOverview(bool on) => "not in game";
     public bool CameraOverviewOn() => false;
-    public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas) => false;
+    public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false) => false;
     public void Unsplit() { }
     public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) { }
     public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) { }

@@ -123,10 +123,15 @@ def test_the_overview_needs_no_capability_and_turns_on_and_off(bridge):
 
 
 
-def test_a_split_needs_actions_and_gives_one_pane_per_part(bridge):
+def test_a_split_is_made_anywhere_and_its_panes_pointed_from_code_only_with_actions(bridge):
     bridge.kind = "official_casual"
+    lanes, king = as_plugin("p.s", lambda: camera.split(2, follow_mouse=True))
+    assert bridge.follows_mouse is True
     with pytest.raises(NotAllowedHere):
-        as_plugin("p.s", lambda: camera.split(2))
+        as_plugin("p.s", lambda: king.look_at(x=22, z=48))
+    with pytest.raises(NotAllowedHere):
+        as_plugin("p.s", lambda: lanes.show(8, 77, 37, 92))
+    as_plugin("p.s", camera.unsplit)
     bridge.kind = "local"
     lanes, king = as_plugin("p.s", lambda: camera.split(2))
     assert (lanes.index, king.index) == (0, 1)

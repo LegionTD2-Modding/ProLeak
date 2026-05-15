@@ -168,10 +168,12 @@ public sealed class FakeGame : IGameServices
     public IReadOnlyList<ProLeak.Core.World.ScreenArea>? Panes { get; private set; }
     public Dictionary<int, ProLeak.Core.World.PaneLook> Looks { get; } = new();
     public bool SplitRefused { get; set; }
-    public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas)
+    public bool FollowsMouse { get; private set; }
+    public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false)
     {
         if (SplitRefused) { return false; }
         Panes = areas;
+        FollowsMouse = followMouse;
         return true;
     }
     public void Unsplit() => Panes = null;

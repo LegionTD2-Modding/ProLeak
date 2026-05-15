@@ -336,15 +336,14 @@ public sealed partial class Bridge
     /// the game camera keeps the first, or with <paramref name="followMouse"/> the pane under the
     /// mouse. Showing more of the map changes nothing in the game: allowed everywhere.
     /// </summary>
-    public long Split(string owner, string json)
+    public long Split(string owner, string json, bool followMouse = false)
     {
         RequireMain("camera.split");
-        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
         var (areas, error) = ProLeak.Core.World.ScreenSplit.Parse(json);
         if (areas == null) { throw new ArgumentException("camera.split: " + error); }
         if (_split is { } held && held.Owner != owner) { throw new ArgumentException($"camera.split: {held.Owner} holds the split"); }
         Require();
-        if (!_s.Game.Split(areas)) { throw new InvalidOperationException("camera.split: the screen splits in a game only, while the overview does not show"); }
+        if (!_s.Game.Split(areas, followMouse)) { throw new InvalidOperationException("camera.split: the screen splits in a game only, while the overview does not show"); }
         if (_split is { } mine) { _s.Owners.Remove(mine.Token); }
         long token = 0;
         token = _s.Owners.Add(owner, new OwnedAction("split", () =>
@@ -368,6 +367,7 @@ public sealed partial class Bridge
     public void PaneLook(long token, int pane, string json)
     {
         RequireMain("camera.pane");
+        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
         Require();
         CheckPane(token, pane);
         var (look, error) = ProLeak.Core.World.PaneLook.Parse(json);
@@ -378,6 +378,7 @@ public sealed partial class Bridge
     public void PaneFit(long token, int pane, double minX, double minZ, double maxX, double maxZ)
     {
         RequireMain("camera.pane");
+        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
         Require();
         CheckPane(token, pane);
         if (!(minX < maxX && minZ < maxZ)) { throw new ArgumentException("pane.show: the part of the map runs from its smaller x and z to its larger ones"); }

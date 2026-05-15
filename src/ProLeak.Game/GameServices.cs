@@ -200,8 +200,8 @@ internal sealed class GameServices : IGameServices
 
     public bool CameraOverviewOn() => Ui.SpectatorOverview.On;
 
-    public bool Split(System.Collections.Generic.IReadOnlyList<ProLeak.Core.World.ScreenArea> areas) =>
-        !Ui.SpectatorOverview.Shown && Ui.ScreenPanes.Shared.Begin(areas, "plugin");
+    public bool Split(System.Collections.Generic.IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false) =>
+        !Ui.SpectatorOverview.Shown && Ui.ScreenPanes.Shared.Begin(areas, "plugin", followMouse);
 
     public void Unsplit()
     {

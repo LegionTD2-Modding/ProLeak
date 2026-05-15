@@ -641,9 +641,11 @@ class FakeBridge:
     split_token = 0
     panes = None
 
-    def Split(self, owner, areas):
-        self.Demand("actions")
+    follows_mouse = False
+
+    def Split(self, owner, areas, follow_mouse=False):
         self.split_token += 1
+        self.follows_mouse = follow_mouse
         self.split = (self.split_token, owner, json.loads(areas))
         self.panes = [{"x": 0.0, "z": 0.0, "zoom": 30.0, "area": a} for a in self.split[2]]
         return self.split_token
@@ -661,9 +663,11 @@ class FakeBridge:
         return bool(self.split) and self.split[0] == token
 
     def PaneLook(self, token, pane, look):
+        self.Demand("actions")
         self._pane(token, pane).update(json.loads(look))
 
     def PaneFit(self, token, pane, min_x, min_z, max_x, max_z):
+        self.Demand("actions")
         self._pane(token, pane).update({"x": (min_x + max_x) / 2, "z": (min_z + max_z) / 2})
 
     def PaneJson(self, token, pane):

@@ -96,11 +96,27 @@ public class CameraInputBridgeTests
     private const string Halves = "[[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]]";
 
     [Fact]
-    public void ASplitIsRefusedInOfficialGamesAndMadeInLocalOnes()
+    public void ASplitThatFollowsTheMouseIsMadeInOfficialGamesWhosePanesOnlyTheirPlayerMoves()
     {
         Kind("Normal");
-        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves)));
-        Assert.Null(_f.Game.Panes);
+        var token = _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves, true));
+        try
+        {
+            Assert.Equal((2, true), (_f.Game.Panes!.Count, _f.Game.FollowsMouse));
+            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.PaneLook(token, 1, "{\"x\": 22, \"z\": 48}")));
+            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.PaneFit(token, 1, 0, 0, 10, 10)));
+            Assert.False(_f.Game.Looks.ContainsKey(1));
+        }
+        finally
+        {
+            _f.Runtime.Owners.ReleaseAll("t.split");
+            _f.Conn.Current = ConnectionSnapshot.Menu;
+        }
+    }
+
+    [Fact]
+    public void APaneIsPointedInLocalGames()
+    {
         Local();
         var token = _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves));
         Assert.Equal(2, _f.Game.Panes!.Count);

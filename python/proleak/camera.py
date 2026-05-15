@@ -487,7 +487,7 @@ def _areas(columns, rows):
     return [[c / columns, r / rows, 1 / columns, 1 / rows] for r in range(rows) for c in range(columns)]
 
 
-def split(columns: int = 2, rows: int = 1, areas: list[Area] | None = None) -> tuple[Pane, ...]:
+def split(columns: int = 2, rows: int = 1, areas: list[Area] | None = None, follow_mouse: bool = False) -> tuple[Pane, ...]:
     """Split the screen into panes, each showing the map through its own camera, and return them
     in reading order (left to right, then top to bottom). The first pane is the game camera's: the
     player keeps moving it. Life bars, effects and units show in every pane as in the game's own
@@ -528,7 +528,7 @@ def split(columns: int = 2, rows: int = 1, areas: list[Area] | None = None) -> t
     chosen = [list(map(float, a)) for a in areas] if areas is not None else _areas(columns, rows)
     owner = _runtime.owner_of()
     with mapped():
-        token = _runtime.bridge().Split(owner, json.dumps(chosen))
+        token = _runtime.bridge().Split(owner, json.dumps(chosen), bool(follow_mouse))
     _held[owner] = token
     return tuple(Pane(token, i) for i in range(len(chosen)))
 
