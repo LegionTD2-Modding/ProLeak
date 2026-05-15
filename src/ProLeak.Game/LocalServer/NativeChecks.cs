@@ -1,0 +1,64 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace ProLeak.Game.LocalServer;
+
+/// <summary>
+/// The local server's ports of game helpers that hold no game state, checked against the game's
+/// own helpers on the same input: the ports run in local games, and a mismatch is logged.
+/// </summary>
+public static partial class NativeChecks
+{
+    private const int MostListed = 10;
+
+    /// <summary>
+    /// Compares <paramref name="port"/> and <paramref name="native"/> on each key: a line per
+    /// mismatch (at most ten), then the count. A native that throws counts as a mismatch.
+    /// </summary>
+    public static IReadOnlyList<string> Compare(string name, IEnumerable<string> keys, Func<string, float> port, Func<string, float> native, float tolerance)
+    {
+        var lines = new List<string>();
+        var count = 0;
+        var differ = 0;
+        foreach (var key in keys)
+        {
+            count++;
+            var p = port(key);
+            string? n;
+            try
+            {
+                var value = native(key);
+                n = Math.Abs(value - p) <= tolerance ? null : value.ToString("R", CultureInfo.InvariantCulture);
+            }
+            catch (Exception e)
+            {
+                n = e.GetType().Name + ": " + e.Message;
+            }
+            if (n == null) { continue; }
+            differ++;
+            if (lines.Count < MostListed) { lines.Add($"LOCAL native check {name}: {key} port {p.ToString("R", CultureInfo.InvariantCulture)} game {n}"); }
+        }
+        lines.Add($"LOCAL native check {name}: {differ}/{count} differ");
+        return lines;
+    }
+
+    /// <summary>Every six of <paramref name="offer"/>, in a stable order.</summary>
+    public static IEnumerable<IReadOnlyList<string>> Sixes(IReadOnlyList<string> offer)
+    {
+        var n = offer.Count;
+        for (var mask = 0; mask < 1 << n; mask++)
+        {
+            if (Bits(mask) != 6) { continue; }
+            yield return Enumerable.Range(0, n).Where(i => (mask & (1 << i)) != 0).Select(i => offer[i]).ToList();
+        }
+    }
+
+    private static int Bits(int v)
+    {
+        var c = 0;
+        for (; v != 0; v &= v - 1) { c++; }
+        return c;
+    }
+}

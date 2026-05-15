@@ -30,6 +30,7 @@
     <Compile Include="../../src/ProLeak.Game/Recording/RecordedPlayers.cs" Link="RecordedPlayers.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/PlaybackDaylight.cs" Link="PlaybackDaylight.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/ShippedTuning.cs" Link="ShippedTuning.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/NativeChecks.cs" Link="NativeChecks.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />

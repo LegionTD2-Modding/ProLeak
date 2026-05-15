@@ -144,6 +144,8 @@ internal sealed partial class LocalHost
     }
 
     private bool _starting;
+    // The ports of game helpers are checked against the game at the session's first local game.
+    private bool _nativeChecked;
 
     // Runs work away from the frame, then start on the frame with what work gave. Start gives
     // null, or why the game did not start; on a problem the player is told.
@@ -288,6 +290,11 @@ internal sealed partial class LocalHost
             if (prepare?.Invoke(o) is { } again) { return again; }
         }
         if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
+        if (!_nativeChecked)
+        {
+            _nativeChecked = true;
+            foreach (var line in NativeChecks.Run(map)) { Info(line); }
+        }
         var problem = _listener == null ? Listen() : null;
         if (problem != null) { return problem; }
         var server = _listener!;
