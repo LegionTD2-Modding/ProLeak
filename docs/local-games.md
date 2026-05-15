@@ -81,6 +81,12 @@ bot is the Mastermind with one of a bot's fourteen playstyles at random.
 | `local_seasonal` | `true` shows the classic map's seasonal decorations (lights, snowmen, candy canes) as the game does: in a game build that switches them on for the season, with the video option for seasonal decorations on. Unset, local games hide them. |
 | `local_game_elo` | The game Elo, 0 to 10000, for the few rules that depend on it (such as the Mastermind draw). Unset, those rules use their default. |
 
+A local game reads the leak gold weights, the sandbox supply cap and the double workers switch
+from the map's own rules, so a game update that retunes them plays at once. The log names each
+value that differs from the one ProLeak was built with, each value it could not read (that one
+keeps ProLeak's), and each value that turns on a rule local games do not play, all on lines
+starting `LOCAL rules:`.
+
 ## Sandbox
 
 `local_sandbox: true` plays the game as the official sandbox: 10000 gold and mythium, a supply

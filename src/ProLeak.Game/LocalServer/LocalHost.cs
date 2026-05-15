@@ -221,6 +221,7 @@ internal sealed partial class LocalHost
             map = MapData.Load(mapFile);
             mapMs = clock.ElapsedMilliseconds;
             o = MatchOptions.FromMap(map, mapName).WithBuilders(map, Constants.Builder_Types);
+            setup.Warnings.AddRange(ShippedTuning.Apply(o, ShippedTuning.FromMap(mapFile, out var noRules), noRules));
             optionsMs = clock.ElapsedMilliseconds - mapMs;
             o.Radius = size => aag.Natives.Lib.Primitives.Size.GetSize(size).Radius;
             // The client's playstyles in its own order: a playstyle's index names its icon.

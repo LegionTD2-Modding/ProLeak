@@ -29,10 +29,14 @@
     <Compile Include="../../src/ProLeak.Game/Recording/PlaybackSeat.cs" Link="PlaybackSeat.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/RecordedPlayers.cs" Link="RecordedPlayers.cs" />
     <Compile Include="../../src/ProLeak.Game/Recording/PlaybackDaylight.cs" Link="PlaybackDaylight.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/ShippedTuning.cs" Link="ShippedTuning.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />
     <ProjectReference Include="$(ProLeakServerDir)src/ProLeak.Server/ProLeak.Server.csproj" />
+    <ProjectReference Include="../../src/ProLeak.Rules/ProLeak.Rules.csproj" />
+    <ProjectReference Include="../Fixtures/RulesA/RulesA.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
+    <ProjectReference Include="../Fixtures/RulesB/RulesB.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <!-- Built first so its IL can be checked against the recorded surface; never referenced. -->
     <ProjectReference Include="../../src/ProLeak.Game/ProLeak.Game.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>

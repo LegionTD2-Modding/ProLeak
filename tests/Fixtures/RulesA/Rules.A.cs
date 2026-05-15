@@ -21,7 +21,7 @@ namespace server_triggers.Gameplay
 
 namespace server_triggers.Variables
 {
-    public static class Globals
+    public static partial class Globals
     {
         public static float F = 0.5f;
         public static int I = 7;
