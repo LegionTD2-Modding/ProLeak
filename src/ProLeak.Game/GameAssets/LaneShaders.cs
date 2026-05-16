@@ -1,0 +1,233 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using Assets.Api;
+using ProLeak.Core.GameAssets;
+using UnityEngine;
+using aag.Natives;
+using aag.Natives.Api;
+
+namespace ProLeak.Game.GameAssets;
+
+/// <summary>
+/// Lane skins drawn by a shader: each frame a plugin's material draws into a texture, shown on a
+/// copy of the lane's decal laid over it: above the lane's own skin, which shows through wherever
+/// the texture is transparent, and below the build grid. The material reads the time, the phase
+/// and the units on the lane (where each is on the texture and how fast it moves), and with
+/// feedback the texture it drew the frame before. On the surface, the last material (the display,
+/// else the material) draws on that copy itself, in the scene, and reads where a world point lies
+/// on the lane: what it draws can have a depth that each camera sees from its own place. Main
+/// thread.
+/// </summary>
+internal sealed class LaneShaders
+{
+    /// <summary>The most units a material reads (its <c>_Units</c> and <c>_UnitsInfo</c> arrays).</summary>
+    public const int MostUnits = 64;
+    // A unit's footprint on the lane, in map units.
+    private const float UnitRadius = 0.5f;
+    private static readonly string[] TextureProperties = { "_MainTex", "_DecalTex", "_TextureSample0" };
+
+    private sealed class Entry
+    {
+        public int Lane;
+        public string MaterialPath = "";
+        public string? DisplayPath;
+        public Material? Material;
+        public Material? Display;
+        public bool Feedback;
+        public int Width, Height;
+        public RenderTexture? Front, Back, Shown;
+        public Renderer? Decal;
+        public PlaneUv? Uv;
+        public int AxisA, AxisB;
+        public readonly Dictionary<string, Texture?> Originals = new();
+        public readonly Dictionary<short, Vector2> Last = new();
+        public readonly Dictionary<string, Vector4> Values = new();
+    }
+
+    private readonly Dictionary<long, Entry> _entries = new();
+    private readonly Func<string, Material?> _resolve;
+    private readonly Vector4[] _units = new Vector4[MostUnits];
+    private readonly Vector4[] _info = new Vector4[MostUnits];
+    private long _next;
+
+    /// <param name="resolve">A material by its bundle path; null while its bundle loads.</param>
+    public LaneShaders(Func<string, Material?> resolve) => _resolve = resolve;
+
+    /// <summary>
+    /// Starts drawing <paramref name="lane"/>'s skin with the material at <paramref name="material"/>
+    /// (a copy of it), and the one at <paramref name="display"/> after it when given; each is taken
+    /// once its bundle has loaded. With <paramref name="surface"/> the last of them draws on the lane
+    /// in the scene.
+    /// </summary>
+    public long Start(int lane, string material, string? display, bool feedback, int width, int height)
+    {
+        var id = ++_next;
+        _entries[id] = new Entry { Lane = lane, MaterialPath = material, DisplayPath = display, Feedback = feedback, Width = width, Height = height };
+        return id;
+    }
+
+    /// <summary>Sets a value the material reads each frame: one number, or up to four.</summary>
+    public void Set(long id, string name, float[] value)
+    {
+        if (!_entries.TryGetValue(id, out var e)) { return; }
+        // One number is set as a float, marked by a NaN second part; more as a vector.
+        e.Values[name] = value.Length == 1
+            ? new Vector4(value[0], float.NaN, 0f, 0f)
+            : new Vector4(value.ElementAtOrDefault(0), value.ElementAtOrDefault(1), value.ElementAtOrDefault(2), value.ElementAtOrDefault(3));
+    }
+
+    public void Stop(long id)
+    {
+        if (!_entries.TryGetValue(id, out var e)) { return; }
+        _entries.Remove(id);
+        Restore(e);
+        foreach (var rt in new[] { e.Front, e.Back, e.Shown }) { if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); } }
+        if (e.Material != null) { UnityEngine.Object.Destroy(e.Material); }
+        if (e.Display != null) { UnityEngine.Object.Destroy(e.Display); }
+    }
+
+    /// <summary>After the frame's updates: each shader draws, and its lane shows it.</summary>
+    public void LateTick()
+    {
+        if (_entries.Count == 0) { return; }
+        var inGame = HudApi.CurrentView == "game";
+        foreach (var e in _entries.Values)
+        {
+            if (!inGame)
+            {
+                e.Decal = null;
+                continue;
+            }
+            if (e.Material == null && _resolve(e.MaterialPath) is { } m) { e.Material = new Material(m); }
+            if (e.Display == null && e.DisplayPath != null && _resolve(e.DisplayPath) is { } d) { e.Display = new Material(d); }
+            if (e.Material == null || (e.DisplayPath != null && e.Display == null)) { continue; }
+            if (e.Decal == null && !Find(e)) { continue; }
+            Draw(e);
+        }
+    }
+
+    private static bool Find(Entry e)
+    {
+        var name = (ClientApi.Is2v2Map() ? "LaneDecal_Lane" : "C_LaneDecal_Lane") + e.Lane.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        var decal = GameObject.Find(name)?.GetComponent<Renderer>();
+        var mesh = decal?.GetComponent<MeshFilter>()?.sharedMesh;
+        if (decal == null || mesh == null) { return false; }
+        // The mesh lies in the plane of its two longest axes; its texture runs across that plane.
+        var size = mesh.bounds.size;
+        var axes = new[] { (0, size.x), (1, size.y), (2, size.z) }.OrderByDescending(a => a.Item2).Take(2).Select(a => a.Item1).ToArray();
+        var vertices = mesh.vertices;
+        var uvs = mesh.uv;
+        e.AxisA = axes[0];
+        e.AxisB = axes[1];
+        e.Uv = PlaneUv.Fit(Enumerable.Range(0, Math.Min(vertices.Length, uvs.Length))
+            .Select(i => (vertices[i][e.AxisA], vertices[i][e.AxisB], uvs[i].x, uvs[i].y)).ToList());
+        if (e.Uv == null) { return false; }
+        e.Decal = decal;
+        e.Originals.Clear();
+        foreach (var p in TextureProperties.Where(decal.material.HasProperty)) { e.Originals[p] = decal.material.GetTexture(p); }
+        e.Last.Clear();
+        return true;
+    }
+
+    private void Draw(Entry e)
+    {
+        var decal = e.Decal!;
+        var m = e.Material!;
+        m.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
+        m.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
+        if (e.Originals.TryGetValue("_MainTex", out var floor) && floor != null) { m.SetTexture("_Floor", floor); }
+        var count = Units(e);
+        m.SetFloat("_UnitCount", count);
+        m.SetVectorArray("_Units", _units);
+        m.SetVectorArray("_UnitsInfo", _info);
+        foreach (var kv in e.Values)
+        {
+            if (float.IsNaN(kv.Value.y)) { m.SetFloat(kv.Key, kv.Value.x); }
+            else { m.SetVector(kv.Key, kv.Value); }
+        }
+        e.Front ??= Target(e.Width, e.Height, e.Feedback);
+        if (e.Feedback)
+        {
+            e.Back ??= Target(e.Width, e.Height, true);
+            Graphics.Blit(e.Back, e.Front, m);
+            (e.Front, e.Back) = (e.Back, e.Front);
+        }
+        else { Graphics.Blit(floor, e.Front, m); }
+        Texture drawn = e.Feedback ? e.Back! : e.Front;
+        if (e.Display != null)
+        {
+            e.Shown ??= Target(e.Width, e.Height, false);
+            e.Display.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
+            e.Display.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
+            if (floor != null) { e.Display.SetTexture("_Floor", floor); }
+            foreach (var kv in e.Values)
+            {
+                if (float.IsNaN(kv.Value.y)) { e.Display.SetFloat(kv.Key, kv.Value.x); }
+                else { e.Display.SetVector(kv.Key, kv.Value); }
+            }
+            Graphics.Blit(drawn, e.Shown, e.Display);
+            drawn = e.Shown;
+        }
+        foreach (var p in e.Originals.Keys) { decal.material.SetTexture(p, drawn); }
+    }
+
+    // The units the game draws over the lane's decal (LaneUnits): where each stands on its texture,
+    // how fast it moves there, its footprint, whose it is (1 the lane's team, -1 the other side)
+    // and whether it flies.
+    private int Units(Entry e)
+    {
+        var bounds = e.Decal!.bounds;
+        var toLocal = e.Decal.transform.worldToLocalMatrix;
+        var dt = Mathf.Max(Time.deltaTime, 0.0001f);
+        var count = 0;
+        var seen = new HashSet<short>();
+        foreach (var id in World.GameWorld.LiveUnits())
+        {
+            if (count == MostUnits) { break; }
+            var t = World.GameWorld.UnitObject(id)?.Container?.transform;
+            if (t == null) { continue; }
+            var p = t.position;
+            if (p.x < bounds.min.x || p.x > bounds.max.x || p.z < bounds.min.z || p.z > bounds.max.z) { continue; }
+            var local = toLocal.MultiplyPoint3x4(p);
+            var (u, v) = e.Uv!.At(local[e.AxisA], local[e.AxisB]);
+            var now = new Vector2(u, v);
+            var velocity = e.Last.TryGetValue(id, out var before) ? (now - before) / dt : Vector2.zero;
+            e.Last[id] = now;
+            seen.Add(id);
+            var reach = toLocal.MultiplyVector(new Vector3(UnitRadius, 0f, 0f));
+            var (ru, _) = e.Uv.Along(reach[e.AxisA], reach[e.AxisB]);
+            var owner = Snapshot.UnitProperties[id].Owner.Get();
+            var side = owner == e.Lane || PlayerApi.IsPlayerAlly(owner, Convert.ToUInt16(e.Lane)) ? 1f : -1f;
+            _units[count] = new Vector4(u, v, velocity.x, velocity.y);
+            _info[count] = new Vector4(Mathf.Abs(ru), side, 0f, 0f);
+            count++;
+        }
+        foreach (var gone in e.Last.Keys.Where(k => !seen.Contains(k)).ToList()) { e.Last.Remove(gone); }
+        for (var i = count; i < MostUnits; i++)
+        {
+            _units[i] = Vector4.zero;
+            _info[i] = Vector4.zero;
+        }
+        return count;
+    }
+
+    private static RenderTexture Target(int width, int height, bool feedback)
+    {
+        var rt = new RenderTexture(width, height, 0, feedback ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32) { wrapMode = TextureWrapMode.Clamp };
+        rt.Create();
+        return rt;
+    }
+
+    private static void Restore(Entry e)
+    {
+        if (e.Decal == null) { return; }
+        foreach (var kv in e.Originals) { e.Decal.material.SetTexture(kv.Key, kv.Value); }
+    }
+
+    /// <summary>Stops every shader, the lanes back to their own skins alone.</summary>
+    public void Clear()
+    {
+        foreach (var id in _entries.Keys.ToList()) { Stop(id); }
+    }
+}

@@ -111,3 +111,18 @@ def test_the_lighting_names_only_what_it_changes(bridge):
 def test_a_plugin_registers_the_games_assets_it_uses_as_one_list(bridge):
     assets.register("Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx")
     assert bridge.asset_calls[-1] == ("register", ["Sounds/Effects/GoldCoins", "Particles/VFX/Environment/FallingSnow.pkfx"])
+
+
+def test_a_lane_shader_draws_a_lane_with_a_bundle_material(bridge):
+    lanes = assets.load_bundle("art/lanes.bundle")
+    shader = assets.lane_shader(2, lanes.model("assets/heat.mat"), display=lanes.model("assets/show.mat"), feedback=True, size=(256, 512))
+    shader.set("_Leak", 0.5)
+    shader.set("_Tint", (1, 0, 0, 1))
+    with pytest.raises(ValueError):
+        shader.set("_Tint", (1, 2, 3, 4, 5))
+    shader.remove()
+    calls = [c for c in bridge.asset_calls if c[0].startswith("lane")]
+    assert calls[0][1:] == (2, "bundle:1:assets/heat.mat", "bundle:1:assets/show.mat", True, 256, 512)
+    assert calls[1][1:] == (shader._handle, "_Leak", "0.5")
+    assert calls[2][1:] == (shader._handle, "_Tint", "1.0,0.0,0.0,1.0")
+    assert calls[3] == ("lane_stop", shader._handle)

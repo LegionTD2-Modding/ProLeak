@@ -531,6 +531,14 @@ internal sealed class GameServices : IGameServices
 
     public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit) => TheScene.Play(path, x, z, y, seconds, scale, unit);
 
+    /// <summary>The lanes whose skin a plugin's shader draws.</summary>
+    public GameAssets.LaneShaders Lanes => _lanes ??= new(path => Store?.BundleAsset<UnityEngine.Material>(path));
+    private GameAssets.LaneShaders? _lanes;
+    public long LaneShaderStart(int lane, string material, string? display, bool feedback, int width, int height) =>
+        Lanes.Start(lane, material, display, feedback, width, height);
+    public void LaneShaderSet(long shader, string name, float[] value) => Lanes.Set(shader, name, value);
+    public void LaneShaderStop(long shader) => Lanes.Stop(shader);
+
     public void EffectStop(long effect) => Scene?.Stop(effect);
 
     public void MapReplace(string? model) => TheScene.ReplaceMap(model);

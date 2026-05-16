@@ -127,6 +127,10 @@ public interface IGameServices
     /// <paramref name="unit"/> (-1: none), following it; its handle.
     /// </summary>
     long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit);
+    /// <summary>Starts a lane's skin drawn by a bundle material (and a display material after it); its handle.</summary>
+    long LaneShaderStart(int lane, string material, string? display, bool feedback, int width, int height);
+    void LaneShaderSet(long shader, string name, float[] value);
+    void LaneShaderStop(long shader);
     void EffectStop(long effect);
     /// <summary>
     /// Shows <paramref name="model"/> (a model, or a bundle's scene ending .unity) in place of the
@@ -269,6 +273,9 @@ public sealed class NullGameServices : IGameServices
     public void DoodadRemove(string id) { }
     public void EffectSwap(string from, string? to) { }
     public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit) => throw new InvalidOperationException("not in game");
+    public long LaneShaderStart(int lane, string material, string? display, bool feedback, int width, int height) => throw new InvalidOperationException("not in game");
+    public void LaneShaderSet(long shader, string name, float[] value) { }
+    public void LaneShaderStop(long shader) { }
     public void EffectStop(long effect) { }
     public void MapReplace(string? model) { }
     public void Lighting(ProLeak.Core.GameAssets.LightingLook? look) { }

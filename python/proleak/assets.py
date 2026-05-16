@@ -132,6 +132,96 @@ class Effect:
             _runtime.bridge().AssetEffectStop(self._handle)
 
 
+class LaneShader:
+    """A lane's skin drawn by a shader, from [lane_shader][proleak.assets.lane_shader].
+
+    Example:
+        from proleak import assets, on
+
+        lanes = assets.load_bundle("art/lanes.bundle")
+        heat = assets.lane_shader(1, lanes.model("assets/lanes/heat.mat"),
+                                  display=lanes.model("assets/lanes/show.mat"),
+                                  feedback=True)
+
+        @on("player.leaked")
+        def leaked(ev):
+            heat.set("_Leak", ev.percent / 100)
+    """
+
+    def __init__(self, handle, lane):
+        self._handle = handle
+        self.lane: int = lane
+        """The lane it draws."""
+
+    def set(self, name: str, value: float | tuple[float, ...]) -> None:
+        """Sets a value the shader reads each frame, from now on.
+
+        Args:
+            name: The material's property, such as `"_Leak"`.
+            value: A number, or two to four numbers (a vector).
+        """
+        values = [value] if isinstance(value, (int, float)) else list(value)
+        if not 1 <= len(values) <= 4:
+            raise ValueError("a shader value is a number or two to four numbers")
+        with mapped():
+            _runtime.bridge().AssetLaneShaderSet(self._handle, str(name), ",".join(repr(float(v)) for v in values))
+
+    def remove(self) -> None:
+        """Gives the lane its skin back."""
+        with mapped():
+            _runtime.bridge().AssetLaneShaderStop(self._handle)
+
+
+def lane_shader(lane: int, material: str, *, display: str | None = None, feedback: bool = False,
+                size: tuple[int, int] = (512, 1024)) -> LaneShader:
+    """Draws over a lane's skin with a shader: each frame `material` draws into a texture shown on a
+    layer over the lane, above its skin (the game's, or the player's own lane skin) and below the
+    build grid. The skin shows through wherever the texture is transparent.
+
+    Every frame the material reads:
+
+    | Property | |
+    |---|---|
+    | `_LaneTime` | seconds, a float |
+    | `_Phase` | 0 in a build phase, 1 in a fight |
+    | `_Floor` | the lane's own skin |
+    | `_UnitCount` | how many units stand on the lane (at most 64) |
+    | `_Units[64]` | each unit's place on the texture and its speed there: `(u, v, du/dt, dv/dt)` |
+    | `_UnitsInfo[64]` | each unit's footprint radius (in u), side (1 the lane's team, -1 the other) and 1 when it flies (0 on the ground) |
+    | `_Grid` | where the lane's build grid lies on the texture: `(u_min, v_min, u_max, v_max)` |
+    | `_Block` | one block's (map unit's) size on the texture: `(u, v)` |
+    | `_MainTex` | with `feedback`, what it drew the frame before; else the lane's skin |
+
+    and every value given to [LaneShader.set][proleak.assets.LaneShader.set].
+
+    With `surface`, the last material (`display`, else `material`) draws on the lane's layer in the
+    scene, as any model of the map does, instead of into a texture. It sees the scene's camera, so
+    what it draws can have a depth (a hole, a relief) that each camera sees from its own place. It
+    also reads `_LaneFromWorld`, a matrix from a world point to its place on the texture and its
+    height over the lane in map units, `(u, v, height, 1)`. A ray from the camera keeps its planes
+    in those coordinates, so the shader finds walls at a constant u or v and a floor at a constant
+    height. `_MainTex` is the lane's skin, or what `material` drew when `display` shows it.
+
+    Args:
+        lane: The lane, 1 to 8.
+        material: A material of one of the plugin's bundles, from
+            [Bundle.model][proleak.assets.Bundle.model].
+        display: A second material, which draws what `material` drew (as `_MainTex`) into what the
+            lane shows: with `feedback`, `material` keeps a state (a heat, a height) and `display`
+            colours it.
+        feedback: True gives `material` its own last frame as `_MainTex`, kept at half precision.
+            With `surface`, it needs a `display` to show what it keeps.
+        surface: True draws the last material on the lane in the scene, with the camera.
+        size: The texture's width and height in pixels, 16 to 2048 each.
+    """
+    _runtime.require_main("assets.lane_shader")
+    width, height = size
+    with mapped():
+        handle = _runtime.bridge().AssetLaneShader(int(lane), str(material), None if display is None else str(display), bool(feedback),
+                                                  int(width), int(height))
+    return LaneShader(handle, int(lane))
+
+
 def _path(source):
     if isinstance(source, Sound):
         return source.path

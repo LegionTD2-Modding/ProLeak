@@ -406,6 +406,55 @@ public sealed partial class Bridge
         return id;
     }
 
+    private readonly Dictionary<long, long> _laneShaders = new();
+
+    /// <summary>
+    /// Draws a lane's skin with a material of the calling plugin's bundles (and a display material
+    /// after it, the last drawn on the lane in the scene with <paramref name="surface"/>); its
+    /// handle. A lane skin is not something players buy: allowed everywhere.
+    /// </summary>
+    public long AssetLaneShader(int lane, string material, string? display, bool feedback, int width, int height)
+    {
+        var owner = Plugin("assets.lane_shader");
+        RequireMain("assets.lane_shader");
+        Require();
+        if (lane < 1 || lane > 8) { throw new ArgumentException("assets.lane_shader: lanes are 1 to 8"); }
+        if (width < 16 || height < 16 || width > 2048 || height > 2048) { throw new ArgumentException("assets.lane_shader: a size is 16 to 2048 pixels each way"); }
+        var (path, uses) = Source(owner, material, "assets.lane_shader");
+        if (AssetPaths.Bundle(path) == null) { throw new ArgumentException("assets.lane_shader: the material comes from one of the plugin's bundles"); }
+        var shown = display == null ? null : Source(owner, display, "assets.lane_shader").Path;
+        var id = ++_assetIds;
+        Hold(owner, "lane-shader:" + id.ToString(CultureInfo.InvariantCulture), path, shown == null ? new[] { path } : new[] { path, shown }, uses,
+            () => _laneShaders[id] = _s.Game.LaneShaderStart(lane, path, shown, feedback, width, height),
+            () =>
+            {
+                if (_laneShaders.TryGetValue(id, out var handle)) { _s.Game.LaneShaderStop(handle); }
+                _laneShaders.Remove(id);
+            });
+        return id;
+    }
+
+    /// <summary>Sets a value a lane shader's materials read: one number, or a vector of up to four (comma-separated, invariant culture).</summary>
+    public void AssetLaneShaderSet(long shader, string name, string numbers)
+    {
+        Plugin("assets.LaneShader.set");
+        RequireMain("assets.LaneShader.set");
+        var parts = numbers.Split(',');
+        if (parts.Length > 4 || !parts.All(p => float.TryParse(p, NumberStyles.Float, CultureInfo.InvariantCulture, out _)))
+        {
+            throw new ArgumentException("LaneShader.set: a number, or a list of two to four numbers");
+        }
+        var values = parts.Select(p => float.Parse(p, NumberStyles.Float, CultureInfo.InvariantCulture)).ToArray();
+        if (_laneShaders.TryGetValue(shader, out var handle)) { _s.Game.LaneShaderSet(handle, name, values); }
+    }
+
+    /// <summary>Stops a lane shader the calling plugin started.</summary>
+    public void AssetLaneShaderStop(long shader)
+    {
+        var owner = Plugin("assets.LaneShader.remove");
+        Let(owner, "lane-shader:" + shader.ToString(CultureInfo.InvariantCulture));
+    }
+
     /// <summary>Stops an effect the calling plugin started.</summary>
     public void AssetEffectStop(long effect)
     {

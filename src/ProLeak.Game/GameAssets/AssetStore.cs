@@ -293,6 +293,9 @@ internal sealed class AssetStore
     /// is none.
     /// </summary>
     /// <summary>An asset of a loaded bundle (a material, say) by its bundle path; null until the bundle has loaded or when it holds none of that kind.</summary>
+    public T? BundleAsset<T>(string path) where T : UnityEngine.Object =>
+        AssetPaths.Bundle(path) is { } b && _assets.TryGetValue(b.Bundle, out var a) && a.Bundle != null ? a.Bundle.LoadAsset<T>(b.Name) : null;
+
     public UnityEngine.Object? Resolve(string path)
     {
         if (path.StartsWith(AssetPaths.PluginSounds, StringComparison.Ordinal))

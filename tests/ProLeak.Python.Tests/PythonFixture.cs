@@ -144,6 +144,17 @@ public sealed class FakeGame : IGameServices
     }
     public void DoodadRemove(string id) => Added.Remove(id);
     public void EffectSwap(string from, string? to) => Swaps[from] = to;
+    public Dictionary<long, (int Lane, string Material, string? Display)> LaneShaders { get; } = new();
+    public Dictionary<long, Dictionary<string, float[]>> LaneValues { get; } = new();
+    public long LaneShaderStart(int lane, string material, string? display, bool feedback, int width, int height)
+    {
+        LaneShaders[++_assetHandles] = (lane, material, display);
+        LaneValues[_assetHandles] = new Dictionary<string, float[]>();
+        return _assetHandles;
+    }
+    public void LaneShaderSet(long shader, string name, float[] value) => LaneValues[shader][name] = value;
+    public void LaneShaderStop(long shader) => LaneShaders.Remove(shader);
+
     public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit)
     {
         Effects[++_assetHandles] = path;

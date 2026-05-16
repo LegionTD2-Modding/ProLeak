@@ -352,7 +352,7 @@ class FakeBridge:
              "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
              "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetDoodadsNearJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
              "AssetLighting": "assets.lighting", "AssetLoaded": "assets.resources", "AssetMapReplace": "assets.map",
-             "AssetMusicAdd": "assets.music", "AssetMusicPlay": "assets.music", "AssetMusicStop": "assets.music", "AssetPlace": "assets.map",
+             "AssetMusicAdd": "assets.music", "AssetMusicPlay": "assets.music", "AssetMusicStop": "assets.music", "AssetPlace": "assets.map", "AssetLaneShader": "assets.lanes",
              "AssetPlaySound": "assets.sounds", "AssetReplace": "assets.resources", "AssetSoundLoad": "assets.sounds"}
 
     def GatedFeaturesJson(self): return json.dumps(self.GATED)
@@ -379,6 +379,10 @@ class FakeBridge:
     def AssetPlaySound(self, path, where, x, z, unit): self._asset("play_sound", path, where, x, z, unit)
     def AssetEffectPlay(self, path, x, z, y, seconds, scale, unit): return self._asset("play_effect", path, x, z, y, seconds, scale, unit)
     def AssetEffectStop(self, handle): self._asset("stop_effect", handle)
+    def AssetLaneShader(self, lane, material, display, feedback, width, height):
+        return self._asset("lane_shader", lane, material, display, feedback, width, height)
+    def AssetLaneShaderSet(self, handle, name, numbers): self._asset("lane_set", handle, name, numbers)
+    def AssetLaneShaderStop(self, handle): self._asset("lane_stop", handle)
     def AssetEffectSwap(self, path, to): self._asset("swap", path, to)
     def AssetEffectRestore(self, path): self._asset("restore_effect", path)
     def AssetMusicAdd(self, handle): self._asset("add_music", handle)

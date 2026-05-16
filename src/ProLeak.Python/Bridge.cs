@@ -1183,6 +1183,7 @@ public sealed partial class Bridge
         ["AssetMusicPlay"] = "assets.music",
         ["AssetMusicStop"] = "assets.music",
         ["AssetPlace"] = "assets.map",
+        ["AssetLaneShader"] = "assets.lanes",
         ["AssetPlaySound"] = "assets.sounds",
         ["AssetReplace"] = "assets.resources",
         ["AssetSoundLoad"] = "assets.sounds",

@@ -187,6 +187,23 @@ The game's effects are paths such as `Particles/VFX/Effects/GoldCoins.pkfx`.
 `swap_effect(path, to)` shows `to` wherever the game starts `path` from then on, and
 `restore_effect(path)` gives the game its own back.
 
+## Lane skins drawn by a shader
+
+`lane_shader(lane, material)` draws over a lane with a material from one of the plugin's
+bundles, every frame. What it draws lies on a layer above the lane's skin and below the build
+grid; the skin shows through wherever the material's output is transparent (its alpha). The
+material reads the time, the phase, the lane's own skin (`_Floor`) and the units standing on the
+lane: where each is on the texture and how fast it moves there, its footprint and its side.
+`set(name, value)` hands it any other value, such as how much of the last wave leaked. With
+`feedback=True` the material also reads what it drew the frame before, which lets it keep a state
+(a heat that builds up, a ripple that spreads), and a `display` material colours that state for
+the lane. A shader draws on any server, since the game's own lane skins are free.
+
+The bundle is built with the game's Unity version for Windows, the shader as a ShaderLab
+`CGPROGRAM` pass drawn with `Graphics.Blit` (`vert_img`, `v2f_img`). A surface material is a
+transparent pass of its own vertex and fragment programs (`Blend SrcAlpha OneMinusSrcAlpha`,
+`ZWrite Off`).
+
 ## Lighting
 
 `set_lighting` sets any of:

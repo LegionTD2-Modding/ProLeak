@@ -287,6 +287,21 @@ public class AssetsBridgeTests : IDisposable
         Assert.Null(_f.Game.Light);
     }
 
+    [Fact]
+    public void ALaneShaderDrawsWithTheValuesItIsGivenAndStopsOnUnload()
+    {
+        var a = Plugin("asl", "b = assets.load_bundle('models.bundle')\ns = assets.lane_shader(3, b.model('assets/heat.mat'))\n"
+            + "s.set('_Leak', 0.25)\ns.set('_Tint', (1, 0.5, 0))");
+        Assert.Equal("ok", Seen());
+        var (id, shader) = Assert.Single(_f.Game.LaneShaders);
+        Assert.Equal(3, shader.Lane);
+        Assert.StartsWith("bundle:", shader.Material);
+        Assert.Equal(new[] { 0.25f }, _f.Game.LaneValues[id]["_Leak"]);
+        Assert.Equal(new[] { 1f, 0.5f, 0f }, _f.Game.LaneValues[id]["_Tint"]);
+        Disable(a);
+        Assert.Empty(_f.Game.LaneShaders);
+    }
+
     // Leaving a game takes everything changed in it along, so the next game starts from the
     // game's own; a change made in the menu stays.
     [Fact]
@@ -370,6 +385,9 @@ public class AssetsBridgeTests : IDisposable
     [InlineData("assets.replace('Sounds/../Units/X', 'Sounds/Music/Menu')", "no path of the game's assets")]
     [InlineData("assets.place('bundle:999:x', 1, 2)", "this plugin has no bundle 999")]
     [InlineData("assets.set_lighting('dusk')", "theme is day or night or fade")]
+    [InlineData("assets.lane_shader(9, 'bundle:1:x.mat')", "lanes are 1 to 8")]
+    [InlineData("assets.lane_shader(1, 'Materials/Lane')", "comes from one of the plugin's bundles")]
+    [InlineData("assets.lane_shader(1, 'bundle:1:x.mat', size=(8, 8))", "16 to 2048 pixels")]
     [InlineData("assets.load_sound('theme.mp3')", "WAV or OGG")]
     [InlineData("assets.doodads(near=(10, 20), radius=0)", "radius must be a positive distance")]
     [InlineData("assets.doodads(near=(10, float('nan')), radius=5)", "near must be a map point")]
