@@ -206,6 +206,7 @@ public static class Surface
         M("watch.damage-text", Game, "Assets.Api.VfxApi", "CreateDamageText",
             new[] { "System.Int32", "aag.Natives.Lib.Primitives.Point", "aag.Natives.Lib.Primitives.Point", "aag.Natives.FloatingTextStyle" }, "camera"),
         M("watch.end-music", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "System.String" }, "camera"),
+        M("echo.force-hide", Game, "Assets.Api.UnitApi", "ForceHideUnit", new[] { "System.Int16", "System.Int64" }, "echoes"),
         M("watch.hud-sound", Game, "Assets.Features.Hud.HudSounds", "TryPlaySound", new[] { "System.String", "System.Boolean" }, "camera"),
         M("watch.wave-tooltip", Game, "Assets.Features.Hud.HudMasthead", "GetWaveTooltipText", new[] { "System.Int32" }, "camera"),
         E("watch.loading-stickers", SurfaceKind.Field, Game, "Assets.Features.Hud.HudLoadingScreen", "lastLoadingStickerProperties", "camera"),

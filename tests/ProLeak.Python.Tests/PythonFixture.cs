@@ -177,6 +177,8 @@ public sealed class FakeGame : IGameServices
         return true;
     }
     public void Unsplit() => Panes = null;
+    public bool EchoesOn { get; private set; }
+    public void Echoes(bool on) => EchoesOn = on;
     public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) => Looks[pane] = look;
     public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) =>
         Looks[pane] = ProLeak.Core.World.PaneLook.At((minX + maxX) / 2, (minZ + maxZ) / 2, null);

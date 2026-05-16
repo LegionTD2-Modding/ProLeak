@@ -58,6 +58,8 @@ public interface IGameServices
     bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false);
     /// <summary>Back to the game camera alone.</summary>
     void Unsplit();
+    /// <summary>Whether the other team's units stay in view, still, as the fog took them at the end of a fight.</summary>
+    void Echoes(bool on);
     void PaneLook(int pane, ProLeak.Core.World.PaneLook look);
     /// <summary>Points a pane so a part of the map fills it.</summary>
     void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ);
@@ -239,6 +241,7 @@ public sealed class NullGameServices : IGameServices
     public bool CameraOverviewOn() => false;
     public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false) => false;
     public void Unsplit() { }
+    public void Echoes(bool on) { }
     public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) { }
     public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) { }
     public string PaneJson(int pane) => "null";

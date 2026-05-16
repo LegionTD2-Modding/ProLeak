@@ -158,3 +158,10 @@ def test_no_game_means_no_world(bridge):
     bridge.world = None
     assert as_plugin(world.player) is None
     assert as_plugin(world.players) == [] and as_plugin(world.units) == []
+
+
+def test_echoes_are_asked_for_by_the_plugin(bridge):
+    _runtime.invoke("p.e", 2000, world.echoes)
+    assert bridge.echoes == ("p.e", True)
+    _runtime.invoke("p.e", 2000, lambda: world.echoes(False))
+    assert bridge.echoes == ("p.e", False)

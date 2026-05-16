@@ -203,6 +203,8 @@ internal sealed class GameServices : IGameServices
     public bool Split(System.Collections.Generic.IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false) =>
         !Ui.SpectatorOverview.Shown && Ui.ScreenPanes.Shared.Begin(areas, "plugin", followMouse);
 
+    public void Echoes(bool on) => Ui.Echoes.Show(on);
+
     public void Unsplit()
     {
         if (Ui.ScreenPanes.Shared.Holder == "plugin") { Ui.ScreenPanes.Shared.End(); }

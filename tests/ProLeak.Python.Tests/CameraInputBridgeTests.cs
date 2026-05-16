@@ -148,6 +148,20 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void EchoesShowWhileAnyPluginAsksAndStopWithTheLastOne()
+    {
+        Kind("Normal");
+        _f.Main.Run(() => _f.Runtime.Bridge.Echoes("t.a", true));
+        _f.Main.Run(() => _f.Runtime.Bridge.Echoes("t.b", true));
+        Assert.True(_f.Game.EchoesOn);
+        _f.Main.Run(() => _f.Runtime.Bridge.Echoes("t.a", false));
+        Assert.True(_f.Game.EchoesOn);
+        _f.Runtime.Owners.ReleaseAll("t.b");
+        Assert.False(_f.Game.EchoesOn);
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void OnePluginHoldsTheSplitUntilItUnloads()
     {
         Local();

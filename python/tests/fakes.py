@@ -344,7 +344,7 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
-             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "PaneLook": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "Echoes": "echoes", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -658,6 +658,11 @@ class FakeBridge:
     def Unsplit(self, token):
         if self.split and self.split[0] == token:
             self.split = None
+
+    echoes = None
+
+    def Echoes(self, owner, on):
+        self.echoes = (owner, on)
 
     def SplitAlive(self, token):
         return bool(self.split) and self.split[0] == token

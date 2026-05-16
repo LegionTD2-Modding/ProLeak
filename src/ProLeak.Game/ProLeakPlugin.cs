@@ -231,6 +231,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.SpectatorEndSounds.Patch(services.Store.Late);
         Ui.SpectatorChat.Patch(services.Store.Late);
         Ui.SpectatorPointers.Patch(services.Store.Late);
+        Ui.Echoes.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>
         {
             _screen = (shown, done, total);
@@ -773,6 +774,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             _services?.Scene?.Tick();
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
+            Ui.Echoes.Tick();
             Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();
         }

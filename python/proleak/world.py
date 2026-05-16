@@ -13,7 +13,7 @@ from collections.abc import Callable
 
 from . import _runtime, data
 from .data import LegionInfo, MastermindInfo, SpellInfo, UnitInfo, WaveInfo
-from .errors import UnitGone
+from .errors import UnitGone, mapped
 
 _cache = {"stamp": None, "world": None, "units": {}, "players": {}}
 
@@ -774,6 +774,30 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
             continue
         out.append(u)
     return out
+
+
+def echoes(on: bool = True) -> None:
+    """Keep the other team's last build in view through the build phase, as the scoreboard shows
+    it under Tab: a still copy of each fighter the last fight started with, on the spot it was
+    built on (those that fell in the fight too), until the next fight. The copies are pictures
+    only; nothing selects or targets them. A spectator sees every unit already and gets none.
+
+    Echoes show while any plugin asks for them, and stop when the last one says `on=False` or
+    unloads.
+
+    Args:
+        on: True shows the build of the next fight once it is over; False stops asking for them.
+
+    Example:
+        from proleak import on, world
+
+        @on("game.started")
+        def remember(ev):
+            world.echoes()
+    """
+    _runtime.require_main("world.echoes")
+    with mapped():
+        _runtime.bridge().Echoes(_runtime.owner_of(), bool(on))
 
 
 def __getattr__(name):
