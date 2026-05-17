@@ -649,6 +649,18 @@ class Gate:
         self._raw = raw
 
     @property
+    def x(self) -> float:
+        """Where it stands: the map x."""
+        with mapped():
+            return float(self._raw.X)
+
+    @property
+    def z(self) -> float:
+        """Where it stands: the map z."""
+        with mapped():
+            return float(self._raw.Z)
+
+    @property
     def is_open(self) -> bool:
         """True while units walk through it."""
         with mapped():

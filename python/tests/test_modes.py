@@ -135,6 +135,7 @@ def test_gates_open_close_and_take_a_life(bridge):
     game = modes.Game(bridge.server_game)
     west = game.gate("west")
     assert west.is_open is False and west.life is None
+    assert (west.x, west.z) == (22.5, 40.0)
     west.life = 300
     assert bridge.server_game.gates[True].Life == 300.0
     west.open()

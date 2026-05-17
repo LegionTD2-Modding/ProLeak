@@ -146,6 +146,7 @@ class FakeServerLane:
 class FakeServerGate:
     def __init__(self):
         self.IsOpen, self.Life = False, None
+        self.X, self.Z = 22.5, 40.0
 
     def Open(self): self.IsOpen = True
     def Close(self): self.IsOpen = False
