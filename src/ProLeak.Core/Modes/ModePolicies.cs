@@ -27,6 +27,8 @@ public sealed class ModePolicies
     public Func<int, int, int?>? NextWave;
     /// <summary>(unit): the points it walks, in order, instead of its lane's route.</summary>
     public Func<short, IReadOnlyList<(float X, float Z)>?>? Route;
+    /// <summary>(the lane that cleared its wave): whether its fighters warp to their side's catch area.</summary>
+    public Func<int, bool?>? Warps;
     /// <summary>(attacker, target, the damage it would deal): the damage dealt.</summary>
     public Func<short, short, float, float?>? Damage;
     /// <summary>(unit, the units it could attack): the one it attacks.</summary>
@@ -47,7 +49,7 @@ public sealed class ModePolicies
         [nameof(Income)] = "income", [nameof(Bounty)] = "bounty", [nameof(MythiumRate)] = "mythium_rate",
         [nameof(CanBuild)] = "can_build", [nameof(Cost)] = "cost",
         [nameof(WaveUnits)] = "units", [nameof(BuildSeconds)] = "build_seconds", [nameof(NextWave)] = "next_wave",
-        [nameof(Route)] = "route",
+        [nameof(Route)] = "route", [nameof(Warps)] = "warps",
         [nameof(Damage)] = "damage", [nameof(Target)] = "target",
         [nameof(Stock)] = "stock", [nameof(Delivery)] = "delivery",
         [nameof(SpellOffer)] = "offer",
@@ -64,7 +66,7 @@ public sealed class ModePolicies
         ["economy"] = new[] { "income", "bounty", "mythium_rate" },
         ["building"] = new[] { "can_build", "cost" },
         ["waves"] = new[] { "units", "build_seconds", "next_wave" },
-        ["movement"] = new[] { "route" },
+        ["movement"] = new[] { "route", "warps" },
         ["combat"] = new[] { "damage", "target" },
         ["mercenaries"] = new[] { "stock", "delivery" },
         ["spells"] = new[] { "offer" },

@@ -21,7 +21,7 @@ _SYSTEMS = {
     "economy": ("income", "bounty", "mythium_rate"),
     "building": ("can_build", "cost"),
     "waves": ("units", "build_seconds", "next_wave"),
-    "movement": ("route",),
+    "movement": ("route", "warps"),
     "combat": ("damage", "target"),
     "mercenaries": ("stock", "delivery"),
     "spells": ("offer",),
@@ -488,6 +488,8 @@ def _adapt(game, name, fn):
         return fn
     if name == "route":
         return lambda u: fn(unit(u))
+    if name == "warps":
+        return lambda lane: fn(lane)
     if name == "damage":
         return lambda attacker, target, base: fn(unit(attacker), unit(target), base)
     if name == "target":

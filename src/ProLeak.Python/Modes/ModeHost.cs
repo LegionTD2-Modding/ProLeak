@@ -134,6 +134,7 @@ public sealed class ModeHost
             case "build_seconds": p.BuildSeconds = clear ? null : (wave, d) => Ask<int>(wave, d); break;
             case "next_wave": p.NextWave = clear ? null : (wave, d) => Ask<int>(wave, d); break;
             case "route": p.Route = clear ? null : unit => Points(owner, fn!, unit); break;
+            case "warps": p.Warps = clear ? null : lane => Ask<bool>(lane); break;
             case "damage": p.Damage = clear ? null : (a, t, d) => Ask<float>(a, t, d); break;
             case "target": p.Target = clear ? null : (unit, candidates) => Ask<short>(unit, candidates.Select(c => Convert.ToInt32(c)).ToList()); break;
             case "stock": p.Stock = clear ? null : (slot, type, d) => Ask<int>(slot, type, d); break;
