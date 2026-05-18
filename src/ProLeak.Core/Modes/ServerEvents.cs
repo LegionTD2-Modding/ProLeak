@@ -52,5 +52,6 @@ public static class ServerEvents
         yield return Post("gate.opened", "A corridor gate opened.",
             Text("side", "\"west\" or \"east\"."), Text("reason", "\"wave\" (its wave was through), \"mode\" (the mode opened it), \"broken\" or \"cleared\" (a -clearwest or -cleareast)."));
         yield return Post("lane.leaked", "A lane's fighters all fell while its wave still came: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));
+        yield return Post("lane.cleared", "A lane's fighters killed the last of its wave without a leak: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));
     }
 }

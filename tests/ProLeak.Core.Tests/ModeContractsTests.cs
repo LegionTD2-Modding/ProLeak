@@ -55,7 +55,7 @@ public class ModeContractsTests
     public void TheServerEventsAreRegisteredForServerScope()
     {
         var r = ServerEvents.Registry();
-        Assert.Equal(new[] { "game.ended", "game.started", "game.tick", "gate.opened", "lane.leaked", "player.income", "unit.attacking", "unit.damaged", "unit.died",
+        Assert.Equal(new[] { "game.ended", "game.started", "game.tick", "gate.opened", "lane.cleared", "lane.leaked", "player.income", "unit.attacking", "unit.damaged", "unit.died",
             "unit.spawned", "wave.ended", "wave.started" }, r.All.Select(s => s.Name).OrderBy(n => n, StringComparer.Ordinal));
         Assert.True(r.TryGet("unit.damaged", out var damaged));
         Assert.True(damaged.Field("damage")!.Editable);
