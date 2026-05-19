@@ -83,6 +83,28 @@ def units() -> list[UnitDict]:
         return json.loads(str(_runtime.bridge().UnitsJson()))
 
 
+def weekly_winner() -> dict | None:
+    """Last week's weekly challenge winner, as the client holds it: `displayName`, `rating`,
+    `value`, `leakPercent`, `mercenariesReceived` (the unit types sent to them) and `towerBuild`
+    (their towers with their offsets and stacks, `Rolls`, `Wave`, the legion spell and where it
+    was cast). None until the client has it.
+
+    Example:
+        from proleak import chat, game
+
+        @chat.command("winner")
+        def winner(cmd):
+            w = game.weekly_winner()
+            if w is None:
+                cmd.reply("none yet")
+            else:
+                cmd.reply(f"{w['displayName']}, wave {w['towerBuild']['Wave']}")
+    """
+    _runtime.require_main("game.weekly_winner")
+    with mapped():
+        return json.loads(str(_runtime.bridge().WeeklyWinnerJson()))
+
+
 def version() -> str:
     """The running game's version (`gameversion.txt`), such as `26.10a`."""
     return str(json.loads(str(_runtime.bridge().StatusJson()))["game_running"])
@@ -108,7 +130,7 @@ def available(name: str) -> Literal[True] | str:
     The player can run a changed one anyway from `Mods > About > Game version`.
 
     Args:
-        name: An event's name (`wave_started`), an action's feature id (`actions.hire`) or a ProLeak
+        name: An event's name (`wave.started`), an action's feature id (`actions.hire`) or a ProLeak
             feature (`world`, `ui`, `assets.models`).
 
     Example:

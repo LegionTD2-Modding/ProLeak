@@ -217,3 +217,11 @@ def test_a_command_is_switched_off_and_back_on(bridge):
     assert commands.enabled("maphack")
     with pytest.raises(ValueError):
         commands.disable("teleport")
+
+
+def test_a_mode_tells_its_server_and_reads_the_weekly_winner(bridge):
+    from proleak import game
+    _runtime.invoke("p.m", 2000, lambda: modes.tell("boost", {"gold": 50}))
+    assert bridge.tells[-1] == ("p.m", "boost", {"gold": 50})
+    winner = _runtime.invoke("p.m", 2000, game.weekly_winner)
+    assert (winner["displayName"], winner["towerBuild"]["Wave"]) == ("Winner", 9)

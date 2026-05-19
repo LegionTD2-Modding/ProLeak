@@ -226,6 +226,13 @@ public sealed class ModeHost
         _running!.Commands.Switch(name, on);
     }
 
+    /// <summary>Client scope: the running mode's own plugin sends its server side a message.</summary>
+    public void Tell(string owner, string name, string data)
+    {
+        if (_running == null || _runningOwner != owner) { throw new ArgumentException("modes.tell: only the running mode's own plugin can tell its server"); }
+        _running.Game!.Message(name, data);
+    }
+
     public ServerGame Game()
     {
         Guard();

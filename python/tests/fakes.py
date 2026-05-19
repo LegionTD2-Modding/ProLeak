@@ -346,7 +346,7 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
-             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "Echoes": "echoes", "PaneLook": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -666,6 +666,13 @@ class FakeBridge:
             self.split = None
 
     echoes = None
+    tells = []
+
+    def WeeklyWinnerJson(self):
+        return json.dumps({"displayName": "Winner", "towerBuild": {"Wave": 9}, "mercenariesReceived": ["snail_unit_id"]})
+
+    def ModeTell(self, owner, name, data):
+        self.tells.append((owner, name, json.loads(data)))
 
     def Echoes(self, owner, on):
         self.echoes = (owner, on)

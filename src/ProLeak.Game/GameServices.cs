@@ -205,6 +205,15 @@ internal sealed class GameServices : IGameServices
 
     public void Echoes(bool on) => Ui.Echoes.Show(on);
 
+    // The game writes its own types with Newtonsoft.Json, which it ships: the winner as it would save it.
+    private static readonly System.Reflection.MethodInfo? JsonWrite = GameSurface.Method("game.json-write");
+
+    public string WeeklyWinnerJson()
+    {
+        var winner = Assets.Api.ConfigApi.LastWeekWinner;
+        return winner == null || JsonWrite == null ? "null" : JsonWrite.Invoke(null, new object[] { winner }) as string ?? "null";
+    }
+
     public void Unsplit()
     {
         if (Ui.ScreenPanes.Shared.Holder == "plugin") { Ui.ScreenPanes.Shared.End(); }

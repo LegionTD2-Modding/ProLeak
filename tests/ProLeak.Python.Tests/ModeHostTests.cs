@@ -166,6 +166,22 @@ b.ModeOn('game.tick', False, 0, tick)
     }
 
     [Fact]
+    public void OnlyTheRunningModesPluginTellsItsServer()
+    {
+        var a = Plugin("modet", @"
+def heard(ev):
+    seen.append(ev.message + ':' + ev.data)
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
+b.ModeOn('mode.message', False, 0, heard)
+");
+        var (_, m) = Play($"{a}:rev");
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ModeTell("someone.else", "boost", "{}")));
+        _f.Main.Run(() => _f.Runtime.Bridge.ModeTell(a, "boost", "{\"gold\": 5}"));
+        Ticks(m, 6100, 6300);
+        Assert.Equal("boost:{\"gold\": 5}", Seen());
+    }
+
+    [Fact]
     public void ClientScopeCodeCannotReachTheServer()
     {
         var a = Plugin("modes", @"

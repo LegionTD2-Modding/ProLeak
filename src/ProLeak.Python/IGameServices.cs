@@ -171,6 +171,8 @@ public interface IGameServices
     string? WatchControl(string op, float value);
     /// <summary>JSON of the recording playing, or <c>null</c>.</summary>
     string WatchStatusJson();
+    /// <summary>Last week's weekly challenge winner as the client holds it (the game's own JSON of it), or "null".</summary>
+    string WeeklyWinnerJson();
 
     /// <summary>The path of the recording playing, or null.</summary>
     string? WatchingPath();
@@ -300,6 +302,7 @@ public sealed class NullGameServices : IGameServices
     public string? Watch(string path, bool accept) => "not in game";
     public string? WatchControl(string op, float value) => "not in game";
     public string WatchStatusJson() => "null";
+    public string WeeklyWinnerJson() => "null";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
 

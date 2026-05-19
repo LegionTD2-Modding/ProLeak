@@ -727,6 +727,22 @@ public sealed partial class Bridge
     public bool ModeSystem(string name) => GameModes.System(name);
     public void ModeSetPolicy(string name, PyObject? fn) => GameModes.SetPolicy(name, fn);
     public ProLeak.Server.ServerGame ModeGame() => GameModes.Game();
+
+    public string WeeklyWinnerJson()
+    {
+        RequireMain("game.weekly_winner");
+        Require();
+        return _s.Game.WeeklyWinnerJson();
+    }
+
+    /// <summary>Client scope: the running mode's plugin tells its server side something (JSON data).</summary>
+    public void ModeTell(string owner, string name, string data)
+    {
+        RequireMain("modes.tell");
+        if (name.Length == 0 || name.Length > 64) { throw new ArgumentException("modes.tell: a message's name is 1 to 64 characters"); }
+        if (data.Length > 16384) { throw new ArgumentException("modes.tell: a message's data is at most 16 KB"); }
+        GameModes.Tell(owner, name, data);
+    }
     public string ModeCheatRule() => GameModes.CheatRule();
     public void ModeSetCheatRule(string rule) => GameModes.SetCheatRule(rule);
     public bool ModeCommandOn(string name) => GameModes.CommandOn(name);
@@ -1194,6 +1210,7 @@ public sealed partial class Bridge
         ["GroundMark"] = "camera",
         ["Split"] = "camera",
         ["Echoes"] = "echoes",
+        ["WeeklyWinnerJson"] = "world",
         ["PaneLook"] = "camera",
         ["PaneFit"] = "camera",
         ["PaneJson"] = "camera",

@@ -160,6 +160,34 @@ def list_modes() -> list[dict]:
     return json.loads(str(_runtime.bridge().ModesJson()))
 
 
+def tell(name: str, data: object = None) -> None:
+    """From the mode's client-scope code (the rest of its plugin), sends its server-scope code a
+    message: the mode's handlers of `mode.message` get `ev.message`, `ev.data` (the data as JSON
+    text) and `ev.slot`, on the next server tick. Only the running mode's own plugin can tell. At a
+    friend's computer the message goes to the host's server over Steam, with the friend's slot.
+
+    Args:
+        name: The message's name, 1 to 64 characters.
+        data: Anything `json.dumps` writes, at most 16 KB of it.
+
+    Example:
+        import json
+        from proleak import chat, modes
+
+        @chat.command("boost")
+        def boost(cmd):
+            modes.tell("boost", {"gold": 50})
+
+        @modes.on("mode.message")
+        def heard(ev):
+            if ev.message == "boost":
+                ev.game.players[0].gold += json.loads(ev.data)["gold"]
+    """
+    _runtime.require_main("modes.tell")
+    with mapped():
+        _runtime.bridge().ModeTell(_runtime.owner_of(), str(name), json.dumps(data))
+
+
 def game() -> Game:
     """The running mode's game (server scope only).
 
