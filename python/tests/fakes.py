@@ -114,6 +114,7 @@ class FakeServerUnit:
         self.Id, self.Type, self.Owner, self.Lane = id_, type_, owner, lane
         self.X, self.Z, self.Life, self.Alive, self.Controlled = 1.0, 2.0, 120.0, True, False
         self.Fights = True
+        self.IsFighter = owner == 1
         self.orders = []
 
     def OrderMove(self, x, z): self.orders.append(("move", x, z))

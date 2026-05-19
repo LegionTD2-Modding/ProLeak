@@ -370,6 +370,13 @@ class Unit:
             self._raw.Controlled = bool(value)
 
     @property
+    def is_fighter(self) -> bool:
+        """True for a fighter of a player's lane: one a builder placed (in a fight, the unit
+        fighting for it)."""
+        with mapped():
+            return bool(self._raw.IsFighter)
+
+    @property
     def fights(self) -> bool:
         """Whether it takes targets of its own. A unit that does not still walks its route and
         follows `order_move` and `order_attack`."""
