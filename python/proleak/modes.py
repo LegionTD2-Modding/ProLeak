@@ -962,6 +962,26 @@ class Game:
         with mapped():
             return Unit(self._raw.Spawn(str(type), int(owner), float(x), float(z)))
 
+    def load_build(self, build: dict | str) -> None:
+        """Loads a saved build onto the player's lane: the game's `-save` text, or a weekly
+        challenge winner's `towerBuild`. The player's fighters go; the saved ones stand with
+        their stacks, and the rolls, legion spell and champion follow.
+
+        Args:
+            build: The build, as a dict or its JSON text.
+
+        Example:
+            import json
+            from proleak import modes
+
+            @modes.on("mode.message")
+            def winner(ev):
+                if ev.message == "build":
+                    ev.game.load_build(json.loads(ev.data))
+        """
+        with mapped():
+            self._raw.LoadBuild(build if isinstance(build, str) else json.dumps(build))
+
     def monument(self, slot: int, flag: int, unit_type: str | None, pedestal: str = "") -> None:
         """Shows a monument of `unit_type` on a lane's flag, in place of what the player's cards
         put there; set in `setup` or at any time in the game.

@@ -176,6 +176,8 @@ class FakeServerGame:
         u = FakeServerUnit(99, type_, owner, 0)
         self.units[99] = u
         return u
+    def LoadBuild(self, build):
+        self.loaded = json.loads(build)
     def Monument(self, slot, flag, unit_type, pedestal):
         self.monuments = getattr(self, "monuments", [])
         self.monuments.append((slot, flag, unit_type, pedestal))

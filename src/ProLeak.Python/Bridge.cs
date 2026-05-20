@@ -699,14 +699,14 @@ public sealed partial class Bridge
     {
         ["id"] = m.Id, ["owner"] = m.Owner, ["name"] = m.Name, ["title"] = m.Title, ["map"] = m.Map, ["players"] = m.Players,
         ["subtitle"] = m.Card.Subtitle, ["image"] = m.Card.Image, ["tooltip"] = m.Card.Tooltip, ["hue"] = m.Card.Hue,
-        ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup,
+        ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup, ["playing"] = GameModes.Running?.Id == m.Id,
     })).ToList());
 
     private static readonly Dictionary<string, object?> ClassicMode = new()
     {
         ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "", ["players"] = 0,
         ["subtitle"] = "The game as the official server plays it, on this computer.", ["image"] = ProLeak.Python.Modes.ModeCatalog.DefaultImage,
-        ["tooltip"] = "", ["hue"] = null, ["info"] = "", ["info_popup"] = "",
+        ["tooltip"] = "", ["hue"] = null, ["info"] = "", ["info_popup"] = "", ["playing"] = false,
     };
 
     /// <summary>

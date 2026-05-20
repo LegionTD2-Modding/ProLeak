@@ -111,6 +111,14 @@ def test_players_units_and_the_clock(bridge):
     assert spawned.id == 99
 
 
+def test_a_build_is_loaded_from_a_dict_or_its_text(bridge):
+    game = modes.Game(bridge.server_game)
+    game.load_build({"Towers": [], "Wave": 3})
+    assert bridge.server_game.loaded == {"Towers": [], "Wave": 3}
+    game.load_build('{"Wave": 4}')
+    assert bridge.server_game.loaded == {"Wave": 4}
+
+
 def test_a_monument_names_its_lane_flag_unit_and_pedestal(bridge):
     game = modes.Game(bridge.server_game)
     game.monument(1, 3, "proton_unit_id", "gold")

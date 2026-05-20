@@ -175,6 +175,11 @@ b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('
 b.ModeOn('mode.message', False, 0, heard)
 ");
         var (_, m) = Play($"{a}:rev");
+        using (var modes = System.Text.Json.JsonDocument.Parse(AsCore(() => _f.Runtime.Bridge.ModesJson())!))
+        {
+            var playing = modes.RootElement.EnumerateArray().Where(e => e.GetProperty("playing").GetBoolean()).Select(e => e.GetProperty("id").GetString());
+            Assert.Equal(new[] { $"{a}:rev" }, playing);
+        }
         Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ModeTell("someone.else", "boost", "{}")));
         _f.Main.Run(() => _f.Runtime.Bridge.ModeTell(a, "boost", "{\"gold\": 5}"));
         Ticks(m, 6100, 6300);
