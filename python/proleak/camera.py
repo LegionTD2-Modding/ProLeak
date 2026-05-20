@@ -426,6 +426,12 @@ class Pane:
             return json.loads(str(_runtime.bridge().PaneJson(self._token, self.index)))
 
     @property
+    def has_controls(self) -> bool:
+        """True for the pane the game camera draws: the one the player's keys, screen edges, wheel
+        and clicks move. With `follow_mouse`, that is the pane under the mouse."""
+        return self.index == 0
+
+    @property
     def alive(self) -> bool:
         """False once the split has ended."""
         return bool(_runtime.bridge().SplitAlive(self._token))
@@ -531,6 +537,42 @@ def split(columns: int = 2, rows: int = 1, areas: list[Area] | None = None, foll
         token = _runtime.bridge().Split(owner, json.dumps(chosen), bool(follow_mouse))
     _held[owner] = token
     return tuple(Pane(token, i) for i in range(len(chosen)))
+
+
+class MouseDict(TypedDict):
+    x: float
+    """Its place across the screen, 0 at the left edge to 1 at the right."""
+    y: float
+    """Its place down the screen, 0 at the top to 1 at the bottom."""
+    pane: int | None
+    """The index of the pane of a split screen it is over; None when the screen is not split or
+    the mouse is between panes."""
+    map: tuple[float, float] | None
+    """The map point `(x, z)` it points at, through the camera under it; None off the map."""
+
+
+def mouse() -> MouseDict:
+    """Where the mouse is, the pane of a split screen it is over and the map point it points at.
+    Reading it changes nothing in the game, so it works on any server. While a mouse-look
+    [third_person][proleak.camera.third_person] view has the cursor, the mouse is the screen's
+    centre, under the crosshair.
+
+    Example:
+        from proleak import camera, chat
+
+        @chat.command("here")
+        def here(cmd):
+            m = camera.mouse()
+            if m["map"] is not None:
+                x, z = m["map"]
+                cmd.reply(f"x {x:.1f}, z {z:.1f}, pane {m['pane']}")
+    """
+    _runtime.require_main("camera.mouse")
+    with mapped():
+        state = json.loads(str(_runtime.bridge().MouseJson()))
+    if state.get("map") is not None:
+        state["map"] = tuple(state["map"])
+    return state
 
 
 def unsplit() -> None:

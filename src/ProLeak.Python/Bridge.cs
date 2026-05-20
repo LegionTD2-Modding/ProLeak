@@ -364,6 +364,14 @@ public sealed partial class Bridge
 
     public bool SplitAlive(long token) => _split?.Token == token;
 
+    /// <summary>Main thread. Where the mouse is and what it points at: reading it changes nothing, so it is allowed everywhere.</summary>
+    public string MouseJson()
+    {
+        RequireMain("camera.mouse");
+        Require();
+        return _s.Game.MouseJson();
+    }
+
     // The plugins that asked for echoes; they show while any of them does.
     private readonly Dictionary<string, long> _echoes = new(StringComparer.Ordinal);
 
@@ -1209,6 +1217,7 @@ public sealed partial class Bridge
         ["CameraOverviewOn"] = "camera",
         ["GroundMark"] = "camera",
         ["Split"] = "camera",
+        ["MouseJson"] = "camera",
         ["Echoes"] = "echoes",
         ["WeeklyWinnerJson"] = "world",
         ["PaneLook"] = "camera",

@@ -60,6 +60,8 @@ public interface IGameServices
     void Unsplit();
     /// <summary>Whether the other team's units stay in view, still, as the fog took them at the end of a fight.</summary>
     void Echoes(bool on);
+    /// <summary>The mouse: its screen place, the pane under it and the map point it points at (JSON).</summary>
+    string MouseJson();
     void PaneLook(int pane, ProLeak.Core.World.PaneLook look);
     /// <summary>Points a pane so a part of the map fills it.</summary>
     void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ);
@@ -248,6 +250,7 @@ public sealed class NullGameServices : IGameServices
     public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false) => false;
     public void Unsplit() { }
     public void Echoes(bool on) { }
+    public string MouseJson() => "null";
     public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) { }
     public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) { }
     public string PaneJson(int pane) => "null";

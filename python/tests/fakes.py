@@ -346,7 +346,7 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
-             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -676,6 +676,9 @@ class FakeBridge:
 
     def Echoes(self, owner, on):
         self.echoes = (owner, on)
+
+    def MouseJson(self):
+        return json.dumps({"x": 0.75, "y": 0.5, "pane": 1, "map": [22.5, 48.0]})
 
     def SplitAlive(self, token):
         return bool(self.split) and self.split[0] == token

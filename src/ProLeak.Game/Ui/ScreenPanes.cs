@@ -207,6 +207,47 @@ internal sealed class ScreenPanes
         return null;
     }
 
+    /// <summary>
+    /// Where the mouse is, as plugins read it: its place on the screen (fractions from the top
+    /// left), the pane under it (null when the screen is not split, or between panes) and the map
+    /// point it points at through that pane's camera (null off the map). While a mouse-look view
+    /// has the cursor, the mouse is the screen's centre, under the view's crosshair.
+    /// </summary>
+    public string MouseJson()
+    {
+        var main = GameCamera.DebugMainCameraComponent;
+        var mouse = Input.mousePosition;
+        int? pane = null;
+        var camera = main;
+        for (var i = 0; i < _panes.Count; i++)
+        {
+            var c = _panes[i].Camera ?? main;
+            if (c != null && c.enabled && c.pixelRect.Contains(mouse))
+            {
+                pane = i;
+                camera = c;
+            }
+        }
+        if (_panes.Count > 0 && pane == null) { camera = null; }
+        object? point = null;
+        if (camera != null && HudApi.CurrentView == "game")
+        {
+            var ray = camera.ScreenPointToRay(mouse);
+            // The ground's height where the ray meets it, found again from where it met the last guess.
+            var height = 0f;
+            for (var i = 0; i < 3 && Mathf.Abs(ray.direction.y) > 1e-4f; i++)
+            {
+                var at = ray.origin + ray.direction * ((height - ray.origin.y) / ray.direction.y);
+                height = Ground(at.x, at.z);
+                if (i == 2) { point = new List<object?> { at.x, at.z }; }
+            }
+        }
+        return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["x"] = mouse.x / Mathf.Max(Screen.width, 1), ["y"] = 1f - mouse.y / Mathf.Max(Screen.height, 1), ["pane"] = pane, ["map"] = point,
+        });
+    }
+
     /// <summary>Where pane <paramref name="pane"/> looks, as plugins read it.</summary>
     public string Json(int pane)
     {

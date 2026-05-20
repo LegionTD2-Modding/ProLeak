@@ -148,6 +148,14 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void TheMouseIsReadInOfficialGames()
+    {
+        Kind("Normal");
+        Assert.Contains("\"pane\": 1", _f.Main.Run(() => _f.Runtime.Bridge.MouseJson()));
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void EchoesShowWhileAnyPluginAsksAndStopWithTheLastOne()
     {
         Kind("Normal");

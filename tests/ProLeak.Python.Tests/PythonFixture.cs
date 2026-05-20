@@ -189,6 +189,7 @@ public sealed class FakeGame : IGameServices
     }
     public void Unsplit() => Panes = null;
     public bool EchoesOn { get; private set; }
+    public string MouseJson() => "{\"x\": 0.75, \"y\": 0.5, \"pane\": 1, \"map\": [22.5, 48.0]}";
     public string WeeklyWinnerJson() => "{\"displayName\": \"Winner\", \"towerBuild\": {\"Wave\": 9}}";
     public void Echoes(bool on) => EchoesOn = on;
     public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) => Looks[pane] = look;

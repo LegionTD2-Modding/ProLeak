@@ -152,3 +152,13 @@ def test_a_grid_is_in_reading_order_and_at_most_four_panes(bridge):
     with pytest.raises(ValueError):
         as_plugin("p.s", lambda: camera.split(3, 2))
     as_plugin("p.s", camera.unsplit)
+
+
+def test_the_mouse_is_read_anywhere_with_its_pane_and_map_point(bridge):
+    bridge.kind = "official_ranked"
+    m = as_plugin("p.m", camera.mouse)
+    assert (m["pane"], m["map"]) == (1, (22.5, 48.0))
+    bridge.kind = "local"
+    lanes, king = as_plugin("p.m", lambda: camera.split(2))
+    assert (lanes.has_controls, king.has_controls) == (True, False)
+    as_plugin("p.m", camera.unsplit)

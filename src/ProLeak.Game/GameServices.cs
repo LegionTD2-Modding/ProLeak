@@ -205,6 +205,8 @@ internal sealed class GameServices : IGameServices
 
     public void Echoes(bool on) => Ui.Echoes.Show(on);
 
+    public string MouseJson() => Ui.ScreenPanes.Shared.MouseJson();
+
     // The game writes its own types with Newtonsoft.Json, which it ships: the winner as it would save it.
     private static readonly System.Reflection.MethodInfo? JsonWrite = GameSurface.Method("game.json-write");
 
