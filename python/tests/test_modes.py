@@ -20,6 +20,15 @@ def test_a_mode_registers_its_setup_and_its_card_with_the_bridge(bridge):
     wrapped(bridge.server_game)
     assert bridge.server_game.lanes == {1: "Human"}
     assert bridge.mode_assets == []
+    assert bridge.mode_record is False
+
+
+def test_a_mode_asks_to_be_recorded(bridge):
+    @modes.mode("kept", title="Kept", subtitle="Recorded.", record=True)
+    def setup(game):
+        pass
+
+    assert bridge.mode_record is True
 
 
 def test_a_mode_lists_the_assets_only_it_uses(bridge):

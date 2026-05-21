@@ -622,7 +622,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                             // A local game records only for a mode that asks to (ProLeak's copy of
                             // the game does).
                             // A friend's game records as its host's does.
-                            if (LocalServer.LocalHost.Active?.IsWatching == true || !control.Arm(id) || !Allowed("recorder"))
+                            var notRecorded = LocalServer.LocalHost.ServesTheClient() && Runtime?.Bridge.ModeRecords(LocalServer.LocalHost.Active?.Mode) != true;
+                            if (LocalServer.LocalHost.Active?.IsWatching == true || notRecorded || !control.Arm(id) || !Allowed("recorder"))
                             {
                                 session.End();
                                 return;

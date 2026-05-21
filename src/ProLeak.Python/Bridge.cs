@@ -645,7 +645,7 @@ public sealed partial class Bridge
     /// (NaN for the default purple), and the info link under it that opens the info popup's text.
     /// </summary>
     public string ModeRegister(string name, string title, string subtitle, string map, int players, string image, string tooltip, double hue,
-        string info, string infoPopup, PyObject? setup, string assets = "[]")
+        string info, string infoPopup, PyObject? setup, string assets = "[]", bool record = false)
     {
         var owner = Plugin("modes.mode");
         Require();
@@ -657,6 +657,7 @@ public sealed partial class Bridge
         var entry = GameModes.Catalog.Register(owner, name, card, map ?? "", players,
             setup == null || setup.IsNone() ? null : setup);
         entry.Assets = used;
+        entry.Record = record;
         _s.Owners.Add(owner, new OwnedAction("mode", () =>
         {
             GameModes.Released(owner);
@@ -742,6 +743,13 @@ public sealed partial class Bridge
         Require();
         return _s.Game.WeeklyWinnerJson();
     }
+
+    /// <summary>
+    /// Whether a local game of <paramref name="mode"/> is recorded when Record games is on: ProLeak's
+    /// own copy of the game always, a plugin's mode when it asked to be.
+    /// </summary>
+    public bool ModeRecords(string? mode) =>
+        string.IsNullOrEmpty(mode) || mode == ProLeak.Python.Modes.ModeCatalog.ClassicId || GameModes.Catalog.Find(mode!, null)?.Record == true;
 
     /// <summary>Client scope: the running mode's plugin tells its server side something (JSON data).</summary>
     public void ModeTell(string owner, string name, string data)

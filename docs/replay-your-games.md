@@ -14,6 +14,11 @@ ProLeak records every game unless **Record games** is off: under **Recordings** 
 `Mods > Advanced`, or `record: false` in `ProLeak/config/proleak.yml`. A change applies from the
 next game, so a recording always starts at the start of its game.
 
+Official games are always recorded while the setting is on. A local game is recorded when it
+plays the game itself (the **Legion TD 2** card of [local games](local-games.md)), or a mode
+whose plugin asks for it (`record=True` in [`modes.mode`](modes.md)); other modes' games are
+not.
+
 If the connection drops and you rejoin the same game, the recording goes on in the same file.
 
 Each game becomes `ProLeak/recordings/<date>-<time>-<game id>.ltd2demo`. A toast ("Game saved")

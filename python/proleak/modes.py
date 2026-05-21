@@ -33,7 +33,7 @@ _SYSTEMS = {
 
 def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tooltip: str | None = None,
          hue: float | None = None, info: str | None = None, info_popup: str | None = None,
-         map: str | None = None, players: int | None = None, assets: list[str] | None = None) -> Callable[[Setup], Setup]: # noqa: A002
+         map: str | None = None, players: int | None = None, assets: list[str] | None = None, record: bool = False) -> Callable[[Setup], Setup]: # noqa: A002
     """Registers a game mode of this plugin; decorates its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
@@ -87,7 +87,7 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
         with mapped():
             _runtime.bridge().ModeRegister(str(name), str(title), str(subtitle), str(map or ""), int(players or 0), str(image or ""),
                                            str(tooltip or ""), float("nan") if hue is None else float(hue), str(info or ""),
-                                           str(info_popup or ""), run, json.dumps([str(a) for a in assets or []]))
+                                           str(info_popup or ""), run, json.dumps([str(a) for a in assets or []]), bool(record))
         return setup
     return register
 

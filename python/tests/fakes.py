@@ -411,9 +411,10 @@ class FakeBridge:
     def AssetMapRestore(self): self._asset("restore_map")
     def AssetLighting(self, look): self._asset("lighting", json.loads(look))
     def AssetLightingReset(self): self._asset("reset_lighting")
-    def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup, assets="[]"):
+    def ModeRegister(self, name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup, assets="[]", record=False):
         self.modes.append((name, title, subtitle, map_, players, image, tooltip, hue, info, info_popup, setup))
         self.mode_assets = json.loads(assets)
+        self.mode_record = record
         return "p.test:" + name
     def ModeOn(self, event, pre, priority, fn):
         self.mode_handlers.append((event, pre, priority, fn))

@@ -166,6 +166,19 @@ b.ModeOn('game.tick', False, 0, tick)
     }
 
     [Fact]
+    public void OnlyModesThatAskAreRecordedAndTheGameItselfAlwaysIs()
+    {
+        var a = Plugin("moder", @"
+b.ModeRegister('quiet', 'Quiet', 'Not recorded.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
+b.ModeRegister('kept', 'Kept', 'Recorded.', 'legiontd2', 0, '', '', float('nan'), '', '', None, '[]', True)
+");
+        Assert.False(_f.Runtime.Bridge.ModeRecords($"{a}:quiet"));
+        Assert.True(_f.Runtime.Bridge.ModeRecords($"{a}:kept"));
+        Assert.True(_f.Runtime.Bridge.ModeRecords(ProLeak.Python.Modes.ModeCatalog.ClassicId));
+        Assert.True(_f.Runtime.Bridge.ModeRecords(null));
+    }
+
+    [Fact]
     public void OnlyTheRunningModesPluginTellsItsServer()
     {
         var a = Plugin("modet", @"

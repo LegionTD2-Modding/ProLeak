@@ -71,6 +71,8 @@ public sealed class ModeEntry
     public PyObject? Setup { get; }
     /// <summary>The game's sounds, models and effects the mode uses, loaded as its server starts.</summary>
     public IReadOnlyList<string> Assets { get; set; } = Array.Empty<string>();
+    /// <summary>Whether its games are recorded when Record games is on; ProLeak's own copy of the game is.</summary>
+    public bool Record { get; set; }
 }
 
 /// <summary>A server-scope handler a plugin subscribed, used while its mode runs.</summary>
