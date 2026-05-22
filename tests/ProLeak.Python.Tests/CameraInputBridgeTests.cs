@@ -156,6 +156,19 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void AHeldKeyIsReadInOfficialGamesAndANumberIsRefused()
+    {
+        Kind("Normal");
+        _f.Game.Held.Add("W");
+        Assert.True(_f.Main.Run(() => _f.Runtime.Bridge.KeyHeld("W")));
+        Assert.False(_f.Main.Run(() => _f.Runtime.Bridge.KeyHeld("Mouse0")));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.KeyHeld("NotAKey")));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.KeyHeld("8")));
+        _f.Game.Held.Clear();
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void EchoesShowWhileAnyPluginAsksAndStopWithTheLastOne()
     {
         Kind("Normal");

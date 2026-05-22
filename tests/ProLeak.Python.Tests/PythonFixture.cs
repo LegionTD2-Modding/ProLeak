@@ -212,6 +212,8 @@ public sealed class FakeGame : IGameServices
         return true;
     }
     public void KeyUnwatch(string key) => Watched.Remove(key);
+    public readonly HashSet<string> Held = new();
+    public bool? KeyHeld(string key) => key is "W" or "Mouse0" || key.All(char.IsDigit) ? Held.Contains(key) : null;
     public void NameplateText(long handle, string text) { }
     public void NameplateRemove(long handle) => PlatesRemoved.Add(handle);
     public ProLeak.Core.World.PovView? PovView;

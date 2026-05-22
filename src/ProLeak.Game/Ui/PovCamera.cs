@@ -52,6 +52,7 @@ internal sealed class PovCamera
         public float BillboardsAt = float.NegativeInfinity;
         public BillBoard[] Billboards = Array.Empty<BillBoard>();
         public readonly List<Renderer> Hidden = new();
+        public bool CursorTaken;
     }
 
     // Close enough to sit at a unit's head without cutting into what is in front of it.
@@ -65,6 +66,11 @@ internal sealed class PovCamera
     // Degrees the third-person camera turns per unit of mouse movement while the middle button is held.
     private const float OrbitSensitivity = 3;
 
+    private static readonly System.Reflection.PropertyInfo? MenuOpen = GameSurface.Property("pov.menu-open");
+    private static readonly System.Reflection.PropertyInfo? ChatOpen = GameSurface.Property("pov.chat-open");
+    private static PovCamera? _shared;
+    private GameObject? _crosshair;
+
 
     private readonly Action<string> _warn;
     private readonly Action<string> _info;
@@ -75,7 +81,40 @@ internal sealed class PovCamera
     {
         _warn = warn;
         _info = info;
+        _shared = this;
         Camera.onPreCull += OnPreCull;
+    }
+
+    /// <summary>
+    /// True while a mouse-look view has the mouse and keys: the game's own hotkeys and clicks on
+    /// the world wait, and the mouse points from the screen's centre.
+    /// </summary>
+    public static bool Capturing()
+    {
+        if (_shared?._active is not { } a || !a.View.MouseLook) { return false; }
+        return PovCapture.Holds(true, MenuOpen?.GetValue(null) is true, ChatOpen?.GetValue(null) is true, HudApi.CurrentPopup);
+    }
+
+    /// <summary>
+    /// The game's key and world-click handling for one frame: its keys skipped while the view holds
+    /// them, its clicks while a mouse-look view has the controls.
+    /// </summary>
+    public static void Patch(GameAssets.LatePatches late)
+    {
+        late.Prefix("pov.game-keys", "camera", typeof(PovCamera), nameof(GameInputPrefix));
+        late.Prefix("pov.game-clicks", "camera", typeof(PovCamera), nameof(GameInputPrefix));
+    }
+
+    [PatchBody]
+    private static bool GameInputPrefix(System.Reflection.MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return !Capturing(); }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
     }
 
     /// <summary>Raised when a view ends by itself (its unit left the game).</summary>
@@ -169,6 +208,7 @@ internal sealed class PovCamera
 
     private void Place(Active a, Camera cam)
     {
+        TakeCursor(a, Capturing());
         // The ridden unit died: the view ends (a wave copy cleared at the end of its wave is not
         // marked dead, and the view follows the placed fighter again).
         if (a.Shown >= 0 && GameWorld.MarkedDead(a.Shown))
@@ -218,7 +258,8 @@ internal sealed class PovCamera
         if (a.View.Mode == PovMode.Third)
         {
             if (float.IsNaN(a.Yaw)) { a.Yaw = facing; }
-            if (a.View.Orbit) { Turn(a); }
+            if (a.View.MouseLook) { Aim(a); }
+            else if (a.View.Orbit) { Turn(a); }
             var (ox, oy, oz) = PovPose.Orbit(anchor.x, anchor.y, anchor.z, a.Yaw, a.Pitch, a.Distance);
             cam.transform.SetPositionAndRotation(new Vector3(ox, oy, oz), Quaternion.Euler(a.Pitch, a.Yaw, 0));
         }
@@ -282,6 +323,67 @@ internal sealed class PovCamera
         var wheel = Input.mouseScrollDelta.y;
         if (dx == 0 && dy == 0 && wheel == 0) { return; }
         (a.Yaw, a.Pitch, a.Distance) = PovOrbit.Turn(a.Yaw, a.Pitch, a.Distance, dx, dy, wheel);
+    }
+
+    // Mouse look: the mouse turns the camera with no button held, while the view has the cursor.
+    private static void Aim(Active a)
+    {
+        if (!a.CursorTaken) { return; }
+        var dx = Input.GetAxis("Mouse X") * OrbitSensitivity;
+        var dy = -Input.GetAxis("Mouse Y") * OrbitSensitivity;
+        var wheel = Input.mouseScrollDelta.y;
+        if (dx == 0 && dy == 0 && wheel == 0) { return; }
+        (a.Yaw, a.Pitch, a.Distance) = PovOrbit.Turn(a.Yaw, a.Pitch, a.Distance, dx, dy, wheel);
+    }
+
+    // The cursor is locked at the screen's centre under a crosshair while the view has it, and the
+    // game's own lock setting is put back once it lets go (a menu, the chat, the view's end).
+    private void TakeCursor(Active a, bool take)
+    {
+        if (take)
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+            a.CursorTaken = true;
+        }
+        else if (a.CursorTaken)
+        {
+            a.CursorTaken = false;
+            Cursor.visible = true;
+            Assets.Features.Hud.MouseCursor.RefreshCursorLock();
+        }
+        Crosshair(take);
+    }
+
+    private void Crosshair(bool show)
+    {
+        if (!show)
+        {
+            if (_crosshair != null) { _crosshair.SetActive(false); }
+            return;
+        }
+        if (_crosshair == null)
+        {
+            _crosshair = new GameObject("ProLeak crosshair");
+            UnityEngine.Object.DontDestroyOnLoad(_crosshair);
+            var canvas = _crosshair.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = short.MaxValue;
+            foreach (var size in new[] { new Vector2(2, 16), new Vector2(16, 2) })
+            {
+                var bar = new GameObject("bar");
+                bar.transform.SetParent(_crosshair.transform, false);
+                var image = bar.AddComponent<UnityEngine.UI.Image>();
+                image.color = Color.white;
+                image.raycastTarget = false;
+                bar.AddComponent<UnityEngine.UI.Outline>().effectColor = new Color(0, 0, 0, 0.8f);
+                var rect = image.rectTransform;
+                rect.anchorMin = rect.anchorMax = new Vector2(0.5f, 0.5f);
+                rect.sizeDelta = size;
+                rect.anchoredPosition = Vector2.zero;
+            }
+        }
+        _crosshair.SetActive(true);
     }
 
     private static void Pose(Active a, Camera cam, Vector3 position, Quaternion rotation)
@@ -368,6 +470,7 @@ internal sealed class PovCamera
         var a = _active;
         if (a == null) { return; }
         _active = null;
+        TakeCursor(a, false);
         ShowAgain(a);
         ShowBar(a);
         var cam = Camera.main;

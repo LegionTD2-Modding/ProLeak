@@ -224,6 +224,7 @@ class FakeBridge:
         self.plates = []
         self.plates_removed = False
         self.keys = set()
+        self.held = set()
         self.camera_set = []
         self.pov = None
         self.pov_view = None
@@ -357,7 +358,8 @@ class FakeBridge:
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
-             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
+             "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
+             "KeyHeld": "camera", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -592,6 +594,11 @@ class FakeBridge:
     def NameplateStyle(self, token, style):
         s = json.loads(style)
         self.plate_style = (token, s.get("color"), s.get("size"), s.get("spacing"))
+
+    def KeyHeld(self, key):
+        if not key[:1].isalpha():
+            raise ValueError(f"'{key}' is not a key name")
+        return key in self.held
 
     def KeyWatch(self, owner, key):
         self.keys.add((owner, key))

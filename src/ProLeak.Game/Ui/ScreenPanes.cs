@@ -216,7 +216,7 @@ internal sealed class ScreenPanes
     public string MouseJson()
     {
         var main = GameCamera.DebugMainCameraComponent;
-        var mouse = Input.mousePosition;
+        var mouse = PovCamera.Capturing() ? new Vector3(Screen.width / 2f, Screen.height / 2f, 0) : Input.mousePosition;
         int? pane = null;
         var camera = main;
         for (var i = 0; i < _panes.Count; i++)

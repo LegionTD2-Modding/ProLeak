@@ -212,6 +212,9 @@ public interface IGameServices
     void OpenUrl(string url);
     bool KeyWatch(string key);
     void KeyUnwatch(string key);
+
+    /// <summary>Main thread. Whether <paramref name="key"/> (a Unity KeyCode name) is held down now; null when it names no key.</summary>
+    bool? KeyHeld(string key);
 }
 
 public sealed class NullGameServices : IGameServices
@@ -308,6 +311,7 @@ public sealed class NullGameServices : IGameServices
     public string WeeklyWinnerJson() => "null";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
+    public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");
 
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) =>
         throw new InvalidOperationException("not in game");

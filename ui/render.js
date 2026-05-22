@@ -126,7 +126,8 @@ var ProLeakRender = (function () {
     function keyLabel(name) {
       var n = String(name || '');
       if (n.indexOf('Alpha') === 0) { return n.substring(5); }
-      var friendly = { UpArrow: 'Up', DownArrow: 'Down', LeftArrow: 'Left', RightArrow: 'Right', LeftBracket: '[', RightBracket: ']' };
+      var friendly = { UpArrow: 'Up', DownArrow: 'Down', LeftArrow: 'Left', RightArrow: 'Right', LeftBracket: '[', RightBracket: ']',
+        Mouse0: 'Left mouse', Mouse1: 'Right mouse', Mouse2: 'Middle mouse', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5' };
       return friendly[n] || n;
     }
 
@@ -140,9 +141,21 @@ var ProLeakRender = (function () {
       if (ev.preventDefault) { ev.preventDefault(); }
       redraw();
     };
+    // A mouse button pressed while a binding listens is its new value too (Mouse0 is the left
+    // button). It reaches the window before the binding's own press, which then does nothing.
+    pg.mouseDown = function (ev) {
+      var wid = pg.listening;
+      if (!wid || !(ev.button >= 0 && ev.button <= 4)) { return; }
+      pg.listening = null;
+      event(wid, 'change', 'Mouse' + ev.button);
+      if (ev.stopPropagation) { ev.stopPropagation(); }
+      if (ev.preventDefault) { ev.preventDefault(); }
+      redraw();
+    };
     if (!pg.keyListener && typeof window !== 'undefined' && window.addEventListener) {
       pg.keyListener = true;
       window.addEventListener('keydown', function (ev) { if (pg.keyDown) { pg.keyDown(ev); } }, true);
+      window.addEventListener('mousedown', function (ev) { if (pg.mouseDown) { pg.mouseDown(ev); } }, true);
     }
 
     function keyBinding(node) {
@@ -156,7 +169,7 @@ var ProLeakRender = (function () {
         } },
         listening ? text('press_a_key', 'Press a key') : keyLabel(p.value),
         h('span', { className: 'tooltiptext proleak-key-tip' },
-          text('proleak_key_tip', 'Left-click, then press a key. Escape cancels. Right-click resets.'))));
+          text('proleak_key_tip', 'Left-click, then press a key or a mouse button. Escape cancels. Right-click resets.'))));
     }
 
     function toggle(node) {

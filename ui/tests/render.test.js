@@ -322,6 +322,22 @@ test('a key binding listens after a click, takes the next key and Escape cancels
   assert.strictEqual(sent.length, 3);
 });
 
+test('a key binding takes a mouse button while it listens and shows its name', () => {
+  const sent = [];
+  const tree = { type: 'key', wid: 'a.b/p/2', props: { label: 'Cast key', value: 'Q' } };
+  let { pg, el } = render(tree, sent);
+  let stopped = 0;
+  const mouse = (button) => ({ button, stopPropagation() { stopped++; }, preventDefault() {} });
+  pg.mouseDown(mouse(1));                                            // not listening: the press is the form's
+  assert.deepStrictEqual([sent, stopped], [[], 0]);
+  press(find(el, field('toggle-button')));
+  pg.mouseDown(mouse(1));
+  assert.deepStrictEqual([sent.map((m) => m.value), stopped], [['Mouse1'], 1]);
+  tree.props.value = 'Mouse1';
+  el = render(tree, sent, pg).el;
+  assert.strictEqual(find(el, field('toggle-button')).children[0], 'Right mouse');
+});
+
 test('the color picker opens as a popup and leaves its line as it is', () => {
   const sent = [];
   const tree = { type: 'color', wid: 'a.b/p/1', props: { label: 'Tag', value: '#33ff33' } };

@@ -155,11 +155,11 @@ def _first_view(offset, pitch, show_unit, look=None):
     return view
 
 
-def _third_view(distance, yaw, pitch, show_unit, orbit):
+def _third_view(distance, yaw, pitch, show_unit, orbit, mouse_look=False):
     view = {"mode": "third", "distance": float(distance)}
     if yaw is not None:
         view["yaw"] = float(yaw)
-    view.update(pitch=float(pitch), show_unit=bool(show_unit), orbit=bool(orbit))
+    view.update(pitch=float(pitch), show_unit=bool(show_unit), orbit=bool(orbit), mouse_look=bool(mouse_look))
     return view
 
 
@@ -217,7 +217,7 @@ def pov(unit: Unit | int, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), 
 
 
 def third_person(unit: Unit | int, distance: float = 6.0, yaw: float | None = None, pitch: float = 25.0,
-                 show_unit: bool = True, orbit: bool = True) -> Pov:
+                 show_unit: bool = True, orbit: bool = True, mouse_look: bool = False) -> Pov:
     """Follow `unit` from behind and above; returns a [Pov][proleak.camera.Pov].
 
     The camera looks at the unit's head (or the top of its model). With `orbit`, read the view's
@@ -253,7 +253,7 @@ def third_person(unit: Unit | int, distance: float = 6.0, yaw: float | None = No
 
         ui.unit_menu.add("Follow", follow)
     """
-    return _start(unit, _third_view(distance, yaw, pitch, show_unit, orbit))
+    return _start(unit, _third_view(distance, yaw, pitch, show_unit, orbit, mouse_look))
 
 
 class Pov:
@@ -294,7 +294,8 @@ class Pov:
         if self.mode == "third":
             state = self._state()               # keep where the mouse left the camera
             current = {"distance": state["distance"], "yaw": state["yaw"], "pitch": state["pitch"],
-                       "show_unit": self._view["show_unit"], "orbit": self._view["orbit"]}
+                       "show_unit": self._view["show_unit"], "orbit": self._view["orbit"],
+                       "mouse_look": self._view.get("mouse_look", False)}
             current.update(changes)
             view = _third_view(**current)
         else:
@@ -358,6 +359,18 @@ class Pov:
     def yaw(self, value):
         self._third("yaw")
         self._apply(yaw=value)
+
+    @property
+    def mouse_look(self) -> bool:
+        """Third person: whether the mouse turns the camera with no button held, as
+        [third_person][proleak.camera.third_person] describes."""
+        self._third("mouse_look")
+        return self._view["mouse_look"]
+
+    @mouse_look.setter
+    def mouse_look(self, value):
+        self._third("mouse_look")
+        self._apply(mouse_look=value)
 
     @property
     def show_unit(self) -> bool:

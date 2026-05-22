@@ -112,7 +112,19 @@ public class PovPoseTests
         var (plain, _) = PovView.Parse("{\"mode\": \"third\"}");
         Assert.Equal((PovView.DefaultDistance, true), (plain!.Distance, plain.Orbit));
         Assert.Null(plain.Yaw);
+        Assert.False(plain.MouseLook);
         Assert.Equal(PovMode.First, PovView.Parse("{}").View!.Mode);
+        Assert.True(PovView.Parse("{\"mode\": \"third\", \"mouse_look\": true}").View!.MouseLook);
+    }
+
+    [Fact]
+    public void AMouseLookViewTakesTheControlsOnlyWhileNoMenuChatOrPopupIsOpen()
+    {
+        Assert.True(PovCapture.Holds(mouseLook: true, menu: false, chat: false, popup: ""));
+        Assert.False(PovCapture.Holds(mouseLook: false, menu: false, chat: false, popup: ""));
+        Assert.False(PovCapture.Holds(mouseLook: true, menu: true, chat: false, popup: ""));
+        Assert.False(PovCapture.Holds(mouseLook: true, menu: false, chat: true, popup: ""));
+        Assert.False(PovCapture.Holds(mouseLook: true, menu: false, chat: false, popup: "confirm"));
     }
 
     [Theory]
@@ -123,6 +135,8 @@ public class PovPoseTests
     [InlineData("{\"mode\": \"third\", \"orbit\": 1}", "orbit")]
     [InlineData("{\"distance\": 5}", "third")]
     [InlineData("{\"orbit\": true}", "third")]
+    [InlineData("{\"mouse_look\": true}", "third")]
+    [InlineData("{\"mode\": \"third\", \"mouse_look\": \"yes\"}", "mouse_look")]
     public void BadThirdPersonViewsAreRefused(string json, string reason)
     {
         var (view, error) = PovView.Parse(json);

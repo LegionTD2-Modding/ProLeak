@@ -99,6 +99,16 @@ public static class PovLook
     private static float Clamp(float v, float half) => Math.Max(-half, Math.Min(half, v));
 }
 
+/// <summary>When a mouse-look view takes the mouse and keys from the game.</summary>
+public static class PovCapture
+{
+    /// <summary>
+    /// True while a <paramref name="mouseLook"/> view runs and the player is in none of the game's
+    /// menus, its chat or a popup, which need the cursor and the keys.
+    /// </summary>
+    public static bool Holds(bool mouseLook, bool menu, bool chat, string? popup) => mouseLook && !menu && !chat && string.IsNullOrEmpty(popup);
+}
+
 public enum PovMode { First, Third }
 
 /// <summary>The settings of a unit view, as plugins pass them.</summary>
@@ -111,8 +121,9 @@ public sealed class PovView
     public const float DefaultDistance = 6;
 
     private PovView(PovMode mode, PovOffset offset, float pitch, bool showUnit, float distance, float? yaw, bool orbit,
-        float lookH, float lookV)
+        float lookH, float lookV, bool mouseLook)
     {
+        MouseLook = mouseLook;
         LookH = lookH;
         LookV = lookV;
         Mode = mode;
@@ -138,6 +149,13 @@ public sealed class PovView
 
     /// <summary>Third person: whether a middle-button drag turns the camera and the wheel moves it.</summary>
     public bool Orbit { get; }
+
+    /// <summary>
+    /// Third person: the mouse turns the camera without a button, the cursor stays hidden at the
+    /// screen's centre under a crosshair, and the game's own hotkeys and clicks on the world wait
+    /// (menus and chat free the cursor and work as usual).
+    /// </summary>
+    public bool MouseLook { get; }
 
     /// <summary>First person: the horizontal angle, in degrees, a middle-button drag looks across (0: off).</summary>
     public float LookH { get; }
@@ -169,6 +187,7 @@ public sealed class PovView
         float? yaw = null;
         var show = false;
         var orbit = true;
+        var mouseLook = false;
         var mode = PovMode.First;
         var thirdOnly = new List<string>();
         var firstOnly = new List<string>();
@@ -214,9 +233,11 @@ public sealed class PovView
                     break;
                 case "show_unit":
                 case "orbit":
+                case "mouse_look":
                     if (text != "true" && text != "false") { return (null, $"{kv.Key} must be true or false"); }
                     if (kv.Key == "show_unit") { show = text == "true"; }
-                    else { orbit = text == "true"; thirdOnly.Add(kv.Key); }
+                    else if (kv.Key == "orbit") { orbit = text == "true"; thirdOnly.Add(kv.Key); }
+                    else { mouseLook = text == "true"; thirdOnly.Add(kv.Key); }
                     break;
                 default:
                     return (null, $"unknown view key {kv.Key}");
@@ -224,6 +245,6 @@ public sealed class PovView
         }
         if (mode == PovMode.First && thirdOnly.Count > 0) { return (null, $"{thirdOnly[0]} applies to the third person view only"); }
         if (mode == PovMode.Third && firstOnly.Count > 0) { return (null, $"{firstOnly[0]} applies to the first person view only"); }
-        return (new PovView(mode, new PovOffset(right, up, forward), pitch, show, distance, yaw, orbit, lookH, lookV), null);
+        return (new PovView(mode, new PovOffset(right, up, forward), pitch, show, distance, yaw, orbit, lookH, lookV, mouseLook), null);
     }
 }

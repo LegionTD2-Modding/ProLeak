@@ -225,6 +225,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "watching: " + problem);
         Ui.WatchHud.Patch(services.Store.Late);
         Ui.PanePicking.Patch(services.Store.Late);
+        Ui.PovCamera.Patch(services.Store.Late);
         Ui.SpectatorOverview.Patch(services.Store.Late);
         Ui.SpectatorPings.Patch(services.Store.Late);
         Ui.SpectatorFloats.Patch(services.Store.Late);

@@ -189,13 +189,20 @@ def toggle(ev):
 
 ```python
 camera.third_person(
-    unit, distance=6, yaw=None, pitch=25, show_unit=True, orbit=True
+    unit, distance=6, yaw=None, pitch=25, show_unit=True, orbit=True,
+    mouse_look=False,
 )
 ```
 
 Follows a unit from `distance` world units away, looking at its head `pitch` degrees down;
 `yaw=None` starts behind the unit. With `orbit=True` a middle-button drag turns the camera
 around the unit and ++wheel++ moves it closer or further.
+
+With `mouse_look=True` the view takes the mouse and keys from the game: the mouse turns the
+camera with no button held, the cursor waits hidden under a crosshair at the screen's centre
+(where `camera.mouse()` then points), and the game's own hotkeys and clicks on the world pause.
+A menu, the chat or a popup gives the cursor back while it is open. `input.click` stays silent
+during the view; `input.key` and `input.held` keep working, mouse buttons included.
 
 ### The view object
 
@@ -316,6 +323,8 @@ def right_click(ev):
 `ev.unit` is a [world](world.md) `Unit`, or None when the cursor is over no unit. Handlers
 observe; the game still handles the input. `input.held(name)` tells whether a key or mouse
 button is down now, for movement keys read every frame.
+
+A [mouse-look view](#third-person) takes the mouse and keys from the game while it lasts.
 
 ## server
 

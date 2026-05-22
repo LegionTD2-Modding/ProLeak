@@ -87,3 +87,23 @@ def key(name: str, fn: Handler | None = None, shift: bool = False, ctrl: bool = 
         on("input.key")(handler)
         return f
     return register(fn) if fn is not None else register
+
+
+def held(name: str) -> bool:
+    """Whether key `name` is held down now. Reading it needs no capability.
+
+    Args:
+        name: A Unity KeyCode name, as [key][proleak.input.key] takes it.
+
+    Example:
+        from proleak import input, timers, ui
+
+        def sprint():
+            if input.held("LeftShift"):
+                ui.toast("Running")
+
+        timers.every(1, sprint)
+    """
+    _runtime.require_main("input.held")
+    with mapped():
+        return bool(_runtime.bridge().KeyHeld(str(name)))

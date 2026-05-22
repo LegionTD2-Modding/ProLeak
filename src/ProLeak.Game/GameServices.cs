@@ -576,6 +576,11 @@ internal sealed class GameServices : IGameServices
         return true;
     }
 
+    public bool? KeyHeld(string key) =>
+        System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code) && System.Enum.IsDefined(typeof(UnityEngine.KeyCode), code)
+            ? UnityEngine.Input.GetKey(code)
+            : null;
+
     public void KeyUnwatch(string key)
     {
         if (System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code)) { Hooks.InputHooks.Unwatch(code); }

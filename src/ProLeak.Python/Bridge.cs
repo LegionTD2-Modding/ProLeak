@@ -508,6 +508,19 @@ public sealed partial class Bridge
         return _s.Owners.Add(owner, new OwnedAction("key", () => _s.Game.KeyUnwatch(key)));
     }
 
+    /// <summary>Main thread. Whether a key or mouse button is held now: reading it changes nothing, so it is allowed everywhere.</summary>
+    public bool KeyHeld(string key)
+    {
+        RequireMain("input.held");
+        Require();
+        // Enum parsing also takes numbers, as for KeyWatch.
+        if (key.Length == 0 || !char.IsLetter(key[0]) || _s.Game.KeyHeld(key) is not { } held)
+        {
+            throw new ArgumentException($"'{key}' is not a key name (use Unity KeyCode names such as F8 or Mouse0)");
+        }
+        return held;
+    }
+
     private long OwnPlate(string owner, long handle)
     {
         long token = 0;
@@ -1226,6 +1239,7 @@ public sealed partial class Bridge
         ["GroundMark"] = "camera",
         ["Split"] = "camera",
         ["MouseJson"] = "camera",
+        ["KeyHeld"] = "camera",
         ["Echoes"] = "echoes",
         ["WeeklyWinnerJson"] = "world",
         ["PaneLook"] = "camera",
