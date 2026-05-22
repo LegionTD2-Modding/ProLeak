@@ -242,3 +242,17 @@ def test_a_mode_tells_its_server_and_reads_the_weekly_winner(bridge):
     assert bridge.tells[-1] == ("p.m", "boost", {"gold": 50})
     winner = _runtime.invoke("p.m", 2000, game.weekly_winner)
     assert (winner["displayName"], winner["towerBuild"]["Wave"]) == ("Winner", 9)
+
+
+def test_a_king_learns_and_casts_its_spells(bridge):
+    game = modes.Game(bridge.server_game)
+    king = game.king("west")
+    king.learn("judgment_ability_id")
+    assert king.cast("judgment_ability_id", x=1.0, z=2.0) == "not enough mana"
+    king.mana = 4
+    assert king.cast("chain_frost_ability_id", target=game.unit(7)) is None
+    raw = bridge.server_game.units[50]
+    assert raw.learned == ["judgment_ability_id"]
+    assert raw.casts == [("judgment_ability_id", None, 1.0, 2.0), ("chain_frost_ability_id", 7, None, None)]
+    with pytest.raises(ValueError):
+        game.king("north")

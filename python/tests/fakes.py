@@ -114,6 +114,9 @@ class FakeServerUnit:
         self.Id, self.Type, self.Owner, self.Lane = id_, type_, owner, lane
         self.X, self.Z, self.Life, self.Alive, self.Controlled = 1.0, 2.0, 120.0, True, False
         self.Fights = True
+        self.Mana = 0.0
+        self.learned = []
+        self.casts = []
         self.IsFighter = owner == 1
         self.orders = []
 
@@ -122,6 +125,10 @@ class FakeServerUnit:
     def Ignore(self, target): self.orders.append(("ignore", target.Id))
     def Unignore(self, target): self.orders.append(("unignore", target.Id))
     def Kill(self): self.Alive = False
+    def Learn(self, spell): self.learned.append(spell)
+    def Cast(self, spell, target, x, z):
+        self.casts.append((spell, None if target is None else target.Id, x, z))
+        return None if self.Mana >= 4 else "not enough mana"
 
 
 class FakeServerPlayer:
@@ -170,6 +177,8 @@ class FakeServerGame:
     def Gate(self, west):
         gate = self.gates.setdefault(west, FakeServerGate())
         return gate
+    def King(self, west):
+        return self.units.setdefault(50 if west else 51, FakeServerUnit(50 if west else 51, "earthking_unit_id", 9 if west else 10, 0))
     def Random(self, n): return n - 1
     def RandomFloat(self): return 0.25
     def Spawn(self, type_, owner, x, z):

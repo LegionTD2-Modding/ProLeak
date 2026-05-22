@@ -17,6 +17,11 @@ from . import _runtime
 from ._events import Event
 from .errors import ModeError, mapped
 
+KING_SPELLS = ("lightning_hammer_activator_ability_id", "giant_slayer_ability_id", "judgment_ability_id",
+               "chain_frost_ability_id", "immolation_ability_id")
+"""The king spells a mode can give: Lightning Hammer and Giant Slayer (the game's kings' own),
+Judgment, Chain Frost and Immolation."""
+
 _SYSTEMS = {
     "economy": ("income", "bounty", "mythium_rate"),
     "building": ("can_build", "cost"),
@@ -396,6 +401,59 @@ class Unit:
     def controlled(self, value):
         with mapped():
             self._raw.Controlled = bool(value)
+
+    @property
+    def mana(self) -> float:
+        """Its mana; setting it shows at once."""
+        with mapped():
+            return float(self._raw.Mana)
+
+    @mana.setter
+    def mana(self, value):
+        with mapped():
+            self._raw.Mana = float(value)
+
+    def learn(self, spell: str) -> None:
+        """A king learns a king spell: one of [KING_SPELLS][proleak.modes.KING_SPELLS].
+
+        Args:
+            spell: The spell's ability id, such as `"judgment_ability_id"`.
+        """
+        with mapped():
+            self._raw.Learn(str(spell))
+
+    def cast(self, spell: str, target: Unit | None = None, x: float | None = None, z: float | None = None) -> str | None:
+        """A king casts a spell it has, when its mana and the spell's cooldown allow, as the auto
+        king would: Lightning Hammer and Chain Frost on an enemy `target`, Judgment at the point
+        `(x, z)`, Immolation (on, or off again) on itself. Giant Slayer strikes an enemy `target`
+        in attack range, only while the king is [controlled][proleak.modes.Unit.controlled]: its
+        hits then carry none, and the cast is ready again after one of the king's attack
+        intervals (the time between two of an auto king's strikes). A spell cast on an enemy and
+        given a point `(x, z)` with no `target` misses: its mana and cooldown are spent, the king
+        turns and casts, and nothing is hit. Returns None when it casts, or why not.
+
+        Args:
+            spell: One of [KING_SPELLS][proleak.modes.KING_SPELLS].
+            target: The enemy unit, for a spell cast on a unit.
+            x: The point's x, for a spell cast at a point (or one that misses there).
+            z: The point's z.
+            area: The spell's reach in map units, in place of the map's: Judgment's and
+                Immolation's radius, the bounces of Chain Frost and of the hammer's bolts. Above
+                0; a bad one raises `ValueError`. None: the map's.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("unit.damaged", pre=True)
+            def strike_back(ev):
+                king = ev.game.king("west")
+                if ev.unit == king:
+                    king.cast("chain_frost_ability_id", target=ev.source, area=4)
+        """
+        with mapped():
+            reason = self._raw.Cast(str(spell), None if target is None else target._raw,
+                                    None if x is None else float(x), None if z is None else float(z))
+        return None if reason is None else str(reason)
 
     @property
     def is_fighter(self) -> bool:
@@ -818,6 +876,18 @@ class Game:
         """
         with mapped():
             return [Unit(u) for u in self._raw.Units(owner, lane, type)]
+
+    def king(self, side: str) -> Unit:
+        """The `"west"` or `"east"` king, standing as a unit the mode can drive: it stands where it
+        is whether `controlled` or not, and with `controlled = True` it casts only on `cast`.
+
+        Args:
+            side: `"west"` or `"east"`.
+        """
+        if side not in ("west", "east"):
+            raise ValueError(f"a king's side is 'west' or 'east', got {side!r}")
+        with mapped():
+            return Unit(self._raw.King(side == "west"))
 
     def gate(self, side: str) -> Gate:
         """The `"west"` or `"east"` corridor gate.
