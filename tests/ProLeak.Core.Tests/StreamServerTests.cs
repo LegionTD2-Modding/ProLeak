@@ -459,7 +459,8 @@ public class StreamServerTests : IDisposable
     [Fact]
     public async Task InterestFollowsTheLastSubscriptionUnderChurn()
     {
-        var server = Extra("churn.json", new StreamOptions { MaxClients = 48 });
+        // Up to 41 handshakes run at once here: the pending limit (its own tests cover it) stays above that.
+        var server = Extra("churn.json", new StreamOptions { MaxClients = 48, MaxPending = 48 });
         Assert.Null(server.Start());
         try
         {
