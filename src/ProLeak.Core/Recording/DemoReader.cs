@@ -121,6 +121,11 @@ public sealed class DemoReader : IDisposable
                     record.Kind = DemoKind.Dev;
                     record.Dev = Encoding.UTF8.GetString(Bytes(raw));
                 }
+                else if (kind == 3)
+                {
+                    record.Kind = DemoKind.WaveState;
+                    record.Payload = Bytes(raw);
+                }
                 else
                 {
                     Bytes(raw);

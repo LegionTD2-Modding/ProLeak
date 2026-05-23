@@ -207,6 +207,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Hooks.InputHooks.EndView = () => services.Pov?.Leave();
         Hooks.UnitHooks.Died = unit => services.Pov?.UnitDied(unit);
         _local = new LocalServer.LocalHost(_log, Runtime.MainQueue, CoreVersion.ToString(), _harmony);
+        // A local game's recording keeps each wave's state under its chain.
+        _local.WaveSettled += (wave, state) => _recording?.WaveState(wave, aag.Natives.Snapshot.CurrentTime, state);
         StartPrecompile(Runtime.MainQueue);
         var runtime = Runtime;
         _local.Failed += problem => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>

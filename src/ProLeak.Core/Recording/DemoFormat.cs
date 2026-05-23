@@ -16,6 +16,7 @@ public enum DemoKind : byte
     Server = 0,
     Client = 1,
     Dev = 2,
+    WaveState = 3,
 }
 
 /// <summary>One recorded item at a server tick.</summary>
@@ -73,6 +74,10 @@ public sealed class DemoFooter
     public RecordingCard? Card { get; set; }
     /// <summary>Each player's ratings as the loading screen had them (<c>ranks</c>); none in an older recording.</summary>
     public IReadOnlyList<RecordedRank> Ranks { get; set; } = Array.Empty<RecordedRank>();
+    /// <summary>A local game's chain salt (<c>chain.salt</c>); none for a game without a chain.</summary>
+    public byte[]? ChainSalt { get; set; }
+    /// <summary>The chain's link for each wave that ended, in order (<c>chain.links</c>).</summary>
+    public IReadOnlyList<byte[]> ChainLinks { get; set; } = Array.Empty<byte[]>();
 }
 
 /// <summary>
@@ -185,6 +190,10 @@ public static class DemoFormat
             StringComparer.Ordinal),
         ["broken"] = f.Broken.ToList(),
         ["card"] = f.Card == null ? null : CardJson(f.Card),
+        ["chain"] = f.ChainSalt == null ? null : Boxed(new Dictionary<string, object?>
+        {
+            ["salt"] = Hex(f.ChainSalt), ["links"] = f.ChainLinks.Select<byte[], object?>(Hex).ToList(),
+        }),
         ["ranks"] = f.Ranks.Select<RecordedRank, object?>(r => new Dictionary<string, object?>
         {
             ["slot"] = r.Slot, ["elo"] = r.Elo, ["rating"] = r.Rating, ["peak_last_season"] = r.PeakLastSeason, ["show_ranks"] = r.ShowRanks,
@@ -230,6 +239,10 @@ public static class DemoFormat
                     .ToDictionary(kv => kv.Key, kv => ProLeak.Core.Drift.SurfaceFile.ParseFormat((kv.Value as IReadOnlyDictionary<string, object?>)!), StringComparer.Ordinal)
                 : new Dictionary<string, ProLeak.Core.Drift.MessageFormat>(),
             Broken = Strings(o, "broken"),
+            ChainSalt = o.TryGetValue("chain", out var chain) && chain is IReadOnlyDictionary<string, object?> c ? FromHex(JsonTree.Str(c, "salt")) : null,
+            ChainLinks = o.TryGetValue("chain", out var links) && links is IReadOnlyDictionary<string, object?> l
+                ? Strings(l, "links").Select(FromHex).Where(b => b != null).Select(b => b!).ToList()
+                : Array.Empty<byte[]>(),
             Card = ParseCard(o),
             Ranks = ParseRanks(o),
         };
@@ -345,4 +358,18 @@ public static class DemoFormat
 
     private static int Int(IReadOnlyDictionary<string, object?> o, string key) =>
         int.TryParse(JsonTree.Str(o, key), NumberStyles.Integer, CultureInfo.InvariantCulture, out var v) ? v : 0;
+
+    private static object? Hex(byte[] bytes) => string.Concat(bytes.Select(b => b.ToString("x2", CultureInfo.InvariantCulture)));
+
+    // Bytes from lower or upper case hex; null for anything else.
+    private static byte[]? FromHex(string? hex)
+    {
+        if (hex == null || hex.Length % 2 != 0) { return null; }
+        var bytes = new byte[hex.Length / 2];
+        for (var i = 0; i < bytes.Length; i++)
+        {
+            if (!byte.TryParse(hex.Substring(i * 2, 2), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out bytes[i])) { return null; }
+        }
+        return bytes;
+    }
 }

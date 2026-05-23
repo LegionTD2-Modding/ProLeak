@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.Linq;
 using ProLeak.Core.Recording;
 using Xunit;
 
@@ -20,6 +21,46 @@ public class RecordingImportTests : IDisposable
         for (var t = 0; t < ticks; t++) { w.Add(new DemoRecord { Kind = DemoKind.Server, Tick = t * 1000, Tag = 2, Subject = 5, Payload = new byte[10] }); }
         w.Close(new DemoFooter { Result = "Won", Waves = 1 });
         return path;
+    }
+
+    // A local game with one wave under its chain; `edit` changes the client's message after the
+    // chain was made, as a hand edit of the file would.
+    private string Chained(string name, byte edit)
+    {
+        var first = Path.Combine(_root, "chained.ltd2demo");
+        var w = new DemoWriter(first, new DemoHeader { Map = "legiontd2", Local = true }, background: false, chain: GameChain.Start());
+        w.Add(new DemoRecord { Kind = DemoKind.Server, Tick = 0, Tag = 2, Subject = 5, Payload = new byte[10] });
+        w.Add(new DemoRecord { Kind = DemoKind.Client, Tick = 500, Tag = 2, Subject = 40, Payload = new byte[] { 1 } });
+        w.Add(new DemoRecord { Kind = DemoKind.WaveState, Tick = 900, Payload = new byte[] { 1, 1, 0, 0, 0 } });
+        w.Close(new DemoFooter { Result = "Won", Waves = 1 });
+        DemoFooter footer;
+        System.Collections.Generic.List<DemoRecord> records;
+        using (var r = DemoReader.Open(File.OpenRead(first)))
+        {
+            records = r.Records().ToList();
+            footer = r.Footer!;
+        }
+        Directory.CreateDirectory(Path.Combine(_root, "from"));
+        var path = Path.Combine(_root, "from", name);
+        var copy = new DemoWriter(path, new DemoHeader { Map = "legiontd2", Local = true }, background: false);
+        foreach (var r in records)
+        {
+            if (r.Kind == DemoKind.Client) { r.Payload = new[] { edit }; }
+            copy.Add(r);
+        }
+        copy.Close(new DemoFooter { Result = "Won", Waves = 1, ChainSalt = footer.ChainSalt, ChainLinks = footer.ChainLinks });
+        return path;
+    }
+
+    [Fact]
+    public void AnImportSaysWhetherALocalGamesChainHolds()
+    {
+        var kept = RecordingImport.Copy(Chained("20261029-120000-aaa.ltd2demo", 1), Folder, Now);
+        Assert.Equal((ChainStatus.Intact, 1), (kept.Chain.Status, kept.Chain.Wave));
+        var edited = RecordingImport.Copy(Chained("20261029-120000-bbb.ltd2demo", 2), Folder, Now);
+        Assert.Equal((ChainStatus.Altered, 1), (edited.Chain.Status, edited.Chain.Wave));
+        Assert.NotNull(edited.Name);                     // imported all the same, for the player to judge
+        Assert.Equal(ChainStatus.NotVerified, RecordingImport.Copy(Recording("20261029-120000-ccc.ltd2demo"), Folder, Now).Chain.Status);
     }
 
     public void Dispose()

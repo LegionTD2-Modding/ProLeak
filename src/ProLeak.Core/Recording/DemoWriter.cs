@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using System.Threading;
 
@@ -31,6 +32,7 @@ public sealed class DemoWriter : IDisposable
     private readonly List<(long FirstTick, long Offset, long Records)> _index = new();
     private Stream? _file;
     private DemoFooter _footer = new();
+    private readonly GameChain? _chain;
     private string? _error;
     private long _position;
     private long _chunkFirst;
@@ -41,8 +43,8 @@ public sealed class DemoWriter : IDisposable
     private int _closed;
 
     public DemoWriter(string path, DemoHeader header, int capacity = 100_000, bool background = true, Action<string>? onError = null,
-        Action<DemoWriter>? onClosed = null)
-        : this(() => OpenFile(path), path, header, capacity, background, onError, onClosed)
+        Action<DemoWriter>? onClosed = null, GameChain? chain = null)
+        : this(() => OpenFile(path), path, header, capacity, background, onError, onClosed, chain)
     {
     }
 
@@ -52,8 +54,9 @@ public sealed class DemoWriter : IDisposable
     /// record was left out (the chain would no longer match the file).
     /// </summary>
     public DemoWriter(Func<Stream> open, string path, DemoHeader header, int capacity = 100_000, bool background = true,
-        Action<string>? onError = null, Action<DemoWriter>? onClosed = null)
+        Action<string>? onError = null, Action<DemoWriter>? onClosed = null, GameChain? chain = null)
     {
+        _chain = chain;
         _onClosed = onClosed;
         _open = open;
         FilePath = path;
@@ -183,6 +186,11 @@ public sealed class DemoWriter : IDisposable
             Put(index.ToArray());
             _footer.Records = _written;
             _footer.Dropped = Dropped;
+            if (_chain != null && Dropped == 0)
+            {
+                _footer.ChainSalt = _chain.Salt;
+                _footer.ChainLinks = _chain.Links.ToList();
+            }
             var json = Encoding.UTF8.GetBytes(DemoFormat.FooterJson(_footer));
             Put(new[] { DemoFormat.FooterMark });
             Put(BitConverter.GetBytes(json.Length));
@@ -231,6 +239,8 @@ public sealed class DemoWriter : IDisposable
         _previous = r.Tick;
         _chunkRecords++;
         _written++;
+        if (r.Kind == DemoKind.Client) { _chain?.Client(r); }
+        else if (r.Kind == DemoKind.WaveState) { _chain?.State(r.Payload ?? Array.Empty<byte>()); }
     }
 
     private void Bytes(byte[] b)

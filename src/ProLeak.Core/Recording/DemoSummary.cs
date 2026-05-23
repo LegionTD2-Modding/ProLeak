@@ -21,12 +21,14 @@ public static class DemoSummary
         var byMessage = new Dictionary<string, (long Records, long Bytes)>(StringComparer.Ordinal);
         long? first = null;
         long last = 0;
+        var chained = new List<DemoRecord>();
         foreach (var rec in r.Records())
         {
             kinds[rec.Kind] = kinds.TryGetValue(rec.Kind, out var k) ? k + 1 : 1;
             first ??= rec.Tick;
             last = Math.Max(last, rec.Tick);
-            if (rec.Kind == DemoKind.Dev) { continue; }
+            if (rec.Kind is DemoKind.Client or DemoKind.WaveState) { chained.Add(rec); }
+            if (rec.Kind is DemoKind.Dev or DemoKind.WaveState) { continue; }
             var name = names.TryGetValue((rec.Tag, rec.Subject), out var n) ? n : $"tag {rec.Tag} subject {rec.Subject}";
             var seen = byMessage.TryGetValue(name, out var s) ? s : (0, 0);
             byMessage[name] = (seen.Records + 1, seen.Bytes + (rec.Payload?.Length ?? 0));
@@ -39,12 +41,13 @@ public static class DemoSummary
         {
             Line(sb, $"result {f.Result}, waves {f.Waves}, records {f.Records}, dropped {f.Dropped}");
             Line(sb, r.ChecksumOk ? "checksum ok" : "checksum failed: the file was changed or damaged");
+            Line(sb, GameChain.Check(f.ChainSalt, f.ChainLinks, chained).ToString());
         }
         else
         {
             Line(sb, $"cut: {r.Problem ?? "the file has no end"}; its whole chunks are read");
         }
-        Line(sb, $"chunks {r.Index.Count}, records: server {Count(kinds, DemoKind.Server)}, client {Count(kinds, DemoKind.Client)}, dev {Count(kinds, DemoKind.Dev)}");
+        Line(sb, $"chunks {r.Index.Count}, records: server {Count(kinds, DemoKind.Server)}, client {Count(kinds, DemoKind.Client)}, dev {Count(kinds, DemoKind.Dev)}, wave states {Count(kinds, DemoKind.WaveState)}");
         var minutes = first is { } start ? (last - start) / 60000.0 : 0;
         var perMinute = minutes > 0 ? (fileBytes / minutes).ToString("0", CultureInfo.InvariantCulture) : "-";
         Line(sb, $"{(minutes * 60).ToString("0.0", CultureInfo.InvariantCulture)} s of game, {fileBytes} bytes, {perMinute} bytes per minute");

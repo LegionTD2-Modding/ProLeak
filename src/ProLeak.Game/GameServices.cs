@@ -379,8 +379,8 @@ internal sealed class GameServices : IGameServices
             {
                 var result = ProLeak.Core.Recording.RecordingImport.Copy(from, folder, DateTime.Now);
                 if (result.Problem is { } problem) { Done("The recording could not be imported", Sentence(problem), true, false); }
-                else if (result.Already) { Done("Recording imported", $"Your recordings already hold it, as {result.Name}.", false, false); }
-                else { Done("Recording imported", $"It is in Mods > Recordings, as {result.Name}.", false, true); }
+                else if (result.Already) { Done("Recording imported", $"Your recordings already hold it, as {result.Name}.{ChainNote(result.Chain)}", false, false); }
+                else { Done("Recording imported", $"It is in Mods > Recordings, as {result.Name}.{ChainNote(result.Chain)}", false, true); }
             }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is ArgumentException || e is NotSupportedException)
             {
@@ -389,6 +389,14 @@ internal sealed class GameServices : IGameServices
         }, problem => Done("The recording could not be imported", problem, true, false));
         return null;
     }
+
+    // What a local game's chain shows, as a sentence after the import's own; nothing without a chain.
+    private static string ChainNote(ProLeak.Core.Recording.ChainCheck chain) => chain.Status switch
+    {
+        ProLeak.Core.Recording.ChainStatus.Intact => $" Its chain holds over {chain.Wave} wave{(chain.Wave == 1 ? "" : "s")}.",
+        ProLeak.Core.Recording.ChainStatus.Altered => $" It was changed after the game: from wave {chain.Wave} on it no longer matches its chain.",
+        _ => "",
+    };
 
     private static string Sentence(string text) => text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text.Substring(1) + ".";
 

@@ -356,6 +356,22 @@ Your login and session ticket are never written.
 A file cut short (the game crashed or closed while recording) can still be played up to its
 last ten complete seconds.
 
+### The chain of a local game
+
+A local game's recording holds the server's state at the end of each wave: each player's gold,
+mythium, workers, income, value and researches, and each unit's type, owner, life, mana and
+position, in a fixed byte layout. The footer holds a chain over it. It starts from 32 random
+bytes (the salt), and each wave adds a link: the SHA-256 of the previous link, that wave's state
+and every message your client sent since the previous state. A state or a message edited after
+the game no longer matches its link, nor any link after it.
+
+Import and DemoInfo check the chain. "Intact" means the file is as it was written; "altered"
+names the first wave that no longer matches. Anyone can compute a chain, so it catches damage and
+careless edits, and a careful forger can write a new one. A file that lost a message while
+recording (its footer counts it as dropped) carries no chain. An official game has none either.
+**Share** replaces names inside messages, so a shared copy gets its chain again, on the same salt,
+when the original's still held; the copy of an altered file carries none.
+
 ## Sharing a recording
 
 A recording keeps everything: every name and account id. **Share**, in `Mods > Recordings` or in
@@ -439,3 +455,13 @@ screen had them: `slot`, `elo` (the account's exact rating), `rating` (the one i
 `peak_last_season` (which picks the card's border), `show_ranks`; a value the recording did not
 learn is null, and a replay then shows nothing for it), and `chain` for a local game (`salt` and
 `links`, each wave's link in order, as lowercase hex). A reader ignores keys it does not know.
+
+A wave's state (layout 1) is `u8(1) i32(wave) i32(players)`, then for each player in slot order
+`i32(slot) i32(gold) i32(mythium) f32(workers) i32(income) i32(value) i32(researches)` and for
+each research in ordinal order of its id `string(id) i32(stacks)`, then `i32(units)` and for each
+standing unit in order of its number `i16(unit) string(type) i32(owner) f32(life) f32(mana) f32(x)
+f32(z)`. A string is a varint byte count and UTF-8; floats keep their bits.
+
+A link is the SHA-256 of `bytes(previous link, the salt for wave 1) i32(state length) state
+i32(messages)` and, for each client record since the previous state in file order, `i32(length)
+i64(tick) u8(tag) u16(subject) payload`, where `length` counts the 11 bytes before the payload.

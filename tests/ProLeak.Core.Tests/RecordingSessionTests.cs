@@ -37,6 +37,27 @@ public class RecordingSessionTests
     }
 
     [Fact]
+    public void ALocalGameKeepsItsWaveStatesUnderAChainAndAnOfficialOneNone()
+    {
+        foreach (var local in new[] { true, false })
+        {
+            var s = new RecordingSession(dev: false, background: false);
+            var path = TempFile();
+            s.Welcome("game1s" + local, path, new DemoHeader { Local = local });
+            s.Add("A", Msg(10, DemoKind.Client));
+            s.WaveState(1, 20, new byte[] { 1, 1, 0, 0, 0 });
+            s.Add("B", Msg(30));
+            s.End();
+            using var r = Read(path);
+            var records = r.Records().ToList();
+            Assert.Equal(local, records.Any(x => x.Kind == DemoKind.WaveState));
+            var check = GameChain.Check(r.Footer!.ChainSalt, r.Footer.ChainLinks, records);
+            Assert.Equal(local ? (ChainStatus.Intact, 1) : (ChainStatus.NotVerified, 0), (check.Status, check.Wave));
+            Assert.Equal(local ? 1 : 0, r.Footer.Waves);
+        }
+    }
+
+    [Fact]
     public void TheGamesCardIsWrittenWithItsEnd()
     {
         var s = new RecordingSession(dev: false, background: false);

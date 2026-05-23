@@ -58,6 +58,9 @@ internal sealed partial class LocalHost
     /// <summary>A local game is loading (true), or has started or stopped (false).</summary>
     public event Action<bool>? Loading;
 
+    /// <summary>Main thread. A wave of the local game ended: its number and the server's canonical state then.</summary>
+    public event Action<int, byte[]>? WaveSettled;
+
     /// <summary>The running host, if any.</summary>
     public static LocalHost? Active { get; private set; }
 
@@ -317,6 +320,7 @@ internal sealed partial class LocalHost
         _map = map;
         _goldRush.Apply(o.GoldRush);
         _match = new LocalMatch(o);
+        _match.WaveSettled += (wave, state) => WaveSettled?.Invoke(wave, state);
         _clock = Stopwatch.StartNew();
         _server = server;
         Active = this;

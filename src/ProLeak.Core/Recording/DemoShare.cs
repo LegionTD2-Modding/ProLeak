@@ -239,10 +239,19 @@ public static class DemoShare
         var all = plan.All;
         var values = all.Select(kv => kv.Key).ToList();
         var partial = to + ".part";
+        GameChain? chain = null;
+        using (var check = DemoReader.Open(File.OpenRead(from)))
+        {
+            var chained = check.Records().Where(r => r.Kind is DemoKind.Client or DemoKind.WaveState).ToList();
+            if (check.Footer is { ChainSalt: { } salt } f && GameChain.Check(salt, f.ChainLinks, chained).Status == ChainStatus.Intact)
+            {
+                chain = new GameChain(salt);
+            }
+        }
         using (var reader = DemoReader.Open(File.OpenRead(from)))
         {
             if (reader.Problem != null && !reader.Cut) { throw new InvalidDataException(reader.Problem); }
-            var writer = new DemoWriter(partial, plan.Header(reader.Header));
+            var writer = new DemoWriter(partial, plan.Header(reader.Header), chain: chain);
             foreach (var record in reader.Records())
             {
                 if (record.Kind == DemoKind.Dev)
@@ -259,7 +268,10 @@ public static class DemoShare
                 }
                 writer.AddWaiting(record);
             }
-            writer.Close(reader.Footer ?? new DemoFooter());
+            var footer = reader.Footer ?? new DemoFooter();
+            footer.ChainSalt = null;                              // the writer's own chain, when there is one
+            footer.ChainLinks = Array.Empty<byte[]>();
+            writer.Close(footer);
             writer.Wait(System.Threading.Timeout.InfiniteTimeSpan);
             if (writer.Error is { } error) { throw new IOException(error); }
             if (writer.Dropped > 0) { throw new IOException($"{writer.Dropped} records could not be copied"); }

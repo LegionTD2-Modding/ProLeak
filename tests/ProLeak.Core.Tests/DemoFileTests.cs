@@ -147,7 +147,7 @@ public class DemoFileTests
     public void AReaderSkipsAKindItDoesNotKnow()
     {
         // A later version may add kinds 4 to 15, each with a length; this one skips them.
-        var later = Enum.ToObject(typeof(DemoKind), 3) is DemoKind k ? k : DemoKind.Server;
+        var later = Enum.ToObject(typeof(DemoKind), 4) is DemoKind k ? k : DemoKind.Server;
         var path = Write(new[] { Server(0, 1), new DemoRecord { Kind = later, Tick = 1, Payload = new byte[] { 9, 9 } }, Server(2, 2) });
         using var r = DemoReader.Open(File.OpenRead(path));
         Assert.Equal(new long[] { 0, 2 }, r.Records().Select(x => x.Tick));

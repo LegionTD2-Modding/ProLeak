@@ -176,6 +176,20 @@ public sealed class RecordingSession
         if (name == Quit) { End(); }
     }
 
+    /// <summary>
+    /// A local game's state as wave <paramref name="wave"/> ended (its server's canonical state):
+    /// kept as a record, which the file's chain covers with the client messages before it.
+    /// </summary>
+    public void WaveState(int wave, long tick, byte[] state)
+    {
+        lock (_lock)
+        {
+            if (_game == null || !_game.Header.Local) { return; }
+            Keep(_game, new DemoRecord { Kind = DemoKind.WaveState, Tick = tick, Payload = state });
+            _game.Waves = Math.Max(_game.Waves, wave);
+        }
+    }
+
     /// <summary>A message of the game could not be recorded: the file's footer counts it as dropped.</summary>
     public void Skip()
     {
@@ -223,7 +237,8 @@ public sealed class RecordingSession
         var path = game.Path;
         game.Writer = new DemoWriter(path, game.Header, _capacity, _background,
             _warn == null ? null : message => _warn($"recording {path}: {message}; the rest of this game is not recorded"),
-            w => Saved?.Invoke(new RecordingSaved(path, w.Footer.Records, w.Footer.Waves, w.Error)));
+            w => Saved?.Invoke(new RecordingSaved(path, w.Footer.Records, w.Footer.Waves, w.Error)),
+            game.Header.Local ? GameChain.Start() : null);
         foreach (var r in game.Held) { game.Writer.Add(r); }
         game.Held.Clear();
         game.Writer.Drop(game.HeldDropped);

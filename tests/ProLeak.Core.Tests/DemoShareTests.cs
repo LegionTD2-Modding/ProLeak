@@ -100,6 +100,51 @@ public class DemoShareTests
         Assert.False(File.Exists(to + ".part"));
     }
 
+    // A local game's file under its chain: a client message naming a teammate, then a wave's state.
+    // `edit` changes the message after the chain was made.
+    private static string Chained(bool edit)
+    {
+        var from = Temp();
+        var w = new DemoWriter(from, Header, background: false, chain: GameChain.Start());
+        w.Add(new DemoRecord { Kind = DemoKind.Client, Tick = 1, Tag = 2, Subject = 3, Payload = WholeStrings.Encode("BBBBBBBBBBBBBBB2") });
+        w.Add(new DemoRecord { Kind = DemoKind.WaveState, Tick = 2, Payload = new byte[] { 1, 1, 0, 0, 0 } });
+        w.Close(new DemoFooter());
+        if (!edit) { return from; }
+        List<DemoRecord> records;
+        DemoFooter footer;
+        using (var r = DemoReader.Open(File.OpenRead(from)))
+        {
+            records = r.Records().ToList();
+            footer = r.Footer!;
+        }
+        var edited = Temp();
+        var copy = new DemoWriter(edited, Header, background: false);
+        foreach (var r in records)
+        {
+            if (r.Kind == DemoKind.Client) { r.Subject = 4; }
+            copy.Add(r);
+        }
+        copy.Close(footer);
+        return edited;
+    }
+
+    private static ChainCheck Shared(string from)
+    {
+        var to = Temp();
+        DemoShare.Copy(from, to, SharePlan.Of(Header, Names, ShareKeeps.Default), _ => null);
+        using var r = DemoReader.Open(File.OpenRead(to));
+        var records = r.Records().ToList();
+        Assert.NotEqual(WholeStrings.Encode("BBBBBBBBBBBBBBB2"), records[0].Payload);       // the name was replaced
+        return GameChain.Check(r.Footer!.ChainSalt, r.Footer.ChainLinks, records);
+    }
+
+    [Fact]
+    public void ACopyOfAnIntactLocalGameHoldsItsChainAndAnAlteredOneNone()
+    {
+        Assert.Equal((ChainStatus.Intact, 1), (Shared(Chained(false)).Status, Shared(Chained(false)).Wave));
+        Assert.Equal(ChainStatus.NotVerified, Shared(Chained(true)).Status);
+    }
+
     [Fact]
     public void ACopyOfALongGameKeepsEveryRecord()
     {
