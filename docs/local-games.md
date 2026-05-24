@@ -76,6 +76,10 @@ friends does not start, and says how many fit. Each friend's game connects when 
   mode that asks to be recorded, while their recording is on (see [Recording your
   games](replay-your-games.md#recording-your-games)).
 
+A friend who leaves during the game pauses it. Every player still in sees who left; the game goes
+on once each of them types `-continue`, and the lane of the friend who left plays on without
+anyone building. Waiting is the default: nothing happens until everyone has chosen.
+
 ## Picking legions
 
 A local game waits for you to pick a legion, like an online one. `local_autopick:` picks for a

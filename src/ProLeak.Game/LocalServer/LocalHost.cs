@@ -453,7 +453,7 @@ internal sealed partial class LocalHost
             Stop();
             return;
         }
-        _match?.Disconnected(connection);
+        Apply(_match?.Disconnected(connection));
         if (_match?.State == MatchState.Closed) { Stop(); }
     }
 
