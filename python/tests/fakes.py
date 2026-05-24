@@ -225,6 +225,8 @@ class FakeBridge:
         self.plates_removed = False
         self.keys = set()
         self.held = set()
+        self.friends = {"available": False}
+        self.friends_actions = []
         self.camera_set = []
         self.pov = None
         self.pov_view = None
@@ -359,7 +361,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
+             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -594,6 +596,13 @@ class FakeBridge:
     def NameplateStyle(self, token, style):
         s = json.loads(style)
         self.plate_style = (token, s.get("color"), s.get("size"), s.get("spacing"))
+
+    def FriendsJson(self):
+        return json.dumps(self.friends)
+
+    def FriendsAct(self, action):
+        self.friends_actions.append(action)
+        return None
 
     def KeyHeld(self, key):
         if not key[:1].isalpha():

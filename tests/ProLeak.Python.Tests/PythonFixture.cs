@@ -246,6 +246,8 @@ public sealed class FakeGame : IGameServices
         ModePlayed = (mode, prepare);
         return null;
     }
+    public string FriendsJson() => "{\"available\": false}";
+    public string? Friends(string action) => "not in game";
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings)
     {
         LocalPlays++;

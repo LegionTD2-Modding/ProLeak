@@ -67,9 +67,40 @@ def _build(p):
     if not rows:
         rows.append(ui.text("No plugins yet. Put plugins in the ProLeak/plugins folder."))
     p.title = _title(dist)
-    p.tabs(ui.tab("Mods", *rows),
-           ui.tab("Recordings", *_watching(), *_record(), *_recordings()),
-           ui.tab("Advanced", *_developer(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist)))
+    tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
+    if status.get("dev"):
+        tabs.append(ui.tab("Friends", *_friends()))
+    tabs += [ui.tab("Advanced", *_developer(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist))]
+    p.tabs(*tabs)
+
+
+def _friends():
+    """Friends who play a local game together, each at their own computer, over Steam."""
+    lobby = json.loads(str(_runtime.bridge().FriendsJson()))
+    if not lobby.get("available"):
+        return [ui.text("Playing with friends needs Steam.")]
+    role = lobby.get("role", "none")
+    members = lobby.get("members") or []
+    if role == "none":
+        return [ui.entry("Play with friends",
+                         "Open a lobby and invite friends through Steam. Then play a mode from Solo & Co-op: "
+                         "your friends take the mode's other player lanes, then your team's bot lanes.",
+                         "Each friend needs the same ProLeak version and the mode's plugin.",
+                         buttons=[("Open a lobby", lambda: _friends_act("host"), "primary")], badge="Closed", tone="neutral")]
+    lines = [f"{m['name']}: " + ("ready" if m.get("ready") else f"ProLeak {m.get('version') or 'unknown'}, cannot play")
+             for m in members] or ["Nobody has joined yet."]
+    if role == "host":
+        buttons = [("Invite", lambda: _friends_act("invite"), "primary"), ("Close the lobby", lambda: _friends_act("leave"), "quiet")]
+        return [ui.entry("Your lobby", *lines, buttons=buttons, badge=f"{len(members)} joined", tone="good")]
+    return [ui.entry("Your friend's lobby", "The game starts when your friend plays a mode.", *lines,
+                     buttons=[("Leave the lobby", lambda: _friends_act("leave"), "quiet")], badge="Joined", tone="good")]
+
+
+def _friends_act(action):
+    problem = _runtime.bridge().FriendsAct(action)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Friends")
+    ui.refresh("mods")
 
 
 def _imported(pid, dist):

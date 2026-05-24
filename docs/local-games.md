@@ -52,6 +52,30 @@ Each bot builds toward the wave's recommended value, buys workers, sends mercena
 its king (see [Game modes](modes.md#lanes)). Waves, leaks, mercenaries and leak gold work as
 they do online.
 
+## Playing with friends
+
+The **Multiplayer** tab of the Mods menu shows greyed out ("Coming soon"): playing with friends is
+paused. When it returns, friends play a local game together, each on their own computer, with the
+host's ProLeak running the game. In developer mode, the Multiplayer tab opens a friends-only Steam
+lobby; **Invite** opens the Steam overlay's invite dialog. A friend who accepts joins the lobby, and
+their Mods menu opens on its Multiplayer tab. Both tabs follow the lobby as it changes, and the
+host's lists each friend as ready once their ProLeak (the same version as the host's) has joined
+too.
+
+Then the host plays a mode from Solo & Co-op as usual. Friends take the mode's other player lanes,
+then the host team's bot lanes, in the order they joined; a game with fewer such lanes than
+friends does not start, and says how many fit. Each friend's game connects when the host's starts.
+
+- Each friend needs the mode's plugin, at the host's version.
+- The host's server stays on the host's computer: friends reach it through Steam, never through an
+  open port.
+- A friend's session ticket stays on their computer. Their ProLeak signs their seat in instead,
+  and the host takes only the friends it invited, each in their own seat.
+- Each player sees their own team's resources and their own messages, as on the official servers.
+- Each player records the game on their own computer, as the host's would be: the plain game, or a
+  mode that asks to be recorded, while their recording is on (see [Recording your
+  games](replay-your-games.md#recording-your-games)).
+
 ## Picking legions
 
 A local game waits for you to pick a legion, like an online one. `local_autopick:` picks for a

@@ -508,6 +508,23 @@ public sealed partial class Bridge
         return _s.Owners.Add(owner, new OwnedAction("key", () => _s.Game.KeyUnwatch(key)));
     }
 
+    /// <summary>The friends lobby, for the Mods menu.</summary>
+    public string FriendsJson()
+    {
+        Require();
+        return _s.Game.FriendsJson();
+    }
+
+    /// <summary>Main thread. The Mods menu opens a friends lobby, invites or leaves it. Null, or why not.</summary>
+    public string? FriendsAct(string action)
+    {
+        RequireMain("friends");
+        if (_host.Caller.Current != LogHub.CoreSource) { throw new ArgumentException("friends: only the Mods menu opens a lobby"); }
+        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
+        Require();
+        return _s.Game.Friends(action);
+    }
+
     /// <summary>Main thread. Whether a key or mouse button is held now: reading it changes nothing, so it is allowed everywhere.</summary>
     public bool KeyHeld(string key)
     {
@@ -1240,6 +1257,8 @@ public sealed partial class Bridge
         ["Split"] = "camera",
         ["MouseJson"] = "camera",
         ["KeyHeld"] = "camera",
+        ["FriendsJson"] = "local-server",
+        ["FriendsAct"] = "local-server",
         ["Echoes"] = "echoes",
         ["WeeklyWinnerJson"] = "world",
         ["PaneLook"] = "camera",

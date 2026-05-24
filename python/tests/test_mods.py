@@ -945,3 +945,26 @@ def test_without_developer_mode_a_developer_plugin_is_hidden(bridge):
     except AssertionError as e:
         assert "no entry titled One" in str(e)
 
+
+
+def test_the_friends_tab_shows_in_developer_mode_and_opens_and_invites(bridge):
+    assert "Friends" not in [n["props"]["label"] for n in walk(open_mods(bridge)["tree"]) if n["type"] == "tab"]
+    bridge.dev = True
+    bridge.friends = {"available": True, "role": "none", "members": []}
+    pg = open_mods(bridge)
+    assert "Friends" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
+    click(pg, "Open a lobby")
+    assert bridge.friends_actions == ["host"]
+    bridge.friends = {"available": True, "role": "host",
+                      "members": [{"name": "Ann", "ready": True, "version": "0.1.0"}, {"name": "Bob", "ready": False, "version": "0.0.9"}]}
+    pg = open_mods(bridge)
+    friends = tab(pg, "Friends")
+    assert "Ann: ready" in texts_in(friends)
+    assert any("Bob: ProLeak 0.0.9" in t for t in texts_in(friends))
+    click(pg, "Invite")
+    assert bridge.friends_actions == ["host", "invite"]
+
+
+def test_without_steam_the_friends_tab_says_so(bridge):
+    bridge.dev = True
+    assert "Playing with friends needs Steam." in texts_in(tab(open_mods(bridge), "Friends"))

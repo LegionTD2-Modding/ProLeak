@@ -112,6 +112,15 @@ internal sealed partial class LocalHost
     /// <summary>The game mode the game being served plays (<c>plugin:name</c>), or null for the official game.</summary>
     public string? Mode { get; private set; }
 
+    /// <summary>Friends who play at their own clients, over Steam; null where Steam is not running.</summary>
+    public Net.Friends? Friends { get; set; }
+
+    /// <summary>Sends this client to a game server (a friend's game, through its proxy).</summary>
+    public static Action<string, ushort>? ConnectClient => Client.Connect;
+
+    /// <summary>Main thread. A friend's seat signs in: their connection, relayed, and their account.</summary>
+    public void SignIn(ushort connection, string playFabId) => Apply(_match?.Authenticate(connection, playFabId, false));
+
     /// <summary>The random seed of the game being served, or null before one starts.</summary>
     public int? Seed { get; private set; }
 
@@ -292,6 +301,9 @@ internal sealed partial class LocalHost
             (map, o) = (fits.Map!, fits.Options!);
             if (prepare?.Invoke(o) is { } again) { return again; }
         }
+        // The host's friends in the lobby take seats at their own clients.
+        var friends = Friends?.Is == Net.Friends.Role.Host ? Friends.Ready() : Array.Empty<(ulong Steam, string Name, string PlayFabId)>();
+        if (o.SeatGuests(friends.Select(f => new Guest(f.PlayFabId, f.Name)).ToList()) is { } seated) { return seated; }
         if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
         if (!_nativeChecked)
         {
@@ -325,6 +337,11 @@ internal sealed partial class LocalHost
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
+        if (friends.Count > 0)
+        {
+            var seats = friends.Select(f => (f.Steam, o.Guests.First(g => g.Value.PlayFabId == f.PlayFabId).Key, f.PlayFabId)).ToList();
+            Friends!.Started(Port, seats);
+        }
         var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");
         _main.Enqueue(() => Join(connect, server));
@@ -396,6 +413,7 @@ internal sealed partial class LocalHost
     public void Stop()
     {
         if (_server == null) { return; }
+        Friends?.Ended();
         var server = _server;
         _server = null;
         _match = null;
@@ -655,6 +673,8 @@ internal sealed partial class LocalHost
                 continue;
             }
             SendKeyframes(keyframes, keyframesTo);
+            // With friends at their own clients, the output goes to everyone, a team or its player.
+            _routedTo = _match == null ? null : OutputAudience.Recipients(o, ConnectionOfOutput(o), _match.ClientSeats);
             switch (o)
             {
                 case AuthenticatedOut a:
@@ -1026,6 +1046,7 @@ internal sealed partial class LocalHost
                     break;
             }
         }
+        _routedTo = null;
         SendKeyframes(keyframes, keyframesTo);
         if (_match?.State == MatchState.Closed) { Stop(); }
     }
@@ -1086,9 +1107,17 @@ internal sealed partial class LocalHost
     private static TargetFilter WithUnnamed(TargetFilter named, bool hidden, bool uncontrollable) =>
         named | (hidden ? TargetFilter.Hidden : TargetFilter.None) | (uncontrollable ? TargetFilter.Uncontrollable : TargetFilter.None);
 
+    // The clients the output being sent goes to; null outside a batch of the match's outputs.
+    private IReadOnlyList<ushort>? _routedTo;
+
+    // An output's own connection, which every output of the match names.
+    private static ushort ConnectionOfOutput(object o) => o is IOutput output ? output.Connection : Convert.ToUInt16(0);
+
     private void SendKeyframes(List<UnitKeyframeMessage> keyframes, ushort connection)
     {
         if (_server == null || keyframes.Count == 0) { return; }
+        // Units are everyone's.
+        var to = _match?.ClientSeats is { Count: > 1 } seats ? seats.Select(s => s.Connection).ToList() : new List<ushort> { connection };
         for (var from = 0; from < keyframes.Count; from += KeyframesPerBatch)
         {
             var batch = new UnitKeyframesBatchMessage();
@@ -1099,7 +1128,7 @@ internal sealed partial class LocalHost
                 w.Write(part.Count);
                 foreach (var k in part) { w.Write(k); }
                 w.Write(++_batchNumber);
-                _server.SendMessage(batch.Tag, batch.Subject, w, connection);
+                foreach (var c in to) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
             }
             catch (Exception e)
             {
@@ -1331,7 +1360,7 @@ internal sealed partial class LocalHost
         {
             var writer = _server.CreateWriter(message);
             message.SerializePayload(ref writer);
-            _server.SendMessage(message.Tag, message.Subject, writer, connection);
+            foreach (var c in _routedTo ?? new[] { connection }) { _server.SendMessage(message.Tag, message.Subject, writer, c); }
         }
         catch (Exception e)
         {

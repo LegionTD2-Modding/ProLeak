@@ -289,6 +289,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 done = true;
                 _uiBound = true;
                 if (_services != null) { _services.Started = true; }
+                StartFriends();
                 var n = InstallHooks(late, Skipped(unresolved));
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
                 StartupLogin.Install(_harmony, _phase, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
@@ -781,10 +782,38 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ui.Echoes.Tick();
             Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();
+            _friends?.Tick();
         }
         catch (Exception e)
         {
             _log.Log(LogHub.CoreSource, CoreLevel.Error, "frame: " + e);
+        }
+    }
+
+    private Net.Friends? _friends;
+
+    // Friends play local games together over Steam, once the game (and its Steam) runs.
+    private void StartFriends()
+    {
+        if (_local == null || Runtime == null) { return; }
+        try
+        {
+            var runtime = Runtime;
+            _friends = new Net.Friends(CoreVersion.ToString(), () => ConfigApi.PlayFabId ?? "", ProLeak.Core.Net.MessageTable.Embedded(),
+                m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
+                text => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+                {
+                    ["op"] = "toast", ["header"] = "Friends", ["seconds"] = 8, ["text"] = text,
+                })));
+            var local = _local;
+            _friends.SignIn = local.SignIn;
+            _friends.Connect = (host, port) => LocalServer.LocalHost.ConnectClient?.Invoke(host, port);
+            local.Friends = _friends;
+        }
+        catch (Exception e)
+        {
+            _friends = null;
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "friends: Steam is not available: " + e.Message);
         }
     }
 

@@ -215,6 +215,12 @@ public interface IGameServices
 
     /// <summary>Main thread. Whether <paramref name="key"/> (a Unity KeyCode name) is held down now; null when it names no key.</summary>
     bool? KeyHeld(string key);
+
+    /// <summary>The friends lobby as JSON: whether it is available, this player's role and the other members.</summary>
+    string FriendsJson();
+
+    /// <summary>Main thread. Opens a lobby (<c>host</c>), invites through Steam (<c>invite</c>) or leaves it (<c>leave</c>). Null, or why not.</summary>
+    string? Friends(string action);
 }
 
 public sealed class NullGameServices : IGameServices
@@ -312,6 +318,8 @@ public sealed class NullGameServices : IGameServices
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
     public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");
+    public string FriendsJson() => "{\"available\": false}";
+    public string? Friends(string action) => "not in game";
 
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) =>
         throw new InvalidOperationException("not in game");
