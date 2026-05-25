@@ -216,6 +216,9 @@ public interface IGameServices
     /// <summary>Main thread. Whether <paramref name="key"/> (a Unity KeyCode name) is held down now; null when it names no key.</summary>
     bool? KeyHeld(string key);
 
+    /// <summary>Main thread. At a friend's computer: tells the host's mode server, for <paramref name="owner"/>'s mode. Null, or why not.</summary>
+    string? TellHost(string owner, string message, string data);
+
     /// <summary>The friends lobby as JSON: whether it is available, this player's role and the other members.</summary>
     string FriendsJson();
 
@@ -319,6 +322,7 @@ public sealed class NullGameServices : IGameServices
     public void KeyUnwatch(string key) { }
     public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");
     public string FriendsJson() => "{\"available\": false}";
+    public string? TellHost(string owner, string message, string data) => "not in game";
     public string? Friends(string action) => "not in game";
 
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) =>

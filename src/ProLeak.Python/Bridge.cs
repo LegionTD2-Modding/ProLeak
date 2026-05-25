@@ -787,6 +787,12 @@ public sealed partial class Bridge
         RequireMain("modes.tell");
         if (name.Length == 0 || name.Length > 64) { throw new ArgumentException("modes.tell: a message's name is 1 to 64 characters"); }
         if (data.Length > 16384) { throw new ArgumentException("modes.tell: a message's data is at most 16 KB"); }
+        // At a friend's computer the mode runs on the host's: the message goes there over Steam.
+        if (GameModes.Running == null)
+        {
+            if (_s.Game.TellHost(owner, name, data) is { } problem) { throw new ArgumentException("modes.tell: " + problem); }
+            return;
+        }
         GameModes.Tell(owner, name, data);
     }
     public string ModeCheatRule() => GameModes.CheatRule();

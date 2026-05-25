@@ -247,6 +247,7 @@ public sealed class FakeGame : IGameServices
         return null;
     }
     public string FriendsJson() => "{\"available\": false}";
+    public string? TellHost(string owner, string message, string data) => "not in game";
     public string? Friends(string action) => "not in game";
     public string? PlayLocally(ProLeak.Core.Config.LocalSettings settings)
     {

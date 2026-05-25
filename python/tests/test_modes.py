@@ -256,3 +256,13 @@ def test_a_king_learns_and_casts_its_spells(bridge):
     assert raw.casts == [("judgment_ability_id", None, 1.0, 2.0), ("chain_frost_ability_id", 7, None, None)]
     with pytest.raises(ValueError):
         game.king("north")
+
+
+def test_the_server_tells_one_players_client_with_checked_names(bridge):
+    game = modes.Game(bridge.server_game)
+    game.tell(2, "king", {"unit": 50})
+    assert bridge.server_game.told == [(2, "king", {"unit": 50})]
+    with pytest.raises(ValueError):
+        game.tell(2, "", None)
+    with pytest.raises(ValueError):
+        game.tell(2, "big", "x" * 20000)

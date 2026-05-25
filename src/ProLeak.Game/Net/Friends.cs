@@ -26,6 +26,7 @@ internal sealed class Friends : IDisposable
     // Lobby data: the host's ProLeak version (a lobby without it is no ProLeak lobby), and its start.
     private const string VersionKey = "proleak";
     private const string StartKey = "start";
+    private const string ModeKey = "mode";
     // Member data: a member's account.
     private const string AccountKey = "playfab";
     private const int DataChannel = 0;
@@ -78,6 +79,15 @@ internal sealed class Friends : IDisposable
     /// <summary>The host signs a friend's seat in: their connection on the host's server, and their account.</summary>
     public Action<ushort, string>? SignIn { get; set; }
 
+    /// <summary>At the host: a friend's mode client told the mode's server: their slot, the message and its data.</summary>
+    public Action<int, string, string>? Heard { get; set; }
+
+    /// <summary>At a friend: the host's mode server told this client: the message and its data.</summary>
+    public Action<string, string>? Told { get; set; }
+
+    /// <summary>At a friend: the mode the host's game plays (<c>plugin:name</c>), once it started.</summary>
+    public string Mode { get; private set; } = "";
+
     /// <summary>The members besides this player: Steam id, name, account and ProLeak version.</summary>
     public IReadOnlyList<(ulong Steam, string Name, string PlayFabId, string Version)> Members()
     {
@@ -119,9 +129,10 @@ internal sealed class Friends : IDisposable
     /// The host's game started with <paramref name="seats"/> (each friend's Steam id, slot and
     /// account) on its server at <paramref name="port"/>: the friends are told to come.
     /// </summary>
-    public void Started(int port, IReadOnlyList<(ulong Steam, int Slot, string PlayFabId)> seats)
+    public void Started(int port, IReadOnlyList<(ulong Steam, int Slot, string PlayFabId)> seats, string mode)
     {
         if (Is != Role.Host || _lobby == CSteamID.Nil) { return; }
+        SteamMatchmaking.SetLobbyData(_lobby, ModeKey, mode);
         _hostPort = port;
         _gate = new RelayGate();
         foreach (var (steam, slot, playFabId) in seats) { _gate.Invite(steam, slot, playFabId); }
@@ -199,6 +210,7 @@ internal sealed class Friends : IDisposable
         if (Is != Role.Guest || _lobby.m_SteamID != u.m_ulSteamIDLobby || u.m_ulSteamIDMember != u.m_ulSteamIDLobby || _proxy != null) { return; }
         if (SteamMatchmaking.GetLobbyData(_lobby, StartKey).Length == 0) { return; }
         var host = SteamMatchmaking.GetLobbyOwner(_lobby);
+        Mode = SteamMatchmaking.GetLobbyData(_lobby, ModeKey);
         _proxy = new Proxy(host.m_SteamID, new RelayFilter(_messages));
         Send(host.m_SteamID, ControlChannel, RelayMessage.SayHello(_account(), SteamFriends.GetPersonaName(), _version).ToBytes());
         _info($"FRIENDS hello sent to the host; proxy on {_proxy.Port}");
@@ -267,7 +279,26 @@ internal sealed class Friends : IDisposable
         {
             SignIn?.Invoke(connection, link.PlayFabId);
         }
+        else if (m.Op == RelayMessage.Mode && _links.TryGetValue(peer, out var teller)) { Heard?.Invoke(teller.Slot, m.Message, m.Data); }
         else if (m.Op == RelayMessage.Bye) { Close(peer, "they left"); }
+    }
+
+    /// <summary>At the host: tells the friend at <paramref name="connection"/>'s mode client. False when no friend holds it.</summary>
+    public bool TellFriend(ushort connection, string message, string data)
+    {
+        var link = _links.Values.FirstOrDefault(l => l.Connection == connection);
+        if (link == null) { return false; }
+        Send(link.Peer, ControlChannel, RelayMessage.TellFriend(message, data).ToBytes());
+        return true;
+    }
+
+    /// <summary>At a friend: tells the host's mode server, for the mode <paramref name="owner"/>'s plugin plays. Null, or why not.</summary>
+    public string? TellHost(string owner, string message, string data)
+    {
+        if (Is != Role.Guest || _proxy == null || Mode.Length == 0) { return "only the running mode's own plugin can tell its server"; }
+        if (!Mode.StartsWith(owner + ":", StringComparison.Ordinal)) { return "only the running mode's own plugin can tell its server"; }
+        Send(_proxy.Host, ControlChannel, RelayMessage.TellHost(message, data).ToBytes());
+        return null;
     }
 
     private void GuestControl(Proxy proxy, RelayMessage? m)
@@ -278,6 +309,7 @@ internal sealed class Friends : IDisposable
             _info("FRIENDS the host took us in");
             Connect?.Invoke("127.0.0.1", proxy.Port);
         }
+        else if (m.Op == RelayMessage.Told) { Told?.Invoke(m.Message, m.Data); }
         else if (m.Op is RelayMessage.Refused or RelayMessage.Bye)
         {
             _tell(m.Op == RelayMessage.Refused ? "The host's game did not take you: " + m.Reason + "." : "The host's game is over.");

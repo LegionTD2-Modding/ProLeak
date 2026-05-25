@@ -190,6 +190,9 @@ class FakeServerGame:
     def Monument(self, slot, flag, unit_type, pedestal):
         self.monuments = getattr(self, "monuments", [])
         self.monuments.append((slot, flag, unit_type, pedestal))
+    def Tell(self, slot, name, data):
+        self.told = getattr(self, "told", [])
+        self.told.append((slot, name, json.loads(data)))
     def Send(self, type_, lane, x, z, fight):
         u = FakeServerUnit(98, type_, 11, lane)
         u.X, u.Z, u.Fights = x, z, fight

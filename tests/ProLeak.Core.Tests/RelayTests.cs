@@ -73,6 +73,10 @@ public class RelayTests
         {
             Assert.Null(RelayMessage.Parse(Text(bad), Text(bad).Length));
         }
+        var told = RelayMessage.TellFriend("king", "{\"unit\": 7}").ToBytes();
+        Assert.Equal(("king", "{\"unit\": 7}"), (RelayMessage.Parse(told, told.Length)!.Message, RelayMessage.Parse(told, told.Length)!.Data));
+        var nameless = RelayMessage.TellHost("", "{}").ToBytes();
+        Assert.Null(RelayMessage.Parse(nameless, nameless.Length));
         var huge = new byte[RelayMessage.MostBytes + 1];
         Assert.Null(RelayMessage.Parse(huge, huge.Length));
     }

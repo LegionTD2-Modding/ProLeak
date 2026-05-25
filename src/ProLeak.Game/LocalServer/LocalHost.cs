@@ -118,6 +118,12 @@ internal sealed partial class LocalHost
     /// <summary>Sends this client to a game server (a friend's game, through its proxy).</summary>
     public static Action<string, ushort>? ConnectClient => Client.Connect;
 
+    /// <summary>Main thread. The mode's server told the player at this computer's client (raised as mode.told).</summary>
+    public event Action<string, string>? ModeTold;
+
+    /// <summary>Main thread. A friend's mode client told the mode's server.</summary>
+    public void TellFromFriend(int slot, string message, string data) => _match?.TellFromClient(slot, message, data);
+
     /// <summary>Main thread. A friend's seat signs in: their connection, relayed, and their account.</summary>
     public void SignIn(ushort connection, string playFabId) => Apply(_match?.Authenticate(connection, playFabId, false));
 
@@ -340,7 +346,7 @@ internal sealed partial class LocalHost
         if (friends.Count > 0)
         {
             var seats = friends.Select(f => (f.Steam, o.Guests.First(g => g.Value.PlayFabId == f.PlayFabId).Key, f.PlayFabId)).ToList();
-            Friends!.Started(Port, seats);
+            Friends!.Started(Port, seats, mode);
         }
         var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");
@@ -1039,6 +1045,10 @@ internal sealed partial class LocalHost
                             message = ft.Text, presetStyle = style,
                         }, ft.Connection);
                     }
+                    break;
+                case ModeToldOut t:
+                    // A friend's client hears it over Steam; this computer's, as an event.
+                    if (Friends?.TellFriend(t.Connection, t.Message, t.Data) != true) { ModeTold?.Invoke(t.Message, t.Data); }
                     break;
                 case BootOut b:
                     Info($"LOCAL turning away client {b.Connection}");

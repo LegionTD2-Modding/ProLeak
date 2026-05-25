@@ -796,9 +796,18 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private void StartFriends()
     {
         if (_local == null || Runtime == null) { return; }
+        var runtime = Runtime;
+        // The mode's server told this player: their plugins hear it as mode.told, at the host as at a friend's.
+        void Told(string message, string data)
+        {
+            if (runtime.Bus.HasHandlers("mode.told", ProLeak.Core.Events.Phase.Post))
+            {
+                runtime.Bus.Post("mode.told", new ProLeak.Core.Events.DictionaryPayload(new Dictionary<string, object?> { ["message"] = message, ["data"] = data }), runtime.Frame);
+            }
+        }
+        _local.ModeTold += Told;
         try
         {
-            var runtime = Runtime;
             _friends = new Net.Friends(CoreVersion.ToString(), () => ConfigApi.PlayFabId ?? "", ProLeak.Core.Net.MessageTable.Embedded(),
                 m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
                 text => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
@@ -807,6 +816,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 })));
             var local = _local;
             _friends.SignIn = local.SignIn;
+            _friends.Heard = local.TellFromFriend;
+            _friends.Told = Told;
             _friends.Connect = (host, port) => LocalServer.LocalHost.ConnectClient?.Invoke(host, port);
             local.Friends = _friends;
         }

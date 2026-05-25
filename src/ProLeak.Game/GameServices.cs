@@ -584,6 +584,9 @@ internal sealed class GameServices : IGameServices
         return true;
     }
 
+    public string? TellHost(string owner, string message, string data) =>
+        Local?.Friends?.TellHost(owner, message, data) ?? "only the running mode's own plugin can tell its server";
+
     public string FriendsJson()
     {
         if (Local?.Friends is not { } f) { return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["available"] = false }); }

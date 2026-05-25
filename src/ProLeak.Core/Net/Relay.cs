@@ -48,16 +48,24 @@ public sealed class RelayFilter
 /// <summary>A message between a friend's ProLeak and the host's, on the relay's control channel.</summary>
 public sealed class RelayMessage
 {
-    public const int MostBytes = 4096;
+    /// <summary>A mode's message (16 KB of data at most) with room for its envelope.</summary>
+    public const int MostBytes = 20 * 1024;
+    private const int MostData = 16384;
     public const string Hello = "hello";
     public const string Welcome = "welcome";
     public const string Refused = "refused";
     public const string Bye = "bye";
     /// <summary>The friend's game asked to sign in (its ticket stayed home): the host signs in its seat.</summary>
     public const string Auth = "auth";
+    /// <summary>A friend's mode client tells the host's mode server (modes.tell).</summary>
+    public const string Mode = "mode";
+    /// <summary>The host's mode server tells a friend's mode client (game.tell).</summary>
+    public const string Told = "told";
 
-    private RelayMessage(string op, string playFabId, string name, string version, string reason)
+    private RelayMessage(string op, string playFabId, string name, string version, string reason, string message = "", string data = "")
     {
+        Message = message;
+        Data = data;
         Op = op;
         PlayFabId = playFabId;
         Name = name;
@@ -74,16 +82,22 @@ public sealed class RelayMessage
     public string Version { get; }
     /// <summary>Why a link was refused, or a bye's reason.</summary>
     public string Reason { get; }
+    /// <summary>A mode message's name.</summary>
+    public string Message { get; }
+    /// <summary>A mode message's data, as JSON text.</summary>
+    public string Data { get; }
 
     public static RelayMessage SayHello(string playFabId, string name, string version) => new(Hello, playFabId, name, version, "");
     public static RelayMessage SayWelcome(string version) => new(Welcome, "", "", version, "");
     public static RelayMessage Refuse(string reason) => new(Refused, "", "", "", reason);
     public static RelayMessage SayBye(string reason = "") => new(Bye, "", "", "", reason);
     public static RelayMessage SignIn() => new(Auth, "", "", "", "");
+    public static RelayMessage TellHost(string message, string data) => new(Mode, "", "", "", "", message, data);
+    public static RelayMessage TellFriend(string message, string data) => new(Told, "", "", "", "", message, data);
 
     public byte[] ToBytes() => System.Text.Encoding.UTF8.GetBytes(Json.Write(new Dictionary<string, object?>
     {
-        ["op"] = Op, ["playfab"] = PlayFabId, ["name"] = Name, ["version"] = Version, ["reason"] = Reason,
+        ["op"] = Op, ["playfab"] = PlayFabId, ["name"] = Name, ["version"] = Version, ["reason"] = Reason, ["message"] = Message, ["data"] = Data,
     }));
 
     /// <summary>A control message, or null for anything that is not one (too long, not JSON, unknown).</summary>
@@ -96,14 +110,17 @@ public sealed class RelayMessage
         if (root is not IReadOnlyDictionary<string, object?> o) { return null; }
         string Str(string key) => JsonTree.Str(o, key) ?? "";
         var op = Str("op");
-        if (op is not (Hello or Welcome or Refused or Bye or Auth)) { return null; }
+        if (op is not (Hello or Welcome or Refused or Bye or Auth or Mode or Told)) { return null; }
         var playFabId = Str("playfab");
         // A PlayFab id is 16 hex digits; a name and a reason are short text.
         if (op == Hello && (playFabId.Length != 16 || !playFabId.All(Uri.IsHexDigit))) { return null; }
         var name = Str("name");
         var reason = Str("reason");
         if (name.Length > 64 || reason.Length > 256 || Str("version").Length > 64) { return null; }
-        return new RelayMessage(op, playFabId, name, Str("version"), reason);
+        var message = Str("message");
+        var data = Str("data");
+        if (op is Mode or Told && (message.Length is 0 or > 64 || data.Length > MostData)) { return null; }
+        return new RelayMessage(op, playFabId, name, Str("version"), reason, message, data);
     }
 }
 

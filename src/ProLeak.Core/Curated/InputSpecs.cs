@@ -29,5 +29,11 @@ public static class InputSpecs
         CuratedFields.Field("alt", FieldType.Bool, typeof(bool), doc: "Alt held."),
     }, cancellable: false, postOnly: true, doc: "A key some plugin watches is pressed (also while typing in chat).");
 
-    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key };
+    public static readonly EventSpec ModeTold = new("mode.told", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("message", FieldType.String, typeof(string), doc: "The message's name."),
+        CuratedFields.Field("data", FieldType.String, typeof(string), doc: "Its data, as JSON text."),
+    }, cancellable: false, postOnly: true, doc: "The running mode's server-scope code sent this player's client a message with game.tell, from this computer or from a friend's host.");
+
+    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold };
 }

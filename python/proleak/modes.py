@@ -961,6 +961,37 @@ class Game:
         with mapped():
             return int(_runtime.bridge().ModeAfter(int(ms), fn, False))
 
+    def tell(self, slot: int, name: str, data: object = None) -> None:
+        """Tells the mode's client-scope code at the player in `slot`, on this computer or at a
+        friend's: their plugin gets a `mode.told` event with `ev.message` and `ev.data` (the data as
+        JSON text). A slot without a player at a client (a bot's lane, a friend who left) hears
+        nothing.
+
+        Args:
+            slot: The player's slot.
+            name: The message's name, 1 to 64 characters.
+            data: Anything `json.dumps` writes, at most 16 KB of it.
+
+        Example:
+            from proleak import modes, on
+
+            @modes.on("wave.started")
+            def your_turn(ev):
+                ev.game.tell(1, "king", {"unit": ev.game.king("west").id})
+
+            @on("mode.told")
+            def told(ev):
+                if ev.message == "king":
+                    print("I hold the king", ev.data)
+        """
+        text = json.dumps(data)
+        if not 1 <= len(str(name)) <= 64:
+            raise ValueError("game.tell: a message's name is 1 to 64 characters")
+        if len(text) > 16384:
+            raise ValueError("game.tell: a message's data is at most 16 KB")
+        with mapped():
+            self._raw.Tell(int(slot), str(name), text)
+
     def every(self, ms: int, fn: Callable[[], None]) -> int:
         """Runs fn() every ms until cancelled or the game ends; returns the timer.
 
