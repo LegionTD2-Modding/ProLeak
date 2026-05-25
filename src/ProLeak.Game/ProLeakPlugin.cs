@@ -626,7 +626,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                             // A local game records only for a mode that asks to (ProLeak's copy of
                             // the game does).
                             // A friend's game records as its host's does.
-                            var notRecorded = LocalServer.LocalHost.ServesTheClient() && Runtime?.Bridge.ModeRecords(LocalServer.LocalHost.Active?.Mode) != true;
+                            var friends = _friends?.InFriendsGame == true;
+                            var notRecorded = (LocalServer.LocalHost.ServesTheClient() && Runtime?.Bridge.ModeRecords(LocalServer.LocalHost.Active?.Mode) != true)
+                                || (friends && _friends?.Records != true);
                             if (LocalServer.LocalHost.Active?.IsWatching == true || notRecorded || !control.Arm(id) || !Allowed("recorder"))
                             {
                                 session.End();
@@ -634,7 +636,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                             }
                             if (session.GameId != id) { clock.Restart(); }
                             var ids = w.slotIds ?? Array.Empty<string>();
-                            var local = LocalServer.LocalHost.ServesTheClient();
+                            var local = LocalServer.LocalHost.ServesTheClient() || friends;
                             var file = Path.Combine(control.Folder, ProLeak.Core.Recording.RecordingSession.FileName(DateTime.Now, id));
                             session.Welcome(id, file, new ProLeak.Core.Recording.DemoHeader
                             {
@@ -643,8 +645,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                                 BuilderTypes = aag.Natives.Constants.Builder_Types.ToList(),
                                 Seed = local ? LocalServer.LocalHost.Active?.Seed : null,
                                 GameFiles = DriftCheck.RunningFiles,
-                                Mode = local ? LocalServer.LocalHost.Active?.Mode ?? "" : "",
-                                ModeVersion = local ? ModeVersion(LocalServer.LocalHost.Active?.Mode) : "",
+                                Mode = friends ? _friends!.Mode : local ? LocalServer.LocalHost.Active?.Mode ?? "" : "",
+                                ModeVersion = friends ? ModeVersion(_friends!.Mode) : local ? ModeVersion(LocalServer.LocalHost.Active?.Mode) : "",
                             });
                             _log.Log(LogHub.CoreSource, CoreLevel.Info, "recording this game to " + file);
                             break;
@@ -816,6 +818,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 })));
             var local = _local;
             _friends.SignIn = local.SignIn;
+            local.RecordsMode = mode => runtime.Bridge.ModeRecords(mode);
             _friends.Heard = local.TellFromFriend;
             _friends.Told = Told;
             _friends.Connect = (host, port) => LocalServer.LocalHost.ConnectClient?.Invoke(host, port);

@@ -118,6 +118,9 @@ internal sealed partial class LocalHost
     /// <summary>Sends this client to a game server (a friend's game, through its proxy).</summary>
     public static Action<string, ushort>? ConnectClient => Client.Connect;
 
+    /// <summary>Whether a game of this mode (<c>plugin:name</c>, or null for the plain game) is recorded.</summary>
+    public Func<string?, bool>? RecordsMode { get; set; }
+
     /// <summary>Main thread. The mode's server told the player at this computer's client (raised as mode.told).</summary>
     public event Action<string, string>? ModeTold;
 
@@ -346,7 +349,7 @@ internal sealed partial class LocalHost
         if (friends.Count > 0)
         {
             var seats = friends.Select(f => (f.Steam, o.Guests.First(g => g.Value.PlayFabId == f.PlayFabId).Key, f.PlayFabId)).ToList();
-            Friends!.Started(Port, seats, mode);
+            Friends!.Started(Port, seats, mode, RecordsMode?.Invoke(Mode) == true);
         }
         var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");

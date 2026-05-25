@@ -27,6 +27,7 @@ internal sealed class Friends : IDisposable
     private const string VersionKey = "proleak";
     private const string StartKey = "start";
     private const string ModeKey = "mode";
+    private const string RecordKey = "record";
     // Member data: a member's account.
     private const string AccountKey = "playfab";
     private const int DataChannel = 0;
@@ -88,6 +89,12 @@ internal sealed class Friends : IDisposable
     /// <summary>At a friend: the mode the host's game plays (<c>plugin:name</c>), once it started.</summary>
     public string Mode { get; private set; } = "";
 
+    /// <summary>At a friend: this client plays the host's game (through its proxy).</summary>
+    public bool InFriendsGame => Is == Role.Guest && _proxy != null;
+
+    /// <summary>At a friend: the host's game is one ProLeak records (the plain game, or a mode that asks to).</summary>
+    public bool Records { get; private set; }
+
     /// <summary>The members besides this player: Steam id, name, account and ProLeak version.</summary>
     public IReadOnlyList<(ulong Steam, string Name, string PlayFabId, string Version)> Members()
     {
@@ -129,10 +136,11 @@ internal sealed class Friends : IDisposable
     /// The host's game started with <paramref name="seats"/> (each friend's Steam id, slot and
     /// account) on its server at <paramref name="port"/>: the friends are told to come.
     /// </summary>
-    public void Started(int port, IReadOnlyList<(ulong Steam, int Slot, string PlayFabId)> seats, string mode)
+    public void Started(int port, IReadOnlyList<(ulong Steam, int Slot, string PlayFabId)> seats, string mode, bool record)
     {
         if (Is != Role.Host || _lobby == CSteamID.Nil) { return; }
         SteamMatchmaking.SetLobbyData(_lobby, ModeKey, mode);
+        SteamMatchmaking.SetLobbyData(_lobby, RecordKey, record ? "1" : "0");
         _hostPort = port;
         _gate = new RelayGate();
         foreach (var (steam, slot, playFabId) in seats) { _gate.Invite(steam, slot, playFabId); }
@@ -227,6 +235,7 @@ internal sealed class Friends : IDisposable
     {
         var host = SteamMatchmaking.GetLobbyOwner(_lobby);
         Mode = SteamMatchmaking.GetLobbyData(_lobby, ModeKey);
+        Records = SteamMatchmaking.GetLobbyData(_lobby, RecordKey) == "1";
         _proxy = new Proxy(host.m_SteamID, new RelayFilter(_messages));
         Send(host.m_SteamID, ControlChannel, RelayMessage.SayHello(_account(), SteamFriends.GetPersonaName(), _version).ToBytes());
         _info($"FRIENDS hello sent to the host; proxy on {_proxy.Port}");
