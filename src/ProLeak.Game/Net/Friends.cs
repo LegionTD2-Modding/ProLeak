@@ -204,11 +204,27 @@ internal sealed class Friends : IDisposable
             : $"The host plays ProLeak {version} and you play {_version}: update to the same version to play together.");
     }
 
+    /// <summary>At a friend: the host's game runs and this player is not in it (they left, or it dropped them).</summary>
+    public bool CanRejoin => Is == Role.Guest && _proxy == null && _lobby != CSteamID.Nil && SteamMatchmaking.GetLobbyData(_lobby, StartKey).Length > 0;
+
+    /// <summary>At a friend: back into the host's running game, to the same seat. Null, or why not.</summary>
+    public string? Rejoin()
+    {
+        if (!CanRejoin) { return "there is no game to rejoin"; }
+        Join();
+        return null;
+    }
+
     // The host started: the friend's proxy opens and says hello.
     private void LobbyData(LobbyDataUpdate_t u)
     {
         if (Is != Role.Guest || _lobby.m_SteamID != u.m_ulSteamIDLobby || u.m_ulSteamIDMember != u.m_ulSteamIDLobby || _proxy != null) { return; }
         if (SteamMatchmaking.GetLobbyData(_lobby, StartKey).Length == 0) { return; }
+        Join();
+    }
+
+    private void Join()
+    {
         var host = SteamMatchmaking.GetLobbyOwner(_lobby);
         Mode = SteamMatchmaking.GetLobbyData(_lobby, ModeKey);
         _proxy = new Proxy(host.m_SteamID, new RelayFilter(_messages));

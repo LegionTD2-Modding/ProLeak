@@ -92,8 +92,11 @@ def _friends():
     if role == "host":
         buttons = [("Invite", lambda: _friends_act("invite"), "primary"), ("Close the lobby", lambda: _friends_act("leave"), "quiet")]
         return [ui.entry("Your lobby", *lines, buttons=buttons, badge=f"{len(members)} joined", tone="good")]
+    buttons = [("Leave the lobby", lambda: _friends_act("leave"), "quiet")]
+    if lobby.get("rejoin"):
+        buttons.insert(0, ("Rejoin the game", lambda: _friends_act("rejoin"), "primary"))
     return [ui.entry("Your friend's lobby", "The game starts when your friend plays a mode.", *lines,
-                     buttons=[("Leave the lobby", lambda: _friends_act("leave"), "quiet")], badge="Joined", tone="good")]
+                     buttons=buttons, badge="Joined", tone="good")]
 
 
 def _friends_act(action):

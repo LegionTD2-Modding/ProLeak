@@ -968,3 +968,14 @@ def test_the_friends_tab_shows_in_developer_mode_and_opens_and_invites(bridge):
 def test_without_steam_the_friends_tab_says_so(bridge):
     bridge.dev = True
     assert "Playing with friends needs Steam." in texts_in(tab(open_mods(bridge), "Friends"))
+
+
+def test_a_friend_out_of_a_running_game_can_rejoin_it(bridge):
+    bridge.dev = True
+    bridge.friends = {"available": True, "role": "guest", "rejoin": True, "members": [{"name": "Host", "ready": True, "version": "0.1.0"}]}
+    pg = open_mods(bridge)
+    click(pg, "Rejoin the game")
+    assert bridge.friends_actions == ["rejoin"]
+    bridge.friends["rejoin"] = False
+    labels = [n["props"]["label"] for n in walk(tab(open_mods(bridge), "Friends")) if n["type"] == "button"]
+    assert labels == ["Leave the lobby"]

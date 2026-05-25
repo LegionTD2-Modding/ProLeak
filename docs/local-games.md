@@ -80,6 +80,11 @@ A friend who leaves during the game pauses it. Every player still in sees who le
 on once each of them types `-continue`, and the lane of the friend who left plays on without
 anyone building. Waiting is the default: nothing happens until everyone has chosen.
 
+A friend who left comes back with **Rejoin the game** in their Multiplayer tab, to their own seat:
+the game as it stands loads, and a game still waiting for them goes on. Only that friend's account
+takes the seat back. A friend who closed the game joins the lobby again as their game starts, so
+the button is there for them too; **Leave the lobby** forgets it.
+
 ## Picking legions
 
 A local game waits for you to pick a legion, like an online one. `local_autopick:` picks for a

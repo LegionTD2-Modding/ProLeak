@@ -592,7 +592,7 @@ internal sealed class GameServices : IGameServices
         if (Local?.Friends is not { } f) { return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["available"] = false }); }
         return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
         {
-            ["available"] = true, ["role"] = f.Is.ToString().ToLowerInvariant(),
+            ["available"] = true, ["role"] = f.Is.ToString().ToLowerInvariant(), ["rejoin"] = f.CanRejoin,
             ["members"] = f.Members().Select<(ulong Steam, string Name, string PlayFabId, string Version), object?>(m => new Dictionary<string, object?>
             {
                 ["name"] = m.Name, ["ready"] = m.PlayFabId.Length == 16 && m.Version == f.Version, ["version"] = m.Version,
@@ -607,6 +607,7 @@ internal sealed class GameServices : IGameServices
         {
             case "host": return f.Host();
             case "invite": return f.Invite();
+            case "rejoin": return f.Rejoin();
             case "leave":
                 f.Leave();
                 return null;
