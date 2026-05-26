@@ -119,6 +119,7 @@ class FakeServerUnit:
         self.casts = []
         self.IsFighter = owner == 1
         self.orders = []
+        self.AiChoice = None
 
     def OrderMove(self, x, z): self.orders.append(("move", x, z))
     def OrderAttack(self, target): self.orders.append(("attack", target.Id))

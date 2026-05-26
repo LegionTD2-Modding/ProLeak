@@ -266,3 +266,15 @@ def test_the_server_tells_one_players_client_with_checked_names(bridge):
         game.tell(2, "", None)
     with pytest.raises(ValueError):
         game.tell(2, "big", "x" * 20000)
+
+
+def test_a_units_ai_choice_is_its_target_or_its_route_point(bridge):
+    from types import SimpleNamespace
+    game = modes.Game(bridge.server_game)
+    crab = game.unit(7)
+    assert crab.ai_choice is None
+    bridge.server_game.units[7].AiChoice = SimpleNamespace(Item1=bridge.server_game.units[8], Item2=3.0, Item3=4.0)
+    choice = crab.ai_choice
+    assert (choice["target"].id, choice["x"], choice["z"]) == (8, 3.0, 4.0)
+    bridge.server_game.units[7].AiChoice = SimpleNamespace(Item1=None, Item2=5.0, Item3=6.0)
+    assert crab.ai_choice == {"target": None, "x": 5.0, "z": 6.0}

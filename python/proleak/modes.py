@@ -392,6 +392,19 @@ class Unit:
             self._raw.Life = float(value)
 
     @property
+    def ai_choice(self) -> dict | None:
+        """What its own AI would do now, even while [controlled][proleak.modes.Unit.controlled]:
+        `{"target": unit, "x": ..., "z": ...}` with the enemy it would attack and where it stands,
+        or `{"target": None, "x": ..., "z": ...}` with the point its route leads to. None for a dead
+        unit, or one with neither."""
+        with mapped():
+            choice = self._raw.AiChoice
+            if choice is None:
+                return None
+            target = choice.Item1
+            return {"target": None if target is None else Unit(target), "x": float(choice.Item2), "z": float(choice.Item3)}
+
+    @property
     def controlled(self) -> bool:
         """True: the mode drives it, it follows only the mode's orders. False again: it takes its
         own targets, and a wave unit walks its route again from where it stands."""
