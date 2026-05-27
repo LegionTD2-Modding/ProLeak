@@ -870,7 +870,7 @@ internal sealed partial class LocalHost
                     Send(new RefreshExtraGoldCountersMessage
                         {
                             player = Convert.ToUInt16(eg.Slot), dwarfBankerGold = eg.BankerGold, chloropixieMythium = eg.ChloropixieMythium,
-                            executionerGold = eg.ExecutionerGold,
+                            executionerGold = eg.ExecutionerGold, hybridGold = eg.HybridGold,
                         },
                         eg.Connection);
                     break;
