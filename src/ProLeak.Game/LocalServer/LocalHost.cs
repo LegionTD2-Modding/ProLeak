@@ -42,6 +42,8 @@ internal sealed partial class LocalHost
     private LocalMatch? _match;
     private MapData? _map;
     private Stopwatch _clock = new();
+    // The match's time: real time at the rate the match plays.
+    private MatchClock _matchClock = new();
 
     public LocalHost(LogHub log, MainThreadQueue main, string version, Harmony harmony)
     {
@@ -343,6 +345,7 @@ internal sealed partial class LocalHost
         _match = new LocalMatch(o);
         _match.WaveSettled += (wave, state) => WaveSettled?.Invoke(wave, state);
         _clock = Stopwatch.StartNew();
+        _matchClock = new MatchClock();
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
@@ -414,7 +417,7 @@ internal sealed partial class LocalHost
     /// <summary>Main thread, each frame: deadlines in the match.</summary>
     public void Tick()
     {
-        if (_match != null) { Apply(_match.Tick(_clock.Elapsed)); }
+        if (_match != null) { Apply(_match.Tick(_matchClock.At(_clock.Elapsed, _match.PlaybackRate))); }
         if (_watching != null) { FeedPlayback(); }
         RestartIfDue();
     }

@@ -58,6 +58,12 @@ public sealed class DemoPlayer
     public string? WaitingFor { get; private set; }
 
     public float Rate { get; private set; } = 1f;
+
+    /// <summary>
+    /// The rate the recorded game played at (its last recorded playback rate above 0: a battle
+    /// plays faster); the recorded clock runs at <see cref="Rate"/> times this.
+    /// </summary>
+    public float RecordedRate { get; private set; } = 1f;
     public bool Paused => _paused;
     public bool Finished => _next >= _records.Count;
 
@@ -81,7 +87,7 @@ public sealed class DemoPlayer
     }
 
     /// <summary>Where the recording stands at wall time <paramref name="now"/>.</summary>
-    public long RecordedNow(long now) => _paused ? _recordedBase : _recordedBase + Convert.ToInt64(Math.Floor((now - _wallBase) * Rate));
+    public long RecordedNow(long now) => _paused ? _recordedBase : _recordedBase + Convert.ToInt64(Math.Floor((now - _wallBase) * Rate * RecordedRate));
 
     /// <summary>The live client sent a message: a step playback waits for, or one it will reach.</summary>
     public void ClientSent(string name, long now)
@@ -103,6 +109,14 @@ public sealed class DemoPlayer
             return;
         }
         _sent.Add(name);
+    }
+
+    /// <summary>The recording reached a playback rate of the recorded game; 0 (its pause) leaves the clock to <see cref="Pause"/>.</summary>
+    public void SetRecordedRate(float rate, long now)
+    {
+        if (rate <= 0f || float.IsNaN(rate)) { return; }
+        Rebase(now, RecordedNow(now));
+        RecordedRate = rate;
     }
 
     public void SetRate(float rate, long now)

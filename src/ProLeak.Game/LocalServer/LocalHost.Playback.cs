@@ -1009,8 +1009,9 @@ internal sealed partial class LocalHost
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;
                 // A recorded rate (the game's own pause or speed) sets the recorded clock's pace, and the
                 // client plays at the watcher's rate times it.
-                if (name == nameof(RefreshPlaybackRateMessage) && (w.Player.Rate != 1f || w.Player.Paused))
+                if (name == nameof(RefreshPlaybackRateMessage) && Recording.WireBytes.Decode(typeof(RefreshPlaybackRateMessage), payload) is RefreshPlaybackRateMessage recorded)
                 {
+                    w.Player.SetRecordedRate(recorded.playbackRate, NowMillis);
                     SendRate(w, w.Player.Paused ? 0f : w.Player.Rate);
                 }
             }
@@ -1125,7 +1126,7 @@ internal sealed partial class LocalHost
 
     private void SendRate(Watching w, float rate)
     {
-        if (w.Connection is { } c) { Send(new RefreshPlaybackRateMessage { playbackRate = rate > 0f ? w.Trim.Rate(rate) : rate }, c); }
+        if (w.Connection is { } c) { Send(new RefreshPlaybackRateMessage { playbackRate = rate > 0f ? w.Trim.Rate(rate * w.Player.RecordedRate) : rate }, c); }
     }
 
     // A message's recorded bytes, sent as they are.

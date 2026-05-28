@@ -112,6 +112,20 @@ public class DemoPlayerTests
     }
 
     [Fact]
+    public void TheRecordedGamesRateRunsTheRecordedClockFromWhereItIs()
+    {
+        var p = Synchronised(0);
+        p.Due(1100);                                                       // 14000
+        p.SetRecordedRate(1.3f, 1100);
+        p.SetRate(2f, 1100);
+        Assert.Equal(14000 + 1000 * 2.6, p.RecordedNow(2100), 3);
+        Assert.Equal(1.3f, p.RecordedRate);
+        // Its pause (rate 0) leaves the pace as it was.
+        p.SetRecordedRate(0f, 2100);
+        Assert.Equal(1.3f, p.RecordedRate);
+    }
+
+    [Fact]
     public void APauseStopsTheRecordingsClock()
     {
         var p = Synchronised(0);
