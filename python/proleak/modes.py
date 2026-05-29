@@ -863,6 +863,33 @@ class Game:
         return Lanes(self._raw)
 
     @property
+    def special_mode(self) -> str | None:
+        """The classic special mode the game plays, such as `"superhero"`, or None. Set it in `setup`.
+
+        The names are those of [Official modes](../modes.md#official-modes).
+        """
+        with mapped():
+            return self._raw.SpecialMode
+
+    @special_mode.setter
+    def special_mode(self, name: str | None) -> None:
+        with mapped():
+            self._raw.SpecialMode = name
+
+    @property
+    def arcade_modes(self) -> list[str]:
+        """The arcade modes the game plays, such as `["x2", "fog"]`, in the order the game starts them.
+        Set them in `setup`.
+        """
+        with mapped():
+            return list(self._raw.ArcadeModes)
+
+    @arcade_modes.setter
+    def arcade_modes(self, names: list[str]) -> None:
+        with mapped():
+            self._raw.SetArcadeModes(list(names))
+
+    @property
     def players(self) -> list[Player]:
         """The players in the game."""
         with mapped():

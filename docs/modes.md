@@ -129,6 +129,21 @@ and buys King Regen after a wave that hurt its king. `modes.bots.basic(king_heal
 heal only after a wave that took more than a fifth of the king's life (by default, after any
 damage).
 
+## Official modes
+
+A mode can also play the game's own modes, set in `setup`: `game.special_mode` takes one classic
+special mode and `game.arcade_modes` a list of arcade modes, by the names in
+[Local games](local-games.md#special-modes). Both are fixed once the game starts, and a name the
+game does not have raises `ValueError`.
+
+```python
+@modes.mode("open_book", title="Open book", subtitle="Every lane in view, Masterminds only.")
+def setup(game):
+    game.lanes[1].human()
+    game.lanes[5].bot(modes.bots.basic())
+    game.arcade_modes = ["all_visible", "mastermind"]
+```
+
 ## Systems
 
 Each system has a switch, `game.<system>.enabled`, on by default. A switch can change at any

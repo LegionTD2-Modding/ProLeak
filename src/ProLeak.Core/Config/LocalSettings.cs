@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+
 namespace ProLeak.Core.Config;
 
 /// <summary>
@@ -8,8 +11,10 @@ namespace ProLeak.Core.Config;
 public sealed class LocalSettings
 {
     public LocalSettings(int? gameElo, string? map, string? autoPick, int autoPickSeconds, int? teams = null, bool sandbox = false, string? specialMode = null,
-        bool goldRush = false, bool incomeAndChill = false, string? botAutoPick = null, bool maphackShowsKing = false, bool showAllReady = false, bool seasonal = false)
+        bool goldRush = false, bool incomeAndChill = false, string? botAutoPick = null, bool maphackShowsKing = false, bool showAllReady = false, bool seasonal = false,
+        IReadOnlyList<string>? arcadeModes = null)
     {
+        ArcadeModes = arcadeModes ?? Array.Empty<string>();
         Seasonal = seasonal;
         MaphackShowsKing = maphackShowsKing;
         ShowAllReady = showAllReady;
@@ -37,6 +42,8 @@ public sealed class LocalSettings
     public bool Sandbox { get; }
     /// <summary>The classic special mode it plays (<c>giga_mercs</c>, <c>superhero</c>...); none, the plain rules.</summary>
     public string? SpecialMode { get; }
+    /// <summary>The arcade modes it plays (<c>x2</c>, <c>fog</c>...); none by default.</summary>
+    public IReadOnlyList<string> ArcadeModes { get; }
     /// <summary>The game's Gold Rush event plays (not on the 2v2 map).</summary>
     public bool GoldRush { get; }
     /// <summary>The classic rotation's Income and Chill mode plays.</summary>

@@ -158,7 +158,40 @@ game lets every player build there from the start.
 | `local_gold_rush: true` | Gold Rush (any map but the 2v2 one) |
 | `local_income_and_chill: true` | Income and Chill |
 
-The mode and any special mode are announced a few seconds after the legion is picked.
+Income and Chill and any special mode are announced a few seconds after the legion is picked;
+each arcade mode shows its banner as the game starts. A [game mode](modes.md#official-modes)
+sets the same modes from its `setup`.
+
+| Special mode | |
+|---|---|
+| `super_fiesta` | Super Fiesta: a Fiesta player who leaks also gives each teammate half the Fiesta gold |
+| `ordered_chaos` | Ordered Chaos: the Chaos playstyle (or Chaos mode) gives 6 income, and every Chaos player gets the same roll each wave |
+| `double_lock_in` | Double Lock-In: a Lock-In locks in two fighters, and every bot plays Lock-In with two at random |
+| `lizard_invasion` | Lizard Invasion: after the rewards of waves 4, 9, 14 and 19 each player's barracks hires a free Lizard for the next wave, so every player is attacked by an extra Lizard on waves 5, 10, 15 and 20 (the game gives no count; its text names one Lizard) |
+| `blitz` | Blitz: from the end of wave 1 the game plays at twice its usual speed, build phases and battles alike (the game's files say the game is sped up after wave 1, not how much; twice is the game's own wave 1 fast forward) |
+| `dual_build_duel` | Dual Build Duel (classic map): every player starts in the middle with the lane closed, and the lane stays closed; bots build in the middle too, around their partner's towers |
+| `giga_mercs` | Giga Mercs (below) |
+| `leak_2_win` | Leak 2 Win: kings have twice their life; a player's leak heals their king by a fifth of its missing life, a clear takes a tenth of its life |
+| `superhero` | Superhero: two legion spells drawn at the start come to every player's towers a second after the rewards of waves 6 and 16 |
+| `mini_and_wumbo` | Mini and Wumbo: the game starts on wave 3 with 45 s to build, six fighters worth 251 to 300 gold, the Guardian Angel, Sorcerer, Wumbo and Pulverizer spells on the towers (putting one on a tower takes the others away; a bot puts one at random), 300 gold, 15 income and 5 workers; once wave 3 has spawned every player picks the Mastermind |
+| `tower_defense` | Tower Defense: every player picks the Mastermind; fighters stand still with 5 more range and cast range, wave units and mercenaries fight in melee, and every wave unit's bounty goes to its lane's player |
+| `pve` | PvE: the barracks and king upgrades stay closed; each player's mythium becomes a quarter of it in income before the rewards, and each team's gathered mythium is sent for it (mercenaries and king upgrades) on waves drawn at random; the whole map is in view |
+| `vanilla` | Vanilla: its notice only |
+
+| Arcade mode | |
+|---|---|
+| `x2` | X2: twice each wave's units (bosses too), kings with half again their life and damage, each wave's recommended value doubled, and the kings hasted from wave 5's rewards to wave 9's |
+| `duel` | Duel: its banner only (the lanes are those of the game's teams) |
+| `chaos` | Chaos: every player gets the Chaos builder, 3 income and a new roll of one fighter a tier as each wave finishes spawning; legions cannot be picked |
+| `hybrid` | Hybrid (without Chaos and No T1s): every player gets the Hybrid builder and its six tier placeholders, 5 income, the Hybrid sale and 50 s to build wave 1 |
+| `prophet` | Prophet: every player's Mastermind roll is picked for them, the town's research rolls again for gold, and wave 1 has 50 s to build |
+| `all_visible` | All Visible: every player sees the whole map from the start |
+| `fog` | Fog: the battle stays in the fog; a wave unit that reaches its side's corridor shows the other team the whole map until the night |
+| `team_mercenaries` | Team Mercenaries: no lane has a partner, and each player's mercenaries go round the other team's lanes |
+| `no_saving` | No Saving: every player starts on Auto Income |
+| `no_t1s` | No T1s: every player picks the Mastermind, and no tier one fighter is offered or rerolled |
+| `extra_gold` | Extra Gold: each player chooses 50 gold, 10 mythium now and after each wave, or 20 income (50 gold for a bot, or for a player who has not chosen when wave 1 comes) |
+| `mastermind` | Mastermind: every player picks the Mastermind |
 
 ??? info "Giga Mercs"
 

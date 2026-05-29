@@ -340,7 +340,23 @@ budgets:
         Assert.Equal("giga_mercs", CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.SpecialMode);
         var bad = CoreConfig.Load(Write("bad.yml", "local_special_mode: leak2win\n"));
         Assert.Null(bad.LocalSettings.SpecialMode);
-        Assert.Contains("local_special_mode: expected giga_mercs", bad.Warnings);
+        Assert.Contains(bad.Warnings, w => w.StartsWith("local_special_mode: expected one of super_fiesta, ordered_chaos", StringComparison.Ordinal));
+        Assert.Equal("leak_2_win", CoreConfig.Load(Write("leak.yml", "local_special_mode: leak_2_win\n")).LocalSettings.SpecialMode);
+    }
+
+    [Fact]
+    public void LocalArcadeModesAreReadSavedAndGivenToLocalGames()
+    {
+        Assert.Empty(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalSettings.ArcadeModes);
+        var c = CoreConfig.Load(Write("arcade.yml", "local_arcade_modes: [x2, fog, x2]\n"));
+        Assert.Empty(c.Warnings);
+        Assert.Equal(new[] { "x2", "fog" }, c.LocalSettings.ArcadeModes);
+        c.Save(Path.Combine(_dir, "saved.yml"));
+        Assert.Equal(new[] { "x2", "fog" }, CoreConfig.Load(Path.Combine(_dir, "saved.yml")).LocalSettings.ArcadeModes);
+        var bad = CoreConfig.Load(Write("bad.yml", "local_arcade_modes: [x2, x3]\n"));
+        Assert.Empty(bad.LocalSettings.ArcadeModes);
+        Assert.Contains(bad.Warnings, w => w.StartsWith("local_arcade_modes: expected a list of x2, no_t1s", StringComparison.Ordinal));
+        Assert.NotEmpty(CoreConfig.Load(Write("scalar.yml", "local_arcade_modes: x2\n")).Warnings);
     }
 
     [Fact]

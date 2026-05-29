@@ -290,6 +290,26 @@ def client(ev):
         Assert.Null(o.Mode.Fault);
     }
 
+    [Fact]
+    public void AModeSetsTheGamesOwnModesInItsSetup()
+    {
+        var a = Plugin("official", @"
+from proleak import modes
+@modes.mode('arcade', title='Arcade', subtitle='Twice the waves.')
+def setup(game):
+    game.special_mode = 'superhero'
+    game.arcade_modes = ['fog', 'x2']
+    seen.append(game.special_mode + ':' + '+'.join(game.arcade_modes))
+    try:
+        game.arcade_modes = ['x3']
+    except ValueError as e:
+        seen.append('refused')
+");
+        var (o, _) = Play($"{a}:arcade");
+        Assert.Equal("superhero:x2+fog,refused", Seen());
+        Assert.Equal((8, ArcadeModes.X2 | ArcadeModes.Fog), (o.SpecialMode, o.ArcadeModes));
+    }
+
     // A plugin registering one mode with this subtitle and image; the error it got, or "ok".
     private string Register(string subtitle, string image, Action<string>? files = null)
     {

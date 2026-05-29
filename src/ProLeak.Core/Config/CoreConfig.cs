@@ -84,6 +84,8 @@ public sealed class CoreConfig
     public bool LocalSandbox { get; set; }
     /// <summary>The classic special mode local games play (<c>local_special_mode: giga_mercs</c>); none, the plain rules.</summary>
     public string? LocalSpecialMode { get; set; }
+    /// <summary>The arcade modes local games play (<c>local_arcade_modes: [x2, fog]</c>); none by default.</summary>
+    public IList<string> LocalArcadeModes { get; } = new List<string>();
     /// <summary>Local games play the game's Gold Rush event (<c>local_gold_rush:</c>), except on the 2v2 map.</summary>
     public bool LocalGoldRush { get; set; }
     /// <summary>Local games play the classic rotation's Income and Chill mode (<c>local_income_and_chill:</c>).</summary>
@@ -94,8 +96,17 @@ public sealed class CoreConfig
     public bool LocalShowAllReady { get; set; }
     /// <summary>A local game shows the map's seasonal decorations (<c>local_seasonal:</c>).</summary>
     public bool LocalSeasonal { get; set; }
+    /// <summary>The special modes a local game can play, each at the game's number for it.</summary>
+    public static readonly IReadOnlyList<string> LocalSpecialModes = new[]
+    {
+        "super_fiesta", "ordered_chaos", "double_lock_in", "lizard_invasion", "blitz", "dual_build_duel", "giga_mercs",
+        "leak_2_win", "superhero", "mini_and_wumbo", "tower_defense", "pve", "vanilla",
+    };
     /// <summary>The arcade modes a local game can play.</summary>
-    public static readonly IReadOnlyList<string> LocalSpecialModes = new[] { "giga_mercs" };
+    public static readonly IReadOnlyList<string> LocalArcadeModeNames = new[]
+    {
+        "x2", "no_t1s", "duel", "chaos", "all_visible", "hybrid", "prophet", "team_mercenaries", "fog", "no_saving", "extra_gold", "mastermind",
+    };
     /// <summary>What a local game picks for a player still choosing (<c>random</c>, <c>forsaken</c>, <c>mastermind:greed</c>...); none, nothing.</summary>
     public string? LocalAutoPick { get; set; }
     /// <summary>What every bot of a local game picks (<c>forsaken</c>, <c>mastermind:aristocrat</c>...); none, the Mastermind with a playstyle at random.</summary>
@@ -107,7 +118,7 @@ public sealed class CoreConfig
 
     /// <summary>The settings a local game starts with.</summary>
     public LocalSettings LocalSettings => new(LocalGameElo, LocalMap, LocalAutoPick, LocalAutoPickSeconds, LocalTeams, LocalSandbox, LocalSpecialMode, LocalGoldRush,
-        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady, LocalSeasonal);
+        LocalIncomeAndChill, LocalBotAutoPick, LocalMaphackShowsKing, LocalShowAllReady, LocalSeasonal, LocalArcadeModes.ToList());
     public const int MostElo = 10000;
     /// <summary>Browser origins the leak stream accepts (<c>stream_origins:</c>).</summary>
     public IList<string> StreamOrigins { get; } = new List<string>();
@@ -244,7 +255,17 @@ public sealed class CoreConfig
                     break;
                 case "local_special_mode":
                     if (scalar != null && LocalSpecialModes.Contains(scalar)) { c.LocalSpecialMode = scalar; }
-                    else { c._warnings.Add("local_special_mode: expected " + string.Join(" or ", LocalSpecialModes)); }
+                    else { c._warnings.Add("local_special_mode: expected one of " + string.Join(", ", LocalSpecialModes)); }
+                    break;
+                case "local_arcade_modes":
+                    if (kv.Value is YamlSequenceNode arcade && arcade.Children.All(m => m is YamlScalarNode { Value: { } name } && LocalArcadeModeNames.Contains(name)))
+                    {
+                        foreach (var m in arcade.Children.OfType<YamlScalarNode>())
+                        {
+                            if (!c.LocalArcadeModes.Contains(m.Value!)) { c.LocalArcadeModes.Add(m.Value!); }
+                        }
+                    }
+                    else { c._warnings.Add("local_arcade_modes: expected a list of " + string.Join(", ", LocalArcadeModeNames)); }
                     break;
                 case "local_map":
                     if (!string.IsNullOrEmpty(scalar) && scalar!.All(ch => (ch >= 'a' && ch <= 'z') || (ch >= '0' && ch <= '9') || ch == '_')) { c.LocalMap = scalar; }
@@ -344,6 +365,7 @@ public sealed class CoreConfig
         if (LocalTeams is { } teams) { root.Add("local_teams", $"{teams}v{teams}"); }
         if (LocalSandbox) { root.Add("local_sandbox", "true"); }
         if (LocalSpecialMode != null) { root.Add("local_special_mode", LocalSpecialMode); }
+        if (LocalArcadeModes.Count > 0) { root.Add("local_arcade_modes", new YamlSequenceNode(LocalArcadeModes.Select(m => new YamlScalarNode(m)))); }
         if (LocalGoldRush) { root.Add("local_gold_rush", "true"); }
         if (LocalIncomeAndChill) { root.Add("local_income_and_chill", "true"); }
         if (LocalMaphackShowsKing) { root.Add("local_maphack_shows_king", "true"); }

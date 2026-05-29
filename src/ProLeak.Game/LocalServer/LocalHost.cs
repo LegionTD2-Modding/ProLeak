@@ -256,7 +256,8 @@ internal sealed partial class LocalHost
             o.GoldRush = settings.GoldRush;
             o.IncomeAndChill = settings.IncomeAndChill;
             o.ShowAllReady = settings.ShowAllReady;
-            if (settings.SpecialMode is { } special) { o.SpecialMode = Convert.ToInt32(Enum.Parse(typeof(aag.Natives.Lib.Misc.ClassicSpecialMode), special.Replace("_", ""), ignoreCase: true)); }
+            o.SpecialMode = OfficialModes.SpecialMode(settings.SpecialMode);
+            o.ArcadeModes = OfficialModes.ArcadeModesOf(settings.ArcadeModes);
             o.RedrawGold = aag.Natives.Lib.Properties.ResearchProperties.GetRedrawRerollGoldCost;
             o.IsPowerfulMercenary = Extensions.IsPowerfulMercenary;
             if (settings.AutoPick != null)
@@ -897,6 +898,9 @@ internal sealed partial class LocalHost
                     break;
                 case HideOut h:
                     Send(new ForceHideUnitMessage { tick = h.Tick, unit = h.Unit }, h.Connection, quiet: true);
+                    break;
+                case ForcePickLegionOut fp:
+                    Send(new ForcePickLegionMessage { legionType = fp.LegionType }, fp.Connection);
                     break;
                 case MaphackOut mh:
                     Send(new MaphackEnabledMessage(), mh.Connection);
