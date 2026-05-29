@@ -584,6 +584,13 @@ internal sealed partial class LocalHost
             var (variant, lockedIn) = (m.variant.ToString(), (m.unitTypes ?? Array.Empty<string>()).ToList());
             _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant, lockedIn)));
         }
+        else if (Is(tag, subject, ExtraGoldChoice))
+        {
+            var m = new ChooseExtraGoldVariantMessage();
+            m.DeserializePayload(ref reader);
+            var variant = m.variantNumber;
+            _main.Enqueue(() => Apply(_match?.ChooseExtraGold(sender, variant)));
+        }
         else if (Is(tag, subject, QueueRequest))
         {
             var m = new QueueActionMessage();
@@ -648,6 +655,7 @@ internal sealed partial class LocalHost
     private static readonly GenericMessage ResearchRequest = new ResearchMessage();
     private static readonly GenericMessage HireRequest = new HireMessage();
     private static readonly GenericMessage VariantChoice = new ChooseMastermindVariantMessage();
+    private static readonly GenericMessage ExtraGoldChoice = new ChooseExtraGoldVariantMessage();
     private static readonly GenericMessage PauseRequest = new TryPauseGameMessage();
     private static readonly GenericMessage QueueRequest = new QueueActionMessage();
     private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
@@ -898,6 +906,9 @@ internal sealed partial class LocalHost
                     break;
                 case HideOut h:
                     Send(new ForceHideUnitMessage { tick = h.Tick, unit = h.Unit }, h.Connection, quiet: true);
+                    break;
+                case ExtraGoldMenuOut em:
+                    Send(new ShowExtraGoldVariantMenuMessage(), em.Connection);
                     break;
                 case ForcePickLegionOut fp:
                     Send(new ForcePickLegionMessage { legionType = fp.LegionType }, fp.Connection);
