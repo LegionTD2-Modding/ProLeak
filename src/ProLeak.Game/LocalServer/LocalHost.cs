@@ -882,7 +882,7 @@ internal sealed partial class LocalHost
                     Send(new RefreshExtraGoldCountersMessage
                         {
                             player = Convert.ToUInt16(eg.Slot), dwarfBankerGold = eg.BankerGold, chloropixieMythium = eg.ChloropixieMythium,
-                            executionerGold = eg.ExecutionerGold, hybridGold = eg.HybridGold,
+                            executionerGold = eg.ExecutionerGold, hybridGold = eg.HybridGold, fiestaGold = eg.FiestaGold,
                         },
                         eg.Connection);
                     break;
@@ -1040,7 +1040,7 @@ internal sealed partial class LocalHost
                     Send(new RefreshSpectatorWinProbabilitiesMessage { westWinProbability = wc.West, eastWinProbability = wc.East }, wc.Connection);
                     break;
                 case CameraOut ca:
-                    Send(new SetCameraPositionMessage { point = new aag.Natives.Lib.Primitives.Point(0f, 0f), unit = ca.Unit, locked = ca.Locked, instant = true },
+                    Send(new SetCameraPositionMessage { point = new aag.Natives.Lib.Primitives.Point(ca.X, ca.Z), unit = ca.Unit, locked = ca.Locked, instant = true },
                         ca.Connection);
                     break;
                 case GameOverOut go:
