@@ -836,6 +836,12 @@ internal sealed partial class LocalHost
                     Send(new SetBarracksEnabledMessage { barracksEnabled = be.Barracks, kingUpgradesEnabled = be.KingUpgrades, barracksDisabledDescription = be.BarracksText,
                         kingUpgradesDisabledDescription = be.KingUpgradesText }, be.Connection);
                     break;
+                case ArrowTextOut at:
+                    // Passing through: the HUD switch alone, no mission step.
+                    Send(new CreateTutorialArrowTextMessage { id = at.Id, uiKey = "", message = at.Message, successTrigger = TutorialEvents.None, idIfSuccess = "",
+                        failTrigger = TutorialEvents.None, idIfFail = "", point = Point.Zero, unit = -1, flags = ArrowTextFlags.ShowImmediately | ArrowTextFlags.PassThrough,
+                        arg1 = "" }, at.Connection);
+                    break;
                 case ChatOut ch:
                     Send(new UpdateChatTimelineMessage { timestamp = ch.Tick, player = Convert.ToUInt16(ch.Slot), message = ch.Message, allChat = ch.AllChat,
                         messageType = Enum.ToObject(typeof(ChatMessageType), ch.MessageType) is ChatMessageType type ? type : ChatMessageType.Standard }, ch.Connection);

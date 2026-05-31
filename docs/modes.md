@@ -170,6 +170,10 @@ time from server scope.
 | `bots` | bots do nothing |
 | `gates` | no corridor gate is placed (2v2 map): the waves walk straight to their king |
 
+A switched-off `building` or `mercenaries` system also greys out the build bar or the barracks on
+every player's HUD, and the server still refuses the action. A policy decides one action at a time,
+so the HUD shows nothing for it.
+
 ## Policies
 
 A policy is one decision of the server, replaced by a function: `game.combat.damage = fn`. A policy
