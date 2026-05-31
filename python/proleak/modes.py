@@ -890,6 +890,20 @@ class Game:
             self._raw.SetArcadeModes(list(names))
 
     @property
+    def challenge(self) -> str | None:
+        """A weekly challenge for the player in slot 1, as the game's JSON (its `towerBuild`, the
+        `leakPercent` to beat, its player's `displayName` and `rating`, the `mercenariesReceived`),
+        or None. Set it in `setup`; text that is no challenge raises `ValueError`.
+        """
+        with mapped():
+            return self._raw.Challenge
+
+    @challenge.setter
+    def challenge(self, build: str | None) -> None:
+        with mapped():
+            self._raw.Challenge = build
+
+    @property
     def players(self) -> list[Player]:
         """The players in the game."""
         with mapped():

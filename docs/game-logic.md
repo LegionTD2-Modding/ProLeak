@@ -513,10 +513,22 @@ the rest of the game.
 
 ## Sudden death
 
-After wave 21 the game plays wave 21 again, as sudden death; the HUD shows wave 21 plus the
-number of sudden deaths. Players earn no income. Each sudden death gives every wave unit one
-more Indomitable stack (more attack speed and less damage taken) and shows it 5% larger. The
-recommended value grows as described in [Recommended value](#recommended-value); as a sudden
+Sudden death begins as wave 20 ends. From then on each wave ends as a sudden death and the
+game plays wave 21 again; the HUD shows wave 21 plus the number of sudden deaths. Players earn
+no income at a sudden death's end. Legion Lords and the Legion King wear Indomitable (more
+attack speed and less damage taken), each stack showing them 5% larger:
+
+| Map | Stacks after `n` sudden deaths |
+|---|---|
+| Classic | `2 + 2 * n` |
+| 2v2 | `n` |
+
+The stacks are the plain buff after the first sudden death and the red one otherwise, so wave
+21 itself has two red stacks on the classic map. X2 doubles `n`. The sandbox's `-wave` command
+sets `n` from the wave number (`-wave 23` sets 2) without beginning sudden death: the wave it
+sets ends as a regular wave and begins it.
+
+The recommended value grows as described in [Recommended value](#recommended-value); as a sudden
 death wave ends, the mythium sent for it stops counting toward it.
 
 At the end of the fourteenth sudden death, 30 Dire Toads appear at the west king's waypoint,
@@ -527,7 +539,7 @@ whatever the teams.
 stateDiagram-v2
     direction LR
     Wave21: Wave 21
-    SD: Sudden death n<br/>wave 21 again<br/>n Indomitable stacks
+    SD: Sudden death n<br/>wave 21 again
     Toads: 30 Dire Toads<br/>at the west king
     Wave21 --> SD: no king fell
     SD --> SD: n + 1

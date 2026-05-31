@@ -136,6 +136,14 @@ special mode and `game.arcade_modes` a list of arcade modes, by the names in
 [Local games](local-games.md#special-modes). Both are fixed once the game starts, and a name the
 game does not have raises `ValueError`.
 
+`game.challenge` takes a weekly challenge as the game's own JSON (its `towerBuild` as `-save`
+writes it, the `leakPercent` to beat, its player's `displayName` and `rating`, and the
+`mercenariesReceived`). The player in slot 1 then plays it as the game's Challenge: the towers to
+deploy, ten minutes on the challenge's wave, the wave cleared 2 s after any leak, each try scored
+against the challenge and the build reset for the next one. The barracks, King upgrades, town and
+rerolls are closed, and the HUD greys them out. `-loadbest` shows the best try of the game; scores
+stay in the game that made them.
+
 ```python
 @modes.mode("open_book", title="Open book", subtitle="Every lane in view, Masterminds only.")
 def setup(game):

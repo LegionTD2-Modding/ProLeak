@@ -907,6 +907,15 @@ internal sealed partial class LocalHost
                 case HideOut h:
                     Send(new ForceHideUnitMessage { tick = h.Tick, unit = h.Unit }, h.Connection, quiet: true);
                     break;
+                case DeployStacksOut ds:
+                    Send(ChallengeMessages.DeployStacks(ds), ds.Connection);
+                    break;
+                case ObjectivesOut ob:
+                    Send(ChallengeMessages.Objectives(ob), ob.Connection);
+                    break;
+                case ChallengeVictoryOut cv:
+                    Send(ChallengeMessages.Victory(cv), cv.Connection);
+                    break;
                 case ExtraGoldMenuOut em:
                     Send(new ShowExtraGoldVariantMenuMessage(), em.Connection);
                     break;

@@ -310,6 +310,25 @@ def setup(game):
         Assert.Equal((8, ArcadeModes.X2 | ArcadeModes.Fog), (o.SpecialMode, o.ArcadeModes));
     }
 
+    [Fact]
+    public void AModeSetsAWeeklyChallengeInItsSetup()
+    {
+        var a = Plugin("weekly", @"
+from proleak import modes
+@modes.mode('weekly', title='Weekly', subtitle='Beat it.')
+def setup(game):
+    try:
+        game.challenge = '{""leakPercent"": 3}'
+    except ValueError:
+        seen.append('refused')
+    game.challenge = '{""displayName"": ""Rival"", ""leakPercent"": 30, ""towerBuild"": {""Towers"": [], ""Gold"": 10, ""Wave"": 4}}'
+    seen.append(str('Rival' in game.challenge))
+");
+        var (o, _) = Play($"{a}:weekly");
+        Assert.Equal("refused,True", Seen());
+        Assert.Equal(4, ChallengeBuild.Parse(o.Challenge!).Wave);
+    }
+
     // A plugin registering one mode with this subtitle and image; the error it got, or "ok".
     private string Register(string subtitle, string image, Action<string>? files = null)
     {
