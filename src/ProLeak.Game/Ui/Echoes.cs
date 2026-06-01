@@ -77,8 +77,9 @@ internal static class Echoes
     /// with it. Before that the HUD is left alone: reading it runs static constructors that need
     /// what the game has not loaded yet, and breaks them for good.
     /// </summary>
-    public static void Tick()
+    public static void Tick(bool started)
     {
+        if (!started) { return; }
         var fighting = HudApi.CurrentView == "game" && VisibilityApi.CachedIsBattlePhase;
         if (HudApi.CurrentView != "game" || (fighting && !_fighting)) { Clear(); }
         _fighting = fighting;
