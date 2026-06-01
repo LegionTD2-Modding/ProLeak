@@ -100,6 +100,23 @@ def test_a_policy_name_must_be_one_of_its_systems(bridge):
         game.combat.income = lambda p, d: 1
 
 
+def test_a_player_locks_and_unlocks_a_control(bridge):
+    player = modes.Game(bridge.server_game).players[0]
+    player.lock("selling", "No refunds")
+    player.lock("town")
+    assert player.locks == {"selling": "No refunds", "town": "Switched off by the game mode"}
+    player.unlock("selling")
+    assert player.locks == {"town": "Switched off by the game mode"}
+
+
+def test_locking_an_unknown_control_raises(bridge):
+    player = modes.Game(bridge.server_game).players[0]
+    with pytest.raises(ValueError):
+        player.lock("king")
+    with pytest.raises(ValueError):
+        player.unlock("king")
+
+
 def test_players_units_and_the_clock(bridge):
     game = modes.Game(bridge.server_game)
     player = game.players[0]

@@ -343,6 +343,49 @@ class Player:
     value: int = property(lambda self: self._get("Value"))
     """The value of its fighters."""
 
+    @property
+    def locks(self) -> dict[str, str]:
+        """Every control closed to the player and the reason their HUD shows, whatever closed it:
+        the mode, a switched-off system, a spell such as Embargo, the weekly challenge."""
+        with mapped():
+            return {str(kv.Key): str(kv.Value) for kv in self._raw.Locks}
+
+    def lock(self, control: str, reason: str = "") -> None:
+        """Closes a control to the player: the server refuses it and their HUD greys it out.
+
+        Args:
+            control: `"mercenaries"`, `"king_upgrades"`, `"town"` (workers and every research),
+                `"rerolls"`, `"selling"` (selling and undoing an upgrade) or `"building"` (placing
+                and upgrading fighters). Another name raises `ValueError`.
+            reason: The text the HUD shows on the greyed-out control; empty for the mode's default.
+                The build bar shows the game's own text.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("wave.started")
+            def no_refunds(ev):
+                for player in ev.game.players:
+                    player.lock("selling", "No refunds during a wave")
+
+            @modes.on("wave.ended")
+            def refunds(ev):
+                for player in ev.game.players:
+                    player.unlock("selling")
+        """
+        with mapped():
+            self._raw.Lock(str(control), str(reason))
+
+    def unlock(self, control: str) -> None:
+        """Lifts the mode's lock on a control. A control something else closed (a system switched
+        off, a spell, the weekly challenge) stays closed.
+
+        Args:
+            control: One of the names [lock][proleak.modes.Player.lock] takes.
+        """
+        with mapped():
+            self._raw.Unlock(str(control))
+
     def __repr__(self):
         return f"<Player {self.slot}>"
 

@@ -132,9 +132,35 @@ class FakeServerUnit:
         return None if self.Mana >= 4 else "not enough mana"
 
 
+class ArgumentException(Exception):
+    pass
+
+
+class FakeKeyValue:
+    def __init__(self, key, value):
+        self.Key, self.Value = key, value
+
+
 class FakeServerPlayer:
+    CONTROLS = ("mercenaries", "king_upgrades", "town", "rerolls", "selling", "building")
+
     def __init__(self, slot):
         self.Slot, self.Gold, self.Mythium, self.Income, self.Workers, self.Value = slot, 250, 0, 0, 2, 0
+        self.locked = {}
+
+    @property
+    def Locks(self):
+        return [FakeKeyValue(k, v) for k, v in self.locked.items()]
+
+    def Lock(self, control, reason=""):
+        if control not in self.CONTROLS:
+            raise ArgumentException(f"there is no control '{control}' to lock")
+        self.locked[control] = reason or "Switched off by the game mode"
+
+    def Unlock(self, control):
+        if control not in self.CONTROLS:
+            raise ArgumentException(f"there is no control '{control}' to lock")
+        self.locked.pop(control, None)
 
 
 class FakeServerLane:

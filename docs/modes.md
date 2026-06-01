@@ -145,7 +145,9 @@ rerolls are closed, and the HUD greys them out. `-loadbest` shows the best try o
 stay in the game that made them.
 
 ```python
-@modes.mode("open_book", title="Open book", subtitle="Every lane in view, Masterminds only.")
+@modes.mode(
+    "open_book", title="Open book", subtitle="All seen, Masterminds only."
+)
 def setup(game):
     game.lanes[1].human()
     game.lanes[5].bot(modes.bots.basic())
@@ -173,6 +175,37 @@ time from server scope.
 A switched-off `building` or `mercenaries` system also greys out the build bar or the barracks on
 every player's HUD, and the server still refuses the action. A policy decides one action at a time,
 so the HUD shows nothing for it.
+
+## Locks
+
+A lock closes one control to one player: the server refuses it and the player's HUD greys it out
+with a reason. `player.lock(control, reason)` sets one, `player.unlock(control)` lifts it, and
+`player.locks` lists every closed control with its reason, whatever closed it (the mode, a
+switched-off system, Embargo, PvE, the weekly challenge). Unlocking lifts only the mode's own lock.
+
+| Control | Closed |
+|---|---|
+| `mercenaries` | the barracks |
+| `king_upgrades` | the King's upgrades |
+| `town` | workers and every research |
+| `rerolls` | the rerolls |
+| `selling` | selling and undoing an upgrade |
+| `building` | placing and upgrading fighters (the HUD shows the game's own text) |
+
+```python
+@modes.on("wave.started")
+def no_refunds(ev):
+    for player in ev.game.players:
+        player.lock("selling", "No refunds during a wave")
+
+@modes.on("wave.ended")
+def refunds(ev):
+    for player in ev.game.players:
+        player.unlock("selling")
+```
+
+The HUD changes at the end of the server tick. When a lock refuses an action, the server tells
+the player's HUD every control again, in case it missed one.
 
 ## Policies
 
