@@ -13,4 +13,18 @@ public class PaneOwnerTests
         Assert.Equal(0, PaneOwner.Of(new[] { (true, 400f), (true, 400f) }));
         Assert.Equal(-1, PaneOwner.Of(new[] { (false, 1f), (false, 2f) }));
     }
+
+    [Fact]
+    public void APluginsSplitFloatsTheHudsTextsOverEachPane()
+    {
+        Assert.True(PaneOwner.FloatsOverPanes(overview: false, panes: 2));
+        Assert.True(PaneOwner.FloatsOverPanes(overview: true, panes: 4));
+    }
+
+    [Fact]
+    public void OneCameraLeavesTheHudsTextsToTheHud()
+    {
+        Assert.False(PaneOwner.FloatsOverPanes(overview: false, panes: 0));
+        Assert.False(PaneOwner.FloatsOverPanes(overview: false, panes: 1));
+    }
 }

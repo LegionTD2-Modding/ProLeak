@@ -21,4 +21,12 @@ public static class PaneOwner
         }
         return owner;
     }
+
+    /// <summary>
+    /// Whether the floating damage, healing and gold texts the game draws over the map through its
+    /// HUD camera move to the layer each pane draws for itself: whenever the screen is split, by
+    /// the overview or a plugin. The HUD camera draws the whole screen as the first pane's view,
+    /// which puts them in the wrong place, over the other panes too.
+    /// </summary>
+    public static bool FloatsOverPanes(bool overview, int panes) => overview || panes > 1;
 }

@@ -55,7 +55,7 @@ internal static class PaneFloats
     /// </summary>
     public static void Overlays()
     {
-        if (!SpectatorOverview.Shown)
+        if (!PaneOwner.FloatsOverPanes(SpectatorOverview.Shown, ScreenPanes.Shared.Count))
         {
             foreach (var o in Moved.Where(o => o != null)) { o.layer = Hud; }
             Moved.Clear();

@@ -161,6 +161,7 @@ internal sealed class ScreenPanes
         }
         UnitLifebars.SetGameCameraRendering(enabled: false);
         if (_savedAllAnimate != null) { AllUnitsAnimate?.SetValue(null, _savedAllAnimate); }
+        PaneFloats.Overlays();
     }
 
     /// <summary>Points pane <paramref name="pane"/> at a map point, from the height given or its own.</summary>
@@ -278,6 +279,7 @@ internal sealed class ScreenPanes
             camera.fieldOfView = main.fieldOfView;
         }
         if (_follow) { FollowMouse(main); }
+        PaneFloats.Overlays();
     }
 
     // The mouse went over another pane, no button held: the game camera takes that pane's place
