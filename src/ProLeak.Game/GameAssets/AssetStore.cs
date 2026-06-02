@@ -230,8 +230,12 @@ internal sealed class AssetStore
             ? a.Bundle.GetAllAssetNames().Concat(a.Bundle.GetAllScenePaths()).OrderBy(n => n, StringComparer.Ordinal).ToList()
             : Array.Empty<string>();
 
-    /// <summary>Whether a loaded bundle holds the scene at <paramref name="path"/>.</summary>
-    public bool HasScene(long id, string path) => _assets.TryGetValue(id, out var a) && a.Bundle != null && a.Bundle.GetAllScenePaths().Contains(path);
+    /// <summary>The loaded bundle's scene <paramref name="path"/> names, in any case, as the bundle spells it; or null.</summary>
+    public string? ScenePath(long id, string path) =>
+        _assets.TryGetValue(id, out var a) && a.Bundle != null ? AssetPaths.Scene(a.Bundle.GetAllScenePaths(), path) : null;
+
+    /// <summary>How many bundles have finished loading.</summary>
+    public int BundlesLoaded { get; private set; }
 
     /// <summary>Each frame: finished loads turn ready (or failed) and take the places they were given.</summary>
     public void Tick()
@@ -261,6 +265,7 @@ internal sealed class AssetStore
                 a.Bundle = bundle.assetBundle;
                 a.State = a.Bundle != null ? "ready" : "failed: the file is no asset bundle of this Unity version";
                 a.BundleRequest = null;
+                BundlesLoaded++;
                 changed |= a.Bundle != null;
             }
         }

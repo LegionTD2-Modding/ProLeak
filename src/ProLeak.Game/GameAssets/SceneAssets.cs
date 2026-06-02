@@ -64,7 +64,7 @@ internal sealed class SceneAssets
     private readonly PendingWork<string> _pendingLooks = new(StringComparer.Ordinal);
     private readonly PendingWork<long> _pendingEffects = new();
     private GameObject? _root;
-    private string? _map;
+    private readonly MapReplacement _map = new();
     private GameObject? _mapModel;
     private LightingLook? _lighting;
     private Color? _ambientOriginal;
@@ -90,6 +90,7 @@ internal sealed class SceneAssets
         if (!Started) { return; }
         foreach (var kv in _playing.Where(p => p.Value.Until > 0 && Time.time >= p.Value.Until).ToList()) { Stop(kv.Key); }
         Rebuilt();
+        if (_map.Due(_store.BundlesLoaded)) { ShowMap(); }
         var clock = System.Diagnostics.Stopwatch.StartNew();
         _pendingLooks.Run(path => Safely(() => Apply(path)), () => clock.Elapsed.TotalMilliseconds, SliceMs);
         _pendingEffects.Run(id => Safely(() => Start(id)), () => clock.Elapsed.TotalMilliseconds, SliceMs);
@@ -115,6 +116,7 @@ internal sealed class SceneAssets
         _added.Clear();
         _mapModel = null;
         _mapScene = null;
+        _map.NewMap();
         Index(root.transform, "");
         // The first listing costs most; it happens here rather than in a plugin's handler.
         if (!_listed && _byPath.Values.FirstOrDefault(t => t != null) is { } first)
@@ -342,7 +344,7 @@ internal sealed class SceneAssets
 
     public void ReplaceMap(string? model)
     {
-        _map = model;
+        _map.Ask(model);
         if (_mapModel != null)
         {
             UnityEngine.Object.Destroy(_mapModel);
@@ -365,30 +367,37 @@ internal sealed class SceneAssets
     private void ShowMap()
     {
         if (!Started || _root == null) { return; }
+        _map.Tried(_store.BundlesLoaded);
+        if (_map.Asked is { } asked && !_map.Showing)
+        {
+            if (asked.EndsWith(".unity", StringComparison.OrdinalIgnoreCase))
+            {
+                // A bundle's scene, loaded beside the game's once its bundle has loaded.
+                if (AssetPaths.Bundle(asked) is { } scene && _store.ScenePath(scene.Bundle, scene.Name) is { } path)
+                {
+                    UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(path, UnityEngine.SceneManagement.LoadSceneMode.Additive);
+                    _mapScene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(path);
+                    _map.Shown();
+                }
+            }
+            else if (_store.Resolve(asked) is GameObject prefab)
+            {
+                _mapModel = UnityEngine.Object.Instantiate(prefab);
+                _mapModel.name = "ProLeak map";
+                _mapModel.transform.position = Vector3.zero;
+                _map.Shown();
+            }
+        }
+        var covering = _map.Covering;
         var terrain = Terrain.activeTerrain;
         if (terrain != null)
         {
-            terrain.drawHeightmap = _map == null;
-            terrain.drawTreesAndFoliage = _map == null;
+            terrain.drawHeightmap = !covering;
+            terrain.drawTreesAndFoliage = !covering;
         }
         foreach (Transform child in _root.transform)
         {
-            if (!_likes.ContainsKey(child.name)) { child.gameObject.SetActive(_cover.Shown(child, child.gameObject.activeSelf, covering: _map != null)); }
-        }
-        if (_map != null && _map.EndsWith(".unity", StringComparison.Ordinal))
-        {
-            // A bundle's scene, loaded beside the game's once its bundle has loaded.
-            if (_mapScene == null && AssetPaths.Bundle(_map) is { } scene && _store.HasScene(scene.Bundle, scene.Name))
-            {
-                UnityEngine.SceneManagement.SceneManager.LoadSceneAsync(scene.Name, UnityEngine.SceneManagement.LoadSceneMode.Additive);
-                _mapScene = UnityEngine.SceneManagement.SceneManager.GetSceneByPath(scene.Name);
-            }
-        }
-        else if (_map != null && _mapModel == null && _store.Resolve(_map) is GameObject prefab)
-        {
-            _mapModel = UnityEngine.Object.Instantiate(prefab);
-            _mapModel.name = "ProLeak map";
-            _mapModel.transform.position = Vector3.zero;
+            if (!_likes.ContainsKey(child.name)) { child.gameObject.SetActive(_cover.Shown(child, child.gameObject.activeSelf, covering)); }
         }
         foreach (var path in _looks.Keys.ToList()) { Apply(path); }
     }

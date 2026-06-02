@@ -20,6 +20,14 @@ public static class AssetPaths
 
     public static string BundleModel(long bundle, string name) => BundlePrefix + bundle.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + name;
 
+    /// <summary>
+    /// The scene of <paramref name="scenes"/> (a bundle's scene paths) that <paramref name="name"/>
+    /// names, in any case, as the bundle spells it; or null.
+    /// </summary>
+    public static string? Scene(IEnumerable<string> scenes, string name) =>
+        scenes.FirstOrDefault(s => string.Equals(s, name, StringComparison.Ordinal))
+        ?? scenes.FirstOrDefault(s => string.Equals(s, name, StringComparison.OrdinalIgnoreCase));
+
     /// <summary>The bundle handle and asset name of a bundle model path, or null.</summary>
     public static (long Bundle, string Name)? Bundle(string path)
     {
