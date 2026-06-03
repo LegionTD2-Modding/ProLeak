@@ -25,6 +25,8 @@ internal static class Echoes
     private static readonly LastBuild Build = new();
     // Each fighter of the build's facing, from its sync.
     private static readonly Dictionary<short, GameObject> Copies = new();
+    // The models shown, by the fighter they stand for.
+    private static readonly List<Material> Materials = new();
     // The models went with the game's view; they come back with it.
     private static readonly HashSet<short> Waiting = new();
     private static bool _hooked;
@@ -33,6 +35,9 @@ internal static class Echoes
 
     /// <summary>What went wrong showing the build, once a session.</summary>
     public static event Action<string>? Problem;
+
+    /// <summary>As each fight ends: the build taken and the models shown.</summary>
+    public static event Action<string>? Noted;
 
     /// <summary>Whether echoes are made; turning them off removes those shown.</summary>
     public static bool On { get; private set; }
@@ -64,6 +69,7 @@ internal static class Echoes
 
     private static void FightOver()
     {
+        if (On && !ClientApi.IsSpectator()) { Noted?.Invoke($"last build {Build.Units.Count} fighters, {Copies.Count} copied, {Waiting.Count} not shown yet"); }
         _over = true;
         foreach (var copy in Copies.Values)
         {
@@ -111,6 +117,17 @@ internal static class Echoes
             if (behaviour is not PKFxEmitter) { UnityEngine.Object.Destroy(behaviour); }
         }
         foreach (var collider in copy.GetComponentsInChildren<Collider>(includeInactive: true)) { UnityEngine.Object.Destroy(collider); }
+        foreach (var renderer in copy.GetComponentsInChildren<Renderer>(includeInactive: true))
+        {
+            var own = renderer.sharedMaterials;
+            for (var i = 0; i < own.Length; i++)
+            {
+                if (own[i] == null) { continue; }
+                own[i] = new Material(own[i]);
+                Materials.Add(own[i]);
+            }
+            renderer.sharedMaterials = own;
+        }
         // A stopped animator keeps the pose it had.
         foreach (var b in copy.GetComponentsInChildren<Behaviour>(includeInactive: true))
         {
@@ -149,6 +166,11 @@ internal static class Echoes
             if (copy != null) { UnityEngine.Object.Destroy(copy); }
         }
         Copies.Clear();
+        foreach (var material in Materials)
+        {
+            if (material != null) { UnityEngine.Object.Destroy(material); }
+        }
+        Materials.Clear();
         Waiting.Clear();
         _over = false;
     }
