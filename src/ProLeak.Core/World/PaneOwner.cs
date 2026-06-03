@@ -29,4 +29,10 @@ public static class PaneOwner
     /// which puts them in the wrong place, over the other panes too.
     /// </summary>
     public static bool FloatsOverPanes(bool overview, int panes) => overview || panes > 1;
+
+    /// <summary>
+    /// Whether the range circles and auras the HUD camera draws (a selected unit's, and the one
+    /// round a fighter being placed) move to that layer too: in any split, as the texts do.
+    /// </summary>
+    public static bool CirclesOverPanes(bool overview) => overview;
 }

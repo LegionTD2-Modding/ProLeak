@@ -299,6 +299,9 @@ internal sealed class ScreenPanes
         var (from, _) = TopDown.Perspective(main);
         var (x, z) = Centre(copy);
         Place(0, main, Placed(main, x, z, from.y - Offset(main).y), main);
+        // The game eases its camera toward a near position over a few frames (camera smoothing):
+        // a swap is a cut, so the anchor goes there at once.
+        if (main.transform.parent is { } anchor) { anchor.position = GameCamera.CameraPosition; }
         TopDown.Move(copy, from, null);
         (_panes[0], _panes[under]) = ((_panes[under].Area, null), (_panes[0].Area, copy));
         Show(main, _panes[0].Area);

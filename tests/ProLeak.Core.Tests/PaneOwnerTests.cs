@@ -27,4 +27,11 @@ public class PaneOwnerTests
         Assert.False(PaneOwner.FloatsOverPanes(overview: false, panes: 0));
         Assert.False(PaneOwner.FloatsOverPanes(overview: false, panes: 1));
     }
+
+    [Fact]
+    public void RangeCirclesFloatInTheOverviewOnly()
+    {
+        Assert.True(PaneOwner.CirclesOverPanes(overview: true));
+        Assert.False(PaneOwner.CirclesOverPanes(overview: false));
+    }
 }

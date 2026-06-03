@@ -65,6 +65,7 @@ internal static class PaneFloats
         {
             foreach (Transform t in texts.transform) { Float(t.gameObject); }
         }
+        if (!PaneOwner.CirclesOverPanes(SpectatorOverview.Shown)) { return; }
         foreach (var field in Circles)
         {
             if (field?.GetValue(null) is not GameObject[] all) { continue; }
