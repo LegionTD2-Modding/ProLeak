@@ -187,6 +187,8 @@ internal sealed class LaneShaders
             if (count == MostUnits) { break; }
             var t = World.GameWorld.UnitObject(id)?.Container?.transform;
             if (t == null) { continue; }
+            var flags = Snapshot.UnitProperties[id].Flags.Get();
+            if (!LaneUnits.Fed((flags & TargetFilter.Hidden) != 0, (flags & TargetFilter.Dead) != 0, t.gameObject.activeInHierarchy)) { continue; }
             var p = t.position;
             if (p.x < bounds.min.x || p.x > bounds.max.x || p.z < bounds.min.z || p.z > bounds.max.z) { continue; }
             var local = toLocal.MultiplyPoint3x4(p);
