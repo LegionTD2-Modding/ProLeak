@@ -26,6 +26,10 @@ internal sealed class LaneShaders
     // A unit's footprint on the lane, in map units.
     private const float UnitRadius = 0.5f;
     private static readonly string[] TextureProperties = { "_MainTex", "_DecalTex", "_TextureSample0" };
+    // The build grid's planes, drawn over the shader's layer.
+    private static readonly System.Reflection.FieldInfo? GridOverlays = GameSurface.Field("lanes.grid-overlays");
+    // How far over the lane's decal its layer lies, in map units.
+    private const float Lift = 0.005f;
 
     private sealed class Entry
     {
@@ -38,6 +42,8 @@ internal sealed class LaneShaders
         public int Width, Height;
         public RenderTexture? Front, Back, Shown;
         public Renderer? Decal;
+        // The decal's copy that shows what the shader drew.
+        public Renderer? Layer;
         public PlaneUv? Uv;
         public int AxisA, AxisB;
         public readonly Dictionary<string, Texture?> Originals = new();
@@ -96,6 +102,7 @@ internal sealed class LaneShaders
         {
             if (!inGame)
             {
+                Restore(e);
                 e.Decal = null;
                 continue;
             }
@@ -127,7 +134,42 @@ internal sealed class LaneShaders
         e.Originals.Clear();
         foreach (var p in TextureProperties.Where(decal.material.HasProperty)) { e.Originals[p] = decal.material.GetTexture(p); }
         e.Last.Clear();
+        Restore(e);
+        e.Layer = Layer(decal, e.Lane);
         return true;
+    }
+
+    // A copy of the decal's plane just over it, drawn after it: with a copy of the decal's material,
+    // or with the surface material given.
+    private static Renderer Layer(Renderer decal, int lane)
+    {
+        var copy = new GameObject("ProLeak lane shader " + lane.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        copy.layer = decal.gameObject.layer;
+        var t = copy.transform;
+        t.SetParent(decal.transform.parent, worldPositionStays: false);
+        t.localPosition = decal.transform.localPosition;
+        t.localRotation = decal.transform.localRotation;
+        t.localScale = decal.transform.localScale;
+        t.position += Vector3.up * Lift;
+        copy.AddComponent<MeshFilter>().sharedMesh = decal.GetComponent<MeshFilter>().sharedMesh;
+        var renderer = copy.AddComponent<MeshRenderer>();
+        renderer.sharedMaterial = new Material(decal.sharedMaterial) { renderQueue = LaneUnits.LayerQueue(decal.sharedMaterial.renderQueue) };
+        renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+        return renderer;
+    }
+
+    // The build grid drawn after the shader's layer (its planes, and the effect each holds).
+    private static void GridOver(int queue)
+    {
+        if (GridOverlays?.GetValue(null) is not List<GameObject> grids) { return; }
+        foreach (var grid in grids)
+        {
+            if (grid == null) { continue; }
+            foreach (var r in grid.GetComponentsInChildren<Renderer>(includeInactive: true))
+            {
+                if (r.sharedMaterial != null) { r.sharedMaterial.renderQueue = LaneUnits.GridQueue(r.sharedMaterial.renderQueue, queue); }
+            }
+        }
     }
 
     private void Draw(Entry e)
@@ -169,7 +211,10 @@ internal sealed class LaneShaders
             Graphics.Blit(drawn, e.Shown, e.Display);
             drawn = e.Shown;
         }
-        foreach (var p in e.Originals.Keys) { decal.material.SetTexture(p, drawn); }
+        if (e.Layer == null) { return; }
+        var layer = e.Layer.sharedMaterial;
+        foreach (var p in e.Originals.Keys) { layer.SetTexture(p, drawn); }
+        GridOver(layer.renderQueue);
     }
 
     // The units the game draws over the lane's decal (LaneUnits): where each stands on its texture,
@@ -223,8 +268,12 @@ internal sealed class LaneShaders
 
     private static void Restore(Entry e)
     {
-        if (e.Decal == null) { return; }
-        foreach (var kv in e.Originals) { e.Decal.material.SetTexture(kv.Key, kv.Value); }
+        if (e.Layer != null)
+        {
+            UnityEngine.Object.Destroy(e.Layer.sharedMaterial);
+            UnityEngine.Object.Destroy(e.Layer.gameObject);
+        }
+        e.Layer = null;
     }
 
     /// <summary>Stops every shader, the lanes back to their own skins alone.</summary>

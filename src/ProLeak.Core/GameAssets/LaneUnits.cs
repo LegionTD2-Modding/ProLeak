@@ -8,4 +8,10 @@ namespace ProLeak.Core.GameAssets;
 public static class LaneUnits
 {
     public static bool Fed(bool hidden, bool dead, bool shown) => shown && !hidden && !dead;
+
+    /// <summary>The draw order of a lane shader's layer: right after the lane's own decal.</summary>
+    public static int LayerQueue(int decalQueue) => decalQueue + 1;
+
+    /// <summary>A build grid plane's draw order, moved after the shader's layer when it came before.</summary>
+    public static int GridQueue(int gridQueue, int layerQueue) => gridQueue <= layerQueue ? layerQueue + 1 : gridQueue;
 }
