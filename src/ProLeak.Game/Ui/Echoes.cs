@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Assets.Api;
 using Assets.Features.Core;
 using ProLeak.Core.World;
-using PopcornFX;
 using UnityEngine;
 using aag.Natives;
 using aag.Natives.Api;
@@ -24,13 +23,13 @@ internal static class Echoes
 {
     private static readonly LastBuild Build = new();
     // Each fighter of the build's facing, from its sync.
-    private static readonly Dictionary<short, GameObject> Copies = new();
+    private static readonly Dictionary<short, Quaternion> Facing = new();
     // The models shown, by the fighter they stand for.
-    private static readonly List<Material> Materials = new();
-    // The models went with the game's view; they come back with it.
-    private static readonly HashSet<short> Waiting = new();
+    private static readonly Dictionary<short, GameObject> Models = new();
     private static bool _hooked;
     private static bool _over;
+    // The models went with the game's view; they come back with it.
+    private static bool _away;
     private static bool _failedOnce;
 
     /// <summary>What went wrong showing the build, once a session.</summary>
@@ -53,46 +52,17 @@ internal static class Echoes
     {
         if (_hooked) { return; }
         _hooked = true;
-        ReceiveServerMessages.OnForceSyncUnit += Synced;
-        EnvironmentApi.OnSetLightingTheme += theme =>
+        ReceiveServerMessages.OnForceSyncUnit += sync => Guard(() => Synced(sync));
+        EnvironmentApi.OnSetLightingTheme += theme => Guard(() =>
         {
             if (theme == "day") { FightStarts(); }
             else if (theme == "night") { FightOver(); }
-        };
+        });
     }
 
-    private static void FightStarts()
+    private static void Guard(Action step)
     {
-        Clear();
-        Build.FightStarted();
-    }
-
-    private static void FightOver()
-    {
-        if (On && !ClientApi.IsSpectator()) { Noted?.Invoke($"last build {Build.Units.Count} fighters, {Copies.Count} copied, {Waiting.Count} not shown yet"); }
-        _over = true;
-        foreach (var copy in Copies.Values)
-        {
-            if (copy != null) { copy.SetActive(On); }
-        }
-    }
-
-    // One of the fighters the scoreboard's Tab view takes: a fighter of a playing enemy, neither
-    // summoned nor unselectable nor passive.
-    private static void Synced(ForceSyncUnitMessage sync)
-    {
-        try
-        {
-            if (!On || ClientApi.IsSpectator() || !ValidationApi.UnitExists(sync.unit)) { return; }
-            var owner = sync.owner;
-            if (!PlayerApi.GetPlayingPlayers().Contains(owner) || !PlayerApi.GetEnemiesOfPlayer(ClientApi.GetLocalPlayer()).Contains(owner)) { return; }
-            if ((Snapshot.UnitProperties[sync.unit].Flags.Get() & (TargetFilter.Summoned | TargetFilter.Unselectable)) != 0) { return; }
-            if (MapApi.Get("units", sync.unitType, "categoryclass") == "editor_category_passive") { return; }
-            if (!Build.Synced(sync.unit, sync.unitType, sync.creationPosition.x, sync.creationPosition.z, sync.tick)) { return; }
-            if (Copies.TryGetValue(sync.unit, out var was) && was != null) { UnityEngine.Object.Destroy(was); }
-            Copies.Remove(sync.unit);
-            Waiting.Add(sync.unit);
-        }
+        try { step(); }
         catch (Exception e) when (!(e is OutOfMemoryException))
         {
             if (_failedOnce) { return; }
@@ -101,41 +71,50 @@ internal static class Echoes
         }
     }
 
-    // A copy of the fighter's model on its build spot, as it stands there now, hidden until the
-    // fight is over.
-    private static bool Copy(LastBuild.Placed placed)
+    private static void FightStarts()
     {
-        if (!ValidationApi.UnitExists(placed.Unit) || World.GameWorld.UnitObject(placed.Unit)?.Container is not { } container) { return false; }
-        var at = new Vector3(placed.X, container.transform.position.y, placed.Z);
-        var copy = UnityEngine.Object.Instantiate(container, at, container.transform.rotation);
-        copy.SetActive(false);
-        copy.name = "ProLeak echo " + placed.Unit.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        copy.transform.localScale = container.transform.lossyScale;
-        foreach (var behaviour in copy.GetComponentsInChildren<MonoBehaviour>(includeInactive: true))
+        Clear();
+        _over = false;
+        _away = false;
+        Build.FightStarted();
+        Facing.Clear();
+    }
+
+    private static void FightOver()
+    {
+        _over = true;
+        if (!On || ClientApi.IsSpectator()) { return; }
+        ShowBuild();
+        Noted?.Invoke($"last build {Build.Units.Count} fighters, {Models.Count} shown");
+    }
+
+    // One of the fighters the scoreboard's Tab view takes: a fighter of a playing enemy, neither
+    // summoned nor unselectable nor passive.
+    private static void Synced(ForceSyncUnitMessage sync)
+    {
+        if (!On || ClientApi.IsSpectator() || !ValidationApi.UnitExists(sync.unit)) { return; }
+        var owner = sync.owner;
+        if (!PlayerApi.GetPlayingPlayers().Contains(owner) || !PlayerApi.GetEnemiesOfPlayer(ClientApi.GetLocalPlayer()).Contains(owner)) { return; }
+        if ((Snapshot.UnitProperties[sync.unit].Flags.Get() & (TargetFilter.Summoned | TargetFilter.Unselectable)) != 0) { return; }
+        if (MapApi.Get("units", sync.unitType, "categoryclass") == "editor_category_passive") { return; }
+        if (Build.Synced(sync.unit, sync.unitType, sync.creationPosition.x, sync.creationPosition.z, sync.tick)) { Facing[sync.unit] = sync.facing.GetRotation(); }
+    }
+
+    // A model of each fighter of the build on its spot, as the build aimer shows one.
+    private static void ShowBuild()
+    {
+        foreach (var placed in Build.Units)
         {
-            // The game's own scripts would drive the copy as the unit: only effects stay alive.
-            if (behaviour is not PKFxEmitter) { UnityEngine.Object.Destroy(behaviour); }
+            if (Models.ContainsKey(placed.Unit)) { continue; }
+            var spot = new Point(placed.X, placed.Z);
+            var model = Rendering.CreatePreviewModel(placed.Type, spot, isCodexPreview: false, applyBuildEffects: false);
+            if (model?.Container is not { } container) { continue; }
+            container.name = "ProLeak echo " + placed.Unit.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            container.transform.position = EnvironmentApi.GetRenderPosition(spot);
+            if (Facing.TryGetValue(placed.Unit, out var facing)) { container.transform.rotation = facing; }
+            foreach (var collider in container.GetComponentsInChildren<Collider>(includeInactive: true)) { UnityEngine.Object.Destroy(collider); }
+            Models[placed.Unit] = container;
         }
-        foreach (var collider in copy.GetComponentsInChildren<Collider>(includeInactive: true)) { UnityEngine.Object.Destroy(collider); }
-        foreach (var renderer in copy.GetComponentsInChildren<Renderer>(includeInactive: true))
-        {
-            var own = renderer.sharedMaterials;
-            for (var i = 0; i < own.Length; i++)
-            {
-                if (own[i] == null) { continue; }
-                own[i] = new Material(own[i]);
-                Materials.Add(own[i]);
-            }
-            renderer.sharedMaterials = own;
-        }
-        // A stopped animator keeps the pose it had.
-        foreach (var b in copy.GetComponentsInChildren<Behaviour>(includeInactive: true))
-        {
-            if (b.GetType().Name == "Animator") { b.enabled = false; }
-        }
-        Copies[placed.Unit] = copy;
-        if (_over) { copy.SetActive(On); }
-        return true;
     }
 
     /// <summary>
@@ -149,29 +128,26 @@ internal static class Echoes
         Hook();
         if (HudApi.CurrentView != "game")
         {
-            if (Copies.Count > 0 || Waiting.Count > 0) { Clear(); }
+            if (Models.Count > 0)
+            {
+                Clear();
+                _away = true;
+            }
             return;
         }
-        if (Waiting.Count == 0) { return; }
-        foreach (var placed in Build.Units)
-        {
-            if (Waiting.Contains(placed.Unit) && Copy(placed)) { Waiting.Remove(placed.Unit); }
-        }
+        if (!_away) { return; }
+        _away = false;
+        if (_over && On && !ClientApi.IsSpectator()) { Guard(ShowBuild); }
     }
 
     private static void Clear()
     {
-        foreach (var copy in Copies.Values)
+        foreach (var model in Models.Values)
         {
-            if (copy != null) { UnityEngine.Object.Destroy(copy); }
+            if (model == null) { continue; }
+            Rendering.DestroyInstancedMaterials(model);
+            UnityEngine.Object.Destroy(model);
         }
-        Copies.Clear();
-        foreach (var material in Materials)
-        {
-            if (material != null) { UnityEngine.Object.Destroy(material); }
-        }
-        Materials.Clear();
-        Waiting.Clear();
-        _over = false;
+        Models.Clear();
     }
 }
