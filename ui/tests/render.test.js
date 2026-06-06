@@ -204,6 +204,32 @@ test('a field shows its subtitle under the label and its help in a "?" box', () 
   assert.strictEqual(find(plain, field('proleak-help')), null);
 });
 
+test('a "?" tooltip opens below its icon when the top of the page would cut it', () => {
+  const { helpBelow } = require('../render.js');
+  assert.strictEqual(helpBelow(110, 100, 80), true);
+  assert.strictEqual(helpBelow(400, 100, 80), false);
+});
+
+test('hovering a "?" box near the top of the page turns its tooltip below the icon', () => {
+  const { placeHelp } = require('../render.js');
+  global.window = { getComputedStyle: (el) => ({ overflowY: el.scrolls ? 'auto' : 'visible', overflow: '' }) };
+  try {
+    const classes = new Set();
+    const page = { scrolls: true, parentElement: null, getBoundingClientRect: () => ({ top: 100 }) };
+    const box = {
+      parentElement: { parentElement: page },
+      querySelector: () => ({ offsetHeight: 90 }),
+      getBoundingClientRect: () => ({ top: 120 }),
+      classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
+    };
+    placeHelp({ currentTarget: box });
+    assert.ok(classes.has('tab-tooltip-below'));
+    box.getBoundingClientRect = () => ({ top: 500 });
+    placeHelp({ currentTarget: box });
+    assert.ok(!classes.has('tab-tooltip-below'));
+  } finally { delete global.window; }
+});
+
 test('a slider is the game slider: a value and a track with a round handle', () => {
   const { el } = render({ type: 'slider', wid: 'a.b/p/4', props: { label: 'Hits', min: 0, max: 10, step: 2, value: 4 } }, []);
   assert.deepStrictEqual(find(el, field('option-slider-value')).children, ['4']);

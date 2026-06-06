@@ -9,6 +9,31 @@ var ProLeakRender = (function () {
     return tree.type === 'column' && (tree.children || []).length === 1 && tree.children[0].type === 'tabs';
   }
 
+  // Whether a "?" box's tooltip opens below its icon: when the space above the icon, inside the
+  // part of the page that scrolls, is shorter than the tooltip.
+  function helpBelow(iconTop, viewTop, tipHeight) { return iconTop - viewTop < tipHeight; }
+
+  // The nearest box around an element that clips what overflows it (the page's scrolling part).
+  function clipper(el) {
+    for (var p = el.parentElement; p; p = p.parentElement) {
+      var style = window.getComputedStyle ? window.getComputedStyle(p) : null;
+      if (style && /(auto|scroll|hidden)/.test(style.overflowY + style.overflow)) { return p; }
+    }
+    return null;
+  }
+
+  // On hover: the tooltip turns to open below its icon (the game's tab-tooltip-below) when above
+  // it would be cut by the top of the page.
+  function placeHelp(ev) {
+    var box = ev && ev.currentTarget;
+    var tip = box && box.querySelector && box.querySelector('.tooltiptext');
+    if (!tip) { return; }
+    var view = clipper(box);
+    var top = view ? view.getBoundingClientRect().top : 0;
+    var below = helpBelow(box.getBoundingClientRect().top, top, tip.offsetHeight + 12);
+    box.classList.toggle('tab-tooltip-below', below);
+  }
+
   function page(pg, send, React, registry) {
     var h = React.createElement;
     pg.tabs = pg.tabs || {};
@@ -43,7 +68,7 @@ var ProLeakRender = (function () {
       var p = node.props || {};
       return h('li', { key: node.wid, className: 'proleak-field' },
         h('div', { className: 'description' }, String(p.label || ''),
-          p.help ? h('div', { className: 'simple-tooltip proleak-help' },
+          p.help ? h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeHelp },
             h('img', { src: 'hud/img/small-icons/help.png', style: { width: '16px', marginLeft: '8px' } }),
             h('span', { className: 'tooltiptext' }, String(p.help))) : null,
           p.subtitle ? h('div', { className: 'proleak-subtitle' }, String(p.subtitle)) : null),
@@ -458,7 +483,7 @@ var ProLeakRender = (function () {
     return h('ul', { className: 'options-container proleak-page' + (onlyTabs(pg.tree) ? ' proleak-page-tabbed' : '') }, build(pg.tree));
   }
 
-  return { page: page };
+  return { page: page, helpBelow: helpBelow, placeHelp: placeHelp };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakRender; }
