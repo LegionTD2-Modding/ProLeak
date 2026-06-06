@@ -29,6 +29,14 @@ public class PaneOwnerTests
     }
 
     [Fact]
+    public void AHeldButtonKeepsTheCameraInThePaneTheDragStartedIn()
+    {
+        Assert.False(PaneOwner.Follows(overAnotherPane: true, buttonHeld: true));
+        Assert.True(PaneOwner.Follows(overAnotherPane: true, buttonHeld: false));
+        Assert.False(PaneOwner.Follows(overAnotherPane: false, buttonHeld: false));
+    }
+
+    [Fact]
     public void RangeCirclesFloatInTheOverviewOnly()
     {
         Assert.True(PaneOwner.CirclesOverPanes(overview: true));

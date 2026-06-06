@@ -310,7 +310,8 @@ internal sealed class ScreenPanes
         {
             if (_panes[i].Camera is { } c && c.pixelRect.Contains(mouse)) { under = i; }
         }
-        if (under < 0 || main.pixelRect.Contains(mouse)) { return; }
+        var held = Input.GetMouseButton(0) || Input.GetMouseButton(1) || Input.GetMouseButton(2);
+        if (!PaneOwner.Follows(under >= 0 && !main.pixelRect.Contains(mouse), held)) { return; }
         var copy = _panes[under].Camera!;
         var (from, _) = TopDown.Perspective(main);
         var (x, z) = Centre(copy);
