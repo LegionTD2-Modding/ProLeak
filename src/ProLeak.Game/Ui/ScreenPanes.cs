@@ -48,6 +48,17 @@ internal sealed class ScreenPanes
 
     public int Count => _panes.Count;
 
+    /// <summary>
+    /// Developer mode's trace of a pane swap: for a few frames after one, where the game camera,
+    /// its anchor, the anchor's target and the swapped pane's camera stand.
+    /// </summary>
+    public event Action<string>? Traced;
+
+    // Frames of a swap still traced, and the pane camera it moved.
+    private int _trace;
+    private Camera? _traced;
+    private const int TraceFrames = 12;
+
     /// <summary>Who split the screen: <c>overview</c>, or a plugin.</summary>
     public string? Holder { get; private set; }
 
@@ -130,6 +141,11 @@ internal sealed class ScreenPanes
     /// <summary>After the frame's updates: each life bar overlay draws over its pane, as the game's keeper kept it.</summary>
     public void LateTick()
     {
+        if (_trace > 0 && GameCamera.DebugMainCameraComponent is { } traced)
+        {
+            _trace--;
+            Trace(traced);
+        }
         foreach (var (overlay, source) in _overlays)
         {
             if (overlay == null || source == null) { continue; }
@@ -303,6 +319,12 @@ internal sealed class ScreenPanes
         // a swap is a cut, so the anchor goes there at once.
         if (main.transform.parent is { } anchor) { anchor.position = GameCamera.CameraPosition; }
         TopDown.Move(copy, from, null);
+        if (Traced != null)
+        {
+            _trace = TraceFrames;
+            _traced = copy;
+            Trace(main);
+        }
         (_panes[0], _panes[under]) = ((_panes[under].Area, null), (_panes[0].Area, copy));
         Show(main, _panes[0].Area);
         Show(copy, _panes[under].Area);
@@ -340,6 +362,15 @@ internal sealed class ScreenPanes
         var y = zoom + Offset(main).y;
         var along = (Ground(x, z) - y) / Mathf.Min(forward.y, -0.05f);
         return new Vector3(x - forward.x * along, y, z - forward.z * along);
+    }
+
+    private void Trace(Camera main)
+    {
+        static string At(Vector3 v) => v.x.ToString("F2", CultureInfo.InvariantCulture) + "," + v.y.ToString("F2", CultureInfo.InvariantCulture) + ","
+            + v.z.ToString("F2", CultureInfo.InvariantCulture);
+        var parent = main.transform.parent;
+        Traced?.Invoke($"swap frame {TraceFrames - _trace} t {Time.frameCount}: main {At(main.transform.position)} parent {(parent != null ? parent.name + " " + At(parent.position) : "-")}"
+            + $" target {At(GameCamera.CameraPosition)} pane {(_traced != null ? At(_traced.transform.position) : "-")}");
     }
 
     private static (float X, float Z) Centre(Camera camera)
