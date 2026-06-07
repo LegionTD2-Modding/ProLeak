@@ -45,6 +45,9 @@ internal sealed class LaneShaders
         // The decal's copy that shows what the shader drew.
         public Renderer? Layer;
         public PlaneUv? Uv;
+        // The lane's build grid on the texture (least u, v, most u, v) and one block's size there.
+        public Vector4 Grid = new(0f, 0f, 1f, 1f);
+        public Vector4 Block;
         public int AxisA, AxisB;
         public readonly Dictionary<string, Texture?> Originals = new();
         public readonly Dictionary<short, Vector2> Last = new();
@@ -134,9 +137,40 @@ internal sealed class LaneShaders
         e.Originals.Clear();
         foreach (var p in TextureProperties.Where(decal.material.HasProperty)) { e.Originals[p] = decal.material.GetTexture(p); }
         e.Last.Clear();
+        GridOf(e, decal);
         Restore(e);
         e.Layer = Layer(decal, e.Lane);
         return true;
+    }
+
+    // Where the lane's build grid lies on the texture, and how big one block (a map unit) is there.
+    private static void GridOf(Entry e, Renderer decal)
+    {
+        var toLocal = decal.transform.worldToLocalMatrix;
+        var bounds = decal.bounds;
+        (float U, float V) Uv(float x, float z)
+        {
+            var local = toLocal.MultiplyPoint3x4(new Vector3(x, 0f, z));
+            return e.Uv!.At(local[e.AxisA], local[e.AxisB]);
+        }
+        var corners = new List<(float U, float V)>();
+        foreach (var r in SquareApi.GetBuildableAreas(Convert.ToUInt16(e.Lane)))
+        {
+            var cx = (r.BottomLeft.x + r.TopRight.x) / 2f;
+            var cz = (r.BottomLeft.z + r.TopRight.z) / 2f;
+            if (cx < bounds.min.x || cx > bounds.max.x || cz < bounds.min.z || cz > bounds.max.z) { continue; }
+            corners.Add(Uv(r.BottomLeft.x, r.BottomLeft.z));
+            corners.Add(Uv(r.TopRight.x, r.TopRight.z));
+            corners.Add(Uv(r.BottomLeft.x, r.TopRight.z));
+            corners.Add(Uv(r.TopRight.x, r.BottomLeft.z));
+        }
+        var (u0, v0, u1, v1) = LaneUnits.Grid(corners);
+        e.Grid = new Vector4(u0, v0, u1, v1);
+        var c = bounds.center;
+        var at = Uv(c.x, c.z);
+        var x1 = Uv(c.x + 1f, c.z);
+        var z1 = Uv(c.x, c.z + 1f);
+        e.Block = new Vector4(Mathf.Abs(x1.U - at.U) + Mathf.Abs(z1.U - at.U), Mathf.Abs(x1.V - at.V) + Mathf.Abs(z1.V - at.V), 0f, 0f);
     }
 
     // A copy of the decal's plane just over it, drawn after it: with a copy of the decal's material,
@@ -183,6 +217,8 @@ internal sealed class LaneShaders
         m.SetFloat("_UnitCount", count);
         m.SetVectorArray("_Units", _units);
         m.SetVectorArray("_UnitsInfo", _info);
+        m.SetVector("_Grid", e.Grid);
+        m.SetVector("_Block", e.Block);
         foreach (var kv in e.Values)
         {
             if (float.IsNaN(kv.Value.y)) { m.SetFloat(kv.Key, kv.Value.x); }
@@ -203,6 +239,8 @@ internal sealed class LaneShaders
             e.Display.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
             e.Display.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
             if (floor != null) { e.Display.SetTexture("_Floor", floor); }
+            e.Display.SetVector("_Grid", e.Grid);
+            e.Display.SetVector("_Block", e.Block);
             foreach (var kv in e.Values)
             {
                 if (float.IsNaN(kv.Value.y)) { e.Display.SetFloat(kv.Key, kv.Value.x); }
@@ -245,9 +283,9 @@ internal sealed class LaneShaders
             var reach = toLocal.MultiplyVector(new Vector3(UnitRadius, 0f, 0f));
             var (ru, _) = e.Uv.Along(reach[e.AxisA], reach[e.AxisB]);
             var owner = Snapshot.UnitProperties[id].Owner.Get();
-            var side = owner == e.Lane || PlayerApi.IsPlayerAlly(owner, Convert.ToUInt16(e.Lane)) ? 1f : -1f;
+            var info = LaneUnits.Info(ru, owner == e.Lane || PlayerApi.IsPlayerAlly(owner, Convert.ToUInt16(e.Lane)), (flags & TargetFilter.Air) != 0);
             _units[count] = new Vector4(u, v, velocity.x, velocity.y);
-            _info[count] = new Vector4(Mathf.Abs(ru), side, 0f, 0f);
+            _info[count] = new Vector4(info.Radius, info.Side, info.Flying, 0f);
             count++;
         }
         foreach (var gone in e.Last.Keys.Where(k => !seen.Contains(k)).ToList()) { e.Last.Remove(gone); }

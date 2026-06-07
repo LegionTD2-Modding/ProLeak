@@ -26,5 +26,19 @@ public class LaneUnitsTests
     }
 
     [Fact]
+    public void AFlyingUnitIsMarkedForTheShader()
+    {
+        Assert.Equal((0.02f, -1f, 1f), LaneUnits.Info(-0.02f, lanesTeam: false, flying: true));
+        Assert.Equal((0.02f, 1f, 0f), LaneUnits.Info(0.02f, lanesTeam: true, flying: false));
+    }
+
+    [Fact]
+    public void TheGridCoversItsCornersOnTheTexture()
+    {
+        Assert.Equal((0.1f, 0.2f, 0.9f, 0.8f), LaneUnits.Grid(new[] { (0.9f, 0.2f), (0.1f, 0.8f), (0.5f, 0.5f) }));
+        Assert.Equal((0f, 0f, 1f, 1f), LaneUnits.Grid(System.Array.Empty<(float, float)>()));
+    }
+
+    [Fact]
     public void AGridAlreadyDrawnLaterKeepsItsOrder() => Assert.Equal(3000, LaneUnits.GridQueue(gridQueue: 3000, layerQueue: 2451));
 }
