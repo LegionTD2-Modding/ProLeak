@@ -816,7 +816,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
                 text => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
                 {
-                    ["op"] = "toast", ["header"] = "Friends", ["seconds"] = 8, ["text"] = text,
+                    ["op"] = "toast", ["header"] = "Multiplayer", ["seconds"] = 8, ["text"] = text,
                 })));
             var local = _local;
             _friends.SignIn = local.SignIn;
