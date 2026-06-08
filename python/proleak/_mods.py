@@ -69,7 +69,7 @@ def _build(p):
     p.title = _title(dist)
     tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
     if status.get("dev"):
-        tabs.append(ui.tab("Friends", *_friends()))
+        tabs.append(ui.tab("Multiplayer", *_friends()))
     tabs += [ui.tab("Advanced", *_developer(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
@@ -102,7 +102,7 @@ def _friends():
 def _friends_act(action):
     problem = _runtime.bridge().FriendsAct(action)
     if problem:
-        ui.toast(ui._sentence(problem), header="Friends")
+        ui.toast(ui._sentence(problem), header="Multiplayer")
     ui.refresh("mods")
 
 
@@ -342,12 +342,29 @@ def _queue(name):
     return words[:1].upper() + words[1:] if words else "Unknown"
 
 
+# Recordings went (deleted, moved): the last page there is.
+_RECORDINGS_PAGE = 20
+_recordings_shown = [_RECORDINGS_PAGE]
+
+
 def _recordings():
     entries = json.loads(str(_runtime.bridge().RecordingsJson()))
     head = [ui.row(ui.heading("Recordings"), ui.button("Import", on_click=_import, style="small"), align="split")]
     if not entries:
         return [*head, ui.text("No recordings yet. Press Start recording games, then play a game, or import one.")]
-    return [*head, ui._matches(*[_recording_row(r) for r in entries])]
+    shown = entries[:_recordings_shown[0]]
+    rows = [*head, ui._matches(*[_recording_row(r) for r in shown])]
+    rest = len(entries) - len(shown)
+    if rest > 0:
+        rows.append(ui.row(ui.text(f"{rest} older not listed."),
+                           ui.button(f"Show {min(rest, _RECORDINGS_PAGE)} more", on_click=_more_recordings, style="small"),
+                           align="split"))
+    return rows
+
+
+def _more_recordings():
+    _recordings_shown[0] += _RECORDINGS_PAGE
+    ui.refresh("mods")
 
 
 def _import():

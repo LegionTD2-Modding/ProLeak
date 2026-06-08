@@ -501,6 +501,29 @@ def test_watching_and_deleting_share_one_row_with_delete_on_the_right(bridge):
     assert buttons[-1]["props"]["tone"] == "danger"
 
 
+def test_the_recordings_tab_lists_the_newest_and_shows_more_on_demand(bridge, monkeypatch):
+    monkeypatch.setattr(_mods, "_recordings_shown", [_mods._RECORDINGS_PAGE])
+    bridge.recordings = [recording(f"20261014-21{i:04d}-r{i}.ltd2demo") for i in range(45)]
+    pg = open_mods(bridge)
+    listed = [m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]
+    assert len(listed) == 20
+    assert any(n["type"] == "text" and n["props"]["text"] == "25 older not listed." for n in walk(pg["tree"]))
+    pg = click(pg, "Show 20 more")
+    assert len([m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]) == 40
+    pg = click(pg, "Show 5 more")
+    assert len([m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]) == 45
+    assert not any(n["type"] == "button" and n["props"]["label"].startswith("Show ") for n in walk(pg["tree"]))
+
+
+def test_many_recordings_keep_the_mods_page_within_one_message(bridge, monkeypatch):
+    monkeypatch.setattr(_mods, "_recordings_shown", [_mods._RECORDINGS_PAGE])
+    bridge.recordings = [recording(f"20261014-21{i:04d}-r{i}.ltd2demo") for i in range(300)]
+    pg = open_mods(bridge)
+    # A page of recordings keeps the page well under what one message may carry
+    # (UiProtocol.MaxOutgoingBytes, 1 MiB).
+    assert len(json.dumps(pg)) < 65536
+
+
 def test_the_recordings_list_sits_apart_from_record_games(bridge):
     bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo")]
     body = tab(open_mods(bridge), "Recordings")["children"]
@@ -948,17 +971,17 @@ def test_without_developer_mode_a_developer_plugin_is_hidden(bridge):
 
 
 def test_the_friends_tab_shows_in_developer_mode_and_opens_and_invites(bridge):
-    assert "Friends" not in [n["props"]["label"] for n in walk(open_mods(bridge)["tree"]) if n["type"] == "tab"]
+    assert "Multiplayer" not in [n["props"]["label"] for n in walk(open_mods(bridge)["tree"]) if n["type"] == "tab"]
     bridge.dev = True
     bridge.friends = {"available": True, "role": "none", "members": []}
     pg = open_mods(bridge)
-    assert "Friends" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
+    assert "Multiplayer" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
     click(pg, "Open a lobby")
     assert bridge.friends_actions == ["host"]
     bridge.friends = {"available": True, "role": "host",
                       "members": [{"name": "Ann", "ready": True, "version": "0.1.0"}, {"name": "Bob", "ready": False, "version": "0.0.9"}]}
     pg = open_mods(bridge)
-    friends = tab(pg, "Friends")
+    friends = tab(pg, "Multiplayer")
     assert "Ann: ready" in texts_in(friends)
     assert any("Bob: ProLeak 0.0.9" in t for t in texts_in(friends))
     click(pg, "Invite")
@@ -967,7 +990,7 @@ def test_the_friends_tab_shows_in_developer_mode_and_opens_and_invites(bridge):
 
 def test_without_steam_the_friends_tab_says_so(bridge):
     bridge.dev = True
-    assert "Playing with friends needs Steam." in texts_in(tab(open_mods(bridge), "Friends"))
+    assert "Playing with friends needs Steam." in texts_in(tab(open_mods(bridge), "Multiplayer"))
 
 
 def test_a_friend_out_of_a_running_game_can_rejoin_it(bridge):
@@ -977,5 +1000,5 @@ def test_a_friend_out_of_a_running_game_can_rejoin_it(bridge):
     click(pg, "Rejoin the game")
     assert bridge.friends_actions == ["rejoin"]
     bridge.friends["rejoin"] = False
-    labels = [n["props"]["label"] for n in walk(tab(open_mods(bridge), "Friends")) if n["type"] == "button"]
+    labels = [n["props"]["label"] for n in walk(tab(open_mods(bridge), "Multiplayer")) if n["type"] == "button"]
     assert labels == ["Leave the lobby"]
