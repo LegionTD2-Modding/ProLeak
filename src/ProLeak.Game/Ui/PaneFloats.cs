@@ -4,6 +4,7 @@ using Assets;
 using Assets.Features.Gameplay;
 using Assets.Features.Hud;
 using Assets.States.Components;
+using Assets.States.Objects;
 using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives.Lib.Primitives;
@@ -65,7 +66,12 @@ internal static class PaneFloats
         {
             foreach (Transform t in texts.transform) { Float(t.gameObject); }
         }
-        if (!PaneOwner.CirclesOverPanes(SpectatorOverview.Shown)) { return; }
+        if (!PaneOwner.CirclesOverPanes(SpectatorOverview.Shown, ScreenPanes.Shared.Count)) { return; }
+        // The circles round a fighter being placed or moved, under its preview model.
+        foreach (var preview in BuildAimer.previewUnits)
+        {
+            if (preview?.Container != null && preview.Container.transform.Find(CursorExtras) is { } extras) { Float(extras.gameObject); }
+        }
         foreach (var field in Circles)
         {
             if (field?.GetValue(null) is not GameObject[] all) { continue; }
@@ -77,6 +83,9 @@ internal static class PaneFloats
     }
 
     private static int Hud => Helpers.LayerToInt(ClickLayer.Menu);
+
+    /// <summary>What the game hangs under a preview model: its range circles and aura (RangeCircles).</summary>
+    public const string CursorExtras = "CursorExtras";
 
     private static void Float(GameObject root)
     {

@@ -34,7 +34,7 @@ public static class PaneOwner
     /// Whether the range circles and auras the HUD camera draws (a selected unit's, and the one
     /// round a fighter being placed) move to that layer too: in any split, as the texts do.
     /// </summary>
-    public static bool CirclesOverPanes(bool overview) => overview;
+    public static bool CirclesOverPanes(bool overview, int panes) => FloatsOverPanes(overview, panes);
 
     /// <summary>
     /// Whether the game camera moves to the pane the mouse is over: only with no mouse button held,
