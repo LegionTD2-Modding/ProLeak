@@ -49,6 +49,8 @@ public static class Surface
     private const string FirstPass = "Assembly-CSharp-firstpass";
     private const string Natives = "Natives";
     private const string DarkRift = "DarkRift1";
+    private const string PostProcessing = "Unity.Postprocessing.Runtime";
+    private const string Volume = "UnityEngine.Rendering.PostProcessing.PostProcessVolume";
     private const string Multiplayer = "Assets.Services.Multiplayer";
     private const string PlayFabApi = "Assets.Api.PlayFabApi";
     private const string GameService = "Assets.Services.Game";
@@ -162,6 +164,11 @@ public static class Surface
         M("panes.box-drag", Game, "Assets.Api.SelectionApi", "DragBoxSelection", new[] { "UnityEngine.Vector2" }, "camera"),
         M("panes.box-end", Game, "Assets.Api.SelectionApi", "EndBoxSelection", new[] { "UnityEngine.Vector2" }, "camera"),
         E("panes.range-circles", SurfaceKind.Field, Game, "Assets.Features.Hud.RangeCircles", "rangeCircles", "camera"),
+        E("panes.blur-volume", SurfaceKind.Type, PostProcessing, Volume, "", "camera"),
+        E("panes.blur-profile", SurfaceKind.Property, PostProcessing, Volume, "profile", "camera"),
+        E("panes.blur-settings", SurfaceKind.Field, PostProcessing, "UnityEngine.Rendering.PostProcessing.PostProcessProfile", "settings", "camera"),
+        E("panes.blur-active", SurfaceKind.Field, PostProcessing, "UnityEngine.Rendering.PostProcessing.PostProcessEffectSettings", "active", "camera"),
+        E("panes.motion-blur", SurfaceKind.Type, PostProcessing, "UnityEngine.Rendering.PostProcessing.MotionBlur", "", "camera"),
         E("panes.ability-range-circles", SurfaceKind.Field, Game, "Assets.Features.Hud.RangeCircles", "abilityRangeCircles", "camera"),
         E("panes.aura-containers", SurfaceKind.Field, Game, "Assets.Features.Hud.RangeCircles", "auraContainers", "camera"),
         E("panes.aoi-off", SurfaceKind.Field, Game, "Assets.Features.Gameplay.AreaOfInterest", "forceDisableAOI", "camera"),

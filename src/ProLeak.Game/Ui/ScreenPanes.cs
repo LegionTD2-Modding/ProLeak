@@ -32,6 +32,14 @@ internal sealed class ScreenPanes
     private static readonly FieldInfo? AllUnitsAnimate = GameSurface.Field("panes.aoi-off");
     // The game's keeper of a life bar overlay (its place, and which of two halves shows each emote).
     private static readonly Type? OverlaySync = GameSurface.Type("panes.lifebar-sync");
+    // The cameras' motion blur (the game's post-processing volumes and their MotionBlur settings).
+    private static readonly Type? BlurVolume = GameSurface.Type("panes.blur-volume");
+    private static readonly PropertyInfo? BlurProfile = GameSurface.Property("panes.blur-profile");
+    private static readonly FieldInfo? BlurSettings = GameSurface.Field("panes.blur-settings");
+    private static readonly FieldInfo? BlurActive = GameSurface.Field("panes.blur-active");
+    private static readonly Type? MotionBlur = GameSurface.Type("panes.motion-blur");
+    // Frames a swap holds the motion blur off for: its own and the next.
+    private const int BlurlessFrames = 2;
 
     /// <summary>The one split of the screen: a plugin's, or the overview's.</summary>
     public static ScreenPanes Shared { get; } = new();
@@ -53,6 +61,10 @@ internal sealed class ScreenPanes
     /// its anchor, the anchor's target and the swapped pane's camera stand.
     /// </summary>
     public event Action<string>? Traced;
+
+    // The motion blur settings a swap turned off, and the frames left before they come back.
+    private readonly List<object> _blurOff = new();
+    private int _blurFrames;
 
     // Frames of a swap still traced, and the pane camera it moved.
     private int _trace;
@@ -141,6 +153,7 @@ internal sealed class ScreenPanes
     /// <summary>After the frame's updates: each life bar overlay draws over its pane, as the game's keeper kept it.</summary>
     public void LateTick()
     {
+        if (_blurFrames > 0 && --_blurFrames == 0) { ReleaseBlur(); }
         if (_trace > 0 && GameCamera.DebugMainCameraComponent is { } traced)
         {
             _trace--;
@@ -177,6 +190,7 @@ internal sealed class ScreenPanes
         }
         UnitLifebars.SetGameCameraRendering(enabled: false);
         if (_savedAllAnimate != null) { AllUnitsAnimate?.SetValue(null, _savedAllAnimate); }
+        ReleaseBlur();
         PaneFloats.Overlays();
     }
 
@@ -320,6 +334,8 @@ internal sealed class ScreenPanes
         // a swap is a cut, so the anchor goes there at once.
         if (main.transform.parent is { } anchor) { anchor.position = GameCamera.CameraPosition; }
         TopDown.Move(copy, from, null);
+        // Both cameras jump: their motion blur would smear the jump over the next frames.
+        HoldBlur();
         if (Traced != null)
         {
             _trace = TraceFrames;
@@ -363,6 +379,34 @@ internal sealed class ScreenPanes
         var y = zoom + Offset(main).y;
         var along = (Ground(x, z) - y) / Mathf.Min(forward.y, -0.05f);
         return new Vector3(x - forward.x * along, y, z - forward.z * along);
+    }
+
+    // Every post-processing volume's motion blur off for a few frames; each comes back as it was.
+    private void HoldBlur()
+    {
+        _blurFrames = BlurlessFrames;
+        if (_blurOff.Count > 0 || BlurVolume == null || BlurProfile == null || BlurSettings == null || BlurActive == null || MotionBlur == null) { return; }
+        foreach (var volume in UnityEngine.Object.FindObjectsOfType(BlurVolume))
+        {
+            if (BlurProfile.GetValue(volume) is not { } profile || BlurSettings.GetValue(profile) is not System.Collections.IEnumerable settings) { continue; }
+            foreach (var setting in settings)
+            {
+                if (setting == null || !MotionBlur.IsInstanceOfType(setting) || BlurActive.GetValue(setting) is not true) { continue; }
+                BlurActive.SetValue(setting, false);
+                _blurOff.Add(setting);
+            }
+        }
+    }
+
+    private void ReleaseBlur()
+    {
+        foreach (var setting in _blurOff)
+        {
+            if (setting is UnityEngine.Object live && live == null) { continue; }
+            BlurActive?.SetValue(setting, true);
+        }
+        _blurOff.Clear();
+        _blurFrames = 0;
     }
 
     private void Trace(Camera main)
