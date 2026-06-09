@@ -113,6 +113,9 @@ internal static class Echoes
             container.transform.position = EnvironmentApi.GetRenderPosition(spot);
             if (Facing.TryGetValue(placed.Unit, out var facing)) { container.transform.rotation = facing; }
             foreach (var collider in container.GetComponentsInChildren<Collider>(includeInactive: true)) { UnityEngine.Object.Destroy(collider); }
+            // A preview model comes with the range circle and aura the build aimer shows: an echo
+            // is no fighter being placed.
+            if (container.transform.Find(PaneFloats.CursorExtras) is { } extras) { UnityEngine.Object.Destroy(extras.gameObject); }
             Models[placed.Unit] = container;
         }
     }
