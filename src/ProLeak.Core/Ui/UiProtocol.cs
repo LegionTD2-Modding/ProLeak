@@ -28,7 +28,14 @@ public sealed class UiIncoming
 /// <summary>Checks every message between the game's page and ProLeak. JSON is parsed with YamlDotNet (JSON is YAML).</summary>
 public static class UiProtocol
 {
+    /// <summary>The largest message the game's page may send ProLeak.</summary>
     public const int MaxMessageBytes = 65536;
+
+    /// <summary>
+    /// The largest message ProLeak or a plugin may send the game's page: a whole page (the Mods
+    /// menu with its tabs) goes as one.
+    /// </summary>
+    public const int MaxOutgoingBytes = 1 << 20;
 
     private static readonly Regex Owner = new("^(core|[a-z0-9]+([.-][a-z0-9]+)*)/[A-Za-z0-9_./:-]{1,120}$", RegexOptions.CultureInvariant);
 
@@ -93,7 +100,7 @@ public static class UiProtocol
 
     public static UiIncoming? Incoming(string json)
     {
-        var map = Parse(json, out var reason);
+        var map = Parse(json, MaxMessageBytes, out var reason);
         if (map == null) { return Refuse(reason); }
         var op = Scalar(map, "op");
         if (op == null || !In.TryGetValue(op, out var fields)) { return Refuse($"unknown op '{op}'"); }
@@ -111,7 +118,7 @@ public static class UiProtocol
 
     public static string? CheckOutgoing(string sender, string json)
     {
-        var map = Parse(json, out var reason);
+        var map = Parse(json, MaxOutgoingBytes, out var reason);
         if (map == null) { return reason; }
         var op = Scalar(map, "op");
         if (op == null || !Out.TryGetValue(op, out var fields)) { return $"unknown op '{op}'"; }
@@ -132,10 +139,14 @@ public static class UiProtocol
         return null;
     }
 
-    private static YamlMappingNode? Parse(string json, out string reason)
+    private static YamlMappingNode? Parse(string json, int most, out string reason)
     {
         reason = "";
-        if (json.Length > MaxMessageBytes) { reason = "message too large"; return null; }
+        if (json.Length > most)
+        {
+            reason = $"message too large ({json.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)} characters, at most {most.ToString(System.Globalization.CultureInfo.InvariantCulture)})";
+            return null;
+        }
         var shape = JsonShape.Check(json);
         if (shape != null) { reason = "not JSON: " + shape; return null; }
         try

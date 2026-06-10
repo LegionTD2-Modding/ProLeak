@@ -33,6 +33,16 @@ public class UiProtocolTests
     public void RefusesMalformedOrHostileIncoming(string json) => Assert.Null(UiProtocol.Incoming(json));
 
     [Fact]
+    public void APageOverTheIncomingLimitGoesOutWhole() =>
+        Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"page.set\",\"id\":\"a.b/p\",\"title\":\"T\",\"tree\":{\"type\":\"text\",\"props\":{\"text\":\""
+            + new string('x', 200000) + "\"}}}"));
+
+    [Fact]
+    public void RefusesAnOutgoingMessageOverItsLimitAndSaysHowBig() =>
+        Assert.StartsWith("message too large (", UiProtocol.CheckOutgoing("a.b", "{\"op\":\"page.set\",\"id\":\"a.b/p\",\"title\":\"T\",\"tree\":{\"type\":\"text\",\"props\":{\"text\":\""
+            + new string('x', UiProtocol.MaxOutgoingBytes) + "\"}}}"));
+
+    [Fact]
     public void RefusesOversizedIncoming() =>
         Assert.Null(UiProtocol.Incoming("{\"op\":\"js\",\"id\":\"a.b/x\",\"evt\":\"e\",\"data\":\"" + new string('x', 70000) + "\"}"));
 
