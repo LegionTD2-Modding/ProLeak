@@ -70,7 +70,9 @@ internal static class PaneFloats
         // The circles round a fighter being placed or moved, under its preview model.
         foreach (var preview in BuildAimer.previewUnits)
         {
-            if (preview?.Container != null && preview.Container.transform.Find(CursorExtras) is { } extras) { Float(extras.gameObject); }
+            if (preview?.Container == null) { continue; }
+            if (preview.Container.transform.Find(CursorExtras) is { } extras) { Float(extras.gameObject); }
+            TracePreview(preview.Container);
         }
         foreach (var field in Circles)
         {
@@ -83,6 +85,29 @@ internal static class PaneFloats
     }
 
     private static int Hud => Helpers.LayerToInt(ClickLayer.Menu);
+
+    /// <summary>
+    /// Developer mode's trace of a build preview in a split: each renderer under it, its layer,
+    /// where it stands and whether it draws; once for each preview.
+    /// </summary>
+    public static event System.Action<string>? Traced;
+
+    private static readonly HashSet<int> TracedPreviews = new();
+
+    private static void TracePreview(GameObject container)
+    {
+        if (Traced == null || !TracedPreviews.Add(container.GetInstanceID())) { return; }
+        static string At(Vector3 v) => v.x.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + ","
+            + v.y.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + "," + v.z.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
+        Traced($"preview {container.name} at {At(container.transform.position)}");
+        foreach (var r in container.GetComponentsInChildren<Renderer>(includeInactive: true))
+        {
+            var path = r.transform == container.transform ? "." : r.transform.name;
+            for (var t = r.transform.parent; t != null && t != container.transform; t = t.parent) { path = t.name + "/" + path; }
+            Traced($"  {path} {r.GetType().Name} layer {r.gameObject.layer} at {At(r.transform.position)} bounds {At(r.bounds.center)}"
+                + $" {(r.enabled && r.gameObject.activeInHierarchy ? "drawn" : "off")}");
+        }
+    }
 
     /// <summary>What the game hangs under a preview model: its range circles and aura (RangeCircles).</summary>
     public const string CursorExtras = "CursorExtras";
