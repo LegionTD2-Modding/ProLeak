@@ -328,8 +328,10 @@ internal sealed class ScreenPanes
         if (!PaneOwner.Follows(under >= 0 && !main.pixelRect.Contains(mouse), held)) { return; }
         var copy = _panes[under].Camera!;
         var (from, _) = TopDown.Perspective(main);
-        var (x, z) = Centre(copy);
-        Place(0, main, Placed(main, x, z, from.y - Offset(main).y), main);
+        // The cameras trade places exactly: a centre found on the ground and placed again would
+        // move by the ground's slope between the two points at every swap.
+        var (to, _) = TopDown.Perspective(copy);
+        Place(0, main, to, main);
         // The game eases its camera toward a near position over a few frames (camera smoothing):
         // a swap is a cut, so the anchor goes there at once.
         if (main.transform.parent is { } anchor) { anchor.position = GameCamera.CameraPosition; }
