@@ -46,6 +46,10 @@ internal sealed class ScreenPanes
 
     private readonly List<(ScreenArea Area, Camera? Camera)> _panes = new();
     private readonly List<(Camera Overlay, Camera Source)> _overlays = new();
+    // The game's fog of war camera, kept to the game camera's pane, and a copy of it over each
+    // other pane: it draws the fog from its own camera's view, never across the whole screen.
+    private Camera? _fog;
+    private readonly List<(Camera Fog, Camera Source)> _fogs = new();
     private Camera? _mainOverlay;
     private int _savedMask;
     private object? _savedAllAnimate;
@@ -133,8 +137,22 @@ internal sealed class ScreenPanes
             Show(camera, areas[i]);
             if (Lifebars(camera, i) is { } overlay) { _overlays.Add((overlay, camera)); }
             _panes.Add((areas[i], camera));
+            if (Fog() is { } fog)
+            {
+                var own = new GameObject("ProLeakPaneFog" + i.ToString(CultureInfo.InvariantCulture)).AddComponent<Camera>();
+                own.CopyFrom(fog);
+                own.eventMask = 0;
+                _fogs.Add((own, camera));
+            }
         }
         return true;
+    }
+
+    // The game's fog of war camera (it draws the fog layer to the screen, following the game camera).
+    private Camera? Fog()
+    {
+        if (_fog == null) { _fog = GameObject.Find("FogCamera")?.GetComponent<Camera>(); }
+        return _fog != null && _fog.targetTexture == null ? _fog : null;
     }
 
     // The game's life bar overlay for a camera, drawn right above it. Its keeper goes: it chooses
@@ -153,6 +171,20 @@ internal sealed class ScreenPanes
     /// <summary>After the frame's updates: each life bar overlay draws over its pane, as the game's keeper kept it.</summary>
     public void LateTick()
     {
+        if (_panes.Count > 0 && GameCamera.DebugMainCameraComponent is { } shown && Fog() is { } fog && fog.rect != shown.rect)
+        {
+            fog.rect = shown.rect;
+            fog.ResetProjectionMatrix();
+        }
+        foreach (var (own, source) in _fogs)
+        {
+            if (own == null || source == null) { continue; }
+            own.transform.SetPositionAndRotation(source.transform.position, source.transform.rotation);
+            own.rect = source.rect;
+            own.fieldOfView = source.fieldOfView;
+            own.projectionMatrix = source.projectionMatrix;
+            own.enabled = source.enabled;
+        }
         if (_blurFrames > 0 && --_blurFrames == 0) { ReleaseBlur(); }
         if (_trace > 0 && GameCamera.DebugMainCameraComponent is { } traced)
         {
@@ -181,6 +213,16 @@ internal sealed class ScreenPanes
         }
         _panes.Clear();
         _overlays.Clear();
+        foreach (var (own, _) in _fogs)
+        {
+            if (own != null) { UnityEngine.Object.Destroy(own.gameObject); }
+        }
+        _fogs.Clear();
+        if (_fog != null)
+        {
+            _fog.rect = new Rect(0f, 0f, 1f, 1f);
+            _fog.ResetProjectionMatrix();
+        }
         if (_mainOverlay != null) { UnityEngine.Object.Destroy(_mainOverlay.gameObject); }
         _mainOverlay = null;
         if (GameCamera.DebugMainCameraComponent is { } main)
