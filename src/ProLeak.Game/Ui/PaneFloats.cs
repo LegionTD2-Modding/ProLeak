@@ -71,7 +71,11 @@ internal static class PaneFloats
         foreach (var preview in BuildAimer.previewUnits)
         {
             if (preview?.Container == null) { continue; }
-            if (preview.Container.transform.Find(CursorExtras) is { } extras) { Float(extras.gameObject); }
+            // CursorExtras itself is a plain holder (the default layer): its circles are what float.
+            if (preview.Container.transform.Find(CursorExtras) is { } extras)
+            {
+                foreach (Transform circle in extras) { Float(circle.gameObject); }
+            }
             TracePreview(preview.Container);
         }
         foreach (var field in Circles)
