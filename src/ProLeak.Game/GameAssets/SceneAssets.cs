@@ -10,6 +10,7 @@ using PopcornFX;
 using ProLeak.Core.GameAssets;
 using ProLeak.Core.Text;
 using UnityEngine;
+using aag.Natives.Api;
 
 namespace ProLeak.Game.GameAssets;
 
@@ -36,6 +37,8 @@ internal sealed class SceneAssets
     {
         public string Path = "";
         public float X, Z, Y, Seconds, Scale;
+        // When it was asked for (Time.time): an effect on a unit waits for its model from then.
+        public float Asked;
         public int Unit;
         /// <summary>Null until the effect starts.</summary>
         public GameObject? Holder;
@@ -290,9 +293,9 @@ internal sealed class SceneAssets
     public long Play(string path, float x, float z, float y, float seconds, float scale, int unit)
     {
         if (!Started) { throw new InvalidOperationException("the game has not started yet"); }
-        if (unit >= 0 && World.GameWorld.UnitObject(Convert.ToInt16(unit)) == null) { throw new ArgumentException($"unit {unit} is not shown"); }
+        if (unit >= 0 && !ValidationApi.UnitExists(Convert.ToInt16(unit))) { throw new ArgumentException($"there is no unit {unit}"); }
         var id = ++_nextEffect;
-        _playing[id] = new Playing { Path = path, X = x, Z = z, Y = y, Seconds = seconds, Scale = scale, Unit = unit };
+        _playing[id] = new Playing { Path = path, X = x, Z = z, Y = y, Seconds = seconds, Scale = scale, Unit = unit, Asked = Time.time };
         _pendingEffects.Add(id);
         return id;
     }
@@ -304,10 +307,19 @@ internal sealed class SceneAssets
         if (!_playing.TryGetValue(id, out var p)) { return; }
         var (path, x, z, y, unit) = (p.Path, p.X, p.Z, p.Y, p.Unit);
         GameObject? on = null;
-        if (unit >= 0 && (on = World.GameWorld.UnitObject(Convert.ToInt16(unit))?.Container) == null)
+        if (unit >= 0)
         {
-            _playing.Remove(id);
-            return;
+            var u = Convert.ToInt16(unit);
+            on = World.GameWorld.UnitObject(u)?.Container;
+            switch (EffectStart.Decide(ValidationApi.UnitExists(u), on != null, Time.time - p.Asked))
+            {
+                case EffectStart.Step.Wait:
+                    _pendingEffects.Add(id);
+                    return;
+                case EffectStart.Step.Drop:
+                    _playing.Remove(id);
+                    return;
+            }
         }
         var holder = new GameObject("ProLeak effect " + path);
         if (on != null)
