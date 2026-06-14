@@ -29,6 +29,22 @@ public class PaneOwnerTests
     }
 
     [Fact]
+    public void AMenuOverTheGameKeepsTheSplit()
+    {
+        Assert.True(PaneOwner.SplitHolds("game"));
+        Assert.True(PaneOwner.SplitHolds("options"));
+        Assert.True(PaneOwner.SplitHolds("codex"));
+    }
+
+    [Fact]
+    public void LeavingTheGameEndsTheSplit()
+    {
+        Assert.False(PaneOwner.SplitHolds("postgame"));
+        Assert.False(PaneOwner.SplitHolds("launcher"));
+        Assert.False(PaneOwner.SplitHolds(null));
+    }
+
+    [Fact]
     public void AHeldButtonKeepsTheCameraInThePaneTheDragStartedIn()
     {
         Assert.False(PaneOwner.Follows(overAnotherPane: true, buttonHeld: true));

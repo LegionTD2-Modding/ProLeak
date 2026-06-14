@@ -336,7 +336,7 @@ internal sealed class ScreenPanes
     public void Tick()
     {
         if (_panes.Count == 0) { return; }
-        if (HudApi.CurrentView != "game" || GameCamera.DebugMainCameraComponent is not { } main)
+        if (!PaneOwner.SplitHolds(HudApi.CurrentView) || GameCamera.DebugMainCameraComponent is not { } main)
         {
             var holder = Holder ?? "";
             End();
@@ -350,7 +350,8 @@ internal sealed class ScreenPanes
             TopDown.Move(camera, null, TopDown.Perspective(main).Rotation);
             camera.fieldOfView = main.fieldOfView;
         }
-        if (_follow) { FollowMouse(main); }
+        // A menu over the game (Escape, the options) keeps the split as it is, the mouse in the menu.
+        if (_follow && HudApi.CurrentView == "game") { FollowMouse(main); }
         PaneFloats.Overlays();
     }
 

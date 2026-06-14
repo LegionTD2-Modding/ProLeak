@@ -36,6 +36,16 @@ public static class PaneOwner
     /// </summary>
     public static bool CirclesOverPanes(bool overview, int panes) => FloatsOverPanes(overview, panes);
 
+    // The game's views that mean its game is over or not begun (HudApi.LoadView); any other view
+    // (the options, the codex, the store, a profile) opens over the game, which goes on.
+    private static readonly HashSet<string> OutOfGame = new(System.StringComparer.Ordinal)
+    {
+        "launcher", "postgame", "loading", "gateway", "pregame", "loggingin", "modevoting", "custom", "campaign", "tutorial",
+    };
+
+    /// <summary>Whether a split screen lasts with the game's view <paramref name="view"/>: until the game is left.</summary>
+    public static bool SplitHolds(string? view) => !string.IsNullOrEmpty(view) && !OutOfGame.Contains(view!);
+
     /// <summary>
     /// Whether the game camera moves to the pane the mouse is over: only with no mouse button held,
     /// so a drag (the camera's own, a box selection) stays with the pane it started in; the move
