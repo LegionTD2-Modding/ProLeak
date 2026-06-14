@@ -30,6 +30,22 @@ public class NativeChecksTests
     }
 
     [Fact]
+    public void TheAutopickCasesAreOffersOfTenFromThePool()
+    {
+        var pool = Enumerable.Range(0, 25).Select(i => "f" + i.ToString("D2")).ToList();
+        var (offers, keys) = NativeChecks.AutoPickCases(pool, 13, 28);
+        Assert.Equal(13, offers.Count);
+        Assert.All(offers, o => Assert.Equal(10, o.Distinct().Count()));
+        Assert.All(offers.SelectMany(o => o), f => Assert.Contains(f, pool));
+        Assert.Equal(13 * 28, keys.Count);
+        Assert.StartsWith("0:f00,f01,f02,f03,f04,f05", keys[0]);
+    }
+
+    [Fact]
+    public void APoolTooSmallForAnOfferGivesNoCases() =>
+        Assert.Empty(NativeChecks.AutoPickCases(Enumerable.Range(0, 9).Select(i => "f" + i).ToList(), 13, 28).Keys);
+
+    [Fact]
     public void AnOfferOfEightHasTwentyEightSixes()
     {
         var sixes = NativeChecks.Sixes(Enumerable.Range(0, 8).Select(i => "u" + i).ToList()).ToList();

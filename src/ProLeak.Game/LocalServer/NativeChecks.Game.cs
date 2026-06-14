@@ -22,12 +22,13 @@ public static partial class NativeChecks
         lines.AddRange(Compare("effectiveness", waves, k => ratings[Type(k)].Against(Wave(k)),
             k => aag.Natives.Api.MapApi.GetFighterEffectiveness(Type(k), Wave(k)), Tolerance));
         var units = ProLeak.Server.AutoPickUnit.Of(map, ratings);
-        var rollable = types.Where(units.ContainsKey).ToList();
-        if (rollable.Count >= 8)
+        // What a Mastermind offer holds: the fighters the game builds its autopicker's groups from
+        // (MastermindGroupsEvaluator), buildable by a legion and enabled.
+        var pool = aag.Natives.Api.MapApi.GetBuildableTypesCombined(returnClone: true)
+            .Where(t => units.ContainsKey(t) && aag.Natives.Api.MapApi.Get(1, "units", t, "isenabled")).OrderBy(t => t, StringComparer.Ordinal).ToList();
+        var (offers, keys) = AutoPickCases(pool, 13, 28);
+        if (keys.Count > 0)
         {
-            var offers = Enumerable.Range(0, 13).Select(i => Enumerable.Range(0, 8).Select(j => rollable[(i * 8 + j) % rollable.Count]).Distinct().ToList())
-                .Where(o => o.Count == 8).ToList();
-            var keys = offers.SelectMany((o, i) => Sixes(o).Select(six => i.ToString(CultureInfo.InvariantCulture) + ":" + string.Join(",", six))).ToList();
             lines.AddRange(Compare("autopick", keys, k => ProLeak.Server.MastermindAutoPicker.Score(Six(k), units),
                 k => new aag.Natives.Lib.Misc.MastermindAutoPicker(offers[Offer(k)].ToList()) { IsBotRoll = true }.GetScore(Six(k).ToList()).score, Tolerance));
         }

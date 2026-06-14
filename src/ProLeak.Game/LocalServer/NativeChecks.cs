@@ -44,6 +44,25 @@ public static partial class NativeChecks
         return lines;
     }
 
+    /// <summary>The fighters a Mastermind offer holds, as the game's autopicker expects at least.</summary>
+    public const int OfferSize = 10;
+
+    /// <summary>
+    /// The autopick check's input: <paramref name="count"/> offers of <see cref="OfferSize"/> drawn
+    /// in turn from <paramref name="pool"/> (the fighters the game offers: buildable and enabled),
+    /// each keyed by its first <paramref name="sixesEach"/> sixes as <c>offer:six</c>. None when the
+    /// pool cannot fill an offer.
+    /// </summary>
+    public static (IReadOnlyList<IReadOnlyList<string>> Offers, IReadOnlyList<string> Keys) AutoPickCases(IReadOnlyList<string> pool, int count, int sixesEach)
+    {
+        var distinct = pool.Distinct().ToList();
+        if (distinct.Count < OfferSize) { return (Array.Empty<IReadOnlyList<string>>(), Array.Empty<string>()); }
+        var offers = new List<IReadOnlyList<string>>();
+        for (var i = 0; i < count; i++) { offers.Add(Enumerable.Range(0, OfferSize).Select(j => distinct[(i * OfferSize + j) % distinct.Count]).ToList()); }
+        var keys = offers.SelectMany((o, i) => Sixes(o).Take(sixesEach).Select(six => i.ToString(CultureInfo.InvariantCulture) + ":" + string.Join(",", six))).ToList();
+        return (offers, keys);
+    }
+
     /// <summary>Every six of <paramref name="offer"/>, in a stable order.</summary>
     public static IEnumerable<IReadOnlyList<string>> Sixes(IReadOnlyList<string> offer)
     {
