@@ -43,6 +43,13 @@ public static class PaneOwner
         "launcher", "postgame", "loading", "gateway", "pregame", "loggingin", "modevoting", "custom", "campaign", "tutorial",
     };
 
+    /// <summary>
+    /// Whether a camera change a plugin made is undone now: once the game it was made in has been
+    /// on screen (<paramref name="shown"/>) and is left. A change made while the game still loads
+    /// waits for the game.
+    /// </summary>
+    public static bool UndoCamera(bool shown, string? view) => shown && !SplitHolds(view);
+
     /// <summary>Whether a split screen lasts with the game's view <paramref name="view"/>: until the game is left.</summary>
     public static bool SplitHolds(string? view) => !string.IsNullOrEmpty(view) && !OutOfGame.Contains(view!);
 

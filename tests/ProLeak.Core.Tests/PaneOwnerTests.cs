@@ -29,6 +29,14 @@ public class PaneOwnerTests
     }
 
     [Fact]
+    public void ACameraChangeMadeWhileTheGameLoadsLastsIntoTheGame()
+    {
+        Assert.False(PaneOwner.UndoCamera(shown: false, view: "loading"));
+        Assert.False(PaneOwner.UndoCamera(shown: true, view: "game"));
+        Assert.True(PaneOwner.UndoCamera(shown: true, view: "postgame"));
+    }
+
+    [Fact]
     public void AMenuOverTheGameKeepsTheSplit()
     {
         Assert.True(PaneOwner.SplitHolds("game"));

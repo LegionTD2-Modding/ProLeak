@@ -15,6 +15,8 @@ internal static class PluginCamera
     // inverted the camera.
     private static Quaternion? _before;
     private static bool _inverted;
+    // Whether the game has been on screen since a plugin changed the camera.
+    private static bool _shown;
 
     /// <summary>
     /// Turns the game camera to <paramref name="look"/> (its own rotation): the camera hangs under
@@ -46,10 +48,18 @@ internal static class PluginCamera
     /// <summary>Each frame once the game has started: leaving the game undoes the plugins' changes.</summary>
     public static void Tick(bool started)
     {
-        if (!started || (_before == null && !_inverted) || PaneOwner.SplitHolds(HudApi.CurrentView)) { return; }
+        if (!started || (_before == null && !_inverted)) { return; }
+        if (!_shown && HudApi.CurrentView == "game")
+        {
+            _shown = true;
+            // The game sets its camera up as it shows: an inversion asked for while it loaded is made again.
+            if (_inverted && !GameCamera.IsInverted) { CameraApi.InvertCamera(); }
+        }
+        if (!PaneOwner.UndoCamera(_shown, HudApi.CurrentView)) { return; }
         if (_inverted && GameCamera.IsInverted) { CameraApi.InvertCameraOff(); }
         else if (_before is { } before) { CameraApi.SetCameraRotation(before); }
         _inverted = false;
         _before = null;
+        _shown = false;
     }
 }
