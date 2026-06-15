@@ -142,6 +142,7 @@ public interface IGameServices
     /// <summary>The map's lighting as a plugin sets it, or the game's own (null).</summary>
     void Lighting(ProLeak.Core.GameAssets.LightingLook? look);
     void CameraReset();
+    void CameraInvert(bool on);
     /// <summary>Starts a unit view (first or third person) on <paramref name="unit"/>; 0 when there is no such unit.</summary>
     long PovStart(int unit, ProLeak.Core.World.PovView view);
     void PovSet(long handle, ProLeak.Core.World.PovView view);
@@ -297,6 +298,7 @@ public sealed class NullGameServices : IGameServices
     public void MapReplace(string? model) { }
     public void Lighting(ProLeak.Core.GameAssets.LightingLook? look) { }
     public void CameraReset() => throw new InvalidOperationException("not in game");
+    public void CameraInvert(bool on) => throw new InvalidOperationException("not in game");
     public long PovStart(int unit, ProLeak.Core.World.PovView view) => throw new InvalidOperationException("not in game");
     public void PovSet(long handle, ProLeak.Core.World.PovView view) { }
     public void PovEnd(long handle) { }

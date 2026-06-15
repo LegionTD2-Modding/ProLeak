@@ -328,6 +328,14 @@ public sealed partial class Bridge
         _s.Game.CameraReset();
     }
 
+    public void CameraInvert(string owner, bool on)
+    {
+        RequireMain("camera.invert");
+        _s.Gate.Demand(Capability.Actions);
+        Require();
+        _s.Game.CameraInvert(on);
+    }
+
     // The screen's split, held by one plugin through an owned token.
     private (long Token, string Owner, int Panes)? _split;
 
@@ -1271,6 +1279,7 @@ public sealed partial class Bridge
         ["PaneFit"] = "camera",
         ["PaneJson"] = "camera",
         ["CameraReset"] = "camera",
+        ["CameraInvert"] = "camera",
         ["CameraSet"] = "camera",
         ["ChatSay"] = "chat",
         ["ChatSend"] = "chat",

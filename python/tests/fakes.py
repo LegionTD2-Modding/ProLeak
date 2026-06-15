@@ -389,7 +389,7 @@ class FakeBridge:
 
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
-             "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera",
+             "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
              "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
@@ -692,6 +692,10 @@ class FakeBridge:
 
     def CameraReset(self, owner):
         self.Demand("actions")
+
+    def CameraInvert(self, owner, on):
+        self.Demand("actions")
+        self.inverted = bool(on)
 
     overview = False
 

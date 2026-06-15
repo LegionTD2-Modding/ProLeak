@@ -185,3 +185,11 @@ def test_the_mouse_is_read_anywhere_with_its_pane_and_map_point(bridge):
     lanes, king = as_plugin("p.m", lambda: camera.split(2))
     assert (lanes.has_controls, king.has_controls) == (True, False)
     as_plugin("p.m", camera.unsplit)
+
+
+def test_camera_invert_turns_the_games_inverted_camera_on_and_off(bridge):
+    bridge.kind = "local"
+    _runtime.invoke("p.test", 2000, lambda: camera.invert())
+    assert bridge.inverted is True
+    _runtime.invoke("p.test", 2000, lambda: camera.invert(False))
+    assert bridge.inverted is False

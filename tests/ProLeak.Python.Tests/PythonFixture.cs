@@ -167,6 +167,8 @@ public sealed class FakeGame : IGameServices
     /// <summary>The data modules' JSON by name; "{}" (not loaded) for any other.</summary>
     public Dictionary<string, string> Data { get; } = new();
     public void CameraReset() => CameraCalls++;
+    public bool? Inverted;
+    public void CameraInvert(bool on) => Inverted = on;
     public bool Overview { get; set; }
     public string? OverviewRefused { get; set; }
     public string? CameraOverview(bool on)

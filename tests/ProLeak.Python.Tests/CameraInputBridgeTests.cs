@@ -41,6 +41,21 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void InvertingTheCameraIsRefusedInOfficialGamesAndAllowedInLocalOnes()
+    {
+        _f.Game.Inverted = null;
+        Kind("Normal");
+        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraInvert("t.cam", true)));
+        Assert.Null(_f.Game.Inverted);
+        Local();
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraInvert("t.cam", true));
+        Assert.True(_f.Game.Inverted);
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraInvert("t.cam", false));
+        Assert.False(_f.Game.Inverted);
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void CameraFocusAndResetRefusedInOfficialGamesAndAllowedInLocalOnes()
     {
         foreach (var queue in new[] { "Normal", "MediumBots" })

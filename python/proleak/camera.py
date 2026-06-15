@@ -128,6 +128,26 @@ def is_overview() -> bool:
     return bool(_runtime.bridge().CameraOverviewOn())
 
 
+def invert(on: bool = True) -> None:
+    """Turn the game's inverted camera on or off: the map seen from its other end, with the
+    camera's dragging, edge panning and limits turned with it, as the game's own Invert camera
+    key does. A plugin's inversion ends with the game.
+
+    Args:
+        on: True turns the camera round; False turns it back.
+
+    Example:
+        from proleak import camera, on
+
+        @on("game.started")
+        def from_the_spawn(ev):
+            camera.invert()
+    """
+    _runtime.require_main("camera.invert")
+    with mapped():
+        _runtime.bridge().CameraInvert(_runtime.owner_of(), bool(on))
+
+
 def reset() -> None:
     """Return the camera to the game's default."""
     _runtime.require_main("camera.reset")

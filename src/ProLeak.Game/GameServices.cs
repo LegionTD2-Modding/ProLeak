@@ -189,8 +189,13 @@ internal sealed class GameServices : IGameServices
         var pos = t.position;
         var rot = t.eulerAngles;
         float Get(string k, float fallback) => v.TryGetValue(k, out var d) ? Convert.ToSingle(d) : fallback;
-        CameraApi.SetCameraPosition(new UnityEngine.Vector3(Get("x", pos.x), Get("y", pos.y), Get("z", pos.z)));
-        CameraApi.SetCameraRotation(UnityEngine.Quaternion.Euler(Get("pitch", rot.x), Get("yaw", rot.y), rot.z));
+        if (v.ContainsKey("x") || v.ContainsKey("y") || v.ContainsKey("z"))
+        {
+            // The game moves the camera's anchor; the camera stands where it does from it.
+            var offset = t.parent != null ? pos - t.parent.position : UnityEngine.Vector3.zero;
+            CameraApi.SetCameraPosition(new UnityEngine.Vector3(Get("x", pos.x), Get("y", pos.y), Get("z", pos.z)) - offset);
+        }
+        if (v.ContainsKey("yaw") || v.ContainsKey("pitch")) { Ui.PluginCamera.Turn(cam, UnityEngine.Quaternion.Euler(Get("pitch", rot.x), Get("yaw", rot.y), rot.z)); }
         if (v.TryGetValue("fov", out var fov)) { cam.fieldOfView = Convert.ToSingle(fov); }
     }
 
@@ -250,6 +255,8 @@ internal sealed class GameServices : IGameServices
     public bool Replaying() => Local?.IsWatching == true;
 
     public void CameraReset() => CameraApi.ResetCamera();
+
+    public void CameraInvert(bool on) => Ui.PluginCamera.Invert(on);
 
     /// <summary>Set by the plugin at startup.</summary>
     public LocalServer.LocalHost? Local { get; set; }
