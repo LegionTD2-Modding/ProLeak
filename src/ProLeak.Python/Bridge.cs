@@ -755,7 +755,7 @@ public sealed partial class Bridge
         var s = _s.Config.LocalSettings;
         // A mode that names no map plays local_map, or the one its lanes call for. Its setup seats
         // the lanes: local_teams is the plain local game's, and a lane the mode leaves is closed.
-        var settings = new LocalSettings(s.GameElo, entry.Map.Length > 0 ? entry.Map : s.Map, s.AutoPick, s.AutoPickSeconds, s.Teams, s.Sandbox,
+        var settings = new LocalSettings(s.GameElo, entry.Map.Length > 0 ? entry.Map : s.Map, s.AutoPick, s.AutoPickSeconds, null, s.Sandbox,
             maphackShowsKing: s.MaphackShowsKing, showAllReady: s.ShowAllReady, seasonal: s.Seasonal);
         // The mode's assets load while its server starts.
         _s.Game.AssetPrecache(entry.Assets, screen: false);

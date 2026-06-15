@@ -94,6 +94,21 @@ public class ModeHostTests : IDisposable
     }
 
     [Fact]
+    public void LocalTeamsSeatsThePlainGameAndLeavesAModesLanesToItsSetup()
+    {
+        var a = Plugin("modeteams", "b.ModeRegister('duo', 'Duo', 'Two a side.', 'legiontd2_2v2', 0, '', '', float('nan'), '', '', None)\n");
+        _f.Runtime.Config.LocalTeams = 4;
+        try
+        {
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:duo")));
+            Assert.Null(_f.Game.Local!.Teams);
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayLocally()));
+            Assert.Equal(4, _f.Game.Local!.Teams);
+        }
+        finally { _f.Runtime.Config.LocalTeams = null; }
+    }
+
+    [Fact]
     public void ACardCarriesItsTooltipHueAndInfoAndTakesTheHelmetWithoutAPicture()
     {
         var a = Plugin("modecard", "b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', 'Two lanes.', 120.0, 'Rules', 'Attack it.', None)\n"
