@@ -1162,6 +1162,21 @@ class Game:
         with mapped():
             _runtime.bridge().ModeCancel(int(timer))
 
+    def start_wave(self) -> None:
+        """Ends the build phase now, as the game's `-start` does: the wave comes a second later.
+        Out of a build phase it does nothing.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("mode.message")
+            def ready(ev):
+                if ev.message == "start":
+                    ev.game.start_wave()
+        """
+        with mapped():
+            self._raw.StartWave()
+
     def spawn(self, type: str, owner: int, x: float, z: float) -> Unit: # noqa: A002
         """A new unit of `type` for the `owner` slot at (x, z); it stands until ordered.
 

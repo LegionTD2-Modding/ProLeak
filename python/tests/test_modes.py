@@ -296,3 +296,9 @@ def test_a_units_ai_choice_is_its_target_or_its_route_point(bridge):
     assert (choice["target"].id, choice["x"], choice["z"]) == (8, 3.0, 4.0)
     bridge.server_game.units[7].AiChoice = SimpleNamespace(Item1=None, Item2=5.0, Item3=6.0)
     assert crab.ai_choice == {"target": None, "x": 5.0, "z": 6.0}
+
+
+def test_a_mode_ends_the_build_phase(bridge):
+    game = modes.Game(bridge.server_game)
+    game.start_wave()
+    assert bridge.server_game.started_waves == 1
