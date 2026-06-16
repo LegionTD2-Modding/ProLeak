@@ -210,21 +210,34 @@ test('a "?" tooltip opens below its icon when the top of the page would cut it',
   assert.strictEqual(helpBelow(400, 100, 80), false);
 });
 
+test('a tooltip that would run past the right edge moves left, never past the left edge', () => {
+  const { tipShift } = require('../render.js');
+  assert.strictEqual(tipShift(100, 200, 0, 1000), 0);
+  assert.strictEqual(tipShift(900, 320, 0, 1000), -220);
+  assert.strictEqual(tipShift(150, 320, 100, 400), -50);
+});
+
+test('every tooltip of a page places itself: the key binding\'s too', () => {
+  const { el } = render({ type: 'key', wid: 'a.b/p/9', props: { label: 'Split key', value: 'F7' } }, []);
+  const box = find(el, (e) => e.props && typeof e.props.className === 'string' && e.props.className.indexOf('simple-tooltip') >= 0);
+  assert.strictEqual(typeof box.props.onMouseEnter, 'function');
+});
+
 test('hovering a "?" box near the top of the page turns its tooltip below the icon', () => {
-  const { placeHelp } = require('../render.js');
+  const { placeTip: placeHelp } = require('../render.js');
   global.window = { getComputedStyle: (el) => ({ overflowY: el.scrolls ? 'auto' : 'visible', overflow: '' }) };
   try {
     const classes = new Set();
-    const page = { scrolls: true, parentElement: null, getBoundingClientRect: () => ({ top: 100 }) };
+    const page = { scrolls: true, parentElement: null, getBoundingClientRect: () => ({ top: 100, left: 0, right: 1000 }) };
     const box = {
       parentElement: { parentElement: page },
-      querySelector: () => ({ offsetHeight: 90 }),
-      getBoundingClientRect: () => ({ top: 120 }),
+      querySelector: () => ({ offsetHeight: 90, offsetWidth: 100, style: {} }),
+      getBoundingClientRect: () => ({ top: 120, left: 10 }),
       classList: { toggle: (c, on) => (on ? classes.add(c) : classes.delete(c)) },
     };
     placeHelp({ currentTarget: box });
     assert.ok(classes.has('tab-tooltip-below'));
-    box.getBoundingClientRect = () => ({ top: 500 });
+    box.getBoundingClientRect = () => ({ top: 500, left: 10 });
     placeHelp({ currentTarget: box });
     assert.ok(!classes.has('tab-tooltip-below'));
   } finally { delete global.window; }

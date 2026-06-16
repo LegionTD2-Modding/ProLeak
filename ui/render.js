@@ -22,16 +22,27 @@ var ProLeakRender = (function () {
     return null;
   }
 
-  // On hover: the tooltip turns to open below its icon (the game's tab-tooltip-below) when above
-  // it would be cut by the top of the page.
-  function placeHelp(ev) {
+  // How far left (in px, 0 or less) a tooltip opening at the left of its box moves so its right
+  // edge stays inside the part of the page that shows; never past that part's left edge.
+  function tipShift(boxLeft, tipWidth, viewLeft, viewRight) {
+    var over = boxLeft + tipWidth - viewRight;
+    if (over <= 0) { return 0; }
+    return -Math.min(over, Math.max(0, boxLeft - viewLeft));
+  }
+
+  // On hover, every tooltip of a page keeps whole inside the part of the page that shows: it opens
+  // below its box (the game's tab-tooltip-below) when above it would be cut by the top, and moves
+  // left when it would run past the right edge.
+  function placeTip(ev) {
     var box = ev && ev.currentTarget;
     var tip = box && box.querySelector && box.querySelector('.tooltiptext');
     if (!tip) { return; }
     var view = clipper(box);
-    var top = view ? view.getBoundingClientRect().top : 0;
-    var below = helpBelow(box.getBoundingClientRect().top, top, tip.offsetHeight + 12);
-    box.classList.toggle('tab-tooltip-below', below);
+    var area = view ? view.getBoundingClientRect() : { top: 0, left: 0, right: window.innerWidth || 1e9 };
+    var at = box.getBoundingClientRect();
+    box.classList.toggle('tab-tooltip-below', helpBelow(at.top, area.top, tip.offsetHeight + 12));
+    var shift = tipShift(at.left, tip.offsetWidth, area.left, area.right);
+    if (tip.style) { tip.style.left = shift ? shift + 'px' : ''; }
   }
 
   function page(pg, send, React, registry) {
@@ -68,7 +79,7 @@ var ProLeakRender = (function () {
       var p = node.props || {};
       return h('li', { key: node.wid, className: 'proleak-field' },
         h('div', { className: 'description' }, String(p.label || ''),
-          p.help ? h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeHelp },
+          p.help ? h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeTip },
             h('img', { src: 'hud/img/small-icons/help.png', style: { width: '16px', marginLeft: '8px' } }),
             h('span', { className: 'tooltiptext' }, String(p.help))) : null,
           p.subtitle ? h('div', { className: 'proleak-subtitle' }, String(p.subtitle)) : null),
@@ -187,6 +198,7 @@ var ProLeakRender = (function () {
       var p = node.props || {};
       var listening = pg.listening === node.wid;
       return field(node, h('div', { className: 'toggle-button button simple-tooltip' + (listening ? ' proleak-listening' : ''),
+        onMouseEnter: placeTip,
         onMouseDown: function (ev) {
           if (resetOnRightClick(node, ev)) { return; }
           pg.listening = node.wid;
@@ -483,7 +495,7 @@ var ProLeakRender = (function () {
     return h('ul', { className: 'options-container proleak-page' + (onlyTabs(pg.tree) ? ' proleak-page-tabbed' : '') }, build(pg.tree));
   }
 
-  return { page: page, helpBelow: helpBelow, placeHelp: placeHelp };
+  return { page: page, helpBelow: helpBelow, tipShift: tipShift, placeTip: placeTip };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakRender; }
