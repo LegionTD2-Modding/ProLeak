@@ -125,11 +125,12 @@ def test_players_units_and_the_clock(bridge):
     assert [u.id for u in game.units(owner=11)] == [7]
     crab = game.unit(7)
     crab.order_move(1.0, 2.0)
+    crab.order_route(3.0, 4.0)
     crab.order_attack(game.unit(8))
     crab.ignore(game.unit(8))
     crab.unignore(game.unit(8))
     crab.controlled = True
-    assert bridge.server_game.units[7].orders == [("move", 1.0, 2.0), ("attack", 8), ("ignore", 8), ("unignore", 8)]
+    assert bridge.server_game.units[7].orders == [("move", 1.0, 2.0), ("route", 3.0, 4.0), ("attack", 8), ("ignore", 8), ("unignore", 8)]
     assert crab.controlled is True
     assert (crab.is_fighter, game.unit(8).is_fighter) == (False, True)
     assert (game.wave, game.tick, game.random(6), game.random_float()) == (3, 4200, 5, 0.25)

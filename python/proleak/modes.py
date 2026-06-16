@@ -550,6 +550,28 @@ class Unit:
         with mapped():
             self._raw.OrderMove(float(x), float(z))
 
+    def order_route(self, x: float, z: float) -> None:
+        """Walk to map point `(x, z)` the way the waves of its lane go: along the lane, out at its
+        end and through the walk's openings, never through a wall as [order_move][proleak.modes.Unit.order_move]
+        can. A fighter takes its own lane's walk.
+
+        Args:
+            x: The map point's x.
+            z: The map point's z.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("lane.cleared")
+            def to_the_gate(ev):
+                gate = ev.game.gate("west")
+                for unit in ev.game.units(owner=ev.lane):
+                    if unit.is_fighter:
+                        unit.order_route(gate.x, gate.z)
+        """
+        with mapped():
+            self._raw.OrderRoute(float(x), float(z))
+
     def order_attack(self, target: Unit) -> None:
         """Attack `target`, even one this unit ignores (the order lifts the ignore).
 

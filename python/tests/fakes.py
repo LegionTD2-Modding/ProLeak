@@ -122,6 +122,7 @@ class FakeServerUnit:
         self.AiChoice = None
 
     def OrderMove(self, x, z): self.orders.append(("move", x, z))
+    def OrderRoute(self, x, z): self.orders.append(("route", x, z))
     def OrderAttack(self, target): self.orders.append(("attack", target.Id))
     def Ignore(self, target): self.orders.append(("ignore", target.Id))
     def Unignore(self, target): self.orders.append(("unignore", target.Id))
