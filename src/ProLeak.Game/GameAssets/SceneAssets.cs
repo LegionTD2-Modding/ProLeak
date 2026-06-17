@@ -318,6 +318,7 @@ internal sealed class SceneAssets
                     return;
                 case EffectStart.Step.Drop:
                     _playing.Remove(id);
+                    _warn($"assets: {path} on unit {unit} not played: the unit is gone or its model never showed");
                     return;
             }
         }
