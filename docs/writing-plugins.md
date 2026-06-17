@@ -87,6 +87,10 @@ def on_unload():
     pass
 ```
 
+Only the entry file's functions run. A plugin split into modules calls the others' from its entry
+file (`def on_load(ctx): client.on_load(ctx)`); with no `on_load` in the entry file, ProLeak logs a
+warning for each other module's `on_load`, which would never run.
+
 | `ctx` member | Meaning |
 |---|---|
 | `id` | The plugin id. |

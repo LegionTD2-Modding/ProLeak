@@ -226,10 +226,26 @@ def load_plugin(plugin_id, module_name, directory, entry, budget_ms):
         mod = importlib.import_module(module_name + "." + entry[:-3])
         _entries[plugin_id] = mod
         hook = getattr(mod, "on_load", None)
+        _warn_stray_on_load(plugin_id, module_name, mod, hook)
         if callable(hook):
             hook(PluginContext(plugin_id, directory))
 
     invoke(plugin_id, budget_ms, run)
+
+
+def _warn_stray_on_load(plugin_id, module_name, entry_module, hook):
+    """Only the entry module's `on_load` runs: with none there, one in another module of the plugin
+    would never run, its keys and timers silently missing."""
+    if callable(hook):
+        return
+    for name, module in list(sys.modules.items()):
+        if module is entry_module or not name.startswith(module_name + "."):
+            continue
+        stray = getattr(module, "on_load", None)
+        if callable(stray):
+            short = name[len(module_name) + 1:]
+            _bridge.Log(plugin_id, "warning", f"{short}.on_load never runs: ProLeak calls only the entry module's on_load, "
+                                              "so call it from there")
 
 
 def unload_plugin(plugin_id, budget_ms):

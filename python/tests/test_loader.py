@@ -28,6 +28,24 @@ def test_load_runs_on_load_with_context_and_maps_owner(bridge, tmp_path):
     _runtime.purge_plugin("p.load")
 
 
+def test_an_on_load_outside_the_entry_is_named_as_never_running(bridge, tmp_path):
+    d = write_plugin(tmp_path, "from . import client\n")
+    (tmp_path / "plug" / "client.py").write_text("def on_load(ctx):\n    pass\n")
+    _runtime.load_plugin("p.stray", "proleak_plugins.p_stray", d, "main.py", 2000)
+    assert any(o == "p.stray" and lvl == "warning" and m.startswith("client.on_load never runs") for o, lvl, m in bridge.logs)
+    _runtime.unload_plugin("p.stray", 2000)
+    _runtime.purge_plugin("p.stray")
+
+
+def test_an_entry_that_hands_on_load_on_draws_no_warning(bridge, tmp_path):
+    d = write_plugin(tmp_path, "from . import client\ndef on_load(ctx):\n    client.on_load(ctx)\n")
+    (tmp_path / "plug" / "client.py").write_text("def on_load(ctx):\n    pass\n")
+    _runtime.load_plugin("p.handed", "proleak_plugins.p_handed", d, "main.py", 2000)
+    assert not any(o == "p.handed" and lvl == "warning" for o, lvl, m in bridge.logs)
+    _runtime.unload_plugin("p.handed", 2000)
+    _runtime.purge_plugin("p.handed")
+
+
 def test_purge_removes_modules_and_vendor(bridge, tmp_path):
     d = write_plugin(tmp_path, "import vendored_helper\n", vendor="Y = 1\n")
     _runtime.load_plugin("p.ven", "proleak_plugins.p_ven", d, "main.py", 2000)
