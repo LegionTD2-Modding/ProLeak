@@ -572,6 +572,25 @@ class Unit:
         with mapped():
             self._raw.OrderRoute(float(x), float(z))
 
+    def sprint(self, on: bool = True) -> None:
+        """Give the unit the game's sprint (its buff and its speed, as the waves get it once both
+        sides are done), or take it away.
+
+        Args:
+            on: True sprints; False walks again.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("lane.cleared")
+            def hurry(ev):
+                for unit in ev.game.units(owner=ev.lane):
+                    if unit.is_fighter:
+                        unit.sprint()
+        """
+        with mapped():
+            self._raw.Sprint(bool(on))
+
     def order_attack(self, target: Unit) -> None:
         """Attack `target`, even one this unit ignores (the order lifts the ignore).
 
