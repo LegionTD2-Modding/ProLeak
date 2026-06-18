@@ -311,7 +311,8 @@ internal sealed class SceneAssets
         {
             var u = Convert.ToInt16(unit);
             on = World.GameWorld.UnitObject(u)?.Container;
-            switch (EffectStart.Decide(ValidationApi.UnitExists(u), on != null, Time.time - p.Asked))
+            // A model the game has built but not yet switched on still stands where it was made.
+            switch (EffectStart.Decide(ValidationApi.UnitExists(u), on != null && on.activeInHierarchy, Time.time - p.Asked))
             {
                 case EffectStart.Step.Wait:
                     _pendingEffects.Add(id);
