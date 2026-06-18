@@ -1146,7 +1146,7 @@ internal sealed partial class LocalHost
     private TargetFilter Flags(UnitFlagsOut f)
     {
         var own = _map?.Unit(f.UnitType).Flags ?? Array.Empty<string>();
-        return WithUnnamed(MapApi.GetTargetFilter(own.Concat(f.Flags).Distinct().ToArray()), f.Hidden, f.Uncontrollable);
+        return WithUnnamed(MapApi.GetTargetFilter(own.Concat(f.Flags).Except(f.Without).Distinct().ToArray()), f.Hidden, f.Uncontrollable);
     }
 
     private static TargetFilter Created(TargetFilter named) =>
