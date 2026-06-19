@@ -176,6 +176,9 @@ def test_script_is_read_from_the_plugin_folder_only(bridge, tmp_path):
     _runtime._plugin_dirs["p.js"] = str(plugin_dir)
     as_plugin("p.js", lambda: ui.script("hud.js"))
     assert sent(bridge, "script.load")[-1]["src"] == "api.send('ready', 1);"
+    script = as_plugin("p.js", lambda: ui.script("hud.js"))
+    as_plugin("p.js", lambda: script.send("life", 0.5))
+    assert sent(bridge, "panel.send")[-1] == {"op": "panel.send", "id": script.id, "evt": "life", "data": 0.5}
     with pytest.raises(ValueError):
         as_plugin("p.js", lambda: ui.script("../outside.js"))
 

@@ -1190,6 +1190,15 @@ class ScriptHandle:
         """Its id."""
         self._token = None
 
+    def send(self, evt: str, data: object = None) -> None:
+        """Deliver `evt` to this script's handler (`api.on(evt, fn)`).
+
+        Args:
+            evt: The event's name.
+            data: Data that converts to JSON, handed to the handler.
+        """
+        _send(self.owner, {"op": "panel.send", "id": self.id, "evt": str(evt), "data": data})
+
     def remove(self) -> None:
         """Unload the script (its onUnload callbacks run)."""
         if self._token is not None:
