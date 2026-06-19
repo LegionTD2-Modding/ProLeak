@@ -154,6 +154,11 @@ class FakeServerPlayer:
     def Locks(self):
         return [FakeKeyValue(k, v) for k, v in self.locked.items()]
 
+    def PickLegion(self, builder):
+        if not builder.endswith("_builder_unit_id"):
+            raise ArgumentException(f"there is no legion '{builder}'")
+        self.legion = builder
+
     def Lock(self, control, reason=""):
         if control not in self.CONTROLS:
             raise ArgumentException(f"there is no control '{control}' to lock")

@@ -123,6 +123,11 @@ In `setup`, `game.lanes[slot]` (slots 1 to 8; 1 to 4 are the west team) takes on
 A lane `setup` leaves unset is closed: `local_teams` seats the plain local game only. A team with
 nobody on it has no king. The lanes are fixed once the game starts.
 
+A mode where a player builds nothing picks that player's legion as the game starts, with
+`player.pick_legion(builder)` (a builder unit type such as `element_builder_unit_id`). The pick
+comes as the player's own `-builder` line, shown in their team's chat, and the game's legion
+window closes on it.
+
 ProLeak's basic bot plays the Mastermind with a random playstyle. Each build phase it builds
 toward the wave's recommended value, upgrades and buys workers, sends mercenaries for income,
 and buys King Regen after a wave that hurt its king. `modes.bots.basic(king_heal=0.2)` makes it

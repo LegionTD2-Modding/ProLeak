@@ -350,6 +350,25 @@ class Player:
         with mapped():
             return {str(kv.Key): str(kv.Value) for kv in self._raw.Locks}
 
+    def pick_legion(self, builder: str) -> None:
+        """Pick the player's legion as if they had typed `-builder`: the line shows in their team's
+        chat and the game's legion window closes. A legion already picked stays.
+
+        Args:
+            builder: The legion's builder unit type, such as `"element_builder_unit_id"`. One the
+                game does not offer raises `ValueError`.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("game.started")
+            def no_choice(ev):
+                for player in ev.game.players:
+                    player.pick_legion("element_builder_unit_id")
+        """
+        with mapped():
+            self._raw.PickLegion(str(builder))
+
     def lock(self, control: str, reason: str = "") -> None:
         """Closes a control to the player: the server refuses it and their HUD greys it out.
 

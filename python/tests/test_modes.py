@@ -303,3 +303,11 @@ def test_a_mode_ends_the_build_phase(bridge):
     game = modes.Game(bridge.server_game)
     game.start_wave()
     assert bridge.server_game.started_waves == 1
+
+
+def test_a_mode_picks_a_players_legion(bridge):
+    player = modes.Game(bridge.server_game).players[0]
+    player.pick_legion("element_builder_unit_id")
+    assert bridge.server_game.Players[0].legion == "element_builder_unit_id"
+    with pytest.raises(ValueError):
+        player.pick_legion("nobody")
