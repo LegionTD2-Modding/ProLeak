@@ -215,6 +215,8 @@ class FakeServerGame:
         return self.units.setdefault(50 if west else 51, FakeServerUnit(50 if west else 51, "earthking_unit_id", 9 if west else 10, 0))
     def Random(self, n): return n - 1
     def StartWave(self): self.started_waves = getattr(self, "started_waves", 0) + 1
+    def End(self, won): self.ended = won
+    def Pause(self): self.paused = True
     def RandomFloat(self): return 0.25
     def Spawn(self, type_, owner, x, z):
         u = FakeServerUnit(99, type_, owner, 0)

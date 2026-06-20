@@ -1200,6 +1200,37 @@ class Game:
         with mapped():
             _runtime.bridge().ModeCancel(int(timer))
 
+    def end(self, won: bool = True) -> None:
+        """Ends the game at once: every unit stops and the end screen comes, won or lost by the
+        players. Once the game is over it does nothing.
+
+        Args:
+            won: True: the players won; False: they lost.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("lane.leaked")
+            def broke_through(ev):
+                ev.game.end(won=True)
+        """
+        with mapped():
+            self._raw.End(bool(won))
+
+    def pause(self) -> None:
+        """Pauses the game as its own pause does; the player's pause key or button resumes it. A
+        paused game runs no mode handler or timer.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("wave.started")
+            def look_first(ev):
+                ev.game.pause()
+        """
+        with mapped():
+            self._raw.Pause()
+
     def start_wave(self) -> None:
         """Ends the build phase now, as the game's `-start` does: the wave comes a second later.
         Out of a build phase it does nothing.
