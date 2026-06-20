@@ -77,7 +77,7 @@ public sealed partial class Bridge
     {
         _s = services;
         _host = host;
-        GameModes = new Modes.ModeHost(host, services.Gate, owner => services.Config.BudgetFor(owner).HandlerMs, owner => services.Config.BudgetFor(owner).LoadMs);
+        GameModes = new Modes.ModeHost(host, services.Gate, services.Log, owner => services.Config.BudgetFor(owner).HandlerMs, owner => services.Config.BudgetFor(owner).LoadMs);
         _s.Game.NameplateGone += OnNameplateGone;
         _s.Game.GroundMarkGone += OnGroundMarkGone;
         _s.Game.PovGone += OnPovGone;

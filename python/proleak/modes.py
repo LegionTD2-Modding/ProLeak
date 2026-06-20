@@ -441,7 +441,8 @@ class Unit:
     z: float = property(lambda self: float(self._get("Z")))
     """Map z position."""
     alive: bool = property(lambda self: bool(self._get("Alive")))
-    """True while it is alive."""
+    """True while it is alive; False once it died or the game removed it (a fighter after its wave,
+    a summon gone). Its other fields need it alive."""
 
     @property
     def life(self) -> float:

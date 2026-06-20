@@ -255,6 +255,7 @@ b.ModeOn('game.tick', False, 0, tick)
         Ticks(m, 6100, 6500);
         Assert.Equal("the mode's plugin was turned off", o.Mode!.Fault);
         Assert.Equal(before, Seen().Split(',').Length);
+        Assert.Contains(_f.Ring.Snapshot(a), r => r.Level == ProLeak.Core.Logging.LogLevel.Warning && r.Message == $"the mode {a}:rev stopped: the mode's plugin was turned off");
     }
 
     [Fact]

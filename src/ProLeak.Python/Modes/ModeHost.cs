@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ProLeak.Core.Events;
 using ProLeak.Core.Gating;
+using ProLeak.Core.Logging;
 using ProLeak.Core.Modes;
 using ProLeak.Server;
 using Python.Runtime;
@@ -18,16 +19,18 @@ public sealed class ModeHost
 {
     private readonly PythonHost _host;
     private readonly Gate _gate;
+    private readonly LogHub _log;
     private readonly Func<string, int> _handlerMs;
     private readonly Func<string, int> _loadMs;
     private readonly Stack<string> _scope = new();
     private ModeRuntime? _running;
     private string? _runningOwner;
 
-    public ModeHost(PythonHost host, Gate gate, Func<string, int> handlerMs, Func<string, int> loadMs)
+    public ModeHost(PythonHost host, Gate gate, LogHub log, Func<string, int> handlerMs, Func<string, int> loadMs)
     {
         _host = host;
         _gate = gate;
+        _log = log;
         _handlerMs = handlerMs;
         _loadMs = loadMs;
     }
@@ -59,6 +62,7 @@ public sealed class ModeHost
     public string? Prepare(ModeEntry entry, MatchOptions options)
     {
         var mode = new ModeRuntime(entry.Id, Guard, _gate);
+        mode.Stopped += reason => _log.Log(entry.Owner, LogLevel.Warning, $"the mode {entry.Id} stopped: {reason}");
         var game = new ServerGame(mode, options);
         var previous = (_running, _runningOwner);
         _running = mode;
