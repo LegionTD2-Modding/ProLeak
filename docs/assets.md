@@ -13,7 +13,7 @@ only.
 ```python
 from proleak import assets
 
-SNOW = "Particles/VFX/Environment/FallingSnow.pkfx"
+SNOW = "Particles/VFX/Equips/GentleSnow.pkfx"
 assets.register(
     "Sounds/Effects/GoldCoins",
     SNOW,
@@ -151,7 +151,7 @@ pine.hide()  # (1)!
 pine.move(42, 61)  # (2)!
 pine.turn_to(90)
 pine.resize(1.5)  # (3)!
-pine.show_effect("Particles/VFX/Environment/FallingSnow.pkfx")
+pine.show_effect("Particles/VFX/Equips/GentleSnow.pkfx")
 pine.reset()  # (4)!
 
 assets.place("Trees/Pine_03", 40, 60)  # (5)!
