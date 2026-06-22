@@ -117,6 +117,16 @@ def test_locking_an_unknown_control_raises(bridge):
         player.unlock("king")
 
 
+def test_a_controlled_unit_is_steered_and_says_why_another_is_not(bridge):
+    game = modes.Game(bridge.server_game)
+    crab = game.unit(7)
+    assert crab.steer(1.0, 2.0, 0.5, 0.0) == "the mode does not control the unit"
+    crab.controlled = True
+    assert crab.steer(1.0, 2.0, 0.5, 0.0) is None
+    assert bridge.server_game.units[7].orders == [("steer", 1.0, 2.0, 0.5, 0.0)]
+    assert crab.speed == 3.0
+
+
 def test_players_units_and_the_clock(bridge):
     game = modes.Game(bridge.server_game)
     player = game.players[0]

@@ -611,6 +611,38 @@ class Unit:
         with mapped():
             self._raw.Sprint(bool(on))
 
+    def steer(self, x: float, z: float, velocity_x: float = 0.0, velocity_z: float = 0.0) -> str | None:
+        """For a [controlled][proleak.modes.Unit.controlled] unit its player walks on their own
+        computer: it stands at once at map point `(x, z)` and goes on at the velocity given (map
+        units a second, capped at its [speed][proleak.modes.Unit.speed]) until the next step. The
+        server refuses a step the unit could not have walked at its speed since the last one
+        (with some slack for frames and ticks), one into a wall, and any step of a unit the mode
+        does not control, and shows the unit back where the server has it. Returns None, or why
+        it refused.
+
+        Args:
+            x: Where the player's computer has it, map x.
+            z: Map z.
+            velocity_x: How fast it goes on along x.
+            velocity_z: How fast it goes on along z.
+
+        Example:
+            import json
+            from proleak import modes
+
+            @modes.on("mode.message")
+            def walked(ev):
+                if ev.message == "at":
+                    at = json.loads(ev.data)
+                    ev.game.unit(at["unit"]).steer(at["x"], at["z"], at["vx"], at["vz"])
+        """
+        with mapped():
+            reason = self._raw.Steer(float(x), float(z), float(velocity_x), float(velocity_z))
+        return None if reason is None else str(reason)
+
+    speed: float = property(lambda self: float(self._get("Speed")))
+    """Its move speed now, in map units a second."""
+
     def order_attack(self, target: Unit) -> None:
         """Attack `target`, even one this unit ignores (the order lifts the ignore).
 
