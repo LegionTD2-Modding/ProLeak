@@ -1250,6 +1250,20 @@ class Game:
         with mapped():
             self._raw.End(bool(won))
 
+    @property
+    def speed(self) -> float:
+        """How many seconds of the game pass in a second (the game's own: 1, faster in battles).
+        Set it for slow motion or fast forward, above 0 and at most 8; the mode's speed holds over
+        the game's own until set back to None. A mode's wave 1 keeps its battle speed to the end
+        (the game's own doubles it after 65 s). Timers and `game.tick` follow the game's time."""
+        with mapped():
+            return float(self._raw.Speed)
+
+    @speed.setter
+    def speed(self, value):
+        with mapped():
+            self._raw.Speed = None if value is None else float(value)
+
     def pause(self) -> None:
         """Pauses the game as its own pause does; the player's pause key or button resumes it. A
         paused game runs no mode handler or timer.

@@ -323,6 +323,16 @@ def test_a_mode_picks_a_players_legion(bridge):
         player.pick_legion("nobody")
 
 
+def test_a_mode_sets_the_games_speed_and_gives_it_back(bridge):
+    game = modes.Game(bridge.server_game)
+    game.speed = 0.25
+    assert game.speed == 0.25
+    game.speed = None
+    assert game.speed == 1.3
+    with pytest.raises(ValueError):
+        game.speed = 0
+
+
 def test_a_mode_ends_and_pauses_the_game(bridge):
     game = modes.Game(bridge.server_game)
     game.pause()

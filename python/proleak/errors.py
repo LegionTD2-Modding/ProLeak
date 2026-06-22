@@ -143,6 +143,7 @@ _DOTNET = {
     "PostOnlyEventException": PostOnlyEvent,
     "WrongThreadException": WrongThread,
     "ArgumentException": ValueError,
+    "ArgumentOutOfRangeException": ValueError,
     "InvalidOperationException": RuntimeError,
     "AdvancedRefusedException": NotAllowedHere,
 }

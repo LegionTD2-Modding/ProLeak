@@ -31,6 +31,10 @@ class ArgumentException(Exception):
     pass
 
 
+class ArgumentOutOfRangeException(ArgumentException):
+    pass
+
+
 class PostOnlyEventException(Exception):
     pass
 
@@ -223,6 +227,13 @@ class FakeServerGame:
     def StartWave(self): self.started_waves = getattr(self, "started_waves", 0) + 1
     def End(self, won): self.ended = won
     def Pause(self): self.paused = True
+    @property
+    def Speed(self): return self.speed if getattr(self, "speed", None) is not None else 1.3
+    @Speed.setter
+    def Speed(self, value):
+        if value is not None and not 0 < value <= 8:
+            raise ArgumentOutOfRangeException("a rate is above 0 and at most 8")
+        self.speed = value
     def RandomFloat(self): return 0.25
     def Spawn(self, type_, owner, x, z):
         u = FakeServerUnit(99, type_, owner, 0)
