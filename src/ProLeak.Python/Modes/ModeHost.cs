@@ -63,6 +63,8 @@ public sealed class ModeHost
     {
         var mode = new ModeRuntime(entry.Id, Guard, _gate);
         mode.Stopped += reason => _log.Log(entry.Owner, LogLevel.Warning, $"the mode {entry.Id} stopped: {reason}");
+        mode.Overran += (what, ms) => _log.Log(entry.Owner, LogLevel.Warning,
+            $"the mode {entry.Id} ran {ms:0} ms in one tick, past its {ModeRuntime.TickBudgetMs} ms ({what} ran last); it stops after {ModeRuntime.Overruns} within {ModeRuntime.OverrunWindowMs / 1000} s");
         var game = new ServerGame(mode, options);
         var previous = (_running, _runningOwner);
         _running = mode;

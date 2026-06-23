@@ -259,6 +259,27 @@ b.ModeOn('game.tick', False, 0, tick)
     }
 
     [Fact]
+    public void ASlowTickWarnsInTheLogAndTheModeGoesOn()
+    {
+        var a = Plugin("modehitch", @"
+import time
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
+def tick(ev):
+    if 'slow' not in seen:
+        seen.append('slow')
+        began = time.perf_counter()
+        while time.perf_counter() - began < 0.03:
+            pass
+b.ModeOn('game.tick', False, 0, tick)
+");
+        var (o, m) = Play($"{a}:rev");
+        Ticks(m, 6100, 6300);
+        Assert.Null(o.Mode!.Fault);
+        Assert.Contains(_f.Ring.Snapshot(a), r => r.Level == ProLeak.Core.Logging.LogLevel.Warning && r.Message.StartsWith($"the mode {a}:rev ran ")
+            && r.Message.Contains("(its game.tick handler ran last)"));
+    }
+
+    [Fact]
     public void AHandlerPastItsBudgetStopsTheMode()
     {
         var a = Plugin("modeslow", @"
