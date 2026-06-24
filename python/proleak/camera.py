@@ -29,7 +29,7 @@ class CameraDict(TypedDict):
     """Its vertical field of view, in degrees."""
 
 
-def get() -> CameraDict:
+def get() -> CameraDict | None:
     """Where the game camera is and where it looks; None while the game has no camera (for a
     moment between screens, as a game loads or ends).
 
