@@ -259,6 +259,23 @@ b.ModeOn('game.tick', False, 0, tick)
     }
 
     [Fact]
+    public void AModeStoppedByAnErrorLogsWhereItWas()
+    {
+        var a = Plugin("modetrace", @"
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
+def deep_inside():
+    raise ValueError('no such step')
+def tick(ev):
+    deep_inside()
+b.ModeOn('game.tick', False, 0, tick)
+");
+        var (o, m) = Play($"{a}:rev");
+        Ticks(m, 6100, 6300);
+        Assert.Contains("no such step", o.Mode!.Fault);
+        Assert.Contains(_f.Ring.Snapshot(a), r => r.Message.StartsWith($"the mode {a}:rev stopped: ") && r.Message.Contains("deep_inside"));
+    }
+
+    [Fact]
     public void ASlowTickWarnsInTheLogAndTheModeGoesOn()
     {
         var a = Plugin("modehitch", @"

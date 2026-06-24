@@ -62,7 +62,8 @@ public sealed class ModeHost
     public string? Prepare(ModeEntry entry, MatchOptions options)
     {
         var mode = new ModeRuntime(entry.Id, Guard, _gate);
-        mode.Stopped += reason => _log.Log(entry.Owner, LogLevel.Warning, $"the mode {entry.Id} stopped: {reason}");
+        mode.Stopped += reason => _log.Log(entry.Owner, LogLevel.Warning,
+            $"the mode {entry.Id} stopped: {reason}" + (mode.FaultDetail is { } detail ? "\n" + detail : ""));
         mode.Overran += (what, ms) => _log.Log(entry.Owner, LogLevel.Warning,
             $"the mode {entry.Id} ran {ms:0} ms in one tick, past its {ModeRuntime.TickBudgetMs} ms ({what} ran last); it stops after {ModeRuntime.Overruns} within {ModeRuntime.OverrunWindowMs / 1000} s");
         var game = new ServerGame(mode, options);
@@ -104,7 +105,7 @@ public sealed class ModeHost
             }
             catch (PythonException e)
             {
-                throw new InvalidOperationException(e.Message);
+                throw new InvalidOperationException(e.Message, e);
             }
             finally { _scope.Pop(); }
         }
@@ -292,7 +293,7 @@ public sealed class ModeHost
                 }
                 catch (PythonException e)
                 {
-                    throw new InvalidOperationException(e.Message);
+                    throw new InvalidOperationException(e.Message, e);
                 }
                 finally { _modes._scope.Pop(); }
             }
