@@ -55,6 +55,13 @@ def _int(value, default=0):
         return default
 
 
+def _float(value, default=0.0):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
 def _strs(value):
     if value is None or value == "":
         return []
@@ -178,6 +185,25 @@ class SpellInfo:
 
     def __repr__(self):
         return f"SpellInfo({self.id!r}, {self.name!r})"
+
+
+class AbilityInfo:
+    """An ability of the game: a fighter's, a king's, a spell's."""
+
+    def __init__(self, ability_id, raw):
+        self.id: str = ability_id
+        """Its id."""
+        self.name: str = raw.get("name", ability_id)
+        """Its name in the game."""
+        self.icon: str = raw.get("iconpath", "") or ""
+        """Its icon under the HUD's images, such as `Icons/Judgment.png`; empty for none."""
+        self.cooldown: float = _float(raw.get("spellcooldown"))
+        """Seconds before it can be cast again; 0 for none."""
+        self.mana_cost: float = _float(raw.get("manacost"))
+        """The mana a cast takes; 0 for none."""
+
+    def __repr__(self):
+        return f"AbilityInfo({self.id!r}, {self.name!r})"
 
 
 class MastermindInfo:
@@ -389,6 +415,23 @@ def spells() -> list[SpellInfo]:
         on_a_fighter = [s.name for s in data.spells() if s.targets_fighter]
     """
     return [SpellInfo(i, _raw("powerups", i)) for i in _list("powerups") if _raw("powerups", i) is not None]
+
+
+def ability(ability_id: str) -> AbilityInfo | None:
+    """An [AbilityInfo][proleak.data.AbilityInfo] by id or name, or None.
+
+    Args:
+        ability_id: The ability's id, such as `judgment_ability_id`, or its name, which ignores
+            case.
+
+    Example:
+        from proleak import data
+
+        judgment = data.ability("judgment_ability_id")
+        # A page script shows the icon from the HUD's images.
+        icon = "hud/img/" + judgment.icon
+    """
+    return _find("abilities", ability_id, AbilityInfo)
 
 
 def mastermind(mastermind_id: str) -> MastermindInfo | None:

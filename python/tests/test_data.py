@@ -83,3 +83,10 @@ def test_waves_leave_out_the_template_and_legions_say_if_playable(bridge):
     assert [w.number for w in data.waves()] == [1, 2]
     assert data.wave(0) is None
     assert [lg.name for lg in data.legions() if lg.playable] == ["Element", "Grove"]
+
+
+def test_an_ability_has_its_icon_cooldown_and_mana(bridge):
+    bridge.tables = TABLES
+    judgment = data.ability("Judgment")
+    assert (judgment.id, judgment.icon, judgment.cooldown, judgment.mana_cost) == ("judgment_ability_id", "Icons/Judgment.png", 10.0, 4.0)
+    assert (data.ability("chain_frost_ability_id").cooldown, data.ability("nope_ability_id")) == (0.0, None)
