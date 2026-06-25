@@ -81,13 +81,13 @@ def test_third_person_orbits_the_unit(bridge):
     bridge.kind = "local"
     view = as_plugin("p.v", lambda: camera.third_person(7, distance=8, pitch=30))
     assert bridge.pov_view == {"mode": "third", "distance": 8.0, "pitch": 30.0, "show_unit": True, "orbit": True,
-                               "mouse_look": False}
+                               "mouse_look": False, "game_keys": True}
     assert view.mode == "third" and view.yaw is None
     bridge.pov_orbit = {"yaw": 90.0, "distance": 4.0}          # the player turned it with the mouse
     assert (view.yaw, view.distance) == (90.0, 4.0)
     as_plugin("p.v", lambda: setattr(view, "pitch", 10))
     assert bridge.pov_view == {"mode": "third", "distance": 4.0, "yaw": 90.0, "pitch": 10.0, "show_unit": True,
-                               "orbit": True, "mouse_look": False}
+                               "orbit": True, "mouse_look": False, "game_keys": True}
 
 
 def test_mouse_look_is_asked_for_and_kept_when_the_view_changes(bridge):
@@ -101,6 +101,15 @@ def test_mouse_look_is_asked_for_and_kept_when_the_view_changes(bridge):
     first = as_plugin("p.v", lambda: camera.pov(7))
     with pytest.raises(ValueError, match="third person"):
         as_plugin("p.v", lambda: first.mouse_look)
+    bridge.release_owner("p.v")
+
+
+def test_a_view_can_hold_the_games_hotkeys_and_keeps_them_held_when_it_changes(bridge):
+    bridge.kind = "local"
+    view = as_plugin("p.v", lambda: camera.third_person(7, game_keys=False))
+    assert bridge.pov_view["game_keys"] is False and bridge.pov_view["mouse_look"] is False
+    as_plugin("p.v", lambda: setattr(view, "distance", 9))
+    assert bridge.pov_view["game_keys"] is False
     bridge.release_owner("p.v")
 
 

@@ -127,7 +127,26 @@ public class PovPoseTests
         Assert.False(PovCapture.Holds(mouseLook: true, menu: false, chat: false, popup: "confirm"));
     }
 
+    [Fact]
+    public void AViewCanHoldTheGamesHotkeysAloneWhileNoMenuChatOrPopupIsOpen()
+    {
+        Assert.True(PovView.Parse("{}").View!.GameKeys);
+        var keysHeld = PovView.Parse("{\"mode\": \"third\", \"game_keys\": false}").View!;
+        Assert.False(keysHeld.GameKeys);
+        Assert.False(keysHeld.MouseLook);
+        Assert.True(PovCapture.HoldsKeys(mouseLook: false, gameKeys: false, menu: false, chat: false, popup: ""));
+        Assert.True(PovCapture.HoldsKeys(mouseLook: true, gameKeys: true, menu: false, chat: false, popup: ""));
+        Assert.False(PovCapture.HoldsKeys(mouseLook: false, gameKeys: true, menu: false, chat: false, popup: ""));
+        Assert.False(PovCapture.HoldsKeys(mouseLook: false, gameKeys: false, menu: true, chat: false, popup: ""));
+        Assert.False(PovCapture.HoldsKeys(mouseLook: false, gameKeys: false, menu: false, chat: true, popup: ""));
+        Assert.False(PovCapture.HoldsKeys(mouseLook: false, gameKeys: false, menu: false, chat: false, popup: "confirm"));
+        // The clicks stay the game's: the player selects with them.
+        Assert.False(PovCapture.Holds(mouseLook: false, menu: false, chat: false, popup: ""));
+    }
+
     [Theory]
+    [InlineData("{\"game_keys\": false}", "third")]
+    [InlineData("{\"mode\": \"third\", \"game_keys\": \"no\"}", "game_keys")]
     [InlineData("{\"mode\": \"side\"}", "mode")]
     [InlineData("{\"mode\": \"third\", \"distance\": 0.5}", "distance")]
     [InlineData("{\"mode\": \"third\", \"distance\": 51}", "distance")]

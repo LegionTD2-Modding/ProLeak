@@ -190,7 +190,7 @@ def toggle(ev):
 ```python
 camera.third_person(
     unit, distance=6, yaw=None, pitch=25, show_unit=True, orbit=True,
-    mouse_look=False,
+    mouse_look=False, game_keys=True,
 )
 ```
 
@@ -203,6 +203,10 @@ camera with no button held, the cursor waits hidden under a crosshair at the scr
 (where `camera.mouse()` then points), and the game's own hotkeys and clicks on the world pause.
 A menu, the chat or a popup gives the cursor back while it is open. `input.click` stays silent
 during the view; `input.key` and `input.held` keep working, mouse buttons included.
+
+With `game_keys=False` only the game's own hotkeys pause (while no menu, chat or popup is open):
+the cursor and the game's clicks on the world stay, so the player still selects units, and
+`input.key` gives the plugin the keys.
 
 ### The view object
 
@@ -334,7 +338,7 @@ permissions](plugin-permissions.md) describes both.
 
 ## advanced
 
-[:material-lock: Local games only](plugin-permissions.md#capabilities){ .pl-local title="Needs the actions capability, which only local games allow" }
+[:material-lock: Local games only](plugin-permissions.md#capabilities){ .pl-local title="Needs the actions or raw.access capability, which only local games allow" }
 
 !!! warning
 

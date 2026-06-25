@@ -95,18 +95,37 @@ internal sealed class PovCamera
         return PovCapture.Holds(true, MenuOpen?.GetValue(null) is true, ChatOpen?.GetValue(null) is true, HudApi.CurrentPopup);
     }
 
+    /// <summary>True while the view holds the game's own hotkeys: a mouse-look view, or one without the game's keys.</summary>
+    public static bool HoldingKeys()
+    {
+        if (_shared?._active is not { } a) { return false; }
+        return PovCapture.HoldsKeys(a.View.MouseLook, a.View.GameKeys, MenuOpen?.GetValue(null) is true, ChatOpen?.GetValue(null) is true, HudApi.CurrentPopup);
+    }
+
     /// <summary>
     /// The game's key and world-click handling for one frame: its keys skipped while the view holds
     /// them, its clicks while a mouse-look view has the controls.
     /// </summary>
     public static void Patch(GameAssets.LatePatches late)
     {
-        late.Prefix("pov.game-keys", "camera", typeof(PovCamera), nameof(GameInputPrefix));
-        late.Prefix("pov.game-clicks", "camera", typeof(PovCamera), nameof(GameInputPrefix));
+        late.Prefix("pov.game-keys", "camera", typeof(PovCamera), nameof(GameKeysPrefix));
+        late.Prefix("pov.game-clicks", "camera", typeof(PovCamera), nameof(GameClicksPrefix));
     }
 
     [PatchBody]
-    private static bool GameInputPrefix(System.Reflection.MethodBase __originalMethod)
+    private static bool GameKeysPrefix(System.Reflection.MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return !HoldingKeys(); }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
+    [PatchBody]
+    private static bool GameClicksPrefix(System.Reflection.MethodBase __originalMethod)
     {
         if (!PatchGuard.Active(__originalMethod)) { return true; }
         try { return !Capturing(); }

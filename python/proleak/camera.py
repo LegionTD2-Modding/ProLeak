@@ -175,11 +175,12 @@ def _first_view(offset, pitch, show_unit, look=None):
     return view
 
 
-def _third_view(distance, yaw, pitch, show_unit, orbit, mouse_look=False):
+def _third_view(distance, yaw, pitch, show_unit, orbit, mouse_look=False, game_keys=True):
     view = {"mode": "third", "distance": float(distance)}
     if yaw is not None:
         view["yaw"] = float(yaw)
-    view.update(pitch=float(pitch), show_unit=bool(show_unit), orbit=bool(orbit), mouse_look=bool(mouse_look))
+    view.update(pitch=float(pitch), show_unit=bool(show_unit), orbit=bool(orbit), mouse_look=bool(mouse_look),
+                game_keys=bool(game_keys))
     return view
 
 
@@ -237,7 +238,7 @@ def pov(unit: Unit | int, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), 
 
 
 def third_person(unit: Unit | int, distance: float = 6.0, yaw: float | None = None, pitch: float = 25.0,
-                 show_unit: bool = True, orbit: bool = True, mouse_look: bool = False) -> Pov:
+                 show_unit: bool = True, orbit: bool = True, mouse_look: bool = False, game_keys: bool = True) -> Pov:
     """Follow `unit` from behind and above; returns a [Pov][proleak.camera.Pov].
 
     The camera looks at the unit's head (or the top of its model). With `orbit`, read the view's
@@ -273,7 +274,7 @@ def third_person(unit: Unit | int, distance: float = 6.0, yaw: float | None = No
 
         ui.unit_menu.add("Follow", follow)
     """
-    return _start(unit, _third_view(distance, yaw, pitch, show_unit, orbit, mouse_look))
+    return _start(unit, _third_view(distance, yaw, pitch, show_unit, orbit, mouse_look, game_keys))
 
 
 class Pov:
@@ -315,7 +316,8 @@ class Pov:
             state = self._state()               # keep where the mouse left the camera
             current = {"distance": state["distance"], "yaw": state["yaw"], "pitch": state["pitch"],
                        "show_unit": self._view["show_unit"], "orbit": self._view["orbit"],
-                       "mouse_look": self._view.get("mouse_look", False)}
+                       "mouse_look": self._view.get("mouse_look", False),
+                       "game_keys": self._view.get("game_keys", True)}
             current.update(changes)
             view = _third_view(**current)
         else:
