@@ -611,6 +611,26 @@ class Unit:
         with mapped():
             self._raw.Sprint(bool(on))
 
+    def spell_ready_in(self, spell: str) -> int:
+        """How long a king's spell waits before it can be cast again, in game milliseconds; 0 when
+        it is ready.
+
+        Args:
+            spell: One of [KING_SPELLS][proleak.modes.KING_SPELLS].
+
+        Example:
+            from proleak import modes
+
+            @modes.on("mode.message")
+            def cast(ev):
+                king = ev.game.king("west")
+                if king.cast("judgment_ability_id", x=40, z=60) is None:
+                    wait = king.spell_ready_in("judgment_ability_id")
+                    ev.game.tell(ev.slot, "cooldown", {"ms": wait})
+        """
+        with mapped():
+            return int(self._raw.SpellReadyIn(str(spell)))
+
     def steer(self, x: float, z: float, velocity_x: float = 0.0, velocity_z: float = 0.0) -> str | None:
         """For a [controlled][proleak.modes.Unit.controlled] unit its player walks on their own
         computer: it stands at once at map point `(x, z)` and goes on at the velocity given (map

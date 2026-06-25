@@ -338,3 +338,11 @@ def test_a_mode_ends_and_pauses_the_game(bridge):
     game.pause()
     game.end(won=False)
     assert (bridge.server_game.paused, bridge.server_game.ended) == (True, False)
+
+
+def test_a_kings_spell_says_how_long_it_waits(bridge):
+    king = modes.Game(bridge.server_game).king("west")
+    assert king.spell_ready_in("judgment_ability_id") == 0
+    king.mana = 8
+    king.cast("judgment_ability_id", x=1.0, z=2.0)
+    assert king.spell_ready_in("judgment_ability_id") == 10000

@@ -139,6 +139,7 @@ class FakeServerUnit:
     def Unignore(self, target): self.orders.append(("unignore", target.Id))
     def Kill(self): self.Alive = False
     def Learn(self, spell): self.learned.append(spell)
+    def SpellReadyIn(self, spell): return 10000 if any(c[0] == spell for c in self.casts) else 0
     def Cast(self, spell, target, x, z):
         self.casts.append((spell, None if target is None else target.Id, x, z))
         return None if self.Mana >= 4 else "not enough mana"
