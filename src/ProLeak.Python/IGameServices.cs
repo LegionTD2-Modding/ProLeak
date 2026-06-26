@@ -58,8 +58,6 @@ public interface IGameServices
     bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false);
     /// <summary>Back to the game camera alone.</summary>
     void Unsplit();
-    /// <summary>Whether the other team's units stay in view, still, as the fog took them at the end of a fight.</summary>
-    void Echoes(bool on);
     /// <summary>The mouse: its screen place, the pane under it and the map point it points at (JSON).</summary>
     string MouseJson();
     void PaneLook(int pane, ProLeak.Core.World.PaneLook look);
@@ -177,6 +175,9 @@ public interface IGameServices
     /// <summary>Last week's weekly challenge winner as the client holds it (the game's own JSON of it), or "null".</summary>
     string WeeklyWinnerJson();
 
+    /// <summary>Main thread. The player's fighters as the scoreboard (Tab) shows them, as JSON rows.</summary>
+    string TabBuildJson(ushort player);
+
     /// <summary>The path of the recording playing, or null.</summary>
     string? WatchingPath();
 
@@ -262,7 +263,6 @@ public sealed class NullGameServices : IGameServices
     public bool CameraOverviewOn() => false;
     public bool Split(IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false) => false;
     public void Unsplit() { }
-    public void Echoes(bool on) { }
     public string MouseJson() => "null";
     public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) { }
     public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) { }
@@ -320,6 +320,7 @@ public sealed class NullGameServices : IGameServices
     public string? WatchControl(string op, float value) => "not in game";
     public string WatchStatusJson() => "null";
     public string WeeklyWinnerJson() => "null";
+    public string TabBuildJson(ushort player) => "[]";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
     public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");

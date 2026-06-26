@@ -419,7 +419,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "Echoes": "echoes", "WeeklyWinnerJson": "world", "PaneLook": "camera",
+             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -755,7 +755,6 @@ class FakeBridge:
         if self.split and self.split[0] == token:
             self.split = None
 
-    echoes = None
     tells = []
 
     def WeeklyWinnerJson(self):
@@ -764,8 +763,9 @@ class FakeBridge:
     def ModeTell(self, owner, name, data):
         self.tells.append((owner, name, json.loads(data)))
 
-    def Echoes(self, owner, on):
-        self.echoes = (owner, on)
+    def TabBuildJson(self, slot):
+        self.tab_read = slot
+        return json.dumps([{"unit": 31, "type": "peewee_unit_id", "x": 12.5, "z": 20.0, "placed_at": 64000}])
 
     def MouseJson(self):
         return json.dumps({"x": 0.75, "y": 0.5, "pane": 1, "map": [22.5, 48.0]})

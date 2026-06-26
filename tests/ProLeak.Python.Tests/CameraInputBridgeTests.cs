@@ -184,16 +184,13 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
-    public void EchoesShowWhileAnyPluginAsksAndStopWithTheLastOne()
+    public void APlayersTabBuildIsReadOnAnyServerForSlotsOneToEight()
     {
         Kind("Normal");
-        _f.Main.Run(() => _f.Runtime.Bridge.Echoes("t.a", true));
-        _f.Main.Run(() => _f.Runtime.Bridge.Echoes("t.b", true));
-        Assert.True(_f.Game.EchoesOn);
-        _f.Main.Run(() => _f.Runtime.Bridge.Echoes("t.a", false));
-        Assert.True(_f.Game.EchoesOn);
-        _f.Runtime.Owners.ReleaseAll("t.b");
-        Assert.False(_f.Game.EchoesOn);
+        var rows = _f.Main.Run(() => _f.Runtime.Bridge.TabBuildJson(5));
+        Assert.Contains("peewee_unit_id", rows);
+        Assert.Equal(5, _f.Game.TabBuildsRead.Last());
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.TabBuildJson(9)));
         _f.Conn.Current = ConnectionSnapshot.Menu;
     }
 

@@ -190,10 +190,14 @@ public sealed class FakeGame : IGameServices
         return true;
     }
     public void Unsplit() => Panes = null;
-    public bool EchoesOn { get; private set; }
     public string MouseJson() => "{\"x\": 0.75, \"y\": 0.5, \"pane\": 1, \"map\": [22.5, 48.0]}";
+    public List<ushort> TabBuildsRead { get; } = new();
+    public string TabBuildJson(ushort player)
+    {
+        TabBuildsRead.Add(player);
+        return "[{\"unit\": 31, \"type\": \"peewee_unit_id\", \"x\": 12.5, \"z\": 20.0, \"placed_at\": 64000}]";
+    }
     public string WeeklyWinnerJson() => "{\"displayName\": \"Winner\", \"towerBuild\": {\"Wave\": 9}}";
-    public void Echoes(bool on) => EchoesOn = on;
     public void PaneLook(int pane, ProLeak.Core.World.PaneLook look) => Looks[pane] = look;
     public void PaneFit(int pane, float minX, float minZ, float maxX, float maxZ) =>
         Looks[pane] = ProLeak.Core.World.PaneLook.At((minX + maxX) / 2, (minZ + maxZ) / 2, null);

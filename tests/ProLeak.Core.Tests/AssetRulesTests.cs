@@ -38,6 +38,16 @@ public class AssetRulesTests
     }
 
     [Fact]
+    public void AUnitModelNamesAUnitTypeOfPlainLetters()
+    {
+        Assert.Equal("peewee_unit_id", AssetPaths.UnitType(AssetPaths.UnitPrefix + "peewee_unit_id"));
+        Assert.Null(AssetPaths.UnitType("unit:"));
+        Assert.Null(AssetPaths.UnitType("unit:../Models/X"));
+        Assert.Null(AssetPaths.UnitType("unit:Peewee"));
+        Assert.Null(AssetPaths.UnitType("Models/Characters/Mech/APS"));
+    }
+
+    [Fact]
     public void ATargetHasOneHolderAtATimeAndOnlyItsHolderLetsItGo()
     {
         var r = new Replacements();

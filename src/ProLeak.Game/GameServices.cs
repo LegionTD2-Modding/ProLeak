@@ -208,7 +208,6 @@ internal sealed class GameServices : IGameServices
     public bool Split(System.Collections.Generic.IReadOnlyList<ProLeak.Core.World.ScreenArea> areas, bool followMouse = false) =>
         !Ui.SpectatorOverview.Shown && Ui.ScreenPanes.Shared.Begin(areas, "plugin", followMouse);
 
-    public void Echoes(bool on) => Ui.Echoes.Show(on);
 
     public string MouseJson() => Ui.ScreenPanes.Shared.MouseJson();
 
@@ -220,6 +219,8 @@ internal sealed class GameServices : IGameServices
         var winner = Assets.Api.ConfigApi.LastWeekWinner;
         return winner == null || JsonWrite == null ? "null" : JsonWrite.Invoke(null, new object[] { winner }) as string ?? "null";
     }
+
+    public string TabBuildJson(ushort player) => World.TabBuild.Json(player, Started);
 
     public void Unsplit()
     {

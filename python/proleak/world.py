@@ -56,6 +56,29 @@ def _player_state(slot):
     return _cache["players"].get(slot)
 
 
+class TabFighter:
+    """One fighter of a player's build as the scoreboard (Tab) shows it.
+
+    From [Player.tab_build][proleak.world.Player.tab_build].
+    """
+
+    def __init__(self, row):
+        self.unit_type: str = row["type"]
+        """Its unit type, such as `"peewee_unit_id"`."""
+        self.unit_id: int = int(row["unit"])
+        """The unit it was when the scoreboard took it; [unit][proleak.world.unit] gives it while
+        it is still in the game."""
+        self.x: float = float(row["x"])
+        """Map x of its build spot."""
+        self.z: float = float(row["z"])
+        """Map z of its build spot."""
+        self.placed_at: int = int(row["placed_at"])
+        """The game time it was taken, in milliseconds."""
+
+    def __repr__(self):
+        return f"TabFighter({self.unit_type!r}, x={self.x:g}, z={self.z:g})"
+
+
 class Area:
     """A rectangle of the map, such as a player's lane.
 
@@ -525,6 +548,30 @@ class Player:
         w = wave if wave is not None else (_world() or {}).get("wave", 0)
         return float(self._state()["leaked"].get(str(w), 0.0))
 
+    def tab_build(self) -> list[TabFighter]:
+        """The player's fighters as the scoreboard (Tab) shows them, on their build spots. For a
+        player of the other team: the fighters their last fight started with, those that fell in
+        it included, from the first seconds of that fight on (the game clears them as a fight
+        starts and fills them as the towers turn into fighters). For your own team: the build as
+        it stands. Empty before the game has started.
+
+        Example:
+            from proleak import log, on, world
+
+            @on("phase.changed")
+            def their_build(ev):
+                you = world.player()
+                if ev.phase == "build" and you is not None:
+                    for p in world.players():
+                        if p.team != you.team:
+                            types = [f.unit_type for f in p.tab_build()]
+                            log.info(f"{p.name}: {types}")
+        """
+        _runtime.require_main("world.Player.tab_build")
+        with mapped():
+            rows = json.loads(str(_runtime.bridge().TabBuildJson(self.slot)))
+        return [TabFighter(r) for r in rows]
+
     def selected(self) -> list[Unit]:
         """The units this player has selected; empty for other players (the game keeps only yours).
 
@@ -774,30 +821,6 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
             continue
         out.append(u)
     return out
-
-
-def echoes(on: bool = True) -> None:
-    """Keep the other team's last build in view through the build phase, as the scoreboard shows
-    it under Tab: a still copy of each fighter the last fight started with, on the spot it was
-    built on (those that fell in the fight too), until the next fight. The copies are pictures
-    only; nothing selects or targets them. A spectator sees every unit already and gets none.
-
-    Echoes show while any plugin asks for them, and stop when the last one says `on=False` or
-    unloads.
-
-    Args:
-        on: True shows the build of the next fight once it is over; False stops asking for them.
-
-    Example:
-        from proleak import on, world
-
-        @on("game.started")
-        def remember(ev):
-            world.echoes()
-    """
-    _runtime.require_main("world.echoes")
-    with mapped():
-        _runtime.bridge().Echoes(_runtime.owner_of(), bool(on))
 
 
 def __getattr__(name):

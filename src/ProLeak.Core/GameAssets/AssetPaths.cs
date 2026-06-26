@@ -16,6 +16,17 @@ public static class AssetPaths
     /// <summary>A UI sound by its name: <c>ui:</c> and the name.</summary>
     public const string UiPrefix = "ui:";
 
+    /// <summary>A unit type's own model, as the game previews it: <c>unit:</c> and the unit type.</summary>
+    public const string UnitPrefix = "unit:";
+
+    /// <summary>The unit type a unit model path names, or null for any other path.</summary>
+    public static string? UnitType(string path)
+    {
+        if (!path.StartsWith(UnitPrefix, StringComparison.Ordinal)) { return null; }
+        var type = path.Substring(UnitPrefix.Length);
+        return type.Length > 0 && type.All(c => (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_') ? type : null;
+    }
+
     public static string PluginSound(string owner, long sound) => PluginSounds + owner + "/" + sound.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     public static string BundleModel(long bundle, string name) => BundlePrefix + bundle.ToString(System.Globalization.CultureInfo.InvariantCulture) + ":" + name;

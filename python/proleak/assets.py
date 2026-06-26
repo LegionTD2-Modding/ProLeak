@@ -17,7 +17,7 @@ from __future__ import annotations
 import json
 import math
 
-from . import _runtime
+from . import _runtime, data
 from .errors import mapped
 from .world import Unit
 
@@ -727,6 +727,40 @@ def place(model: str, x: float, z: float, *, y: float | None = None, turn: float
     with mapped():
         path = str(_runtime.bridge().AssetPlace(str(model), json.dumps(look)))
     return Doodad({"path": path, "x": x, "y": y or 0.0, "z": z, "turn": turn, "scale": scale, "visible": True, "effect": "", "like": model})
+
+
+def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None, scale: float = 1.0) -> Doodad:
+    """Places a unit type's own model at map point `(x, z)`, as the game previews one (the build
+    aimer and the Codex show it so), and returns it. It is a picture only: the game selects,
+    hovers and targets nothing there, and no unit stands behind it; [ring][proleak.assets.Doodad.ring]
+    shows the game's own selection ring under it. It needs no [register][proleak.assets.register].
+
+    Args:
+        unit_type: The unit type, such as `"peewee_unit_id"`. One the game does not have raises
+            `ValueError`.
+        x: The map point's x.
+        z: The map point's z.
+        turn: The direction it faces, in degrees round the vertical axis. None: as the game
+            shows a fighter being placed.
+        scale: Its size against its own, above 0 and at most 10.
+
+    Example:
+        from proleak import assets, on
+
+        @on("game.started")
+        def statue(ev):
+            assets.place_unit("peewee_unit_id", 42, 61)
+    """
+    _runtime.require_main("assets.place_unit")
+    if data.unit(unit_type) is None:
+        raise ValueError(f"assets.place_unit: the game has no unit type {unit_type!r}")
+    look = {"x": float(x), "z": float(z), "scale": float(scale)}
+    if turn is not None:
+        look["turn"] = float(turn)
+    with mapped():
+        path = str(_runtime.bridge().AssetPlace("unit:" + str(unit_type), json.dumps(look)))
+    return Doodad({"path": path, "x": x, "y": 0.0, "z": z, "turn": turn or 0.0, "scale": scale, "visible": True, "effect": "",
+                   "like": "unit:" + str(unit_type)})
 
 
 def swap_effect(path: str, to: str) -> None:

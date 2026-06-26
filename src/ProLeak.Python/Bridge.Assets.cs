@@ -596,9 +596,11 @@ public sealed partial class Bridge
         var owner = Plugin("assets.place");
         RequireMain("assets.place");
         Require();
+        var unit = model.StartsWith(AssetPaths.UnitPrefix, StringComparison.Ordinal);
+        if (unit && AssetPaths.UnitType(model) == null) { throw new ArgumentException($"assets.place_unit: '{model.Substring(AssetPaths.UnitPrefix.Length)}' is no unit type"); }
         var (like, _) = Source(owner, model, "assets.place");
         // A copy of one of the map's doodads, or a unit's model as the game previews it, loads nothing.
-        if (_s.Game.DoodadJson(like) == "null") { Registered(owner, like, "assets.place"); }
+        if (!unit && _s.Game.DoodadJson(like) == "null") { Registered(owner, like, "assets.place"); }
         var look = DoodadLook.Parse(lookJson);
         if (look.X == null || look.Z == null) { throw new ArgumentException("a placed model needs its x and z"); }
         var id = "placed:" + owner + ":" + (++_assetIds).ToString(CultureInfo.InvariantCulture);

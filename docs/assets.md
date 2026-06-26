@@ -157,6 +157,7 @@ pine.reset()  # (4)!
 assets.place("Trees/Pine_03", 40, 60)  # (5)!
 assets.place("Models/Doodads/CrystalCoast/Lightshafts_Day", 90, 80)  # (6)!
 assets.place(bundle.model("assets/statue.prefab"), 70, 50, scale=2)  # (7)!
+assets.place_unit("peewee_unit_id", 60, 40)  # (8)!
 ```
 
 1. `show()` shows it again.

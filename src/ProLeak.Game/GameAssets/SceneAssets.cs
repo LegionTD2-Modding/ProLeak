@@ -63,6 +63,8 @@ internal sealed class SceneAssets
     // these rather than every transform (one that moves by itself is found where it started).
     private readonly Dictionary<Transform, Vector3> _at = new();
     private readonly Dictionary<string, GameObject> _added = new(StringComparer.Ordinal);
+    // The placed models that are units' models.
+    private readonly HashSet<string> _unitModels = new(StringComparer.Ordinal);
     private readonly Dictionary<long, Playing> _playing = new();
     private readonly PendingWork<string> _pendingLooks = new(StringComparer.Ordinal);
     private readonly PendingWork<long> _pendingEffects = new();
@@ -117,6 +119,7 @@ internal sealed class SceneAssets
         _originals.Clear();
         _cover.Clear();
         _added.Clear();
+        _unitModels.Clear();
         _mapModel = null;
         _mapScene = null;
         _map.NewMap();
@@ -190,6 +193,7 @@ internal sealed class SceneAssets
         if (_added.TryGetValue(id, out var old) && _likes.TryGetValue(id, out var was) && was != like)
         {
             _added.Remove(id);
+            if (old != null && _unitModels.Remove(id)) { Assets.Features.Core.Rendering.DestroyInstancedMaterials(old); }
             UnityEngine.Object.Destroy(old);
         }
         _likes[id] = like;
@@ -205,7 +209,12 @@ internal sealed class SceneAssets
         if (_added.TryGetValue(id, out var go))
         {
             _added.Remove(id);
-            if (go != null) { _at.Remove(go.transform); }
+            if (go != null)
+            {
+                _at.Remove(go.transform);
+                // A unit's model has materials of its own, made for it.
+                if (_unitModels.Remove(id)) { Assets.Features.Core.Rendering.DestroyInstancedMaterials(go); }
+            }
             UnityEngine.Object.Destroy(go);
         }
     }
@@ -219,8 +228,22 @@ internal sealed class SceneAssets
     // A copy of a doodad of this map, an instance of a game or bundle model, or a unit type's model.
     private GameObject? Make(string like)
     {
+        if (AssetPaths.UnitType(like) is { } type) { return UnitModel(type); }
         if (_byPath.TryGetValue(like, out var source) && source != null) { return UnityEngine.Object.Instantiate(source.gameObject); }
         return _store.Resolve(like) is GameObject prefab ? UnityEngine.Object.Instantiate(prefab) : null;
+    }
+
+    // A unit type's model as the game previews one (the build aimer, the Codex): a picture only,
+    // with no collider to select or hover it and without the aimer's range circle and aura. Null
+    // for a type the game does not know.
+    private static GameObject? UnitModel(string type)
+    {
+        if (string.IsNullOrEmpty(MapApi.Get("units", type, "name"))) { return null; }
+        var model = Assets.Features.Core.Rendering.CreatePreviewModel(type, new aag.Natives.Lib.Primitives.Point(0f, 0f), isCodexPreview: false, applyBuildEffects: false);
+        if (model?.Container is not { } container) { return null; }
+        foreach (var collider in container.GetComponentsInChildren<Collider>(includeInactive: true)) { UnityEngine.Object.Destroy(collider); }
+        if (container.transform.Find(Ui.PaneFloats.CursorExtras) is { } extras) { UnityEngine.Object.Destroy(extras.gameObject); }
+        return container;
     }
 
     private Transform? Find(string path)
@@ -235,6 +258,7 @@ internal sealed class SceneAssets
             copy.transform.SetParent(_root.transform, worldPositionStays: true);
             copy.SetActive(true);
             _added[path] = copy;
+            if (AssetPaths.UnitType(like) != null) { _unitModels.Add(path); }
             return copy.transform;
         }
         return _byPath.TryGetValue(path, out var t) && t != null ? t : null;

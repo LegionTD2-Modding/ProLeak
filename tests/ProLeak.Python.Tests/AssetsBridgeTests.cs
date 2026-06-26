@@ -176,6 +176,16 @@ public class AssetsBridgeTests : IDisposable
         Disable(a);
     }
 
+    // A unit type's model is the game's preview of it: nothing to register.
+    [Fact]
+    public void AUnitTypesModelIsPlacedWithoutRegistering()
+    {
+        var a = Plugin("asw", "assets.place_unit('peewee_unit_id', 1, 2)", register: false);
+        Assert.Equal("ok", Seen());
+        Assert.Contains("unit:peewee_unit_id", _f.Game.Added.Values);
+        Disable(a);
+    }
+
     // A copy of a doodad of the map, and the plugin's own files, load nothing: no registering.
     [Fact]
     public void TheMapsDoodadsAndThePluginsOwnFilesNeedNoRegistering()

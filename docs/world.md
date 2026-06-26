@@ -71,6 +71,13 @@ a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a un
 A `Player` compares equal to its slot number and converts with `int()`, so
 `ev.player == 3` and `world.player(3) == 3` both hold.
 
+`tab_build()` reads the game's own scoreboard grid. For a player of the other team it holds the
+fighters their last fight started with, those that fell in it included; the game clears it as a
+fight starts and fills it in the first seconds, as the towers turn into fighters. For your own
+team it holds the build as it stands. Each `TabFighter` has `unit_type`, `unit_id` (the unit
+it was then), the build spot `x` and `z` on the player's lane, and `placed_at` (game time, in
+milliseconds).
+
 `Team` has `id`, `players`, `king` (a `Unit`) and `leaked(wave=None)`, the sum of its players'
 leak percent.
 

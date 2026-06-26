@@ -3,6 +3,7 @@ import math
 import pytest
 
 from proleak import assets
+from tests.gamedata import TABLES
 
 
 def test_sounds_load_and_play_anywhere_and_take_a_games_place(bridge):
@@ -31,6 +32,17 @@ def test_music_takes_loaded_sounds_only(bridge):
     assert [c[0] for c in bridge.asset_calls] == ["load_sound", "add_music", "play_music", "stop_music", "remove_music"]
     with pytest.raises(TypeError):
         assets.add_music("a.ogg")
+
+
+def test_a_unit_types_model_is_placed_and_faces_as_the_game_shows_it(bridge):
+    bridge.tables = TABLES
+    statue = assets.place_unit("peewee_unit_id", 5, 6)
+    assert bridge.asset_calls[-1] == ("place", "unit:peewee_unit_id", {"x": 5.0, "z": 6.0, "scale": 1.0})
+    assert statue.like == "unit:peewee_unit_id"
+    assets.place_unit("peewee_unit_id", 5, 6, turn=90)
+    assert bridge.asset_calls[-1][2]["turn"] == 90.0
+    with pytest.raises(ValueError, match="no unit type"):
+        assets.place_unit("nobody_unit_id", 5, 6)
 
 
 def test_a_bundles_models_are_placed_or_put_in_place_of_the_games(bridge):

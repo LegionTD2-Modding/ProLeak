@@ -380,29 +380,6 @@ public sealed partial class Bridge
         return _s.Game.MouseJson();
     }
 
-    // The plugins that asked for echoes; they show while any of them does.
-    private readonly Dictionary<string, long> _echoes = new(StringComparer.Ordinal);
-
-    /// <summary>Main thread. Turns echoes on or off for <paramref name="owner"/>: the other team's units stay in view as the fog took them.</summary>
-    public void Echoes(string owner, bool on)
-    {
-        RequireMain("world.echoes");
-        Require();
-        if (on && !_echoes.ContainsKey(owner))
-        {
-            long token = 0;
-            token = _s.Owners.Add(owner, new OwnedAction("echoes", () =>
-            {
-                if (!_echoes.TryGetValue(owner, out var held) || held != token) { return; }
-                _echoes.Remove(owner);
-                _s.Game.Echoes(_echoes.Count > 0);
-            }));
-            _echoes[owner] = token;
-        }
-        else if (!on && _echoes.TryGetValue(owner, out var held)) { _s.Owners.Remove(held); }
-        _s.Game.Echoes(_echoes.Count > 0);
-    }
-
     public void PaneLook(long token, int pane, string json)
     {
         RequireMain("camera.pane");
@@ -774,6 +751,15 @@ public sealed partial class Bridge
     public bool ModeSystem(string name) => GameModes.System(name);
     public void ModeSetPolicy(string name, PyObject? fn) => GameModes.SetPolicy(name, fn);
     public ProLeak.Server.ServerGame ModeGame() => GameModes.Game();
+
+    /// <summary>Main thread. A player's fighters as the scoreboard (Tab) shows them.</summary>
+    public string TabBuildJson(int slot)
+    {
+        RequireMain("world.Player.tab_build");
+        Require();
+        if (slot < 1 || slot > 8) { throw new ArgumentException("players are slots 1 to 8"); }
+        return _s.Game.TabBuildJson(Convert.ToUInt16(slot));
+    }
 
     public string WeeklyWinnerJson()
     {
@@ -1273,8 +1259,8 @@ public sealed partial class Bridge
         ["KeyHeld"] = "camera",
         ["FriendsJson"] = "local-server",
         ["FriendsAct"] = "local-server",
-        ["Echoes"] = "echoes",
         ["WeeklyWinnerJson"] = "world",
+        ["TabBuildJson"] = "world",
         ["PaneLook"] = "camera",
         ["PaneFit"] = "camera",
         ["PaneJson"] = "camera",

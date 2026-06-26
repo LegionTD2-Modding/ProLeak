@@ -225,8 +225,6 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         // the waves, and the lanes under the mouse.
         Ui.WatchHud.ToUi += json => runtime.Ui.Send(LogHub.CoreSource, json);
         Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "watching: " + problem);
-        Ui.Echoes.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "echoes: " + problem);
-        Ui.Echoes.Noted += note => _log.Log(LogHub.CoreSource, CoreLevel.Info, "echoes: " + note);
         if (runtime.Config.Dev)
         {
             Ui.ScreenPanes.Shared.Traced += line => _log.Log(LogHub.CoreSource, CoreLevel.Info, "panes: " + line);
@@ -787,7 +785,6 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             _services?.Scene?.Tick();
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
-            Ui.Echoes.Tick(_uiBound);
             Ui.PluginCamera.Tick(_uiBound);
             Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();

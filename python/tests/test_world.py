@@ -160,8 +160,8 @@ def test_no_game_means_no_world(bridge):
     assert as_plugin(world.players) == [] and as_plugin(world.units) == []
 
 
-def test_echoes_are_asked_for_by_the_plugin(bridge):
-    _runtime.invoke("p.e", 2000, world.echoes)
-    assert bridge.echoes == ("p.e", True)
-    _runtime.invoke("p.e", 2000, lambda: world.echoes(False))
-    assert bridge.echoes == ("p.e", False)
+def test_a_players_tab_build_is_read_from_the_scoreboard(game):
+    enemy = as_plugin(lambda: world.player(5))
+    build = as_plugin(enemy.tab_build)
+    assert game.tab_read == 5
+    assert [(f.unit_type, f.unit_id, f.x, f.z, f.placed_at) for f in build] == [("peewee_unit_id", 31, 12.5, 20.0, 64000)]
