@@ -85,6 +85,18 @@ def test_waves_leave_out_the_template_and_legions_say_if_playable(bridge):
     assert [lg.name for lg in data.legions() if lg.playable] == ["Element", "Grove"]
 
 
+def test_a_unit_has_its_icon(bridge):
+    bridge.tables = TABLES
+    assert (data.unit("peewee_unit_id").icon, data.unit("veteran_unit_id").icon) == ("Icons/Peewee.png", "")
+
+
+def test_a_buff_has_its_name_icon_and_tooltip(bridge):
+    bridge.tables = TABLES
+    frost = data.buff("chain_frost_buff_id")
+    assert (frost.name, frost.icon, frost.tooltip, frost.negative) == ("Chain Frost", "Icons/ChainFrost.png", "This unit attacks slower", True)
+    assert data.buff("nope_buff_id") is None
+
+
 def test_an_ability_has_its_icon_cooldown_and_mana(bridge):
     bridge.tables = TABLES
     judgment = data.ability("Judgment")

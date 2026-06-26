@@ -127,6 +127,12 @@ def test_a_controlled_unit_is_steered_and_says_why_another_is_not(bridge):
     assert crab.speed == 3.0
 
 
+def test_a_unit_turns_to_face_a_point(bridge):
+    game = modes.Game(bridge.server_game)
+    game.unit(7).face(4.0, 9.0)
+    assert bridge.server_game.units[7].orders == [("face", 4.0, 9.0)]
+
+
 def test_players_units_and_the_clock(bridge):
     game = modes.Game(bridge.server_game)
     player = game.players[0]

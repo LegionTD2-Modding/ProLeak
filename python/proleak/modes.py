@@ -660,6 +660,26 @@ class Unit:
             reason = self._raw.Steer(float(x), float(z), float(velocity_x), float(velocity_z))
         return None if reason is None else str(reason)
 
+    def face(self, x: float, z: float) -> None:
+        """Turns it to face map point `(x, z)`, as it turns to a target; the turn shows at once.
+        A point off the map (not a number, infinite) raises `ValueError`.
+
+        Args:
+            x: The point's map x.
+            z: The point's map z.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("wave.started")
+            def look_up_the_lane(ev):
+                king = ev.game.king("west")
+                gate = ev.game.gate("west")
+                king.face(gate.x, gate.z)
+        """
+        with mapped():
+            self._raw.Face(float(x), float(z))
+
     speed: float = property(lambda self: float(self._get("Speed")))
     """Its move speed now, in map units a second."""
 

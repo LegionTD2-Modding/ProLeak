@@ -160,6 +160,12 @@ def test_no_game_means_no_world(bridge):
     assert as_plugin(world.players) == [] and as_plugin(world.units) == []
 
 
+def test_a_region_is_read_by_name_with_its_centre(game):
+    spawn = as_plugin(lambda: world.region("Spawn1"))
+    assert spawn.centre == (12.5, 98.5) and spawn.contains(12, 98)
+    assert as_plugin(lambda: world.region("Spawn9")) is None
+
+
 def test_a_players_tab_build_is_read_from_the_scoreboard(game):
     enemy = as_plugin(lambda: world.player(5))
     build = as_plugin(enemy.tab_build)

@@ -121,6 +121,14 @@ class Area:
         x0, z0, x1, z1 = self._rect
         return min(x0, x1) <= x <= max(x0, x1) and min(z0, z1) <= z <= max(z0, z1)
 
+    @property
+    def centre(self) -> tuple[float, float] | None:
+        """The map point `(x, z)` at its middle; None for an area of no size."""
+        if len(self._rect) != 4:
+            return None
+        x0, z0, x1, z1 = self._rect
+        return ((x0 + x1) / 2, (z0 + z1) / 2)
+
     def units(self, **filters) -> list[Unit]:
         """The units standing in this area.
 
@@ -716,6 +724,30 @@ def teams() -> list[Team]:
     """
     w = _world()
     return [Team(t["id"]) for t in w["teams"]] if w else []
+
+
+def region(name: str) -> Area | None:
+    """One of the map's named regions, as the game keeps them: `"Lane1"` to `"Lane8"`, the wave
+    spawns `"Spawn1"` to `"Spawn8"`, and others the map names. None when the map has no region
+    of that name, or before the game has started.
+
+    Args:
+        name: The region's name, letters and digits. Another name raises `ValueError`.
+
+    Example:
+        from proleak import assets, log, on, world
+
+        @on("game.started")
+        def open_spawn(ev):
+            spawn = world.region("Spawn1")
+            if spawn is not None:
+                for doodad in assets.doodads(near=spawn.centre, radius=10):
+                    log.info(doodad.path)
+    """
+    _runtime.require_main("world.region")
+    with mapped():
+        rect = json.loads(str(_runtime.bridge().RegionJson(str(name))))
+    return None if rect is None else Area(name, rect)
 
 
 def unit(unit_id: int) -> Unit | None:

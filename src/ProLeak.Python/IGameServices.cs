@@ -178,6 +178,9 @@ public interface IGameServices
     /// <summary>Main thread. The player's fighters as the scoreboard (Tab) shows them, as JSON rows.</summary>
     string TabBuildJson(ushort player);
 
+    /// <summary>Main thread. A named region of the map as JSON <c>[left, bottom, right, top]</c>, or <c>null</c>.</summary>
+    string RegionJson(string name);
+
     /// <summary>The path of the recording playing, or null.</summary>
     string? WatchingPath();
 
@@ -321,6 +324,7 @@ public sealed class NullGameServices : IGameServices
     public string WatchStatusJson() => "null";
     public string WeeklyWinnerJson() => "null";
     public string TabBuildJson(ushort player) => "[]";
+    public string RegionJson(string name) => "null";
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
     public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");

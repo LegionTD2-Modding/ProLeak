@@ -184,6 +184,16 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void ARegionIsReadByItsNameOfLettersAndDigits()
+    {
+        Kind("Normal");
+        Assert.Equal("[11.5, 97.5, 13.5, 99.5]", _f.Main.Run(() => _f.Runtime.Bridge.RegionJson("Spawn1")));
+        Assert.Equal("null", _f.Main.Run(() => _f.Runtime.Bridge.RegionJson("Spawn9")));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.RegionJson("../Spawn1")));
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void APlayersTabBuildIsReadOnAnyServerForSlotsOneToEight()
     {
         Kind("Normal");

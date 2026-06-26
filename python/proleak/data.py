@@ -87,6 +87,8 @@ class UnitInfo:
         """Its id, such as `peewee_unit_id`."""
         self.name: str = raw.get("name", unit_id)
         """Its name in the game, such as `Peewee`."""
+        self.icon: str = raw.get("iconpath", "") or ""
+        """Its icon under the HUD's images, such as `Icons/Peewee.png`; empty for none."""
         self.legion: str = raw.get("legion", "")
         """Its legion's id; empty for a unit of no legion."""
         self.tier: int = _int(raw.get("infotier"))
@@ -204,6 +206,25 @@ class AbilityInfo:
 
     def __repr__(self):
         return f"AbilityInfo({self.id!r}, {self.name!r})"
+
+
+class BuffInfo:
+    """A buff of the game, as a unit carries it."""
+
+    def __init__(self, buff_id, raw):
+        self.id: str = buff_id
+        """Its id."""
+        self.name: str = raw.get("name", buff_id)
+        """Its name in the game."""
+        self.icon: str = raw.get("iconpath", "") or ""
+        """Its icon under the HUD's images, such as `Icons/ChainFrost.png`; empty for none."""
+        self.tooltip: str = raw.get("tooltip", "") or ""
+        """What it does, as its tooltip says."""
+        self.negative: bool = raw.get("bufftype", "") == "buff_negative"
+        """Whether it harms the unit that carries it."""
+
+    def __repr__(self):
+        return f"BuffInfo({self.id!r}, {self.name!r})"
 
 
 class MastermindInfo:
@@ -432,6 +453,21 @@ def ability(ability_id: str) -> AbilityInfo | None:
         icon = "hud/img/" + judgment.icon
     """
     return _find("abilities", ability_id, AbilityInfo)
+
+
+def buff(buff_id: str) -> BuffInfo | None:
+    """A [BuffInfo][proleak.data.BuffInfo] by id or name, or None.
+
+    Args:
+        buff_id: The buff's id, such as `chain_frost_buff_id`, or its name, which ignores case.
+
+    Example:
+        from proleak import data, world
+
+        def buff_names(unit):
+            return [data.buff(b).name for b in unit.buffs if data.buff(b)]
+    """
+    return _find("buffs", buff_id, BuffInfo)
 
 
 def mastermind(mastermind_id: str) -> MastermindInfo | None:

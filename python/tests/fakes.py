@@ -137,6 +137,7 @@ class FakeServerUnit:
     def OrderAttack(self, target): self.orders.append(("attack", target.Id))
     def Ignore(self, target): self.orders.append(("ignore", target.Id))
     def Unignore(self, target): self.orders.append(("unignore", target.Id))
+    def Face(self, x, z): self.orders.append(("face", x, z))
     def Kill(self): self.Alive = False
     def Learn(self, spell): self.learned.append(spell)
     def SpellReadyIn(self, spell): return 10000 if any(c[0] == spell for c in self.casts) else 0
@@ -419,7 +420,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "PaneLook": "camera",
+             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "RegionJson": "world", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -762,6 +763,9 @@ class FakeBridge:
 
     def ModeTell(self, owner, name, data):
         self.tells.append((owner, name, json.loads(data)))
+
+    def RegionJson(self, name):
+        return json.dumps([11.5, 97.5, 13.5, 99.5]) if name == "Spawn1" else "null"
 
     def TabBuildJson(self, slot):
         self.tab_read = slot

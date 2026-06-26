@@ -2,7 +2,7 @@
 
 TABLES = {
     "units": {
-        "peewee_unit_id": {"name": "Peewee", "legion": "element_legion_id", "infotier": "2", "inforole": "dps",
+        "peewee_unit_id": {"name": "Peewee", "iconpath": "Icons/Peewee.png", "legion": "element_legion_id", "infotier": "2", "inforole": "dps",
                            "unitclass": "ai_fighter", "goldcost": "50", "mythiumcost": "0", "foodcost": "1",
                            "totalvalue": "50", "incomebonus": "0", "attacktype": "Magic", "armortype": "Swift",
                            "upgradesto": ["veteran_unit_id"], "upgradesfrom": [], "abilities": []},
@@ -29,6 +29,8 @@ TABLES = {
     "abilities": {"judgment_ability_id": {"name": "Judgment", "iconpath": "Icons/Judgment.png", "spellcooldown": "10.000",
                                           "manacost": "4.00000"},
                   "chain_frost_ability_id": {"name": "Chain Frost", "iconpath": "Icons/ChainFrost.png", "spellcooldown": ""}},
+    "buffs": {"chain_frost_buff_id": {"name": "Chain Frost", "iconpath": "Icons/ChainFrost.png",
+                                      "tooltip": "This unit attacks slower", "bufftype": "buff_negative"}},
     "masterminds": {"greed_mastermind_id": {"name": "Greed", "description": "+5 Income"}},
     "researches": {"king_attack_research_id": {"name": "Upgrade King Attack"},
                    "king_regen_research_id": {"name": "Upgrade King Regen"},

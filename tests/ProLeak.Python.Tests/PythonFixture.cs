@@ -191,6 +191,7 @@ public sealed class FakeGame : IGameServices
     }
     public void Unsplit() => Panes = null;
     public string MouseJson() => "{\"x\": 0.75, \"y\": 0.5, \"pane\": 1, \"map\": [22.5, 48.0]}";
+    public string RegionJson(string name) => name == "Spawn1" ? "[11.5, 97.5, 13.5, 99.5]" : "null";
     public List<ushort> TabBuildsRead { get; } = new();
     public string TabBuildJson(ushort player)
     {

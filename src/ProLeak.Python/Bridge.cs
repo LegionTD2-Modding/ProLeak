@@ -761,6 +761,15 @@ public sealed partial class Bridge
         return _s.Game.TabBuildJson(Convert.ToUInt16(slot));
     }
 
+    /// <summary>Main thread. A named region of the map (letters and digits, such as <c>Spawn1</c>).</summary>
+    public string RegionJson(string name)
+    {
+        RequireMain("world.region");
+        Require();
+        if (string.IsNullOrEmpty(name) || name.Length > 64 || !name.All(char.IsLetterOrDigit)) { throw new ArgumentException($"'{name}' is no region name: letters and digits, such as Spawn1"); }
+        return _s.Game.RegionJson(name);
+    }
+
     public string WeeklyWinnerJson()
     {
         RequireMain("game.weekly_winner");
@@ -1261,6 +1270,7 @@ public sealed partial class Bridge
         ["FriendsAct"] = "local-server",
         ["WeeklyWinnerJson"] = "world",
         ["TabBuildJson"] = "world",
+        ["RegionJson"] = "world",
         ["PaneLook"] = "camera",
         ["PaneFit"] = "camera",
         ["PaneJson"] = "camera",

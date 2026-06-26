@@ -222,6 +222,8 @@ internal sealed class GameServices : IGameServices
 
     public string TabBuildJson(ushort player) => World.TabBuild.Json(player, Started);
 
+    public string RegionJson(string name) => World.Regions.Json(name, Started);
+
     public void Unsplit()
     {
         if (Ui.ScreenPanes.Shared.Holder == "plugin") { Ui.ScreenPanes.Shared.End(); }
