@@ -127,6 +127,27 @@ def test_a_controlled_unit_is_steered_and_says_why_another_is_not(bridge):
     assert crab.speed == 3.0
 
 
+def test_a_unit_is_teleported_buffed_and_knows_its_enemies(bridge):
+    game = modes.Game(bridge.server_game)
+    crab, fighter = game.unit(7), game.unit(8)
+    for raw in bridge.server_game.units.values():
+        raw.game = bridge.server_game
+    crab.teleport(5.0, 6.0)
+    assert (crab.x, crab.z) == (5.0, 6.0)
+    crab.add_buff("stunned_buff_id", 1)
+    assert bridge.server_game.units[7].buffs == [("stunned_buff_id", 1.0)]
+    assert crab.is_enemy_of(fighter) and [u.id for u in crab.enemies_in_range()] == [8]
+    assert (crab.max_life, crab.max_mana) == (200.0, 10.0)
+
+
+def test_a_region_of_the_map_has_its_corners_and_centre(bridge):
+    game = modes.Game(bridge.server_game)
+    king = game.region("LKing")
+    assert (king.left, king.top, king.centre) == (18.0, 46.0, (22.5, 42.0))
+    assert king.contains(20, 40) and not king.contains(20, 50)
+    assert game.region("Nowhere") is None
+
+
 def test_a_unit_turns_to_face_a_point(bridge):
     game = modes.Game(bridge.server_game)
     game.unit(7).face(4.0, 9.0)

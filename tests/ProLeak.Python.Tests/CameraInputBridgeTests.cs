@@ -184,6 +184,23 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void AUnitPanelIsKeptForItsPluginAndForgottenWithIt()
+    {
+        Kind("Normal");
+        var token = _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", 31));
+        Assert.NotEqual(0L, token);
+        Assert.Single(_f.Game.Panels);
+        _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelShow(token));
+        Assert.Single(_f.Game.PanelsShown);
+        Assert.Equal(0L, _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", 99)));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", -1)));
+        _f.Runtime.Owners.ReleaseAll("t.p");
+        Assert.Empty(_f.Game.Panels);
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelShow(token)));
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void ARegionIsReadByItsNameOfLettersAndDigits()
     {
         Kind("Normal");

@@ -330,6 +330,13 @@ fighter a builder placed), and:
   computer stands where that computer has it. The server refuses a step farther than the unit's
   `speed` allows since the last one, or into a wall, and shows the unit back where it was.
 
+## Regions
+
+`game.region(name)` gives a named rectangle of the map (`left`, `bottom`, `right`, `top`,
+`centre`, `contains(x, z)`), or None: `Spawn1` to `Spawn8`, `Lane1` to `Lane8`, `LKing` and `RKing`
+(the kings' areas) and, on the 2v2 map, `LCorridorVisibility` and `RCorridorVisibility` (a king's
+area with its corridor up to the gate).
+
 ## Corridor gates
 
 On the 2v2 map each side's wave waits behind a gate at the bottom of its corridor; by default

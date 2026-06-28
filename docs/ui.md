@@ -133,6 +133,19 @@ ui.world_text(x, z, "rally here")
 is sold, and `ui.world_text(x, z, text)` places one at a map point. The [User interface
 reference](api/ui.md) lists their options.
 
+## The game's unit panel
+
+`ui.unit_panel(unit)` keeps the game's unit panel (top left) for a unit as it is now: its
+portrait, name, life, mana, attack, defence, abilities and buffs. It returns None for a unit the
+game does not hold. `panel.show()` puts it back in the game's panel later, the unit gone or not,
+until the player selects a unit; `ui.hide_unit_panel()` closes it. A kept panel is forgotten with
+`panel.release()` or when the plugin unloads.
+
+```python
+kept = ui.unit_panel(fighter)  # while the fighter is in the game
+kept.show()  # later, as the game showed it then
+```
+
 ## Marks on the ground
 
 ```python

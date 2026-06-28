@@ -761,6 +761,47 @@ public sealed partial class Bridge
         return _s.Game.TabBuildJson(Convert.ToUInt16(slot));
     }
 
+    // Each kept unit panel's game handle, by its token.
+    private readonly Dictionary<long, long> _panelHandles = new();
+
+    /// <summary>
+    /// Main thread. Keeps the game's unit panel for <paramref name="unit"/> as it is now, for
+    /// <paramref name="owner"/>; its token, or 0 for a unit the game does not hold.
+    /// </summary>
+    public long UnitPanelTake(string owner, int unit)
+    {
+        RequireMain("ui.unit_panel");
+        Require();
+        if (unit < 0 || unit > short.MaxValue) { throw new ArgumentException($"there is no unit {unit}"); }
+        var handle = _s.Game.UnitPanelTake(Convert.ToInt16(unit));
+        if (handle == 0) { return 0; }
+        long token = 0;
+        token = _s.Owners.Add(owner, new OwnedAction("unit panel", () =>
+        {
+            _panelHandles.Remove(token);
+            _s.Game.UnitPanelDrop(handle);
+        }));
+        _panelHandles[token] = handle;
+        return token;
+    }
+
+    /// <summary>Main thread. Shows a kept unit panel in the game's own.</summary>
+    public void UnitPanelShow(long token)
+    {
+        RequireMain("ui.UnitPanel.show");
+        Require();
+        if (!_panelHandles.TryGetValue(token, out var handle)) { throw new ArgumentException("no such unit panel"); }
+        _s.Game.UnitPanelShow(handle);
+    }
+
+    /// <summary>Main thread. Closes the game's unit panel when it shows a kept one.</summary>
+    public void UnitPanelHide()
+    {
+        RequireMain("ui.hide_unit_panel");
+        Require();
+        _s.Game.UnitPanelHide();
+    }
+
     /// <summary>Main thread. A named region of the map (letters and digits, such as <c>Spawn1</c>).</summary>
     public string RegionJson(string name)
     {
@@ -1271,6 +1312,9 @@ public sealed partial class Bridge
         ["WeeklyWinnerJson"] = "world",
         ["TabBuildJson"] = "world",
         ["RegionJson"] = "world",
+        ["UnitPanelTake"] = "ui",
+        ["UnitPanelShow"] = "ui",
+        ["UnitPanelHide"] = "ui",
         ["PaneLook"] = "camera",
         ["PaneFit"] = "camera",
         ["PaneJson"] = "camera",

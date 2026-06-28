@@ -454,6 +454,67 @@ class Unit:
         with mapped():
             self._raw.Life = float(value)
 
+    max_life: float = property(lambda self: float(self._get("MaxLife")))
+    """Its most life now."""
+    max_mana: float = property(lambda self: float(self._get("MaxMana")))
+    """Its most mana now; 0 for a unit without mana."""
+
+    def enemies_in_range(self) -> list[Unit]:
+        """The enemies it can hit from where it stands (its attack range), nearest first.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("wave.started")
+            def nearest(ev):
+                king = ev.game.king("west")
+                near = king.enemies_in_range()
+                if near:
+                    king.order_attack(near[0])
+        """
+        with mapped():
+            return [Unit(u) for u in self._raw.EnemiesInRange()]
+
+    def is_enemy_of(self, other: Unit) -> bool:
+        """Whether `other` fights on the other side.
+
+        Args:
+            other: Another unit.
+        """
+        with mapped():
+            return bool(self._raw.IsEnemyOf(other._raw))
+
+    def teleport(self, x: float, z: float) -> None:
+        """Puts it at map point `(x, z)` at once; it goes on from there (a unit that cannot walk,
+        such as a king, stands there). A point off the map (not a number, infinite) raises
+        `ValueError`.
+
+        Args:
+            x: The point's map x.
+            z: The point's map z.
+        """
+        with mapped():
+            self._raw.Teleport(float(x), float(z))
+
+    def add_buff(self, buff: str, seconds: float) -> None:
+        """Gives it one stack of a buff of the map for `seconds`, as an ability does: its stats and
+        statuses follow (`"stunned_buff_id"` stuns it). A buff the map does not have, or seconds
+        not above 0, raise `ValueError`.
+
+        Args:
+            buff: The buff's id.
+            seconds: How long it lasts.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("unit.spawned")
+            def dazed(ev):
+                ev.unit.add_buff("stunned_buff_id", 1)
+        """
+        with mapped():
+            self._raw.AddBuff(str(buff), float(seconds))
+
     @property
     def ai_choice(self) -> dict | None:
         """What its own AI would do now, even while [controlled][proleak.modes.Unit.controlled]:
@@ -915,6 +976,32 @@ class Commands:
             _runtime.bridge().ModeSwitchCommand(str(name), False)
 
 
+class Region:
+    """A named rectangle of the map, from [Game.region][proleak.modes.Game.region]."""
+
+    def __init__(self, name, rect):
+        self.name: str = name
+        """Its name."""
+        self.left, self.bottom, self.right, self.top = rect
+
+    @property
+    def centre(self) -> tuple[float, float]:
+        """The map point `(x, z)` at its middle."""
+        return ((self.left + self.right) / 2, (self.bottom + self.top) / 2)
+
+    def contains(self, x: float, z: float) -> bool:
+        """True when map point `(x, z)` is inside.
+
+        Args:
+            x: The point's map x.
+            z: The point's map z.
+        """
+        return self.left <= x <= self.right and self.bottom <= z <= self.top
+
+    def __repr__(self):
+        return f"Region({self.name!r})"
+
+
 class Gate:
     """A side's corridor gate (the 2v2 map has one each side).
 
@@ -1118,6 +1205,18 @@ class Game:
             raise ValueError(f"a king's side is 'west' or 'east', got {side!r}")
         with mapped():
             return Unit(self._raw.King(side == "west"))
+
+    def region(self, name: str) -> Region | None:
+        """A named region of the map, such as `"LKing"` (the west king's area), `"LCorridorVisibility"`
+        (the west king's area and corridor on the 2v2 map) or `"Spawn1"`; None when the map has
+        none of that name.
+
+        Args:
+            name: The region's name.
+        """
+        with mapped():
+            rect = self._raw.Region(str(name))
+        return None if rect is None else Region(str(name), [float(v) for v in rect])
 
     def gate(self, side: str) -> Gate:
         """The `"west"` or `"east"` corridor gate.

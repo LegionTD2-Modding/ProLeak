@@ -1595,6 +1595,59 @@ def _cell(value):
     return "" if value is None else str(value)
 
 
+class UnitPanel:
+    """A unit's panel as the game showed it when it was kept, from [unit_panel][proleak.ui.unit_panel]."""
+
+    def __init__(self, token, unit_id):
+        self._token = token
+        self.unit_id: int = unit_id
+        """The unit it was kept from."""
+
+    def show(self) -> None:
+        """Shows it in the game's unit panel (top left), as the game shows a selected unit's: its
+        portrait, name, life, mana, attack, defence, abilities and buffs as they were. The unit
+        need not be in the game any more. Selecting a unit shows that one in its place."""
+        with mapped():
+            _runtime.bridge().UnitPanelShow(self._token)
+
+    def release(self) -> None:
+        """Forgets it; it is forgotten anyway when the plugin unloads."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+
+def unit_panel(unit: Unit | int) -> UnitPanel | None:
+    """Keeps the game's unit panel for `unit` as it is now, to show it again later with
+    [UnitPanel.show][proleak.ui.UnitPanel.show]. None when the game does not hold the unit now.
+
+    Args:
+        unit: The unit, as a [Unit][proleak.world.Unit] or its id.
+
+    Example:
+        from proleak import on, ui, world
+
+        kept = {}
+
+        @on("unit.spawned")
+        def keep(ev):
+            kept[ev.unit.id] = ui.unit_panel(ev.unit)
+    """
+    _runtime.require_main("ui.unit_panel")
+    unit_id = unit if isinstance(unit, int) else unit.id
+    with mapped():
+        token = int(_runtime.bridge().UnitPanelTake(_runtime.owner_of(), int(unit_id)))
+    return None if token == 0 else UnitPanel(token, int(unit_id))
+
+
+def hide_unit_panel() -> None:
+    """Closes the game's unit panel when it shows one from [UnitPanel.show][proleak.ui.UnitPanel.show]
+    and the player has selected no unit since."""
+    _runtime.require_main("ui.hide_unit_panel")
+    with mapped():
+        _runtime.bridge().UnitPanelHide()
+
+
 def ground_marks() -> list[GroundMark]:
     """The calling plugin's marks still lying on the ground.
 

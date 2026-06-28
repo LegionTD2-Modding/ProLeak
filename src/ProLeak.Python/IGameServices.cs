@@ -178,6 +178,18 @@ public interface IGameServices
     /// <summary>Main thread. The player's fighters as the scoreboard (Tab) shows them, as JSON rows.</summary>
     string TabBuildJson(ushort player);
 
+    /// <summary>Main thread. The game's unit panel for <paramref name="unit"/> as it is now, kept under a handle; 0 for a unit the game does not hold.</summary>
+    long UnitPanelTake(short unit);
+
+    /// <summary>Main thread. Shows a kept unit panel in the game's own.</summary>
+    void UnitPanelShow(long handle);
+
+    /// <summary>Main thread. Closes the game's unit panel when it shows a kept one.</summary>
+    void UnitPanelHide();
+
+    /// <summary>Forgets a kept unit panel.</summary>
+    void UnitPanelDrop(long handle);
+
     /// <summary>Main thread. A named region of the map as JSON <c>[left, bottom, right, top]</c>, or <c>null</c>.</summary>
     string RegionJson(string name);
 
@@ -325,6 +337,10 @@ public sealed class NullGameServices : IGameServices
     public string WeeklyWinnerJson() => "null";
     public string TabBuildJson(ushort player) => "[]";
     public string RegionJson(string name) => "null";
+    public long UnitPanelTake(short unit) => 0;
+    public void UnitPanelShow(long handle) { }
+    public void UnitPanelHide() { }
+    public void UnitPanelDrop(long handle) { }
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
     public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");

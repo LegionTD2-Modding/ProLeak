@@ -203,6 +203,8 @@ class AbilityInfo:
         """Seconds before it can be cast again; 0 for none."""
         self.mana_cost: float = _float(raw.get("manacost"))
         """The mana a cast takes; 0 for none."""
+        self.tooltip: str = raw.get("tooltip", "") or ""
+        """What it does, as its tooltip says."""
 
     def __repr__(self):
         return f"AbilityInfo({self.id!r}, {self.name!r})"

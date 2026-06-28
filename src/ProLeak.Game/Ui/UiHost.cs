@@ -199,6 +199,7 @@ internal sealed class UiHost
         {
             var view = ProLeak.Core.Drift.Surface.Field(__instance.GetType(), "ui.hud.view")?.GetValue(__instance)
                 ?? throw new InvalidOperationException("the HUD has no view on this game version");
+            UnitPanels.HudView = view as Coherent.UIGT.View;
             var bind = ProLeak.Core.Drift.Surface.Method(view.GetType(), "ui.view.bind-call")
                 ?? throw new InvalidOperationException("the HUD's view has no BindCall on this game version");
             bind.Invoke(view, new object[] { "ProLeakCall", new Action<string>(host.OnJs) });

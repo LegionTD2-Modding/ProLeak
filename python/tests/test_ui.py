@@ -289,6 +289,17 @@ def test_settings_form_builds_the_plugins_own_settings(bridge):
     assert widgets[0].props["label"] == "N"
 
 
+def test_a_units_panel_is_kept_and_shown_in_the_games_own_later(bridge):
+    panel = as_plugin("p.up", lambda: ui.unit_panel(31))
+    assert panel.unit_id == 31
+    as_plugin("p.up", panel.show)
+    assert bridge.panels_shown[-1] == 731
+    as_plugin("p.up", ui.hide_unit_panel)
+    assert bridge.panels_hidden == 1
+    # A unit the game does not hold has no panel to keep.
+    assert as_plugin("p.up", lambda: ui.unit_panel(99)) is None
+
+
 def test_ground_marks_go_to_the_game_with_their_data_and_the_same_name_replaces_one(bridge):
     text = as_plugin("p.gr", lambda: ui.ground_text("sign", 3, -4, "<b>hi</b>", width=6, depth=2, color="#ffd700", size=1.5))
     mark = bridge.ground[text._token]

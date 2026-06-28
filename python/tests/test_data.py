@@ -101,4 +101,5 @@ def test_an_ability_has_its_icon_cooldown_and_mana(bridge):
     bridge.tables = TABLES
     judgment = data.ability("Judgment")
     assert (judgment.id, judgment.icon, judgment.cooldown, judgment.mana_cost) == ("judgment_ability_id", "Icons/Judgment.png", 10.0, 4.0)
+    assert judgment.tooltip == "Slams his staff on the ground"
     assert (data.ability("chain_frost_ability_id").cooldown, data.ability("nope_ability_id")) == (0.0, None)

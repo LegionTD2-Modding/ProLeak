@@ -116,9 +116,12 @@ class FakeCtx:
 class FakeServerUnit:
     def __init__(self, id_, type_="crab_unit_id", owner=11, lane=1):
         self.Id, self.Type, self.Owner, self.Lane = id_, type_, owner, lane
+        self.game = None
         self.X, self.Z, self.Life, self.Alive, self.Controlled = 1.0, 2.0, 120.0, True, False
         self.Fights = True
         self.Mana = 0.0
+        self.MaxLife, self.MaxMana = 200.0, 10.0
+        self.buffs = []
         self.learned = []
         self.casts = []
         self.IsFighter = owner == 1
@@ -138,6 +141,10 @@ class FakeServerUnit:
     def Ignore(self, target): self.orders.append(("ignore", target.Id))
     def Unignore(self, target): self.orders.append(("unignore", target.Id))
     def Face(self, x, z): self.orders.append(("face", x, z))
+    def Teleport(self, x, z): self.X, self.Z = x, z
+    def AddBuff(self, buff, seconds): self.buffs.append((buff, seconds))
+    def EnemiesInRange(self): return [u for u in self.game.units.values() if u.Owner != self.Owner] if self.game else []
+    def IsEnemyOf(self, other): return other.Owner != self.Owner
     def Kill(self): self.Alive = False
     def Learn(self, spell): self.learned.append(spell)
     def SpellReadyIn(self, spell): return 10000 if any(c[0] == spell for c in self.casts) else 0
@@ -220,6 +227,7 @@ class FakeServerGame:
         return [u for u in self.units.values() if (owner is None or u.Owner == owner) and (lane is None or u.Lane == lane)
                 and (type_ is None or u.Type == type_)]
     def Unit(self, id_): return self.units[id_]
+    def Region(self, name): return [18.0, 38.0, 27.0, 46.0] if name == "LKing" else None
     def Gate(self, west):
         gate = self.gates.setdefault(west, FakeServerGate())
         return gate
@@ -420,7 +428,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "RegionJson": "world", "PaneLook": "camera",
+             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -626,6 +634,16 @@ class FakeBridge:
     def NameplateText(self, token, text): self.plate_text = (token, text)
 
     def NameplateAlive(self, token): return token in self.owned
+
+    panels_shown = []
+    panels_hidden = 0
+
+    def UnitPanelTake(self, owner, unit):
+        return 0 if unit == 99 else 700 + unit
+
+    def UnitPanelShow(self, token): self.panels_shown.append(token)
+
+    def UnitPanelHide(self): self.panels_hidden += 1
 
     def GroundMark(self, owner, kind, x, z, width, depth, opacity, data):
         ground = self.__dict__.setdefault("ground", {})

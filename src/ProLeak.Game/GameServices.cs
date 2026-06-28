@@ -224,6 +224,25 @@ internal sealed class GameServices : IGameServices
 
     public string RegionJson(string name) => World.Regions.Json(name, Started);
 
+    private readonly Dictionary<long, Ui.UnitPanels.Taken> _panels = new();
+    private long _nextPanel;
+
+    public long UnitPanelTake(short unit)
+    {
+        if (Ui.UnitPanels.Take(unit, Started) is not { } taken) { return 0; }
+        _panels[++_nextPanel] = taken;
+        return _nextPanel;
+    }
+
+    public void UnitPanelShow(long handle)
+    {
+        if (_panels.TryGetValue(handle, out var taken)) { Ui.UnitPanels.Show(taken); }
+    }
+
+    public void UnitPanelHide() => Ui.UnitPanels.Hide();
+
+    public void UnitPanelDrop(long handle) => _panels.Remove(handle);
+
     public void Unsplit()
     {
         if (Ui.ScreenPanes.Shared.Holder == "plugin") { Ui.ScreenPanes.Shared.End(); }
