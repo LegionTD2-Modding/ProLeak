@@ -199,6 +199,7 @@ public static class Surface
         M("watch.focus", Game, "Assets.Api.CameraApi", "FocusCameraOnSelectedUnitOrBuilder", Array.Empty<string>(), "camera"),
         M("pov.game-keys", Game, "Assets.Services.PlayerInput", "TriggerOnKeyboardInput", Array.Empty<string>(), "camera"),
         M("pov.game-clicks", Game, "Assets.Services.PlayerInput", "TriggerOnRaycastedInput", Array.Empty<string>(), "camera"),
+        M("ui.right-click-ping", Game, "Assets.Features.Hud.HudOptions", "get_EnableRightClickToPing", Array.Empty<string>(), "ui"),
         E("pov.menu-open", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsMenuActive", "camera"),
         E("pov.chat-open", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsChatActive", "camera"),
         E("watch.ping-event", SurfaceKind.Field, Game, "Assets.Features.Hud.MinimapGraphics", "OnPing", "camera"),

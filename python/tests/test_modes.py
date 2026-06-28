@@ -307,9 +307,11 @@ def test_a_king_learns_and_casts_its_spells(bridge):
     assert king.cast("judgment_ability_id", x=1.0, z=2.0) == "not enough mana"
     king.mana = 4
     assert king.cast("chain_frost_ability_id", target=game.unit(7)) is None
+    assert king.cast("judgment_ability_id", x=3, z=4, area=2) is None
     raw = bridge.server_game.units[50]
     assert raw.learned == ["judgment_ability_id"]
-    assert raw.casts == [("judgment_ability_id", None, 1.0, 2.0), ("chain_frost_ability_id", 7, None, None)]
+    assert raw.casts == [("judgment_ability_id", None, 1.0, 2.0, None), ("chain_frost_ability_id", 7, None, None, None),
+                         ("judgment_ability_id", None, 3.0, 4.0, 2.0)]
     with pytest.raises(ValueError):
         game.king("north")
 

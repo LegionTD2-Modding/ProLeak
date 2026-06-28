@@ -243,6 +243,8 @@ internal sealed class GameServices : IGameServices
 
     public void UnitPanelDrop(long handle) => _panels.Remove(handle);
 
+    public void RightClickPings(bool on) => Ui.RightClickPings.On = on;
+
     public void Unsplit()
     {
         if (Ui.ScreenPanes.Shared.Holder == "plugin") { Ui.ScreenPanes.Shared.End(); }

@@ -204,6 +204,8 @@ public sealed class FakeGame : IGameServices
     public void UnitPanelShow(long handle) => PanelsShown.Add(handle);
     public void UnitPanelHide() => PanelsHidden++;
     public void UnitPanelDrop(long handle) => Panels.Remove(handle);
+    public List<bool> RightClickPingsSet { get; } = new();
+    public void RightClickPings(bool on) => RightClickPingsSet.Add(on);
     public List<ushort> TabBuildsRead { get; } = new();
     public string TabBuildJson(ushort player)
     {

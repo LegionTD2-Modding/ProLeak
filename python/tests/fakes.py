@@ -148,8 +148,8 @@ class FakeServerUnit:
     def Kill(self): self.Alive = False
     def Learn(self, spell): self.learned.append(spell)
     def SpellReadyIn(self, spell): return 10000 if any(c[0] == spell for c in self.casts) else 0
-    def Cast(self, spell, target, x, z):
-        self.casts.append((spell, None if target is None else target.Id, x, z))
+    def Cast(self, spell, target, x, z, area=None):
+        self.casts.append((spell, None if target is None else target.Id, x, z, area))
         return None if self.Mana >= 4 else "not enough mana"
 
 
@@ -428,7 +428,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "PaneLook": "camera",
+             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "PingsHold": "ui", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -644,6 +644,12 @@ class FakeBridge:
     def UnitPanelShow(self, token): self.panels_shown.append(token)
 
     def UnitPanelHide(self): self.panels_hidden += 1
+
+    def PingsHold(self, owner):
+        holds = self.__dict__.setdefault("ping_holds", [])
+        t = self.Own(owner, "right-click pings off", lambda: holds.remove(t))
+        holds.append(t)
+        return t
 
     def GroundMark(self, owner, kind, x, z, width, depth, opacity, data):
         ground = self.__dict__.setdefault("ground", {})

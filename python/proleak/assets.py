@@ -633,6 +633,30 @@ class Doodad:
         """
         self._set(effect=str(path))
 
+    def ring(self, state: str | None, side: str = "enemy") -> None:
+        """The game's selection ring under it, as the game rings a unit: `"hover"` shows it half
+        seen and the game's hover cursor, `"selected"` whole, None takes it away. A unit's model
+        takes its unit type's ring size.
+
+        Args:
+            state: `"hover"`, `"selected"` or None.
+            side: Whose unit it shows, coloured as the game does: `"own"` (green), `"ally"`
+                (yellow) or `"enemy"` (red).
+
+        Example:
+            from proleak import assets, on
+
+            @on("game.started")
+            def marked(ev):
+                statue = assets.place_unit("peewee_unit_id", 42, 61)
+                statue.ring("selected", side="own")
+        """
+        if state not in (None, "hover", "selected"):
+            raise ValueError(f"a ring is 'hover', 'selected' or None, not {state!r}")
+        if side not in ("own", "ally", "enemy"):
+            raise ValueError(f"a ring's side is 'own', 'ally' or 'enemy', not {side!r}")
+        self._set(ring=state or "", ring_side=side)
+
     def reset(self) -> None:
         """It looks as the game made it again; a placed model goes."""
         with mapped():

@@ -71,6 +71,19 @@ public class AssetRulesTests
     }
 
     [Fact]
+    public void ADoodadsRingIsHoverSelectedOrNoneAndMarksOneSide()
+    {
+        var look = DoodadLook.Parse("{\"ring\": \"hover\", \"ring_side\": \"enemy\"}");
+        Assert.Equal(("hover", "enemy"), (look.Ring, look.RingSide));
+        var next = look.With(DoodadLook.Parse("{\"ring\": \"selected\"}"));
+        Assert.Equal(("selected", "enemy"), (next.Ring, next.RingSide));
+        Assert.Equal("", next.With(DoodadLook.Parse("{\"ring\": \"\"}")).Ring);
+        Assert.Null(DoodadLook.Parse("{\"x\": 1}").Ring);
+        Assert.Contains("ring is hover, selected or empty", Assert.Throws<ArgumentException>(() => DoodadLook.Parse("{\"ring\": \"glow\"}")).Message);
+        Assert.Contains("ring_side is own, ally or enemy", Assert.Throws<ArgumentException>(() => DoodadLook.Parse("{\"ring_side\": \"west\"}")).Message);
+    }
+
+    [Fact]
     public void ALightingLookTakesAThemeColoursAndAnIntensity()
     {
         var look = LightingLook.Parse("{\"theme\": \"night\", \"lock\": true, \"color\": [1, 0.5, 0], \"intensity\": 2, \"ambient\": [0.1, 0.1, 0.2]}");

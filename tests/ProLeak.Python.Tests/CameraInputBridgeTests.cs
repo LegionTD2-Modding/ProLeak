@@ -201,6 +201,21 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void RightClickPingsStayOffWhileAnyPluginHoldsThemAndComeBackAfterTheLast()
+    {
+        Kind("Normal");
+        var first = _f.Main.Run(() => _f.Runtime.Bridge.PingsHold("t.a"));
+        _f.Main.Run(() => _f.Runtime.Bridge.PingsHold("t.b"));
+        Assert.Equal(new[] { false }, _f.Game.RightClickPingsSet);
+        _f.Runtime.Bridge.Release(first);
+        Assert.Equal(new[] { false }, _f.Game.RightClickPingsSet);
+        _f.Runtime.Owners.ReleaseAll("t.b");
+        Assert.Equal(new[] { false, true }, _f.Game.RightClickPingsSet);
+        _f.Game.RightClickPingsSet.Clear();
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void ARegionIsReadByItsNameOfLettersAndDigits()
     {
         Kind("Normal");

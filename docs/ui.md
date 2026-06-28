@@ -146,6 +146,13 @@ kept = ui.unit_panel(fighter)  # while the fighter is in the game
 kept.show()  # later, as the game showed it then
 ```
 
+## Right-click pings
+
+`ui.right_click_pings(False)` stops the game's right click from pinging the map, for a plugin whose
+right click orders units or casts. It holds until the plugin calls `ui.right_click_pings(True)` or
+unloads. The player's own option stays as it is, and the other pings (Alt and a click, the
+minimap, the ping wheel) still work.
+
 ## Marks on the ground
 
 ```python

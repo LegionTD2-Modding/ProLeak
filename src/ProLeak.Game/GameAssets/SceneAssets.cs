@@ -65,6 +65,9 @@ internal sealed class SceneAssets
     private readonly Dictionary<string, GameObject> _added = new(StringComparer.Ordinal);
     // The placed models that are units' models.
     private readonly HashSet<string> _unitModels = new(StringComparer.Ordinal);
+    // The game's selection ring under each doodad that shows one, and those hovered now.
+    private readonly Dictionary<string, GameObject> _rings = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _hovered = new(StringComparer.Ordinal);
     private readonly Dictionary<long, Playing> _playing = new();
     private readonly PendingWork<string> _pendingLooks = new(StringComparer.Ordinal);
     private readonly PendingWork<long> _pendingEffects = new();
@@ -120,6 +123,8 @@ internal sealed class SceneAssets
         _cover.Clear();
         _added.Clear();
         _unitModels.Clear();
+        _rings.Clear();
+        Unhover(null);
         _mapModel = null;
         _mapScene = null;
         _map.NewMap();
@@ -179,6 +184,7 @@ internal sealed class SceneAssets
         {
             _looks.Remove(path);
             _pendingLooks.Drop(path);
+            DropRing(path);
             Restore(path);
         }
         else
@@ -203,6 +209,7 @@ internal sealed class SceneAssets
 
     public void Remove(string id)
     {
+        DropRing(id);
         _likes.Remove(id);
         _looks.Remove(id);
         _pendingLooks.Drop(id);
@@ -287,7 +294,68 @@ internal sealed class SceneAssets
         t.localScale = original.Scale * Convert.ToSingle(look.Scale ?? 1.0);
         _at[t] = t.position;
         if (look.Effect != null) { ShowEffect(t, look.Effect); }
+        if (look.Ring != null) { ShowRing(path, t, look.Ring, look.RingSide ?? "enemy"); }
     }
+
+    // The game's selection ring (UnitSelection): its circle under the model, sized by the unit
+    // type's selection scale (the smallest size for another model), green for the player's own,
+    // yellow for an ally's, red for an enemy's; half seen while hovered, with the game's hover
+    // cursor, whole when selected.
+    private void ShowRing(string path, Transform t, string ring, string side)
+    {
+        if (ring.Length == 0)
+        {
+            DropRing(path);
+            return;
+        }
+        if (!_rings.TryGetValue(path, out var circle) || circle == null)
+        {
+            circle = aag.Natives.Extensions.LoadObject("Extra/SelectionCircle");
+            if (circle == null) { return; }
+            circle.transform.SetParent(t, worldPositionStays: false);
+            circle.transform.localPosition = new Vector3(0f, RingHeight, 0f);
+            circle.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            var type = _likes.TryGetValue(path, out var like) ? AssetPaths.UnitType(like) : null;
+            var size = type == null ? aag.Natives.Lib.Primitives.Size.Default : aag.Natives.Lib.Primitives.Size.GetSize(MapApi.Get("units", type, "selectionscale"));
+            circle.transform.localScale = Vector3.one * size.SelectionRadius;
+            _rings[path] = circle;
+        }
+        circle.SetActive(true);
+        var hover = ring == "hover";
+        var colour = side switch { "own" => new Color(0f, 1f, 0f), "ally" => new Color(1f, 1f, 0f), _ => new Color(1f, 0f, 0f) };
+        colour.a = hover ? 0.5f : 1f;
+        if (circle.GetComponentInChildren<SpriteRenderer>(includeInactive: true) is { } sprite) { sprite.material.color = colour; }
+        if (hover) { Hover(path); }
+        else { Unhover(path); }
+    }
+
+    private void DropRing(string path)
+    {
+        Unhover(path);
+        if (!_rings.TryGetValue(path, out var circle)) { return; }
+        _rings.Remove(path);
+        if (circle != null) { UnityEngine.Object.Destroy(circle); }
+    }
+
+    // The game's hover cursor shows while any ring is hovered.
+    private void Hover(string path)
+    {
+        if (_hovered.Add(path) && _hovered.Count == 1) { Assets.Features.Hud.MouseCursor.Set(ExcitedCursor); }
+    }
+
+    // A path no longer hovered (null: none of them); the game's standard cursor once none is.
+    private void Unhover(string? path)
+    {
+        var had = _hovered.Count > 0;
+        if (path == null) { _hovered.Clear(); }
+        else { _hovered.Remove(path); }
+        if (had && _hovered.Count == 0) { Assets.Features.Hud.MouseCursor.Set(StandardCursor); }
+    }
+
+    // UnitSelection's ring height and the game's cursors.
+    private const float RingHeight = 0.1f;
+    private const string ExcitedCursor = "UI/Sprites/ExcitedCursor";
+    private const string StandardCursor = "UI/Sprites/StandardCursor";
 
     private void Restore(string path)
     {

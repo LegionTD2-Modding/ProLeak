@@ -233,6 +233,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.WatchHud.Patch(services.Store.Late);
         Ui.PanePicking.Patch(services.Store.Late);
         Ui.PovCamera.Patch(services.Store.Late);
+        Ui.RightClickPings.Patch(services.Store.Late);
         Ui.SpectatorOverview.Patch(services.Store.Late);
         Ui.SpectatorPings.Patch(services.Store.Late);
         Ui.SpectatorFloats.Patch(services.Store.Late);

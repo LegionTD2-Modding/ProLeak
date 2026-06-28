@@ -1640,6 +1640,35 @@ def unit_panel(unit: Unit | int) -> UnitPanel | None:
     return None if token == 0 else UnitPanel(token, int(unit_id))
 
 
+def right_click_pings(on: bool) -> None:
+    """Whether the game's right click pings the map, as the player's option says (True), or never
+    (False), for a plugin whose right click does something else. False holds until the plugin
+    calls again with True or unloads; the player's option is left as it is.
+
+    Args:
+        on: False: a right click never pings. True: the player's option again.
+
+    Example:
+        from proleak import on, ui
+
+        @on("game.started")
+        def orders(ev):
+            ui.right_click_pings(False)
+    """
+    _runtime.require_main("ui.right_click_pings")
+    owner = _runtime.owner_of()
+    token = _pings.pop(owner, None)
+    if token is not None:
+        _runtime.bridge().Release(token)
+    if not on:
+        with mapped():
+            _pings[owner] = int(_runtime.bridge().PingsHold(owner))
+
+
+# Each plugin's hold on the game's right-click pings.
+_pings: dict[str, int] = {}
+
+
 def hide_unit_panel() -> None:
     """Closes the game's unit panel when it shows one from [UnitPanel.show][proleak.ui.UnitPanel.show]
     and the player has selected no unit since."""

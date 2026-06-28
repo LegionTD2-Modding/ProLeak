@@ -97,6 +97,20 @@ def test_a_doodad_is_read_from_the_map_and_each_change_names_its_fields(bridge):
     assert getattr(bridge, "doodad_lists", 0) == 0
 
 
+def test_a_models_ring_is_the_games_hover_or_selection_ring_for_one_side(bridge):
+    pine = assets.doodad("Trees/Pine")
+    pine.ring("hover")
+    pine.ring("selected", side="own")
+    pine.ring(None)
+    assert bridge.asset_calls == [("doodad", "Trees/Pine", {"ring": "hover", "ring_side": "enemy"}),
+                                  ("doodad", "Trees/Pine", {"ring": "selected", "ring_side": "own"}),
+                                  ("doodad", "Trees/Pine", {"ring": "", "ring_side": "enemy"})]
+    with pytest.raises(ValueError):
+        pine.ring("glow")
+    with pytest.raises(ValueError):
+        pine.ring("hover", side="west")
+
+
 def test_a_group_of_doodads_counts_the_ones_under_it(bridge):
     assert [(d.path, d.children) for d in assets.doodads()] == [("Trees", 1), ("Trees/Pine", 0)]
 

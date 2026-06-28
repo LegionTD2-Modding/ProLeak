@@ -190,6 +190,9 @@ public interface IGameServices
     /// <summary>Forgets a kept unit panel.</summary>
     void UnitPanelDrop(long handle);
 
+    /// <summary>Main thread. Whether the game's right click pings (as the player's option says), or never.</summary>
+    void RightClickPings(bool on);
+
     /// <summary>Main thread. A named region of the map as JSON <c>[left, bottom, right, top]</c>, or <c>null</c>.</summary>
     string RegionJson(string name);
 
@@ -341,6 +344,7 @@ public sealed class NullGameServices : IGameServices
     public void UnitPanelShow(long handle) { }
     public void UnitPanelHide() { }
     public void UnitPanelDrop(long handle) { }
+    public void RightClickPings(bool on) { }
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
     public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");

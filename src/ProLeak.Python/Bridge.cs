@@ -794,6 +794,23 @@ public sealed partial class Bridge
         _s.Game.UnitPanelShow(handle);
     }
 
+    private int _pingHolds;
+
+    /// <summary>
+    /// Main thread. The game's right click pings no more while <paramref name="owner"/> holds it
+    /// (until it releases the token or unloads); the player's option holds again once no plugin does.
+    /// </summary>
+    public long PingsHold(string owner)
+    {
+        RequireMain("ui.right_click_pings");
+        Require();
+        if (++_pingHolds == 1) { _s.Game.RightClickPings(false); }
+        return _s.Owners.Add(owner, new OwnedAction("right-click pings off", () =>
+        {
+            if (--_pingHolds == 0) { _s.Game.RightClickPings(true); }
+        }));
+    }
+
     /// <summary>Main thread. Closes the game's unit panel when it shows a kept one.</summary>
     public void UnitPanelHide()
     {
@@ -1315,6 +1332,7 @@ public sealed partial class Bridge
         ["UnitPanelTake"] = "ui",
         ["UnitPanelShow"] = "ui",
         ["UnitPanelHide"] = "ui",
+        ["PingsHold"] = "ui",
         ["PaneLook"] = "camera",
         ["PaneFit"] = "camera",
         ["PaneJson"] = "camera",

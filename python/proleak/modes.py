@@ -559,7 +559,8 @@ class Unit:
         with mapped():
             self._raw.Learn(str(spell))
 
-    def cast(self, spell: str, target: Unit | None = None, x: float | None = None, z: float | None = None) -> str | None:
+    def cast(self, spell: str, target: Unit | None = None, x: float | None = None, z: float | None = None,
+             area: float | None = None) -> str | None:
         """A king casts a spell it has, when its mana and the spell's cooldown allow, as the auto
         king would: Lightning Hammer and Chain Frost on an enemy `target`, Judgment at the point
         `(x, z)`, Immolation (on, or off again) on itself. Giant Slayer strikes an enemy `target`
@@ -589,7 +590,8 @@ class Unit:
         """
         with mapped():
             reason = self._raw.Cast(str(spell), None if target is None else target._raw,
-                                    None if x is None else float(x), None if z is None else float(z))
+                                    None if x is None else float(x), None if z is None else float(z),
+                                    None if area is None else float(area))
         return None if reason is None else str(reason)
 
     @property

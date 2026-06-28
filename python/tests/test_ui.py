@@ -300,6 +300,14 @@ def test_a_units_panel_is_kept_and_shown_in_the_games_own_later(bridge):
     assert as_plugin("p.up", lambda: ui.unit_panel(99)) is None
 
 
+def test_a_plugin_holds_right_click_pings_off_once_until_it_lets_them_go(bridge):
+    as_plugin("p.rc", lambda: ui.right_click_pings(False))
+    as_plugin("p.rc", lambda: ui.right_click_pings(False))
+    assert len(bridge.ping_holds) == 1
+    as_plugin("p.rc", lambda: ui.right_click_pings(True))
+    assert bridge.ping_holds == []
+
+
 def test_ground_marks_go_to_the_game_with_their_data_and_the_same_name_replaces_one(bridge):
     text = as_plugin("p.gr", lambda: ui.ground_text("sign", 3, -4, "<b>hi</b>", width=6, depth=2, color="#ffd700", size=1.5))
     mark = bridge.ground[text._token]

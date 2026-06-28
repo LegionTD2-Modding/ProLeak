@@ -23,8 +23,17 @@ public sealed class DoodadLook
     public double? Scale { get; set; }
     /// <summary>An effect path, or empty for none.</summary>
     public string? Effect { get; set; }
+    /// <summary>The game's selection ring under it: <c>hover</c> (half seen, the game's hover cursor), <c>selected</c>, or empty for none.</summary>
+    public string? Ring { get; set; }
+    /// <summary>Whose unit the ring marks, coloured as the game's: <c>own</c> (green), <c>ally</c> (yellow), <c>enemy</c> (red).</summary>
+    public string? RingSide { get; set; }
 
-    private static readonly string[] Fields = { "visible", "x", "y", "z", "turn", "scale", "effect" };
+    /// <summary>The states a ring takes, empty for none.</summary>
+    public static readonly IReadOnlyList<string> Rings = new[] { "", "hover", "selected" };
+    /// <summary>Whose unit a ring marks.</summary>
+    public static readonly IReadOnlyList<string> RingSides = new[] { "own", "ally", "enemy" };
+
+    private static readonly string[] Fields = { "visible", "x", "y", "z", "turn", "scale", "effect", "ring", "ring_side" };
 
     /// <summary>A look from a JSON object of these fields; anything else or a refused value throws with the reason.</summary>
     public static DoodadLook Parse(string json)
@@ -60,6 +69,14 @@ public sealed class DoodadLook
             look.Effect = effect as string ?? throw new ArgumentException("a doodad's effect is a path");
             if (look.Effect.Length > 0 && AssetPaths.EffectRefusal(look.Effect) is { } refusal) { throw new ArgumentException(refusal); }
         }
+        if (obj.TryGetValue("ring", out var ring) && ring != null)
+        {
+            look.Ring = ring as string is { } r && Contains(Rings, r) ? r : throw new ArgumentException($"a doodad's ring is hover, selected or empty, got {ring}");
+        }
+        if (obj.TryGetValue("ring_side", out var side) && side != null)
+        {
+            look.RingSide = side as string is { } d && Contains(RingSides, d) ? d : throw new ArgumentException($"a doodad's ring_side is own, ally or enemy, got {side}");
+        }
         return look;
     }
 
@@ -67,6 +84,15 @@ public sealed class DoodadLook
     public DoodadLook With(DoodadLook change) => new()
     {
         Visible = change.Visible ?? Visible, X = change.X ?? X, Y = change.Y ?? Y, Z = change.Z ?? Z, Turn = change.Turn ?? Turn,
-        Scale = change.Scale ?? Scale, Effect = change.Effect ?? Effect,
+        Scale = change.Scale ?? Scale, Effect = change.Effect ?? Effect, Ring = change.Ring ?? Ring, RingSide = change.RingSide ?? RingSide,
     };
+
+    private static bool Contains(IReadOnlyList<string> items, string item)
+    {
+        foreach (var i in items)
+        {
+            if (i == item) { return true; }
+        }
+        return false;
+    }
 }
