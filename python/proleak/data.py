@@ -205,6 +205,11 @@ class AbilityInfo:
         """The mana a cast takes; 0 for none."""
         self.tooltip: str = raw.get("tooltip", "") or ""
         """What it does, as its tooltip says."""
+        self.area: float = _float(raw.get("aoe")) / 100
+        """The radius it reaches, in map units: around its point or target, or for a bouncing
+        spell the reach of each bounce; 0 for none."""
+        self.cast_range: float = _float(raw.get("castrange")) / 100
+        """How far from its caster it can be cast, in map units; 0 for none."""
 
     def __repr__(self):
         return f"AbilityInfo({self.id!r}, {self.name!r})"

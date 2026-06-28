@@ -97,9 +97,11 @@ def test_a_buff_has_its_name_icon_and_tooltip(bridge):
     assert data.buff("nope_buff_id") is None
 
 
-def test_an_ability_has_its_icon_cooldown_and_mana(bridge):
+def test_an_ability_has_its_icon_cooldown_mana_area_and_range(bridge):
     bridge.tables = TABLES
     judgment = data.ability("Judgment")
     assert (judgment.id, judgment.icon, judgment.cooldown, judgment.mana_cost) == ("judgment_ability_id", "Icons/Judgment.png", 10.0, 4.0)
     assert judgment.tooltip == "Slams his staff on the ground"
+    assert (judgment.area, judgment.cast_range) == (7.75, 2.5)
+    assert (data.ability("chain_frost_ability_id").area, data.ability("chain_frost_ability_id").cast_range) == (0.0, 0.0)
     assert (data.ability("chain_frost_ability_id").cooldown, data.ability("nope_ability_id")) == (0.0, None)
