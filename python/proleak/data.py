@@ -36,7 +36,7 @@ def _module(module):
 
 def _warm():
     """Read the modules plugins use most, so their first lookup costs nothing."""
-    for module in ("units", "legions", "waves", "powerups", "masterminds", "researches"):
+    for module in ("units", "legions", "waves", "powerups", "masterminds", "researches", "abilities", "buffs"):
         _module(module)
 
 

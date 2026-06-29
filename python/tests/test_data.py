@@ -75,6 +75,8 @@ def test_warm_reads_the_modules_before_any_plugin_asks(bridge):
     data.legions()
     data.waves()
     data.spells()
+    data.ability("judgment_ability_id")
+    data.buff("none_buff_id")
     assert bridge.data_calls == calls
 
 
