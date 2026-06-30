@@ -9,6 +9,11 @@ ProLeak's latest release into the game folder. Installing again over an install 
 
 ## Install
 
+## Automatic install
+
+    ProLeak Setup does it all in one window: it finds the game and installs ProLeak; run again, it
+    updates or removes it. Both files are unsigned.
+
 === ":fontawesome-brands-windows: Windows"
 
     1. Download [install.ps1](https://get.proleak.org/install.ps1)
