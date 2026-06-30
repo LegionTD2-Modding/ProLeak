@@ -145,6 +145,11 @@ some 2500, and listing them all costs a good part of a handler's
 [time budget](writing-plugins.md#time-budgets-and-faults): list the area needed, keep a full list
 rather than asking again, and use `doodad(path)` for one whose path is known.
 
+The trees, shrubs, ferns and flowers painted on the terrain are listed too, under
+`Terrain/<kind>/<n>` (such as `Terrain/Fern/216`, `n` being the tree's place in the terrain's
+list). They have no model of their own: `hide()` and `show()` work on them, and any other
+change only logs a warning.
+
 ```python
 pine = assets.doodad("Trees/Pine_03")
 pine.hide()  # (1)!

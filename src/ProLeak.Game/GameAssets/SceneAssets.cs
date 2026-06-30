@@ -78,6 +78,14 @@ internal sealed class SceneAssets
     private Color? _ambientOriginal;
     private long _nextEffect;
     private bool _listed;
+    // The terrain's painted trees, as the map loaded them. While any is hidden the terrain's data
+    // holds only those that show (as the game's own Hide trees option empties it), and the full
+    // list goes back as the scene unloads, so the next map load finds it whole.
+    private readonly TerrainTrees _trees = new();
+    private TreeInstance[] _treeRows = Array.Empty<TreeInstance>();
+    private Terrain? _terrain;
+    private TerrainData? _gameTerrain;
+    private TerrainData? _ownTerrain;
 
     // Patches wait for the game to start (LatePatches); the store installs them.
     public SceneAssets(AssetStore store, Action<string> warn)
@@ -129,6 +137,7 @@ internal sealed class SceneAssets
         _mapScene = null;
         _map.NewMap();
         Index(root.transform, "");
+        IndexTrees();
         // The first listing costs most; it happens here rather than in a plugin's handler.
         if (!_listed && _byPath.Values.FirstOrDefault(t => t != null) is { } first)
         {
@@ -159,6 +168,61 @@ internal sealed class SceneAssets
             _ambientOriginal ??= RenderSettings.ambientLight;
             RenderSettings.ambientLight = new Color(a[0], a[1], a[2]);
         }
+    }
+
+    // The terrain's painted trees, each with its map point.
+    private void IndexTrees()
+    {
+        if (_ownTerrain != null) { UnityEngine.Object.Destroy(_ownTerrain); }
+        _ownTerrain = null;
+        _terrain = Terrain.activeTerrain;
+        _gameTerrain = _terrain != null ? _terrain.terrainData : null;
+        if (_terrain == null || _gameTerrain == null)
+        {
+            _treeRows = Array.Empty<TreeInstance>();
+            _trees.Reset(Array.Empty<(string, float, float, float, float)>());
+            return;
+        }
+        _treeRows = _gameTerrain.treeInstances;
+        var kinds = _gameTerrain.treePrototypes;
+        var origin = _terrain.GetPosition();
+        var size = _gameTerrain.size;
+        _trees.Reset(_treeRows.Select(t =>
+        {
+            var kind = t.prototypeIndex >= 0 && t.prototypeIndex < kinds.Length && kinds[t.prototypeIndex].prefab != null ? kinds[t.prototypeIndex].prefab.name : "Tree";
+            var at = origin + Vector3.Scale(t.position, size);
+            return (kind, at.x, at.y, at.z, t.rotation * Mathf.Rad2Deg);
+        }));
+    }
+
+    // The trees that show, on the terrain's own copy of its data while any is hidden.
+    private void ShowTrees()
+    {
+        if (_terrain == null || _gameTerrain == null) { return; }
+        if (!_trees.AnyHidden)
+        {
+            if (_ownTerrain == null) { return; }
+            _terrain.terrainData = _gameTerrain;
+            UnityEngine.Object.Destroy(_ownTerrain);
+            _ownTerrain = null;
+            return;
+        }
+        if (_ownTerrain == null)
+        {
+            _ownTerrain = UnityEngine.Object.Instantiate(_gameTerrain);
+            _terrain.terrainData = _ownTerrain;
+        }
+        _ownTerrain.treeInstances = _trees.Kept().Select(i => _treeRows[i]).ToArray();
+    }
+
+    // A terrain tree only shows or hides.
+    private void ApplyTree(string path, DoodadLook look)
+    {
+        if (look.X != null || look.Y != null || look.Z != null || look.Turn != null || look.Scale != null || look.Effect != null || look.Ring != null)
+        {
+            _warn($"assets: {path} is a tree painted on the terrain: it only shows or hides");
+        }
+        if (_trees.SetHidden(path, look.Visible == false)) { ShowTrees(); }
     }
 
     // Each doodad by its path under Doodads; siblings of one name are told apart by #2, #3...
@@ -275,6 +339,11 @@ internal sealed class SceneAssets
 
     private void Apply(string path)
     {
+        if (TerrainTrees.IsTree(path))
+        {
+            if (_looks.TryGetValue(path, out var tree)) { ApplyTree(path, tree); }
+            return;
+        }
         if (!_looks.TryGetValue(path, out var look) || Find(path) is not { } t) { return; }
         if (!_originals.TryGetValue(t, out var original))
         {
@@ -359,6 +428,11 @@ internal sealed class SceneAssets
 
     private void Restore(string path)
     {
+        if (TerrainTrees.IsTree(path))
+        {
+            if (_trees.SetHidden(path, false)) { ShowTrees(); }
+            return;
+        }
         if (!_byPath.TryGetValue(path, out var t) || t == null || !_originals.TryGetValue(t, out var original)) { return; }
         t.gameObject.SetActive(original.Active);
         t.position = original.Position;
@@ -542,6 +616,11 @@ internal sealed class SceneAssets
             if (rows.Length > 1) { rows.Append(','); }
             Row(rows, kv.Key, kv.Value);
         }
+        foreach (var i in _trees.Near(x, z, radius))
+        {
+            if (rows.Length > 1) { rows.Append(','); }
+            TreeRow(rows, i);
+        }
         return rows.Append(']').ToString();
     }
 
@@ -549,6 +628,12 @@ internal sealed class SceneAssets
     public string DoodadJson(string path)
     {
         if (_root == null) { return "null"; }
+        if (_trees.IndexOf(path) is { } tree)
+        {
+            var one = new System.Text.StringBuilder();
+            TreeRow(one, tree);
+            return one.ToString();
+        }
         var t = _added.TryGetValue(path, out var made) && made != null ? made.transform : _byPath.TryGetValue(path, out var found) ? found : null;
         if (t == null) { return "null"; }
         var row = new System.Text.StringBuilder();
@@ -563,6 +648,12 @@ internal sealed class SceneAssets
         var at = t.position;
         DoodadRows.Append(sb, path, at.x, at.y, at.z, t.rotation.eulerAngles.y, scale, t.gameObject.activeSelf,
             emitter != null ? emitter.EffectName ?? "" : "", t.childCount, _likes.TryGetValue(path, out var like) ? like : null);
+    }
+
+    private void TreeRow(System.Text.StringBuilder sb, int i)
+    {
+        var (path, x, y, z, turn) = _trees[i];
+        DoodadRows.Append(sb, path, x, y, z, turn, 1, !_trees.Hidden(i), "", 0, null);
     }
 
     // An effect a plugin swapped shows the plugin's choice wherever the game starts it.
