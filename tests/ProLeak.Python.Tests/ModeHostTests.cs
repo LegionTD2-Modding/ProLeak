@@ -365,6 +365,25 @@ def setup(game):
     }
 
     [Fact]
+    public void AModeSetsItsKingsFacingInItsSetup()
+    {
+        var a = Plugin("facing", @"
+from proleak import modes
+@modes.mode('facing', title='Facing', subtitle='Up the corridor.')
+def setup(game):
+    game.king_facing('west', 90)
+    try:
+        game.king_facing('north', 90)
+    except ValueError:
+        seen.append('refused')
+");
+        var (o, _) = Play($"{a}:facing");
+        Assert.Equal("refused", Seen());
+        Assert.Equal(90f, o.KingFacing[true]);
+        Assert.False(o.KingFacing.ContainsKey(false));
+    }
+
+    [Fact]
     public void AModeSetsAWeeklyChallengeInItsSetup()
     {
         var a = Plugin("weekly", @"

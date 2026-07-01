@@ -1208,6 +1208,28 @@ class Game:
         with mapped():
             return Unit(self._raw.King(side == "west"))
 
+    def king_facing(self, side: str, degrees: float) -> None:
+        """Makes the `"west"` or `"east"` king facing `degrees` from the start: 0 looks toward the
+        map's east (higher x), 90 toward higher z (up a 2v2 king's corridor), 270 as the map places
+        it. Call it in `setup`; later raises `RuntimeError`.
+
+        Args:
+            side: `"west"` or `"east"`.
+            degrees: The direction, in degrees.
+
+        Example:
+            from proleak import modes
+
+            @modes.mode("watch", title="Watch", subtitle="Kings look up.")
+            def setup(game):
+                game.king_facing("west", 90)
+                game.king_facing("east", 90)
+        """
+        if side not in ("west", "east"):
+            raise ValueError(f"a king's side is 'west' or 'east', got {side!r}")
+        with mapped():
+            self._raw.KingFacing(side == "west", float(degrees))
+
     def region(self, name: str) -> Region | None:
         """A named region of the map, such as `"LKing"` (the west king's area), `"LCorridorVisibility"`
         (the west king's area and corridor on the 2v2 map) or `"Spawn1"`; None when the map has
