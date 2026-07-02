@@ -85,7 +85,7 @@ internal sealed class SceneAssets
     private TreeInstance[] _treeRows = Array.Empty<TreeInstance>();
     private Terrain? _terrain;
     private TerrainData? _gameTerrain;
-    private TerrainData? _ownTerrain;
+    private int _keptTrees = -1;
 
     // Patches wait for the game to start (LatePatches); the store installs them.
     public SceneAssets(AssetStore store, Action<string> warn)
@@ -95,6 +95,7 @@ internal sealed class SceneAssets
         _warn = warn;
         store.Late.Prefix("assets.effects.initialize", "assets.effects", typeof(SceneAssets), nameof(InitializeVfxPrefix));
         store.Late.Prefix("assets.lighting.theme", "assets.lighting", typeof(SceneAssets), nameof(SetLightingThemePrefix));
+        UnityEngine.SceneManagement.SceneManager.sceneUnloaded += _ => GiveTreesBack();
     }
 
     /// <summary>The game has bound its UI: its scene may be read.</summary>
@@ -106,6 +107,7 @@ internal sealed class SceneAssets
         if (!Started) { return; }
         foreach (var kv in _playing.Where(p => p.Value.Until > 0 && Time.time >= p.Value.Until).ToList()) { Stop(kv.Key); }
         Rebuilt();
+        KeepTreesHidden();
         if (_map.Due(_store.BundlesLoaded)) { ShowMap(); }
         var clock = System.Diagnostics.Stopwatch.StartNew();
         _pendingLooks.Run(path => Safely(() => Apply(path)), () => clock.Elapsed.TotalMilliseconds, SliceMs);
@@ -173,8 +175,7 @@ internal sealed class SceneAssets
     // The terrain's painted trees, each with its map point.
     private void IndexTrees()
     {
-        if (_ownTerrain != null) { UnityEngine.Object.Destroy(_ownTerrain); }
-        _ownTerrain = null;
+        GiveTreesBack();
         _terrain = Terrain.activeTerrain;
         _gameTerrain = _terrain != null ? _terrain.terrainData : null;
         if (_terrain == null || _gameTerrain == null)
@@ -195,24 +196,35 @@ internal sealed class SceneAssets
         }));
     }
 
-    // The trees that show, on the terrain's own copy of its data while any is hidden.
+    // The terrain's data holds the trees that show; all of them once none is hidden.
     private void ShowTrees()
     {
-        if (_terrain == null || _gameTerrain == null) { return; }
+        if (_gameTerrain == null) { return; }
         if (!_trees.AnyHidden)
         {
-            if (_ownTerrain == null) { return; }
-            _terrain.terrainData = _gameTerrain;
-            UnityEngine.Object.Destroy(_ownTerrain);
-            _ownTerrain = null;
+            GiveTreesBack();
             return;
         }
-        if (_ownTerrain == null)
-        {
-            _ownTerrain = UnityEngine.Object.Instantiate(_gameTerrain);
-            _terrain.terrainData = _ownTerrain;
-        }
-        _ownTerrain.treeInstances = _trees.Kept().Select(i => _treeRows[i]).ToArray();
+        var kept = _trees.Kept().Select(i => _treeRows[i]).ToArray();
+        _gameTerrain.treeInstances = kept;
+        _keptTrees = kept.Length;
+    }
+
+    // The game writes its own list back (as its HUD starts): the hidden trees leave it again,
+    // unless the game emptied it (its Hide trees option).
+    private void KeepTreesHidden()
+    {
+        if (_keptTrees < 0 || _gameTerrain == null) { return; }
+        var count = _gameTerrain.treeInstanceCount;
+        if (count != _keptTrees && count != 0) { ShowTrees(); }
+    }
+
+    // The full list back in the terrain's data.
+    private void GiveTreesBack()
+    {
+        if (_keptTrees < 0) { return; }
+        _keptTrees = -1;
+        if (_gameTerrain != null && _gameTerrain.treeInstanceCount != 0) { _gameTerrain.treeInstances = _treeRows; }
     }
 
     // A terrain tree only shows or hides.
