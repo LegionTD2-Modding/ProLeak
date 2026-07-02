@@ -93,7 +93,9 @@ internal static class WatchHud
             // The game is left: its waves, and the plugins' texts on them, go with it.
             if (!inGame) { Send(new Dictionary<string, object?> { ["op"] = "overview.waves", ["id"] = "core/overview", ["waves"] = new List<object?>() }); }
         }
-        Guard(() => GroundMarks.Tick(inGame));
+        // A menu over the game (Escape, the options) keeps the marks; leaving the game takes them.
+        var gameGoesOn = ProLeak.Core.Ui.GameViews.GameGoesOn(HudApi.CurrentView);
+        Guard(() => GroundMarks.Tick(gameGoesOn));
         if (inGame) { Guard(Waves); }
         var watching = inGame && ClientApi.IsSpectator();
         if (watching != _watching)
