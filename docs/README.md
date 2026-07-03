@@ -90,10 +90,6 @@ hide:
 
 Paid commissions are open on Ko-fi too:
 
-- [**Feature request**](https://ko-fi.com/c/5473c1c570): a feature built into ProLeak for
-  everyone.
 - [**Custom plugin**](https://ko-fi.com/c/b46f15e06f): a private plugin made for you.
-
-??? note "Ko-fi"
-
-    <iframe id='kofiframe' src='https://ko-fi.com/kidev/?hidefeed=true&widget=true&embed=true&preview=true' style='border:none;width:100%;padding:4px;background:#f9f9f9;' height='712' title='kidev' loading='lazy'></iframe>
+- [**Feature request**](https://ko-fi.com/c/5473c1c570): a feature of your choice, worked on in
+  priority and built into ProLeak for everyone.

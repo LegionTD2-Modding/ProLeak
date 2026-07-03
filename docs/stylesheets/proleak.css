@@ -35,6 +35,20 @@
   color: var(--pl-orange);
 }
 
+/* Ko-fi's Support button at the right end of the tabs row, under the repository link. */
+.md-tabs .md-grid {
+  display: flex;
+  align-items: center;
+}
+.md-tabs .pl-kofi {
+  margin-left: auto;
+  padding-left: 1rem;
+  line-height: normal;
+}
+.md-tabs .pl-kofi a.kofi-button {
+  line-height: 26px !important;
+}
+
 /* The animated emblem at the size of the title beside it. */
 .md-header__button.md-logo {
   margin-right: 0;

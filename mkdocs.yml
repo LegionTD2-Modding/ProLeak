@@ -71,6 +71,8 @@ extra_css:
 extra_javascript:
   - javascripts/sidebars.js
   - javascripts/plugins.js
+  - https://storage.ko-fi.com/cdn/widget/Widget_2.js
+  - javascripts/kofi.js
 extra:
   generator: false
   social:
