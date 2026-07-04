@@ -48,6 +48,25 @@
 .md-tabs .pl-kofi a.kofi-button {
   line-height: 26px !important;
 }
+/* On small screens, under the repository link of the side menu, in its band. */
+.md-nav--primary .pl-kofi-menu {
+  padding: 0 0.6rem 0.6rem 0.6rem;
+  background-color: var(--md-primary-fg-color--dark);
+  line-height: normal;
+}
+.md-nav--primary .pl-kofi-menu .btn-container {
+  min-width: 0 !important;
+}
+.md-nav--primary .pl-kofi-menu a.kofi-button {
+  min-width: 0 !important;
+  line-height: 22px !important;
+  font-size: 12px !important;
+}
+@media screen and (min-width: 76.25em) {
+  .md-nav--primary .pl-kofi-menu {
+    display: none;
+  }
+}
 
 /* The animated emblem at the size of the title beside it. */
 .md-header__button.md-logo {
