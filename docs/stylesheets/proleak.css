@@ -35,6 +35,11 @@
   color: var(--pl-orange);
 }
 
+/* The repository link as wide as its short name, not the theme's fixed width. */
+.md-header__source {
+  width: 7.5rem;
+}
+
 /* Ko-fi's Support button at the right end of the tabs row, under the repository link. */
 .md-tabs .md-grid {
   display: flex;
