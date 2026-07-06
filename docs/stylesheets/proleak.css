@@ -122,22 +122,76 @@
   color: var(--md-primary-bg-color);
 }
 
+/* The hero's buttons rise and glow under the mouse, their icon nudging ahead; a light sweeps
+   across the orange one now and then. */
 .md-typeset .pl-hero .md-button {
+  position: relative;
+  overflow: hidden;
   margin: 0.25rem;
   color: var(--md-primary-bg-color);
   border-color: var(--md-primary-bg-color);
+  border-radius: 0.4rem;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+.md-typeset .pl-hero .md-button .twemoji {
+  display: inline-block;
+  transition: transform 0.2s ease;
 }
 
 .md-typeset .pl-hero .md-button--primary {
   color: var(--md-accent-bg-color);
   background-color: var(--pl-orange);
   border-color: var(--pl-orange);
+  box-shadow: 0 0.2rem 0.8rem rgba(243, 147, 33, 0.35);
 }
 
-.md-typeset .pl-hero .md-button:hover {
+.md-typeset .pl-hero .md-button--primary::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -60%;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
+  transform: skewX(-20deg);
+  animation: pl-sweep 4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes pl-sweep {
+  0%, 70% { left: -60%; }
+  100% { left: 130%; }
+}
+
+.md-typeset .pl-hero .md-button:hover,
+.md-typeset .pl-hero .md-button:focus-visible {
   color: var(--md-accent-bg-color);
   background-color: var(--pl-orange);
   border-color: var(--pl-orange);
+  transform: translateY(-0.15rem);
+  box-shadow: 0 0.5rem 1.4rem rgba(243, 147, 33, 0.5);
+}
+
+.md-typeset .pl-hero .md-button:hover .twemoji,
+.md-typeset .pl-hero .md-button:focus-visible .twemoji {
+  transform: translateY(0.1rem) scale(1.15);
+}
+
+.md-typeset .pl-hero .md-button:active {
+  transform: translateY(0);
+  box-shadow: 0 0.2rem 0.6rem rgba(243, 147, 33, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .pl-hero .md-button,
+  .md-typeset .pl-hero .md-button .twemoji {
+    transition: none;
+  }
+  .md-typeset .pl-hero .md-button--primary::after {
+    animation: none;
+    display: none;
+  }
 }
 
 .md-typeset .grid.cards {
@@ -150,6 +204,41 @@
 
 .md-typeset .grid.cards > ul > li:hover {
   border-color: var(--pl-orange);
+}
+
+/* A card whose title is a link opens it from anywhere on the card: the link's box stretches over
+   it. Links and tooltip words in its text sit above that box, so they keep their own target and
+   tooltip. */
+.md-typeset .grid.cards > ul > li:has(.pl-card-link) {
+  position: relative;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+}
+
+.md-typeset .grid.cards > ul > li:has(.pl-card-link):hover {
+  transform: translateY(-0.1rem);
+}
+
+.md-typeset .grid.cards .pl-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.md-typeset .grid.cards > ul > li a:not(.pl-card-link),
+.md-typeset .grid.cards > ul > li abbr {
+  position: relative;
+  z-index: 2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .grid.cards > ul > li:has(.pl-card-link) {
+    transition: none;
+  }
+  .md-typeset .grid.cards > ul > li:has(.pl-card-link):hover {
+    transform: none;
+  }
 }
 
 .md-typeset .grid.cards .twemoji.lg,
