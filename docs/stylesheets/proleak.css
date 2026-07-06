@@ -35,9 +35,15 @@
   color: var(--pl-orange);
 }
 
-/* The repository link as wide as its short name, not the theme's fixed width. */
+/* The repository link as wide as its short name, not the theme's fixed width; the name keeps its
+   whole width instead of the theme's cap and ellipsis. */
 .md-header__source {
-  width: 7.5rem;
+  width: auto;
+}
+
+.md-header__source .md-source__repository {
+  max-width: none;
+  overflow: visible;
 }
 
 /* Ko-fi's Support button at the right end of the tabs row, under the repository link. */
@@ -166,10 +172,18 @@
 
 .md-typeset .pl-hero .md-button:hover,
 .md-typeset .pl-hero .md-button:focus-visible {
+  color: var(--md-primary-bg-color);
+  background-color: rgba(255, 255, 255, 0.08);
+  border-color: var(--md-primary-bg-color);
+  transform: translateY(-0.15rem);
+  box-shadow: 0 0.5rem 1.4rem rgba(255, 255, 255, 0.18);
+}
+
+.md-typeset .pl-hero .md-button--primary:hover,
+.md-typeset .pl-hero .md-button--primary:focus-visible {
   color: var(--md-accent-bg-color);
   background-color: var(--pl-orange);
   border-color: var(--pl-orange);
-  transform: translateY(-0.15rem);
   box-shadow: 0 0.5rem 1.4rem rgba(243, 147, 33, 0.5);
 }
 
@@ -180,7 +194,6 @@
 
 .md-typeset .pl-hero .md-button:active {
   transform: translateY(0);
-  box-shadow: 0 0.2rem 0.6rem rgba(243, 147, 33, 0.4);
 }
 
 @media (prefers-reduced-motion: reduce) {
