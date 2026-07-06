@@ -63,4 +63,29 @@ public class TerrainTreesTests
         Assert.False(trees.AnyHidden);
         Assert.Equal("Terrain/Mushroom/0", trees[0].Path);
     }
+
+    [Fact]
+    public void AnotherScenesUnloadKeepsTheTreesHidden()
+    {
+        var trees = Three();
+        trees.Scene = 7;
+        trees.Wrote(2);
+        // The loading screen's scene goes as the game starts.
+        Assert.False(trees.GiveBackOn(3));
+        Assert.True(trees.GiveBackOn(7));
+        trees.GaveBack();
+        Assert.False(trees.GiveBackOn(7));
+    }
+
+    [Fact]
+    public void TheGamesWholeListBackHidesTheTreesAgain()
+    {
+        var trees = Three();
+        Assert.False(trees.Rewrite(3));
+        trees.Wrote(2);
+        Assert.False(trees.Rewrite(2));
+        Assert.True(trees.Rewrite(3));
+        // The game's own Hide trees option empties the list: it stays empty.
+        Assert.False(trees.Rewrite(0));
+    }
 }

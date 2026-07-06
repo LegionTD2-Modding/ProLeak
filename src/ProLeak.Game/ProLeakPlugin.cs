@@ -195,7 +195,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         services.Plates = _plates;
         Action<string> warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
         services.Store = new GameAssets.AssetStore(_harmony, new GameAssets.LatePatches(id => GameSurface.Method(id), warn), warn);
-        services.Scene = new GameAssets.SceneAssets(services.Store, warn);
+        services.Scene = new GameAssets.SceneAssets(services.Store, warn) { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
         services.Store.Precached += (path, failure) =>
         {
             if (failure == null || Runtime == null) { return; }
