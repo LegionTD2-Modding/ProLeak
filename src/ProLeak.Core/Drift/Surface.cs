@@ -218,6 +218,7 @@ public static class Surface
         M("watch.damage-text", Game, "Assets.Api.VfxApi", "CreateDamageText",
             new[] { "System.Int32", "aag.Natives.Lib.Primitives.Point", "aag.Natives.Lib.Primitives.Point", "aag.Natives.FloatingTextStyle" }, "camera"),
         M("watch.end-music", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "System.String" }, "camera"),
+        M("watch.full-screen-effect", Game, "Assets.Features.Hud.HudVfx", "EnableFullScreenEffect", new[] { "Assets.FullScreenEffectType", "System.Boolean" }, "camera"),
         M("game.json-write", "Newtonsoft.Json", "Newtonsoft.Json.JsonConvert", "SerializeObject", new[] { "System.Object" }, "world"),
         M("watch.hud-sound", Game, "Assets.Features.Hud.HudSounds", "TryPlaySound", new[] { "System.String", "System.Boolean" }, "camera"),
         M("watch.wave-tooltip", Game, "Assets.Features.Hud.HudMasthead", "GetWaveTooltipText", new[] { "System.Int32" }, "camera"),

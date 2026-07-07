@@ -127,6 +127,7 @@ internal static class SpectatorOverview
         }
         var was = _shown;
         _shown = true;
+        SpectatorAlarms.Quiet();
         SeeFar();
         WatchHud.Changed();
     }
