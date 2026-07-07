@@ -384,6 +384,34 @@ def setup(game):
     }
 
     [Fact]
+    public void AModePlaysEffectsAndAnimationsAndSetsAUnitsMostMana()
+    {
+        var a = Plugin("show", @"
+from proleak import modes
+@modes.mode('show', title='Show', subtitle='Effects.')
+def setup(game):
+    pass
+@modes.on('game.started')
+def started(ev):
+    game = ev.game
+    game.effect('teleport_effect_id', 20, 40)
+    unit = game.spawn('crab_unit_id', 11, 20, 40)
+    unit.max_mana = 12
+    unit.mana = 30
+    unit.animate('Spell')
+    seen.append(f'{unit.max_mana:g}:{unit.mana:g}')
+    for bad in (lambda: game.effect('Particles/VFX/Teleport.pkfx', 20, 40), lambda: unit.animate('Dance')):
+        try:
+            bad()
+        except ValueError:
+            seen.append('refused')
+");
+        var (_, m) = Play($"{a}:show");
+        Ticks(m, 5100, 8000);
+        Assert.Equal("12:12,refused,refused", Seen());
+    }
+
+    [Fact]
     public void AModeSetsAWeeklyChallengeInItsSetup()
     {
         var a = Plugin("weekly", @"

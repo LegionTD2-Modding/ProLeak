@@ -456,8 +456,28 @@ class Unit:
 
     max_life: float = property(lambda self: float(self._get("MaxLife")))
     """Its most life now."""
-    max_mana: float = property(lambda self: float(self._get("MaxMana")))
-    """Its most mana now; 0 for a unit without mana."""
+    @property
+    def max_mana(self) -> float:
+        """Its most mana now; 0 for a unit without mana. Setting it (0 or more) shows at once, and its
+        mana stays within it; a king's attacks then fill its mana up to it.
+        """
+        return float(self._get("MaxMana"))
+
+    @max_mana.setter
+    def max_mana(self, value):
+        with mapped():
+            self._raw.MaxMana = float(value)
+
+    def animate(self, animation: str) -> None:
+        """Plays one of the game's unit animations on it, as a cast or a swing plays it:
+        `"Spell"`, `"Attack"`, `"Idle"`, `"Forward"`, `"Breathe"`, `"Burrow"` or `"Unburrow"`.
+        Another name raises `ValueError`.
+
+        Args:
+            animation: The animation's name.
+        """
+        with mapped():
+            self._raw.Animate(str(animation))
 
     def enemies_in_range(self) -> list[Unit]:
         """The enemies it can hit from where it stands (its attack range), nearest first.
@@ -1209,7 +1229,7 @@ class Game:
             return Unit(self._raw.King(side == "west"))
 
     def king_facing(self, side: str, degrees: float) -> None:
-        """Makes the `"west"` or `"east"` king facing `degrees` from the start: 0 looks toward the
+        """Makes the `"west"` or `"east"` king face `degrees` from the start: 0 looks toward the
         map's east (higher x), 90 toward higher z (up a 2v2 king's corridor), 270 as the map places
         it. Call it in `setup`; later raises `RuntimeError`.
 
@@ -1313,6 +1333,27 @@ class Game:
         """
         with mapped():
             return int(_runtime.bridge().ModeAfter(int(ms), fn, False))
+
+    def effect(self, effect: str, x: float, z: float) -> None:
+        """Plays one of the map's effects at a map point, for every player: an effect id such as
+        `"teleport_effect_id"`. Text that is no effect id raises `ValueError`; an id the map does
+        not have shows nothing.
+
+        Args:
+            effect: The effect's id.
+            x: The map point's x.
+            z: The map point's z.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("lane.cleared")
+            def flash(ev):
+                king = ev.game.king("west")
+                ev.game.effect("teleport_effect_id", king.x, king.z)
+        """
+        with mapped():
+            self._raw.Effect(str(effect), float(x), float(z))
 
     def tell(self, slot: int, name: str, data: object = None) -> None:
         """Tells the mode's client-scope code at the player in `slot`, on this computer or at a
