@@ -35,26 +35,20 @@ var ProLeakOverview = (function () {
   var Classic = ['Classic', 'ClassicNoob', 'ClassicSortaNoob', 'Pve'];
   // A send decision as the game's teammates block marks it: nothing to save, a green tick for
   // sending for income, a red one for sending for power.
-  var Decisions = { 2: ['hud/img/ui/accept-check.png', 'income'], 3: ['hud/img/ui/accept-check-red.png', 'power'] };
-  var Stats = [
+  var Decisions = { 1: ['hud/img/icons/Mythium.png', 'save'], 2: ['hud/img/ui/accept-check.png', 'income'], 3: ['hud/img/ui/accept-check-red.png', 'power'] };
+  // The resources (by their icons), and the leak totals Q shows in their place (one short word
+  // each, the game's words under the mouse).
+  var Resources = [
     ['hud/img/icons/Gold.png', 'gold'], ['hud/img/icons/Mythium.png', 'mythium'], ['hud/img/icons/Worker.png', 'workers'],
     ['hud/img/icons/Income.png', 'income'], ['hud/img/icons/Value32.png', 'value'],
-    [['net_worth', 'Net Worth', 'Worth'], 'netWorth'], [['lost_to_leaks', 'Lost To Leaks', 'Lost'], 'lostToLeaks'],
-    [['gained_from_leaks', 'Gained from Leaks', 'Gained'], 'gainedFromLeaks'], [['leak_value', 'Leak Value', 'Leak'], 'leakValue'],
-    [['catch_value', 'Catch Value', 'Catch'], 'catchValue'], [['total_mythium', 'Total Mythium', 'Total'], 'totalMythium'],
   ];
-  // Every board's columns, each at a width set ahead (pixels), so a board never moves as its numbers
-  // change and the boards of a game are all one size; text aligns left only in the name and the
-  // fighters.
-  var Columns = [
-    ['legion', 22], ['name', 134, 'left'], ['fighters', 18 * MostFighters + 30, 'left'],
-    ['gold', 42], ['mythium', 42], ['workers', 42], ['income', 42], ['value', 48],
-    ['netWorth', 52], ['lostToLeaks', 52], ['gainedFromLeaks', 52], ['leakValue', 52], ['catchValue', 52], ['totalMythium', 52],
-    ['power', 78],
+  var Totals = [
+    [['net_worth', 'Net Worth', 'Worth'], 'netWorth'], [['gained_from_leaks', 'Gained from Leaks', 'Gained'], 'gainedFromLeaks'],
+    [['leak_value', 'Leak Value', 'Leak'], 'leakValue'], [['catch_value', 'Catch Value', 'Catch'], 'catchValue'],
+    [['total_mythium', 'Total Mythium', 'Total'], 'totalMythium'],
   ];
-  // The standard view's one board is this much larger: its columns, text and icons.
-  var Larger = 1.4;
-  var Arrow = '\u2192';
+  var Flag = /^[a-z]{2}$/;
+  var Arrow = '\u2190';
   var Color = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
   var BoardsId = 'proleak-overview-boards';
@@ -76,6 +70,10 @@ var ProLeakOverview = (function () {
     var stackrank = [];
     var players = {};
     var hovered = 0;
+    // Q: the leak totals in place of the resources.
+    var more = false;
+    // Each column's width (pixels) so far this game, by view: it only grows.
+    var widths = { standard: {}, overview: {} };
     var fightersOf = 0;
     var fightersAt = null;
     var advanced = false;
@@ -182,14 +180,38 @@ var ProLeakOverview = (function () {
     }
 
     // A cell of the black board, in column `key`, at least as wide as that column has been.
-    function cell(row, content, className) {
-      var column = Columns[row.children.length] || ['', 0];
+    function cell(row, key, content, className) {
       var td = el('td', 'proleak-board-cell proleak-board-in' + (className ? ' ' + className : ''));
-      td.style.width = td.style.minWidth = td.style.maxWidth = Math.round(column[1] * (standard ? Larger : 1)) + 'px';
-      td.style.textAlign = column[2] || 'center';
+      td.setAttribute('data-proleak-column', key);
+      var known = widths[standard ? 'standard' : 'overview'][key];
+      if (known) { td.style.minWidth = known + 'px'; }
+      td.style.textAlign = key === 'name' || key === 'fighters' ? 'left' : 'center';
       if (content && content.nodeType) { td.appendChild(content); } else { td.textContent = content === undefined || content === null ? '' : String(content); }
       row.appendChild(td);
       return td;
+    }
+
+    // Each column as wide as its widest cell so far: measured on every board drawn, then given
+    // to every cell of that column, so the boards of a game line up and never shrink.
+    function fit(holder) {
+      var known = widths[standard ? 'standard' : 'overview'];
+      var cells = all(holder).filter(function (n) { return n.getAttribute && n.getAttribute('data-proleak-column') !== null; });
+      cells.forEach(function (td) {
+        var r = td.getBoundingClientRect ? td.getBoundingClientRect() : null;
+        var key = td.getAttribute('data-proleak-column');
+        if (r && r.width > (known[key] || 0)) { known[key] = Math.ceil(r.width); }
+      });
+      cells.forEach(function (td) {
+        var w = known[td.getAttribute('data-proleak-column')];
+        if (w) { td.style.minWidth = w + 'px'; }
+      });
+    }
+
+    function all(n) {
+      var out = [n];
+      var kids = n.children || [];
+      for (var i = 0; i < kids.length; i++) { out = out.concat(all(kids[i])); }
+      return out;
     }
 
     function open(player) { return advanced || (hovered !== 0 && hovered === player); }
@@ -258,7 +280,7 @@ var ProLeakOverview = (function () {
       var src = (game.simpleRatingImage && game.simpleRatingImage(rating, classic)) || (data.rating > 0 ? data.rankIcon : '');
       if (!src || !Path.test(String(src))) { return box; }
       box.appendChild(icon(src));
-      box.appendChild(el('span', 'proleak-board-elo', String(Math.round(rating))));
+      box.setAttribute('title', String(Math.round(rating)));
       return box;
     }
 
@@ -271,45 +293,77 @@ var ProLeakOverview = (function () {
       return box;
     }
 
+    // How the player sends, as the game's teammates block marks it, the mark alone: the Mythium
+    // to save, a green tick for sending for income, a red one for power.
     function decision(data) {
       var box = el('span', 'proleak-board-send');
       var d = data && Decisions[data.decision];
       if (!d) { return box; }
       box.className += ' proleak-board-' + d[1];
       box.appendChild(icon(d[0]));
-      box.appendChild(el('span', '', text('autosend', 'AUTO')));
       return box;
     }
 
-    // Who sends to the player, or whom the player sends to, named in their colour with an arrow.
-    function link(player, toward) {
-      var box = el('span', 'proleak-board-link proleak-board-link-' + (toward ? 'to' : 'from'));
-      box.style.opacity = String(fade);
-      linkNames.push(box);
+    // The player's country flag, as the game's scoreboard shows it; nothing for one hidden.
+    function flag(row) {
+      var box = el('span', 'proleak-board-flag');
+      var code = String((row && row.countryCode) || '').toLowerCase();
+      if (Flag.test(code)) { box.appendChild(icon('lib/flags/4x3/' + code + '.png', 'proleak-board-flag-icon')); }
+      return box;
+    }
+
+    function spell(row) {
+      var box = el('span', 'proleak-board-spell');
+      if (row.legionSpell && Path.test(String(row.legionSpell))) { box.appendChild(icon('hud/img/' + row.legionSpell)); }
+      return box;
+    }
+
+    // The workers, and those queued after them, smaller and grey: "3 +2".
+    function workers(row, data) {
+      var box = el('span', 'proleak-board-workers', String(Math.round(row.workers * 10) / 10));
+      if (data.queuedWorkers > 0) { box.appendChild(el('span', 'proleak-board-queued', ' +' + data.queuedWorkers)); }
+      return box;
+    }
+
+    // Sends or king upgrades: each icon with its count over its bottom right corner; those queued faded.
+    function icons(list) {
+      return (list || []).filter(function (i) { return i && Path.test(String(i.image || '')) && i.amount > 0; }).map(function (i) {
+        var box = el('span', 'proleak-board-sent' + (i.queued ? ' proleak-board-queued' : ''));
+        box.appendChild(icon('hud/img/' + i.image));
+        box.appendChild(el('span', 'proleak-board-count', String(i.amount)));
+        return box;
+      });
+    }
+
+    // A player named in their colour, then an arrow pointing left in that colour.
+    function named(player, before) {
+      var box = el('span', 'proleak-board-link');
       if (!player) { return box; }
       var color = colorOf(player);
       var name = el('span', 'proleak-board-link-name', nameOf(player));
       name.style.color = color;
-      var arrow = el('span', 'proleak-board-arrow', toward ? Arrow + ' ' : ' ' + Arrow);
+      var arrow = el('span', 'proleak-board-arrow', before ? ' ' + Arrow + ' ' : Arrow + ' ');
       arrow.style.color = color;
-      if (toward) { box.appendChild(arrow); box.appendChild(name); } else { box.appendChild(name); box.appendChild(arrow); }
+      if (before) { box.appendChild(name); box.appendChild(arrow); } else { box.appendChild(arrow); box.appendChild(name); }
       return box;
     }
 
+    function stats() { return more ? Totals : Resources; }
+
     function header(table) {
       var tr = el('tr', 'proleak-board-head');
-      cell(tr, '');
-      cell(tr, '');
-      cell(tr, text('fighters', 'Fighters'), 'proleak-board-fighters-head');
-      Stats.forEach(function (s) {
+      ['send', 'name', 'rank', 'flag', 'legion'].forEach(function (k) { cell(tr, k, ''); });
+      cell(tr, 'fighters', text('fighters', 'Fighters'), 'proleak-board-fighters-head');
+      stats().forEach(function (s) {
         if (typeof s[0] === 'string') {
-          cell(tr, icon(s[0]));
+          cell(tr, s[1], icon(s[0]));
           return;
         }
-        // One short line each; the game's own words under the mouse.
-        cell(tr, s[0][2]).setAttribute('title', text(s[0][0], s[0][1]));
+        cell(tr, s[1], s[0][2]).setAttribute('title', text(s[0][0], s[0][1]));
       });
-      cell(tr, 'Power').setAttribute('title', text('power_score', 'Power Score'));
+      cell(tr, 'rerolls', icon('hud/img/icons/Reroll.png')).setAttribute('title', text('rerolls', 'Rerolls'));
+      cell(tr, 'spell', 'Spell').setAttribute('title', text('legion_spell', 'Legion Spell'));
+      cell(tr, 'power', 'Power').setAttribute('title', text('power_score', 'Power Score'));
       table.appendChild(tr);
       return tr;
     }
@@ -329,22 +383,34 @@ var ProLeakOverview = (function () {
       var all = open(player);
       var tr = el('tr', 'proleak-board-row' + (all ? ' open' : ''));
       tr.setAttribute('data-proleak-player', String(player));
-      var first = cell(tr, legion(data), 'proleak-board-legion-cell');
-      // The sends and king upgrades lie on the ground under the lane (Tab), not on the board.
-      outside(first, 'left', all ? [link(data.attacker, false)] : []);
-      var name = cell(tr, el('span', 'proleak-board-name-text', nameOf(player)), 'proleak-board-name');
+      var first = cell(tr, 'send', decision(data), 'proleak-board-send-cell');
+      // Open (the mouse on it, or Tab), left: whom the player sends to, then a strip beside the
+      // board, drawn as its lines are, of what they send and the king upgrades they buy; right:
+      // who sends to the player.
+      if (all) {
+        var left = outside(first, 'left', [named(data.defender, true)].concat(icons(data.mercenaries)).concat(icons(data.king)));
+        linkNames.push(left);
+      }
+      var name = cell(tr, 'name', el('span', 'proleak-board-name-text', nameOf(player)), 'proleak-board-name');
       name.children[0].style.color = colorOf(player);
-      var ranked = rank(player);
-      if (ranked.children.length) { name.appendChild(ranked); }
-      var crew = cell(tr, fighters(row), 'proleak-board-fighters-cell');
+      cell(tr, 'rank', rank(player), 'proleak-board-rank-cell');
+      cell(tr, 'flag', flag(row), 'proleak-board-flag-cell');
+      cell(tr, 'legion', legion(data), 'proleak-board-legion-cell');
+      var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
-      Stats.forEach(function (s) {
-        var c = cell(tr, s[1] === 'workers' ? Math.round(row.workers * 10) / 10 : row[s[1]]);
+      stats().forEach(function (s) {
+        var c = cell(tr, s[1], s[1] === 'workers' ? workers(row, data) : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
       });
-      var last = cell(tr, power(player), 'proleak-board-power-cell');
-      var sends = [decision(data)];
-      outside(last, 'right', all ? sends.concat([link(data.defender, true)]) : sends);
+      cell(tr, 'rerolls', row.rerollsMax > 0 ? row.rerollsRemaining + '/' + row.rerollsMax : '');
+      cell(tr, 'spell', spell(row), 'proleak-board-spell-cell');
+      var last = cell(tr, 'power', power(player), 'proleak-board-power-cell');
+      // Right: what is sent to the player, then who sends it.
+      if (all) {
+        var attacker = players[data.attacker] || {};
+        var right = outside(last, 'right', icons(attacker.mercenaries).concat([named(data.attacker, false)]));
+        linkNames.push(right);
+      }
       table.appendChild(tr);
     }
 
@@ -370,7 +436,6 @@ var ProLeakOverview = (function () {
       var holder = el('div', 'proleak-overview-boards');
       holder.id = BoardsId;
       doc.body.appendChild(holder);
-      var width = Columns.reduce(function (sum, c) { return sum + Math.round(c[1] * (standard ? Larger : 1)); }, 0);
       panes.forEach(function (pane) {
         var players = (pane.players || []).filter(function (p) { return rows[p]; });
         if (!players.length) { return; }
@@ -381,12 +446,13 @@ var ProLeakOverview = (function () {
         board.style.width = 'calc(' + (a[2] * 100) + 'vw - ' + right + 'px)';
         board.style.bottom = ((1 - a[1] - a[3]) * 100) + 'vh';
         var table = el('table', 'proleak-board-table');
-        table.style.width = width + 'px';
         header(table);
         players.forEach(function (p) { line(table, p, rows[p]); });
         board.appendChild(table);
         holder.appendChild(board);
       });
+      fit(holder);
+      linkNames.forEach(function (n) { n.style.opacity = String(fade); });
     }
 
     // The player whose name is under the mouse: a line of a board.
@@ -586,6 +652,11 @@ var ProLeakOverview = (function () {
       // the resources, and back.
       key: function (m) {
         if (!watching) { return; }
+        if (m.key === 'q') {
+          more = !more;
+          draw();
+          return;
+        }
         if (m.key === 'tab') {
           held = autotabOn;
           if (!autotabOn) { toggled = !toggled; }

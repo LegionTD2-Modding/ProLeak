@@ -221,3 +221,22 @@ test('time marks come at steps that suit the length, at most eight of them', () 
   assert.strictEqual(ProLeakPlaybar.markStep(5000), 900);
   assert.deepStrictEqual([30, 60, 90, 600].map(ProLeakPlaybar.markLabel), ['30s', '1mn', '1mn30', '10mn']);
 });
+
+test('a right click on the top bar wave number shows or hides the timeline, before the game takes it as a ping', () => {
+  const { doc, sent, bar: b } = bar(true);
+  const shield = doc.createElement('div');
+  shield.className = 'waves-shield';
+  const number = shield.appendChild(doc.createElement('div'));
+  doc.body.appendChild(shield);
+  let stopped = 0;
+  const click = (button, target) => doc.docListeners.mousedown({ button, target, stopPropagation() { stopped++; } });
+  // Out of a replay, and a left click or a right click elsewhere, ask nothing.
+  click(2, number);
+  b.set(shown());
+  click(0, number);
+  click(2, doc.body);
+  assert.strictEqual(sent.filter((m) => m.button === 'timeline').length, 0);
+  click(2, number);
+  assert.deepStrictEqual(sent.pop(), { op: 'playback.control', id: 'core/playback', button: 'timeline' });
+  assert.strictEqual(stopped, 1);
+});

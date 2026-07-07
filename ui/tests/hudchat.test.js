@@ -131,3 +131,12 @@ test('hiding the chat empties it; showing it again leaves it as it is', () => {
   doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });
   assert.strictEqual(cleared, 2);
 });
+
+test('the switch is named for what it does: Hide interface, then Show interface', () => {
+  const { doc, chat } = page(false);
+  chat.set(true);
+  const button = doc.getElementById('proleak-chat-switch');
+  assert.strictEqual(button.attrs.title, 'Hide interface');
+  button.listeners.mousedown({ stopPropagation() {} });
+  assert.strictEqual(button.attrs.title, 'Show interface');
+});

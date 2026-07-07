@@ -110,6 +110,7 @@ var ProLeakHudChat = (function () {
         doc.body.appendChild(button);
       }
       button.style.backgroundImage = 'url(' + (muted ? Hidden : Shown) + ')';
+      button.setAttribute('title', muted ? 'Show interface' : 'Hide interface');
       bodyClass(muted);
       place();
     }

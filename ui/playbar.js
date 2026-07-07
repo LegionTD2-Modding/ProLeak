@@ -175,7 +175,25 @@ var ProLeakPlaybar = (function () {
       if (rate !== state.rate) { control('rate', rate); }
     }
 
+    // Whether a node is in the top bar's wave number (the game's waves shield).
+    function inShield(node) {
+      for (var n = node; n && n !== doc.body; n = n.parentNode) {
+        if ((' ' + (n.className || '') + ' ').indexOf(' waves-shield ') >= 0) { return true; }
+      }
+      return false;
+    }
+
+    // A right click on the wave number shows or hides the timeline, before the game takes it as a
+    // ping of the wave; one on the timeline hides it.
+    function rightClicked(e) {
+      if (!state || !e || e.button !== 2 || !inShield(e.target)) { return; }
+      if (e.stopPropagation) { e.stopPropagation(); }
+      if (e.preventDefault) { e.preventDefault(); }
+      control('timeline');
+    }
+
     if (doc.addEventListener) {
+      doc.addEventListener('mousedown', rightClicked, true);
       doc.addEventListener('mousemove', moved);
       doc.addEventListener('mouseup', released);
     }

@@ -260,7 +260,6 @@ internal static class WatchHud
         GroundSwords.End();
         SendIcons.End();
         GroundOverlay.Set(Fighters, new List<object?>());
-        GroundOverlay.Set(Sends, new List<object?>());
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
     }
@@ -353,6 +352,7 @@ internal static class WatchHud
                 ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
                 ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(p)),
                 ["mercenaries"] = Mercenaries(p, defender, wave, fight), ["king"] = KingUpgrades(p, defender, wave, fight),
+                ["queuedWorkers"] = p < UnitPurchasingQueues.AlliedWorkerQueueCounts.Length && UnitPurchasingQueues.AlliedWorkerQueueCounts[p] is { } workers ? workers.Values.Sum() : 0,
                 // Only the waves reached: a replay knows a wave's sends from its build phase on.
                 ["received"] = Snapshot.PlayerProperties[p].MythiumReceivedPerWave.Where(kv => kv.Key < wave || (kv.Key == wave && fight))
                     .ToDictionary<KeyValuePair<int, int>, string, object?>(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => kv.Value),
@@ -440,12 +440,8 @@ internal static class WatchHud
     }
 
     private const string Fighters = "fighters";
-    private const string Sends = "sends";
     // The marks autotab fades with the lanes (the name cards stay, each changing its look).
-    private static readonly string[] Faded = { Fighters, Sends, GroundCards.Owner };
-    // Standard, overview, overview straight down, standard again.
-    private const float UnderLane = 1.4f;
-    private const float SendsDepth = 1f;
+    private static readonly string[] Faded = { Fighters, GroundCards.Owner };
 
     // The lanes asked for: their fighters on the ground (GroundOverlay), and with every lane asked
     // for (Tab, or autotab), the game's bars hidden over each fighter whose icon shows (FighterBars)
@@ -458,22 +454,7 @@ internal static class WatchHud
     {
         var players = Asked();
         GroundOverlay.Set(Fighters, players.SelectMany(OverviewHover.Fighters).ToList());
-        GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
         _hoverShown = players.Count > 0;
-    }
-
-    // Under a lane: what its player sends to their target and the king upgrades they bought, for the wave.
-    private static object? SendsUnder(ushort player)
-    {
-        var lane = SquareApi.GetRegion("Lane" + player).Area;
-        if (lane.Width <= 0f) { return null; }
-        var wave = HudApi.GetWaveNumber();
-        var fight = HudApi.HudTheme == Fight;
-        var defender = Defender(player);
-        var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
-        if (icons.Count == 0) { return null; }
-        var near = lane.BottomLeft.z - UnderLane - SendsDepth;
-        return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, near + SendsDepth, new Dictionary<string, object?> { ["icons"] = icons });
     }
 
     // Space, Tab, Q and Ctrl, through the game's own input, which leaves out its keys while a menu,
@@ -485,13 +466,21 @@ internal static class WatchHud
             if (!_watching) { return; }
             Guard(() =>
             {
-                if (SpectatorOverview.Set(!SpectatorOverview.On) is { } refused) { Problem?.Invoke("the overview: " + refused); }
+                // Standard, overview, overview straight down, standard again.
+                var (overview, topDown) = ProLeak.Core.Ui.ViewCycle.Next(SpectatorOverview.On, TopDown.On);
+                if (SpectatorOverview.Set(overview) is { } refused) { Problem?.Invoke("the overview: " + refused); }
+                TopDown.Set(topDown && SpectatorOverview.On);
                 Changed();
             });
         });
         InputApi.BindHardcodedKey(KeyCode.Tab, InputPressedType.Down, InputType.DisabledIfMenuOrChat, () =>
         {
             if (_watching) { Send(new Dictionary<string, object?> { ["op"] = "overview.key", ["id"] = "core/overview", ["key"] = "tab" }); }
+        });
+        // Q: the boards' leak totals in place of their resources, and back.
+        InputApi.BindHardcodedKey(KeyCode.Q, InputPressedType.Down, InputType.DisabledIfMenuOrChat, () =>
+        {
+            if (_watching) { Send(new Dictionary<string, object?> { ["op"] = "overview.key", ["id"] = "core/overview", ["key"] = "q" }); }
         });
         // Let go whatever is open, so a Tab held never stays held.
         InputApi.BindHardcodedKey(KeyCode.Tab, InputPressedType.Up, InputType.Hardcoded, () =>
