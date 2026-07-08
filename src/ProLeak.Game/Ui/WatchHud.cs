@@ -260,6 +260,7 @@ internal static class WatchHud
         GroundSwords.End();
         SendIcons.End();
         GroundOverlay.Set(Fighters, new List<object?>());
+        GroundOverlay.Set(Sends, new List<object?>());
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
         _state = "";
     }
@@ -440,8 +441,12 @@ internal static class WatchHud
     }
 
     private const string Fighters = "fighters";
+    private const string Sends = "sends";
     // The marks autotab fades with the lanes (the name cards stay, each changing its look).
-    private static readonly string[] Faded = { Fighters, GroundCards.Owner };
+    private static readonly string[] Faded = { Fighters, Sends, GroundCards.Owner };
+    // Standard, overview, overview straight down, standard again.
+    private const float UnderLane = 1.4f;
+    private const float SendsDepth = 1f;
 
     // The lanes asked for: their fighters on the ground (GroundOverlay), and with every lane asked
     // for (Tab, or autotab), the game's bars hidden over each fighter whose icon shows (FighterBars)
@@ -454,7 +459,22 @@ internal static class WatchHud
     {
         var players = Asked();
         GroundOverlay.Set(Fighters, players.SelectMany(OverviewHover.Fighters).ToList());
+        GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
         _hoverShown = players.Count > 0;
+    }
+
+    // Under a lane: what its player sends to their target and the king upgrades they bought, for the wave.
+    private static object? SendsUnder(ushort player)
+    {
+        var lane = SquareApi.GetRegion("Lane" + player).Area;
+        if (lane.Width <= 0f) { return null; }
+        var wave = HudApi.GetWaveNumber();
+        var fight = HudApi.HudTheme == Fight;
+        var defender = Defender(player);
+        var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
+        if (icons.Count == 0) { return null; }
+        var near = lane.BottomLeft.z - UnderLane - SendsDepth;
+        return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, near + SendsDepth, new Dictionary<string, object?> { ["icons"] = icons });
     }
 
     // Space, Tab, Q and Ctrl, through the game's own input, which leaves out its keys while a menu,
