@@ -146,13 +146,16 @@ internal static class PerfMonitor
     /// <summary>ProLeak's own work in a frame, measured by its caller.</summary>
     public static void ProLeakTook(long ticks) => _proleakTicks += ticks;
 
+    /// <summary>Whether a game shows, past its first wave's start. Before the game's UI is bound (<paramref name="started"/> false) it reads nothing of the game.</summary>
+    public static bool InGame(bool started) => started && HudApi.CurrentView == "game" && HudApi.GetWaveNumber() >= 1;
+
     /// <summary>Each frame, first thing: the frame before goes to its group, and a new one starts.</summary>
-    public static void Frame()
+    public static void Frame(bool started)
     {
         if (!_on || _ledger == null) { return; }
         try
         {
-            var inGame = HudApi.CurrentView == "game" && HudApi.GetWaveNumber() >= 1;
+            var inGame = InGame(started);
             if (inGame && !_sampling) { Record(); }
             else if (!inGame && _group.Length > 0) { EndGroup(); }
             _sampling = false;

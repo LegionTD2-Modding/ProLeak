@@ -991,6 +991,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private LocalServer.LocalHost? _local;
     private GameServices? _services;
     private bool _uiBound;
+
+    /// <summary>Whether the game has bound its UI: its statics are safe to read from then on.</summary>
+    internal bool UiBound => _uiBound;
     private bool _dataWarm;
 
     // The game's data tables load early in the main menu. Reading them is ProLeak's cost, so it
@@ -1086,7 +1089,7 @@ internal sealed class FramePump : MonoBehaviour
     // The performance monitor (perf:) takes each frame first, then ProLeak's own time in it.
     private void Update()
     {
-        Diagnostics.PerfMonitor.Frame();
+        Diagnostics.PerfMonitor.Frame(Owner?.UiBound == true);
         var started = System.Diagnostics.Stopwatch.GetTimestamp();
         Owner?.Tick();
         Diagnostics.PerfMonitor.ProLeakTook(System.Diagnostics.Stopwatch.GetTimestamp() - started);
