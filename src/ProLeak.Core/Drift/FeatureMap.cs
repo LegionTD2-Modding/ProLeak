@@ -56,6 +56,7 @@ public static class FeatureMap
         ("ProLeak.Game.Ui.", new[] { "ui" }),
         ("ProLeak.Game.World.", new[] { "world" }),
         ("ProLeak.Game.Advanced.", new[] { "advanced" }),
+        ("ProLeak.Game.Diagnostics.PerfMonitor", new[] { "perf" }),
         ("ProLeak.Game.GameAssets.AssetStore", new[] { "assets.resources", "assets.sounds", "assets.music", "assets.models" }),
         ("ProLeak.Game.GameAssets.SceneAssets", new[] { "assets.map", "assets.effects", "assets.lighting" }),
         ("ProLeak.Game.GameAssets.LaneShaders", new[] { "assets.lanes" }),

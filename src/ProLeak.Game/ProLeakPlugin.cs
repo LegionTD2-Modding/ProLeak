@@ -239,6 +239,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.SpectatorFloats.Patch(services.Store.Late);
         Ui.SpectatorEndSounds.Patch(services.Store.Late);
         Ui.SpectatorAlarms.Patch(services.Store.Late);
+        if (runtime.Config.PerfEnabled)
+        {
+            Diagnostics.PerfMonitor.Start(services.Store.Late, runtime.Paths.Logs, m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
+                () => (Ui.SpectatorOverview.Shown ? "overview" : "standard") + (Ui.TopDown.On ? " straight-down" : ""));
+        }
         Ui.SpectatorChat.Patch(services.Store.Late);
         Ui.SpectatorPointers.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>
@@ -1078,9 +1083,25 @@ internal sealed class FramePump : MonoBehaviour
 {
     internal ProLeakPlugin? Owner { get; set; }
 
-    private void Update() => Owner?.Tick();
+    // The performance monitor (perf:) takes each frame first, then ProLeak's own time in it.
+    private void Update()
+    {
+        Diagnostics.PerfMonitor.Frame();
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        Owner?.Tick();
+        Diagnostics.PerfMonitor.ProLeakTook(System.Diagnostics.Stopwatch.GetTimestamp() - started);
+    }
 
-    private void LateUpdate() => Owner?.LateTick();
+    private void LateUpdate()
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        Owner?.LateTick();
+        Diagnostics.PerfMonitor.ProLeakTook(System.Diagnostics.Stopwatch.GetTimestamp() - started);
+    }
 
-    private void OnApplicationQuit() => Owner?.Stop();
+    private void OnApplicationQuit()
+    {
+        Diagnostics.PerfMonitor.Stop();
+        Owner?.Stop();
+    }
 }

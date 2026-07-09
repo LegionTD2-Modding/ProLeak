@@ -35,6 +35,29 @@ thirty-wave game makes a file of about 50 MB.
     [`tools/scrub-capture.py`](../tools/scrub-capture.py) replaces them with placeholders (`P1`,
     `name1`) and can cut a tick range. Run it before sharing a capture or a slice of one.
 
+## Performance figures
+
+`perf: true` measures every frame of a game or a replay:
+
+- the frame time, the main and render thread times, the GPU time when the driver reports it;
+- Unity's render counters (batches, SetPass calls, draw calls, triangles, shadow casters) and the
+  memory the frame allocated;
+- the time the game spends in its update, its snapshot, its logic, its network code, its HUD,
+  its health bars and their canvases;
+- the time every camera takes to render, and ProLeak's own time, split by part (plugins, the
+  interface, the world read, assets, panes, the rest, and its late update);
+- each step of Unity's player loop, summed by phase and by kind (scripts, animation, particles,
+  skinning, canvases, rendering, presenting, physics), and the time outside the loop;
+- once a second, how many units, health bars, bar canvases and realtime lights the scene holds
+  (that frame's times are left out). Baked lights are left out of the count: they cost nothing
+  as a frame renders.
+
+Frames group by wave, phase (build or fight) and view (standard or overview). When a group ends,
+the log gets a `PERF` line with its frame count, each time's p50/p95/p99 and each count's average
+and maximum. Every frame goes to `ProLeak/logs/perf-<date>-<time>.csv`, one row per frame.
+
+The measuring hooks cost a little time of their own.
+
 ## Drift dumps
 
 `drift_dump: true` fingerprints every game member and message ProLeak depends on again at

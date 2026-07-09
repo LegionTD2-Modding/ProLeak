@@ -373,6 +373,14 @@ budgets:
     }
 
     [Fact]
+    public void PerfMeasuresOnlyInDevMode()
+    {
+        Assert.False(CoreConfig.Load(Write("perf.yml", "perf: true\n")).PerfEnabled);
+        Assert.True(CoreConfig.Load(Write("perf-dev.yml", "dev: true\nperf: true\n")).PerfEnabled);
+        Assert.NotEmpty(CoreConfig.Load(Write("perf-bad.yml", "perf: often\n")).Warnings);
+    }
+
+    [Fact]
     public void TheLocalGameEloIsReadAndSaved()
     {
         Assert.Null(CoreConfig.Load(Path.Combine(_dir, "none.yml")).LocalGameElo);
