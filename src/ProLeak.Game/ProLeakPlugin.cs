@@ -271,7 +271,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             services.Data.UpgradeRelated, services.Data.SpellMarks);
         _reader = reader;
         _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount,
-            services.Data.UpgradesInto);
+            services.Data.UpgradesInto, () => reader.ReadHeader(Time.frameCount), reader.ReadUnit);
         services.WorldSource = _world;
         _messages = messages;
         services.Messages = messages;

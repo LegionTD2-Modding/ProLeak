@@ -104,8 +104,39 @@ def test_world_reads_once_per_frame(game):
         as_plugin(lambda: [u.hp for u in world.units()])
     assert game.world_calls - before == 1
     game.frame = 2
-    as_plugin(world.player)
+    as_plugin(lambda: [u.hp for u in world.units()])
     assert game.world_calls - before == 2
+
+
+def test_a_player_or_the_phase_reads_the_header_alone_once_a_frame(game):
+    game.frame = 5
+    before = (game.world_calls, game.header_calls)
+    as_plugin(lambda: [world.player(), world.phase, world.wave, world.players(), world.teams()])
+    assert (game.world_calls - before[0], game.header_calls - before[1]) == (0, 1)
+
+
+def test_one_unit_is_read_alone_and_kept_for_the_frame(game):
+    game.frame = 6
+    before = (game.world_calls, game.unit_calls)
+    for _ in range(50):
+        as_plugin(lambda: world.unit(2).hp)
+    assert (game.world_calls - before[0], game.unit_calls - before[1]) == (0, 1)
+    # Once every unit is read in the frame, a unit comes from that read.
+    as_plugin(lambda: world.units())
+    game.frame = 7
+    as_plugin(lambda: world.units())
+    calls = game.unit_calls
+    as_plugin(lambda: world.unit(3))
+    assert game.unit_calls == calls
+
+
+def test_a_unit_that_came_or_went_reads_only_the_units_asked_again(game):
+    game.frame = 8
+    as_plugin(lambda: world.unit(2).hp)
+    before = (game.world_calls, game.unit_calls)
+    game.world_epoch += 1
+    as_plugin(lambda: world.unit(2).hp)
+    assert (game.world_calls - before[0], game.unit_calls - before[1]) == (0, 1)
 
 
 def test_a_unit_that_appears_mid_frame_is_seen(game):

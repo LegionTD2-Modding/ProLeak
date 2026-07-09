@@ -49,6 +49,60 @@ public class WorldPumpTests
         Assert.Equal(before, _reads);
     }
 
+    private int _headers;
+    private int _units;
+
+    private WorldPump Light() => new(() =>
+    {
+        _reads++;
+        return new WorldFrame { Frame = _frame, Phase = _phase, Units = new[] { new UnitState { Id = 7, Type = "crab_unit_id" } } };
+    }, _bus, () => _frame, readHeader: () =>
+    {
+        _headers++;
+        return new WorldFrame { Frame = _frame, Phase = _phase };
+    }, readUnit: id =>
+    {
+        _units++;
+        return id == 7 ? new UnitState { Id = 7, Type = "crab_unit_id" } : null;
+    });
+
+    [Fact]
+    public void AHeaderOrOneUnitNeverReadsTheWholeWorld()
+    {
+        var pump = Light();
+        Assert.Contains("\"phase\":\"build\"", pump.HeaderJson());
+        Assert.Contains("\"units\":[]", pump.HeaderJson());
+        Assert.Contains("crab_unit_id", pump.UnitJson(7));
+        Assert.Equal("null", pump.UnitJson(8));
+        Assert.Equal((0, 1, 2), (_reads, _headers, _units));
+    }
+
+    [Fact]
+    public void AHeaderIsReadOncePerFrameAndAgainAfterAUnitCameOrWent()
+    {
+        var pump = Light();
+        pump.HeaderJson();
+        pump.HeaderJson();
+        Assert.Equal(1, _headers);
+        pump.Invalidate();
+        pump.HeaderJson();
+        Assert.Equal(2, _headers);
+        _frame++;
+        pump.HeaderJson();
+        Assert.Equal(3, _headers);
+    }
+
+    [Fact]
+    public void OnceTheWholeWorldIsReadTheHeaderAndUnitsComeFromIt()
+    {
+        var pump = Light();
+        pump.Json();
+        Assert.Contains("\"units\":[]", pump.HeaderJson());
+        Assert.Contains("crab_unit_id", pump.UnitJson(7));
+        Assert.Equal((1, 0, 0), (_reads, _headers, _units));
+        Assert.Equal(1, pump.LastUnits);
+    }
+
     [Fact]
     public void JsonReadsOncePerFrame()
     {

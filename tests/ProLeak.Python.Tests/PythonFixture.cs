@@ -37,7 +37,34 @@ public sealed class FakeGame : IGameServices
     public (long, string?, double?, double?) LastStyle;
     public event Action<long>? NameplateGone;
     public string? World;
-    public string? WorldJson() => World;
+    public int WorldReads;
+    public int HeaderReads;
+    public int UnitReads;
+    public string? WorldJson()
+    {
+        WorldReads++;
+        return World;
+    }
+
+    // The header and one unit, from the whole world the test gives.
+    public string? WorldHeaderJson()
+    {
+        HeaderReads++;
+        if (World == null || System.Text.Json.Nodes.JsonNode.Parse(World) is not System.Text.Json.Nodes.JsonObject w) { return World; }
+        w["units"] = new System.Text.Json.Nodes.JsonArray();
+        return w.ToJsonString();
+    }
+
+    public string WorldUnitJson(short id)
+    {
+        UnitReads++;
+        if (World == null || System.Text.Json.Nodes.JsonNode.Parse(World) is not System.Text.Json.Nodes.JsonObject w || w["units"] is not System.Text.Json.Nodes.JsonArray units) { return "null"; }
+        foreach (var u in units)
+        {
+            if (u?["id"]?.GetValue<int>() == id) { return u.ToJsonString(); }
+        }
+        return "null";
+    }
     public long Stamp { get; set; } = 1;
     public long WorldStamp() => Stamp;
     public System.Collections.Generic.List<string> DataRead { get; } = new();

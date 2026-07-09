@@ -25,6 +25,12 @@ public interface IGameServices
     /// <summary>Changes whenever <see cref="WorldJson"/> would return a newer world.</summary>
     long WorldStamp();
 
+    /// <summary>This frame's world without its units, as JSON (its "units" empty), or null when no game is running.</summary>
+    string? WorldHeaderJson();
+
+    /// <summary>One unit now as JSON (see UnitState), or "null" when no unit stands on that id.</summary>
+    string WorldUnitJson(short id);
+
     /// <summary>Every entity of a game data module with its fields, keyed by entity id; "{}" before the tables load.</summary>
     string DataModuleJson(string module);
     void ChatSay(string text);
@@ -261,6 +267,8 @@ public sealed class NullGameServices : IGameServices
     public string? ShareGroundImage(string owner, string path) => null;
     public string? WorldJson() => null;
     public long WorldStamp() => 0;
+    public string? WorldHeaderJson() => null;
+    public string WorldUnitJson(short id) => "null";
     public string DataModuleJson(string module) => "{}";
     public void ChatSay(string text) => throw new InvalidOperationException("not in game");
     public void ChatSend(string text) => throw new InvalidOperationException("not in game");

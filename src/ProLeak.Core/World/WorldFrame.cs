@@ -138,6 +138,9 @@ public sealed class WorldFrame
         }
     }
 
+    /// <summary>The same world with no units: what a plugin reads of the players, teams, wave and phase.</summary>
+    public WorldFrame WithoutUnits() => new() { Frame = Frame, Wave = Wave, Phase = Phase, Players = Players, Teams = Teams };
+
     public string ToJson() => Json.Write(new Dictionary<string, object?>
     {
         ["frame"] = Frame, ["wave"] = Wave, ["phase"] = Phase,

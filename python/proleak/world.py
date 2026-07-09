@@ -15,7 +15,7 @@ from . import _runtime, data
 from .data import LegionInfo, MastermindInfo, SpellInfo, UnitInfo, WaveInfo
 from .errors import UnitGone, mapped
 
-_cache = {"stamp": None, "world": None, "units": {}, "players": {}}
+_cache = {"stamp": None, "world": None, "header": None, "units": {}, "players": {}, "single": {}, "whole": False, "headed": False}
 
 wave: int
 """The wave being played or built for; 0 outside a game."""
@@ -30,29 +30,57 @@ _KINDS = {"ai_fighter": "fighter", "ai_attacker": "mercenary", "ai_creature": "w
 
 def _clear():
     """Forget the cached frame (tests)."""
-    _cache.update(stamp=None, world=None, units={}, players={})
+    _cache.update(stamp=None, world=None, header=None, units={}, players={}, single={}, whole=False, headed=False)
 
 
-def _world():
-    """This frame's world without its units (the wave, the phase, the players and teams), or None
-    outside a game."""
+def _sync():
+    """A new frame, or a unit came or went: what was read goes."""
     _runtime.require_main("world")
     stamp = _runtime.bridge().WorldStamp()
     if _cache["stamp"] != stamp:
+        _cache.update(stamp=stamp, world=None, header=None, units={}, players={}, single={}, whole=False, headed=False)
+
+
+def _index_players(w):
+    _cache["players"] = {p["slot"]: p for p in (w or {}).get("players", [])}
+
+
+def _world():
+    """This frame's whole world dict (every unit), or None outside a game. Read only when a plugin
+    lists units: the rest asks for the header or one unit."""
+    _sync()
+    if not _cache["whole"]:
         raw = json.loads(str(_runtime.bridge().WorldJson()))
-        _cache.update(stamp=stamp, world=raw,
-                      units={u["id"]: u for u in (raw or {}).get("units", [])},
-                      players={p["slot"]: p for p in (raw or {}).get("players", [])})
+        _cache.update(world=raw, header=raw, whole=True, headed=True,
+                      units={u["id"]: u for u in (raw or {}).get("units", [])})
+        _index_players(raw)
     return _cache["world"]
 
 
+def _header():
+    """This frame's world without its units (the wave, the phase, the players and teams), or None
+    outside a game."""
+    _sync()
+    if not _cache["headed"]:
+        raw = json.loads(str(_runtime.bridge().WorldHeaderJson()))
+        _cache.update(header=raw, headed=True)
+        _index_players(raw)
+    return _cache["header"]
+
+
 def _unit_state(unit_id):
-    _world()
-    return _cache["units"].get(unit_id)
+    """One unit's state now, or None: from the whole world when it was read, else read alone."""
+    _sync()
+    if _cache["whole"]:
+        return _cache["units"].get(unit_id)
+    single = _cache["single"]
+    if unit_id not in single:
+        single[unit_id] = json.loads(str(_runtime.bridge().WorldUnitJson(int(unit_id))))
+    return single[unit_id]
 
 
 def _player_state(slot):
-    _world()
+    _header()
     return _cache["players"].get(slot)
 
 
@@ -553,7 +581,7 @@ class Player:
                 if you is not None and you.leaked(ev.wave) > 0:
                     chat.say(f"leaked {you.leaked(ev.wave):.0f}% of wave {ev.wave}")
         """
-        w = wave if wave is not None else (_world() or {}).get("wave", 0)
+        w = wave if wave is not None else (_header() or {}).get("wave", 0)
         return float(self._state()["leaked"].get(str(w), 0.0))
 
     def tab_build(self) -> list[TabFighter]:
@@ -621,7 +649,7 @@ class Team:
         """Its id."""
 
     def _state(self):
-        w = _world() or {}
+        w = _header() or {}
         return next((t for t in w.get("teams", []) if t["id"] == self.id), {"players": [], "king": -1})
 
     @property
@@ -673,7 +701,7 @@ def players() -> list[Player]:
                 workers = f"{p.workers:.1f} workers"
                 cmd.reply(f"{p.name}: {p.gold} gold, {p.income} income, {workers}")
     """
-    w = _world()
+    w = _header()
     return [Player(p["slot"]) for p in w["players"]] if w else []
 
 
@@ -704,7 +732,7 @@ def player(slot: int | None = _LOCAL) -> Player | None:
                 log.info(f"{second.name}: value {second.value}")
     """
     if slot is _LOCAL:
-        return player(int(_runtime.bridge().LocalPlayer())) if _world() else None
+        return player(int(_runtime.bridge().LocalPlayer())) if _header() else None
     if slot is None or (isinstance(slot, int) and slot < 0):
         return None
     return Player(int(slot)) if _player_state(int(slot)) is not None else None
@@ -722,7 +750,7 @@ def teams() -> list[Team]:
                 if team.king is not None:
                     cmd.reply(f"team {team.id}: king at {team.king.hp:.0f}")
     """
-    w = _world()
+    w = _header()
     return [Team(t["id"]) for t in w["teams"]] if w else []
 
 
@@ -857,10 +885,10 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
 
 def __getattr__(name):
     if name == "wave":
-        return (_world() or {}).get("wave", 0)
+        return (_header() or {}).get("wave", 0)
     if name == "phase":
-        return (_world() or {}).get("phase", "none")
+        return (_header() or {}).get("phase", "none")
     if name == "wave_info":
-        w = (_world() or {}).get("wave", 0)
+        w = (_header() or {}).get("wave", 0)
         return data.wave(w) if w else None
     raise AttributeError(name)

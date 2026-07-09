@@ -306,6 +306,8 @@ class FakeBridge:
         self.tables = {}
         self.world = None
         self.world_calls = 0
+        self.header_calls = 0
+        self.unit_calls = 0
         self.frame = 1
         self.world_epoch = 0
         self.local = 1
@@ -425,7 +427,7 @@ class FakeBridge:
     def Available(self, name): return self.unavailable.get(name, "")
 
     GATED = {"Action": "actions.*", "UnitJson": "world", "UnitsJson": "world", "LocalPlayer": "world", "DataModuleJson": "world",
-             "WorldJson": "world", "WorldStamp": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
+             "WorldJson": "world", "WorldStamp": "world", "WorldHeaderJson": "world", "WorldUnitJson": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
              "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "PingsHold": "ui", "PaneLook": "camera",
@@ -667,6 +669,22 @@ class FakeBridge:
     def WorldJson(self):
         self.world_calls += 1
         return self.world if self.world is not None else "null"
+
+    def WorldHeaderJson(self):
+        self.header_calls += 1
+        if self.world is None:
+            return "null"
+        w = json.loads(self.world)
+        if w is None:
+            return "null"
+        w["units"] = []
+        return json.dumps(w)
+
+    def WorldUnitJson(self, unit_id):
+        self.unit_calls += 1
+        w = json.loads(self.world) if self.world is not None else None
+        found = next((u for u in (w or {}).get("units", []) if u["id"] == unit_id), None)
+        return json.dumps(found)
 
     def DataModuleJson(self, module):
         self.data_calls += 1

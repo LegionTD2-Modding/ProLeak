@@ -106,7 +106,22 @@ internal sealed class GameServices : IGameServices
 
     public ProLeak.Core.World.WorldPump? WorldSource { get; set; }
 
-    public string? WorldJson() => Timed("world read", () => WorldSource?.Json());
+    // A whole read slow enough to tell: how much of it the game's tables took, and how much the JSON.
+    public string? WorldJson()
+    {
+        var started = System.Diagnostics.Stopwatch.GetTimestamp();
+        var json = WorldSource?.Json();
+        var ms = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+        if (ms > SlowMs && WorldSource is { } w)
+        {
+            Slow?.Invoke($"world read took {ms:F0} ms (game {w.LastReadMs:F0} ms, json {ms - w.LastReadMs:F0} ms, {w.LastUnits} units)");
+        }
+        return json;
+    }
+
+    public string? WorldHeaderJson() => Timed("world header read", () => WorldSource?.HeaderJson());
+
+    public string WorldUnitJson(short id) => WorldSource?.UnitJson(id) ?? "null";
     public long WorldStamp() => WorldSource?.Stamp() ?? 0;
 
     public World.DataCatalog Data { get; } = new();

@@ -190,6 +190,22 @@ public sealed partial class Bridge
         return _s.Game.WorldStamp();
     }
 
+    /// <summary>Main thread. This frame's world without its units, "null" outside a game.</summary>
+    public string WorldHeaderJson()
+    {
+        RequireMain("world");
+        Require();
+        return _s.Game.WorldHeaderJson() ?? "null";
+    }
+
+    /// <summary>Main thread. One unit now, "null" when none stands on <paramref name="id"/>.</summary>
+    public string WorldUnitJson(int id)
+    {
+        RequireMain("world");
+        Require();
+        return id < short.MinValue || id > short.MaxValue ? "null" : _s.Game.WorldUnitJson(Convert.ToInt16(id));
+    }
+
     /// <summary>
     /// Main thread. Lays a mark of <paramref name="kind"/> (text, image, board) on the ground,
     /// centred on (x, z): its token. <paramref name="json"/> is the mark's data (GroundMarkSpec).
@@ -1363,6 +1379,8 @@ public sealed partial class Bridge
         ["WatchControl"] = "playback",
         ["WorldJson"] = "world",
         ["WorldStamp"] = "world",
+        ["WorldHeaderJson"] = "world",
+        ["WorldUnitJson"] = "world",
         ["WorldText"] = "ui",
     };
 

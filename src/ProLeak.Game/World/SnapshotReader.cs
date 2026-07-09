@@ -98,12 +98,33 @@ internal sealed class SnapshotReader
 
     private static bool Hidden(UnitProperties p) => (p.Flags.Get() & TargetFilter.Hidden) != 0;
 
-    public WorldFrame? Read(long frame)
+    public WorldFrame? Read(long frame) => Read(frame, ReadUnits);
+
+    /// <summary>The world without its units: the players, teams (with their kings), wave and phase.</summary>
+    public WorldFrame? ReadHeader(long frame) => Read(frame, ReadKings);
+
+    /// <summary>One unit now, null when none stands on <paramref name="id"/> or no game runs.</summary>
+    public UnitState? ReadUnit(short id)
+    {
+        if (id < 0 || id >= Snapshot.UnitProperties.Length || Playing() == null) { return null; }
+        Scan();
+        if (!_generations!.Present(id)) { return null; }
+        var unit = ReadOne(id, Snapshot.RenderTime);
+        // A placed legion spell shows on the fighter it is placed on (MarkSpells).
+        if (unit.Owner >= 1 && unit.Owner <= 8 && (Snapshot.PlayerProperties[unit.Owner].PowerupSelected.Get() ?? "") is { Length: > 0 } spell)
+        {
+            var marks = _spellMarks(spell);
+            if (marks.Count > 0 && unit.Abilities.Any(marks.Contains)) { unit.Spell = spell; }
+        }
+        return unit;
+    }
+
+    private WorldFrame? Read(long frame, Func<List<UnitState>> readUnits)
     {
         var playing = Playing();
         if (playing == null) { return null; }
         Scan();
-        var units = ReadUnits();
+        var units = readUnits();
         var teams = Teams(playing, units);
         var me = Assets.Api.ClientApi.GetLocalPlayer();
         var selected = Selected();
@@ -145,38 +166,55 @@ internal sealed class SnapshotReader
         var t = Snapshot.RenderTime;
         for (short id = 0; id < props.Length; id++)
         {
-            if (!_generations!.Present(id)) { continue; }
-            var p = props[id];
-            var type = p.UnitType.Get() ?? "";
-            var pos = p.Position.CurrentPosition;
-            list.Add(new UnitState
-            {
-                Id = id,
-                Type = type,
-                Owner = p.Owner.Get(),
-                Class = ClassOf(type),
-                Hp = p.Hp.GetLife(t),
-                MaxHp = p.Hp.GetMaxLife(t),
-                Mana = p.Mana.GetLife(t),
-                MaxMana = p.Mana.GetMaxLife(t),
-                X = pos.x,
-                Z = pos.z,
-                Alive = GameIds.Alive((p.Flags.Get() & TargetFilter.Dead) != 0, p.Hp.GetLife(t), p.Hp.GetMaxLife(t)),
-                // The game hides a tower while its fighter fights; the client may keep it active,
-                // so the fighter's back-link counts too.
-                Hidden = !Snapshot.CachedActive[id] || Hidden(p) || GameWorld.FighterOf(id) >= 0,
-                Generation = _generations!.Of(id),
-                Tower = GameWorld.TowerOf(id),
-                Fighter = GameWorld.FighterOf(id),
-                Target = p.AttackTarget.Get(),
-                TargetedBy = p.AttackTargetedBy.Get()?.ToList() ?? new List<short>(),
-                Upgrades = p.Upgrades?.ToList() ?? new List<string>(),
-                Researches = p.Researches?.ToList() ?? new List<string>(),
-                Abilities = p.ExtraAbilities.Get()?.ToList() ?? new List<string>(),
-                Buffs = p.Buffs.UniqueBuffTypes.ToDictionary(b => b, b => p.Buffs.GetCount(b)),
-            });
+            if (_generations!.Present(id)) { list.Add(ReadOne(id, t)); }
         }
         return list;
+    }
+
+    // The kings alone: what the teams need of the units.
+    private List<UnitState> ReadKings()
+    {
+        var list = new List<UnitState>();
+        var props = Snapshot.UnitProperties;
+        var t = Snapshot.RenderTime;
+        for (short id = 0; id < props.Length; id++)
+        {
+            if (_generations!.Present(id) && ClassOf(props[id].UnitType.Get() ?? "") == "ai_king") { list.Add(ReadOne(id, t)); }
+        }
+        return list;
+    }
+
+    private UnitState ReadOne(short id, long t)
+    {
+        var p = Snapshot.UnitProperties[id];
+        var type = p.UnitType.Get() ?? "";
+        var pos = p.Position.CurrentPosition;
+        return new UnitState
+        {
+            Id = id,
+            Type = type,
+            Owner = p.Owner.Get(),
+            Class = ClassOf(type),
+            Hp = p.Hp.GetLife(t),
+            MaxHp = p.Hp.GetMaxLife(t),
+            Mana = p.Mana.GetLife(t),
+            MaxMana = p.Mana.GetMaxLife(t),
+            X = pos.x,
+            Z = pos.z,
+            Alive = GameIds.Alive((p.Flags.Get() & TargetFilter.Dead) != 0, p.Hp.GetLife(t), p.Hp.GetMaxLife(t)),
+            // The game hides a tower while its fighter fights; the client may keep it active,
+            // so the fighter's back-link counts too.
+            Hidden = !Snapshot.CachedActive[id] || Hidden(p) || GameWorld.FighterOf(id) >= 0,
+            Generation = _generations!.Of(id),
+            Tower = GameWorld.TowerOf(id),
+            Fighter = GameWorld.FighterOf(id),
+            Target = p.AttackTarget.Get(),
+            TargetedBy = p.AttackTargetedBy.Get()?.ToList() ?? new List<short>(),
+            Upgrades = p.Upgrades?.ToList() ?? new List<string>(),
+            Researches = p.Researches?.ToList() ?? new List<string>(),
+            Abilities = p.ExtraAbilities.Get()?.ToList() ?? new List<string>(),
+            Buffs = p.Buffs.UniqueBuffTypes.ToDictionary(b => b, b => p.Buffs.GetCount(b)),
+        };
     }
 
     private string ClassOf(string type)

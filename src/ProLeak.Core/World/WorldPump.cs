@@ -19,6 +19,10 @@ public sealed class WorldPump
     private readonly EventBus _bus;
     private readonly Func<long> _frame;
     private readonly Func<string, string, bool>? _upgradesInto;
+    private readonly Func<WorldFrame?>? _readHeader;
+    private readonly Func<short, UnitState?>? _readUnit;
+    private WorldFrame? _header;
+    private long _headerStamp = -1;
     private WorldFrame? _current;
     private long _currentFrame = -1;
     private long _epoch;
@@ -28,20 +32,32 @@ public sealed class WorldPump
     /// <param name="upgradesInto">True when the first unit type upgrades into the second (from the game data).</param>
     /// <param name="readHeader">Reads the world without its units (the teams' kings aside); null: the whole world.</param>
     /// <param name="readUnit">Reads one unit, null when no unit stands on that id; null: from the whole world.</param>
-    public WorldPump(Func<WorldFrame?> read, EventBus bus, Func<long> frame, Func<string, string, bool>? upgradesInto = null)
+    public WorldPump(Func<WorldFrame?> read, EventBus bus, Func<long> frame, Func<string, string, bool>? upgradesInto = null,
+        Func<WorldFrame?>? readHeader = null, Func<short, UnitState?>? readUnit = null)
     {
         _read = read;
         _bus = bus;
         _frame = frame;
         _upgradesInto = upgradesInto;
+        _readHeader = readHeader;
+        _readUnit = readUnit;
     }
+
+    /// <summary>How long the last whole read took in the game's tables, in milliseconds.</summary>
+    public double LastReadMs { get; private set; }
+
+    /// <summary>How many units the last whole read held.</summary>
+    public int LastUnits { get; private set; }
 
     private WorldFrame? Current()
     {
         var frame = _frame();
         if (frame != _currentFrame)
         {
+            var started = System.Diagnostics.Stopwatch.GetTimestamp();
             _current = _read();
+            LastReadMs = (System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency;
+            LastUnits = _current?.Units.Count ?? 0;
             _currentFrame = frame;
         }
         return _current;
@@ -62,6 +78,29 @@ public sealed class WorldPump
 
     /// <summary>This frame's world as JSON, or null when no game is running.</summary>
     public string? Json() => Current()?.ToJson();
+
+    /// <summary>
+    /// This frame's world without its units, as JSON (its "units" empty), or null when no game is
+    /// running: read once per <see cref="Stamp"/>, or taken from the whole world when that is read.
+    /// </summary>
+    public string? HeaderJson()
+    {
+        if (_readHeader == null || _currentFrame == _frame()) { return Current()?.WithoutUnits().ToJson(); }
+        var stamp = Stamp();
+        if (stamp != _headerStamp)
+        {
+            _header = _readHeader();
+            _headerStamp = stamp;
+        }
+        return _header?.ToJson();
+    }
+
+    /// <summary>One unit now as JSON, or "null" when no unit stands on <paramref name="id"/> (or no game runs).</summary>
+    public string UnitJson(short id)
+    {
+        var unit = _readUnit == null || _currentFrame == _frame() ? Current()?.Units.FirstOrDefault(u => u.Id == id) : _readUnit(id);
+        return unit == null ? "null" : ProLeak.Core.Text.Json.Write(unit.ToMap());
+    }
 
     public void Tick()
     {
