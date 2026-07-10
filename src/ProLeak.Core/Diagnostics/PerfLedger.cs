@@ -22,7 +22,11 @@ public sealed class PerfLedger
         "game_main_ms", "snapshot_refresh_ms", "game_logic_ms", "network_ms", "hud_system_ms", "hud_view_ms",
         "health_bars_ms", "health_bar_updates", "bar_canvases_ms", "bar_canvas_updates",
         "cameras_ms", "cameras", "proleak_ms",
-        "units", "active_bar_canvases", "active_health_bars", "point_lights", "directional_lights", "shadow_lights",
+        "loop_initialization_ms", "loop_early_update_ms", "loop_fixed_update_ms", "loop_pre_update_ms", "loop_update_ms",
+        "loop_pre_late_update_ms", "loop_post_late_update_ms", "loop_outside_ms",
+        "scripts_update_ms", "scripts_late_update_ms", "animation_ms", "particles_ms", "skinning_ms", "canvases_ms",
+        "render_ms", "present_ms", "physics_ms",
+        "units", "active_bar_canvases", "active_health_bars", "realtime_lights", "pixel_lights", "directional_lights", "shadow_lights",
     };
 
     private readonly List<(string Group, double[] Values)> _pending = new();

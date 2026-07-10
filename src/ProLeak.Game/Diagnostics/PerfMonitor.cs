@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Reflection;
 using Assets.Api;
 using ProLeak.Core.Diagnostics;
@@ -43,6 +44,12 @@ internal static class PerfMonitor
     private static ProfilerRecorder _mainThread, _renderThread, _batches, _setPass, _drawCalls, _triangles, _shadowCasters, _gcAlloc;
     private static readonly FrameTiming[] Timing = new FrameTiming[1];
     private static readonly Dictionary<int, long> CameraStart = new();
+    // Each camera's name and render time: in the frame now, and summed over the group.
+    private static readonly Dictionary<int, string> CameraNames = new();
+    private static readonly Dictionary<int, long> FrameCameras = new();
+    private static readonly Dictionary<int, long> GroupCameras = new();
+    private static double[] _groupSteps = Array.Empty<double>();
+    private static int _groupFrames;
     private static long _cameraTicks;
     private static int _cameras;
     private static long _proleakTicks;
@@ -74,8 +81,13 @@ internal static class PerfMonitor
         _gcAlloc = Record(ProfilerCategory.Memory, "GC Allocated In Frame");
         Camera.onPreCull += CameraBegins;
         Camera.onPostRender += CameraEnds;
-        log("PERF on: figures to " + _csv + "; Unity counters " + string.Join(", ", Available()));
+        var loop = LoopClock.Install() ? "player loop timed" : "player loop not timed";
+        RenderTuning.Start(log);
+        var keys = string.Join(", ", RenderTunes.All.Select(t => "Ctrl+Alt+" + t.Digit + " " + t.Name));
+        log("PERF on: figures to " + _csv + "; Unity counters " + string.Join(", ", Available()) + "; " + loop + "; rendering changes: " + keys);
     }
+
+    private static string Ms(double ms) => ms.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
 
     private static ProfilerRecorder Record(ProfilerCategory category, string name)
     {
@@ -138,9 +150,13 @@ internal static class PerfMonitor
 
     private static void CameraEnds(Camera camera)
     {
-        if (!CameraStart.TryGetValue(camera.GetInstanceID(), out var start)) { return; }
-        _cameraTicks += System.Diagnostics.Stopwatch.GetTimestamp() - start;
+        var id = camera.GetInstanceID();
+        if (!CameraStart.TryGetValue(id, out var start)) { return; }
+        var took = System.Diagnostics.Stopwatch.GetTimestamp() - start;
+        _cameraTicks += took;
         _cameras++;
+        if (!CameraNames.ContainsKey(id)) { CameraNames[id] = camera.name; }
+        FrameCameras[id] = (FrameCameras.TryGetValue(id, out var sum) ? sum : 0) + took;
     }
 
     /// <summary>ProLeak's own work in a frame, measured by its caller.</summary>
@@ -156,6 +172,7 @@ internal static class PerfMonitor
         try
         {
             var inGame = InGame(started);
+            if (inGame) { RenderTuning.Tick(); }
             if (inGame && !_sampling) { Record(); }
             else if (!inGame && _group.Length > 0) { EndGroup(); }
             _sampling = false;
@@ -178,12 +195,13 @@ internal static class PerfMonitor
             _cameraTicks = 0;
             _cameras = 0;
             _proleakTicks = 0;
+            FrameCameras.Clear();
         }
     }
 
     private static void Record()
     {
-        var group = $"wave {HudApi.GetWaveNumber()} {(VisibilityApi.CachedIsBattlePhase ? "fight" : "build")} {_view?.Invoke() ?? ""}".TrimEnd();
+        var group = $"wave {HudApi.GetWaveNumber()} {(VisibilityApi.CachedIsBattlePhase ? "fight" : "build")} {_view?.Invoke() ?? ""} {RenderTunes.Tag(RenderTuning.On)}".TrimEnd();
         if (group != _group)
         {
             if (_group.Length > 0) { EndGroup(); }
@@ -206,7 +224,12 @@ internal static class PerfMonitor
         if (_gcAlloc.Valid) { v["gc_alloc_kb"] = _gcAlloc.LastValue / 1024.0; }
         FrameTimingManager.CaptureFrameTimings();
         if (FrameTimingManager.GetLatestTimings(1, Timing) == 1 && Timing[0].gpuFrameTime > 0) { v["gpu_ms"] = Timing[0].gpuFrameTime; }
+        LoopClock.Fill(v);
         _ledger!.Frame(_group, v);
+        _groupFrames++;
+        if (_groupSteps.Length != LoopClock.Steps.Count) { _groupSteps = new double[LoopClock.Steps.Count]; }
+        for (var i = 0; i < _groupSteps.Length; i++) { _groupSteps[i] += LoopClock.LastFrame(i); }
+        foreach (var (id, ticks) in FrameCameras) { GroupCameras[id] = (GroupCameras.TryGetValue(id, out var sum) ? sum : 0) + ticks; }
     }
 
     // How many units, health bars, bar canvases and lights the scene holds now.
@@ -217,14 +240,18 @@ internal static class PerfMonitor
         Scene["units"] = units;
         Scene["active_bar_canvases"] = UnityEngine.Object.FindObjectsOfType<Assets.States.Components.WorldCanvas>().Length;
         Scene["active_health_bars"] = UnityEngine.Object.FindObjectsOfType<MOBAEnergyBar>().Length;
-        int point = 0, directional = 0, shadows = 0;
+        int realtime = 0, pixel = 0, directional = 0, shadows = 0;
         foreach (var light in UnityEngine.Object.FindObjectsOfType<Light>())
         {
-            if (!light.enabled) { continue; }
-            if (light.type == LightType.Directional) { directional++; } else { point++; }
+            // A baked light lives in the lightmaps and costs nothing as the frame renders.
+            if (!light.enabled || !RenderTuning.Realtime(light)) { continue; }
+            realtime++;
+            if (light.renderMode != LightRenderMode.ForceVertex) { pixel++; }
+            if (light.type == LightType.Directional) { directional++; }
             if (light.shadows != LightShadows.None) { shadows++; }
         }
-        Scene["point_lights"] = point;
+        Scene["realtime_lights"] = realtime;
+        Scene["pixel_lights"] = pixel;
         Scene["directional_lights"] = directional;
         Scene["shadow_lights"] = shadows;
     }
@@ -235,8 +262,25 @@ internal static class PerfMonitor
     {
         if (_ledger == null || _group.Length == 0) { return; }
         _log?.Invoke("PERF " + _ledger.Summary(_group));
+        if (_groupFrames > 0)
+        {
+            var frames = Convert.ToDouble(_groupFrames);
+            var cameras = GroupCameras.OrderByDescending(c => c.Value)
+                .Select(c => (CameraNames.TryGetValue(c.Key, out var name) ? name : "camera") + " " + Ms(c.Value * TickMs / frames));
+            _log?.Invoke("PERF cameras " + _group + ": " + string.Join(", ", cameras));
+            var steps = Enumerable.Range(0, _groupSteps.Length).OrderByDescending(i => _groupSteps[i]).Take(15)
+                .Select(i => LoopClock.Steps[i] + " " + Ms(_groupSteps[i] / frames));
+            _log?.Invoke("PERF steps " + _group + ": " + string.Join(", ", steps));
+        }
+        _log?.Invoke("PERF setup: quality " + QualitySettings.names[QualitySettings.GetQualityLevel()] + ", pixel lights " + QualitySettings.pixelLightCount
+            + ", shadows " + QualitySettings.shadows + " " + QualitySettings.shadowResolution + " " + Ms(QualitySettings.shadowDistance) + " m " + QualitySettings.shadowCascades + " cascades"
+            + ", msaa " + QualitySettings.antiAliasing + ", vsync " + QualitySettings.vSyncCount + ", target fps " + Application.targetFrameRate
+            + ", screen " + Screen.width + "x" + Screen.height);
         if (_csv != null) { File.AppendAllText(_csv, _ledger.TakeRows()); }
         _group = "";
+        _groupFrames = 0;
+        Array.Clear(_groupSteps, 0, _groupSteps.Length);
+        GroupCameras.Clear();
     }
 
     /// <summary>The game is closing: the last group goes out.</summary>
@@ -246,6 +290,8 @@ internal static class PerfMonitor
         EndGroup();
         Camera.onPreCull -= CameraBegins;
         Camera.onPostRender -= CameraEnds;
+        RenderTuning.Stop();
+        LoopClock.Uninstall();
         foreach (var r in Recorders) { r.Dispose(); }
         Recorders.Clear();
         _on = false;

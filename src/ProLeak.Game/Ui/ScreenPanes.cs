@@ -58,6 +58,17 @@ internal sealed class ScreenPanes
 
     public bool Split => _panes.Count > 0;
 
+    /// <summary>Whether <paramref name="camera"/> draws one of the panes (the game camera among them).</summary>
+    public bool Draws(Camera camera)
+    {
+        if (_panes.Count == 0) { return false; }
+        foreach (var (_, pane) in _panes)
+        {
+            if (pane == camera) { return true; }
+        }
+        return camera == GameCamera.DebugMainCameraComponent;
+    }
+
     public int Count => _panes.Count;
 
     /// <summary>

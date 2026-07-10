@@ -52,9 +52,31 @@ thirty-wave game makes a file of about 50 MB.
   (that frame's times are left out). Baked lights are left out of the count: they cost nothing
   as a frame renders.
 
-Frames group by wave, phase (build or fight) and view (standard or overview). When a group ends,
-the log gets a `PERF` line with its frame count, each time's p50/p95/p99 and each count's average
-and maximum. Every frame goes to `ProLeak/logs/perf-<date>-<time>.csv`, one row per frame.
+Frames group by wave, phase (build or fight), view (standard or overview) and the rendering
+changes switched on (below). When a group ends, the log gets four lines:
+
+| Line | Holds |
+|---|---|
+| `PERF <group>` | The frame count, each time's p50/p95/p99 and each count's average and maximum. |
+| `PERF cameras <group>` | Each camera by name, with its mean render time per frame. |
+| `PERF steps <group>` | The fifteen slowest player loop steps, with their mean time per frame. |
+| `PERF setup` | The quality level, pixel light count, shadow and anti-aliasing settings, frame rate cap and screen size. |
+
+Every frame goes to `ProLeak/logs/perf-<date>-<time>.csv`, one row per frame.
+
+### Rendering changes
+
+With `perf` on, Ctrl+Alt+2 switches the pane savings (`render_savings`, see
+[Settings](settings.md#general)) the other way for the session, and the log gets a `TUNE` line and
+the chat a line only this player sees. Frames measured with the savings on carry `tuned:panes` in
+their group (`wave 21 fight overview tuned:panes`), so one session measures a wave with and without
+them.
+
+| Keys | Change |
+|---|---|
+| Ctrl+Alt+1 | `lights`: every realtime light but the sun lights per vertex, so an object lit by one draws no extra pass. |
+| Ctrl+Alt+2 | `panes`: the overview's panes render without shadows or anti-aliasing. |
+| Ctrl+Alt+3 | `shadows`: shadows render in one cascade, so a caster near the camera is drawn once. |
 
 The measuring hooks cost a little time of their own.
 
