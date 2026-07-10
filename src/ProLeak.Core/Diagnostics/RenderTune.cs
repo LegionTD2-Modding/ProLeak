@@ -15,6 +15,9 @@ public enum RenderTune
 
     /// <summary>A split screen's panes render without shadows or anti-aliasing (the render_savings setting).</summary>
     Panes = 2,
+
+    /// <summary>Shadows render in one cascade, so a caster near the camera is drawn once.</summary>
+    Shadows = 4,
 }
 
 /// <summary>Names and keys of the rendering changes.</summary>
@@ -25,6 +28,7 @@ public static class RenderTunes
     {
         (RenderTune.Lights, "lights", 1),
         (RenderTune.Panes, "panes", 2),
+        (RenderTune.Shadows, "shadows", 3),
     };
 
     /// <summary>The tag a group carries while changes are on: empty with none, else <c>tuned:panes</c>.</summary>

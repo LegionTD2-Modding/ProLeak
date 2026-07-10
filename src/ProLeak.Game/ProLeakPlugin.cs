@@ -781,21 +781,28 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 _pumpSeen = true;
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, "frame pump running");
             }
+            Diagnostics.PerfMonitor.LapStart();
             Runtime.Tick(Time.frameCount);
+            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Plugins);
             UiHost?.Flush();
             _plates?.Face();
+            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Ui);
             WarmData();
             TickWorld();
+            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.World);
             Hooks.InputHooks.Poll();
             _services?.Store?.Tick();
             TickLoading();
             _services?.Scene?.Tick();
+            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Assets);
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
             Ui.PluginCamera.Tick(_uiBound);
+            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Panes);
             Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();
             _friends?.Tick();
+            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Other);
         }
         catch (Exception e)
         {
@@ -848,10 +855,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (Runtime == null) { return; }
         try
         {
+            Diagnostics.PerfMonitor.LapStart();
             _services?.Scene?.LateTick();
             Ui.ScreenPanes.Shared.LateTick();
             _services?.Lanes.LateTick();
             Ui.TopDown.LateTick();
+            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Late);
         }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "late frame: " + e); }
     }

@@ -22,6 +22,7 @@ public sealed class PerfLedger
         "game_main_ms", "snapshot_refresh_ms", "game_logic_ms", "network_ms", "hud_system_ms", "hud_view_ms",
         "health_bars_ms", "health_bar_updates", "bar_canvases_ms", "bar_canvas_updates",
         "cameras_ms", "cameras", "proleak_ms",
+        "proleak_plugins_ms", "proleak_ui_ms", "proleak_world_ms", "proleak_assets_ms", "proleak_panes_ms", "proleak_other_ms", "proleak_late_ms",
         "loop_initialization_ms", "loop_early_update_ms", "loop_fixed_update_ms", "loop_pre_update_ms", "loop_update_ms",
         "loop_pre_late_update_ms", "loop_post_late_update_ms", "loop_outside_ms",
         "scripts_update_ms", "scripts_late_update_ms", "animation_ms", "particles_ms", "skinning_ms", "canvases_ms",

@@ -162,6 +162,28 @@ internal static class PerfMonitor
     /// <summary>ProLeak's own work in a frame, measured by its caller.</summary>
     public static void ProLeakTook(long ticks) => _proleakTicks += ticks;
 
+    /// <summary>The parts of ProLeak's frame work, in <see cref="Lap"/>'s order.</summary>
+    public enum Part { Plugins, Ui, World, Assets, Panes, Other, Late }
+
+    private static readonly string[] PartMetrics = { "proleak_plugins_ms", "proleak_ui_ms", "proleak_world_ms", "proleak_assets_ms", "proleak_panes_ms", "proleak_other_ms", "proleak_late_ms" };
+    private static readonly long[] PartTicks = new long[PartMetrics.Length];
+    private static long _lap;
+
+    /// <summary>A part of ProLeak's frame work starts.</summary>
+    public static void LapStart()
+    {
+        if (_on) { _lap = System.Diagnostics.Stopwatch.GetTimestamp(); }
+    }
+
+    /// <summary>Part <paramref name="part"/> of ProLeak's frame work ended; the next starts.</summary>
+    public static void Lap(Part part)
+    {
+        if (!_on) { return; }
+        var now = System.Diagnostics.Stopwatch.GetTimestamp();
+        PartTicks[Convert.ToInt32(part)] += now - _lap;
+        _lap = now;
+    }
+
     /// <summary>Whether a game shows, past its first wave's start. Before the game's UI is bound (<paramref name="started"/> false) it reads nothing of the game.</summary>
     public static bool InGame(bool started) => started && HudApi.CurrentView == "game" && HudApi.GetWaveNumber() >= 1;
 
@@ -196,6 +218,7 @@ internal static class PerfMonitor
             _cameras = 0;
             _proleakTicks = 0;
             FrameCameras.Clear();
+            Array.Clear(PartTicks, 0, PartTicks.Length);
         }
     }
 
@@ -224,6 +247,7 @@ internal static class PerfMonitor
         if (_gcAlloc.Valid) { v["gc_alloc_kb"] = _gcAlloc.LastValue / 1024.0; }
         FrameTimingManager.CaptureFrameTimings();
         if (FrameTimingManager.GetLatestTimings(1, Timing) == 1 && Timing[0].gpuFrameTime > 0) { v["gpu_ms"] = Timing[0].gpuFrameTime; }
+        for (var i = 0; i < PartMetrics.Length; i++) { v[PartMetrics[i]] = PartTicks[i] * TickMs; }
         LoopClock.Fill(v);
         _ledger!.Frame(_group, v);
         _groupFrames++;

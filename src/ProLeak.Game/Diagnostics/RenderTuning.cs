@@ -21,6 +21,7 @@ internal static class RenderTuning
     private static Camera? _shadowless;
     private static float _savedDistance;
     private static Action<string>? _log;
+    private static int _savedCascades;
 
     /// <summary>The changes on now.</summary>
     public static RenderTune On { get; private set; }
@@ -80,6 +81,11 @@ internal static class RenderTuning
                 SavedLights.Clear();
                 _litScene = -1;
             }
+        }
+        else if (tune == RenderTune.Shadows)
+        {
+            if (on) { _savedCascades = QualitySettings.shadowCascades; }
+            QualitySettings.shadowCascades = on ? 1 : _savedCascades;
         }
         else if (tune == RenderTune.Panes && !on)
         {

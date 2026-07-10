@@ -1,3 +1,4 @@
+using System.Linq;
 using ProLeak.Core.Diagnostics;
 using Xunit;
 
@@ -11,6 +12,15 @@ public class RenderTuneTests
         Assert.Equal("", RenderTunes.Tag(RenderTune.None));
         Assert.Equal("tuned:lights", RenderTunes.Tag(RenderTune.Lights));
         Assert.Equal("tuned:lights+panes", RenderTunes.Tag(RenderTune.Lights | RenderTune.Panes));
+        Assert.Equal("tuned:panes+shadows", RenderTunes.Tag(RenderTune.Panes | RenderTune.Shadows));
+    }
+
+    [Fact]
+    public void EachChangeHasItsOwnFlagAndDigit()
+    {
+        Assert.Equal(RenderTunes.All.Count, RenderTunes.All.Select(t => t.Tune).Distinct().Count());
+        Assert.Equal(RenderTunes.All.Count, RenderTunes.All.Select(t => t.Digit).Distinct().Count());
+        Assert.All(RenderTunes.All, t => Assert.Equal(1, System.Numerics.BitOperations.PopCount(System.Convert.ToUInt32(t.Tune))));
     }
 
     [Fact]
