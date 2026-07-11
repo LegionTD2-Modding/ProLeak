@@ -167,4 +167,14 @@ public class OpenBoardTests
         Assert.Equal(new (long, short)[] { (178900, 162), (269500, 70), (373600, 81) }, steps.Select(s => (s.Tick, s.Tower)).ToArray());
         Assert.All(steps, s => Assert.Equal(BoardStepKind.HideTower, s.Kind));
     }
+
+    [Fact]
+    public void AHeldHideGoesBeforeATowerShownAtTheSameTick()
+    {
+        // The fighter 70 hid at the fight's end; the other team's tower shown at the build start reuses its number.
+        var plan = new[] { new BoardStep(269500, BoardStepKind.ShowTower, 70, 0, 0), new BoardStep(269600, BoardStepKind.LockTower, 70, 0, 0) };
+        var hides = new[] { new BoardStep(269500, BoardStepKind.HideTower, 70, -1, -1), new BoardStep(373600, BoardStepKind.HideTower, 81, -1, -1) };
+        Assert.Equal(new[] { BoardStepKind.HideTower, BoardStepKind.ShowTower, BoardStepKind.LockTower, BoardStepKind.HideTower },
+            OpenBoard.Steps(plan, hides).Select(s => s.Kind));
+    }
 }

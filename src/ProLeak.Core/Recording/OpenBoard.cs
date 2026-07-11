@@ -170,6 +170,14 @@ public static class OpenBoard
     }
 
     /// <summary>
+    /// The board's steps and the held hides (<see cref="HoldHides"/>) in tick order, a hide before
+    /// the steps of its tick: it hides a unit of the fight that ended, and a tower shown as the build
+    /// phase begins may reuse its number.
+    /// </summary>
+    public static IReadOnlyList<BoardStep> Steps(IReadOnlyList<BoardStep> plan, IReadOnlyList<BoardStep> hides) =>
+        hides.Concat(plan).OrderBy(s => s.Tick).ToList();
+
+    /// <summary>
     /// The waves that were fought: a wave whose timer was set but whose start the next build phase
     /// came before is left out (Mini &amp; Wumbo sets wave 1, then starts at wave 3).
     /// </summary>

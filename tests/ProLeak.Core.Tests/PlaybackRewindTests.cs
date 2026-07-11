@@ -38,6 +38,25 @@ public class PlaybackRewindTests
     }
 
     [Fact]
+    public void AHiddenUnitSyncedAgainBeforeThePointIsSyncedAgainWhenUndone()
+    {
+        // 8 was hidden, shown again by a plain sync, then hidden after the point.
+        var events = new[] { E(0, 8, UnitEventKind.Created), E(1, 8, UnitEventKind.Hidden), E(2, 8, UnitEventKind.Synced), E(7, 8, UnitEventKind.Hidden) };
+        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
+        Assert.Empty(hide);
+        Assert.Equal(new[] { "8@0C", "8@2S" }, resend.Select(Shown));
+    }
+
+    [Fact]
+    public void AHiddenUnitSyncedAgainAfterThePointIsHidden()
+    {
+        var events = new[] { E(0, 8, UnitEventKind.Created), E(1, 8, UnitEventKind.Hidden), E(6, 8, UnitEventKind.Synced) };
+        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
+        Assert.Equal(new short[] { 8 }, hide);
+        Assert.Empty(resend);
+    }
+
+    [Fact]
     public void AUnitUntouchedSinceThePointIsLeftAsItIs()
     {
         var events = new[] { E(0, 7, UnitEventKind.Created), E(6, 7, UnitEventKind.Synced), E(9, 7, UnitEventKind.Hidden) };
@@ -233,6 +252,25 @@ public class PlaybackAheadTests
             E(0, 7, UnitEventKind.Created), E(3, 7, UnitEventKind.Keyframe, 5), E(4, 7, UnitEventKind.Synced), E(5, 7, UnitEventKind.Keyframe, 18),
         };
         Assert.Equal(new[] { "7@4S", "7@5K18" }, PlaybackRewind.PlanAhead(events, Phase).Send.Select(Shown));
+    }
+
+    [Fact]
+    public void AHiddenUnitSyncedAgainWithoutBeingMadeIsShownAgain()
+    {
+        // 8 was hidden, then a plain sync showed it again (a rebuilt tower of the other team).
+        var events = new[] { E(0, 8, UnitEventKind.Created), E(1, 8, UnitEventKind.Hidden), E(4, 8, UnitEventKind.Synced), E(5, 8, UnitEventKind.Keyframe, 18) };
+        var (hide, send) = PlaybackRewind.PlanAhead(events, Phase);
+        Assert.Empty(hide);
+        Assert.Equal(new[] { "8@4S", "8@5K18" }, send.Select(Shown));
+    }
+
+    [Fact]
+    public void AUnitShownAgainBySyncAndHiddenInTheSkippedPartIsHidden()
+    {
+        var events = new[] { E(0, 8, UnitEventKind.Created), E(1, 8, UnitEventKind.Hidden), E(2, 8, UnitEventKind.Synced), E(4, 8, UnitEventKind.Hidden) };
+        var (hide, send) = PlaybackRewind.PlanAhead(events, Phase);
+        Assert.Equal(new short[] { 8 }, hide);
+        Assert.Empty(send);
     }
 
     [Fact]

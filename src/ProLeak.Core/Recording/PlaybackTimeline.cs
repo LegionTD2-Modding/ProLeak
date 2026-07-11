@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -29,6 +30,23 @@ public static class PlaybackTimeline
     public static IReadOnlyList<TimelineMark> Marks(IReadOnlyList<BoardWave> waves, long first, long last) =>
         OpenBoard.Fought(waves).SelectMany(w => new[] { new TimelineMark(w.BuildStart, w.Number, false), new TimelineMark(w.WaveStart, w.Number, true) })
             .Where(m => m.Tick <= last).Select(m => m.Tick < first ? new TimelineMark(first, m.Wave, m.Fight) : m).ToList();
+
+    /// <summary>
+    /// How long a build phase's start takes to settle: the towers are shown again, their flags
+    /// first, then a full sync a few hundred milliseconds later. A jump to a build phase lands
+    /// this far in.
+    /// </summary>
+    public const long BuildSettleMillis = 1000;
+
+    /// <summary>
+    /// Where playback lands when sent to <paramref name="target"/>: a point within a build phase's
+    /// first <see cref="BuildSettleMillis"/> lands at its end (at most <paramref name="last"/>).
+    /// Landing earlier sends each tower's hide from the fight before, which the client applies half
+    /// a second late, after the build phase's sync has shown the tower again.
+    /// </summary>
+    public static long Landing(IReadOnlyList<BoardWave> waves, long target, long last) =>
+        OpenBoard.Fought(waves).Where(w => w.BuildStart <= target && target < w.BuildStart + BuildSettleMillis)
+            .Select(w => Math.Min(last, w.BuildStart + BuildSettleMillis)).DefaultIfEmpty(target).First();
 
     /// <summary>The build phase of the wave after the one playing at <paramref name="now"/>, or null after the last the recording reached.</summary>
     public static long? Next(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>

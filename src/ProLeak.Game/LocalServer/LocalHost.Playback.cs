@@ -364,6 +364,7 @@ internal sealed partial class LocalHost
     {
         var now = NowMillis;
         var at = w.Player.RecordedNow(now);
+        target = PlaybackTimeline.Landing(w.Waves, target, w.Last);
         // A seek while the game waits to go back replaces that going back (nothing was sent for it yet).
         if (w.RewindTo != null)
         {

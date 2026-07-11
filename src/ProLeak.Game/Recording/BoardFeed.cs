@@ -167,7 +167,7 @@ internal static class BoardFeed
         var waves = Waves(records, name);
         var (abilities, buffs) = TowerOnly(pairs.Where(p => towers.ContainsKey((p.Tower, p.Fighter.owner))).Select(p => (p.Fighter, towers[(p.Tower, p.Fighter.owner)])));
         var messages = new List<BoardMessage>();
-        foreach (var step in OpenBoard.Plan(waves, fighters, towers.Keys.ToList(), mentions, mercenaries).Concat(OpenBoard.HoldHides(waves, hides)))
+        foreach (var step in OpenBoard.Steps(OpenBoard.Plan(waves, fighters, towers.Keys.ToList(), mentions, mercenaries), OpenBoard.HoldHides(waves, hides)))
         {
             switch (step.Kind)
             {

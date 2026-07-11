@@ -72,7 +72,7 @@ public static class PlaybackRewind
     /// </summary>
     public static (IReadOnlyList<short> Hide, IReadOnlyList<UnitEvent> Resend) Plan(IReadOnlyList<UnitEvent> events, Func<int, FeedPhase> phase)
     {
-        var life = new Dictionary<short, (UnitEvent Created, UnitEvent? Synced)>();
+        var life = new Dictionary<short, (UnitEvent Created, UnitEvent? Synced, bool Alive)>();
         var shown = new Dictionary<short, bool>();
         var window = new HashSet<short>();
         var changed = new HashSet<short>();
@@ -85,23 +85,23 @@ public static class PlaybackRewind
                 switch (e.Kind)
                 {
                     case UnitEventKind.Created:
-                        life[e.Unit] = (e, null);
+                        life[e.Unit] = (e, null, true);
                         break;
                     case UnitEventKind.Hidden:
-                        life.Remove(e.Unit);
+                        if (life.TryGetValue(e.Unit, out var h)) { life[e.Unit] = (h.Created, h.Synced, false); }
                         break;
                     default:
-                        if (life.TryGetValue(e.Unit, out var l)) { life[e.Unit] = (l.Created, e); }
+                        if (life.TryGetValue(e.Unit, out var l)) { life[e.Unit] = (l.Created, e, true); }
                         break;
                 }
             }
-            if (p != FeedPhase.Unsent && e.Kind != UnitEventKind.Synced) { shown[e.Unit] = e.Kind == UnitEventKind.Created; }
+            if (p != FeedPhase.Unsent && (e.Kind != UnitEventKind.Synced || shown.ContainsKey(e.Unit))) { shown[e.Unit] = e.Kind != UnitEventKind.Hidden; }
             if (e.Kind == UnitEventKind.Synced) { continue; }
             if (p == FeedPhase.Window) { window.Add(e.Unit); }
             if (p == FeedPhase.Undone) { changed.Add(e.Unit); }
         }
-        var hide = shown.Where(s => s.Value && !life.ContainsKey(s.Key) && !window.Contains(s.Key)).Select(s => s.Key).OrderBy(u => u).ToList();
-        var resend = life.Where(l => changed.Contains(l.Key) && !window.Contains(l.Key))
+        var hide = shown.Where(s => s.Value && !(life.TryGetValue(s.Key, out var l) && l.Alive) && !window.Contains(s.Key)).Select(s => s.Key).OrderBy(u => u).ToList();
+        var resend = life.Where(l => l.Value.Alive && changed.Contains(l.Key) && !window.Contains(l.Key))
             .SelectMany(l => l.Value.Synced is { } s ? new[] { l.Value.Created, s } : new[] { l.Value.Created })
             .OrderBy(e => e.Message).ThenBy(e => e.Index).ToList();
         return (hide, resend);
@@ -132,18 +132,22 @@ public static class PlaybackRewind
                     lives[e.Unit] = new Life(e, p == FeedPhase.Skipped);
                     break;
                 case UnitEventKind.Hidden:
-                    lives.Remove(e.Unit);
+                    if (lives.TryGetValue(e.Unit, out var hidden)) { hidden.Alive = false; }
                     break;
                 case UnitEventKind.Synced:
-                    if (lives.TryGetValue(e.Unit, out var synced)) { synced.Sync(e, p == FeedPhase.Skipped); }
+                    if (lives.TryGetValue(e.Unit, out var synced))
+                    {
+                        synced.Sync(e, p == FeedPhase.Skipped);
+                        if (p == FeedPhase.Settled) { shown[e.Unit] = true; }
+                    }
                     break;
                 default:
                     if (lives.TryGetValue(e.Unit, out var keyed)) { keyed.Key(e, p == FeedPhase.Skipped); }
                     break;
             }
         }
-        var hide = shown.Where(s => s.Value && !lives.ContainsKey(s.Key) && !window.Contains(s.Key)).Select(s => s.Key).OrderBy(u => u).ToList();
-        var send = lives.Where(l => !window.Contains(l.Key)).SelectMany(l => l.Value.Skipped())
+        var hide = shown.Where(s => s.Value && !(lives.TryGetValue(s.Key, out var l) && l.Alive) && !window.Contains(s.Key)).Select(s => s.Key).OrderBy(u => u).ToList();
+        var send = lives.Where(l => l.Value.Alive && !window.Contains(l.Key)).SelectMany(l => l.Value.Skipped())
             .OrderBy(e => e.Message).ThenBy(e => e.Index).ToList();
         return (hide, send);
     }
@@ -156,6 +160,9 @@ public static class PlaybackRewind
         private UnitEvent? _synced;
         private readonly Dictionary<byte, (UnitEvent Event, bool Skipped)> _keys = new();
 
+        /// <summary>False once hidden, until a full sync shows it again (the client keeps a hidden unit's state).</summary>
+        public bool Alive { get; set; } = true;
+
         public Life(UnitEvent created, bool skipped)
         {
             _created = created;
@@ -165,6 +172,7 @@ public static class PlaybackRewind
         // A full sync sets every kind of state: the keyframes before it no longer count.
         public void Sync(UnitEvent e, bool skipped)
         {
+            Alive = true;
             _synced = skipped ? e : null;
             _keys.Clear();
         }

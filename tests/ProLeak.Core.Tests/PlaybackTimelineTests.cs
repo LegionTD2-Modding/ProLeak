@@ -12,6 +12,23 @@ public class PlaybackTimelineTests
     private const long Last = 300000;
 
     [Fact]
+    public void APointInABuildPhasesFirstSecondLandsAtTheEndOfIt()
+    {
+        Assert.Equal(178900 + PlaybackTimeline.BuildSettleMillis, PlaybackTimeline.Landing(Waves, 178900, Last));
+        Assert.Equal(178900 + PlaybackTimeline.BuildSettleMillis, PlaybackTimeline.Landing(Waves, 179500, Last));
+        // Never past the recording's end.
+        Assert.Equal(179000, PlaybackTimeline.Landing(Waves, 178900, 179000));
+    }
+
+    [Fact]
+    public void APointElsewhereLandsWhereItIs()
+    {
+        Assert.Equal(178899, PlaybackTimeline.Landing(Waves, 178899, Last));
+        Assert.Equal(178900 + PlaybackTimeline.BuildSettleMillis, PlaybackTimeline.Landing(Waves, 178900 + PlaybackTimeline.BuildSettleMillis, Last));
+        Assert.Equal(203800, PlaybackTimeline.Landing(Waves, 203800, Last));
+    }
+
+    [Fact]
     public void TheTimelineMarksEachBuildPhaseAndFight()
     {
         Assert.Equal(new[] { "1b49800", "1f127800", "2b178900", "2f203800", "3b269500", "3f295400" },
