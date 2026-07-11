@@ -51,7 +51,10 @@ internal static class RenderTuning
                 {
                     if (!Input.GetKeyDown(KeyCode.Alpha0 + digit)) { continue; }
                     Switch(tune, (On & tune) == 0);
-                    _log?.Invoke("TUNE " + name + ((On & tune) != 0 ? " on" : " off") + LightsNote(tune));
+                    var line = name + ((On & tune) != 0 ? " on" : " off") + LightsNote(tune);
+                    _log?.Invoke("TUNE " + line);
+                    // The player sees the switch take, in the chat (local, never sent).
+                    SpectatorChat.Say("perf " + line + " (Ctrl+Alt+" + digit + ")");
                 }
             }
         }
