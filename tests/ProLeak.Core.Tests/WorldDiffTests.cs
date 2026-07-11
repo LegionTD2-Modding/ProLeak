@@ -29,6 +29,31 @@ public class WorldDiffTests
         WorldDiff.Compare(before, now).Single(e => e.Event == name).Fields;
 
     [Fact]
+    public void OnlyTheUnitEventsNeedMoreThanTheKings()
+    {
+        // A fighter upgrades, a spell moves between fighters, and the king loses health.
+        var king = U(2, "king", cls: "ai_king", hp: 100);
+        var hurt = U(2, "king", cls: "ai_king", hp: 60);
+        var before = F("fight", 3, units: new[] { king, U(6, "mudman_unit_id"), U(7, "crab_unit_id") },
+            teams: new[] { new TeamState { Id = 0, Players = new ushort[] { 1 }, King = 2 } });
+        var now = F("build", 4, units: new[] { hurt, U(6, "golem_unit_id"), U(7, "crab_unit_id") },
+            teams: new[] { new TeamState { Id = 0, Players = new ushort[] { 1 }, King = 2 } });
+        before.Units[1].Spell = "spell_a";
+        now.Units[2].Spell = "spell_a";
+        static WorldFrame Kings(WorldFrame f)
+        {
+            var header = f.WithoutUnits();
+            header.Units = f.Units.Where(u => u.Class == "ai_king").ToList();
+            return header;
+        }
+        var whole = Names(before, now);
+        var header = Names(Kings(before), Kings(now));
+        Assert.Equal(whole.Where(e => !WorldPump.UnitEvents.Contains(e)), header);
+        Assert.Contains("king.damaged", header);
+        Assert.Equal(WorldPump.UnitEvents.OrderBy(e => e).Where(e => e != "unit.downgraded"), whole.Where(WorldPump.UnitEvents.Contains).OrderBy(e => e));
+    }
+
+    [Fact]
     public void FirstFrameIsABaseline() =>
         Assert.Empty(Names(null, F("fight", 5, units: new[] { U(2, "king", cls: "ai_king", hp: 10) })));
 

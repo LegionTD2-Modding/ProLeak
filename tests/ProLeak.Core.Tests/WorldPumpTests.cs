@@ -104,6 +104,44 @@ public class WorldPumpTests
     }
 
     [Fact]
+    public void EventsOfPlayersAndPhasesReadOnlyTheHeader()
+    {
+        var pump = Light();
+        var seen = new List<string>();
+        using var sub = _bus.Subscribe("wave.ended", Phase.Post, new FnHandler("p", 0, ev => seen.Add(ev.Spec.Name)));
+        pump.Tick();
+        _frame++;
+        _phase = "fight";
+        pump.Tick();
+        _frame++;
+        _phase = "build";
+        pump.Tick();
+        Assert.Equal(new[] { "wave.ended" }, seen);
+        Assert.Equal((0, 3), (_reads, _headers));
+    }
+
+    [Fact]
+    public void EventsOfPlacedFightersReadTheWholeWorld()
+    {
+        var pump = Light();
+        using var sub = _bus.Subscribe("unit.upgraded", Phase.Post, new FnHandler("p", 0, _ => { }));
+        pump.Tick();
+        _frame++;
+        pump.Tick();
+        Assert.Equal((2, 0), (_reads, _headers));
+    }
+
+    [Fact]
+    public void AWholeWorldReadThisFrameServesTheEvents()
+    {
+        var pump = Light();
+        using var sub = _bus.Subscribe("wave.ended", Phase.Post, new FnHandler("p", 0, _ => { }));
+        pump.Json();
+        pump.Tick();
+        Assert.Equal((1, 0), (_reads, _headers));
+    }
+
+    [Fact]
     public void JsonReadsOncePerFrame()
     {
         var pump = Pump();

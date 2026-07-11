@@ -28,6 +28,12 @@ public sealed class WorldPump
     private long _epoch;
     private WorldFrame? _previous;
 
+    /// <summary>The frame-diff events that compare placed fighters, so need every unit; the others need the header.</summary>
+    public static readonly IReadOnlyCollection<string> UnitEvents = new HashSet<string>(StringComparer.Ordinal)
+    {
+        "unit.upgraded", "unit.downgraded", "spell.placed", "spell.removed",
+    };
+
     /// <param name="read">Reads the game world now; null when no game is running.</param>
     /// <param name="upgradesInto">True when the first unit type upgrades into the second (from the game data).</param>
     /// <param name="readHeader">Reads the world without its units (the teams' kings aside); null: the whole world.</param>
@@ -86,13 +92,19 @@ public sealed class WorldPump
     public string? HeaderJson()
     {
         if (_readHeader == null || _currentFrame == _frame()) { return Current()?.WithoutUnits().ToJson(); }
+        return Header()?.ToJson();
+    }
+
+    // The world without its units (the kings aside), read once per stamp.
+    private WorldFrame? Header()
+    {
         var stamp = Stamp();
         if (stamp != _headerStamp)
         {
-            _header = _readHeader();
+            _header = _readHeader!();
             _headerStamp = stamp;
         }
-        return _header?.ToJson();
+        return _header;
     }
 
     /// <summary>One unit now as JSON, or "null" when no unit stands on <paramref name="id"/> (or no game runs).</summary>
@@ -109,7 +121,9 @@ public sealed class WorldPump
             _previous = null;           // the next subscriber starts from a fresh baseline
             return;
         }
-        var now = Current();
+        // Read already this frame, the whole world serves; else the header does unless a fighter event listens.
+        var whole = _readHeader == null || _currentFrame == _frame() || UnitEvents.Any(e => _bus.HasHandlers(e, Phase.Post));
+        var now = whole ? Current() : Header();
         if (now == null)
         {
             _previous = null;
