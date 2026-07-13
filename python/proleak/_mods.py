@@ -70,7 +70,7 @@ def _build(p):
     tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
     if status.get("dev"):
         tabs.append(ui.tab("Multiplayer", *_friends()))
-    tabs += [ui.tab("Advanced", *_developer(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist))]
+    tabs += [ui.tab("Advanced", *_developer(status), *_savings(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
 
@@ -123,6 +123,23 @@ def _developer(status):
         buttons.append(("Add a plugin", _add_plugin, "quiet"))
     badge, tone = ("On", "good") if on else ("Off", "neutral")
     return [ui.entry("Developer mode", *lines, buttons=buttons, badge=badge, tone=tone)]
+
+
+def _savings(status):
+    """The rendering savings switch: on unless turned off."""
+    on = status.get("render_savings", True)
+    lines = ["The overview's panes, and any plugin's split screen, render without shadows or anti-aliasing. "
+             "The overview draws about nine in ten fewer shadow casters and runs faster. "
+             "Turned off, the panes render like the main view."]
+    button = (("Turn off rendering savings", lambda: _set_savings(False), "quiet") if on
+              else ("Turn on rendering savings", lambda: _set_savings(True), "primary"))
+    badge, tone = ("On", "good") if on else ("Off", "neutral")
+    return [ui.entry("Rendering savings", *lines, buttons=[button], badge=badge, tone=tone)]
+
+
+def _set_savings(on):
+    _runtime.bridge().SetRenderSavings(on)
+    ui.refresh("mods")
 
 
 def _set_dev(on):

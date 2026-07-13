@@ -82,7 +82,6 @@ internal static class PerfMonitor
         Camera.onPreCull += CameraBegins;
         Camera.onPostRender += CameraEnds;
         var loop = LoopClock.Install() ? "player loop timed" : "player loop not timed";
-        RenderTuning.Start(log);
         var keys = string.Join(", ", RenderTunes.All.Select(t => "Ctrl+Alt+" + t.Digit + " " + t.Name));
         log("PERF on: figures to " + _csv + "; Unity counters " + string.Join(", ", Available()) + "; " + loop + "; rendering changes: " + keys);
     }
@@ -194,7 +193,7 @@ internal static class PerfMonitor
         try
         {
             var inGame = InGame(started);
-            if (inGame) { RenderTuning.Tick(); }
+            if (inGame && _log != null) { RenderTuning.Tick(_log); }
             if (inGame && !_sampling) { Record(); }
             else if (!inGame && _group.Length > 0) { EndGroup(); }
             _sampling = false;
@@ -314,7 +313,6 @@ internal static class PerfMonitor
         EndGroup();
         Camera.onPreCull -= CameraBegins;
         Camera.onPostRender -= CameraEnds;
-        RenderTuning.Stop();
         LoopClock.Uninstall();
         foreach (var r in Recorders) { r.Dispose(); }
         Recorders.Clear();

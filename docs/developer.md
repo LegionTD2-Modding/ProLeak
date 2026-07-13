@@ -72,12 +72,6 @@ the chat a line only this player sees. Frames measured with the savings on carry
 their group (`wave 21 fight overview tuned:panes`), so one session measures a wave with and without
 them.
 
-| Keys | Change |
-|---|---|
-| Ctrl+Alt+1 | `lights`: every realtime light but the sun lights per vertex, so an object lit by one draws no extra pass. |
-| Ctrl+Alt+2 | `panes`: the overview's panes render without shadows or anti-aliasing. |
-| Ctrl+Alt+3 | `shadows`: shadows render in one cascade, so a caster near the camera is drawn once. |
-
 The measuring hooks cost a little time of their own.
 
 ## Drift dumps

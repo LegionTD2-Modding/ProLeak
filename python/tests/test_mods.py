@@ -402,7 +402,7 @@ def test_the_advanced_tab_holds_the_stream_and_the_share_options(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Developer mode", "Stream", "Shared recordings"}
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Developer mode", "Rendering savings", "Stream", "Shared recordings"}
     assert "Game version" in badges({"tree": tab(pg, "About")})
 
 
@@ -936,6 +936,16 @@ def test_developer_mode_is_turned_on_and_off_in_the_advanced_tab(bridge):
     assert labels == ["Turn off developer mode", "Add a plugin"]
     click(pg, "Add a plugin")
     assert bridge.dev_imports == 1
+
+
+def test_rendering_savings_are_on_until_turned_off_in_the_advanced_tab(bridge):
+    pg = open_mods(bridge)
+    assert badges({"tree": tab(pg, "Advanced")})["Rendering savings"] == ("On", "good")
+    pg = click(pg, "Turn off rendering savings")
+    assert bridge.savings_sets == [False]
+    assert badges({"tree": tab(pg, "Advanced")})["Rendering savings"] == ("Off", "neutral")
+    click(pg, "Turn on rendering savings")
+    assert bridge.savings_sets == [False, True]
 
 
 def test_a_developer_plugin_is_marked_and_deleted_with_a_warning(bridge):

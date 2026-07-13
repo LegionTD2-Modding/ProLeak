@@ -161,7 +161,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Status = () => ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
             {
                 ["version"] = CoreVersion.ToString(), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
-                ["dev"] = Runtime?.Config.Dev == true,
+                ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
             }),
             CoreVersion = CoreVersion,
             RegisterEvents = registry =>
@@ -239,6 +239,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.SpectatorFloats.Patch(services.Store.Late);
         Ui.SpectatorEndSounds.Patch(services.Store.Late);
         Ui.SpectatorAlarms.Patch(services.Store.Late);
+        Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         if (runtime.Config.PerfEnabled)
         {
             Diagnostics.PerfMonitor.Start(services.Store.Late, runtime.Paths.Logs, m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
@@ -798,6 +799,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
             Ui.PluginCamera.Tick(_uiBound);
+            Ui.PaneSavings.Tick();
             Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Panes);
             Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();
@@ -1114,6 +1116,7 @@ internal sealed class FramePump : MonoBehaviour
     private void OnApplicationQuit()
     {
         Diagnostics.PerfMonitor.Stop();
+        Ui.PaneSavings.Stop();
         Owner?.Stop();
     }
 }

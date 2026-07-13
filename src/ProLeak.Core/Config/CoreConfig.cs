@@ -67,6 +67,12 @@ public sealed class CoreConfig
 
     public bool PerfEnabled => Dev && Perf;
 
+    /// <summary>
+    /// The cuts that make ProLeak's views cheaper to draw (<c>render_savings:</c>, on unless set to
+    /// false): a split screen's panes render without shadows or anti-aliasing.
+    /// </summary>
+    public bool RenderSavings { get; set; } = true;
+
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
 
@@ -197,6 +203,10 @@ public sealed class CoreConfig
                 case "drift_dump":
                     if (scalar == "true" || scalar == "false") { c.DriftDump = scalar == "true"; }
                     else { c._warnings.Add("drift_dump: expected true or false"); }
+                    break;
+                case "render_savings":
+                    if (scalar == "true" || scalar == "false") { c.RenderSavings = scalar == "true"; }
+                    else { c._warnings.Add("render_savings: expected true or false"); }
                     break;
                 case "record":
                     if (scalar == "true" || scalar == "false") { c.Record = scalar == "true"; }
@@ -362,6 +372,7 @@ public sealed class CoreConfig
         if (DriftDump) { root.Add("drift_dump", "true"); }
         if (Perf) { root.Add("perf", "true"); }
         if (Record) { root.Add("record", "true"); }
+        if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (ShareKeep != ProLeak.Core.Recording.ShareKeeps.Default)
         {
             root.Add("share_keep", new YamlSequenceNode(ProLeak.Core.Recording.ShareKeeps.Names(ShareKeep).Select(n => new YamlScalarNode(n))));

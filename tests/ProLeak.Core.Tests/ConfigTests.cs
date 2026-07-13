@@ -205,6 +205,26 @@ budgets:
     }
 
     [Fact]
+    public void RenderSavingsAreOnUnlessTurnedOff()
+    {
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).RenderSavings);
+        Assert.False(CoreConfig.Load(Write("savings.yml", "render_savings: false\n")).RenderSavings);
+        var bad = CoreConfig.Load(Write("bad-savings.yml", "render_savings: maybe\n"));
+        Assert.True(bad.RenderSavings);
+        Assert.Contains("render_savings: expected true or false", bad.Warnings);
+    }
+
+    [Fact]
+    public void RenderSavingsAreSavedOnlyWhenOff()
+    {
+        var path = Path.Combine(_dir, "saved-savings.yml");
+        new CoreConfig { RenderSavings = false }.Save(path);
+        Assert.False(CoreConfig.Load(path).RenderSavings);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("render_savings", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void RecordIsOffUnlessSet()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);
