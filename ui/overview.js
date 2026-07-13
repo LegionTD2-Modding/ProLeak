@@ -35,24 +35,26 @@ var ProLeakOverview = (function () {
   var Classic = ['Classic', 'ClassicNoob', 'ClassicSortaNoob', 'Pve'];
   // A send decision as the game's teammates block marks it: nothing to save, a green tick for
   // sending for income, a red one for sending for power.
-  var Decisions = { 1: ['hud/img/icons/Mythium.png', 'save'], 2: ['hud/img/ui/accept-check.png', 'income'], 3: ['hud/img/ui/accept-check-red.png', 'power'] };
+  var Decisions = { 1: ['hud/img/smartping/save.png', 'save'], 2: ['hud/img/ui/accept-check.png', 'income'], 3: ['hud/img/ui/accept-check-red.png', 'power'] };
   // The resources (by their icons), and the leak totals Q shows in their place (one short word
   // each, the game's words under the mouse).
   var Resources = [
     ['hud/img/icons/Gold.png', 'gold'], ['hud/img/icons/Mythium.png', 'mythium'], ['hud/img/icons/Worker.png', 'workers'],
-    ['hud/img/icons/Income.png', 'income'], ['hud/img/icons/Value32.png', 'value'],
+    ['hud/img/icons/Income.png', 'income'], ['hud/img/smartping/value.png', 'value'],
   ];
   var Totals = [
     [['net_worth', 'Net Worth', 'Worth'], 'netWorth'], [['gained_from_leaks', 'Gained from Leaks', 'Gained'], 'gainedFromLeaks'],
     [['leak_value', 'Leak Value', 'Leak'], 'leakValue'], [['catch_value', 'Catch Value', 'Catch'], 'catchValue'],
     [['total_mythium', 'Total Mythium', 'Total'], 'totalMythium'],
   ];
-  var Flag = /^[a-z]{2}$/;
   var Arrow = '\u2190';
   var Color = /^(#[0-9a-fA-F]{3,8}|rgba?\([0-9., ]+\))$/;
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
   var BoardsId = 'proleak-overview-boards';
   var FightersId = 'proleak-board-all-fighters';
+  // The mark of a player worth a shutdown bounty, as the game's power scores show it, and the
+  // power score's own icon.
+  var Fire = 'hud/img/small-icons/fire.png';
 
   // hooks: text(key, fallback) for the game's words, simpleRatingImage(rating, classic), queue(),
   // number(value) as the game writes a power score, focus(player, results, received) and
@@ -284,10 +286,12 @@ var ProLeakOverview = (function () {
       return box;
     }
 
+    // The power score as the game's power scores show it: the score, then the leak ratio in gold.
     function power(player) {
       var entry = rankOf(player);
       var box = el('span', 'proleak-board-score');
       if (!entry) { return box; }
+      if (entry.shutdownBounty > 0) { box.appendChild(icon(Fire, 'proleak-board-icon proleak-board-fire')); }
       box.appendChild(el('span', '', game.number ? game.number(entry.score) : String(Math.round(entry.score))));
       box.appendChild(el('span', 'proleak-board-ratio', ' (' + entry.leakRatioFirstNumber + '/' + entry.leakRatioSecondNumber + ')'));
       return box;
@@ -301,14 +305,6 @@ var ProLeakOverview = (function () {
       if (!d) { return box; }
       box.className += ' proleak-board-' + d[1];
       box.appendChild(icon(d[0]));
-      return box;
-    }
-
-    // The player's country flag, as the game's scoreboard shows it; nothing for one hidden.
-    function flag(row) {
-      var box = el('span', 'proleak-board-flag');
-      var code = String((row && row.countryCode) || '').toLowerCase();
-      if (Flag.test(code)) { box.appendChild(icon('lib/flags/4x3/' + code + '.png', 'proleak-board-flag-icon')); }
       return box;
     }
 
@@ -335,24 +331,48 @@ var ProLeakOverview = (function () {
       });
     }
 
-    // A player named in their colour, then an arrow pointing left in that colour.
-    function named(player, before) {
+    // An arrow pointing left, then a player named in their colour.
+    function named(player) {
       var box = el('span', 'proleak-board-link');
       if (!player) { return box; }
       var color = colorOf(player);
-      var name = el('span', 'proleak-board-link-name', nameOf(player));
-      name.style.color = color;
-      var arrow = el('span', 'proleak-board-arrow', before ? ' ' + Arrow + ' ' : Arrow + ' ');
+      var arrow = box.appendChild(el('span', 'proleak-board-arrow', Arrow + ' '));
       arrow.style.color = color;
-      if (before) { box.appendChild(name); box.appendChild(arrow); } else { box.appendChild(arrow); box.appendChild(name); }
+      box.appendChild(el('span', 'proleak-board-link-name', nameOf(player))).style.color = color;
+      return box;
+    }
+
+    // Whom the player sends to, named in their colour, then an arrow in that colour that stretches
+    // to the sends: the names of a board's lines stand in one column.
+    function target(player) {
+      var box = el('span', 'proleak-board-to');
+      if (!player) { return box; }
+      var color = colorOf(player);
+      var link = box.appendChild(el('span', 'proleak-board-link'));
+      link.appendChild(el('span', 'proleak-board-link-name', nameOf(player))).style.color = color;
+      var line = box.appendChild(el('span', 'proleak-board-arrow-line'));
+      line.style.backgroundColor = color;
+      line.appendChild(el('span', 'proleak-board-arrow-head')).style.borderRightColor = color;
+      return box;
+    }
+
+    // The legion spells every player chose from (icon paths), as the game's spectator scoreboard
+    // shows them over its spell column; each named from its icon.
+    function choices() {
+      var box = el('div', 'proleak-board-choices');
+      ((info && info.legionSpellChoices) || []).filter(function (c) { return Path.test(String(c || '')); }).forEach(function (c) {
+        var line = box.appendChild(el('div', 'proleak-board-choice'));
+        line.appendChild(icon('hud/img/' + c));
+        line.appendChild(el('span', '', ' ' + baseName(c).replace(/\.[a-z]+$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2')));
+      });
       return box;
     }
 
     function stats() { return more ? Totals : Resources; }
 
-    function header(table) {
+    function header(table, rerolls) {
       var tr = el('tr', 'proleak-board-head');
-      ['send', 'name', 'rank', 'flag', 'legion'].forEach(function (k) { cell(tr, k, ''); });
+      ['send', 'name', 'legion'].forEach(function (k) { cell(tr, k, ''); });
       cell(tr, 'fighters', text('fighters', 'Fighters'), 'proleak-board-fighters-head');
       stats().forEach(function (s) {
         if (typeof s[0] === 'string') {
@@ -361,8 +381,10 @@ var ProLeakOverview = (function () {
         }
         cell(tr, s[1], s[0][2]).setAttribute('title', text(s[0][0], s[0][1]));
       });
-      cell(tr, 'rerolls', icon('hud/img/icons/Reroll.png')).setAttribute('title', text('rerolls', 'Rerolls'));
-      cell(tr, 'spell', 'Spell').setAttribute('title', text('legion_spell', 'Legion Spell'));
+      if (rerolls) { cell(tr, 'rerolls', icon('hud/img/icons/Reroll.png')).setAttribute('title', text('rerolls', 'Rerolls')); }
+      var spells = cell(tr, 'spell', 'Spell', 'proleak-board-spell-head');
+      var offered = choices();
+      if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
       cell(tr, 'power', 'Power').setAttribute('title', text('power_score', 'Power Score'));
       table.appendChild(tr);
       return tr;
@@ -378,23 +400,16 @@ var ProLeakOverview = (function () {
       return out;
     }
 
-    function line(table, player, row) {
+    // A line of the board; its sides (sends, and open, whom the player sends to and who sends to
+    // them) wait in `sides` until the board's empty columns are gone.
+    function line(table, player, row, rerolls, sides) {
       var data = players[player] || {};
       var all = open(player);
       var tr = el('tr', 'proleak-board-row' + (all ? ' open' : ''));
       tr.setAttribute('data-proleak-player', String(player));
-      var first = cell(tr, 'send', decision(data), 'proleak-board-send-cell');
-      // Open (the mouse on it, or Tab), left: whom the player sends to, then a strip beside the
-      // board, drawn as its lines are, of what they send and the king upgrades they buy; right:
-      // who sends to the player.
-      if (all) {
-        var left = outside(first, 'left', [named(data.defender, true)].concat(icons(data.mercenaries)).concat(icons(data.king)));
-        linkNames.push(left);
-      }
-      var name = cell(tr, 'name', el('span', 'proleak-board-name-text', nameOf(player)), 'proleak-board-name');
-      name.children[0].style.color = colorOf(player);
-      cell(tr, 'rank', rank(player), 'proleak-board-rank-cell');
-      cell(tr, 'flag', flag(row), 'proleak-board-flag-cell');
+      cell(tr, 'send', decision(data), 'proleak-board-send-cell');
+      var name = cell(tr, 'name', rank(player), 'proleak-board-name');
+      name.appendChild(el('span', 'proleak-board-name-text', nameOf(player))).style.color = colorOf(player);
       cell(tr, 'legion', legion(data), 'proleak-board-legion-cell');
       var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
@@ -402,16 +417,76 @@ var ProLeakOverview = (function () {
         var c = cell(tr, s[1], s[1] === 'workers' ? workers(row, data) : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
       });
-      cell(tr, 'rerolls', row.rerollsMax > 0 ? row.rerollsRemaining + '/' + row.rerollsMax : '');
+      if (rerolls) { cell(tr, 'rerolls', row.rerollsRemaining + '/' + row.rerollsMax); }
       cell(tr, 'spell', spell(row), 'proleak-board-spell-cell');
-      var last = cell(tr, 'power', power(player), 'proleak-board-power-cell');
-      // Right: what is sent to the player, then who sends it.
+      cell(tr, 'power', power(player), 'proleak-board-power-cell');
+      // Open (the mouse on it, or Tab), left: whom the player sends to, then a strip beside the
+      // board, drawn as its lines are, of what they send and the king upgrades they buy; right:
+      // who sends to the player.
+      var left = icons(data.mercenaries).concat(icons(data.king));
+      if (all) { left.unshift(target(data.defender)); }
+      // With Tab, right: who sends to the player, then what they send.
+      var right = null;
       if (all) {
         var attacker = players[data.attacker] || {};
-        var right = outside(last, 'right', icons(attacker.mercenaries).concat([named(data.attacker, false)]));
-        linkNames.push(right);
+        right = [named(data.attacker)].concat(icons(attacker.mercenaries));
       }
+      sides.push({ row: tr, left: left, right: right });
       table.appendChild(tr);
+    }
+
+    // Whether a cell shows anything: text or an image (what stands outside the board aside).
+    function shows(n) {
+      if (/(^| )proleak-board-edge( |$)/.test(n.className || '')) { return false; }
+      if (n.tagName === 'IMG' || String(n.textContent || '').trim()) { return true; }
+      return (n.children || []).some(shows);
+    }
+
+    // Every column whose cells show nothing for any player of any board goes, its title too.
+    function dropEmpty(tables) {
+      var cells = [];
+      tables.forEach(function (t) { all(t).forEach(function (n) { if (n.getAttribute && n.getAttribute('data-proleak-column') !== null) { cells.push(n); } }); });
+      var used = {};
+      cells.forEach(function (td) {
+        if (/(^| )proleak-board-row( |$)/.test(td.parentNode.className) && shows(td)) { used[td.getAttribute('data-proleak-column')] = true; }
+      });
+      cells.forEach(function (td) { if (!used[td.getAttribute('data-proleak-column')]) { td.parentNode.removeChild(td); } });
+    }
+
+    // The sides of each line, against its first and last cells as they stand.
+    function placeSides(sides) {
+      sides.forEach(function (s) {
+        var cells = s.row.children;
+        if (!cells.length) { return; }
+        if (s.left.length) {
+          var first = cells[0];
+          first.className += ' proleak-board-end';
+          var left = outside(first, 'left', s.left);
+          byClassIn(left, 'proleak-board-to').forEach(function (n) { linkNames.push(n); });
+        }
+        if (s.right) {
+          var last = cells[cells.length - 1];
+          last.className += ' proleak-board-end';
+          linkNames.push(outside(last, 'right', s.right));
+        }
+      });
+    }
+
+    function byClassIn(root, name) {
+      return all(root).filter(function (n) { return (' ' + (n.className || '') + ' ').indexOf(' ' + name + ' ') >= 0; });
+    }
+
+    // The left sides that name a player, as wide as the widest of their board: the names stand
+    // in one column, each arrow stretching to its line's sends.
+    function alignSides(board) {
+      var named = byClassIn(board, 'proleak-board-outside-left').filter(function (n) { return byClassIn(n, 'proleak-board-to').length > 0; });
+      var widest = 0;
+      named.forEach(function (n) {
+        n.style.width = '';
+        var r = n.getBoundingClientRect ? n.getBoundingClientRect() : null;
+        if (r && r.width > widest) { widest = Math.ceil(r.width); }
+      });
+      if (widest > 0) { named.forEach(function (n) { n.style.width = widest + 'px'; }); }
     }
 
     // A value as the game colours the recommended value: green near it, yellow a little off, red
@@ -433,6 +508,13 @@ var ProLeakOverview = (function () {
       linkNames = [];
       if (!watching || !panes.length || !info) { return; }
       var rows = rowsByPlayer();
+      // The rerolls show only when every player's are known: a replay knows from its recording.
+      var present = [];
+      panes.forEach(function (pane) { (pane.players || []).forEach(function (p) { if (rows[p] && present.indexOf(p) < 0) { present.push(p); } }); });
+      var rerolls = present.length > 0 && present.every(function (p) { return rows[p].rerollsMax > 0; });
+      var tables = [];
+      var sides = [];
+      var boards = [];
       var holder = el('div', 'proleak-overview-boards');
       holder.id = BoardsId;
       doc.body.appendChild(holder);
@@ -446,12 +528,17 @@ var ProLeakOverview = (function () {
         board.style.width = 'calc(' + (a[2] * 100) + 'vw - ' + right + 'px)';
         board.style.bottom = ((1 - a[1] - a[3]) * 100) + 'vh';
         var table = el('table', 'proleak-board-table');
-        header(table);
-        players.forEach(function (p) { line(table, p, rows[p]); });
+        header(table, rerolls);
+        players.forEach(function (p) { line(table, p, rows[p], rerolls, sides); });
         board.appendChild(table);
         holder.appendChild(board);
+        tables.push(table);
+        boards.push(board);
       });
+      dropEmpty(tables);
+      placeSides(sides);
       fit(holder);
+      boards.forEach(alignSides);
       linkNames.forEach(function (n) { n.style.opacity = String(fade); });
     }
 

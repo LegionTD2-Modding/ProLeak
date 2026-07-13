@@ -193,6 +193,12 @@ A player's line holds, from left to right:
   little off, red far off);
 - their rerolls left out of all they get.
 
+A replay leaves out a column the recording never fills for any player: the legion spell when
+nobody chose one, the rerolls unless the recording holds every player's (only a spectator is sent
+the others'). A column filled later, such as the spell once chosen, is there from the start, empty
+until then and already wide enough. A game watched live shows every column, the rerolls while
+every player's are known.
+
 A replay also leaves out the Ready button's line ("Waiting for ...").
 
 The mouse on a line shows, for that player:
