@@ -320,12 +320,10 @@
       if (Overview) { Overview.layout(m); }
       if (Boards) { Boards.layout(m.panes); }
     },
-    'overview.hover': function (m) {
-      if (Overview) { Overview.hover(m); }
-    },
     'playback.bar': function (m) {
       if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
       if (Playbar) { Playbar.set(m); }
+      if (Overview && m.show) { Overview.widest(m.widest || null); }
       replayClass(!!m.show);
     },
     'logo.loading': function (m) {

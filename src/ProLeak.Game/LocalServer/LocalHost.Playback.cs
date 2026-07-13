@@ -155,7 +155,13 @@ internal sealed partial class LocalHost
             Problem = problem;
             Rewind = rewind;
             RewindProblem = rewindProblem;
+            Widest = Widest(records: null, outputs);
         }
+
+        /// <summary>The largest entry of each board column over the whole recording, and the columns it never fills (the page leaves them out).</summary>
+        public IReadOnlyDictionary<string, double> Widest { get; private set; }
+
+        public void Read(IReadOnlyList<DemoRecord> records) => Widest = LocalHost.Widest(records, Outputs);
 
         public IReadOnlyList<(long Tick, object Output)> Outputs { get; }
         public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; }
@@ -655,7 +661,16 @@ internal sealed partial class LocalHost
                 rewindProblem = e.GetBaseException().Message;
             }
         }
-        return new Filled(ordered, fighters, problem, rewind, rewindProblem, plans);
+        var filled = new Filled(ordered, fighters, problem, rewind, rewindProblem, plans);
+        try
+        {
+            filled.Read(records);
+        }
+        catch (Exception e) when (!(e is OutOfMemoryException))
+        {
+            // The columns then widen as the game goes.
+        }
+        return filled;
     }
 
     private static IReadOnlyList<int> HeldRecords(IReadOnlyList<DemoRecord> records) =>
@@ -784,6 +799,43 @@ internal sealed partial class LocalHost
     // gold and mythium (shiftedGold and shiftedMythium hold the player's Gold and Mythium),
     // with the mythium each player spent in that build phase.
     // The most sudden deaths the recording counts.
+    private static IReadOnlyDictionary<string, double> Widest(IReadOnlyList<DemoRecord>? records, IReadOnlyList<(long Tick, object Output)> outputs)
+    {
+        var widest = new BoardWidest();
+        foreach (var (_, output) in outputs)
+        {
+            if (output is ProLeak.Server.StatOut stat) { widest.Stat(stat.Stat.ToString(), stat.Amount); }
+        }
+        if (records == null) { return widest.Max; }
+        var types = RuntimeMessages.Build(_ => { }).ToDictionary(m => m.Name, m => m.Type, StringComparer.Ordinal);
+        object? Decode(DemoRecord r, string name) => types.TryGetValue(name, out var t) ? Recording.WireBytes.Decode(t, r.Payload!) : null;
+        foreach (var r in records)
+        {
+            if (r.Kind != DemoKind.Server || r.Payload == null) { continue; }
+            var name = RecordName(r);
+            if (BoardWidest.StatOf(name) is { } statName)
+            {
+                if (Decode(r, name) is { } m && PublicFields.Value(m, "value") is { } v) { widest.Stat(statName, Convert.ToDouble(v, System.Globalization.CultureInfo.InvariantCulture)); }
+            }
+            else if (name == nameof(RefreshPlayerStackrankMessage))
+            {
+                if (Decode(r, name) is RefreshPlayerStackrankMessage ranks && ranks.stackrankProperties != null)
+                {
+                    foreach (var p in ranks.stackrankProperties) { widest.Power(p.score, p.leakRatioFirstNumber, p.leakRatioSecondNumber, p.shutdownBounty); }
+                }
+            }
+            else if (name == "RefreshPlayerRerollsMessage" && Decode(r, name) is { } rolls && PublicFields.Value(rolls, "rerollsMax") is { } most)
+            {
+                widest.Rerolls(Convert.ToInt32(most, System.Globalization.CultureInfo.InvariantCulture));
+            }
+        }
+        if (EndScreen(records) is { } stats)
+        {
+            foreach (var p in stats.buildData.builds.SelectMany(b => b.playerBuilds)) { widest.NetWorth(p.netWorth); }
+        }
+        return widest.Max;
+    }
+
     private static IReadOnlyList<FilledWave> EndScreenBuilds(IReadOnlyList<DemoRecord> records, IReadOnlyDictionary<(int Wave, int Player), int> spending)
     {
         if (EndScreen(records) is not { } stats) { return Array.Empty<FilledWave>(); }
@@ -1111,6 +1163,9 @@ internal sealed partial class LocalHost
                 ["seconds"] = Math.Max(0, m.Tick - w.First) / 1000.0, ["wave"] = m.Wave, ["fight"] = m.Fight,
                 ["icon"] = w.WaveIcons.TryGetValue(m.Wave, out var icon) ? icon : null,
             }).ToList(),
+            // The boards' widest entries over the whole recording, once it has been read for them.
+            ["widest"] = w.Board is { IsCompleted: true, IsFaulted: false } board
+                ? board.Result.Widest.ToDictionary<KeyValuePair<string, double>, string, object?>(kv => kv.Key, kv => kv.Value) : null,
         }));
     }
 

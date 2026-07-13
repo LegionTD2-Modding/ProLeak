@@ -74,6 +74,9 @@ var ProLeakOverview = (function () {
     var hovered = 0;
     // Q: the leak totals in place of the resources.
     var more = false;
+    // A replay's widest entry of each column over the whole recording (BoardWidest), and the
+    // columns it never fills; null for a game watched live.
+    var widest = null;
     // Each column's width (pixels) so far this game, by view: it only grows.
     var widths = { standard: {}, overview: {} };
     var fightersOf = 0;
@@ -286,14 +289,16 @@ var ProLeakOverview = (function () {
       return box;
     }
 
+    function score(value) { return game.number ? game.number(value) : String(Math.round(value)); }
+
     // The power score as the game's power scores show it: the score, then the leak ratio in gold.
     function power(player) {
       var entry = rankOf(player);
       var box = el('span', 'proleak-board-score');
       if (!entry) { return box; }
-      if (entry.shutdownBounty > 0) { box.appendChild(icon(Fire, 'proleak-board-icon proleak-board-fire')); }
-      box.appendChild(el('span', '', game.number ? game.number(entry.score) : String(Math.round(entry.score))));
+      box.appendChild(el('span', '', score(entry.score)));
       box.appendChild(el('span', 'proleak-board-ratio', ' (' + entry.leakRatioFirstNumber + '/' + entry.leakRatioSecondNumber + ')'));
+      if (entry.shutdownBounty > 0) { box.appendChild(icon(Fire, 'proleak-board-icon proleak-board-fire')); }
       return box;
     }
 
@@ -386,8 +391,44 @@ var ProLeakOverview = (function () {
       var offered = choices();
       if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
       cell(tr, 'power', 'Power').setAttribute('title', text('power_score', 'Power Score'));
+      sizers(tr);
       table.appendChild(tr);
       return tr;
+    }
+
+    // The widest entry a column will take, as the line shows it (a replay's, over the whole
+    // recording), or null when not known.
+    function widestOf(key) {
+      if (key === 'fighters') { return null; }
+      if (!widest) { return null; }
+      var w = widest;
+      if (key === 'power') {
+        if (!(w.score >= 0)) { return null; }
+        // A score of a thousand or more is written shorter than one just under it (1.5k, 999).
+        var samples = [score(w.score), score(Math.min(w.score, 999))].sort(function (a, b) { return b.length - a.length; });
+        return { text: samples[0] + ' (' + (w.ratioFirst || 0) + '/' + (w.ratioSecond || 0) + ')', icons: w.bounty > 0 ? 1 : 0 };
+      }
+      if (key === 'rerolls') { return w.rerolls > 0 ? { text: w.rerolls + '/' + w.rerolls, icons: 0 } : null; }
+      if (!(w[key] >= 0)) { return null; }
+      // The workers then those queued: '12 +3'.
+      if (key === 'workers') { return { text: String(Math.round(w[key] * 10) / 10) + ' +9', icons: 0 }; }
+      return { text: String(Math.round(w[key])), icons: 0 };
+    }
+
+    // Under each title, an unseen line as wide as the column's widest entry: the column takes that
+    // width from the start. The fighters always make room for a line's most.
+    function sizers(tr) {
+      var cells = tr.children;
+      for (var i = 0; i < cells.length; i++) {
+        var key = cells[i].getAttribute('data-proleak-column');
+        var sample = key === 'fighters' ? { text: '+99', icons: MostFighters } : widestOf(key);
+        if (!sample) { continue; }
+        var sizer = el('span', 'proleak-board-sizer');
+        for (var n = 0; n < (key === 'fighters' ? sample.icons : 0); n++) { sizer.appendChild(el('span', 'proleak-board-icon proleak-board-room')); }
+        sizer.appendChild(el('span', '', sample.text));
+        if (key === 'power' && sample.icons) { sizer.appendChild(el('span', 'proleak-board-icon proleak-board-room')); }
+        cells[i].appendChild(sizer);
+      }
     }
 
     // Outside the board, either side of the line, as tall as it: what the player sends and to whom
@@ -423,11 +464,10 @@ var ProLeakOverview = (function () {
       // Open (the mouse on it, or Tab), left: whom the player sends to, then a strip beside the
       // board, drawn as its lines are, of what they send and the king upgrades they buy; right:
       // who sends to the player.
-      var left = icons(data.mercenaries).concat(icons(data.king));
-      if (all) { left.unshift(target(data.defender)); }
+      var left = advanced ? [target(data.defender)].concat(icons(data.mercenaries)).concat(icons(data.king)) : [];
       // With Tab, right: who sends to the player, then what they send.
       var right = null;
-      if (all) {
+      if (advanced) {
         var attacker = players[data.attacker] || {};
         right = [named(data.attacker)].concat(icons(attacker.mercenaries));
       }
@@ -439,7 +479,8 @@ var ProLeakOverview = (function () {
     function shows(n) {
       if (/(^| )proleak-board-edge( |$)/.test(n.className || '')) { return false; }
       if (n.tagName === 'IMG' || String(n.textContent || '').trim()) { return true; }
-      return (n.children || []).some(shows);
+      // A page's children are a DOM list, which has no array methods.
+      return Array.prototype.some.call(n.children || [], shows);
     }
 
     // Every column whose cells show nothing for any player of any board goes, its title too.
@@ -755,6 +796,14 @@ var ProLeakOverview = (function () {
         sync();
       },
       advanced: function () { return advanced; },
+      // A replay's widest entry of each column over the whole recording and the columns it never
+      // fills (null for a game watched live, or while the recording is still being read).
+      widest: function (w) {
+        var next = w && typeof w === 'object' ? w : null;
+        if (JSON.stringify(next) === JSON.stringify(widest)) { return; }
+        widest = next;
+        draw();
+      },
     };
   }
 

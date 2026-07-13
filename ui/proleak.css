@@ -220,7 +220,11 @@
 .proleak-board-name .proleak-board-rank { margin-right: 4px; }
 /* The power score as the game's power scores show it: the leak ratio in gold, a flame for a shutdown bounty. */
 .proleak-board-ratio { color: #dbbe64; }
-.proleak-board-fire { margin-right: 2px; }
+.proleak-board-fire { margin-left: 2px; }
+/* Under a title, an unseen line as wide as the column's widest entry, at the lines' size. */
+.proleak-board-sizer { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; font-size: 12px; text-transform: none; }
+.proleak-board-standard .proleak-board-sizer { font-size: 16px; }
+.proleak-board-room { display: inline-block; margin: 0 1px 0 0; }
 /* The legion spells everyone chose from, over the spell column's title while the mouse is on it. */
 .proleak-board-spell-head { overflow: visible; position: relative; }
 .proleak-board-choices { display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 4px; z-index: 40;
