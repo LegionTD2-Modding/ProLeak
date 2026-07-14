@@ -77,6 +77,7 @@ var ProLeakOverview = (function () {
     // A replay's widest entry of each column over the whole recording (BoardWidest), and the
     // columns it never fills; null for a game watched live.
     var widest = null;
+    var empty = null;
     // Each column's width (pixels) so far this game, by view: it only grows.
     var widths = { standard: {}, overview: {} };
     var fightersOf = 0;
@@ -409,6 +410,9 @@ var ProLeakOverview = (function () {
         return { text: samples[0] + ' (' + (w.ratioFirst || 0) + '/' + (w.ratioSecond || 0) + ')', icons: w.bounty > 0 ? 1 : 0 };
       }
       if (key === 'rerolls') { return w.rerolls > 0 ? { text: w.rerolls + '/' + w.rerolls, icons: 0 } : null; }
+      // The spell column waits empty until the spells are chosen, already wide enough for one, and
+      // as wide as the most any player has chosen.
+      if (key === 'spell') { return { text: '', icons: 1 }; }
       if (!(w[key] >= 0)) { return null; }
       // The workers then those queued: '12 +3'.
       if (key === 'workers') { return { text: String(Math.round(w[key] * 10) / 10) + ' +9', icons: 0 }; }
@@ -424,7 +428,7 @@ var ProLeakOverview = (function () {
         var sample = key === 'fighters' ? { text: '+99', icons: MostFighters } : widestOf(key);
         if (!sample) { continue; }
         var sizer = el('span', 'proleak-board-sizer');
-        for (var n = 0; n < (key === 'fighters' ? sample.icons : 0); n++) { sizer.appendChild(el('span', 'proleak-board-icon proleak-board-room')); }
+        for (var n = 0; n < (key === 'fighters' || key === 'spell' ? sample.icons : 0); n++) { sizer.appendChild(el('span', 'proleak-board-icon proleak-board-room')); }
         sizer.appendChild(el('span', '', sample.text));
         if (key === 'power' && sample.icons) { sizer.appendChild(el('span', 'proleak-board-icon proleak-board-room')); }
         cells[i].appendChild(sizer);
@@ -475,23 +479,15 @@ var ProLeakOverview = (function () {
       table.appendChild(tr);
     }
 
-    // Whether a cell shows anything: text or an image (what stands outside the board aside).
-    function shows(n) {
-      if (/(^| )proleak-board-edge( |$)/.test(n.className || '')) { return false; }
-      if (n.tagName === 'IMG' || String(n.textContent || '').trim()) { return true; }
-      // A page's children are a DOM list, which has no array methods.
-      return Array.prototype.some.call(n.children || [], shows);
-    }
-
-    // Every column whose cells show nothing for any player of any board goes, its title too.
-    function dropEmpty(tables) {
-      var cells = [];
-      tables.forEach(function (t) { all(t).forEach(function (n) { if (n.getAttribute && n.getAttribute('data-proleak-column') !== null) { cells.push(n); } }); });
-      var used = {};
-      cells.forEach(function (td) {
-        if (/(^| )proleak-board-row( |$)/.test(td.parentNode.className) && shows(td)) { used[td.getAttribute('data-proleak-column')] = true; }
+    // A replay's columns the recording never fills go from every board, their titles too.
+    function dropColumns(tables, keys) {
+      if (!keys || !keys.length) { return; }
+      tables.forEach(function (t) {
+        all(t).forEach(function (td) {
+          var key = td.getAttribute && td.getAttribute('data-proleak-column');
+          if (key !== null && key !== undefined && keys.indexOf(key) >= 0 && td.parentNode) { td.parentNode.removeChild(td); }
+        });
       });
-      cells.forEach(function (td) { if (!used[td.getAttribute('data-proleak-column')]) { td.parentNode.removeChild(td); } });
     }
 
     // The sides of each line, against its first and last cells as they stand.
@@ -552,7 +548,8 @@ var ProLeakOverview = (function () {
       // The rerolls show only when every player's are known: a replay knows from its recording.
       var present = [];
       panes.forEach(function (pane) { (pane.players || []).forEach(function (p) { if (rows[p] && present.indexOf(p) < 0) { present.push(p); } }); });
-      var rerolls = present.length > 0 && present.every(function (p) { return rows[p].rerollsMax > 0; });
+      var rerolls = empty ? empty.indexOf('rerolls') < 0
+        : present.length > 0 && present.every(function (p) { return rows[p].rerollsMax > 0; });
       var tables = [];
       var sides = [];
       var boards = [];
@@ -576,7 +573,7 @@ var ProLeakOverview = (function () {
         tables.push(table);
         boards.push(board);
       });
-      dropEmpty(tables);
+      dropColumns(tables, empty);
       placeSides(sides);
       fit(holder);
       boards.forEach(alignSides);
@@ -798,10 +795,12 @@ var ProLeakOverview = (function () {
       advanced: function () { return advanced; },
       // A replay's widest entry of each column over the whole recording and the columns it never
       // fills (null for a game watched live, or while the recording is still being read).
-      widest: function (w) {
+      widest: function (w, never) {
         var next = w && typeof w === 'object' ? w : null;
-        if (JSON.stringify(next) === JSON.stringify(widest)) { return; }
+        var gone = Array.isArray(never) ? never.map(String) : null;
+        if (JSON.stringify([next, gone]) === JSON.stringify([widest, empty])) { return; }
         widest = next;
+        empty = gone;
         draw();
       },
     };

@@ -397,17 +397,37 @@ test('without the game\'s rank picker on the page, the rank shows the icon the g
   assert.strictEqual(byClass(line, 'proleak-board-rank')[0].children[0].attrs.src, 'hud/img/icons/Ranks/Simple/Gold.png');
 });
 
-test('a column empty for every player goes, its title too; one player with an entry keeps it', () => {
+test('a game watched live keeps a column empty for every player', () => {
   const p = page();
   watched(p);
+  p.o.players({ players: PLAYERS.players.map((x) => Object.assign({}, x, { legion: undefined })) });
   const columns = () => byClass(p.doc.body, 'proleak-board-head').map((h) => h.children.map((c) => c.attrs['data-proleak-column']));
   assert.ok(columns().every((c) => c.indexOf('legion') >= 0));
-  p.o.key({ key: 'tab' });
-  p.o.players({ players: PLAYERS.players.map((x) => Object.assign({}, x, { legion: undefined, decision: 0 })) });
-  assert.ok(columns().every((c) => c.indexOf('legion') < 0 && c.indexOf('send') < 0));
-  assert.ok(byClass(p.doc.body, 'proleak-board-row').every((r) => r.children.every((c) => ['legion', 'send'].indexOf(c.attrs['data-proleak-column']) < 0)));
+});
+
+test('a replay leaves out the columns its recording never fills, and keeps the others from the start, empty or not', () => {
+  const p = page();
+  const noSpell = Object.assign({}, INFO, { westRows: INFO.westRows.map((r) => Object.assign({}, r, { legionSpell: '' })) });
+  p.o.state({ shown: true, watching: true });
+  p.handlers.refreshSpectatorScoreboard(noSpell);
+  p.handlers.refreshPlayerStackrank(STACKRANK);
+  p.o.players(PLAYERS);
+  p.o.layout(HALVES);
+  const columns = () => byClass(p.doc.body, 'proleak-board-head').map((h) => h.children.map((c) => c.attrs['data-proleak-column']));
+  // Nobody has chosen a spell yet, but someone will: on Q, the column waits, with room for the icon.
+  p.o.widest({ gold: 100 }, ['rerolls']);
+  assert.ok(columns().every((c) => c.indexOf('spell') >= 0 && c.indexOf('rerolls') < 0));
+  const head = byClass(p.doc.body, 'proleak-board-spell-head')[0];
+  assert.strictEqual(byClass(byClass(head, 'proleak-board-sizer')[0], 'proleak-board-room').length, 1);
+  // A recording where nobody chose a spell drops the column, from every line too.
+  p.o.widest({ gold: 100 }, ['spell', 'rerolls']);
+  assert.ok(columns().every((c) => c.indexOf('spell') < 0));
+  assert.ok(byClass(p.doc.body, 'proleak-board-row').every((r) => r.children.every((c) => c.attrs['data-proleak-column'] !== 'spell')));
   // The mouse on a line: its sides stand against the first and last cells left.
-  assert.strictEqual(byClass(byClass(p.doc.body, 'proleak-board-row')[0].children[0], 'proleak-board-outside-left').length, 1);
+  p.o.key({ key: 'tab' });
+  const line = byClass(p.doc.body, 'proleak-board-row')[0];
+  assert.strictEqual(byClass(line.children[0], 'proleak-board-outside-left').length, 1);
+  assert.strictEqual(byClass(line.children[line.children.length - 1], 'proleak-board-outside-right').length, 1);
 });
 
 test('the rerolls show while every player\'s are known, and go when one player\'s are not', () => {

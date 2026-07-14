@@ -323,7 +323,7 @@
     'playback.bar': function (m) {
       if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
       if (Playbar) { Playbar.set(m); }
-      if (Overview && m.show) { Overview.widest(m.widest || null); }
+      if (Overview && m.show) { Overview.widest(m.widest || null, m.empty || null); }
       replayClass(!!m.show);
     },
     'logo.loading': function (m) {

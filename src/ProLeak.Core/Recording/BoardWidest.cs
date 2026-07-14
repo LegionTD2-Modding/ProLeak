@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace ProLeak.Core.Recording;
 
@@ -25,6 +26,9 @@ public sealed class BoardWidest
     private static readonly string[] Endings = { "TimelineMessage", "Message" };
 
     private readonly Dictionary<string, double> _max = new(StringComparer.Ordinal);
+    private readonly HashSet<int> _players = new();
+    private readonly HashSet<int> _rerolled = new();
+    private bool _spell;
 
     /// <summary>The largest value of each column seen: a stat's column, <c>netWorth</c>, <c>score</c>, <c>ratioFirst</c>, <c>ratioSecond</c>, <c>bounty</c> (1 when any) and <c>rerolls</c>.</summary>
     public IReadOnlyDictionary<string, double> Max => _max;
@@ -52,6 +56,29 @@ public sealed class BoardWidest
 
     public void NetWorth(double value) => Take("netWorth", value);
 
+    /// <summary>A player of the game (their power score names every one).</summary>
+    public void Player(int player) => _players.Add(player);
+
+    /// <summary>A player chose a legion spell (an empty choice is none).</summary>
+    public void Spell(string? chosen)
+    {
+        if (!string.IsNullOrEmpty(chosen)) { _spell = true; }
+    }
+
+    /// <summary>
+    /// The columns no player's entry ever fills: <c>spell</c> when nobody chose one, <c>power</c>
+    /// without power scores, <c>rerolls</c> unless every player's are known (only a spectator is
+    /// sent the others').
+    /// </summary>
+    public IReadOnlyList<string> Empty()
+    {
+        var empty = new List<string>();
+        if (!_spell) { empty.Add("spell"); }
+        if (!_max.ContainsKey("score")) { empty.Add("power"); }
+        if (_players.Count == 0 || !_players.All(_rerolled.Contains)) { empty.Add("rerolls"); }
+        return empty;
+    }
+
     /// <summary>A power score as the game's power scores show it: the score, the two leak counts, a shutdown bounty.</summary>
     public void Power(double score, int first, int second, int bounty)
     {
@@ -61,7 +88,12 @@ public sealed class BoardWidest
         if (bounty > 0) { Take("bounty", 1); }
     }
 
-    public void Rerolls(int most) => Take("rerolls", most);
+    /// <summary>A player's rerolls: the most they get.</summary>
+    public void Rerolls(int player, int most)
+    {
+        _rerolled.Add(player);
+        Take("rerolls", most);
+    }
 
     private void Take(string column, double value)
     {

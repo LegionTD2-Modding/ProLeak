@@ -159,7 +159,7 @@ internal sealed partial class LocalHost
         }
 
         /// <summary>The largest entry of each board column over the whole recording, and the columns it never fills (the page leaves them out).</summary>
-        public IReadOnlyDictionary<string, double> Widest { get; private set; }
+        public BoardWidest Widest { get; private set; }
 
         public void Read(IReadOnlyList<DemoRecord> records) => Widest = LocalHost.Widest(records, Outputs);
 
@@ -799,14 +799,14 @@ internal sealed partial class LocalHost
     // gold and mythium (shiftedGold and shiftedMythium hold the player's Gold and Mythium),
     // with the mythium each player spent in that build phase.
     // The most sudden deaths the recording counts.
-    private static IReadOnlyDictionary<string, double> Widest(IReadOnlyList<DemoRecord>? records, IReadOnlyList<(long Tick, object Output)> outputs)
+    private static BoardWidest Widest(IReadOnlyList<DemoRecord>? records, IReadOnlyList<(long Tick, object Output)> outputs)
     {
         var widest = new BoardWidest();
         foreach (var (_, output) in outputs)
         {
             if (output is ProLeak.Server.StatOut stat) { widest.Stat(stat.Stat.ToString(), stat.Amount); }
         }
-        if (records == null) { return widest.Max; }
+        if (records == null) { return widest; }
         var types = RuntimeMessages.Build(_ => { }).ToDictionary(m => m.Name, m => m.Type, StringComparer.Ordinal);
         object? Decode(DemoRecord r, string name) => types.TryGetValue(name, out var t) ? Recording.WireBytes.Decode(t, r.Payload!) : null;
         foreach (var r in records)
@@ -821,19 +821,30 @@ internal sealed partial class LocalHost
             {
                 if (Decode(r, name) is RefreshPlayerStackrankMessage ranks && ranks.stackrankProperties != null)
                 {
-                    foreach (var p in ranks.stackrankProperties) { widest.Power(p.score, p.leakRatioFirstNumber, p.leakRatioSecondNumber, p.shutdownBounty); }
+                    foreach (var p in ranks.stackrankProperties)
+                    {
+                        widest.Player(p.number);
+                        widest.Power(p.score, p.leakRatioFirstNumber, p.leakRatioSecondNumber, p.shutdownBounty);
+                    }
                 }
             }
-            else if (name == "RefreshPlayerRerollsMessage" && Decode(r, name) is { } rolls && PublicFields.Value(rolls, "rerollsMax") is { } most)
+            else if (name == "RefreshPlayerRerollsMessage" && Decode(r, name) is { } rolls && PublicFields.Value(rolls, "rerollsMax") is { } most
+                && PublicFields.Value(rolls, "player") is { } rolled)
             {
-                widest.Rerolls(Convert.ToInt32(most, System.Globalization.CultureInfo.InvariantCulture));
+                widest.Rerolls(Convert.ToInt32(rolled, System.Globalization.CultureInfo.InvariantCulture), Convert.ToInt32(most, System.Globalization.CultureInfo.InvariantCulture));
+            }
+            else if (name == nameof(UpdatePlayerPowerupSelectedTimelineMessage) && Decode(r, name) is UpdatePlayerPowerupSelectedTimelineMessage chosen)
+            {
+                widest.Spell(chosen.value);
             }
         }
         if (EndScreen(records) is { } stats)
         {
             foreach (var p in stats.buildData.builds.SelectMany(b => b.playerBuilds)) { widest.NetWorth(p.netWorth); }
+            // The end screen names the spell each player chose, the other team's too.
+            foreach (var row in stats.leftTeamRows.Concat(stats.rightTeamRows)) { widest.Spell(row.spell); }
         }
-        return widest.Max;
+        return widest;
     }
 
     private static IReadOnlyList<FilledWave> EndScreenBuilds(IReadOnlyList<DemoRecord> records, IReadOnlyDictionary<(int Wave, int Player), int> spending)
@@ -1165,7 +1176,9 @@ internal sealed partial class LocalHost
             }).ToList(),
             // The boards' widest entries over the whole recording, once it has been read for them.
             ["widest"] = w.Board is { IsCompleted: true, IsFaulted: false } board
-                ? board.Result.Widest.ToDictionary<KeyValuePair<string, double>, string, object?>(kv => kv.Key, kv => kv.Value) : null,
+                ? board.Result.Widest.Max.ToDictionary<KeyValuePair<string, double>, string, object?>(kv => kv.Key, kv => kv.Value) : null,
+            // The columns the recording never fills, which the boards leave out.
+            ["empty"] = w.Board is { IsCompleted: true, IsFaulted: false } read ? read.Result.Widest.Empty().Select<string, object?>(c => c).ToList() : null,
         }));
     }
 
