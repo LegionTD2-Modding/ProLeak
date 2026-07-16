@@ -223,21 +223,37 @@ test('the value shows as the game colours the recommended value; the line starts
   assert.match(line.children[line.children.length - 1].className, /proleak-board-power-cell/);
   assert.strictEqual(byClass(line.children[COLUMNS.indexOf('name')], 'proleak-board-icon')[0].attrs.src, 'hud/img/icons/Ranks/Simple/Platinum.png');
   const head = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-head')[0];
-  assert.strictEqual(head.children[COLUMNS.indexOf('value')].children[0].attrs.src, 'hud/img/smartping/value.png');
+  assert.strictEqual(head.children[COLUMNS.indexOf('value')].children[0].attrs.src, 'hud/img/icons/Value32.png');
   assert.deepStrictEqual(['name', 'fighters', 'gold'].map((k) => line.children[COLUMNS.indexOf(k)].style.textAlign), ['left', 'left', 'center']);
 });
-test('the mouse on a line asks for that lane and opens the line, without anything beside it', () => {
+test('the mouse on a line asks for that lane and opens it as Tab does, for that player alone', () => {
   const p = page();
   watched(p);
   p.handlers.refreshSpectatorLeaks({ players: [{ key: 1 }, { key: 2 }], rows: [{ key: 1, percents: [0, 20] }, { key: 2, percents: [35, -1] }] });
   const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
   p.doc.listeners.mouseover({ target: line.children[5] });
   assert.deepStrictEqual(p.sent, [{ op: 'overview.hover', id: 'core/overview', player: 1, all: false }]);
-  assert.match(byClass(p.doc.body, 'proleak-board-row')[0].className, /\bopen\b/);
-  assert.strictEqual(byClass(p.doc.body, 'proleak-board-outside').length, 0);
+  const rows = byClass(p.doc.body, 'proleak-board-row');
+  assert.match(rows[0].className, /\bopen\b/);
+  // Its sides, and no other line's.
+  assert.deepStrictEqual(texts(rows[0], 'proleak-board-link-name'), ['East', 'Six']);
+  assert.strictEqual(rows.slice(1).reduce((n, r) => n + byClass(r, 'proleak-board-outside').length, 0), 0);
+  // The waves it cleared and leaked, and the mythium sent to it, on the top bar.
   assert.deepStrictEqual(p.calls.filter((c) => c[0] === 'focus').pop(), ['focus', 1, { 1: 0, 2: 35 }, { 3: 40 }]);
   p.doc.listeners.mouseover({ target: p.doc.body });
   assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 0, all: false });
+  assert.strictEqual(byClass(p.doc.body, 'proleak-board-outside').length, 0);
+});
+
+test('with Tab on, the mouse on a line still marks that player and shows their waves on the top bar', () => {
+  const p = page();
+  watched(p);
+  p.handlers.refreshSpectatorLeaks({ players: [{ key: 1 }, { key: 2 }], rows: [{ key: 1, percents: [0, 20] }, { key: 2, percents: [35, -1] }] });
+  p.o.key({ key: 'tab' });
+  const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[1];
+  p.doc.listeners.mouseover({ target: line.children[1] });
+  assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 2, all: true });
+  assert.deepStrictEqual(p.calls.filter((c) => c[0] === 'focus').pop(), ['focus', 2, { 1: 20 }, {}]);
 });
 
 test('Tab shows, either side of every line, whom the player sends to with what, and who sends to them with what', () => {
@@ -249,8 +265,8 @@ test('Tab shows, either side of every line, whom the player sends to with what, 
   // arrow in the colour of East, whom they send to. No names.
   const left = byClass(open, 'proleak-board-outside-left')[0];
   assert.deepStrictEqual(texts(left, 'proleak-board-link-name'), ['East']);
-  assert.deepStrictEqual(byClass(left, 'proleak-board-arrow-line').map((a) => a.style.backgroundColor), ['#ffffff']);
-  assert.match(left.children[0].className, /proleak-board-to/);
+  assert.deepStrictEqual(texts(left, 'proleak-board-arrow'), [' \u2190']);
+  assert.match(left.children[0].className, /proleak-board-link/);
   assert.deepStrictEqual(byClass(left, 'proleak-board-sent').map((s) => [s.children[0].attrs.src, s.children[1].textContent, /queued/.test(s.className)]),
     [['hud/img/icons/Snail.png', '2', false], ['hud/img/icons/Lizard.png', '1', true], ['hud/img/icons/KingAttack.png', '1', true]]);
   // Right, one strip: an arrow in the colour of Six, who sends to the player, then Six's sends.
@@ -312,7 +328,7 @@ function autotabPage() {
     }
     p.clock = end;
   };
-  p.links = () => byClass(p.doc.body, 'proleak-board-to').concat(byClass(p.doc.body, 'proleak-board-outside-right'));
+  p.links = () => byClass(p.doc.body, 'proleak-board-outside');
   return p;
 }
 
@@ -449,19 +465,6 @@ test('the spell title shows the spells everyone chose from under the mouse; with
   assert.deepStrictEqual(byClass(box, 'proleak-board-icon').map((i) => i.attrs.src), ['hud/img/Icons/DarkRitual.png', 'hud/img/icons/Savior.png']);
   assert.deepStrictEqual(byClass(box, 'proleak-board-choice').map((c) => c.children[1].textContent), [' Dark Ritual', ' Savior']);
   assert.strictEqual(head().attrs.title, undefined);
-});
-
-test('with Tab, the names on the left of a board stand in one column: every named side as wide as the widest', () => {
-  const p = page();
-  const make = p.doc.createElement;
-  const width = (n) => all(n).reduce((sum, c) => sum + String(c.textContent || '').length * 8 + (c.tagName === 'IMG' ? 16 : 0), 0);
-  p.doc.createElement = (t) => Object.assign(make(t), { getBoundingClientRect() { return { width: width(this) }; } });
-  watched(p);
-  p.o.key({ key: 'tab' });
-  const sides = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-outside-left');
-  assert.strictEqual(sides.length, 2);
-  // Kidev's: 'East' and three counted icons; Bot's: 'Six' alone.
-  assert.deepStrictEqual(sides.map((s) => s.style.width), ['104px', '104px']);
 });
 
 test('a replay makes each column as wide as its widest entry of the whole recording from the start', () => {

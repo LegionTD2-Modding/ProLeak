@@ -247,14 +247,8 @@
    sends and whom the player sends to on the right; never counted in the board's width. */
 .proleak-board-edge { position: absolute; left: 0; right: 0; top: 50%; height: 0; }
 .proleak-board-outside { position: absolute; top: -9px; height: 18px; line-height: 18px; white-space: nowrap; }
-/* Left: the name sent to, an arrow stretching to the sends, the sends against the line. */
-.proleak-board-outside-left { right: 100%; margin-right: 8px; display: flex; align-items: center; justify-content: flex-end; }
+.proleak-board-outside-left { right: 100%; margin-right: 8px; text-align: right; }
 .proleak-board-outside-right { left: 100%; margin-left: 8px; text-align: left; }
-.proleak-board-to { display: flex; flex: 1 1 auto; align-items: center; }
-.proleak-board-to .proleak-board-link { margin: 0; }
-.proleak-board-arrow-line { position: relative; flex: 1 1 auto; min-width: 18px; height: 2px; margin: 0 4px 0 6px; }
-.proleak-board-arrow-head { position: absolute; left: -6px; top: -4px; width: 0; height: 0; border-top: 5px solid transparent;
-  border-bottom: 5px solid transparent; border-right: 7px solid transparent; }
 .proleak-board-outside .proleak-board-send { margin-right: 6px; }
 .proleak-board-link { display: inline-block; vertical-align: top; height: 18px; line-height: 16px; padding: 0 6px; margin: 0 4px; white-space: nowrap;
   background: rgb(10, 12, 16); border: 1px solid rgba(128, 128, 128, 0.5); box-sizing: border-box; font-weight: bold; }

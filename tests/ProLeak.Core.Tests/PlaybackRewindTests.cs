@@ -198,6 +198,14 @@ public class RewindStateTests
     }
 
     [Fact]
+    public void APlayersQueueIsStateKeptForEachKindOfQueue()
+    {
+        var workers = new Dictionary<string, object?> { ["player"] = Convert.ToUInt16(2), ["queueActionType"] = "QueueWorker" };
+        Assert.Equal("SyncQueueStateMessage/2/QueueWorker", PlaybackRewind.StateKey("SyncQueueStateMessage", f => workers.GetValueOrDefault(f)));
+        Assert.Null(PlaybackRewind.StateKey("SyncQueueStatesMessage", f => workers.GetValueOrDefault(f)));
+    }
+
+    [Fact]
     public void TheLatestFightOrBuildEventSetsThePhase()
     {
         Assert.Equal("CustomEventMessage/phase", PlaybackRewind.StateKey("CustomEventMessage", f => f == "eventIndex" ? 3 : null));

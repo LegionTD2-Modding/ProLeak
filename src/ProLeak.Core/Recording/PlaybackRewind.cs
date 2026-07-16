@@ -198,13 +198,14 @@ public static class PlaybackRewind
         "SetEastEnemiesRemainingTextMessage", "UpdateResearchLevelMessage", "SetResearchLevelsMessage", "ForceSyncPlayerMessage",
         "RefreshMercenariesReceivedMessage", "RefreshPlayerStackrankMessage", "RefreshLeakRatioMessage", "RefreshPlayerOpeningsMessage",
         "RefreshGoldBountyRemainingMessage", "RefreshPlayerDamageTrackerMessage", "RefreshSuddenDeathCountMessage",
+        "SyncQueueStateMessage",
     };
 
     // The fields that tell one message of a kind of state from another of the same kind (a
     // player's queue for each kind of queue); a player's leak share is kept for each wave, and
     // each legion spell they chose (a special mode can give one more than one, which their
     // timeline keeps side by side).
-    private static readonly string[] StateFields = { "player", "section", "researchType" };
+    private static readonly string[] StateFields = { "player", "section", "researchType", "queueActionType" };
     private const string PerWave = "UpdatePlayerLeakedPercentOnWaveMessage";
 
     // The game's custom events that start a fight (day) and a build phase (night): the latest of
