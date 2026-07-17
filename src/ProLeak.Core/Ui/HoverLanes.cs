@@ -28,6 +28,19 @@ public static class HoverLanes
         return (glow, playing.Where(p => p != hovered && defender(p) == hovered).OrderBy(p => p).ToList());
     }
 
+    /// <summary>
+    /// The lanes shown at night in the overview while the mouse rests on <paramref name="hovered"/>'s
+    /// name, so the eye finds the three that matter at a glance: every lane but the player's own, the
+    /// one they send to and each one sending to them. None without a hovered player, or out of the
+    /// overview.
+    /// </summary>
+    public static IReadOnlyList<int> Night(int hovered, IReadOnlyCollection<int> playing, Func<int, int> defender, bool overview)
+    {
+        if (!overview || !playing.Contains(hovered)) { return Array.Empty<int>(); }
+        var target = defender(hovered);
+        return playing.Where(p => p != hovered && p != target && defender(p) != hovered).OrderBy(p => p).ToList();
+    }
+
     /// <summary>Whether the recorded player's own lane glow and swords show: in the standard view only.</summary>
     public static bool RecordedShown(bool overview) => !overview;
 }

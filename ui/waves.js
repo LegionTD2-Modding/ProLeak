@@ -18,9 +18,13 @@ var ProLeakWaves = (function () {
   var LookEvery = 250;
   var Color = /^#[0-9a-fA-F]{6}$/;
 
+  // The game's last wave, which each sudden death plays again, and how many places its bar has.
+  var LastWave = 21;
+  var Places = 5;
+
   // holder: the object the game keeps its bindings on; seek(wave) goes to the build phase before
   // the wave, true when it could; wave() the wave the game is at.
-  function create(doc, holder, seek, every, stop) {
+  function create(doc, holder, seek, every, stop, wave) {
     var real = null;
     var own = [];
     var all = [];
@@ -40,6 +44,9 @@ var ProLeakWaves = (function () {
     var shift = 0;
     // The opacity of the waves Tab adds and of their badges, as autotab fades them.
     var opacity = 1;
+    // Sudden deaths so far, and in a replay how many the game has in all (null: not known).
+    var suddenNow = 0;
+    var suddenAll = null;
 
     function el(tag, className, text) {
       var e = doc.createElement(tag);
@@ -67,14 +74,61 @@ var ProLeakWaves = (function () {
 
     // Every wave, as the game's own entries, with the mythium the game showed for the waves it
     // had; on a player's name the badges show theirs, above the waves.
-    function full() {
+    function full() { return rounds(); }
+
+    // Every round of the game, as the game's own entries: each wave, then wave 21 again for each
+    // sudden death. A round's waveNumber is what the game marks it by (the current one as the
+    // wave the game is at, those before as past, those after as to come); wave is the wave it
+    // plays, repeat which sudden death it is (0 for none).
+    function rounds() {
       var mine = {};
       own.forEach(function (w) { mine[w.waveNumber] = w.mythiumReceived; });
-      return all.map(function (w) {
+      var out = all.map(function (w) {
         var mythium = !player && mine[w.waveNumber] >= 0 ? mine[w.waveNumber] : -1;
-        return { icon: w.icon, waveNumber: w.waveNumber, tooltipText: w.tooltipText || '', mythiumReceived: mythium };
+        return { icon: w.icon, waveNumber: w.waveNumber, tooltipText: w.tooltipText || '', mythiumReceived: mythium, wave: w.waveNumber, repeat: 0 };
       });
+      var last = out.filter(function (w) { return w.wave === LastWave; })[0];
+      if (!last) { return out; }
+      var repeats = Math.max(suddenNow, suddenAll || 0);
+      for (var k = 1; k <= repeats; k++) {
+        out.push({ icon: last.icon, waveNumber: LastWave, tooltipText: last.tooltipText, mythiumReceived: -1, wave: LastWave, repeat: k });
+      }
+      // In sudden death the game is at wave 21 for every round: only the one playing is current.
+      if (repeats > 0) {
+        out.forEach(function (w) {
+          if (w.wave !== LastWave) { return; }
+          w.waveNumber = w.repeat === suddenNow ? LastWave : w.repeat < suddenNow ? LastWave - 1 : LastWave + 1;
+        });
+      }
+      return out;
     }
+
+    // The round the game is at: its place among rounds(), or -1 when not known.
+    function playing(list) {
+      var at = wave ? Number(wave()) : 0;
+      if (!(at >= 1)) { return -1; }
+      for (var i = 0; i < list.length; i++) {
+        if (list[i].wave === at && (at !== LastWave || list[i].repeat === suddenNow)) { return i; }
+      }
+      return -1;
+    }
+
+    // The game's five places while watching: two rounds before the current one, it, two after,
+    // the places past the last round left empty so the rounds keep where they stand.
+    function closed() {
+      var list = rounds();
+      var at = playing(list);
+      if (at < 0) { return own; }
+      var from = Math.max(0, at - 2);
+      var shown = list.slice(from, from + Places);
+      while (shown.length < Places) {
+        shown.push({ icon: list[list.length - 1].icon, waveNumber: LastWave + 1, tooltipText: '', mythiumReceived: -1, wave: 0, repeat: 0, empty: true });
+      }
+      return shown;
+    }
+
+    // What the bar shows closed: the five places while watching, else the game's own.
+    function base() { return watching && all.length ? closed() : own; }
 
     // Mythium as the game writes it on a wave: up to 999, then in thousands.
     function amount(n) { return n < 1000 ? String(n) : (n / 1000).toFixed(1) + 'k'; }
@@ -97,7 +151,9 @@ var ProLeakWaves = (function () {
       layer.style.opacity = String(opacity);
       layer.id = BadgesId;
       containers().forEach(function (c, i) {
-        var wave = shownList[i] && shownList[i].waveNumber;
+        // A sudden death's round carries no results of its own.
+        var entry = shownList[i];
+        var wave = entry && !entry.repeat && !entry.empty ? (entry.wave || entry.waveNumber) : -1;
         var result = shown ? results[wave] : undefined;
         var mythium = shown && received[wave] >= 0 ? received[wave] : -1;
         var texts = Object.keys(plugins).sort().filter(function (o) { return plugins[o].labels[wave] !== undefined; });
@@ -133,13 +189,13 @@ var ProLeakWaves = (function () {
     function keep() {
       var first = containers()[0];
       var r = first && first.getBoundingClientRect ? first.getBoundingClientRect() : null;
-      anchor = r && shownList[0] ? { wave: shownList[0].waveNumber, left: r.left } : null;
+      anchor = r && shownList[0] ? { wave: key(shownList[0]), left: r.left } : null;
     }
 
     // The open bar moved so the kept wave is where it was.
     function hold() {
       var list = containers();
-      var at = anchor ? shownList.map(function (w) { return w.waveNumber; }).indexOf(anchor.wave) : -1;
+      var at = anchor ? shownList.map(key).indexOf(anchor.wave) : -1;
       var box = at >= 0 ? list[at] : null;
       if (!box || !box.getBoundingClientRect || !box.parentNode) { return; }
       if (moved !== box.parentNode) { release(); }
@@ -147,6 +203,9 @@ var ProLeakWaves = (function () {
       shift += anchor.left - box.getBoundingClientRect().left;
       moved.style.marginLeft = shift + 'px';
     }
+
+    // A round, told from the others: its wave and which sudden death.
+    function key(w) { return (w.wave || w.waveNumber) + '/' + (w.repeat || 0) + (w.empty ? '/empty' : ''); }
 
     function release() {
       if (moved) { moved.style.marginLeft = ''; }
@@ -156,13 +215,15 @@ var ProLeakWaves = (function () {
 
     // The waves the open bar adds to the game's five, marked for autotab's fade.
     function markExtras() {
-      var base = own.map(function (w) { return w.waveNumber; });
+      var five = base().map(key);
       containers().forEach(function (c, i) {
         var w = shownList[i];
-        var extra = isOpen() && !!w && base.indexOf(w.waveNumber) < 0;
+        var extra = isOpen() && !!w && five.indexOf(key(w)) < 0;
         var others = (c.className || '').split(' ').filter(function (n) { return n && n !== ExtraClass; });
         c.className = (extra ? others.concat([ExtraClass]) : others).join(' ');
         c.style.opacity = extra ? String(opacity) : '';
+        // An empty place keeps its room, unseen.
+        c.style.visibility = w && w.empty ? 'hidden' : '';
       });
     }
 
@@ -175,7 +236,7 @@ var ProLeakWaves = (function () {
         release();
       }
       bodyClass(open);
-      shownList = open ? full() : own;
+      shownList = open ? full() : base();
       if (real) { real.call(holder, shownList); }
       if (open) { hold(); }
       markExtras();
@@ -191,7 +252,7 @@ var ProLeakWaves = (function () {
     // The game assigns its own function each time its top bar mounts: ProLeak hears every call.
     function relay(waves) {
       own = waves || [];
-      if (isOpen()) { show(); } else {
+      if (isOpen() || (watching && all.length)) { show(); } else {
         shownList = own;
         if (real) { real.call(holder, own); }
       }
@@ -225,11 +286,19 @@ var ProLeakWaves = (function () {
 
     // A left click on a wave: the replay goes to the build phase before it, in place of the game's ping.
     function press(e) {
-      if (!watching || !e || (e.button !== undefined && e.button !== 0)) { return; }
+      // Left only: the game's page names the button by which (1: left), else by button (0).
+      if (!watching || !e || (e.which !== undefined ? e.which !== 1 : e.button !== undefined && e.button !== 0)) { return; }
       var box = within(e.target, 'waves-bar-icon-container');
       if (!box || !within(box, 'waves-bar')) { return; }
       var index = containers().indexOf(box);
-      var wave = index >= 0 && shownList[index] ? shownList[index].waveNumber : 0;
+      var entry = index >= 0 ? shownList[index] : null;
+      // A sudden death's round, or an empty place, goes nowhere and pings nothing.
+      if (entry && (entry.repeat || entry.empty)) {
+        if (e.stopPropagation) { e.stopPropagation(); }
+        if (e.preventDefault) { e.preventDefault(); }
+        return;
+      }
+      var wave = entry ? entry.wave || entry.waveNumber : 0;
       if (wave && seek(wave)) {
         if (e.stopPropagation) { e.stopPropagation(); }
         if (e.preventDefault) { e.preventDefault(); }
@@ -251,7 +320,16 @@ var ProLeakWaves = (function () {
           show();
           return;
         }
-        if (isOpen()) { show(); }
+        if (isOpen() || watching) { show(); }
+      },
+      // Sudden deaths so far, and in a replay how many the game has in all (null: not known).
+      suddenDeath: function (now, total) {
+        var n = now >= 0 ? Math.floor(now) : 0;
+        var t = total >= 0 ? Math.floor(total) : null;
+        if (n === suddenNow && t === suddenAll) { return; }
+        suddenNow = n;
+        suddenAll = t;
+        if (watching) { show(); }
       },
       watching: function (on) {
         if (watching === on) { return; }
@@ -261,6 +339,8 @@ var ProLeakWaves = (function () {
           advanced = false;
           player = 0;
           all = [];
+          suddenNow = 0;
+          suddenAll = null;
         }
         show();
       },

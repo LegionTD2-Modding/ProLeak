@@ -115,6 +115,7 @@ internal static class WatchHud
         Guard(LeakMarks.Tick);
         Guard(GroundCards.Tick);
         Guard(GroundSwords.Tick);
+        Guard(LaneNight.Tick);
         Guard(SendIcons.Tick);
         Guard(PaneFloats.Overlays);
         Guard(GroundOverlay.Tick);
@@ -206,6 +207,9 @@ internal static class WatchHud
     /// </summary>
     internal static int HoveredOne => _hoverAll && !_hoverAuto ? 0 : _hover;
 
+    /// <summary>The player whose name the mouse rests on (0: none), Tab or not.</summary>
+    internal static int MouseOn => _hover;
+
     /// <summary>The players whose lanes show their marks (fighters, name cards, sends): every one, the one under the mouse, or none.</summary>
     internal static IReadOnlyList<ushort> Asked() =>
         !_watching ? Array.Empty<ushort>() : _hoverAll ? PlayerApi.GetPlayingPlayers().ToList() : _hover > 0 ? new List<ushort> { _hover } : new List<ushort>();
@@ -258,6 +262,7 @@ internal static class WatchHud
         LeakMarks.End();
         GroundCards.End();
         GroundSwords.End();
+        LaneNight.End();
         SendIcons.End();
         GroundOverlay.Set(Fighters, new List<object?>());
         GroundOverlay.Set(Sends, new List<object?>());
@@ -359,7 +364,11 @@ internal static class WatchHud
                     .ToDictionary<KeyValuePair<int, int>, string, object?>(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => kv.Value),
             });
         }
-        var json = Json(new Dictionary<string, object?> { ["op"] = "overview.players", ["id"] = "core/overview", ["players"] = players });
+        // The sudden deaths so far: each plays wave 21 again, a wave 21 more on the top bar.
+        var json = Json(new Dictionary<string, object?>
+        {
+            ["op"] = "overview.players", ["id"] = "core/overview", ["players"] = players, ["suddenDeath"] = Snapshot.SuddenDeathCount,
+        });
         if (json == _players) { return; }
         _players = json;
         ToUi?.Invoke(json);

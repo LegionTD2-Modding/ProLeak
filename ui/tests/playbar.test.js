@@ -239,4 +239,9 @@ test('a right click on the top bar wave number shows or hides the timeline, befo
   click(2, number);
   assert.deepStrictEqual(sent.pop(), { op: 'playback.control', id: 'core/playback', button: 'timeline' });
   assert.strictEqual(stopped, 1);
+  // The game's page names the right button by which (3), as the game's own wave shield reads it.
+  doc.docListeners.mousedown({ which: 3, button: 0, target: number, stopPropagation() { stopped++; } });
+  assert.deepStrictEqual(sent.pop(), { op: 'playback.control', id: 'core/playback', button: 'timeline' });
+  doc.docListeners.mousedown({ which: 1, button: 0, target: number, stopPropagation() { stopped++; } });
+  assert.strictEqual(sent.filter((m) => m.button === 'timeline').length, 0);
 });

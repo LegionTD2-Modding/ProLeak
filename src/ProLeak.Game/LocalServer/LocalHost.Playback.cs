@@ -161,7 +161,14 @@ internal sealed partial class LocalHost
         /// <summary>The largest entry of each board column over the whole recording, and the columns it never fills (the page leaves them out).</summary>
         public BoardWidest Widest { get; private set; }
 
-        public void Read(IReadOnlyList<DemoRecord> records) => Widest = LocalHost.Widest(records, Outputs);
+        /// <summary>The sudden deaths the recording reaches: each plays wave 21 again.</summary>
+        public int SuddenDeaths { get; private set; }
+
+        public void Read(IReadOnlyList<DemoRecord> records)
+        {
+            Widest = LocalHost.Widest(records, Outputs);
+            SuddenDeaths = LocalHost.SuddenDeaths(records);
+        }
 
         public IReadOnlyList<(long Tick, object Output)> Outputs { get; }
         public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; }
@@ -799,6 +806,19 @@ internal sealed partial class LocalHost
     // gold and mythium (shiftedGold and shiftedMythium hold the player's Gold and Mythium),
     // with the mythium each player spent in that build phase.
     // The most sudden deaths the recording counts.
+    private static int SuddenDeaths(IReadOnlyList<DemoRecord> records)
+    {
+        var most = 0;
+        foreach (var r in records)
+        {
+            if (r.Kind != DemoKind.Server || r.Payload == null || RecordName(r) != nameof(RefreshSuddenDeathCountMessage)) { continue; }
+            if (Recording.WireBytes.Decode(typeof(RefreshSuddenDeathCountMessage), r.Payload) is RefreshSuddenDeathCountMessage m) { most = Math.Max(most, m.suddenDeathCount); }
+        }
+        return most;
+    }
+
+    // The board's widest entries over the recording: every player stat the recording sends and
+    // that playback adds (outputs), the end screen's net worths, the power scores and the rerolls.
     private static BoardWidest Widest(IReadOnlyList<DemoRecord>? records, IReadOnlyList<(long Tick, object Output)> outputs)
     {
         var widest = new BoardWidest();
@@ -1179,6 +1199,8 @@ internal sealed partial class LocalHost
                 ? board.Result.Widest.Max.ToDictionary<KeyValuePair<string, double>, string, object?>(kv => kv.Key, kv => kv.Value) : null,
             // The columns the recording never fills, which the boards leave out.
             ["empty"] = w.Board is { IsCompleted: true, IsFaulted: false } read ? read.Result.Widest.Empty().Select<string, object?>(c => c).ToList() : null,
+            // The sudden deaths the whole recording reaches, each a wave 21 more on the top bar.
+            ["suddenDeaths"] = w.Board is { IsCompleted: true, IsFaulted: false } done ? done.Result.SuddenDeaths : null,
         }));
     }
 

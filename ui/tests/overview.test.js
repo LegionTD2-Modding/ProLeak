@@ -306,9 +306,11 @@ test('a left click on a line asks the camera to go to that player; a right click
   watched(p);
   const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[1];
   p.doc.listeners.mousedown({ target: line.children[1], button: 2 });
+  // The game's page names the right button by which.
+  p.doc.listeners.mousedown({ target: line.children[1], which: 3, button: 0 });
   p.doc.listeners.mousedown({ target: p.doc.body, button: 0 });
   assert.strictEqual(p.sent.filter((m) => m.op === 'overview.go').length, 0);
-  p.doc.listeners.mousedown({ target: line.children[1], button: 0 });
+  p.doc.listeners.mousedown({ target: line.children[1], which: 1, button: 0 });
   assert.deepStrictEqual(p.sent.pop(), { op: 'overview.go', id: 'core/overview', player: 2 });
 });
 

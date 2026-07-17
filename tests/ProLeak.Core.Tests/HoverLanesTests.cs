@@ -50,4 +50,20 @@ public class HoverLanesTests
 
     [Fact]
     public void TheOverviewHidesTheRecordedLaneMarks() => Assert.False(HoverLanes.RecordedShown(overview: true));
+
+    [Fact]
+    public void InTheOverviewEveryLaneButTheHoveredOnesIsAtNight()
+    {
+        // The real 4v4 sends (OpenBoard): 1 sends to 5, and 6 sends to 1.
+        int Real(int p) => new Dictionary<int, int> { [1] = 5, [2] = 6, [3] = 7, [4] = 8, [5] = 2, [6] = 1, [7] = 4, [8] = 3 }[p];
+        Assert.Equal(new[] { 2, 3, 4, 7, 8 }, HoverLanes.Night(1, Playing, Real, overview: true));
+    }
+
+    [Fact]
+    public void WithoutAHoveredPlayerOrOutOfTheOverviewNoLaneIsAtNight()
+    {
+        Assert.Empty(HoverLanes.Night(0, Playing, Across, overview: true));
+        Assert.Empty(HoverLanes.Night(2, Playing, Across, overview: false));
+        Assert.Empty(HoverLanes.Night(9, Playing, Across, overview: true));
+    }
 }

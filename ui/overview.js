@@ -688,7 +688,8 @@ var ProLeakOverview = (function () {
     // A left click on a line: the camera goes to that player's lane; on a strip beside a line, the
     // mouse goes to the line of the player its sends go to or come from.
     function press(e) {
-      if (!watching || !e || (e.button !== undefined && e.button !== 0)) { return; }
+      // Left only: the game's page names the button by which (1: left), else by button (0).
+      if (!watching || !e || (e.which !== undefined ? e.which !== 1 : e.button !== undefined && e.button !== 0)) { return; }
       var player = playerAt(e.target);
       if (player) { send({ op: 'overview.go', id: 'core/overview', player: player }); }
     }

@@ -44,6 +44,8 @@ internal static class GroundArt
     // A send still queued shows this faint, as the game's teammates block shows one.
     private const float QueuedFaint = 0.4f;
     private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
+    // The ground at night: the dark blue of the game's night, over the ground and what stands on it.
+    private static readonly Color Night = new(0.02f, 0.04f, 0.14f, 0.55f);
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
     private static Mesh? _quad;
@@ -98,6 +100,7 @@ internal static class GroundArt
             case "chevrons": box.Picture(ChevronPicture(), 0f, 0f, w, h, Tint(data)); break;
             case "sends": Sends(box, data); break;
             case "board": BoardOf(box, data); break;
+            case "night": box.Fill(Night, 0f, 0f, w, h); break;
             default: break;
         }
         return root;

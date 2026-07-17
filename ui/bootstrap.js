@@ -27,7 +27,10 @@
   // A watched game's top bar: every wave, a player's results on them, a click to go there.
   var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
     return Playbar ? Playbar.seekWave(wave) : false;
-  }) : null;
+  }, null, null, function () { return window.globalState ? globalState.waveNumber : 0; }) : null;
+  // Sudden deaths so far (the game's count), and in a replay how many it has in all.
+  var suddenNow = 0;
+  var suddenAll = null;
   // Plugins' black boards, placed on the screen or in a pane of the overview.
   var Boards = window.ProLeakBoards ? ProLeakBoards.create(window.document, function () { return [window.innerWidth, window.innerHeight]; }) : null;
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
@@ -309,6 +312,8 @@
     },
     'overview.players': function (m) {
       if (Overview) { Overview.players(m); }
+      suddenNow = m.suddenDeath > 0 ? m.suddenDeath : 0;
+      if (Waves && Waves.suddenDeath) { Waves.suddenDeath(suddenNow, suddenAll); }
     },
     'overview.waves': function (m) {
       if (Waves) { Waves.waves(m); }
@@ -324,6 +329,8 @@
       if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
       if (Playbar) { Playbar.set(m); }
       if (Overview && m.show) { Overview.widest(m.widest || null, m.empty || null); }
+      suddenAll = m.show && m.suddenDeaths >= 0 ? m.suddenDeaths : null;
+      if (Waves && Waves.suddenDeath) { Waves.suddenDeath(suddenNow, suddenAll); }
       replayClass(!!m.show);
     },
     'logo.loading': function (m) {

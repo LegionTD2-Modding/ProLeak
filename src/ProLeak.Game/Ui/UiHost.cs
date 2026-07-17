@@ -18,11 +18,13 @@ internal sealed class UiHost
 {
     private const string Folder = "proleak";
     private const string Gateway = "proleak_gateway.html";
+    private const string CavePage = "mercenaryicons.html";
+    private const string CaveCopy = "proleak_mercenaryicons.html";
     private static readonly string[] Assets =
     {
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
-        "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif",
+        "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "caveicons.js",
     };
     private static UiHost? _instance;
 
@@ -125,6 +127,13 @@ internal sealed class UiHost
             s.CopyTo(file);
         }
         File.WriteAllText(Path.Combine(_aeon, Gateway), injected);
+        // The sends over each lane's cave, each kind once with its count (caveicons.js).
+        var cave = Path.Combine(_aeon, CavePage);
+        if (File.Exists(cave) && GatewayInjector.Inject(File.ReadAllText(cave), "<script src=\"proleak/caveicons.js\"></script>"
+                + "<script>ProLeakCaveIcons.install(document, engine, window.ReactDOM);</script>") is { } counted)
+        {
+            File.WriteAllText(Path.Combine(_aeon, CaveCopy), counted);
+        }
         _instance = this;
         Patches.Install(_harmony, GameSurface.Method("ui.view.send-create") ?? throw new InvalidOperationException("the game has no CoherentUIGTView.SendCreateView"),
             "ui", prefix: new HarmonyMethod(typeof(UiHost), nameof(SendCreateViewPrefix)));
@@ -140,8 +149,11 @@ internal sealed class UiHost
         {
             var dir = Path.Combine(_aeon, Folder);
             if (Directory.Exists(dir)) { Directory.Delete(dir, true); }
-            var page = Path.Combine(_aeon, Gateway);
-            if (File.Exists(page)) { File.Delete(page); }
+            foreach (var (_, copy) in UiPages.All)
+            {
+                var page = Path.Combine(_aeon, copy);
+                if (File.Exists(page)) { File.Delete(page); }
+            }
         }
         catch (Exception e)
         {
@@ -182,9 +194,10 @@ internal sealed class UiHost
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
-            if (___m_Page != null && ___m_Page.EndsWith("/gateway.html", StringComparison.Ordinal))
+            // A copy that was never written (the game's page lacked a body) leaves the game's page.
+            if (UiPages.Redirect(___m_Page) is { } copy && _instance is { } host && File.Exists(Path.Combine(host._aeon, Path.GetFileName(copy))))
             {
-                ___m_Page = ___m_Page.Substring(0, ___m_Page.Length - "gateway.html".Length) + Gateway;
+                ___m_Page = copy;
             }
         }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }

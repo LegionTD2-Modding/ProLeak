@@ -23,7 +23,7 @@ const texts = (root, cls) => byClass(root, cls).map((n) => n.textContent);
 const byClass = (root, cls) => all(root).filter((n) => (' ' + n.className + ' ').indexOf(' ' + cls + ' ') >= 0);
 
 // The game's top bar, drawn by the game's own function from the list it is given.
-function page() {
+function page(wave) {
   const body = node('body');
   const masthead = body.appendChild(node('div'));
   masthead.id = 'Masthead';
@@ -44,7 +44,7 @@ function page() {
     addEventListener(name, fn) { listeners[name] = fn; },
   };
   const seeks = [];
-  const w = ProLeakWaves.create(doc, holder, (wave) => { seeks.push(wave); return wave !== 21; }, () => 1, () => {});
+  const w = ProLeakWaves.create(doc, holder, (to) => { seeks.push(to); return to !== 21; }, () => 1, () => {}, wave);
   return { doc, holder, bar, drawn, listeners, seeks, w };
 }
 
@@ -199,4 +199,56 @@ test('the waves Tab adds take the opacity autotab fades them to; the game\'s own
   assert.deepStrictEqual([p.bar.children[0].style.opacity, p.bar.children[4].style.opacity], ['0.5', '']);
   p.w.fade(1);
   assert.strictEqual(p.bar.children[0].style.opacity, '1');
+});
+
+const gameFive = (at) => Array.from({ length: Math.min(21, Math.max(1, at - 2) + 4) - Math.max(1, at - 2) + 1 }, (_, i) => Math.max(1, at - 2) + i)
+  .map((n) => ({ waveNumber: n, icon: 'icons/W' + n + '.png', mythiumReceived: -1, tooltipText: '' }));
+
+test('while watching, the bar keeps its five places to the end: the places past wave 21 stay empty, unseen', () => {
+  let at = 20;
+  const p = page(() => at);
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(gameFive(at));
+  // The game gives 18 to 21; the bar keeps 18 to 21 in the first four places and leaves the fifth empty.
+  assert.deepStrictEqual(p.drawn.pop().slice(0, 4), [18, 19, 20, 21]);
+  assert.strictEqual(p.bar.children.length, 5);
+  assert.deepStrictEqual(p.bar.children.map((c) => c.style.visibility), ['', '', '', '', 'hidden']);
+  at = 21;
+  p.holder.refreshMastheadWavesBar(gameFive(at));
+  assert.deepStrictEqual(p.bar.children.map((c) => c.style.visibility), ['', '', '', 'hidden', 'hidden']);
+  // A click on an empty place goes nowhere.
+  let stopped = 0;
+  p.listeners.mousedown({ target: p.bar.children[4], which: 1, stopPropagation() { stopped++; } });
+  assert.deepStrictEqual([p.seeks, stopped], [[], 1]);
+});
+
+test('a replay shows every sudden death as a wave 21 from the start; the one playing is the current wave', () => {
+  const p = page(() => 21);
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.w.suddenDeath(1, 3);
+  p.holder.refreshMastheadWavesBar(gameFive(21));
+  // Wave 20, wave 21 played, the first sudden death (current), then the two to come.
+  assert.deepStrictEqual(p.drawn.pop(), [20, 20, 21, 22, 22]);
+  assert.deepStrictEqual(p.bar.children.map((c) => c.style.visibility), ['', '', '', '', '']);
+  // Every wave on the mouse: the 21 waves and the three sudden deaths.
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.strictEqual(p.drawn.pop().length, 24);
+  // A sudden death's wave goes nowhere on a click.
+  p.listeners.mousedown({ target: p.bar.children[22], which: 1, stopPropagation() {} });
+  assert.deepStrictEqual(p.seeks, []);
+});
+
+test('a game watched live adds a wave 21 as each sudden death comes', () => {
+  const p = page(() => 21);
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.w.suddenDeath(0, null);
+  p.holder.refreshMastheadWavesBar(gameFive(21));
+  assert.deepStrictEqual(p.drawn.pop().slice(0, 3), [19, 20, 21]);
+  p.w.suddenDeath(1, null);
+  // Wave 20, wave 21 played, the sudden death playing; nothing known after it yet.
+  assert.deepStrictEqual(p.drawn.pop().slice(0, 3), [20, 20, 21]);
+  assert.deepStrictEqual(p.bar.children.map((c) => c.style.visibility), ['', '', '', 'hidden', 'hidden']);
 });

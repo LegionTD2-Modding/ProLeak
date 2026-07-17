@@ -257,6 +257,11 @@ the build phase (the recording learns of the other team's only at the wave's sta
 shows them early).
 The mouse on the top bar's waves also shows every wave.
 
+The top bar keeps its five places to the end of the game: near the last wave the places on the
+right stay empty, so the waves never move to the middle. Each sudden death plays wave 21 again and
+adds a wave 21 to the bar. A replay shows every sudden death of the recording from the start; a
+game watched live adds each as it comes. The sudden death playing is the current wave.
+
 In the overview, autotab does what ++tab++ does through each build phase: every lane fades in over
 half a second as the build phase starts and fades out as the fight starts. The top bar keeps its
 five waves: only ++tab++ or the mouse on a name shows them all. While autotab shows the lanes, the

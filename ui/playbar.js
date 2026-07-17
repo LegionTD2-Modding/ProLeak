@@ -186,7 +186,9 @@ var ProLeakPlaybar = (function () {
     // A right click on the wave number shows or hides the timeline, before the game takes it as a
     // ping of the wave; one on the timeline hides it.
     function rightClicked(e) {
-      if (!state || !e || e.button !== 2 || !inShield(e.target)) { return; }
+      // The game's page names the button by which (3: right), as its own wave shield reads it.
+      var right = e && (e.which === 3 || (e.which === undefined && e.button === 2));
+      if (!state || !right || !inShield(e.target)) { return; }
       if (e.stopPropagation) { e.stopPropagation(); }
       if (e.preventDefault) { e.preventDefault(); }
       control('timeline');
