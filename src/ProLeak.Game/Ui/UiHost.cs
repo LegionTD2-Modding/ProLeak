@@ -28,6 +28,9 @@ internal sealed class UiHost
     };
     private static UiHost? _instance;
 
+    /// <summary>Whether the sends over each lane's cave are counted (the setting): read as each game's views are made.</summary>
+    public static Func<bool> CountCaveSends { get; set; } = () => true;
+
     /// <summary>The player pressed the game's button for the last end screen.</summary>
     public event Action? EndScreenAsked;
 
@@ -195,7 +198,7 @@ internal sealed class UiHost
         try
         {
             // A copy that was never written (the game's page lacked a body) leaves the game's page.
-            if (UiPages.Redirect(___m_Page) is { } copy && _instance is { } host && File.Exists(Path.Combine(host._aeon, Path.GetFileName(copy))))
+            if (UiPages.Redirect(___m_Page, CountCaveSends()) is { } copy && _instance is { } host && File.Exists(Path.Combine(host._aeon, Path.GetFileName(copy))))
             {
                 ___m_Page = copy;
             }

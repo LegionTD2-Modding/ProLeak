@@ -225,6 +225,26 @@ budgets:
     }
 
     [Fact]
+    public void CaveSendsAreCountedUnlessTurnedOff()
+    {
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).CountCaveSends);
+        Assert.False(CoreConfig.Load(Write("cave.yml", "count_cave_sends: false\n")).CountCaveSends);
+        var bad = CoreConfig.Load(Write("bad-cave.yml", "count_cave_sends: maybe\n"));
+        Assert.True(bad.CountCaveSends);
+        Assert.Contains("count_cave_sends: expected true or false", bad.Warnings);
+    }
+
+    [Fact]
+    public void CountedCaveSendsAreSavedOnlyWhenOff()
+    {
+        var path = Path.Combine(_dir, "saved-cave.yml");
+        new CoreConfig { CountCaveSends = false }.Save(path);
+        Assert.False(CoreConfig.Load(path).CountCaveSends);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("count_cave_sends", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void RecordIsOffUnlessSet()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);

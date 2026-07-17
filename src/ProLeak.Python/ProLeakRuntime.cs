@@ -115,6 +115,7 @@ public sealed class ProLeakRuntime
         var runtime = new ProLeakRuntime(paths, config, registry, gate, owners, o.Log, host, plugins, bus, bridge, services) { Ui = ui };
         services.SetDev = runtime.SetDev;
         services.SetRenderSavings = runtime.SetRenderSavings;
+        services.SetCountCaveSends = runtime.SetCountCaveSends;
         runtime.Stream = new StreamControl(config, paths.CoreConfigPath, paths.Data, registry, bus, o.Log, () => runtime.Frame,
             o.CoreVersion.ToString());
         services.Stream = runtime.Stream;
@@ -181,6 +182,14 @@ public sealed class ProLeakRuntime
         foreach (var id in ProLeak.Core.Distribution.DevPlugins.Ids(Paths.Plugins)) { Plugins.Request(PluginRequestKind.Disable, id, "developer mode is off"); }
         Log.Log(LogHub.CoreSource, LogLevel.Info, "dev mode off: the plugins imported in it are disabled");
         return null;
+    }
+
+    /// <summary>Main thread. Turns the counted cave sends on or off and saves it; the next game shows it.</summary>
+    public void SetCountCaveSends(bool on)
+    {
+        if (Config.CountCaveSends == on) { return; }
+        Config.CountCaveSends = on;
+        Config.Save(Paths.CoreConfigPath);
     }
 
     /// <summary>Main thread. Turns the rendering savings on or off and saves it; the next frame draws with it.</summary>

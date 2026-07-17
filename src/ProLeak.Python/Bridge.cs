@@ -64,6 +64,8 @@ public sealed class CoreServices
     public Func<bool, string?> SetDev { get; set; } = _ => "developer mode cannot be changed here";
     /// <summary>Turns the rendering savings on or off and saves it (the runtime's).</summary>
     public Action<bool> SetRenderSavings { get; set; } = _ => { };
+    /// <summary>Turns the counted cave sends on or off and saves it (the runtime's).</summary>
+    public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     public StreamControl? Stream { get; set; }
     public RecordControl? Record { get; set; }
     public ProLeak.Core.Ui.UnitMenuGate UnitMenu { get; } = new();
@@ -611,6 +613,13 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetDevMode");
         return _s.SetDev(on);
+    }
+
+    /// <summary>Turns the counted cave sends (<c>count_cave_sends:</c>) on or off and saves it.</summary>
+    public void SetCountCaveSends(bool on)
+    {
+        RequireModsMenu("SetCountCaveSends");
+        _s.SetCountCaveSends(on);
     }
 
     /// <summary>Turns the rendering savings (<c>render_savings:</c>) on or off and saves it.</summary>

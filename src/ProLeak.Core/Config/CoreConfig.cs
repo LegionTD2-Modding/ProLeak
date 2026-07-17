@@ -73,6 +73,12 @@ public sealed class CoreConfig
     /// </summary>
     public bool RenderSavings { get; set; } = true;
 
+    /// <summary>
+    /// The sends shown over each lane's cave count each kind once (<c>count_cave_sends:</c>, on
+    /// unless set to false); off, the game draws an icon for each mercenary. From the next game.
+    /// </summary>
+    public bool CountCaveSends { get; set; } = true;
+
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
 
@@ -203,6 +209,10 @@ public sealed class CoreConfig
                 case "drift_dump":
                     if (scalar == "true" || scalar == "false") { c.DriftDump = scalar == "true"; }
                     else { c._warnings.Add("drift_dump: expected true or false"); }
+                    break;
+                case "count_cave_sends":
+                    if (scalar == "true" || scalar == "false") { c.CountCaveSends = scalar == "true"; }
+                    else { c._warnings.Add("count_cave_sends: expected true or false"); }
                     break;
                 case "render_savings":
                     if (scalar == "true" || scalar == "false") { c.RenderSavings = scalar == "true"; }
@@ -373,6 +383,7 @@ public sealed class CoreConfig
         if (Perf) { root.Add("perf", "true"); }
         if (Record) { root.Add("record", "true"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
+        if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
         if (ShareKeep != ProLeak.Core.Recording.ShareKeeps.Default)
         {
             root.Add("share_keep", new YamlSequenceNode(ProLeak.Core.Recording.ShareKeeps.Names(ShareKeep).Select(n => new YamlScalarNode(n))));

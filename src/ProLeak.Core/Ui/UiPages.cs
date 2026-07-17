@@ -16,15 +16,18 @@ public static class UiPages
         ("mercenaryicons.html", "proleak_mercenaryicons.html"),
     };
 
+    private const string CavePage = "mercenaryicons.html";
+
     /// <summary>
     /// The page a view loads in place of <paramref name="page"/> (a path or URL), or null to keep
     /// it; the cave's sends keep the game's page unless <paramref name="countCaveSends"/>.
     /// </summary>
-    public static string? Redirect(string? page)
+    public static string? Redirect(string? page, bool countCaveSends = true)
     {
         if (page == null) { return null; }
         foreach (var (name, copy) in All)
         {
+            if (name == CavePage && !countCaveSends) { continue; }
             if (page.EndsWith("/" + name, StringComparison.Ordinal)) { return page.Substring(0, page.Length - name.Length) + copy; }
         }
         return null;

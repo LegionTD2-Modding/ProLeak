@@ -70,7 +70,7 @@ def _build(p):
     tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
     if status.get("dev"):
         tabs.append(ui.tab("Multiplayer", *_friends()))
-    tabs += [ui.tab("Advanced", *_developer(status), *_savings(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist))]
+    tabs += [ui.tab("Advanced", *_developer(status), *_savings(status), *_cave_counts(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
 
@@ -135,6 +135,22 @@ def _savings(status):
               else ("Turn on rendering savings", lambda: _set_savings(True), "primary"))
     badge, tone = ("On", "good") if on else ("Off", "neutral")
     return [ui.entry("Rendering savings", *lines, buttons=[button], badge=badge, tone=tone)]
+
+
+def _cave_counts(status):
+    """The counted cave sends switch: on unless turned off."""
+    on = status.get("count_cave_sends", True)
+    lines = ["The mercenaries and king upgrades sent to a lane show over its cave once for each kind, with how many "
+             "on the icon. Turned off, the game shows an icon for each one. The change applies from the next game."]
+    button = (("Turn off counted cave sends", lambda: _set_cave_counts(False), "quiet") if on
+              else ("Turn on counted cave sends", lambda: _set_cave_counts(True), "primary"))
+    badge, tone = ("On", "good") if on else ("Off", "neutral")
+    return [ui.entry("Counted cave sends", *lines, buttons=[button], badge=badge, tone=tone)]
+
+
+def _set_cave_counts(on):
+    _runtime.bridge().SetCountCaveSends(on)
+    ui.refresh("mods")
 
 
 def _set_savings(on):

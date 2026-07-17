@@ -402,7 +402,7 @@ def test_the_advanced_tab_holds_the_stream_and_the_share_options(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Developer mode", "Rendering savings", "Stream", "Shared recordings"}
+    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Developer mode", "Rendering savings", "Counted cave sends", "Stream", "Shared recordings"}
     assert "Game version" in badges({"tree": tab(pg, "About")})
 
 
@@ -936,6 +936,16 @@ def test_developer_mode_is_turned_on_and_off_in_the_advanced_tab(bridge):
     assert labels == ["Turn off developer mode", "Add a plugin"]
     click(pg, "Add a plugin")
     assert bridge.dev_imports == 1
+
+
+def test_counted_cave_sends_are_on_until_turned_off_in_the_advanced_tab(bridge):
+    pg = open_mods(bridge)
+    assert badges({"tree": tab(pg, "Advanced")})["Counted cave sends"] == ("On", "good")
+    pg = click(pg, "Turn off counted cave sends")
+    assert bridge.cave_sets == [False]
+    assert badges({"tree": tab(pg, "Advanced")})["Counted cave sends"] == ("Off", "neutral")
+    click(pg, "Turn on counted cave sends")
+    assert bridge.cave_sets == [False, True]
 
 
 def test_rendering_savings_are_on_until_turned_off_in_the_advanced_tab(bridge):

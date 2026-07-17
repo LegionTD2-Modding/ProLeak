@@ -341,6 +341,7 @@ class FakeBridge:
         self.watch_controls = []
         self.dev = False
         self.savings = True
+        self.cave_counts = True
         self.asset_calls = []
         self.local_answer = None
         self.installs = []
@@ -424,7 +425,8 @@ class FakeBridge:
     def ReloadPlugin(self, pid): self.reloaded = pid
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev,
-                                                   "render_savings": self.savings})
+                                                   "render_savings": self.savings,
+                                                   "count_cave_sends": self.cave_counts})
 
     def Available(self, name): return self.unavailable.get(name, "")
 
@@ -608,6 +610,10 @@ class FakeBridge:
         self.dev_sets = getattr(self, "dev_sets", []) + [on]
         self.dev = on
         return None
+
+    def SetCountCaveSends(self, on):
+        self.cave_sets = getattr(self, "cave_sets", []) + [on]
+        self.cave_counts = on
 
     def SetRenderSavings(self, on):
         self.savings_sets = getattr(self, "savings_sets", []) + [on]
