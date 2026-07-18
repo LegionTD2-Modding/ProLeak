@@ -267,14 +267,18 @@ test('Tab shows, either side of every line, whom the player sends to with what, 
   assert.deepStrictEqual(texts(left, 'proleak-board-link-name'), ['East']);
   assert.deepStrictEqual(texts(left, 'proleak-board-arrow'), [' \u2190']);
   assert.match(left.children[0].className, /proleak-board-link/);
-  assert.deepStrictEqual(byClass(left, 'proleak-board-sent').map((s) => [s.children[0].attrs.src, s.children[1].textContent, /queued/.test(s.className)]),
+  // East's colour cannot be trusted: its arrow is white.
+  assert.strictEqual(left.children.length, 2);
+  assert.match(left.children[1].className, /proleak-board-strip/);
+  assert.deepStrictEqual(byClass(left.children[1], 'proleak-board-sent').map((s) => [s.children[0].attrs.src, s.children[1].textContent, /queued/.test(s.className)]),
     [['hud/img/icons/Snail.png', '2', false], ['hud/img/icons/Lizard.png', '1', true], ['hud/img/icons/KingAttack.png', '1', true]]);
   // Right, one strip: an arrow in the colour of Six, who sends to the player, then Six's sends.
   const right = byClass(open, 'proleak-board-outside-right')[0];
-  assert.deepStrictEqual(texts(right, 'proleak-board-arrow'), ['\u2190 ']);
-  assert.deepStrictEqual(texts(right, 'proleak-board-link-name'), ['Six']);
+  assert.strictEqual(right.children.length, 1);
   assert.match(right.children[0].className, /proleak-board-link/);
-  assert.deepStrictEqual(byClass(right, 'proleak-board-sent').map((s) => s.children[1].textContent), ['3']);
+  assert.deepStrictEqual(texts(right.children[0], 'proleak-board-arrow'), ['\u2190 ']);
+  assert.deepStrictEqual(texts(right.children[0], 'proleak-board-link-name'), ['Six']);
+  assert.deepStrictEqual(byClass(right.children[0], 'proleak-board-sent').map((s) => s.children[1].textContent), ['3']);
   // Tab again: nothing beside the lines.
   p.o.key({ key: 'tab' });
   assert.strictEqual(byClass(p.doc.body, 'proleak-board-outside').length, 0);

@@ -459,11 +459,20 @@ var ProLeakOverview = (function () {
       // Open (the mouse on it, or Tab), left: whom the player sends to, then a strip beside the
       // board, drawn as its lines are, of what they send and the king upgrades they buy; right:
       // who sends to the player.
-      var left = all ? [named(data.defender, true)].concat(icons(data.mercenaries)).concat(icons(data.king)) : [];
+      var left = [];
       var right = null;
       if (all) {
+        left.push(named(data.defender, true));
+        var bought = icons(data.mercenaries).concat(icons(data.king));
+        if (bought.length) {
+          var strip = el('span', 'proleak-board-strip');
+          bought.forEach(function (b) { strip.appendChild(b); });
+          left.push(strip);
+        }
         var attacker = players[data.attacker] || {};
-        right = [named(data.attacker, false)].concat(icons(attacker.mercenaries));
+        var from = named(data.attacker, false);
+        icons(attacker.mercenaries).forEach(function (b) { from.appendChild(b); });
+        right = [from];
       }
       sides.push({ row: tr, left: left, right: right });
       table.appendChild(tr);

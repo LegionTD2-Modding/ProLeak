@@ -41,6 +41,58 @@ public static class HoverLanes
         return playing.Where(p => p != hovered && p != target && defender(p) != hovered).OrderBy(p => p).ToList();
     }
 
+    /// <summary>How far a lane's night shade reaches past its cave: over the wall behind it.</summary>
+    public const float NightAbove = 6f;
+
+    /// <summary>How far a lane's night shade reaches past its end: down to where it meets the lane beside it.</summary>
+    public const float NightBelow = 8f;
+
+    /// <summary>
+    /// The shades over the lanes at <paramref name="night"/>, among the map's <paramref name="lanes"/>:
+    /// each lane from the wall behind its cave down to where it meets the lane beside it, and lanes
+    /// side by side at night joined into one shade over the ground between them (the middle between
+    /// the sides too). A joined shade is named after its leftmost lane.
+    /// </summary>
+    public static IReadOnlyList<LaneGround> NightGrounds(IReadOnlyCollection<int> night, IReadOnlyList<LaneGround> lanes)
+    {
+        var shades = new List<LaneGround>();
+        LaneGround? run = null;
+        foreach (var lane in lanes.OrderBy(l => l.Left))
+        {
+            if (!night.Contains(lane.Player))
+            {
+                if (run is { } ended) { shades.Add(ended); }
+                run = null;
+                continue;
+            }
+            var grown = new LaneGround(lane.Player, lane.Left, lane.Near - NightBelow, lane.Right, lane.Far + NightAbove);
+            run = run is { } open
+                ? new LaneGround(open.Player, Math.Min(open.Left, grown.Left), Math.Min(open.Near, grown.Near), Math.Max(open.Right, grown.Right), Math.Max(open.Far, grown.Far))
+                : grown;
+        }
+        if (run is { } last) { shades.Add(last); }
+        return shades;
+    }
+
     /// <summary>Whether the recorded player's own lane glow and swords show: in the standard view only.</summary>
     public static bool RecordedShown(bool overview) => !overview;
+}
+
+/// <summary>A box on the map's ground: x from Left to Right, z from Near to Far (the caves' side).</summary>
+public readonly struct LaneGround
+{
+    public LaneGround(int player, float left, float near, float right, float far)
+    {
+        Player = player;
+        Left = left;
+        Near = near;
+        Right = right;
+        Far = far;
+    }
+
+    public int Player { get; }
+    public float Left { get; }
+    public float Near { get; }
+    public float Right { get; }
+    public float Far { get; }
 }

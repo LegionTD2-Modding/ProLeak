@@ -19,6 +19,8 @@ namespace ProLeak.Game.Ui;
 internal static class LaneNight
 {
     private const string Owner = "night";
+    // The map's lanes, numbered as their players.
+    private const int MostLanes = 8;
     private static string _shaded = "";
 
     /// <summary>Each frame while watching: the night for the player under the mouse.</summary>
@@ -29,7 +31,8 @@ internal static class LaneNight
         var key = string.Join(",", night);
         if (key == _shaded) { return; }
         _shaded = key;
-        GroundOverlay.Set(Owner, night.Select(Shade).Where(i => i != null).ToList());
+        var shades = night.Count == 0 ? new List<LaneGround>() : HoverLanes.NightGrounds(night, Lanes());
+        GroundOverlay.Set(Owner, shades.Select<LaneGround, object?>(g => GroundOverlay.Item("night", g.Left, g.Near, g.Right, g.Far, new Dictionary<string, object?>())).ToList());
     }
 
     public static void End()
@@ -39,15 +42,25 @@ internal static class LaneNight
     }
 
     // Every lane of the map with its cave and end, as one box each.
-    private static object? Shade(int player)
+    private static List<LaneGround> Lanes()
     {
-        var lane = SquareApi.GetRegion("Lane" + player).Area;
-        var spawn = SquareApi.GetRegion("Spawn" + player).Area;
-        if (!(lane.Width > 0f)) { return null; }
-        var left = System.Math.Min(lane.BottomLeft.x, spawn.Width > 0f ? spawn.BottomLeft.x : lane.BottomLeft.x);
-        var right = System.Math.Max(lane.TopRight.x, spawn.Width > 0f ? spawn.TopRight.x : lane.TopRight.x);
-        var near = System.Math.Min(lane.BottomLeft.z, spawn.Width > 0f ? spawn.BottomLeft.z : lane.BottomLeft.z);
-        var far = System.Math.Max(lane.TopRight.z, spawn.Width > 0f ? spawn.TopRight.z : lane.TopRight.z);
-        return GroundOverlay.Item("night", left, near, right, far, new Dictionary<string, object?>());
+        var lanes = new List<LaneGround>();
+        for (var player = 1; player <= MostLanes; player++)
+        {
+            var lane = SquareApi.GetRegion("Lane" + player).Area;
+            if (!(lane.Width > 0f)) { continue; }
+            float left = lane.BottomLeft.x, near = lane.BottomLeft.z, right = lane.TopRight.x, far = lane.TopRight.z;
+            foreach (var name in new[] { "Spawn" + player, "Lane" + player + "End" })
+            {
+                var part = SquareApi.GetRegion(name).Area;
+                if (!(part.Width > 0f)) { continue; }
+                left = System.Math.Min(left, part.BottomLeft.x);
+                near = System.Math.Min(near, part.BottomLeft.z);
+                right = System.Math.Max(right, part.TopRight.x);
+                far = System.Math.Max(far, part.TopRight.z);
+            }
+            lanes.Add(new LaneGround(player, left, near, right, far));
+        }
+        return lanes;
     }
 }

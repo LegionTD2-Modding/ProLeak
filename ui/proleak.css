@@ -243,15 +243,21 @@
 .proleak-board-send .proleak-board-icon { width: 14px; height: 14px; margin-right: 1px; }
 .proleak-board-income { color: #33ff33; }
 .proleak-board-power { color: #ff3333; }
-/* Outside the board, either side of a line: king upgrades and who sends to the player on the left,
-   sends and whom the player sends to on the right; never counted in the board's width. */
-.proleak-board-edge { position: absolute; left: 0; right: 0; top: 50%; height: 0; }
-.proleak-board-outside { position: absolute; top: -9px; height: 18px; line-height: 18px; white-space: nowrap; }
-.proleak-board-outside-left { right: 100%; margin-right: 8px; text-align: right; }
-.proleak-board-outside-right { left: 100%; margin-left: 8px; text-align: left; }
+/* Outside the board, either side of a line and as tall as it: whom the player sends to, then a
+   strip of their sends and king upgrades against the board, on the left; one box of who sends to
+   the player and what, on the right. Never counted in the board's width. */
+.proleak-board-edge { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
+.proleak-board-outside { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; white-space: nowrap; }
+.proleak-board-outside-left { right: 100%; justify-content: flex-end; }
+.proleak-board-outside-right { left: 100%; margin-left: 8px; justify-content: flex-start; }
 .proleak-board-outside .proleak-board-send { margin-right: 6px; }
-.proleak-board-link { display: inline-block; vertical-align: top; height: 18px; line-height: 16px; padding: 0 6px; margin: 0 4px; white-space: nowrap;
+.proleak-board-strip { align-self: stretch; display: flex; align-items: center; padding: 0 4px; box-sizing: border-box;
+  background: rgb(10, 12, 16); border-top: 1px solid rgba(255, 255, 255, 0.1); border-left: 1px solid rgba(255, 255, 255, 0.1); }
+.proleak-board-row.open .proleak-board-strip { background: rgb(28, 31, 38); }
+.proleak-board-link { display: flex; align-items: center; min-height: 18px; line-height: 16px; padding: 1px 6px; margin: 0 8px 0 0; white-space: nowrap;
   background: rgb(10, 12, 16); border: 1px solid rgba(128, 128, 128, 0.5); box-sizing: border-box; font-weight: bold; }
+.proleak-board-outside-right .proleak-board-link { margin: 0; }
+.proleak-board-link .proleak-board-sent { margin-left: 4px; }
 .proleak-board-arrow { font-size: 14px; }
 /* The top bar's waves, all of them. */
 .proleak-waves-open #Masthead .waves-bar { width: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
