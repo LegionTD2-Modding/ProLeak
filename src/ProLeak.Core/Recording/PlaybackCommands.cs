@@ -212,6 +212,7 @@ public static class PlaybackBar
         "next" => ("next", 0f),
         "quit" => ("leave", 0f),
         "overview" => ("overview", value >= 0.5f ? 1f : 0f),
+        "timeline" => ("timeline", 0f),
         _ => null,
     };
 }

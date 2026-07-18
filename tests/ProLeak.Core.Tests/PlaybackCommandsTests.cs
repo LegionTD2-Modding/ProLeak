@@ -1,4 +1,7 @@
+using System;
+using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using ProLeak.Core.Recording;
 using Xunit;
 
@@ -139,9 +142,25 @@ public class PlaybackBarTests
     [InlineData("quit", 0f, "leave", 0f)]
     [InlineData("overview", 1f, "overview", 1f)]
     [InlineData("overview", 0f, "overview", 0f)]
+    [InlineData("timeline", 0f, "timeline", 0f)]
     public void EachPressAsksForItsControl(string button, float value, string op, float expected)
     {
         Assert.Equal((op, expected), ProLeak.Core.Recording.PlaybackBar.Control(button, value)!.Value);
+    }
+
+    // The play bar's page names its presses; each one asks for a control.
+    [Fact]
+    public void EveryPressOfThePageAsksForAControl()
+    {
+        var dir = AppContext.BaseDirectory;
+        while (!File.Exists(Path.Combine(dir, "versions.yml"))) { dir = Path.GetDirectoryName(dir)!; }
+        var page = File.ReadAllText(Path.Combine(dir, "ui", "playbar.js"));
+        var presses = Regex.Matches(page, @"\bcontrol\(([^)]*)\)").Cast<Match>()
+            .SelectMany(call => Regex.Matches(call.Groups[1].Value, "'([a-z]+)'").Cast<Match>().Select(m => m.Groups[1].Value))
+            .Distinct().ToList();
+        Assert.Contains("timeline", presses);
+        Assert.Contains("pause", presses);
+        Assert.All(presses, p => Assert.NotNull(ProLeak.Core.Recording.PlaybackBar.Control(p, 1f)));
     }
 
     [Theory]
