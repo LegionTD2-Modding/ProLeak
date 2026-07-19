@@ -52,6 +52,7 @@
     },
     queue: function () { return window.globalState ? globalState.matchmakerQueue : ''; },
     number: typeof window.nFormatter === 'function' ? function (n) { return String(window.nFormatter(n, 1)); } : null,
+    width: function () { return window.innerWidth; },
     height: function () { return window.innerHeight; },
     focus: function (player, results, received) { if (Waves) { Waves.focus(player, results, received); } },
     fade: function (level) {

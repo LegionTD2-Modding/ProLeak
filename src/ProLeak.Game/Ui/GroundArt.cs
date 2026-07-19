@@ -46,6 +46,10 @@ internal static class GroundArt
     private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
     // The ground at night: the dark blue of the game's night, over the ground and what stands on it.
     private static readonly Color Night = new(0.02f, 0.04f, 0.14f, 0.7f);
+    // A lane tinted in its player's colour, this strong.
+    private const float LaneTint = 0.2f;
+    // A name card's border, this part of its height.
+    private const float CardBorder = 0.05f;
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
     private static Mesh? _quad;
@@ -77,7 +81,7 @@ internal static class GroundArt
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
         var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
-        var mode = kind switch { "card" or "chevrons" => Mode.Floor, "fighter" or "sends" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
+        var mode = kind switch { "card" or "chevrons" or "tint" => Mode.Floor, "fighter" or "sends" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
         var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
         var root = new GameObject("ProLeak.Ground." + kind);
         // The life bars are in the floating layer in the overview, and the HUD camera's out of it.
@@ -101,6 +105,7 @@ internal static class GroundArt
             case "sends": Sends(box, data); break;
             case "board": BoardOf(box, data); break;
             case "night": box.Fill(Night, 0f, 0f, w, h); break;
+            case "tint": box.Fill(Tint(data) with { a = LaneTint }, 0f, 0f, w, h); break;
             default: break;
         }
         return root;
@@ -169,7 +174,10 @@ internal static class GroundArt
     {
         var w = box.Width;
         var h = box.Height;
-        var pad = h * 0.08f;
+        var edge = h * CardBorder;
+        box.Fill(Tint(data), 0f, 0f, w, h);
+        box.Fill(Board, edge, edge, w - 2f * edge, h - 2f * edge);
+        var pad = h * 0.08f + edge;
         var side = h - 2f * pad;
         box.Picture(Texture(HudPictures.Path(Str(data, "image"))), pad, pad, side, side);
         var left = pad * 2f + side;

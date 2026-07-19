@@ -52,51 +52,45 @@ public class HoverLanesTests
     [Fact]
     public void TheOverviewHidesTheRecordedLaneMarks() => Assert.False(HoverLanes.RecordedShown(overview: true));
 
-    [Fact]
-    public void InTheOverviewEveryLaneButTheHoveredOnesIsAtNight()
+    private static readonly GroundBox Ground = new(0f, 0f, 100f, 100f);
+
+    // Every point of the ground is in exactly one box, dark or lit.
+    private static void Covers(IReadOnlyList<GroundBox> dark, IReadOnlyList<GroundBox> lit)
     {
-        // The real 4v4 sends (OpenBoard): 1 sends to 5, and 6 sends to 1.
-        int Real(int p) => new Dictionary<int, int> { [1] = 5, [2] = 6, [3] = 7, [4] = 8, [5] = 2, [6] = 1, [7] = 4, [8] = 3 }[p];
-        Assert.Equal(new[] { 2, 3, 4, 7, 8 }, HoverLanes.Night(1, Playing, Real, overview: true));
+        for (var x = 0.3f; x < 100f; x += 1f)
+        {
+            for (var z = 0.3f; z < 100f; z += 1f)
+            {
+                var n = dark.Concat(lit).Count(b => x > b.Left && x < b.Right && z > b.Near && z < b.Far);
+                Assert.True(n == 1, $"({x}, {z}) is in {n} boxes");
+            }
+        }
     }
 
     [Fact]
-    public void WithoutAHoveredPlayerOrOutOfTheOverviewNoLaneIsAtNight()
+    public void WithNothingLitTheWholeGroundIsOneNight()
     {
-        Assert.Empty(HoverLanes.Night(0, Playing, Across, overview: true));
-        Assert.Empty(HoverLanes.Night(2, Playing, Across, overview: false));
-        Assert.Empty(HoverLanes.Night(9, Playing, Across, overview: true));
-    }
-
-    // The 4v4 map's lanes (each with its cave and end, from the floor plan), 9 wide every 18, the
-    // middle 23 wide between the sides.
-    private static readonly LaneGround[] Map4v4 =
-    {
-        new(1, 6.5f, 74f, 18.5f, 101.5f), new(2, 24.5f, 74f, 36.5f, 101.5f), new(3, 42.5f, 74f, 54.5f, 101.5f), new(4, 60.5f, 74f, 72.5f, 101.5f),
-        new(5, 92.5f, 74f, 104.5f, 101.5f), new(6, 110.5f, 74f, 122.5f, 101.5f), new(7, 128.5f, 74f, 140.5f, 101.5f), new(8, 146.5f, 74f, 158.5f, 101.5f),
-    };
-
-    [Fact]
-    public void ALaneAtNightIsShadedFromTheWallBehindItsCaveDownToWhereItMeetsTheLaneBeside()
-    {
-        var shade = Assert.Single(HoverLanes.NightGrounds(new[] { 3 }, Map4v4));
-        Assert.Equal(new LaneGround(3, 42.5f, 74f - HoverLanes.NightBelow, 54.5f, 101.5f + HoverLanes.NightAbove), shade);
+        Assert.Equal(new[] { Ground }, HoverLanes.Night(Ground, System.Array.Empty<GroundBox>()));
     }
 
     [Fact]
-    public void LanesSideBySideAtNightJoinIntoOneShadeEvenAcrossTheMiddle()
+    public void TheNightCoversAllButTheLitLanesAndCards()
     {
-        // 1 sends to 5, 6 sends to 1: the day lanes are 1, 5 and 6.
-        var shades = HoverLanes.NightGrounds(new[] { 2, 3, 4, 7, 8 }, Map4v4);
-        Assert.Equal(new[] { (24.5f, 72.5f), (128.5f, 158.5f) }, shades.Select(g => (g.Left, g.Right)));
-        // 4 and 5 at night: one shade over the middle between the sides.
-        Assert.Equal(new[] { (60.5f, 104.5f) }, HoverLanes.NightGrounds(new[] { 4, 5 }, new[] { Map4v4[4], Map4v4[3] }).Select(g => (g.Left, g.Right)));
+        // Three lanes side by side at one height (the 4v4 map's 1, 2 and 5), and a card past one's top.
+        var lit = new[] { new GroundBox(8f, 77.5f, 17f, 91.5f), new GroundBox(26f, 77.5f, 35f, 91.5f), new GroundBox(94f, 77.5f, 100f, 91.5f), new GroundBox(9.5f, 93f, 15.5f, 95.25f) };
+        var dark = HoverLanes.Night(Ground, lit);
+        Covers(dark, lit.Select(b => new GroundBox(b.Left, b.Near, System.Math.Min(b.Right, 100f), b.Far)).ToList());
+        // The lanes' band is cut between the lanes; above and below it, one box each across the ground.
+        Assert.Contains(new GroundBox(0f, 0f, 100f, 77.5f), dark);
+        Assert.Contains(new GroundBox(17f, 77.5f, 26f, 91.5f), dark);
+        Assert.Contains(new GroundBox(0f, 95.25f, 100f, 100f), dark);
     }
 
     [Fact]
-    public void ALaneInTheDayBetweenTwoAtNightKeepsThemApart()
+    public void ALitBoxPastTheGroundIsCutToIt()
     {
-        Assert.Equal(new[] { 1, 3 }, HoverLanes.NightGrounds(new[] { 1, 3 }, Map4v4).Select(g => g.Player));
-        Assert.Empty(HoverLanes.NightGrounds(System.Array.Empty<int>(), Map4v4));
+        var lit = new[] { new GroundBox(-10f, 40f, 20f, 60f) };
+        var dark = HoverLanes.Night(Ground, lit);
+        Covers(dark, new[] { new GroundBox(0f, 40f, 20f, 60f) });
     }
 }

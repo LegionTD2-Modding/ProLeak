@@ -67,6 +67,7 @@ public class UiProtocolTests
         }
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"overview.hover\",\"id\":\"core/overview\",\"player\":3}")!.Owner);
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"overview.go\",\"id\":\"core/overview\",\"player\":3}")!.Owner);
+        Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"overview.point\",\"id\":\"core/overview\",\"x\":0.5,\"y\":0.5}")!.Owner);
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"chat.muted\",\"id\":\"core/chat\",\"muted\":true}")!.Owner);
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"page.open\",\"id\":\"core/mods\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"toast\",\"header\":\"h\",\"text\":\"t\",\"seconds\":3}"));

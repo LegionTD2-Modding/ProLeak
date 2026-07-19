@@ -3,6 +3,7 @@ using System.Linq;
 using System.Reflection;
 using Assets.Api;
 using Assets.Features.Hud;
+using ProLeak.Core.Ui;
 using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives;
@@ -29,13 +30,12 @@ internal static class GroundCards
     private const float PairWidth = 4.5f;
     private const float Depth = 2.25f;
     private const float PastTop = 1.5f;
-    private const float Faint = 0.75f;
     // How often the cards follow who builds where.
     private const float FollowSeconds = 1f;
 
     private static readonly FieldInfo? Stickers = GameSurface.Field("watch.loading-stickers");
     private static float _next;
-    private static readonly List<(ushort Player, Dictionary<string, object?> Item)> Laid = new();
+    private static readonly List<(ushort Player, Dictionary<string, object?> Item, GroundBox Box)> Laid = new();
 
     public static void End()
     {
@@ -56,6 +56,13 @@ internal static class GroundCards
         GroundOverlay.Set(Owner, Laid.Where(c => asked.Contains(c.Player)).Select(c => c.Item).ToList());
     }
 
+    /// <summary>Where the cards shown lie.</summary>
+    public static IReadOnlyList<GroundBox> Shown()
+    {
+        var asked = WatchHud.Asked();
+        return Laid.Where(c => asked.Contains(c.Player)).Select(c => c.Box).ToList();
+    }
+
     // Where each player's card lies, by who builds on which lane.
     private static void Lay()
     {
@@ -71,7 +78,7 @@ internal static class GroundCards
             for (var i = 0; i < kv.Value.Count; i++)
             {
                 var x = left + i * width;
-                Laid.Add((kv.Value[i], GroundOverlay.Item("card", x, near, x + width, near + Depth, Card(kv.Value[i], stickers), Faint)));
+                Laid.Add((kv.Value[i], GroundOverlay.Item("card", x, near, x + width, near + Depth, Card(kv.Value[i], stickers)), new GroundBox(x, near, x + width, near + Depth)));
             }
         }
     }

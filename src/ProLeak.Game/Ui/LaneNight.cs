@@ -2,7 +2,9 @@ using System.Collections.Generic;
 using System.Linq;
 using Assets.Api;
 using ProLeak.Core.Ui;
+using aag.Natives;
 using aag.Natives.Api;
+using aag.Natives.Lib.Primitives;
 
 namespace ProLeak.Game.Ui;
 
@@ -27,12 +29,35 @@ internal static class LaneNight
     public static void Tick()
     {
         var playing = PlayerApi.GetPlayingPlayers().Select(p => System.Convert.ToInt32(p)).ToList();
-        var night = HoverLanes.Night(WatchHud.MouseOn, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)), SpectatorOverview.Shown);
-        var key = string.Join(",", night);
+        var hovered = WatchHud.MouseOn;
+        if (!SpectatorOverview.Shown || !playing.Contains(hovered))
+        {
+            if (_shaded.Length > 0) { End(); }
+            return;
+        }
+        var (glow, senders) = HoverLanes.Of(hovered, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)), overview: true);
+        var tinted = (glow is { } g ? new[] { g } : new int[0]).Concat(senders).Distinct().ToList();
+        var cards = GroundCards.Shown();
+        var key = hovered + ":" + string.Join(",", tinted) + "|" + string.Join(";", cards.Select(c => c.Left + "," + c.Near));
         if (key == _shaded) { return; }
         _shaded = key;
-        var shades = night.Count == 0 ? new List<LaneGround>() : HoverLanes.NightGrounds(night, Lanes());
-        GroundOverlay.Set(Owner, shades.Select<LaneGround, object?>(g => GroundOverlay.Item("night", g.Left, g.Near, g.Right, g.Far, new Dictionary<string, object?>())).ToList());
+
+        var lanes = Enumerable.Range(1, MostLanes).Select(p => (Player: p, Box: Lane(p))).Where(l => l.Box != null).ToDictionary(l => l.Player, l => l.Box!.Value);
+        if (lanes.Count == 0) { return; }
+        var lit = new[] { hovered }.Concat(tinted).Where(lanes.ContainsKey).Select(p => lanes[p]).Concat(cards).ToList();
+        var ground = new GroundBox(lanes.Values.Min(b => b.Left) - HoverLanes.Everywhere, lanes.Values.Min(b => b.Near) - HoverLanes.Everywhere,
+            lanes.Values.Max(b => b.Right) + HoverLanes.Everywhere, lanes.Values.Max(b => b.Far) + HoverLanes.Everywhere);
+        // Flat at the lanes' height: the night reaches far past the map, where the ground has none.
+        var level = lanes.Values.Max(b => EnvironmentApi.GetRenderPosition(new Point((b.Left + b.Right) / 2f, (b.Near + b.Far) / 2f)).y);
+        var items = HoverLanes.Night(ground, lit)
+            .Select<GroundBox, object?>(n => GroundOverlay.Flat("night", n.Left, n.Near, n.Right, n.Far, level, new Dictionary<string, object?>())).ToList();
+        foreach (var p in tinted.Where(lanes.ContainsKey))
+        {
+            var b = lanes[p];
+            var color = "#" + Snapshot.PlayerProperties[System.Convert.ToUInt16(p)].Color.Hex;
+            items.Add(GroundOverlay.Item("tint", b.Left, b.Near, b.Right, b.Far, new Dictionary<string, object?> { ["color"] = color }));
+        }
+        GroundOverlay.Set(Owner, items);
     }
 
     public static void End()
@@ -41,26 +66,10 @@ internal static class LaneNight
         GroundOverlay.Set(Owner, new List<object?>());
     }
 
-    // Every lane of the map with its cave and end, as one box each.
-    private static List<LaneGround> Lanes()
+    // A lane's own ground, or null where the map has none.
+    private static GroundBox? Lane(int player)
     {
-        var lanes = new List<LaneGround>();
-        for (var player = 1; player <= MostLanes; player++)
-        {
-            var lane = SquareApi.GetRegion("Lane" + player).Area;
-            if (!(lane.Width > 0f)) { continue; }
-            float left = lane.BottomLeft.x, near = lane.BottomLeft.z, right = lane.TopRight.x, far = lane.TopRight.z;
-            foreach (var name in new[] { "Spawn" + player, "Lane" + player + "End" })
-            {
-                var part = SquareApi.GetRegion(name).Area;
-                if (!(part.Width > 0f)) { continue; }
-                left = System.Math.Min(left, part.BottomLeft.x);
-                near = System.Math.Min(near, part.BottomLeft.z);
-                right = System.Math.Max(right, part.TopRight.x);
-                far = System.Math.Max(far, part.TopRight.z);
-            }
-            lanes.Add(new LaneGround(player, left, near, right, far));
-        }
-        return lanes;
+        var lane = SquareApi.GetRegion("Lane" + player).Area;
+        return lane.Width > 0f ? new GroundBox(lane.BottomLeft.x, lane.BottomLeft.z, lane.TopRight.x, lane.TopRight.z) : null;
     }
 }

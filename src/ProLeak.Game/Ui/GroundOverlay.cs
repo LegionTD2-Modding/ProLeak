@@ -119,6 +119,20 @@ internal static class GroundOverlay
         ["corners"] = new List<object?> { Corner(left, far), Corner(right, far), Corner(right, near), Corner(left, near) },
     };
 
+    /// <summary>
+    /// An item as <see cref="Item"/> lays one, flat at <paramref name="level"/> (map height) rather
+    /// than on the ground under it: for a box reaching past the map, whose ground has no height.
+    /// </summary>
+    public static Dictionary<string, object?> Flat(string kind, float left, float near, float right, float far, float level, Dictionary<string, object?> data) => new()
+    {
+        ["kind"] = kind, ["width"] = right - left, ["height"] = far - near, ["opacity"] = 1f, ["data"] = data,
+        ["corners"] = new List<object?>
+        {
+            new List<object?> { left, level, far }, new List<object?> { right, level, far },
+            new List<object?> { right, level, near }, new List<object?> { left, level, near },
+        },
+    };
+
     /// <summary>An item centred on a map point, <paramref name="width"/> by <paramref name="depth"/> map units.</summary>
     public static Dictionary<string, object?> At(string kind, float x, float z, float width, float depth, Dictionary<string, object?> data,
         float opacity = 1f) => Item(kind, x - width / 2f, z - depth / 2f, x + width / 2f, z + depth / 2f, data, opacity);

@@ -134,6 +134,13 @@ internal static class WatchHud
         if (_watching) { Guard(Publish); }
     }
 
+    /// <summary>The mouse to a point of the screen (fractions from its bottom left), while watching.</summary>
+    public static void PutMouse(double x, double y)
+    {
+        if (!_watching) { return; }
+        Guard(() => CursorWarp.To(x, y));
+    }
+
     /// <summary>
     /// A click on a player's line: the standard view (never looking straight down), panned where the
     /// game's camera bookmark for that player points.

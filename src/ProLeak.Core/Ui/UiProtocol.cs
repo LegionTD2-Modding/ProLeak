@@ -57,6 +57,7 @@ public static class UiProtocol
         ["history.share"] = new[] { "id" },
         ["overview.hover"] = new[] { "id" },
         ["overview.go"] = new[] { "id" },
+        ["overview.point"] = new[] { "id" },
         ["chat.muted"] = new[] { "id" },
     };
 

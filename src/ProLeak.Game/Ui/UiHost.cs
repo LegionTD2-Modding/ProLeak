@@ -279,6 +279,15 @@ internal sealed class UiHost
                 }
                 return;
             }
+            if (m.Op == "overview.point")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> point
+                    && Fraction(point, "x") is { } x && Fraction(point, "y") is { } y)
+                {
+                    WatchHud.PutMouse(x, y);
+                }
+                return;
+            }
             if (m.Op == "playback.control")
             {
                 if (ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> o && ProLeak.Core.Text.JsonTree.Str(o, "button") is { } pressed)
@@ -296,4 +305,9 @@ internal sealed class UiHost
             _log.Log(LogHub.CoreSource, LogLevel.Error, "UI message: " + e);
         }
     }
+
+    // The number the page's message holds under key, or null.
+    private static double? Fraction(IReadOnlyDictionary<string, object?> message, string key) =>
+        double.TryParse(ProLeak.Core.Text.JsonTree.Str(message, key), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
 }

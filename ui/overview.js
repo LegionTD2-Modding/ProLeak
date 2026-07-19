@@ -344,6 +344,7 @@ var ProLeakOverview = (function () {
     function named(player, before) {
       var box = el('span', 'proleak-board-link');
       if (!player) { return box; }
+      box.setAttribute('data-proleak-link', String(player));
       var color = colorOf(player);
       var name = el('span', 'proleak-board-link-name', nameOf(player));
       name.style.color = color;
@@ -469,10 +470,7 @@ var ProLeakOverview = (function () {
           bought.forEach(function (b) { strip.appendChild(b); });
           left.push(strip);
         }
-        var attacker = players[data.attacker] || {};
-        var from = named(data.attacker, false);
-        icons(attacker.mercenaries).forEach(function (b) { from.appendChild(b); });
-        right = [from];
+        right = [named(data.attacker, false)];
       }
       sides.push({ row: tr, left: left, right: right });
       table.appendChild(tr);
@@ -694,11 +692,50 @@ var ProLeakOverview = (function () {
       engine.on('refreshSpectatorLeaks', function (l) { leaks = l; if (hovered) { focus(); } });
       engine.on('refreshPlayerStackrank', function (r) { stackrank = r || []; draw(); });
     }
+    // The strip beside a line under the mouse: its player and the strip, or null.
+    function linkAt(target) {
+      for (var node = target; node && node !== doc.body; node = node.parentNode) {
+        if (node.getAttribute && node.getAttribute('data-proleak-link') !== null) {
+          return { player: parseInt(node.getAttribute('data-proleak-link'), 10), node: node };
+        }
+      }
+      return null;
+    }
+
+    // The mouse goes to the name on `player`'s line, on the board holding `from` if it is there,
+    // else on the board that has it; that line shows as under the mouse at once. The game moves
+    // the mouse, given where as fractions of the screen from its bottom left.
+    function pointAt(player, from) {
+      var board = from;
+      while (board && board !== doc.body && !/(^| )proleak-board-table( |$)/.test(board.className || '')) { board = board.parentNode; }
+      function rowIn(n) {
+        return n ? all(n).filter(function (r) { return r.getAttribute && r.getAttribute('data-proleak-player') === String(player); })[0] : null;
+      }
+      var row = (board && board !== doc.body ? rowIn(board) : null) || rowIn(doc.getElementById(BoardsId));
+      var cells = row ? all(row).filter(function (n) { return n.getAttribute && n.getAttribute('data-proleak-column') === 'name'; }) : [];
+      var w = game.width ? game.width() : 0;
+      var h = game.height ? game.height() : 0;
+      if (!cells.length || !cells[0].getBoundingClientRect || !(w > 0) || !(h > 0)) { return; }
+      var at = cells[0].getBoundingClientRect();
+      send({ op: 'overview.point', id: 'core/overview', x: (at.left + at.width / 2) / w, y: 1 - (at.top + at.height / 2) / h });
+      if (hovered !== player) {
+        hovered = player;
+        ask();
+        draw();
+        focus();
+      }
+    }
+
     // A left click on a line: the camera goes to that player's lane; on a strip beside a line, the
     // mouse goes to the line of the player its sends go to or come from.
     function press(e) {
       // Left only: the game's page names the button by which (1: left), else by button (0).
       if (!watching || !e || (e.which !== undefined ? e.which !== 1 : e.button !== undefined && e.button !== 0)) { return; }
+      var link = linkAt(e.target);
+      if (link) {
+        pointAt(link.player, link.node);
+        return;
+      }
       var player = playerAt(e.target);
       if (player) { send({ op: 'overview.go', id: 'core/overview', player: player }); }
     }

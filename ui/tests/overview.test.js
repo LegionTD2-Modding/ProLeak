@@ -278,11 +278,35 @@ test('Tab shows, either side of every line, whom the player sends to with what, 
   assert.match(right.children[0].className, /proleak-board-link/);
   assert.deepStrictEqual(texts(right.children[0], 'proleak-board-arrow'), ['\u2190 ']);
   assert.deepStrictEqual(texts(right.children[0], 'proleak-board-link-name'), ['Six']);
-  assert.deepStrictEqual(byClass(right.children[0], 'proleak-board-sent').map((s) => s.children[1].textContent), ['3']);
+  assert.strictEqual(byClass(right, 'proleak-board-sent').length, 0);
   // Tab again: nothing beside the lines.
   p.o.key({ key: 'tab' });
   assert.strictEqual(byClass(p.doc.body, 'proleak-board-outside').length, 0);
 });
+test('a click on a name beside a line takes the mouse to that player\'s line, which shows as under the mouse', () => {
+  const p = page({ width: () => 1000, height: () => 1000 });
+  watched(p);
+  p.o.key({ key: 'tab' });
+  // Player 1's line on the west board names East (5), whose line is on the east board.
+  const rows = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row');
+  const target = byClass(p.doc.body, 'proleak-board-row').find((r) => r.getAttribute('data-proleak-player') === '5');
+  const name = target.children.find((c) => c.getAttribute('data-proleak-column') === 'name');
+  name.getBoundingClientRect = () => ({ left: 400, top: 900, width: 100, height: 20 });
+  const link = byClass(rows[0], 'proleak-board-outside-left')[0].children[0];
+  assert.strictEqual(link.getAttribute('data-proleak-link'), '5');
+  p.sent.length = 0;
+  p.doc.listeners.mousedown({ which: 1, target: byClass(link, 'proleak-board-link-name')[0] });
+  const point = p.sent[0];
+  assert.deepStrictEqual([point.op, point.id], ['overview.point', 'core/overview']);
+  assert.ok(Math.abs(point.x - 0.45) < 1e-9 && Math.abs(point.y - 0.09) < 1e-9, JSON.stringify(point));
+  assert.strictEqual(p.sent.filter((m) => m.op === 'overview.go').length, 0);
+  assert.deepStrictEqual(p.sent[1], { op: 'overview.hover', id: 'core/overview', player: 5, all: true });
+  // A right click on it does nothing.
+  p.sent.length = 0;
+  p.doc.listeners.mousedown({ which: 3, target: link });
+  assert.deepStrictEqual(p.sent, []);
+});
+
 test('Tab opens every line and asks for every lane; Tab again goes back', () => {
   const p = page();
   watched(p);

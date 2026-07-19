@@ -28,69 +28,69 @@ public static class HoverLanes
         return (glow, playing.Where(p => p != hovered && defender(p) == hovered).OrderBy(p => p).ToList());
     }
 
-    /// <summary>
-    /// The lanes shown at night in the overview while the mouse rests on <paramref name="hovered"/>'s
-    /// name, so the eye finds the three that matter at a glance: every lane but the player's own, the
-    /// one they send to and each one sending to them. None without a hovered player, or out of the
-    /// overview.
-    /// </summary>
-    public static IReadOnlyList<int> Night(int hovered, IReadOnlyCollection<int> playing, Func<int, int> defender, bool overview)
-    {
-        if (!overview || !playing.Contains(hovered)) { return Array.Empty<int>(); }
-        var target = defender(hovered);
-        return playing.Where(p => p != hovered && p != target && defender(p) != hovered).OrderBy(p => p).ToList();
-    }
-
-    /// <summary>How far a lane's night shade reaches past its cave: over the wall behind it.</summary>
-    public const float NightAbove = 6f;
-
-    /// <summary>How far a lane's night shade reaches past its end: down to where it meets the lane beside it.</summary>
-    public const float NightBelow = 8f;
+    /// <summary>How far past the map's lanes the night reaches on every side, in map units: out of any view.</summary>
+    public const float Everywhere = 300f;
 
     /// <summary>
-    /// The shades over the lanes at <paramref name="night"/>, among the map's <paramref name="lanes"/>:
-    /// each lane from the wall behind its cave down to where it meets the lane beside it, and lanes
-    /// side by side at night joined into one shade over the ground between them (the middle between
-    /// the sides too). A joined shade is named after its leftmost lane.
+    /// The night over <paramref name="ground"/> with the <paramref name="lit"/> boxes left out (the
+    /// lanes in the day, the name cards shown), as boxes that neither overlap one another nor the lit
+    /// ones: the bands across the ground between the lit boxes' edges, each joined to its neighbours
+    /// left and right, then to the band above when it spans the same ground.
     /// </summary>
-    public static IReadOnlyList<LaneGround> NightGrounds(IReadOnlyCollection<int> night, IReadOnlyList<LaneGround> lanes)
+    public static IReadOnlyList<GroundBox> Night(GroundBox ground, IReadOnlyList<GroundBox> lit)
     {
-        var shades = new List<LaneGround>();
-        LaneGround? run = null;
-        foreach (var lane in lanes.OrderBy(l => l.Left))
+        var holes = lit.Select(h => new GroundBox(Math.Max(h.Left, ground.Left), Math.Max(h.Near, ground.Near), Math.Min(h.Right, ground.Right), Math.Min(h.Far, ground.Far)))
+            .Where(h => h.Right > h.Left && h.Far > h.Near).ToList();
+        var xs = Cuts(ground.Left, ground.Right, holes.SelectMany(h => new[] { h.Left, h.Right }));
+        var zs = Cuts(ground.Near, ground.Far, holes.SelectMany(h => new[] { h.Near, h.Far }));
+        var shades = new List<GroundBox>();
+        var above = new List<GroundBox>();
+        for (var j = 0; j + 1 < zs.Count; j++)
         {
-            if (!night.Contains(lane.Player))
+            float near = zs[j], far = zs[j + 1];
+            var band = new List<GroundBox>();
+            float? start = null;
+            for (var i = 0; i + 1 < xs.Count; i++)
             {
-                if (run is { } ended) { shades.Add(ended); }
-                run = null;
-                continue;
+                float x = (xs[i] + xs[i + 1]) / 2f, z = (near + far) / 2f;
+                var dark = !holes.Any(h => x > h.Left && x < h.Right && z > h.Near && z < h.Far);
+                if (dark && start == null) { start = xs[i]; }
+                if (!dark && start is { } from) { band.Add(new GroundBox(from, near, xs[i], far)); start = null; }
             }
-            var grown = new LaneGround(lane.Player, lane.Left, lane.Near - NightBelow, lane.Right, lane.Far + NightAbove);
-            run = run is { } open
-                ? new LaneGround(open.Player, Math.Min(open.Left, grown.Left), Math.Min(open.Near, grown.Near), Math.Max(open.Right, grown.Right), Math.Max(open.Far, grown.Far))
-                : grown;
+            if (start is { } rest) { band.Add(new GroundBox(rest, near, xs[xs.Count - 1], far)); }
+            var next = new List<GroundBox>();
+            foreach (var box in band)
+            {
+                var under = above.FindIndex(u => u.Left == box.Left && u.Right == box.Right);
+                if (under >= 0) { next.Add(new GroundBox(box.Left, above[under].Near, box.Right, far)); above.RemoveAt(under); }
+                else { next.Add(box); }
+            }
+            shades.AddRange(above);
+            above = next;
         }
-        if (run is { } last) { shades.Add(last); }
+        shades.AddRange(above);
         return shades;
     }
+
+    // The edges inside [from, to], with both ends, in order.
+    private static List<float> Cuts(float from, float to, IEnumerable<float> edges) =>
+        edges.Where(e => e > from && e < to).Concat(new[] { from, to }).Distinct().OrderBy(e => e).ToList();
 
     /// <summary>Whether the recorded player's own lane glow and swords show: in the standard view only.</summary>
     public static bool RecordedShown(bool overview) => !overview;
 }
 
 /// <summary>A box on the map's ground: x from Left to Right, z from Near to Far (the caves' side).</summary>
-public readonly struct LaneGround
+public readonly struct GroundBox
 {
-    public LaneGround(int player, float left, float near, float right, float far)
+    public GroundBox(float left, float near, float right, float far)
     {
-        Player = player;
         Left = left;
         Near = near;
         Right = right;
         Far = far;
     }
 
-    public int Player { get; }
     public float Left { get; }
     public float Near { get; }
     public float Right { get; }
