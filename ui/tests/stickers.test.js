@@ -38,12 +38,12 @@ function page(names) {
   return { doc, cards, timers, stickers: ProLeakStickers.create(doc, (fn) => { timers.push(fn); return timers.length; }, () => timers.pop()) };
 }
 
-test('the author name card wears the Premium Essence shine, over the card', () => {
+test('the author name card wears the Standard Essence shine, over the card', () => {
   const p = page(['Bob', 'Kidev ', 'Kidevil']);
   p.stickers.changed();
   const shines = p.doc.getElementById('proleak-sticker-shines').children;
   assert.strictEqual(shines.length, 1);
-  assert.strictEqual(shines[0].attrs.src, 'hud/videos/animations/buttonPE.webm');
+  assert.strictEqual(shines[0].attrs.src, 'hud/videos/animations/buttonSS.webm');
   assert.strictEqual(shines[0].muted, true);
   assert.deepStrictEqual([shines[0].style.left, shines[0].style.top, shines[0].style.width], ['40px', '300px', '420px']);
 });

@@ -3,7 +3,7 @@
 var ProLeakStickers = (function () {
   'use strict';
   var Author = /^Kidev(\s|$)/;
-  var Shine = 'hud/videos/animations/buttonPE.webm';
+  var Shine = 'hud/videos/animations/buttonSS.webm';
   var HolderId = 'proleak-sticker-shines';
   var LookEvery = 250;
 
