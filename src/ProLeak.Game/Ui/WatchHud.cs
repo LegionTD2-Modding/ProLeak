@@ -214,6 +214,9 @@ internal static class WatchHud
     /// </summary>
     internal static int HoveredOne => _hoverAll && !_hoverAuto ? 0 : _hover;
 
+    /// <summary>Whether every lane is asked for (Tab, or autotab) while watching.</summary>
+    internal static bool EveryLaneAsked => _watching && _hoverAll;
+
     /// <summary>The player whose name the mouse rests on (0: none), Tab or not.</summary>
     internal static int MouseOn => _hover;
 

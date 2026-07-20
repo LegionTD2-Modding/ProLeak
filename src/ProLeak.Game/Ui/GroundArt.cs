@@ -174,9 +174,13 @@ internal static class GroundArt
     {
         var w = box.Width;
         var h = box.Height;
-        var edge = h * CardBorder;
-        box.Fill(Tint(data), 0f, 0f, w, h);
-        box.Fill(Board, edge, edge, w - 2f * edge, h - 2f * edge);
+        // Bordered (every lane shown), on the boards' black inside a border in the player's colour.
+        var edge = data.TryGetValue("bordered", out var b) && b is true ? h * CardBorder : 0f;
+        if (edge > 0f)
+        {
+            box.Fill(Tint(data), 0f, 0f, w, h);
+            box.Fill(Board, edge, edge, w - 2f * edge, h - 2f * edge);
+        }
         var pad = h * 0.08f + edge;
         var side = h - 2f * pad;
         box.Picture(Texture(HudPictures.Path(Str(data, "image"))), pad, pad, side, side);

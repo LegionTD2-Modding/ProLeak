@@ -184,19 +184,22 @@ internal static class SpectatorOverview
 
 
     /// <summary>The panes as the page places its boards: each pane's area, whose lanes it shows, and whether it shows a king in their place.</summary>
-    public static List<object?> Panes() => _lanes ? Lanes.Panes() : StreamPanes();
+    public static List<object?> Panes() => PaneList().Select<(ScreenArea Area, List<ushort> Players, bool King), object?>(p => WatchHud.Pane(p.Area, p.Players, p.King)).ToList();
+
+    /// <summary>The panes: each one's area, whose lanes it shows, and whether it shows a king in their place.</summary>
+    public static List<(ScreenArea Area, List<ushort> Players, bool King)> PaneList() => _lanes ? Lanes.Panes() : StreamPanes();
 
     // The stream camera's two halves: the west team on the left, the east team on the right.
-    private static List<object?> StreamPanes()
+    private static List<(ScreenArea Area, List<ushort> Players, bool King)> StreamPanes()
     {
         var decided = Flags[5]?.GetValue(null) is true;
         var west = decided || Flags[2]?.GetValue(null) is true;
         var east = decided || Flags[3]?.GetValue(null) is true;
         var playing = PlayerApi.GetPlayingPlayers().ToList();
-        return new List<object?>
+        return new List<(ScreenArea Area, List<ushort> Players, bool King)>
         {
-            WatchHud.Pane(new ScreenArea(0f, 0f, 0.5f, 1f), playing.Where(p => p <= 4), west),
-            WatchHud.Pane(new ScreenArea(0.5f, 0f, 0.5f, 1f), playing.Where(p => p > 4), east),
+            (new ScreenArea(0f, 0f, 0.5f, 1f), playing.Where(p => p <= 4).ToList(), west),
+            (new ScreenArea(0.5f, 0f, 0.5f, 1f), playing.Where(p => p > 4).ToList(), east),
         };
     }
 
@@ -421,11 +424,10 @@ internal static class SpectatorOverview
             Layout();
         }
 
-        public static List<object?> Panes()
+        public static List<(ScreenArea Area, List<ushort> Players, bool King)> Panes()
         {
             var playing = PlayerApi.GetPlayingPlayers().ToList();
-            return _slots.Select<Slot, object?>(slot => WatchHud.Pane(slot.Area,
-                slot.Pairs.SelectMany(i => new[] { Pairs[i].A, Pairs[i].B }).Where(playing.Contains), slot.King)).ToList();
+            return _slots.Select(slot => (slot.Area, slot.Pairs.SelectMany(i => new[] { Pairs[i].A, Pairs[i].B }).Where(playing.Contains).ToList(), slot.King)).ToList();
         }
 
         private static void Layout()

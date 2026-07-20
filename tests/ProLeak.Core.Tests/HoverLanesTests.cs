@@ -93,4 +93,40 @@ public class HoverLanesTests
         var dark = HoverLanes.Night(Ground, lit);
         Covers(dark, new[] { new GroundBox(0f, 40f, 20f, 60f) });
     }
+
+    // The 4v4 overview with the west's top pair (players 1 and 2) cut to its king.
+    private static readonly (ProLeak.Core.World.ScreenArea Area, IReadOnlyCollection<int> Players, bool King)[] Panes =
+    {
+        (new ProLeak.Core.World.ScreenArea(0f, 0f, 0.5f, 0.5f), new[] { 1, 2 }, true),
+        (new ProLeak.Core.World.ScreenArea(0f, 0.5f, 0.5f, 0.5f), new[] { 3, 4 }, false),
+        (new ProLeak.Core.World.ScreenArea(0.5f, 0f, 0.5f, 1f), new[] { 5, 6, 7, 8 }, false),
+    };
+
+    [Fact]
+    public void APlayerWhoseKingShowsLeavesThatPaneOutOfTheNight()
+    {
+        var day = HoverLanes.DayPane(2, Panes);
+        Assert.NotNull(day);
+        Assert.Equal((0f, 0f, 0.5f, 0.5f), (day!.Value.Left, day.Value.Top, day.Value.Width, day.Value.Height));
+    }
+
+    [Fact]
+    public void APlayerWhoseLaneShowsLeavesNoPaneOutOfTheNight()
+    {
+        Assert.Null(HoverLanes.DayPane(3, Panes));
+        Assert.Null(HoverLanes.DayPane(6, Panes));
+    }
+
+    [Fact]
+    public void ACardForThePlayerUnderTheMouseIsFaintAndPlain()
+    {
+        Assert.Equal((HoverLanes.FaintCard, false), HoverLanes.CardLook(everyLane: false));
+        Assert.True(HoverLanes.FaintCard < 1f);
+    }
+
+    [Fact]
+    public void ACardForEveryLaneIsWholeAndBordered()
+    {
+        Assert.Equal((1f, true), HoverLanes.CardLook(everyLane: true));
+    }
 }

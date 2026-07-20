@@ -91,6 +91,10 @@ internal static class GroundOverlay
         return parts;
     }
 
+    /// <summary>The renderers of <paramref name="owner"/>'s items drawn now.</summary>
+    public static List<Renderer> Renderers(string owner) =>
+        Drawn.TryGetValue(owner, out var drawn) ? drawn.Where(g => g != null).SelectMany(g => g.GetComponentsInChildren<Renderer>()).ToList() : new List<Renderer>();
+
     /// <summary>Every owner's items go.</summary>
     public static void Clear()
     {

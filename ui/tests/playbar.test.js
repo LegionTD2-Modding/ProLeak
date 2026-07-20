@@ -17,19 +17,24 @@ function fakeDocument(withMasthead) {
   }
   const body = el('body');
   let wave = null;
+  let waves = null;
   if (withMasthead) {
     const masthead = body.appendChild(el('div'));
     masthead.id = 'Masthead';
     wave = masthead.appendChild(el('div'));
     wave.className = 'Wave';
+    // The row of waves above the top bar: its foot 44 pixels down.
+    waves = masthead.appendChild(el('div'));
+    waves.className = 'waves-bar';
+    waves.getBoundingClientRect = () => ({ left: 400, width: 210, top: 8, height: 36 });
   }
   const find = (node, id) => {
     for (const c of node.children) { if (c.id === id) { return c; } const f = find(c, id); if (f) { return f; } }
     return null;
   };
   return {
-    body, wave, docListeners, createElement: el, getElementById: (id) => find(body, id),
-    querySelector: (sel) => (sel === '#Masthead .Wave' ? wave : null),
+    body, wave, waves, docListeners, createElement: el, getElementById: (id) => find(body, id),
+    querySelector: (sel) => (sel === '#Masthead .Wave' ? wave : sel === '#Masthead .waves-bar' ? waves : null),
     addEventListener: (name, fn) => { docListeners[name] = fn; },
   };
 }
@@ -146,6 +151,37 @@ test('the timeline is dragged from anywhere on it but its line, keeps its width,
   assert.deepStrictEqual([again.style.left, again.style.top, again.style.width], ['300px', '200px', '600px']);
 });
 
+test('the timeline starts over the row of waves, as tall as the band above the top bar, and hides the waves until dragged away', () => {
+  const { doc, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  const panel = doc.getElementById('proleak-playback-timeline');
+  assert.strictEqual(panel.style.height, '44px');
+  assert.match(doc.body.className, /\bproleak-timeline-top\b/);
+  // Hidden, the waves come back.
+  b.set(shown({ timeline: false }));
+  assert.doesNotMatch(doc.body.className, /\bproleak-timeline-top\b/);
+  b.set(shown({ timeline: true }));
+  assert.match(doc.body.className, /\bproleak-timeline-top\b/);
+  // Dragged away (the game's move key held), the waves come back, and stay while it is where it was left.
+  const again = doc.getElementById('proleak-playback-timeline');
+  again.listeners.mousedown({ clientX: 120, clientY: 610, stopPropagation() {} });
+  doc.docListeners.mousemove({ clientX: 320, clientY: 210 });
+  doc.docListeners.mouseup({});
+  assert.doesNotMatch(doc.body.className, /\bproleak-timeline-top\b/);
+  b.set(shown({ timeline: true, seconds: 120 }));
+  assert.doesNotMatch(doc.body.className, /\bproleak-timeline-top\b/);
+  // The bar gone, so is the class.
+  b.set({ show: false });
+  assert.doesNotMatch(doc.body.className, /\bproleak-timeline-top\b/);
+});
+
+test('over a short band the timeline keeps its least height', () => {
+  const { doc, bar: b } = bar(true);
+  doc.waves.getBoundingClientRect = () => ({ left: 400, width: 210, top: -36, height: 36 });
+  b.set(shown({ timeline: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-timeline').style.height, '36px');
+});
+
 test('a wave is gone to at its build phase, when the recording holds it', () => {
   const { sent, bar: b } = bar(true);
   assert.strictEqual(b.seekWave(2), false);
@@ -244,4 +280,14 @@ test('a right click on the top bar wave number shows or hides the timeline, befo
   assert.deepStrictEqual(sent.pop(), { op: 'playback.control', id: 'core/playback', button: 'timeline' });
   doc.docListeners.mousedown({ which: 1, button: 0, target: number, stopPropagation() { stopped++; } });
   assert.strictEqual(sent.filter((m) => m.button === 'timeline').length, 0);
+});
+
+test('a right click on the timeline hides it; a left click on it does not', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  const line = byClass(doc.getElementById('proleak-playback-timeline'), 'proleak-timeline-line')[0];
+  doc.docListeners.mousedown({ which: 1, button: 0, target: line, stopPropagation() {} });
+  assert.strictEqual(sent.filter((m) => m.button === 'timeline').length, 0);
+  doc.docListeners.mousedown({ which: 3, button: 0, target: line, stopPropagation() {}, preventDefault() {} });
+  assert.deepStrictEqual(sent.pop(), { op: 'playback.control', id: 'core/playback', button: 'timeline' });
 });

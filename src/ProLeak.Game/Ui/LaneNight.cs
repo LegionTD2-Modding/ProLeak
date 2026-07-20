@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using Assets.Api;
 using ProLeak.Core.Ui;
+using UnityEngine;
 using aag.Natives;
 using aag.Natives.Api;
 using aag.Natives.Lib.Primitives;
@@ -24,6 +25,12 @@ internal static class LaneNight
     // The map's lanes, numbered as their players.
     private const int MostLanes = 8;
     private static string _shaded = "";
+    // The night's renderers, and the pane (as a camera's viewport) that draws none of them.
+    private static List<Renderer> _drawn = new();
+    private static Rect? _day;
+    private static bool _hooked;
+    // Two viewports this close on every side are one pane.
+    private const float SamePane = 0.001f;
 
     /// <summary>Each frame while watching: the night for the player under the mouse.</summary>
     public static void Tick()
@@ -35,6 +42,14 @@ internal static class LaneNight
             if (_shaded.Length > 0) { End(); }
             return;
         }
+        if (!_hooked)
+        {
+            _hooked = true;
+            Camera.onPreCull += BeforeCull;
+        }
+        var day = HoverLanes.DayPane(hovered, SpectatorOverview.PaneList()
+            .Select(p => (p.Area, Numbers(p.Players), p.King)));
+        _day = day is { } d ? new Rect(d.Viewport.X, d.Viewport.Y, d.Viewport.Width, d.Viewport.Height) : null;
         var (glow, senders) = HoverLanes.Of(hovered, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)), overview: true);
         var tinted = (glow is { } g ? new[] { g } : new int[0]).Concat(senders).Distinct().ToList();
         var cards = GroundCards.Shown();
@@ -58,13 +73,32 @@ internal static class LaneNight
             items.Add(GroundOverlay.Item("tint", b.Left, b.Near, b.Right, b.Far, new Dictionary<string, object?> { ["color"] = color }));
         }
         GroundOverlay.Set(Owner, items);
+        _drawn = GroundOverlay.Renderers(Owner);
     }
 
     public static void End()
     {
         _shaded = "";
+        _day = null;
+        _drawn = new List<Renderer>();
         GroundOverlay.Set(Owner, new List<object?>());
     }
+
+    // A camera is about to draw: the night shows in it unless it draws the pane left in the day.
+    private static void BeforeCull(Camera camera)
+    {
+        if (_drawn.Count == 0) { return; }
+        var shown = !(_day is { } day && Same(camera.rect, day));
+        foreach (var r in _drawn)
+        {
+            if (r != null) { r.enabled = shown; }
+        }
+    }
+
+    private static bool Same(Rect a, Rect b) =>
+        Mathf.Abs(a.x - b.x) < SamePane && Mathf.Abs(a.y - b.y) < SamePane && Mathf.Abs(a.width - b.width) < SamePane && Mathf.Abs(a.height - b.height) < SamePane;
+
+    private static IReadOnlyCollection<int> Numbers(IEnumerable<ushort> players) => players.Select(p => System.Convert.ToInt32(p)).ToList();
 
     // A lane's own ground, or null where the map has none.
     private static GroundBox? Lane(int player)

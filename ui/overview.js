@@ -55,6 +55,7 @@ var ProLeakOverview = (function () {
   // The mark of a player worth a shutdown bounty, as the game's power scores show it, and the
   // power score's own icon.
   var Fire = 'hud/img/small-icons/fire.png';
+  var PowerIcon = 'hud/img/small-icons/powerscore.png';
 
   // hooks: text(key, fallback) for the game's words, simpleRatingImage(rating, classic), queue(),
   // number(value) as the game writes a power score, focus(player, results, received) and
@@ -95,6 +96,8 @@ var ProLeakOverview = (function () {
     var fading = 0;
     // The strips either side of the lines drawn now, which autotab fades.
     var linkNames = [];
+    // Whether the top bar shows every wave for Tab (never for autotab alone).
+    var wavesOpen = false;
 
     function text(key, fallback) { return game.text ? game.text(key, fallback) : fallback; }
 
@@ -299,8 +302,13 @@ var ProLeakOverview = (function () {
       if (!entry) { return box; }
       box.appendChild(el('span', '', score(entry.score)));
       box.appendChild(el('span', 'proleak-board-ratio', ' (' + entry.leakRatioFirstNumber + '/' + entry.leakRatioSecondNumber + ')'));
-      if (entry.shutdownBounty > 0) { box.appendChild(icon(Fire, 'proleak-board-icon proleak-board-fire')); }
       return box;
+    }
+
+    // The flame the game's power scores show for a player worth a shutdown bounty, or nothing.
+    function fire(player) {
+      var entry = rankOf(player);
+      return entry && entry.shutdownBounty > 0 ? icon(Fire, 'proleak-board-icon proleak-board-fire') : null;
     }
 
     // How the player sends, as the game's teammates block marks it, the mark alone: the Mythium
@@ -341,16 +349,18 @@ var ProLeakOverview = (function () {
     // `named`, `player`'s name and an arrow pointing left, both in that player's colour: before the
     // icons on the left of the board, after them on its right. A click on it takes the mouse to
     // that player's line. Null with nothing to show.
-    function named(player, before) {
-      var box = el('span', 'proleak-board-link');
-      if (!player) { return box; }
-      box.setAttribute('data-proleak-link', String(player));
-      var color = colorOf(player);
-      var name = el('span', 'proleak-board-link-name', nameOf(player));
-      name.style.color = color;
-      var arrow = el('span', 'proleak-board-arrow', before ? ' ' + Arrow : Arrow + ' ');
-      arrow.style.color = color;
-      if (before) { box.appendChild(name); box.appendChild(arrow); } else { box.appendChild(arrow); box.appendChild(name); }
+    function strip(player, bought, before) {
+      if (!player && !bought.length) { return null; }
+      var box = el('span', 'proleak-board-strip');
+      var arrow = null;
+      if (player) {
+        box.setAttribute('data-proleak-link', String(player));
+        arrow = el('span', 'proleak-board-arrow', Arrow);
+        arrow.style.color = colorOf(player);
+      }
+      if (arrow && !before) { box.appendChild(arrow); }
+      bought.forEach(function (b) { box.appendChild(b); });
+      if (arrow && before) { box.appendChild(arrow); }
       return box;
     }
 
@@ -383,7 +393,7 @@ var ProLeakOverview = (function () {
       var spells = cell(tr, 'spell', 'Spell', 'proleak-board-spell-head');
       var offered = choices();
       if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
-      cell(tr, 'power', 'Power').setAttribute('title', text('power_score', 'Power Score'));
+      cell(tr, 'power', icon(PowerIcon)).setAttribute('title', text('power_score', 'Power Score'));
       sizers(tr);
       table.appendChild(tr);
       return tr;
@@ -399,7 +409,7 @@ var ProLeakOverview = (function () {
         if (!(w.score >= 0)) { return null; }
         // A score of a thousand or more is written shorter than one just under it (1.5k, 999).
         var samples = [score(w.score), score(Math.min(w.score, 999))].sort(function (a, b) { return b.length - a.length; });
-        return { text: samples[0] + ' (' + (w.ratioFirst || 0) + '/' + (w.ratioSecond || 0) + ')', icons: w.bounty > 0 ? 1 : 0 };
+        return { text: samples[0] + ' (' + (w.ratioFirst || 0) + '/' + (w.ratioSecond || 0) + ')', icons: 0 };
       }
       if (key === 'rerolls') { return w.rerolls > 0 ? { text: w.rerolls + '/' + w.rerolls, icons: 0 } : null; }
       // The spell column waits empty until the spells are chosen, already wide enough for one, and
@@ -422,7 +432,6 @@ var ProLeakOverview = (function () {
         var sizer = el('span', 'proleak-board-sizer');
         for (var n = 0; n < (key === 'fighters' || key === 'spell' ? sample.icons : 0); n++) { sizer.appendChild(el('span', 'proleak-board-icon proleak-board-room')); }
         sizer.appendChild(el('span', '', sample.text));
-        if (key === 'power' && sample.icons) { sizer.appendChild(el('span', 'proleak-board-icon proleak-board-room')); }
         cells[i].appendChild(sizer);
       }
     }
@@ -445,8 +454,13 @@ var ProLeakOverview = (function () {
       var tr = el('tr', 'proleak-board-row' + (all ? ' open' : ''));
       tr.setAttribute('data-proleak-player', String(player));
       cell(tr, 'send', decision(data), 'proleak-board-send-cell');
-      var name = cell(tr, 'name', rank(player), 'proleak-board-name');
-      name.appendChild(el('span', 'proleak-board-name-text', nameOf(player))).style.color = colorOf(player);
+      // How the player sends, then the name, the rank and the flame of a shutdown bounty.
+      var label = el('span', 'proleak-board-name-text', nameOf(player));
+      label.style.color = colorOf(player);
+      var name = cell(tr, 'name', label, 'proleak-board-name');
+      name.appendChild(rank(player));
+      var flame = fire(player);
+      if (flame) { name.appendChild(flame); }
       cell(tr, 'legion', legion(data), 'proleak-board-legion-cell');
       var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
@@ -457,20 +471,17 @@ var ProLeakOverview = (function () {
       if (rerolls) { cell(tr, 'rerolls', row.rerollsRemaining + '/' + row.rerollsMax); }
       cell(tr, 'spell', spell(row), 'proleak-board-spell-cell');
       cell(tr, 'power', power(player), 'proleak-board-power-cell');
-      // Open (the mouse on it, or Tab), left: whom the player sends to, then a strip beside the
-      // board, drawn as its lines are, of what they send and the king upgrades they buy; right:
-      // who sends to the player.
+      // The mouse on it, left: the name of the player it sends to and an arrow, in that player's
+      // colour, then what the player sends and the king upgrades they buy; right: what the player
+      // sending to them sends, then an arrow and that player's name, in their colour. Open by Tab
+      // or autotab alone, what the player sends, on the left.
       var left = [];
       var right = null;
       if (all) {
-        left.push(named(data.defender, true));
-        var bought = icons(data.mercenaries).concat(icons(data.king));
-        if (bought.length) {
-          var strip = el('span', 'proleak-board-strip');
-          bought.forEach(function (b) { strip.appendChild(b); });
-          left.push(strip);
-        }
-        right = [named(data.attacker, false)];
+        var sent = strip(data.defender, icons(data.mercenaries).concat(icons(data.king)), true);
+        if (sent) { left.push(sent); }
+        var from = strip(data.attacker, icons((players[data.attacker] || {}).mercenaries), false);
+        if (from) { right = [from]; }
       }
       sides.push({ row: tr, left: left, right: right });
       table.appendChild(tr);
@@ -616,8 +627,21 @@ var ProLeakOverview = (function () {
       step();
     }
 
+    // The top bar shows every wave while Tab shows every lane, never for autotab alone.
+    function tellWaves() {
+      var on = advanced && (held || !auto);
+      if (on === wavesOpen) { return; }
+      wavesOpen = on;
+      if (game.advanced) { game.advanced(on); }
+    }
+
     // Every lane shows, or goes, as Tab and autotab now ask.
     function sync() {
+      move();
+      tellWaves();
+    }
+
+    function move() {
       var forced = shown && autotabOn && build;
       var on = autotabOn ? forced || held : toggled;
       var byAutotab = forced !== auto && !held;
@@ -632,7 +656,6 @@ var ProLeakOverview = (function () {
         advanced = true;
         ask(byAutotab ? 'in' : '');
         draw();
-        if (game.advanced) { game.advanced(true); }
         if (byAutotab) { fadeTo(1); } else { applyFade(); }
         return;
       }
@@ -684,7 +707,7 @@ var ProLeakOverview = (function () {
       if (watching) { ask(); }
       draw();
       applyFade();
-      if (game.advanced) { game.advanced(on); }
+      tellWaves();
     }
 
     if (engine && engine.on) {

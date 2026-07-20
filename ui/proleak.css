@@ -86,18 +86,24 @@
 .proleak-speed-notch { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; background: rgba(255, 255, 255, 0.8); }
 .proleak-speed-label { position: absolute; top: 12px; width: 20px; margin-left: -10px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.8); }
 .proleak-speed-knob { position: absolute; top: -5px; width: 10px; height: 14px; margin-left: -5px; background: #ffcc00; border: 1px solid black; }
-/* The timeline: a see-through band under the top bar. */
-.proleak-timeline { position: fixed; z-index: 41; left: 10vw; right: 10vw; bottom: 2vh; padding: 10px 24px 30px 24px;
-  background: rgb(10, 12, 16); border: 1px solid rgba(181, 246, 241, 0.5); color: white; cursor: move; box-sizing: border-box; }
-.proleak-timeline-now { text-align: center; font-size: 15px; margin-bottom: 8px; }
-.proleak-timeline-line { position: relative; height: 4px; margin: 52px 0 26px 0; background: rgba(255, 255, 255, 0.55); cursor: pointer; }
-.proleak-timeline-minute { position: absolute; top: 10px; width: 40px; margin-left: -20px; text-align: center; font-size: 11px; color: rgba(255, 255, 255, 0.7); }
+/* The timeline: one line in the game's reroll window frame, over the top bar's row of waves
+   (playbar.js sets its height there) or where it was dragged to. */
+.proleak-timeline { position: fixed; z-index: 46; left: 25vw; right: 25vw; top: 0; height: 40px; padding: 0 16px; display: flex;
+  align-items: center; background: rgba(0, 0, 0, 0.88); border-style: solid; border-width: 6px;
+  border-image: url('../hud/img/hudv2/window_reroll_wide_11.png') 20 stretch; color: white; cursor: move; box-sizing: border-box; }
+.proleak-timeline-top #Masthead .waves-bar, .proleak-timeline-top .proleak-waves-badges { visibility: hidden !important; }
+.proleak-timeline-now { flex: none; font-size: 11px; line-height: 12px; margin-right: 14px; white-space: nowrap; }
+.proleak-timeline-line { position: relative; flex: 1; height: 2px; background: rgba(255, 255, 255, 0.55); cursor: pointer; }
+.proleak-timeline-minute { position: absolute; top: 4px; width: 40px; margin-left: -20px; text-align: center; font-size: 9px; line-height: 9px;
+  color: rgba(255, 255, 255, 0.6); }
 .proleak-timeline-mark { position: absolute; width: 0; cursor: pointer; }
-.proleak-timeline-build { bottom: 6px; }
-.proleak-timeline-fight { top: 6px; }
-.proleak-timeline-mark img { display: block; width: 18px; height: 18px; margin-left: -9px; }
-.proleak-timeline-build .proleak-timeline-wave { width: 20px; height: 20px; margin-left: -10px; }
-.proleak-timeline-cursor { position: absolute; top: -10px; width: 2px; height: 24px; margin-left: -1px; background: #ffcc00; pointer-events: none; }
+.proleak-timeline-build { bottom: 3px; }
+.proleak-timeline-fight { top: -5px; }
+.proleak-timeline-mark img { display: block; width: 10px; height: 10px; margin-left: -5px; }
+.proleak-timeline-build .proleak-timeline-wave { width: 14px; height: 14px; margin-left: -7px; }
+/* A build phase shows as its wave's icon; the shield only for a wave without one. */
+.proleak-timeline-wave + .proleak-timeline-phase { display: none; }
+.proleak-timeline-cursor { position: absolute; top: -8px; width: 2px; height: 18px; margin-left: -1px; background: #ffcc00; pointer-events: none; }
 .proleak-row-end > * { margin-right: 0; margin-left: 1vw; }
 .proleak-row-split { display: flex; align-items: center; }
 .proleak-row-split > .proleak-row-last { margin-left: auto; margin-right: 0; }
@@ -217,10 +223,10 @@
 .proleak-board-all-fighters { position: fixed; z-index: 36; max-width: 324px; padding: 3px; background: rgb(10, 12, 16);
   border: 1px solid rgba(181, 246, 241, 0.6); pointer-events: none; white-space: normal; line-height: 0; }
 .proleak-board-rank { position: relative; display: inline-block; vertical-align: middle; }
-.proleak-board-name .proleak-board-rank { margin-right: 4px; }
-/* The power score as the game's power scores show it: the leak ratio in gold, a flame for a shutdown bounty. */
+.proleak-board-name .proleak-board-rank { margin-left: 4px; }
+/* The power score as the game's power scores show it: the leak ratio in gold. The flame of a shutdown bounty follows the name. */
 .proleak-board-ratio { color: #dbbe64; }
-.proleak-board-fire { margin-left: 2px; }
+.proleak-board-fire { margin-left: 3px; }
 /* Under a title, an unseen line as wide as the column's widest entry, at the lines' size. */
 .proleak-board-sizer { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; font-size: 12px; text-transform: none; }
 .proleak-board-standard .proleak-board-sizer { font-size: 16px; }
@@ -234,30 +240,30 @@
 .proleak-board-choice .proleak-board-icon { width: 18px; height: 18px; }
 /* Queued workers, sends and king upgrades: smaller and greyed after what is done. */
 .proleak-board-workers .proleak-board-queued { font-size: 0.8em; color: #9a9a9a; }
-.proleak-board-sent { position: relative; display: inline-block; margin: 0 1px; white-space: nowrap; line-height: 0; vertical-align: middle; }
+.proleak-board-sent { position: relative; display: inline-block; margin: 0 2px; white-space: nowrap; line-height: 0; vertical-align: middle; }
 .proleak-board-sent.proleak-board-queued { opacity: 0.45; }
-/* A count stands on its icon, inside its bottom right corner. */
-.proleak-board-count { position: absolute; right: 1px; bottom: 1px; font-size: 10px; line-height: 10px; font-weight: bold; color: #fff;
-  text-shadow: 1px 1px 1px black, -1px -1px 1px black, 1px -1px 1px black, -1px 1px 1px black; }
+/* A count stands on its icon, in a black square over its bottom right corner. */
+.proleak-board-count { position: absolute; right: -2px; bottom: -2px; min-width: 9px; padding: 0 1px; font-size: 11px; line-height: 11px;
+  font-weight: bold; color: #fff; text-align: center; background: rgba(0, 0, 0, 0.85); border-radius: 2px; }
 .proleak-board-send { font-size: 11px; font-weight: bold; }
 .proleak-board-send .proleak-board-icon { width: 14px; height: 14px; margin-right: 1px; }
 .proleak-board-income { color: #33ff33; }
 .proleak-board-power { color: #ff3333; }
-/* Outside the board, either side of a line and as tall as it: whom the player sends to, then a
-   strip of their sends and king upgrades beside the board, on the left; who sends to the player,
-   on the right. Never counted in the board's width. */
+/* Outside the board, either side of a line and as tall as it, a strip apart from the board: the
+   player's sends and king upgrades and an arrow in the colour of the player they send to, on the
+   left; an arrow in the colour of the player sending to them and that player's sends, on the
+   right. Never counted in the board's width. */
 .proleak-board-edge { position: absolute; left: 0; right: 0; top: 0; bottom: 0; }
 .proleak-board-outside { position: absolute; top: 0; bottom: 0; display: flex; align-items: center; white-space: nowrap; }
 .proleak-board-outside-left { right: 100%; justify-content: flex-end; }
-.proleak-board-outside-right { left: 100%; margin-left: 8px; justify-content: flex-start; }
+.proleak-board-outside-right { left: 100%; justify-content: flex-start; }
 .proleak-board-outside .proleak-board-send { margin-right: 6px; }
 .proleak-board-strip { align-self: stretch; display: flex; align-items: center; padding: 0 4px; margin-right: 4px; box-sizing: border-box;
-  background: rgb(10, 12, 16); border: 1px solid rgba(255, 255, 255, 0.1); }
+  background: rgb(10, 12, 16); border: 1px solid rgba(255, 255, 255, 0.1); line-height: 16px; }
+.proleak-board-outside-right .proleak-board-strip { margin: 0 0 0 4px; }
 .proleak-board-row.open .proleak-board-strip { background: rgb(28, 31, 38); }
-.proleak-board-link { display: flex; align-items: center; min-height: 18px; line-height: 16px; padding: 1px 6px; margin: 0 8px 0 0; white-space: nowrap;
-  background: rgb(10, 12, 16); border: 1px solid rgba(128, 128, 128, 0.5); box-sizing: border-box; font-weight: bold; }
-.proleak-board-outside-right .proleak-board-link { margin: 0; }
-.proleak-board-arrow { font-size: 14px; }
+.proleak-board-strip[data-proleak-link] { cursor: pointer; }
+.proleak-board-arrow { font-size: 14px; font-weight: bold; margin: 0 2px; }
 /* The top bar's waves, all of them. */
 .proleak-waves-open #Masthead .waves-bar { width: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .proleak-waves-badges { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 45; }

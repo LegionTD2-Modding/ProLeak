@@ -35,7 +35,8 @@ internal static class GroundCards
 
     private static readonly FieldInfo? Stickers = GameSurface.Field("watch.loading-stickers");
     private static float _next;
-    private static readonly List<(ushort Player, Dictionary<string, object?> Item, GroundBox Box)> Laid = new();
+    // Each player's card laid on its box, picked out and not.
+    private static readonly List<(ushort Player, Dictionary<string, object?> One, Dictionary<string, object?> Every, GroundBox Box)> Laid = new();
 
     public static void End()
     {
@@ -53,7 +54,8 @@ internal static class GroundCards
             Lay();
         }
         var asked = WatchHud.Asked();
-        GroundOverlay.Set(Owner, Laid.Where(c => asked.Contains(c.Player)).Select(c => c.Item).ToList());
+        var every = WatchHud.EveryLaneAsked;
+        GroundOverlay.Set(Owner, Laid.Where(c => asked.Contains(c.Player)).Select(c => every ? c.Every : c.One).ToList());
     }
 
     /// <summary>Where the cards shown lie.</summary>
@@ -78,9 +80,18 @@ internal static class GroundCards
             for (var i = 0; i < kv.Value.Count; i++)
             {
                 var x = left + i * width;
-                Laid.Add((kv.Value[i], GroundOverlay.Item("card", x, near, x + width, near + Depth, Card(kv.Value[i], stickers)), new GroundBox(x, near, x + width, near + Depth)));
+                var box = new GroundBox(x, near, x + width, near + Depth);
+                var card = Card(kv.Value[i], stickers);
+                Laid.Add((kv.Value[i], Looked(card, box, everyLane: false), Looked(card, box, everyLane: true), box));
             }
         }
+    }
+
+    // A card laid on its box, whole and bordered picked out, else faint and plain.
+    private static Dictionary<string, object?> Looked(Dictionary<string, object?> card, GroundBox box, bool everyLane)
+    {
+        var (opacity, bordered) = HoverLanes.CardLook(everyLane);
+        return GroundOverlay.Item("card", box.Left, box.Near, box.Right, box.Far, new Dictionary<string, object?>(card) { ["bordered"] = bordered }, opacity);
     }
 
     /// <summary>The card the loading screen showed of a player, or null when it never drew one.</summary>

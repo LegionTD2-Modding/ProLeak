@@ -23,6 +23,11 @@ var ProLeakPlaybar = (function () {
   var Id = 'proleak-playback-bar';
   var PauseId = 'proleak-playback-pause';
   var TimelineId = 'proleak-playback-timeline';
+  // While the timeline is over the top bar's row of waves, the page carries this class.
+  var OverWaves = 'proleak-timeline-top';
+  // Over the waves, the timeline is as tall as the band above the top bar, within these pixels.
+  var LeastTall = 36;
+  var MostTall = 72;
   // The timeline's steps between time marks, in seconds: the shortest that leaves at most MostMarks.
   var Steps = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
   var MostMarks = 8;
@@ -159,6 +164,7 @@ var ProLeakPlaybar = (function () {
         placed = { left: Math.max(0, e.clientX - moving.dx), top: Math.max(0, e.clientY - moving.dy), width: moving.width };
         var panel = doc.getElementById(TimelineId);
         if (panel) { put(panel); }
+        bodyClass(OverWaves, false);
         return;
       }
       if (!dragging || !state) { return; }
@@ -183,12 +189,19 @@ var ProLeakPlaybar = (function () {
       return false;
     }
 
+    function inTimeline(node) {
+      for (var n = node; n && n !== doc.body; n = n.parentNode) {
+        if (n.id === TimelineId) { return true; }
+      }
+      return false;
+    }
+
     // A right click on the wave number shows or hides the timeline, before the game takes it as a
     // ping of the wave; one on the timeline hides it.
     function rightClicked(e) {
       // The game's page names the button by which (3: right), as its own wave shield reads it.
       var right = e && (e.which === 3 || (e.which === undefined && e.button === 2));
-      if (!state || !right || !inShield(e.target)) { return; }
+      if (!state || !right || !(inShield(e.target) || inTimeline(e.target))) { return; }
       if (e.stopPropagation) { e.stopPropagation(); }
       if (e.preventDefault) { e.preventDefault(); }
       control('timeline');
@@ -198,6 +211,19 @@ var ProLeakPlaybar = (function () {
       doc.addEventListener('mousedown', rightClicked, true);
       doc.addEventListener('mousemove', moved);
       doc.addEventListener('mouseup', released);
+    }
+
+    function bodyClass(name, on) {
+      var others = (doc.body.className || '').split(' ').filter(function (c) { return c && c !== name; });
+      doc.body.className = (on ? others.concat([name]) : others).join(' ');
+    }
+
+    // Over the top bar's row of waves: from the top of the screen down to the waves' foot.
+    function overWaves(panel) {
+      var waves = doc.querySelector ? doc.querySelector('#Masthead .waves-bar') : null;
+      var r = waves && waves.getBoundingClientRect ? waves.getBoundingClientRect() : null;
+      var foot = r ? r.top + r.height : 0;
+      panel.style.height = Math.max(LeastTall, Math.min(MostTall, foot)) + 'px';
     }
 
     function put(panel) {
@@ -297,6 +323,7 @@ var ProLeakPlaybar = (function () {
         remove(Id);
         remove(PauseId);
         remove(TimelineId);
+        bodyClass(OverWaves, false);
         return;
       }
       state = m;
@@ -319,7 +346,11 @@ var ProLeakPlaybar = (function () {
       var home = p.home || doc.getElementById(Id);
       if (p.img.parentNode !== home) { home.appendChild(p.img); }
       remove(TimelineId);
-      if (timelineOpen) { doc.body.appendChild(timeline(m)); }
+      if (timelineOpen) {
+        var panel = doc.body.appendChild(timeline(m));
+        if (!placed) { overWaves(panel); }
+      }
+      bodyClass(OverWaves, timelineOpen && !placed);
     }
 
     // The bar right under the pause button: the bottom of the game's waves, in the top bar.

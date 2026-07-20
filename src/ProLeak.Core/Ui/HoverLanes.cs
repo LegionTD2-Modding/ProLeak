@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using ProLeak.Core.World;
 
 namespace ProLeak.Core.Ui;
 
@@ -75,6 +76,28 @@ public static class HoverLanes
     // The edges inside [from, to], with both ends, in order.
     private static List<float> Cuts(float from, float to, IEnumerable<float> edges) =>
         edges.Where(e => e > from && e < to).Concat(new[] { from, to }).Distinct().OrderBy(e => e).ToList();
+
+    /// <summary>
+    /// The pane showing <paramref name="hovered"/>'s king in place of their lane (their pair has
+    /// finished the wave), which the night leaves alone, or null while their lane shows.
+    /// </summary>
+    public static ScreenArea? DayPane(int hovered, IEnumerable<(ScreenArea Area, IReadOnlyCollection<int> Players, bool King)> panes)
+    {
+        foreach (var pane in panes)
+        {
+            if (pane.King && pane.Players.Contains(hovered)) { return pane.Area; }
+        }
+        return null;
+    }
+
+    /// <summary>A name card shown for a player not picked out, this faint.</summary>
+    public const float FaintCard = 0.75f;
+
+    /// <summary>
+    /// How the name cards look: faint and plain for the player under the mouse alone, whole and
+    /// bordered in the player's colour while every lane is asked for (<paramref name="everyLane"/>).
+    /// </summary>
+    public static (float Opacity, bool Bordered) CardLook(bool everyLane) => everyLane ? (1f, true) : (FaintCard, false);
 
     /// <summary>Whether the recorded player's own lane glow and swords show: in the standard view only.</summary>
     public static bool RecordedShown(bool overview) => !overview;
