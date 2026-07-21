@@ -62,6 +62,8 @@
       if (Waves) { Waves.advanced(on); }
     },
   }) : null;
+  // Developer mode's camera tool, in the 4v4 overview.
+  var Cameras = window.ProLeakCameras ? ProLeakCameras.create(window.document, function (m) { send(m); }) : null;
   // Donors' name cards on loading screens.
   var Stickers = window.ProLeakStickers ? ProLeakStickers.create(window.document) : null;
   if (Stickers) {
@@ -307,6 +309,7 @@
     },
     'overview.shown': function (m) {
       if (Overview) { Overview.state(m); }
+      if (Cameras) { Cameras.set(m.watching && m.shown ? m.cameras : null); }
       if (Waves) { Waves.watching(!!m.watching); }
       if (HudChat) { HudChat.set(!!m.watching, !!m.shown); }
       if (Boards && !m.watching) { Boards.layout([]); }

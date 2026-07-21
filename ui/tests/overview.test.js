@@ -125,9 +125,10 @@ test('in 4v4 each quarter has its own board at its foot, with its titles over th
   const line = byClass(boards[0], 'proleak-board-row')[0];
   assert.deepStrictEqual(head.children.map((c) => c.attrs['data-proleak-column']), line.children.map((c) => c.attrs['data-proleak-column']));
 });
-const COLUMNS = ['send', 'name', 'legion', 'fighters', 'spell', 'gold', 'mythium', 'workers', 'income', 'value', 'rerolls', 'power'];
+const COLUMNS = ['name', 'legion', 'fighters', 'gold', 'mythium', 'workers', 'income', 'value', 'rerolls'];
+const Q_COLUMNS = ['name', 'legion', 'fighters', 'spell', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue', 'totalMythium', 'rerolls', 'power'];
 
-test('a line holds how the player sends, their name, rank and flame, legion, fighters, legion spell, resources, rerolls and power', () => {
+test('a line holds how the player sends, their name, rank and flame, legion, fighters, resources and rerolls', () => {
   const p = page();
   watched(p);
   const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
@@ -138,21 +139,14 @@ test('a line holds how the player sends, their name, rank and flame, legion, fig
   assert.strictEqual(byClass(at('workers'), 'proleak-board-workers')[0].textContent, '7');
   assert.deepStrictEqual(texts(at('workers'), 'proleak-board-queued'), [' +2']);
   assert.strictEqual(at('rerolls').textContent, '1/3');
-  assert.strictEqual(byClass(at('spell'), 'proleak-board-icon')[0].attrs.src, 'hud/img/icons/Spell.png');
   assert.strictEqual(byClass(p.doc.body, 'proleak-board-flag-icon').length, 0);
   // How the player sends, the name, then the rank's icon (its rating under the mouse), then the game's flame for a shutdown bounty.
-  assert.deepStrictEqual(at('name').children.map((c) => c.className), ['proleak-board-name-text', 'proleak-board-rank', 'proleak-board-icon proleak-board-fire']);
+  assert.deepStrictEqual(at('name').children.map((c) => c.className),
+    ['proleak-board-send proleak-board-income', 'proleak-board-name-text', 'proleak-board-rank', 'proleak-board-icon proleak-board-fire']);
   assert.strictEqual(byClass(at('name'), 'proleak-board-rank')[0].attrs.title, '1650');
-  assert.strictEqual(at('name').children[2].attrs.src, 'hud/img/small-icons/fire.png');
+  assert.strictEqual(at('name').children[3].attrs.src, 'hud/img/small-icons/fire.png');
   const east = byClass(byClass(p.doc.body, 'proleak-board')[1], 'proleak-board-row')[0];
   assert.strictEqual(byClass(east, 'proleak-board-fire').length, 0);
-  // The power score, then the leak ratio, and no flame.
-  const power = byClass(at('power'), 'proleak-board-score')[0];
-  assert.deepStrictEqual(power.children.map((c) => c.className), ['', 'proleak-board-ratio']);
-  assert.deepStrictEqual(texts(line, 'proleak-board-ratio'), [' (2/1)']);
-  // The power column's title is the game's power score icon.
-  const head = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-head')[0];
-  assert.strictEqual(head.children[COLUMNS.indexOf('power')].children[0].attrs.src, 'hud/img/small-icons/powerscore.png');
   // How the player sends: the mark alone, no word: a green tick, a red one, the Mythium to save.
   const marks = byClass(p.doc.body, 'proleak-board-row').map((r) => byClass(r, 'proleak-board-send')[0]);
   assert.deepStrictEqual(marks.map((m) => m.children.map((c) => c.attrs.src)), [['hud/img/ui/accept-check.png'], ['hud/img/ui/accept-check-red.png'],
@@ -160,20 +154,43 @@ test('a line holds how the player sends, their name, rank and flame, legion, fig
   assert.deepStrictEqual(texts(line, 'proleak-board-send').filter((t) => t), []);
 });
 
-test('Q puts the leak totals in place of the resources, and Q again brings the resources back', () => {
+test('Q puts the legion spell, the leak totals in place of the resources and the power score, and Q again takes them back', () => {
   const p = page();
   watched(p);
   p.o.key({ key: 'q' });
   const line = () => byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
   const keys = () => line().children.map((c) => c.attrs['data-proleak-column']);
-  assert.deepStrictEqual(keys(), ['send', 'name', 'legion', 'fighters', 'spell', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue',
-    'totalMythium', 'rerolls', 'power']);
-  assert.deepStrictEqual(line().children.slice(5, 10).map((c) => c.textContent), ['900', '4', '5', '6', '120']);
-  const head = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-head')[0];
-  assert.strictEqual(head.children[5].textContent, 'Worth');
-  assert.strictEqual(head.children[5].attrs.title, 'Net Worth');
+  const head = () => byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-head')[0];
+  assert.deepStrictEqual(keys(), Q_COLUMNS);
+  assert.deepStrictEqual(head().children.map((c) => c.attrs['data-proleak-column']), Q_COLUMNS);
+  assert.deepStrictEqual(line().children.slice(4, 9).map((c) => c.textContent), ['900', '4', '5', '6', '120']);
+  assert.strictEqual(head().children[4].textContent, 'Worth');
+  assert.strictEqual(head().children[4].attrs.title, 'Net Worth');
+  const at = (key) => line().children[Q_COLUMNS.indexOf(key)];
+  assert.strictEqual(byClass(at('spell'), 'proleak-board-icon')[0].attrs.src, 'hud/img/icons/Spell.png');
+  // The power score, then the leak ratio; its title the game's power score icon.
+  const power = byClass(at('power'), 'proleak-board-score')[0];
+  assert.deepStrictEqual(power.children.map((c) => c.className), ['', 'proleak-board-ratio']);
+  assert.deepStrictEqual(texts(line(), 'proleak-board-ratio'), [' (2/1)']);
+  assert.match(line().children[line().children.length - 1].className, /proleak-board-power-cell/);
+  assert.strictEqual(head().children[Q_COLUMNS.indexOf('power')].children[0].attrs.src, 'hud/img/small-icons/powerscore.png');
   p.o.key({ key: 'q' });
   assert.deepStrictEqual(keys(), COLUMNS);
+  assert.strictEqual(byClass(p.doc.body, 'proleak-board-power-cell').length, 0);
+  assert.strictEqual(byClass(p.doc.body, 'proleak-board-spell-cell').length, 0);
+});
+
+test('the mouse on a legion shows the spell its player chose; one who has not chosen shows none', () => {
+  const p = page();
+  watched(p);
+  const lines = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row');
+  const legion = (l) => l.children[COLUMNS.indexOf('legion')];
+  assert.match(legion(lines[0]).className, /\bproleak-board-tip-cell\b/);
+  const tip = byClass(legion(lines[0]), 'proleak-board-choices');
+  assert.strictEqual(tip.length, 1);
+  assert.strictEqual(byClass(tip[0], 'proleak-board-icon')[0].attrs.src, 'hud/img/icons/Spell.png');
+  assert.deepStrictEqual(all(tip[0]).filter((n) => n.tagName === 'SPAN').map((n) => n.textContent), [' Spell']);
+  assert.strictEqual(byClass(legion(lines[1]), 'proleak-board-choices').length, 0);
 });
 
 test('each column is as wide as its widest cell so far, on every board, and never narrower', () => {
@@ -215,17 +232,17 @@ test('a line shows its latest fighters after how many older ones it leaves out; 
   assert.strictEqual(p.doc.getElementById('proleak-board-all-fighters'), null);
 });
 
-test('the value shows as the game colours the recommended value; the line starts with the send and ends with the power score', () => {
+test('the value shows as the game colours the recommended value; the line starts with the name and ends with the rerolls', () => {
   const p = page();
   watched(p);
   const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
   const value = line.children[COLUMNS.indexOf('value')];
   assert.strictEqual(value.textContent, '425');
   assert.strictEqual(value.style.color, '#8ff110');
-  assert.match(line.children[0].className, /proleak-board-send-cell/);
+  assert.match(line.children[0].className, /proleak-board-name/);
   assert.strictEqual(byClass(line.children[COLUMNS.indexOf('legion')], 'proleak-board-legion')[0].children[0].attrs.src, 'hud/img/icons/Element.png');
-  assert.match(line.children[line.children.length - 1].className, /proleak-board-power-cell/);
-  assert.strictEqual(byClass(line.children[COLUMNS.indexOf('name')], 'proleak-board-icon')[0].attrs.src, 'hud/img/icons/Ranks/Simple/Platinum.png');
+  assert.strictEqual(line.children[line.children.length - 1].attrs['data-proleak-column'], 'rerolls');
+  assert.strictEqual(byClass(line.children[COLUMNS.indexOf('name')], 'proleak-board-rank')[0].children[0].attrs.src, 'hud/img/icons/Ranks/Simple/Platinum.png');
   const head = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-head')[0];
   assert.strictEqual(head.children[COLUMNS.indexOf('value')].children[0].attrs.src, 'hud/img/icons/Value32.png');
   assert.deepStrictEqual(['name', 'fighters', 'gold'].map((k) => line.children[COLUMNS.indexOf(k)].style.textAlign), ['left', 'left', 'center']);
@@ -495,9 +512,10 @@ test('a replay leaves out the columns its recording never fills, and keeps the o
   p.o.layout(HALVES);
   const columns = () => byClass(p.doc.body, 'proleak-board-head').map((h) => h.children.map((c) => c.attrs['data-proleak-column']));
   // Nobody has chosen a spell yet, but someone will: on Q, the column waits, with room for the icon.
+  p.o.key({ key: 'q' });
   p.o.widest({ gold: 100 }, ['rerolls']);
   assert.ok(columns().every((c) => c.indexOf('spell') >= 0 && c.indexOf('rerolls') < 0));
-  const head = byClass(p.doc.body, 'proleak-board-spell-head')[0];
+  const head = byClass(p.doc.body, 'proleak-board-head')[0].children.find((c) => c.attrs['data-proleak-column'] === 'spell');
   assert.strictEqual(byClass(byClass(head, 'proleak-board-sizer')[0], 'proleak-board-room').length, 1);
   // A recording where nobody chose a spell drops the column, from every line too.
   p.o.widest({ gold: 100 }, ['spell', 'rerolls']);
@@ -519,16 +537,38 @@ test('the rerolls show while every player\'s are known, and go when one player\'
   assert.ok(byClass(p.doc.body, 'proleak-board-head').every((h) => h.children.every((c) => c.attrs['data-proleak-column'] !== 'rerolls')));
 });
 
-test('the spell title shows the spells everyone chose from under the mouse; without them, its name', () => {
+test('the legion column\'s title shows the spells everyone chose from under the mouse; without them, nothing', () => {
   const p = page();
   watched(p);
-  const head = () => byClass(p.doc.body, 'proleak-board-spell-head')[0];
-  assert.strictEqual(head().attrs.title, 'Legion Spell');
+  const head = () => byClass(byClass(p.doc.body, 'proleak-board-head')[0], 'proleak-board-tip-cell')[0];
+  assert.strictEqual(head().attrs['data-proleak-column'], 'legion');
+  assert.strictEqual(byClass(head(), 'proleak-board-choices').length, 0);
   p.handlers.refreshSpectatorScoreboard(Object.assign({}, INFO, { legionSpellChoices: ['Icons/DarkRitual.png', 'icons/Savior.png', '../x.png'] }));
   const box = byClass(head(), 'proleak-board-choices')[0];
   assert.deepStrictEqual(byClass(box, 'proleak-board-icon').map((i) => i.attrs.src), ['hud/img/Icons/DarkRitual.png', 'hud/img/icons/Savior.png']);
   assert.deepStrictEqual(byClass(box, 'proleak-board-choice').map((c) => c.children[1].textContent), [' Dark Ritual', ' Savior']);
-  assert.strictEqual(head().attrs.title, undefined);
+  // The spell column's title, on Q, is its name.
+  p.o.key({ key: 'q' });
+  const spell = byClass(p.doc.body, 'proleak-board-head')[0].children.find((c) => c.attrs['data-proleak-column'] === 'spell');
+  assert.strictEqual(spell.attrs.title, 'Legion Spell');
+});
+
+test('a thin bar parts the left panes from the right ones, first on the page; none in the standard view', () => {
+  const p = page();
+  watched(p);
+  const bar = () => p.doc.getElementById('proleak-overview-divider');
+  assert.ok(bar());
+  assert.strictEqual(bar().className, 'proleak-overview-divider');
+  assert.strictEqual(byClass(p.doc.body, 'proleak-overview-divider').length, 1);
+  p.o.layout({ standard: true, panes: [{ area: [0, 0, 1, 1], players: [1, 2, 5, 6], king: false }] });
+  assert.strictEqual(bar(), null);
+  p.o.layout(HALVES);
+  assert.ok(bar());
+  p.o.state({ watching: false });
+  assert.strictEqual(bar(), null);
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  assert.match(css, /\.proleak-overview-divider \{[^}]*z-index: 0;[^}]*background: rgb\(24, 52, 56\);/);
+  assert.match(css, /\.proleak-board-head \.proleak-board-in \{ background: rgb\(24, 52, 56\);/);
 });
 
 test('a replay makes each column as wide as its widest entry of the whole recording from the start', () => {
@@ -547,9 +587,16 @@ test('a replay makes each column as wide as its widest entry of the whole record
   assert.strictEqual(sizer('gold'), '12040');
   assert.strictEqual(sizer('workers'), '21 +9');
   assert.strictEqual(sizer('rerolls'), '3/3');
-  // On Q, the longer of the score's two forms, then the ratio: the flame stands by the name.
-  assert.strictEqual(sizer('power'), '1.5k (4/11)');
   assert.strictEqual(sizer('income'), null);
+  // On Q, the longer of the score's two forms, then the ratio: the flame stands by the name.
+  p.o.key({ key: 'q' });
+  assert.strictEqual(sizer('power'), '1.5k (4/11)');
+  p.o.key({ key: 'q' });
   p.o.widest(null);
   assert.strictEqual(sizer('gold'), null);
+});
+
+test('a board\'s cells keep three pixels each side', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  assert.match(css, /\.proleak-board-cell \{ padding: 1px 3px;/);
 });

@@ -91,17 +91,42 @@ public static class HoverLanes
     }
 
     /// <summary>A name card shown for a player not picked out, this faint.</summary>
-    public const float FaintCard = 0.75f;
+    public const float FaintCard = 0.4f;
 
     /// <summary>
-    /// Whether <paramref name="player"/>'s name card is picked out: the player under the mouse
-    /// (<paramref name="mouseOn"/>, 0 for none) alone, or with no one under it, every player while
-    /// every lane is asked for (<paramref name="everyLane"/>: Tab, or autotab).
+    /// How <paramref name="player"/>'s name card shows. With the mouse on a name
+    /// (<paramref name="mouseOn"/>, 0 for none): that player's picked out, the cards of the player
+    /// they send to and of each player sending to them faint, every other card hidden. With the
+    /// mouse on none: every card picked out while every lane is asked for
+    /// (<paramref name="everyLane"/>: Tab, or autotab), else every card faint.
     /// </summary>
-    public static bool CardPicked(int player, int mouseOn, bool everyLane) => mouseOn > 0 ? player == mouseOn : everyLane;
+    public static CardShow Card(int player, int mouseOn, bool everyLane, Func<int, int> defender)
+    {
+        if (mouseOn > 0)
+        {
+            if (player == mouseOn) { return CardShow.Picked; }
+            return defender(mouseOn) == player || defender(player) == mouseOn ? CardShow.Faint : CardShow.Hidden;
+        }
+        return everyLane ? CardShow.Picked : CardShow.Faint;
+    }
 
-    /// <summary>How a name card looks: whole and bordered in the player's colour when picked out, else faint and plain.</summary>
-    public static (float Opacity, bool Bordered) CardLook(bool picked) => picked ? (1f, true) : (FaintCard, false);
+    /// <summary>The side of a mark beside a name card (chevrons, crossed swords), in map units.</summary>
+    public const float MarkSide = 1.2f;
+
+    /// <summary>
+    /// Where the two marks of <see cref="MarkSide"/> lie beside a name card lying on
+    /// <paramref name="card"/>: one to its left, one to its right, each centred on the card's
+    /// depth; a side where it would lie over one of the <paramref name="others"/> cards shown has none.
+    /// </summary>
+    public static GroundBox UnderCard(GroundBox card)
+    {
+        var x = (card.Left + card.Right) / 2f;
+        var far = card.Near - MarkGap;
+        return new GroundBox(x - MarkSide / 2f, far - MarkSide, x + MarkSide / 2f, far);
+    }
+
+    // Between a card and a mark beside it, in map units.
+    private const float MarkGap = 0.1f;
 
     /// <summary>How long the lane of the player under the mouse takes to breathe in and out, in seconds.</summary>
     public const double BreathSeconds = 2.4;
@@ -122,6 +147,14 @@ public static class HoverLanes
 
     /// <summary>Whether the recorded player's own lane glow and swords show: in the standard view only.</summary>
     public static bool RecordedShown(bool overview) => !overview;
+}
+
+/// <summary>How a name card shows (<see cref="HoverLanes.Card"/>).</summary>
+public enum CardShow
+{
+    Hidden,
+    Faint,
+    Picked,
 }
 
 /// <summary>A box on the map's ground: x from Left to Right, z from Near to Far (the caves' side).</summary>

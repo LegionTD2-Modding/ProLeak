@@ -34,6 +34,7 @@ internal static class GroundSwords
     private const string Owner = "swords";
     // The chevrons' side at a cave, in map units.
     private const float Size = 2f;
+    private const string White = "#ffffff";
     private const string Fight = "day";
     // How often the cave flags are looked for again (the server makes new ones when a lane's attacker changes).
     private const float LookSeconds = 0.5f;
@@ -88,16 +89,24 @@ internal static class GroundSwords
             }
             _marked = marked;
         }
-        GroundOverlay.Set(Owner, senders.Select(Chevrons).Where(i => i != null).ToList());
+        var marks = senders.Select(Chevrons).ToList();
+        if (glow is { } target && GroundCards.BoxOf(target) is { } card) { marks.Add(Under("swords", card, new Dictionary<string, object?>())); }
+        GroundOverlay.Set(Owner, marks.Where(i => i != null).ToList());
     }
 
     // White chevrons either side of a sender's name card, or on the floor of their cave while none lies there.
     private static object? Chevrons(int sender)
     {
+        var data = new Dictionary<string, object?> { ["color"] = White };
+        if (GroundCards.BoxOf(sender) is { } card) { return Under("chevrons", card, data); }
         var cave = SquareApi.GetRegion("Spawn" + sender).Area;
-        if (cave.Width <= 0f) { return null; }
-        var data = new Dictionary<string, object?> { ["color"] = "#" + Snapshot.PlayerProperties[System.Convert.ToUInt16(sender)].Color.Hex };
-        return GroundOverlay.At("chevrons", cave.Center.x, cave.Center.z, Size, Size, data);
+        return cave.Width > 0f ? GroundOverlay.At("chevrons", cave.Center.x, cave.Center.z, Size, Size, data) : null;
+    }
+
+    private static object? Under(string kind, GroundBox card, Dictionary<string, object?> data)
+    {
+        var at = HoverLanes.UnderCard(card);
+        return GroundOverlay.Item(kind, at.Left, at.Near, at.Right, at.Far, data);
     }
 
     // As GridOverlay makes one: an emitter at the point.

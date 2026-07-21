@@ -23,6 +23,9 @@ var ProLeakPlaybar = (function () {
   var Id = 'proleak-playback-bar';
   var PauseId = 'proleak-playback-pause';
   var TimelineId = 'proleak-playback-timeline';
+  // The pale cursor following the mouse on the line, and what it reads under the time.
+  var GhostId = 'proleak-timeline-ghost';
+  var PeekId = 'proleak-timeline-peek';
   // While the timeline is over the top bar's row of waves, the page carries this class.
   var OverWaves = 'proleak-timeline-top';
   // Over the waves, the timeline is as tall as the band above the top bar, within these pixels.
@@ -55,6 +58,23 @@ var ProLeakPlaybar = (function () {
     return Steps[Steps.length - 1] * Math.ceil(length / (Steps[Steps.length - 1] * MostMarks));
   }
 
+  // The phase holding a second of the recording: the last mark at or before it ({ wave, fight,
+  // seconds }), or null before the first build phase.
+  function phaseAt(marks, seconds) {
+    var best = null;
+    (marks || []).forEach(function (k) {
+      if (k.seconds <= seconds && (best === null || k.seconds >= best.seconds)) { best = k; }
+    });
+    return best;
+  }
+
+  // How far one second of the recording is from another, signed: +1:05, -0:30.
+  function offset(seconds, from) {
+    var d = Math.round(seconds - from);
+    var s = Math.abs(d);
+    return (d < 0 ? '-' : '+') + Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2);
+  }
+
   // A time mark's label: 30s, 1mn, 1mn30, 10mn.
   function markLabel(seconds) {
     var minutes = Math.floor(seconds / 60);
@@ -75,6 +95,7 @@ var ProLeakPlaybar = (function () {
     var moving = null;       // the timeline being dragged: { dx, dy } from its corner to the mouse
     var dragging = null;     // the slider being dragged: { track, knob, index }
     var pointing = false;    // the game's pointing cursor shows, the mouse on the timeline's line
+    var peeking = null;      // the second of the recording under the mouse on the line, where a click goes
 
     function control(button, value) {
       var m = { op: 'playback.control', id: 'core/playback', button: button };
@@ -227,7 +248,11 @@ var ProLeakPlaybar = (function () {
     }
 
     if (doc.addEventListener) {
-      doc.addEventListener('mouseover', function (e) { point(!!state && timelineOpen && inLine(e && e.target)); });
+      doc.addEventListener('mouseover', function (e) {
+        var on = !!state && timelineOpen && inLine(e && e.target);
+        point(on);
+        if (!on && peeking !== null) { peek(null); }
+      });
       doc.addEventListener('mousedown', rightClicked, true);
       doc.addEventListener('mousemove', moved);
       doc.addEventListener('mouseup', released);
@@ -271,11 +296,49 @@ var ProLeakPlaybar = (function () {
       return best;
     }
 
+    // Where a click at a point of the line goes: the start of a phase within SnapPixels, else the
+    // second under it.
+    function target(line, x, m) {
+      var length = m.length || 0;
+      var box = line.getBoundingClientRect();
+      var ratio = box.width > 0 ? Math.max(0, Math.min(1, (x - box.left) / box.width)) : 0;
+      var near = nearest(m.marks || [], ratio * box.width, box.width, length);
+      return near ? near.seconds : Math.round(ratio * length);
+    }
+
+    // The point under the mouse (null: none): the pale cursor there, and under the time, what it is.
+    function peek(seconds) {
+      peeking = seconds;
+      var ghost = doc.getElementById(GhostId);
+      var read = doc.getElementById(PeekId);
+      if (!ghost || !read || !state) { return; }
+      var length = state.length || 0;
+      ghost.style.display = seconds === null ? 'none' : 'block';
+      if (seconds !== null) { ghost.style.left = at(seconds, length); }
+      while (read.children.length) { read.removeChild(read.children[0]); }
+      read.style.visibility = seconds === null ? 'hidden' : 'visible';
+      if (seconds === null) { return; }
+      read.appendChild(el('span', 'proleak-timeline-peek-time', clock(seconds)));
+      var phase = phaseAt(state.marks, seconds);
+      if (phase) {
+        var icon = el('img', 'proleak-timeline-peek-icon');
+        icon.setAttribute('src', phase.fight ? FightIcon : BuildIcon);
+        read.appendChild(icon);
+        read.appendChild(el('span', phase.fight ? 'proleak-timeline-peek-fight' : 'proleak-timeline-peek-build',
+          'W' + phase.wave + (phase.fight ? ' fight' : ' build')));
+      } else {
+        read.appendChild(el('span', 'proleak-timeline-peek-build', ' start'));
+      }
+      read.appendChild(el('span', 'proleak-timeline-peek-offset', offset(seconds, state.seconds || 0)));
+    }
+
     function timeline(m) {
       var length = m.length || 0;
       var panel = el('div', 'proleak-timeline');
       panel.id = TimelineId;
-      panel.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      var clockBox = panel.appendChild(el('div', 'proleak-timeline-clock'));
+      clockBox.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      clockBox.appendChild(el('div', 'proleak-timeline-peek')).id = PeekId;
       // While the game lets its HUD be moved, anywhere on the panel but its line moves it, at the
       // width it had, outlined as the game outlines its own modules then; otherwise it stays put.
       panel.addEventListener('mousedown', function (e) {
@@ -287,11 +350,9 @@ var ProLeakPlaybar = (function () {
       var line = el('div', 'proleak-timeline-line');
       line.addEventListener('mousedown', function (e) {
         if (e && e.stopPropagation) { e.stopPropagation(); }
-        var box = line.getBoundingClientRect();
-        var ratio = box.width > 0 ? Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) : 0;
-        var near = nearest(m.marks || [], ratio * box.width, box.width, length);
-        seek(near ? near.seconds : Math.round(ratio * length));
+        seek(target(line, e.clientX, m));
       });
+      line.addEventListener('mousemove', function (e) { if (state) { peek(target(line, e.clientX, state)); } });
       line.appendChild(el('span', 'proleak-timeline-rail'));
       var builds = (m.marks || []).filter(function (k) { return !k.fight && k.icon; });
       var step = markStep(length);
@@ -330,6 +391,9 @@ var ProLeakPlaybar = (function () {
       cursor.style.left = at(m.seconds || 0, length);
       cursor.appendChild(el('span', 'proleak-timeline-knob'));
       line.appendChild(cursor);
+      var ghost = line.appendChild(el('span', 'proleak-timeline-ghost'));
+      ghost.id = GhostId;
+      ghost.appendChild(el('span', 'proleak-timeline-ghost-knob'));
       panel.appendChild(line);
       return panel;
     }
@@ -356,6 +420,7 @@ var ProLeakPlaybar = (function () {
         remove(TimelineId);
         bodyClass(OverWaves, false);
         point(false);
+        peeking = null;
         return;
       }
       state = m;
@@ -381,6 +446,9 @@ var ProLeakPlaybar = (function () {
       if (timelineOpen) {
         var panel = doc.body.appendChild(timeline(m));
         if (!placed) { overWaves(panel); }
+        peek(peeking);
+      } else {
+        peeking = null;
       }
       bodyClass(OverWaves, timelineOpen && !placed);
       if (!timelineOpen) { point(false); }
@@ -413,7 +481,7 @@ var ProLeakPlaybar = (function () {
     return { set: set, seekWave: seekWave };
   }
 
-  return { create: create, markStep: markStep, markLabel: markLabel };
+  return { create: create, markStep: markStep, markLabel: markLabel, phaseAt: phaseAt, offset: offset };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakPlaybar; }

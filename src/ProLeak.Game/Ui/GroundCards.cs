@@ -53,17 +53,25 @@ internal static class GroundCards
             _next = Time.unscaledTime + FollowSeconds;
             Lay();
         }
-        var asked = WatchHud.Asked();
-        var (mouseOn, every) = (WatchHud.MouseOn, WatchHud.EveryLaneAsked);
-        GroundOverlay.Set(Owner, Laid.Where(c => asked.Contains(c.Player)).Select(c => HoverLanes.CardPicked(c.Player, mouseOn, every) ? c.Picked : c.Faint).ToList());
+        GroundOverlay.Set(Owner, Laid.Select(c => (c, Show(c.Player))).Where(s => s.Item2 != CardShow.Hidden)
+            .Select(s => s.Item2 == CardShow.Picked ? s.c.Picked : s.c.Faint).ToList());
     }
 
     /// <summary>Where the cards shown lie.</summary>
-    public static IReadOnlyList<GroundBox> Shown()
+    public static IReadOnlyList<GroundBox> Shown() => Laid.Where(c => Show(c.Player) != CardShow.Hidden).Select(c => c.Box).ToList();
+
+    /// <summary>Where <paramref name="player"/>'s card lies, or null when none is laid.</summary>
+    public static GroundBox? BoxOf(int player)
     {
-        var asked = WatchHud.Asked();
-        return Laid.Where(c => asked.Contains(c.Player)).Select(c => c.Box).ToList();
+        foreach (var c in Laid)
+        {
+            if (c.Player == player) { return c.Box; }
+        }
+        return null;
     }
+
+    private static CardShow Show(ushort player) =>
+        HoverLanes.Card(player, WatchHud.MouseOn, WatchHud.EveryLaneAsked, p => WatchHud.Defender(System.Convert.ToUInt16(p)));
 
     // Where each player's card lies, by who builds on which lane.
     private static void Lay()
@@ -90,7 +98,7 @@ internal static class GroundCards
     // A card laid on its box, whole and bordered picked out, else faint and plain.
     private static Dictionary<string, object?> Looked(Dictionary<string, object?> card, GroundBox box, bool picked)
     {
-        var (opacity, bordered) = HoverLanes.CardLook(picked);
+        var (opacity, bordered) = picked ? (1f, true) : (HoverLanes.FaintCard, false);
         return GroundOverlay.Item("card", box.Left, box.Near, box.Right, box.Far, new Dictionary<string, object?>(card) { ["bordered"] = bordered }, opacity);
     }
 

@@ -34,6 +34,8 @@ internal static class GroundArt
     private const float Lift = 0.05f;
     // Each layer of a box draws this much nearer the camera than the one under it.
     private const float Step = 0.002f;
+    // The game's crossed swords, white (its HUD's attack mark).
+    private const string SwordsPicture = "ui/attack_wht.png";
     // The chevrons' picture, this many pixels a side.
     private const int ChevronSide = 64;
     private static readonly Color Board = new(10f / 255f, 12f / 255f, 16f / 255f, 1f);
@@ -68,13 +70,15 @@ internal static class GroundArt
     // anything transparent), over everything (no depth test, drawn last), in the floating layer,
     // which each life bar camera draws over its view, or over the life bars (in their layer, no
     // depth test, drawn last).
-    private enum Mode { Floor, Top, Floating, OverBars }
+    private enum Mode { Floor, Ground, Top, Floating, OverBars }
 
     // The depth test of the shaders below (UI/Default, TextMeshPro): CompareFunction.LessEqual, Always.
     private const float DepthTested = 4f;
     private const float Undepth = 8f;
     private const int OverEverything = 4000;
     private const int Transparent = 3000;
+    // Past the opaque ground and units, before any transparent queue (2501 and up).
+    private const int BeforeTransparent = 2460;
 
     /// <summary>The game's UI folder (AeonGT), where the HUD's pictures are read from.</summary>
     public static string Root { get; set; } = "";
@@ -89,7 +93,11 @@ internal static class GroundArt
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
         var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
-        var mode = kind switch { "card" or "chevrons" or "tint" or "lit" => Mode.Floor, "fighter" or "sends" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
+        var mode = kind switch
+        {
+            "card" or "chevrons" or "swords" => Mode.Floor, "tint" or "lit" => Mode.Ground, "fighter" or "sends" => Mode.Floating, "leak" => Mode.OverBars,
+            _ => Mode.Top,
+        };
         var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
         var root = new GameObject("ProLeak.Ground." + kind);
         // The life bars are in the floating layer in the overview, and the HUD camera's out of it.
@@ -110,6 +118,7 @@ internal static class GroundArt
             case "text": Text(box, data); break;
             case "image": box.Picture(Texture(Str(data, "src")), 0f, 0f, w, h); break;
             case "chevrons": box.Picture(ChevronPicture(), 0f, 0f, w, h, Tint(data)); break;
+            case "swords": box.Picture(Texture(HudPictures.Path(SwordsPicture)), 0f, 0f, w, h); break;
             case "sends": Sends(box, data); break;
             case "board": BoardOf(box, data); break;
             case "night": box.Fill(Night, 0f, 0f, w, h); break;
@@ -331,7 +340,7 @@ internal static class GroundArt
     {
         var over = mode == Mode.Top || mode == Mode.OverBars;
         material.SetFloat("unity_GUIZTestMode", over ? Undepth : DepthTested);
-        material.renderQueue = over ? OverEverything : Transparent;
+        material.renderQueue = over ? OverEverything : mode == Mode.Ground ? BeforeTransparent : Transparent;
     }
 
     /// <summary>A box of the given size in map units, its origin at its bottom-left corner, its parts laid in order, each over the last.</summary>

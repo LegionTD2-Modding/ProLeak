@@ -52,6 +52,7 @@ var ProLeakOverview = (function () {
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
   var BoardsId = 'proleak-overview-boards';
   var FightersId = 'proleak-board-all-fighters';
+  var DividerId = 'proleak-overview-divider';
   // The mark of a player worth a shutdown bounty, as the game's power scores show it, and the
   // power score's own icon.
   var Fire = 'hud/img/small-icons/fire.png';
@@ -328,6 +329,14 @@ var ProLeakOverview = (function () {
       return box;
     }
 
+    // A legion spell as the tooltips list it: its icon, then its name, read from the icon's file name.
+    function spellLine(path) {
+      var line = el('div', 'proleak-board-choice');
+      line.appendChild(icon('hud/img/' + path));
+      line.appendChild(el('span', '', ' ' + baseName(path).replace(/\.[a-z]+$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2')));
+      return line;
+    }
+
     // The workers, and those queued after them, smaller and grey: "3 +2".
     function workers(row, data) {
       var box = el('span', 'proleak-board-workers', String(Math.round(row.workers * 10) / 10));
@@ -369,10 +378,16 @@ var ProLeakOverview = (function () {
     function choices() {
       var box = el('div', 'proleak-board-choices');
       ((info && info.legionSpellChoices) || []).filter(function (c) { return Path.test(String(c || '')); }).forEach(function (c) {
-        var line = box.appendChild(el('div', 'proleak-board-choice'));
-        line.appendChild(icon('hud/img/' + c));
-        line.appendChild(el('span', '', ' ' + baseName(c).replace(/\.[a-z]+$/i, '').replace(/([a-z])([A-Z])/g, '$1 $2')));
+        box.appendChild(spellLine(c));
       });
+      return box;
+    }
+
+    // The spells a player chose, over their legion while the mouse is on it; null before they chose.
+    function chosen(row) {
+      if (!row.legionSpell || !Path.test(String(row.legionSpell))) { return null; }
+      var box = el('div', 'proleak-board-choices');
+      box.appendChild(spellLine(row.legionSpell));
       return box;
     }
 
@@ -380,11 +395,12 @@ var ProLeakOverview = (function () {
 
     function header(table, rerolls) {
       var tr = el('tr', 'proleak-board-head');
-      ['send', 'name', 'legion'].forEach(function (k) { cell(tr, k, ''); });
-      cell(tr, 'fighters', text('fighters', 'Fighters'), 'proleak-board-fighters-head');
-      var spells = cell(tr, 'spell', 'Spell', 'proleak-board-spell-head');
+      cell(tr, 'name', '');
+      var legions = cell(tr, 'legion', '', 'proleak-board-tip-cell');
       var offered = choices();
-      if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
+      if (offered.children.length) { legions.appendChild(offered); }
+      cell(tr, 'fighters', text('fighters', 'Fighters'), 'proleak-board-fighters-head');
+      if (more) { cell(tr, 'spell', 'Spell').setAttribute('title', text('legion_spell', 'Legion Spell')); }
       stats().forEach(function (s) {
         if (typeof s[0] === 'string') {
           cell(tr, s[1], icon(s[0]));
@@ -393,7 +409,7 @@ var ProLeakOverview = (function () {
         cell(tr, s[1], s[0][2]).setAttribute('title', text(s[0][0], s[0][1]));
       });
       if (rerolls) { cell(tr, 'rerolls', icon('hud/img/icons/Reroll.png')).setAttribute('title', text('rerolls', 'Rerolls')); }
-      cell(tr, 'power', icon(PowerIcon)).setAttribute('title', text('power_score', 'Power Score'));
+      if (more) { cell(tr, 'power', icon(PowerIcon)).setAttribute('title', text('power_score', 'Power Score')); }
       sizers(tr);
       table.appendChild(tr);
       return tr;
@@ -453,35 +469,37 @@ var ProLeakOverview = (function () {
       var all = open(player);
       var tr = el('tr', 'proleak-board-row' + (all ? ' open' : ''));
       tr.setAttribute('data-proleak-player', String(player));
-      cell(tr, 'send', decision(data), 'proleak-board-send-cell');
       // How the player sends, then the name, the rank and the flame of a shutdown bounty.
       var label = el('span', 'proleak-board-name-text', nameOf(player));
       label.style.color = colorOf(player);
-      var name = cell(tr, 'name', label, 'proleak-board-name');
+      var name = cell(tr, 'name', decision(data), 'proleak-board-name');
+      name.appendChild(label);
       name.appendChild(rank(player));
       var flame = fire(player);
       if (flame) { name.appendChild(flame); }
-      cell(tr, 'legion', legion(data), 'proleak-board-legion-cell');
+      var legionCell = cell(tr, 'legion', legion(data), 'proleak-board-legion-cell proleak-board-tip-cell');
+      var picked = chosen(row);
+      if (picked) { legionCell.appendChild(picked); }
       var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
-      cell(tr, 'spell', spell(row), 'proleak-board-spell-cell');
+      if (more) { cell(tr, 'spell', spell(row), 'proleak-board-spell-cell'); }
       stats().forEach(function (s) {
         var c = cell(tr, s[1], s[1] === 'workers' ? workers(row, data) : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
       });
       if (rerolls) { cell(tr, 'rerolls', row.rerollsRemaining + '/' + row.rerollsMax); }
-      cell(tr, 'power', power(player), 'proleak-board-power-cell');
+      if (more) { cell(tr, 'power', power(player), 'proleak-board-power-cell'); }
       // The mouse on it, left: the name of the player it sends to and an arrow, in that player's
       // colour, then what the player sends and the king upgrades they buy; right: what the player
       // sending to them sends, then an arrow and that player's name, in their colour. Open by Tab
       // or autotab alone, what the player sends, on the left.
       var left = [];
       var right = null;
-      var picked = hovered !== 0 && hovered === player;
+      var mouseOn = hovered !== 0 && hovered === player;
       if (all) {
-        var sent = strip(data.defender, icons(data.mercenaries).concat(icons(data.king)), true, picked);
+        var sent = strip(data.defender, icons(data.mercenaries).concat(icons(data.king)), true, mouseOn);
         if (sent) { left.push(sent); }
-        var from = picked ? strip(data.attacker, icons((players[data.attacker] || {}).mercenaries), false, true) : null;
+        var from = mouseOn ? strip(data.attacker, icons((players[data.attacker] || {}).mercenaries), false, true) : null;
         if (from) { right = [from]; }
       }
       sides.push({ row: tr, left: left, right: right });
@@ -530,8 +548,19 @@ var ProLeakOverview = (function () {
     // The bar between the left panes and the right ones, from the foot of the top of the page
     // down, first on the page so all else covers it; none in the standard view, or without panes
     // either side of the middle.
+    function divide() {
+      remove(DividerId);
+      var parted = !standard && panes.some(function (p) { return p.area && Math.abs(p.area[0] - 0.5) < 0.001; });
+      if (!watching || !parted) { return; }
+      var bar = el('div', 'proleak-overview-divider');
+      bar.id = DividerId;
+      var first = doc.body.children && doc.body.children.length ? doc.body.children[0] : null;
+      if (first && doc.body.insertBefore) { doc.body.insertBefore(bar, first); } else { doc.body.appendChild(bar); }
+    }
+
     function draw() {
       drawFighters();
+      divide();
       remove(BoardsId);
       linkNames = [];
       if (!watching || !panes.length || !info) { return; }

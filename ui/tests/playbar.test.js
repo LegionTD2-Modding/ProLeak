@@ -320,3 +320,48 @@ test('a right click on the timeline hides it; a left click on it does not', () =
   doc.docListeners.mousedown({ which: 3, button: 0, target: line, stopPropagation() {}, preventDefault() {} });
   assert.deepStrictEqual(sent.pop(), { op: 'playback.control', id: 'core/playback', button: 'timeline' });
 });
+
+test('on the line a pale cursor follows the mouse where a click would go, and under the time the bar reads its time, wave, phase and distance from now', () => {
+  const { doc, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  const panel = () => doc.getElementById('proleak-playback-timeline');
+  const line = () => byClass(panel(), 'proleak-timeline-line')[0];
+  const ghost = () => byClass(panel(), 'proleak-timeline-ghost')[0];
+  const read = () => all(byClass(panel(), 'proleak-timeline-peek')[0], (n) => n.tagName === 'SPAN').map((n) => n.textContent);
+  assert.strictEqual(ghost().style.display, 'none');
+  assert.deepStrictEqual(read(), []);
+  // 400 is halfway: 450 s, in wave 2's build phase (from 136.6 s), 6:00 after playback (90 s).
+  doc.docListeners.mouseover({ target: line() });
+  line().listeners.mousemove({ clientX: 400 });
+  assert.strictEqual(ghost().style.display, 'block');
+  assert.strictEqual(ghost().style.left, '50%');
+  assert.deepStrictEqual(read(), ['7:30', 'W2 build', '+6:00']);
+  // Near the start of a phase it stands where a click goes: wave 1's fight, 0:12 before now.
+  line().listeners.mousemove({ clientX: 154 });
+  assert.deepStrictEqual(read(), ['1:18', 'W1 fight', '-0:12']);
+  assert.strictEqual(byClass(panel(), 'proleak-timeline-peek-icon')[0].attrs.src, 'hud/img/ui/attack_wht.png');
+  // Drawn again as playback goes on, it stays, its distance from now following.
+  b.set(shown({ seconds: 100, timeline: true }));
+  assert.strictEqual(ghost().style.display, 'block');
+  assert.deepStrictEqual(read(), ['1:18', 'W1 fight', '-0:22']);
+  // Off the line, it goes.
+  doc.docListeners.mouseover({ target: doc.body });
+  assert.strictEqual(ghost().style.display, 'none');
+  assert.deepStrictEqual(read(), []);
+  b.set(shown({ seconds: 101, timeline: true }));
+  assert.strictEqual(ghost().style.display, 'none');
+});
+
+test('a point before the first build phase reads as the start; the distance from now is signed', () => {
+  assert.strictEqual(ProLeakPlaybar.phaseAt(MARKS, -1), null);
+  assert.deepStrictEqual(ProLeakPlaybar.phaseAt(MARKS, 100), MARKS[1]);
+  assert.deepStrictEqual(ProLeakPlaybar.phaseAt(MARKS, 136.6), MARKS[2]);
+  assert.strictEqual(ProLeakPlaybar.offset(30, 95), '-1:05');
+  assert.strictEqual(ProLeakPlaybar.offset(95, 95), '+0:00');
+});
+
+test('the timeline is opaque', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = css.match(/\.proleak-timeline \{[^}]*\}/)[0];
+  assert.match(rule, /background: rgb\(8, 10, 14\);/);
+});

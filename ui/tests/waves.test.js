@@ -68,7 +68,7 @@ test('the game shows its five waves until the mouse is on them; then every wave 
   assert.doesNotMatch(p.doc.body.className, /proleak-waves-open/);
 });
 
-test('on a player, every wave shows with a green tick where they cleared, the percent in red where they leaked, and the mythium sent to them above', () => {
+test('on a player, every wave shows with a green tick where they cleared, the percent in red where they leaked, and the mythium sent to them along its top', () => {
   const p = page();
   p.w.watching(true);
   p.w.waves(WAVES);
@@ -251,4 +251,13 @@ test('a game watched live adds a wave 21 as each sudden death comes', () => {
   // Wave 20, wave 21 played, the sudden death playing; nothing known after it yet.
   assert.deepStrictEqual(p.drawn.pop().slice(0, 3), [20, 20, 21]);
   assert.deepStrictEqual(p.bar.children.map((c) => c.style.visibility), ['', '', '', 'hidden', 'hidden']);
+});
+
+test('a wave\'s badges stand inside its icon: the mythium along its top, the tick and the percent raised off its foot', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = (cls) => css.match(new RegExp('\\.' + cls + ' \\{[^}]*\\}'))[0];
+  assert.match(rule('proleak-waves-mythium'), /top: 3px;/);
+  assert.doesNotMatch(rule('proleak-waves-mythium'), /bottom: 100%/);
+  assert.match(rule('proleak-waves-cleared'), /bottom: 5px;/);
+  assert.match(rule('proleak-waves-leak'), /bottom: 6px;/);
 });

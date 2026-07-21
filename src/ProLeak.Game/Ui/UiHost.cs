@@ -24,7 +24,7 @@ internal sealed class UiHost
     {
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
-        "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "caveicons.js",
+        "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "caveicons.js", "cameras.js",
     };
     private static UiHost? _instance;
 
@@ -109,6 +109,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/loading.js\"></script>"
                    + "<script src=\"proleak/history.js\"></script>"
                    + "<script src=\"proleak/overview.js\"></script>"
+                   + "<script src=\"proleak/cameras.js\"></script>"
                    + "<script src=\"proleak/waves.js\"></script>"
                    + "<script src=\"proleak/boards.js\"></script>"
                    + "<script src=\"proleak/hudchat.js\"></script>"
@@ -267,6 +268,16 @@ internal sealed class UiHost
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> cursor)
                 {
                     WatchHud.ShowPointer(ProLeak.Core.Text.JsonTree.Str(cursor, "on") == "true");
+                }
+                return;
+            }
+            if (m.Op == "cameras.tune")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> tune)
+                {
+                    var steps = ProLeak.Core.Text.JsonTree.Str(tune, "step") switch { "1" => 1, "-1" => -1, _ => 0 };
+                    SpectatorOverview.Tune(WatchHud.DevMode(), ProLeak.Core.Text.JsonTree.Str(tune, "key") ?? "", steps);
+                    WatchHud.Changed();
                 }
                 return;
             }

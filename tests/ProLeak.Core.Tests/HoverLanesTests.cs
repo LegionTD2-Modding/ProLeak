@@ -117,29 +117,46 @@ public class HoverLanesTests
         Assert.Null(HoverLanes.DayPane(6, Panes));
     }
 
+    // 3 sends to 5; 4 sends to 3; 6 sends to 7.
+    private static int Sends(int p) => p switch { 3 => 5, 4 => 3, 6 => 7, _ => 0 };
+
     [Fact]
-    public void APickedCardIsWholeAndBorderedAndAnyOtherFaintAndPlain()
+    public void WithTheMouseOnANameItsCardIsPickedOutItsTwoLanesFaintAndTheRestHidden()
     {
-        Assert.Equal((1f, true), HoverLanes.CardLook(picked: true));
-        Assert.Equal((HoverLanes.FaintCard, false), HoverLanes.CardLook(picked: false));
-        Assert.True(HoverLanes.FaintCard < 1f);
+        foreach (var every in new[] { false, true })
+        {
+            Assert.Equal(CardShow.Picked, HoverLanes.Card(3, mouseOn: 3, everyLane: every, Sends));
+            Assert.Equal(CardShow.Faint, HoverLanes.Card(5, mouseOn: 3, everyLane: every, Sends));
+            Assert.Equal(CardShow.Faint, HoverLanes.Card(4, mouseOn: 3, everyLane: every, Sends));
+            Assert.Equal(CardShow.Hidden, HoverLanes.Card(6, mouseOn: 3, everyLane: every, Sends));
+            Assert.Equal(CardShow.Hidden, HoverLanes.Card(7, mouseOn: 3, everyLane: every, Sends));
+        }
     }
 
     [Fact]
-    public void ThePlayerUnderTheMouseIsTheOnlyCardPickedOutTabOrNot()
+    public void WithTheMouseOnNoNameEveryCardIsPickedOutWhileEveryLaneShowsElseFaint()
     {
-        Assert.True(HoverLanes.CardPicked(3, mouseOn: 3, everyLane: false));
-        Assert.True(HoverLanes.CardPicked(3, mouseOn: 3, everyLane: true));
-        // The lanes sending and sent to keep their cards as they are.
-        Assert.False(HoverLanes.CardPicked(4, mouseOn: 3, everyLane: true));
-        Assert.False(HoverLanes.CardPicked(5, mouseOn: 3, everyLane: false));
+        Assert.Equal(CardShow.Picked, HoverLanes.Card(6, mouseOn: 0, everyLane: true, Sends));
+        Assert.Equal(CardShow.Faint, HoverLanes.Card(6, mouseOn: 0, everyLane: false, Sends));
+        Assert.Equal(CardShow.Faint, HoverLanes.Card(3, mouseOn: 0, everyLane: false, Sends));
     }
 
     [Fact]
-    public void WithNoOneUnderTheMouseEveryCardIsPickedOutWhileEveryLaneShows()
+    public void AFaintCardIsWellUnderHalfAsStrong()
     {
-        Assert.True(HoverLanes.CardPicked(4, mouseOn: 0, everyLane: true));
-        Assert.False(HoverLanes.CardPicked(4, mouseOn: 0, everyLane: false));
+        Assert.True(HoverLanes.FaintCard <= 0.4f);
+    }
+
+    [Fact]
+    public void AMarkUnderACardIsCentredUnderItBetweenItAndTheLane()
+    {
+        // A pair building together: the right card starts where the left one ends.
+        var mark = HoverLanes.UnderCard(new GroundBox(10f, 51.5f, 16f, 53.75f));
+        Assert.Equal(13f, (mark.Left + mark.Right) / 2f, 4);
+        Assert.Equal(HoverLanes.MarkSide, mark.Right - mark.Left, 4);
+        Assert.Equal(HoverLanes.MarkSide, mark.Far - mark.Near, 4);
+        Assert.True(mark.Far < 51.5f);
+        Assert.True(mark.Near > 50f);
     }
 
     [Fact]

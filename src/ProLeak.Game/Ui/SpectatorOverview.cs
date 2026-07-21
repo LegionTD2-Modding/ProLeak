@@ -176,6 +176,25 @@ internal static class SpectatorOverview
         if (_lanes) { Guard(Lanes.Tick); }
     }
 
+    /// <summary>Whether the camera tool turns the panes now: the 4v4 overview shows.</summary>
+    public static bool Tunable => _shown && _lanes;
+
+    /// <summary>A setting of the camera tool turned (developer mode, the view's settings on one line).</summary>
+    public static event Action<string>? Tuned;
+
+    /// <summary>
+    /// Developer mode's camera tool: turns setting <paramref name="key"/> of the view shown (the
+    /// overview, or looking straight down) by <paramref name="steps"/> (<see cref="PaneTuning.Turn"/>)
+    /// and places the panes again at once. Nothing outside developer mode (<paramref name="dev"/>),
+    /// before <c>-cameras</c>, or outside the 4v4 overview.
+    /// </summary>
+    public static void Tune(bool dev, string key, int steps)
+    {
+        if (!Tunable || !PaneTuning.Shared.Turn(dev, key, steps)) { return; }
+        Guard(Lanes.Again);
+        Tuned?.Invoke(PaneTuning.Shared.Line());
+    }
+
     /// <summary>The wheel turned over the overview: its 4v4 panes zoom together.</summary>
     public static void Zoom(float notches)
     {
@@ -359,7 +378,6 @@ internal static class SpectatorOverview
         private const float FollowSeconds = 1f;
         // The wheel zooms every pane (PaneTuning.Zoom); each shows as far toward its king as the
         // camera tool has it.
-        private const float TowardKing = 1f;
         private const float ZoomStep = 0.06f;
         private const float Closest = 0.6f;
         private const float Farthest = 1.6f;
@@ -414,6 +432,12 @@ internal static class SpectatorOverview
         public static void Zoom(float notches)
         {
             _zoom = Mathf.Clamp(_zoom * (1f - ZoomStep * notches), Closest, Farthest);
+            Again();
+        }
+
+        /// <summary>Every pane pointed again, as the wheel and the camera tool have them.</summary>
+        public static void Again()
+        {
             if (_decided) { Place(_slots); } else { Layout(); }
         }
 
@@ -467,7 +491,7 @@ internal static class SpectatorOverview
             if (split != _split || !ScreenPanes.Shared.Split)
             {
                 _split = split;
-                ScreenPanes.Shared.Begin(slots.Select(s => s.Area).ToList(), "overview", narrow: Convert.ToSingle(NarrowView.Share));
+                ScreenPanes.Shared.Begin(slots.Select(s => s.Area).ToList(), "overview", narrow: true);
             }
             _slots = slots;
             for (var pane = 0; pane < slots.Count; pane++)
@@ -512,8 +536,10 @@ internal static class SpectatorOverview
                 var built = lanes.Where(r => BuiltOn(r, a, b)).ToArray();
                 if (built.Length == 1) { lanes = built; }
             }
-            ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot - TowardKing,
-                lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop - TowardKing, _zoom);
+            var tool = PaneTuning.Shared;
+            var toward = Convert.ToSingle(tool.TowardKing);
+            ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot - toward,
+                lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop - toward, _zoom * Convert.ToSingle(tool.Distance));
         }
 
         // The end: each side's king in its half, with the game's banners.

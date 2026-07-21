@@ -135,6 +135,29 @@ and everything else the game draws over its cameras covers it. The game's sounds
 as in the 2v2 overview. A click picks a unit in whichever quarter it is in, and a box selection
 picks within the quarter it starts in. A selected unit's range circles show in every quarter.
 
+In [developer mode](settings.md#developer-mode), `-cameras` shows the camera tool for the game
+watched: a **Cameras** tab on the left edge of the 4v4 overview, which opens it. It names the view
+whose settings it turns: the overview and the overview looking straight down keep settings of their
+own. Its minus and plus buttons turn a setting one step, its outer double ones ten, and the
+quarters follow at once:
+
+| Setting | Starts at | Turns |
+|---|---|---|
+| Width | 0.80 | the share of each quarter's width seen, from 0.30 to 2.00 (past 1.00, more than the camera sees) |
+| Height | 1.00 | the share of each quarter's height seen, from 0.30 to 2.00 (equal to Width, the picture keeps its own proportions) |
+| Lift | 0.00 | moves the picture up (or down) in its quarter, as a share of half its height |
+| Distance | 1.00 | multiplies how far each camera stands from its lanes |
+| Zoom | 1.19 | the mouse wheel's zoom, which multiplies the distance too, from 0.60 to 1.60; a step is a notch of the wheel (plus: farther), and the row follows the wheel |
+| Toward king | 1.00 | how far past the foot of its lanes, toward the king, each quarter looks, in map units |
+| Move x, Move y, Move z | 0.00 | moves every camera along the map's width, its height and its length, in map units |
+| Pitch, Yaw, Roll | 0 | turns every camera about its own sides (pitch, roll) and the map's up (yaw), in degrees |
+
+Under the settings, Stretch reads how much wider than its own proportions the picture shows, and
+**Reset** puts every setting of the view back, the zoom too. Each press writes the view's settings
+on one line to ProLeak's log (`cameras: perspective width 0.80 height 1.00 ...`) and keeps both
+views' settings in `ProLeak/config/cameras.json`, read again at the next start. Both views share the
+zoom, which lasts until the game is closed and stays out of the file.
+
 When the game is decided in the overview, each half shows its side's king with the victory or defeat
 banner, and the victory music plays whichever side the recorded player was on. Decided in the
 standard view, the game ends as recorded: the recorded player's result, its music, and the camera on
@@ -192,6 +215,13 @@ A player's line holds, from left to right:
   value, the value coloured as the game colours the recommended value (green near it, yellow a
   little off, red far off);
 - their rerolls left out of all they get.
+
+++q++ adds, after the fighters, every legion spell they have (the column titled with the game's
+legion spell icon; the mouse on the title shows the spells every player chose from), puts in place
+of the resources the net worth, gold gained from leaks, leak and catch values, and total mythium
+(titled Total), and adds, last, their power score (the column titled with the game's power score
+icon) as the game's power scores show it: the score, then in gold the waves on which they caused a
+leak of 40% or more and those on which they leaked 40% or more.
 
 A replay leaves out a column the recording never fills for any player: the legion spell when
 nobody chose one, the rerolls unless the recording holds every player's (only a spectator is sent

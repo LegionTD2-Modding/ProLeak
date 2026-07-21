@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using Assets;
@@ -7,6 +8,7 @@ using Assets.Api;
 using Assets.Features.Gameplay;
 using Assets.Features.Hud;
 using Assets.States.Objects;
+using ProLeak.Core.Ui;
 using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives;
@@ -67,6 +69,9 @@ internal static class WatchHud
     /// says (<see cref="AutotabSetting"/>); set (<c>-autotab</c>), it holds until the next replay starts.
     /// </summary>
     public static bool AutoTab { get; set; } = true;
+
+    /// <summary>Whether developer mode is on, read each time: the overview then offers its camera tool.</summary>
+    public static Func<bool> DevMode { get; set; } = () => false;
 
     /// <summary>A message for the game's page (JSON).</summary>
     public static event Action<string>? ToUi;
@@ -329,6 +334,10 @@ internal static class WatchHud
         {
             ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true,
             ["build"] = !Phase.Battle, ["autotab"] = AutoTab,
+            // Developer mode's camera tool, once -cameras asked for it this game, while the 4v4 overview shows.
+            ["cameras"] = SpectatorOverview.Tunable && DevMode()
+                ? new Dictionary<string, object?> { ["knobs"] = PaneTuning.Shared.Listed(), ["stretch"] = PaneTuning.Shared.Stretch.ToString("0.00", CultureInfo.InvariantCulture) }
+                : null,
         });
         if (json == _state) { return; }
         _state = json;
@@ -478,7 +487,7 @@ internal static class WatchHud
     private const string Fighters = "fighters";
     private const string Sends = "sends";
     // The marks autotab fades with the lanes (the name cards stay, each changing its look).
-    private static readonly string[] Faded = { Fighters, Sends, GroundCards.Owner };
+    private static readonly string[] Faded = { Fighters, Sends };
     // Standard, overview, overview straight down, standard again.
     private const float UnderLane = 1.4f;
     private const float SendsDepth = 1.25f;

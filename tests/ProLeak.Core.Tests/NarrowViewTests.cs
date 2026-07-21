@@ -29,4 +29,20 @@ public class NarrowViewTests
     [InlineData(1.5)]
     public void AShareOfTheWholeViewOrNoneLeavesTheViewAlone(double share) =>
         Assert.Equal(1.0, NarrowView.Scale(1.2, orthographic: false, share));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void ALiftMovesAPointUpByThatShareOfHalfThePane(bool orthographic)
+    {
+        // A point dead ahead lands in the middle (0); lifted by 0.2, it lands 0.2 up. The second
+        // row of a projection: y' = m11 y + m12 z + m13 w, over w' = -z with perspective, 1 without.
+        var (column, add) = NarrowView.Lift(orthographic, 0.2);
+        double y = 0.0, z = -10.0;
+        var row = new[] { 0.0, 1.5, 0.0, 0.0 };
+        row[column] += add;
+        var clip = row[1] * y + row[2] * z + row[3];
+        var w = orthographic ? 1.0 : -z;
+        Assert.Equal(0.2, clip / w, 6);
+    }
 }

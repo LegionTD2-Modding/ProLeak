@@ -31,4 +31,11 @@ public static class NarrowView
         var half = Math.Atan(1.0 / m00);
         return Math.Tan(half) / Math.Tan(half * share);
     }
+
+    /// <summary>
+    /// The entry of a projection's second row that moves the picture up by <paramref name="lift"/>
+    /// (a share of half the pane's height), and what to add to it: the third column with
+    /// perspective (subtracted, as the view looks down its negative z), the fourth without.
+    /// </summary>
+    public static (int Column, double Add) Lift(bool orthographic, double lift) => orthographic ? (3, lift) : (2, -lift);
 }

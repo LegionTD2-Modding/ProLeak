@@ -58,7 +58,7 @@ internal sealed class ScreenPanes
     private bool _follow;
     // Whether each pane sees the shares of its view the camera tool keeps (NarrowView, PaneTuning),
     // and each camera narrowed with its projection as it was before.
-    private float _narrow = 1f;
+    private bool _narrow;
     private readonly Dictionary<Camera, Matrix4x4> _plain = new();
 
     public bool Split => _panes.Count > 0;
@@ -106,7 +106,7 @@ internal sealed class ScreenPanes
     /// <paramref name="narrow"/>, the shares of its view the camera tool keeps (<see cref="Narrow"/>);
     /// false outside a game.
     /// </summary>
-    public bool Begin(IReadOnlyList<ScreenArea> areas, string holder, bool followMouse = false, float narrow = 1f)
+    public bool Begin(IReadOnlyList<ScreenArea> areas, string holder, bool followMouse = false, bool narrow = false)
     {
         var main = GameCamera.DebugMainCameraComponent;
         if (main == null || HudApi.CurrentView != "game" || areas.Count == 0) { return false; }
@@ -230,15 +230,23 @@ internal sealed class ScreenPanes
     public void Narrow()
     {
         var narrowed = new HashSet<Camera>();
-        if (_panes.Count > 0 && _narrow < 1f && GameCamera.DebugMainCameraComponent is { } main)
+        var tool = PaneTuning.Shared;
+        if (_panes.Count > 0 && _narrow && GameCamera.DebugMainCameraComponent is { } main)
         {
             void Narrowed(Camera camera)
             {
                 camera.ResetProjectionMatrix();
                 var m = camera.projectionMatrix;
                 _plain[camera] = m;
-                var scale = Convert.ToSingle(NarrowView.Scale(m[0, 0], camera.orthographic, _narrow));
-                for (var c = 0; c < 4; c++) { m[0, c] *= scale; }
+                var wide = Convert.ToSingle(NarrowView.Scale(m[0, 0], camera.orthographic, tool.Width));
+                var tall = Convert.ToSingle(NarrowView.Scale(m[1, 1], camera.orthographic, tool.Height));
+                for (var c = 0; c < 4; c++)
+                {
+                    m[0, c] *= wide;
+                    m[1, c] *= tall;
+                }
+                var (column, add) = NarrowView.Lift(camera.orthographic, tool.Lift);
+                m[1, column] += Convert.ToSingle(add);
                 camera.projectionMatrix = m;
                 narrowed.Add(camera);
             }
