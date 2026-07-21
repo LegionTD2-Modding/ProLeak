@@ -262,6 +262,14 @@ internal sealed class UiHost
                 }
                 return;
             }
+            if (m.Op == "cursor.point")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> cursor)
+                {
+                    WatchHud.ShowPointer(ProLeak.Core.Text.JsonTree.Str(cursor, "on") == "true");
+                }
+                return;
+            }
             if (m.Op == "chat.muted")
             {
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> chat)

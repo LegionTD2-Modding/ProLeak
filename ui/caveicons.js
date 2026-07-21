@@ -5,6 +5,10 @@
 var ProLeakCaveIcons = (function () {
   'use strict';
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
+  // Each icon this wide; its count over its corner in a thick black outline, no box behind it.
+  var IconPixels = 112;
+  var Outline = ['-3px -3px', '3px -3px', '-3px 3px', '3px 3px', '0 -3px', '0 3px', '-3px 0', '3px 0'].map(function (o) { return o + ' 0 #000'; })
+    .concat(['0 0 6px #000']).join(', ');
 
   // The icons, each kind once with how many times it came, in the order each kind first came.
   function group(icons) {
@@ -54,9 +58,9 @@ var ProLeakCaveIcons = (function () {
     }
     var style = doc.createElement('style');
     style.textContent = '.proleak-cave-sent { position: relative; display: inline-block; margin: 2px; line-height: 0; }'
-      + '.proleak-cave-sent img { border: 2px solid rgba(0, 0, 0, 0.75); width: 100px; }'
-      + '.proleak-cave-count { position: absolute; right: 8px; bottom: 6px; font-size: 40px; line-height: 40px; font-weight: bold;'
-      + ' color: #fff; text-shadow: 2px 2px 2px black, -2px -2px 2px black, 2px -2px 2px black, -2px 2px 2px black; }';
+      + '.proleak-cave-sent img { border: 2px solid rgba(0, 0, 0, 0.75); width: ' + IconPixels + 'px; }'
+      + '.proleak-cave-count { position: absolute; right: 4px; bottom: 2px; font-size: 44px; line-height: 44px; font-weight: bold;'
+      + ' color: #fff; text-shadow: ' + Outline + '; }';
     (doc.head || doc.body).appendChild(style);
     draw(doc, root, [], 0);
     engine.on('updateMercenaryIcons', function (icons, mythium) { draw(doc, root, icons, mythium); });

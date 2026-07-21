@@ -349,18 +349,18 @@ var ProLeakOverview = (function () {
     // `named`, `player`'s name and an arrow pointing left, both in that player's colour: before the
     // icons on the left of the board, after them on its right. A click on it takes the mouse to
     // that player's line. Null with nothing to show.
-    function strip(player, bought, before) {
-      if (!player && !bought.length) { return null; }
-      var box = el('span', 'proleak-board-strip');
-      var arrow = null;
-      if (player) {
-        box.setAttribute('data-proleak-link', String(player));
-        arrow = el('span', 'proleak-board-arrow', Arrow);
-        arrow.style.color = colorOf(player);
+    function strip(player, bought, left, named) {
+      var mark = [];
+      if (named && player) {
+        var who = el('span', 'proleak-board-strip-name', nameOf(player));
+        var arrow = el('span', 'proleak-board-arrow', Arrow);
+        who.style.color = arrow.style.color = colorOf(player);
+        mark = left ? [who, arrow] : [arrow, who];
       }
-      if (arrow && !before) { box.appendChild(arrow); }
-      bought.forEach(function (b) { box.appendChild(b); });
-      if (arrow && before) { box.appendChild(arrow); }
+      if (!mark.length && !bought.length) { return null; }
+      var box = el('span', 'proleak-board-strip');
+      if (player) { box.setAttribute('data-proleak-link', String(player)); }
+      (left ? mark.concat(bought) : bought.concat(mark)).forEach(function (c) { box.appendChild(c); });
       return box;
     }
 
@@ -382,6 +382,9 @@ var ProLeakOverview = (function () {
       var tr = el('tr', 'proleak-board-head');
       ['send', 'name', 'legion'].forEach(function (k) { cell(tr, k, ''); });
       cell(tr, 'fighters', text('fighters', 'Fighters'), 'proleak-board-fighters-head');
+      var spells = cell(tr, 'spell', 'Spell', 'proleak-board-spell-head');
+      var offered = choices();
+      if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
       stats().forEach(function (s) {
         if (typeof s[0] === 'string') {
           cell(tr, s[1], icon(s[0]));
@@ -390,9 +393,6 @@ var ProLeakOverview = (function () {
         cell(tr, s[1], s[0][2]).setAttribute('title', text(s[0][0], s[0][1]));
       });
       if (rerolls) { cell(tr, 'rerolls', icon('hud/img/icons/Reroll.png')).setAttribute('title', text('rerolls', 'Rerolls')); }
-      var spells = cell(tr, 'spell', 'Spell', 'proleak-board-spell-head');
-      var offered = choices();
-      if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
       cell(tr, 'power', icon(PowerIcon)).setAttribute('title', text('power_score', 'Power Score'));
       sizers(tr);
       table.appendChild(tr);
@@ -464,12 +464,12 @@ var ProLeakOverview = (function () {
       cell(tr, 'legion', legion(data), 'proleak-board-legion-cell');
       var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
+      cell(tr, 'spell', spell(row), 'proleak-board-spell-cell');
       stats().forEach(function (s) {
         var c = cell(tr, s[1], s[1] === 'workers' ? workers(row, data) : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
       });
       if (rerolls) { cell(tr, 'rerolls', row.rerollsRemaining + '/' + row.rerollsMax); }
-      cell(tr, 'spell', spell(row), 'proleak-board-spell-cell');
       cell(tr, 'power', power(player), 'proleak-board-power-cell');
       // The mouse on it, left: the name of the player it sends to and an arrow, in that player's
       // colour, then what the player sends and the king upgrades they buy; right: what the player
@@ -477,10 +477,11 @@ var ProLeakOverview = (function () {
       // or autotab alone, what the player sends, on the left.
       var left = [];
       var right = null;
+      var picked = hovered !== 0 && hovered === player;
       if (all) {
-        var sent = strip(data.defender, icons(data.mercenaries).concat(icons(data.king)), true);
+        var sent = strip(data.defender, icons(data.mercenaries).concat(icons(data.king)), true, picked);
         if (sent) { left.push(sent); }
-        var from = strip(data.attacker, icons((players[data.attacker] || {}).mercenaries), false);
+        var from = picked ? strip(data.attacker, icons((players[data.attacker] || {}).mercenaries), false, true) : null;
         if (from) { right = [from]; }
       }
       sides.push({ row: tr, left: left, right: right });

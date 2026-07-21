@@ -125,9 +125,9 @@ test('in 4v4 each quarter has its own board at its foot, with its titles over th
   const line = byClass(boards[0], 'proleak-board-row')[0];
   assert.deepStrictEqual(head.children.map((c) => c.attrs['data-proleak-column']), line.children.map((c) => c.attrs['data-proleak-column']));
 });
-const COLUMNS = ['send', 'name', 'legion', 'fighters', 'gold', 'mythium', 'workers', 'income', 'value', 'rerolls', 'spell', 'power'];
+const COLUMNS = ['send', 'name', 'legion', 'fighters', 'spell', 'gold', 'mythium', 'workers', 'income', 'value', 'rerolls', 'power'];
 
-test('a line holds how the player sends, their name, rank and flame, legion, fighters, resources, rerolls, legion spell and power', () => {
+test('a line holds how the player sends, their name, rank and flame, legion, fighters, legion spell, resources, rerolls and power', () => {
   const p = page();
   watched(p);
   const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
@@ -166,12 +166,12 @@ test('Q puts the leak totals in place of the resources, and Q again brings the r
   p.o.key({ key: 'q' });
   const line = () => byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
   const keys = () => line().children.map((c) => c.attrs['data-proleak-column']);
-  assert.deepStrictEqual(keys(), ['send', 'name', 'legion', 'fighters', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue',
-    'totalMythium', 'rerolls', 'spell', 'power']);
-  assert.deepStrictEqual(line().children.slice(4, 9).map((c) => c.textContent), ['900', '4', '5', '6', '120']);
+  assert.deepStrictEqual(keys(), ['send', 'name', 'legion', 'fighters', 'spell', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue',
+    'totalMythium', 'rerolls', 'power']);
+  assert.deepStrictEqual(line().children.slice(5, 10).map((c) => c.textContent), ['900', '4', '5', '6', '120']);
   const head = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-head')[0];
-  assert.strictEqual(head.children[4].textContent, 'Worth');
-  assert.strictEqual(head.children[4].attrs.title, 'Net Worth');
+  assert.strictEqual(head.children[5].textContent, 'Worth');
+  assert.strictEqual(head.children[5].attrs.title, 'Net Worth');
   p.o.key({ key: 'q' });
   assert.deepStrictEqual(keys(), COLUMNS);
 });
@@ -239,8 +239,20 @@ test('the mouse on a line asks for that lane and opens it as Tab does, for that 
   assert.deepStrictEqual(p.sent, [{ op: 'overview.hover', id: 'core/overview', player: 1, all: false }]);
   const rows = byClass(p.doc.body, 'proleak-board-row');
   assert.match(rows[0].className, /\bopen\b/);
-  // Its sides, and no other line's.
-  assert.deepStrictEqual(byClass(rows[0], 'proleak-board-strip').map((s) => s.getAttribute('data-proleak-link')), ['5', '6']);
+  // Its sides, and no other line's. Left: East's name and an arrow, in East's colour (white: it
+  // cannot be trusted), then what the player sends and the king upgrades they buy, each counted,
+  // the queued faded.
+  const [sent, from] = byClass(rows[0], 'proleak-board-strip');
+  assert.deepStrictEqual([sent, from].map((s) => s.getAttribute('data-proleak-link')), ['5', '6']);
+  assert.deepStrictEqual(sent.children.map((c) => c.className), ['proleak-board-strip-name', 'proleak-board-arrow', 'proleak-board-sent',
+    'proleak-board-sent proleak-board-queued', 'proleak-board-sent proleak-board-queued']);
+  assert.deepStrictEqual(sent.children.slice(0, 2).map((c) => [c.textContent, c.style.color]), [['East', '#ffffff'], ['\u2190', '#ffffff']]);
+  assert.deepStrictEqual(byClass(sent, 'proleak-board-sent').map((s) => [s.children[0].attrs.src, s.children[1].textContent, /queued/.test(s.className)]),
+    [['hud/img/icons/Snail.png', '2', false], ['hud/img/icons/Lizard.png', '1', true], ['hud/img/icons/KingAttack.png', '1', true]]);
+  // Right: what Six, who sends to the player, sends, then an arrow and Six's name in Six's colour.
+  assert.deepStrictEqual(from.children.map((c) => c.className), ['proleak-board-sent', 'proleak-board-arrow', 'proleak-board-strip-name']);
+  assert.deepStrictEqual(from.children.slice(1).map((c) => [c.textContent, c.style.color]), [['\u2190', '#e55bb0'], ['Six', '#e55bb0']]);
+  assert.deepStrictEqual(byClass(from, 'proleak-board-sent').map((s) => [s.children[0].attrs.src, s.children[1].textContent]), [['hud/img/icons/Brute.png', '3']]);
   assert.strictEqual(rows.slice(1).reduce((n, r) => n + byClass(r, 'proleak-board-outside').length, 0), 0);
   // The waves it cleared and leaked, and the mythium sent to it, on the top bar.
   assert.deepStrictEqual(p.calls.filter((c) => c[0] === 'focus').pop(), ['focus', 1, { 1: 0, 2: 35 }, { 3: 40 }]);
@@ -260,45 +272,39 @@ test('with Tab on, the mouse on a line still marks that player and shows their w
   assert.deepStrictEqual(p.calls.filter((c) => c[0] === 'focus').pop(), ['focus', 2, { 1: 20 }, {}]);
 });
 
-test('Tab shows, either side of every line, what the player sends to whom, and who sends to them with what', () => {
+test('Tab shows, left of every line, what the player sends alone; the mouse on a line adds whom to and who sends to them', () => {
   const p = page();
   watched(p);
   p.o.key({ key: 'tab' });
-  const open = byClass(p.doc.body, 'proleak-board-row')[0];
-  // Left, one strip: the player's sends and king upgrades, each counted, the queued faded, then an
-  // arrow in the colour of East, whom they send to. No names.
-  const left = byClass(open, 'proleak-board-outside-left')[0];
+  const rows = () => byClass(p.doc.body, 'proleak-board-row');
+  // Left, one strip of the player's sends and king upgrades: no name, no arrow, and nothing on the right.
+  const left = byClass(rows()[0], 'proleak-board-outside-left')[0];
   assert.strictEqual(left.children.length, 1);
   const sent = left.children[0];
-  assert.match(sent.className, /proleak-board-strip/);
   assert.strictEqual(sent.getAttribute('data-proleak-link'), '5');
   assert.deepStrictEqual(sent.children.map((c) => c.className), ['proleak-board-sent', 'proleak-board-sent proleak-board-queued',
-    'proleak-board-sent proleak-board-queued', 'proleak-board-arrow']);
-  assert.deepStrictEqual(byClass(sent, 'proleak-board-sent').map((s) => [s.children[0].attrs.src, s.children[1].textContent, /queued/.test(s.className)]),
-    [['hud/img/icons/Snail.png', '2', false], ['hud/img/icons/Lizard.png', '1', true], ['hud/img/icons/KingAttack.png', '1', true]]);
-  // East's colour cannot be trusted: its arrow is white.
-  assert.deepStrictEqual(byClass(sent, 'proleak-board-arrow').map((a) => [a.textContent, a.style.color]), [['\u2190', '#ffffff']]);
-  // Right, one strip: an arrow in the colour of Six, who sends to the player, then Six's sends.
-  const right = byClass(open, 'proleak-board-outside-right')[0];
-  assert.strictEqual(right.children.length, 1);
-  const from = right.children[0];
-  assert.match(from.className, /proleak-board-strip/);
-  assert.strictEqual(from.getAttribute('data-proleak-link'), '6');
-  assert.deepStrictEqual(from.children.map((c) => c.className), ['proleak-board-arrow', 'proleak-board-sent']);
-  assert.strictEqual(from.children[0].style.color, '#e55bb0');
-  assert.deepStrictEqual(byClass(from, 'proleak-board-sent').map((s) => [s.children[0].attrs.src, s.children[1].textContent]), [['hud/img/icons/Brute.png', '3']]);
-  assert.strictEqual(byClass(open, 'proleak-board-link-name').length, 0);
-  // A line sending nothing still shows its arrows.
-  const bot = byClass(p.doc.body, 'proleak-board-row')[1];
-  assert.deepStrictEqual(byClass(bot, 'proleak-board-strip').map((s) => s.children.map((c) => c.className)), [['proleak-board-arrow'], ['proleak-board-arrow']]);
-  // Tab again: nothing beside the lines.
+    'proleak-board-sent proleak-board-queued']);
+  assert.strictEqual(byClass(p.doc.body, 'proleak-board-outside-right').length, 0);
+  // Six sends a Brute; a line sending nothing shows nothing beside it.
+  assert.deepStrictEqual(rows().map((r) => byClass(r, 'proleak-board-strip').length), [1, 0, 0, 1]);
+  // The mouse on Bot's line: Bot's sides show whole (to Six, from East), the others' stay as Tab has them.
+  p.doc.listeners.mouseover({ target: rows()[1].children[1] });
+  const bot = rows()[1];
+  assert.deepStrictEqual(byClass(bot, 'proleak-board-strip').map((s) => s.children.map((c) => c.className)),
+    [['proleak-board-strip-name', 'proleak-board-arrow'], ['proleak-board-arrow', 'proleak-board-strip-name']]);
+  assert.deepStrictEqual(byClass(bot, 'proleak-board-strip-name').map((n) => n.textContent), ['Six', 'East']);
+  assert.deepStrictEqual(byClass(rows()[0], 'proleak-board-strip').map((s) => byClass(s, 'proleak-board-arrow').length), [0]);
+  // Tab again, the mouse off the lines: nothing beside them.
+  p.doc.listeners.mouseover({ target: p.doc.body });
   p.o.key({ key: 'tab' });
   assert.strictEqual(byClass(p.doc.body, 'proleak-board-outside').length, 0);
 });
-test('a click on a strip beside a line takes the mouse to the line of the player its arrow points to or comes from', () => {
+
+test('a click on a strip beside a line takes the mouse to the line of the player its sends go to or come from', () => {
   const p = page({ width: () => 1000, height: () => 1000 });
   watched(p);
   p.o.key({ key: 'tab' });
+  p.doc.listeners.mouseover({ target: byClass(p.doc.body, 'proleak-board-row')[0].children[1] });
   // Player 1's line on the west board names East (5), whose line is on the east board.
   const rows = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row');
   const target = byClass(p.doc.body, 'proleak-board-row').find((r) => r.getAttribute('data-proleak-player') === '5');
@@ -318,6 +324,8 @@ test('a click on a strip beside a line takes the mouse to the line of the player
   p.doc.listeners.mousedown({ which: 3, target: link });
   assert.deepStrictEqual(p.sent, []);
   // The right strip takes the mouse to Six (6), who sends to the player.
+  p.doc.listeners.mouseover({ target: byClass(p.doc.body, 'proleak-board-row')[0].children[1] });
+  p.sent.length = 0;
   const six = byClass(p.doc.body, 'proleak-board-row').find((r) => r.getAttribute('data-proleak-player') === '6');
   six.children.find((c) => c.getAttribute('data-proleak-column') === 'name').getBoundingClientRect = () => ({ left: 600, top: 500, width: 100, height: 20 });
   const from = byClass(byClass(p.doc.body, 'proleak-board-row').find((r) => r.getAttribute('data-proleak-player') === '1'), 'proleak-board-outside-right')[0].children[0];
@@ -496,7 +504,7 @@ test('a replay leaves out the columns its recording never fills, and keeps the o
   assert.ok(columns().every((c) => c.indexOf('spell') < 0));
   assert.ok(byClass(p.doc.body, 'proleak-board-row').every((r) => r.children.every((c) => c.attrs['data-proleak-column'] !== 'spell')));
   // The mouse on a line: its sides stand against the first and last cells left.
-  p.o.key({ key: 'tab' });
+  p.doc.listeners.mouseover({ target: byClass(p.doc.body, 'proleak-board-row')[0].children[1] });
   const line = byClass(p.doc.body, 'proleak-board-row')[0];
   assert.strictEqual(byClass(line.children[0], 'proleak-board-outside-left').length, 1);
   assert.strictEqual(byClass(line.children[line.children.length - 1], 'proleak-board-outside-right').length, 1);

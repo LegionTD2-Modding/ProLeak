@@ -467,7 +467,7 @@ internal static class SpectatorOverview
             if (split != _split || !ScreenPanes.Shared.Split)
             {
                 _split = split;
-                ScreenPanes.Shared.Begin(slots.Select(s => s.Area).ToList(), "overview");
+                ScreenPanes.Shared.Begin(slots.Select(s => s.Area).ToList(), "overview", narrow: Convert.ToSingle(NarrowView.Share));
             }
             _slots = slots;
             for (var pane = 0; pane < slots.Count; pane++)

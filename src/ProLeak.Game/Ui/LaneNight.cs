@@ -22,6 +22,8 @@ namespace ProLeak.Game.Ui;
 internal static class LaneNight
 {
     private const string Owner = "night";
+    // The hovered player's own lane, which breathes apart from the night.
+    private const string Lit = "night-lit";
     // The map's lanes, numbered as their players.
     private const int MostLanes = 8;
     private static string _shaded = "";
@@ -29,6 +31,9 @@ internal static class LaneNight
     private static List<Renderer> _drawn = new();
     private static Rect? _day;
     private static bool _hooked;
+    // Whose lane breathes, and since when (unscaled seconds).
+    private static int _breathing;
+    private static float _breathFrom;
     // Two viewports this close on every side are one pane.
     private const float SamePane = 0.001f;
 
@@ -47,6 +52,13 @@ internal static class LaneNight
             _hooked = true;
             Camera.onPreCull += BeforeCull;
         }
+        if (hovered != _breathing)
+        {
+            _breathing = hovered;
+            _breathFrom = Time.unscaledTime;
+        }
+        var breath = HoverLanes.Breath(Time.unscaledTime - _breathFrom);
+        GroundOverlay.Fade(Lit, breath, breath, 0f);
         var day = HoverLanes.DayPane(hovered, SpectatorOverview.PaneList()
             .Select(p => (p.Area, Numbers(p.Players), p.King)));
         _day = day is { } d ? new Rect(d.Viewport.X, d.Viewport.Y, d.Viewport.Width, d.Viewport.Height) : null;
@@ -73,15 +85,22 @@ internal static class LaneNight
             items.Add(GroundOverlay.Item("tint", b.Left, b.Near, b.Right, b.Far, new Dictionary<string, object?> { ["color"] = color }));
         }
         GroundOverlay.Set(Owner, items);
-        _drawn = GroundOverlay.Renderers(Owner);
+        var own = lanes.TryGetValue(hovered, out var mine)
+            ? new List<object?> { GroundOverlay.Item("lit", mine.Left, mine.Near, mine.Right, mine.Far, new Dictionary<string, object?>
+                { ["color"] = "#" + Snapshot.PlayerProperties[System.Convert.ToUInt16(hovered)].Color.Hex }) }
+            : new List<object?>();
+        GroundOverlay.Set(Lit, own);
+        _drawn = GroundOverlay.Renderers(Owner).Concat(GroundOverlay.Renderers(Lit)).ToList();
     }
 
     public static void End()
     {
         _shaded = "";
         _day = null;
+        _breathing = 0;
         _drawn = new List<Renderer>();
         GroundOverlay.Set(Owner, new List<object?>());
+        GroundOverlay.Set(Lit, new List<object?>());
     }
 
     // A camera is about to draw: the night shows in it unless it draws the pane left in the day.

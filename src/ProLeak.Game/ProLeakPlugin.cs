@@ -864,6 +864,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ui.ScreenPanes.Shared.LateTick();
             _services?.Lanes.LateTick();
             Ui.TopDown.LateTick();
+            Ui.ScreenPanes.Shared.Narrow();
             Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Late);
         }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "late frame: " + e); }

@@ -48,6 +48,14 @@ internal static class GroundArt
     private static readonly Color Night = new(0.02f, 0.04f, 0.14f, 0.7f);
     // A lane tinted in its player's colour, this strong.
     private const float LaneTint = 0.2f;
+    // The lane of the player under the mouse: tinted this strong inside a frame in their colour,
+    // this strong and this wide (map units).
+    private const float LitTint = 0.16f;
+    private const float LitFrame = 0.9f;
+    private const float LitEdge = 0.22f;
+    // A send's icon inside its black frame, and its count's outline (TextMeshPro's outline width).
+    private const float SendFrame = 0.03f;
+    private const float CountOutline = 0.4f;
     // A name card's border, this part of its height.
     private const float CardBorder = 0.05f;
 
@@ -81,7 +89,7 @@ internal static class GroundArt
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
         var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
-        var mode = kind switch { "card" or "chevrons" or "tint" => Mode.Floor, "fighter" or "sends" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
+        var mode = kind switch { "card" or "chevrons" or "tint" or "lit" => Mode.Floor, "fighter" or "sends" => Mode.Floating, "leak" => Mode.OverBars, _ => Mode.Top };
         var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
         var root = new GameObject("ProLeak.Ground." + kind);
         // The life bars are in the floating layer in the overview, and the HUD camera's out of it.
@@ -106,9 +114,23 @@ internal static class GroundArt
             case "board": BoardOf(box, data); break;
             case "night": box.Fill(Night, 0f, 0f, w, h); break;
             case "tint": box.Fill(Tint(data) with { a = LaneTint }, 0f, 0f, w, h); break;
+            case "lit": Lit(box, Tint(data)); break;
             default: break;
         }
         return root;
+    }
+
+    // A lane tinted in its player's colour inside a frame of that colour.
+    private static void Lit(Box box, Color color)
+    {
+        var (w, h) = (box.Width, box.Height);
+        var edge = Mathf.Min(LitEdge, Mathf.Min(w, h) / 4f);
+        box.Fill(color with { a = LitTint }, edge, edge, w - 2f * edge, h - 2f * edge);
+        var frame = color with { a = LitFrame };
+        box.Fill(frame, 0f, 0f, w, edge);
+        box.Fill(frame, 0f, h - edge, w, edge);
+        box.Fill(frame, 0f, edge, edge, h - 2f * edge);
+        box.Fill(frame, w - edge, edge, edge, h - 2f * edge);
     }
 
     private static void Fighter(Box box, IReadOnlyDictionary<string, object?> data)
@@ -134,9 +156,14 @@ internal static class GroundArt
             var queued = icon.TryGetValue("queued", out var q) && q is true;
             var faint = new Color(1f, 1f, 1f, queued ? QueuedFaint : 1f);
             box.Fill(new Color(0f, 0f, 0f, queued ? QueuedFaint : 1f), x, (box.Height - side) / 2f, side, side);
-            box.Picture(Texture(HudPictures.Path(Str(icon, "image"))), x + side * 0.06f, (box.Height - side) / 2f + side * 0.06f, side * 0.88f, side * 0.88f, faint);
+            var inset = side * SendFrame;
+            box.Picture(Texture(HudPictures.Path(Str(icon, "image"))), x + inset, (box.Height - side) / 2f + inset, side - 2f * inset, side - 2f * inset, faint);
             var amount = Convert.ToInt32(Number(icon, "amount"), CultureInfo.InvariantCulture);
-            if (amount > 1) { box.Text(amount.ToString(CultureInfo.InvariantCulture), Color.white, x + side * 0.5f, (box.Height - side) / 2f, side * 0.5f, side * 0.45f); }
+            if (amount > 1)
+            {
+                box.Text(amount.ToString(CultureInfo.InvariantCulture), Color.white, x + side * 0.5f, (box.Height - side) / 2f, side * 0.5f, side * 0.45f,
+                    inset: 0f, outline: CountOutline);
+            }
             x += side + gap;
         }
     }
@@ -363,7 +390,7 @@ internal static class GroundArt
         // Text fitted to its rectangle (less an inset on each side, a share of its height), bold,
         // outlined in black (a share of the glyphs' size, as TextMeshPro's outline width); at
         // <paramref name="size"/> when given.
-        public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f)
+        public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f, float outline = 0.2f)
         {
             if (text.Length == 0) { return; }
             var pad = h * inset;
@@ -380,7 +407,7 @@ internal static class GroundArt
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = alignLeft ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline;
             tmp.color = new Color(color.r, color.g, color.b, color.a * _opacity);
-            tmp.outlineWidth = 0.2f;
+            tmp.outlineWidth = outline;
             tmp.outlineColor = new Color32(0, 0, 0, 255);
             tmp.sortingOrder = _order;
             Depth(tmp.fontMaterial, _mode);

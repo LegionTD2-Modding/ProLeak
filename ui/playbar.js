@@ -31,6 +31,10 @@ var ProLeakPlaybar = (function () {
   // The timeline's steps between time marks, in seconds: the shortest that leaves at most MostMarks.
   var Steps = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
   var MostMarks = 8;
+  // A time label stays out when a wave's icon stands closer than this share of the line.
+  var LabelRoom = 0.03;
+  // A division halfway between two labelled ones, when it falls on a whole number of seconds this long or more.
+  var LeastHalf = 15;
   // A click this close to the start of a phase goes to it.
   var SnapPixels = 6;
   var BuildIcon = 'hud/img/ui/defense_wht.png';
@@ -70,6 +74,7 @@ var ProLeakPlaybar = (function () {
     var placed = null;       // where the timeline was dragged to: { left, top, width } in pixels
     var moving = null;       // the timeline being dragged: { dx, dy } from its corner to the mouse
     var dragging = null;     // the slider being dragged: { track, knob, index }
+    var pointing = false;    // the game's pointing cursor shows, the mouse on the timeline's line
 
     function control(button, value) {
       var m = { op: 'playback.control', id: 'core/playback', button: button };
@@ -207,7 +212,22 @@ var ProLeakPlaybar = (function () {
       control('timeline');
     }
 
+    function inLine(node) {
+      for (var n = node; n && n !== doc.body; n = n.parentNode) {
+        if ((' ' + (n.className || '') + ' ').indexOf(' proleak-timeline-line ') >= 0) { return true; }
+      }
+      return false;
+    }
+
+    // The game draws its own cursor: its pointing one while a click on the line goes somewhere.
+    function point(on) {
+      if (on === pointing) { return; }
+      pointing = on;
+      send({ op: 'cursor.point', id: 'core/playback', on: on });
+    }
+
     if (doc.addEventListener) {
+      doc.addEventListener('mouseover', function (e) { point(!!state && timelineOpen && inLine(e && e.target)); });
       doc.addEventListener('mousedown', rightClicked, true);
       doc.addEventListener('mousemove', moved);
       doc.addEventListener('mouseup', released);
@@ -272,11 +292,21 @@ var ProLeakPlaybar = (function () {
         var near = nearest(m.marks || [], ratio * box.width, box.width, length);
         seek(near ? near.seconds : Math.round(ratio * length));
       });
+      line.appendChild(el('span', 'proleak-timeline-rail'));
+      var builds = (m.marks || []).filter(function (k) { return !k.fight && k.icon; });
       var step = markStep(length);
-      for (var t = step; t < length; t += step) {
-        var tick = el('span', 'proleak-timeline-minute', markLabel(t));
-        tick.style.left = at(t, length);
-        line.appendChild(tick);
+      var half = step / 2 >= LeastHalf && step % 2 === 0;
+      for (var t = half ? step / 2 : step; t < length; t += half ? step / 2 : step) {
+        var labelled = t % step === 0;
+        var division = el('span', 'proleak-timeline-division' + (labelled ? '' : ' proleak-timeline-half'));
+        division.style.left = at(t, length);
+        line.appendChild(division);
+        var crowded = builds.some(function (k) { return Math.abs(k.seconds - t) < LabelRoom * length; });
+        if (labelled && !crowded) {
+          var label = el('span', 'proleak-timeline-minute', markLabel(t));
+          label.style.left = at(t, length);
+          line.appendChild(label);
+        }
       }
       (m.marks || []).forEach(function (mark) {
         var spot = el('span', 'proleak-timeline-mark ' + (mark.fight ? 'proleak-timeline-fight' : 'proleak-timeline-build'));
@@ -298,6 +328,7 @@ var ProLeakPlaybar = (function () {
       });
       var cursor = el('span', 'proleak-timeline-cursor');
       cursor.style.left = at(m.seconds || 0, length);
+      cursor.appendChild(el('span', 'proleak-timeline-knob'));
       line.appendChild(cursor);
       panel.appendChild(line);
       return panel;
@@ -324,6 +355,7 @@ var ProLeakPlaybar = (function () {
         remove(PauseId);
         remove(TimelineId);
         bodyClass(OverWaves, false);
+        point(false);
         return;
       }
       state = m;
@@ -351,6 +383,7 @@ var ProLeakPlaybar = (function () {
         if (!placed) { overWaves(panel); }
       }
       bodyClass(OverWaves, timelineOpen && !placed);
+      if (!timelineOpen) { point(false); }
     }
 
     // The bar right under the pause button: the bottom of the game's waves, in the top bar.

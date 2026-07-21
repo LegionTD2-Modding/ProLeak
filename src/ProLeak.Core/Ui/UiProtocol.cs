@@ -59,6 +59,7 @@ public static class UiProtocol
         ["overview.go"] = new[] { "id" },
         ["overview.point"] = new[] { "id" },
         ["chat.muted"] = new[] { "id" },
+        ["cursor.point"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.

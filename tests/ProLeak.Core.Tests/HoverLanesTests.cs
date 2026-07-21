@@ -118,15 +118,40 @@ public class HoverLanesTests
     }
 
     [Fact]
-    public void ACardForThePlayerUnderTheMouseIsFaintAndPlain()
+    public void APickedCardIsWholeAndBorderedAndAnyOtherFaintAndPlain()
     {
-        Assert.Equal((HoverLanes.FaintCard, false), HoverLanes.CardLook(everyLane: false));
+        Assert.Equal((1f, true), HoverLanes.CardLook(picked: true));
+        Assert.Equal((HoverLanes.FaintCard, false), HoverLanes.CardLook(picked: false));
         Assert.True(HoverLanes.FaintCard < 1f);
     }
 
     [Fact]
-    public void ACardForEveryLaneIsWholeAndBordered()
+    public void ThePlayerUnderTheMouseIsTheOnlyCardPickedOutTabOrNot()
     {
-        Assert.Equal((1f, true), HoverLanes.CardLook(everyLane: true));
+        Assert.True(HoverLanes.CardPicked(3, mouseOn: 3, everyLane: false));
+        Assert.True(HoverLanes.CardPicked(3, mouseOn: 3, everyLane: true));
+        // The lanes sending and sent to keep their cards as they are.
+        Assert.False(HoverLanes.CardPicked(4, mouseOn: 3, everyLane: true));
+        Assert.False(HoverLanes.CardPicked(5, mouseOn: 3, everyLane: false));
+    }
+
+    [Fact]
+    public void WithNoOneUnderTheMouseEveryCardIsPickedOutWhileEveryLaneShows()
+    {
+        Assert.True(HoverLanes.CardPicked(4, mouseOn: 0, everyLane: true));
+        Assert.False(HoverLanes.CardPicked(4, mouseOn: 0, everyLane: false));
+    }
+
+    [Fact]
+    public void TheHoveredLaneStartsWholeThenBreathesDownAndBack()
+    {
+        Assert.Equal(1f, HoverLanes.Breath(0), 5);
+        Assert.Equal(HoverLanes.LeastBreath, HoverLanes.Breath(HoverLanes.BreathSeconds / 2), 5);
+        Assert.Equal(1f, HoverLanes.Breath(HoverLanes.BreathSeconds), 5);
+        for (var t = 0.0; t < 5.0; t += 0.1)
+        {
+            var b = HoverLanes.Breath(t);
+            Assert.InRange(b, HoverLanes.LeastBreath - 1e-5f, 1f + 1e-5f);
+        }
     }
 }

@@ -209,6 +209,21 @@ internal static class WatchHud
     }
 
     /// <summary>
+    /// The page has the mouse over something a click acts on (the timeline's line): the game's
+    /// pointing cursor (the one it shows over a unit), then its standard one again.
+    /// </summary>
+    public static void ShowPointer(bool on)
+    {
+        if (on == _pointing) { return; }
+        _pointing = on;
+        Guard(() => Assets.Features.Hud.MouseCursor.Set(on ? PointingCursor : StandardCursor));
+    }
+
+    private static bool _pointing;
+    private const string PointingCursor = "UI/Sprites/ExcitedCursor";
+    private const string StandardCursor = "UI/Sprites/StandardCursor";
+
+    /// <summary>
     /// The one player whose name the mouse rests on, or 0: none, or every lane asked for by Tab.
     /// While autotab shows every lane, the player under the mouse is still the one.
     /// </summary>
@@ -269,6 +284,7 @@ internal static class WatchHud
         _hoverAll = false;
         _hoverShown = false;
         _going = 0;
+        ShowPointer(false);
         LeakMarks.End();
         GroundCards.End();
         GroundSwords.End();
@@ -465,7 +481,7 @@ internal static class WatchHud
     private static readonly string[] Faded = { Fighters, Sends, GroundCards.Owner };
     // Standard, overview, overview straight down, standard again.
     private const float UnderLane = 1.4f;
-    private const float SendsDepth = 1f;
+    private const float SendsDepth = 1.25f;
 
     // The lanes asked for: their fighters on the ground (GroundOverlay), and with every lane asked
     // for (Tab, or autotab), the game's bars hidden over each fighter whose icon shows (FighterBars)

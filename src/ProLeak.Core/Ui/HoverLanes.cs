@@ -94,10 +94,31 @@ public static class HoverLanes
     public const float FaintCard = 0.75f;
 
     /// <summary>
-    /// How the name cards look: faint and plain for the player under the mouse alone, whole and
-    /// bordered in the player's colour while every lane is asked for (<paramref name="everyLane"/>).
+    /// Whether <paramref name="player"/>'s name card is picked out: the player under the mouse
+    /// (<paramref name="mouseOn"/>, 0 for none) alone, or with no one under it, every player while
+    /// every lane is asked for (<paramref name="everyLane"/>: Tab, or autotab).
     /// </summary>
-    public static (float Opacity, bool Bordered) CardLook(bool everyLane) => everyLane ? (1f, true) : (FaintCard, false);
+    public static bool CardPicked(int player, int mouseOn, bool everyLane) => mouseOn > 0 ? player == mouseOn : everyLane;
+
+    /// <summary>How a name card looks: whole and bordered in the player's colour when picked out, else faint and plain.</summary>
+    public static (float Opacity, bool Bordered) CardLook(bool picked) => picked ? (1f, true) : (FaintCard, false);
+
+    /// <summary>How long the lane of the player under the mouse takes to breathe in and out, in seconds.</summary>
+    public const double BreathSeconds = 2.4;
+
+    /// <summary>The faintest the lane of the player under the mouse gets as it breathes, of its whole strength.</summary>
+    public const float LeastBreath = 0.45f;
+
+    /// <summary>
+    /// The strength of the lane of the player under the mouse, <paramref name="seconds"/> after the
+    /// mouse came on their name: whole at once, then easing down to <see cref="LeastBreath"/> and back
+    /// up, every <see cref="BreathSeconds"/>.
+    /// </summary>
+    public static float Breath(double seconds)
+    {
+        var wave = 0.5 + 0.5 * Math.Cos(2.0 * Math.PI * Math.Max(0.0, seconds) / BreathSeconds);
+        return Convert.ToSingle(LeastBreath + (1.0 - LeastBreath) * wave);
+    }
 
     /// <summary>Whether the recorded player's own lane glow and swords show: in the standard view only.</summary>
     public static bool RecordedShown(bool overview) => !overview;

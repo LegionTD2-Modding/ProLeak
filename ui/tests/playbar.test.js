@@ -106,22 +106,51 @@ test('the speed knob sits on its notch and lands on the notch it is let go on', 
   assert.deepStrictEqual(sent, [{ op: 'playback.control', id: 'core/playback', button: 'rate', value: 8 }]);
 });
 
-test('the timeline shows while asked for: the time, each build phase as a shield and fight as swords, where playback is', () => {
+test('the timeline shows while asked for: the time, divisions, each build phase as a shield under its wave and fight as swords, where playback is', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown());
   assert.strictEqual(doc.getElementById('proleak-playback-timeline'), null);
   b.set(shown({ timeline: true }));
   const panel = doc.getElementById('proleak-playback-timeline');
-  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-minute').map((t) => t.textContent), ['2mn', '4mn', '6mn', '8mn', '10mn', '12mn', '14mn']);
+  // 900 seconds: the time every other minute, but beside wave 2's icon (2mn16); a short tick only
+  // where each phase starts, none at the times.
+  const divisions = byClass(panel, 'proleak-timeline-division');
+  assert.strictEqual(divisions.length, 14);
+  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-half').map((d) => d.style.left), [1, 3, 5, 7, 9, 11, 13].map((m) => (m * 60 / 900 * 100) + '%'));
+  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-minute').map((t) => t.textContent), ['4mn', '6mn', '8mn', '10mn', '12mn', '14mn']);
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-build').map((m) => m.style.left), ['0%', (136.6 / 900 * 100) + '%']);
-  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-phase').map((i) => i.attrs.src),
-    ['hud/img/ui/defense_wht.png', 'hud/img/ui/attack_wht.png', 'hud/img/ui/defense_wht.png']);
-  assert.strictEqual(byClass(panel, 'proleak-timeline-cursor')[0].style.left, '10%');
+  // Each build phase holds its wave's icon (above the line) and the shield (under it); a fight, the swords.
+  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-mark').map((m) => m.children.map((i) => i.attrs.src)),
+    [['hud/img/icons/Crab.png', 'hud/img/ui/defense_wht.png'], ['hud/img/ui/attack_wht.png'], ['hud/img/icons/Wale.png', 'hud/img/ui/defense_wht.png']]);
+  const cursor = byClass(panel, 'proleak-timeline-cursor')[0];
+  assert.strictEqual(cursor.style.left, '10%');
+  assert.strictEqual(byClass(cursor, 'proleak-timeline-knob').length, 1);
   // It stays as playback goes on, until it is no longer asked for.
   b.set(shown({ seconds: 95, timeline: true }));
   assert.ok(doc.getElementById('proleak-playback-timeline'));
   b.set(shown({ timeline: false }));
   assert.strictEqual(doc.getElementById('proleak-playback-timeline'), null);
+});
+
+test('the game shows its pointing cursor while the mouse is on the timeline line, and its own again once off it or once the timeline goes', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  const points = () => sent.filter((m) => m.op === 'cursor.point').map((m) => [m.id, m.on]);
+  const panel = doc.getElementById('proleak-playback-timeline');
+  const line = byClass(panel, 'proleak-timeline-line')[0];
+  doc.docListeners.mouseover({ target: panel });
+  assert.deepStrictEqual(points(), []);
+  doc.docListeners.mouseover({ target: line });
+  doc.docListeners.mouseover({ target: byClass(panel, 'proleak-timeline-phase')[0] });
+  assert.deepStrictEqual(points(), [['core/playback', true]]);
+  doc.docListeners.mouseover({ target: doc.body });
+  assert.deepStrictEqual(points(), [['core/playback', true], ['core/playback', false]]);
+  doc.docListeners.mouseover({ target: byClass(doc.getElementById('proleak-playback-timeline'), 'proleak-timeline-line')[0] });
+  b.set(shown({ timeline: false }));
+  assert.deepStrictEqual(points().slice(2), [['core/playback', true], ['core/playback', false]]);
+  // Nothing on a line that is gone.
+  doc.docListeners.mouseover({ target: line });
+  assert.strictEqual(points().length, 4);
 });
 
 test('a click on the timeline goes there; a few pixels from the start of a phase, or on its icon, to that start exactly', () => {

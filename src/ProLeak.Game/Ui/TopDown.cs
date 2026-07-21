@@ -99,7 +99,7 @@ internal static class TopDown
             pose = new Pose
             {
                 Position = t.localPosition, Rotation = t.localRotation, Orthographic = camera.orthographic, Size = camera.orthographicSize,
-                Projection = camera.projectionMatrix,
+                Projection = ScreenPanes.Shared.Plain(camera) ?? camera.projectionMatrix,
             };
             Held[camera] = pose;
         }

@@ -36,7 +36,7 @@ internal static class GroundCards
     private static readonly FieldInfo? Stickers = GameSurface.Field("watch.loading-stickers");
     private static float _next;
     // Each player's card laid on its box, picked out and not.
-    private static readonly List<(ushort Player, Dictionary<string, object?> One, Dictionary<string, object?> Every, GroundBox Box)> Laid = new();
+    private static readonly List<(ushort Player, Dictionary<string, object?> Faint, Dictionary<string, object?> Picked, GroundBox Box)> Laid = new();
 
     public static void End()
     {
@@ -54,8 +54,8 @@ internal static class GroundCards
             Lay();
         }
         var asked = WatchHud.Asked();
-        var every = WatchHud.EveryLaneAsked;
-        GroundOverlay.Set(Owner, Laid.Where(c => asked.Contains(c.Player)).Select(c => every ? c.Every : c.One).ToList());
+        var (mouseOn, every) = (WatchHud.MouseOn, WatchHud.EveryLaneAsked);
+        GroundOverlay.Set(Owner, Laid.Where(c => asked.Contains(c.Player)).Select(c => HoverLanes.CardPicked(c.Player, mouseOn, every) ? c.Picked : c.Faint).ToList());
     }
 
     /// <summary>Where the cards shown lie.</summary>
@@ -82,15 +82,15 @@ internal static class GroundCards
                 var x = left + i * width;
                 var box = new GroundBox(x, near, x + width, near + Depth);
                 var card = Card(kv.Value[i], stickers);
-                Laid.Add((kv.Value[i], Looked(card, box, everyLane: false), Looked(card, box, everyLane: true), box));
+                Laid.Add((kv.Value[i], Looked(card, box, picked: false), Looked(card, box, picked: true), box));
             }
         }
     }
 
     // A card laid on its box, whole and bordered picked out, else faint and plain.
-    private static Dictionary<string, object?> Looked(Dictionary<string, object?> card, GroundBox box, bool everyLane)
+    private static Dictionary<string, object?> Looked(Dictionary<string, object?> card, GroundBox box, bool picked)
     {
-        var (opacity, bordered) = HoverLanes.CardLook(everyLane);
+        var (opacity, bordered) = HoverLanes.CardLook(picked);
         return GroundOverlay.Item("card", box.Left, box.Near, box.Right, box.Far, new Dictionary<string, object?>(card) { ["bordered"] = bordered }, opacity);
     }
 

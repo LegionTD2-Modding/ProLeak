@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using Assets.Api;
 using Assets.Features.Gameplay;
+using ProLeak.Core.Ui;
 using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives.Lib.Primitives;
@@ -55,6 +56,10 @@ internal sealed class ScreenPanes
     private object? _savedAllAnimate;
     // The game camera moves to whichever pane the mouse is over, so the player's controls move that one.
     private bool _follow;
+    // Whether each pane sees the shares of its view the camera tool keeps (NarrowView, PaneTuning),
+    // and each camera narrowed with its projection as it was before.
+    private float _narrow = 1f;
+    private readonly Dictionary<Camera, Matrix4x4> _plain = new();
 
     public bool Split => _panes.Count > 0;
 
@@ -101,7 +106,7 @@ internal sealed class ScreenPanes
     /// <paramref name="narrow"/>, the shares of its view the camera tool keeps (<see cref="Narrow"/>);
     /// false outside a game.
     /// </summary>
-    public bool Begin(IReadOnlyList<ScreenArea> areas, string holder, bool followMouse = false)
+    public bool Begin(IReadOnlyList<ScreenArea> areas, string holder, bool followMouse = false, float narrow = 1f)
     {
         var main = GameCamera.DebugMainCameraComponent;
         if (main == null || HudApi.CurrentView != "game" || areas.Count == 0) { return false; }
@@ -113,6 +118,7 @@ internal sealed class ScreenPanes
         End();
         Holder = holder;
         _follow = followMouse;
+        _narrow = narrow;
         _savedMask = main.cullingMask;
         UnitLifebars.SetGameCameraRendering(enabled: true);
         _savedAllAnimate = AllUnitsAnimate?.GetValue(null);
@@ -212,6 +218,47 @@ internal sealed class ScreenPanes
             overlay.enabled = source.enabled && source.rect.width >= 0.01f && source.rect.x < 1f;
         }
     }
+
+    /// <summary>
+    /// At the frame's very end, once the top-down view is laid: each pane's camera sees the shares of
+    /// its view the camera tool keeps, its picture lifted as the tool has it (<see cref="NarrowView"/>,
+    /// <see cref="PaneTuning"/>), and seen from where the tool moves and turns it (its view
+    /// matrix: the game and ProLeak go on placing the camera itself). Its life bars and fog see as
+    /// it does, so what the mouse picks goes through the same view. A camera no longer narrowed or
+    /// moved gets its own projection and view back.
+    /// </summary>
+    public void Narrow()
+    {
+        var narrowed = new HashSet<Camera>();
+        if (_panes.Count > 0 && _narrow < 1f && GameCamera.DebugMainCameraComponent is { } main)
+        {
+            void Narrowed(Camera camera)
+            {
+                camera.ResetProjectionMatrix();
+                var m = camera.projectionMatrix;
+                _plain[camera] = m;
+                var scale = Convert.ToSingle(NarrowView.Scale(m[0, 0], camera.orthographic, _narrow));
+                for (var c = 0; c < 4; c++) { m[0, c] *= scale; }
+                camera.projectionMatrix = m;
+                narrowed.Add(camera);
+            }
+            foreach (var (_, pane) in _panes) { Narrowed(pane != null ? pane : main); }
+            // The game's own fog camera draws over the game camera's pane.
+            if (Fog() is { } fog) { Narrowed(fog); }
+            foreach (var (overlay, source) in _overlays.Concat(_fogs))
+            {
+                if (overlay != null && source != null && narrowed.Contains(source)) { overlay.projectionMatrix = source.projectionMatrix; }
+            }
+        }
+        foreach (var camera in _plain.Keys.Where(c => !narrowed.Contains(c)).ToList())
+        {
+            _plain.Remove(camera);
+            if (camera != null) { camera.ResetProjectionMatrix(); }
+        }
+    }
+
+    /// <summary>A narrowed camera's projection as it was before (<see cref="Narrow"/>), or null.</summary>
+    public Matrix4x4? Plain(Camera camera) => _plain.TryGetValue(camera, out var m) ? m : null;
 
     /// <summary>Back to the game camera alone, on the whole screen.</summary>
     public void End()
