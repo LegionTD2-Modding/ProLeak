@@ -111,22 +111,26 @@ public static class HoverLanes
     }
 
     /// <summary>The side of a mark beside a name card (chevrons, crossed swords), in map units.</summary>
-    public const float MarkSide = 1.2f;
+    public const float MarkSide = 1.3f;
 
     /// <summary>
     /// Where the two marks of <see cref="MarkSide"/> lie beside a name card lying on
     /// <paramref name="card"/>: one to its left, one to its right, each centred on the card's
     /// depth; a side where it would lie over one of the <paramref name="others"/> cards shown has none.
     /// </summary>
-    public static GroundBox UnderCard(GroundBox card)
+    public static IReadOnlyList<GroundBox> BesideCard(GroundBox card, IReadOnlyList<GroundBox> others)
     {
-        var x = (card.Left + card.Right) / 2f;
-        var far = card.Near - MarkGap;
-        return new GroundBox(x - MarkSide / 2f, far - MarkSide, x + MarkSide / 2f, far);
+        var z = (card.Near + card.Far) / 2f;
+        var sides = new[]
+        {
+            new GroundBox(card.Left - MarkGap - MarkSide, z - MarkSide / 2f, card.Left - MarkGap, z + MarkSide / 2f),
+            new GroundBox(card.Right + MarkGap, z - MarkSide / 2f, card.Right + MarkGap + MarkSide, z + MarkSide / 2f),
+        };
+        return sides.Where(m => !others.Any(o => o.Left < m.Right && m.Left < o.Right && o.Near < m.Far && m.Near < o.Far)).ToList();
     }
 
     // Between a card and a mark beside it, in map units.
-    private const float MarkGap = 0.1f;
+    private const float MarkGap = 0.15f;
 
     /// <summary>How long the lane of the player under the mouse takes to breathe in and out, in seconds.</summary>
     public const double BreathSeconds = 2.4;

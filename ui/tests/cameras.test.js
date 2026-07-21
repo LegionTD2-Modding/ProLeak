@@ -23,7 +23,7 @@ function fakeDocument() {
 const all = (node) => [node].concat(...node.children.map(all));
 const byClass = (node, cls) => all(node).filter((n) => (' ' + n.className + ' ').indexOf(' ' + cls + ' ') >= 0);
 const press = (node) => node.listeners.mousedown({ stopPropagation() {} });
-const TOOL = { knobs: [{ key: 'width', label: 'Width', value: '0.80' }, { key: 'lift', label: 'Lift', value: '+0.00' }], stretch: '1.25' };
+const TOOL = { view: 'orthographic', knobs: [{ key: 'width', label: 'Width', value: '0.80' }, { key: 'lift', label: 'Lift', value: '+0.00' }], stretch: '1.25' };
 
 function tool() {
   const doc = fakeDocument();
@@ -43,20 +43,26 @@ test('the tool shows as a tab while ProLeak sends its settings, and goes without
   assert.strictEqual(doc.getElementById('proleak-cameras'), null);
 });
 
-test('the tab opens the settings, each between a minus and a plus that turn it a step, then the stretch and Reset', () => {
+test('the tab opens the view named, its settings each between minuses and pluses that turn it one step or ten, then the stretch and Reset', () => {
   const { doc, sent, cameras } = tool();
   cameras.set(TOOL);
   press(byClass(doc.getElementById('proleak-cameras'), 'proleak-cameras-tab')[0]);
   const panel = doc.getElementById('proleak-cameras');
   const rows = byClass(panel, 'proleak-cameras-row');
-  assert.deepStrictEqual(rows.slice(0, 2).map((r) => r.children.map((c) => c.textContent)), [['Width', '-', '0.80', '+'], ['Lift', '-', '+0.00', '+']]);
+  assert.deepStrictEqual(byClass(panel, 'proleak-cameras-view').map((v) => v.textContent), ['Overview, straight down']);
+  assert.deepStrictEqual(rows.slice(0, 2).map((r) => r.children.map((c) => c.textContent)),
+    [['Width', '--', '-', '0.80', '+', '++'], ['Lift', '--', '-', '+0.00', '+', '++']]);
   assert.deepStrictEqual(byClass(panel, 'proleak-cameras-stretch').map((s) => s.textContent), ['Stretch 1.25x']);
-  press(rows[0].children[3]);
-  press(rows[1].children[1]);
+  press(rows[0].children[4]);
+  press(rows[1].children[2]);
+  press(rows[1].children[5]);
+  press(rows[0].children[1]);
   press(byClass(panel, 'proleak-cameras-reset')[0]);
   assert.deepStrictEqual(sent, [
     { op: 'cameras.tune', id: 'core/cameras', key: 'width', step: 1 },
     { op: 'cameras.tune', id: 'core/cameras', key: 'lift', step: -1 },
+    { op: 'cameras.tune', id: 'core/cameras', key: 'lift', step: 10 },
+    { op: 'cameras.tune', id: 'core/cameras', key: 'width', step: -10 },
     { op: 'cameras.tune', id: 'core/cameras', key: 'reset' },
   ]);
   // New values keep it open; the tab closes it.

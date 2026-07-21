@@ -26,11 +26,14 @@ public static class NarrowView
     /// </summary>
     public static double Scale(double m00, bool orthographic, double share)
     {
-        if (!(share > 0.0) || share >= 1.0 || !(m00 > 0.0)) { return 1.0; }
+        if (!(share > 0.0) || share == 1.0 || !(m00 > 0.0)) { return 1.0; }
         if (orthographic) { return 1.0 / share; }
         var half = Math.Atan(1.0 / m00);
-        return Math.Tan(half) / Math.Tan(half * share);
+        return Math.Tan(half) / Math.Tan(Math.Min(half * share, WidestHalf * Math.PI / 180.0));
     }
+
+    /// <summary>The widest a perspective pane sees to each side of its centre, in degrees.</summary>
+    public const double WidestHalf = 85.0;
 
     /// <summary>
     /// The entry of a projection's second row that moves the picture up by <paramref name="lift"/>

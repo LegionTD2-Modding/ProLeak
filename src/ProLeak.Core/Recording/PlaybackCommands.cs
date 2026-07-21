@@ -53,6 +53,8 @@ public static class PlaybackCommands
                 return ("orthographic", 0f);
             case "-perspective":
                 return ("perspective", 0f);
+            case "-cameras":
+                return ("cameras", 0f);
             default:
                 return null;
         }

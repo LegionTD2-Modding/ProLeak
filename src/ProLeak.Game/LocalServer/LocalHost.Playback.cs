@@ -360,6 +360,10 @@ internal sealed partial class LocalHost
             case "perspective":
                 Ui.TopDown.Set(false);
                 return null;
+            case "cameras":
+                if (!ProLeak.Core.Ui.PaneTuning.Shared.Ask(Ui.WatchHud.DevMode())) { return "the camera tool needs developer mode (dev: true in proleak.yml)"; }
+                Ui.WatchHud.Changed();
+                return null;
             case "overview":
                 var refused = Ui.SpectatorOverview.Set(value >= 0.5f);
                 ShowBar(w);
@@ -967,6 +971,7 @@ internal sealed partial class LocalHost
                 "numbers" => Ui.SpectatorFloats.Floats.Shown,
                 "orthographic" => Ui.TopDown.On,
                 "overview" => Ui.SpectatorOverview.On,
+                "cameras" => ProLeak.Core.Ui.PaneTuning.Shared.Asked,
                 _ => true,
             }, w.Player.Rate),
         };

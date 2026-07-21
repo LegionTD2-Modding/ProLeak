@@ -158,7 +158,10 @@ var ProLeakWaves = (function () {
         var mythium = shown && received[wave] >= 0 ? received[wave] : -1;
         var texts = Object.keys(plugins).sort().filter(function (o) { return plugins[o].labels[wave] !== undefined; });
         if ((result === undefined || result < 0) && mythium < 0 && !texts.length) { return; }
-        var r = c.getBoundingClientRect ? c.getBoundingClientRect() : null;
+        // On the wave's own icon: its container holds more than the icon (its frame, its margin).
+        var pic = c.querySelector ? c.querySelector('img.waves-bar-icon') : null;
+        var on = pic && pic.getBoundingClientRect ? pic : c;
+        var r = on.getBoundingClientRect ? on.getBoundingClientRect() : null;
         if (!r) { return; }
         var badge = el('div', 'proleak-waves-badge');
         badge.style.left = r.left + 'px';

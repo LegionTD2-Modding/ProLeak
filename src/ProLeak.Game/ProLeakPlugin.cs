@@ -228,6 +228,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "watching: " + problem);
         Ui.WatchHud.DevMode = () => runtime.Config.Dev;
         Ui.SpectatorOverview.Tuned += line => _log.Log(LogHub.CoreSource, CoreLevel.Info, "cameras: " + line);
+        // The camera tool's settings, both views', across starts.
+        ProLeak.Core.Ui.PaneTuning.Shared.Load(Path.Combine(paths.Root, "config", "cameras.json"));
         if (runtime.Config.Dev)
         {
             Ui.ScreenPanes.Shared.Traced += line => _log.Log(LogHub.CoreSource, CoreLevel.Info, "panes: " + line);

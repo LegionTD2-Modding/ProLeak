@@ -9,6 +9,8 @@
 var ProLeakCameras = (function () {
   'use strict';
   var Id = 'proleak-cameras';
+  // The views that keep settings of their own, as the panel names them.
+  var Views = { perspective: 'Overview', orthographic: 'Overview, straight down' };
 
   function create(doc, send) {
     var open = false;
@@ -53,12 +55,15 @@ var ProLeakCameras = (function () {
       }));
       if (open) {
         var list = panel.appendChild(el('div', 'proleak-cameras-list'));
+        list.appendChild(el('div', 'proleak-cameras-view', Views[shown.view] || ''));
         (shown.knobs || []).forEach(function (k) {
           var row = list.appendChild(el('div', 'proleak-cameras-row'));
           row.appendChild(el('span', 'proleak-cameras-label', String(k.label)));
+          row.appendChild(button('--', 'proleak-cameras-step', function () { tune(k.key, -10); }));
           row.appendChild(button('-', 'proleak-cameras-step', function () { tune(k.key, -1); }));
           row.appendChild(el('span', 'proleak-cameras-value', String(k.value)));
           row.appendChild(button('+', 'proleak-cameras-step', function () { tune(k.key, 1); }));
+          row.appendChild(button('++', 'proleak-cameras-step', function () { tune(k.key, 10); }));
         });
         var foot = list.appendChild(el('div', 'proleak-cameras-row proleak-cameras-foot'));
         foot.appendChild(el('span', 'proleak-cameras-stretch', 'Stretch ' + shown.stretch + 'x'));

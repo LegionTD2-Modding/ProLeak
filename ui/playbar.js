@@ -29,7 +29,7 @@ var ProLeakPlaybar = (function () {
   // While the timeline is over the top bar's row of waves, the page carries this class.
   var OverWaves = 'proleak-timeline-top';
   // Over the waves, the timeline is as tall as the band above the top bar, within these pixels.
-  var LeastTall = 36;
+  var LeastTall = 48;
   var MostTall = 72;
   // The timeline's steps between time marks, in seconds: the shortest that leaves at most MostMarks.
   var Steps = [30, 60, 120, 300, 600, 900, 1200, 1800, 3600];
@@ -424,6 +424,8 @@ var ProLeakPlaybar = (function () {
         return;
       }
       state = m;
+      // Hidden, the timeline forgets where it was dragged to: shown again, it is back over the waves.
+      if (!m.timeline) { placed = null; moving = null; }
       timelineOpen = !!m.timeline;
       var p = pause(m);
       var keep = dragging ? doc.getElementById(Id) : null;

@@ -275,7 +275,8 @@ internal sealed class UiHost
             {
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> tune)
                 {
-                    var steps = ProLeak.Core.Text.JsonTree.Str(tune, "step") switch { "1" => 1, "-1" => -1, _ => 0 };
+                    var steps = int.TryParse(ProLeak.Core.Text.JsonTree.Str(tune, "step"), System.Globalization.NumberStyles.AllowLeadingSign,
+                        System.Globalization.CultureInfo.InvariantCulture, out var n) ? n : 0;
                     SpectatorOverview.Tune(WatchHud.DevMode(), ProLeak.Core.Text.JsonTree.Str(tune, "key") ?? "", steps);
                     WatchHud.Changed();
                 }

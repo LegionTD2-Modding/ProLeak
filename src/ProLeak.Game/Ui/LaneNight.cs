@@ -64,7 +64,7 @@ internal static class LaneNight
         _day = day is { } d ? new Rect(d.Viewport.X, d.Viewport.Y, d.Viewport.Width, d.Viewport.Height) : null;
         var (glow, senders) = HoverLanes.Of(hovered, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)), overview: true);
         var tinted = (glow is { } g ? new[] { g } : new int[0]).Concat(senders).Distinct().ToList();
-        var cards = GroundCards.Shown();
+        var cards = GroundCards.Shown().Concat(GroundSwords.Marks()).ToList();
         var key = hovered + ":" + string.Join(",", tinted) + "|" + string.Join(";", cards.Select(c => c.Left + "," + c.Near));
         if (key == _shaded) { return; }
         _shaded = key;

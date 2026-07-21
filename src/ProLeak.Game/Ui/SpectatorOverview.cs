@@ -71,7 +71,7 @@ internal static class SpectatorOverview
     /// The overview was chosen; it stays chosen for the next game watched, this session. A game
     /// watched starts in it (<see cref="ViewCycle.Start"/>).
     /// </summary>
-    public static bool On { get; private set; }
+    public static bool On { get; private set; } = ViewCycle.Start.Overview;
 
     /// <summary>The game's camera failed in the overview, which turned off: why.</summary>
     public static event Action<string>? Failed;
@@ -103,7 +103,7 @@ internal static class SpectatorOverview
     /// <summary>A watched game began, or a replay moved: the overview is laid out again from the game's state.</summary>
     public static void Begin()
     {
-        if (!On || HudApi.CurrentView != "game" || !ClientApi.IsSpectator() || Missing() != null) { return; }
+        if (!On || HudApi.CurrentView != "game" || !ClientApi.IsSpectator() || Missing() != null || ConfigApi.EnableStreamControlApi) { return; }
         Hook();
         var fader = TheFader();
         if (!_shown) { _cameraWas = GameCamera.CameraPosition; }
@@ -190,9 +190,9 @@ internal static class SpectatorOverview
     /// </summary>
     public static void Tune(bool dev, string key, int steps)
     {
-        if (!Tunable || !PaneTuning.Shared.Turn(dev, key, steps)) { return; }
+        if (!Tunable || !PaneTuning.Shared.Turn(dev, TopDown.On, key, steps)) { return; }
         Guard(Lanes.Again);
-        Tuned?.Invoke(PaneTuning.Shared.Line());
+        Tuned?.Invoke(PaneTuning.Shared.Line(TopDown.On));
     }
 
     /// <summary>The wheel turned over the overview: its 4v4 panes zoom together.</summary>
@@ -536,7 +536,7 @@ internal static class SpectatorOverview
                 var built = lanes.Where(r => BuiltOn(r, a, b)).ToArray();
                 if (built.Length == 1) { lanes = built; }
             }
-            var tool = PaneTuning.Shared;
+            var tool = PaneTuning.Shared.Of(TopDown.On);
             var toward = Convert.ToSingle(tool.TowardKing);
             ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot - toward,
                 lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop - toward, _zoom * Convert.ToSingle(tool.Distance));

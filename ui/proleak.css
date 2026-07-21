@@ -88,17 +88,17 @@
 .proleak-speed-knob { position: absolute; top: -5px; width: 10px; height: 14px; margin-left: -5px; background: #ffcc00; border: 1px solid black; }
 /* The timeline: one line in the game's reroll window frame, over the top bar's row of waves
    (playbar.js sets its height there) or where it was dragged to. */
-.proleak-timeline { position: fixed; z-index: 46; left: 25vw; right: 25vw; top: 0; height: 40px; padding: 0 16px; display: flex;
+.proleak-timeline { position: fixed; z-index: 46; left: 25vw; right: 25vw; top: 0; height: 52px; padding: 0 16px; display: flex;
   align-items: center; background: rgb(8, 10, 14); border-style: solid; border-width: 6px;
   border-image: url('../hud/img/hudv2/window_reroll_wide_11.png') 20 stretch; color: white; cursor: move; box-sizing: border-box; }
 .proleak-timeline-top #Masthead .waves-bar, .proleak-timeline-top .proleak-waves-badges { visibility: hidden !important; }
 /* The time, and under it what the point under the mouse is: its time, wave and phase, how far from now. */
 .proleak-timeline-clock { flex: none; min-width: 124px; margin-right: 14px; white-space: nowrap; }
-.proleak-timeline-now { font-size: 11px; line-height: 12px; }
-.proleak-timeline-peek { height: 12px; margin-top: 2px; font-size: 10px; line-height: 12px; color: #cfe8ff; }
+.proleak-timeline-now { font-size: 13px; line-height: 14px; }
+.proleak-timeline-peek { height: 14px; margin-top: 2px; font-size: 12px; line-height: 14px; color: #cfe8ff; }
 .proleak-timeline-peek > * { vertical-align: middle; margin-right: 4px; }
 .proleak-timeline-peek-time { font-weight: bold; color: #fff; }
-.proleak-timeline-peek-icon { width: 10px; height: 10px; margin-right: 2px; }
+.proleak-timeline-peek-icon { width: 12px; height: 12px; margin-right: 2px; }
 .proleak-timeline-peek-build { color: #8ff110; }
 .proleak-timeline-peek-fight { color: #ff6b5b; }
 .proleak-timeline-peek-offset { color: #9aa4b0; }
@@ -111,12 +111,12 @@
 .proleak-timeline-division { position: absolute; top: 50%; width: 1px; height: 9px; margin-top: -4px; background: rgba(255, 255, 255, 0.45);
   pointer-events: none; }
 .proleak-timeline-half { height: 5px; margin-top: -2px; background: rgba(255, 255, 255, 0.3); }
-.proleak-timeline-minute { position: absolute; bottom: 50%; width: 40px; margin: 0 0 6px -20px; text-align: center; font-size: 8px; line-height: 8px;
+.proleak-timeline-minute { position: absolute; bottom: 50%; width: 40px; margin: 0 0 6px -20px; text-align: center; font-size: 10px; line-height: 10px;
   color: rgba(255, 255, 255, 0.6); pointer-events: none; }
 .proleak-timeline-mark { position: absolute; top: 0; bottom: 0; width: 0; cursor: pointer; }
 .proleak-timeline-mark img { position: absolute; left: 0; display: block; }
-.proleak-timeline-wave { bottom: 50%; width: 12px; height: 12px; margin: 0 0 3px -6px; }
-.proleak-timeline-phase { top: 50%; width: 10px; height: 10px; margin: 4px 0 0 -5px; }
+.proleak-timeline-wave { bottom: 50%; width: 18px; height: 18px; margin: 0 0 2px -9px; }
+.proleak-timeline-phase { top: 50%; width: 14px; height: 14px; margin: 3px 0 0 -7px; }
 /* Where playback is: a bar across the whole band, a knob on the line. */
 .proleak-timeline-cursor { position: absolute; top: 1px; bottom: 1px; width: 2px; margin-left: -1px; background: #ffcc00; box-shadow: 0 0 3px #000;
   pointer-events: none; }
@@ -211,25 +211,27 @@
 .proleak-chat-muted .proleak-speed { visibility: hidden !important; }
 /* The end screen fits its width: it scrolls only up and down. */
 .postgame-container { overflow-x: hidden !important; }
-/* Developer mode's camera tool: a tab on the left edge, opening a panel of steps. */
+/* Developer mode's camera tool (-cameras): a tab on the left edge, opening a panel of steps. */
 .proleak-cameras { position: fixed; z-index: 47; left: 0; top: 38vh; color: #fff; font-size: 11px; line-height: 16px; pointer-events: auto; }
 .proleak-cameras-button { display: inline-block; cursor: pointer; text-align: center; background: rgb(24, 52, 56); border: 1px solid rgba(181, 246, 241, 0.4); }
 .proleak-cameras-tab { padding: 2px 6px; }
 .proleak-cameras-list { margin-top: 2px; padding: 4px 6px; background: rgb(10, 12, 16); border: 1px solid rgba(181, 246, 241, 0.4); }
 .proleak-cameras-row { white-space: nowrap; margin: 2px 0; }
+.proleak-cameras-view { margin-bottom: 4px; font-weight: bold; color: #ffcc00; }
 .proleak-cameras-label { display: inline-block; width: 74px; color: #d8f0ee; }
-.proleak-cameras-step { width: 16px; }
+.proleak-cameras-step { width: 18px; margin: 0 1px; }
 .proleak-cameras-value { display: inline-block; width: 40px; text-align: center; font-weight: bold; }
 .proleak-cameras-foot { margin-top: 6px; }
 .proleak-cameras-stretch { display: inline-block; width: 92px; color: #9aa4b0; }
 .proleak-cameras-reset { padding: 0 6px; }
-/* Between the left panes and the right ones, in the boards' title colour, under all else. */
-.proleak-overview-divider { position: fixed; z-index: 0; left: 50vw; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: rgb(24, 52, 56);
+/* Between the left panes and the right ones, in the boards' title colour, under all else on the
+   page (the top bar and its waves among it). */
+.proleak-overview-divider { position: fixed; z-index: -1; left: 50vw; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: rgb(24, 52, 56);
   pointer-events: none; }
 .proleak-overview-boards { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }
 .proleak-board { position: fixed; display: block; }
 .proleak-board-table { margin: 0 auto 2px auto; border-collapse: collapse; table-layout: auto; background: none; pointer-events: auto;
-  font-size: 12px; color: #fff; }
+  font-size: 16px; color: #fff; }
 /* The board itself is opaque, so the game takes a click on it as a click on its HUD. */
 .proleak-board-cell { padding: 1px 3px; white-space: nowrap; overflow: hidden; vertical-align: middle; box-sizing: border-box; }
 .proleak-board-in { background: rgb(10, 12, 16); border-left: 1px solid rgba(255, 255, 255, 0.1); }
@@ -237,20 +239,16 @@
 /* The titles stand apart from the lines, open or not. */
 .proleak-board-head .proleak-board-in { background: rgb(24, 52, 56); border-left-color: rgba(181, 246, 241, 0.2); }
 .proleak-board-end { overflow: visible; position: relative; }
-/* Every line is one height, whatever it holds yet; the titles one short line. */
-.proleak-board-row .proleak-board-cell { height: 20px; line-height: 18px; }
-.proleak-board-head .proleak-board-cell { height: 16px; color: #d8f0ee; font-size: 9px; line-height: 14px; text-transform: uppercase;
+/* Every board, split screen or not, at one size on the screen, drawn at its size, never scaled.
+   Every line is one height, whatever it holds yet; the titles one short line. */
+.proleak-board-row .proleak-board-cell { height: 28px; line-height: 26px; }
+.proleak-board-head .proleak-board-cell { height: 22px; color: #d8f0ee; font-size: 12px; line-height: 20px; text-transform: uppercase;
   padding-top: 0; padding-bottom: 0; }
-/* The standard view's one board, larger (its columns too: overview.js), drawn at its size, never scaled. */
-.proleak-board-standard .proleak-board-table { font-size: 16px; }
-.proleak-board-standard .proleak-board-row .proleak-board-cell { height: 28px; line-height: 26px; }
-.proleak-board-standard .proleak-board-head .proleak-board-cell { height: 22px; font-size: 12px; line-height: 20px; }
-.proleak-board-standard .proleak-board-icon, .proleak-board-standard .proleak-board-head .proleak-board-icon { width: 22px; height: 22px; }
-.proleak-board-standard .proleak-board-more { font-size: 13px; }
-.proleak-board-head .proleak-board-icon { width: 16px; height: 16px; }
-/* A line's icons as tall as its cells leave room for; the standard view's larger. */
-.proleak-board-row .proleak-board-icon { width: 18px; height: 18px; }
-.proleak-board-standard .proleak-board-row .proleak-board-icon { width: 24px; height: 24px; }
+/* The columns without a title: nothing where their titles would stand. */
+.proleak-board-head .proleak-board-in.proleak-board-blank { background: none; border-left-color: transparent; pointer-events: none; }
+.proleak-board-head .proleak-board-icon { width: 22px; height: 22px; }
+/* A line's icons as tall as its cells leave room for. */
+.proleak-board-row .proleak-board-icon { width: 24px; height: 24px; }
 .proleak-board-name { text-overflow: ellipsis; }
 /* One space after the name. */
 .proleak-board-row:hover .proleak-board-in, .proleak-board-row.open .proleak-board-in { background: rgb(28, 31, 38); }
@@ -259,37 +257,44 @@
 .proleak-board-fighters { display: inline-block; white-space: nowrap; text-align: left; }
 .proleak-board-fighters .proleak-board-icon, .proleak-board-all-fighters .proleak-board-icon { margin: 0 1px 0 0; }
 .proleak-board-opener { outline: 1px solid white; outline-offset: -1px; }
-.proleak-board-more { font-size: 10px; color: #ccc; margin-left: 3px; }
-/* Every fighter of a line, in a box over the board: nothing under it moves. */
-.proleak-board-all-fighters { position: fixed; z-index: 36; max-width: 324px; padding: 3px; background: rgb(10, 12, 16);
+.proleak-board-more { font-size: 13px; color: #ccc; margin-left: 3px; }
+/* The fighters of a line under the mouse, in a box over the board: nothing under it moves. Each
+   kind with how many stand on the lane, an upgrade right after the fighter it comes from; a
+   fighter of the roll with none on the lane faint. */
+.proleak-board-all-fighters { position: fixed; z-index: 36; max-width: 560px; padding: 6px; background: rgb(10, 12, 16);
   border: 1px solid rgba(181, 246, 241, 0.6); pointer-events: none; white-space: normal; line-height: 0; }
+.proleak-board-all-fighters .proleak-board-icon { width: 36px; height: 36px; }
+.proleak-board-lane-group { display: inline-block; margin: 2px 8px 2px 0; white-space: nowrap; }
+.proleak-board-lane { position: relative; display: inline-block; margin: 0 2px 0 0; line-height: 0; }
+.proleak-board-lane .proleak-board-icon { margin: 0; }
+.proleak-board-lane .proleak-board-count { font-size: 14px; line-height: 14px; }
+.proleak-board-lane-none { opacity: 0.35; }
 .proleak-board-rank { position: relative; display: inline-block; vertical-align: middle; }
 .proleak-board-name .proleak-board-rank { margin-left: 4px; }
 /* The power score as the game's power scores show it: the leak ratio in gold. The flame of a shutdown bounty follows the name. */
 .proleak-board-ratio { color: #dbbe64; }
 .proleak-board-fire { margin-left: 3px; }
 /* Under a title, an unseen line as wide as the column's widest entry, at the lines' size. */
-.proleak-board-sizer { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; font-size: 12px; text-transform: none; }
-.proleak-board-standard .proleak-board-sizer { font-size: 16px; }
+.proleak-board-sizer { display: block; height: 0; overflow: hidden; visibility: hidden; white-space: nowrap; font-size: 16px; text-transform: none; }
 .proleak-board-room { display: inline-block; margin: 0 1px 0 0; }
 /* Over a legion while the mouse is on it, the spell its player chose; over the legion column's
    title, the spells everyone chose from. */
 .proleak-board-tip-cell { overflow: visible; position: relative; }
 .proleak-board-choices { display: none; position: absolute; bottom: 100%; left: 50%; transform: translateX(-50%); margin-bottom: 4px; z-index: 40;
   padding: 4px 6px; background: rgb(10, 12, 16); border: 1px solid rgba(181, 246, 241, 0.6); white-space: nowrap; text-align: left;
-  text-transform: none; font-size: 12px; line-height: 20px; }
+  text-transform: none; font-size: 16px; line-height: 26px; }
 .proleak-board-tip-cell:hover .proleak-board-choices { display: block; }
-.proleak-board-choice .proleak-board-icon { width: 18px; height: 18px; }
+.proleak-board-choice .proleak-board-icon { width: 24px; height: 24px; }
 /* Queued workers, sends and king upgrades: smaller and greyed after what is done. */
 .proleak-board-workers .proleak-board-queued { font-size: 0.8em; color: #9a9a9a; }
 .proleak-board-sent { position: relative; display: inline-block; margin: 0 2px; white-space: nowrap; line-height: 0; vertical-align: middle; }
 .proleak-board-sent.proleak-board-queued { opacity: 0.45; }
 /* A count stands on its icon's bottom right corner, white in a thick black outline. */
-.proleak-board-count { position: absolute; right: 0; bottom: 0; font-size: 11px; line-height: 11px; font-weight: bold; color: #fff;
+.proleak-board-count { position: absolute; right: 0; bottom: 0; font-size: 13px; line-height: 13px; font-weight: bold; color: #fff;
   text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 -1px 0 #000, 0 1px 0 #000, -1px 0 0 #000,
   1px 0 0 #000, 0 0 2px #000; }
-.proleak-board-send { font-size: 11px; font-weight: bold; }
-.proleak-board-row .proleak-board-send .proleak-board-icon { width: 16px; height: 16px; margin-right: 3px; }
+.proleak-board-send { font-size: 14px; font-weight: bold; }
+.proleak-board-row .proleak-board-send .proleak-board-icon { width: 22px; height: 22px; margin-right: 3px; }
 .proleak-board-income { color: #33ff33; }
 .proleak-board-power { color: #ff3333; }
 /* Outside the board, either side of a line and as tall as it, a strip apart from the board: on the
@@ -302,22 +307,23 @@
 .proleak-board-outside-left { right: 100%; justify-content: flex-end; }
 .proleak-board-outside-right { left: 100%; justify-content: flex-start; }
 .proleak-board-strip { align-self: stretch; display: flex; align-items: center; padding: 0 4px; margin-right: 4px; box-sizing: border-box;
-  background: rgb(10, 12, 16); border: 1px solid rgba(255, 255, 255, 0.1); line-height: 18px; }
+  background: rgb(10, 12, 16); border: 1px solid rgba(255, 255, 255, 0.1); line-height: 26px; }
 .proleak-board-outside-right .proleak-board-strip { margin: 0 0 0 4px; }
 .proleak-board-row.open .proleak-board-strip { background: rgb(28, 31, 38); }
 .proleak-board-strip[data-proleak-link] { cursor: pointer; }
-.proleak-board-arrow { font-size: 14px; font-weight: bold; margin: 0 2px; }
+.proleak-board-arrow { font-size: 18px; font-weight: bold; margin: 0 2px; }
 .proleak-board-strip-name { font-weight: bold; margin: 0 2px; }
 /* The top bar's waves, all of them. */
 .proleak-waves-open #Masthead .waves-bar { width: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .proleak-waves-badges { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 45; }
 .proleak-waves-badge { position: fixed; text-align: center; }
-/* Inside the icon: the mythium sent along its top, in the game's colour for it; the green tick or
-   the percent leaked in red, raised clear of its foot. */
+/* Over the wave's icon itself (waves.js lays each badge on it): the mythium sent with its top on
+   the icon's top, in the game's colour for it; the green tick or the percent leaked in red,
+   raised clear of its foot. */
 .proleak-waves-cleared { position: absolute; left: 50%; bottom: 5px; width: 16px; height: 16px; margin-left: -8px; }
 .proleak-waves-leak { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 12px; line-height: 12px; font-weight: bold; color: #ff3333;
   text-align: center; text-shadow: 1px 1px 2px black, -1px -1px 2px black, 0 0 4px black; }
-.proleak-waves-mythium { position: absolute; left: 0; right: 0; top: 3px; font-size: 11px; line-height: 11px; color: #33ffff; text-align: center;
+.proleak-waves-mythium { position: absolute; left: 0; right: 0; top: 0; font-size: 11px; line-height: 11px; color: #33ffff; text-align: center;
   text-shadow: 1px 1px 3px #000, 0 0 12px #00265a, 1px 1px 3px #000; }
 /* The chat's switch, over the menu buttons. */
 .proleak-chat-switch { position: fixed; z-index: 35; background-repeat: no-repeat; }

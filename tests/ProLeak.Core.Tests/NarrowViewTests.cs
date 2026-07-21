@@ -26,9 +26,27 @@ public class NarrowViewTests
     [Theory]
     [InlineData(1.0)]
     [InlineData(0.0)]
-    [InlineData(1.5)]
+    [InlineData(-0.5)]
     public void AShareOfTheWholeViewOrNoneLeavesTheViewAlone(double share) =>
         Assert.Equal(1.0, NarrowView.Scale(1.2, orthographic: false, share));
+
+    [Fact]
+    public void AShareYetWiderSeesMoreThanTheCamera()
+    {
+        // 60 degrees across (30 each side): 90 across at a share of 1.5.
+        var m00 = 1.0 / Math.Tan(30.0 * Math.PI / 180.0);
+        var scaled = m00 * NarrowView.Scale(m00, orthographic: false, 1.5);
+        Assert.Equal(45.0, Math.Atan(1.0 / scaled) * 180.0 / Math.PI, 6);
+        Assert.Equal(1.0 / 1.5, NarrowView.Scale(0.05, orthographic: true, 1.5), 6);
+    }
+
+    [Fact]
+    public void APerspectivePaneNeverSeesPastItsWidest()
+    {
+        var m00 = 1.0 / Math.Tan(60.0 * Math.PI / 180.0);
+        var scaled = m00 * NarrowView.Scale(m00, orthographic: false, 2.0);
+        Assert.Equal(NarrowView.WidestHalf, Math.Atan(1.0 / scaled) * 180.0 / Math.PI, 6);
+    }
 
     [Theory]
     [InlineData(false)]

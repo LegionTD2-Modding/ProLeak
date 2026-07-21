@@ -14,4 +14,10 @@ public class ViewCycleTests
         // A standard view looking straight down (-orthographic) goes to the overview, as it is.
         Assert.Equal((true, false), ViewCycle.Next(false, true));
     }
+
+    [Fact]
+    public void AGameWatchedStartsInTheOverviewWithTheGamesPerspective() => Assert.Equal((true, false), ViewCycle.Start);
+
+    [Fact]
+    public void AClickOnALineGoesToTheStandardViewNeverStraightDown() => Assert.Equal((false, false), ViewCycle.Standard);
 }

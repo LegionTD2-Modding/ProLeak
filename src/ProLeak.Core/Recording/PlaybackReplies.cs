@@ -20,6 +20,7 @@ public static class PlaybackReplies
         "numbers" => on ? "Gold, healing and damage numbers shown. -numbers hides them." : "Gold, healing and damage numbers hidden. -numbers shows them.",
         "orthographic" => on ? "The cameras look straight down. -perspective goes back to the game's view."
             : "The cameras are back to the game's view. -orthographic looks straight down.",
+        "cameras" => on ? "Camera tool shown for this game. -cameras hides it." : "Camera tool hidden. -cameras shows it again.",
         "overview" => on ? "Overview. -standard goes back to the standard view." : "Standard view. -overview goes back to the overview.",
         "pause" => on ? "Paused. -resume plays on." : "Playing. -pause stops.",
         "rate" => rate == 1f ? "Normal speed." : $"Speed {rate.ToString(CultureInfo.InvariantCulture)}x. -speed 1 plays at normal speed.",

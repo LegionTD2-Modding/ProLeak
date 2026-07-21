@@ -14,6 +14,8 @@ public class PlaybackRepliesTests
     [InlineData("numbers", false, "-numbers")]
     [InlineData("orthographic", true, "-perspective")]
     [InlineData("orthographic", false, "-orthographic")]
+    [InlineData("cameras", true, "-cameras")]
+    [InlineData("cameras", false, "-cameras")]
     [InlineData("overview", true, "-standard")]
     [InlineData("overview", false, "-overview")]
     [InlineData("pause", true, "-resume")]

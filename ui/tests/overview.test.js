@@ -126,7 +126,7 @@ test('in 4v4 each quarter has its own board at its foot, with its titles over th
   assert.deepStrictEqual(head.children.map((c) => c.attrs['data-proleak-column']), line.children.map((c) => c.attrs['data-proleak-column']));
 });
 const COLUMNS = ['name', 'legion', 'fighters', 'gold', 'mythium', 'workers', 'income', 'value', 'rerolls'];
-const Q_COLUMNS = ['name', 'legion', 'fighters', 'spell', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue', 'totalMythium', 'rerolls', 'power'];
+const Q_COLUMNS = ['name', 'legion', 'spell', 'fighters', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue', 'totalMythium', 'rerolls', 'power'];
 
 test('a line holds how the player sends, their name, rank and flame, legion, fighters, resources and rerolls', () => {
   const p = page();
@@ -168,6 +168,13 @@ test('Q puts the legion spell, the leak totals in place of the resources and the
   assert.strictEqual(head().children[4].attrs.title, 'Net Worth');
   const at = (key) => line().children[Q_COLUMNS.indexOf(key)];
   assert.strictEqual(byClass(at('spell'), 'proleak-board-icon')[0].attrs.src, 'hud/img/icons/Spell.png');
+  // The legion spell's title is the game's own mark for it; the name, legion and fighters have none.
+  const title = (key) => head().children[Q_COLUMNS.indexOf(key)];
+  assert.strictEqual(byClass(title('spell'), 'proleak-board-icon')[0].attrs.src, 'hud/img/spectator/LegionSpell.png');
+  ['name', 'legion', 'fighters'].forEach((k) => {
+    assert.match(title(k).className, /\bproleak-board-blank\b/);
+    assert.deepStrictEqual(all(title(k)).filter((n) => n.textContent && n.className !== 'proleak-board-sizer' && !/sizer/.test(n.parentNode && n.parentNode.className || '')).map((n) => n.textContent), []);
+  });
   // The power score, then the leak ratio; its title the game's power score icon.
   const power = byClass(at('power'), 'proleak-board-score')[0];
   assert.deepStrictEqual(power.children.map((c) => c.className), ['', 'proleak-board-ratio']);
@@ -209,7 +216,7 @@ test('each column is as wide as its widest cell so far, on every board, and neve
   p.o.players(PLAYERS);
   assert.deepStrictEqual(names(), ['104px', '104px', '104px', '104px']);
 });
-test('a line shows its latest fighters after how many older ones it leaves out; the mouse on them shows all, over the board', () => {
+test('a line shows its latest fighters after how many older ones it leaves out; the mouse on them shows the roll, over the board', () => {
   const p = page({ height: () => 1000 });
   const rows = Object.assign({}, INFO, { westRows: [Object.assign({}, INFO.westRows[0], { rolls: 'ABCDEFGHIJ'.split('').map((c) => 'icons/' + c + '.png') })] });
   p.o.state({ shown: false, watching: true });
@@ -230,6 +237,30 @@ test('a line shows its latest fighters after how many older ones it leaves out; 
   assert.strictEqual(byClass(fighters(), 'proleak-board-icon').length, 8);
   p.doc.listeners.mouseover({ target: p.doc.body });
   assert.strictEqual(p.doc.getElementById('proleak-board-all-fighters'), null);
+});
+
+test('the mouse on a line\'s fighters shows how many of each stand on the lane, each upgrade beside the fighter it comes from', () => {
+  const p = page({ height: () => 1000 });
+  const rows = Object.assign({}, INFO, { westRows: [Object.assign({}, INFO.westRows[0], { rolls: ['icons/A.png', 'icons/B.png'] })] });
+  p.o.state({ shown: false, watching: true });
+  p.handlers.refreshSpectatorScoreboard(rows);
+  p.o.players({ players: [{ player: 1, name: 'one', lane: [
+    { icon: 'hud/img/icons/A.png', count: 2, first: true }, { icon: 'hud/img/icons/A2.png', count: 1, first: false },
+    { icon: 'hud/img/icons/B.png', count: 0, first: true }, { icon: '../x.png', count: 4, first: false },
+  ] }] });
+  p.o.layout({ panes: [{ area: [0, 0, 1, 1], players: [1], king: false }] });
+  const cell = byClass(p.doc.body, 'proleak-board-fighters-cell')[0];
+  cell.getBoundingClientRect = () => ({ left: 300, top: 900, width: 150, height: 18 });
+  // Even a line showing every fighter shows the box.
+  p.doc.listeners.mouseover({ target: byClass(p.doc.body, 'proleak-board-fighters')[0] });
+  const box = p.doc.getElementById('proleak-board-all-fighters');
+  const groups = byClass(box, 'proleak-board-lane-group');
+  assert.deepStrictEqual(groups.map((g) => byClass(g, 'proleak-board-icon').map((i) => i.attrs.src)),
+    [['hud/img/icons/A.png', 'hud/img/icons/A2.png'], ['hud/img/icons/B.png']]);
+  assert.deepStrictEqual(texts(box, 'proleak-board-count'), ['2', '1', '0']);
+  assert.deepStrictEqual(byClass(box, 'proleak-board-lane-none').length, 1);
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  assert.match(css, /\.proleak-board-all-fighters \.proleak-board-icon \{ width: 36px; height: 36px; \}/);
 });
 
 test('the value shows as the game colours the recommended value; the line starts with the name and ends with the rerolls', () => {
@@ -537,20 +568,21 @@ test('the rerolls show while every player\'s are known, and go when one player\'
   assert.ok(byClass(p.doc.body, 'proleak-board-head').every((h) => h.children.every((c) => c.attrs['data-proleak-column'] !== 'rerolls')));
 });
 
-test('the legion column\'s title shows the spells everyone chose from under the mouse; without them, nothing', () => {
+test('with Q, the legion spell\'s title shows the spells everyone chose from under the mouse; without them, its name', () => {
   const p = page();
   watched(p);
-  const head = () => byClass(byClass(p.doc.body, 'proleak-board-head')[0], 'proleak-board-tip-cell')[0];
-  assert.strictEqual(head().attrs['data-proleak-column'], 'legion');
+  // Without Q no title holds them: the legion's stands empty.
+  assert.strictEqual(byClass(byClass(p.doc.body, 'proleak-board-head')[0], 'proleak-board-choices').length, 0);
+  p.o.key({ key: 'q' });
+  const head = () => byClass(p.doc.body, 'proleak-board-head')[0].children.find((c) => c.attrs['data-proleak-column'] === 'spell');
+  assert.match(head().className, /\bproleak-board-tip-cell\b/);
   assert.strictEqual(byClass(head(), 'proleak-board-choices').length, 0);
+  assert.strictEqual(head().attrs.title, 'Legion Spell');
   p.handlers.refreshSpectatorScoreboard(Object.assign({}, INFO, { legionSpellChoices: ['Icons/DarkRitual.png', 'icons/Savior.png', '../x.png'] }));
   const box = byClass(head(), 'proleak-board-choices')[0];
   assert.deepStrictEqual(byClass(box, 'proleak-board-icon').map((i) => i.attrs.src), ['hud/img/Icons/DarkRitual.png', 'hud/img/icons/Savior.png']);
   assert.deepStrictEqual(byClass(box, 'proleak-board-choice').map((c) => c.children[1].textContent), [' Dark Ritual', ' Savior']);
-  // The spell column's title, on Q, is its name.
-  p.o.key({ key: 'q' });
-  const spell = byClass(p.doc.body, 'proleak-board-head')[0].children.find((c) => c.attrs['data-proleak-column'] === 'spell');
-  assert.strictEqual(spell.attrs.title, 'Legion Spell');
+  assert.strictEqual(head().attrs.title, undefined);
 });
 
 test('a thin bar parts the left panes from the right ones, first on the page; none in the standard view', () => {
@@ -567,7 +599,8 @@ test('a thin bar parts the left panes from the right ones, first on the page; no
   p.o.state({ watching: false });
   assert.strictEqual(bar(), null);
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
-  assert.match(css, /\.proleak-overview-divider \{[^}]*z-index: 0;[^}]*background: rgb\(24, 52, 56\);/);
+  // Under all else on the page, the top bar among it.
+  assert.match(css, /\.proleak-overview-divider \{[^}]*z-index: -1;[^}]*background: rgb\(24, 52, 56\);/);
   assert.match(css, /\.proleak-board-head \.proleak-board-in \{ background: rgb\(24, 52, 56\);/);
 });
 
@@ -599,4 +632,12 @@ test('a replay makes each column as wide as its widest entry of the whole record
 test('a board\'s cells keep three pixels each side', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
   assert.match(css, /\.proleak-board-cell \{ padding: 1px 3px;/);
+});
+
+test('every board, split screen or not, shows its text and icons at the standard view\'s size', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  assert.doesNotMatch(css, /\.proleak-board-standard /);
+  assert.match(css, /\.proleak-board-table \{[^}]*font-size: 16px;/);
+  assert.match(css, /\.proleak-board-row \.proleak-board-icon \{ width: 24px; height: 24px; \}/);
+  assert.match(css, /\.proleak-board-row \.proleak-board-cell \{ height: 28px; line-height: 26px; \}/);
 });

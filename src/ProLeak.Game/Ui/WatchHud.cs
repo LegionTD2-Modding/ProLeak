@@ -122,6 +122,8 @@ internal static class WatchHud
         Guard(GroundSwords.Tick);
         Guard(LaneNight.Tick);
         Guard(SendIcons.Tick);
+        Guard(WatchHides.Tick);
+        Guard(FighterBars.Tick);
         Guard(PaneFloats.Overlays);
         Guard(GroundOverlay.Tick);
         Guard(GoIfDue);
@@ -156,11 +158,14 @@ internal static class WatchHud
         Guard(() =>
         {
             var leaving = SpectatorOverview.On;
-            if (leaving && SpectatorOverview.Set(false) is { } refused)
+            var (overview, topDown) = ProLeak.Core.Ui.ViewCycle.Standard;
+            if (leaving && SpectatorOverview.Set(overview) is { } refused)
             {
                 Problem?.Invoke("the overview: " + refused);
                 return;
             }
+            // The game points its camera for its own slanted view: the standard view never looks straight down.
+            TopDown.Set(topDown);
             // Leaving the overview lays the game camera out again over the next frames: the camera
             // goes once that is done.
             _going = Convert.ToUInt16(player);
@@ -280,11 +285,14 @@ internal static class WatchHud
         Hook();
         Phase.Reset(HudApi.HudTheme == Fight);
         Guard(LeakMarks.Begin);
+        // A game watched starts in the overview (ViewCycle.Start) until Space or -standard leaves it.
+        if (SpectatorOverview.On && !SpectatorOverview.Shown) { Guard(() => SpectatorOverview.Begin()); }
     }
 
     private static void End()
     {
         _watching = false;
+        PaneTuning.Shared.GameOver();
         _hover = 0;
         _hoverAll = false;
         _hoverShown = false;
@@ -295,6 +303,9 @@ internal static class WatchHud
         GroundSwords.End();
         LaneNight.End();
         SendIcons.End();
+        WatchHides.End();
+        GroundOverlay.Set(Fighters, new List<object?>());
+        FighterBars.End();
         GroundOverlay.Set(Fighters, new List<object?>());
         GroundOverlay.Set(Sends, new List<object?>());
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
@@ -335,8 +346,12 @@ internal static class WatchHud
             ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true,
             ["build"] = !Phase.Battle, ["autotab"] = AutoTab,
             // Developer mode's camera tool, once -cameras asked for it this game, while the 4v4 overview shows.
-            ["cameras"] = SpectatorOverview.Tunable && DevMode()
-                ? new Dictionary<string, object?> { ["knobs"] = PaneTuning.Shared.Listed(), ["stretch"] = PaneTuning.Shared.Stretch.ToString("0.00", CultureInfo.InvariantCulture) }
+            ["cameras"] = PaneTuning.Shared.Shown(DevMode(), SpectatorOverview.Tunable)
+                ? new Dictionary<string, object?>
+                {
+                    ["view"] = TopDown.On ? PaneTuning.Orthographic : PaneTuning.Perspective, ["knobs"] = PaneTuning.Shared.Listed(TopDown.On),
+                    ["stretch"] = PaneTuning.Shared.Of(TopDown.On).Stretch.ToString("0.00", CultureInfo.InvariantCulture),
+                }
                 : null,
         });
         if (json == _state) { return; }
@@ -369,6 +384,30 @@ internal static class WatchHud
     public static IEnumerable<ushort> LeftToRight(IEnumerable<ushort> players) =>
         players.OrderBy(p => SquareApi.GetRegion("Lane" + p).Area.Center.x).ThenBy(p => p);
 
+    // How many of each kind of fighter stand on a player's lane, in the order of their roll, each
+    // upgrade after the fighter it comes from (LaneCounts), each with its icon as it shows now.
+    private static List<object?> LaneFighters(ushort player)
+    {
+        var rolls = (Snapshot.PlayerProperties[player].Rolls.Get() ?? Enumerable.Empty<string>())
+            .Select(r => (r, HudPictures.Path(MapApi.Get("units", r, "iconpath").Value ?? ""))).ToList();
+        var towers = Scoreboard.GetGridData(player).Values.Where(g => !string.IsNullOrEmpty(g.UnitType) && !string.IsNullOrEmpty(g.Image))
+            .OrderBy(g => g.PlacedAt).Select(g => (g.UnitType, HudPictures.Path(g.Image))).ToList();
+        return LaneCounts.Of(rolls, towers, UpgradesTo).Select<LaneCount, object?>(c => new Dictionary<string, object?>
+        {
+            ["icon"] = c.Icon, ["count"] = c.Count, ["first"] = c.First,
+        }).ToList();
+    }
+
+    private static readonly Dictionary<string, IReadOnlyList<string>> Upgrades = new(StringComparer.Ordinal);
+
+    private static IReadOnlyList<string> UpgradesTo(string type)
+    {
+        if (Upgrades.TryGetValue(type, out var known)) { return known; }
+        var list = MapApi.Get("units", type, "upgradesto").ToStringList()?.Where(t => !string.IsNullOrEmpty(t)).ToList() ?? new List<string>();
+        Upgrades[type] = list;
+        return list;
+    }
+
     // Each player's send target and attacker, how they send (save, or automatically for income or
     // for power), their sends and king upgrades of the wave, the mythium sent to them each wave,
     // and their rating at the game's start as the loading screen showed it.
@@ -393,6 +432,7 @@ internal static class WatchHud
                 ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
                 ["decision"] = Convert.ToInt32(HudAutosend.GetPlayerSendDecision(p)),
                 ["mercenaries"] = Mercenaries(p, defender, wave, fight), ["king"] = KingUpgrades(p, defender, wave, fight),
+                ["lane"] = LaneFighters(p),
                 ["queuedWorkers"] = p < UnitPurchasingQueues.AlliedWorkerQueueCounts.Length && UnitPurchasingQueues.AlliedWorkerQueueCounts[p] is { } workers ? workers.Values.Sum() : 0,
                 // Only the waves reached: a replay knows a wave's sends from its build phase on.
                 ["received"] = Snapshot.PlayerProperties[p].MythiumReceivedPerWave.Where(kv => kv.Key < wave || (kv.Key == wave && fight))
@@ -488,9 +528,6 @@ internal static class WatchHud
     private const string Sends = "sends";
     // The marks autotab fades with the lanes (the name cards stay, each changing its look).
     private static readonly string[] Faded = { Fighters, Sends };
-    // Standard, overview, overview straight down, standard again.
-    private const float UnderLane = 1.4f;
-    private const float SendsDepth = 1.25f;
 
     // The lanes asked for: their fighters on the ground (GroundOverlay), and with every lane asked
     // for (Tab, or autotab), the game's bars hidden over each fighter whose icon shows (FighterBars)
@@ -502,7 +539,7 @@ internal static class WatchHud
     private static void SendHover()
     {
         var players = Asked();
-        GroundOverlay.Set(Fighters, players.SelectMany(OverviewHover.Fighters).ToList());
+        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll)).ToList());
         GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
         _hoverShown = players.Count > 0;
     }
@@ -517,8 +554,8 @@ internal static class WatchHud
         var defender = Defender(player);
         var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
         if (icons.Count == 0) { return null; }
-        var near = lane.BottomLeft.z - UnderLane - SendsDepth;
-        return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, near + SendsDepth, new Dictionary<string, object?> { ["icons"] = icons });
+        var (near, far) = LaneRows.Sends(lane.BottomLeft.z);
+        return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, far, new Dictionary<string, object?> { ["icons"] = icons });
     }
 
     // Space, Tab, Q and Ctrl, through the game's own input, which leaves out its keys while a menu,

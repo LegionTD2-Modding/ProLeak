@@ -26,6 +26,7 @@ public class PlaybackCommandsTests
     [InlineData("-numbers", "numbers", 0f)]
     [InlineData("-autotab", "autotab", 0f)]
     [InlineData("-orthographic", "orthographic", 0f)]
+    [InlineData("-cameras", "cameras", 0f)]
     [InlineData("-perspective", "perspective", 0f)]
     [InlineData("-standard", "overview", 0f)]
     public void ABarButtonOrATypedLineIsAControl(string line, string op, float value)

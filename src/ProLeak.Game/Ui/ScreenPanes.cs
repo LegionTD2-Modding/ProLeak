@@ -60,6 +60,8 @@ internal sealed class ScreenPanes
     // and each camera narrowed with its projection as it was before.
     private bool _narrow;
     private readonly Dictionary<Camera, Matrix4x4> _plain = new();
+    // Each camera seen from where the camera tool moves and turns it (its view matrix set).
+    private readonly HashSet<Camera> _moved = new();
 
     public bool Split => _panes.Count > 0;
 
@@ -230,7 +232,8 @@ internal sealed class ScreenPanes
     public void Narrow()
     {
         var narrowed = new HashSet<Camera>();
-        var tool = PaneTuning.Shared;
+        var posed = new HashSet<Camera>();
+        var tool = PaneTuning.Shared.Of(TopDown.On);
         if (_panes.Count > 0 && _narrow && GameCamera.DebugMainCameraComponent is { } main)
         {
             void Narrowed(Camera camera)
@@ -250,18 +253,49 @@ internal sealed class ScreenPanes
                 camera.projectionMatrix = m;
                 narrowed.Add(camera);
             }
-            foreach (var (_, pane) in _panes) { Narrowed(pane != null ? pane : main); }
+            void Posed(Camera camera, Matrix4x4? view)
+            {
+                if (view is { } copied) { camera.worldToCameraMatrix = copied; }
+                else
+                {
+                    // Moved along the map's axes, turned about the map's up (yaw) and its own sides (pitch, roll).
+                    var t = camera.transform;
+                    var at = t.position + new Vector3(Convert.ToSingle(tool.X), Convert.ToSingle(tool.Y), Convert.ToSingle(tool.Z));
+                    var turned = Quaternion.AngleAxis(Convert.ToSingle(tool.Yaw), Vector3.up) * t.rotation
+                        * Quaternion.Euler(Convert.ToSingle(tool.Pitch), 0f, Convert.ToSingle(tool.Roll));
+                    camera.worldToCameraMatrix = Matrix4x4.Scale(new Vector3(1f, 1f, -1f)) * Matrix4x4.TRS(at, turned, Vector3.one).inverse;
+                }
+                posed.Add(camera);
+                _moved.Add(camera);
+            }
+            foreach (var (_, pane) in _panes)
+            {
+                var camera = pane != null ? pane : main;
+                Narrowed(camera);
+                if (tool.Posed) { Posed(camera, null); }
+            }
             // The game's own fog camera draws over the game camera's pane.
-            if (Fog() is { } fog) { Narrowed(fog); }
+            if (Fog() is { } fog)
+            {
+                Narrowed(fog);
+                if (tool.Posed) { Posed(fog, main.worldToCameraMatrix); }
+            }
             foreach (var (overlay, source) in _overlays.Concat(_fogs))
             {
-                if (overlay != null && source != null && narrowed.Contains(source)) { overlay.projectionMatrix = source.projectionMatrix; }
+                if (overlay == null || source == null) { continue; }
+                if (narrowed.Contains(source)) { overlay.projectionMatrix = source.projectionMatrix; }
+                if (posed.Contains(source)) { Posed(overlay, source.worldToCameraMatrix); }
             }
         }
         foreach (var camera in _plain.Keys.Where(c => !narrowed.Contains(c)).ToList())
         {
             _plain.Remove(camera);
             if (camera != null) { camera.ResetProjectionMatrix(); }
+        }
+        foreach (var camera in _moved.Where(c => !posed.Contains(c)).ToList())
+        {
+            _moved.Remove(camera);
+            if (camera != null) { camera.ResetWorldToCameraMatrix(); }
         }
     }
 

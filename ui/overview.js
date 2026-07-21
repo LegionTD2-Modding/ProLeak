@@ -57,6 +57,8 @@ var ProLeakOverview = (function () {
   // power score's own icon.
   var Fire = 'hud/img/small-icons/fire.png';
   var PowerIcon = 'hud/img/small-icons/powerscore.png';
+  // The legion spell column's title, as the game's spectator scoreboard marks it.
+  var SpellIcon = 'hud/img/spectator/LegionSpell.png';
 
   // hooks: text(key, fallback) for the game's words, simpleRatingImage(rating, classic), queue(),
   // number(value) as the game writes a power score, focus(player, results, received) and
@@ -264,11 +266,23 @@ var ProLeakOverview = (function () {
       remove(FightersId);
       var row = fightersOf ? rowsByPlayer()[fightersOf] : null;
       var at = fightersAt;
-      if (!watching || !row || !at || (row.rolls || []).length <= MostFighters) { return; }
+      if (!watching || !row || !at) { return; }
+      var lane = ((players[fightersOf] || {}).lane || []).filter(function (c) { return c && Path.test(String(c.icon || '')); });
+      if (!lane.length && !(row.rolls || []).length) { return; }
       var box = el('div', 'proleak-board-all-fighters');
       box.id = FightersId;
       var opening = openers(row);
-      (row.rolls || []).forEach(function (r) { box.appendChild(fighter(r, opening)); });
+      if (lane.length) {
+        var group = null;
+        lane.forEach(function (c) {
+          if (c.first || !group) { group = box.appendChild(el('span', 'proleak-board-lane-group')); }
+          var one = group.appendChild(el('span', 'proleak-board-lane' + (c.count > 0 ? '' : ' proleak-board-lane-none')));
+          one.appendChild(icon(String(c.icon), 'proleak-board-icon' + (opening[baseName(c.icon)] ? ' proleak-board-opener' : '')));
+          one.appendChild(el('span', 'proleak-board-count', String(c.count)));
+        });
+      } else {
+        (row.rolls || []).forEach(function (r) { box.appendChild(fighter(r, opening)); });
+      }
       box.style.left = at.left + 'px';
       box.style.bottom = ((game.height ? game.height() : 0) - at.top + 2) + 'px';
       doc.body.appendChild(box);
@@ -393,14 +407,18 @@ var ProLeakOverview = (function () {
 
     function stats() { return more ? Totals : Resources; }
 
+    // The titles: none over the name, the legion and the fighters (their cells stand empty, as if
+    // not there); with Q, the legion spell's icon, the spells everyone chose from under the mouse.
     function header(table, rerolls) {
       var tr = el('tr', 'proleak-board-head');
-      cell(tr, 'name', '');
-      var legions = cell(tr, 'legion', '', 'proleak-board-tip-cell');
-      var offered = choices();
-      if (offered.children.length) { legions.appendChild(offered); }
-      cell(tr, 'fighters', text('fighters', 'Fighters'), 'proleak-board-fighters-head');
-      if (more) { cell(tr, 'spell', 'Spell').setAttribute('title', text('legion_spell', 'Legion Spell')); }
+      cell(tr, 'name', '', 'proleak-board-blank');
+      cell(tr, 'legion', '', 'proleak-board-blank');
+      if (more) {
+        var spells = cell(tr, 'spell', icon(SpellIcon), 'proleak-board-tip-cell');
+        var offered = choices();
+        if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
+      }
+      cell(tr, 'fighters', '', 'proleak-board-blank proleak-board-fighters-head');
       stats().forEach(function (s) {
         if (typeof s[0] === 'string') {
           cell(tr, s[1], icon(s[0]));
@@ -480,9 +498,9 @@ var ProLeakOverview = (function () {
       var legionCell = cell(tr, 'legion', legion(data), 'proleak-board-legion-cell proleak-board-tip-cell');
       var picked = chosen(row);
       if (picked) { legionCell.appendChild(picked); }
+      if (more) { cell(tr, 'spell', spell(row), 'proleak-board-spell-cell'); }
       var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
-      if (more) { cell(tr, 'spell', spell(row), 'proleak-board-spell-cell'); }
       stats().forEach(function (s) {
         var c = cell(tr, s[1], s[1] === 'workers' ? workers(row, data) : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }

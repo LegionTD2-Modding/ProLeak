@@ -148,15 +148,30 @@ public class HoverLanesTests
     }
 
     [Fact]
-    public void AMarkUnderACardIsCentredUnderItBetweenItAndTheLane()
+    public void TwoMarksLieEitherSideOfACardCentredOnItsDepth()
+    {
+        var card = new GroundBox(10f, 50.4f, 15f, 52.3f);
+        var marks = HoverLanes.BesideCard(card, new List<GroundBox>());
+        Assert.Equal(2, marks.Count);
+        Assert.True(marks[0].Right < card.Left);
+        Assert.True(marks[1].Left > card.Right);
+        foreach (var m in marks)
+        {
+            Assert.Equal(HoverLanes.MarkSide, m.Right - m.Left, 4);
+            Assert.Equal(HoverLanes.MarkSide, m.Far - m.Near, 4);
+            Assert.Equal((card.Near + card.Far) / 2f, (m.Near + m.Far) / 2f, 4);
+        }
+    }
+
+    [Fact]
+    public void NoMarkLiesOverAnotherCardShown()
     {
         // A pair building together: the right card starts where the left one ends.
-        var mark = HoverLanes.UnderCard(new GroundBox(10f, 51.5f, 16f, 53.75f));
-        Assert.Equal(13f, (mark.Left + mark.Right) / 2f, 4);
-        Assert.Equal(HoverLanes.MarkSide, mark.Right - mark.Left, 4);
-        Assert.Equal(HoverLanes.MarkSide, mark.Far - mark.Near, 4);
-        Assert.True(mark.Far < 51.5f);
-        Assert.True(mark.Near > 50f);
+        var left = new GroundBox(10f, 50.4f, 13.8f, 52.3f);
+        var right = new GroundBox(13.8f, 50.4f, 17.6f, 52.3f);
+        var marks = HoverLanes.BesideCard(left, new List<GroundBox> { left, right });
+        Assert.Single(marks);
+        Assert.True(marks[0].Right < left.Left);
     }
 
     [Fact]

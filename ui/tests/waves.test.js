@@ -12,9 +12,14 @@ function node(tag, className) {
     // Where the bar draws it: its place in the bar, moved with the bar; a wave's icon, in its
     // container, as far down as the container sets it.
     getBoundingClientRect() {
+      if (this.className === 'waves-bar-icon' && this.parentNode) {
+        const r = this.parentNode.getBoundingClientRect();
+        return Object.assign(r, { top: r.top + (this.parentNode.iconDrop || 0) });
+      }
       const moved = this.parentNode ? parseFloat(this.parentNode.style.marginLeft || '0') : 0;
       return { left: 10 * this.index + moved, top: 5, width: 32, height: 32 };
     },
+    querySelector(sel) { return sel === 'img.waves-bar-icon' ? this.children.find((c) => c.className === 'waves-bar-icon') || null : null; },
   };
 }
 
@@ -33,7 +38,12 @@ function page(wave) {
   holder.refreshMastheadWavesBar = function (waves) {
     drawn.push(waves.map((w) => w.waveNumber));
     bar.children = [];
-    waves.forEach((w, i) => { const c = bar.appendChild(node('span', 'waves-bar-icon-container')); c.index = i; c.appendChild(node('img', 'waves-bar-icon')); });
+    waves.forEach((w, i) => {
+      const c = bar.appendChild(node('span', 'waves-bar-icon-container'));
+      c.index = i;
+      c.iconDrop = holder.iconDrop || 0;
+      c.appendChild(node('img', 'waves-bar-icon'));
+    });
   };
   const listeners = {};
   const doc = {
@@ -253,11 +263,23 @@ test('a game watched live adds a wave 21 as each sudden death comes', () => {
   assert.deepStrictEqual(p.bar.children.map((c) => c.style.visibility), ['', '', '', 'hidden', 'hidden']);
 });
 
-test('a wave\'s badges stand inside its icon: the mythium along its top, the tick and the percent raised off its foot', () => {
+test('a wave\'s badges stand inside its icon: the mythium with its top on the icon\'s top, the tick and the percent raised off its foot', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
   const rule = (cls) => css.match(new RegExp('\\.' + cls + ' \\{[^}]*\\}'))[0];
-  assert.match(rule('proleak-waves-mythium'), /top: 3px;/);
+  assert.match(rule('proleak-waves-mythium'), /top: 0;/);
   assert.doesNotMatch(rule('proleak-waves-mythium'), /bottom: 100%/);
   assert.match(rule('proleak-waves-cleared'), /bottom: 5px;/);
   assert.match(rule('proleak-waves-leak'), /bottom: 6px;/);
+});
+
+test('a wave\'s badges lie on its icon, where its container holds more than the icon', () => {
+  const p = page();
+  // The game's container sets its icon 4 pixels down.
+  p.holder.iconDrop = 4;
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.w.focus(4, { 1: 0 }, { 1: 40 });
+  const badge = byClass(p.doc.getElementById('proleak-waves-badges'), 'proleak-waves-badge')[0];
+  assert.deepStrictEqual([badge.style.top, badge.style.height], ['9px', '32px']);
 });

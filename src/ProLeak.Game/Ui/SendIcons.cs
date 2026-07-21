@@ -22,6 +22,7 @@ internal static class SendIcons
     private const float OverCave2v2 = 4f;
     private const float OverCave = 3f;
     private const float InFront = -2.75f;
+    private const float NearerLane = -1.25f;
     private const float Tilt = -30f;
     // Their size while watching, and in the overview, to the game's.
     private const float Watching = 1.75f;
@@ -54,7 +55,7 @@ internal static class SendIcons
             if (Owner?.GetValue(icon) is not ushort player) { continue; }
             var spawn = SquareApi.GetRegion("Spawn" + player).Area;
             if (spawn.Width <= 0f) { continue; }
-            var over = new Vector3(spawn.Center.x, ClientApi.Is2v2Map() ? OverCave2v2 : OverCave, spawn.Center.z + InFront);
+            var over = new Vector3(spawn.Center.x, ClientApi.Is2v2Map() ? OverCave2v2 : OverCave, spawn.Center.z + InFront + NearerLane);
             icon.degrees = Tilt;
             if (icon.transform.position != over) { icon.transform.position = over; }
         }

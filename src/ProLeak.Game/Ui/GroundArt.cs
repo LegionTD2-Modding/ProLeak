@@ -43,6 +43,10 @@ internal static class GroundArt
     private static readonly Color HeadText = new(216f / 255f, 240f / 255f, 238f / 255f, 1f);
     private static readonly Color LeakRed = new(1f, 0.2f, 0.2f, 1f);
     private static readonly Color ClearGreen = new(0.2f, 1f, 0.2f, 1f);
+    // A fighter icon's mana bar, and the dark behind it.
+    private static readonly Color LifeGreen = new(0.23f, 0.86f, 0.23f, 1f);
+    private static readonly Color ManaBlue = new(0.25f, 0.55f, 1f, 1f);
+    private static readonly Color BarBack = new(0f, 0f, 0f, 0.85f);
     // A send still queued shows this faint, as the game's teammates block shows one.
     private const float QueuedFaint = 0.4f;
     private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
@@ -147,6 +151,16 @@ internal static class GroundArt
         var edge = box.Height * 0.06f;
         box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
         box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
+        if (!data.ContainsKey("unit")) { return; }
+        // The game's bars over the unit hide while its icon shows (FighterBars).
+        var unit = Convert.ToInt16(Number(data, "unit"), CultureInfo.InvariantCulture);
+        var wide = box.Width - 2f * edge;
+        var manaTall = box.Height * IconBars.ManaTall;
+        var lifeTall = box.Height * IconBars.LifeTall;
+        box.Fill(BarBack, edge, edge, wide, manaTall + lifeTall);
+        var mana = box.Fill(ManaBlue, edge, edge, wide, manaTall);
+        var life = box.Fill(LifeGreen, edge, edge + manaTall, wide, lifeTall);
+        FighterBars.Track(unit, life.transform, mana.transform, wide);
     }
 
     // A lane's sends and king upgrades, side by side in the middle of the box, each with how many
@@ -372,7 +386,7 @@ internal static class GroundArt
             return go;
         }
 
-        public void Fill(Color color, float x, float y, float w, float h) => Quad(null, color, x, y, w, h);
+        public GameObject Fill(Color color, float x, float y, float w, float h) => Quad(null, color, x, y, w, h);
 
         public void Picture(Texture2D? texture, float x, float y, float w, float h) => Picture(texture, x, y, w, h, Color.white);
 
@@ -381,7 +395,7 @@ internal static class GroundArt
             if (texture != null) { Quad(texture, tint, x, y, w, h); }
         }
 
-        private void Quad(Texture2D? texture, Color color, float x, float y, float w, float h)
+        private GameObject Quad(Texture2D? texture, Color color, float x, float y, float w, float h)
         {
             var go = Part("Quad", x, y);
             go.transform.localScale = new Vector3(w, h, 1f);
@@ -394,6 +408,7 @@ internal static class GroundArt
             block.SetTexture("_MainTex", texture != null ? texture : Texture2D.whiteTexture);
             block.SetColor("_Color", new Color(color.r, color.g, color.b, color.a * _opacity));
             r.SetPropertyBlock(block);
+            return go;
         }
 
         // Text fitted to its rectangle (less an inset on each side, a share of its height), bold,

@@ -25,11 +25,6 @@ internal static class GroundCards
 {
     /// <summary>The cards' owner in <see cref="GroundOverlay"/>.</summary>
     public const string Owner = "cards";
-    // A card's size on the ground, this far past the lane's top, in map units.
-    private const float Width = 6f;
-    private const float PairWidth = 4.5f;
-    private const float Depth = 2.25f;
-    private const float PastTop = 1.5f;
     // How often the cards follow who builds where.
     private const float FollowSeconds = 1f;
 
@@ -82,13 +77,13 @@ internal static class GroundCards
         {
             var lane = SquareApi.GetRegion("Lane" + kv.Key).Area;
             if (lane.Width <= 0f) { continue; }
-            var width = kv.Value.Count > 1 ? PairWidth : Width;
+            var width = kv.Value.Count > 1 ? LaneRows.PairCardWidth : LaneRows.CardWidth;
             var left = lane.Center.x - width * kv.Value.Count / 2f;
-            var near = lane.TopRight.z + PastTop;
+            var (near, far) = LaneRows.Cards(lane.TopRight.z);
             for (var i = 0; i < kv.Value.Count; i++)
             {
                 var x = left + i * width;
-                var box = new GroundBox(x, near, x + width, near + Depth);
+                var box = new GroundBox(x, near, x + width, far);
                 var card = Card(kv.Value[i], stickers);
                 Laid.Add((kv.Value[i], Looked(card, box, picked: false), Looked(card, box, picked: true), box));
             }

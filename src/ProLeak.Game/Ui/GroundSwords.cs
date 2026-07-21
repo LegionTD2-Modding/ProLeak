@@ -42,6 +42,7 @@ internal static class GroundSwords
     private static readonly FieldInfo? GameGlows = GameSurface.Field("watch.enemy-lane-glows");
     private static readonly List<PKFxEmitter> Glows = new();
     private static List<short> _flags = new();
+    private static IReadOnlyList<GroundBox> _marks = new List<GroundBox>();
     private static string _marked = "";
     private static bool? _overview;
     private static float _nextLook;
@@ -49,6 +50,7 @@ internal static class GroundSwords
     public static void End()
     {
         Drop();
+        _marks = new List<GroundBox>();
         GroundOverlay.Set(Owner, new List<object?>());
         Recorded(_flags, show: true);
         _flags = new List<short>();
@@ -89,24 +91,40 @@ internal static class GroundSwords
             }
             _marked = marked;
         }
-        var marks = senders.Select(Chevrons).ToList();
-        if (glow is { } target && GroundCards.BoxOf(target) is { } card) { marks.Add(Under("swords", card, new Dictionary<string, object?>())); }
-        GroundOverlay.Set(Owner, marks.Where(i => i != null).ToList());
+        var cards = GroundCards.Shown();
+        var marks = new List<object?>();
+        var boxes = new List<GroundBox>();
+        foreach (var sender in senders) { Chevrons(sender, cards, marks, boxes); }
+        if (glow is { } target && GroundCards.BoxOf(target) is { } card) { Beside("swords", card, cards, new Dictionary<string, object?>(), marks, boxes); }
+        _marks = boxes;
+        GroundOverlay.Set(Owner, marks);
     }
+
+    /// <summary>Where the marks lie now: the night leaves them out (LaneNight), whole whatever their cards' look.</summary>
+    public static IReadOnlyList<GroundBox> Marks() => _marks;
 
     // White chevrons either side of a sender's name card, or on the floor of their cave while none lies there.
-    private static object? Chevrons(int sender)
+    private static void Chevrons(int sender, IReadOnlyList<GroundBox> cards, List<object?> marks, List<GroundBox> boxes)
     {
         var data = new Dictionary<string, object?> { ["color"] = White };
-        if (GroundCards.BoxOf(sender) is { } card) { return Under("chevrons", card, data); }
+        if (GroundCards.BoxOf(sender) is { } card)
+        {
+            Beside("chevrons", card, cards, data, marks, boxes);
+            return;
+        }
         var cave = SquareApi.GetRegion("Spawn" + sender).Area;
-        return cave.Width > 0f ? GroundOverlay.At("chevrons", cave.Center.x, cave.Center.z, Size, Size, data) : null;
+        if (cave.Width <= 0f) { return; }
+        marks.Add(GroundOverlay.At("chevrons", cave.Center.x, cave.Center.z, Size, Size, data));
+        boxes.Add(new GroundBox(cave.Center.x - Size / 2f, cave.Center.z - Size / 2f, cave.Center.x + Size / 2f, cave.Center.z + Size / 2f));
     }
 
-    private static object? Under(string kind, GroundBox card, Dictionary<string, object?> data)
+    private static void Beside(string kind, GroundBox card, IReadOnlyList<GroundBox> cards, Dictionary<string, object?> data, List<object?> marks, List<GroundBox> boxes)
     {
-        var at = HoverLanes.UnderCard(card);
-        return GroundOverlay.Item(kind, at.Left, at.Near, at.Right, at.Far, data);
+        foreach (var at in HoverLanes.BesideCard(card, cards))
+        {
+            marks.Add(GroundOverlay.Item(kind, at.Left, at.Near, at.Right, at.Far, data));
+            boxes.Add(at);
+        }
     }
 
     // As GridOverlay makes one: an emitter at the point.

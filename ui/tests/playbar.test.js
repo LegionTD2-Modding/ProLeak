@@ -183,8 +183,9 @@ test('the timeline is dragged from anywhere on it but its line, keeps its width,
 test('the timeline starts over the row of waves, as tall as the band above the top bar, and hides the waves until dragged away', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown({ timeline: true }));
+  // A band 44 pixels tall: the timeline keeps its least height (48), room for its icons.
   const panel = doc.getElementById('proleak-playback-timeline');
-  assert.strictEqual(panel.style.height, '44px');
+  assert.strictEqual(panel.style.height, '48px');
   assert.match(doc.body.className, /\bproleak-timeline-top\b/);
   // Hidden, the waves come back.
   b.set(shown({ timeline: false }));
@@ -199,6 +200,13 @@ test('the timeline starts over the row of waves, as tall as the band above the t
   assert.doesNotMatch(doc.body.className, /\bproleak-timeline-top\b/);
   b.set(shown({ timeline: true, seconds: 120 }));
   assert.doesNotMatch(doc.body.className, /\bproleak-timeline-top\b/);
+  assert.strictEqual(doc.getElementById('proleak-playback-timeline').style.left, '300px');
+  // Hidden then shown again, it is back over the waves, where and as it started.
+  b.set(shown({ timeline: false }));
+  b.set(shown({ timeline: true }));
+  assert.match(doc.body.className, /\bproleak-timeline-top\b/);
+  assert.strictEqual(doc.getElementById('proleak-playback-timeline').style.left, undefined);
+  assert.strictEqual(doc.getElementById('proleak-playback-timeline').style.height, '48px');
   // The bar gone, so is the class.
   b.set({ show: false });
   assert.doesNotMatch(doc.body.className, /\bproleak-timeline-top\b/);
@@ -208,7 +216,14 @@ test('over a short band the timeline keeps its least height', () => {
   const { doc, bar: b } = bar(true);
   doc.waves.getBoundingClientRect = () => ({ left: 400, width: 210, top: -36, height: 36 });
   b.set(shown({ timeline: true }));
-  assert.strictEqual(doc.getElementById('proleak-playback-timeline').style.height, '36px');
+  assert.strictEqual(doc.getElementById('proleak-playback-timeline').style.height, '48px');
+});
+
+test('over a tall band the timeline is as tall as the band', () => {
+  const { doc, bar: b } = bar(true);
+  doc.waves.getBoundingClientRect = () => ({ left: 400, width: 210, top: 0, height: 60 });
+  b.set(shown({ timeline: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-timeline').style.height, '60px');
 });
 
 test('a wave is gone to at its build phase, when the recording holds it', () => {

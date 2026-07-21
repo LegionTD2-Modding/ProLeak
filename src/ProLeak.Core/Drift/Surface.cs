@@ -235,6 +235,8 @@ public static class Surface
         E("watch.enemy-lane-glows", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GridOverlay", "enemyLaneGlows", "camera"),
         E("lanes.grid-overlays", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GridOverlay", "gridOverlays", "assets.lanes"),
         E("watch.merc-icon-player", SurfaceKind.Field, Game, "Assets.States.Components.MercenaryIconHandler", "player", "camera"),
+        E("watch.guild-emblems", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GuildEmblems", "guildEmblemContainers", "camera"),
+        E("watch.upgrade-arrows", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUpgradeAvailable", "savedUpgradeAvailableVfx", "camera"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),
