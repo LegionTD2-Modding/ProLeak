@@ -53,6 +53,10 @@ var ProLeakOverview = (function () {
   var BoardsId = 'proleak-overview-boards';
   var FightersId = 'proleak-board-all-fighters';
   var DividerId = 'proleak-overview-divider';
+  // What the divider stays under at the top of the page, and how far below a part the next one
+  // may start and still hang from it (pixels).
+  var HeaderParts = ['#Masthead', '#Masthead *', '#proleak-timeline'];
+  var HeaderGap = 16;
   // The mark of a player worth a shutdown bounty, as the game's power scores show it, and the
   // power score's own icon.
   var Fire = 'hud/img/small-icons/fire.png';
@@ -413,12 +417,12 @@ var ProLeakOverview = (function () {
       var tr = el('tr', 'proleak-board-head');
       cell(tr, 'name', '', 'proleak-board-blank');
       cell(tr, 'legion', '', 'proleak-board-blank');
+      cell(tr, 'fighters', '', 'proleak-board-blank proleak-board-fighters-head');
       if (more) {
         var spells = cell(tr, 'spell', icon(SpellIcon), 'proleak-board-tip-cell');
         var offered = choices();
         if (offered.children.length) { spells.appendChild(offered); } else { spells.setAttribute('title', text('legion_spell', 'Legion Spell')); }
       }
-      cell(tr, 'fighters', '', 'proleak-board-blank proleak-board-fighters-head');
       stats().forEach(function (s) {
         if (typeof s[0] === 'string') {
           cell(tr, s[1], icon(s[0]));
@@ -498,9 +502,9 @@ var ProLeakOverview = (function () {
       var legionCell = cell(tr, 'legion', legion(data), 'proleak-board-legion-cell proleak-board-tip-cell');
       var picked = chosen(row);
       if (picked) { legionCell.appendChild(picked); }
-      if (more) { cell(tr, 'spell', spell(row), 'proleak-board-spell-cell'); }
       var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
+      if (more) { cell(tr, 'spell', spell(row), 'proleak-board-spell-cell'); }
       stats().forEach(function (s) {
         var c = cell(tr, s[1], s[1] === 'workers' ? workers(row, data) : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }
@@ -562,6 +566,27 @@ var ProLeakOverview = (function () {
       return '#ff3333';
     }
 
+    // Where the top of the page ends, in pixels: the foot of the lowest of the top bar, what hangs
+    // from it (the wave's phase pictures, the play button) and the timeline standing there, each
+    // part counted when it starts within HeaderGap of the parts above it. Tooltips never count.
+    function headerFoot() {
+      if (!doc.querySelectorAll) { return 0; }
+      var parts = [];
+      HeaderParts.forEach(function (selector) {
+        var found = doc.querySelectorAll(selector) || [];
+        for (var i = 0; i < found.length; i++) {
+          var n = found[i];
+          if (!n || !n.getBoundingClientRect || /(^| )tooltip( |$)/.test(String(n.className || ''))) { continue; }
+          var r = n.getBoundingClientRect();
+          if (r && r.height > 0) { parts.push({ top: r.top, foot: r.top + r.height }); }
+        }
+      });
+      parts.sort(function (a, b) { return a.top - b.top; });
+      var foot = 0;
+      parts.forEach(function (r) { if (r.top <= foot + HeaderGap) { foot = Math.max(foot, r.foot); } });
+      return Math.ceil(foot);
+    }
+
     // One board per pane, across its foot; its columns as wide as they have been this game.
     // The bar between the left panes and the right ones, from the foot of the top of the page
     // down, first on the page so all else covers it; none in the standard view, or without panes
@@ -572,6 +597,7 @@ var ProLeakOverview = (function () {
       if (!watching || !parted) { return; }
       var bar = el('div', 'proleak-overview-divider');
       bar.id = DividerId;
+      bar.style.top = headerFoot() + 'px';
       var first = doc.body.children && doc.body.children.length ? doc.body.children[0] : null;
       if (first && doc.body.insertBefore) { doc.body.insertBefore(bar, first); } else { doc.body.appendChild(bar); }
     }

@@ -92,8 +92,9 @@
   align-items: center; background: rgb(8, 10, 14); border-style: solid; border-width: 6px;
   border-image: url('../hud/img/hudv2/window_reroll_wide_11.png') 20 stretch; color: white; cursor: move; box-sizing: border-box; }
 .proleak-timeline-top #Masthead .waves-bar, .proleak-timeline-top .proleak-waves-badges { visibility: hidden !important; }
-/* The time, and under it what the point under the mouse is: its time, wave and phase, how far from now. */
-.proleak-timeline-clock { flex: none; min-width: 124px; margin-right: 14px; white-space: nowrap; }
+/* The time, and under it what the point under the mouse is: its time, wave and phase, how far from
+   now, in a box as wide whatever it reads. */
+.proleak-timeline-clock { flex: none; width: 196px; margin-right: 14px; white-space: nowrap; overflow: hidden; }
 .proleak-timeline-now { font-size: 13px; line-height: 14px; }
 .proleak-timeline-peek { height: 14px; margin-top: 2px; font-size: 12px; line-height: 14px; color: #cfe8ff; }
 .proleak-timeline-peek > * { vertical-align: middle; margin-right: 4px; }
@@ -224,8 +225,8 @@
 .proleak-cameras-foot { margin-top: 6px; }
 .proleak-cameras-stretch { display: inline-block; width: 92px; color: #9aa4b0; }
 .proleak-cameras-reset { padding: 0 6px; }
-/* Between the left panes and the right ones, in the boards' title colour, under all else on the
-   page (the top bar and its waves among it). */
+/* Between the left panes and the right ones, in the boards' title colour, from under the top of
+   the page (overview.js sets its top) down, under all else on the page. */
 .proleak-overview-divider { position: fixed; z-index: -1; left: 50vw; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: rgb(24, 52, 56);
   pointer-events: none; }
 .proleak-overview-boards { position: fixed; left: 0; top: 0; width: 100vw; height: 100vh; pointer-events: none; z-index: 30; }

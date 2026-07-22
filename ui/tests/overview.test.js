@@ -126,7 +126,7 @@ test('in 4v4 each quarter has its own board at its foot, with its titles over th
   assert.deepStrictEqual(head.children.map((c) => c.attrs['data-proleak-column']), line.children.map((c) => c.attrs['data-proleak-column']));
 });
 const COLUMNS = ['name', 'legion', 'fighters', 'gold', 'mythium', 'workers', 'income', 'value', 'rerolls'];
-const Q_COLUMNS = ['name', 'legion', 'spell', 'fighters', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue', 'totalMythium', 'rerolls', 'power'];
+const Q_COLUMNS = ['name', 'legion', 'fighters', 'spell', 'netWorth', 'gainedFromLeaks', 'leakValue', 'catchValue', 'totalMythium', 'rerolls', 'power'];
 
 test('a line holds how the player sends, their name, rank and flame, legion, fighters, resources and rerolls', () => {
   const p = page();
@@ -602,6 +602,27 @@ test('a thin bar parts the left panes from the right ones, first on the page; no
   // Under all else on the page, the top bar among it.
   assert.match(css, /\.proleak-overview-divider \{[^}]*z-index: -1;[^}]*background: rgb\(24, 52, 56\);/);
   assert.match(css, /\.proleak-board-head \.proleak-board-in \{ background: rgb\(24, 52, 56\);/);
+});
+
+test('the bar starts under the top of the page: the top bar, what hangs from it and the timeline there; tooltips and parts further down never count', () => {
+  const p = page();
+  const part = (top, height, className) => Object.assign(node('div', className), { getBoundingClientRect: () => ({ top, height, left: 0, width: 10 }) });
+  const parts = {
+    '#Masthead': [part(14, 100)],
+    '#Masthead *': [part(20, 60), part(118, 30), part(150, 400, 'tooltip below'), part(0, 0)],
+    '#proleak-timeline': [part(600, 52)],
+  };
+  const others = p.doc.querySelectorAll;
+  p.doc.querySelectorAll = (sel) => parts[sel] || others(sel);
+  watched(p);
+  // The top bar from 14 to 114, the play button hanging from it to 148; the tooltip and the timeline dragged low never count.
+  assert.strictEqual(p.doc.getElementById('proleak-overview-divider').style.top, '148px');
+  parts['#proleak-timeline'] = [part(0, 52)];
+  p.o.layout(HALVES);
+  assert.strictEqual(p.doc.getElementById('proleak-overview-divider').style.top, '148px');
+  parts['#proleak-timeline'] = [part(0, 160)];
+  p.o.layout(HALVES);
+  assert.strictEqual(p.doc.getElementById('proleak-overview-divider').style.top, '160px');
 });
 
 test('a replay makes each column as wide as its widest entry of the whole recording from the start', () => {

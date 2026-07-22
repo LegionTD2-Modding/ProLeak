@@ -16,6 +16,5 @@ public static class IconBars
     public static short Follows(short tower, short fighter, bool fighterOut) => fighterOut && fighter >= 0 ? fighter : tower;
 
     /// <summary>The mana bar's share of the icon's height.</summary>
-    public const float LifeTall = 0.14f;
-    public const float ManaTall = 0.09f;
+    public const float ManaTall = 0.12f;
 }

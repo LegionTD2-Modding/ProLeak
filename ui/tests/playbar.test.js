@@ -380,3 +380,11 @@ test('the timeline is opaque', () => {
   const rule = css.match(/\.proleak-timeline \{[^}]*\}/)[0];
   assert.match(rule, /background: rgb\(8, 10, 14\);/);
 });
+
+test('the time and what the point under the mouse is take a box as wide whatever they read', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = /\.proleak-timeline-clock \{([^}]*)\}/.exec(css)[1];
+  assert.match(rule, /(^|[ ;])width: \d+px;/);
+  assert.match(rule, /overflow: hidden;/);
+  assert.doesNotMatch(rule, /min-width/);
+});

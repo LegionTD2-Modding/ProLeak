@@ -205,16 +205,23 @@ internal static class WatchHud
     internal static Point Bookmark(ushort owner)
     {
         var theme = HudApi.HudTheme;
+        if (theme == "night")
+        {
+            var lane = SquareApi.GetRegion("Lane" + owner).Area;
+            var places = PlannedBuilds.For(owner, HudApi.GetWaveNumber()) is { } plan
+                ? plan.Select(f => (f.X, f.Y))
+                : Scoreboard.GetGridData(owner).Keys.Select(c => LaneFocus.Cell(c.x, c.y));
+            return LaneFocus.Middle(lane.BottomLeft.x, lane.BottomLeft.z, places) is { } middle ? new Point(middle.X, middle.Z) : lane.Center;
+        }
         var fighters = GameWorld.LiveUnits().Where(u =>
         {
             var p = Snapshot.UnitProperties[u];
             if (p.Owner.Get() != owner) { return false; }
-            var building = (p.Flags.Get() & TargetFilter.Building) != 0;
-            if ((theme == Fight && building) || (theme == "night" && !building)) { return false; }
+            if (theme == Fight && (p.Flags.Get() & TargetFilter.Building) != 0) { return false; }
             return MapApi.Get("units", p.UnitType.Get(), "unitclass") == "ai_fighter";
         }).ToList();
         if (fighters.Count > 0) { return Extensions.GetCenterOfMass(fighters); }
-        if (Snapshot.CurrentTime - _fightFrom <= FightersOut || theme == "night") { return SquareApi.GetRegion("Lane" + owner).Area.Center; }
+        if (Snapshot.CurrentTime - _fightFrom <= FightersOut) { return SquareApi.GetRegion("Lane" + owner).Area.Center; }
         return SquareApi.GetRegion(PlayerApi.IsPlayerAlly(owner, 1) ? "LCorridorTop" : "RCorridorTop").Area.Center;
     }
 
@@ -470,20 +477,26 @@ internal static class WatchHud
     // start of the build phase (the recording's sends of the wave, sent ahead); shown faded, as the
     // game shows a queued send, until the wave starts. Without it, as the game's teammates block
     // lists them: the sends shown for the wave, then those still queued.
-    private static List<object?> Mercenaries(ushort player, ushort defender, int wave, bool fight)
+    private static List<object?> Mercenaries(ushort player, ushort defender, int wave, bool fight, bool types = false)
     {
         var list = new List<object?>();
         if (defender <= 8 && Snapshot.PlayerProperties[defender].MercenariesReceivedPerWave.TryGetValue(wave, out var received))
         {
-            foreach (var g in received.GroupBy(t => t)) { list.Add(Icon(CosmeticInfo.GetCosmeticInfo(g.Key).Icon, g.Count(), queued: !fight)); }
+            foreach (var g in received.GroupBy(t => t)) { list.Add(Typed(Icon(CosmeticInfo.GetCosmeticInfo(g.Key).Icon, g.Count(), queued: !fight), g.Key, types)); }
             return list;
         }
-        foreach (var box in Scoreboard.GetBottomBoxData(player).Values) { list.Add(Icon(box.Image, box.Amount, queued: false)); }
+        foreach (var box in Scoreboard.GetBottomBoxData(player).Values) { list.Add(Typed(Icon(box.Image, box.Amount, queued: false), box.UnitType, types)); }
         if (player < UnitPurchasingQueues.AlliedMercenaryQueueCounts.Length && UnitPurchasingQueues.AlliedMercenaryQueueCounts[player] is { } queued)
         {
-            foreach (var kv in queued) { list.Add(Icon(MapApi.Get("units", kv.Key, "iconpath"), kv.Value, queued: true)); }
+            foreach (var kv in queued) { list.Add(Typed(Icon(MapApi.Get("units", kv.Key, "iconpath"), kv.Value, queued: true), kv.Key, types)); }
         }
         return list;
+    }
+
+    private static Dictionary<string, object?> Typed(Dictionary<string, object?> icon, string unitType, bool types)
+    {
+        if (types && TypeMarks.Of(unitType) is { } marks) { icon["types"] = marks; }
+        return icon;
     }
 
     // The king upgrades a player bought for the wave, from what the target lane receives as for
@@ -539,20 +552,21 @@ internal static class WatchHud
     private static void SendHover()
     {
         var players = Asked();
-        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll)).ToList());
-        GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
+        var types = _hoverAll && !_hoverAuto;
+        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, types)).ToList());
+        GroundOverlay.Set(Sends, _hoverAll ? players.Select(p => SendsUnder(p, types)).Where(i => i != null).ToList() : new List<object?>());
         _hoverShown = players.Count > 0;
     }
 
     // Under a lane: what its player sends to their target and the king upgrades they bought, for the wave.
-    private static object? SendsUnder(ushort player)
+    private static object? SendsUnder(ushort player, bool types)
     {
         var lane = SquareApi.GetRegion("Lane" + player).Area;
         if (lane.Width <= 0f) { return null; }
         var wave = HudApi.GetWaveNumber();
         var fight = HudApi.HudTheme == Fight;
         var defender = Defender(player);
-        var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
+        var icons = Mercenaries(player, defender, wave, fight, types).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
         if (icons.Count == 0) { return null; }
         var (near, far) = LaneRows.Sends(lane.BottomLeft.z);
         return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, far, new Dictionary<string, object?> { ["icons"] = icons });

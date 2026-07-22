@@ -16,41 +16,36 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class FighterBars
 {
-    private static readonly List<(short Tower, Transform Life, Transform Mana, float Width)> Tracked = new();
+    private static readonly List<(short Tower, GameObject Back, Transform Mana, float Width)> Tracked = new();
     // The game's bars hidden now, by the unit they stand over, with the scale they had.
-    private static readonly Dictionary<short, GameObject> Hidden = new();
+    private static readonly Dictionary<short, (Transform Bar, Vector3 Scale)> Hidden = new();
 
     /// <summary>
     /// An icon drawn with its bar: <paramref name="tower"/>'s, its fill <paramref name="width"/> map
     /// units across when full, on <paramref name="back"/>; filled now.
     /// </summary>
-    public static void Track(short tower, Transform life, Transform mana, float width) => Tracked.Add((tower, life, mana, width));
+    public static void Track(short tower, GameObject back, Transform mana, float width)
+    {
+        Tracked.Add((tower, back, mana, width));
+        Fill(tower, back, mana, width);
+    }
 
     /// <summary>Each frame while watching: the game's bars over the units whose icon shows hidden.</summary>
     public static void Tick()
     {
-        Tracked.RemoveAll(t => t.Life == null || t.Mana == null);
-        var units = Snapshot.UnitProperties;
-        var time = Snapshot.RenderTime;
+        Tracked.RemoveAll(t => t.Back == null || t.Mana == null);
         var hiding = new HashSet<short>();
-        foreach (var (tower, life, mana, width) in Tracked)
+        foreach (var (tower, back, mana, width) in Tracked)
         {
-            var fighter = GameWorld.FighterOf(tower);
-            var unit = IconBars.Follows(tower, fighter, fighter >= 0 && GameWorld.UnitObject(fighter) != null);
-            if (!GameWorld.UnitSlot(unit)) { continue; }
-            var p = units[unit];
-            Fill(life, width, IconBars.Share(p.Hp.GetLife(time), p.Hp.GetMaxLife(time)) ?? 0.0);
-            var full = IconBars.Share(p.Mana.GetLife(time), p.Mana.GetMaxLife(time));
-            mana.gameObject.SetActive(full != null);
-            Fill(mana, width, full ?? 0.0);
+            if (Fill(tower, back, mana, width) is not { } unit) { continue; }
             hiding.Add(unit);
             hiding.Add(tower);
         }
         foreach (var unit in hiding)
         {
-            if (GameWorld.LifebarOf(unit)?.gameObject is not { } bar) { continue; }
-            if (bar.activeSelf) { bar.SetActive(false); }
-            Hidden[unit] = bar;
+            if (GameWorld.LifebarOf(unit) is not { } bar) { continue; }
+            if (!Hidden.ContainsKey(unit)) { Hidden[unit] = (bar, bar.localScale); }
+            if (bar.localScale != Vector3.zero) { bar.localScale = Vector3.zero; }
         }
         foreach (var unit in Hidden.Keys.Where(u => !hiding.Contains(u)).ToList()) { Show(unit); }
     }
@@ -64,14 +59,25 @@ internal static class FighterBars
 
     private static void Show(short unit)
     {
-        if (Hidden.TryGetValue(unit, out var bar) && bar != null && !bar.activeSelf) { bar.SetActive(true); }
+        if (Hidden.TryGetValue(unit, out var was) && was.Bar != null) { was.Bar.localScale = was.Scale; }
         Hidden.Remove(unit);
     }
 
-    private static void Fill(Transform fill, float width, double share)
+    // The bar as full as the unit it follows is now; that unit, or null while it has none.
+    private static short? Fill(short tower, GameObject back, Transform mana, float width)
     {
-        var scale = fill.localScale;
-        var wide = Mathf.Max(0.0001f, width * System.Convert.ToSingle(share));
-        if (Mathf.Abs(scale.x - wide) > 0.0001f) { fill.localScale = new Vector3(wide, scale.y, scale.z); }
+        var fighter = GameWorld.FighterOf(tower);
+        var unit = IconBars.Follows(tower, fighter, fighter >= 0 && GameWorld.UnitObject(fighter) != null);
+        if (!GameWorld.UnitSlot(unit)) { return null; }
+        var p = Snapshot.UnitProperties[unit];
+        var time = Snapshot.RenderTime;
+        var full = IconBars.Share(p.Mana.GetLife(time), p.Mana.GetMaxLife(time));
+        var has = full != null;
+        if (back.activeSelf != has) { back.SetActive(has); }
+        if (mana.gameObject.activeSelf != has) { mana.gameObject.SetActive(has); }
+        var scale = mana.localScale;
+        var wide = Mathf.Max(0.0001f, width * System.Convert.ToSingle(full ?? 0.0));
+        if (Mathf.Abs(scale.x - wide) > 0.0001f) { mana.localScale = new Vector3(wide, scale.y, scale.z); }
+        return unit;
     }
 }

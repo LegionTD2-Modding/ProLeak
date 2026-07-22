@@ -64,14 +64,13 @@ internal static class LaneNight
         _day = day is { } d ? new Rect(d.Viewport.X, d.Viewport.Y, d.Viewport.Width, d.Viewport.Height) : null;
         var (glow, senders) = HoverLanes.Of(hovered, playing, p => WatchHud.Defender(System.Convert.ToUInt16(p)), overview: true);
         var tinted = (glow is { } g ? new[] { g } : new int[0]).Concat(senders).Distinct().ToList();
-        var cards = GroundCards.Shown().Concat(GroundSwords.Marks()).ToList();
-        var key = hovered + ":" + string.Join(",", tinted) + "|" + string.Join(";", cards.Select(c => c.Left + "," + c.Near));
+        var key = hovered + ":" + string.Join(",", tinted);
         if (key == _shaded) { return; }
         _shaded = key;
 
         var lanes = Enumerable.Range(1, MostLanes).Select(p => (Player: p, Box: Lane(p))).Where(l => l.Box != null).ToDictionary(l => l.Player, l => l.Box!.Value);
         if (lanes.Count == 0) { return; }
-        var lit = new[] { hovered }.Concat(tinted).Where(lanes.ContainsKey).Select(p => lanes[p]).Concat(cards).ToList();
+        var lit = new[] { hovered }.Concat(tinted).Where(lanes.ContainsKey).Select(p => lanes[p]).ToList();
         var ground = new GroundBox(lanes.Values.Min(b => b.Left) - HoverLanes.Everywhere, lanes.Values.Min(b => b.Near) - HoverLanes.Everywhere,
             lanes.Values.Max(b => b.Right) + HoverLanes.Everywhere, lanes.Values.Max(b => b.Far) + HoverLanes.Everywhere);
         // Flat at the lanes' height: the night reaches far past the map, where the ground has none.

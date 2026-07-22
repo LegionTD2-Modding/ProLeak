@@ -274,6 +274,16 @@ public class PinsTests
 
     private static bool IsCast(string line) => Cast.IsMatch(StringLiteral.Replace(line, "\"\""));
 
+    // The game turns its life bars on again at each of its slow ticks (UnitLifebars): a bar hidden
+    // under a fighter's icon goes by its scale, which the game never sets, so it never flickers back.
+    [Fact]
+    public void TheGamesLifeBarsHideByTheirScale()
+    {
+        var bars = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "FighterBars.cs"));
+        Assert.Contains("localScale = Vector3.zero", bars);
+        Assert.DoesNotMatch(@"bar\.SetActive\(false\)", bars);
+    }
+
     [Fact]
     public void NoCStyleCasts()
     {
