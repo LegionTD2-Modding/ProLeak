@@ -224,7 +224,7 @@ public class PinsTests
     public void AJumpAheadLandsAfterWhatWasSentAndReplacesAWaitingRewind()
     {
         var text = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        Assert.Contains("w.RewindTo = null;", Block(text, "private string? SeekTo(", "if (Math.Abs(target - at) < SeekSlack)"));
+        Assert.Contains("w.Seek.DropBack()", Block(text, "private string? SeekTo(", "if (Math.Abs(target - at) < SeekSlack)"));
         Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", Block(text, "if (jump is { } ahead)", "var stopped"));
     }
 
@@ -282,6 +282,38 @@ public class PinsTests
         var bars = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "FighterBars.cs"));
         Assert.Contains("localScale = Vector3.zero", bars);
         Assert.DoesNotMatch(@"bar\.SetActive\(false\)", bars);
+    }
+
+    // The game's crossed swords picture tops out at a third of full alpha: drawn as it is, it shows grey.
+    [Fact]
+    public void TheCrossedSwordsOnTheGroundDrawSolid()
+    {
+        var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
+        Assert.Contains("Texture(HudPictures.Path(SwordsPicture), solid: true)", art);
+        Assert.Contains("AlphaStretch.Solid(", art);
+    }
+
+    // The icons on the ground never carry a mana bar.
+    [Fact]
+    public void TheGroundManaBarsShowOnlyGrowingMana()
+    {
+        var bars = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "FighterBars.cs"));
+        Assert.Contains("var has = full != null && Progresses(GameWorld.TypeOf(unit));", bars);
+        Assert.Contains("IconBars.Progresses(", bars);
+    }
+
+    // The types show in place of the fighters' icons while Ctrl is held; the sends under the lanes never carry them.
+    [Fact]
+    public void TheTypesShowOnTheFightersOnlyWithCtrl()
+    {
+        var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
+        Assert.Contains("OverviewHover.Fighters(p, bars: _hoverAll, _types)", hud);
+        Assert.Contains("KeyCode.LeftControl", hud);
+        Assert.DoesNotContain("TypeMarks.Of", hud);
+        var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
+        var sends = art.Substring(art.IndexOf("private static void Sends(", System.StringComparison.Ordinal));
+        sends = sends.Substring(0, sends.IndexOf("private static void Leak(", System.StringComparison.Ordinal));
+        Assert.DoesNotContain("types", sends);
     }
 
     [Fact]

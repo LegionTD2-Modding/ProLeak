@@ -27,4 +27,23 @@ public class IconBarsTests
         Assert.Equal(7, IconBars.Follows(7, 42, fighterOut: false));
         Assert.Equal(7, IconBars.Follows(7, -1, fighterOut: true));
     }
+
+    [Theory]
+    [InlineData(75, "DisableManaRegen,FishermanTraining,ManaTransferOnUpgrade")]
+    [InlineData(4, "ArmWithShuriken,Generator,ManaTransferOnBecomesFighter,ResetManaOnBecomesTower")]
+    [InlineData(0, "SpiritOffering")]
+    public void ManaCarriedFromWaveToWaveShowsItsBar(double mana, string orders)
+    {
+        Assert.True(IconBars.Progresses(mana, orders.Split(',')));
+    }
+
+    [Theory]
+    [InlineData(25, "Acrobatics")]
+    [InlineData(50, "Aegis,DisableManaRegen")]
+    [InlineData(15, "Generator")]
+    [InlineData(40, "")]
+    public void ManaThatStartsEachWaveTheSameShowsNoBar(double mana, string orders)
+    {
+        Assert.False(IconBars.Progresses(mana, orders.Split(',')));
+    }
 }

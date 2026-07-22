@@ -212,6 +212,7 @@ public static class PlaybackBar
         "seek" when value >= 0f && !float.IsInfinity(value) => ("seek", value),
         "previous" => ("previous", 0f),
         "next" => ("next", 0f),
+        "fight" => ("fight", 0f),
         "quit" => ("leave", 0f),
         "overview" => ("overview", value >= 0.5f ? 1f : 0f),
         "timeline" => ("timeline", 0f),

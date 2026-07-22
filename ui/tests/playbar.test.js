@@ -388,3 +388,30 @@ test('the time and what the point under the mouse is take a box as wide whatever
   assert.match(rule, /overflow: hidden;/);
   assert.doesNotMatch(rule, /min-width/);
 });
+
+test('beside the time, buttons go to the previous wave, the next wave and the next fight', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  const steps = byClass(doc.body, 'proleak-timeline-step');
+  assert.deepStrictEqual(steps.map((s) => s.attrs.title), ['Previous wave', 'Next wave', 'Next fight']);
+  assert.ok(steps.every((s) => s.parentNode.className === 'proleak-timeline-now'));
+  steps.forEach((s) => press(s, 0));
+  assert.deepStrictEqual(sent.filter((m) => m.op === 'playback.control').map((m) => m.button), ['previous', 'next', 'fight']);
+});
+
+test('a wave button shows the spinner until the time moves, and a refused press lets it go', () => {
+  const doc = fakeDocument(true);
+  const waiting = [];
+  const b = ProLeakPlaybar.create(doc, () => {}, (fn, ms) => waiting.push({ fn, ms }));
+  b.set(shown({ timeline: true, seconds: 90, paused: true }));
+  press(byClass(doc.body, 'proleak-timeline-step')[2], 0);
+  waiting.shift().fn();
+  b.set(shown({ timeline: true, seconds: 90, paused: true }));
+  assert.ok(doc.getElementById('proleak-playback-seeking'));
+  b.set(shown({ timeline: true, seconds: 136, paused: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+  press(byClass(doc.body, 'proleak-timeline-step')[1], 0);
+  assert.ok(doc.getElementById('proleak-playback-seeking'));
+  b.set(shown({ timeline: true, seconds: 136, paused: true, refused: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+});

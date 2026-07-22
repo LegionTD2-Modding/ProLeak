@@ -585,44 +585,10 @@ test('with Q, the legion spell\'s title shows the spells everyone chose from und
   assert.strictEqual(head().attrs.title, undefined);
 });
 
-test('a thin bar parts the left panes from the right ones, first on the page; none in the standard view', () => {
-  const p = page();
-  watched(p);
-  const bar = () => p.doc.getElementById('proleak-overview-divider');
-  assert.ok(bar());
-  assert.strictEqual(bar().className, 'proleak-overview-divider');
-  assert.strictEqual(byClass(p.doc.body, 'proleak-overview-divider').length, 1);
-  p.o.layout({ standard: true, panes: [{ area: [0, 0, 1, 1], players: [1, 2, 5, 6], king: false }] });
-  assert.strictEqual(bar(), null);
-  p.o.layout(HALVES);
-  assert.ok(bar());
-  p.o.state({ watching: false });
-  assert.strictEqual(bar(), null);
+test('the boards title colour is the divider colour the panes leave between them', () => {
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
-  // Under all else on the page, the top bar among it.
-  assert.match(css, /\.proleak-overview-divider \{[^}]*z-index: -1;[^}]*background: rgb\(24, 52, 56\);/);
   assert.match(css, /\.proleak-board-head \.proleak-board-in \{ background: rgb\(24, 52, 56\);/);
-});
-
-test('the bar starts under the top of the page: the top bar, what hangs from it and the timeline there; tooltips and parts further down never count', () => {
-  const p = page();
-  const part = (top, height, className) => Object.assign(node('div', className), { getBoundingClientRect: () => ({ top, height, left: 0, width: 10 }) });
-  const parts = {
-    '#Masthead': [part(14, 100)],
-    '#Masthead *': [part(20, 60), part(118, 30), part(150, 400, 'tooltip below'), part(0, 0)],
-    '#proleak-timeline': [part(600, 52)],
-  };
-  const others = p.doc.querySelectorAll;
-  p.doc.querySelectorAll = (sel) => parts[sel] || others(sel);
-  watched(p);
-  // The top bar from 14 to 114, the play button hanging from it to 148; the tooltip and the timeline dragged low never count.
-  assert.strictEqual(p.doc.getElementById('proleak-overview-divider').style.top, '148px');
-  parts['#proleak-timeline'] = [part(0, 52)];
-  p.o.layout(HALVES);
-  assert.strictEqual(p.doc.getElementById('proleak-overview-divider').style.top, '148px');
-  parts['#proleak-timeline'] = [part(0, 160)];
-  p.o.layout(HALVES);
-  assert.strictEqual(p.doc.getElementById('proleak-overview-divider').style.top, '160px');
+  assert.doesNotMatch(css, /proleak-overview-divider/);
 });
 
 test('a replay makes each column as wide as its widest entry of the whole recording from the start', () => {

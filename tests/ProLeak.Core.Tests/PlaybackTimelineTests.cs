@@ -63,6 +63,20 @@ public class PlaybackTimelineTests
         Assert.Null(PlaybackTimeline.Previous(waves, 20000, 5400, 200000));
         Assert.Equal(81300, PlaybackTimeline.Next(waves, 20000, 5400, 200000));
     }
+    [Fact]
+    public void SkippingToTheFightGoesToTheWavesOwnInItsBuildPhaseAndTheNextOneInAFight()
+    {
+        Assert.Equal(127800, PlaybackTimeline.NextFight(Waves, 60000, First, Last));
+        Assert.Equal(203800, PlaybackTimeline.NextFight(Waves, 127800, First, Last));
+        Assert.Equal(203800, PlaybackTimeline.NextFight(Waves, 150000, First, Last));
+    }
+
+    [Fact]
+    public void ThereIsNoFightToSkipToPastTheLastOneReached()
+    {
+        Assert.Null(PlaybackTimeline.NextFight(Waves, 295400, First, Last));
+        Assert.Null(PlaybackTimeline.NextFight(Waves, 280000, First, 290000));
+    }
 }
 
 public class PlaybackRestartTests
@@ -76,4 +90,5 @@ public class PlaybackRestartTests
     [InlineData("game", 30000, PlaybackRestart.Step.GiveUp)]
     public void TheReplayIsJoinedAgainOnceTheGameIsBackInItsMenus(string? view, long waited, PlaybackRestart.Step step) =>
         Assert.Equal(step, PlaybackRestart.Next(view, waited));
+
 }

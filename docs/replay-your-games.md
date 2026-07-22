@@ -271,21 +271,25 @@ The mouse on a line shows, for that player:
 ++tab++ does the same for every player at once, without the lane glow, swords, chevrons and night
 (they would mark every lane), with each name card whole and bordered in its player's colour, and
 only the mercenaries and king upgrades each player sends beside the board, on the left (no name, no
-arrow; a click still takes the mouse to the line of the player they go to). It also lays under each lane the mercenaries its player sends and the king
-upgrades they bought for the wave, faded while queued, and draws each fighter's mana bar (for a
-fighter with mana) along the foot of its icon on the ground, in place of the game's bars over the
-unit. ++tab++ held (autotab never) also marks each fighter's icon and each mercenary sent under
-the lanes with its attack type at its top left and its armor type at its top right, each with how
-it fares against the wave the game's unit tooltip compares it with (the next wave, the one under
-way in a fight), as the tooltip writes it: the attack's bonus or loss of damage against the
-wave's armor, and the armor's against the wave's attack, in green when it helps the unit and red
-when it hurts, none when even. A unit that deals no damage shows no attack type. With ++tab++ on, the mouse on a line still
-marks that player's lanes and shows their waves on the top bar, shows their line's sides whole,
-and shows their name card whole and bordered and only the two cards tied to theirs, faint. With
-neither ++tab++ nor a name under the mouse, every name card shows faint and plain. In a replay the sends show from the start of
-the build phase (the recording learns of the other team's only at the wave's start, and playback
-shows them early).
-The mouse on the top bar's waves also shows every wave.
+arrow; a click still takes the mouse to the line of the player they go to). It also lays under each
+lane the mercenaries its player sends and the king upgrades they bought for the wave, faded while
+queued, and hides the game's bars over each fighter whose icon lies on the ground.
+
+++ctrl++ held shows each fighter on the ground (with ++tab++, autotab or a name under the mouse)
+as its types in place of its icon: its attack type over the top-left half and its armor type over
+the bottom-right half, split from the top-right corner to the bottom-left. Over each half is how
+that type fares against the wave the game's unit tooltip compares it with (the next wave, the one
+under way in a fight), as the tooltip reckons it: the attack's bonus or loss of damage against the
+wave's armor, and the armor's against the wave's attack. The percent carries a `+` when it helps
+the unit and a `-` when it hurts, `0%` when even, with a black halo around it. It and that half of
+the icon's frame take their colour from these stops, mixed between the two around a percent:
+
+With ++tab++ on, the mouse on a line still marks that player's lanes and shows their waves on the
+top bar, shows their line's sides whole, and shows their name card whole and bordered and only the
+two cards tied to theirs, faint. With ++tab++ off and no name under the mouse, every name card
+shows faint and plain. In a replay the sends show from the start of the build phase (the recording
+learns of the other team's only at the wave's start, and playback shows them early). The mouse on
+the top bar's waves also shows every wave.
 
 The top bar keeps its five places to the end of the game: near the last wave the places on the
 right stay empty, so the waves never move to the middle. Each sudden death plays wave 21 again and

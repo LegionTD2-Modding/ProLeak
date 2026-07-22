@@ -40,9 +40,9 @@ public static class TypeEdges
     // As the game's relative bonus percent: the distance from 1 in whole percents, signed by whom it helps.
     private static Edge Of(float multiplier, bool invert)
     {
-        var percent = Convert.ToInt32(Math.Round(Math.Abs(1f - multiplier) * 100f));
-        if (multiplier > 1f) { return new Edge((invert ? "-" : "+") + percent + "%", !invert); }
-        if (multiplier < 1f) { return new Edge((invert ? "+" : "-") + percent + "%", invert); }
+        var percent = Convert.ToInt32(Math.Round(Math.Abs(1f - multiplier) * 100f)) + "%";
+        if (multiplier > 1f) { return new Edge(percent, !invert); }
+        if (multiplier < 1f) { return new Edge(percent, invert); }
         return new Edge("", null);
     }
 }

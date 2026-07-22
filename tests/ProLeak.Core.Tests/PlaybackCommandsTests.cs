@@ -140,6 +140,7 @@ public class PlaybackBarTests
     [InlineData("seek", 312f, "seek", 312f)]
     [InlineData("previous", 0f, "previous", 0f)]
     [InlineData("next", 0f, "next", 0f)]
+    [InlineData("fight", 0f, "fight", 0f)]
     [InlineData("quit", 0f, "leave", 0f)]
     [InlineData("overview", 1f, "overview", 1f)]
     [InlineData("overview", 0f, "overview", 0f)]

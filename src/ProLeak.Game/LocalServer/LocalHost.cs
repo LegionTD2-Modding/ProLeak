@@ -437,6 +437,7 @@ internal sealed partial class LocalHost
             Recording.PlaybackDaylight.On = false;
             Ui.SpectatorOverview.End();
             Recording.PlaybackAudio.Unmute();
+            Ui.ScreenPanes.Shared.Still = false;
             Ui.PlannedBuilds.Clear();
         }
         _watching = null;

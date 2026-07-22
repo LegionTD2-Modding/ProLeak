@@ -41,6 +41,12 @@ var ProLeakPlaybar = (function () {
   // A click this close to the start of a phase goes to it.
   var SnapPixels = 6;
   var BuildIcon = 'hud/img/ui/defense_wht.png';
+  // The buttons beside the time: the previous wave, the next wave, the next fight.
+  var Jumps = [
+    { button: 'previous', icon: 'hud/img/small-icons/left-arrow.png', title: 'Previous wave' },
+    { button: 'next', icon: 'hud/img/small-icons/right-arrow.png', title: 'Next wave' },
+    { button: 'fight', icon: 'hud/img/ui/attack_wht.png', title: 'Next fight' },
+  ];
   var FightIcon = 'hud/img/ui/attack_wht.png';
   var SeekingId = 'proleak-playback-seeking';
   var Spinner = 'hud/img/ui/loading.gif';
@@ -116,7 +122,22 @@ var ProLeakPlaybar = (function () {
     // Playback goes to a second of the recording: the spinner shows, then the seek goes out. A
     // second playback is already at goes nowhere.
     function seek(seconds) {
-      var target = { seconds: seconds };
+      spin({ seconds: seconds }, function () { control('seek', seconds); });
+    }
+
+    // Playback goes to another wave or fight (a button beside the time): the spinner shows until
+    // the time moves, then the press goes out.
+    function jump(button) {
+      spin({ from: state ? state.seconds || 0 : 0 }, function () { control(button); });
+    }
+
+    // Whether playback is where a seek or jump went.
+    function there(target, seconds) {
+      return target.seconds !== undefined ? Math.abs(seconds - target.seconds) <= ArrivedSeconds
+        : Math.abs(seconds - target.from) > ArrivedSeconds;
+    }
+
+    function spin(target, go) {
       going = target;
       if (!doc.getElementById(SeekingId)) {
         var spin = el('img', 'proleak-playback-seeking');
@@ -124,7 +145,7 @@ var ProLeakPlaybar = (function () {
         spin.setAttribute('src', Spinner);
         doc.body.appendChild(spin);
       }
-      after(function () { control('seek', seconds); }, DrawnMillis);
+      after(go, DrawnMillis);
       after(function () { if (going === target) { arrived(); } }, GiveUpMillis);
     }
 
@@ -337,7 +358,18 @@ var ProLeakPlaybar = (function () {
       var panel = el('div', 'proleak-timeline');
       panel.id = TimelineId;
       var clockBox = panel.appendChild(el('div', 'proleak-timeline-clock'));
-      clockBox.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      var now = clockBox.appendChild(el('div', 'proleak-timeline-now'));
+      now.appendChild(el('span', 'proleak-timeline-time', clock(m.seconds || 0) + ' / ' + clock(length)));
+      Jumps.forEach(function (step) {
+        var b = el('img', 'proleak-timeline-step');
+        b.setAttribute('src', step.icon);
+        b.setAttribute('title', step.title);
+        b.addEventListener('mousedown', function (e) {
+          if (e && e.stopPropagation) { e.stopPropagation(); }
+          jump(step.button);
+        });
+        now.appendChild(b);
+      });
       clockBox.appendChild(el('div', 'proleak-timeline-peek')).id = PeekId;
       // While the game lets its HUD be moved, anywhere on the panel but its line moves it, at the
       // width it had, outlined as the game outlines its own modules then; otherwise it stays put.
@@ -412,7 +444,8 @@ var ProLeakPlaybar = (function () {
     }
 
     function set(m) {
-      if (!m.show || (going && Math.abs(m.seconds - going.seconds) <= ArrivedSeconds)) { arrived(); }
+      // There, or the press refused (the host says why in the chat).
+      if (!m.show || m.refused || (going && there(going, m.seconds))) { arrived(); }
       if (!m.show) {
         state = null;
         remove(Id);

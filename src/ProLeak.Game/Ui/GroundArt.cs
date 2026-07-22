@@ -64,15 +64,17 @@ internal static class GroundArt
     // A unit's types in place of its icon (Ctrl): each type's picture this part of the icon a side,
     // in its corner, cut at the diagonal; each percent this part of the icon wide and tall, in its
     // half, outlined this thick and haloed in black this far (a share of its height) each way.
-    private const float TypeMark = 0.38f;
-    private const float EdgeWide = 0.6f;
-    private const float EdgeTall = 0.75f;
+    private const float TypeIcon = 0.75f;
+    private const float TypeTextWide = 0.72f;
+    private const float TypeTextTall = 0.4f;
+    private const float TypeOutline = 0.45f;
     // A name card's border, this part of its height.
     private const float CardBorder = 0.05f;
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
     private static Mesh? _quad;
     private static readonly Dictionary<GroundLayer, Material> Flats = new();
+    private static readonly Dictionary<bool, Mesh> Halves = new();
     private static MaterialPropertyBlock? _block;
 
     // The depth test of the shaders below (UI/Default, TextMeshPro): CompareFunction.LessEqual, Always.
@@ -113,7 +115,7 @@ internal static class GroundArt
             case "text": Text(box, data); break;
             case "image": box.Picture(Texture(Str(data, "src")), 0f, 0f, w, h); break;
             case "chevrons": box.Picture(ChevronPicture(), 0f, 0f, w, h, Tint(data)); break;
-            case "swords": box.Picture(Texture(HudPictures.Path(SwordsPicture)), 0f, 0f, w, h); break;
+            case "swords": box.Picture(Texture(HudPictures.Path(SwordsPicture), solid: true), 0f, 0f, w, h); break;
             case "sends": Sends(box, data); break;
             case "board": BoardOf(box, data); break;
             case "night": box.Fill(Night, 0f, 0f, w, h); break;
@@ -141,7 +143,9 @@ internal static class GroundArt
     {
         var edge = box.Height * 0.06f;
         box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
-        box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
+        var types = data.TryGetValue("types", out var t) ? t as IReadOnlyDictionary<string, object?> : null;
+        if (types == null) { box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge); }
+        else { Types(box, types, edge); }
         if (data.ContainsKey("unit"))
         {
             // The game's bars over the unit hide while its icon shows (FighterBars).
@@ -152,32 +156,31 @@ internal static class GroundArt
             var mana = box.Fill(ManaBlue, edge, edge, wide, manaTall);
             FighterBars.Track(unit, back, mana.transform, wide);
         }
-        if (data.TryGetValue("types", out var t) && t is IReadOnlyDictionary<string, object?> types) { Types(box, types, 0f, 0f, box.Width); }
     }
 
-    // A unit's attack type at the top left of its icon (a square of side <paramref name="side"/>
-    // from x, y) and its armor type at the top right, each with how it fares against the wave
-    // over it, in green or red (TypeMarks).
-    private static void Types(Box box, IReadOnlyDictionary<string, object?> types, float x, float y, float side)
+    // In place of a unit's icon (inside its frame, <paramref name="edge"/> wide): its attack type
+    // over the top-left half and its armor type over the bottom-right half, split from the top
+    // right corner to the bottom left, each with how it fares against the wave over it, signed,
+    // from red through white to green (TypeMarks). A unit that deals no damage leaves the attack
+    // half dark, its frame black.
+    private static void Types(Box box, IReadOnlyDictionary<string, object?> types, float edge)
     {
-        var mark = side * TypeMark;
-        var top = y + side - mark;
-        Edge(box, types, "attack", x, top, mark, side, left: true);
-        Edge(box, types, "armor", x + side - mark, top, mark, side, left: false);
+        var (x, y, w, h) = (edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
+        var attack = Str(types, "attack");
+        if (attack.Length > 0) { box.Half(Texture(HudPictures.Path(attack)), x, y, w, h, upper: true); }
+        var armor = Str(types, "armor");
+        if (armor.Length > 0) { box.Half(Texture(HudPictures.Path(armor)), x, y, w, h, upper: false); }
+        var (tw, th) = (w * TypeTextWide, h * TypeTextTall);
+        Percent(box, types, "attack", x, y + h - th, tw, th, TextAlignmentOptions.TopLeft);
+        // Clear of the mana bar along the foot.
+        Percent(box, types, "armor", x + w - tw, y + box.Height * IconBars.ManaTall, tw, th, TextAlignmentOptions.BottomRight);
     }
 
-    private static void Edge(Box box, IReadOnlyDictionary<string, object?> types, string key, float x, float y, float mark, float side, bool left)
+    private static void Percent(Box box, IReadOnlyDictionary<string, object?> types, string key, float x, float y, float w, float h, TextAlignmentOptions align)
     {
-        var icon = Str(types, key);
-        if (icon.Length == 0) { return; }
-        box.Fill(Color.black, x, y, mark, mark);
-        box.Picture(Texture(HudPictures.Path(icon)), x, y, mark, mark);
         var text = Str(types, key + "Text");
-        if (text.Length == 0) { return; }
-        var color = ColorUtility.TryParseHtmlString(Str(types, key + "Color"), out var c) ? c : Color.white;
-        var wide = side * EdgeWide;
-        box.Text(text, color, left ? x : x + mark - wide, y + (mark - mark * EdgeTall) / 2f, wide, mark * EdgeTall,
-            align: left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.MidlineRight, inset: 0f, outline: CountOutline);
+        if (text.Length == 0 || !ColorUtility.TryParseHtmlString(Str(types, key + "Color"), out var color)) { return; }
+        box.Text(text, color, x, y, w, h, inset: 0f, outline: TypeOutline, align: align);
     }
 
     // A lane's sends and king upgrades, side by side in the middle of the box, each with how many
@@ -198,7 +201,6 @@ internal static class GroundArt
             box.Fill(new Color(0f, 0f, 0f, queued ? QueuedFaint : 1f), x, (box.Height - side) / 2f, side, side);
             var inset = side * SendFrame;
             box.Picture(Texture(HudPictures.Path(Str(icon, "image"))), x + inset, (box.Height - side) / 2f + inset, side - 2f * inset, side - 2f * inset, faint);
-            if (icon.TryGetValue("types", out var t) && t is IReadOnlyDictionary<string, object?> types) { Types(box, types, x, (box.Height - side) / 2f, side); }
             var amount = Convert.ToInt32(Number(icon, "amount"), CultureInfo.InvariantCulture);
             if (amount > 1)
             {
@@ -319,9 +321,10 @@ internal static class GroundArt
 
     // A picture of the game's UI folder, read once (when solid, its copy with every pixel of any
     // opacity fully opaque, made once: SolidPixels); null when it cannot be read.
-    private static Texture2D? Texture(string path)
+    private static Texture2D? Texture(string path, bool solid = false)
     {
-        if (Pictures.TryGetValue(path, out var known)) { return known; }
+        var key = solid ? "solid:" + path : path;
+        if (Pictures.TryGetValue(key, out var known)) { return known; }
         Texture2D? texture = null;
         var file = Path.GetFullPath(Path.Combine(Root, path));
         var inside = Root.Length > 0 && file.StartsWith(Path.GetFullPath(Root), StringComparison.Ordinal);
@@ -333,8 +336,18 @@ internal static class GroundArt
                 UnityEngine.Object.Destroy(texture);
                 texture = null;
             }
+            else if (solid)
+            {
+                var pixels = texture.GetPixels32();
+                var rgba = new byte[pixels.Length * 4];
+                for (var i = 0; i < pixels.Length; i++) { (rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]) = (pixels[i].r, pixels[i].g, pixels[i].b, pixels[i].a); }
+                AlphaStretch.Solid(rgba);
+                for (var i = 0; i < pixels.Length; i++) { pixels[i].a = rgba[i * 4 + 3]; }
+                texture.SetPixels32(pixels);
+                texture.Apply(updateMipmaps: true);
+            }
         }
-        Pictures[path] = texture;
+        Pictures[key] = texture;
         return texture;
     }
 
@@ -357,6 +370,25 @@ internal static class GroundArt
         _quad.triangles = new[] { 0, 2, 1, 0, 3, 2 };
         _quad.RecalculateBounds();
         return _quad;
+    }
+
+    // Half of the unit square, cut from the top-right corner to the bottom-left (the quad's own two
+    // triangles): the top-left half or the bottom-right. A picture on it fills TypeIcon of the square
+    // a side, in that half's corner, its far corner cut off.
+    private static Mesh Half(bool upper)
+    {
+        if (Halves.TryGetValue(upper, out var known) && known != null) { return known; }
+        var corners = upper
+            ? new[] { new Vector2(0f, 0f), new Vector2(0f, 1f), new Vector2(1f, 1f) }
+            : new[] { new Vector2(0f, 0f), new Vector2(1f, 1f), new Vector2(1f, 0f) };
+        var origin = upper ? new Vector2(0f, 1f - TypeIcon) : new Vector2(1f - TypeIcon, 0f);
+        var mesh = new Mesh { name = "ProLeak.Ground.Half." + (upper ? "Upper" : "Lower") };
+        mesh.vertices = corners.Select(c => new Vector3(c.x, c.y, 0f)).ToArray();
+        mesh.uv = corners.Select(c => (c - origin) / TypeIcon).ToArray();
+        mesh.triangles = new[] { 0, 1, 2 };
+        mesh.RecalculateBounds();
+        Halves[upper] = mesh;
+        return mesh;
     }
 
     private static Material Flat(GroundLayer mode)
@@ -412,11 +444,17 @@ internal static class GroundArt
             if (texture != null) { Quad(texture, tint, x, y, w, h); }
         }
 
-        private GameObject Quad(Texture2D? texture, Color color, float x, float y, float w, float h)
+        /// <summary>A picture (or, without one, a colour) over half the rectangle: its top-left half (<paramref name="upper"/>) or its bottom-right (GroundArt.Half).</summary>
+        public void Half(Texture2D? texture, float x, float y, float w, float h, bool upper)
+        {
+            if (texture != null) { Quad(texture, Color.white, x, y, w, h, GroundArt.Half(upper)); }
+        }
+
+        private GameObject Quad(Texture2D? texture, Color color, float x, float y, float w, float h, Mesh? mesh = null)
         {
             var go = Part("Quad", x, y);
             go.transform.localScale = new Vector3(w, h, 1f);
-            go.AddComponent<MeshFilter>().sharedMesh = GroundArt.Quad();
+            go.AddComponent<MeshFilter>().sharedMesh = mesh != null ? mesh : GroundArt.Quad();
             var r = go.AddComponent<MeshRenderer>();
             r.sharedMaterial = Flat(_mode);
             r.sortingOrder = _order;

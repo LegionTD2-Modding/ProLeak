@@ -56,6 +56,8 @@ internal static class WatchHud
     private static bool _hoverShown;
     // Every lane is shown through autotab: a player under the mouse is marked as a lone one is.
     private static bool _hoverAuto;
+    // Ctrl is held: each fighter shown on the ground shows its types in place of its icon.
+    private static bool _types;
 
     // Whether a fight is on, as the overview tracks it: the HUD's theme alone does not say, as a
     // spectator's comes back to night only through the recorded player's own wave.
@@ -124,6 +126,8 @@ internal static class WatchHud
         Guard(SendIcons.Tick);
         Guard(WatchHides.Tick);
         Guard(FighterBars.Tick);
+        // Ctrl let go (its press goes through the game's input, which leaves it out in menus and the chat).
+        if (_types && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)) { Types(false); }
         Guard(PaneFloats.Overlays);
         Guard(GroundOverlay.Tick);
         Guard(GoIfDue);
@@ -303,6 +307,7 @@ internal static class WatchHud
         _hover = 0;
         _hoverAll = false;
         _hoverShown = false;
+        _types = false;
         _going = 0;
         ShowPointer(false);
         LeakMarks.End();
@@ -477,26 +482,20 @@ internal static class WatchHud
     // start of the build phase (the recording's sends of the wave, sent ahead); shown faded, as the
     // game shows a queued send, until the wave starts. Without it, as the game's teammates block
     // lists them: the sends shown for the wave, then those still queued.
-    private static List<object?> Mercenaries(ushort player, ushort defender, int wave, bool fight, bool types = false)
+    private static List<object?> Mercenaries(ushort player, ushort defender, int wave, bool fight)
     {
         var list = new List<object?>();
         if (defender <= 8 && Snapshot.PlayerProperties[defender].MercenariesReceivedPerWave.TryGetValue(wave, out var received))
         {
-            foreach (var g in received.GroupBy(t => t)) { list.Add(Typed(Icon(CosmeticInfo.GetCosmeticInfo(g.Key).Icon, g.Count(), queued: !fight), g.Key, types)); }
+            foreach (var g in received.GroupBy(t => t)) { list.Add(Icon(CosmeticInfo.GetCosmeticInfo(g.Key).Icon, g.Count(), queued: !fight)); }
             return list;
         }
-        foreach (var box in Scoreboard.GetBottomBoxData(player).Values) { list.Add(Typed(Icon(box.Image, box.Amount, queued: false), box.UnitType, types)); }
+        foreach (var box in Scoreboard.GetBottomBoxData(player).Values) { list.Add(Icon(box.Image, box.Amount, queued: false)); }
         if (player < UnitPurchasingQueues.AlliedMercenaryQueueCounts.Length && UnitPurchasingQueues.AlliedMercenaryQueueCounts[player] is { } queued)
         {
-            foreach (var kv in queued) { list.Add(Typed(Icon(MapApi.Get("units", kv.Key, "iconpath"), kv.Value, queued: true), kv.Key, types)); }
+            foreach (var kv in queued) { list.Add(Icon(MapApi.Get("units", kv.Key, "iconpath"), kv.Value, queued: true)); }
         }
         return list;
-    }
-
-    private static Dictionary<string, object?> Typed(Dictionary<string, object?> icon, string unitType, bool types)
-    {
-        if (types && TypeMarks.Of(unitType) is { } marks) { icon["types"] = marks; }
-        return icon;
     }
 
     // The king upgrades a player bought for the wave, from what the target lane receives as for
@@ -552,21 +551,27 @@ internal static class WatchHud
     private static void SendHover()
     {
         var players = Asked();
-        var types = _hoverAll && !_hoverAuto;
-        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, types)).ToList());
-        GroundOverlay.Set(Sends, _hoverAll ? players.Select(p => SendsUnder(p, types)).Where(i => i != null).ToList() : new List<object?>());
+        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, _types)).ToList());
+        GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
         _hoverShown = players.Count > 0;
     }
 
+    private static void Types(bool held)
+    {
+        if (held == _types) { return; }
+        _types = held;
+        Guard(SendHover);
+    }
+
     // Under a lane: what its player sends to their target and the king upgrades they bought, for the wave.
-    private static object? SendsUnder(ushort player, bool types)
+    private static object? SendsUnder(ushort player)
     {
         var lane = SquareApi.GetRegion("Lane" + player).Area;
         if (lane.Width <= 0f) { return null; }
         var wave = HudApi.GetWaveNumber();
         var fight = HudApi.HudTheme == Fight;
         var defender = Defender(player);
-        var icons = Mercenaries(player, defender, wave, fight, types).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
+        var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
         if (icons.Count == 0) { return null; }
         var (near, far) = LaneRows.Sends(lane.BottomLeft.z);
         return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, far, new Dictionary<string, object?> { ["icons"] = icons });
@@ -597,6 +602,14 @@ internal static class WatchHud
         {
             if (_watching) { Send(new Dictionary<string, object?> { ["op"] = "overview.key", ["id"] = "core/overview", ["key"] = "q" }); }
         });
+        // Ctrl held: the fighters on the ground show their types (let go in Follow).
+        foreach (var ctrl in new[] { KeyCode.LeftControl, KeyCode.RightControl })
+        {
+            InputApi.BindHardcodedKey(ctrl, InputPressedType.Down, InputType.DisabledIfMenuOrChat, () =>
+            {
+                if (_watching) { Types(true); }
+            });
+        }
         // Let go whatever is open, so a Tab held never stays held.
         InputApi.BindHardcodedKey(KeyCode.Tab, InputPressedType.Up, InputType.Hardcoded, () =>
         {

@@ -49,8 +49,12 @@ internal sealed partial class LocalHost
         public IReadOnlyDictionary<int, string> WaveIcons { get; set; } = new Dictionary<int, string>();
         // Records before this tick were skipped over: their passing effects, sounds and texts are left out.
         public long SeekFloor { get; set; } = long.MinValue;
-        // Paused when the seek began: it catches up in one frame, sound off, then pauses again.
-        public bool HoldPaused { get; set; }
+        // The seek under way: a jump waiting for its frame, and a paused seek playing on to settle.
+        public PlaybackSeek Seek { get; } = new();
+        // Paused, or a paused seek still settling: as the watcher sees it.
+        public bool Paused => Player.Paused || Seek.Holding;
+        // The watcher's rate (a settling seek plays faster).
+        public float Rate => Seek.Holding ? Seek.HeldRate : Player.Rate;
         // The timeline shows (-timeline); from the start as replay_start_timeline says.
         public bool Timeline { get; set; }
         // The game's clock kept from running ahead of the recording.
@@ -74,11 +78,6 @@ internal sealed partial class LocalHost
         // translated recording, which goes back by starting again); where going back goes, and
         // the frames left before it does.
         public Recording.RewindFeed? Rewind { get; set; }
-        public long? RewindTo { get; set; }
-        public int RewindWait { get; set; }
-        // A point ahead playback jumps to: the game's clock goes there at once, and what lies
-        // between goes out in one frame.
-        public long? JumpTo { get; set; }
         public long First { get; set; } = -1;
         public long Last { get; set; }
         // The last record sent and when (recorded seconds); why playback stopped, if the game failed to read one.
@@ -253,7 +252,8 @@ internal sealed partial class LocalHost
         // Started again further back: it plays from there, what comes before passing at once.
         var from = Math.Max(countdown ?? long.MinValue, startAt ?? long.MinValue);
         if (from > long.MinValue) { player.StartAt = from; }
-        if (rate != 1f) { player.SetRate(rate, 0); }
+        // Started again paused, it plays on fast from there to settle, then pauses at its rate.
+        if (paused || rate != 1f) { player.SetRate(paused ? DemoPlayer.FastestRate : rate, 0); }
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         // The recorded players are answered from the recording; without that the game would ask PlayFab for them.
@@ -280,8 +280,8 @@ internal sealed partial class LocalHost
                 WaveIcons = (loaded.Map?.Waves ?? Array.Empty<WaveInfo>()).Where(v => v.Icon.Length > 0).GroupBy(v => v.Number)
                     .ToDictionary(g => g.Key, g => "hud/img/" + g.First().Icon),
                 SeekFloor = startAt is { } back ? back - SeekQuiet : long.MinValue,
-                HoldPaused = paused,
             };
+            if (paused) { w.Seek.Hold(from > long.MinValue ? from : w.First, w.Last, rate); }
             if (paused) { Recording.PlaybackAudio.Mute(); }
             _map = loaded.Map;
             if (loaded.Problem != null) { Info("LOCAL watching without filling in: " + loaded.Problem); }
@@ -315,19 +315,26 @@ internal sealed partial class LocalHost
         switch (op)
         {
             case "pause":
+                // A settling seek pauses where it stands, at the watcher's rate.
+                if (w.Seek.Holding) { w.Player.SetRate(w.Seek.Release(), now); }
                 w.Player.Pause(now);
                 SendRate(w, 0f);
                 ShowBar(w);
                 return null;
             case "resume":
+                if (w.Seek.Holding) { w.Player.SetRate(w.Seek.Release(), now); }
                 w.Player.Resume(now);
                 SendRate(w, w.Player.Rate);
                 ShowBar(w);
                 return null;
             case "rate":
                 if (value < DemoPlayer.SlowestRate || value > DemoPlayer.FastestRate) { return $"a rate is {DemoPlayer.SlowestRate} to {DemoPlayer.FastestRate}"; }
-                w.Player.SetRate(value, now);
-                if (!w.Player.Paused) { SendRate(w, value); }
+                // A settling seek keeps its pace; the rate is the one it pauses at.
+                if (!w.Seek.Rate(value))
+                {
+                    w.Player.SetRate(value, now);
+                    if (!w.Player.Paused) { SendRate(w, value); }
+                }
                 ShowBar(w);
                 return null;
             case "seek":
@@ -339,6 +346,10 @@ internal sealed partial class LocalHost
                 var recorded = w.Player.RecordedNow(now);
                 var target = op == "next" ? PlaybackTimeline.Next(w.Waves, recorded, w.First, w.Last) : PlaybackTimeline.Previous(w.Waves, recorded, w.First, w.Last);
                 return target is { } to ? SeekTo(w, to) : $"there is no {op} wave in the recording";
+            case "fight":
+                if (!w.Player.Timed) { return "the recording is still loading"; }
+                return PlaybackTimeline.NextFight(w.Waves, w.Player.RecordedNow(now), w.First, w.Last) is { } fight
+                    ? SeekTo(w, fight) : "there is no fight ahead in the recording";
             case "leave":
                 _restart = null;
                 Stop();
@@ -383,13 +394,9 @@ internal sealed partial class LocalHost
         var at = w.Player.RecordedNow(now);
         target = PlaybackTimeline.Landing(w.Waves, target, w.Last);
         // A seek while the game waits to go back replaces that going back (nothing was sent for it yet).
-        if (w.RewindTo != null)
-        {
-            w.RewindTo = null;
-            Recording.PlaybackAudio.Unmute();
-        }
+        if (w.Seek.DropBack()) { Recording.PlaybackAudio.Unmute(); }
         if (Math.Abs(target - at) < SeekSlack) { return null; }
-        var paused = w.Player.Paused;
+        var paused = w.Paused;
         if (target > at)
         {
             // The jump makes no sound; paused, the game runs only for the frame that catches up.
@@ -403,13 +410,9 @@ internal sealed partial class LocalHost
                 return "the recording cannot go there yet";
             }
             w.SeekFloor = target - SeekQuiet;
-            w.JumpTo = target;
-            if (paused)
-            {
-                // Seek plays; going ahead keeps the pause, after the game has settled there.
-                w.Player.Resume(now);
-                w.HoldPaused = true;
-            }
+            w.Seek.Ahead(target);
+            // Seek plays; going ahead keeps the pause, after the game has settled there.
+            if (paused) { Settle(w, target, now); }
             SendRate(w, w.Player.Rate);
             ShowBar(w);
             return null;
@@ -417,8 +420,7 @@ internal sealed partial class LocalHost
         var refused = RewindRefused(w);
         if (refused == null)
         {
-            w.RewindTo = Math.Max(w.First, target);
-            w.RewindWait = RewindFrames;
+            w.Seek.Back(Math.Max(w.First, target), RewindFrames);
             Recording.PlaybackAudio.Mute();
             return null;
         }
@@ -427,9 +429,20 @@ internal sealed partial class LocalHost
         return null;
     }
 
+    // A jump that lands on its keyframe plays on from there, sound off and at the fastest rate the
+    // game draws smoothly at (HoldPace, as hard as ReplayCatchUp says), up to its point
+    // (PlaybackSeek.Until), then pauses or plays on at the watcher's rate. The bar shows the
+    // watcher's rate meanwhile.
+    private static void Settle(Watching w, long point, long now)
+    {
+        w.Seek.Hold(point, w.Last, w.Rate);
+        w.Player.SetRate(DemoPlayer.FastestRate, now);
+        w.Player.Resume(now);
+    }
+
     private void Restart(Watching w, long target)
     {
-        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target), w.Player.Paused, w.Player.Rate);
+        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target), w.Paused, w.Rate);
         _restartClock = Stopwatch.StartNew();
         Stop();
     }
@@ -465,9 +478,10 @@ internal sealed partial class LocalHost
         }
         var (hide, resend) = PlaybackRewind.Plan(feed.Units, Phase);
         var state = PlaybackRewind.LatestState(feed.State, Phase, at);
-        var paused = w.Player.Paused;
+        var paused = w.Paused;
         if (!w.Player.Rewind(at, settled, now)) { return "the point lies before the recording's start"; }
         Recording.ClientRewind.To(at);
+        Ui.ScreenPanes.Shared.Cut();
         var render = aag.Natives.Snapshot.RenderTime;
         foreach (var unit in hide) { Send(new ForceHideUnitMessage { tick = render, unit = unit }, connection); }
         var sync = new ForceSyncUnitBatchMessage();
@@ -484,8 +498,7 @@ internal sealed partial class LocalHost
         // Paused, the game plays on from there to settle, then pauses again.
         if (paused)
         {
-            w.Player.Resume(now);
-            w.HoldPaused = true;
+            Settle(w, at, now);
             SendRate(w, w.Player.Rate);
         }
         else { Recording.PlaybackAudio.UnmuteAt(now + SoundBackAfterMillis); }
@@ -591,7 +604,7 @@ internal sealed partial class LocalHost
         return Json.Write(new Dictionary<string, object?>
         {
             ["file"] = Path.GetFileName(w.Path), ["map"] = w.Header.Map, ["queue"] = w.Header.Queue,
-            ["rate"] = w.Player.Rate, ["paused"] = w.Player.Paused, ["waiting"] = w.Player.WaitingFor,
+            ["rate"] = w.Rate, ["paused"] = w.Paused, ["waiting"] = w.Player.WaitingFor,
             ["seconds"] = at / 1000, ["length"] = Math.Max(0, w.Last - w.First) / 1000, ["finished"] = w.Player.Finished,
             ["stopped"] = w.Stopped,
         });
@@ -937,7 +950,7 @@ internal sealed partial class LocalHost
         switch (op)
         {
             case "toggle":
-                var paused = w.Player.Paused;
+                var paused = w.Paused;
                 Reply(w, paused ? "resume" : "pause", WatchControl(paused ? "resume" : "pause", 0f));
                 return;
             case "help":
@@ -962,7 +975,7 @@ internal sealed partial class LocalHost
     {
         var line = refused != null ? Sentence(refused) : op switch
         {
-            "pause" or "resume" => ProLeak.Core.Recording.PlaybackReplies.Line("pause", w.Player.Paused, 0f),
+            "pause" or "resume" => ProLeak.Core.Recording.PlaybackReplies.Line("pause", w.Paused, 0f),
             "perspective" => ProLeak.Core.Recording.PlaybackReplies.Line("orthographic", Ui.TopDown.On, 0f),
             _ => ProLeak.Core.Recording.PlaybackReplies.Line(op, op switch
             {
@@ -973,7 +986,7 @@ internal sealed partial class LocalHost
                 "overview" => Ui.SpectatorOverview.On,
                 "cameras" => ProLeak.Core.Ui.PaneTuning.Shared.Asked,
                 _ => true,
-            }, w.Player.Rate),
+            }, w.Rate),
         };
         if (line != null) { Ui.SpectatorChat.Say(line); }
     }
@@ -986,11 +999,10 @@ internal sealed partial class LocalHost
         var w = _watching;
         if (w?.Connection is not { } connection || _server == null) { return; }
         QueueBoard(w);
-        if (w.RewindTo is { } to)
+        if (w.Seek.BackTo != null)
         {
             // Nothing is sent while what was sent reaches the game; then it goes back.
-            if (w.RewindWait-- > 0) { return; }
-            w.RewindTo = null;
+            if (w.Seek.TakeBack() is not { } to) { return; }
             string? problem;
             try { problem = RewindNow(w, to, connection); }
             catch (Exception e) when (!(e is OutOfMemoryException)) { problem = e.GetBaseException().Message; }
@@ -1004,11 +1016,11 @@ internal sealed partial class LocalHost
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
         long? recorded = w.Player.Timed ? w.Player.RecordedNow(NowMillis) : null;
-        var jump = w.JumpTo;
-        w.JumpTo = null;
+        var jump = w.Seek.TakeAhead();
         if (jump is { } ahead)
         {
             aag.Natives.Snapshot.SetAllTime(ahead);
+            Ui.ScreenPanes.Shared.Cut();
             // As a heartbeat from there would: once the game's clock runs again, it runs on until
             // the next one comes.
             aag.Natives.Snapshot.ExpirationTime = ahead + HeartbeatGrace;
@@ -1017,7 +1029,9 @@ internal sealed partial class LocalHost
             Send(Recording.PlaybackJump.Landing(ahead), connection);
         }
         var stopped = false;
-        ProLeak.Core.Recording.FeedOrder.Send(w.Player.Due(NowMillis, w.HoldPaused || jump != null ? int.MaxValue : MostPerFrame), r => r.Tick, w.Pending, recorded,
+        var most = jump != null ? int.MaxValue : MostPerFrame;
+        var due = w.Player.Due(NowMillis, most);
+        ProLeak.Core.Recording.FeedOrder.Send(due, r => r.Tick, w.Pending, recorded,
             r =>
             {
                 if (FeedRecord(r)) { return true; }
@@ -1032,18 +1046,20 @@ internal sealed partial class LocalHost
         if (stopped) { return; }
         // The clock stands at the start once it runs, as after a jump, and the game's with it: run
         // on while the game reads what came before, it would come out ahead of the recording.
-        if (jump != null && !w.HoldPaused) { Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis); }
+        if (jump != null && !w.Seek.Holding) { Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis); }
         ShowEnd(w, connection);
         // A hold has reached its point: the game pauses there or plays on, at the watcher's rate.
-        if (w.HoldPaused && w.Player.Timed)
+        if (w.Player.Timed && w.Seek.Settled(w.Player.RecordedNow(NowMillis), due.Count < most, w.Player.Finished))
         {
-            w.HoldPaused = false;
             w.Player.Pause(NowMillis);
+            w.Player.SetRate(w.Seek.Release(), NowMillis);
             SendRate(w, 0f);
             Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis);
             ShowBar(w);
         }
         Recording.PlaybackAudio.Tick(NowMillis);
+        // Paused or settling a paused seek, motion blur would hold the smear of what jumped.
+        Ui.ScreenPanes.Shared.Still = w.Paused;
         var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
         if (w.Player.Timed && seconds != w.BarSeconds) { ShowBar(w); }
 
@@ -1127,7 +1143,7 @@ internal sealed partial class LocalHost
     {
         if (Recording.WireBytes.Decode(typeof(SyncTimeHeartbeatMessage), payload) is SyncTimeHeartbeatMessage m && !m.forced)
         {
-            if (w.Player.Paused || w.HoldPaused) { return; }
+            if (w.Paused) { return; }
             if (w.Trim.Heartbeat(m.currentTime, aag.Natives.Snapshot.CurrentTime)) { SendRate(w, w.Player.Rate); }
         }
     }
@@ -1183,15 +1199,15 @@ internal sealed partial class LocalHost
 
     // The bar's state: pause or play, the speed, where playback is in the recording and what the
     // timeline marks (each wave's build phase and fight, in seconds from its start).
-    private void ShowBar(Watching w)
+    private void ShowBar(Watching w, bool refused = false)
     {
         var recorded = w.Player.RecordedNow(NowMillis);
         var seconds = Math.Max(0, recorded - w.First) / 1000;
         w.BarSeconds = seconds;
         BarChanged?.Invoke(Json.Write(new Dictionary<string, object?>
         {
-            ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true,
-            ["paused"] = w.Player.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Player.Rate, ["timeline"] = w.Timeline,
+            ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true, ["refused"] = refused,
+            ["paused"] = w.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Rate, ["timeline"] = w.Timeline,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),
             ["seconds"] = seconds, ["length"] = Math.Max(0, w.Last - w.First) / 1000,
             ["marks"] = PlaybackTimeline.Marks(w.Waves, w.First, w.Last).Select<TimelineMark, object?>(m => new Dictionary<string, object?>
@@ -1217,7 +1233,11 @@ internal sealed partial class LocalHost
         var w = _watching;
         if (w == null || PlaybackBar.Control(button, value) is not { } control) { return; }
         var problem = WatchControl(control.Op, control.Value);
-        if (problem != null) { Info($"LOCAL playback {button}: {problem}"); }
+        if (problem == null) { return; }
+        Info($"LOCAL playback {button}: {problem}");
+        // Said in the chat; the bar lets its spinner go.
+        Reply(w, control.Op, problem);
+        if (_watching == w) { ShowBar(w, refused: true); }
     }
 
     private void SendRate(Watching w, float rate)

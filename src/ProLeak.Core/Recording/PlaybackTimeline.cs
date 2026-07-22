@@ -52,6 +52,13 @@ public static class PlaybackTimeline
     public static long? Next(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         Step(waves, now, first, last, +1);
 
+    /// <summary>
+    /// The first fight to start after <paramref name="now"/> (the wave's own in its build phase,
+    /// the next wave's in a fight), or null when the recording reaches none.
+    /// </summary>
+    public static long? NextFight(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
+        Marks(waves, first, last).FirstOrDefault(m => m.Fight && m.Tick > now)?.Tick;
+
     /// <summary>The build phase of the wave before the one playing, or null in the first wave.</summary>
     public static long? Previous(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         Step(waves, now, first, last, -1);

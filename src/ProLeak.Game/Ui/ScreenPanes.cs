@@ -84,9 +84,24 @@ internal sealed class ScreenPanes
     /// </summary>
     public event Action<string>? Traced;
 
-    // The motion blur settings a swap turned off, and the frames left before they come back.
+    // The motion blur settings turned off, and when they stay off (a swap's frames, a paused replay).
     private readonly List<object> _blurOff = new();
-    private int _blurFrames;
+    private readonly BlurHold _blur = new();
+    // The panes stand either side of the middle, and the camera that draws the divider between them.
+    private bool _parted;
+    private Camera? _backdrop;
+    private bool _blurHeld;
+
+    /// <summary>The game's clock stands (a paused replay): the motion blur stays off meanwhile.</summary>
+    public bool Still
+    {
+        get => _blur.Still;
+        set
+        {
+            _blur.Still = value;
+            if (value) { BlurOff(); }
+        }
+    }
 
     // Frames of a swap still traced, and the pane camera it moved.
     private int _trace;
@@ -121,6 +136,10 @@ internal sealed class ScreenPanes
         Holder = holder;
         _follow = followMouse;
         _narrow = narrow;
+        // Panes either side of the middle leave the divider between them (PaneGap), filled by a
+        // camera under them all.
+        _parted = PaneGap.Parted(areas.Select(a => (a.Left, a.Width)));
+        if (_parted) { _backdrop = Backdrop(main.depth); }
         _savedMask = main.cullingMask;
         UnitLifebars.SetGameCameraRendering(enabled: true);
         _savedAllAnimate = AllUnitsAnimate?.GetValue(null);
@@ -167,6 +186,20 @@ internal sealed class ScreenPanes
         return true;
     }
 
+    // The divider's colour over the whole screen, drawn before every camera: the panes cover all of
+    // it but the gap between them. It sees nothing.
+    private static Camera Backdrop(float under)
+    {
+        var camera = new GameObject("ProLeakPaneDivider").AddComponent<Camera>();
+        camera.clearFlags = CameraClearFlags.SolidColor;
+        camera.backgroundColor = new Color(PaneGap.Red, PaneGap.Green, PaneGap.Blue, 1f);
+        camera.cullingMask = 0;
+        camera.eventMask = 0;
+        camera.depth = under - 1f;
+        camera.rect = new Rect(0f, 0f, 1f, 1f);
+        return camera;
+    }
+
     // The game's fog of war camera (it draws the fog layer to the screen, following the game camera).
     private Camera? Fog()
     {
@@ -204,7 +237,7 @@ internal sealed class ScreenPanes
             own.projectionMatrix = source.projectionMatrix;
             own.enabled = source.enabled;
         }
-        if (_blurFrames > 0 && --_blurFrames == 0) { ReleaseBlur(); }
+        if (_blur.Next()) { BlurOff(); } else if (_blurHeld) { ReleaseBlur(); }
         if (_trace > 0 && GameCamera.DebugMainCameraComponent is { } traced)
         {
             _trace--;
@@ -313,6 +346,9 @@ internal sealed class ScreenPanes
         }
         _panes.Clear();
         _overlays.Clear();
+        _parted = false;
+        if (_backdrop != null) { UnityEngine.Object.Destroy(_backdrop.gameObject); }
+        _backdrop = null;
         foreach (var (own, _) in _fogs)
         {
             if (own != null) { UnityEngine.Object.Destroy(own.gameObject); }
@@ -526,11 +562,21 @@ internal sealed class ScreenPanes
         return new Vector3(x - forward.x * along, y, z - forward.z * along);
     }
 
+    /// <summary>The picture jumps (a replay went elsewhere): motion blur stays off for a few frames.</summary>
+    public void Cut() => HoldBlur();
+
     // Every post-processing volume's motion blur off for a few frames; each comes back as it was.
     private void HoldBlur()
     {
-        _blurFrames = BlurlessFrames;
-        if (_blurOff.Count > 0 || BlurVolume == null || BlurProfile == null || BlurSettings == null || BlurActive == null || MotionBlur == null) { return; }
+        _blur.Hold(BlurlessFrames);
+        BlurOff();
+    }
+
+    private void BlurOff()
+    {
+        if (_blurHeld) { return; }
+        _blurHeld = true;
+        if (BlurVolume == null || BlurProfile == null || BlurSettings == null || BlurActive == null || MotionBlur == null) { return; }
         foreach (var volume in UnityEngine.Object.FindObjectsOfType(BlurVolume))
         {
             if (BlurProfile.GetValue(volume) is not { } profile || BlurSettings.GetValue(profile) is not System.Collections.IEnumerable settings) { continue; }
@@ -551,7 +597,7 @@ internal sealed class ScreenPanes
             BlurActive?.SetValue(setting, true);
         }
         _blurOff.Clear();
-        _blurFrames = 0;
+        _blurHeld = false;
     }
 
     private void Trace(Camera main)
@@ -577,9 +623,10 @@ internal sealed class ScreenPanes
 
     private static float Ground(float x, float z) => EnvironmentApi.GetRenderPosition(new Point(x, z)).y;
 
-    private static void Show(Camera camera, ScreenArea area)
+    private void Show(Camera camera, ScreenArea area)
     {
         var (x, y, w, h) = area.Viewport;
+        if (_parted) { (x, w) = PaneGap.Inset(x, w, Screen.width); }
         var rect = new Rect(x, y, w, h);
         if (camera.rect == rect) { return; }
         camera.rect = rect;

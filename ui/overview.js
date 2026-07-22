@@ -52,11 +52,6 @@ var ProLeakOverview = (function () {
   var Path = /^(?!.*\.\.)[A-Za-z0-9_ .\/-]+$/;
   var BoardsId = 'proleak-overview-boards';
   var FightersId = 'proleak-board-all-fighters';
-  var DividerId = 'proleak-overview-divider';
-  // What the divider stays under at the top of the page, and how far below a part the next one
-  // may start and still hang from it (pixels).
-  var HeaderParts = ['#Masthead', '#Masthead *', '#proleak-timeline'];
-  var HeaderGap = 16;
   // The mark of a player worth a shutdown bounty, as the game's power scores show it, and the
   // power score's own icon.
   var Fire = 'hud/img/small-icons/fire.png';
@@ -566,45 +561,8 @@ var ProLeakOverview = (function () {
       return '#ff3333';
     }
 
-    // Where the top of the page ends, in pixels: the foot of the lowest of the top bar, what hangs
-    // from it (the wave's phase pictures, the play button) and the timeline standing there, each
-    // part counted when it starts within HeaderGap of the parts above it. Tooltips never count.
-    function headerFoot() {
-      if (!doc.querySelectorAll) { return 0; }
-      var parts = [];
-      HeaderParts.forEach(function (selector) {
-        var found = doc.querySelectorAll(selector) || [];
-        for (var i = 0; i < found.length; i++) {
-          var n = found[i];
-          if (!n || !n.getBoundingClientRect || /(^| )tooltip( |$)/.test(String(n.className || ''))) { continue; }
-          var r = n.getBoundingClientRect();
-          if (r && r.height > 0) { parts.push({ top: r.top, foot: r.top + r.height }); }
-        }
-      });
-      parts.sort(function (a, b) { return a.top - b.top; });
-      var foot = 0;
-      parts.forEach(function (r) { if (r.top <= foot + HeaderGap) { foot = Math.max(foot, r.foot); } });
-      return Math.ceil(foot);
-    }
-
-    // One board per pane, across its foot; its columns as wide as they have been this game.
-    // The bar between the left panes and the right ones, from the foot of the top of the page
-    // down, first on the page so all else covers it; none in the standard view, or without panes
-    // either side of the middle.
-    function divide() {
-      remove(DividerId);
-      var parted = !standard && panes.some(function (p) { return p.area && Math.abs(p.area[0] - 0.5) < 0.001; });
-      if (!watching || !parted) { return; }
-      var bar = el('div', 'proleak-overview-divider');
-      bar.id = DividerId;
-      bar.style.top = headerFoot() + 'px';
-      var first = doc.body.children && doc.body.children.length ? doc.body.children[0] : null;
-      if (first && doc.body.insertBefore) { doc.body.insertBefore(bar, first); } else { doc.body.appendChild(bar); }
-    }
-
     function draw() {
       drawFighters();
-      divide();
       remove(BoardsId);
       linkNames = [];
       if (!watching || !panes.length || !info) { return; }
