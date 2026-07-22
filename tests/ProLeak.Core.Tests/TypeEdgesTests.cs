@@ -6,31 +6,35 @@ namespace ProLeak.Core.Tests;
 public class TypeEdgesTests
 {
     [Fact]
-    public void AnAttackStrongAgainstTheWavesArmorIsAGreenBonusWithoutASign()
+    public void AnAttackStrongAgainstTheWavesArmorIsAPlusAndAWeakOneAMinus()
     {
-        var edge = TypeEdges.Attack(1.15f);
-        Assert.Equal("15%", edge.Text);
-        Assert.Equal(TypeEdges.Good, edge.Color);
-        var weak = TypeEdges.Attack(0.8f);
-        Assert.Equal("20%", weak.Text);
-        Assert.Equal(TypeEdges.Bad, weak.Color);
+        Assert.Equal("+15%", TypeEdges.Attack(1.15f).Text);
+        Assert.Equal("-20%", TypeEdges.Attack(0.8f).Text);
     }
 
     [Fact]
-    public void AnArmorTheWaveHitsHardIsARedWeaknessAndOneItHitsSoftAGreenBonus()
+    public void AnArmorTheWaveHitsHardIsAMinusAndOneItHitsSoftAPlus()
     {
-        var hit = TypeEdges.Defense(1.25f);
-        Assert.Equal("25%", hit.Text);
-        Assert.Equal(TypeEdges.Bad, hit.Color);
-        var resists = TypeEdges.Defense(0.85f);
-        Assert.Equal("15%", resists.Text);
-        Assert.Equal(TypeEdges.Good, resists.Color);
+        Assert.Equal("-25%", TypeEdges.Defense(1.25f).Text);
+        Assert.Equal("+15%", TypeEdges.Defense(0.85f).Text);
     }
 
     [Fact]
-    public void AnEvenMatchWritesNothing()
+    public void AnEvenMatchIsAWhiteZeroWithoutASign()
     {
-        Assert.Equal("", TypeEdges.Attack(1f).Text);
-        Assert.Null(TypeEdges.Defense(1f).Color);
+        Assert.Equal("0%", TypeEdges.Attack(1f).Text);
+        Assert.Equal("#ffffff", TypeEdges.Defense(1f).Color);
+    }
+
+    [Fact]
+    public void TheColourRunsFromRedThroughWhiteToGreenAtTwentyFivePercent()
+    {
+        Assert.Equal("#00ff00", TypeEdges.Shade(25));
+        Assert.Equal("#00ff00", TypeEdges.Shade(40));
+        Assert.Equal("#ff0000", TypeEdges.Shade(-25));
+        Assert.Equal("#99ff99", TypeEdges.Shade(10));
+        Assert.Equal("#ff9999", TypeEdges.Shade(-10));
+        Assert.Equal("#ffffff", TypeEdges.Shade(0));
+        Assert.Equal("#ff0000", TypeEdges.Attack(0.75f).Color);
     }
 }

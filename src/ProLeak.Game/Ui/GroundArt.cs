@@ -65,9 +65,10 @@ internal static class GroundArt
     // in its corner, cut at the diagonal; each percent this part of the icon wide and tall, in its
     // half, outlined this thick and haloed in black this far (a share of its height) each way.
     private const float TypeIcon = 0.75f;
-    private const float TypeTextWide = 0.72f;
-    private const float TypeTextTall = 0.4f;
-    private const float TypeOutline = 0.45f;
+    private const float TypeTextWide = 0.6f;
+    private const float TypeTextTall = 0.3f;
+    private const float TypeOutline = 0.3f;
+    private const float TypeShadow = 0.6f;
     // A name card's border, this part of its height.
     private const float CardBorder = 0.05f;
 
@@ -145,7 +146,13 @@ internal static class GroundArt
         box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
         var types = data.TryGetValue("types", out var t) ? t as IReadOnlyDictionary<string, object?> : null;
         if (types == null) { box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge); }
-        else { Types(box, types, edge); }
+        else
+        {
+            // The frame's halves in each type's colour.
+            box.Half(null, Shade(types, "attack"), 0f, 0f, box.Width, box.Height, upper: true);
+            box.Half(null, Shade(types, "armor"), 0f, 0f, box.Width, box.Height, upper: false);
+            Types(box, types, edge);
+        }
         if (data.ContainsKey("unit"))
         {
             // The game's bars over the unit hide while its icon shows (FighterBars).
@@ -167,9 +174,10 @@ internal static class GroundArt
     {
         var (x, y, w, h) = (edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
         var attack = Str(types, "attack");
-        if (attack.Length > 0) { box.Half(Texture(HudPictures.Path(attack)), x, y, w, h, upper: true); }
+        box.Half(null, Color.black, x, y, w, h, upper: true);
+        if (attack.Length > 0) { box.Half(Texture(HudPictures.Path(attack)), Color.white, x, y, w, h, upper: true); }
         var armor = Str(types, "armor");
-        if (armor.Length > 0) { box.Half(Texture(HudPictures.Path(armor)), x, y, w, h, upper: false); }
+        if (armor.Length > 0) { box.Half(Texture(HudPictures.Path(armor)), Color.white, x, y, w, h, upper: false); }
         var (tw, th) = (w * TypeTextWide, h * TypeTextTall);
         Percent(box, types, "attack", x, y + h - th, tw, th, TextAlignmentOptions.TopLeft);
         // Clear of the mana bar along the foot.
@@ -180,8 +188,12 @@ internal static class GroundArt
     {
         var text = Str(types, key + "Text");
         if (text.Length == 0 || !ColorUtility.TryParseHtmlString(Str(types, key + "Color"), out var color)) { return; }
-        box.Text(text, color, x, y, w, h, inset: 0f, outline: TypeOutline, align: align);
+        box.Text(text, color, x, y, w, h, inset: 0f, outline: TypeOutline, align: align, shadow: TypeShadow);
     }
+
+    // A type's colour (its percent's), black without the type.
+    private static Color Shade(IReadOnlyDictionary<string, object?> types, string key) =>
+        Str(types, key).Length > 0 && ColorUtility.TryParseHtmlString(Str(types, key + "Color"), out var c) ? c : Color.black;
 
     // A lane's sends and king upgrades, side by side in the middle of the box, each with how many
     // over its corner in a thick black outline, those still queued faded, as the game's teammates
@@ -445,10 +457,7 @@ internal static class GroundArt
         }
 
         /// <summary>A picture (or, without one, a colour) over half the rectangle: its top-left half (<paramref name="upper"/>) or its bottom-right (GroundArt.Half).</summary>
-        public void Half(Texture2D? texture, float x, float y, float w, float h, bool upper)
-        {
-            if (texture != null) { Quad(texture, Color.white, x, y, w, h, GroundArt.Half(upper)); }
-        }
+        public void Half(Texture2D? texture, Color tint, float x, float y, float w, float h, bool upper) => Quad(texture, tint, x, y, w, h, GroundArt.Half(upper));
 
         private GameObject Quad(Texture2D? texture, Color color, float x, float y, float w, float h, Mesh? mesh = null)
         {
@@ -470,7 +479,7 @@ internal static class GroundArt
         // outlined in black (a share of the glyphs' size, as TextMeshPro's outline width); at
         // <paramref name="size"/> when given.
         public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f, float outline = 0.2f,
-            TextAlignmentOptions? align = null)
+            TextAlignmentOptions? align = null, float shadow = 0f)
         {
             if (text.Length == 0) { return; }
             var pad = h * inset;
@@ -490,6 +499,15 @@ internal static class GroundArt
             tmp.outlineWidth = outline;
             tmp.outlineColor = new Color32(0, 0, 0, 255);
             tmp.sortingOrder = _order;
+            if (shadow > 0f)
+            {
+                // A black shadow straight under the glyphs, wider than them: a thicker edge than the outline alone.
+                var material = tmp.fontMaterial;
+                material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
+                material.SetColor(ShaderUtilities.ID_UnderlayColor, Color.black);
+                material.SetFloat(ShaderUtilities.ID_UnderlayDilate, shadow);
+                material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.2f);
+            }
             Depth(tmp.fontMaterial, _mode);
             tmp.fontMaterial.renderQueue += _order;
         }
