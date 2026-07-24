@@ -68,7 +68,7 @@ internal static class GroundArt
     private const float TypeTextWide = 0.6f;
     private const float TypeTextTall = 0.3f;
     private const float TypeOutline = 0.3f;
-    private const float TypeShadow = 0.6f;
+    private const float TypeHalo = 0.07f;
     // A name card's border, this part of its height.
     private const float CardBorder = 0.05f;
 
@@ -188,7 +188,7 @@ internal static class GroundArt
     {
         var text = Str(types, key + "Text");
         if (text.Length == 0 || !ColorUtility.TryParseHtmlString(Str(types, key + "Color"), out var color)) { return; }
-        box.Text(text, color, x, y, w, h, inset: 0f, outline: TypeOutline, align: align, shadow: TypeShadow);
+        box.Text(text, color, x, y, w, h, inset: 0f, outline: TypeOutline, align: align, halo: TypeHalo);
     }
 
     // A type's colour (its percent's), black without the type.
@@ -475,13 +475,42 @@ internal static class GroundArt
             return go;
         }
 
+        // Text as Label lays it, with a halo: as many copies in black around it, each moved that share
+        // of its height.
+        public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f, float outline = 0.2f,
+            TextAlignmentOptions? align = null, float halo = 0f)
+        {
+            if (text.Length == 0) { return; }
+            var main = Label(text, color, x, y, w, h, alignLeft, inset, outline, align, null);
+            if (halo <= 0f) { return; }
+            // A black halo: the text again in black, moved a little each way, behind it. It edges the
+            // glyphs whatever the font's shader draws of an outline.
+            main.ForceMeshUpdate();
+            var size = main.fontSize;
+            var d = h * halo;
+            foreach (var (dx, dy) in Around)
+            {
+                Label(text, Color.black, x + dx * d, y + dy * d, w, h, alignLeft, inset, outline, align, size);
+            }
+            // Over its halo.
+            main.transform.localPosition = main.transform.localPosition with { z = -Step * ++_order };
+            main.sortingOrder = _order;
+            Depth(main.fontMaterial, _mode);
+            main.fontMaterial.renderQueue += _order;
+        }
+
+        // Eight ways around a point, a unit away.
+        private static readonly (float X, float Y)[] Around =
+        {
+            (1f, 0f), (-1f, 0f), (0f, 1f), (0f, -1f), (0.71f, 0.71f), (-0.71f, 0.71f), (0.71f, -0.71f), (-0.71f, -0.71f),
+        };
+
         // Text fitted to its rectangle (less an inset on each side, a share of its height), bold,
         // outlined in black (a share of the glyphs' size, as TextMeshPro's outline width); at
         // <paramref name="size"/> when given.
-        public void Text(string text, Color color, float x, float y, float w, float h, bool alignLeft = false, float inset = 0.05f, float outline = 0.2f,
-            TextAlignmentOptions? align = null, float shadow = 0f)
+        private TextMeshPro Label(string text, Color color, float x, float y, float w, float h, bool alignLeft, float inset, float outline,
+            TextAlignmentOptions? align, float? size)
         {
-            if (text.Length == 0) { return; }
             var pad = h * inset;
             var go = Part("Text", x + w / 2f, y + h / 2f);
             var tmp = go.AddComponent<TextMeshPro>();
@@ -490,26 +519,26 @@ internal static class GroundArt
             tmp.richText = false;
             tmp.enableWordWrapping = false;
             tmp.overflowMode = TextOverflowModes.Ellipsis;
-            tmp.enableAutoSizing = true;
-            tmp.fontSizeMin = 0.05f;
-            tmp.fontSizeMax = 200f;
+            if (size is { } fixedSize)
+            {
+                tmp.enableAutoSizing = false;
+                tmp.fontSize = fixedSize;
+            }
+            else
+            {
+                tmp.enableAutoSizing = true;
+                tmp.fontSizeMin = 0.05f;
+                tmp.fontSizeMax = 200f;
+            }
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = align ?? (alignLeft ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Midline);
             tmp.color = new Color(color.r, color.g, color.b, color.a * _opacity);
             tmp.outlineWidth = outline;
             tmp.outlineColor = new Color32(0, 0, 0, 255);
             tmp.sortingOrder = _order;
-            if (shadow > 0f)
-            {
-                // A black shadow straight under the glyphs, wider than them: a thicker edge than the outline alone.
-                var material = tmp.fontMaterial;
-                material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                material.SetColor(ShaderUtilities.ID_UnderlayColor, Color.black);
-                material.SetFloat(ShaderUtilities.ID_UnderlayDilate, shadow);
-                material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0.2f);
-            }
             Depth(tmp.fontMaterial, _mode);
             tmp.fontMaterial.renderQueue += _order;
+            return tmp;
         }
     }
 }

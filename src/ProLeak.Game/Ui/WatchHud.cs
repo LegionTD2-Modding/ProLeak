@@ -126,6 +126,7 @@ internal static class WatchHud
         Guard(SendIcons.Tick);
         Guard(WatchHides.Tick);
         Guard(FighterBars.Tick);
+        Guard(ScoreboardRebuild.Tick);
         // Ctrl let go (its press goes through the game's input, which leaves it out in menus and the chat).
         if (_types && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)) { Types(false); }
         Guard(PaneFloats.Overlays);
@@ -318,6 +319,7 @@ internal static class WatchHud
         WatchHides.End();
         GroundOverlay.Set(Fighters, new List<object?>());
         FighterBars.End();
+        ScoreboardRebuild.End();
         GroundOverlay.Set(Fighters, new List<object?>());
         GroundOverlay.Set(Sends, new List<object?>());
         Send(new Dictionary<string, object?> { ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = false, ["watching"] = false });
@@ -439,6 +441,7 @@ internal static class WatchHud
                 ["player"] = Convert.ToInt32(p), ["name"] = StyledName.Plain(Scoreboard.GetName(p)), ["color"] = "#" + Snapshot.PlayerProperties[p].Color.Hex,
                 ["recommended"] = Recommended(p),
                 ["legion"] = Snapshot.PlayerProperties[p].Image.Get(),
+                ["spells"] = Spells(p),
                 ["rating"] = GroundCards.Sticker(p)?.rating ?? 0, ["showRanks"] = GroundCards.Sticker(p)?.showRanks ?? true,
                 ["rankIcon"] = ProLeak.Core.Ui.SimpleRanks.Icon(GroundCards.Sticker(p)?.rating ?? 0) is { } rank ? "hud/img/" + rank : null,
                 ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
@@ -459,6 +462,23 @@ internal static class WatchHud
         if (json == _players) { return; }
         _players = json;
         ToUi?.Invoke(json);
+    }
+
+    // Every legion spell a player chose so far, in order, as icon paths (a mode that hands out more
+    // than one keeps each pick in the same timeline); the game's own board shows only the last.
+    private static List<object?> Spells(ushort player)
+    {
+        var chosen = Snapshot.PlayerProperties[player].PowerupSelected;
+        var now = Snapshot.RenderTime;
+        var spells = new List<object?>();
+        for (var i = 0; i < chosen.Keys.Count; i++)
+        {
+            var type = chosen.Values[i];
+            if (chosen.Keys[i] > now || string.IsNullOrEmpty(type)) { continue; }
+            string icon = MapApi.Get("powerups", type, "iconpath");
+            if (!string.IsNullOrEmpty(icon) && !spells.Contains(icon)) { spells.Add(icon); }
+        }
+        return spells;
     }
 
     // The value the game recommends a player for the next wave, as its thresholds (HudRecommendedValue).

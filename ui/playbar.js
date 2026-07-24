@@ -23,6 +23,7 @@ var ProLeakPlaybar = (function () {
   var Id = 'proleak-playback-bar';
   var PauseId = 'proleak-playback-pause';
   var TimelineId = 'proleak-playback-timeline';
+  var ContinueId = 'proleak-playback-continue';
   // The pale cursor following the mouse on the line, and what it reads under the time.
   var GhostId = 'proleak-timeline-ghost';
   var PeekId = 'proleak-timeline-peek';
@@ -41,12 +42,9 @@ var ProLeakPlaybar = (function () {
   // A click this close to the start of a phase goes to it.
   var SnapPixels = 6;
   var BuildIcon = 'hud/img/ui/defense_wht.png';
-  // The buttons beside the time: the previous wave, the next wave, the next fight.
-  var Jumps = [
-    { button: 'previous', icon: 'hud/img/small-icons/left-arrow.png', title: 'Previous wave' },
-    { button: 'next', icon: 'hud/img/small-icons/right-arrow.png', title: 'Next wave' },
-    { button: 'fight', icon: 'hud/img/ui/attack_wht.png', title: 'Next fight' },
-  ];
+  var LoopIcon = 'hud/img/small-icons/cycle.png';
+  var PreviousIcon = 'hud/img/small-icons/left-arrow.png';
+  var NextIcon = 'hud/img/small-icons/right-arrow.png';
   var FightIcon = 'hud/img/ui/attack_wht.png';
   var SeekingId = 'proleak-playback-seeking';
   var Spinner = 'hud/img/ui/loading.gif';
@@ -353,23 +351,40 @@ var ProLeakPlaybar = (function () {
       read.appendChild(el('span', 'proleak-timeline-peek-offset', offset(seconds, state.seconds || 0)));
     }
 
+    // The controls under the time: the previous wave's build phase, the wave playing, the next
+    // wave's build phase; the wave's fight looped (lit while on); and the wave's other phase (its
+    // fight in its build phase, its build phase in its fight), showing the phase it goes to.
+    function controls(m) {
+      var row = el('div', 'proleak-timeline-controls');
+      var phase = phaseAt(m.marks, m.seconds || 0) || (m.marks || [])[0] || null;
+      function step(src, title, press, extra) {
+        var b = el('img', 'proleak-timeline-step' + (extra ? ' ' + extra : ''));
+        b.setAttribute('src', src);
+        b.setAttribute('title', title);
+        b.addEventListener('mousedown', function (e) {
+          if (e && e.stopPropagation) { e.stopPropagation(); }
+          press();
+        });
+        row.appendChild(b);
+      }
+      step(PreviousIcon, 'Previous wave', function () { jump('previous'); });
+      row.appendChild(el('span', 'proleak-timeline-wave-now', phase ? 'W' + phase.wave : ''));
+      step(NextIcon, 'Next wave', function () { jump('next'); });
+      row.appendChild(el('span', 'proleak-timeline-gap'));
+      step(LoopIcon, m.loop ? 'Stop looping wave ' + m.loop + "'s fight" : "Loop this wave's fight", function () { control('loop'); },
+        m.loop ? 'proleak-timeline-on' : '');
+      var fight = !!(phase && phase.fight);
+      step(fight ? BuildIcon : FightIcon, fight ? "This wave's build phase" : "This wave's fight", function () { jump('phase'); });
+      return row;
+    }
+
     function timeline(m) {
       var length = m.length || 0;
       var panel = el('div', 'proleak-timeline');
       panel.id = TimelineId;
       var clockBox = panel.appendChild(el('div', 'proleak-timeline-clock'));
-      var now = clockBox.appendChild(el('div', 'proleak-timeline-now'));
-      now.appendChild(el('span', 'proleak-timeline-time', clock(m.seconds || 0) + ' / ' + clock(length)));
-      Jumps.forEach(function (step) {
-        var b = el('img', 'proleak-timeline-step');
-        b.setAttribute('src', step.icon);
-        b.setAttribute('title', step.title);
-        b.addEventListener('mousedown', function (e) {
-          if (e && e.stopPropagation) { e.stopPropagation(); }
-          jump(step.button);
-        });
-        now.appendChild(b);
-      });
+      clockBox.appendChild(el('div', 'proleak-timeline-now', clock(m.seconds || 0) + ' / ' + clock(length)));
+      clockBox.appendChild(controls(m));
       clockBox.appendChild(el('div', 'proleak-timeline-peek')).id = PeekId;
       // While the game lets its HUD be moved, anywhere on the panel but its line moves it, at the
       // width it had, outlined as the game outlines its own modules then; otherwise it stays put.
@@ -430,6 +445,29 @@ var ProLeakPlaybar = (function () {
       return panel;
     }
 
+    // The game's own words for a key, where its page has them.
+    function said(key, fallback) {
+      return typeof loc === 'function' ? loc(key, fallback) : fallback;
+    }
+
+    // A recording that ran out before its end screen (a player left, the recording stopped): the
+    // Continue the game shows in the middle at a match's end, without a victory or a defeat. One
+    // that reached its end screen has the game's own.
+    function continueButton(m) {
+      var shown = !!(m.finished && !m.ended);
+      var old = doc.getElementById(ContinueId);
+      if (!shown) { remove(ContinueId); return; }
+      if (old) { return; }
+      var box = el('div', 'proleak-playback-continue');
+      box.id = ContinueId;
+      var button = box.appendChild(el('div', 'proleak-playback-continue-button', said('continue', 'Continue')));
+      button.addEventListener('mousedown', function (e) {
+        if (e && e.stopPropagation) { e.stopPropagation(); }
+        control('quit');
+      });
+      doc.body.appendChild(box);
+    }
+
     // The game's own pause button, where the sandbox shows it.
     function pause(m) {
       var img = doc.getElementById(PauseId);
@@ -450,6 +488,7 @@ var ProLeakPlaybar = (function () {
         state = null;
         remove(Id);
         remove(PauseId);
+        remove(ContinueId);
         remove(TimelineId);
         bodyClass(OverWaves, false);
         point(false);
@@ -468,7 +507,6 @@ var ProLeakPlaybar = (function () {
         box.id = Id;
         var row = el('div', 'proleak-playback-row');
         row.appendChild(speed(m));
-        if (m.finished) { row.appendChild(link('Quit', function () { control('quit'); }, 'proleak-playback-quit')); }
         box.appendChild(row);
         // In the top bar as the game's own sandbox buttons are, beside its waves rather than in
         // them: the game shows the wave's tooltip while the mouse is anywhere in its waves.
@@ -477,6 +515,7 @@ var ProLeakPlaybar = (function () {
       under(doc.getElementById(Id), p.home);
       var home = p.home || doc.getElementById(Id);
       if (p.img.parentNode !== home) { home.appendChild(p.img); }
+      continueButton(m);
       remove(TimelineId);
       if (timelineOpen) {
         var panel = doc.body.appendChild(timeline(m));

@@ -27,4 +27,11 @@ public static class LaneFocus
 
     /// <summary>A grid cell's place in map units from the lane's bottom-left corner.</summary>
     public static (float X, float Z) Cell(int x, int y) => (x / CellsPerUnit, y / CellsPerUnit);
+
+    /// <summary>
+    /// The grid cell of a point <paramref name="x"/>, <paramref name="z"/> map units from the lane's
+    /// bottom-left corner, as the game files a tower on its scoreboard (rounded to the nearest).
+    /// </summary>
+    public static (int X, int Y) CellOf(float x, float z) =>
+        (System.Convert.ToInt32(System.Math.Round(CellsPerUnit * x)), System.Convert.ToInt32(System.Math.Round(CellsPerUnit * z)));
 }

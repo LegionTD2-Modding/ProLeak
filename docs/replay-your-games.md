@@ -284,6 +284,13 @@ wave's armor, and the armor's against the wave's attack. The percent carries a `
 the unit and a `-` when it hurts, `0%` when even, with a black halo around it. It and that half of
 the icon's frame take their colour from these stops, mixed between the two around a percent:
 
+| Percent | +25 | +20 | +15 | +5 | 0 | -10 | -15 | -20 | -25 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Colour | `#1A9850` | `#3DA66A` | `#69B582` | `#A1C9AA` | `#A0A0A0` | `#D98B82` | `#D66C60` | `#D34C3D` | `#D73027` |
+
+Past +25% or -25% the end colour stays. A unit that deals no damage leaves its attack half and that
+half of its frame dark. The mercenaries under the lanes keep their icons.
+
 With ++tab++ on, the mouse on a line still marks that player's lanes and shows their waves on the
 top bar, shows their line's sides whole, and shows their name card whole and bordered and only the
 two cards tied to theirs, faint. With ++tab++ off and no name under the mouse, every name card

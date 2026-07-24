@@ -58,7 +58,7 @@ function bar(withMasthead) {
   return { doc, sent, bar: ProLeakPlaybar.create(doc, (m) => sent.push(m), (fn, ms) => { if (ms < 1000) { fn(); } }) };
 }
 
-test('the bar is the speed slider right under the pause button, with Quit beside it once the recording ran out', () => {
+test('the bar is the speed slider right under the pause button, and no Quit once the recording ran out', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown());
   const box = doc.getElementById('proleak-playback-bar');
@@ -71,8 +71,22 @@ test('the bar is the speed slider right under the pause button, with Quit beside
   assert.strictEqual(byClass(rows[0], 'proleak-speed').length, 1);
   assert.strictEqual(byClass(box, 'debug-link').length, 0);
   b.set(shown({ finished: true }));
-  const row = doc.getElementById('proleak-playback-bar').children[0];
-  assert.deepStrictEqual(byClass(row, 'debug-link').map((c) => c.textContent), ['Quit']);
+  assert.strictEqual(byClass(doc.getElementById('proleak-playback-bar'), 'debug-link').length, 0);
+});
+
+test('a recording that ran out before its end screen shows Continue in the middle, which leaves; one that reached it shows none', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown({ finished: false }));
+  assert.strictEqual(doc.getElementById('proleak-playback-continue'), null);
+  b.set(shown({ finished: true, ended: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-continue'), null);
+  b.set(shown({ finished: true, ended: false }));
+  const button = byClass(doc.getElementById('proleak-playback-continue'), 'proleak-playback-continue-button')[0];
+  assert.strictEqual(button.textContent, 'Continue');
+  press(button, 0);
+  assert.deepStrictEqual(sent.filter((m) => m.op === 'playback.control').map((m) => m.button), ['quit']);
+  b.set({ op: 'playback.bar', show: false });
+  assert.strictEqual(doc.getElementById('proleak-playback-continue'), null);
 });
 
 test('pause is the game own pause button on the top bar, and its press pauses or plays', () => {
@@ -389,14 +403,26 @@ test('the time and what the point under the mouse is take a box as wide whatever
   assert.doesNotMatch(rule, /min-width/);
 });
 
-test('beside the time, buttons go to the previous wave, the next wave and the next fight', () => {
+test('under the time, the controls: previous wave, the wave playing, next wave, loop, then the other phase, and under them what the mouse points at', () => {
   const { doc, sent, bar: b } = bar(true);
-  b.set(shown({ timeline: true }));
-  const steps = byClass(doc.body, 'proleak-timeline-step');
-  assert.deepStrictEqual(steps.map((s) => s.attrs.title), ['Previous wave', 'Next wave', 'Next fight']);
-  assert.ok(steps.every((s) => s.parentNode.className === 'proleak-timeline-now'));
-  steps.forEach((s) => press(s, 0));
-  assert.deepStrictEqual(sent.filter((m) => m.op === 'playback.control').map((m) => m.button), ['previous', 'next', 'fight']);
+  b.set(shown({ timeline: true, seconds: 20 }));
+  const box = byClass(doc.body, 'proleak-timeline-clock')[0];
+  assert.deepStrictEqual(box.children.map((c) => c.className), ['proleak-timeline-now', 'proleak-timeline-controls', 'proleak-timeline-peek']);
+  const steps = () => byClass(doc.body, 'proleak-timeline-step');
+  assert.deepStrictEqual(steps().map((s) => s.attrs.title), ['Previous wave', 'Next wave', "Loop this wave's fight", "This wave's fight"]);
+  assert.strictEqual(byClass(doc.body, 'proleak-timeline-wave-now')[0].textContent, 'W1');
+  // In the build phase the phase button shows the swords; in the fight, the shield.
+  // The arrows, swords and shield are ProLeak's solid copies of the game's; the loop is the game's own.
+  assert.strictEqual(steps()[3].attrs.src, 'hud/img/ui/attack_wht.png');
+  steps().forEach((s) => press(s, 0));
+  assert.deepStrictEqual(sent.filter((m) => m.op === 'playback.control').map((m) => m.button), ['previous', 'next', 'loop', 'phase']);
+  b.set(shown({ timeline: true, seconds: 90, loop: 1 }));
+  assert.strictEqual(steps()[3].attrs.src, 'hud/img/ui/defense_wht.png');
+  assert.strictEqual(steps()[3].attrs.title, "This wave's build phase");
+  assert.match(steps()[2].className, /proleak-timeline-on/);
+  b.set(shown({ timeline: true, seconds: 140 }));
+  assert.strictEqual(byClass(doc.body, 'proleak-timeline-wave-now')[0].textContent, 'W2');
+  assert.doesNotMatch(steps()[2].className, /proleak-timeline-on/);
 });
 
 test('a wave button shows the spinner until the time moves, and a refused press lets it go', () => {
@@ -404,7 +430,7 @@ test('a wave button shows the spinner until the time moves, and a refused press 
   const waiting = [];
   const b = ProLeakPlaybar.create(doc, () => {}, (fn, ms) => waiting.push({ fn, ms }));
   b.set(shown({ timeline: true, seconds: 90, paused: true }));
-  press(byClass(doc.body, 'proleak-timeline-step')[2], 0);
+  press(byClass(doc.body, 'proleak-timeline-step')[3], 0);
   waiting.shift().fn();
   b.set(shown({ timeline: true, seconds: 90, paused: true }));
   assert.ok(doc.getElementById('proleak-playback-seeking'));

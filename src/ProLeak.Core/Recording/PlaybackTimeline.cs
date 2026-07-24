@@ -52,25 +52,43 @@ public static class PlaybackTimeline
     public static long? Next(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         Step(waves, now, first, last, +1);
 
-    /// <summary>
-    /// The first fight to start after <paramref name="now"/> (the wave's own in its build phase,
-    /// the next wave's in a fight), or null when the recording reaches none.
-    /// </summary>
-    public static long? NextFight(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
-        Marks(waves, first, last).FirstOrDefault(m => m.Fight && m.Tick > now)?.Tick;
-
     /// <summary>The build phase of the wave before the one playing, or null in the first wave.</summary>
     public static long? Previous(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         Step(waves, now, first, last, -1);
 
+    /// <summary>The phase playing at <paramref name="now"/>: the last mark reached, or the first build phase before any; null without marks.</summary>
+    public static TimelineMark? At(IReadOnlyList<BoardWave> waves, long now, long first, long last)
+    {
+        var marks = Marks(waves, first, last);
+        return marks.LastOrDefault(m => m.Tick <= now) ?? marks.FirstOrDefault();
+    }
+
+    /// <summary>
+    /// The other phase of the wave playing: its fight in its build phase, its build phase in its
+    /// fight; null when the recording never reached it.
+    /// </summary>
+    public static long? OtherPhase(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
+        At(waves, now, first, last) is { } at
+            ? Marks(waves, first, last).FirstOrDefault(m => m.Wave == at.Wave && m.Fight != at.Fight)?.Tick
+            : null;
+
+    /// <summary>
+    /// A wave's fight, from its start to the next build phase (or the recording's end); null when
+    /// the recording never reached it.
+    /// </summary>
+    public static (long Start, long End)? Fight(IReadOnlyList<BoardWave> waves, int wave, long first, long last)
+    {
+        var marks = Marks(waves, first, last);
+        if (marks.FirstOrDefault(m => m.Fight && m.Wave == wave) is not { } fight) { return null; }
+        var end = marks.FirstOrDefault(m => !m.Fight && m.Tick > fight.Tick)?.Tick ?? last;
+        return (fight.Tick, end);
+    }
+
     private static long? Step(IReadOnlyList<BoardWave> waves, long now, long first, long last, int direction)
     {
         var marks = Marks(waves, first, last);
-        /// <summary>The phase playing at <paramref name="now"/>: the last mark reached, or the first build phase before any; null without marks.</summary>
-        var at = marks.Where(m => m.Tick <= now).LastOrDefault() ?? marks.FirstOrDefault();
-        if (at == null) { return null; }
-        var target = marks.FirstOrDefault(m => m.Wave == WaveAfter(marks, at.Wave, direction) && m.Fight == at.Fight);
-        return target?.Tick;
+        if (At(waves, now, first, last) is not { } at) { return null; }
+        return marks.FirstOrDefault(m => m.Wave == WaveAfter(marks, at.Wave, direction) && !m.Fight)?.Tick;
     }
 
     private static int WaveAfter(IReadOnlyList<TimelineMark> marks, int wave, int direction)

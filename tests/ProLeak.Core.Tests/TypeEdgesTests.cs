@@ -20,21 +20,23 @@ public class TypeEdgesTests
     }
 
     [Fact]
-    public void AnEvenMatchIsAWhiteZeroWithoutASign()
+    public void AnEvenMatchIsAGreyZeroWithoutASign()
     {
         Assert.Equal("0%", TypeEdges.Attack(1f).Text);
-        Assert.Equal("#ffffff", TypeEdges.Defense(1f).Color);
+        Assert.Equal("#a0a0a0", TypeEdges.Defense(1f).Color);
     }
 
     [Fact]
-    public void TheColourRunsFromRedThroughWhiteToGreenAtTwentyFivePercent()
+    public void EachStopHasItsOwnColourAndPercentsBetweenMixThem()
     {
-        Assert.Equal("#00ff00", TypeEdges.Shade(25));
-        Assert.Equal("#00ff00", TypeEdges.Shade(40));
-        Assert.Equal("#ff0000", TypeEdges.Shade(-25));
-        Assert.Equal("#99ff99", TypeEdges.Shade(10));
-        Assert.Equal("#ff9999", TypeEdges.Shade(-10));
-        Assert.Equal("#ffffff", TypeEdges.Shade(0));
-        Assert.Equal("#ff0000", TypeEdges.Attack(0.75f).Color);
+        Assert.Equal("#1a9850", TypeEdges.Shade(25));
+        Assert.Equal("#1a9850", TypeEdges.Shade(40));
+        Assert.Equal("#d73027", TypeEdges.Shade(-25));
+        Assert.Equal("#d73027", TypeEdges.Shade(-60));
+        Assert.Equal("#a1c9aa", TypeEdges.Shade(5));
+        Assert.Equal("#d98b82", TypeEdges.Shade(-10));
+        // Halfway from 15 (#69b582) to 5 (#a1c9aa).
+        Assert.Equal("#85bf96", TypeEdges.Shade(10));
+        Assert.Equal("#d73027", TypeEdges.Attack(0.75f).Color);
     }
 }

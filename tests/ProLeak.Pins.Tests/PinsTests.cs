@@ -316,6 +316,40 @@ public class PinsTests
         Assert.DoesNotContain("types", sends);
     }
 
+    // After a jump the game keeps the scoreboard's towers of before it (the other team's until the
+    // next fight): a jump files them again once the game has read its records, and the watching HUD
+    // runs the refile.
+    [Fact]
+    public void AJumpFilesTheScoreboardsTowersAgain()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("Ui.ScoreboardRebuild.After(RefileSeconds);", Block(host, "if (jump is { } ahead)", "var stopped"));
+        Assert.Contains("Ui.ScoreboardRebuild.After(RefileSeconds);", Block(host, "private string? RewindNow(", "Info($\"LOCAL went back"));
+        var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
+        Assert.Contains("Guard(ScoreboardRebuild.Tick);", hud);
+    }
+
+    // While watching, no legion spell's pick arrow and no lane flag's name on hover.
+    [Fact]
+    public void WatchingHidesThePickArrowsAndTheLaneFlagsLine()
+    {
+        var hides = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHides.cs"));
+        Assert.Contains("late.Prefix(\"watch.click-me\"", hides);
+        Assert.Contains("ClickMe = \"click_me_effect_id\"", hides);
+        Assert.Contains("TypeOf(unit) == LaneFlag", hides);
+        var plugin = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs"));
+        Assert.Contains("Ui.WatchHides.Patch(services.Store.Late);", plugin);
+    }
+
+    // The Ctrl percents carry a black halo drawn as text, whatever the font's shader does with an outline.
+    [Fact]
+    public void TheTypePercentsHaveABlackHalo()
+    {
+        var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
+        Assert.Contains("halo: TypeHalo", art);
+        Assert.Contains("Label(text, Color.black, x + dx * d, y + dy * d", art);
+    }
+
     [Fact]
     public void NoCStyleCasts()
     {

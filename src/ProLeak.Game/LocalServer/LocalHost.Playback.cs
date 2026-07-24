@@ -49,6 +49,8 @@ internal sealed partial class LocalHost
         public IReadOnlyDictionary<int, string> WaveIcons { get; set; } = new Dictionary<int, string>();
         // Records before this tick were skipped over: their passing effects, sounds and texts are left out.
         public long SeekFloor { get; set; } = long.MinValue;
+        // The wave whose fight plays again and again (the bar's loop), or null.
+        public int? LoopWave { get; set; }
         // The seek under way: a jump waiting for its frame, and a paused seek playing on to settle.
         public PlaybackSeek Seek { get; } = new();
         // Paused, or a paused seek still settling: as the watcher sees it.
@@ -339,17 +341,32 @@ internal sealed partial class LocalHost
                 return null;
             case "seek":
                 if (!w.Player.Timed) { return "the recording is still loading"; }
-                return SeekTo(w, Math.Min(w.Last, w.First + Convert.ToInt64(Math.Round(value * 1000.0))));
+                var point = Math.Min(w.Last, w.First + Convert.ToInt64(Math.Round(value * 1000.0)));
+                // Elsewhere than the looped wave, the loop ends.
+                if (PlaybackTimeline.At(w.Waves, point, w.First, w.Last)?.Wave != w.LoopWave) { w.LoopWave = null; }
+                return SeekTo(w, point);
             case "previous":
             case "next":
                 if (!w.Player.Timed) { return "the recording is still loading"; }
                 var recorded = w.Player.RecordedNow(now);
                 var target = op == "next" ? PlaybackTimeline.Next(w.Waves, recorded, w.First, w.Last) : PlaybackTimeline.Previous(w.Waves, recorded, w.First, w.Last);
+                w.LoopWave = null;
                 return target is { } to ? SeekTo(w, to) : $"there is no {op} wave in the recording";
-            case "fight":
+            case "phase":
                 if (!w.Player.Timed) { return "the recording is still loading"; }
-                return PlaybackTimeline.NextFight(w.Waves, w.Player.RecordedNow(now), w.First, w.Last) is { } fight
-                    ? SeekTo(w, fight) : "there is no fight ahead in the recording";
+                return PlaybackTimeline.OtherPhase(w.Waves, w.Player.RecordedNow(now), w.First, w.Last) is { } phase
+                    ? SeekTo(w, phase) : "the recording does not reach this wave's other phase";
+            case "loop":
+                if (!w.Player.Timed) { return "the recording is still loading"; }
+                if (w.LoopWave != null) { w.LoopWave = null; }
+                else
+                {
+                    var wave = PlaybackTimeline.At(w.Waves, w.Player.RecordedNow(now), w.First, w.Last)?.Wave;
+                    if (wave is not { } looped || PlaybackTimeline.Fight(w.Waves, looped, w.First, w.Last) == null) { return "the recording does not reach this wave's fight"; }
+                    w.LoopWave = looped;
+                }
+                ShowBar(w);
+                return null;
             case "leave":
                 _restart = null;
                 Stop();
@@ -482,6 +499,7 @@ internal sealed partial class LocalHost
         if (!w.Player.Rewind(at, settled, now)) { return "the point lies before the recording's start"; }
         Recording.ClientRewind.To(at);
         Ui.ScreenPanes.Shared.Cut();
+        Ui.ScoreboardRebuild.After(RefileSeconds);
         var render = aag.Natives.Snapshot.RenderTime;
         foreach (var unit in hide) { Send(new ForceHideUnitMessage { tick = render, unit = unit }, connection); }
         var sync = new ForceSyncUnitBatchMessage();
@@ -564,6 +582,10 @@ internal sealed partial class LocalHost
         var (tag, subject) = feed.Address(item);
         SendRaw(tag, subject, payload, connection);
     }
+
+    // After a jump, the scoreboard's towers are filed again this long after (the game shows and hides
+    // the towers' models over the next frames).
+    private static readonly float[] RefileSeconds = { 0.5f, 1.5f };
 
     // How far past a heartbeat the game's clock runs before it waits for the next (as the game sets it).
     private const long HeartbeatGrace = 1100;
@@ -1021,6 +1043,7 @@ internal sealed partial class LocalHost
         {
             aag.Natives.Snapshot.SetAllTime(ahead);
             Ui.ScreenPanes.Shared.Cut();
+            Ui.ScoreboardRebuild.After(RefileSeconds);
             // As a heartbeat from there would: once the game's clock runs again, it runs on until
             // the next one comes.
             aag.Natives.Snapshot.ExpirationTime = ahead + HeartbeatGrace;
@@ -1058,6 +1081,7 @@ internal sealed partial class LocalHost
             ShowBar(w);
         }
         Recording.PlaybackAudio.Tick(NowMillis);
+        Loop(w);
         // Paused or settling a paused seek, motion blur would hold the smear of what jumped.
         Ui.ScreenPanes.Shared.Still = w.Paused;
         var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
@@ -1137,6 +1161,26 @@ internal sealed partial class LocalHost
         }
     }
 
+    // A looped wave whose fight has run out goes back to the fight's start; one that plays before
+    // the fight plays on into it. The last fight runs out where the game ends: what comes from
+    // there on waits meanwhile (PlaybackEnd.Holds), so the end screen never shows. Never while a
+    // seek is under way, nor once the game is over.
+    private void Loop(Watching w)
+    {
+        if (w.LoopWave is not { } wave || !w.Player.Timed || w.Seek.AheadTo != null || w.Seek.BackTo != null || w.Seek.Holding) { return; }
+        if (PlaybackTimeline.Fight(w.Waves, wave, w.First, w.Last) is not { } fight)
+        {
+            w.LoopWave = null;
+            return;
+        }
+        var now = w.Player.RecordedNow(NowMillis);
+        if (now < fight.End && !w.Player.Finished) { return; }
+        if (SeekTo(w, fight.Start) is not { } refused) { return; }
+        Info($"LOCAL loop: {refused}");
+        w.LoopWave = null;
+        ShowBar(w);
+    }
+
     // The game's clock as a heartbeat goes out: while it runs ahead of the recording, it runs a
     // little slower (ClockTrim), so it never stops to wait for a heartbeat.
     private void Heard(Watching w, byte[] payload)
@@ -1208,6 +1252,9 @@ internal sealed partial class LocalHost
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true, ["refused"] = refused,
             ["paused"] = w.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Rate, ["timeline"] = w.Timeline,
+            ["loop"] = w.LoopWave,
+            // It reached its end screen, which has the game's own Continue.
+            ["ended"] = w.EndNotice == null,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),
             ["seconds"] = seconds, ["length"] = Math.Max(0, w.Last - w.First) / 1000,
             ["marks"] = PlaybackTimeline.Marks(w.Waves, w.First, w.Last).Select<TimelineMark, object?>(m => new Dictionary<string, object?>

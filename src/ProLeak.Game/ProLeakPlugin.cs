@@ -236,6 +236,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ui.PaneFloats.Traced += line => _log.Log(LogHub.CoreSource, CoreLevel.Info, "panes: " + line);
         }
         Ui.WatchHud.Patch(services.Store.Late);
+        Ui.WatchHides.Patch(services.Store.Late);
         Ui.PanePicking.Patch(services.Store.Late);
         Ui.PovCamera.Patch(services.Store.Late);
         Ui.RightClickPings.Patch(services.Store.Late);

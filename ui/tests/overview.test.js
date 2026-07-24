@@ -628,3 +628,15 @@ test('every board, split screen or not, shows its text and icons at the standard
   assert.match(css, /\.proleak-board-row \.proleak-board-icon \{ width: 24px; height: 24px; \}/);
   assert.match(css, /\.proleak-board-row \.proleak-board-cell \{ height: 28px; line-height: 26px; \}/);
 });
+
+test('every legion spell a player chose shows over their legion and in the Q column, the game row\'s alone without them', () => {
+  const p = page();
+  watched(p);
+  p.o.key({ key: 'q' });
+  const spells = () => byClass(byClass(p.doc.body, 'proleak-board-spell')[0], 'proleak-board-icon').map((i) => i.attrs.src);
+  assert.deepStrictEqual(spells(), ['hud/img/icons/Spell.png']);
+  p.o.players({ players: [{ player: 1, spells: ['icons/Sorcerer.png', 'icons/Vampire.png', '../x.png'] }] });
+  assert.deepStrictEqual(spells(), ['hud/img/icons/Sorcerer.png', 'hud/img/icons/Vampire.png']);
+  const legion = byClass(p.doc.body, 'proleak-board-legion-cell')[0];
+  assert.deepStrictEqual(byClass(legion, 'proleak-board-choice').map((c) => c.children[1].textContent), [' Sorcerer', ' Vampire']);
+});

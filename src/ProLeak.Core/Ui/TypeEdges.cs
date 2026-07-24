@@ -13,7 +13,11 @@ namespace ProLeak.Core.Ui;
 public static class TypeEdges
 {
     /// <summary>Each signed percent's colour, from the most for the unit to the most against it.</summary>
-    public const int Full = 25;
+    public static readonly (int Percent, int Red, int Green, int Blue)[] Stops =
+    {
+        (25, 0x1A, 0x98, 0x50), (20, 0x3D, 0xA6, 0x6A), (15, 0x69, 0xB5, 0x82), (5, 0xA1, 0xC9, 0xAA), (0, 0xA0, 0xA0, 0xA0),
+        (-10, 0xD9, 0x8B, 0x82), (-15, 0xD6, 0x6C, 0x60), (-20, 0xD3, 0x4C, 0x3D), (-25, 0xD7, 0x30, 0x27),
+    };
 
     /// <summary>One edge: its percent signed by whom it helps, as written, and its colour (#rrggbb).</summary>
     public readonly struct Edge
@@ -40,11 +44,20 @@ public static class TypeEdges
     /// <summary>The colour of a signed percent (#rrggbb): a stop's own, mixed linearly between two, the end ones past them.</summary>
     public static string Shade(int percent)
     {
-        var t = Math.Min(1.0, Math.Abs(percent) / Convert.ToDouble(Full));
-        var faded = Convert.ToInt32(Math.Round((1.0 - t) * 255.0));
-        var (r, g, b) = percent > 0 ? (faded, 255, faded) : percent < 0 ? (255, faded, faded) : (255, 255, 255);
-        return "#" + r.ToString("x2", CultureInfo.InvariantCulture) + g.ToString("x2", CultureInfo.InvariantCulture) + b.ToString("x2", CultureInfo.InvariantCulture);
+        var p = Math.Max(Stops[Stops.Length - 1].Percent, Math.Min(Stops[0].Percent, percent));
+        for (var i = 0; i < Stops.Length - 1; i++)
+        {
+            var (hi, lo) = (Stops[i], Stops[i + 1]);
+            if (p > hi.Percent || p < lo.Percent) { continue; }
+            var t = Convert.ToDouble(hi.Percent - p) / (hi.Percent - lo.Percent);
+            return Hex(Mix(hi.Red, lo.Red, t)) + Hex(Mix(hi.Green, lo.Green, t)).Substring(1) + Hex(Mix(hi.Blue, lo.Blue, t)).Substring(1);
+        }
+        return "#ffffff";
     }
+
+    private static int Mix(int from, int to, double t) => Convert.ToInt32(Math.Round(from + (to - from) * t));
+
+    private static string Hex(int value) => "#" + value.ToString("x2", CultureInfo.InvariantCulture);
 
     // As the game's relative bonus percent: the distance from 1 in whole percents, signed by whom it helps.
     private static int Signed(float multiplier, bool invert)

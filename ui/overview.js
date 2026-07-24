@@ -336,9 +336,17 @@ var ProLeakOverview = (function () {
       return box;
     }
 
-    function spell(row) {
+    // Every legion spell a player chose, in order (icon paths): from the host, else the game's own
+    // row, which knows only the last.
+    function spellsOf(row, data) {
+      var all = ((data && data.spells) || []).filter(function (s) { return s && Path.test(String(s)); });
+      if (all.length) { return all; }
+      return row.legionSpell && Path.test(String(row.legionSpell)) ? [row.legionSpell] : [];
+    }
+
+    function spell(row, data) {
       var box = el('span', 'proleak-board-spell');
-      if (row.legionSpell && Path.test(String(row.legionSpell))) { box.appendChild(icon('hud/img/' + row.legionSpell)); }
+      spellsOf(row, data).forEach(function (s) { box.appendChild(icon('hud/img/' + s)); });
       return box;
     }
 
@@ -397,14 +405,21 @@ var ProLeakOverview = (function () {
     }
 
     // The spells a player chose, over their legion while the mouse is on it; null before they chose.
-    function chosen(row) {
-      if (!row.legionSpell || !Path.test(String(row.legionSpell))) { return null; }
+    function chosen(row, data) {
+      var all = spellsOf(row, data);
+      if (!all.length) { return null; }
       var box = el('div', 'proleak-board-choices');
-      box.appendChild(spellLine(row.legionSpell));
+      all.forEach(function (s) { box.appendChild(spellLine(s)); });
       return box;
     }
 
     function stats() { return more ? Totals : Resources; }
+
+    function mostSpells() {
+      var most = 1;
+      Object.keys(players).forEach(function (p) { most = Math.max(most, ((players[p] || {}).spells || []).length); });
+      return most;
+    }
 
     // The titles: none over the name, the legion and the fighters (their cells stand empty, as if
     // not there); with Q, the legion spell's icon, the spells everyone chose from under the mouse.
@@ -447,7 +462,7 @@ var ProLeakOverview = (function () {
       if (key === 'rerolls') { return w.rerolls > 0 ? { text: w.rerolls + '/' + w.rerolls, icons: 0 } : null; }
       // The spell column waits empty until the spells are chosen, already wide enough for one, and
       // as wide as the most any player has chosen.
-      if (key === 'spell') { return { text: '', icons: 1 }; }
+      if (key === 'spell') { return { text: '', icons: mostSpells() }; }
       if (!(w[key] >= 0)) { return null; }
       // The workers then those queued: '12 +3'.
       if (key === 'workers') { return { text: String(Math.round(w[key] * 10) / 10) + ' +9', icons: 0 }; }
@@ -495,11 +510,11 @@ var ProLeakOverview = (function () {
       var flame = fire(player);
       if (flame) { name.appendChild(flame); }
       var legionCell = cell(tr, 'legion', legion(data), 'proleak-board-legion-cell proleak-board-tip-cell');
-      var picked = chosen(row);
+      var picked = chosen(row, data);
       if (picked) { legionCell.appendChild(picked); }
       var crew = cell(tr, 'fighters', fighters(row), 'proleak-board-fighters-cell');
       crew.setAttribute('data-proleak-fighters', String(player));
-      if (more) { cell(tr, 'spell', spell(row), 'proleak-board-spell-cell'); }
+      if (more) { cell(tr, 'spell', spell(row, data), 'proleak-board-spell-cell'); }
       stats().forEach(function (s) {
         var c = cell(tr, s[1], s[1] === 'workers' ? workers(row, data) : row[s[1]]);
         if (s[1] === 'value') { c.style.color = valueColor(row.value, data.recommended); }

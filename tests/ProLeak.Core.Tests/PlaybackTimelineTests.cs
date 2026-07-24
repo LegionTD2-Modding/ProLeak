@@ -38,11 +38,11 @@ public class PlaybackTimelineTests
     }
 
     [Fact]
-    public void NextAndPreviousKeepThePhase()
+    public void NextAndPreviousGoToABuildPhase()
     {
         Assert.Equal(178900, PlaybackTimeline.Next(Waves, 60000, First, Last));   // in wave 1's build: wave 2's
-        Assert.Equal(203800, PlaybackTimeline.Next(Waves, 150000, First, Last));  // in wave 1's fight: wave 2's
-        Assert.Equal(127800, PlaybackTimeline.Previous(Waves, 250000, First, Last));
+        Assert.Equal(178900, PlaybackTimeline.Next(Waves, 150000, First, Last));  // in wave 1's fight: wave 2's build too
+        Assert.Equal(49800, PlaybackTimeline.Previous(Waves, 250000, First, Last));
         Assert.Equal(178900, PlaybackTimeline.Previous(Waves, 270000, First, Last));
     }
 
@@ -64,18 +64,21 @@ public class PlaybackTimelineTests
         Assert.Equal(81300, PlaybackTimeline.Next(waves, 20000, 5400, 200000));
     }
     [Fact]
-    public void SkippingToTheFightGoesToTheWavesOwnInItsBuildPhaseAndTheNextOneInAFight()
+    public void ThePhaseButtonGoesToTheWavesOtherPhase()
     {
-        Assert.Equal(127800, PlaybackTimeline.NextFight(Waves, 60000, First, Last));
-        Assert.Equal(203800, PlaybackTimeline.NextFight(Waves, 127800, First, Last));
-        Assert.Equal(203800, PlaybackTimeline.NextFight(Waves, 150000, First, Last));
+        Assert.Equal(127800, PlaybackTimeline.OtherPhase(Waves, 60000, First, Last));
+        Assert.Equal(49800, PlaybackTimeline.OtherPhase(Waves, 150000, First, Last));
+        Assert.Equal(2, PlaybackTimeline.At(Waves, 200000, First, Last)!.Wave);
+        // Wave 3's fight lies past a recording that ends at 290000.
+        Assert.Null(PlaybackTimeline.OtherPhase(Waves, 280000, First, 290000));
     }
 
     [Fact]
-    public void ThereIsNoFightToSkipToPastTheLastOneReached()
+    public void AWavesFightRunsToTheNextBuildPhaseOrTheRecordingsEnd()
     {
-        Assert.Null(PlaybackTimeline.NextFight(Waves, 295400, First, Last));
-        Assert.Null(PlaybackTimeline.NextFight(Waves, 280000, First, 290000));
+        Assert.Equal((127800L, 178900L), PlaybackTimeline.Fight(Waves, 1, First, Last));
+        Assert.Equal((295400L, Last), PlaybackTimeline.Fight(Waves, 3, First, Last));
+        Assert.Null(PlaybackTimeline.Fight(Waves, 3, First, 290000));
     }
 }
 
