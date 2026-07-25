@@ -323,8 +323,8 @@ public class PinsTests
     public void AJumpFilesTheScoreboardsTowersAgain()
     {
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        Assert.Contains("Ui.ScoreboardRebuild.After(RefileSeconds);", Block(host, "if (jump is { } ahead)", "var stopped"));
-        Assert.Contains("Ui.ScoreboardRebuild.After(RefileSeconds);", Block(host, "private string? RewindNow(", "Info($\"LOCAL went back"));
+        Assert.Contains("Ui.ScoreboardRebuild.Begin();", Block(host, "if (jump is { } ahead)", "var stopped"));
+        Assert.Contains("Ui.ScoreboardRebuild.Begin();", Block(host, "private string? RewindNow(", "Info($\"LOCAL went back"));
         var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
         Assert.Contains("Guard(ScoreboardRebuild.Tick);", hud);
     }
@@ -348,6 +348,16 @@ public class PinsTests
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
         Assert.Contains("halo: TypeHalo", art);
         Assert.Contains("Label(text, Color.black, x + dx * d, y + dy * d", art);
+    }
+
+    // A jump counts as loading until its towers are filed and settled: the host moves nothing meanwhile and tells the bar.
+    [Fact]
+    public void NothingMovesPlaybackWhileAJumpLoads()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("public bool Loading => Seek.AheadTo != null || Seek.BackTo != null || Seek.Holding || Ui.ScoreboardRebuild.Settling;", host);
+        Assert.Contains("if (w.Loading && Moves(op)) { return \"the replay is still loading the point it went to\"; }", host);
+        Assert.Contains("[\"loading\"] = w.Loading", host);
     }
 
     [Fact]

@@ -107,6 +107,23 @@ var ProLeakPlaybar = (function () {
       send(m);
     }
 
+    // A jump is under way: sent and not yet answered, or the host still loading the point it went
+    // to (its towers still being filed). The spinner shows and nothing moves playback meanwhile.
+    function busy() { return !!going || !!(state && state.loading); }
+
+    // A press that moves playback, left out while busy.
+    function act(button, value) {
+      if (!busy()) { control(button, value); }
+    }
+
+    function showSpinner() {
+      if (doc.getElementById(SeekingId)) { return; }
+      var spinner = el('img', 'proleak-playback-seeking');
+      spinner.id = SeekingId;
+      spinner.setAttribute('src', Spinner);
+      doc.body.appendChild(spinner);
+    }
+
     function remove(id) {
       var old = doc.getElementById(id);
       if (old && old.parentNode) { old.parentNode.removeChild(old); }
@@ -120,12 +137,14 @@ var ProLeakPlaybar = (function () {
     // Playback goes to a second of the recording: the spinner shows, then the seek goes out. A
     // second playback is already at goes nowhere.
     function seek(seconds) {
+      if (busy()) { return; }
       spin({ seconds: seconds }, function () { control('seek', seconds); });
     }
 
     // Playback goes to another wave or fight (a button beside the time): the spinner shows until
     // the time moves, then the press goes out.
     function jump(button) {
+      if (busy()) { return; }
       spin({ from: state ? state.seconds || 0 : 0 }, function () { control(button); });
     }
 
@@ -137,12 +156,7 @@ var ProLeakPlaybar = (function () {
 
     function spin(target, go) {
       going = target;
-      if (!doc.getElementById(SeekingId)) {
-        var spin = el('img', 'proleak-playback-seeking');
-        spin.id = SeekingId;
-        spin.setAttribute('src', Spinner);
-        doc.body.appendChild(spin);
-      }
+      showSpinner();
       after(go, DrawnMillis);
       after(function () { if (going === target) { arrived(); } }, GiveUpMillis);
     }
@@ -223,7 +237,7 @@ var ProLeakPlaybar = (function () {
       if (!dragging || !state) { return; }
       var rate = (state.rates || [1])[dragging.index];
       dragging = null;
-      if (rate !== state.rate) { control('rate', rate); }
+      if (rate !== state.rate) { act('rate', rate); }
     }
 
     // Whether a node is in the top bar's wave number (the game's waves shield).
@@ -371,7 +385,7 @@ var ProLeakPlaybar = (function () {
       row.appendChild(el('span', 'proleak-timeline-wave-now', phase ? 'W' + phase.wave : ''));
       step(NextIcon, 'Next wave', function () { jump('next'); });
       row.appendChild(el('span', 'proleak-timeline-gap'));
-      step(LoopIcon, m.loop ? 'Stop looping wave ' + m.loop + "'s fight" : "Loop this wave's fight", function () { control('loop'); },
+      step(LoopIcon, m.loop ? 'Stop looping wave ' + m.loop + "'s fight" : "Loop this wave's fight", function () { act('loop'); },
         m.loop ? 'proleak-timeline-on' : '');
       var fight = !!(phase && phase.fight);
       step(fight ? BuildIcon : FightIcon, fight ? "This wave's build phase" : "This wave's fight", function () { jump('phase'); });
@@ -475,15 +489,19 @@ var ProLeakPlaybar = (function () {
       if (!img) {
         img = el('img', 'pause proleak-playback-pause');
         img.id = PauseId;
-        img.addEventListener('mousedown', function () { control(state && state.paused ? 'play' : 'pause'); });
+        img.addEventListener('mousedown', function () { act(state && state.paused ? 'play' : 'pause'); });
       }
       img.setAttribute('src', 'hud/img/small-icons/' + (m.paused ? 'unpause.png' : 'pause.png'));
       return { img: img, home: home };
     }
 
     function set(m) {
-      // There, or the press refused (the host says why in the chat).
-      if (!m.show || m.refused || (going && there(going, m.seconds))) { arrived(); }
+      // The host took the jump up (it loads), refused it (it says why in the chat), or it landed
+      // where it went with nothing left to load.
+      if (going && m.loading) { going.taken = true; }
+      if (!m.show || m.refused || (going && !m.loading && (going.taken || there(going, m.seconds)))) { arrived(); }
+      // A jump the bar did not send (a loop, a chat command) loads too.
+      if (m.show && (m.loading || going)) { showSpinner(); } else if (!going) { remove(SeekingId); }
       if (!m.show) {
         state = null;
         remove(Id);
@@ -544,6 +562,7 @@ var ProLeakPlaybar = (function () {
       var marks = state.marks || [];
       var build = marks.filter(function (k) { return !k.fight && k.wave === wave; })[0];
       if (!build) { return false; }
+      if (busy()) { return true; }
       var fight = marks.filter(function (k) { return k.fight && k.wave === wave; })[0];
       // The bar counts whole seconds: playback just sent to the build phase reads a second short.
       var at = going ? going.seconds : state.seconds;

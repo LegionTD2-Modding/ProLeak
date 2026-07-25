@@ -158,11 +158,13 @@ public class PlaybackBarTests
         var dir = AppContext.BaseDirectory;
         while (!File.Exists(Path.Combine(dir, "versions.yml"))) { dir = Path.GetDirectoryName(dir)!; }
         var page = File.ReadAllText(Path.Combine(dir, "ui", "playbar.js"));
-        var presses = Regex.Matches(page, @"\bcontrol\(([^)]*)\)").Cast<Match>()
+        var presses = Regex.Matches(page, @"\b(?:control|act|jump)\(([^)]*)\)").Cast<Match>()
             .SelectMany(call => Regex.Matches(call.Groups[1].Value, "'([a-z]+)'").Cast<Match>().Select(m => m.Groups[1].Value))
             .Distinct().ToList();
         Assert.Contains("timeline", presses);
         Assert.Contains("pause", presses);
+        Assert.Contains("phase", presses);
+        Assert.Contains("loop", presses);
         Assert.All(presses, p => Assert.NotNull(ProLeak.Core.Recording.PlaybackBar.Control(p, 1f)));
     }
 

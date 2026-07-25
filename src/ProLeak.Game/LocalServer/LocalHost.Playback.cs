@@ -55,6 +55,11 @@ internal sealed partial class LocalHost
         public PlaybackSeek Seek { get; } = new();
         // Paused, or a paused seek still settling: as the watcher sees it.
         public bool Paused => Player.Paused || Seek.Holding;
+        // A jump has not landed yet: its records still going out or being read by the game, playing
+        // on to its point, or its towers still being filed. Nothing else is done meanwhile, and the
+        // bar shows the game's spinner.
+        public bool Loading => Seek.AheadTo != null || Seek.BackTo != null || Seek.Holding || Ui.ScoreboardRebuild.Settling;
+        public bool WasLoading { get; set; }
         // The watcher's rate (a settling seek plays faster).
         public float Rate => Seek.Holding ? Seek.HeldRate : Player.Rate;
         // The timeline shows (-timeline); from the start as replay_start_timeline says.
@@ -285,6 +290,11 @@ internal sealed partial class LocalHost
             };
             if (paused) { w.Seek.Hold(from > long.MinValue ? from : w.First, w.Last, rate); }
             if (paused) { Recording.PlaybackAudio.Mute(); }
+            if (!_settleTold)
+            {
+                _settleTold = true;
+                Ui.ScoreboardRebuild.Settled += why => Info("LOCAL jump loaded: " + why);
+            }
             _map = loaded.Map;
             if (loaded.Problem != null) { Info("LOCAL watching without filling in: " + loaded.Problem); }
             Net.NetTaps.ReceiveFailed = ClientReadFailed;
@@ -314,6 +324,7 @@ internal sealed partial class LocalHost
         var w = _watching;
         if (w == null) { return "no recording is playing"; }
         var now = NowMillis;
+        if (w.Loading && Moves(op)) { return "the replay is still loading the point it went to"; }
         switch (op)
         {
             case "pause":
@@ -400,6 +411,9 @@ internal sealed partial class LocalHost
                 return $"unknown control {op}";
         }
     }
+
+    // The controls that move playback or its clock: none while a jump loads.
+    private static bool Moves(string op) => op is "pause" or "resume" or "rate" or "seek" or "previous" or "next" or "phase" or "loop";
 
     // A point ahead plays from there: the game's clock jumps there and what lies between passes
     // at once, without its effects and sounds. A point back takes the
@@ -499,7 +513,7 @@ internal sealed partial class LocalHost
         if (!w.Player.Rewind(at, settled, now)) { return "the point lies before the recording's start"; }
         Recording.ClientRewind.To(at);
         Ui.ScreenPanes.Shared.Cut();
-        Ui.ScoreboardRebuild.After(RefileSeconds);
+        Ui.ScoreboardRebuild.Begin();
         var render = aag.Natives.Snapshot.RenderTime;
         foreach (var unit in hide) { Send(new ForceHideUnitMessage { tick = render, unit = unit }, connection); }
         var sync = new ForceSyncUnitBatchMessage();
@@ -583,10 +597,6 @@ internal sealed partial class LocalHost
         SendRaw(tag, subject, payload, connection);
     }
 
-    // After a jump, the scoreboard's towers are filed again this long after (the game shows and hides
-    // the towers' models over the next frames).
-    private static readonly float[] RefileSeconds = { 0.5f, 1.5f };
-
     // How far past a heartbeat the game's clock runs before it waits for the next (as the game sets it).
     private const long HeartbeatGrace = 1100;
     // Closer than this, a seek leaves playback where it is.
@@ -599,6 +609,8 @@ internal sealed partial class LocalHost
     private const long SoundBackAfterMillis = 1000;
 
     private (string Path, string GameVersion, bool Accept, long At, bool Paused, float Rate)? _restart;
+    // How a jump finished loading is logged (told once per host).
+    private bool _settleTold;
     private Stopwatch _restartClock = new();
 
     // Each frame: a recording started again further back, once the game is back in its menus
@@ -1043,7 +1055,7 @@ internal sealed partial class LocalHost
         {
             aag.Natives.Snapshot.SetAllTime(ahead);
             Ui.ScreenPanes.Shared.Cut();
-            Ui.ScoreboardRebuild.After(RefileSeconds);
+            Ui.ScoreboardRebuild.Begin();
             // As a heartbeat from there would: once the game's clock runs again, it runs on until
             // the next one comes.
             aag.Natives.Snapshot.ExpirationTime = ahead + HeartbeatGrace;
@@ -1082,6 +1094,12 @@ internal sealed partial class LocalHost
         }
         Recording.PlaybackAudio.Tick(NowMillis);
         Loop(w);
+        // The jump has loaded (or began to): the bar lets its spinner go (or shows it).
+        if (w.Loading != w.WasLoading)
+        {
+            w.WasLoading = w.Loading;
+            ShowBar(w);
+        }
         // Paused or settling a paused seek, motion blur would hold the smear of what jumped.
         Ui.ScreenPanes.Shared.Still = w.Paused;
         var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
@@ -1167,7 +1185,7 @@ internal sealed partial class LocalHost
     // seek is under way, nor once the game is over.
     private void Loop(Watching w)
     {
-        if (w.LoopWave is not { } wave || !w.Player.Timed || w.Seek.AheadTo != null || w.Seek.BackTo != null || w.Seek.Holding) { return; }
+        if (w.LoopWave is not { } wave || !w.Player.Timed || w.Loading) { return; }
         if (PlaybackTimeline.Fight(w.Waves, wave, w.First, w.Last) is not { } fight)
         {
             w.LoopWave = null;
@@ -1252,7 +1270,7 @@ internal sealed partial class LocalHost
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true, ["refused"] = refused,
             ["paused"] = w.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Rate, ["timeline"] = w.Timeline,
-            ["loop"] = w.LoopWave,
+            ["loop"] = w.LoopWave, ["loading"] = w.Loading,
             // It reached its end screen, which has the game's own Continue.
             ["ended"] = w.EndNotice == null,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),

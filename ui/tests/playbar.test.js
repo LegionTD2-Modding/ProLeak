@@ -170,13 +170,18 @@ test('the game shows its pointing cursor while the mouse is on the timeline line
 test('a click on the timeline goes there; a few pixels from the start of a phase, or on its icon, to that start exactly', () => {
   const { doc, sent, bar: b } = bar(true);
   b.set(shown({ timeline: true }));
-  const panel = doc.getElementById('proleak-playback-timeline');
-  const line = byClass(panel, 'proleak-timeline-line')[0];
+  const panel = () => doc.getElementById('proleak-playback-timeline');
+  const line = () => byClass(panel(), 'proleak-timeline-line')[0];
+  // Each seek lands before the next press (one goes out at a time).
+  const land = () => b.set(shown({ timeline: true, seconds: sent[sent.length - 1].value }));
   // The line spans 100 to 700 for 900 seconds: wave 2's build phase (136.6 s) is at 191.07.
-  press(line, 400);
-  press(line, 196);
-  press(line, 210);
-  press(byClass(panel, 'proleak-timeline-fight')[0]);
+  press(line(), 400);
+  land();
+  press(line(), 196);
+  land();
+  press(line(), 210);
+  land();
+  press(byClass(panel(), 'proleak-timeline-fight')[0]);
   assert.deepStrictEqual(sent.map((m) => [m.button, m.value]), [['seek', 450], ['seek', 136.6], ['seek', 165], ['seek', 78]]);
 });
 
@@ -259,6 +264,7 @@ test('a wave clicked again goes from its build phase to its fight, and from its 
   b.seekWave(1);
   b.set(shown({ seconds: 0 }));
   b.seekWave(1);
+  b.set(shown({ seconds: 78 }));
   b.set(shown({ seconds: 140 }));
   b.seekWave(1);
   b.set(shown({ seconds: 0 }));
@@ -414,7 +420,11 @@ test('under the time, the controls: previous wave, the wave playing, next wave, 
   // In the build phase the phase button shows the swords; in the fight, the shield.
   // The arrows, swords and shield are ProLeak's solid copies of the game's; the loop is the game's own.
   assert.strictEqual(steps()[3].attrs.src, 'hud/img/ui/attack_wht.png');
-  steps().forEach((s) => press(s, 0));
+  // One at a time: each press is answered (here refused) before the next.
+  [0, 1, 2, 3].forEach((i) => {
+    press(steps()[i], 0);
+    b.set(shown({ timeline: true, seconds: 20, refused: true }));
+  });
   assert.deepStrictEqual(sent.filter((m) => m.op === 'playback.control').map((m) => m.button), ['previous', 'next', 'loop', 'phase']);
   b.set(shown({ timeline: true, seconds: 90, loop: 1 }));
   assert.strictEqual(steps()[3].attrs.src, 'hud/img/ui/defense_wht.png');
@@ -439,5 +449,35 @@ test('a wave button shows the spinner until the time moves, and a refused press 
   press(byClass(doc.body, 'proleak-timeline-step')[1], 0);
   assert.ok(doc.getElementById('proleak-playback-seeking'));
   b.set(shown({ timeline: true, seconds: 136, paused: true, refused: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+});
+
+test('while a jump loads, the spinner shows and no press moves playback; once loaded, presses go again', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown({ timeline: true, seconds: 20 }));
+  press(byClass(doc.body, 'proleak-timeline-step')[1], 0);
+  assert.deepStrictEqual(sent.map((m) => m.button), ['next']);
+  // Landed where it went, still filing its towers: loading.
+  b.set(shown({ timeline: true, seconds: 136, loading: true }));
+  assert.ok(doc.getElementById('proleak-playback-seeking'));
+  press(byClass(doc.body, 'proleak-timeline-step')[0], 0);
+  press(byClass(doc.body, 'proleak-timeline-step')[2], 0);
+  press(doc.getElementById('proleak-playback-pause'), 0);
+  press(byClass(doc.body, 'proleak-timeline-line')[0], 400);
+  assert.strictEqual(b.seekWave(1), true);
+  assert.deepStrictEqual(sent.map((m) => m.button), ['next']);
+  b.set(shown({ timeline: true, seconds: 136, loading: false }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+  press(doc.getElementById('proleak-playback-pause'), 0);
+  assert.deepStrictEqual(sent.map((m) => m.button), ['next', 'pause']);
+});
+
+test('a jump the bar did not send shows the spinner while it loads, and no press goes out meanwhile', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown({ seconds: 20, loading: true }));
+  assert.ok(doc.getElementById('proleak-playback-seeking'));
+  press(doc.getElementById('proleak-playback-pause'), 0);
+  assert.deepStrictEqual(sent, []);
+  b.set(shown({ seconds: 80 }));
   assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
 });

@@ -24,26 +24,31 @@ namespace ProLeak.Game.Ui;
 /// </summary>
 internal static class ScoreboardRebuild
 {
-    private static readonly List<float> Due = new();
+    private static readonly RefileWatch Watch = new();
 
-    /// <summary>A jump landed: the grid is filed again after each of these many seconds (the game shows and hides models a little later).</summary>
-    public static void After(params float[] seconds)
-    {
-        foreach (var s in seconds) { Due.Add(Time.unscaledTime + s); }
-    }
+    /// <summary>A jump landed: the towers are filed again until they settle.</summary>
+    public static void Begin() => Watch.Begin(Time.unscaledTime);
+
+    /// <summary>The towers of a jump are still being filed.</summary>
+    public static bool Settling => Watch.Active;
+
+    /// <summary>Told once the towers settle, or why not.</summary>
+    public static event Action<string>? Settled;
 
     /// <summary>Each frame while watching.</summary>
     public static void Tick()
     {
-        if (Due.Count == 0 || Due.All(t => t > Time.unscaledTime)) { return; }
-        Due.RemoveAll(t => t <= Time.unscaledTime);
-        Rebuild();
+        var now = Time.unscaledTime;
+        if (!Watch.Due(now)) { return; }
+        Watch.Read(now, Rebuild());
+        if (!Watch.Active) { Settled?.Invoke(Watch.GaveUp ? $"the towers still changed after {RefileWatch.MostSeconds} s" : "towers settled"); }
     }
 
     /// <summary>The game is no longer watched.</summary>
-    public static void End() => Due.Clear();
+    public static void End() => Watch.End();
 
-    private static void Rebuild()
+    // Files every tower again; the towers filed, as text that changes when they do.
+    private static string Rebuild()
     {
         var playing = PlayerApi.GetPlayingPlayers().ToList();
         var towers = new List<(short Unit, ushort Owner, string Type, Point At)>();
@@ -60,6 +65,7 @@ internal static class ScoreboardRebuild
             if (kind != "ai_fighter") { continue; }
             towers.Add((i, p.Owner, type, Snapshot.Grid[i]));
         }
+        var filed = string.Join(";", towers.Select(t => t.Unit + ":" + t.Type));
         foreach (var player in playing) { Scoreboard.GetGridData(player).Clear(); }
         foreach (var (unit, owner, type, at) in towers)
         {
@@ -68,6 +74,7 @@ internal static class ScoreboardRebuild
             HudApi.SetScoreboardGridIcon(owner, x, y, CosmeticInfo.GetCosmeticInfo(type).Icon);
             HudApi.SetScoreboardGridUnitId(owner, x, y, unit, type);
         }
+        return filed;
     }
 
     // The region a player's tower is filed from: their lane, else the middle they share with their lane partner.
