@@ -97,6 +97,7 @@ var ProLeakPlaybar = (function () {
     var timelineOpen = false;
     var placed = null;       // where the timeline was dragged to: { left, top, width } in pixels
     var moving = null;       // the timeline being dragged: { dx, dy } from its corner to the mouse
+    var movable = false;     // the game lets its HUD be moved (its key held): the timeline moves too
     var dragging = null;     // the slider being dragged: { track, knob, index }
     var pointing = false;    // the game's pointing cursor shows, the mouse on the timeline's line
     var peeking = null;      // the second of the recording under the mouse on the line, where a click goes
@@ -402,8 +403,10 @@ var ProLeakPlaybar = (function () {
       clockBox.appendChild(el('div', 'proleak-timeline-peek')).id = PeekId;
       // While the game lets its HUD be moved, anywhere on the panel but its line moves it, at the
       // width it had, outlined as the game outlines its own modules then; otherwise it stays put.
+      if (movable) { panel.className += ' draggable-border'; }
       panel.addEventListener('mousedown', function (e) {
         if (e && e.stopPropagation) { e.stopPropagation(); }
+        if (!movable) { return; }
         var box = panel.getBoundingClientRect();
         moving = { dx: e.clientX - box.left, dy: e.clientY - box.top, width: box.width };
       });
@@ -571,7 +574,17 @@ var ProLeakPlaybar = (function () {
       return true;
     }
 
-    return { set: set, seekWave: seekWave };
+    // The game turned moving its HUD on or off (enableAllModuleDragging, while its key is held).
+    function draggable(on) {
+      movable = !!on;
+      if (!movable) { moving = null; }
+      var panel = doc.getElementById(TimelineId);
+      if (panel) { panel.className = 'proleak-timeline' + (movable ? ' draggable-border' : ''); }
+    }
+
+    if (typeof engine !== 'undefined' && engine && engine.on) { engine.on('enableAllModuleDragging', draggable); }
+
+    return { set: set, seekWave: seekWave, draggable: draggable };
   }
 
   return { create: create, markStep: markStep, markLabel: markLabel, phaseAt: phaseAt, offset: offset };

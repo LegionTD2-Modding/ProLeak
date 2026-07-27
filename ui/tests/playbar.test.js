@@ -185,8 +185,28 @@ test('a click on the timeline goes there; a few pixels from the start of a phase
   assert.deepStrictEqual(sent.map((m) => [m.button, m.value]), [['seek', 450], ['seek', 136.6], ['seek', 165], ['seek', 78]]);
 });
 
-test('the timeline is dragged from anywhere on it but its line, keeps its width, and stays where it was left', () => {
+test('the timeline stays put unless the game lets its HUD be moved', () => {
   const { doc, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  const panel = doc.getElementById('proleak-playback-timeline');
+  panel.listeners.mousedown({ clientX: 120, clientY: 610, stopPropagation() {} });
+  doc.docListeners.mousemove({ clientX: 320, clientY: 210 });
+  doc.docListeners.mouseup({});
+  assert.strictEqual(panel.style.left, undefined);
+  assert.doesNotMatch(panel.className, /draggable-border/);
+  // Let go mid-drag: it stops where it is.
+  b.draggable(true);
+  assert.match(doc.getElementById('proleak-playback-timeline').className, /draggable-border/);
+  panel.listeners.mousedown({ clientX: 120, clientY: 610, stopPropagation() {} });
+  b.draggable(false);
+  doc.docListeners.mousemove({ clientX: 320, clientY: 210 });
+  assert.strictEqual(panel.style.left, undefined);
+  assert.doesNotMatch(doc.getElementById('proleak-playback-timeline').className, /draggable-border/);
+});
+
+test('while the game lets its HUD be moved, the timeline is dragged from anywhere on it but its line, keeps its width, and stays where it was left', () => {
+  const { doc, bar: b } = bar(true);
+  b.draggable(true);
   b.set(shown({ timeline: true }));
   const panel = doc.getElementById('proleak-playback-timeline');
   // The panel's corner is at (100, 600), 600 wide: the mouse takes it there plus 20, 10.
@@ -212,6 +232,7 @@ test('the timeline starts over the row of waves, as tall as the band above the t
   b.set(shown({ timeline: true }));
   assert.match(doc.body.className, /\bproleak-timeline-top\b/);
   // Dragged away (the game's move key held), the waves come back, and stay while it is where it was left.
+  b.draggable(true);
   const again = doc.getElementById('proleak-playback-timeline');
   again.listeners.mousedown({ clientX: 120, clientY: 610, stopPropagation() {} });
   doc.docListeners.mousemove({ clientX: 320, clientY: 210 });
