@@ -50,6 +50,27 @@ public sealed class DebugGamesTests : IDisposable
     }
 
     [Fact]
+    public void ACountReadsOnlyTheHeadersItHasNotRead()
+    {
+        var official = Capture("20261105-100000-a", local: false);
+        var headers = new CaptureHeaders();
+        Assert.Equal(1, DebugGames.Usage(Captures, null, headers).Official);
+        // A header known stays known: the file now reads as no capture, yet it still counts.
+        var written = File.GetLastWriteTimeUtc(official);
+        var size = new FileInfo(official).Length;
+        File.WriteAllText(official, new string('x', Convert.ToInt32(size)));
+        File.SetLastWriteTimeUtc(official, written);
+        Assert.Equal(1, DebugGames.Usage(Captures, null, headers).Official);
+        Assert.Equal(0, DebugGames.Usage(Captures, null).Official);
+        // A file changed, or gone, is read again or forgotten.
+        File.SetLastWriteTimeUtc(official, written.AddSeconds(1));
+        Assert.Equal(0, DebugGames.Usage(Captures, null, headers).Official);
+        File.Delete(official);
+        DebugGames.Usage(Captures, null, headers);
+        Assert.Equal(0, headers.Count);
+    }
+
+    [Fact]
     public void ClearingKeepsTheGameBeingCapturedAndEveryRecording()
     {
         Capture("20261105-100000-a", local: false);

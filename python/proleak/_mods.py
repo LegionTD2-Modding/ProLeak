@@ -136,9 +136,10 @@ def _debug_games():
     rows = [ui.toggle("Record debug games", bind=ui.state(on), on_change=_set_debug_games)]
     if not on:
         return rows
-    games, official = status.get("games", 0), status.get("official", 0)
-    rows.append(ui.text("Every game is captured in full detail, apart from the recordings of Record games. "
-                        f"{games} game{'' if games == 1 else 's'} ({official} on the official servers), {_size(status.get('bytes', 0))}."))
+    games, official = status.get("games"), status.get("official")
+    taken = ("Counting the debug games..." if games is None else
+             f"{games} game{'' if games == 1 else 's'} ({official} on the official servers), {_size(status.get('bytes') or 0)}.")
+    rows.append(ui.text(f"Every game is captured in full detail, apart from the recordings of Record games. {taken}"))
     work = status.get("work")
     if work == "report":
         rows.append(ui.text(f"Making the report: replaying game {min(status.get('done', 0) + 1, status.get('total', 0))} "

@@ -18,7 +18,20 @@ public sealed class DebugControlTests : IDisposable
 
     public void Dispose() => Directory.Delete(_root, recursive: true);
 
-    private DebugControl Control() => new(new CoreConfig { Dev = true }, Config, Captures);
+    private readonly System.Collections.Generic.List<Action> _counts = new();
+    private long _clock;
+
+    private DebugControl Control() => new(new CoreConfig { Dev = true }, Config, Captures, _counts.Add, () => _clock);
+
+    private static System.Collections.Generic.IReadOnlyDictionary<string, object?> Status(DebugControl c) =>
+        Assert.IsAssignableFrom<System.Collections.Generic.IReadOnlyDictionary<string, object?>>(JsonTree.Parse(c.StatusJson()));
+
+    private void RunCounts()
+    {
+        var now = _counts.ToArray();
+        _counts.Clear();
+        foreach (var count in now) { count(); }
+    }
 
     private string Capture(string name)
     {
@@ -58,6 +71,43 @@ public sealed class DebugControlTests : IDisposable
         Assert.Equal(1, removed);
         Assert.Null(problem);
         Assert.Equal(new[] { current }, Directory.GetFiles(Captures));
+    }
+
+    [Fact]
+    public void TheStatusCountsTheCapturesOffTheCallersThread()
+    {
+        var c = Control();
+        Capture("20261105-100000-a");
+        var status = Status(c);
+        Assert.Null(JsonTree.Str(status, "games"));
+        Assert.Single(_counts);
+        Status(c);
+        Assert.Single(_counts);
+        RunCounts();
+        Assert.True(c.ChangedNow());
+        Assert.Equal(("1", "1"), (JsonTree.Str(Status(c), "games"), JsonTree.Str(Status(c), "official")));
+    }
+
+    [Fact]
+    public void ACountStandsAWhileUnlessTheCapturesChange()
+    {
+        var c = Control();
+        Capture("20261105-100000-a");
+        Status(c);
+        RunCounts();
+        c.ChangedNow();
+        Status(c);
+        Assert.Empty(_counts);
+        _clock += DebugControl.RecountMillis;
+        Status(c);
+        RunCounts();
+        Assert.False(c.ChangedNow());
+        Capture("20261105-110000-b");
+        c.Clear();
+        Status(c);
+        RunCounts();
+        Assert.True(c.ChangedNow());
+        Assert.Equal("0", JsonTree.Str(Status(c), "games"));
     }
 
     [Fact]

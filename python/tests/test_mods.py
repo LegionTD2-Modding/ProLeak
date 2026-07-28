@@ -987,6 +987,16 @@ def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_cleari
     assert bridge.debug_cleared == 1
 
 
+def test_debug_games_say_they_are_being_counted_until_the_count_is_in(bridge):
+    bridge.dev = True
+    bridge.debug.update(games=None, official=None, bytes=None)
+    dev = group_of(open_mods(bridge), "Developer mode")
+    assert any(t.endswith("Counting the debug games...") for t in texts_in(dev))
+    bridge.debug.update(games=1, official=0, bytes=512)
+    dev = group_of(open_mods(bridge), "Developer mode")
+    assert any("1 game (0 on the official servers), 512 B." in t for t in texts_in(dev))
+
+
 def test_the_report_says_it_is_being_made_and_hides_the_buttons_meanwhile(bridge):
     bridge.dev = True
     pg = open_mods(bridge)

@@ -27,12 +27,26 @@ public sealed class DebugControl
     private int _done;
     private int _total;
     private bool _changed;
+    private readonly Action<Action> _run;
+    private readonly Func<long> _now;
+    private readonly CaptureHeaders _headers = new();
+    private (int Games, int Official, long Bytes)? _usage;
+    private bool _counting;
+    private bool _stale = true;
+    private long _counted;
 
-    public DebugControl(CoreConfig config, string configPath, string folder)
+    /// <summary>How long a count stands before the menu's next build counts again.</summary>
+    public const long RecountMillis = 5000;
+
+    /// <param name="run">Runs a count off the main thread (a thread-pool task by default).</param>
+    /// <param name="now">Milliseconds of a steady clock (a stopwatch by default).</param>
+    public DebugControl(CoreConfig config, string configPath, string folder, Action<Action>? run = null, Func<long>? now = null)
     {
         _config = config;
         _configPath = configPath;
         Folder = folder;
+        _run = run ?? (work => System.Threading.Tasks.Task.Run(work));
+        _now = now ?? Steady;
     }
 
     /// <summary>Where the debug games go.</summary>
@@ -55,6 +69,7 @@ public sealed class DebugControl
             if (_config.Capture == on) { return; }
             _config.Capture = on;
             _config.Save(_configPath);
+            _stale = true;
         }
     }
 
@@ -84,7 +99,7 @@ public sealed class DebugControl
     /// <summary>The work ended (done, refused or cancelled); any thread.</summary>
     public void Finish()
     {
-        lock (_lock) { (_work, _changed) = (null, true); }
+        lock (_lock) { (_work, _changed, _stale) = (null, true, true); }
     }
 
     /// <summary>True once after the state changed: the Mods menu shows it again.</summary>
@@ -111,19 +126,56 @@ public sealed class DebugControl
         }
         try { return (DebugGames.Clear(Folder, CurrentFile?.Invoke()), null); }
         catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return (0, $"they could not all be removed: {e.Message}"); }
+        finally
+        {
+            lock (_lock) { _stale = true; }
+        }
     }
 
+    /// <summary>
+    /// Main thread. The state for the Mods menu; <c>games</c>, <c>official</c> and
+    /// <c>bytes</c> are null until the first count is in. Starts a count when one is due.
+    /// </summary>
     public string StatusJson()
     {
-        var (games, official, bytes) = DebugGames.Usage(Folder, CurrentFile?.Invoke());
+        var current = CurrentFile?.Invoke();
+        Count(current);
         lock (_lock)
         {
             return Json.Write(new Dictionary<string, object?>
             {
-                ["on"] = _config.Capture, ["capturing"] = _config.CaptureEnabled && CurrentFile?.Invoke() != null,
-                ["games"] = games, ["official"] = official, ["bytes"] = bytes,
+                ["on"] = _config.Capture, ["capturing"] = _config.CaptureEnabled && current != null,
+                ["games"] = _usage?.Games, ["official"] = _usage?.Official, ["bytes"] = _usage?.Bytes,
                 ["work"] = _work, ["done"] = _done, ["total"] = _total,
             });
         }
+    }
+
+    private static readonly System.Diagnostics.Stopwatch Clock = System.Diagnostics.Stopwatch.StartNew();
+
+    private static long Steady() => Clock.ElapsedMilliseconds;
+
+    private void Count(string? current)
+    {
+        lock (_lock)
+        {
+            if (_counting || !(_stale || _now() - _counted >= RecountMillis)) { return; }
+            (_counting, _stale) = (true, false);
+        }
+        _run(() =>
+        {
+            (int, int, long)? usage = null;
+            try { usage = DebugGames.Usage(Folder, current, _headers); }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { }
+            finally
+            {
+                lock (_lock)
+                {
+                    _counting = false;
+                    _counted = _now();
+                    if (usage != null && usage != _usage) { (_usage, _changed) = (usage, true); }
+                }
+            }
+        });
     }
 }

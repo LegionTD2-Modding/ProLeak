@@ -26,11 +26,19 @@ public static class DebugGames
             : Array.Empty<string>();
 
     /// <summary>How many captures there are (the one being written among them), how many are official, and their bytes.</summary>
-    public static (int Games, int Official, long Bytes) Usage(string folder, string? current)
+    public static (int Games, int Official, long Bytes) Usage(string folder, string? current) => Usage(folder, current, new CaptureHeaders());
+
+    /// <summary>
+    /// <see cref="Usage(string, string?)"/>, reading only the headers <paramref name="headers"/>
+    /// has not read yet (it forgets the files gone).
+    /// </summary>
+    public static (int Games, int Official, long Bytes) Usage(string folder, string? current, CaptureHeaders headers)
     {
         if (!Directory.Exists(folder)) { return (0, 0, 0); }
         var all = Directory.GetFiles(folder, "*" + Extension);
-        return (all.Length, Official(folder, current).Count, all.Sum(f => new FileInfo(f).Length));
+        headers.Keep(all);
+        var official = all.Count(f => !Same(f, current) && headers.Of(f) is { Local: false });
+        return (all.Length, official, all.Sum(f => new FileInfo(f).Length));
     }
 
     /// <summary>The finished captures of games played on the official servers (not ProLeak's local server), oldest first.</summary>
@@ -96,6 +104,37 @@ public static class DebugGames
 
     private static bool Same(string file, string? current) =>
         current != null && string.Equals(Path.GetFullPath(file), Path.GetFullPath(current), StringComparison.Ordinal);
+}
+
+/// <summary>
+/// Capture headers already read, by file, size and last write: a finished capture's header never
+/// changes, so counting the debug games again reads only the new ones. One thread at a time.
+/// </summary>
+public sealed class CaptureHeaders
+{
+    private readonly Dictionary<string, (long Length, DateTime Written, CaptureHeader? Header)> _known = new(StringComparer.Ordinal);
+
+    /// <summary>How many files it knows.</summary>
+    public int Count => _known.Count;
+
+    /// <summary>The header of <paramref name="file"/>, or null when it is no capture.</summary>
+    public CaptureHeader? Of(string file)
+    {
+        var info = new FileInfo(file);
+        if (!info.Exists) { return null; }
+        var (length, written) = (info.Length, info.LastWriteTimeUtc);
+        if (_known.TryGetValue(file, out var known) && known.Length == length && known.Written == written) { return known.Header; }
+        var header = DebugGames.Header(file);
+        _known[file] = (length, written, header);
+        return header;
+    }
+
+    /// <summary>Forgets every file but <paramref name="files"/>.</summary>
+    public void Keep(IReadOnlyCollection<string> files)
+    {
+        var present = new HashSet<string>(files, StringComparer.Ordinal);
+        foreach (var gone in _known.Keys.Where(f => !present.Contains(f)).ToList()) { _known.Remove(gone); }
+    }
 }
 
 /// <summary>
