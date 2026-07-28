@@ -326,6 +326,8 @@ class FakeBridge:
         self.stream = {"enabled": False, "running": False, "port": 47600, "clients": 0, "error": None}
         self.stream_answer = None
         self.record = {"on": False, "folder": "recordings", "file": None, "error": None, "share_keep": ["my_name"]}
+        self.debug = {"on": True, "capturing": False, "games": 3, "official": 2, "bytes": 5 * 1024 * 1024, "work": None, "done": 0, "total": 0}
+        self.debug_answer = None
         self.shared = []
         self.imports = 0
         self.import_answer = None
@@ -552,6 +554,27 @@ class FakeBridge:
             self.stream.update(enabled=on, running=on)
         return self.stream_answer
     def RecordStatusJson(self): return json.dumps(self.record)
+
+    def DebugGamesJson(self): return json.dumps(self.debug)
+
+    def SetDebugGames(self, on):
+        self.debug["on"] = on
+        return None
+
+    def ClearDebugGames(self):
+        self.debug_cleared = getattr(self, "debug_cleared", 0) + 1
+        self.debug.update(games=0, official=0, bytes=0)
+        return None
+
+    def ShareDebugGames(self):
+        self.debug_shared = getattr(self, "debug_shared", 0) + 1
+        return self.debug_answer
+
+    def ShareDebugReport(self):
+        self.debug_reported = getattr(self, "debug_reported", 0) + 1
+        if self.debug_answer is None:
+            self.debug.update(work="report", done=0, total=self.debug.get("official", 0))
+        return self.debug_answer
 
     def RecordingsJson(self): return json.dumps(self.recordings)
 

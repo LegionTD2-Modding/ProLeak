@@ -362,6 +362,7 @@ def test_about_ends_with_the_log(bridge):
 
 
 def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
+    bridge.dev = True
     pg = open_mods(bridge)
     assert not any(t.startswith("Stream") for t in texts_in(tab(pg, "About")))
     adv = tab(pg, "Advanced")
@@ -375,6 +376,7 @@ def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
 
 
 def test_a_stream_that_cannot_start_says_why(bridge):
+    bridge.dev = True
     bridge.stream_answer = "stream: port 47600 is in use (address in use)"
     bridge.stream["error"] = bridge.stream_answer
     pg = open_mods(bridge)
@@ -383,6 +385,7 @@ def test_a_stream_that_cannot_start_says_why(bridge):
 
 
 def test_a_running_stream_offers_a_new_token(bridge):
+    bridge.dev = True
     pg = open_mods(bridge)
     labels = [n["props"]["label"] for n in walk(tab(pg, "Advanced")) if n["type"] == "button"]
     assert "New token" not in labels                          # nothing to renew while it is off
@@ -398,11 +401,16 @@ def click_in(pg, node, label):
     return sent(bridge_of(), "page.set")[-1]
 
 
-def test_the_advanced_tab_holds_the_stream_and_the_share_options(bridge):
+def test_the_advanced_tab_holds_shared_recordings_then_settings_then_developer_mode(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
-    assert set(badges({"tree": tab(pg, "Advanced")})) == {"Developer mode", "Rendering savings", "Counted cave sends", "Stream", "Shared recordings"}
+    headings = lambda pg: [g["children"][0]["props"]["text"] for g in tab(pg, "Advanced")["children"] if g["type"] == "group"]
+    assert headings(pg) == ["Shared recordings", "Settings", "Developer mode"]
+    # Off, developer mode shows nothing of what it brings.
+    dev = group_of(pg, "Developer mode")
+    assert [n["props"]["label"] for n in walk(dev) if n["type"] in ("toggle", "button")] == ["Enabled"]
+    assert "Stream" not in badges({"tree": tab(pg, "Advanced")})
     assert "Game version" in badges({"tree": tab(pg, "About")})
 
 
@@ -438,6 +446,7 @@ def test_a_record_error_is_shown(bridge):
 
 
 def test_every_button_in_the_advanced_tab_says_what_it_does(bridge):
+    bridge.dev = True
     for running, recording in ((False, False), (True, True)):
         bridge.stream.update(enabled=running, running=running)
         bridge.record["on"] = recording
@@ -925,37 +934,80 @@ def advanced_entry(pg, title):
     return group_of(pg, title)
 
 
+def toggle_in(pg, label):
+    return next(n for n in walk(tab(pg, "Advanced")) if n["type"] == "toggle" and n["props"]["label"] == label)
+
+
 def test_developer_mode_is_turned_on_and_off_in_the_advanced_tab(bridge):
     bridge.distribution = distribution()
     pg = open_mods(bridge)
-    dev = advanced_entry(pg, "Developer mode")
-    assert "Add a plugin" not in [n["props"]["label"] for n in walk(dev) if n["type"] == "button"]
-    pg = click(pg, "Turn on developer mode")
+    assert toggle_in(pg, "Enabled")["props"]["value"] is False
+    change(pg, toggle_in(pg, "Enabled"), True)
     assert bridge.dev_sets == [True]
-    labels = [n["props"]["label"] for n in walk(advanced_entry(pg, "Developer mode")) if n["type"] == "button"]
-    assert labels == ["Turn off developer mode", "Add a plugin"]
+    pg = sent(bridge, "page.set")[-1]
+    dev = group_of(pg, "Developer mode")
+    assert [n["props"]["label"] for n in walk(dev) if n["type"] == "toggle"] == ["Enabled", "Record debug games"]
+    assert "Stream" in badges({"tree": dev})
     click(pg, "Add a plugin")
     assert bridge.dev_imports == 1
 
 
-def test_counted_cave_sends_are_on_until_turned_off_in_the_advanced_tab(bridge):
+def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
-    assert badges({"tree": tab(pg, "Advanced")})["Counted cave sends"] == ("On", "good")
-    pg = click(pg, "Turn off counted cave sends")
+    settings = group_of(pg, "Settings")
+    assert [(n["props"]["label"], n["props"]["value"]) for n in walk(settings) if n["type"] == "toggle"] == [
+        ("Split-screen performance", True), ("Counted cave sends", True)]
+    assert not [n for n in walk(settings) if n["type"] in ("text", "button")]
+    change(pg, toggle_in(pg, "Counted cave sends"), False)
+    pg = open_mods(bridge)
+    change(pg, toggle_in(pg, "Split-screen performance"), False)
     assert bridge.cave_sets == [False]
-    assert badges({"tree": tab(pg, "Advanced")})["Counted cave sends"] == ("Off", "neutral")
-    click(pg, "Turn on counted cave sends")
-    assert bridge.cave_sets == [False, True]
-
-
-def test_rendering_savings_are_on_until_turned_off_in_the_advanced_tab(bridge):
-    pg = open_mods(bridge)
-    assert badges({"tree": tab(pg, "Advanced")})["Rendering savings"] == ("On", "good")
-    pg = click(pg, "Turn off rendering savings")
     assert bridge.savings_sets == [False]
-    assert badges({"tree": tab(pg, "Advanced")})["Rendering savings"] == ("Off", "neutral")
-    click(pg, "Turn on rendering savings")
-    assert bridge.savings_sets == [False, True]
+
+
+def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_clearing(bridge):
+    bridge.dev = True
+    pg = open_mods(bridge)
+    dev = group_of(pg, "Developer mode")
+    assert toggle_in(pg, "Record debug games")["props"]["value"] is True
+    assert any("3 games (2 on the official servers), 5.0 MB." in t for t in texts_in(dev))
+    labels = [n["props"]["label"] for n in walk(dev) if n["type"] == "button"]
+    assert labels[-3:] == ["Share report", "Share debug games", "Clear"]
+    click(pg, "Share debug games")
+    assert bridge.debug_shared == 1
+    # Clearing asks first; Cancel keeps them.
+    click(open_mods(bridge), "Clear")
+    pop = sent(bridge, "popup")[-1]
+    assert pop["buttons"] == ["Remove", "Cancel"]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 1}))
+    assert getattr(bridge, "debug_cleared", 0) == 0
+    click(open_mods(bridge), "Clear")
+    pop = sent(bridge, "popup")[-1]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert bridge.debug_cleared == 1
+
+
+def test_the_report_says_it_is_being_made_and_hides_the_buttons_meanwhile(bridge):
+    bridge.dev = True
+    pg = open_mods(bridge)
+    pg = click(pg, "Share report")
+    assert bridge.debug_reported == 1
+    dev = group_of(pg, "Developer mode")
+    assert any(t.startswith("Making the report: replaying game 1 of 2") for t in texts_in(dev))
+    assert not {"Share report", "Share debug games", "Clear"} & {n["props"]["label"] for n in walk(dev) if n["type"] == "button"}
+    bridge.debug.update(work=None)
+    labels = {n["props"]["label"] for n in walk(group_of(open_mods(bridge), "Developer mode")) if n["type"] == "button"}
+    assert {"Share report", "Share debug games", "Clear"} <= labels
+
+
+def test_debug_games_turned_off_show_only_their_switch(bridge):
+    bridge.dev = True
+    bridge.debug["on"] = False
+    pg = open_mods(bridge)
+    dev = group_of(pg, "Developer mode")
+    assert not {"Share report", "Share debug games", "Clear"} & {n["props"]["label"] for n in walk(dev) if n["type"] == "button"}
+    change(pg, toggle_in(pg, "Record debug games"), True)
+    assert bridge.debug["on"] is True
 
 
 def test_a_developer_plugin_is_marked_and_deleted_with_a_warning(bridge):

@@ -70,7 +70,7 @@ def _build(p):
     tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
     if status.get("dev"):
         tabs.append(ui.tab("Multiplayer", *_friends()))
-    tabs += [ui.tab("Advanced", *_developer(status), *_savings(status), *_cave_counts(status), *_stream(), *_sharing()), ui._logo_tab("About", *_about(status, dist))]
+    tabs += [ui.tab("Advanced", *_sharing(), *_settings(status), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
 
@@ -112,54 +112,114 @@ def _imported(pid, dist):
 
 
 def _developer(status):
-    """The developer mode switch, and on, the way to add a plugin from a folder on this computer."""
+    """Developer mode: a switch, and while on, what it brings: adding a plugin from a folder, and
+    Record debug games with what is done with them."""
     on = bool(status.get("dev"))
-    lines = ["Plugins reload when their files change, local games show in Solo & Co-op, and a plugin can be added "
-             "from a folder on this computer (outside the game's folder). Turned off, the plugins added that way "
-             "are disabled and hidden; their files stay."]
-    buttons = [("Turn off developer mode", lambda: _set_dev(False), "primary") if on
-               else ("Turn on developer mode", lambda: _set_dev(True), "primary")]
-    if on:
-        buttons.append(("Add a plugin", _add_plugin, "quiet"))
-    badge, tone = ("On", "good") if on else ("Off", "neutral")
-    return [ui.entry("Developer mode", *lines, buttons=buttons, badge=badge, tone=tone)]
+    head = (ui.heading("Developer mode"), ui.toggle("Enabled", bind=ui.state(on), on_change=_set_dev))
+    if not on:
+        return [ui.group(*head)]
+    return [ui.group(*head,
+                     ui.text("Plugins reload when their files change, local games show in Solo & Co-op, and a plugin can be "
+                             "added from a folder on this computer (outside the game's folder). Turned off, the plugins added "
+                             "that way are disabled and hidden; their files stay."),
+                     ui.row(ui.button("Add a plugin", on_click=_add_plugin, style="small", tone="quiet")),
+                     *_stream(),
+                     *_debug_games())]
 
 
-def _savings(status):
-    """The rendering savings switch: on unless turned off."""
-    on = status.get("render_savings", True)
-    lines = ["The overview's panes, and any plugin's split screen, render without shadows or anti-aliasing. "
-             "The overview draws about nine in ten fewer shadow casters and runs faster. "
-             "Turned off, the panes render like the main view."]
-    button = (("Turn off rendering savings", lambda: _set_savings(False), "quiet") if on
-              else ("Turn on rendering savings", lambda: _set_savings(True), "primary"))
-    badge, tone = ("On", "good") if on else ("Off", "neutral")
-    return [ui.entry("Rendering savings", *lines, buttons=[button], badge=badge, tone=tone)]
+def _debug_games():
+    """Record debug games: the switch, and while on, what the captures take, and sharing or clearing them."""
+    status = json.loads(str(_runtime.bridge().DebugGamesJson()))
+    if status is None:
+        return [ui.text("Debug games are not available.")]
+    on = bool(status.get("on"))
+    rows = [ui.toggle("Record debug games", bind=ui.state(on), on_change=_set_debug_games)]
+    if not on:
+        return rows
+    games, official = status.get("games", 0), status.get("official", 0)
+    rows.append(ui.text("Every game is captured in full detail, apart from the recordings of Record games. "
+                        f"{games} game{'' if games == 1 else 's'} ({official} on the official servers), {_size(status.get('bytes', 0))}."))
+    work = status.get("work")
+    if work == "report":
+        rows.append(ui.text(f"Making the report: replaying game {min(status.get('done', 0) + 1, status.get('total', 0))} "
+                            f"of {status.get('total', 0)} against ProLeak's server..."))
+        return rows
+    if work == "games":
+        rows.append(ui.text("Saving the debug games..."))
+        return rows
+    rows.append(ui.row(ui.button("Share report", on_click=_share_report, style="small", tone="primary"),
+                       ui.button("Share debug games", on_click=_share_debug_games, style="small"),
+                       ui.button("Clear", on_click=_clear_debug_games, style="small", tone="danger")))
+    return rows
 
 
-def _cave_counts(status):
-    """The counted cave sends switch: on unless turned off."""
-    on = status.get("count_cave_sends", True)
-    lines = ["The mercenaries and king upgrades sent to a lane show over its cave once for each kind, with how many "
-             "on the icon. Turned off, the game shows an icon for each one. The change applies from the next game."]
-    button = (("Turn off counted cave sends", lambda: _set_cave_counts(False), "quiet") if on
-              else ("Turn on counted cave sends", lambda: _set_cave_counts(True), "primary"))
-    badge, tone = ("On", "good") if on else ("Off", "neutral")
-    return [ui.entry("Counted cave sends", *lines, buttons=[button], badge=badge, tone=tone)]
+def _size(n):
+    """Bytes as the menu writes them: 512 B, 3.4 KB, 120 MB, 1.2 GB."""
+    for unit, scale in (("GB", 1 << 30), ("MB", 1 << 20), ("KB", 1 << 10)):
+        if n >= scale:
+            value = n / scale
+            return f"{value:.1f} {unit}" if value < 100 else f"{value:.0f} {unit}"
+    return f"{n} B"
+
+
+def _set_debug_games(on):
+    problem = _runtime.bridge().SetDebugGames(bool(on))
+    if problem:
+        ui.toast(ui._sentence(problem), header="Debug games")
+    ui.refresh("mods")
+
+
+def _share_report():
+    problem = _runtime.bridge().ShareDebugReport()
+    if problem:
+        ui.toast(ui._sentence(problem), header="Share report")
+    else:
+        ui.toast("ProLeak replays each official game it captured against its own server; this can take a while.",
+                 header="Share report")
+    ui.refresh("mods")
+
+
+def _share_debug_games():
+    problem = _runtime.bridge().ShareDebugGames()
+    if problem:
+        ui.toast(ui._sentence(problem), header="Debug games")
+    ui.refresh("mods")
+
+
+def _clear_debug_games():
+    ui.popup("Debug games", "Remove every debug game? The recordings of Record games stay. It cannot be undone.",
+             buttons=("Remove", "Cancel"), on_result=lambda choice: _cleared() if choice == "Remove" else None)
+
+
+def _cleared():
+    problem = _runtime.bridge().ClearDebugGames()
+    if problem:
+        ui.toast(ui._sentence(problem), header="Debug games")
+    ui.refresh("mods")
+
+
+def _settings(status):
+    """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens and
+    the grouped cave sends, both on unless turned off. Replay settings: what a replay starts with (its view,
+    the interface hidden, the timeline), the view each build phase and each fight switches to, every
+    lane shown in build phases and where its fighters' icons show, and how a jump catches up."""
+    return [ui.group(ui.heading("Settings"),
+                     ui.toggle("Split-screen performance", bind=ui.state(status.get("render_savings", True)), on_change=_set_savings),
+                     ui.toggle("Counted cave sends", bind=ui.state(status.get("count_cave_sends", True)), on_change=_set_cave_counts))]
 
 
 def _set_cave_counts(on):
-    _runtime.bridge().SetCountCaveSends(on)
+    _runtime.bridge().SetCountCaveSends(bool(on))
     ui.refresh("mods")
 
 
 def _set_savings(on):
-    _runtime.bridge().SetRenderSavings(on)
+    _runtime.bridge().SetRenderSavings(bool(on))
     ui.refresh("mods")
 
 
 def _set_dev(on):
-    problem = _runtime.bridge().SetDevMode(on)
+    problem = _runtime.bridge().SetDevMode(bool(on))
     if problem:
         ui.toast(ui._sentence(problem), header="Developer mode")
     ui.refresh("mods")

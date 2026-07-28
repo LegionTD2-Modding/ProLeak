@@ -540,12 +540,13 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     // the client sends, from the welcome to the disconnect. The setting is read as each game starts.
     private void StartCapture(GamePaths paths)
     {
-        if (Runtime == null || Tracker == null || !Runtime.Config.CaptureEnabled) { return; }
+        if (Runtime == null || Tracker == null) { return; }
         var folder = Path.Combine(paths.Root, "captures");
         var session = new CaptureSession();
         var clock = System.Diagnostics.Stopwatch.StartNew();
         var runtime = Runtime;
         _capture = session;
+        Runtime.Debug.CurrentFile = () => session.FilePath;
         Tracker.Disconnected += session.End;
         Net.NetTaps.Capture = (m, from) =>
         {
@@ -556,7 +557,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                     switch (m)
                     {
                         case GameServerWelcomeMessage w:
-                            if (!Allowed("capture")) { return; }
+                            if (!runtime.Config.CaptureEnabled || !Allowed("capture")) { return; }
                             clock.Restart();
                             var file = Path.Combine(folder, DateTime.Now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture) + "-" + w.hexGameId + ".jsonl");
                             var ids = w.slotIds ?? Array.Empty<string>();
@@ -589,7 +590,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"capture {m.GetType().Name}: {e.Message}");
             }
         };
-        _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing games to " + folder);
+        if (runtime.Config.CaptureEnabled) { _log.Log(LogHub.CoreSource, CoreLevel.Info, "capturing games to " + folder); }
     }
 
     private ProLeak.Core.Recording.RecordingSession? _recording;

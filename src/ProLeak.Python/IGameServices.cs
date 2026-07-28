@@ -219,6 +219,23 @@ public interface IGameServices
     /// Null when the dialog opened, else why not.
     /// </summary>
     string? ImportRecording(string folder, Action imported);
+
+    /// <summary>
+    /// Main thread. Asks where to save a zip of the official games captured in <paramref name="folder"/>
+    /// (all but <paramref name="current"/>, the game being captured), then writes it away from the
+    /// frame; a card says how it went and <paramref name="finished"/> runs on the main thread after.
+    /// Null when the dialog opened, else why not.
+    /// </summary>
+    string? ShareDebugGames(string folder, string? current, Action finished);
+
+    /// <summary>
+    /// Main thread. Replays each official game captured in <paramref name="folder"/> against
+    /// ProLeak's local server away from the frame, telling <paramref name="progress"/> (games done,
+    /// games in all) on the main thread after each; then asks where to save the report and writes
+    /// it; a card says how it went and <paramref name="finished"/> runs on the main thread after.
+    /// Null when the replays started, else why not.
+    /// </summary>
+    string? ShareDebugReport(string folder, string? current, Action<int, int> progress, Action finished);
     /// <summary>
     /// Main thread. Asks which folder holds a plugin (the system's folder dialog), then hands it to
     /// <paramref name="import"/> on the main thread, which starts the import (null) or says why
@@ -337,6 +354,8 @@ public sealed class NullGameServices : IGameServices
     public string? WatchingPath() => null;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";
     public string? ImportRecording(string folder, Action imported) => "not in game";
+    public string? ShareDebugGames(string folder, string? current, Action finished) => "not in game";
+    public string? ShareDebugReport(string folder, string? current, Action<int, int> progress, Action finished) => "not in game";
     public string? ImportPlugin(Func<string, Action<string?>, string?> import) => "not in game";
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "";

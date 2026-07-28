@@ -71,6 +71,8 @@ public sealed class ProLeakRuntime
     public Bridge Bridge { get; }
     public StreamControl Stream { get; private set; } = null!;
     public RecordControl Record { get; private set; } = null!;
+    /// <summary>Record debug games, and the report and zip made of them.</summary>
+    public DebugControl Debug { get; private set; } = null!;
     public UiChannel Ui { get; private set; } = null!;
     public MainThreadQueue MainQueue { get; } = new();
     private Debouncer? _devDebouncer;
@@ -121,6 +123,8 @@ public sealed class ProLeakRuntime
         services.Stream = runtime.Stream;
         runtime.Record = new RecordControl(config, paths.CoreConfigPath, System.IO.Path.Combine(paths.Root, "recordings"));
         services.Record = runtime.Record;
+        runtime.Debug = new DebugControl(config, paths.CoreConfigPath, System.IO.Path.Combine(paths.Root, "captures"));
+        services.Debug = runtime.Debug;
         // The Mods page lists recordings within a handler's budget: their summaries are read ahead.
         var recordings = runtime.Record.Folder;
         var log = o.Log;
@@ -226,6 +230,8 @@ public sealed class ProLeakRuntime
         if (Bridge.WatchReadNow()) { _pluginsChanged = true; }
         // A recording has been imported: the Recordings tab lists it.
         if (Bridge.ImportedNow()) { _pluginsChanged = true; }
+        // A debug report moved on or ended: the Advanced tab shows it.
+        if (Bridge.DebugChangedNow()) { _pluginsChanged = true; }
         if (_pluginsChanged)
         {
             // Told once per frame, after every request has landed.

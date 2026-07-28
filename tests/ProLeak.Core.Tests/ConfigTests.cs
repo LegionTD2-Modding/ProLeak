@@ -299,6 +299,18 @@ budgets:
     }
 
     [Fact]
+    public void DebugGamesAreCapturedByDefaultInDevModeUntilTurnedOff()
+    {
+        Assert.True(CoreConfig.Load(Write("dev-only.yml", "dev: true\n")).CaptureEnabled);
+        var off = CoreConfig.Load(Write("dev-off.yml", "dev: true\ncapture: false\n"));
+        Assert.False(off.CaptureEnabled);
+        var path = Path.Combine(_dir, "off-saved.yml");
+        new CoreConfig { Dev = true, Capture = false }.Save(path);
+        Assert.False(CoreConfig.Load(path).CaptureEnabled);
+        Assert.Contains("capture: false", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void CaptureRunsOnlyInDevMode()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).CaptureEnabled);

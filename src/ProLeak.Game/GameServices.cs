@@ -367,6 +367,104 @@ internal sealed class GameServices : IGameServices
         return null;
     }
 
+    // A zip of the debug games or their report is being made: one at a time.
+    private bool _debugBusy;
+
+    public string? ShareDebugGames(string folder, string? current, Action finished)
+    {
+        if (_runtime is not { } runtime) { return "ProLeak is not running"; }
+        if (_debugBusy) { return "the debug games are already being shared or reported on"; }
+        var games = ProLeak.Core.Logging.DebugGames.Official(folder, current);
+        if (games.Count == 0) { return "no game on the official servers has been captured yet"; }
+        _debugBusy = true;
+        var main = runtime.MainQueue;
+        var name = "proleak-debug-games-" + DateTime.Now.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".zip";
+        Ui.FileDialog.Save("Share the debug games", name, "Zip archive", "zip", to =>
+        {
+            if (to == null)
+            {
+                main.Enqueue(() => DebugDone(finished));
+                return;
+            }
+            try
+            {
+                var count = ProLeak.Core.Logging.DebugGames.Zip(games, to);
+                DebugToast(runtime, "Debug games shared", $"{count} game(s) saved to {to}. They hold the players' names and account ids.", false, finished);
+            }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is System.IO.InvalidDataException)
+            {
+                DebugToast(runtime, "The debug games could not be shared", e.Message, true, finished);
+            }
+        }, problem => DebugToast(runtime, "The debug games could not be shared", problem, true, finished));
+        return null;
+    }
+
+    public string? ShareDebugReport(string folder, string? current, Action<int, int> progress, Action finished)
+    {
+        if (_runtime is not { } runtime) { return "ProLeak is not running"; }
+        if (_debugBusy) { return "the debug games are already being shared or reported on"; }
+        // The replays run ProLeak's match, which a local game in progress also runs.
+        if (LocalServer.LocalHost.ServesTheClient()) { return "leave the local game or the replay first"; }
+        var games = ProLeak.Core.Logging.DebugGames.Official(folder, current);
+        if (games.Count == 0) { return "no game on the official servers has been captured yet"; }
+        _debugBusy = true;
+        var main = runtime.MainQueue;
+        var maps = System.IO.Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps");
+        var game = GameVersion();
+        var proleak = ProLeakPlugin.CoreVersion.ToString();
+        var log = runtime.Log;
+        main.Enqueue(() => progress(0, games.Count));
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            var reports = new System.Collections.Generic.List<System.Collections.Generic.Dictionary<string, object?>>();
+            for (var i = 0; i < games.Count; i++)
+            {
+                reports.Add(Recording.DebugReplay.Of(games[i], maps, game));
+                var done = i + 1;
+                main.Enqueue(() => progress(done, games.Count));
+            }
+            var json = ProLeak.Core.Logging.DebugReport.Compose(proleak, game, DateTime.UtcNow, reports);
+            log.Log(ProLeak.Core.Logging.LogHub.CoreSource, ProLeak.Core.Logging.LogLevel.Info, $"debug report: {games.Count} game(s) replayed");
+            main.Enqueue(() =>
+            {
+                var name = "proleak-report-" + DateTime.Now.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".json";
+                Ui.FileDialog.Save("Share the report", name, "ProLeak report", "json", to =>
+                {
+                    if (to == null)
+                    {
+                        main.Enqueue(() => DebugDone(finished));
+                        return;
+                    }
+                    try
+                    {
+                        System.IO.File.WriteAllText(to, json);
+                        DebugToast(runtime, "Report shared", $"Saved to {to}. It names no player and holds no account id.", false, finished);
+                    }
+                    catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
+                    {
+                        DebugToast(runtime, "The report could not be saved", e.Message, true, finished);
+                    }
+                }, problem => DebugToast(runtime, "The report could not be saved", problem, true, finished));
+            });
+        });
+        return null;
+    }
+
+    private void DebugToast(ProLeakRuntime runtime, string header, string text, bool error, Action finished) => runtime.MainQueue.Enqueue(() =>
+    {
+        runtime.Ui.Send(ProLeak.Core.Logging.LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["op"] = "toast", ["header"] = header, ["text"] = text, ["seconds"] = error ? 15 : 10, ["until_closed"] = error,
+        }));
+        DebugDone(finished);
+    });
+
+    private void DebugDone(Action finished)
+    {
+        _debugBusy = false;
+        finished();
+    }
+
     private bool _importing;
     private bool _importingPlugin;
 

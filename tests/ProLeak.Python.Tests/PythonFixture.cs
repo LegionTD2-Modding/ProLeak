@@ -331,6 +331,25 @@ public sealed class FakeGame : IGameServices
         return null;
     }
     public readonly System.Collections.Generic.List<(string Path, ProLeak.Core.Recording.ShareKeep Keep)> Shared = new();
+    /// <summary>Each debug share asked for: games or report, and the folder.</summary>
+    public List<(string Kind, string Folder)> DebugShares { get; } = new();
+    public Action<int, int>? DebugProgress { get; private set; }
+    public Action? DebugFinished { get; private set; }
+    /// <summary>What the next debug share answers (null: it starts).</summary>
+    public string? DebugRefusal { get; set; }
+    public string? ShareDebugGames(string folder, string? current, Action finished)
+    {
+        DebugShares.Add(("games", folder));
+        DebugFinished = finished;
+        return DebugRefusal;
+    }
+    public string? ShareDebugReport(string folder, string? current, Action<int, int> progress, Action finished)
+    {
+        DebugShares.Add(("report", folder));
+        DebugProgress = progress;
+        DebugFinished = finished;
+        return DebugRefusal;
+    }
     public bool WatchRead(string path) => true;
     public string UnitIcon(string unitType) => "hud/img/icons/" + unitType + ".png";
     public string WaveIcon(int wave) => $"hud/img/icons/Wave{wave}.png";

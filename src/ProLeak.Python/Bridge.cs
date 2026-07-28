@@ -68,6 +68,7 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     public StreamControl? Stream { get; set; }
     public RecordControl? Record { get; set; }
+    public DebugControl? Debug { get; set; }
     public ProLeak.Core.Ui.UnitMenuGate UnitMenu { get; } = new();
 }
 
@@ -1107,6 +1108,60 @@ public sealed partial class Bridge
         RequireModsMenu("SetStream");
         return _s.Stream == null ? "the stream is not available" : _s.Stream.Set(on);
     }
+
+    /// <summary>
+    /// Record debug games' state, as JSON <c>{on, capturing, games, official, bytes, work, done,
+    /// total, problem}</c>, or <c>null</c> when it is not available.
+    /// </summary>
+    public string DebugGamesJson() => _s.Debug?.StatusJson() ?? "null";
+
+    /// <summary>Turns Record debug games on or off and saves it; it applies from the next game. Null, or why not.</summary>
+    public string? SetDebugGames(bool on)
+    {
+        RequireModsMenu("SetDebugGames");
+        if (_s.Debug == null) { return "debug games are not available"; }
+        _s.Debug.Set(on);
+        return null;
+    }
+
+    /// <summary>
+    /// Starts removing every debug game but the one being captured, off the main thread; Record
+    /// games' recordings stay. Null when it started, or why not.
+    /// </summary>
+    public string? ClearDebugGames()
+    {
+        RequireModsMenu("ClearDebugGames");
+        if (_s.Debug == null) { return "debug games are not available"; }
+        return _s.Debug.Clear().Problem;
+    }
+
+    /// <summary>Asks where to save a zip of the official debug games, then writes it. Null when the dialog opened, else why not.</summary>
+    public string? ShareDebugGames()
+    {
+        RequireModsMenu("ShareDebugGames");
+        if (_s.Debug is not { } debug) { return "debug games are not available"; }
+        if (!debug.Begin("games")) { return "the debug games are already being shared or reported on"; }
+        var problem = _s.Game.ShareDebugGames(debug.Folder, debug.CurrentFile?.Invoke(), debug.Finish);
+        if (problem != null) { debug.Finish(); }
+        return problem;
+    }
+
+    /// <summary>
+    /// Replays each official debug game against the local server, then asks where to save the
+    /// report and writes it. Null when the replays started, else why not.
+    /// </summary>
+    public string? ShareDebugReport()
+    {
+        RequireModsMenu("ShareDebugReport");
+        if (_s.Debug is not { } debug) { return "debug games are not available"; }
+        if (!debug.Begin("report")) { return "the debug games are already being shared or reported on"; }
+        var problem = _s.Game.ShareDebugReport(debug.Folder, debug.CurrentFile?.Invoke(), debug.Progress, debug.Finish);
+        if (problem != null) { debug.Finish(); }
+        return problem;
+    }
+
+    /// <summary>True once after the debug games' work moved on: the Mods menu shows it.</summary>
+    internal bool DebugChangedNow() => _s.Debug?.ChangedNow() == true;
 
     /// <summary>Record games' state, as JSON <c>{on, folder, file, error}</c>.</summary>
     public string RecordStatusJson() => _s.Record?.StatusJson() ?? "null";

@@ -53,7 +53,7 @@ public sealed class CoreConfig
     /// Captures every game in full detail (both sides' messages) to a file (<c>capture:</c>, the
     /// Mods menu's Record debug games); on unless turned off, in developer mode only.
     /// </summary>
-    public bool Capture { get; set; }
+    public bool Capture { get; set; } = true;
 
     /// <summary>True when the capture runs: asked for, in dev mode.</summary>
     public bool CaptureEnabled => Dev && Capture;
@@ -378,7 +378,7 @@ public sealed class CoreConfig
             }
             root.Add("budgets", bm);
         }
-        if (Capture) { root.Add("capture", "true"); }
+        if (!Capture) { root.Add("capture", "false"); }
         if (DriftDump) { root.Add("drift_dump", "true"); }
         if (Perf) { root.Add("perf", "true"); }
         if (Record) { root.Add("record", "true"); }
