@@ -45,6 +45,10 @@ internal static class NetTaps
     /// <summary>What the server sent that this ProLeak was not built for.</summary>
     public static readonly ProLeak.Core.Drift.UnknownMessages Unknown = new();
 
+    /// <summary>How many messages the game has read from a server, of every kind (main thread).</summary>
+    public static long Received => System.Threading.Interlocked.Read(ref _received);
+    private static long _received;
+
     /// <summary>Set while a recording plays: the game failed to read a message it was sent.</summary>
     public static Action<Exception>? ReceiveFailed { get; set; }
 
@@ -205,6 +209,7 @@ internal static class NetTaps
     private static void ReceivePrefix(object __instance, byte tag, ushort subject, INetworkReader reader, MethodBase __originalMethod)
     {
         if (!PatchGuard.Active(__originalMethod)) { return; }
+        System.Threading.Interlocked.Increment(ref _received);
         try { _tracker.Attach(__instance); }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         if (tag != MessageSchema.ServerToClientTag && tag != MessageSchema.HandshakeTag)

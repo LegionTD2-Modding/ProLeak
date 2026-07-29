@@ -198,6 +198,23 @@ public class DemoPlayerTests
     }
 
     [Fact]
+    public void AFrozenClockSendsWhatWasDueByThenAndNothingAfterUntilThawed()
+    {
+        var p = Synchronised(1000);
+        p.Seek(14500, 1000);
+        p.Freeze(1000);
+        Assert.True(p.Frozen);
+        Assert.Equal(new ushort[] { 5 }, Subjects(p.Due(1000, most: 1)));
+        // However long the catch-up takes, the clock stands at the point.
+        Assert.Equal(new ushort[] { 6 }, Subjects(p.Due(60000)));
+        Assert.Equal(14500, p.RecordedNow(60000));
+        Assert.Empty(p.Due(61000));
+        p.Thaw(61000);
+        Assert.Equal(14500, p.RecordedNow(61000));
+        Assert.Equal(new ushort[] { 7 }, Subjects(p.Due(61500)));
+    }
+
+    [Fact]
     public void ALongCatchUpIsSpreadOverCalls()
     {
         var p = Synchronised(1000);

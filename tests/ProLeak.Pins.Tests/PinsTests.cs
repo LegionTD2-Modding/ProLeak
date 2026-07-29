@@ -221,11 +221,15 @@ public class PinsTests
     // on its way set the clock back), and its records go out with the recorded clock standing at
     // the point. Going back plays the recording again up to the point.
     [Fact]
-    public void AJumpAheadLandsAfterWhatWasSentAndReplacesAWaitingRewind()
+    public void AJumpAheadLandsAfterWhatWasSentAndGoingBackPlaysTheRecordingAgain()
     {
         var text = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        Assert.Contains("w.Seek.DropBack()", Block(text, "private string? SeekTo(", "if (Math.Abs(target - at) < SeekSlack)"));
-        Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", Block(text, "if (jump is { } ahead)", "var stopped"));
+        var jump = Block(text, "if (jump is { } ahead)", "var stopped");
+        Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", jump);
+        Assert.Contains("w.Player.Freeze(NowMillis);", jump);
+        Assert.Contains("Restart(w, target);", Block(text, "private string? SeekTo(", "var paused"));
+        Assert.DoesNotContain("AheadNow", text);
+        Assert.DoesNotContain("RewindNow", text);
     }
 
     private static string Block(string text, string start, string end = "};")
@@ -323,8 +327,7 @@ public class PinsTests
     public void AJumpFilesTheScoreboardsTowersAgain()
     {
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        Assert.Contains("Ui.ScoreboardRebuild.Begin();", Block(host, "if (jump is { } ahead)", "var stopped"));
-        Assert.Contains("Ui.ScoreboardRebuild.Begin();", Block(host, "private string? RewindNow(", "Info($\"LOCAL went back"));
+        Assert.Contains("Ui.ScoreboardRebuild.Begin();", Block(host, "private void CatchUp(", "ShowBar(w);"));
         var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
         Assert.Contains("Guard(ScoreboardRebuild.Tick);", hud);
     }
@@ -355,7 +358,10 @@ public class PinsTests
     public void NothingMovesPlaybackWhileAJumpLoads()
     {
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        Assert.Contains("public bool Loading => Seek.AheadTo != null || Seek.BackTo != null || Seek.Holding || Ui.ScoreboardRebuild.Settling;", host);
+        Assert.Contains("public bool Loading => Seek.AheadTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling;", host);
+        // The clock stands until the game has read what the jump sent.
+        Assert.Contains("w.CatchUp.Wait(SentSince(w), ReadSince(w), now);", host);
+        Assert.Contains("Interlocked.Increment(ref _received);", File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "NetTaps.cs")));
         Assert.Contains("if (w.Loading && Moves(op)) { return \"the replay is still loading the point it went to\"; }", host);
         Assert.Contains("[\"loading\"] = w.Loading", host);
     }

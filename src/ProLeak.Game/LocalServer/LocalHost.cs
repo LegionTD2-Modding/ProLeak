@@ -1410,7 +1410,11 @@ internal sealed partial class LocalHost
         {
             var writer = _server.CreateWriter(message);
             message.SerializePayload(ref writer);
-            foreach (var c in _routedTo ?? new[] { connection }) { _server.SendMessage(message.Tag, message.Subject, writer, c); }
+            foreach (var c in _routedTo ?? new[] { connection })
+            {
+                _server.SendMessage(message.Tag, message.Subject, writer, c);
+                _sent++;
+            }
         }
         catch (Exception e)
         {

@@ -199,6 +199,12 @@ public static class PlaybackBar
     /// <summary>The speed slider's notches, slowest first: 1x in the middle.</summary>
     public static readonly IReadOnlyList<float> Rates = new[] { 0.125f, 0.25f, 0.5f, 1f, 2f, 4f, 8f };
 
+    /// <summary>
+    /// Whether the bar shows over the game's view <paramref name="view"/>: the match's own, as the
+    /// rest of the match's interface (its menu, end screen and loading screen take it away).
+    /// </summary>
+    public static bool ShowsIn(string? view) => view is "game" or "gamemenu" or "options" or "postgame";
+
     /// <summary>The notch nearest <paramref name="rate"/>, by ratio (3.2x goes to 4x).</summary>
     public static float Notch(float rate) =>
         rate <= 0f || float.IsNaN(rate) ? 1f : Rates.OrderBy(r => Math.Abs(Math.Log(r) - Math.Log(rate))).First();

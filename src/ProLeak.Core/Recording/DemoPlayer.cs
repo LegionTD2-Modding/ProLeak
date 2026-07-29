@@ -87,7 +87,7 @@ public sealed class DemoPlayer
     }
 
     /// <summary>Where the recording stands at wall time <paramref name="now"/>.</summary>
-    public long RecordedNow(long now) => _paused ? _recordedBase : _recordedBase + Convert.ToInt64(Math.Floor((now - _wallBase) * Rate * RecordedRate));
+    public long RecordedNow(long now) => _paused || _frozen ? _recordedBase : _recordedBase + Convert.ToInt64(Math.Floor((now - _wallBase) * Rate * RecordedRate));
 
     /// <summary>The live client sent a message: a step playback waits for, or one it will reach.</summary>
     public void ClientSent(string name, long now)
@@ -180,6 +180,30 @@ public sealed class DemoPlayer
     {
         if (!_paused) { return; }
         _paused = false;
+        _wallBase = now;
+    }
+
+    private bool _frozen;
+
+    /// <summary>The recorded clock stands (<see cref="Freeze"/>) while the records due by then still go out.</summary>
+    public bool Frozen => _frozen;
+
+    /// <summary>
+    /// Stops the recorded clock where it is while playing on: the records due by then still go
+    /// out, at whatever pace they are taken, and nothing after. <see cref="Thaw"/> runs it again.
+    /// </summary>
+    public void Freeze(long now)
+    {
+        if (_frozen) { return; }
+        Rebase(now, RecordedNow(now));
+        _frozen = true;
+    }
+
+    /// <summary>Runs the recorded clock again from where it stood.</summary>
+    public void Thaw(long now)
+    {
+        if (!_frozen) { return; }
+        _frozen = false;
         _wallBase = now;
     }
 

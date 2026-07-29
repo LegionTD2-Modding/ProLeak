@@ -234,4 +234,14 @@ public class SeekFeedTests
         var names = ProLeak.Core.Net.MessageTable.Embedded().Keys.Select(k => k.Substring(k.LastIndexOf('.') + 1)).ToHashSet();
         Assert.All(SeekFeed.Names, n => Assert.Contains(n, names));
     }
+
+    [Theory]
+    [InlineData("game", true)]
+    [InlineData("gamemenu", true)]
+    [InlineData("postgame", true)]
+    [InlineData("loggingin", false)]
+    [InlineData("loading", false)]
+    [InlineData(null, false)]
+    public void TheBarShowsOnlyOverTheMatchItsMenusAndItsEndScreen(string? view, bool shows) =>
+        Assert.Equal(shows, PlaybackBar.ShowsIn(view));
 }
