@@ -215,6 +215,24 @@ public class DemoPlayerTests
     }
 
     [Fact]
+    public void AJumpGoesEitherWayFromTheRecordItNames()
+    {
+        var p = Synchronised(1000);
+        Assert.True(p.JumpTo(14500, 6, 2000));
+        Assert.Equal(new ushort[] { 5, 6 }, Subjects(p.Due(2000)));
+        Assert.True(p.JumpTo(13200, 6, 3000));
+        Assert.Equal(13200, p.RecordedNow(3000));
+        Assert.Equal(new ushort[] { 5 }, Subjects(p.Due(3000)));
+        Assert.True(p.JumpTo(15500, 10, 4000));
+        Assert.Equal(new ushort[] { 7 }, Subjects(p.Due(4000)));
+        // Never before timed playback, nor before the clock runs.
+        Assert.False(p.JumpTo(13000, 5, 5000));
+        var fresh = Player();
+        fresh.Start(0);
+        Assert.False(fresh.JumpTo(15000, 6, 0));
+    }
+
+    [Fact]
     public void ALongCatchUpIsSpreadOverCalls()
     {
         var p = Synchronised(1000);

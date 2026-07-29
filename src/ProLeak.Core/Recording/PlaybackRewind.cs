@@ -238,13 +238,20 @@ public static class PlaybackRewind
     /// ones (<paramref name="from"/>) in their place: the client has the settled ones.
     /// </summary>
     public static IReadOnlyList<int> LatestState(IReadOnlyList<(int Message, string Key, long Tick)> state, Func<int, FeedPhase> phase, long at,
-        FeedPhase from = FeedPhase.Settled)
+        FeedPhase from = FeedPhase.Settled) => LatestState(state, phase, at, p => p == from);
+
+    /// <summary>
+    /// <see cref="LatestState(IReadOnlyList{ValueTuple{int, string, long}}, Func{int, FeedPhase}, long, FeedPhase)"/>
+    /// over the messages whose phase <paramref name="counts"/> takes.
+    /// </summary>
+    public static IReadOnlyList<int> LatestState(IReadOnlyList<(int Message, string Key, long Tick)> state, Func<int, FeedPhase> phase, long at,
+        Func<FeedPhase, bool> counts)
     {
         var latest = new Dictionary<string, int>();
         var ahead = new List<int>();
         foreach (var (message, key, tick) in state)
         {
-            if (phase(message) != from) { continue; }
+            if (!counts(phase(message))) { continue; }
             latest[key] = message;
             if (tick > at) { ahead.Add(message); }
         }
@@ -277,4 +284,42 @@ public static class PlaybackRewind
         while (scheduled.Count > 0 && scheduled.Keys[scheduled.Count - 1] >= from) { scheduled.RemoveAt(scheduled.Count - 1); }
         return scheduled.Count;
     }
+}
+
+/// <summary>
+/// A jump in a replay without leaving it, back or ahead, by keyframes. The client keeps the whole
+/// history of every timeline it was sent: up to where playback stands, or, after a jump ahead, up
+/// to where that jump left from (what it jumped across came as keyframes alone). The client is
+/// cut back to the lower of that and the point; when the point lies further on, what lies between
+/// is sent as keyframes (<see cref="PlaybackRewind.PlanAhead"/>), with the latest state messages.
+/// The records just before the point, which carry keyframes past it, go out again as recorded.
+/// </summary>
+public static class KeyframeJump
+{
+    /// <summary>
+    /// Where the client is cut back to: the point, or where its whole history ends
+    /// (<paramref name="complete"/>, null for where playback stands, <paramref name="now"/>) when
+    /// the point lies further on.
+    /// </summary>
+    public static long Cut(long? complete, long now, long target) => Math.Min(target, complete ?? now);
+
+    /// <summary>Where the client's whole history ends after the jump: the cut when it jumped across a span, else null (up to the point).</summary>
+    public static long? CompleteAfter(long cut, long target) => target > cut ? cut : null;
+
+    /// <summary>
+    /// Where a message of the feed stands for a jump cut back to <paramref name="cut"/> and going
+    /// to <paramref name="target"/>: a board message by its tick (<paramref name="boardTick"/>), a
+    /// record by its place and tick. <paramref name="settledCut"/> and
+    /// <paramref name="settledTarget"/> are <see cref="PlaybackRewind.Settled"/> at each.
+    /// </summary>
+    public static FeedPhase Phase(long? boardTick, int record, long recordTick, int settledCut, int settledTarget, long cut, long target)
+    {
+        if (boardTick is { } b) { return b <= cut ? FeedPhase.Settled : b <= target ? FeedPhase.Skipped : FeedPhase.Unsent; }
+        if (record < settledCut) { return FeedPhase.Settled; }
+        if (record < settledTarget) { return FeedPhase.Skipped; }
+        return recordTick <= target ? FeedPhase.Window : FeedPhase.Unsent;
+    }
+
+    /// <summary>The state messages a jump sends: the latest of each kind the client kept or the jump skipped.</summary>
+    public static bool StateCounts(FeedPhase phase) => phase is FeedPhase.Settled or FeedPhase.Skipped;
 }

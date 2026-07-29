@@ -89,12 +89,15 @@ internal static class GameWorld
     }
 
     /// <summary>The game's object for unit <paramref name="id"/> while its model is shown, else null.</summary>
-    public static Assets.States.Objects.Unit? UnitObject(short id)
+    public static Assets.States.Objects.Unit? UnitObject(short id) =>
+        UnitState(id) is { Container: { } container } unit && container.activeInHierarchy ? unit : null;
+
+    /// <summary>The game's object for unit slot <paramref name="id"/>, shown or not, else null.</summary>
+    public static Assets.States.Objects.Unit? UnitState(short id)
     {
         var game = Instance?.GetValue(null);
         if (game == null || Units?.GetValue(game) is not Array units || id < 0 || id >= units.Length) { return null; }
-        if (units.GetValue(id) is not Assets.States.Objects.Unit unit || unit.Container == null || !unit.Container.activeInHierarchy) { return null; }
-        return unit;
+        return units.GetValue(id) is Assets.States.Objects.Unit { Container: not null } unit ? unit : null;
     }
 
     /// <summary>True when the game has marked the unit in slot <paramref name="id"/> dead.</summary>

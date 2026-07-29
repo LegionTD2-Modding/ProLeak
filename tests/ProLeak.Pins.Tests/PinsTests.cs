@@ -217,19 +217,21 @@ public class PinsTests
         Assert.True(found.Count == 0, string.Join("\n", found));
     }
 
-    // A jump ahead tells the game where it landed after anything sent before it (a heartbeat still
-    // on its way set the clock back), and its records go out with the recorded clock standing at
-    // the point. Going back plays the recording again up to the point.
+    // A jump goes by keyframes either way: the game is cut back, sent what lies between as
+    // keyframes, told where it landed after anything sent before (a heartbeat still on its way set
+    // the clock back), and its board is made again from its own state once it has read it all.
     [Fact]
-    public void AJumpAheadLandsAfterWhatWasSentAndGoingBackPlaysTheRecordingAgain()
+    public void AJumpGoesByKeyframesAndMakesTheBoardAgainFromTheGamesState()
     {
         var text = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        var jump = Block(text, "if (jump is { } ahead)", "var stopped");
-        Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", jump);
-        Assert.Contains("w.Player.Freeze(NowMillis);", jump);
-        Assert.Contains("Restart(w, target);", Block(text, "private string? SeekTo(", "var paused"));
-        Assert.DoesNotContain("AheadNow", text);
-        Assert.DoesNotContain("RewindNow", text);
+        Assert.Contains("(w.JumpTo, w.JumpMade) = (target, false);", Block(text, "private string? SeekTo(", "private static string? KeyframesRefused("));
+        var jump = Block(text, "private string? JumpNow(", "private void SendState(");
+        Assert.Contains("Recording.ClientRewind.To(cut);", jump);
+        Assert.Contains("Send(Recording.PlaybackJump.Landing(target), connection);", jump);
+        Assert.Contains("Recording.ClientBoard.Clear();", jump);
+        Assert.Contains("Recording.ClientBoard.Rebuild(point);", Block(text, "private void CatchUp(", "ShowBar(w);"));
+        // Without the recording read for it, ahead plays the records between, as a heartbeat-safe jump.
+        Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", Block(text, "if (jump is { } ahead)", "var stopped"));
     }
 
     private static string Block(string text, string start, string end = "};")
@@ -358,7 +360,7 @@ public class PinsTests
     public void NothingMovesPlaybackWhileAJumpLoads()
     {
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        Assert.Contains("public bool Loading => Seek.AheadTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling;", host);
+        Assert.Contains("public bool Loading => Seek.AheadTo != null || JumpTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling;", host);
         // The clock stands until the game has read what the jump sent.
         Assert.Contains("w.CatchUp.Wait(SentSince(w), ReadSince(w), now);", host);
         Assert.Contains("Interlocked.Increment(ref _received);", File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "NetTaps.cs")));

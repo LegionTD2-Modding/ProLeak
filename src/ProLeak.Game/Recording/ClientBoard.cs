@@ -1,0 +1,115 @@
+using System;
+using Assets.Api;
+using Assets.Features.Core;
+using Assets.Features.Hud;
+using aag.Natives;
+using aag.Natives.Lib.Properties;
+using UnityEngine;
+
+namespace ProLeak.Game.Recording;
+
+/// <summary>
+/// The board of a replay made again from the client's own state at a tick, after a jump. The
+/// client's timelines hold what each unit is at any tick; its models (what is drawn) follow
+/// only from the messages as they come, so after a jump they show what was there before it. Every
+/// model is taken away, then each unit that exists at the tick is made again as the game makes a
+/// unit it has just been sent (<c>UnitProperties.RestoreDefaults</c>, which makes its model and
+/// shows it unless it is hidden), and its change checks run from its first values, so its buffs,
+/// hiding and selection follow too. Monuments stay as they are: the game raises a monument's
+/// statue again each time it loads one.
+/// <para>
+/// While a jump loads, the game does without its fades, its spare models and its tower filing
+/// (<see cref="JumpBoard"/>): each tower it files as its model comes costs a line in its log and
+/// three calls into the interface. The board is made over several frames, a share of the units
+/// each, so the loading spinner keeps turning.
+/// </para>
+/// <para>
+/// With <see cref="KeepUnchanged"/>, a unit shown before the jump keeps its model when it is
+/// still the same unit at the point (its type, colour and building flag, alive and not hidden on
+/// both sides): it is moved there and its change checks run from what it showed before, so only
+/// what changed (its buffs, abilities, flags) moves.
+/// </para>
+/// </summary>
+internal static class ClientBoard
+{
+    /// <summary>
+    /// Every unit's model to take away (main thread), as the game does for a unit it is told to
+    /// hide: one step each, for the jump to spread over frames ahead of what it sends.
+    /// </summary>
+    public static void Clear()
+    {
+        for (short unit = 0; unit < Count(); unit++)
+        {
+            if (Snapshot.UnitProperties[unit] == null || CardEquips.MonumentUnits?.Contains(unit) == true) { continue; }
+            TakeAway(unit);
+        }
+    }
+
+    /// <summary>
+    /// Makes the board again from the units as they are at <paramref name="at"/> (main thread,
+    /// the client cut back or sent up to there), for about <paramref name="budgetMillis"/> each
+    /// call, then every player's change checks run. False until the last unit is made; then what
+    /// it made (those of them whose model it kept), kept away and could not make.
+    /// </summary>
+    public static (int Made, int Away, int Failed) Rebuild(long at)
+    {
+        var (made, away, failed) = (0, 0, 0);
+        for (short unit = 0; unit < Count(); unit++)
+        {
+            var p = Snapshot.UnitProperties[unit];
+            if (p == null || CardEquips.MonumentUnits?.Contains(unit) == true) { continue; }
+            try
+            {
+                if (!ClientRewind.ExistsAt(p.Active, at))
+                {
+                    TakeAway(unit);
+                    away++;
+                    continue;
+                }
+                Make(unit, p, at);
+                failed += ClientRewind.Check(p, fresh: true) > 0 ? 1 : 0;
+                made++;
+            }
+            catch (Exception) { failed++; }
+        }
+        foreach (var player in Snapshot.PlayerProperties)
+        {
+            if (player == null) { continue; }
+            try { ClientRewind.Check(player, fresh: false); }
+            catch (Exception) { failed++; }
+        }
+        return (made, away, failed);
+    }
+
+    private static int Count() => Math.Min(Math.Max(UnitApi.HighestIndex, 0), Snapshot.UnitProperties.Length);
+
+    // As ForceHideUnit's scheduled work: out of the grid, model gone, container put away.
+    private static void TakeAway(short unit)
+    {
+        Snapshot.Grid.Remove(unit);
+        Snapshot.CachedActive[unit] = false;
+        if (World.GameWorld.UnitState(unit) is not { } state) { return; }
+        Rendering.DestroyModel(state);
+        state.Container.transform.position = Vector3.zero;
+        state.Container.SetActive(false);
+    }
+
+    // As a sync of a new unit: placed, in the grid, its properties for its type, its model made
+    // and shown (or kept hidden), breathing or walking.
+    private static void Make(short unit, UnitProperties p, long at)
+    {
+        var position = p.Position.GetPosition(at);
+        var flags = p.Flags.GetMostRecentValue();
+        Snapshot.Grid.Remove(unit);
+        Snapshot.Grid.Add(position, unit);
+        Snapshot.CachedPosition[unit] = position;
+        Snapshot.CachedActive[unit] = true;
+        if (World.GameWorld.UnitState(unit) is not { } state) { return; }
+        state.Container.transform.position = EnvironmentApi.GetRenderPosition(position);
+        state.Container.transform.rotation = p.Facing.GetMostRecentValue().GetRotation();
+        // Shown again only by the game's own activation, which a hidden unit never gets.
+        state.Container.SetActive(false);
+        p.RestoreDefaults(p.Color.GetMostRecentValue(), p.UnitType.GetMostRecentValue(), (flags & TargetFilter.Building) != 0, forceRefresh: false);
+        p.AnimationState.Set(p.Position.GetLastVelocity(at).Equals(aag.Natives.Lib.Primitives.Velocity.Zero) ? AnimationType.Breathe : AnimationType.Forward);
+    }
+}

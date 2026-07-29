@@ -58,7 +58,16 @@ internal sealed partial class LocalHost
         // A jump has not landed yet: its records still going out or being read by the game, playing
         // on to its point, or its towers still being filed. Nothing else is done meanwhile, and the
         // bar shows the game's spinner.
-        public bool Loading => Seek.AheadTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling;
+        public bool Loading => Seek.AheadTo != null || JumpTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling;
+        // The recording read for jumping in it by keyframes, once the board is planned (null for a
+        // translated recording, which jumps by playing it again).
+        public Recording.RewindFeed? Rewind { get; set; }
+        // A keyframe jump under way: its point, and whether it was made (until then the game reads
+        // what was sent before it).
+        public long? JumpTo { get; set; }
+        public bool JumpMade { get; set; }
+        // What a jump to each keyframe sends, once planned.
+        public long? Complete { get; set; }
         // What the game has still to read of a jump's records, counted from when it joined.
         public ProLeak.Core.Recording.PlaybackCatchUp CatchUp { get; } = new();
         public long SentBase { get; set; }
@@ -161,12 +170,14 @@ internal sealed partial class LocalHost
     private sealed class Filled
     {
         public Filled(IReadOnlyList<(long Tick, object Output)> outputs, IReadOnlyDictionary<int, IReadOnlyList<string>> fighters, string? problem,
-            IReadOnlyDictionary<(int Wave, int Player), IReadOnlyList<(float X, float Y, string Type)>> plans)
+            Recording.RewindFeed? rewind, string? rewindProblem, IReadOnlyDictionary<(int Wave, int Player), IReadOnlyList<(float X, float Y, string Type)>> plans)
         {
             Outputs = outputs;
             Fighters = fighters;
             Plans = plans;
             Problem = problem;
+            Rewind = rewind;
+            RewindProblem = rewindProblem;
             Widest = Widest(records: null, outputs);
         }
 
@@ -187,6 +198,8 @@ internal sealed partial class LocalHost
         /// <summary>The fighters each player of the team the recording never saw set out for each wave.</summary>
         public IReadOnlyDictionary<(int Wave, int Player), IReadOnlyList<(float X, float Y, string Type)>> Plans { get; }
         public string? Problem { get; }
+        public Recording.RewindFeed? Rewind { get; }
+        public string? RewindProblem { get; }
     }
 
     private System.Threading.Tasks.Task<(ReadRecording? Read, ReplayVerdict? Verdict, string? Problem)> Prepared(string path, string gameVersion)
@@ -437,13 +450,24 @@ internal sealed partial class LocalHost
         var at = w.Player.RecordedNow(now);
         target = PlaybackTimeline.Landing(w.Waves, target, w.Last);
         if (Math.Abs(target - at) < SeekSlack) { return null; }
+        var paused = w.Paused;
+        if (KeyframesRefused(w) is not { } refused)
+        {
+            Recording.PlaybackAudio.Mute();
+            w.Player.Freeze(now);
+            (w.JumpTo, w.JumpMade) = (target, false);
+            w.Seek.TakeAhead();
+            if (paused) { Settle(w, target, now); }
+            SendRate(w, w.Player.Rate);
+            ShowBar(w);
+            return null;
+        }
         if (target < at)
         {
-            Info($"LOCAL going back to {Math.Max(0, target - w.First) / 1000}s starts the recording again");
+            Info($"LOCAL going back to {Math.Max(0, target - w.First) / 1000}s starts the recording again: {refused}");
             Restart(w, target);
             return null;
         }
-        var paused = w.Paused;
         // The jump makes no sound; paused, it plays on to settle once the game has read it all.
         Recording.PlaybackAudio.Mute();
         if (!w.Player.Seek(target, now))
@@ -457,6 +481,79 @@ internal sealed partial class LocalHost
         SendRate(w, w.Player.Rate);
         ShowBar(w);
         return null;
+    }
+
+    // Why the game cannot jump by keyframes, or null.
+    private static string? KeyframesRefused(Watching w)
+    {
+        if (w.Rewind is not { } feed) { return w.BoardQueued ? "the recording could not be read for it" : "the recording is still being read"; }
+        if (w.Player.Position > feed.EndScreen) { return "the game is over"; }
+        return Recording.ClientRewind.Missing() is { } missing ? $"this game version lacks {missing}" : null;
+    }
+
+    // Makes a keyframe jump to the point, once the game has read what was sent before it: the
+    // game cut back to the clock sync, then sent the state at the point, as planned while the
+    // recording loaded.
+    private string? JumpNow(Watching w, long target, ushort connection)
+    {
+        var feed = w.Rewind!;
+        var now = NowMillis;
+        var cut = KeyframeJump.Cut(w.Complete, w.Player.RecordedNow(now), target);
+        // What was never sent counts as skipped, however early it lies.
+        var settledCut = Math.Min(PlaybackRewind.Settled(feed.RecordTicks, feed.MessageTicks, cut), w.Player.Position);
+        var settledTarget = PlaybackRewind.Settled(feed.RecordTicks, feed.MessageTicks, target);
+        FeedPhase Phase(int message)
+        {
+            var item = feed.Items[message];
+            var tick = item.Board == null ? w.Records[item.Record].Tick : 0;
+            return KeyframeJump.Phase(item.Board?.Tick, item.Record, tick, settledCut, settledTarget, cut, target);
+        }
+        var (hide, send) = PlaybackRewind.PlanAhead(feed.Units, Phase);
+        var state = PlaybackRewind.LatestState(feed.State, Phase, target, KeyframeJump.StateCounts);
+        if (!w.Player.JumpTo(target, settledTarget, now)) { return "the point lies before the recording's start"; }
+        Recording.ClientRewind.To(cut);
+        aag.Natives.Snapshot.SetAllTime(target);
+        // As a heartbeat from there would: once the game's clock runs again, it runs on until the
+        // next one comes. A heartbeat sent before the jump would set the clock back: this one
+        // comes after it.
+        aag.Natives.Snapshot.ExpirationTime = target + HeartbeatGrace;
+        Send(Recording.PlaybackJump.Landing(target), connection);
+        Recording.ClientBoard.Clear();
+        Ui.ScreenPanes.Shared.Cut();
+        foreach (var unit in hide) { Send(new ForceHideUnitMessage { tick = target, unit = unit }, connection); }
+        var sync = new ForceSyncUnitBatchMessage();
+        foreach (var e in send.Where(e => e.Kind != UnitEventKind.Keyframe)) { SendRaw(sync.Tag, sync.Subject, feed.Resync(e), connection); }
+        var keys = new UnitKeyframesBatchMessage();
+        foreach (var batch in feed.Keyframes(send.Where(e => e.Kind == UnitEventKind.Keyframe))) { SendRaw(keys.Tag, keys.Subject, batch, connection); }
+        foreach (var m in state) { SendState(w, feed, feed.Items[m], connection); }
+        // What the fill adds: its stats up to the point again, the rest on the recorded clock.
+        if (w.Board is { IsCompleted: true, IsFaulted: false } board)
+        {
+            Apply(board.Result.Outputs.Where(o => o.Tick <= target && !(o.Output is Recording.BoardMessage)).Select(o => o.Output).ToList());
+            w.Pending = new Queue<(long, object)>(board.Result.Outputs.Where(o => o.Tick > target));
+        }
+        w.SeekFloor = target - SeekQuiet;
+        w.JumpedTo = target;
+        w.EndShown = false;
+        w.Complete = KeyframeJump.CompleteAfter(cut, target);
+        Info($"LOCAL jumped to {Math.Max(0, target - w.First) / 1000}s from a cut at {Math.Max(0, cut - w.First) / 1000}s: {hide.Count} units hidden, "
+            + $"{send.Count} syncs and keyframes and {state.Count} states, {settledTarget - settledCut} records skipped");
+        return null;
+    }
+
+    // A state message sent again, as playback sends it; the sends panel without its popup and sound.
+    private void SendState(Watching w, Recording.RewindFeed feed, Recording.FeedItem item, ushort connection)
+    {
+        var payload = feed.Payload(item);
+        if (item.Name == nameof(UpdatePlayerRollsTimelineMessage)) { payload = WholeGameFighters(w, payload); }
+        else if (item.Name == nameof(RefreshMercenariesReceivedMessage)
+                 && Recording.WireBytes.Decode(typeof(RefreshMercenariesReceivedMessage), payload) is RefreshMercenariesReceivedMessage sends)
+        {
+            sends.hideNotifications = true;
+            payload = Recording.WireBytes.Encode(sends);
+        }
+        var (tag, subject) = feed.Address(item);
+        SendRaw(tag, subject, payload, connection);
     }
 
     // A jump that lands on its keyframe plays on from there, sound off and at the fastest rate the
@@ -491,6 +588,14 @@ internal sealed partial class LocalHost
         w.CatchUp.Wait(SentSince(w), ReadSince(w), now);
         if (w.CatchUp.Tick(ReadSince(w), now)) { return; }
         if (w.CatchUp.GaveUp) { Info($"LOCAL jump: the game read {ReadSince(w)} of {SentSince(w)} messages, then nothing for {PlaybackCatchUp.StallMillis / 1000}s; playing on"); }
+        // A keyframe jump: the game holds the state at the point; its board is made again from it,
+        // a share of the units each frame.
+        if (w.JumpTo is { } point)
+        {
+            var (made, away, failed) = Recording.ClientBoard.Rebuild(point);
+            Info($"LOCAL board made again at {Math.Max(0, point - w.First) / 1000}s: {made} units, {away} away" + (failed > 0 ? $", {failed} could not be made" : ""));
+            w.JumpTo = null;
+        }
         w.Player.Thaw(now);
         w.JumpedTo = null;
         // The game has the board at the point: the panes cut to it and the towers are filed again.
@@ -609,7 +714,24 @@ internal sealed partial class LocalHost
             problem = e.GetBaseException().Message;
         }
         var ordered = outputs.OrderBy(o => o.Tick).ToList();
-        var filled = new Filled(ordered, fighters, problem, plans);
+        // Jumping reads the recording as it plays (a translated one jumps by playing it again).
+        Recording.RewindFeed? rewind = null;
+        string? rewindProblem = translated ? "the recording is translated to this game's messages" : null;
+        if (!translated)
+        {
+            try
+            {
+                var held = new HashSet<int>(HeldRecords(records));
+                rewind = Recording.RewindFeed.Build(records, ordered.Select(o => o.Output).OfType<Recording.BoardMessage>().ToList(), RecordName,
+                    (tag, subject) => MessageNames.TryGetValue((tag, subject), out var n) ? n : "",
+                    (i, n) => !SpectatorFeed.LeavesOut(n) && !held.Contains(i));
+            }
+            catch (Exception e) when (!(e is OutOfMemoryException))
+            {
+                rewindProblem = e.GetBaseException().Message;
+            }
+        }
+        var filled = new Filled(ordered, fighters, problem, rewind, rewindProblem, plans);
         try
         {
             filled.Read(records);
@@ -923,6 +1045,23 @@ internal sealed partial class LocalHost
         var w = _watching;
         if (w?.Connection is not { } connection || _server == null) { return; }
         QueueBoard(w);
+        // A keyframe jump waits for the game to read what was sent before it, then is made.
+        if (w.JumpTo is { } jumpTo && !w.JumpMade)
+        {
+            w.CatchUp.Wait(SentSince(w), ReadSince(w), NowMillis);
+            if (w.CatchUp.Tick(ReadSince(w), NowMillis)) { return; }
+            string? problem;
+            try { problem = JumpNow(w, jumpTo, connection); }
+            catch (Exception e) when (!(e is OutOfMemoryException)) { problem = e.GetBaseException().Message; }
+            if (problem != null)
+            {
+                Info($"LOCAL jumping starts the recording again: {problem}");
+                w.JumpTo = null;
+                Restart(w, jumpTo);
+                return;
+            }
+            w.JumpMade = true;
+        }
         // What is filled in goes out on the recorded clock, once it runs, in record order among the
         // records; paused, the clock stands and what was due by then still goes (a paused seek's).
         long? recorded = w.Player.Timed ? w.Player.RecordedNow(NowMillis) : null;
@@ -1121,6 +1260,8 @@ internal sealed partial class LocalHost
         w.Pending = new Queue<(long, object)>(board.Result.Outputs);
         w.Fighters = board.Result.Fighters;
         Ui.PlannedBuilds.Set(board.Result.Plans);
+        w.Rewind = board.Result.Rewind;
+        if (board.Result.RewindProblem is { } rewind) { Info($"LOCAL jumping plays the recording again: {rewind}"); }
         Info($"LOCAL filled in: {board.Result.Outputs.Count} messages for the other team's towers, sends and stats");
     }
 

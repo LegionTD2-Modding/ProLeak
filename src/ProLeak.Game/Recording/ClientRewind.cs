@@ -42,6 +42,7 @@ internal static class ClientRewind
         if (ForceSynced == null || Activated == null || MessageNumbers.Any(f => f == null)) { missing.Add("the client's sync checks"); }
         if (ActionKeys == null || ActionIndex == null || ActionChecked?.GetSetMethod(nonPublic: true) == null) { missing.Add("its scheduled actions"); }
         if (!Cutter<int>.Complete) { missing.Add("its timelines"); }
+        if (!Stepper<int>.Complete) { missing.Add("its timelines' change checks"); }
         if (PulseActions(Snapshot.SetVisibles) == null) { missing.Add("its pulses"); }
         return missing.Count == 0 ? null : string.Join(", ", missing);
     }
@@ -71,6 +72,70 @@ internal static class ClientRewind
         Fill(ForceSynced, 0L);
         Fill(Activated, -1L);
         foreach (var f in MessageNumbers) { f?.SetValue(null, 0); }
+    }
+
+    /// <summary>
+    /// Runs the change checks of every step timeline of <paramref name="o"/> (a unit's or a
+    /// player's properties), so what the game shows of them moves to their value now; with
+    /// <paramref name="fresh"/>, from each one's first value, as for a unit the game has just made.
+    /// How many checks failed in the game's own handlers.
+    /// </summary>
+    public static int Check(object o, bool fresh)
+    {
+        var failed = 0;
+        foreach (var (field, cut) in PlanOf(o.GetType()))
+        {
+            var value = field.GetValue(o);
+            if (value == null) { continue; }
+            if (cut == null)
+            {
+                failed += Check(value, fresh);
+                continue;
+            }
+            try { StepperOf(value.GetType())?.Check(value, fresh); }
+            catch (Exception) { failed++; }
+        }
+        return failed;
+    }
+
+    /// <summary>Whether the unit exists at <paramref name="at"/>, once cut back there: made by then and not taken away since.</summary>
+    public static bool ExistsAt(StepTimeline<bool> active, long at) => active.Keys.Count > 0 && active.Keys[0] <= at && active.GetMostRecentValue();
+
+    private static readonly Dictionary<Type, IStep?> Steppers = new();
+
+    private static IStep? StepperOf(Type type)
+    {
+        if (Steppers.TryGetValue(type, out var known)) { return known; }
+        IStep? step = null;
+        for (var t = type; t != null; t = t.BaseType)
+        {
+            if (t.IsGenericType && t.GetGenericTypeDefinition() == typeof(StepTimeline<>))
+            {
+                step = Activator.CreateInstance(typeof(Stepper<>).MakeGenericType(t.GetGenericArguments()[0])) as IStep;
+                break;
+            }
+        }
+        return Steppers[type] = step;
+    }
+
+    private interface IStep
+    {
+        void Check(object timeline, bool fresh);
+    }
+
+    private sealed class Stepper<T> : IStep
+    {
+        private static readonly FieldInfo? Previous = Surface.Field(typeof(StepTimeline<T>), "playback.rewind.step-previous");
+        private static readonly FieldInfo? Initial = Surface.Field(typeof(Timeline<T>), "playback.rewind.timeline-initial");
+
+        public static bool Complete => Previous != null && Initial != null;
+
+        public void Check(object timeline, bool fresh)
+        {
+            if (timeline is not StepTimeline<T> step) { return; }
+            if (fresh && Initial != null) { Previous?.SetValue(step, Initial.GetValue(step)); }
+            step.CheckIfChanged();
+        }
     }
 
     private static ActionTimeline? PulseActions(object pulse) =>

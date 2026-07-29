@@ -147,6 +147,8 @@ public static class Surface
         E("playback.rewind.timeline-numbers", SurfaceKind.Field, Natives, Timeline, "keyframeMessageNumbers", "playback"),
         E("playback.rewind.timeline-recent-tick", SurfaceKind.Field, Natives, Timeline, "mostRecentValueTick", "playback"),
         E("playback.rewind.timeline-recent", SurfaceKind.Field, Natives, Timeline, "mostRecentValue", "playback"),
+        E("playback.rewind.timeline-initial", SurfaceKind.Field, Natives, Timeline, "initialValue", "playback"),
+        E("playback.rewind.step-previous", SurfaceKind.Field, Natives, "aag.Natives.Lib.Collections.StepTimeline`1", "previous", "playback"),
         E("playback.rewind.actions-keyframes", SurfaceKind.Field, Natives, Actions, "keyframes", "playback"),
         E("playback.rewind.actions-index", SurfaceKind.Field, Natives, Actions, "lastIndex", "playback"),
         E("playback.rewind.actions-checked", SurfaceKind.Property, Natives, Actions, "LastTimeChecked", "playback"),

@@ -169,6 +169,20 @@ public sealed class DemoPlayer
         return true;
     }
 
+    /// <summary>
+    /// Takes the recorded clock to <paramref name="target"/>, back or ahead, paused or playing as
+    /// it was: the records from <paramref name="from"/> on are due again (those up to the target at
+    /// once). False when the clock does not run yet or <paramref name="from"/> lies before timed
+    /// playback or past the end.
+    /// </summary>
+    public bool JumpTo(long target, int from, long now)
+    {
+        if (!_timed || from < _timedAt || from > _records.Count) { return false; }
+        _next = from;
+        Rebase(now, target);
+        return true;
+    }
+
     public void Pause(long now)
     {
         if (_paused) { return; }
