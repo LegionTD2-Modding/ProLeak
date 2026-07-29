@@ -401,16 +401,16 @@ def click_in(pg, node, label):
     return sent(bridge_of(), "page.set")[-1]
 
 
-def test_the_advanced_tab_holds_shared_recordings_then_settings_then_developer_mode(bridge):
+def test_the_advanced_tab_holds_special_settings_shared_recordings_the_stream_then_developer_mode(bridge):
     pg = open_mods(bridge)
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
     headings = lambda pg: [g["children"][0]["props"]["text"] for g in tab(pg, "Advanced")["children"] if g["type"] == "group"]
-    assert headings(pg) == ["Shared recordings", "Settings", "Developer mode"]
+    assert headings(pg) == ["Special settings", "Shared recordings", "Stream", "Developer mode"]
     # Off, developer mode shows nothing of what it brings.
     dev = group_of(pg, "Developer mode")
     assert [n["props"]["label"] for n in walk(dev) if n["type"] in ("toggle", "button")] == ["Enabled"]
-    assert "Stream" not in badges({"tree": tab(pg, "Advanced")})
+    assert badges({"tree": tab(pg, "Advanced")})["Stream"] == ("Off", "neutral")
     assert "Game version" in badges({"tree": tab(pg, "About")})
 
 
@@ -947,14 +947,14 @@ def test_developer_mode_is_turned_on_and_off_in_the_advanced_tab(bridge):
     pg = sent(bridge, "page.set")[-1]
     dev = group_of(pg, "Developer mode")
     assert [n["props"]["label"] for n in walk(dev) if n["type"] == "toggle"] == ["Enabled", "Record debug games"]
-    assert "Stream" in badges({"tree": dev})
+    assert "Stream" not in badges({"tree": dev})
     click(pg, "Add a plugin")
     assert bridge.dev_imports == 1
 
 
 def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
-    settings = group_of(pg, "Settings")
+    settings = group_of(pg, "Special settings")
     assert [(n["props"]["label"], n["props"]["value"]) for n in walk(settings) if n["type"] == "toggle"] == [
         ("Split-screen performance", True), ("Counted cave sends", True)]
     assert not [n for n in walk(settings) if n["type"] in ("text", "button")]

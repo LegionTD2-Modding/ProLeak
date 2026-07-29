@@ -70,7 +70,7 @@ def _build(p):
     tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
     if status.get("dev"):
         tabs.append(ui.tab("Multiplayer", *_friends()))
-    tabs += [ui.tab("Advanced", *_sharing(), *_settings(status), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
+    tabs += [ui.tab("Advanced", *_settings(status), *_sharing(), *_stream(), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
 
@@ -123,7 +123,6 @@ def _developer(status):
                              "added from a folder on this computer (outside the game's folder). Turned off, the plugins added "
                              "that way are disabled and hidden; their files stay."),
                      ui.row(ui.button("Add a plugin", on_click=_add_plugin, style="small", tone="quiet")),
-                     *_stream(),
                      *_debug_games())]
 
 
@@ -204,7 +203,7 @@ def _settings(status):
     the grouped cave sends, both on unless turned off. Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
     lane shown in build phases and where its fighters' icons show, and how a jump catches up."""
-    return [ui.group(ui.heading("Settings"),
+    return [ui.group(ui.heading("Special settings"),
                      ui.toggle("Split-screen performance", bind=ui.state(status.get("render_savings", True)), on_change=_set_savings),
                      ui.toggle("Counted cave sends", bind=ui.state(status.get("count_cave_sends", True)), on_change=_set_cave_counts))]
 
