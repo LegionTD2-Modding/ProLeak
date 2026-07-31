@@ -1,9 +1,12 @@
-// ProLeak's author on a loading screen: whenever the game's name cards show Kidev, that card
-// wears the game's animated Standard Essence shine, as the shop's buttons that spend it do.
+// Who gave to ProLeak, on a loading screen: whenever the game's name cards show one of them, that
+// card wears the game's animation they were given (one of the game's own, from its animations
+// folder), as the shop's buttons wear theirs. The donors come from the donors file the authority
+// file links to; until it is read, no card wears one.
 var ProLeakStickers = (function () {
   'use strict';
-  var Author = /^Kidev(\s|$)/;
-  var Shine = 'hud/videos/animations/buttonSS.webm';
+  var Folder = 'hud/videos/animations/';
+  // A bare file name of the game's animations: nothing else is ever loaded.
+  var Animation = /^[A-Za-z0-9_-]{1,64}\.webm$/;
   var HolderId = 'proleak-sticker-shines';
   var LookEvery = 250;
 
@@ -16,17 +19,31 @@ var ProLeakStickers = (function () {
     return String(last.textContent || '').trim();
   }
 
+  // A card shows a donor's name: the name alone, or followed by a space (a party mark, a rank).
+  function shows(shown, name) {
+    return shown === name || (shown.indexOf(name) === 0 && /\s/.test(shown.charAt(name.length)));
+  }
+
   function create(doc, every, stop) {
     var timer = null;
+    var donors = [];
 
-    function authors() {
+    // Each card that shows a donor, with the animation it wears.
+    function worn() {
+      if (!donors.length) { return []; }
       var stickers = doc.querySelectorAll ? Array.prototype.slice.call(doc.querySelectorAll('.loadingSticker, .loadingStickerSpectator')) : [];
-      return stickers.filter(function (s) { return Author.test(nameOf(s)); });
+      var found = [];
+      stickers.forEach(function (s) {
+        var shown = nameOf(s);
+        var donor = donors.filter(function (d) { return shows(shown, d.name); })[0];
+        if (donor) { found.push({ card: s, src: Folder + donor.animation }); }
+      });
+      return found;
     }
 
     // Each donor's card gets its animation laid over it; a card gone takes its animation along.
     function look() {
-      var cards = authors();
+      var cards = worn();
       var holder = doc.getElementById(HolderId);
       if (!cards.length) {
         if (holder && holder.parentNode) { holder.parentNode.removeChild(holder); }
@@ -43,7 +60,7 @@ var ProLeakStickers = (function () {
         doc.body.appendChild(holder);
       }
       while (holder.children.length > cards.length) { holder.removeChild(holder.children[holder.children.length - 1]); }
-      cards.forEach(function (card, i) {
+      cards.forEach(function (c, i) {
         var video = holder.children[i];
         if (!video) {
           video = doc.createElement('video');
@@ -54,10 +71,14 @@ var ProLeakStickers = (function () {
           video.setAttribute('muted', '');
           video.setAttribute('autoplay', '');
           video.setAttribute('loop', '');
-          video.setAttribute('src', Shine);
           holder.appendChild(video);
         }
-        var r = card.getBoundingClientRect();
+        // Set again only when the card's donor changed, so the animation plays on.
+        if (video.proleakSrc !== c.src) {
+          video.proleakSrc = c.src;
+          video.setAttribute('src', c.src);
+        }
+        var r = c.card.getBoundingClientRect();
         video.style.left = r.left + 'px';
         video.style.top = r.top + 'px';
         video.style.width = r.width + 'px';
@@ -66,10 +87,19 @@ var ProLeakStickers = (function () {
       if (timer === null) { timer = (every || setInterval)(look, LookEvery); }
     }
 
-    return { changed: look };
+    // The donors file was read: each { name, animation }; one without both, or with anything but
+    // a bare .webm file name, is left out.
+    function set(list) {
+      donors = (list || []).filter(function (d) {
+        return d && typeof d.name === 'string' && d.name.trim().length > 0 && typeof d.animation === 'string' && Animation.test(d.animation);
+      }).map(function (d) { return { name: d.name.trim(), animation: d.animation }; });
+      look();
+    }
+
+    return { changed: look, donors: set };
   }
 
-  return { create: create, nameOf: nameOf };
+  return { create: create, nameOf: nameOf, shows: shows };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakStickers; }

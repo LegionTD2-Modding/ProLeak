@@ -77,14 +77,80 @@ public static class Authority
         $"https://raw.githubusercontent.com/{repo}/main/{path}";
 
     /// <summary>The registry URL and the donors file's (null when the file names none), or the reason the authority file is refused.</summary>
-    public static (string? Url, string? Error) Parse(string json, bool allowFile)
+    public static (string? Url, string? Donors, string? Error) Parse(string json, bool allowFile)
     {
         var (obj, error) = Formats.Object(json, Schema);
-        if (obj == null) { return (null, error); }
+        if (obj == null) { return (null, null, error); }
         var url = JsonTree.Str(obj, "registry");
-        if (string.IsNullOrEmpty(url)) { return (null, "authority: no registry URL"); }
-        if (!Formats.AllowedUrl(url!, allowFile)) { return (null, $"authority: registry URL must be https: {url}"); }
-        return (url, null);
+        if (string.IsNullOrEmpty(url)) { return (null, null, "authority: no registry URL"); }
+        if (!Formats.AllowedUrl(url!, allowFile)) { return (null, null, $"authority: registry URL must be https: {url}"); }
+        var donors = JsonTree.Str(obj, "donors");
+        if (donors != null && !Formats.AllowedUrl(donors, allowFile)) { return (null, null, $"authority: donors URL must be https: {donors}"); }
+        return (url, donors, null);
+    }
+}
+
+/// <summary>Someone who gave to ProLeak, and the game's animation their name card wears on a loading screen.</summary>
+public sealed class Donor
+{
+    public Donor(string name, string animation)
+    {
+        Name = name;
+        Animation = animation;
+    }
+
+    /// <summary>The name the game shows for them.</summary>
+    public string Name { get; }
+    /// <summary>A file of the game's own animations (<see cref="Donors.AnimationFolder"/>).</summary>
+    public string Animation { get; }
+}
+
+/// <summary>
+/// The donors file, which the authority file links to: who gave to ProLeak, each with one of the
+/// game's own animations for their name card. Only a bare file name of the game's animations
+/// folder is taken, so the file can never make the game load anything else.
+/// </summary>
+public static class Donors
+{
+    public const int Schema = 1;
+
+    /// <summary>Where the game keeps its animations, which a donor's is one of.</summary>
+    public const string AnimationFolder = "hud/videos/animations/";
+
+    /// <summary>The longest name taken (the game's names are shorter).</summary>
+    public const int MostNameLength = 32;
+
+    private static readonly Regex AnimationPattern = new(@"^[A-Za-z0-9_-]{1,64}\.webm$", RegexOptions.CultureInvariant);
+
+    /// <summary>Whether <paramref name="file"/> may be a donor's animation: a bare .webm file name.</summary>
+    public static bool ValidAnimation(string file) => AnimationPattern.IsMatch(file);
+
+    /// <summary>
+    /// Every donor, or none and the reason the whole file is refused; a donor without a usable name
+    /// or animation is left out, and the reason for each one is listed.
+    /// </summary>
+    public static (IReadOnlyList<Donor> Donors, IReadOnlyList<string> Skipped, string? Error) Parse(string json)
+    {
+        var none = Array.Empty<Donor>();
+        var (obj, error) = Formats.Object(json, Schema);
+        if (obj == null) { return (none, Array.Empty<string>(), error); }
+        if (!obj.TryGetValue("donors", out var list) || list is not IReadOnlyList<object?> items) { return (none, Array.Empty<string>(), "donors: no list of donors"); }
+        var donors = new List<Donor>();
+        var skipped = new List<string>();
+        for (var i = 0; i < items.Count; i++)
+        {
+            if (items[i] is not IReadOnlyDictionary<string, object?> item)
+            {
+                skipped.Add($"donor {i}: not an object");
+                continue;
+            }
+            var name = (JsonTree.Str(item, "name") ?? "").Trim();
+            var animation = JsonTree.Str(item, "animation") ?? "";
+            if (name.Length == 0 || name.Length > MostNameLength || name.Any(char.IsControl)) { skipped.Add($"donor {i}: the name must be 1 to {MostNameLength} characters"); }
+            else if (!ValidAnimation(animation)) { skipped.Add($"donor {i}: the animation must be a .webm file of the game's animations, got '{animation}'"); }
+            else { donors.Add(new Donor(name, animation)); }
+        }
+        return (donors, skipped, null);
     }
 }
 

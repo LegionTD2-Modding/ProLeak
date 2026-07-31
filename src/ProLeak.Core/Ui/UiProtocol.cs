@@ -86,6 +86,7 @@ public static class UiProtocol
         ["playback.bar"] = new[] { "id" },
         ["modes.cards"] = new[] { "id" },
         ["history.recordings"] = new[] { "id" },
+        ["stickers.donors"] = new[] { "id" },
         ["overview.shown"] = new[] { "id" },
         ["overview.layout"] = new[] { "id" },
         ["overview.hover"] = new[] { "id" },

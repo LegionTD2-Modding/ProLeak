@@ -243,6 +243,29 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
+    public void TheDonorsTheAuthorityLinksToAreReadAndAnnounced()
+    {
+        const string DonorsUrl = "https://auth.example/donors.json";
+        _fetch.Set(AuthUrl, $"{{\"schema\": 1, \"registry\": \"{RegUrl}\", \"donors\": \"{DonorsUrl}\"}}");
+        _fetch.Set(DonorsUrl, "{\"schema\": 1, \"donors\": [{\"name\": \"Kidev\", \"animation\": \"buttonSS.webm\"}]}");
+        var d = Make();
+        IReadOnlyList<Donor>? read = null;
+        d.DonorsRead += donors => read = donors;
+        d.Start();
+        Assert.Equal(new[] { ("Kidev", "buttonSS.webm") }, read!.Select(x => (x.Name, x.Animation)));
+        Assert.Same(read, d.Donors);
+        // The startup checks say so; the registry is read all the same.
+        var plain = new DistributorTests();
+        plain._fetch.Set(AuthUrl, $"{{\"schema\": 1, \"registry\": \"{RegUrl}\", \"donors\": \"{DonorsUrl}\"}}");
+        var e = plain.Make();
+        e.Start();
+        Assert.Empty(e.Donors);
+        Assert.Contains(plain._log, l => l.StartsWith("donors: the file could not be read", StringComparison.Ordinal));
+        Assert.Null(Status(e)["error"]);
+        plain.Dispose();
+    }
+
+    [Fact]
     public void ARegistryPluginFromAnotherRepoIsNotFromTheRegistry()
     {
         InstallByHand("kidev.names", "1.0.0", "fork/names", C("fork/names", "1.0.0"));

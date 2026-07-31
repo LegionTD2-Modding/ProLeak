@@ -359,6 +359,7 @@
   };
 
   ops['history.recordings'] = function (m) { if (History) { History.set(m); } };
+  ops['stickers.donors'] = function (m) { if (Stickers) { Stickers.donors(m.donors); } };
 
   // The match history page tells its rows whose history it shows through these two bindings,
   // which it assigns again each time it mounts: ProLeak hears every assignment's calls.

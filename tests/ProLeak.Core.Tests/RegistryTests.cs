@@ -34,9 +34,18 @@ public class RegistryTests
     [Fact]
     public void AuthorityGivesTheRegistryUrl()
     {
-        var (url, error) = Authority.Parse("{\"schema\": 1, \"registry\": \"https://example.org/plugins.json\"}", allowFile: false);
+        var (url, donors, error) = Authority.Parse("{\"schema\": 1, \"registry\": \"https://example.org/plugins.json\"}", allowFile: false);
         Assert.Null(error);
         Assert.Equal("https://example.org/plugins.json", url);
+        Assert.Null(donors);
+    }
+
+    [Fact]
+    public void AuthorityGivesTheDonorsUrl()
+    {
+        var (_, donors, error) = Authority.Parse("{\"schema\": 1, \"registry\": \"https://example.org/p.json\", \"donors\": \"https://example.org/donors.json\"}", allowFile: false);
+        Assert.Null(error);
+        Assert.Equal("https://example.org/donors.json", donors);
     }
 
     [Theory]
@@ -45,12 +54,14 @@ public class RegistryTests
     [InlineData("{\"schema\": 1, \"registry\": \"http://example.org/p.json\"}", "https")]
     [InlineData("{\"schema\": 1, \"registry\": \"file:///tmp/p.json\"}", "https")]
     [InlineData("{\"schema\": 1}", "registry")]
+    [InlineData("{\"schema\": 1, \"registry\": \"https://example.org/p.json\", \"donors\": \"http://example.org/d.json\"}", "donors URL must be https")]
     [InlineData("[1]", "object")]
     [InlineData("{oops", "JSON")]
     public void AuthorityRefusals(string json, string reason)
     {
-        var (url, error) = Authority.Parse(json, allowFile: false);
+        var (url, donors, error) = Authority.Parse(json, allowFile: false);
         Assert.Null(url);
+        Assert.Null(donors);
         Assert.Contains(reason, error);
     }
 
@@ -181,9 +192,38 @@ public class RegistryTests
         // ProLeakAuthorityDir is a checkout's authority/ folder; CI sets it, a plain run without one skips.
         var dir = Environment.GetEnvironmentVariable("ProLeakAuthorityDir");
         if (string.IsNullOrEmpty(dir)) { return; }
-        var (url, error) = Authority.Parse(File.ReadAllText(Path.Combine(dir, "authority.json")), allowFile: false);
+        var (url, donors, error) = Authority.Parse(File.ReadAllText(Path.Combine(dir, "authority.json")), allowFile: false);
         Assert.Null(error);
         Assert.Equal(Authority.RawUrl(RegistryRepo, RegistryFile), url);
+        // The donors file it links to sits beside it, and every donor in it is taken.
+        Assert.Equal(Authority.RawUrl("LegionTD2-Modding/.github", "authority/donors.json"), donors);
+        var (list, skipped, bad) = Donors.Parse(File.ReadAllText(Path.Combine(dir, "donors.json")));
+        Assert.Null(bad);
+        Assert.Empty(skipped);
+        Assert.NotEmpty(list);
+    }
+
+    [Fact]
+    public void DonorsAreReadWithTheGamesOwnAnimationsOnly()
+    {
+        var json = "{\"schema\": 1, \"donors\": [{\"name\": \"Kidev\", \"animation\": \"buttonSS.webm\"},"
+            + " {\"name\": \"Far\", \"animation\": \"https://example.org/x.webm\"}, {\"name\": \"Up\", \"animation\": \"../../x.webm\"},"
+            + " {\"name\": \"\", \"animation\": \"buttonPE.webm\"}, {\"name\": \"Gif\", \"animation\": \"x.gif\"}, 3]}";
+        var (donors, skipped, error) = Donors.Parse(json);
+        Assert.Null(error);
+        Assert.Equal(new[] { ("Kidev", "buttonSS.webm") }, donors.Select(d => (d.Name, d.Animation)));
+        Assert.Equal(5, skipped.Count);
+    }
+
+    [Theory]
+    [InlineData("{\"schema\": 2, \"donors\": []}", "schema")]
+    [InlineData("{\"schema\": 1}", "no list")]
+    [InlineData("{oops", "JSON")]
+    public void DonorsRefusals(string json, string reason)
+    {
+        var (donors, _, error) = Donors.Parse(json);
+        Assert.Empty(donors);
+        Assert.Contains(reason, error);
     }
 
     [Fact]

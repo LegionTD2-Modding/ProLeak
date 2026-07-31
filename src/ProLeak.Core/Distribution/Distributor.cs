@@ -155,6 +155,12 @@ public sealed class Distributor
     /// <summary>Raised on the main thread whenever <see cref="StatusJson"/> would change.</summary>
     public event Action? Changed;
 
+    /// <summary>Raised on the main thread once the donors file is read (the authority file links to it).</summary>
+    public event Action<IReadOnlyList<Donor>>? DonorsRead;
+
+    /// <summary>Main thread. The donors, once their file is read; empty until then.</summary>
+    public IReadOnlyList<Donor> Donors { get; private set; } = Array.Empty<Donor>();
+
     public static string ReleaseUrl(string repo, string? releasesOverride = null) =>
         releasesOverride == null ? $"https://api.github.com/repos/{repo}/releases/latest" : FileUrl(releasesOverride, repo, "release.json");
 
@@ -214,9 +220,10 @@ public sealed class Distributor
         Get(_opt.AuthorityUrl, true, MaxTextBytes, (text, error) =>
         {
             if (text == null) { RegistryFailed($"the plugin registry could not be reached ({error})"); return; }
-            var (url, bad) = Authority.Parse(text, _opt.AllowFile);
+            var (url, donors, bad) = Authority.Parse(text, _opt.AllowFile);
             if (url == null) { RegistryFailed($"the plugin registry is invalid: {bad}"); return; }
             Remember(_opt.AuthorityUrl, text);
+            if (donors != null) { ReadDonors(donors); }
             Get(url, true, MaxTextBytes, (regText, regError) =>
             {
                 if (regText == null) { RegistryFailed($"the plugin registry could not be reached ({regError})"); return; }
@@ -233,6 +240,31 @@ public sealed class Distributor
             });
         });
         CheckCore();
+    }
+
+    // The donors file: who gave to ProLeak. One that cannot be read leaves the name cards plain,
+    // and the startup checks say so.
+    private void ReadDonors(string url)
+    {
+        Get(url, true, MaxTextBytes, (text, error) =>
+        {
+            if (text == null)
+            {
+                _opt.Log($"donors: the file could not be read ({error})");
+                return;
+            }
+            var (donors, skipped, bad) = Distribution.Donors.Parse(text);
+            if (bad != null)
+            {
+                _opt.Log($"donors: the file is invalid: {bad}");
+                return;
+            }
+            Remember(url, text);
+            foreach (var why in skipped) { _opt.Log("donors: " + why); }
+            Donors = donors;
+            _opt.Log($"donors: {donors.Count}");
+            DonorsRead?.Invoke(donors);
+        });
     }
 
     /// <summary>Looks up the latest release of every registry plugin without a current lookup, and of every developer-mode import.</summary>

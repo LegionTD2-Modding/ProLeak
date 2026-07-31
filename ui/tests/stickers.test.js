@@ -38,19 +38,34 @@ function page(names) {
   return { doc, cards, timers, stickers: ProLeakStickers.create(doc, (fn) => { timers.push(fn); return timers.length; }, () => timers.pop()) };
 }
 
-test('the author name card wears the Standard Essence shine, over the card', () => {
-  const p = page(['Bob', 'Kidev ', 'Kidevil']);
-  p.stickers.changed();
+const DONORS = [{ name: 'Kidev', animation: 'buttonSS.webm' }, { name: 'Ann', animation: 'buttonPE.webm' }];
+
+test('a donor name card wears their animation, over the card', () => {
+  const p = page(['Bob', 'Kidev ', 'Kidevil', 'Ann']);
+  p.stickers.donors(DONORS);
   const shines = p.doc.getElementById('proleak-sticker-shines').children;
-  assert.strictEqual(shines.length, 1);
-  assert.strictEqual(shines[0].attrs.src, 'hud/videos/animations/buttonSS.webm');
+  assert.deepStrictEqual(shines.map((v) => v.attrs.src), ['hud/videos/animations/buttonSS.webm', 'hud/videos/animations/buttonPE.webm']);
   assert.strictEqual(shines[0].muted, true);
   assert.deepStrictEqual([shines[0].style.left, shines[0].style.top, shines[0].style.width], ['40px', '300px', '420px']);
 });
 
-test('the shine goes with the loading screen', () => {
+test('until the donors file is read, no card wears anything', () => {
   const p = page(['Kidev']);
   p.stickers.changed();
+  assert.strictEqual(p.doc.getElementById('proleak-sticker-shines'), null);
+});
+
+test('only a bare file of the game\'s animations is played', () => {
+  const p = page(['Far', 'Up', 'Gif', 'Kidev']);
+  p.stickers.donors([{ name: 'Far', animation: 'https://example.org/x.webm' }, { name: 'Up', animation: '../x.webm' },
+    { name: 'Gif', animation: 'x.gif' }, { name: 'Kidev', animation: 'buttonSS.webm' }]);
+  const shines = p.doc.getElementById('proleak-sticker-shines').children;
+  assert.deepStrictEqual(shines.map((v) => v.attrs.src), ['hud/videos/animations/buttonSS.webm']);
+});
+
+test('the animation goes with the loading screen', () => {
+  const p = page(['Kidev']);
+  p.stickers.donors(DONORS);
   assert.strictEqual(p.timers.length, 1);
   p.doc.body.removeChild(p.cards[0]);
   p.timers[0]();
@@ -58,9 +73,11 @@ test('the shine goes with the loading screen', () => {
   assert.strictEqual(p.timers.length, 0);
 });
 
-test('no card of the author, no shine', () => {
+test('no card of a donor, no animation; a name followed by a mark still is theirs', () => {
   const p = page(['Bob']);
-  p.stickers.changed();
+  p.stickers.donors(DONORS);
   assert.strictEqual(p.doc.getElementById('proleak-sticker-shines'), null);
   assert.strictEqual(ProLeakStickers.nameOf(card('Kidev')), 'Kidev');
+  assert.strictEqual(ProLeakStickers.shows('Kidev (Q)', 'Kidev'), true);
+  assert.strictEqual(ProLeakStickers.shows('Kidevil', 'Kidev'), false);
 });

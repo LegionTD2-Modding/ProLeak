@@ -406,6 +406,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _distributor = distributor;
         // One card per applied update, queued until the menu's UI is ready.
         distributor.Updated += notice => runtime.Ui.Send(LogHub.CoreSource, notice.ToastJson());
+        // Who gave to ProLeak: their name cards on a loading screen wear their animation.
+        distributor.DonorsRead += donors => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = "stickers.donors", ["id"] = "core/stickers",
+            ["donors"] = donors.Select<Donor, object?>(d => new Dictionary<string, object?> { ["name"] = d.Name, ["animation"] = d.Animation }).ToList(),
+        }));
         distributor.Start();
     }
 
