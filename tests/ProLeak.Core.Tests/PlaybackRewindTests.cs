@@ -8,83 +8,13 @@ namespace ProLeak.Core.Tests;
 
 public class PlaybackRewindTests
 {
-    private static UnitEvent E(int message, short unit, UnitEventKind kind, int index = 0) => new(message, index, unit, kind);
-
     // Messages 0-3 settled, 4-5 sent again at once, 6 on not sent yet.
     private static FeedPhase Phase(int message) => message switch
     {
         <= 3 => FeedPhase.Settled,
         <= 5 => FeedPhase.Window,
-        <= 8 => FeedPhase.Undone,
         _ => FeedPhase.Unsent,
     };
-
-    private static string Shown(UnitEvent e) => $"{e.Unit}@{e.Message}{e.Kind.ToString()[0]}";
-
-    [Fact]
-    public void AUnitWhoseModelWasTakenAwayAfterThePointIsSyncedAgainFromItsCreation()
-    {
-        var events = new[] { E(0, 7, UnitEventKind.Created), E(2, 7, UnitEventKind.Synced), E(3, 7, UnitEventKind.Synced, 1), E(7, 7, UnitEventKind.Hidden) };
-        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
-        Assert.Empty(hide);
-        Assert.Equal(new[] { "7@0C", "7@3S" }, resend.Select(Shown));
-    }
-
-    [Fact]
-    public void ANumberUsedAgainAfterThePointIsTheUnitItWasThere()
-    {
-        var events = new[] { E(1, 9, UnitEventKind.Created), E(6, 9, UnitEventKind.Hidden), E(8, 9, UnitEventKind.Created) };
-        Assert.Equal(new[] { "9@1C" }, PlaybackRewind.Plan(events, Phase).Resend.Select(Shown));
-    }
-
-    [Fact]
-    public void AHiddenUnitSyncedAgainBeforeThePointIsSyncedAgainWhenUndone()
-    {
-        // 8 was hidden, shown again by a plain sync, then hidden after the point.
-        var events = new[] { E(0, 8, UnitEventKind.Created), E(1, 8, UnitEventKind.Hidden), E(2, 8, UnitEventKind.Synced), E(7, 8, UnitEventKind.Hidden) };
-        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
-        Assert.Empty(hide);
-        Assert.Equal(new[] { "8@0C", "8@2S" }, resend.Select(Shown));
-    }
-
-    [Fact]
-    public void AHiddenUnitSyncedAgainAfterThePointIsHidden()
-    {
-        var events = new[] { E(0, 8, UnitEventKind.Created), E(1, 8, UnitEventKind.Hidden), E(6, 8, UnitEventKind.Synced) };
-        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
-        Assert.Equal(new short[] { 8 }, hide);
-        Assert.Empty(resend);
-    }
-
-    [Fact]
-    public void AUnitUntouchedSinceThePointIsLeftAsItIs()
-    {
-        var events = new[] { E(0, 7, UnitEventKind.Created), E(6, 7, UnitEventKind.Synced), E(9, 7, UnitEventKind.Hidden) };
-        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
-        Assert.Empty(hide);
-        Assert.Empty(resend);
-    }
-
-    [Fact]
-    public void AUnitShownButNotAliveAtThePointIsHidden()
-    {
-        // 12 is made after the point; 5 died before it and was made again after.
-        var events = new[] { E(0, 5, UnitEventKind.Created), E(2, 5, UnitEventKind.Hidden), E(6, 12, UnitEventKind.Created), E(7, 5, UnitEventKind.Created),
-            E(9, 14, UnitEventKind.Created) };
-        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
-        Assert.Equal(new short[] { 5, 12 }, hide);
-        Assert.Empty(resend);
-    }
-
-    [Fact]
-    public void WhatTheWindowSendsAgainSettlesItsUnitsItself()
-    {
-        var events = new[] { E(0, 3, UnitEventKind.Created), E(4, 3, UnitEventKind.Hidden), E(6, 3, UnitEventKind.Created),
-            E(5, 4, UnitEventKind.Created), E(7, 4, UnitEventKind.Hidden) };
-        var (hide, resend) = PlaybackRewind.Plan(events, Phase);
-        Assert.Empty(hide);
-        Assert.Empty(resend);
-    }
 
     [Fact]
     public void TheLatestSettledStateOfEachKindIsSentAgain()
@@ -136,60 +66,6 @@ public class PlaybackRewindTests
         var scheduled = new SortedList<long, string> { [100] = "a", [200] = "b", [300] = "c" };
         Assert.Equal(1, PlaybackRewind.CutActions(scheduled, 200));
         Assert.Equal(new long[] { 100 }, scheduled.Keys);
-    }
-}
-
-public class DemoPlayerRewindTests
-{
-    private static DemoRecord S(ushort subject, long tick) => new() { Kind = DemoKind.Server, Tag = 2, Subject = subject, Tick = tick, Payload = new byte[] { 1 } };
-    private static DemoRecord C(long tick) => new() { Kind = DemoKind.Client, Tag = 1, Subject = 11, Tick = tick, Payload = new byte[] { 1 } };
-
-    // Records: 0 S1@0, 1 C@1000 (the clock sync), 2 S5@1100, 3 S6@2000, 4 C@2500, 5 S7@3000, 6 S8@4000.
-    private static DemoPlayer Playing(out long now)
-    {
-        var records = new[] { S(1, 0), C(1000), S(5, 1100), S(6, 2000), C(2500), S(7, 3000), S(8, 4000) };
-        var p = new DemoPlayer(records, r => r.Kind == DemoKind.Client ? "Synced" : "Other", syncs: new[] { "Synced" }, timedFrom: "Synced");
-        p.Start(0);
-        p.Due(0);
-        p.ClientSent("Synced", 0);
-        now = 0;
-        p.Due(now);
-        // The clock started at the sync's 1000: 3200 later it reads 4200, every record passed.
-        now = 3200;
-        p.Due(now);
-        return p;
-    }
-
-    [Fact]
-    public void ARewindSendsTheRecordsFromItsStartAgainThoseUpToThePointAtOnce()
-    {
-        var p = Playing(out var now);
-        Assert.Equal(7, p.Position);
-        Assert.True(p.Rewind(2100, 2, now));
-        Assert.Equal(2100, p.RecordedNow(now));
-        Assert.Equal(new ushort[] { 5, 6 }, p.Due(now).Select(r => r.Subject));
-        Assert.Equal(new ushort[] { 7 }, p.Due(now + 900).Select(r => r.Subject));
-    }
-
-    [Fact]
-    public void APausedRewindStaysPaused()
-    {
-        var p = Playing(out var now);
-        p.Pause(now);
-        Assert.True(p.Rewind(1500, 3, now));
-        Assert.True(p.Paused);
-        Assert.Equal(1500, p.RecordedNow(now + 5000));
-        Assert.Empty(p.Due(now + 5000));
-    }
-
-    [Fact]
-    public void ARewindAheadBeforeTimedPlaybackOrPastWherePlaybackIsDoesNothing()
-    {
-        var p = Playing(out var now);
-        Assert.False(p.Rewind(5000, 3, now));
-        Assert.False(p.Rewind(1500, 1, now));
-        Assert.False(p.Rewind(1500, 8, now));
-        Assert.Equal(4200, p.RecordedNow(now));
     }
 }
 
@@ -316,34 +192,5 @@ public class PlaybackAheadTests
         Assert.Equal(new[] { 3, 5 }, PlaybackRewind.LatestState(state, Phase, 600, FeedPhase.Skipped));
     }
 
-    [Fact]
-    public void KeyframesDoNotChangeGoingBack()
-    {
-        FeedPhase Back(int m) => m <= 1 ? FeedPhase.Settled : FeedPhase.Undone;
-        var events = new[] { E(0, 7, UnitEventKind.Created), E(1, 7, UnitEventKind.Keyframe, 5), E(2, 7, UnitEventKind.Keyframe, 5) };
-        var (hide, resend) = PlaybackRewind.Plan(events, Back);
-        Assert.Empty(hide);
-        Assert.Empty(resend);
-    }
 }
 
-public class DemoPlayerAheadTests
-{
-    private static DemoRecord S(ushort subject, long tick) => new() { Kind = DemoKind.Server, Tag = 2, Subject = subject, Tick = tick, Payload = new byte[] { 1 } };
-    private static DemoRecord C(long tick) => new() { Kind = DemoKind.Client, Tag = 1, Subject = 11, Tick = tick, Payload = new byte[] { 1 } };
-
-    [Fact]
-    public void GoingAheadNeverSendsTheRecordsBeforeItsStartAndSendsTheRestUpToThePointAtOnce()
-    {
-        var records = new[] { S(1, 0), C(1000), S(5, 1100), S(6, 2000), S(7, 3000), S(8, 4000), S(9, 6000) };
-        var p = new DemoPlayer(records, r => r.Kind == DemoKind.Client ? "Synced" : "Other", syncs: new[] { "Synced" }, timedFrom: "Synced");
-        p.Start(0);
-        p.Due(0);
-        p.ClientSent("Synced", 0);
-        Assert.Equal(new ushort[] { 5 }, p.Due(100).Select(r => r.Subject));
-        Assert.False(p.Ahead(4500, 1, 100));
-        Assert.True(p.Ahead(4500, 4, 100));
-        Assert.Equal(new ushort[] { 7, 8 }, p.Due(100).Select(r => r.Subject));
-        Assert.Equal(new ushort[] { 9 }, p.Due(1600).Select(r => r.Subject));
-    }
-}

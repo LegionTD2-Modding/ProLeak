@@ -23,39 +23,17 @@ public sealed class PlaybackSeek
     /// <summary>Where a jump ahead lands, once its frame comes.</summary>
     public long? AheadTo { get; private set; }
 
-    /// <summary>Where a jump back goes, once what was sent before it has reached the game.</summary>
-    public long? BackTo { get; private set; }
-
-    /// <summary>A paused seek is playing on to its settling point.</summary>
+    /// <summary>The game plays on to the point of a hold.</summary>
     public bool Holding => _until != null;
 
     /// <summary>The watcher's rate, which a hold plays on at or pauses at once over.</summary>
     public float HeldRate { get; private set; } = 1f;
 
-    private int _backWait;
+    /// <summary>A hold ends paused (the watcher had paused), else playing at <see cref="HeldRate"/>.</summary>
+    public bool PausesAfter { get; private set; }
 
-    /// <summary>A jump ahead to <paramref name="target"/>; a jump back still waiting is dropped.</summary>
-    public void Ahead(long target)
-    {
-        AheadTo = target;
-        BackTo = null;
-    }
-
-    /// <summary>A jump back to <paramref name="target"/> after <paramref name="frames"/> frames; a jump ahead not yet landed is dropped.</summary>
-    public void Back(long target, int frames)
-    {
-        BackTo = target;
-        _backWait = Math.Max(0, frames);
-        AheadTo = null;
-    }
-
-    /// <summary>Drops a jump back still waiting; whether there was one.</summary>
-    public bool DropBack()
-    {
-        var was = BackTo != null;
-        BackTo = null;
-        return was;
-    }
+    /// <summary>A jump ahead to <paramref name="target"/>, played through once its frame comes.</summary>
+    public void Ahead(long target) => AheadTo = target;
 
     /// <summary>The jump ahead whose frame this is, taken; null when none waits.</summary>
     public long? TakeAhead()
@@ -70,11 +48,10 @@ public sealed class PlaybackSeek
     /// null for none: past the keyframe to the target, and paused at least
     /// <see cref="SettleMillis"/> past it.
     /// </summary>
-    public long? TakeBack()
+    public static long? Until(long keyframe, long target, bool paused)
     {
-        if (BackTo is not { } to || _backWait-- > 0) { return null; }
-        BackTo = null;
-        return to;
+        var until = paused ? Math.Max(target, keyframe + SettleMillis) : target;
+        return until > keyframe ? until : null;
     }
 
     /// <summary>
@@ -82,10 +59,10 @@ public sealed class PlaybackSeek
     /// (<paramref name="pause"/>) or plays on at <paramref name="rate"/>. A hold made while one is
     /// held keeps how the first ends.
     /// </summary>
-    public void Hold(long point, long last, float rate)
+    public void Hold(long until, long last, float rate, bool pause)
     {
-        if (!Holding) { HeldRate = rate; }
-        _until = Math.Min(last, point + SettleMillis);
+        if (!Holding) { (HeldRate, PausesAfter) = (rate, pause); }
+        _until = Math.Min(last, until);
     }
 
     /// <summary>Changes the rate a hold ends at; false when none is held.</summary>

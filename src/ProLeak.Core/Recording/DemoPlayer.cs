@@ -54,6 +54,12 @@ public sealed class DemoPlayer
         foreach (var (after, waitFor) in holds ?? Array.Empty<(string, string)>()) { _holds[after] = waitFor; }
     }
 
+    /// <summary>
+    /// Whether a server record (with its name) may go out now; playback waits before one it may
+    /// not, until it may. Null: every one may.
+    /// </summary>
+    public Func<string, bool>? Admits { get; set; }
+
     /// <summary>The live client's message playback waits for, or null.</summary>
     public string? WaitingFor { get; private set; }
 
@@ -140,34 +146,6 @@ public sealed class DemoPlayer
 
     /// <summary>Where playback is in the records: the first one not yet passed.</summary>
     public int Position => _next;
-
-    /// <summary>
-    /// Takes the recorded clock back to <paramref name="target"/>, paused or playing as it was:
-    /// the records from <paramref name="from"/> on are due again (those up to the target at once,
-    /// the rest as the clock reaches them). False when the clock does not run yet, the target is
-    /// not behind it, or <paramref name="from"/> lies before timed playback or after where it is.
-    /// </summary>
-    public bool Rewind(long target, int from, long now)
-    {
-        if (!_timed || target >= RecordedNow(now) || from < _timedAt || from > _next) { return false; }
-        _next = from;
-        Rebase(now, target);
-        return true;
-    }
-
-    /// <summary>
-    /// Takes the recorded clock ahead to <paramref name="target"/>, paused or playing as it was,
-    /// past the records before <paramref name="from"/> (they are never sent): the records from it
-    /// up to the target are due at once. False when the clock does not run yet, the target is not
-    /// ahead of it, or <paramref name="from"/> lies before where playback is.
-    /// </summary>
-    public bool Ahead(long target, int from, long now)
-    {
-        if (!_timed || target <= RecordedNow(now) || from < _next || from > _records.Count) { return false; }
-        _next = from;
-        Rebase(now, target);
-        return true;
-    }
 
     /// <summary>
     /// Takes the recorded clock to <paramref name="target"/>, back or ahead, paused or playing as
@@ -262,8 +240,9 @@ public sealed class DemoPlayer
                 continue;
             }
             if (_timed && r.Tick > RecordedNow(now)) { break; }
-            _next++;
             var serverName = _nameOf(r);
+            if (Admits != null && !Admits(serverName)) { break; }
+            _next++;
             // A record that opens a hold (the welcome) comes once: a recorded reconnect's is left out.
             if (_holds.ContainsKey(serverName) && !_opened.Add(serverName)) { continue; }
             due.Add(r);

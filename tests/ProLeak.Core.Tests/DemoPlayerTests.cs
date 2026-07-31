@@ -233,6 +233,21 @@ public class DemoPlayerTests
     }
 
     [Fact]
+    public void PlaybackWaitsBeforeARecordItMayNotSendYet()
+    {
+        var p = Player();
+        var ready = false;
+        p.Admits = name => name != "Map" || ready;
+        p.Start(0);
+        Assert.Equal(new ushort[] { 1 }, Subjects(p.Due(0)));
+        p.ClientSent(Ticket, 0);
+        Assert.Equal(new ushort[] { 2 }, Subjects(p.Due(100)));
+        Assert.Empty(p.Due(5000));
+        ready = true;
+        Assert.Equal(new ushort[] { 3 }, Subjects(p.Due(5100)));
+    }
+
+    [Fact]
     public void ALongCatchUpIsSpreadOverCalls()
     {
         var p = Synchronised(1000);

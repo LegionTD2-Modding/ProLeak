@@ -54,12 +54,11 @@ internal sealed partial class LocalHost
         // The seek under way: a jump waiting for its frame, and a paused seek playing on to settle.
         public PlaybackSeek Seek { get; } = new();
         // Paused, or a paused seek still settling: as the watcher sees it.
-        public bool Paused => Player.Paused || Seek.Holding;
+        public bool Paused => Player.Paused || (Seek.Holding && Seek.PausesAfter);
         // A jump has not landed yet: its records still going out or being read by the game, playing
         // on to its point, or its towers still being filed. Nothing else is done meanwhile, and the
         // bar shows the game's spinner.
-        public bool Loading => Seek.AheadTo != null || JumpTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling
-            || Board is { IsCompleted: false };
+        public bool Loading => Seek.AheadTo != null || JumpTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling;
         // The recording read for jumping in it by keyframes, once the board is planned (null for a
         // translated recording, which jumps by playing it again).
         public Recording.RewindFeed? Rewind { get; set; }
@@ -311,11 +310,13 @@ internal sealed partial class LocalHost
                 WaveIcons = (loaded.Map?.Waves ?? Array.Empty<WaveInfo>()).Where(v => v.Icon.Length > 0).GroupBy(v => v.Number)
                     .ToDictionary(g => g.Key, g => "hud/img/" + g.First().Icon),
                 SeekFloor = startAt is { } back ? back - SeekQuiet : long.MinValue,
-                FreezeWhenTimed = from > long.MinValue,
+                // Once the clock runs, it stands until the game has read what came before and the
+                // board is planned.
+                FreezeWhenTimed = true,
                 LoopWave = loop,
                 Timeline = timeline,
             };
-            if (paused) { w.Seek.Hold(from > long.MinValue ? from : w.First, w.Last, rate); }
+            if (paused) { w.Seek.Hold((from > long.MinValue ? from : w.First) + PlaybackSeek.SettleMillis, w.Last, rate, pause: true); }
             if (paused) { Recording.PlaybackAudio.Mute(); }
             if (!_settleTold)
             {
@@ -454,17 +455,17 @@ internal sealed partial class LocalHost
     {
         var now = NowMillis;
         var at = w.Player.RecordedNow(now);
-        // Playback jumps only to a phase's start: anywhere else goes to the start of its phase.
-        target = PlaybackTimeline.Keyframe(w.Waves, target, w.First, w.Last);
+        target = Math.Max(w.First, Math.Min(w.Last, target));
         if (Math.Abs(target - at) < SeekSlack) { return null; }
         var paused = w.Paused;
         if (KeyframesRefused(w) is not { } refused)
         {
+            var keyframe = PlaybackTimeline.KeyframeBefore(w.Waves, target, w.First, w.Last) ?? target;
             Recording.PlaybackAudio.Mute();
             w.Player.Freeze(now);
-            (w.JumpTo, w.JumpMade) = (target, false);
+            (w.JumpTo, w.JumpMade) = (keyframe, false);
             w.Seek.TakeAhead();
-            if (paused) { Settle(w, target, now); }
+            Hold(w, keyframe, target, paused, now);
             SendRate(w, w.Player.Rate);
             ShowBar(w);
             return null;
@@ -484,7 +485,7 @@ internal sealed partial class LocalHost
         }
         w.SeekFloor = target - SeekQuiet;
         w.Seek.Ahead(target);
-        if (paused) { Settle(w, target, now); }
+        Hold(w, target, target, paused, now);
         SendRate(w, w.Player.Rate);
         ShowBar(w);
         return null;
@@ -556,9 +557,10 @@ internal sealed partial class LocalHost
     // game draws smoothly at (HoldPace, as hard as ReplayCatchUp says), up to its point
     // (PlaybackSeek.Until), then pauses or plays on at the watcher's rate. The bar shows the
     // watcher's rate meanwhile.
-    private static void Settle(Watching w, long point, long now)
+    private static void Hold(Watching w, long keyframe, long target, bool paused, long now)
     {
-        w.Seek.Hold(point, w.Last, w.Rate);
+        if (PlaybackSeek.Until(keyframe, target, paused) is not { } until) { return; }
+        w.Seek.Hold(until, w.Last, w.Rate, paused);
         w.Player.SetRate(DemoPlayer.FastestRate, now);
         w.Player.Resume(now);
     }
@@ -666,6 +668,18 @@ internal sealed partial class LocalHost
 
     private long NowMillis => _clock.ElapsedMilliseconds;
 
+    // How long the game's loading screen waits for the board and keyframes to be planned.
+    private const long BoardWaitMillis = 60000;
+
+    // The board (what is filled in) and the keyframes, planned away from the frame, once.
+    private void StartBoard(Watching w, ushort connection)
+    {
+        if (w.Board != null) { return; }
+        var (records, slot, mapName, map, translated) = (w.Records, w.Header.Slot, w.Header.Map, _map, w.Translate.Count > 0);
+        var (first, keyframes) = (w.First, PlaybackTimeline.Keyframes(w.Waves, w.First, w.Last));
+        w.Board = System.Threading.Tasks.Task.Run(() => Fill(records, slot, mapName, map, connection, translated, first, keyframes));
+    }
+
     // A client joined: playback starts with the recorded welcome.
     private void WatchConnected(ushort connection)
     {
@@ -677,6 +691,11 @@ internal sealed partial class LocalHost
         }
         w.Connection = connection;
         (w.SentBase, w.ReadBase) = (_sent, Net.NetTaps.Received);
+        // The board and the keyframes are planned while the game loads; its loading screen ends
+        // (the game starting) only once they are, or a minute has passed.
+        StartBoard(w, connection);
+        var since = NowMillis;
+        w.Player.Admits = name => name != nameof(GameStartedMessage) || w.Board is not { IsCompleted: false } || NowMillis - since >= BoardWaitMillis;
         w.Player.Start(NowMillis);
     }
 
@@ -1107,9 +1126,10 @@ internal sealed partial class LocalHost
         // A hold has reached its point: the game pauses there or plays on, at the watcher's rate.
         if (w.Player.Timed && w.Seek.Settled(w.Player.RecordedNow(NowMillis), !w.Behind && !w.Player.Frozen, w.Player.Finished))
         {
-            w.Player.Pause(NowMillis);
+            var pause = w.Seek.PausesAfter;
             w.Player.SetRate(w.Seek.Release(), NowMillis);
-            SendRate(w, 0f);
+            if (pause) { w.Player.Pause(NowMillis); }
+            SendRate(w, pause ? 0f : w.Player.Rate);
             Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis);
             ShowBar(w);
         }
@@ -1172,9 +1192,7 @@ internal sealed partial class LocalHost
                 {
                     WatchFromRecordedLane(w, connection);
                     Recording.PlaybackScoreboard.Ready();
-                    var (records, slot, mapName, map, translated) = (w.Records, w.Header.Slot, w.Header.Map, _map, w.Translate.Count > 0);
-                    var (first, keyframes) = (w.First, PlaybackTimeline.Keyframes(w.Waves, w.First, w.Last));
-                    w.Board ??= System.Threading.Tasks.Task.Run(() => Fill(records, slot, mapName, map, connection, translated, first, keyframes));
+                    StartBoard(w, connection);
                 }
                 w.LastFed = name.Length > 0 ? name : $"({r.Tag}, {r.Subject})";
                 w.LastFedSeconds = Math.Max(0, r.Tick - w.First) / 1000;

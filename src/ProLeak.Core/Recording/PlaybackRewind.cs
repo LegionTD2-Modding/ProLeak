@@ -21,7 +21,7 @@ public enum UnitEventKind
 /// once to reach the point (window), skipped over (its state is sent in its place), or not sent
 /// yet.
 /// </summary>
-public enum FeedPhase { Settled, Window, Undone, Skipped, Unsent }
+public enum FeedPhase { Settled, Window, Skipped, Unsent }
 
 /// <summary>Something the feed says of a unit, and where: the message (its place in the feed) and the unit's place in it.</summary>
 public readonly struct UnitEvent
@@ -64,47 +64,6 @@ public static class PlaybackRewind
             if (recordTicks[i] > at || messageTicks[i] > at) { return i; }
         }
         return recordTicks.Count;
-    }
-
-    /// <summary>
-    /// The units to hide and the syncs to send again, in feed order, from what the feed says of
-    /// each unit (<paramref name="events"/>, in feed order) and where each message stands.
-    /// </summary>
-    public static (IReadOnlyList<short> Hide, IReadOnlyList<UnitEvent> Resend) Plan(IReadOnlyList<UnitEvent> events, Func<int, FeedPhase> phase)
-    {
-        var life = new Dictionary<short, (UnitEvent Created, UnitEvent? Synced, bool Alive)>();
-        var shown = new Dictionary<short, bool>();
-        var window = new HashSet<short>();
-        var changed = new HashSet<short>();
-        foreach (var e in events)
-        {
-            if (e.Kind == UnitEventKind.Keyframe) { continue; }
-            var p = phase(e.Message);
-            if (p == FeedPhase.Settled)
-            {
-                switch (e.Kind)
-                {
-                    case UnitEventKind.Created:
-                        life[e.Unit] = (e, null, true);
-                        break;
-                    case UnitEventKind.Hidden:
-                        if (life.TryGetValue(e.Unit, out var h)) { life[e.Unit] = (h.Created, h.Synced, false); }
-                        break;
-                    default:
-                        if (life.TryGetValue(e.Unit, out var l)) { life[e.Unit] = (l.Created, e, true); }
-                        break;
-                }
-            }
-            if (p != FeedPhase.Unsent && (e.Kind != UnitEventKind.Synced || shown.ContainsKey(e.Unit))) { shown[e.Unit] = e.Kind != UnitEventKind.Hidden; }
-            if (e.Kind == UnitEventKind.Synced) { continue; }
-            if (p == FeedPhase.Window) { window.Add(e.Unit); }
-            if (p == FeedPhase.Undone) { changed.Add(e.Unit); }
-        }
-        var hide = shown.Where(s => s.Value && !(life.TryGetValue(s.Key, out var l) && l.Alive) && !window.Contains(s.Key)).Select(s => s.Key).OrderBy(u => u).ToList();
-        var resend = life.Where(l => l.Value.Alive && changed.Contains(l.Key) && !window.Contains(l.Key))
-            .SelectMany(l => l.Value.Synced is { } s ? new[] { l.Value.Created, s } : new[] { l.Value.Created })
-            .OrderBy(e => e.Message).ThenBy(e => e.Index).ToList();
-        return (hide, resend);
     }
 
     /// <summary>

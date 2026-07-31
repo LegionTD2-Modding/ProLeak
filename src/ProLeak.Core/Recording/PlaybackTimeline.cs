@@ -31,28 +31,16 @@ public static class PlaybackTimeline
         OpenBoard.Fought(waves).SelectMany(w => new[] { new TimelineMark(w.BuildStart, w.Number, false), new TimelineMark(w.WaveStart, w.Number, true) })
             .Where(m => m.Tick <= last).Select(m => m.Tick < first ? new TimelineMark(first, m.Wave, m.Fight) : m).ToList();
 
-    /// <summary>
-    /// How long a build phase's start takes to settle: the towers are shown again, their flags
-    /// first, then a full sync a few hundred milliseconds later. A jump to a build phase lands
-    /// this far in.
-    /// </summary>
-    public const long BuildSettleMillis = 1000;
-
-    /// <summary>
-    /// Where playback can jump to, in time order: each phase's start, a build phase's once its
-    /// towers are shown again (<see cref="BuildSettleMillis"/> in, at most <paramref name="last"/>).
-    /// </summary>
+    /// <summary>Where playback has a keyframe, in time order: each phase's start.</summary>
     public static IReadOnlyList<long> Keyframes(IReadOnlyList<BoardWave> waves, long first, long last) =>
-        Marks(waves, first, last).Select(m => KeyframeOf(m, last)).Distinct().OrderBy(t => t).ToList();
+        Marks(waves, first, last).Select(m => m.Tick).Distinct().OrderBy(t => t).ToList();
 
     /// <summary>
     /// The keyframe a jump to <paramref name="target"/> starts from: the start of the phase
     /// holding it (the first phase's before any), or null in a recording without phases.
     /// </summary>
-    public static long Keyframe(IReadOnlyList<BoardWave> waves, long target, long first, long last) =>
-        At(waves, target, first, last) is { } phase ? KeyframeOf(phase, last) : target;
-
-    private static long KeyframeOf(TimelineMark m, long last) => m.Fight ? m.Tick : Math.Min(last, m.Tick + BuildSettleMillis);
+    public static long? KeyframeBefore(IReadOnlyList<BoardWave> waves, long target, long first, long last) =>
+        At(waves, target, first, last)?.Tick;
 
     /// <summary>The build phase of the wave after the one playing at <paramref name="now"/>, or null after the last the recording reached.</summary>
     public static long? Next(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>

@@ -12,15 +12,14 @@ public class PlaybackTimelineTests
     private const long Last = 300000;
 
     [Fact]
-    public void JumpsGoOnlyToEachPhasesStartABuildPhaseOnceItsTowersShow()
+    public void EachPhasesStartIsAKeyframeAndAJumpStartsFromTheOneBeforeIt()
     {
-        Assert.Equal(new long[] { 50800, 127800, 179900, 203800, 270500, 295400 }, PlaybackTimeline.Keyframes(Waves, First, Last));
-        // Anywhere in a phase goes to its start; before the first, to the first.
-        Assert.Equal(179900, PlaybackTimeline.Keyframe(Waves, 190000, First, Last));
-        Assert.Equal(203800, PlaybackTimeline.Keyframe(Waves, 250000, First, Last));
-        Assert.Equal(50800, PlaybackTimeline.Keyframe(Waves, 1000, First, Last));
-        // A build phase's start reached just before the recording ends lands at its end.
-        Assert.Equal(270000, PlaybackTimeline.Keyframe(Waves, 269800, First, 270000));
+        Assert.Equal(new long[] { 49800, 127800, 178900, 203800, 269500, 295400 }, PlaybackTimeline.Keyframes(Waves, First, Last));
+        Assert.Equal(178900, PlaybackTimeline.KeyframeBefore(Waves, 190000, First, Last));
+        Assert.Equal(203800, PlaybackTimeline.KeyframeBefore(Waves, 203800, First, Last));
+        // Before the first phase, from the first.
+        Assert.Equal(49800, PlaybackTimeline.KeyframeBefore(Waves, 1000, First, Last));
+        Assert.Null(PlaybackTimeline.KeyframeBefore(System.Array.Empty<BoardWave>(), 1000, First, Last));
     }
 
     [Fact]

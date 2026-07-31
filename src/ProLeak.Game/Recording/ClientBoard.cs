@@ -1,4 +1,5 @@
 using System;
+using System.Reflection;
 using Assets.Api;
 using Assets.Features.Core;
 using Assets.Features.Hud;
@@ -32,6 +33,24 @@ namespace ProLeak.Game.Recording;
 /// </summary>
 internal static class ClientBoard
 {
+    // The board is being made again: every unit shown, shown at once.
+    private static bool _making;
+
+    /// <summary>The game's unit activation, model making and tower filing, stepped in front of once the game has started.</summary>
+    public static void Patch(GameAssets.LatePatches late) => late.Prefix("playback.board.activate", "playback", typeof(ClientBoard), nameof(ActivatePrefix));
+
+    // While a jump loads, a unit shows without fading in.
+    [PatchBody]
+    private static void ActivatePrefix(ref bool instant, MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
+        try
+        {
+            if (_making) { instant = true; }
+        }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
+    }
+
     /// <summary>
     /// Every unit's model to take away (main thread), as the game does for a unit it is told to
     /// hide: one step each, for the jump to spread over frames ahead of what it sends.
@@ -54,6 +73,24 @@ internal static class ClientBoard
     public static (int Made, int Away, int Failed) Rebuild(long at)
     {
         var (made, away, failed) = (0, 0, 0);
+        _making = true;
+        try
+        {
+            (made, away, failed) = Units(at);
+        }
+        finally { _making = false; }
+        foreach (var player in Snapshot.PlayerProperties)
+        {
+            if (player == null) { continue; }
+            try { ClientRewind.Check(player, fresh: false); }
+            catch (Exception) { failed++; }
+        }
+        return (made, away, failed);
+    }
+
+    private static (int Made, int Away, int Failed) Units(long at)
+    {
+        var (made, away, failed) = (0, 0, 0);
         for (short unit = 0; unit < Count(); unit++)
         {
             var p = Snapshot.UnitProperties[unit];
@@ -70,12 +107,6 @@ internal static class ClientBoard
                 failed += ClientRewind.Check(p, fresh: true) > 0 ? 1 : 0;
                 made++;
             }
-            catch (Exception) { failed++; }
-        }
-        foreach (var player in Snapshot.PlayerProperties)
-        {
-            if (player == null) { continue; }
-            try { ClientRewind.Check(player, fresh: false); }
             catch (Exception) { failed++; }
         }
         return (made, away, failed);

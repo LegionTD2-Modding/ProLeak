@@ -167,7 +167,7 @@ test('the game shows its pointing cursor while the mouse is on the timeline line
   assert.strictEqual(points().length, 4);
 });
 
-test('a click on the timeline goes to the start of the phase under it, or of one a few pixels away or whose icon it is on', () => {
+test('a click on the timeline goes there; a few pixels from the start of a phase, or on its icon, to that start exactly', () => {
   const { doc, sent, bar: b } = bar(true);
   b.set(shown({ timeline: true }));
   const panel = () => doc.getElementById('proleak-playback-timeline');
@@ -177,12 +177,12 @@ test('a click on the timeline goes to the start of the phase under it, or of one
   // The line spans 100 to 700 for 900 seconds: wave 2's build phase (136.6 s) is at 191.07.
   press(line(), 400);
   land();
-  press(line(), 130);
-  land();
   press(line(), 196);
   land();
+  press(line(), 210);
+  land();
   press(byClass(panel(), 'proleak-timeline-fight')[0]);
-  assert.deepStrictEqual(sent.map((m) => [m.button, m.value]), [['seek', 136.6], ['seek', 0], ['seek', 136.6], ['seek', 78]]);
+  assert.deepStrictEqual(sent.map((m) => [m.button, m.value]), [['seek', 450], ['seek', 136.6], ['seek', 165], ['seek', 78]]);
 });
 
 test('the timeline stays put unless the game lets its HUD be moved', () => {
@@ -377,7 +377,7 @@ test('a right click on the timeline hides it; a left click on it does not', () =
   assert.deepStrictEqual(sent.pop(), { op: 'playback.control', id: 'core/playback', button: 'timeline' });
 });
 
-test('on the line a pale cursor stands at the start of the phase under the mouse, where a click would go, and under the time the bar reads its time, wave, phase and distance from now', () => {
+test('on the line a pale cursor follows the mouse where a click would go, and under the time the bar reads its time, wave, phase and distance from now', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown({ timeline: true }));
   const panel = () => doc.getElementById('proleak-playback-timeline');
@@ -390,8 +390,8 @@ test('on the line a pale cursor stands at the start of the phase under the mouse
   doc.docListeners.mouseover({ target: line() });
   line().listeners.mousemove({ clientX: 400 });
   assert.strictEqual(ghost().style.display, 'block');
-  assert.strictEqual(ghost().style.left, (136.6 / 900 * 100) + '%');
-  assert.deepStrictEqual(read(), ['2:16', 'W2 build', '+0:47']);
+  assert.strictEqual(ghost().style.left, '50%');
+  assert.deepStrictEqual(read(), ['7:30', 'W2 build', '+6:00']);
   // Near the start of a phase it stands where a click goes: wave 1's fight, 0:12 before now.
   line().listeners.mousemove({ clientX: 154 });
   assert.deepStrictEqual(read(), ['1:18', 'W1 fight', '-0:12']);

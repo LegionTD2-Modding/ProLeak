@@ -242,6 +242,7 @@ public static class Surface
         E("watch.guild-emblems", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GuildEmblems", "guildEmblemContainers", "camera"),
         E("watch.upgrade-arrows", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUpgradeAvailable", "savedUpgradeAvailableVfx", "camera"),
         M("watch.click-me", Game, "Assets.Features.Gameplay.BuffVfx", "CreateBuff", new[] { "System.Int16", "System.String", "System.Boolean" }, "camera"),
+        M("playback.board.activate", Game, "Assets.Features.Gameplay.UnitModels", "RunActivateUnit", new[] { "System.Int16", "System.Int64", "System.Boolean" }, "playback"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),
