@@ -226,7 +226,9 @@ public class PinsTests
         var text = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
         Assert.Contains("(w.JumpTo, w.JumpMade) = (target, false);", Block(text, "private string? SeekTo(", "private static string? KeyframesRefused("));
         var jump = Block(text, "private string? JumpNow(", "private void SendState(");
-        Assert.Contains("Recording.ClientRewind.To(cut);", jump);
+        Assert.Contains("Recording.ClientRewind.To(w.First);", jump);
+        Assert.Contains("w.Jumps.TryGetValue(target, out var planned)", jump);
+        Assert.Contains("target = PlaybackTimeline.Keyframe(w.Waves, target, w.First, w.Last);", Block(text, "private string? SeekTo(", "var paused"));
         Assert.Contains("Send(Recording.PlaybackJump.Landing(target), connection);", jump);
         Assert.Contains("Recording.ClientBoard.Clear();", jump);
         Assert.Contains("Recording.ClientBoard.Rebuild(point);", Block(text, "private void CatchUp(", "ShowBar(w);"));
@@ -360,7 +362,7 @@ public class PinsTests
     public void NothingMovesPlaybackWhileAJumpLoads()
     {
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
-        Assert.Contains("public bool Loading => Seek.AheadTo != null || JumpTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling;", host);
+        Assert.Contains("public bool Loading => Seek.AheadTo != null || JumpTo != null || Player.Frozen || Seek.Holding || Ui.ScoreboardRebuild.Settling\n            || Board is { IsCompleted: false };", host.Replace("\r\n", "\n"));
         // The clock stands until the game has read what the jump sent.
         Assert.Contains("w.CatchUp.Wait(SentSince(w), ReadSince(w), now);", host);
         Assert.Contains("Interlocked.Increment(ref _received);", File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "NetTaps.cs")));

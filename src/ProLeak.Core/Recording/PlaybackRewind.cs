@@ -264,15 +264,16 @@ public static class PlaybackRewind
     /// ever set (the game reads a history by its keys, so one is always left). The latest key and
     /// value left, for the history's most recent value.
     /// </summary>
-    public static (long Tick, T Value) Cut<T>(SortedList<long, T> keyframes, IDictionary<long, int>? numbers, long at)
+    public static (long Tick, T Value) Cut<T>(SortedList<long, T> keyframes, IDictionary<long, int>? numbers, long at, T initial)
     {
-        while (keyframes.Count > 1 && keyframes.Keys[keyframes.Count - 1] > at) { keyframes.RemoveAt(keyframes.Count - 1); }
+        while (keyframes.Count > 0 && keyframes.Keys[keyframes.Count - 1] > at) { keyframes.RemoveAt(keyframes.Count - 1); }
         if (numbers != null)
         {
             foreach (var k in numbers.Keys.Where(k => k > at).ToList()) { numbers.Remove(k); }
         }
+        if (keyframes.Count == 0) { keyframes.Add(at, initial); }
         var last = keyframes.Count - 1;
-        return last < 0 ? (0, default!) : (keyframes.Keys[last], keyframes.Values[last]);
+        return (keyframes.Keys[last], keyframes.Values[last]);
     }
 
     /// <summary>
@@ -287,25 +288,16 @@ public static class PlaybackRewind
 }
 
 /// <summary>
-/// A jump in a replay without leaving it, back or ahead, by keyframes. The client keeps the whole
-/// history of every timeline it was sent: up to where playback stands, or, after a jump ahead, up
-/// to where that jump left from (what it jumped across came as keyframes alone). The client is
-/// cut back to the lower of that and the point; when the point lies further on, what lies between
-/// is sent as keyframes (<see cref="PlaybackRewind.PlanAhead"/>), with the latest state messages.
-/// The records just before the point, which carry keyframes past it, go out again as recorded.
+/// A jump in a replay without leaving it, to the start of a phase (its keyframe), back or ahead
+/// alike. The client is cut back to the start of the game (the clock sync), then sent the state
+/// at the point: each unit alive there as its creation, its last full sync and its latest
+/// keyframe of each type (<see cref="PlaybackRewind.PlanAhead"/>), with the latest state message
+/// of each kind. The records just before the point, which carry keyframes past it, go out again
+/// as recorded. What a jump sends depends only on its point, so it is planned once per keyframe
+/// while the recording loads.
 /// </summary>
 public static class KeyframeJump
 {
-    /// <summary>
-    /// Where the client is cut back to: the point, or where its whole history ends
-    /// (<paramref name="complete"/>, null for where playback stands, <paramref name="now"/>) when
-    /// the point lies further on.
-    /// </summary>
-    public static long Cut(long? complete, long now, long target) => Math.Min(target, complete ?? now);
-
-    /// <summary>Where the client's whole history ends after the jump: the cut when it jumped across a span, else null (up to the point).</summary>
-    public static long? CompleteAfter(long cut, long target) => target > cut ? cut : null;
-
     /// <summary>
     /// Where a message of the feed stands for a jump cut back to <paramref name="cut"/> and going
     /// to <paramref name="target"/>: a board message by its tick (<paramref name="boardTick"/>), a
@@ -322,4 +314,51 @@ public static class KeyframeJump
 
     /// <summary>The state messages a jump sends: the latest of each kind the client kept or the jump skipped.</summary>
     public static bool StateCounts(FeedPhase phase) => phase is FeedPhase.Settled or FeedPhase.Skipped;
+
+    /// <summary>
+    /// What a jump to <paramref name="target"/> sends, cut back to <paramref name="first"/>: the
+    /// feed's unit events and state (in feed order), each record's tick and the latest tick it
+    /// holds, and where each message of the feed comes from (<paramref name="board"/>: a board
+    /// message's tick, or null for a record, whose place <paramref name="record"/> gives).
+    /// </summary>
+    public static JumpPlan Plan(IReadOnlyList<UnitEvent> units, IReadOnlyList<(int Message, string Key, long Tick)> state, IReadOnlyList<long> recordTicks,
+        IReadOnlyList<long> messageTicks, Func<int, long?> board, Func<int, int> record, long first, long target)
+    {
+        var settledCut = PlaybackRewind.Settled(recordTicks, messageTicks, first);
+        var settledTarget = Math.Max(settledCut, PlaybackRewind.Settled(recordTicks, messageTicks, target));
+        FeedPhase Phase(int message)
+        {
+            var r = board(message) == null ? record(message) : 0;
+            return KeyframeJump.Phase(board(message), r, board(message) == null ? recordTicks[r] : 0, settledCut, settledTarget, first, target);
+        }
+        var (hide, send) = PlaybackRewind.PlanAhead(units, Phase);
+        return new JumpPlan(target, settledCut, settledTarget, hide, send, PlaybackRewind.LatestState(state, Phase, target, StateCounts));
+    }
+}
+
+/// <summary>What a keyframe jump sends to reach its point, planned once.</summary>
+public sealed class JumpPlan
+{
+    public JumpPlan(long target, int settledCut, int settledTarget, IReadOnlyList<short> hide, IReadOnlyList<UnitEvent> send, IReadOnlyList<int> state)
+    {
+        Target = target;
+        SettledCut = settledCut;
+        SettledTarget = settledTarget;
+        Hide = hide;
+        Send = send;
+        State = state;
+    }
+
+    /// <summary>The point.</summary>
+    public long Target { get; }
+    /// <summary>The records the client keeps at the cut, from the start: playback must have sent them all.</summary>
+    public int SettledCut { get; }
+    /// <summary>The first record playback goes on from (those up to the point go out at once).</summary>
+    public int SettledTarget { get; }
+    /// <summary>The units the client had at the cut that are gone at the point.</summary>
+    public IReadOnlyList<short> Hide { get; }
+    /// <summary>Each unit at the point as its creation, last full sync and latest keyframe of each type, in feed order.</summary>
+    public IReadOnlyList<UnitEvent> Send { get; }
+    /// <summary>The state messages, by their place in the feed.</summary>
+    public IReadOnlyList<int> State { get; }
 }

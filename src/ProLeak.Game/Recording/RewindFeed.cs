@@ -56,6 +56,10 @@ internal sealed class RewindFeed
     /// <summary>The record of the end screen (the game is over from there), or int.MaxValue.</summary>
     public int EndScreen { get; }
 
+    /// <summary>What a keyframe jump to <paramref name="target"/> sends, cut back to <paramref name="first"/> (KeyframeJump).</summary>
+    public JumpPlan Jump(long first, long target) =>
+        KeyframeJump.Plan(Units, State, RecordTicks, MessageTicks, m => Items[m].Board?.Tick, m => Items[m].Record, first, target);
+
     /// <summary>
     /// Reads <paramref name="records"/> and the messages playback adds (<paramref name="added"/>,
     /// in tick order). <paramref name="sent"/>: whether a record is sent (a spectator is not sent

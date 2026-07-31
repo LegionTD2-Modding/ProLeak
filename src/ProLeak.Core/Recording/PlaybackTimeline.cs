@@ -39,14 +39,20 @@ public static class PlaybackTimeline
     public const long BuildSettleMillis = 1000;
 
     /// <summary>
-    /// Where playback lands when sent to <paramref name="target"/>: a point within a build phase's
-    /// first <see cref="BuildSettleMillis"/> lands at its end (at most <paramref name="last"/>).
-    /// Landing earlier sends each tower's hide from the fight before, which the client applies half
-    /// a second late, after the build phase's sync has shown the tower again.
+    /// Where playback can jump to, in time order: each phase's start, a build phase's once its
+    /// towers are shown again (<see cref="BuildSettleMillis"/> in, at most <paramref name="last"/>).
     /// </summary>
-    public static long Landing(IReadOnlyList<BoardWave> waves, long target, long last) =>
-        OpenBoard.Fought(waves).Where(w => w.BuildStart <= target && target < w.BuildStart + BuildSettleMillis)
-            .Select(w => Math.Min(last, w.BuildStart + BuildSettleMillis)).DefaultIfEmpty(target).First();
+    public static IReadOnlyList<long> Keyframes(IReadOnlyList<BoardWave> waves, long first, long last) =>
+        Marks(waves, first, last).Select(m => KeyframeOf(m, last)).Distinct().OrderBy(t => t).ToList();
+
+    /// <summary>
+    /// The keyframe a jump to <paramref name="target"/> starts from: the start of the phase
+    /// holding it (the first phase's before any), or null in a recording without phases.
+    /// </summary>
+    public static long Keyframe(IReadOnlyList<BoardWave> waves, long target, long first, long last) =>
+        At(waves, target, first, last) is { } phase ? KeyframeOf(phase, last) : target;
+
+    private static long KeyframeOf(TimelineMark m, long last) => m.Fight ? m.Tick : Math.Min(last, m.Tick + BuildSettleMillis);
 
     /// <summary>The build phase of the wave after the one playing at <paramref name="now"/>, or null after the last the recording reached.</summary>
     public static long? Next(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>

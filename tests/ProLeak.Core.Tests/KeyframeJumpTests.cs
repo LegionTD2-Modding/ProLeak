@@ -8,31 +8,6 @@ namespace ProLeak.Core.Tests;
 
 public sealed class KeyframeJumpTests
 {
-    [Fact]
-    public void GoingBackCutsToThePointAndLeavesAWholeHistory()
-    {
-        Assert.Equal(5000, KeyframeJump.Cut(complete: null, now: 9000, target: 5000));
-        Assert.Null(KeyframeJump.CompleteAfter(cut: 5000, target: 5000));
-    }
-
-    [Fact]
-    public void GoingAheadCutsToWherePlaybackStandsAndMarksTheSpanJumpedAcross()
-    {
-        Assert.Equal(9000, KeyframeJump.Cut(complete: null, now: 9000, target: 20000));
-        Assert.Equal(9000, KeyframeJump.CompleteAfter(cut: 9000, target: 20000));
-    }
-
-    [Fact]
-    public void AfterAJumpAheadTheClientIsCutBackToWhereItsWholeHistoryEnds()
-    {
-        // Jumped from 9 s to 20 s, now playing at 25 s: going to 15 s or to 30 s cuts at 9 s.
-        Assert.Equal(9000, KeyframeJump.Cut(complete: 9000, now: 25000, target: 15000));
-        Assert.Equal(9000, KeyframeJump.Cut(complete: 9000, now: 25000, target: 30000));
-        // Going back before it cuts at the point, and the history is whole again.
-        Assert.Equal(4000, KeyframeJump.Cut(complete: 9000, now: 25000, target: 4000));
-        Assert.Null(KeyframeJump.CompleteAfter(cut: 4000, target: 4000));
-    }
-
     [Theory]
     // Board messages by their tick.
     [InlineData(8000L, 0, 0L, FeedPhase.Settled)]
@@ -47,11 +22,14 @@ public sealed class KeyframeJumpTests
         Assert.Equal(phase, KeyframeJump.Phase(board, record, tick, settledCut: 5, settledTarget: 20, cut: 9000, target: 20000));
 
     [Fact]
-    public void GoingBackSkipsNothing()
+    public void FromTheGamesStartAJumpSkipsAllButWhatLiesJustBeforeThePoint()
     {
-        var phases = Enumerable.Range(0, 30).Select(i => KeyframeJump.Phase(null, i, i * 1000L, settledCut: 18, settledTarget: 18, cut: 20000, target: 20000)).ToList();
-        Assert.DoesNotContain(FeedPhase.Skipped, phases);
-        Assert.Equal(FeedPhase.Window, phases[19]);
+        // Settled up to record 3 at the clock sync; the point's records settle at 18.
+        var phases = Enumerable.Range(0, 30).Select(i => KeyframeJump.Phase(null, i, i * 1000L, settledCut: 3, settledTarget: 18, cut: 2000, target: 20000)).ToList();
+        Assert.All(phases.Take(3), p => Assert.Equal(FeedPhase.Settled, p));
+        Assert.All(phases.Skip(3).Take(15), p => Assert.Equal(FeedPhase.Skipped, p));
+        Assert.All(phases.Skip(18).Take(3), p => Assert.Equal(FeedPhase.Window, p));
+        Assert.All(phases.Skip(21), p => Assert.Equal(FeedPhase.Unsent, p));
     }
 
     [Fact]
@@ -61,5 +39,26 @@ public sealed class KeyframeJumpTests
         var state = new List<(int, string, long)> { (0, "gold/1", 1000), (1, "gold/1", 2000), (2, "gold/1", 9000), (3, "wave", 500) };
         FeedPhase Phase(int m) => m switch { 0 or 3 => FeedPhase.Settled, 1 => FeedPhase.Skipped, _ => FeedPhase.Unsent };
         Assert.Equal(new[] { 1, 3 }, PlaybackRewind.LatestState(state, Phase, 5000, KeyframeJump.StateCounts));
+    }
+
+    [Fact]
+    public void AKeyframesPlanHoldsTheUnitsAtThePointAndTheLatestState()
+    {
+        // Seven records, one message each; the clock sync at 500 ms, the point at 5 s.
+        long[] ticks = { 0, 500, 1000, 2000, 3000, 4000, 9000 };
+        var events = new[]
+        {
+            new UnitEvent(0, 0, 1, UnitEventKind.Created), new UnitEvent(1, 0, 4, UnitEventKind.Created),
+            new UnitEvent(2, 0, 1, UnitEventKind.Keyframe, keyframeType: 3), new UnitEvent(3, 0, 2, UnitEventKind.Created),
+            new UnitEvent(4, 0, 4, UnitEventKind.Hidden), new UnitEvent(5, 0, 2, UnitEventKind.Hidden), new UnitEvent(6, 0, 3, UnitEventKind.Created),
+        };
+        var state = new List<(int, string, long)> { (1, "gold/1", 500), (3, "gold/1", 2000), (6, "gold/1", 9000) };
+        var plan = KeyframeJump.Plan(events, state, ticks, ticks, _ => null, m => m, first: 500, target: 5000);
+        Assert.Equal((2, 6), (plan.SettledCut, plan.SettledTarget));
+        // Unit 1 was there at the clock sync: only what changed since. Unit 4 is gone at the point;
+        // unit 2 came and went between; unit 3 comes later.
+        Assert.Equal(new[] { "1@2" }, plan.Send.Select(e => $"{e.Unit}@{e.Message}"));
+        Assert.Equal(new short[] { 4 }, plan.Hide);
+        Assert.Equal(new[] { 3 }, plan.State);
     }
 }

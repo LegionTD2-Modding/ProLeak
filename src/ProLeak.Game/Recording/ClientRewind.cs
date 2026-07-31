@@ -207,13 +207,15 @@ internal static class ClientRewind
         private static readonly FieldInfo? Numbers = Surface.Field(typeof(Timeline<T>), "playback.rewind.timeline-numbers");
         private static readonly FieldInfo? RecentTick = Surface.Field(typeof(Timeline<T>), "playback.rewind.timeline-recent-tick");
         private static readonly FieldInfo? Recent = Surface.Field(typeof(Timeline<T>), "playback.rewind.timeline-recent");
+        private static readonly FieldInfo? Initial = Surface.Field(typeof(Timeline<T>), "playback.rewind.timeline-initial");
 
-        public static bool Complete => Keys != null && Numbers != null && RecentTick != null && Recent != null;
+        public static bool Complete => Keys != null && Numbers != null && RecentTick != null && Recent != null && Initial != null;
 
         public void Cut(object timeline, long at)
         {
             if (Keys?.GetValue(timeline) is not SortedList<long, T> keys) { return; }
-            var (tick, value) = PlaybackRewind.Cut(keys, Numbers?.GetValue(timeline) as IDictionary<long, int>, at);
+            var initial = Initial?.GetValue(timeline) is T first ? first : default!;
+            var (tick, value) = PlaybackRewind.Cut(keys, Numbers?.GetValue(timeline) as IDictionary<long, int>, at, initial);
             RecentTick?.SetValue(timeline, tick);
             Recent?.SetValue(timeline, value);
         }

@@ -337,7 +337,9 @@ var ProLeakPlaybar = (function () {
       var box = line.getBoundingClientRect();
       var ratio = box.width > 0 ? Math.max(0, Math.min(1, (x - box.left) / box.width)) : 0;
       var near = nearest(m.marks || [], ratio * box.width, box.width, length);
-      return near ? near.seconds : Math.round(ratio * length);
+      if (near) { return near.seconds; }
+      var phase = phaseAt(m.marks, ratio * length) || (m.marks || [])[0];
+      return phase ? phase.seconds : Math.round(ratio * length);
     }
 
     // The point under the mouse (null: none): the pale cursor there, and under the time, what it is.

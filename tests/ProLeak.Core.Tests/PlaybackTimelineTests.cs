@@ -12,20 +12,15 @@ public class PlaybackTimelineTests
     private const long Last = 300000;
 
     [Fact]
-    public void APointInABuildPhasesFirstSecondLandsAtTheEndOfIt()
+    public void JumpsGoOnlyToEachPhasesStartABuildPhaseOnceItsTowersShow()
     {
-        Assert.Equal(178900 + PlaybackTimeline.BuildSettleMillis, PlaybackTimeline.Landing(Waves, 178900, Last));
-        Assert.Equal(178900 + PlaybackTimeline.BuildSettleMillis, PlaybackTimeline.Landing(Waves, 179500, Last));
-        // Never past the recording's end.
-        Assert.Equal(179000, PlaybackTimeline.Landing(Waves, 178900, 179000));
-    }
-
-    [Fact]
-    public void APointElsewhereLandsWhereItIs()
-    {
-        Assert.Equal(178899, PlaybackTimeline.Landing(Waves, 178899, Last));
-        Assert.Equal(178900 + PlaybackTimeline.BuildSettleMillis, PlaybackTimeline.Landing(Waves, 178900 + PlaybackTimeline.BuildSettleMillis, Last));
-        Assert.Equal(203800, PlaybackTimeline.Landing(Waves, 203800, Last));
+        Assert.Equal(new long[] { 50800, 127800, 179900, 203800, 270500, 295400 }, PlaybackTimeline.Keyframes(Waves, First, Last));
+        // Anywhere in a phase goes to its start; before the first, to the first.
+        Assert.Equal(179900, PlaybackTimeline.Keyframe(Waves, 190000, First, Last));
+        Assert.Equal(203800, PlaybackTimeline.Keyframe(Waves, 250000, First, Last));
+        Assert.Equal(50800, PlaybackTimeline.Keyframe(Waves, 1000, First, Last));
+        // A build phase's start reached just before the recording ends lands at its end.
+        Assert.Equal(270000, PlaybackTimeline.Keyframe(Waves, 269800, First, 270000));
     }
 
     [Fact]

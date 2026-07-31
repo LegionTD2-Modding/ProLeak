@@ -112,15 +112,22 @@ public class PlaybackRewindTests
     }
 
     [Fact]
-    public void AHistoryIsCutBackToThePointAndKeepsItsFirstKey()
+    public void AHistoryIsCutBackToThePoint()
     {
         var keys = new SortedList<long, int> { [0] = 1, [100] = 2, [200] = 3, [300] = 4 };
         var numbers = new Dictionary<long, int> { [100] = 5, [200] = 6, [300] = 7 };
-        Assert.Equal((200L, 3), PlaybackRewind.Cut(keys, numbers, 250));
+        Assert.Equal((200L, 3), PlaybackRewind.Cut(keys, numbers, 250, initial: 0));
         Assert.Equal(new long[] { 0, 100, 200 }, keys.Keys);
         Assert.Equal(new long[] { 100, 200 }, numbers.Keys.OrderBy(k => k));
-        Assert.Equal((0L, 1), PlaybackRewind.Cut(keys, null, -5));
-        Assert.Single(keys);
+    }
+
+    [Fact]
+    public void AHistoryThatBeganAfterThePointHoldsItsFirstValueThere()
+    {
+        // A unit made later: before it, the game reads it as never made.
+        var keys = new SortedList<long, bool> { [5000] = true, [9000] = false };
+        Assert.Equal((1000L, false), PlaybackRewind.Cut(keys, null, 1000, initial: false));
+        Assert.Equal(new long[] { 1000 }, keys.Keys);
     }
 
     [Fact]
