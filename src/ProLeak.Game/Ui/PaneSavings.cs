@@ -15,12 +15,11 @@ internal static class PaneSavings
 {
     private static readonly Dictionary<Camera, bool> SavedMsaa = new();
     private static Func<bool> _wanted = () => false;
-    private static bool? _forced;
     private static Camera? _shadowless;
     private static float _savedDistance;
 
     /// <summary>Whether the panes render without shadows and anti-aliasing now.</summary>
-    public static bool On => _forced ?? _wanted();
+    public static bool On => _wanted();
 
     /// <summary>Starts with <paramref name="wanted"/> (the setting, read each frame).</summary>
     public static void Start(Func<bool> wanted)
@@ -36,9 +35,6 @@ internal static class PaneSavings
         Camera.onPostRender -= PaneEnds;
         GiveBack(_ => true);
     }
-
-    /// <summary>The performance monitor's switch: the other way from now, for this session only.</summary>
-    public static void Flip() => _forced = !On;
 
     /// <summary>Each frame: anti-aliasing back for every camera that no longer draws a pane, or for all with the savings off.</summary>
     public static void Tick()

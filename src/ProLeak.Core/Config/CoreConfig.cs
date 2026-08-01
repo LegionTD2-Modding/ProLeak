@@ -62,11 +62,6 @@ public sealed class CoreConfig
     /// <summary>True when the drift dump is written: asked for, in dev mode.</summary>
     public bool DriftDumpEnabled => Dev && DriftDump;
 
-    /// <summary>Measures every frame of a game and writes the figures to the logs (<c>perf:</c>); dev mode only.</summary>
-    public bool Perf { get; set; }
-
-    public bool PerfEnabled => Dev && Perf;
-
     /// <summary>
     /// The cuts that make ProLeak's views cheaper to draw (<c>render_savings:</c>, on unless set to
     /// false): a split screen's panes render without shadows or anti-aliasing.
@@ -201,10 +196,6 @@ public sealed class CoreConfig
                 case "capture":
                     if (scalar == "true" || scalar == "false") { c.Capture = scalar == "true"; }
                     else { c._warnings.Add("capture: expected true or false"); }
-                    break;
-                case "perf":
-                    if (scalar == "true" || scalar == "false") { c.Perf = scalar == "true"; }
-                    else { c._warnings.Add("perf: expected true or false"); }
                     break;
                 case "drift_dump":
                     if (scalar == "true" || scalar == "false") { c.DriftDump = scalar == "true"; }
@@ -380,7 +371,6 @@ public sealed class CoreConfig
         }
         if (!Capture) { root.Add("capture", "false"); }
         if (DriftDump) { root.Add("drift_dump", "true"); }
-        if (Perf) { root.Add("perf", "true"); }
         if (Record) { root.Add("record", "true"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }

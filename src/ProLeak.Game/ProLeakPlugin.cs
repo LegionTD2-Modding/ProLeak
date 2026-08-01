@@ -248,11 +248,6 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.SpectatorAlarms.Patch(services.Store.Late);
         Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         Ui.UiHost.CountCaveSends = () => runtime.Config.CountCaveSends;
-        if (runtime.Config.PerfEnabled)
-        {
-            Diagnostics.PerfMonitor.Start(services.Store.Late, runtime.Paths.Logs, m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
-                () => (Ui.SpectatorOverview.Shown ? "overview" : "standard") + (Ui.TopDown.On ? " straight-down" : ""));
-        }
         Ui.SpectatorChat.Patch(services.Store.Late);
         Ui.SpectatorPointers.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>
@@ -797,29 +792,22 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 _pumpSeen = true;
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, "frame pump running");
             }
-            Diagnostics.PerfMonitor.LapStart();
             Runtime.Tick(Time.frameCount);
-            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Plugins);
             UiHost?.Flush();
             _plates?.Face();
-            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Ui);
             WarmData();
             TickWorld();
-            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.World);
             Hooks.InputHooks.Poll();
             _services?.Store?.Tick();
             TickLoading();
             _services?.Scene?.Tick();
-            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Assets);
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
             Ui.PluginCamera.Tick(_uiBound);
             Ui.PaneSavings.Tick();
-            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Panes);
             Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();
             _friends?.Tick();
-            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Other);
         }
         catch (Exception e)
         {
@@ -872,13 +860,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         if (Runtime == null) { return; }
         try
         {
-            Diagnostics.PerfMonitor.LapStart();
             _services?.Scene?.LateTick();
             Ui.ScreenPanes.Shared.LateTick();
             _services?.Lanes.LateTick();
             Ui.TopDown.LateTick();
             Ui.ScreenPanes.Shared.Narrow();
-            Diagnostics.PerfMonitor.Lap(Diagnostics.PerfMonitor.Part.Late);
         }
         catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "late frame: " + e); }
     }
@@ -1113,25 +1099,12 @@ internal sealed class FramePump : MonoBehaviour
 {
     internal ProLeakPlugin? Owner { get; set; }
 
-    // The performance monitor (perf:) takes each frame first, then ProLeak's own time in it.
-    private void Update()
-    {
-        Diagnostics.PerfMonitor.Frame(Owner?.UiBound == true);
-        var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        Owner?.Tick();
-        Diagnostics.PerfMonitor.ProLeakTook(System.Diagnostics.Stopwatch.GetTimestamp() - started);
-    }
+    private void Update() => Owner?.Tick();
 
-    private void LateUpdate()
-    {
-        var started = System.Diagnostics.Stopwatch.GetTimestamp();
-        Owner?.LateTick();
-        Diagnostics.PerfMonitor.ProLeakTook(System.Diagnostics.Stopwatch.GetTimestamp() - started);
-    }
+    private void LateUpdate() => Owner?.LateTick();
 
     private void OnApplicationQuit()
     {
-        Diagnostics.PerfMonitor.Stop();
         Ui.PaneSavings.Stop();
         Owner?.Stop();
     }
