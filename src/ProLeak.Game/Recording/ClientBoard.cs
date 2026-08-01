@@ -119,10 +119,19 @@ internal static class ClientBoard
     {
         Snapshot.Grid.Remove(unit);
         Snapshot.CachedActive[unit] = false;
+        Forget(Snapshot.UnitProperties[unit]);
         if (World.GameWorld.UnitState(unit) is not { } state) { return; }
         Rendering.DestroyModel(state);
         state.Container.transform.position = Vector3.zero;
         state.Container.SetActive(false);
+    }
+
+    // The buffs and abilities the game keeps of a unit apart from its timelines, which its change
+    // checks only ever add to from a fresh start.
+    private static void Forget(UnitProperties p)
+    {
+        p.CosmeticBuffs.Clear();
+        p.Kit.Clear();
     }
 
     // As a sync of a new unit: placed, in the grid, its properties for its type, its model made
@@ -140,6 +149,9 @@ internal static class ClientBoard
         state.Container.transform.rotation = p.Facing.GetMostRecentValue().GetRotation();
         // Shown again only by the game's own activation, which a hidden unit never gets.
         state.Container.SetActive(false);
+        // What the change checks fill from the unit's state, emptied as for a unit just made: its
+        // buffs count once each (the king upgrade bar counts them), its abilities are its own now.
+        Forget(p);
         p.RestoreDefaults(p.Color.GetMostRecentValue(), p.UnitType.GetMostRecentValue(), (flags & TargetFilter.Building) != 0, forceRefresh: false);
         p.AnimationState.Set(p.Position.GetLastVelocity(at).Equals(aag.Natives.Lib.Primitives.Velocity.Zero) ? AnimationType.Breathe : AnimationType.Forward);
     }

@@ -203,7 +203,7 @@ public static class PlaybackBar
     /// Whether the bar shows over the game's view <paramref name="view"/>: the match's own, as the
     /// rest of the match's interface (its menu, end screen and loading screen take it away).
     /// </summary>
-    public static bool ShowsIn(string? view) => view is "game" or "gamemenu" or "options" or "postgame";
+    public static bool ShowsIn(string? view) => view == "game";
 
     /// <summary>The notch nearest <paramref name="rate"/>, by ratio (3.2x goes to 4x).</summary>
     public static float Notch(float rate) =>

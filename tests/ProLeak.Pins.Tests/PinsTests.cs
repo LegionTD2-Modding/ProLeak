@@ -375,6 +375,24 @@ public class PinsTests
         Assert.Contains("[\"loading\"] = w.Loading", host);
     }
 
+    // A cut takes the game's heartbeat check back too: it takes no heartbeat older than the latest
+    // it took, so after a jump back its clock would wait at the point. A unit made again starts
+    // from no buffs and abilities: its change checks add them all, and the king bar counts buffs.
+    [Fact]
+    public void AJumpBackLetsTheClockRunAndCountsEachBuffOnce()
+    {
+        var rewind = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Recording", "ClientRewind.cs"));
+        Assert.Contains("LastHeartbeat?.SetValue(null, 0L);", Block(rewind, "public static void To(", "private static ActionTimeline? PulseActions("));
+        var board = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Recording", "ClientBoard.cs"));
+        var make = Block(board, "private static void Make(", "p.AnimationState.Set(");
+        Assert.True(make.IndexOf("Forget(p);", System.StringComparison.Ordinal) < make.IndexOf("p.RestoreDefaults(", System.StringComparison.Ordinal));
+        Assert.Contains("p.CosmeticBuffs.Clear();", board);
+        Assert.Contains("p.Kit.Clear();", board);
+        // The page takes the bar away with the match view, before the host hears of it.
+        var bootstrap = File.ReadAllText(Path.Combine(Root, "ui", "bootstrap.js"));
+        Assert.Contains("if (Playbar) { Playbar.view(v); }", bootstrap);
+    }
+
     [Fact]
     public void NoCStyleCasts()
     {

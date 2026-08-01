@@ -237,11 +237,11 @@ public class SeekFeedTests
 
     [Theory]
     [InlineData("game", true)]
-    [InlineData("gamemenu", true)]
-    [InlineData("postgame", true)]
+    [InlineData("gamemenu", false)]
+    [InlineData("postgame", false)]
     [InlineData("loggingin", false)]
     [InlineData("loading", false)]
     [InlineData(null, false)]
-    public void TheBarShowsOnlyOverTheMatchItsMenusAndItsEndScreen(string? view, bool shows) =>
+    public void TheBarShowsOnlyOverTheMatchItself(string? view, bool shows) =>
         Assert.Equal(shows, PlaybackBar.ShowsIn(view));
 }

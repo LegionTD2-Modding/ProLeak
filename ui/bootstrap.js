@@ -330,7 +330,10 @@
       if (Boards) { Boards.layout(m.panes); }
     },
     'playback.bar': function (m) {
-      if (!Playbar && window.ProLeakPlaybar) { Playbar = ProLeakPlaybar.create(window.document, send); }
+      if (!Playbar && window.ProLeakPlaybar) {
+        Playbar = ProLeakPlaybar.create(window.document, send);
+        if (P.view) { Playbar.view(P.view); }
+      }
       if (Playbar) { Playbar.set(m); }
       if (Overview && m.show) { Overview.widest(m.widest || null, m.empty || null); }
       suddenAll = m.show && m.suddenDeaths >= 0 ? m.suddenDeaths : null;
@@ -406,6 +409,7 @@
     v = String(v).toLowerCase();
     var was = P.view;
     P.view = v;
+    if (Playbar) { Playbar.view(v); }
     if (v === 'training' && was !== 'training') { send({ op: 'modes.want', id: 'core/modes' }); }
     if (v === 'credits' && P.opening) {
       if (P.open && P.open !== P.opening) { close(); }

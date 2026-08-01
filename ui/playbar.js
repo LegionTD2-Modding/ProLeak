@@ -498,7 +498,29 @@ var ProLeakPlaybar = (function () {
       return { img: img, home: home };
     }
 
+    // The game left its match view (its menu, its end screen, its loading screen): the bar is part
+    // of the match's interface, so it is away at once, and back as it was once the match shows.
+    var away = false;
+    var last = null;
+
+    function view(name) {
+      var was = away;
+      away = String(name || '').toLowerCase() !== 'game';
+      if (away !== was && last) { draw(last); }
+    }
+
     function set(m) {
+      last = m;
+      draw(m);
+    }
+
+    function draw(m) {
+      if (away && m.show) {
+        var hidden = {};
+        for (var k in m) { if (Object.prototype.hasOwnProperty.call(m, k)) { hidden[k] = m[k]; } }
+        hidden.show = false;
+        m = hidden;
+      }
       // The host took the jump up (it loads), refused it (it says why in the chat), or it landed
       // where it went with nothing left to load.
       if (going && m.loading) { going.taken = true; }
@@ -584,7 +606,7 @@ var ProLeakPlaybar = (function () {
 
     if (typeof engine !== 'undefined' && engine && engine.on) { engine.on('enableAllModuleDragging', draggable); }
 
-    return { set: set, seekWave: seekWave, draggable: draggable };
+    return { set: set, view: view, seekWave: seekWave, draggable: draggable };
   }
 
   return { create: create, markStep: markStep, markLabel: markLabel, phaseAt: phaseAt, offset: offset };

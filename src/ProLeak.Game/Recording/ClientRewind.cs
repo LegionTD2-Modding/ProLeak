@@ -27,6 +27,9 @@ internal static class ClientRewind
     {
         GameSurface.Field("playback.rewind.west-enemies"), GameSurface.Field("playback.rewind.east-enemies"), GameSurface.Field("playback.rewind.rolls-number"),
     };
+    // The latest heartbeat the game took: it takes none older, so its clock would wait at the
+    // point for heartbeats past where it was before the cut.
+    private static readonly FieldInfo? LastHeartbeat = GameSurface.Field("playback.rewind.last-heartbeat");
     private static readonly FieldInfo? ActionKeys = Surface.Field(typeof(ActionTimeline), "playback.rewind.actions-keyframes");
     private static readonly FieldInfo? ActionIndex = Surface.Field(typeof(ActionTimeline), "playback.rewind.actions-index");
     private static readonly PropertyInfo? ActionChecked = Surface.Property(typeof(ActionTimeline), "playback.rewind.actions-checked");
@@ -39,7 +42,7 @@ internal static class ClientRewind
     public static string? Missing()
     {
         var missing = new List<string>();
-        if (ForceSynced == null || Activated == null || MessageNumbers.Any(f => f == null)) { missing.Add("the client's sync checks"); }
+        if (ForceSynced == null || Activated == null || LastHeartbeat == null || MessageNumbers.Any(f => f == null)) { missing.Add("the client's sync checks"); }
         if (ActionKeys == null || ActionIndex == null || ActionChecked?.GetSetMethod(nonPublic: true) == null) { missing.Add("its scheduled actions"); }
         if (!Cutter<int>.Complete) { missing.Add("its timelines"); }
         if (!Stepper<int>.Complete) { missing.Add("its timelines' change checks"); }
@@ -72,6 +75,7 @@ internal static class ClientRewind
         Fill(ForceSynced, 0L);
         Fill(Activated, -1L);
         foreach (var f in MessageNumbers) { f?.SetValue(null, 0); }
+        LastHeartbeat?.SetValue(null, 0L);
     }
 
     /// <summary>

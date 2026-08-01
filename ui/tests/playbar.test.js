@@ -185,6 +185,24 @@ test('a click on the timeline goes there; a few pixels from the start of a phase
   assert.deepStrictEqual(sent.map((m) => [m.button, m.value]), [['seek', 450], ['seek', 136.6], ['seek', 165], ['seek', 78]]);
 });
 
+test('the bar and its timeline leave with the match view, and come back as they were', () => {
+  const { doc, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  assert.ok(doc.getElementById('proleak-playback-bar'));
+  // The game's menu, its end screen, its loading screen: none of the bar stays.
+  for (const view of ['gamemenu', 'postgame', 'loading']) {
+    b.view(view);
+    assert.strictEqual(doc.getElementById('proleak-playback-bar'), null);
+    assert.strictEqual(doc.getElementById('proleak-playback-timeline'), null);
+  }
+  // What the host sends meanwhile waits: nothing shows until the match does.
+  b.set(shown({ timeline: true, seconds: 120 }));
+  assert.strictEqual(doc.getElementById('proleak-playback-bar'), null);
+  b.view('game');
+  assert.ok(doc.getElementById('proleak-playback-bar'));
+  assert.ok(doc.getElementById('proleak-playback-timeline'));
+});
+
 test('the timeline stays put unless the game lets its HUD be moved', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown({ timeline: true }));

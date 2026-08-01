@@ -1059,6 +1059,8 @@ internal sealed partial class LocalHost
     private void FeedPlayback()
     {
         var w = _watching;
+        // The game left the match's view, or came back to it: first, whatever else this frame does.
+        if (w != null && w.BarAway == PlaybackBar.ShowsIn(HudApi.CurrentView)) { ShowBar(w); }
         if (w?.Connection is not { } connection || _server == null) { return; }
         QueueBoard(w);
         // A keyframe jump waits for the game to read what was sent before it, then is made.
@@ -1141,8 +1143,6 @@ internal sealed partial class LocalHost
             w.WasLoading = w.Loading;
             ShowBar(w);
         }
-        // The game left the match's views, or came back to them.
-        if (w.BarAway == PlaybackBar.ShowsIn(HudApi.CurrentView)) { ShowBar(w); }
         // Paused or settling a paused seek, motion blur would hold the smear of what jumped.
         Ui.ScreenPanes.Shared.Still = w.Paused;
         var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;

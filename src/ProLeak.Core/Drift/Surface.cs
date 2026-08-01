@@ -142,6 +142,7 @@ public static class Surface
         E("playback.rewind.west-enemies", SurfaceKind.Field, Game, Received, "lastWestEnemiesMessageNumber", "playback"),
         E("playback.rewind.east-enemies", SurfaceKind.Field, Game, Received, "lastEastEnemiesMessageNumber", "playback"),
         E("playback.rewind.rolls-number", SurfaceKind.Field, Game, Received, "mostRecentRollsMessageNumber", "playback"),
+        E("playback.rewind.last-heartbeat", SurfaceKind.Field, Game, Received, "LastTimeCheck", "playback"),
         E("playback.rewind.activated", SurfaceKind.Field, Game, "Assets.Features.Gameplay.UnitModels", "lastActivatedTick", "playback"),
         E("playback.rewind.timeline-keyframes", SurfaceKind.Field, Natives, Timeline, "keyframes", "playback"),
         E("playback.rewind.timeline-numbers", SurfaceKind.Field, Natives, Timeline, "keyframeMessageNumbers", "playback"),
