@@ -254,13 +254,15 @@ public class DistributorTests : IDisposable
         d.Start();
         Assert.Equal(new[] { ("Kidev", "buttonSS.webm") }, read!.Select(x => (x.Name, x.Animation)));
         Assert.Same(read, d.Donors);
-        // The startup checks say so; the registry is read all the same.
+        // Unreadable, the name cards stay plain.
         var plain = new DistributorTests();
         plain._fetch.Set(AuthUrl, $"{{\"schema\": 1, \"registry\": \"{RegUrl}\", \"donors\": \"{DonorsUrl}\"}}");
         var e = plain.Make();
         e.Start();
         Assert.Empty(e.Donors);
-        Assert.Contains(plain._log, l => l.StartsWith("donors: the file could not be read", StringComparison.Ordinal));
+        // The startup checks say so; the registry is read all the same.
+        Assert.False(e.Checking);
+        Assert.Contains(e.CheckFailures, f => f.StartsWith("the donors file could not be read", StringComparison.Ordinal));
         Assert.Null(Status(e)["error"]);
         plain.Dispose();
     }

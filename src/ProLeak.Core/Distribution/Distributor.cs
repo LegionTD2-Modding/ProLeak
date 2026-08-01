@@ -187,7 +187,10 @@ public sealed class Distributor
     /// Main thread. Whether the startup checks still wait for an answer: the registry, ProLeak's
     /// latest release and the latest releases of the installed registry plugins.
     /// </summary>
-    public bool Checking => _checking || _coreChecking || _looking.Count > 0;
+    public bool Checking => _checking || _coreChecking || _donorsChecking || _looking.Count > 0;
+
+    private bool _donorsChecking;
+    private string? _donorsError;
 
     /// <summary>
     /// Main thread. Why each startup check that failed did: the registry, ProLeak's release, an
@@ -200,6 +203,7 @@ public sealed class Distributor
             var failures = new List<string>();
             if (_registryError != null) { failures.Add(_registryError); }
             if (_coreCheckError != null) { failures.Add(_coreCheckError); }
+            if (_donorsError != null) { failures.Add(_donorsError); }
             foreach (var kv in _lookups.Where(kv => FromRegistry(kv.Key) && kv.Value.Version == null && kv.Value.Reason != null))
             {
                 failures.Add($"{kv.Key}: {kv.Value.Reason}");
@@ -246,25 +250,36 @@ public sealed class Distributor
     // and the startup checks say so.
     private void ReadDonors(string url)
     {
+        _donorsChecking = true;
         Get(url, true, MaxTextBytes, (text, error) =>
         {
+            _donorsChecking = false;
             if (text == null)
             {
-                _opt.Log($"donors: the file could not be read ({error})");
+                DonorsFailed($"the donors file could not be read ({error})");
                 return;
             }
             var (donors, skipped, bad) = Distribution.Donors.Parse(text);
             if (bad != null)
             {
-                _opt.Log($"donors: the file is invalid: {bad}");
+                DonorsFailed($"the donors file is invalid: {bad}");
                 return;
             }
+            _donorsError = null;
             Remember(url, text);
             foreach (var why in skipped) { _opt.Log("donors: " + why); }
             Donors = donors;
             _opt.Log($"donors: {donors.Count}");
             DonorsRead?.Invoke(donors);
+            Raise();
         });
+    }
+
+    private void DonorsFailed(string message)
+    {
+        _donorsError = message;
+        _opt.Log(message);
+        Raise();
     }
 
     /// <summary>Looks up the latest release of every registry plugin without a current lookup, and of every developer-mode import.</summary>
