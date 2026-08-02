@@ -62,6 +62,28 @@ public class PlaybackEndTests
     {
         Assert.Null(ProLeak.Core.Recording.PlaybackEnd.Notice(new[] { "MapMessage", "PostGameStatsMessage" }));
     }
+
+    private static DemoRecord Server(long tick) => new() { Kind = DemoKind.Server, Tag = 2, Subject = 1, Tick = tick, Payload = new byte[] { 1 } };
+
+    [Fact]
+    public void AGameEndsAtItsEndScreenOrWhereItsRecordingStops()
+    {
+        var records = new[] { Server(1000), Server(2104000), Server(2104000), Server(2104900) };
+        string Named(DemoRecord r) => r == records[2] ? "PostGameStatsMessage" : "Other";
+        Assert.Equal(2104000, PlaybackEnd.EndOf(records, Named));
+        Assert.Equal(2104900, PlaybackEnd.EndOf(records, _ => "Other"));
+        Assert.True(PlaybackEnd.IsEndScreen("PostGameStatsMessage"));
+    }
+
+    [Fact]
+    public void OnlyTheLastFightLoopingHoldsWhatComesFromTheGamesEndOn()
+    {
+        Assert.True(PlaybackEnd.Holds(loopWave: 21, lastFight: 21, recordTick: 2104000, end: 2104000));
+        Assert.False(PlaybackEnd.Holds(loopWave: 21, lastFight: 21, recordTick: 2103900, end: 2104000));
+        Assert.False(PlaybackEnd.Holds(loopWave: 20, lastFight: 21, recordTick: 2104000, end: 2104000));
+        Assert.False(PlaybackEnd.Holds(loopWave: null, lastFight: 21, recordTick: 2104000, end: 2104000));
+    }
+
 }
 
 public class SpectatorFeedTests
@@ -184,6 +206,17 @@ public class PlaybackBarTests
         Assert.Equal(DemoPlayer.SlowestRate, ProLeak.Core.Recording.PlaybackBar.Rates[0]);
         Assert.Equal(DemoPlayer.FastestRate, ProLeak.Core.Recording.PlaybackBar.Rates[6]);
     }
+
+    [Theory]
+    [InlineData("game", true)]
+    [InlineData("gamemenu", false)]
+    [InlineData("postgame", false)]
+    [InlineData("loggingin", false)]
+    [InlineData("loading", false)]
+    [InlineData(null, false)]
+    public void TheBarShowsOnlyOverTheMatchItself(string? view, bool shows) =>
+        Assert.Equal(shows, PlaybackBar.ShowsIn(view));
+
 }
 
 public class RecordedBotsTests
@@ -234,14 +267,4 @@ public class SeekFeedTests
         var names = ProLeak.Core.Net.MessageTable.Embedded().Keys.Select(k => k.Substring(k.LastIndexOf('.') + 1)).ToHashSet();
         Assert.All(SeekFeed.Names, n => Assert.Contains(n, names));
     }
-
-    [Theory]
-    [InlineData("game", true)]
-    [InlineData("gamemenu", false)]
-    [InlineData("postgame", false)]
-    [InlineData("loggingin", false)]
-    [InlineData("loading", false)]
-    [InlineData(null, false)]
-    public void TheBarShowsOnlyOverTheMatchItself(string? view, bool shows) =>
-        Assert.Equal(shows, PlaybackBar.ShowsIn(view));
 }

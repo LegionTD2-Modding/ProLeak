@@ -538,6 +538,19 @@ var ProLeakPlaybar = (function () {
         peeking = null;
         return;
       }
+      // Once the game is over, a Continue is all there is: nothing goes back into it.
+      if (m.over) {
+        state = m;
+        remove(Id);
+        remove(PauseId);
+        remove(TimelineId);
+        remove(SeekingId);
+        bodyClass(OverWaves, false);
+        point(false);
+        peeking = null;
+        continueButton(m);
+        return;
+      }
       state = m;
       // Hidden, the timeline forgets where it was dragged to: shown again, it is back over the waves.
       if (!m.timeline) { placed = null; moving = null; }

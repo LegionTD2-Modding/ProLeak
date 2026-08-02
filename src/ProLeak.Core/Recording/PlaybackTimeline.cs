@@ -42,6 +42,10 @@ public static class PlaybackTimeline
     public static long? KeyframeBefore(IReadOnlyList<BoardWave> waves, long target, long first, long last) =>
         At(waves, target, first, last)?.Tick;
 
+    /// <summary>The wave whose fight is the recording's last, or null when it reached none.</summary>
+    public static int? LastFight(IReadOnlyList<BoardWave> waves, long first, long last) =>
+        Marks(waves, first, last).LastOrDefault(m => m.Fight)?.Wave;
+
     /// <summary>The build phase of the wave after the one playing at <paramref name="now"/>, or null after the last the recording reached.</summary>
     public static long? Next(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         Step(waves, now, first, last, +1);

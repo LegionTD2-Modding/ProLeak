@@ -23,6 +23,15 @@ public class PlaybackTimelineTests
     }
 
     [Fact]
+    public void TheLastFightIsTheLastOneTheRecordingReached()
+    {
+        Assert.Equal(3, PlaybackTimeline.LastFight(Waves, First, Last));
+        // Ended in wave 3's build phase: the last fight is wave 2's.
+        Assert.Equal(2, PlaybackTimeline.LastFight(Waves, First, 280000));
+        Assert.Null(PlaybackTimeline.LastFight(Waves, First, 100000));
+    }
+
+    [Fact]
     public void TheTimelineMarksEachBuildPhaseAndFight()
     {
         Assert.Equal(new[] { "1b49800", "1f127800", "2b178900", "2f203800", "3b269500", "3f295400" },

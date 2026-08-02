@@ -58,7 +58,7 @@ public sealed class DemoPlayer
     /// Whether a server record (with its name) may go out now; playback waits before one it may
     /// not, until it may. Null: every one may.
     /// </summary>
-    public Func<string, bool>? Admits { get; set; }
+    public Func<DemoRecord, string, bool>? Admits { get; set; }
 
     /// <summary>The live client's message playback waits for, or null.</summary>
     public string? WaitingFor { get; private set; }
@@ -241,7 +241,7 @@ public sealed class DemoPlayer
             }
             if (_timed && r.Tick > RecordedNow(now)) { break; }
             var serverName = _nameOf(r);
-            if (Admits != null && !Admits(serverName)) { break; }
+            if (Admits != null && !Admits(r, serverName)) { break; }
             _next++;
             // A record that opens a hold (the welcome) comes once: a recorded reconnect's is left out.
             if (_holds.ContainsKey(serverName) && !_opened.Add(serverName)) { continue; }

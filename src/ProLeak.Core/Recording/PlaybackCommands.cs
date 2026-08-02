@@ -100,6 +100,24 @@ public static class PlaybackEnd
     /// </summary>
     public static string? Notice(IEnumerable<string> recorded) =>
         recorded.Contains(EndScreen) ? null : "The recording ends here: the game was left before it was over. Quit leaves.";
+
+    /// <summary>Whether a server record is the end screen: once it went out, the game is over.</summary>
+    public static bool IsEndScreen(string name) => name == EndScreen;
+
+    /// <summary>
+    /// Where the game a recording holds ends: its end screen (the game sends the camera onto the
+    /// beaten king on the same tick), or the recording's last record when it stops before one.
+    /// </summary>
+    public static long EndOf(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> name) =>
+        records.FirstOrDefault(r => r.Kind == DemoKind.Server && name(r) == EndScreen)?.Tick ?? (records.Count > 0 ? records[records.Count - 1].Tick : 0);
+
+    /// <summary>
+    /// Whether a record waits while the last fight (<paramref name="lastFight"/>) loops
+    /// (<paramref name="loopWave"/>): what comes from the game's end on (<paramref name="end"/>)
+    /// never goes out, so the fight plays again in place of the end screen.
+    /// </summary>
+    public static bool Holds(int? loopWave, int? lastFight, long recordTick, long end) =>
+        loopWave != null && loopWave == lastFight && recordTick >= end;
 }
 
 /// <summary>

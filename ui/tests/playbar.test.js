@@ -203,6 +203,22 @@ test('the bar and its timeline leave with the match view, and come back as they 
   assert.ok(doc.getElementById('proleak-playback-timeline'));
 });
 
+test('once the game is over, only the Continue is left', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.set(shown({ timeline: true }));
+  // The recording stopped before the end screen: ProLeak's Continue, and no control at all.
+  b.set(shown({ timeline: true, finished: true, ended: false, over: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-bar'), null);
+  assert.strictEqual(doc.getElementById('proleak-playback-timeline'), null);
+  assert.strictEqual(doc.getElementById('proleak-playback-pause'), null);
+  assert.ok(doc.getElementById('proleak-playback-continue'));
+  // The game's own end screen: its Continue, none of ProLeak's.
+  b.set(shown({ timeline: true, finished: true, ended: true, over: true }));
+  assert.strictEqual(doc.getElementById('proleak-playback-continue'), null);
+  assert.strictEqual(doc.getElementById('proleak-playback-bar'), null);
+  assert.strictEqual(sent.length, 0);
+});
+
 test('the timeline stays put unless the game lets its HUD be moved', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown({ timeline: true }));

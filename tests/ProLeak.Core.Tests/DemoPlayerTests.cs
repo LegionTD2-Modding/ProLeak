@@ -237,7 +237,7 @@ public class DemoPlayerTests
     {
         var p = Player();
         var ready = false;
-        p.Admits = name => name != "Map" || ready;
+        p.Admits = (_, name) => name != "Map" || ready;
         p.Start(0);
         Assert.Equal(new ushort[] { 1 }, Subjects(p.Due(0)));
         p.ClientSent(Ticket, 0);

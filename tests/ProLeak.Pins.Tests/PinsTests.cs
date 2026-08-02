@@ -233,7 +233,7 @@ public class PinsTests
         Assert.Contains("var keyframe = PlaybackTimeline.KeyframeBefore(w.Waves, target, w.First, w.Last) ?? target;", seek);
         Assert.Contains("Hold(w, keyframe, target, paused, now);", seek);
         // The game's loading screen lasts until the keyframes are planned.
-        Assert.Contains("w.Player.Admits = name => name != nameof(GameStartedMessage) || w.Board is not { IsCompleted: false }", text);
+        Assert.Contains("(name != nameof(GameStartedMessage) || w.Board is not { IsCompleted: false }", text);
         Assert.Contains("Send(Recording.PlaybackJump.Landing(target), connection);", jump);
         Assert.Contains("Recording.ClientBoard.Clear();", jump);
         Assert.Contains("Recording.ClientBoard.Rebuild(point);", Block(text, "private void CatchUp(", "ShowBar(w);"));
@@ -391,6 +391,21 @@ public class PinsTests
         // The page takes the bar away with the match view, before the host hears of it.
         var bootstrap = File.ReadAllText(Path.Combine(Root, "ui", "bootstrap.js"));
         Assert.Contains("if (Playbar) { Playbar.view(v); }", bootstrap);
+    }
+
+    // Once a Continue shows, nothing goes back into the game; the last fight loops at the game's
+    // end, what comes from there on waiting, so the end screen never shows while it loops.
+    [Fact]
+    public void TheGameOverEndsJumpsAndTheLastFightLoopsBeforeIt()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("if (w.Over && Moves(op)) { return \"the game is over\"; }", host);
+        Assert.Contains("if (PlaybackEnd.IsEndScreen(name)) { w.Over = true; }", host);
+        Assert.Contains("&& !PlaybackEnd.Holds(w.LoopWave, w.LastFight, r.Tick, w.End);", host);
+        var loop = Block(host, "private void Loop(Watching w)", "private void Heard(");
+        Assert.Contains("|| w.Over) { return; }", loop);
+        Assert.Contains("if (now < Math.Min(fight.End, w.End) && !w.Player.Finished) { return; }", loop);
+        Assert.Contains("[\"over\"] = w.Over", host);
     }
 
     [Fact]

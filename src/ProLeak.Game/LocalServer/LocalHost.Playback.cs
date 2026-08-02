@@ -66,6 +66,13 @@ internal sealed partial class LocalHost
         // what was sent before it).
         public long? JumpTo { get; set; }
         public bool JumpMade { get; set; }
+        // Where the game ends (its end screen, or the recording's last record), and the wave whose
+        // fight is the last: looping it holds what comes from the end on.
+        public long End { get; set; }
+        public int? LastFight { get; set; }
+        // A Continue shows (the game's end screen, or ProLeak's where the recording stops): no
+        // jump goes back into the game from there.
+        public bool Over { get; set; }
         // What a jump to each keyframe sends, once planned.
         public IReadOnlyDictionary<long, JumpPlan> Jumps { get; set; } = new Dictionary<long, JumpPlan>();
         // What the game has still to read of a jump's records, counted from when it joined.
@@ -315,7 +322,9 @@ internal sealed partial class LocalHost
                 FreezeWhenTimed = true,
                 LoopWave = loop,
                 Timeline = timeline,
+                End = PlaybackEnd.EndOf(records, RecordName),
             };
+            w.LastFight = PlaybackTimeline.LastFight(w.Waves, w.First, w.Last);
             if (paused) { w.Seek.Hold((from > long.MinValue ? from : w.First) + PlaybackSeek.SettleMillis, w.Last, rate, pause: true); }
             if (paused) { Recording.PlaybackAudio.Mute(); }
             if (!_settleTold)
@@ -353,6 +362,7 @@ internal sealed partial class LocalHost
         if (w == null) { return "no recording is playing"; }
         var now = NowMillis;
         if (w.Loading && Moves(op)) { return "the replay is still loading the point it went to"; }
+        if (w.Over && Moves(op)) { return "the game is over"; }
         switch (op)
         {
             case "pause":
@@ -494,8 +504,7 @@ internal sealed partial class LocalHost
     // Why the game cannot jump by keyframes, or null.
     private static string? KeyframesRefused(Watching w)
     {
-        if (w.Rewind is not { } feed) { return w.BoardQueued ? "the recording could not be read for it" : "the recording is still being read"; }
-        if (w.Player.Position > feed.EndScreen) { return "the game is over"; }
+        if (w.Rewind == null) { return w.BoardQueued ? "the recording could not be read for it" : "the recording is still being read"; }
         return Recording.ClientRewind.Missing() is { } missing ? $"this game version lacks {missing}" : null;
     }
 
@@ -695,7 +704,9 @@ internal sealed partial class LocalHost
         // (the game starting) only once they are, or a minute has passed.
         StartBoard(w, connection);
         var since = NowMillis;
-        w.Player.Admits = name => name != nameof(GameStartedMessage) || w.Board is not { IsCompleted: false } || NowMillis - since >= BoardWaitMillis;
+        w.Player.Admits = (r, name) =>
+            (name != nameof(GameStartedMessage) || w.Board is not { IsCompleted: false } || NowMillis - since >= BoardWaitMillis)
+            && !PlaybackEnd.Holds(w.LoopWave, w.LastFight, r.Tick, w.End);
         w.Player.Start(NowMillis);
     }
 
@@ -1182,6 +1193,7 @@ internal sealed partial class LocalHost
                     (tag, subject) = (convert.Live.Tag, convert.Live.Subject);
                 }
                 SendRaw(tag, subject, payload, connection);
+                if (PlaybackEnd.IsEndScreen(name)) { w.Over = true; }
                 if (name == nameof(SyncTimeHeartbeatMessage)) { Heard(w, payload); }
                 // A build phase begins. The game shows a spectator the grid at the night event that
                 // ends a wave; the first build phase's comes while the game still loads, before the
@@ -1227,14 +1239,14 @@ internal sealed partial class LocalHost
     // seek is under way, nor once the game is over.
     private void Loop(Watching w)
     {
-        if (w.LoopWave is not { } wave || !w.Player.Timed || w.Loading) { return; }
+        if (w.LoopWave is not { } wave || !w.Player.Timed || w.Loading || w.Over) { return; }
         if (PlaybackTimeline.Fight(w.Waves, wave, w.First, w.Last) is not { } fight)
         {
             w.LoopWave = null;
             return;
         }
         var now = w.Player.RecordedNow(NowMillis);
-        if (now < fight.End && !w.Player.Finished) { return; }
+        if (now < Math.Min(fight.End, w.End) && !w.Player.Finished) { return; }
         if (SeekTo(w, fight.Start) is not { } refused) { return; }
         Info($"LOCAL loop: {refused}");
         w.LoopWave = null;
@@ -1287,6 +1299,7 @@ internal sealed partial class LocalHost
     {
         if (w.EndShown || !w.Player.Finished) { return; }
         w.EndShown = true;
+        w.Over = true;
         ShowBar(w);
         if (w.EndNotice != null) { Send(new DisplayGameTextMessage { header = "ProLeak", duration = 60f, image = "", content = w.EndNotice }, connection); }
     }
@@ -1321,7 +1334,7 @@ internal sealed partial class LocalHost
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true, ["refused"] = refused,
             ["paused"] = w.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Rate, ["timeline"] = w.Timeline,
-            ["loop"] = w.LoopWave, ["loading"] = w.Loading,
+            ["loop"] = w.LoopWave, ["loading"] = w.Loading, ["over"] = w.Over,
             // It reached its end screen, which has the game's own Continue.
             ["ended"] = w.EndNotice == null,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),
