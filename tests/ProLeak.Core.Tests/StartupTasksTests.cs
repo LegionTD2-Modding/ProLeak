@@ -69,7 +69,7 @@ public class StartupTasksTests
     [InlineData(StartupSeverity.Core, "ProLeak failed to load", "Python is missing. The game runs without ProLeak.")]
     [InlineData(StartupSeverity.Feature, "ProLeak's game data failed to load", "Python is missing. ProLeak runs without it.")]
     [InlineData(StartupSeverity.Plugin, "game data failed to load", "Python is missing. The plugin is off.")]
-    [InlineData(StartupSeverity.Update, "game data could not be checked for updates", "Python is missing.")]
+    [InlineData(StartupSeverity.Update, "game data could not read its online files", "Python is missing.")]
     public void EachSeverityHasItsCard(StartupSeverity severity, string header, string text)
     {
         Assert.Equal((header, text), new StartupFailure("x", "game data", severity, "Python is missing").Card());

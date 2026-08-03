@@ -88,6 +88,10 @@ hide:
 
 ## Support ProLeak
 
+ProLeak is free and open source. Donations go through [Ko-fi](https://ko-fi.com/kidev). A donor's
+name card on the loading screen then plays one of the game's own animations, which every other
+player running ProLeak sees in the games they share.
+
 Paid commissions are open on Ko-fi too:
 
 - [**Custom plugin**](https://ko-fi.com/c/b46f15e06f): a private plugin made for you.

@@ -47,7 +47,7 @@ public sealed class StartupFailure
         StartupSeverity.Core => ("ProLeak failed to load", Reason + ". The game runs without ProLeak."),
         StartupSeverity.Feature => ($"ProLeak's {Label} failed to load", Reason + ". ProLeak runs without it."),
         StartupSeverity.Plugin => ($"{Label} failed to load", Reason + ". The plugin is off."),
-        _ => ($"{Label} could not be checked for updates", Reason + "."),
+        _ => ($"{Label} could not read its online files", Reason + "."),
     };
 }
 
