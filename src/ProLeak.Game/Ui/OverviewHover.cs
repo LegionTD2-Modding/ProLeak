@@ -36,7 +36,7 @@ internal static class OverviewHover
     {
         var lane = SquareApi.GetRegion("Lane" + player).Area;
         if (lane.Width <= 0f) { yield break; }
-        if (HudApi.HudTheme != "day" && PlannedBuilds.For(player, HudApi.GetWaveNumber()) is { } plan)
+        if (!WatchPhase.Fight && PlannedBuilds.For(player, HudApi.GetWaveNumber()) is { } plan)
         {
             foreach (var (px, py, type) in plan)
             {
@@ -57,8 +57,18 @@ internal static class OverviewHover
             var data = new Dictionary<string, object?> { ["image"] = kv.Value.Image };
             if (bars) { data["unit"] = kv.Value.UnitId; }
             if (types && TypeMarks.Of(kv.Value.UnitType) is { } marks) { data["types"] = marks; }
+            else if (Spells(kv.Value.UnitId) is { Count: > 0 } spells) { data["spells"] = spells; }
             yield return GroundOverlay.At("fighter", x, z, 2f * HalfFighter, 2f * HalfFighter, data);
         }
+    }
+
+    // The icons of the legion spells placed on a unit, in the map's order.
+    private static List<object?> Spells(short unit)
+    {
+        if (unit < 0 || unit >= Snapshot.UnitProperties.Length || Snapshot.UnitProperties[unit] == null) { return new List<object?>(); }
+        var (abilities, buffs) = WatchHud.Carries(unit);
+        return LegionSpells.On(abilities, buffs, WatchHud.FighterSpells()).Select(WatchHud.SpellIcon).Where(i => i.Length > 0).Distinct()
+            .Select<string, object?>(i => i).ToList();
     }
 
     // A unit type's icon as the HUD shows it, or nothing for a type the game does not know.

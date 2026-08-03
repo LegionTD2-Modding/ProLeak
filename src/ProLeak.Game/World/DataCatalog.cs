@@ -41,6 +41,7 @@ internal sealed class DataCatalog
         _index.Clear();
         _modules.Clear();
         _byDescription = null;
+        _fighterSpells = null;
         if (EntriesField?.GetValue(table) is not IDictionary dict)
         {
             if (!_warned)
@@ -168,6 +169,30 @@ internal sealed class DataCatalog
             : new HashSet<string>(StringComparer.Ordinal);
         _spellMarks[spell] = marks;
         return marks;
+    }
+
+    private IReadOnlyList<ProLeak.Core.Ui.FighterSpell>? _fighterSpells;
+
+    /// <summary>
+    /// Every legion spell that goes on a fighter, in the map's order: the ability that places it,
+    /// the abilities it leaves on the fighter (<see cref="SpellMarks"/>) and the buff it gives it
+    /// (that ability's caster buff). Empty until the map is read.
+    /// </summary>
+    public IReadOnlyList<ProLeak.Core.Ui.FighterSpell> FighterSpells()
+    {
+        var table = Table();
+        if (table == null) { return Array.Empty<ProLeak.Core.Ui.FighterSpell>(); }
+        Index(table);
+        if (_fighterSpells != null) { return _fighterSpells; }
+        if (!_index.TryGetValue("powerups", out var spells)) { return Array.Empty<ProLeak.Core.Ui.FighterSpell>(); }
+        var found = new List<ProLeak.Core.Ui.FighterSpell>();
+        foreach (var spell in spells.Keys)
+        {
+            var ability = Field("powerups", spell, "powerupfighterability") ?? "";
+            if (ability.Length == 0) { continue; }
+            found.Add(new ProLeak.Core.Ui.FighterSpell(spell, ability, SpellMarks(spell), Field("abilities", ability, "casterbuff") ?? ""));
+        }
+        return _fighterSpells = found;
     }
 
     /// <summary>True when <paramref name="to"/> is one of the types <paramref name="from"/> upgrades into.</summary>

@@ -408,6 +408,65 @@ public class PinsTests
         Assert.Contains("[\"over\"] = w.Over", host);
     }
 
+    // A spectator's HUD theme stays day from the first fight on (the game turns it back to night
+    // only for the player whose wave marker shows): watching tells the phases apart by the battle
+    // phase every viewer keeps, so a name clicked in a build phase goes to the lane.
+    [Fact]
+    public void WatchingTellsTheBuildPhaseByTheBattlePhaseNotTheHudTheme()
+    {
+        var ui = Path.Combine(Root, "src", "ProLeak.Game", "Ui");
+        Assert.Contains("public static bool Fight => VisibilityApi.CachedIsBattlePhase;", File.ReadAllText(Path.Combine(ui, "WatchPhase.cs")));
+        foreach (var file in Directory.GetFiles(ui, "*.cs"))
+        {
+            var text = File.ReadAllText(file);
+            Assert.DoesNotContain("HudApi.HudTheme ==", text);
+            Assert.DoesNotContain("HudApi.HudTheme !=", text);
+            Assert.DoesNotContain("var theme = HudApi.HudTheme;", text);
+        }
+        var bookmark = Block(File.ReadAllText(Path.Combine(ui, "WatchHud.cs")), "internal static Point Bookmark(ushort owner)", "/// <summary>");
+        Assert.Contains("var fight = WatchPhase.Fight;", bookmark);
+        Assert.Contains("if (!fight)", bookmark);
+    }
+
+    // The game animates, moves and draws effects for its units only around its own camera, and
+    // says so again as its HUD comes on: while the screen is split, every frame keeps them going
+    // in every pane.
+    [Fact]
+    public void ASplitScreenKeepsEveryPanesUnitsAnimating()
+    {
+        var panes = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "ScreenPanes.cs"));
+        Assert.Contains("KeepAllAnimating();", Block(panes, "public void Tick()", "/// <summary>"));
+        Assert.Contains("if (AllUnitsAnimate?.GetValue(null) is false) { AllUnitsAnimate.SetValue(null, true); }", panes);
+    }
+
+    // The overview turned on again in a fight shows each pair already finished on its king at
+    // once, from the leak results it finds.
+    [Fact]
+    public void TheOverviewStartedAgainShowsTheKingsOfThePairsFinished()
+    {
+        var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
+        var begin = Block(overview, "        public static void Begin()", "        public static void End()");
+        Assert.Contains("_starting = true;", begin);
+        Assert.Contains("try { Layout(); }", begin);
+        Assert.Contains("KingAt[pair] ??= Time.unscaledTime + OverviewPhase.CutAfter(leaked > 0f, _starting);", overview);
+    }
+
+    // The spells a special mode gives show on the boards with those picked, and each fighter's
+    // ground icon shows the spells placed on it at its top right, framed in black, while Ctrl is up.
+    [Fact]
+    public void EveryLegionSpellShowsOnTheBoardsAndOnItsFighter()
+    {
+        var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
+        Assert.Contains("LegionSpells.Of(picked, units[player].Select(Carries), FighterSpells())", hud);
+        Assert.Contains("Ui.WatchHud.FighterSpells = services.Data.FighterSpells;", File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs")));
+        var hover = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "OverviewHover.cs"));
+        Assert.Contains("else if (Spells(kv.Value.UnitId) is { Count: > 0 } spells) { data[\"spells\"] = spells; }", hover);
+        var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
+        var fighter = Block(art, "private static void Fighter(Box box", "if (data.ContainsKey(\"unit\"))");
+        Assert.Contains("Spells(box, spells.OfType<string>().ToList());", fighter);
+        Assert.Contains("box.Fill(Color.black, x, box.Height - side, side, side);", art);
+    }
+
     [Fact]
     public void NoCStyleCasts()
     {

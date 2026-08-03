@@ -166,6 +166,7 @@ public static class PlaybackRewind
     // timeline keeps side by side).
     private static readonly string[] StateFields = { "player", "section", "researchType", "queueActionType" };
     private const string PerWave = "UpdatePlayerLeakedPercentOnWaveMessage";
+    private const string PerSpell = "UpdatePlayerPowerupSelectedTimelineMessage";
 
     // The game's custom events that start a fight (day) and a build phase (night): the latest of
     // them sets the phase, its lighting and the grid overlay again.
@@ -184,7 +185,7 @@ public static class PlaybackRewind
     {
         if (!IsState(name)) { return null; }
         if (name == CustomEvent) { return field("eventIndex") is int e && PhaseEvents.Contains(e) ? CustomEvent + "/phase" : null; }
-        var fields = name == PerWave ? StateFields.Append("waveNumber") : StateFields;
+        var fields = name == PerWave ? StateFields.Append("waveNumber") : name == PerSpell ? StateFields.Append("value") : StateFields;
         var parts = fields.Select(field).Where(v => v != null).Select(v => Convert.ToString(v, System.Globalization.CultureInfo.InvariantCulture));
         return string.Join("/", new[] { name }.Concat(parts));
     }

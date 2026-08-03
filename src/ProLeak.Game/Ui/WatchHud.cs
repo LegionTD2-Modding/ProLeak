@@ -209,8 +209,8 @@ internal static class WatchHud
     /// </summary>
     internal static Point Bookmark(ushort owner)
     {
-        var theme = HudApi.HudTheme;
-        if (theme == "night")
+        var fight = WatchPhase.Fight;
+        if (!fight)
         {
             var lane = SquareApi.GetRegion("Lane" + owner).Area;
             var places = PlannedBuilds.For(owner, HudApi.GetWaveNumber()) is { } plan
@@ -222,7 +222,7 @@ internal static class WatchHud
         {
             var p = Snapshot.UnitProperties[u];
             if (p.Owner.Get() != owner) { return false; }
-            if (theme == Fight && (p.Flags.Get() & TargetFilter.Building) != 0) { return false; }
+            if (fight && (p.Flags.Get() & TargetFilter.Building) != 0) { return false; }
             return MapApi.Get("units", p.UnitType.Get(), "unitclass") == "ai_fighter";
         }).ToList();
         if (fighters.Count > 0) { return Extensions.GetCenterOfMass(fighters); }
@@ -295,7 +295,7 @@ internal static class WatchHud
         _state = _layout = _players = "";
         _next = 0f;
         Hook();
-        Phase.Reset(HudApi.HudTheme == Fight);
+        Phase.Reset(WatchPhase.Fight);
         Guard(LeakMarks.Begin);
         // A game watched starts in the overview (ViewCycle.Start) until Space or -standard leaves it.
         if (SpectatorOverview.On && !SpectatorOverview.Shown) { Guard(() => SpectatorOverview.Begin()); }
@@ -429,8 +429,10 @@ internal static class WatchHud
     {
         var playing = PlayerApi.GetPlayingPlayers().ToList();
         var wave = HudApi.GetWaveNumber();
-        var fight = HudApi.HudTheme == Fight;
+        var fight = WatchPhase.Fight;
         var defenders = playing.ToDictionary(p => p, Defender);
+        // Every unit of the game, by its owner, for the spells it carries.
+        var units = GameWorld.LiveUnits().ToLookup(u => Snapshot.UnitProperties[u].Owner.Get());
         var players = new List<object?>();
         foreach (var p in playing)
         {
@@ -441,7 +443,7 @@ internal static class WatchHud
                 ["player"] = Convert.ToInt32(p), ["name"] = StyledName.Plain(Scoreboard.GetName(p)), ["color"] = "#" + Snapshot.PlayerProperties[p].Color.Hex,
                 ["recommended"] = Recommended(p),
                 ["legion"] = Snapshot.PlayerProperties[p].Image.Get(),
-                ["spells"] = Spells(p),
+                ["spells"] = Spells(p, units),
                 ["rating"] = GroundCards.Sticker(p)?.rating ?? 0, ["showRanks"] = GroundCards.Sticker(p)?.showRanks ?? true,
                 ["rankIcon"] = ProLeak.Core.Ui.SimpleRanks.Icon(GroundCards.Sticker(p)?.rating ?? 0) is { } rank ? "hud/img/" + rank : null,
                 ["defender"] = Convert.ToInt32(defender), ["attacker"] = Convert.ToInt32(attacker),
@@ -464,21 +466,43 @@ internal static class WatchHud
         ToUi?.Invoke(json);
     }
 
-    // Every legion spell a player chose so far, in order, as icon paths (a mode that hands out more
-    // than one keeps each pick in the same timeline); the game's own board shows only the last.
-    private static List<object?> Spells(ushort player)
+    /// <summary>The map's legion spells that go on a fighter (the data catalog's), set as ProLeak starts.</summary>
+    public static Func<IReadOnlyList<FighterSpell>> FighterSpells { get; set; } = () => Array.Empty<FighterSpell>();
+
+    // Every legion spell a player has, as icon paths: those they chose so far, in order (a pick
+    // made again keeps its place in the same timeline), then those a special mode gave them, which
+    // their towers carry until placed and the fighter keeps once placed (LegionSpells). The game's
+    // own board shows only the last pick.
+    private static List<object?> Spells(ushort player, ILookup<ushort, short> units)
     {
         var chosen = Snapshot.PlayerProperties[player].PowerupSelected;
         var now = Snapshot.RenderTime;
-        var spells = new List<object?>();
+        var picked = new List<string>();
         for (var i = 0; i < chosen.Keys.Count; i++)
         {
-            var type = chosen.Values[i];
-            if (chosen.Keys[i] > now || string.IsNullOrEmpty(type)) { continue; }
-            string icon = MapApi.Get("powerups", type, "iconpath");
-            if (!string.IsNullOrEmpty(icon) && !spells.Contains(icon)) { spells.Add(icon); }
+            if (chosen.Keys[i] <= now && !string.IsNullOrEmpty(chosen.Values[i])) { picked.Add(chosen.Values[i]); }
+        }
+        var spells = new List<object?>();
+        foreach (var spell in LegionSpells.Of(picked, units[player].Select(Carries), FighterSpells()))
+        {
+            var icon = SpellIcon(spell);
+            if (icon.Length > 0 && !spells.Contains(icon)) { spells.Add(icon); }
         }
         return spells;
+    }
+
+    /// <summary>A unit's abilities and buffs, as the legion spells it carries read them.</summary>
+    internal static (IReadOnlyCollection<string> Abilities, IReadOnlyCollection<string> Buffs) Carries(short unit)
+    {
+        var p = Snapshot.UnitProperties[unit];
+        return (p.ExtraAbilities.Get()?.ToList() ?? new List<string>(), p.Buffs.UniqueBuffTypes.ToList());
+    }
+
+    /// <summary>A legion spell's icon path, or empty for one the map does not know.</summary>
+    internal static string SpellIcon(string spell)
+    {
+        string icon = MapApi.Get("powerups", spell, "iconpath");
+        return icon ?? "";
     }
 
     // The value the game recommends a player for the next wave, as its thresholds (HudRecommendedValue).
@@ -589,7 +613,7 @@ internal static class WatchHud
         var lane = SquareApi.GetRegion("Lane" + player).Area;
         if (lane.Width <= 0f) { return null; }
         var wave = HudApi.GetWaveNumber();
-        var fight = HudApi.HudTheme == Fight;
+        var fight = WatchPhase.Fight;
         var defender = Defender(player);
         var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
         if (icons.Count == 0) { return null; }

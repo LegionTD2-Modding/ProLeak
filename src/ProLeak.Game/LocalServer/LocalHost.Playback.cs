@@ -79,6 +79,8 @@ internal sealed partial class LocalHost
         public ProLeak.Core.Recording.PlaybackCatchUp CatchUp { get; } = new();
         public long SentBase { get; set; }
         public long ReadBase { get; set; }
+        // When to look again, after a jump, for units the game has fighting and does not draw.
+        public Queue<long> UnseenChecks { get; } = new();
         // A jump's point until the game has read what lies before it: heartbeats from before are left out.
         public long? JumpedTo { get; set; }
         // Started further back: once the clock runs, it stands at the start while what lies before goes out.
@@ -602,6 +604,8 @@ internal sealed partial class LocalHost
             var (made, away, failed) = Recording.ClientBoard.Rebuild(point);
             Info($"LOCAL board made again at {Math.Max(0, point - w.First) / 1000}s: {made} units, {away} away" + (failed > 0 ? $", {failed} could not be made" : ""));
             w.JumpTo = null;
+            w.UnseenChecks.Clear();
+            foreach (var after in UnseenAfterMillis) { w.UnseenChecks.Enqueue(now + after); }
         }
         w.Player.Thaw(now);
         w.JumpedTo = null;
@@ -611,6 +615,20 @@ internal sealed partial class LocalHost
         SendRate(w, w.Paused && !w.Seek.Holding ? 0f : w.Player.Rate);
         if (!w.Seek.Holding) { Recording.PlaybackAudio.UnmuteAt(now + SoundBackAfterMillis); }
         ShowBar(w);
+    }
+
+    // After a jump, when the board is looked over for units the game has fighting and does not draw.
+    private static readonly long[] UnseenAfterMillis = { 2000, 10000 };
+    // The most such units one look names.
+    private const int UnseenNamed = 8;
+
+    private void LookForUnseen(Watching w, long now)
+    {
+        if (w.UnseenChecks.Count == 0 || now < w.UnseenChecks.Peek() || w.Player.Frozen) { return; }
+        var after = UnseenAfterMillis[UnseenAfterMillis.Length - w.UnseenChecks.Count];
+        w.UnseenChecks.Dequeue();
+        var unseen = Recording.ClientBoard.Unseen(UnseenNamed);
+        if (unseen.Count > 0) { Info($"LOCAL unseen units {after / 1000}s after a jump: " + string.Join("; ", unseen)); }
     }
 
     // How far past a heartbeat the game's clock runs before it waits for the next (as the game sets it).
@@ -1135,6 +1153,7 @@ internal sealed partial class LocalHost
             Recording.PlaybackAudio.Mute();
         }
         CatchUp(w);
+        LookForUnseen(w, NowMillis);
         ShowEnd(w, connection);
         // A hold has reached its point: the game pauses there or plays on, at the watcher's rate.
         if (w.Player.Timed && w.Seek.Settled(w.Player.RecordedNow(NowMillis), !w.Behind && !w.Player.Frozen, w.Player.Finished))

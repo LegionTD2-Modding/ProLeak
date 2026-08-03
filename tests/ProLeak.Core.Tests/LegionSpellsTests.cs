@@ -1,0 +1,49 @@
+using System.Collections.Generic;
+using ProLeak.Core.Ui;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class LegionSpellsTests
+{
+    private static readonly IReadOnlyList<FighterSpell> Table = new[]
+    {
+        new FighterSpell("hero_powerup_id", "hero_ability_id", new[] { "heroism_aura_ability_id" }, "hero_buff_id"),
+        new FighterSpell("guardian_angel_powerup_id", "guardian_angel_ability_id", new string[0], "guardian_angel_buff_id"),
+        new FighterSpell("titan_powerup_id", "titan_ability_id", new[] { "titan_aura_ability_id" }, ""),
+    };
+
+    private static (IReadOnlyCollection<string> Abilities, IReadOnlyCollection<string> Buffs) Unit(string[] abilities, params string[] buffs) => (abilities, buffs);
+
+    [Fact]
+    public void AFighterCarriesTheSpellsWhoseMarksOrBuffItHasInTheMapsOrder()
+    {
+        Assert.Equal(new[] { "hero_powerup_id", "guardian_angel_powerup_id" },
+            LegionSpells.On(new[] { "sell_ability_id", "heroism_aura_ability_id" }, new[] { "guardian_angel_buff_id" }, Table));
+        Assert.Empty(LegionSpells.On(new[] { "sell_ability_id" }, new[] { "slow_buff_id" }, Table));
+    }
+
+    // Superhero and Mini & Wumbo give every tower the ability that places a spell, until one is
+    // placed: the tower itself carries no spell yet.
+    [Fact]
+    public void TheAbilityThatPlacesASpellIsNoSpellOnTheTower() =>
+        Assert.Empty(LegionSpells.On(new[] { "hero_ability_id", "titan_ability_id" }, new string[0], Table));
+
+    [Fact]
+    public void APlayerHasTheSpellsTheyPickedThenThoseTheirUnitsCarryPlacedOrNot()
+    {
+        var units = new[]
+        {
+            Unit(new[] { "titan_ability_id" }),
+            Unit(new string[0], "guardian_angel_buff_id"),
+            Unit(new[] { "titan_ability_id" }),
+        };
+        Assert.Equal(new[] { "magician_powerup_id", "guardian_angel_powerup_id", "titan_powerup_id" },
+            LegionSpells.Of(new[] { "magician_powerup_id", "", "magician_powerup_id" }, units, Table));
+    }
+
+    [Fact]
+    public void APickedSpellPlacedOnAFighterCountsOnce() =>
+        Assert.Equal(new[] { "hero_powerup_id" },
+            LegionSpells.Of(new[] { "hero_powerup_id" }, new[] { Unit(new[] { "heroism_aura_ability_id" }) }, Table));
+}

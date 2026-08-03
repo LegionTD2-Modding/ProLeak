@@ -122,7 +122,7 @@ internal static class SpectatorOverview
             Lifebars!.Invoke(null, null);
             ApplyLayout!.Invoke(null, new object[] { false, false });
             // Then as it is now: in a fight, each side already finished cuts to its king.
-            Battle!.SetValue(null, HudApi.HudTheme == "day");
+            Battle!.SetValue(null, WatchPhase.Fight);
             Refresh!.Invoke(null, null);
         }
         var was = _shown;
@@ -372,8 +372,6 @@ internal static class SpectatorOverview
         // From the build area's foot to the far end of the spawn.
         private const float LaneFoot = 3.5f;
         private const float SpawnTop = 10.5f;
-        // How long after the last of a pair leaked its pane cuts to the king, as the stream camera waits.
-        private const float AfterLeak = 3f;
         // How often the panes follow who builds where.
         private const float FollowSeconds = 1f;
         // The wheel zooms every pane (PaneTuning.Zoom); each shows as far toward its king as the
@@ -396,18 +394,22 @@ internal static class SpectatorOverview
         private static readonly OverviewPhase Phase = new();
         private static int _wave = -1;
         private static bool _decided;
+        // The first layout of an overview started: the pairs already finished show their king at once.
+        private static bool _starting;
         private static float _nextFollow;
         private static string _split = "";
         private static List<Slot> _slots = new();
 
         public static void Begin()
         {
-            Phase.Reset(HudApi.HudTheme == "day");
+            Phase.Reset(WatchPhase.Fight);
             _decided = false;
             _wave = -1;
             _split = "";
             Array.Clear(KingAt, 0, KingAt.Length);
-            Layout();
+            _starting = true;
+            try { Layout(); }
+            finally { _starting = false; }
         }
 
         public static void End()
@@ -513,7 +515,7 @@ internal static class SpectatorOverview
                 if (!Snapshot.PlayerProperties[p].LeakedPercentPerWave.TryGetValue(wave, out var percent)) { return false; }
                 leaked += percent;
             }
-            KingAt[pair] ??= Time.unscaledTime + (leaked > 0f ? AfterLeak : 0f);
+            KingAt[pair] ??= Time.unscaledTime + OverviewPhase.CutAfter(leaked > 0f, _starting);
             return Time.unscaledTime >= KingAt[pair];
         }
 

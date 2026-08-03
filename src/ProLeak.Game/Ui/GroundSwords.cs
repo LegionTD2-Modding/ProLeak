@@ -35,7 +35,6 @@ internal static class GroundSwords
     // The chevrons' side at a cave, in map units.
     private const float Size = 2f;
     private const string White = "#ffffff";
-    private const string Fight = "day";
     // How often the cave flags are looked for again (the server makes new ones when a lane's attacker changes).
     private const float LookSeconds = 0.5f;
 
@@ -54,7 +53,7 @@ internal static class GroundSwords
         _flags = new List<short>();
         _overview = null;
         _nextLook = 0f;
-        GameOwn(start: HudApi.HudTheme == Fight);
+        GameOwn(start: WatchPhase.Fight);
     }
 
     /// <summary>Each frame while watching: the marks of the view shown.</summary>
@@ -62,7 +61,7 @@ internal static class GroundSwords
     {
         var overview = SpectatorOverview.Shown;
         var recorded = HoverLanes.RecordedShown(overview);
-        GameOwn(start: recorded && HudApi.HudTheme == Fight);
+        GameOwn(start: recorded && WatchPhase.Fight);
         if (overview != _overview || Time.unscaledTime >= _nextLook)
         {
             _flags = CaveFlags();

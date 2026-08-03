@@ -1,5 +1,8 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
+using ProLeak.Core.Recording;
 using Assets.Api;
 using Assets.Features.Core;
 using Assets.Features.Hud;
@@ -113,6 +116,34 @@ internal static class ClientBoard
     }
 
     private static int Count() => Math.Min(Math.Max(UnitApi.HighestIndex, 0), Snapshot.UnitProperties.Length);
+
+    /// <summary>
+    /// Up to <paramref name="most"/> units the game has fighting, or towers it holds in a build
+    /// phase, and does not draw (<see cref="UnseenUnits"/>), each described: its number, type and
+    /// owner, whether its container shows and it has a model, and its latest board keys (tick and
+    /// whether on it).
+    /// </summary>
+    public static List<string> Unseen(int most)
+    {
+        var found = new List<string>();
+        var lately = Snapshot.RenderTime - UnseenUnits.FightingWithin;
+        for (short unit = 0; unit < Count() && found.Count < most; unit++)
+        {
+            var p = Snapshot.UnitProperties[unit];
+            if (p == null || CardEquips.MonumentUnits?.Contains(unit) == true) { continue; }
+            var flags = p.Flags.GetMostRecentValue();
+            var state = World.GameWorld.UnitState(unit);
+            var drawn = state?.Container != null && state.Container.activeInHierarchy;
+            var modelled = state?.Model != null;
+            var active = p.Active.GetMostRecentValue();
+            var fighting = p.AttackTarget.GetMostRecentValue() >= 0 && p.AttackTarget.GetMostRecentValueTick() >= lately;
+            if (!UnseenUnits.Is(fighting, (flags & TargetFilter.Hidden) != 0, (flags & TargetFilter.Dead) != 0, drawn, modelled, active)) { continue; }
+            var keys = p.Active.Keys;
+            var tail = string.Join(" ", Enumerable.Range(Math.Max(0, keys.Count - 3), Math.Min(3, keys.Count)).Select(i => keys[i] + ":" + (p.Active.Values[i] ? "on" : "off")));
+            found.Add($"{unit} {p.UnitType.GetMostRecentValue()} P{p.Owner.GetMostRecentValue()}: shown {drawn}, model {modelled}, on the board {active} ({tail})");
+        }
+        return found;
+    }
 
     // As ForceHideUnit's scheduled work: out of the grid, model gone, container put away.
     private static void TakeAway(short unit)

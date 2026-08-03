@@ -220,6 +220,14 @@ internal sealed class ScreenPanes
         return overlay;
     }
 
+    // The game animates, moves and draws effects for its units only around its own camera unless
+    // told otherwise, and tells itself otherwise again as the HUD comes on, its options are saved
+    // or its split camera turns: while split, every pane's units stay alive, whatever it last said.
+    private static void KeepAllAnimating()
+    {
+        if (AllUnitsAnimate?.GetValue(null) is false) { AllUnitsAnimate.SetValue(null, true); }
+    }
+
     /// <summary>After the frame's updates: each life bar overlay draws over its pane, as the game's keeper kept it.</summary>
     public void LateTick()
     {
@@ -480,6 +488,7 @@ internal sealed class ScreenPanes
             return;
         }
         Show(main, _panes[0].Area);
+        KeepAllAnimating();
         foreach (var (_, camera) in _panes)
         {
             if (camera == null) { continue; }

@@ -80,6 +80,19 @@ public class RewindStateTests
         Assert.Equal("SetWaveNumberMessage", PlaybackRewind.StateKey("SetWaveNumberMessage", f => f == "waveNumber" ? 12 : null));
     }
 
+    // A special mode can give a player more than one legion spell, each a message of the same
+    // kind: going back sends every one chosen by then, and the boards show them all.
+    [Fact]
+    public void EachLegionSpellAPlayerChoseIsKeptApart()
+    {
+        const string Chosen = "UpdatePlayerPowerupSelectedTimelineMessage";
+        object? Pick(string field, string spell) => field switch { "player" => Convert.ToUInt16(3), "value" => spell, _ => null };
+        var hero = PlaybackRewind.StateKey(Chosen, f => Pick(f, "hero_powerup_id"));
+        var titan = PlaybackRewind.StateKey(Chosen, f => Pick(f, "titan_powerup_id"));
+        Assert.Equal(Chosen + "/3/hero_powerup_id", hero);
+        Assert.NotEqual(hero, titan);
+    }
+
     [Fact]
     public void APlayersQueueIsStateKeptForEachKindOfQueue()
     {

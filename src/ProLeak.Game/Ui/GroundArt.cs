@@ -71,6 +71,11 @@ internal static class GroundArt
     private const float TypeHalo = 0.07f;
     // A name card's border, this part of its height.
     private const float CardBorder = 0.05f;
+    // The legion spells placed on a fighter, at its icon's top right: each this part of the icon a
+    // side, framed in black this part of its own side, and this many times as large while its
+    // player's legion is under the mouse.
+    private const float SpellSide = 0.4f;
+    private const float SpellFrame = 0.1f;
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
     private static Mesh? _quad;
@@ -145,7 +150,11 @@ internal static class GroundArt
         var edge = box.Height * 0.06f;
         box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
         var types = data.TryGetValue("types", out var t) ? t as IReadOnlyDictionary<string, object?> : null;
-        if (types == null) { box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge); }
+        if (types == null)
+        {
+            box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
+            if (data.TryGetValue("spells", out var s) && s is IReadOnlyList<object?> spells) { Spells(box, spells.OfType<string>().ToList()); }
+        }
         else
         {
             // The frame's halves in each type's colour.
@@ -162,6 +171,22 @@ internal static class GroundArt
             var back = box.Fill(BarBack, edge, edge, wide, manaTall);
             var mana = box.Fill(ManaBlue, edge, edge, wide, manaTall);
             FighterBars.Track(unit, back, mana.transform, wide);
+        }
+    }
+
+    // The legion spells placed on a fighter, side by side from its icon's top right corner leftward,
+    // each framed in black. Grown, the strip is larger and reaches a little past the icon's top and
+    // right (SpellPlace), each spell framed black, then white inside.
+    private static void Spells(Box box, IReadOnlyList<string> spells)
+    {
+        var side = box.Height * SpellSide;
+        var frame = side * SpellFrame;
+        var x = box.Width - side;
+        foreach (var spell in spells)
+        {
+            box.Fill(Color.black, x, box.Height - side, side, side);
+            box.Picture(Texture(HudPictures.Path(spell)), x + frame, box.Height - side + frame, side - 2f * frame, side - 2f * frame);
+            x -= side;
         }
     }
 
