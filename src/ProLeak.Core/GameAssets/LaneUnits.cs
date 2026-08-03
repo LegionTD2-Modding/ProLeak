@@ -35,3 +35,34 @@ public static class LaneUnits
     /// <summary>A build grid plane's draw order, moved after the shader's layer when it came before.</summary>
     public static int GridQueue(int gridQueue, int layerQueue) => gridQueue <= layerQueue ? layerQueue + 1 : gridQueue;
 }
+
+/// <summary>
+/// Where a world point lies for a lane shader drawn on the lane itself (<c>_LaneFromWorld</c>): its
+/// place on the lane's texture (u, v) and its height over the lane, in map units, the plane's
+/// normal turned to the sky. A ray from the camera through the lane crosses the planes u, v and
+/// height of a constant value there as it does in the world, so a shader finds a hole's walls
+/// and floor in these coordinates.
+/// </summary>
+public static class LaneSpace
+{
+    /// <summary>
+    /// The map as a 4x4 matrix, row by row: <paramref name="uv"/> with the world-to-plane maps
+    /// <paramref name="a"/> and <paramref name="b"/> (see <see cref="PlaneUv.Of"/>), and the plane
+    /// through <paramref name="origin"/> with <paramref name="normal"/>. Null when the normal has
+    /// no length.
+    /// </summary>
+    public static float[]? FromWorld(PlaneUv uv, IReadOnlyList<float> a, IReadOnlyList<float> b, (float X, float Y, float Z) normal, (float X, float Y, float Z) origin)
+    {
+        var length = Math.Sqrt(normal.X * normal.X + normal.Y * normal.Y + normal.Z * normal.Z);
+        if (length < 1e-9 || double.IsNaN(length)) { return null; }
+        var sky = normal.Y < 0f ? -1.0 : 1.0;
+        double nx = sky * normal.X / length, ny = sky * normal.Y / length, nz = sky * normal.Z / length;
+        var (u, v) = uv.Of(a, b);
+        var h = new[]
+        {
+            Convert.ToSingle(nx), Convert.ToSingle(ny), Convert.ToSingle(nz),
+            Convert.ToSingle(-(nx * origin.X + ny * origin.Y + nz * origin.Z)),
+        };
+        return u.Concat(v).Concat(h).Concat(new[] { 0f, 0f, 0f, 1f }).ToArray();
+    }
+}

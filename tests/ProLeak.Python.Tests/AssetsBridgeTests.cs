@@ -306,10 +306,22 @@ public class AssetsBridgeTests : IDisposable
         var (id, shader) = Assert.Single(_f.Game.LaneShaders);
         Assert.Equal(3, shader.Lane);
         Assert.StartsWith("bundle:", shader.Material);
+        Assert.False(shader.Surface);
         Assert.Equal(new[] { 0.25f }, _f.Game.LaneValues[id]["_Leak"]);
         Assert.Equal(new[] { 1f, 0.5f, 0f }, _f.Game.LaneValues[id]["_Tint"]);
         Disable(a);
         Assert.Empty(_f.Game.LaneShaders);
+    }
+
+    [Fact]
+    public void ALaneShaderDrawsOnTheSurfaceWithADisplayThatShowsItsKeptState()
+    {
+        var a = Plugin("ass", "b = assets.load_bundle('models.bundle')\n"
+            + "s = assets.lane_shader(2, b.model('assets/heat.mat'), display=b.model('assets/hole.mat'), feedback=True, surface=True)\n"
+            + "t = assets.lane_shader(3, b.model('assets/hole.mat'), surface=True)");
+        Assert.Equal("ok", Seen());
+        Assert.Equal(new[] { true, true }, _f.Game.LaneShaders.Values.Select(s => s.Surface));
+        Disable(a);
     }
 
     // Leaving a game takes everything changed in it along, so the next game starts from the
@@ -398,6 +410,7 @@ public class AssetsBridgeTests : IDisposable
     [InlineData("assets.lane_shader(9, 'bundle:1:x.mat')", "lanes are 1 to 8")]
     [InlineData("assets.lane_shader(1, 'Materials/Lane')", "comes from one of the plugin's bundles")]
     [InlineData("assets.lane_shader(1, 'bundle:1:x.mat', size=(8, 8))", "16 to 2048 pixels")]
+    [InlineData("assets.lane_shader(1, 'bundle:1:x.mat', feedback=True, surface=True)", "needs a display to show it")]
     [InlineData("assets.load_sound('theme.mp3')", "WAV or OGG")]
     [InlineData("assets.doodads(near=(10, 20), radius=0)", "radius must be a positive distance")]
     [InlineData("assets.doodads(near=(10, float('nan')), radius=5)", "near must be a map point")]

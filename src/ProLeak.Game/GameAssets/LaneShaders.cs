@@ -39,6 +39,9 @@ internal sealed class LaneShaders
         public Material? Material;
         public Material? Display;
         public bool Feedback;
+        public bool Surface;
+        // A world point's place on the lane and height over it (LaneSpace), for a surface material.
+        public Matrix4x4 FromWorld = Matrix4x4.identity;
         public int Width, Height;
         public RenderTexture? Front, Back, Shown;
         public Renderer? Decal;
@@ -69,10 +72,10 @@ internal sealed class LaneShaders
     /// once its bundle has loaded. With <paramref name="surface"/> the last of them draws on the lane
     /// in the scene.
     /// </summary>
-    public long Start(int lane, string material, string? display, bool feedback, int width, int height)
+    public long Start(int lane, string material, string? display, bool feedback, bool surface, int width, int height)
     {
         var id = ++_next;
-        _entries[id] = new Entry { Lane = lane, MaterialPath = material, DisplayPath = display, Feedback = feedback, Width = width, Height = height };
+        _entries[id] = new Entry { Lane = lane, MaterialPath = material, DisplayPath = display, Feedback = feedback, Surface = surface, Width = width, Height = height };
         return id;
     }
 
@@ -139,9 +142,25 @@ internal sealed class LaneShaders
         e.Last.Clear();
         GridOf(e, decal);
         Restore(e);
-        e.Layer = Layer(decal, e.Lane);
+        e.Layer = Layer(decal, e.Lane, e.Surface ? e.Display ?? e.Material : null);
+        if (e.Surface) { e.FromWorld = FromWorld(e, decal, e.Layer.transform.position); }
         return true;
     }
+
+    // Where a world point lies on the lane's texture, and its height over the layer at origin.
+    private static Matrix4x4 FromWorld(Entry e, Renderer decal, Vector3 origin)
+    {
+        var toLocal = decal.transform.worldToLocalMatrix;
+        float[] Row(int axis) => new[] { toLocal[axis, 0], toLocal[axis, 1], toLocal[axis, 2], toLocal[axis, 3] };
+        var normal = decal.transform.TransformDirection(Vector3.Cross(Axis(e.AxisA), Axis(e.AxisB)));
+        var m = LaneSpace.FromWorld(e.Uv!, Row(e.AxisA), Row(e.AxisB), (normal.x, normal.y, normal.z), (origin.x, origin.y, origin.z));
+        if (m == null) { return Matrix4x4.identity; }
+        var result = new Matrix4x4();
+        for (var i = 0; i < 16; i++) { result[i / 4, i % 4] = m[i]; }
+        return result;
+    }
+
+    private static Vector3 Axis(int axis) => axis == 0 ? Vector3.right : axis == 1 ? Vector3.up : Vector3.forward;
 
     // Where the lane's build grid lies on the texture, and how big one block (a map unit) is there.
     private static void GridOf(Entry e, Renderer decal)
@@ -175,7 +194,7 @@ internal sealed class LaneShaders
 
     // A copy of the decal's plane just over it, drawn after it: with a copy of the decal's material,
     // or with the surface material given.
-    private static Renderer Layer(Renderer decal, int lane)
+    private static Renderer Layer(Renderer decal, int lane, Material? surface)
     {
         var copy = new GameObject("ProLeak lane shader " + lane.ToString(System.Globalization.CultureInfo.InvariantCulture));
         copy.layer = decal.gameObject.layer;
@@ -187,7 +206,9 @@ internal sealed class LaneShaders
         t.position += Vector3.up * Lift;
         copy.AddComponent<MeshFilter>().sharedMesh = decal.GetComponent<MeshFilter>().sharedMesh;
         var renderer = copy.AddComponent<MeshRenderer>();
-        renderer.sharedMaterial = new Material(decal.sharedMaterial) { renderQueue = LaneUnits.LayerQueue(decal.sharedMaterial.renderQueue) };
+        var queue = LaneUnits.LayerQueue(decal.sharedMaterial.renderQueue);
+        if (surface != null) { surface.renderQueue = queue; }
+        renderer.sharedMaterial = surface ?? new Material(decal.sharedMaterial) { renderQueue = queue };
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
         return renderer;
     }
@@ -224,6 +245,16 @@ internal sealed class LaneShaders
             if (float.IsNaN(kv.Value.y)) { m.SetFloat(kv.Key, kv.Value.x); }
             else { m.SetVector(kv.Key, kv.Value); }
         }
+        if (e.Surface)
+        {
+            m.SetMatrix("_LaneFromWorld", e.FromWorld);
+            if (e.Display == null)
+            {
+                if (floor != null) { m.SetTexture("_MainTex", floor); }
+                GridOver(m.renderQueue);
+                return;
+            }
+        }
         e.Front ??= Target(e.Width, e.Height, e.Feedback);
         if (e.Feedback)
         {
@@ -235,7 +266,6 @@ internal sealed class LaneShaders
         Texture drawn = e.Feedback ? e.Back! : e.Front;
         if (e.Display != null)
         {
-            e.Shown ??= Target(e.Width, e.Height, false);
             e.Display.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
             e.Display.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
             if (floor != null) { e.Display.SetTexture("_Floor", floor); }
@@ -246,6 +276,14 @@ internal sealed class LaneShaders
                 if (float.IsNaN(kv.Value.y)) { e.Display.SetFloat(kv.Key, kv.Value.x); }
                 else { e.Display.SetVector(kv.Key, kv.Value); }
             }
+            if (e.Surface)
+            {
+                e.Display.SetMatrix("_LaneFromWorld", e.FromWorld);
+                e.Display.SetTexture("_MainTex", drawn);
+                GridOver(e.Display.renderQueue);
+                return;
+            }
+            e.Shown ??= Target(e.Width, e.Height, false);
             Graphics.Blit(drawn, e.Shown, e.Display);
             drawn = e.Shown;
         }
@@ -308,7 +346,8 @@ internal sealed class LaneShaders
     {
         if (e.Layer != null)
         {
-            UnityEngine.Object.Destroy(e.Layer.sharedMaterial);
+            // A surface material stays the entry's own until it stops.
+            if (!e.Surface) { UnityEngine.Object.Destroy(e.Layer.sharedMaterial); }
             UnityEngine.Object.Destroy(e.Layer.gameObject);
         }
         e.Layer = null;

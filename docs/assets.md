@@ -205,6 +205,12 @@ lane: where each is on the texture and how fast it moves there, its footprint an
 (a heat that builds up, a ripple that spreads), and a `display` material colours that state for
 the lane. A shader draws on any server, since the game's own lane skins are free.
 
+With `surface=True` the last material draws on the lane in the scene, seen by each camera from
+its own place, which gives it a depth: a hole the lane's walls go down into, a relief. It reads
+`_LaneFromWorld`, a matrix from a world point to its place on the texture and its height over the
+lane, and the scene's camera position. The skin shows through wherever it is transparent, and the
+build grid stays over it.
+
 The bundle is built with the game's Unity version for Windows, the shader as a ShaderLab
 `CGPROGRAM` pass drawn with `Graphics.Blit` (`vert_img`, `v2f_img`). A surface material is a
 transparent pass of its own vertex and fragment programs (`Blend SrcAlpha OneMinusSrcAlpha`,

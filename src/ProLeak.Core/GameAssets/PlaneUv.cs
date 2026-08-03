@@ -51,6 +51,21 @@ public sealed class PlaneUv
     public (float U, float V) At(float a, float b) =>
         (Convert.ToSingle(_ua * a + _ub * b + _uc), Convert.ToSingle(_va * a + _vb * b + _vc));
 
+    /// <summary>
+    /// The texture coordinates as affine maps of a point of the world: <paramref name="a"/> and
+    /// <paramref name="b"/> give the point's two plane coordinates from its world ones (each the
+    /// weights of x, y, z and the constant), and the result gives u and v the same way.
+    /// </summary>
+    public (float[] U, float[] V) Of(IReadOnlyList<float> a, IReadOnlyList<float> b)
+    {
+        float[] Row(double ca, double cb, double c) => new[]
+        {
+            Convert.ToSingle(ca * a[0] + cb * b[0]), Convert.ToSingle(ca * a[1] + cb * b[1]),
+            Convert.ToSingle(ca * a[2] + cb * b[2]), Convert.ToSingle(ca * a[3] + cb * b[3] + c),
+        };
+        return (Row(_ua, _ub, _uc), Row(_va, _vb, _vc));
+    }
+
     /// <summary>How far the texture coordinates move for one step along each plane axis (a velocity's converter).</summary>
     public (float U, float V) Along(float da, float db) =>
         (Convert.ToSingle(_ua * da + _ub * db), Convert.ToSingle(_va * da + _vb * db));

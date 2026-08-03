@@ -173,7 +173,7 @@ class LaneShader:
 
 
 def lane_shader(lane: int, material: str, *, display: str | None = None, feedback: bool = False,
-                size: tuple[int, int] = (512, 1024)) -> LaneShader:
+                surface: bool = False, size: tuple[int, int] = (512, 1024)) -> LaneShader:
     """Draws over a lane's skin with a shader: each frame `material` draws into a texture shown on a
     layer over the lane, above its skin (the game's, or the player's own lane skin) and below the
     build grid. The skin shows through wherever the texture is transparent.
@@ -218,7 +218,7 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     width, height = size
     with mapped():
         handle = _runtime.bridge().AssetLaneShader(int(lane), str(material), None if display is None else str(display), bool(feedback),
-                                                  int(width), int(height))
+                                                  bool(surface), int(width), int(height))
     return LaneShader(handle, int(lane))
 
 
