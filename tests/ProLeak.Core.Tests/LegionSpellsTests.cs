@@ -60,19 +60,15 @@ public class SpellPlaceTests
     }
 
     [Fact]
-    public void GrownItKeepsItsBottomLeftCornerAndReachesUpAndRight()
+    public void TwiceAsLargeItReachesPastTheIconsTopAndRightByAQuarterOfItsSize()
     {
         foreach (var count in new[] { 1, 2 })
         {
             var small = SpellPlace.Of(1f, 1f, 0.4f, count, 1f);
             var grown = SpellPlace.Of(1f, 1f, 0.4f, count, 2f);
             Assert.Equal(2f * small.Side, grown.Side, 5);
-            // The same bottom left corner.
-            Assert.Equal(small.Bottom, grown.Bottom, 5);
-            Assert.Equal(small.Right - count * small.Side, grown.Right - count * grown.Side, 5);
-            // Past the icon's top and right.
-            Assert.True(grown.Bottom + grown.Side > 1f);
-            Assert.True(grown.Right > 1f);
+            Assert.Equal(0.25f * grown.Side, grown.Bottom + grown.Side - 1f, 5);
+            Assert.Equal(0.25f * count * grown.Side, grown.Right - 1f, 5);
         }
     }
 }

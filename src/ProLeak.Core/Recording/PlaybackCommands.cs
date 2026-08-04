@@ -215,6 +215,7 @@ public static class SpectatorFeed
         "RefreshInGameCoachMessage", "EarnIngameAchievementMessage", "RefreshAutoSendMercsMessage",
         "RefreshExtraGoldCountersMessage", "MatchmakingPlayerReadyMessage", "MatchmakingPlayerAllReadyMessage",
         "LoadViewMessage", "UpdateBuildCursorMessage", "SetRegionHiddenMessage", "SetRegionVisibleMessage", "AddMatchModifierMessage",
+        "UpdateResearchLevelMessage", "SetResearchLevelsMessage",
     };
 
     public static bool LeavesOut(string messageName) => PlayerOnly.Contains(messageName);

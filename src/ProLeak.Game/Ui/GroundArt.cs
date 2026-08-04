@@ -149,15 +149,16 @@ internal static class GroundArt
     private static void Fighter(Box box, IReadOnlyDictionary<string, object?> data)
     {
         var edge = box.Height * 0.06f;
-        box.Fill(data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
+        // Its spells shown larger (its player's legion under the mouse): framed black, then white inside.
+        var grown = data.TryGetValue("grown", out var g) && g is true;
+        box.Fill(!grown && data.TryGetValue("opener", out var o) && o is true ? Color.white : Color.black, 0f, 0f, box.Width, box.Height);
         var types = data.TryGetValue("types", out var t) ? t as IReadOnlyDictionary<string, object?> : null;
         if (types == null)
         {
-            box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
-            if (data.TryGetValue("spells", out var s) && s is IReadOnlyList<object?> spells)
-            {
-                Spells(box, spells.OfType<string>().ToList(), data.TryGetValue("grown", out var g) && g is true);
-            }
+            var inset = grown ? 2f * edge : edge;
+            if (grown) { box.Fill(Color.white, edge, edge, box.Width - 2f * edge, box.Height - 2f * edge); }
+            box.Picture(Texture(HudPictures.Path(Str(data, "image"))), inset, inset, box.Width - 2f * inset, box.Height - 2f * inset);
+            if (data.TryGetValue("spells", out var s) && s is IReadOnlyList<object?> spells) { Spells(box, spells.OfType<string>().ToList(), grown); }
         }
         else
         {
@@ -185,11 +186,13 @@ internal static class GroundArt
     {
         var place = SpellPlace.Of(box.Width, box.Height, box.Height * SpellSide, spells.Count, grown ? SpellGrown : 1f);
         var frame = place.Side * SpellFrame;
+        var inset = grown ? 2f * frame : frame;
         for (var i = 0; i < spells.Count; i++)
         {
             var x = place.Right - (i + 1) * place.Side;
             box.Fill(Color.black, x, place.Bottom, place.Side, place.Side);
-            box.Picture(Texture(HudPictures.Path(spells[i])), x + frame, place.Bottom + frame, place.Side - 2f * frame, place.Side - 2f * frame);
+            if (grown) { box.Fill(Color.white, x + frame, place.Bottom + frame, place.Side - 2f * frame, place.Side - 2f * frame); }
+            box.Picture(Texture(HudPictures.Path(spells[i])), x + inset, place.Bottom + inset, place.Side - 2f * inset, place.Side - 2f * inset);
         }
     }
 

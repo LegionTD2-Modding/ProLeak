@@ -97,6 +97,8 @@ public class SpectatorFeedTests
     [InlineData("LoadViewMessage")]                         // the legion pick the server opened for the player
     [InlineData("UpdateBuildCursorMessage")]                // a teammate's aim with their name over it
     [InlineData("AddMatchModifierMessage")]                 // the player's trophies (reached wave 21, Unbreakable)
+    [InlineData("UpdateResearchLevelMessage")]              // each one more king upgrade on the top bar, past its frame
+    [InlineData("SetResearchLevelsMessage")]
     public void TheRecordedPlayersOwnPromptsAreLeftOutForASpectator(string name)
     {
         Assert.True(ProLeak.Core.Recording.SpectatorFeed.LeavesOut(name));

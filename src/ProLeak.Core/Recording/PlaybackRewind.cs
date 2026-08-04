@@ -154,7 +154,7 @@ public static class PlaybackRewind
     private static readonly HashSet<string> State = new(StringComparer.Ordinal)
     {
         "SetWaveNumberMessage", "SetWaveTimeMessage", "SetHudSourceMessage", "SetMinimapImageMessage", "SetWestEnemiesRemainingTextMessage",
-        "SetEastEnemiesRemainingTextMessage", "UpdateResearchLevelMessage", "SetResearchLevelsMessage", "ForceSyncPlayerMessage",
+        "SetEastEnemiesRemainingTextMessage", "ForceSyncPlayerMessage",
         "RefreshMercenariesReceivedMessage", "RefreshPlayerStackrankMessage", "RefreshLeakRatioMessage", "RefreshPlayerOpeningsMessage",
         "RefreshGoldBountyRemainingMessage", "RefreshPlayerDamageTrackerMessage", "RefreshSuddenDeathCountMessage",
         "SyncQueueStateMessage",

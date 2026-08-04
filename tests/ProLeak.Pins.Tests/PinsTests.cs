@@ -485,6 +485,9 @@ public class PinsTests
         Assert.Contains("if (grown) { data[\"grown\"] = true; }", hover);
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
         Assert.Contains("SpellPlace.Of(box.Width, box.Height, box.Height * SpellSide, spells.Count, grown ? SpellGrown : 1f)", art);
+        // Grown, the fighter and each spell are framed black, then white inside.
+        Assert.Contains("if (grown) { box.Fill(Color.white, edge, edge, box.Width - 2f * edge, box.Height - 2f * edge); }", art);
+        Assert.Contains("if (grown) { box.Fill(Color.white, x + frame, place.Bottom + frame, place.Side - 2f * frame, place.Side - 2f * frame); }", art);
     }
 
     // The overview turned on again in a fight shows each pair already finished on its king at
@@ -512,7 +515,7 @@ public class PinsTests
         Assert.Contains("data[\"spells\"] = spells;", hover);
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
         var fighter = Block(art, "private static void Fighter(Box box", "if (data.ContainsKey(\"unit\"))");
-        Assert.Contains("Spells(box, spells.OfType<string>().ToList(), data.TryGetValue(\"grown\", out var g) && g is true);", fighter);
+        Assert.Contains("Spells(box, spells.OfType<string>().ToList(), grown);", fighter);
         Assert.Contains("box.Fill(Color.black, x, place.Bottom, place.Side, place.Side);", art);
     }
 

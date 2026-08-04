@@ -94,9 +94,8 @@ public readonly struct SpellPlace
     /// </summary>
     public static SpellPlace Of(float width, float height, float side, int count, float grown)
     {
-        var left = width - count * side;
-        var bottom = height - side;
         var big = side * grown;
-        return new SpellPlace(big, left + count * big, bottom);
+        var past = (big - side) / 2f;
+        return new SpellPlace(big, width + count * past, height + past - big);
     }
 }
