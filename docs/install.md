@@ -7,14 +7,46 @@ icon: material/download
 ProLeak runs on BepInEx 5. Both ways below find the game through Steam and put BepInEx and
 ProLeak's latest release into the game folder. Installing again over an install upgrades it.
 
-## Install
-
 ## Automatic install
 
-    ProLeak Setup does it all in one window: it finds the game and installs ProLeak; run again, it
-    updates or removes it. Both files are unsigned.
+ProLeak Setup does it all in one window: it finds the game and installs ProLeak; run again, it
+updates or removes it. Both files are unsigned.
 
 === ":fontawesome-brands-windows: Windows"
+
+    1. Download [ProLeakSetup.exe](https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest){ data-pl-setup="windows" }
+        and run it.
+    2. Start the game. A **Mods** entry appears in the main menu.
+
+=== ":fontawesome-brands-linux: Linux (Proton)"
+
+    1. Download [ProLeakSetup-x86_64.AppImage](https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest){ data-pl-setup="linux" },
+        make it executable (`chmod +x` on it, or the file's **Properties**) and run it.
+    2. Set the launch option it shows: in Steam, open the game's **Properties**, **General**, and
+        set its launch options to:
+
+        ```text
+        WINEDLLOVERRIDES="winhttp=n,b" %command%
+        ```
+
+        The override makes Proton load BepInEx's `winhttp.dll` instead of its own.
+
+    3. Start the game. A **Mods** entry appears in the main menu.
+
+## Manual install
+
+The install scripts do the same from a terminal, and check every download against its SHA-256
+sum. They need nothing else.
+
+=== ":fontawesome-brands-windows: Windows"
+
+    One line, in PowerShell or the Command Prompt, downloads the latest script and runs it:
+
+    ```powershell
+    powershell -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.ps1')))"
+    ```
+
+    Or keep the script, which also takes the [switches](#switches):
 
     1. Download [install.ps1](https://get.proleak.org/install.ps1)
         from the latest release.
@@ -25,26 +57,31 @@ ProLeak's latest release into the game folder. Installing again over an install 
         powershell -ExecutionPolicy Bypass -File install.ps1
         ```
 
-    3. Start the game. A **Mods** entry appears in the main menu.
+    Then start the game. A **Mods** entry appears in the main menu.
 
 === ":fontawesome-brands-linux: Linux (Proton)"
 
-    1. Download [install.sh](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh)
-        from the latest release, then run it:
+    One line downloads the latest script and runs it:
 
-        ```bash
-        bash install.sh
-        ```
+    ```bash
+    curl -fsSL https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh | bash
+    ```
 
-    2. In Steam, open the game's **Properties**, **General**, and set its launch options to:
+    Or download [install.sh](https://get.proleak.org/install.sh)
+    from the latest release and run it:
 
-        ```text
-        WINEDLLOVERRIDES="winhttp=n,b" %command%
-        ```
+    ```bash
+    bash install.sh
+    ```
 
-        The override makes Proton load BepInEx's `winhttp.dll` instead of its own.
+    Then, in Steam, open the game's **Properties**, **General**, and set its launch options to:
 
-    3. Start the game. A **Mods** entry appears in the main menu.
+    ```text
+    WINEDLLOVERRIDES="winhttp=n,b" %command%
+    ```
+
+    The override makes Proton load BepInEx's `winhttp.dll` instead of its own. Start the game: a
+    **Mods** entry appears in the main menu.
 
 If the **Mods** entry does not show, see [Troubleshooting](troubleshooting.md).
 
@@ -56,6 +93,10 @@ If the **Mods** entry does not show, see [Troubleshooting](troubleshooting.md).
 | `-Version vX.Y.Z` | `--version vX.Y.Z` | Release to install. The default is the latest release. |
 | `-Uninstall` | `--uninstall` | Remove the files the installer put in place. |
 | `-Purge` | `--purge` | With uninstall: remove the whole `ProLeak` folder too. |
+
+On Linux the one-line install takes the switches after `bash -s --`
+(`curl -fsSL https://get.proleak.org/install.sh | bash -s -- --version v1.2.0`). On Windows they go
+to the downloaded script.
 
 ## Updates
 
@@ -108,10 +149,8 @@ ProLeak needs to run alongside the game.
 === ":fontawesome-brands-windows: Windows"
 
     ```powershell
-    # (1)!
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall
-    # (2)!
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # (1)!
+    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge  # (2)!
     ```
 
     1. Keeps `ProLeak/plugins` and `ProLeak/config`.

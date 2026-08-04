@@ -14,6 +14,8 @@ hide:
 [:material-download:{ .pl-os-any }:fontawesome-brands-windows:{ .pl-os-windows }:fontawesome-brands-linux:{ .pl-os-linux } <span data-pl-setup-label>Download ProLeak</span>](install.md){ .md-button .md-button--primary data-pl-setup="auto" }
 [:material-language-python: Your first plugin](first-plugin.md){ .md-button }
 
+<p class="pl-setup-other" markdown>[Other platforms or manual install](install.md)</p>
+
 </div>
 
 <div class="grid cards" markdown>
