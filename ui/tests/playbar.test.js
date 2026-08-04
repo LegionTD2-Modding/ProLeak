@@ -475,6 +475,9 @@ test('under the time, the controls: previous wave, the wave playing, next wave, 
   // In the build phase the phase button shows the swords; in the fight, the shield.
   // The arrows, swords and shield are ProLeak's solid copies of the game's; the loop is the game's own.
   assert.strictEqual(steps()[3].attrs.src, 'hud/img/ui/attack_wht.png');
+  // The game's swords and shield are faint: only that button stacks copies of its icon, which
+  // draw it as white as the others, and no button takes a filter.
+  assert.deepStrictEqual(steps().map((s) => /proleak-timeline-solid/.test(s.className)), [false, false, false, true]);
   // One at a time: each press is answered (here refused) before the next.
   [0, 1, 2, 3].forEach((i) => {
     press(steps()[i], 0);

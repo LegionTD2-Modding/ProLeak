@@ -278,6 +278,19 @@ test('the value shows as the game colours the recommended value; the line starts
   assert.strictEqual(head.children[COLUMNS.indexOf('value')].children[0].attrs.src, 'hud/img/icons/Value32.png');
   assert.deepStrictEqual(['name', 'fighters', 'gold'].map((k) => line.children[COLUMNS.indexOf(k)].style.textAlign), ['left', 'left', 'center']);
 });
+test('the mouse on a line\'s legion says so, and leaving it for the same line says so too', () => {
+  const p = page();
+  watched(p);
+  const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[0];
+  const legion = line.children[COLUMNS.indexOf('legion')];
+  p.doc.listeners.mouseover({ target: byClass(legion, 'proleak-board-legion')[0] });
+  assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 1, all: false, legion: true });
+  p.doc.listeners.mouseover({ target: line.children[COLUMNS.indexOf('value')] });
+  assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 1, all: false });
+  const count = p.sent.length;
+  p.doc.listeners.mouseover({ target: line.children[COLUMNS.indexOf('gold')] });
+  assert.strictEqual(p.sent.length, count);
+});
 test('the mouse on a line asks for that lane and opens it as Tab does, for that player alone', () => {
   const p = page();
   watched(p);
@@ -315,7 +328,7 @@ test('with Tab on, the mouse on a line still marks that player and shows their w
   p.handlers.refreshSpectatorLeaks({ players: [{ key: 1 }, { key: 2 }], rows: [{ key: 1, percents: [0, 20] }, { key: 2, percents: [35, -1] }] });
   p.o.key({ key: 'tab' });
   const line = byClass(byClass(p.doc.body, 'proleak-board')[0], 'proleak-board-row')[1];
-  p.doc.listeners.mouseover({ target: line.children[1] });
+  p.doc.listeners.mouseover({ target: line.children[COLUMNS.indexOf('value')] });
   assert.deepStrictEqual(p.sent.pop(), { op: 'overview.hover', id: 'core/overview', player: 2, all: true });
   assert.deepStrictEqual(p.calls.filter((c) => c[0] === 'focus').pop(), ['focus', 2, { 1: 20 }, {}]);
 });

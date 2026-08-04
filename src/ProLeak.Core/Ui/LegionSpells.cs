@@ -64,3 +64,39 @@ public static class LegionSpells
         return all;
     }
 }
+
+/// <summary>
+/// Where the strip of legion spells placed on a fighter stands on its ground icon: each spell a
+/// square, the first at the icon's top right, the others leftward. Grown, the squares are larger
+/// and the strip reaches past the icon's top and right by half of what it grew, a quarter of its
+/// size when twice as large, so it still stands mostly on its fighter.
+/// </summary>
+public readonly struct SpellPlace
+{
+    private SpellPlace(float side, float right, float bottom)
+    {
+        Side = side;
+        Right = right;
+        Bottom = bottom;
+    }
+
+    /// <summary>Each spell's side.</summary>
+    public float Side { get; }
+    /// <summary>The strip's right edge, from the icon's left.</summary>
+    public float Right { get; }
+    /// <summary>The strip's bottom edge, from the icon's foot.</summary>
+    public float Bottom { get; }
+
+    /// <summary>
+    /// The strip of <paramref name="count"/> spells, each <paramref name="side"/> a side, on an
+    /// icon <paramref name="width"/> by <paramref name="height"/>, its squares <paramref name="grown"/>
+    /// times as large.
+    /// </summary>
+    public static SpellPlace Of(float width, float height, float side, int count, float grown)
+    {
+        var left = width - count * side;
+        var bottom = height - side;
+        var big = side * grown;
+        return new SpellPlace(big, left + count * big, bottom);
+    }
+}

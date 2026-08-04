@@ -320,7 +320,7 @@ public class PinsTests
     public void TheTypesShowOnTheFightersOnlyWithCtrl()
     {
         var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
-        Assert.Contains("OverviewHover.Fighters(p, bars: _hoverAll, _types)", hud);
+        Assert.Contains("OverviewHover.Fighters(p, bars: _hoverAll, _types, grown: _hoverLegion && p == _hover)", hud);
         Assert.Contains("KeyCode.LeftControl", hud);
         Assert.DoesNotContain("TypeMarks.Of", hud);
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
@@ -463,6 +463,30 @@ public class PinsTests
         Assert.Contains("w.Rolls.Cut(w.First);", Block(playback, "private string? JumpNow(", "// A state message sent again"));
     }
 
+    // The recorded team's synced states set their rolls on the game's clock, after every rolls
+    // message: as played and as sent again after a jump, they carry the whole-game fighters.
+    [Fact]
+    public void ASyncedPlayerStateKeepsTheirWholeGameFighters()
+    {
+        var playback = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("else if (item.Name == nameof(ForceSyncPlayerMessage)) { payload = WholeGameFightersSynced(w, payload); }", playback);
+        Assert.Contains("payload = WholeGameFightersSynced(w, payload);\n                }", playback.Replace("\r\n", "\n"));
+        Assert.Contains("m.rolls = all.ToList();", Block(playback, "private static byte[] WholeGameFightersSynced(", "private static object Stamped("));
+        Assert.Contains("aag.Natives.Snapshot.CurrentTime + 1", Block(playback, "private static object Stamped(", "// What is filled in, once planned"));
+    }
+
+    // The mouse on a player's legion on a board grows the spells on that player's fighters.
+    [Fact]
+    public void ALegionUnderTheMouseGrowsItsPlayersSpells()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "UiHost.cs"));
+        Assert.Contains("ProLeak.Core.Text.JsonTree.Str(hover, \"legion\") == \"true\");", host);
+        var hover = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "OverviewHover.cs"));
+        Assert.Contains("if (grown) { data[\"grown\"] = true; }", hover);
+        var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
+        Assert.Contains("SpellPlace.Of(box.Width, box.Height, box.Height * SpellSide, spells.Count, grown ? SpellGrown : 1f)", art);
+    }
+
     // The overview turned on again in a fight shows each pair already finished on its king at
     // once, from the leak results it finds.
     [Fact]
@@ -484,11 +508,12 @@ public class PinsTests
         Assert.Contains("LegionSpells.Of(picked, units[player].Select(Carries), FighterSpells())", hud);
         Assert.Contains("Ui.WatchHud.FighterSpells = services.Data.FighterSpells;", File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs")));
         var hover = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "OverviewHover.cs"));
-        Assert.Contains("else if (Spells(kv.Value.UnitId) is { Count: > 0 } spells) { data[\"spells\"] = spells; }", hover);
+        Assert.Contains("else if (Spells(kv.Value.UnitId) is { Count: > 0 } spells)", hover);
+        Assert.Contains("data[\"spells\"] = spells;", hover);
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
         var fighter = Block(art, "private static void Fighter(Box box", "if (data.ContainsKey(\"unit\"))");
-        Assert.Contains("Spells(box, spells.OfType<string>().ToList());", fighter);
-        Assert.Contains("box.Fill(Color.black, x, box.Height - side, side, side);", art);
+        Assert.Contains("Spells(box, spells.OfType<string>().ToList(), data.TryGetValue(\"grown\", out var g) && g is true);", fighter);
+        Assert.Contains("box.Fill(Color.black, x, place.Bottom, place.Side, place.Side);", art);
     }
 
     [Fact]

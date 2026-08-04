@@ -32,7 +32,7 @@ internal static class OverviewHover
     /// set out for the coming wave (PlannedBuilds), without bars. With <paramref name="ground"/>,
     /// the icons lie on the ground under the units (GroundLayers).
     /// </summary>
-    public static IEnumerable<object?> Fighters(ushort player, bool bars, bool types)
+    public static IEnumerable<object?> Fighters(ushort player, bool bars, bool types, bool grown = false)
     {
         var lane = SquareApi.GetRegion("Lane" + player).Area;
         if (lane.Width <= 0f) { yield break; }
@@ -57,7 +57,11 @@ internal static class OverviewHover
             var data = new Dictionary<string, object?> { ["image"] = kv.Value.Image };
             if (bars) { data["unit"] = kv.Value.UnitId; }
             if (types && TypeMarks.Of(kv.Value.UnitType) is { } marks) { data["types"] = marks; }
-            else if (Spells(kv.Value.UnitId) is { Count: > 0 } spells) { data["spells"] = spells; }
+            else if (Spells(kv.Value.UnitId) is { Count: > 0 } spells)
+            {
+                data["spells"] = spells;
+                if (grown) { data["grown"] = true; }
+            }
             yield return GroundOverlay.At("fighter", x, z, 2f * HalfFighter, 2f * HalfFighter, data);
         }
     }

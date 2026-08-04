@@ -56,6 +56,8 @@ internal static class WatchHud
     private static bool _hoverShown;
     // Every lane is shown through autotab: a player under the mouse is marked as a lone one is.
     private static bool _hoverAuto;
+    // The mouse is on the hovered player's legion on a board: their fighters' spells show larger.
+    private static bool _hoverLegion;
     // Ctrl is held: each fighter shown on the ground shows its types in place of its icon.
     private static bool _types;
 
@@ -267,11 +269,12 @@ internal static class WatchHud
     /// mouse shows them at once. With <paramref name="legion"/>, the mouse is on that player's
     /// legion: the spells on their fighters show larger.
     /// </summary>
-    public static void Hover(int player, bool all, string fade = "", bool auto = false)
+    public static void Hover(int player, bool all, string fade = "", bool auto = false, bool legion = false)
     {
         _hover = Convert.ToUInt16(player >= 1 && player <= 8 ? player : 0);
         _hoverAll = all;
         _hoverAuto = all && auto;
+        _hoverLegion = legion && _hover > 0;
         if (!_watching) { return; }
         // The fade first: marks drawn now start at its opacity.
         Guard(() =>
@@ -595,7 +598,7 @@ internal static class WatchHud
     private static void SendHover()
     {
         var players = Asked();
-        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, _types)).ToList());
+        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, _types, grown: _hoverLegion && p == _hover)).ToList());
         GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
         _hoverShown = players.Count > 0;
     }

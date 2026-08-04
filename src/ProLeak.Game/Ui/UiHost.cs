@@ -259,7 +259,7 @@ internal sealed class UiHost
                 {
                     var player = int.TryParse(ProLeak.Core.Text.JsonTree.Str(hover, "player"), out var p) ? p : 0;
                     WatchHud.Hover(player, ProLeak.Core.Text.JsonTree.Str(hover, "all") == "true", ProLeak.Core.Text.JsonTree.Str(hover, "fade") ?? "",
-                        ProLeak.Core.Text.JsonTree.Str(hover, "auto") == "true");
+                        ProLeak.Core.Text.JsonTree.Str(hover, "auto") == "true", ProLeak.Core.Text.JsonTree.Str(hover, "legion") == "true");
                 }
                 return;
             }

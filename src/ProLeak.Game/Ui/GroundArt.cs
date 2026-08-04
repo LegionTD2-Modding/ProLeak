@@ -76,6 +76,7 @@ internal static class GroundArt
     // player's legion is under the mouse.
     private const float SpellSide = 0.4f;
     private const float SpellFrame = 0.1f;
+    private const float SpellGrown = 2f;
 
     private static readonly Dictionary<string, Texture2D?> Pictures = new(StringComparer.Ordinal);
     private static Mesh? _quad;
@@ -153,7 +154,10 @@ internal static class GroundArt
         if (types == null)
         {
             box.Picture(Texture(HudPictures.Path(Str(data, "image"))), edge, edge, box.Width - 2f * edge, box.Height - 2f * edge);
-            if (data.TryGetValue("spells", out var s) && s is IReadOnlyList<object?> spells) { Spells(box, spells.OfType<string>().ToList()); }
+            if (data.TryGetValue("spells", out var s) && s is IReadOnlyList<object?> spells)
+            {
+                Spells(box, spells.OfType<string>().ToList(), data.TryGetValue("grown", out var g) && g is true);
+            }
         }
         else
         {
@@ -177,16 +181,15 @@ internal static class GroundArt
     // The legion spells placed on a fighter, side by side from its icon's top right corner leftward,
     // each framed in black. Grown, the strip is larger and reaches a little past the icon's top and
     // right (SpellPlace), each spell framed black, then white inside.
-    private static void Spells(Box box, IReadOnlyList<string> spells)
+    private static void Spells(Box box, IReadOnlyList<string> spells, bool grown)
     {
-        var side = box.Height * SpellSide;
-        var frame = side * SpellFrame;
-        var x = box.Width - side;
-        foreach (var spell in spells)
+        var place = SpellPlace.Of(box.Width, box.Height, box.Height * SpellSide, spells.Count, grown ? SpellGrown : 1f);
+        var frame = place.Side * SpellFrame;
+        for (var i = 0; i < spells.Count; i++)
         {
-            box.Fill(Color.black, x, box.Height - side, side, side);
-            box.Picture(Texture(HudPictures.Path(spell)), x + frame, box.Height - side + frame, side - 2f * frame, side - 2f * frame);
-            x -= side;
+            var x = place.Right - (i + 1) * place.Side;
+            box.Fill(Color.black, x, place.Bottom, place.Side, place.Side);
+            box.Picture(Texture(HudPictures.Path(spells[i])), x + frame, place.Bottom + frame, place.Side - 2f * frame, place.Side - 2f * frame);
         }
     }
 

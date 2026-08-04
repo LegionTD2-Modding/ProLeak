@@ -107,6 +107,7 @@
 .proleak-timeline-step:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
 .proleak-timeline-wave-now { width: 34px; text-align: center; font-size: 12px; font-weight: bold; color: #ffcc00; }
 .proleak-timeline-gap { width: 10px; }
+.proleak-timeline-solid { -webkit-filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 #fff); filter: drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 #fff) drop-shadow(0 0 0 #fff); }
 .proleak-timeline-step.proleak-timeline-on { opacity: 1; background: rgba(255, 204, 0, 0.35); box-shadow: 0 0 0 1px #ffcc00; }
 .proleak-timeline-peek { height: 14px; font-size: 12px; line-height: 14px; color: #cfe8ff; }
 .proleak-timeline-peek > * { vertical-align: middle; margin-right: 4px; }

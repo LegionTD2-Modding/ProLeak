@@ -47,3 +47,32 @@ public class LegionSpellsTests
         Assert.Equal(new[] { "hero_powerup_id" },
             LegionSpells.Of(new[] { "hero_powerup_id" }, new[] { Unit(new[] { "heroism_aura_ability_id" }) }, Table));
 }
+
+public class SpellPlaceTests
+{
+    [Fact]
+    public void TheStripStandsInTheIconsTopRightCorner()
+    {
+        var place = SpellPlace.Of(1f, 1f, 0.4f, 1, 1f);
+        Assert.Equal(0.4f, place.Side, 5);
+        Assert.Equal(1f, place.Right, 5);
+        Assert.Equal(0.6f, place.Bottom, 5);
+    }
+
+    [Fact]
+    public void GrownItKeepsItsBottomLeftCornerAndReachesUpAndRight()
+    {
+        foreach (var count in new[] { 1, 2 })
+        {
+            var small = SpellPlace.Of(1f, 1f, 0.4f, count, 1f);
+            var grown = SpellPlace.Of(1f, 1f, 0.4f, count, 2f);
+            Assert.Equal(2f * small.Side, grown.Side, 5);
+            // The same bottom left corner.
+            Assert.Equal(small.Bottom, grown.Bottom, 5);
+            Assert.Equal(small.Right - count * small.Side, grown.Right - count * grown.Side, 5);
+            // Past the icon's top and right.
+            Assert.True(grown.Bottom + grown.Side > 1f);
+            Assert.True(grown.Right > 1f);
+        }
+    }
+}

@@ -389,7 +389,8 @@ var ProLeakPlaybar = (function () {
       step(LoopIcon, m.loop ? 'Stop looping wave ' + m.loop + "'s fight" : "Loop this wave's fight", function () { act('loop'); },
         m.loop ? 'proleak-timeline-on' : '');
       var fight = !!(phase && phase.fight);
-      step(fight ? BuildIcon : FightIcon, fight ? "This wave's build phase" : "This wave's fight", function () { jump('phase'); });
+      // A button: its icon, or that many copies of it stacked (layers).
+      step(fight ? BuildIcon : FightIcon, fight ? "This wave's build phase" : "This wave's fight", function () { jump('phase'); }, 'proleak-timeline-solid');
       return row;
     }
 

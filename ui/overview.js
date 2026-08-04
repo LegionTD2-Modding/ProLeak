@@ -75,6 +75,8 @@ var ProLeakOverview = (function () {
     var stackrank = [];
     var players = {};
     var hovered = 0;
+    // The mouse is on the hovered line's legion: the spells on that player's fighters show larger.
+    var onLegion = false;
     // Q: the leak totals in place of the resources.
     var more = false;
     // A replay's widest entry of each column over the whole recording (BoardWidest), and the
@@ -622,6 +624,14 @@ var ProLeakOverview = (function () {
       return 0;
     }
 
+    // Whether the mouse is on a line's legion.
+    function legionAt(target) {
+      for (var node = target; node && node !== doc.body; node = node.parentNode) {
+        if (node.getAttribute && node.getAttribute('data-proleak-column') === 'legion') { return true; }
+      }
+      return false;
+    }
+
     // The waves the player cleared (0) or leaked (the percent), from the game's leaks table.
     function results(player) {
       var out = {};
@@ -644,6 +654,7 @@ var ProLeakOverview = (function () {
     // a lone player); fadeTo: 'in' or 'out' while autotab fades the lanes, nothing for what shows at once.
     function ask(fadeTo) {
       var m = { op: 'overview.hover', id: 'core/overview', player: hovered, all: advanced };
+      if (hovered && onLegion) { m.legion = true; }
       if (advanced && auto) { m.auto = true; }
       if (fadeTo) { m.fade = fadeTo; }
       send(m);
@@ -740,9 +751,13 @@ var ProLeakOverview = (function () {
         drawFighters();
       }
       var player = playerAt(e && e.target) || 0;
-      if (player === hovered) { return; }
+      var legionOn = player > 0 && legionAt(e && e.target);
+      if (player === hovered && legionOn === onLegion) { return; }
+      var moved = player !== hovered;
       hovered = player;
+      onLegion = legionOn;
       ask();
+      if (!moved) { return; }
       draw();
       focus();
     }
@@ -790,6 +805,7 @@ var ProLeakOverview = (function () {
       send({ op: 'overview.point', id: 'core/overview', x: (at.left + at.width / 2) / w, y: 1 - (at.top + at.height / 2) / h });
       if (hovered !== player) {
         hovered = player;
+        onLegion = false;
         ask();
         draw();
         focus();
@@ -835,6 +851,7 @@ var ProLeakOverview = (function () {
         build = !!m.build;
         if (!watching) {
           hovered = 0;
+          onLegion = false;
           fightersOf = 0;
           players = {};
           held = false;

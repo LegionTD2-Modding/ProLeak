@@ -614,6 +614,7 @@ internal sealed partial class LocalHost
     {
         var payload = feed.Payload(item);
         if (item.Name == nameof(UpdatePlayerRollsTimelineMessage)) { payload = WholeGameFighters(w, payload); }
+        else if (item.Name == nameof(ForceSyncPlayerMessage)) { payload = WholeGameFightersSynced(w, payload); }
         else if (item.Name == nameof(RefreshMercenariesReceivedMessage)
                  && Recording.WireBytes.Decode(typeof(RefreshMercenariesReceivedMessage), payload) is RefreshMercenariesReceivedMessage sends)
         {
@@ -1261,6 +1262,10 @@ internal sealed partial class LocalHost
                 {
                     payload = WholeGameFighters(w, payload);
                 }
+                else if (name == nameof(ForceSyncPlayerMessage))
+                {
+                    payload = WholeGameFightersSynced(w, payload);
+                }
                 else if (name == nameof(MapMessage) || name == nameof(ForceSetPlayerIdMessage))
                 {
                     payload = Recording.PlaybackSeat.Apply(name == nameof(MapMessage) ? typeof(MapMessage) : typeof(ForceSetPlayerIdMessage), payload);
@@ -1353,13 +1358,24 @@ internal sealed partial class LocalHost
         return Recording.WireBytes.Encode(m);
     }
 
+    // A player's state as the server synced it, the recorded team's only: the game sets their
+    // rolls from it as it reads it (the game's clock then, so after every rolls message), and the
+    // recording's are those of the game's start, empty before the player picks.
+    private static byte[] WholeGameFightersSynced(Watching w, byte[] payload)
+    {
+        if (Recording.WireBytes.Decode(typeof(ForceSyncPlayerMessage), payload) is not ForceSyncPlayerMessage m
+            || !w.Fighters.TryGetValue(m.player, out var all)) { return payload; }
+        m.rolls = all.ToList();
+        return Recording.WireBytes.Encode(m);
+    }
+
     // What is filled in, as it goes out: a player's fighters for the whole game come after their
     // rolls sent before, the recording's empty ones from before the fill was planned included, and
     // after those a synced state set on the game's clock.
     private static object Stamped(Watching w, object output)
     {
         if (output is not RollsOut r) { return output; }
-        var stamped = new RollsOut(r.Connection, w.Rolls.After(r.Slot, r.Tick), r.Slot, r.Fighters);
+        var stamped = new RollsOut(r.Connection, Math.Max(w.Rolls.After(r.Slot, r.Tick), aag.Natives.Snapshot.CurrentTime + 1), r.Slot, r.Fighters);
         w.Rolls.Sent(stamped.Slot, stamped.Tick);
         return stamped;
     }
