@@ -87,6 +87,80 @@ public static class PlaybackStart
         }
         return null;
     }
+
+    /// <summary>How long before the first fight playback starts at the latest, players missing or not.</summary>
+    public const long LeftAtTheLatest = 30000;
+
+    /// <summary>
+    /// Whether a player's controller is a person: a PlayFab id, never a closed or open slot, the
+    /// waves' and kings' players or a bot.
+    /// </summary>
+    public static bool IsPerson(string? controller) =>
+        !string.IsNullOrEmpty(controller) && controller != "closed" && controller != "open" && controller != "npc" && controller![0] != '_';
+
+    /// <summary>
+    /// Where playback starts: the first build phase's countdown, or once every person missing then
+    /// has joined (<paramref name="connections"/>, the game's ticks), or <see cref="LeftAtTheLatest"/>
+    /// before the first fight (<paramref name="fight"/>) when some are still missing by then. A person
+    /// the recording never shows as missing has joined.
+    /// </summary>
+    public static long WatchFrom(long countdown, long? fight, IReadOnlyCollection<int> people, IEnumerable<PlayerConnection> connections)
+    {
+        var all = connections.Where(c => people.Contains(c.Player)).OrderBy(c => c.Tick).ToList();
+        var joined = countdown;
+        foreach (var player in people)
+        {
+            var own = all.Where(c => c.Player == player).ToList();
+            if (own.LastOrDefault(c => c.Tick <= countdown) is not { Connected: false }) { continue; }
+            joined = own.FirstOrDefault(c => c.Tick > countdown && c.Connected) is { } back ? Math.Max(joined, back.Tick) : long.MaxValue;
+            if (joined == long.MaxValue) { break; }
+        }
+        if (fight is { } f) { joined = Math.Min(joined, f - LeftAtTheLatest); }
+        return joined == long.MaxValue ? countdown : Math.Max(countdown, joined);
+    }
+}
+
+/// <summary>A player's connection as a recording shows it: from <see cref="Tick"/> (the game's) on, connected or not.</summary>
+public sealed class PlayerConnection
+{
+    public PlayerConnection(int player, long tick, bool connected)
+    {
+        Player = player;
+        Tick = tick;
+        Connected = connected;
+    }
+
+    public int Player { get; }
+    public long Tick { get; }
+    public bool Connected { get; }
+}
+
+/// <summary>
+/// The ticks at which one of each player's timelines was last given a value, so a value filled in
+/// later counts as newer than each. The game keeps a timeline's value of the highest tick, and the
+/// recording's messages carry the game's clock while what playback fills in is planned on the
+/// recording's, which can lag it by seconds.
+/// </summary>
+public sealed class FillTicks
+{
+    private readonly Dictionary<int, List<long>> _sent = new();
+
+    /// <summary>A value of <paramref name="player"/>'s went out at <paramref name="tick"/>.</summary>
+    public void Sent(int player, long tick)
+    {
+        if (!_sent.TryGetValue(player, out var ticks)) { _sent[player] = ticks = new List<long>(); }
+        ticks.Add(tick);
+    }
+
+    /// <summary>The tick a value filled in at <paramref name="tick"/> goes out with: after every value sent before.</summary>
+    public long After(int player, long tick) =>
+        _sent.TryGetValue(player, out var ticks) && ticks.Count > 0 ? Math.Max(tick, ticks.Max() + 1) : tick;
+
+    /// <summary>The game cut its timelines back to <paramref name="point"/>: the values after it are gone.</summary>
+    public void Cut(long point)
+    {
+        foreach (var ticks in _sent.Values) { ticks.RemoveAll(t => t > point); }
+    }
 }
 
 /// <summary>What playback shows once a recording runs out.</summary>

@@ -110,6 +110,8 @@ internal sealed partial class LocalHost
         // Every fighter each player could build or placed all game, once planned: the recorded
         // picks are shown as these.
         public IReadOnlyDictionary<int, IReadOnlyList<string>> Fighters { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
+        // Each player's rolls sent so far: those filled in go out after them, so they show.
+        public ProLeak.Core.Recording.FillTicks Rolls { get; } = new();
         public Queue<(long Tick, object Output)> Pending { get; set; } = new();
         public long First { get; set; } = -1;
         public long Last { get; set; }
@@ -262,6 +264,59 @@ internal sealed partial class LocalHost
         }
     }
 
+    // The players a person controls (PlaybackStart.IsPerson) in a recording, up to its first fight.
+    private static HashSet<int> People(IReadOnlyList<DemoRecord> records, long? until)
+    {
+        var people = new HashSet<int>();
+        void Seen(int player, string? controller)
+        {
+            if (player >= 1 && player <= 8 && PlaybackStart.IsPerson(controller)) { people.Add(player); }
+        }
+        foreach (var r in records.TakeWhile(r => until == null || r.Tick < until))
+        {
+            var payload = r.Payload ?? Array.Empty<byte>();
+            switch (RecordName(r))
+            {
+                case nameof(SyncPlayerControllerMessage):
+                    if (Recording.WireBytes.Decode(typeof(SyncPlayerControllerMessage), payload) is SyncPlayerControllerMessage sync) { Seen(sync.player, sync.controller); }
+                    break;
+                case nameof(UpdatePlayerControllerTimelineMessage):
+                    if (Recording.WireBytes.Decode(typeof(UpdatePlayerControllerTimelineMessage), payload) is UpdatePlayerControllerTimelineMessage update) { Seen(update.player, update.value); }
+                    break;
+                case nameof(ForceSyncPlayerMessage):
+                    if (Recording.WireBytes.Decode(typeof(ForceSyncPlayerMessage), payload) is ForceSyncPlayerMessage state) { Seen(state.player, state.controller); }
+                    break;
+            }
+        }
+        return people;
+    }
+
+    // Each player's connection as the recording shows it, up to its first fight, on the game's clock.
+    private static List<PlayerConnection> Connections(IReadOnlyList<DemoRecord> records, long? until)
+    {
+        var connections = new List<PlayerConnection>();
+        foreach (var r in records.TakeWhile(r => until == null || r.Tick < until))
+        {
+            var payload = r.Payload ?? Array.Empty<byte>();
+            switch (RecordName(r))
+            {
+                case nameof(UpdatePlayerConnectedTimelineMessage):
+                    if (Recording.WireBytes.Decode(typeof(UpdatePlayerConnectedTimelineMessage), payload) is UpdatePlayerConnectedTimelineMessage c)
+                    {
+                        connections.Add(new PlayerConnection(c.player, c.tick, c.value));
+                    }
+                    break;
+                case nameof(ForceSyncPlayerMessage):
+                    if (Recording.WireBytes.Decode(typeof(ForceSyncPlayerMessage), payload) is ForceSyncPlayerMessage p)
+                    {
+                        connections.Add(new PlayerConnection(p.player, p.tick, p.isConnected));
+                    }
+                    break;
+            }
+        }
+        return connections;
+    }
+
     /// <summary>Plays the recording at <paramref name="path"/> on the next frame, as a spectator. Null, or why it cannot.</summary>
     public string? Watch(string path, string gameVersion, bool accept = false)
     {
@@ -287,9 +342,13 @@ internal sealed partial class LocalHost
         var player = new DemoPlayer(records, RecordName, LoadingSteps, TimeSyncedName, new[] { (WelcomeName, TicketName) });
         // The intro after the game starts, while players finish connecting, passes at once, and so
         // does the first build phase until every player has joined (or 30 seconds before its fight).
-        var countdown = PlaybackStart.Countdown(records, RecordName);
+        var waves = Recording.BoardFeed.Waves(records, RecordName);
+        var fight = OpenBoard.Fought(waves).FirstOrDefault()?.WaveStart;
+        long? begin = PlaybackStart.Countdown(records, RecordName) is { } countdown
+            ? PlaybackStart.WatchFrom(countdown, fight, People(records, fight), Connections(records, fight))
+            : null;
         // Started again further back: it plays from there, what comes before passing at once.
-        var from = Math.Max(countdown ?? long.MinValue, startAt ?? long.MinValue);
+        var from = Math.Max(begin ?? long.MinValue, startAt ?? long.MinValue);
         if (from > long.MinValue) { player.StartAt = from; }
         // Started again paused, it plays on fast from there to settle, then pauses at its rate.
         if (paused || rate != 1f) { player.SetRate(paused ? DemoPlayer.FastestRate : rate, 0); }
@@ -307,7 +366,7 @@ internal sealed partial class LocalHost
             var w = new Watching(path, header, player)
             {
                 Translate = verdict.Translate,
-                First = Math.Max(records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick, countdown ?? long.MinValue),
+                First = Math.Max(records.FirstOrDefault(r => RecordName(r) == TimeSyncedName)?.Tick ?? records[0].Tick, begin ?? long.MinValue),
                 Last = records[records.Count - 1].Tick,
                 Records = records,
                 Held = new HashSet<DemoRecord>(HeldRecords(records).Select(i => records[i])),
@@ -315,7 +374,7 @@ internal sealed partial class LocalHost
                 Ranks = recording.Ranks,
                 GameVersion = gameVersion,
                 Accept = accept,
-                Waves = Recording.BoardFeed.Waves(records, RecordName),
+                Waves = waves,
                 WaveIcons = (loaded.Map?.Waves ?? Array.Empty<WaveInfo>()).Where(v => v.Icon.Length > 0).GroupBy(v => v.Number)
                     .ToDictionary(g => g.Key, g => "hud/img/" + g.First().Icon),
                 SeekFloor = startAt is { } back ? back - SeekQuiet : long.MinValue,
@@ -521,6 +580,7 @@ internal sealed partial class LocalHost
         if (w.Player.Position < plan.SettledCut) { return "the recording has not reached the start of the game yet"; }
         if (!w.Player.JumpTo(target, plan.SettledTarget, now)) { return "the point lies before the recording's start"; }
         Recording.ClientRewind.To(w.First);
+        w.Rolls.Cut(w.First);
         aag.Natives.Snapshot.SetAllTime(target);
         // As a heartbeat from there would: once the game's clock runs again, it runs on until the
         // next one comes. A heartbeat sent before the jump would set the clock back: this one
@@ -538,7 +598,7 @@ internal sealed partial class LocalHost
         // What the fill adds: its stats up to the point again, the rest on the recorded clock.
         if (w.Board is { IsCompleted: true, IsFaulted: false } board)
         {
-            Apply(board.Result.Outputs.Where(o => o.Tick <= target && !(o.Output is Recording.BoardMessage)).Select(o => o.Output).ToList());
+            Apply(board.Result.Outputs.Where(o => o.Tick <= target && !(o.Output is Recording.BoardMessage)).Select(o => Stamped(w, o.Output)).ToList());
             w.Pending = new Queue<(long, object)>(board.Result.Outputs.Where(o => o.Tick > target));
         }
         w.SeekFloor = target - SeekQuiet;
@@ -1140,7 +1200,7 @@ internal sealed partial class LocalHost
             output =>
             {
                 if (output is Recording.BoardMessage m) { SendRaw(m.Tag, m.Subject, m.Payload, connection); }
-                else { Apply(new[] { output }); }
+                else { Apply(new[] { Stamped(w, output) }); }
             });
         if (stopped) { return; }
         w.Behind = due.Count >= most;
@@ -1286,10 +1346,22 @@ internal sealed partial class LocalHost
     // A recorded player's picks, shown as every fighter they had all game.
     private static byte[] WholeGameFighters(Watching w, byte[] payload)
     {
-        if (Recording.WireBytes.Decode(typeof(UpdatePlayerRollsTimelineMessage), payload) is not UpdatePlayerRollsTimelineMessage m
-            || !w.Fighters.TryGetValue(m.player, out var all)) { return payload; }
+        if (Recording.WireBytes.Decode(typeof(UpdatePlayerRollsTimelineMessage), payload) is not UpdatePlayerRollsTimelineMessage m) { return payload; }
+        w.Rolls.Sent(m.player, m.tick);
+        if (!w.Fighters.TryGetValue(m.player, out var all)) { return payload; }
         m.value = all.ToList();
         return Recording.WireBytes.Encode(m);
+    }
+
+    // What is filled in, as it goes out: a player's fighters for the whole game come after their
+    // rolls sent before, the recording's empty ones from before the fill was planned included, and
+    // after those a synced state set on the game's clock.
+    private static object Stamped(Watching w, object output)
+    {
+        if (output is not RollsOut r) { return output; }
+        var stamped = new RollsOut(r.Connection, w.Rolls.After(r.Slot, r.Tick), r.Slot, r.Fighters);
+        w.Rolls.Sent(stamped.Slot, stamped.Tick);
+        return stamped;
     }
 
     // What is filled in, once planned, is sent on the recorded clock; a plan that failed leaves

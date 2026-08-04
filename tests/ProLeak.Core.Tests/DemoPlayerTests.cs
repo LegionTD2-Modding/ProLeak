@@ -372,4 +372,74 @@ public class PlaybackStartTests
         Assert.Null(Countdown(R("SetWaveNumberMessage", 100), R("GameStartedMessage", 10250)));
         Assert.Null(Countdown(R("SetWaveNumberMessage", 42300)));
     }
+
+    private static readonly int[] Four = { 1, 2, 5, 6 };
+
+    private static PlayerConnection C(int player, long tick, bool connected) => new(player, tick, connected);
+
+    [Fact]
+    public void EveryoneThereAtTheCountdownStartsItThere()
+    {
+        // As recorded: each player connected well before the countdown, one never shown at all.
+        Assert.Equal(26900, PlaybackStart.WatchFrom(26900, 114700, Four, new[] { C(1, 1700, true), C(2, 2500, true), C(5, 7300, true) }));
+    }
+
+    [Fact]
+    public void APlayerMissingAtTheCountdownIsWaitedFor()
+    {
+        var connections = new[] { C(1, 24400, true), C(2, 24400, false), C(2, 51000, true), C(5, 24400, false), C(5, 40000, true) };
+        Assert.Equal(51000, PlaybackStart.WatchFrom(26900, 114700, Four, connections));
+    }
+
+    [Fact]
+    public void APlayerStillMissingThirtySecondsBeforeTheFightIsNoLongerWaitedFor()
+    {
+        Assert.Equal(114700 - PlaybackStart.LeftAtTheLatest, PlaybackStart.WatchFrom(26900, 114700, Four, new[] { C(6, 24400, false), C(6, 100000, true) }));
+        Assert.Equal(114700 - PlaybackStart.LeftAtTheLatest, PlaybackStart.WatchFrom(26900, 114700, Four, new[] { C(6, 24400, false) }));
+        // Without a fight to count back from, playback starts at the countdown.
+        Assert.Equal(26900, PlaybackStart.WatchFrom(26900, null, Four, new[] { C(6, 24400, false) }));
+    }
+
+    [Fact]
+    public void OnlyPeopleAreWaitedFor()
+    {
+        // Bots and the waves' players are never connected.
+        Assert.Equal(26900, PlaybackStart.WatchFrom(26900, 114700, Four, new[] { C(3, 24400, false), C(9, 24400, false) }));
+        Assert.True(PlaybackStart.IsPerson("491BC0973EA80E27"));
+        foreach (var controller in new[] { "closed", "open", "npc", "_bot", "_closed", "", null })
+        {
+            Assert.False(PlaybackStart.IsPerson(controller));
+        }
+    }
+
+    [Fact]
+    public void AFightCloserThanThirtySecondsStartsAtTheCountdown()
+    {
+        Assert.Equal(26900, PlaybackStart.WatchFrom(26900, 40000, Four, new[] { C(6, 24400, false) }));
+    }
+}
+
+public class FillTicksTests
+{
+    [Fact]
+    public void AValueFilledInGoesOutAfterEveryValueSentBefore()
+    {
+        var ticks = new FillTicks();
+        Assert.Equal(11650, ticks.After(1, 11650));
+        // The recording's empty roll carries the game's clock, ahead of the recording's.
+        ticks.Sent(1, 24500);
+        Assert.Equal(24501, ticks.After(1, 11650));
+        Assert.Equal(30000, ticks.After(1, 30000));
+        Assert.Equal(11650, ticks.After(2, 11650));
+    }
+
+    [Fact]
+    public void ValuesTheGameCutAwayNoLongerCount()
+    {
+        var ticks = new FillTicks();
+        ticks.Sent(1, 24500);
+        ticks.Sent(1, 970900);
+        ticks.Cut(26900);
+        Assert.Equal(24501, ticks.After(1, 11650));
+    }
 }

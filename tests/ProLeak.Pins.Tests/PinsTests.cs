@@ -439,6 +439,30 @@ public class PinsTests
         Assert.Contains("if (AllUnitsAnimate?.GetValue(null) is false) { AllUnitsAnimate.SetValue(null, true); }", panes);
     }
 
+    // A recording plays from its first build phase once every player has joined, or 30 seconds
+    // before its fight when some are still missing.
+    [Fact]
+    public void PlaybackStartsOnceEveryPlayerJoined()
+    {
+        var playback = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("PlaybackStart.WatchFrom(countdown, fight, People(records, fight), Connections(records, fight))", playback);
+        Assert.Contains("var from = Math.Max(begin ?? long.MinValue, startAt ?? long.MinValue);", playback);
+        Assert.Contains("records[0].Tick, begin ?? long.MinValue),", playback);
+    }
+
+    // Each player's fighters for the whole game, filled in on the recording's clock, show over
+    // the recording's rolls sent before them (empty until the player picks), at the start and
+    // after each jump.
+    [Fact]
+    public void FilledFightersShowOverTheRollsSentBefore()
+    {
+        var playback = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("else { Apply(new[] { Stamped(w, output) }); }", playback);
+        Assert.Contains(".Select(o => Stamped(w, o.Output)).ToList());", playback);
+        Assert.Contains("w.Rolls.Sent(m.player, m.tick);", Block(playback, "private static byte[] WholeGameFighters(", "private static object Stamped("));
+        Assert.Contains("w.Rolls.Cut(w.First);", Block(playback, "private string? JumpNow(", "// A state message sent again"));
+    }
+
     // The overview turned on again in a fight shows each pair already finished on its king at
     // once, from the leak results it finds.
     [Fact]
