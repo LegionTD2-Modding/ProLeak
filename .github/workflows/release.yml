@@ -106,9 +106,16 @@ jobs:
 
       - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
 
+      # The site names and links the setup files of this release.
+      - name: Read ProLeak Setup's latest release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api repos/LegionTD2-Modding/ProLeakInstaller/releases/latest > "$RUNNER_TEMP/setup-release.json" || echo '{}' > "$RUNNER_TEMP/setup-release.json"
+
       - name: Build the site at this tag
         env:
           PROLEAK_DOCS_REF: ${{ github.ref_name }}
+          PROLEAK_SETUP_RELEASE: ${{ runner.temp }}/setup-release.json
         run: tools/docs.sh build
 
       - uses: actions/upload-pages-artifact@v5

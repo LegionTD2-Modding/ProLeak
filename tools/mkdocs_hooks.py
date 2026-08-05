@@ -176,6 +176,76 @@ def plugin_list(markdown, authority_repo, registry_repo, helmet):
     return _PLUGIN_LIST.sub(lambda m: block, markdown)
 
 
+# ProLeak Setup's repository, the names every release gives the setup files (its installers.yml),
+# where GitHub serves a release's files, and where it serves the latest release's.
+SETUP_REPO = "LegionTD2-Modding/ProLeakInstaller"
+_SETUP_FILES = {
+    "windows": re.compile(r"^ProLeakSetup-[0-9][0-9A-Za-z.+-]*\.exe$"),
+    "linux": re.compile(r"^ProLeakSetup-[0-9][0-9A-Za-z.+-]*-x86_64\.AppImage$"),
+}
+_SETUP_SERVED = re.compile(rf"^https://github\.com/{re.escape(SETUP_REPO)}/releases/download/[^/?#\s\"]+/[^/?#\s\"]+$")
+# A link a release build fills: [text](target){ ... data-pl-setup="windows|linux|auto" ... }.
+_SETUP_LINK = re.compile(r'\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)\{([^}]*?)data-pl-setup="(windows|linux|auto)"([^}]*)\}')
+_RELEASE_TAG = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*)$")
+
+
+def setup_files(release):
+    """Each system's setup file in ProLeak Setup's release (GitHub's JSON), as (name, address of
+    the latest release's file); none for a system the release has no file for, or a file served
+    from anywhere else."""
+    try:
+        data = json.loads(release)
+    except (TypeError, ValueError):
+        return {}
+    found = {}
+    for asset in (data.get("assets") or []) if isinstance(data, dict) else []:
+        name = asset.get("name") if isinstance(asset, dict) else None
+        url = asset.get("browser_download_url") if isinstance(asset, dict) else None
+        if not isinstance(name, str) or not isinstance(url, str) or not _SETUP_SERVED.match(url):
+            continue
+        for system, pattern in _SETUP_FILES.items():
+            if pattern.match(name) and system not in found:
+                found[system] = (name, url)
+    return found
+
+
+def release_version(ref):
+    """The version a release tag names (v1.2.0: 1.2.0); None for a branch."""
+    match = _RELEASE_TAG.match(ref or "")
+    return match.group(1) if match else None
+
+
+def setup_links(markdown, files, version):
+    """The links to ProLeak Setup as a release build fills them: a system's link names and links
+    its file; the home page's (auto) names the version and carries each system's file for
+    docs/javascripts/setup.js to pick from. Without a file or a version, a link stays as written."""
+    def fill(match):
+        text, target, before, system, after = match.groups()
+        attrs = before + f'data-pl-setup="{system}"' + after
+        if system != "auto":
+            if system not in files:
+                return match.group(0)
+            name, url = files[system]
+            return f"[{name}]({url}){{{attrs}}}"
+        if version:
+            text = text.replace(">Download ProLeak<", f">Download ProLeak {version}<")
+            attrs = attrs.rstrip() + f' data-pl-version="{version}" '
+        for each in sorted(files):
+            attrs = attrs.rstrip() + f' data-pl-{each}="{files[each][1]}" '
+        return f"[{text}]({target}){{{attrs}}}"
+    return _SETUP_LINK.sub(fill, markdown)
+
+
+def _setup_release():
+    """ProLeak Setup's latest release as a release build read it (PROLEAK_SETUP_RELEASE, a file of
+    GitHub's JSON); empty when the build was not given one."""
+    path = os.environ.get("PROLEAK_SETUP_RELEASE", "")
+    try:
+        return pathlib.Path(path).read_text() if path else ""
+    except OSError:
+        return ""
+
+
 def on_config(config, **kwargs):
     """The game version the site is built for, shown in its announcement bar."""
     config.extra["game"] = _pin("game")
@@ -365,4 +435,6 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
 
     markdown = api(mermaid_font(trees(plugin_list(game_tables(markdown, path), _pin("authority"), _pin("registry"),
                                                    _relative_url(HELMET, page.url)), path)), path, page.url, url_of)
-    return rewrite(markdown, path, _repo(), os.environ.get("PROLEAK_DOCS_REF", "main"), IMAGES)
+    ref = os.environ.get("PROLEAK_DOCS_REF", "main")
+    markdown = setup_links(markdown, setup_files(_setup_release()), release_version(ref))
+    return rewrite(markdown, path, _repo(), ref, IMAGES)
