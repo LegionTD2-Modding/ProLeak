@@ -101,6 +101,9 @@ public class PinsTests
         var mkdocs = File.ReadAllText(Path.Combine(Root, "mkdocs.yml"));
         Assert.Contains($"site_url: {Pins()["site"]}\n", mkdocs);
         Assert.Contains($"repo_url: https://github.com/{Pins()["repo"]}\n", mkdocs);
+        var pyproject = File.ReadAllText(Path.Combine(Root, "python", "pyproject.toml"));
+        Assert.Contains($"Documentation = \"{Pins()["site"]}\"", pyproject);
+        Assert.Contains($"]({Pins()["site"]})", File.ReadAllText(Path.Combine(Root, "python", "README.md")));
     }
 
     [Fact]
@@ -145,9 +148,14 @@ public class PinsTests
         var create = release.Split('\n').Single(line => line.Contains("gh release create"));
         Assert.Contains(" install.ps1 ", create);
         Assert.Contains(" install.sh ", create);
+        var get = Block(release, "  get:\n", "  # Publishes through PyPI");
+        Assert.Contains("needs: release", get);
+        Assert.Contains("tools/get-site.sh get-site", get);
+        Assert.Contains("repo=$(python3 tools/pin.py get_repo)", get);
         var page = File.ReadAllText(Path.Combine(Root, "docs", "install.md"));
-        Assert.Contains("/releases/latest/download/install.ps1", page);
-        Assert.Contains("/releases/latest/download/install.sh", page);
+        Assert.Contains($"powershell -c \"irm {Pins()["get"]}install.ps1 | iex\"", page);
+        Assert.Contains($"curl -fsSL {Pins()["get"]}install.sh | bash", page);
+        Assert.DoesNotContain("/releases/latest/download/install.", page);
     }
 
     // Reflection by name on the game goes through the game surface (GameSurface, Core's Surface),

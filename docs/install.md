@@ -43,7 +43,7 @@ sum. They need nothing else.
     One line, in PowerShell or the Command Prompt, downloads the latest script and runs it:
 
     ```powershell
-    powershell -ExecutionPolicy Bypass -Command "[Net.ServicePointManager]::SecurityProtocol = 'Tls12'; & ([scriptblock]::Create((New-Object Net.WebClient).DownloadString('https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.ps1')))"
+    powershell -c "irm https://get.proleak.org/install.ps1 | iex"
     ```
 
     Or keep the script, which also takes the [switches](#switches):
@@ -64,7 +64,7 @@ sum. They need nothing else.
     One line downloads the latest script and runs it:
 
     ```bash
-    curl -fsSL https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh | bash
+    curl -fsSL https://get.proleak.org/install.sh | bash
     ```
 
     Or download [install.sh](https://get.proleak.org/install.sh)
@@ -148,9 +148,12 @@ ProLeak needs to run alongside the game.
 
 === ":fontawesome-brands-windows: Windows"
 
+    In PowerShell, in the folder that holds `install.ps1`:
+
     ```powershell
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall  # (1)!
-    powershell -ExecutionPolicy Bypass -File install.ps1 -Uninstall -Purge  # (2)!
+    Set-ExecutionPolicy -Scope Process Bypass -Force
+    .\install.ps1 -Uninstall  # (1)!
+    .\install.ps1 -Uninstall -Purge  # (2)!
     ```
 
     1. Keeps `ProLeak/plugins` and `ProLeak/config`.

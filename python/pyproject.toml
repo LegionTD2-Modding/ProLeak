@@ -12,7 +12,7 @@ license = "AGPL-3.0-only"
 requires-python = ">=3.12"
 
 [project.urls]
-Documentation = "https://proleak.kidev.org/"
+Documentation = "https://proleak.org/"
 Source = "https://github.com/LegionTD2-Modding/ProLeak"
 
 [tool.hatch.build.targets.wheel]

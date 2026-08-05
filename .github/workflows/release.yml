@@ -61,6 +61,48 @@ jobs:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: gh release create "$GITHUB_REF_NAME" dist/ProLeak_*.zip dist/SHA256SUMS dist/SHA256SUMS.sig install.ps1 install.sh --title "ProLeak $GITHUB_REF_NAME" --generate-notes
 
+  # Needs the org's app on the get_repo pin's repository and its Pages publishing the gh-pages
+  # branch, which this job writes; the get pin's domain points at the org's Pages.
+  get:
+    needs: release
+    runs-on: ubuntu-latest
+    steps:
+      - id: bot
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: get
+
+      - uses: actions/checkout@v7
+
+      - name: Check out the get site
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+        run: |
+          repo=$(python3 tools/pin.py get_repo)
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git" get-site
+          git -C get-site checkout -q -B main
+
+      - id: who
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          SLUG: ${{ steps.bot.outputs.app-slug }}
+        run: echo "id=$(gh api "/users/${SLUG}%5Bbot%5D" --jq .id)" >> "$GITHUB_OUTPUT"
+
+      - name: Publish this release's install scripts
+        env:
+          BOT_LOGIN: ${{ steps.bot.outputs.app-slug }}[bot]
+          BOT_EMAIL: ${{ steps.who.outputs.id }}+${{ steps.bot.outputs.app-slug }}[bot]@users.noreply.github.com
+        run: |
+          tools/get-site.sh get-site
+          cd get-site
+          git add -A
+          git diff --cached --quiet && exit 0
+          git -c user.name="$BOT_LOGIN" -c user.email="$BOT_EMAIL" commit -q -m "Serve the install scripts of $GITHUB_REF_NAME"
+          git push origin main
+
   # Publishes through PyPI's trusted publishing: the proleak project needs this repository,
   # release.yml and the pypi environment as its publisher.
   pypi:

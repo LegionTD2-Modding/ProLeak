@@ -23,7 +23,9 @@ game: "26.10a"
 unity: 2022.3.76f1
 node: 22.22.0
 repo: LegionTD2-Modding/ProLeak
-site: https://proleak.kidev.org/
+site: https://proleak.org/
+get: https://get.proleak.org/
+get_repo: LegionTD2-Modding/get
 authority: LegionTD2-Modding/.github
 registry: LegionTD2-Modding/ProLeakApprovedPlugins
 bepinex_sha256: 82f9878551030f54657792c0740d9d51a09500eeae1fba21106b0c441e6732c4
