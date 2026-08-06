@@ -73,7 +73,7 @@ jobs:
           client-id: ${{ secrets.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: get
+          repositories: ProLeakInstaller
 
       - uses: actions/checkout@v7
 
@@ -82,8 +82,13 @@ jobs:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
         run: |
           repo=$(python3 tools/pin.py get_repo)
-          git clone "https://x-access-token:${GH_TOKEN}@github.com/${repo}.git" get-site
-          git -C get-site checkout -q -B main
+          url="https://x-access-token:${GH_TOKEN}@github.com/${repo}.git"
+          if git ls-remote --exit-code --heads "$url" gh-pages > /dev/null; then
+            git clone -q --branch gh-pages --single-branch "$url" get-site
+          else
+            git init -q -b gh-pages get-site
+            git -C get-site remote add origin "$url"
+          fi
 
       - id: who
         env:
@@ -101,7 +106,7 @@ jobs:
           git add -A
           git diff --cached --quiet && exit 0
           git -c user.name="$BOT_LOGIN" -c user.email="$BOT_EMAIL" commit -q -m "Serve the install scripts of $GITHUB_REF_NAME"
-          git push origin main
+          git push origin gh-pages
 
   # Publishes through PyPI's trusted publishing: the proleak project needs this repository,
   # release.yml and the pypi environment as its publisher.

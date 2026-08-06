@@ -152,6 +152,8 @@ public class PinsTests
         Assert.Contains("needs: release", get);
         Assert.Contains("tools/get-site.sh get-site", get);
         Assert.Contains("repo=$(python3 tools/pin.py get_repo)", get);
+        Assert.Contains("git push origin gh-pages", get);
+        Assert.Contains("repositories: " + Pins()["get_repo"].Split('/')[1] + "\n", get);
         var page = File.ReadAllText(Path.Combine(Root, "docs", "install.md"));
         Assert.Contains($"powershell -c \"irm {Pins()["get"]}install.ps1 | iex\"", page);
         Assert.Contains($"curl -fsSL {Pins()["get"]}install.sh | bash", page);
