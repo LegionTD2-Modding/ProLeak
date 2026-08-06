@@ -41,20 +41,22 @@ test('the visitor\'s system: Windows or Linux, never Android or another', () => 
 test('the button links the file for the visitor\'s system and names the version and the system', () => {
   const win = released();
   Setup.apply(page([win]), WINDOWS);
-  assert.deepStrictEqual([win.label.textContent, win.attrs.href, win.attrs.title],
-    ['Download ProLeak 1.2.0 for Windows', DOWNLOAD + 'ProLeakSetup-1.2.0.exe', 'ProLeakSetup-1.2.0.exe']);
+  assert.deepStrictEqual([win.label.textContent, win.attrs.href, win.attrs.title, win.attrs['data-pl-os']],
+    ['Download ProLeak 1.2.0 for Windows', DOWNLOAD + 'ProLeakSetup-1.2.0.exe', 'ProLeakSetup-1.2.0.exe', 'windows']);
   const lin = released();
   Setup.apply(page([lin]), LINUX);
-  assert.deepStrictEqual([lin.label.textContent, lin.attrs.href], ['Download ProLeak 1.2.0 for Linux', DOWNLOAD + 'ProLeakSetup-1.2.0-x86_64.AppImage']);
+  assert.deepStrictEqual([lin.label.textContent, lin.attrs.href, lin.attrs['data-pl-os']],
+    ['Download ProLeak 1.2.0 for Linux', DOWNLOAD + 'ProLeakSetup-1.2.0-x86_64.AppImage', 'linux']);
 });
 
 test('without a file for the system, on another system, or a file from elsewhere, the button stays', () => {
+  // Without a release the words and the link stay, and the icon still shows the system.
   const none = button({});
   Setup.apply(page([none]), WINDOWS);
-  assert.deepStrictEqual([none.label.textContent, none.attrs.href], ['Download ProLeak', 'install/']);
+  assert.deepStrictEqual([none.label.textContent, none.attrs.href, none.attrs['data-pl-os']], ['Download ProLeak', 'install/', 'windows']);
   const mac = released();
   Setup.apply(page([mac]), MAC);
-  assert.deepStrictEqual([mac.label.textContent, mac.attrs.href], ['Download ProLeak 1.2.0', 'install/']);
+  assert.deepStrictEqual([mac.label.textContent, mac.attrs.href, mac.attrs['data-pl-os']], ['Download ProLeak 1.2.0', 'install/', undefined]);
   const elsewhere = button({ 'data-pl-windows': 'https://example.com/ProLeakSetup-1.2.0.exe' });
   Setup.apply(page([elsewhere]), WINDOWS);
   assert.strictEqual(elsewhere.attrs.href, 'install/');

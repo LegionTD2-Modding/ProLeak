@@ -128,6 +128,20 @@
   color: var(--md-primary-bg-color);
 }
 
+/* The download button's icon: the visitor's system once docs/javascripts/setup.js knows it,
+   else the download arrow. */
+.md-typeset .pl-hero .md-button .twemoji.pl-os-windows,
+.md-typeset .pl-hero .md-button .twemoji.pl-os-linux,
+.md-typeset .pl-hero .md-button[data-pl-os="windows"] .twemoji.pl-os-any,
+.md-typeset .pl-hero .md-button[data-pl-os="linux"] .twemoji.pl-os-any {
+  display: none;
+}
+
+.md-typeset .pl-hero .md-button[data-pl-os="windows"] .twemoji.pl-os-windows,
+.md-typeset .pl-hero .md-button[data-pl-os="linux"] .twemoji.pl-os-linux {
+  display: inline-block;
+}
+
 /* Under the hero's buttons, smaller: the other ways to install. */
 .md-typeset .pl-hero .pl-setup-other {
   margin: 0.5rem 0 0;

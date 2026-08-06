@@ -22,6 +22,7 @@ var ProLeakSetup = (function () {
     var own = system(nav);
     for (var i = 0; i < links.length; i++) {
       var link = links[i];
+      if (own) { link.setAttribute("data-pl-os", own); }
       var url = own ? link.getAttribute("data-pl-" + own) : null;
       if (!url || !Served.test(url)) { continue; }
       link.setAttribute("href", url);

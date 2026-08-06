@@ -6,7 +6,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parents[1]))
 import mkdocs_hooks as hooks  # noqa: E402
 
 DOWNLOAD = "https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/download/v1.2.0/"
-HOME = '[:material-download: <span data-pl-setup-label>Download ProLeak</span>](install.md){ .md-button .md-button--primary data-pl-setup="auto" }'
+HOME = '[:material-download:{ .pl-os-any }:fontawesome-brands-windows:{ .pl-os-windows }:fontawesome-brands-linux:{ .pl-os-linux } <span data-pl-setup-label>Download ProLeak</span>](install.md){ .md-button .md-button--primary data-pl-setup="auto" }'
 WINDOWS = '[ProLeakSetup.exe](https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest){ data-pl-setup="windows" }'
 LINUX = '[ProLeakSetup-x86_64.AppImage](https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest){ data-pl-setup="linux" }'
 
