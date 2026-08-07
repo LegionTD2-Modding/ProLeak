@@ -120,7 +120,11 @@ internal static class WatchHud
     {
         // One notch a turn of the wheel, whatever size the system gives it.
         // The camera tool reads the zoom at once.
-        if (SpectatorOverview.Shown && Input.mouseScrollDelta.y != 0f) { SpectatorOverview.Zoom(Mathf.Sign(Input.mouseScrollDelta.y)); }
+        if (SpectatorOverview.Shown && Input.mouseScrollDelta.y != 0f)
+        {
+            SpectatorOverview.Zoom(Mathf.Sign(Input.mouseScrollDelta.y));
+            Guard(State);
+        }
         Guard(LeakMarks.Tick);
         Guard(GroundCards.Tick);
         Guard(GroundSwords.Tick);

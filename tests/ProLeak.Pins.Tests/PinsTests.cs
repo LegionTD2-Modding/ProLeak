@@ -500,6 +500,19 @@ public class PinsTests
         Assert.Contains("if (grown) { box.Fill(Color.white, x + frame, place.Bottom + frame, place.Side - 2f * frame, place.Side - 2f * frame); }", art);
     }
 
+    // The wheel zooms the overview's panes through the camera tool's zoom, which the tool reads at
+    // once.
+    [Fact]
+    public void TheWheelsZoomShowsInTheCameraTool()
+    {
+        var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
+        Assert.Contains("PaneTuning.Shared.Wheel(notches);", overview);
+        Assert.Contains("FromKing * ZoomNow", overview);
+        Assert.Contains("ZoomNow * Convert.ToSingle(tool.Distance)", overview);
+        var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
+        Assert.Contains("SpectatorOverview.Zoom(Mathf.Sign(Input.mouseScrollDelta.y));\n            Guard(State);", hud.Replace("\r\n", "\n"));
+    }
+
     // The overview turned on again in a fight shows each pair already finished on its king at
     // once, from the leak results it finds.
     [Fact]

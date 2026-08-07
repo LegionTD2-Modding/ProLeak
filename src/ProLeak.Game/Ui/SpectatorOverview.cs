@@ -376,11 +376,7 @@ internal static class SpectatorOverview
         private const float FollowSeconds = 1f;
         // The wheel zooms every pane (PaneTuning.Zoom); each shows as far toward its king as the
         // camera tool has it.
-        private const float ZoomStep = 0.06f;
-        private const float Closest = 0.6f;
-        private const float Farthest = 1.6f;
-        // The panes start three notches of the wheel out (a notch out multiplies by 1 + ZoomStep).
-        private static float _zoom = (1f + ZoomStep) * (1f + ZoomStep) * (1f + ZoomStep);
+        private static float ZoomNow => Convert.ToSingle(PaneTuning.Shared.Zoom);
 
         private sealed class Slot
         {
@@ -433,7 +429,7 @@ internal static class SpectatorOverview
         /// <summary>The wheel turned: every pane comes closer (up) or goes farther (down), at once.</summary>
         public static void Zoom(float notches)
         {
-            _zoom = Mathf.Clamp(_zoom * (1f - ZoomStep * notches), Closest, Farthest);
+            PaneTuning.Shared.Wheel(notches);
             Again();
         }
 
@@ -524,7 +520,7 @@ internal static class SpectatorOverview
             var king = HudApi.GetHudSourceUnit(side);
             if (king < 0) { return; }
             var at = Snapshot.UnitProperties[king].Position.GetMostRecentPosition();
-            ScreenPanes.Shared.LookFrom(pane, new Vector3(at.x, 0f, at.z) + FromKing * _zoom);
+            ScreenPanes.Shared.LookFrom(pane, new Vector3(at.x, 0f, at.z) + FromKing * ZoomNow);
         }
 
         // The pair's lanes, or the one it builds on together.
@@ -541,7 +537,7 @@ internal static class SpectatorOverview
             var tool = PaneTuning.Shared.Of(TopDown.On);
             var toward = Convert.ToSingle(tool.TowardKing);
             ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot - toward,
-                lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop - toward, _zoom * Convert.ToSingle(tool.Distance));
+                lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop - toward, ZoomNow * Convert.ToSingle(tool.Distance));
         }
 
         // The end: each side's king in its half, with the game's banners.

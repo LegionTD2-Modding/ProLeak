@@ -137,10 +137,50 @@ public class PaneTuningTests
         var t = Asked();
         t.Turn(dev: true, orthographic: false, "lift", 1);
         var listed = t.Listed(false).Cast<Dictionary<string, object?>>().ToList();
-        Assert.Equal(new[] { "width", "height", "lift", "distance", "king", "x", "y", "z", "pitch", "yaw", "roll" }, listed.Select(k => k["key"] as string));
+        Assert.Equal(new[] { "width", "height", "lift", "distance", "zoom", "king", "x", "y", "z", "pitch", "yaw", "roll" }, listed.Select(k => k["key"] as string));
         Assert.Equal("+0.02", listed[2]["value"]);
-        Assert.Equal("perspective width 0.80 height 1.00 lift +0.02 distance 1.00 king +1.00 x 0.00 y 0.00 z 0.00 pitch 0 yaw 0 roll 0 stretch 1.25",
+        Assert.Equal("1.19", listed[4]["value"]);
+        Assert.Equal("perspective width 0.80 height 1.00 lift +0.02 distance 1.00 zoom 1.19 king +1.00 x 0.00 y 0.00 z 0.00 pitch 0 yaw 0 roll 0 stretch 1.25",
             t.Line(false));
+    }
+
+    [Fact]
+    public void TheWheelZoomsThePanesAndTheToolReadsIt()
+    {
+        // The wheel works in every game, without the tool: three notches out to start, a notch in
+        // takes 6% off.
+        var t = new PaneTuning();
+        Assert.Equal(1.06 * 1.06 * 1.06, t.Zoom, 6);
+        t.Wheel(1);
+        Assert.Equal(1.06 * 1.06 * 1.06 * 0.94, t.Zoom, 6);
+        Assert.Contains(" zoom 1.12 ", t.Line(false));
+        Assert.Contains(t.Listed(true).Cast<Dictionary<string, object?>>(), k => k["key"] as string == "zoom" && k["value"] as string == "1.12");
+    }
+
+    [Fact]
+    public void TheWheelZoomStaysWithinItsBounds()
+    {
+        var t = new PaneTuning();
+        for (var i = 0; i < 40; i++) { t.Wheel(1); }
+        Assert.Equal(PaneTuning.Closest, t.Zoom, 6);
+        for (var i = 0; i < 40; i++) { t.Wheel(-1); }
+        Assert.Equal(PaneTuning.Farthest, t.Zoom, 6);
+    }
+
+    [Fact]
+    public void TheToolTurnsTheZoomAsTheWheelDoesOnlyOnceAsked()
+    {
+        var t = new PaneTuning();
+        Assert.False(t.Turn(dev: true, orthographic: false, "zoom", 1));
+        Assert.Equal(1.06 * 1.06 * 1.06, t.Zoom, 6);
+        Assert.True(t.Ask(dev: true));
+        // Its plus goes a notch farther, as the wheel turned down; its double ones ten notches.
+        Assert.True(t.Turn(dev: true, orthographic: false, "zoom", 1));
+        Assert.Equal(1.06 * 1.06 * 1.06 * 1.06, t.Zoom, 6);
+        Assert.True(t.Turn(dev: true, orthographic: true, "zoom", -10));
+        Assert.Equal(Math.Pow(1.06, 4) * Math.Pow(0.94, 10), t.Zoom, 6);
+        Assert.True(t.Turn(dev: true, orthographic: false, "reset", 0));
+        Assert.Equal(1.06 * 1.06 * 1.06, t.Zoom, 6);
     }
 
     [Fact]
@@ -159,6 +199,9 @@ public class PaneTuningTests
             Assert.Equal(10.0, again.Of(true).Roll, 6);
             Assert.Equal(NarrowView.Share + 0.02, again.Of(false).Width, 6);
             Assert.Equal(0.0, again.Of(false).Roll);
+            // The wheel's zoom lasts the session only.
+            t.Wheel(1);
+            Assert.DoesNotContain("zoom", File.ReadAllText(path));
         }
         finally
         {

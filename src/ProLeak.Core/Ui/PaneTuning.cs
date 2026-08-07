@@ -71,6 +71,19 @@ public sealed class PaneTuning
     /// <summary>The steps one press turns: one, or ten (the tool's outer buttons).</summary>
     public static readonly IReadOnlyList<int> Presses = new[] { -10, -1, 1, 10 };
 
+    /// <summary>The wheel's zoom: a notch in takes this share off how far the panes stand, a notch out adds it.</summary>
+    public const double ZoomStep = 0.06;
+
+    /// <summary>The wheel's bounds: the closest and the farthest the panes stand.</summary>
+    public const double Closest = 0.6;
+    public const double Farthest = 1.6;
+
+    // The panes start three notches of the wheel out.
+    private const double ZoomStart = (1.0 + ZoomStep) * (1.0 + ZoomStep) * (1.0 + ZoomStep);
+
+    private const string ZoomKey = "zoom";
+    private const string ZoomFormat = "0.00";
+
     /// <summary>The overview's one tool.</summary>
     public static PaneTuning Shared { get; } = new();
 
@@ -86,6 +99,15 @@ public sealed class PaneTuning
 
     /// <summary>The settings of the overview (<paramref name="orthographic"/>: looking straight down).</summary>
     public Settings Of(bool orthographic) => new(_views[Name(orthographic)]);
+
+    /// <summary>
+    /// How far the panes stand, multiplied, as the wheel has it: both views share it, and it lasts
+    /// the session (the file keeps the settings only).
+    /// </summary>
+    public double Zoom { get; private set; } = ZoomStart;
+
+    /// <summary>The wheel turned <paramref name="notches"/> (up: closer), in any game: the zoom within its bounds.</summary>
+    public void Wheel(double notches) => Zoom = Math.Max(Closest, Math.Min(Farthest, Zoom * (1.0 - ZoomStep * notches)));
 
     /// <summary>Whether <c>-cameras</c> asked for the tool this game.</summary>
     public bool Asked { get; private set; }
@@ -122,7 +144,13 @@ public sealed class PaneTuning
         if (key == "reset")
         {
             foreach (var k in Knobs) { values[k.Key] = k.Start; }
+            Zoom = ZoomStart;
             Save();
+            return true;
+        }
+        if (key == ZoomKey && Presses.Contains(steps))
+        {
+            for (var i = 0; i < Math.Abs(steps); i++) { Wheel(-Math.Sign(steps)); }
             return true;
         }
         var knob = Knobs.FirstOrDefault(k => k.Key == key);
@@ -135,17 +163,25 @@ public sealed class PaneTuning
     private static double Bound(Knob knob, double value) => Math.Max(knob.Least, Math.Min(knob.Most, value));
 
     /// <summary>The view's settings as the tool lists them, the wheel's zoom after Distance: key, name, value as written.</summary>
-    public List<object?> Listed(bool orthographic) => Knobs.Select<Knob, object?>(k => new Dictionary<string, object?>
+    public List<object?> Listed(bool orthographic) => Read(orthographic).Select<(string Key, string Label, string Value), object?>(r => new Dictionary<string, object?>
     {
-        ["key"] = k.Key, ["label"] = k.Label, ["value"] = Written(k, _views[Name(orthographic)][k.Key]),
+        ["key"] = r.Key, ["label"] = r.Label, ["value"] = r.Value,
     }).ToList();
 
     /// <summary>The view's settings on one line, for the log: <c>perspective width 0.80 height 1.00 ...</c>.</summary>
-    public string Line(bool orthographic)
+    public string Line(bool orthographic) =>
+        Name(orthographic) + " " + string.Join(" ", Read(orthographic).Select(r => r.Key + " " + r.Value))
+        + " stretch " + Of(orthographic).Stretch.ToString("0.00", CultureInfo.InvariantCulture);
+
+    // Each setting of the view as written, the wheel's zoom after Distance.
+    private IEnumerable<(string Key, string Label, string Value)> Read(bool orthographic)
     {
         var values = _views[Name(orthographic)];
-        return Name(orthographic) + " " + string.Join(" ", Knobs.Select(k => k.Key + " " + Written(k, values[k.Key])))
-            + " stretch " + Of(orthographic).Stretch.ToString("0.00", CultureInfo.InvariantCulture);
+        foreach (var k in Knobs)
+        {
+            yield return (k.Key, k.Label, Written(k, values[k.Key]));
+            if (k.Key == "distance") { yield return (ZoomKey, "Zoom", Zoom.ToString(ZoomFormat, CultureInfo.InvariantCulture)); }
+        }
     }
 
     private static string Written(Knob k, double value) => value.ToString(k.Format, CultureInfo.InvariantCulture);
