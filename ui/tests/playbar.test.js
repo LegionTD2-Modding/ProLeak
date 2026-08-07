@@ -135,7 +135,7 @@ test('the timeline shows while asked for: the time, divisions, each build phase 
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-build').map((m) => m.style.left), ['0%', (136.6 / 900 * 100) + '%']);
   // Each build phase holds its wave's icon (above the line) and the shield (under it); a fight, the swords.
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-mark').map((m) => m.children.map((i) => i.attrs.src)),
-    [['hud/img/icons/Crab.png', 'hud/img/ui/defense_wht.png'], ['hud/img/ui/attack_wht.png'], ['hud/img/icons/Wale.png', 'hud/img/ui/defense_wht.png']]);
+    [['hud/img/icons/Crab.png', 'proleak/solid/ui/defense_wht.png'], ['proleak/solid/ui/attack_wht.png'], ['hud/img/icons/Wale.png', 'proleak/solid/ui/defense_wht.png']]);
   const cursor = byClass(panel, 'proleak-timeline-cursor')[0];
   assert.strictEqual(cursor.style.left, '10%');
   assert.strictEqual(byClass(cursor, 'proleak-timeline-knob').length, 1);
@@ -429,7 +429,7 @@ test('on the line a pale cursor follows the mouse where a click would go, and un
   // Near the start of a phase it stands where a click goes: wave 1's fight, 0:12 before now.
   line().listeners.mousemove({ clientX: 154 });
   assert.deepStrictEqual(read(), ['1:18', 'W1 fight', '-0:12']);
-  assert.strictEqual(byClass(panel(), 'proleak-timeline-peek-icon')[0].attrs.src, 'hud/img/ui/attack_wht.png');
+  assert.strictEqual(byClass(panel(), 'proleak-timeline-peek-icon')[0].attrs.src, 'proleak/solid/ui/attack_wht.png');
   // Drawn again as playback goes on, it stays, its distance from now following.
   b.set(shown({ seconds: 100, timeline: true }));
   assert.strictEqual(ghost().style.display, 'block');
@@ -474,13 +474,10 @@ test('under the time, the controls: previous wave, the wave playing, next wave, 
   assert.strictEqual(byClass(doc.body, 'proleak-timeline-wave-now')[0].textContent, 'W1');
   // In the build phase the phase button shows the swords; in the fight, the shield.
   // The arrows, swords and shield are ProLeak's solid copies of the game's; the loop is the game's own.
-  const layers = () => steps()[3].children.map((c) => c.attrs.src);
-  assert.deepStrictEqual(layers(), Array(7).fill('hud/img/ui/attack_wht.png'));
-  // The game's swords and shield are faint: only that button stacks copies of its icon, which
-  // draw it as white as the others, and no button takes a filter.
-  assert.deepStrictEqual(steps().map((s) => /proleak-timeline-solid/.test(s.className)), [false, false, false, true]);
+  assert.deepStrictEqual(steps().map((s) => s.attrs.src), ['proleak/solid/small-icons/left-arrow.png',
+    'proleak/solid/small-icons/right-arrow.png', 'hud/img/small-icons/cycle.png', 'proleak/solid/ui/attack_wht.png']);
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
-  assert.doesNotMatch(css, /\.proleak-timeline-(step|solid|layer)[^{]*\{[^}]*filter/);
+  assert.doesNotMatch(css, /\.proleak-timeline-step[^{]*\{[^}]*filter/);
   // One at a time: each press is answered (here refused) before the next.
   [0, 1, 2, 3].forEach((i) => {
     press(steps()[i], 0);
@@ -488,7 +485,7 @@ test('under the time, the controls: previous wave, the wave playing, next wave, 
   });
   assert.deepStrictEqual(sent.filter((m) => m.op === 'playback.control').map((m) => m.button), ['previous', 'next', 'loop', 'phase']);
   b.set(shown({ timeline: true, seconds: 90, loop: 1 }));
-  assert.deepStrictEqual(layers(), Array(7).fill('hud/img/ui/defense_wht.png'));
+  assert.strictEqual(steps()[3].attrs.src, 'proleak/solid/ui/defense_wht.png');
   assert.strictEqual(steps()[3].attrs.title, "This wave's build phase");
   assert.match(steps()[2].className, /proleak-timeline-on/);
   b.set(shown({ timeline: true, seconds: 140 }));

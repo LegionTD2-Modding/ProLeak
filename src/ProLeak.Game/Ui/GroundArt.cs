@@ -381,13 +381,7 @@ internal static class GroundArt
             }
             else if (solid)
             {
-                var pixels = texture.GetPixels32();
-                var rgba = new byte[pixels.Length * 4];
-                for (var i = 0; i < pixels.Length; i++) { (rgba[i * 4], rgba[i * 4 + 1], rgba[i * 4 + 2], rgba[i * 4 + 3]) = (pixels[i].r, pixels[i].g, pixels[i].b, pixels[i].a); }
-                AlphaStretch.Solid(rgba);
-                for (var i = 0; i < pixels.Length; i++) { pixels[i].a = rgba[i * 4 + 3]; }
-                texture.SetPixels32(pixels);
-                texture.Apply(updateMipmaps: true);
+                SolidPixels.Apply(texture, mipmaps: true);
             }
         }
         Pictures[key] = texture;

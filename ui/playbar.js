@@ -41,14 +41,13 @@ var ProLeakPlaybar = (function () {
   var LeastHalf = 15;
   // A click this close to the start of a phase goes to it.
   var SnapPixels = 6;
-  var BuildIcon = 'hud/img/ui/defense_wht.png';
-  var LoopIcon = 'hud/img/small-icons/cycle.png';
-  var PreviousIcon = 'hud/img/small-icons/left-arrow.png';
-  var NextIcon = 'hud/img/small-icons/right-arrow.png';
-  var FightIcon = 'hud/img/ui/attack_wht.png';
   // The game's shield, swords and arrows, solid: ProLeak makes the copies from the game's own as it
   // starts (the game draws the swords and shield faint, the arrows with soft edges).
-  var SolidLayers = 7;
+  var BuildIcon = 'proleak/solid/ui/defense_wht.png';
+  var LoopIcon = 'hud/img/small-icons/cycle.png';
+  var PreviousIcon = 'proleak/solid/small-icons/left-arrow.png';
+  var NextIcon = 'proleak/solid/small-icons/right-arrow.png';
+  var FightIcon = 'proleak/solid/ui/attack_wht.png';
   var SeekingId = 'proleak-playback-seeking';
   var Spinner = 'hud/img/ui/loading.gif';
   // The spinner is drawn, and the screen darkened, before the seek goes out: the game stands
@@ -375,14 +374,9 @@ var ProLeakPlaybar = (function () {
     function controls(m) {
       var row = el('div', 'proleak-timeline-controls');
       var phase = phaseAt(m.marks, m.seconds || 0) || (m.marks || [])[0] || null;
-      // A button: its icon, or that many copies of it stacked (layers).
-      function step(src, title, press, extra, layers) {
-        var b = el(layers ? 'span' : 'img', 'proleak-timeline-step' + (extra ? ' ' + extra : ''));
-        if (layers) {
-          for (var i = 0; i < layers; i++) { b.appendChild(el('img', 'proleak-timeline-layer')).setAttribute('src', src); }
-        } else {
-          b.setAttribute('src', src);
-        }
+      function step(src, title, press, extra) {
+        var b = el('img', 'proleak-timeline-step' + (extra ? ' ' + extra : ''));
+        b.setAttribute('src', src);
         b.setAttribute('title', title);
         b.addEventListener('mousedown', function (e) {
           if (e && e.stopPropagation) { e.stopPropagation(); }
@@ -397,8 +391,7 @@ var ProLeakPlaybar = (function () {
       step(LoopIcon, m.loop ? 'Stop looping wave ' + m.loop + "'s fight" : "Loop this wave's fight", function () { act('loop'); },
         m.loop ? 'proleak-timeline-on' : '');
       var fight = !!(phase && phase.fight);
-      step(fight ? BuildIcon : FightIcon, fight ? "This wave's build phase" : "This wave's fight", function () { jump('phase'); },
-        'proleak-timeline-solid', SolidLayers);
+      step(fight ? BuildIcon : FightIcon, fight ? "This wave's build phase" : "This wave's fight", function () { jump('phase'); });
       return row;
     }
 

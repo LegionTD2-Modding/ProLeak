@@ -130,6 +130,7 @@ internal sealed class UiHost
             using var file = File.Create(Path.Combine(_aeon, Folder, name));
             s.CopyTo(file);
         }
+        WriteSolidPictures();
         File.WriteAllText(Path.Combine(_aeon, Gateway), injected);
         // The sends over each lane's cave, each kind once with its count (caveicons.js).
         var cave = Path.Combine(_aeon, CavePage);
@@ -144,6 +145,27 @@ internal sealed class UiHost
         Patches.Install(_harmony, GameSurface.Method("ui.hud.register-bindings") ?? throw new InvalidOperationException("the game has no HudController.RegisterBindings"),
             "ui", postfix: new HarmonyMethod(typeof(UiHost), nameof(RegisterBindingsPostfix)));
         _enabled = true;
+    }
+
+    // The game's faint pictures the UI shows solid (SolidAlpha), put into ProLeak's UI folder from
+    // the copies made once from the game's own (SolidPixels.Cache); one that cannot be made is
+    // copied as it is.
+    private void WriteSolidPictures()
+    {
+        foreach (var picture in ProLeak.Core.Ui.SolidAlpha.UiPictures)
+        {
+            var to = Path.Combine(_aeon, ProLeak.Core.Ui.SolidAlpha.Address(Folder, picture));
+            try
+            {
+                var png = File.ReadAllBytes(Path.Combine(_aeon, picture));
+                Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+                File.WriteAllBytes(to, SolidPixels.Png(png) ?? png);
+            }
+            catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+            {
+                _log.Log(LogHub.CoreSource, LogLevel.Warning, "solid copy of " + picture + ": " + e.Message);
+            }
+        }
     }
 
     /// <summary>Removes generated files (start and exit).</summary>

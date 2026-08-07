@@ -313,7 +313,28 @@ public class PinsTests
     {
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
         Assert.Contains("Texture(HudPictures.Path(SwordsPicture), solid: true)", art);
-        Assert.Contains("AlphaStretch.Solid(", art);
+        Assert.Contains("SolidPixels.Apply(texture, mipmaps: true);", art);
+    }
+
+    // The playbar shows the solid copies ProLeak makes of the game's swords, shield and arrows as
+    // the UI is installed, at the addresses it writes them to.
+    [Fact]
+    public void ThePlaybarShowsTheSolidCopiesTheUiInstallWrites()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "UiHost.cs"));
+        Assert.Contains("WriteSolidPictures();\n        File.WriteAllText(Path.Combine(_aeon, Gateway), injected);", host.Replace("\r\n", "\n"));
+        Assert.Contains("File.WriteAllBytes(to, SolidPixels.Png(png) ?? png);", host);
+        Assert.Contains("private const string Folder = \"proleak\";", host);
+        var solid = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Core", "Ui", "SolidAlpha.cs"));
+        var bar = File.ReadAllText(Path.Combine(Root, "ui", "playbar.js"));
+        var pictures = new[] { "ui/attack_wht.png", "ui/defense_wht.png", "small-icons/left-arrow.png", "small-icons/right-arrow.png" };
+        foreach (var picture in pictures)
+        {
+            Assert.Contains("\"hud/img/" + picture + "\"", solid);
+            Assert.Contains("'proleak/solid/" + picture + "'", bar);
+            Assert.DoesNotContain("'hud/img/" + picture + "'", bar);
+        }
+        Assert.Contains("folder + \"/solid/\" + HudPictures.Path(picture).Substring(\"hud/img/\".Length)", solid);
     }
 
     // The icons on the ground never carry a mana bar.
