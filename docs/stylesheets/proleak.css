@@ -158,8 +158,8 @@
   opacity: 1;
 }
 
-/* The hero's buttons rise and glow under the mouse, their icon nudging ahead; a light sweeps
-   across the orange one now and then. */
+/* The hero's buttons rise and glow under the mouse, their icon riding up with them in a short
+   hop; a light sweeps across the orange one now and then. */
 .md-typeset .pl-hero .md-button {
   position: relative;
   overflow: hidden;
@@ -219,7 +219,13 @@
 
 .md-typeset .pl-hero .md-button:hover .twemoji,
 .md-typeset .pl-hero .md-button:focus-visible .twemoji {
-  transform: translateY(0.1rem) scale(1.15);
+  animation: pl-icon-hop 0.45s ease-out both;
+}
+
+@keyframes pl-icon-hop {
+  0% { transform: scale(1); }
+  45% { transform: translateY(-0.12rem) scale(1.15); }
+  100% { transform: scale(1.08); }
 }
 
 .md-typeset .pl-hero .md-button:active {
@@ -234,6 +240,10 @@
   .md-typeset .pl-hero .md-button--primary::after {
     animation: none;
     display: none;
+  }
+  .md-typeset .pl-hero .md-button:hover .twemoji,
+  .md-typeset .pl-hero .md-button:focus-visible .twemoji {
+    animation: none;
   }
 }
 
