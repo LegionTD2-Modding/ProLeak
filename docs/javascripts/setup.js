@@ -4,7 +4,7 @@
 // Without a file for it, the button keeps its link and words; on another system, its icon too.
 var ProLeakSetup = (function () {
   "use strict";
-  var Served = /^https:\/\/github\.com\/LegionTD2-Modding\/ProLeakInstaller\/releases\/download\/[^\/?#]+\/[^\/?#]+$/;
+  var Served = /^https:\/\/github\.com\/LegionTD2-Modding\/ProLeakInstaller\/releases\/latest\/download\/(ProLeakSetup\.exe|ProLeakSetup-x86_64\.AppImage)$/;
   var Names = { windows: "Windows", linux: "Linux" };
 
   // The visitor's system as the browser tells it: "windows", "linux" (not Android) or null.

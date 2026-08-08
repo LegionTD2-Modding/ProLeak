@@ -179,11 +179,9 @@ def plugin_list(markdown, authority_repo, registry_repo, helmet):
 # ProLeak Setup's repository, the names every release gives the setup files (its installers.yml),
 # where GitHub serves a release's files, and where it serves the latest release's.
 SETUP_REPO = "LegionTD2-Modding/ProLeakInstaller"
-_SETUP_FILES = {
-    "windows": re.compile(r"^ProLeakSetup-[0-9][0-9A-Za-z.+-]*\.exe$"),
-    "linux": re.compile(r"^ProLeakSetup-[0-9][0-9A-Za-z.+-]*-x86_64\.AppImage$"),
-}
+_SETUP_FILES = {"windows": "ProLeakSetup.exe", "linux": "ProLeakSetup-x86_64.AppImage"}
 _SETUP_SERVED = re.compile(rf"^https://github\.com/{re.escape(SETUP_REPO)}/releases/download/[^/?#\s\"]+/[^/?#\s\"]+$")
+SETUP_LATEST = f"https://github.com/{SETUP_REPO}/releases/latest/download/"
 # A link a release build fills: [text](target){ ... data-pl-setup="windows|linux|auto" ... }.
 _SETUP_LINK = re.compile(r'\[((?:[^\[\]]|\[[^\]]*\])*)\]\(([^)\s]+)\)\{([^}]*?)data-pl-setup="(windows|linux|auto)"([^}]*)\}')
 _RELEASE_TAG = re.compile(r"^v([0-9]+\.[0-9]+\.[0-9]+[0-9A-Za-z.+-]*)$")
@@ -203,9 +201,9 @@ def setup_files(release):
         url = asset.get("browser_download_url") if isinstance(asset, dict) else None
         if not isinstance(name, str) or not isinstance(url, str) or not _SETUP_SERVED.match(url):
             continue
-        for system, pattern in _SETUP_FILES.items():
-            if pattern.match(name) and system not in found:
-                found[system] = (name, url)
+        for system, setup in _SETUP_FILES.items():
+            if name == setup:
+                found[system] = (name, SETUP_LATEST + name)
     return found
 
 

@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Setup = require('../../docs/javascripts/setup.js');
 
-const DOWNLOAD = 'https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/download/v1.2.0/';
+const DOWNLOAD = 'https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest/download/';
 
 // The home page's button as a release build writes it.
 function button(attrs) {
@@ -20,8 +20,8 @@ function button(attrs) {
 const page = (links) => ({ querySelectorAll: () => links });
 const released = () => button({
   'data-pl-version': '1.2.0',
-  'data-pl-windows': DOWNLOAD + 'ProLeakSetup-1.2.0.exe',
-  'data-pl-linux': DOWNLOAD + 'ProLeakSetup-1.2.0-x86_64.AppImage',
+  'data-pl-windows': DOWNLOAD + 'ProLeakSetup.exe',
+  'data-pl-linux': DOWNLOAD + 'ProLeakSetup-x86_64.AppImage',
 });
 
 const WINDOWS = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)', platform: 'Win32' };
@@ -42,11 +42,11 @@ test('the button links the file for the visitor\'s system and names the version 
   const win = released();
   Setup.apply(page([win]), WINDOWS);
   assert.deepStrictEqual([win.label.textContent, win.attrs.href, win.attrs.title, win.attrs['data-pl-os']],
-    ['Download ProLeak 1.2.0 for Windows', DOWNLOAD + 'ProLeakSetup-1.2.0.exe', 'ProLeakSetup-1.2.0.exe', 'windows']);
+    ['Download ProLeak 1.2.0 for Windows', DOWNLOAD + 'ProLeakSetup.exe', 'ProLeakSetup.exe', 'windows']);
   const lin = released();
   Setup.apply(page([lin]), LINUX);
   assert.deepStrictEqual([lin.label.textContent, lin.attrs.href, lin.attrs['data-pl-os']],
-    ['Download ProLeak 1.2.0 for Linux', DOWNLOAD + 'ProLeakSetup-1.2.0-x86_64.AppImage', 'linux']);
+    ['Download ProLeak 1.2.0 for Linux', DOWNLOAD + 'ProLeakSetup-x86_64.AppImage', 'linux']);
 });
 
 test('without a file for the system, on another system, or a file from elsewhere, the button stays', () => {
@@ -57,7 +57,14 @@ test('without a file for the system, on another system, or a file from elsewhere
   const mac = released();
   Setup.apply(page([mac]), MAC);
   assert.deepStrictEqual([mac.label.textContent, mac.attrs.href, mac.attrs['data-pl-os']], ['Download ProLeak 1.2.0', 'install/', undefined]);
-  const elsewhere = button({ 'data-pl-windows': 'https://example.com/ProLeakSetup-1.2.0.exe' });
+  const elsewhere = button({ 'data-pl-windows': 'https://example.com/ProLeakSetup.exe' });
   Setup.apply(page([elsewhere]), WINDOWS);
   assert.strictEqual(elsewhere.attrs.href, 'install/');
+  // Only the setup files' own names, from the latest release.
+  const named = button({ 'data-pl-windows': 'https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/download/v1.2.0/ProLeakSetup.exe' });
+  Setup.apply(page([named]), WINDOWS);
+  assert.strictEqual(named.attrs.href, 'install/');
+  const other = button({ 'data-pl-windows': DOWNLOAD + 'Other.exe' });
+  Setup.apply(page([other]), WINDOWS);
+  assert.strictEqual(other.attrs.href, 'install/');
 });
