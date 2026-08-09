@@ -544,6 +544,24 @@ test('a recording row leaves the same room above its content as below its button
   assert.match(rule('.proleak-match-actions .proleak-small'), /margin-bottom: 0;/);
 });
 
+test('a tab under the mouse lights up as one that takes a click, and the open tab keeps its gold bar', () => {
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rule = (sel) => {
+    const m = new RegExp('^' + sel.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ' \\{([^}]*)\\}', 'm').exec(css);
+    assert.ok(m, sel);
+    return m[1];
+  };
+  // Every tab keeps room for the bar, so a tab lit or opened does not move the others.
+  assert.match(rule('.proleak-tab'), /border-bottom: 2px solid transparent;/);
+  assert.match(rule('.proleak-tab'), /transition: /);
+  assert.match(rule('.proleak-tab:hover'), /background-color: rgba\(255, 255, 255, 0\.1\);/);
+  assert.match(rule('.proleak-tab:hover'), /border-bottom-color: rgba\(230, 180, 76, 0\.6\);/);
+  assert.match(rule('.proleak-tab:hover'), /color: #ffe2a0;/);
+  assert.match(rule('.proleak-tab.active'), /border-bottom-color: #e6b44c;/);
+  // The open tab's rule comes after the hover's, which has the same weight: its bar stays full gold.
+  assert.ok(css.indexOf('\n.proleak-tab.active {') > css.indexOf('\n.proleak-tab:hover {'));
+});
+
 test('a dropdown opens under its own button, whatever the game offsets its options panels by', () => {
   const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'proleak.css'), 'utf8');
   const rule = (sel) => {

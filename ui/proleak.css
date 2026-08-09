@@ -12,8 +12,11 @@
 .proleak-button:hover { background: rgba(255, 255, 255, 0.18); }
 .proleak-emphasized { border-color: #e6b44c; }
 .proleak-tabbar { display: flex; align-items: flex-end; border-bottom: 1px solid rgba(255, 255, 255, 0.2); margin-bottom: 1vh; }
-.proleak-tab { display: inline-block; padding: 0.6vh 1vw; cursor: pointer; color: white; }
-.proleak-tab.active { border-bottom: 2px solid #e6b44c; }
+/* A tab lights up under the mouse, as the game's own do; the open one keeps its gold bar. */
+.proleak-tab { display: inline-block; padding: 0.6vh 1vw; cursor: pointer; color: white; border-bottom: 2px solid transparent;
+  transition: background-color 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out; }
+.proleak-tab:hover { background-color: rgba(255, 255, 255, 0.1); border-bottom-color: rgba(230, 180, 76, 0.6); color: #ffe2a0; }
+.proleak-tab.active { border-bottom-color: #e6b44c; }
 /* A page that is one tab bar fills the game's frame: the bar stays put, the open tab's content scrolls. */
 .proleak-page.proleak-page-tabbed { height: 100%; margin: 0; box-sizing: border-box; overflow: hidden; }
 .proleak-page-tabbed > .proleak-column, .proleak-page-tabbed > .proleak-column > .proleak-tabs,
