@@ -7,7 +7,7 @@ namespace ProLeak.Game.Ui;
 internal static class SolidPixels
 {
     // Stretches the opacity of the texture (readable) as SolidAlpha does.
-    public static void Apply(Texture2D texture, bool mipmaps)
+    private static void Apply(Texture2D texture)
     {
         var pixels = texture.GetPixels32();
         var rgba = new byte[pixels.Length * 4];
@@ -15,8 +15,17 @@ internal static class SolidPixels
         SolidAlpha.Apply(rgba);
         for (var i = 0; i < pixels.Length; i++) { pixels[i].a = rgba[i * 4 + 3]; }
         texture.SetPixels32(pixels);
-        texture.Apply(updateMipmaps: mipmaps);
+        texture.Apply(updateMipmaps: false);
     }
+
+    /// <summary>Where the copies are kept across starts (ProLeak's cache folder); unset, each start makes them.</summary>
+    public static SolidCache? Cache { get; set; }
+
+    /// <summary>
+    /// The solid copy of the game's <paramref name="picture"/> (its bytes <paramref name="png"/>),
+    /// from <see cref="Cache"/> once made; null when it cannot be made.
+    /// </summary>
+    public static byte[]? Of(string picture, byte[] png) => Cache != null ? Cache.Of(picture, png) : Png(png);
 
     /// <summary>A PNG picture's solid copy, as a PNG; null when it cannot be read.</summary>
     public static byte[]? Png(byte[] png)
@@ -25,7 +34,7 @@ internal static class SolidPixels
         try
         {
             if (!texture.LoadImage(png)) { return null; }
-            Apply(texture, mipmaps: false);
+            Apply(texture);
             return texture.EncodeToPNG();
         }
         finally

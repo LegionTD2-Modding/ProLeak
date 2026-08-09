@@ -374,14 +374,11 @@ internal static class GroundArt
         if (inside && !path.Contains("..") && File.Exists(file))
         {
             texture = new Texture2D(2, 2, TextureFormat.RGBA32, mipChain: true) { wrapMode = TextureWrapMode.Clamp, name = "ProLeak.Ground." + path };
-            if (!texture.LoadImage(File.ReadAllBytes(file)))
+            var png = File.ReadAllBytes(file);
+            if (!texture.LoadImage(solid ? SolidPixels.Of(path, png) ?? png : png))
             {
                 UnityEngine.Object.Destroy(texture);
                 texture = null;
-            }
-            else if (solid)
-            {
-                SolidPixels.Apply(texture, mipmaps: true);
             }
         }
         Pictures[key] = texture;

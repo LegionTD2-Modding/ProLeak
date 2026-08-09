@@ -159,7 +159,7 @@ internal sealed class UiHost
             {
                 var png = File.ReadAllBytes(Path.Combine(_aeon, picture));
                 Directory.CreateDirectory(Path.GetDirectoryName(to)!);
-                File.WriteAllBytes(to, SolidPixels.Png(png) ?? png);
+                File.WriteAllBytes(to, SolidPixels.Of(picture, png) ?? png);
             }
             catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
             {

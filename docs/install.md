@@ -134,6 +134,7 @@ Legion TD 2/  the game folder
       stream.json  port and token of the event stream, while it listens
     logs/  `core.log` and `<id>.log`
     cache/registry.json  registry and release lookups, kept for an hour
+    cache/solid/  the game's swords, shield and arrows made solid, once
     .installed  the list of installed files
 ```
 

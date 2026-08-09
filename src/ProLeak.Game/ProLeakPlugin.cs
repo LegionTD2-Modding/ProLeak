@@ -123,6 +123,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
             UiHost = new Ui.UiHost(paths.GameRoot, _uiHarmony, _log);
             Ui.GroundArt.Root = UiHost.Aeon;
+            Ui.SolidPixels.Cache = new ProLeak.Core.Ui.SolidCache(Path.Combine(paths.Root, "cache", "solid"), Ui.SolidPixels.Png);
             UiHost.EndScreenAsked += ReopenEndScreen;
             UiHost.PlaybackButton += (button, value) => _local?.PressPlaybackButton(button, value);
             UiHost.Install();

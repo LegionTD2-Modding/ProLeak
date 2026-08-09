@@ -313,7 +313,7 @@ public class PinsTests
     {
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
         Assert.Contains("Texture(HudPictures.Path(SwordsPicture), solid: true)", art);
-        Assert.Contains("SolidPixels.Apply(texture, mipmaps: true);", art);
+        Assert.Contains("texture.LoadImage(solid ? SolidPixels.Of(path, png) ?? png : png)", art);
     }
 
     // The playbar shows the solid copies ProLeak makes of the game's swords, shield and arrows as
@@ -323,7 +323,11 @@ public class PinsTests
     {
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "UiHost.cs"));
         Assert.Contains("WriteSolidPictures();\n        File.WriteAllText(Path.Combine(_aeon, Gateway), injected);", host.Replace("\r\n", "\n"));
-        Assert.Contains("File.WriteAllBytes(to, SolidPixels.Png(png) ?? png);", host);
+        Assert.Contains("File.WriteAllBytes(to, SolidPixels.Of(picture, png) ?? png);", host);
+        // Made once, kept in ProLeak's cache folder across starts.
+        var plugin = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs"));
+        var cache = plugin.IndexOf("Ui.SolidPixels.Cache = new ProLeak.Core.Ui.SolidCache(Path.Combine(paths.Root, \"cache\", \"solid\"), Ui.SolidPixels.Png);", System.StringComparison.Ordinal);
+        Assert.InRange(cache, 0, plugin.IndexOf("UiHost.Install();", System.StringComparison.Ordinal));
         Assert.Contains("private const string Folder = \"proleak\";", host);
         var solid = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Core", "Ui", "SolidAlpha.cs"));
         var bar = File.ReadAllText(Path.Combine(Root, "ui", "playbar.js"));
