@@ -96,6 +96,9 @@ markdown_extensions:
       permalink: true
       title: On this page
   - material.extensions.preview:
+      sources:
+        exclude:
+          - README.md
       targets:
         include:
           - api/*
@@ -148,7 +151,7 @@ nav:
       - Replay your games: replay-your-games.md
       - Stream events: stream-events.md
       - Local games: local-games.md
-  - Tutorial:
+  - Guides:
       - Your first plugin: first-plugin.md
       - Plugin basics: writing-plugins.md
       - Handling events: events-guide.md
