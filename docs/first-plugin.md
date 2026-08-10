@@ -157,28 +157,28 @@ This plugin keeps a log of the waves you leak, toasts each leak, and lists them 
 ```python title="main.py"
 from proleak import chat, on, ui
 
-_leaks = {}  # (1)!
+leaked = {}  # (1)!
 
 
 @on("game.started")  # (2)!
 def reset(ev):
-    _leaks.clear()
+    leaked.clear()
 
 
 @on("player.leaked")
 def record(ev):
     if not ev.player.is_local or ev.percent == 0: # (3)!
         return
-    _leaks[ev.wave] = ev.percent
+    leaked[ev.wave] = ev.percent
     ui.toast(f"You leaked {ev.percent:.0f}% of wave {ev.wave}")
 
 
 @chat.command("leaks")
 def leaks(cmd):
-    if not _leaks:
+    if not leaked:
         cmd.reply("no leaks yet")
         return
-    lines = [f"wave {w}: {p:.0f}%" for w, p in sorted(_leaks.items())]
+    lines = [f"wave {w}: {p:.0f}%" for w, p in sorted(leaked.items())]
     cmd.reply(", ".join(lines))
 ```
 

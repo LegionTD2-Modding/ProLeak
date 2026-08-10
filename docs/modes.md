@@ -17,6 +17,7 @@ Modes run on the [local server](local-games.md) only, which for now needs develo
 ```python
 from proleak import modes
 
+
 @modes.mode(
     "half", title="Half damage", subtitle="Every hit does half its damage."
 )
@@ -29,9 +30,11 @@ def setup(game):
     game.mercenaries.enabled = False  # (2)!
     game.waves.build_seconds = lambda wave, seconds: 20  # (3)!
 
+
 @modes.on("unit.damaged", pre=True)  # (4)!
 def halve(ev):
     ev.damage *= 0.5
+
 
 @modes.on("wave.ended")
 def bonus(ev):
@@ -75,6 +78,12 @@ RULES = "Every wave pays double.\n\n- 15 s build phases\n- No mercenaries"
 def setup(game):
     ...
 ```
+
+`modes.mode` also takes `map` (`"legiontd2"`, the classic map, or `"legiontd2_2v2"`; unset,
+`local_map` when set, otherwise the map the lanes call for), `players` (the players a side the
+mode is made for), `assets` (the game assets only the mode uses: see [Game
+assets](assets.md#registering-the-games-assets)) and `record=True`, which records the mode's games
+while the player [records games](replay-your-games.md#recording-your-games).
 
 Past one row of cards (six, with the game's own), the cards shrink into even rows of at most six,
 with room under each row for the links; past two rows, the rows scroll. `modes.play("half")` starts
@@ -202,6 +211,7 @@ switched-off system, Embargo, PvE, the weekly challenge). Unlocking lifts only t
 def no_refunds(ev):
     for player in ev.game.players:
         player.lock("selling", "No refunds during a wave")
+
 
 @modes.on("wave.ended")
 def refunds(ev):

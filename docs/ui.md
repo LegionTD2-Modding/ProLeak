@@ -31,6 +31,8 @@ next to the game item with that name, or at the end when there is none.
 from proleak import camera, ui
 
 ui.unit_menu.add("First person", lambda unit: camera.pov(unit))
+
+
 def mine(unit):
     return unit.owner is not None and unit.owner.is_local
 

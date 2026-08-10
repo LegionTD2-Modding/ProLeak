@@ -129,11 +129,15 @@ Legion TD 2/  the game folder
     config/
       proleak.yml  core settings and the disabled plugin list
       <id>.yml  the settings of each plugin
+      cameras.json  the replay views' camera settings
+      run-anyway.json  changed game parts the player runs anyway
     data/
       <id>/  files a plugin writes (`ctx.data_dir`)
       stream.json  port and token of the event stream, while it listens
+    recordings/  the games ProLeak saved, to watch again
     logs/  `core.log` and `<id>.log`
     cache/registry.json  registry and release lookups, kept for an hour
+    cache/plugin-needs.json  what each plugin uses, from its source
     cache/solid/  the game's swords, shield and arrows made solid, once
     .installed  the list of installed files
 ```
