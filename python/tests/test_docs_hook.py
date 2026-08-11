@@ -58,6 +58,10 @@ TABLES = {
         {"units": [{"unit": "c", "name": "Crab Warlock"}], "percent": 88, "map": None, "elo_below": 2000, "playstyle": "Fiesta"},
     ],
     "powerful_mercenaries": [{"unit": "a", "name": "Brute"}, {"unit": "b", "name": "Imp"}, {"unit": "c", "name": "Ogre"}],
+    "leak_shares": [{"wave": w, "leaker": 0.75, "leaker_1v1": 0.9, "catch": 0.1, "hourglass": 0.2 * w}
+                    for w in range(1, 22)],
+    "boss_fixed_bounties": [{"wave": 10, "bounty": 25}, {"wave": 20, "bounty": 50}],
+    "hourglass_weights": [{"players": 4, "attacker": 2.68, "others": 0.44}, {"players": 2, "attacker": 1.34, "others": 0.66}],
 }
 
 
@@ -71,6 +75,40 @@ def test_game_table_placeholders_are_filled_from_the_data_file(tmp_path):
     assert "| Seedling and Eggsack | 75% | on the classic map |" in out
     assert "| Crab Warlock | 88% | under 2000 Elo, for Fiesta |" in out
     assert out.endswith("Powerful: Brute, Imp and Ogre.")
+
+
+def test_the_leak_tables_and_chart_come_from_the_map_data(tmp_path):
+    data = tmp_path / "game-tables.json"
+    data.write_text(json.dumps(TABLES))
+    md = ("<!-- game-table leak_shares -->\n\nBosses: <!-- game-table boss_fixed_bounties -->.\n\n"
+          "<!-- game-table leak_hourglass_chart -->\n\n<!-- game-table hourglass_weights -->")
+    out = hooks.game_tables(md, "game-logic.md", data)
+    assert "| 1 | 0.75 | 0.90 | 0.10 | 0.20 |\n| 5 | 0.75 | 0.90 | 0.10 | 1.00 |" in out
+    assert "| 21 | 0.75 | 0.90 | 0.10 | 4.20 |\n\nBosses: 25 and 50." in out
+    assert '    x-axis "Wave" [1, 5, 10, 11, 15, 21]\n    y-axis "Share of the bounty" 0 --> 4.5\n' in out
+    assert "    bar [0.20, 1.00, 2.00, 2.20, 3.00, 4.20]" in out
+    assert "| 4 against 4 | 2.68 | 0.44 |\n| 2 against 2 | 1.34 | 0.66 |\n| Any other | 1 | 1 |" in out
+
+
+def test_a_table_in_a_list_item_keeps_the_placeholders_indent(tmp_path):
+    data = tmp_path / "game-tables.json"
+    data.write_text(json.dumps(TABLES))
+    out = hooks.game_tables("1. The weights:\n\n    <!-- game-table hourglass_weights -->\n", "game-logic.md", data)
+    assert out == ("1. The weights:\n\n    | Teams | Leaker's attacker | Others |\n    |---|---|---|\n"
+                   "    | 4 against 4 | 2.68 | 0.44 |\n    | 2 against 2 | 1.34 | 0.66 |\n    | Any other | 1 | 1 |\n")
+
+
+def test_a_leak_table_without_a_shown_wave_stops_the_build(tmp_path):
+    data = tmp_path / "game-tables.json"
+    data.write_text(json.dumps(dict(TABLES, leak_shares=TABLES["leak_shares"][:10])))
+    with pytest.raises(ValueError, match="leak_shares"):
+        hooks.game_tables("<!-- game-table leak_shares -->", "game-logic.md", data)
+
+
+def test_a_sections_game_sources_never_show_on_the_page():
+    md = "## Leak gold\n\n<!-- game-sources rules: EnemyLeaks; client: MvpScore -->\nWhen a lane leaks."
+    assert hooks.game_sources(md) == "## Leak gold\n\nWhen a lane leaks."
+    assert hooks.game_sources("No marker here.") == "No marker here."
 
 
 def test_an_unknown_game_table_stops_the_build(tmp_path):

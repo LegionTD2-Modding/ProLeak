@@ -4,6 +4,7 @@ game UI's (ui/)."""
 import html
 import json
 import logging
+import math
 import os
 import pathlib
 import posixpath
@@ -115,9 +116,46 @@ def _skip_condition(rule):
     return ", ".join(parts) or "always"
 
 
+# The waves the leak shares table and chart show (the map has a row for each).
+_LEAK_WAVES = (1, 5, 10, 11, 15, 21)
+_TEAMS = {4: "4 against 4", 3: "3 against 3", 2: "2 against 2"}
+# The game sources a section of a page describes (<!-- game-sources rules: A, B; client: C -->),
+# named so the section can be checked after a game update. The page shows nothing of it.
+GAME_SOURCES = re.compile(r"^<!-- game-sources (.*?) -->\n?", re.M)
+
+
+def _share(value):
+    return f"{value:.2f}"
+
+
+def _leak_rows(data):
+    by_wave = {row["wave"]: row for row in data["leak_shares"]}
+    missing = [w for w in _LEAK_WAVES if w not in by_wave]
+    if missing:
+        raise KeyError(f"leak_shares for waves {missing}")
+    return [by_wave[w] for w in _LEAK_WAVES]
+
+
 def _game_table(name, data):
     if name == "game":
         return data["game"]
+    if name == "leak_shares":
+        rows = [f"| {r['wave']} | {_share(r['leaker'])} | {_share(r['leaker_1v1'])} | {_share(r['catch'])} | {_share(r['hourglass'])} |"
+                for r in _leak_rows(data)]
+        return "\n".join(["| Wave | Leaker's share back | The same, one against one | Catch | Hourglass |",
+                          "|---|---|---|---|---|"] + rows)
+    if name == "leak_hourglass_chart":
+        rows = _leak_rows(data)
+        top = math.ceil(max(r["hourglass"] for r in rows) * 2) / 2
+        return "\n".join([f"    x-axis \"Wave\" [{', '.join(str(r['wave']) for r in rows)}]",
+                          f"    y-axis \"Share of the bounty\" 0 --> {_number(float(top))}",
+                          f"    bar [{', '.join(_share(r['hourglass']) for r in rows)}]"])
+    if name == "boss_fixed_bounties":
+        bounties = [_number(b["bounty"]) for b in data[name]]
+        return bounties[0] if len(bounties) == 1 else ", ".join(bounties[:-1]) + " and " + bounties[-1]
+    if name == "hourglass_weights":
+        rows = [f"| {_TEAMS.get(r['players'], r['players'])} | {_number(r['attacker'])} | {_number(r['others'])} |" for r in data[name]]
+        return "\n".join(["| Teams | Leaker's attacker | Others |", "|---|---|---|"] + rows + ["| Any other | 1 | 1 |"])
     if name in ("mastermind_pick_weights", "mastermind_role_weights"):
         rows = [f"| {w['name']} | {_number(w['weight'])} |" for w in data[name]]
         return "\n".join(["| Fighter | Weight |", "|---|---|"] + rows)
@@ -136,12 +174,21 @@ def game_tables(markdown, page_path, data_file=None):
     data = json.loads((data_file or _ROOT / "docs" / "game-tables.json").read_text())
 
     def fill(match):
+        # A value of several lines keeps the placeholder's indent (a table inside a list item).
+        line_start = markdown.rfind("\n", 0, match.start()) + 1
+        indent = markdown[line_start:match.start()]
         try:
-            return _game_table(match.group(1), data)
+            value = _game_table(match.group(1), data)
+            return value.replace("\n", "\n" + indent) if indent.strip(" ") == "" else value
         except KeyError:
             raise ValueError(f"{page_path} names the game table {match.group(1)}, which docs/game-tables.json does not hold")
 
     return _GAME_TABLE.sub(fill, markdown)
+
+
+def game_sources(markdown):
+    """The page without its game-sources markers."""
+    return GAME_SOURCES.sub("", markdown)
 
 
 def _pin(key):
@@ -431,7 +478,7 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         found = files.get_file_from_path(docs_path)
         return None if found is None else found.url
 
-    markdown = api(mermaid_font(trees(plugin_list(game_tables(markdown, path), _pin("authority"), _pin("registry"),
+    markdown = api(mermaid_font(trees(plugin_list(game_tables(game_sources(markdown), path), _pin("authority"), _pin("registry"),
                                                    _relative_url(HELMET, page.url)), path)), path, page.url, url_of)
     ref = os.environ.get("PROLEAK_DOCS_REF", "main")
     markdown = setup_links(markdown, setup_files(_setup_release()), release_version(ref))

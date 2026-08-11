@@ -229,5 +229,181 @@
       "unit": "witch_unit_id",
       "name": "Witch"
     }
+  ],
+  "leak_shares": [
+    {
+      "wave": 1,
+      "leaker": 0.75,
+      "leaker_1v1": 0.9,
+      "catch": 0.1,
+      "hourglass": 0.2
+    },
+    {
+      "wave": 2,
+      "leaker": 0.73,
+      "leaker_1v1": 0.88,
+      "catch": 0.1,
+      "hourglass": 0.2
+    },
+    {
+      "wave": 3,
+      "leaker": 0.69,
+      "leaker_1v1": 0.85,
+      "catch": 0.1,
+      "hourglass": 0.28
+    },
+    {
+      "wave": 4,
+      "leaker": 0.68,
+      "leaker_1v1": 0.81,
+      "catch": 0.1,
+      "hourglass": 0.28
+    },
+    {
+      "wave": 5,
+      "leaker": 0.66,
+      "leaker_1v1": 0.76,
+      "catch": 0.1,
+      "hourglass": 0.34
+    },
+    {
+      "wave": 6,
+      "leaker": 0.6,
+      "leaker_1v1": 0.7,
+      "catch": 0.1,
+      "hourglass": 0.42
+    },
+    {
+      "wave": 7,
+      "leaker": 0.51,
+      "leaker_1v1": 0.63,
+      "catch": 0.1,
+      "hourglass": 0.52
+    },
+    {
+      "wave": 8,
+      "leaker": 0.41,
+      "leaker_1v1": 0.55,
+      "catch": 0.1,
+      "hourglass": 0.64
+    },
+    {
+      "wave": 9,
+      "leaker": 0.3,
+      "leaker_1v1": 0.46,
+      "catch": 0.1,
+      "hourglass": 0.78
+    },
+    {
+      "wave": 10,
+      "leaker": 0.18,
+      "leaker_1v1": 0.36,
+      "catch": 0.1,
+      "hourglass": 0.94
+    },
+    {
+      "wave": 11,
+      "leaker": 0.05,
+      "leaker_1v1": 0.25,
+      "catch": 0.1,
+      "hourglass": 1.12
+    },
+    {
+      "wave": 12,
+      "leaker": 0.05,
+      "leaker_1v1": 0.13,
+      "catch": 0.1,
+      "hourglass": 1.32
+    },
+    {
+      "wave": 13,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 1.54
+    },
+    {
+      "wave": 14,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 1.78
+    },
+    {
+      "wave": 15,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 2.04
+    },
+    {
+      "wave": 16,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 2.32
+    },
+    {
+      "wave": 17,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 2.62
+    },
+    {
+      "wave": 18,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 2.94
+    },
+    {
+      "wave": 19,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 3.28
+    },
+    {
+      "wave": 20,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 3.64
+    },
+    {
+      "wave": 21,
+      "leaker": 0.05,
+      "leaker_1v1": 0.05,
+      "catch": 0.1,
+      "hourglass": 4.02
+    }
+  ],
+  "boss_fixed_bounties": [
+    {
+      "wave": 10,
+      "bounty": 25
+    },
+    {
+      "wave": 20,
+      "bounty": 50
+    }
+  ],
+  "hourglass_weights": [
+    {
+      "players": 4,
+      "attacker": 2.68,
+      "others": 0.44
+    },
+    {
+      "players": 3,
+      "attacker": 1.98,
+      "others": 0.51
+    },
+    {
+      "players": 2,
+      "attacker": 1.34,
+      "others": 0.66
+    }
   ]
 }

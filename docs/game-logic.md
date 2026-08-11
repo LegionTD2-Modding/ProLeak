@@ -13,6 +13,7 @@ draw's tables are read from that version's files.
 
 ## Power score
 
+<!-- game-sources client: MvpScore -->
 The power score drives the scoreboard's stack rank, the shutdown bounty and the team gold split.
 The game takes it at the start of a wave and again as its rewards are given.
 
@@ -89,6 +90,7 @@ xychart-beta
 
 ## Shutdown bounty
 
+<!-- game-sources rules: Shutdowns, Equalizer; client: MvpScore -->
 When a player's lane leaks, the other team is paid that player's shutdown bounty, at most once
 per player per wave. A player has a bounty only when their team is ahead.
 
@@ -161,17 +163,11 @@ factors without the last wave's.
 
 ## Leak gold
 
+<!-- game-sources rules: EnemyLeaks, EnemyDeath, Equalizer, UpdateGoldBountyRemaining, Globals -->
 When a lane leaks, each of its wave units still alive pays out in its own way as it dies. The
 wave's row in the map data sets the shares:
 
-| Wave | Leaker's share back | The same, one against one | Catch | Hourglass |
-|---|---|---|---|---|
-| 1 | 0.75 | 0.90 | 0.10 | 0.20 |
-| 5 | 0.66 | 0.76 | 0.10 | 0.34 |
-| 10 | 0.18 | 0.36 | 0.10 | 0.94 |
-| 11 | 0.05 | 0.25 | 0.10 | 1.12 |
-| 15 | 0.05 | 0.05 | 0.10 | 2.04 |
-| 21 | 0.05 | 0.05 | 0.10 | 4.02 |
+<!-- game-table leak_shares -->
 
 The fields are `goldbountyleakleakerpercent`, `leakpercent1v1`, `goldbountyleakkillpercent`
 and `goldbountyleakhgpercent`, and every wave has its own values; the table shows some. A
@@ -182,9 +178,7 @@ leaked unit killed by its own lane's player pays none of these: that player gets
 %%{init: {"xyChart": {"width": 640, "height": 300}, "themeVariables": {"xyChart": {"backgroundColor": "transparent", "plotColorPalette": "#f39321", "titleColor": "#8b95a1", "xAxisLabelColor": "#8b95a1", "xAxisTitleColor": "#8b95a1", "xAxisTickColor": "#8b95a1", "xAxisLineColor": "#8b95a1", "yAxisLabelColor": "#8b95a1", "yAxisTitleColor": "#8b95a1", "yAxisTickColor": "#8b95a1", "yAxisLineColor": "#8b95a1"}}}}%%
 xychart-beta
     title "Hourglass share by wave"
-    x-axis "Wave" [1, 5, 10, 11, 15, 21]
-    y-axis "Share of the bounty" 0 --> 4.5
-    bar [0.20, 0.34, 0.94, 1.12, 2.04, 4.02]
+<!-- game-table leak_hourglass_chart -->
 ```
 
 Where the bounty of a leaked unit goes as it dies:
@@ -205,12 +199,7 @@ As a leaked unit dies with its `Bounty`:
     against one). Each of its players takes the gold times their team gold multiplier (see [Shutdown
     bounty](#shutdown-bounty)) times a weight, rounded. The leaker's attacker takes at least 1.
 
-    | Teams | Leaker's attacker | Others |
-    |---|---|---|
-    | 4 against 4 | 2.68 | 0.44 |
-    | 3 against 3 | 1.98 | 0.51 |
-    | 2 against 2 | 1.34 | 0.66 |
-    | Any other | 1 | 1 |
+    <!-- game-table hourglass_weights -->
 
 2. The leaker gets `round(Bounty * LeakerShare)` back. A player whose worker score is below the
     game's average gets more:
@@ -240,6 +229,7 @@ BossBounty = BossFixedBounty + LifeLeftShare * (Bounty - BossFixedBounty)
 
 ## Target choice
 
+<!-- game-sources rules: FindAnotherTarget; client: NearbyTargets, UnitProperties -->
 A unit looks for a target every 0.5 seconds among the enemies within 1.2 times its radius plus
 its acquisition range, and keeps its target in between. Each candidate gets a score, and the
 lowest wins. A [game mode](modes.md#policies) can replace the choice.
@@ -274,6 +264,7 @@ lane (up to 20) against ten times its own distance to that fighter.
 
 ## Purchase queues
 
+<!-- game-sources rules: HireMercenary, KingUpgrades, TrainWorkerRateBased; client: TrainingQueue -->
 A shift-click, or a click without enough mythium or gold, queues a mercenary, a worker or a
 king upgrade. The server tries the queues when the resources change, at these moments only:
 
@@ -291,6 +282,7 @@ queues empty. The worker queue stays from one wave to the next.
 
 ## Recommended value
 
+<!-- game-sources rules: UpdateRecommendedValues, BotRecommendedValue -->
 After each wave's rewards, and at the end of each sudden death wave, the server sets each
 player's extra recommended value. The HUD adds it to the next wave's own recommended value. It
 is what the player's attacker can send next:
@@ -321,6 +313,7 @@ mercenaries warp to the lanes.
 
 ## MVP score
 
+<!-- game-sources rules: VictoryDefeat; client: MvpScore -->
 Each team's MVP is the player with the highest MVP score at the end of the game. The score is
 truncated to a whole number:
 
@@ -367,6 +360,7 @@ the Wealth term.
 
 ## Auto Power send
 
+<!-- game-sources rules: AutoPower, SpawnWave -->
 The **Auto Power** choice of the send menu spends the player's mythium (20 or more) as each
 wave's rewards come, and again as the wave spawns, after which the choice goes back to saving.
 The send at the spawn comes before the wave takes its mercenaries, so they go with that wave.
@@ -417,6 +411,7 @@ The powerful mercenaries are <!-- game-table powerful_mercenaries -->.
 
 ## Auto Income send
 
+<!-- game-sources rules: EndWaveRegulation, NoSavingMode -->
 The **Auto Income** choice of the send menu spends the player's mythium (a Snail's cost or more)
 just before each wave's rewards; its mercenaries go with the next wave. Wave 1 gets none, since
 the first send comes at its rewards. The choice stays on.
@@ -431,6 +426,7 @@ fills the rest with at most 8 of one type.
 
 ## Proc chances
 
+<!-- game-sources client: Rng, PseudoRng, AbilityProperties -->
 An ability that procs on a chance rolls 1 to 100 against the chance in whole percent: 15.9%
 procs on rolls up to 15. Bash, Evasion and Shadowbreeder use a pseudo random roll instead. It
 starts at a small chance, `Step`, and adds `Step` after each miss, back to `Step` after a proc,
@@ -454,9 +450,12 @@ xychart-beta
 ```
 
 Above 5%, `Step` is the value whose average proc rate equals the stated chance. In game version
+<!-- game-table game -->, the rows of some of these abilities count hits instead (every so many
+attacks), with no roll.
 
 ## Mastermind draws
 
+<!-- game-sources rules: MastermindPlaystyles, BotRolls, RerollFighters; client: MastermindBuilderV2 -->
 A Mastermind offer holds 11 fighters from every legion, drawn in this order:
 
 ```mermaid
@@ -499,6 +498,7 @@ and no pick weights.
 
 ## Announcements
 
+<!-- game-sources rules: WinProbabilities; client: Extensions -->
 The game announces swings of the spectators' win chance across the screen:
 
 - **Game changer** and **Power play**: as the scoreboard refreshes before a wave's rewards, from
@@ -513,6 +513,7 @@ the rest of the game.
 
 ## Sudden death
 
+<!-- game-sources rules: BeginSuddenDeath, EndWaveSuddenDeath -->
 Sudden death begins as wave 20 ends. From then on each wave ends as a sudden death and the
 game plays wave 21 again; the HUD shows wave 21 plus the number of sudden deaths. Players earn
 no income at a sudden death's end. Legion Lords and the Legion King wear Indomitable (more

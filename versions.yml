@@ -8,6 +8,7 @@ yamldotnet: 18.1.0
 cecil: 0.10.4
 microsoft_csharp: 4.7.0
 refasmer: 2.0.3
+ilspycmd: 11.1.0.9782
 assembly_publicizer: 0.4.3
 xunit: 2.9.3
 xunit_runner: 3.1.5
