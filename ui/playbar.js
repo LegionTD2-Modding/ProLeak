@@ -56,6 +56,9 @@ var ProLeakPlaybar = (function () {
   // Playback this close to where it went has arrived; the spinner goes after GiveUpMillis anyway.
   var ArrivedSeconds = 2;
   var GiveUpMillis = 15000;
+  // Once a jump has landed, the next waits this long: the game is still bringing back the units'
+  // models and effects.
+  var SettleMillis = 750;
 
   function markStep(length) {
     for (var i = 0; i < Steps.length; i++) {
@@ -103,6 +106,7 @@ var ProLeakPlaybar = (function () {
     var dragging = null;     // the slider being dragged: { track, knob, index }
     var pointing = false;    // the game's pointing cursor shows, the mouse on the timeline's line
     var peeking = null;      // the second of the recording under the mouse on the line, where a click goes
+    var resting = false;     // a jump just landed: no other goes out for SettleMillis
 
     function control(button, value) {
       var m = { op: 'playback.control', id: 'core/playback', button: button };
@@ -137,17 +141,25 @@ var ProLeakPlaybar = (function () {
       remove(SeekingId);
     }
 
+    function settle() {
+      resting = true;
+      after(function () { resting = false; }, SettleMillis);
+    }
+
+    // A jump may go out: none under way, and the last one has settled.
+    function free() { return !busy() && !resting; }
+
     // Playback goes to a second of the recording: the spinner shows, then the seek goes out. A
     // second playback is already at goes nowhere.
     function seek(seconds) {
-      if (busy()) { return; }
+      if (!free() || (state && Math.abs(seconds - (state.seconds || 0)) < 1)) { return; }
       spin({ seconds: seconds }, function () { control('seek', seconds); });
     }
 
     // Playback goes to another wave or fight (a button beside the time): the spinner shows until
     // the time moves, then the press goes out.
     function jump(button) {
-      if (busy()) { return; }
+      if (!free()) { return; }
       spin({ from: state ? state.seconds || 0 : 0 }, function () { control(button); });
     }
 
@@ -414,11 +426,13 @@ var ProLeakPlaybar = (function () {
       });
       if (placed) { put(panel); }
       var line = el('div', 'proleak-timeline-line');
+      // While the HUD can be moved, a press on the line moves the panel too: it goes nowhere.
       line.addEventListener('mousedown', function (e) {
+        if (movable) { return; }
         if (e && e.stopPropagation) { e.stopPropagation(); }
         seek(target(line, e.clientX, m));
       });
-      line.addEventListener('mousemove', function (e) { if (state) { peek(target(line, e.clientX, state)); } });
+      line.addEventListener('mousemove', function (e) { if (state && !movable) { peek(target(line, e.clientX, state)); } });
       line.appendChild(el('span', 'proleak-timeline-rail'));
       var builds = (m.marks || []).filter(function (k) { return !k.fight && k.icon; });
       var step = markStep(length);
@@ -525,8 +539,10 @@ var ProLeakPlaybar = (function () {
       }
       // The host took the jump up (it loads), refused it (it says why in the chat), or it landed
       // where it went with nothing left to load.
+      var wasBusy = busy();
       if (going && m.loading) { going.taken = true; }
       if (!m.show || m.refused || (going && !m.loading && (going.taken || there(going, m.seconds)))) { arrived(); }
+      if (wasBusy && !going && m.show && !m.loading && !m.refused) { settle(); }
       // A jump the bar did not send (a loop, a chat command) loads too.
       if (m.show && (m.loading || going)) { showSpinner(); } else if (!going) { remove(SeekingId); }
       if (!m.show) {
@@ -602,7 +618,7 @@ var ProLeakPlaybar = (function () {
       var marks = state.marks || [];
       var build = marks.filter(function (k) { return !k.fight && k.wave === wave; })[0];
       if (!build) { return false; }
-      if (busy()) { return true; }
+      if (!free()) { return true; }
       var fight = marks.filter(function (k) { return k.fight && k.wave === wave; })[0];
       // The bar counts whole seconds: playback just sent to the build phase reads a second short.
       var at = going ? going.seconds : state.seconds;

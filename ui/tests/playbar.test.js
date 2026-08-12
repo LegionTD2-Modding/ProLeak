@@ -51,6 +51,13 @@ function shown(over) {
     seconds: 90, length: 900, marks: MARKS }, over || {});
 }
 
+// Runs the held settle time a landed jump waits before the next one may go out.
+function settled(waiting) {
+  for (let i = waiting.length - 1; i >= 0; i--) {
+    if (waiting[i].ms === 750) { waiting.splice(i, 1)[0].fn(); }
+  }
+}
+
 function bar(withMasthead) {
   const doc = fakeDocument(withMasthead);
   const sent = [];
@@ -343,6 +350,7 @@ test('while playback goes somewhere the game spinner shows, drawn before the see
   assert.ok(doc.getElementById('proleak-playback-seeking'));
   b.set(shown({ seconds: 136 }));
   assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+  settled(waiting);
   // A seek that never arrives gives the spinner up.
   waiting.length = 0;
   b.seekWave(1);
@@ -504,6 +512,7 @@ test('a wave button shows the spinner until the time moves, and a refused press 
   assert.ok(doc.getElementById('proleak-playback-seeking'));
   b.set(shown({ timeline: true, seconds: 136, paused: true }));
   assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+  settled(waiting);
   press(byClass(doc.body, 'proleak-timeline-step')[1], 0);
   assert.ok(doc.getElementById('proleak-playback-seeking'));
   b.set(shown({ timeline: true, seconds: 136, paused: true, refused: true }));
@@ -537,5 +546,48 @@ test('a jump the bar did not send shows the spinner while it loads, and no press
   press(doc.getElementById('proleak-playback-pause'), 0);
   assert.deepStrictEqual(sent, []);
   b.set(shown({ seconds: 80 }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+});
+
+test('a jump that just landed holds the next one a moment; pause and speed go at once', () => {
+  const doc = fakeDocument(true);
+  const sent = [];
+  const waiting = [];
+  const b = ProLeakPlaybar.create(doc, (m) => sent.push(m), (fn, ms) => waiting.push({ fn, ms }));
+  b.set(shown({ timeline: true, seconds: 20 }));
+  press(byClass(doc.body, 'proleak-timeline-line')[0], 400);
+  waiting.shift().fn();
+  b.set(shown({ timeline: true, seconds: 450, loading: true }));
+  b.set(shown({ timeline: true, seconds: 450 }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+  press(byClass(doc.body, 'proleak-timeline-line')[0], 200);
+  press(byClass(doc.body, 'proleak-timeline-step')[1], 0);
+  assert.strictEqual(b.seekWave(1), true);
+  press(doc.getElementById('proleak-playback-pause'), 0);
+  assert.deepStrictEqual(sent.map((m) => m.button), ['seek', 'pause']);
+  settled(waiting);
+  press(byClass(doc.body, 'proleak-timeline-step')[1], 0);
+  assert.deepStrictEqual(sent.map((m) => m.button), ['seek', 'pause']);
+  waiting.filter((w) => w.ms === 50).forEach((w) => w.fn());
+  assert.deepStrictEqual(sent.map((m) => m.button), ['seek', 'pause', 'next']);
+});
+
+test('a click on the line where playback already is goes nowhere', () => {
+  const { doc, sent, bar: b } = bar(true);
+  // 900 s over 600 px from x 100: x 160 is 90 s, where playback is.
+  b.set(shown({ timeline: true, seconds: 90, marks: [] }));
+  press(byClass(doc.body, 'proleak-timeline-line')[0], 160);
+  assert.deepStrictEqual(sent, []);
+});
+
+test('while the game lets its HUD be moved, a press on the line moves the timeline and goes nowhere', () => {
+  const { doc, sent, bar: b } = bar(true);
+  b.draggable(true);
+  b.set(shown({ timeline: true, seconds: 20 }));
+  const line = byClass(doc.body, 'proleak-timeline-line')[0];
+  let stopped = false;
+  line.listeners.mousedown({ clientX: 400, clientY: 620, stopPropagation() { stopped = true; } });
+  assert.strictEqual(stopped, false);
+  assert.deepStrictEqual(sent.filter((m) => m.button === 'seek'), []);
   assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
 });
