@@ -1132,7 +1132,7 @@ public sealed partial class Bridge
     {
         RequireModsMenu("ClearDebugGames");
         if (_s.Debug == null) { return "debug games are not available"; }
-        return _s.Debug.Clear().Problem;
+        return _s.Debug.Clear();
     }
 
     /// <summary>Asks where to save a zip of the official debug games, then writes it. Null when the dialog opened, else why not.</summary>

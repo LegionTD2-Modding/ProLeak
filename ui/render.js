@@ -48,6 +48,7 @@ var ProLeakRender = (function () {
   function page(pg, send, React, registry) {
     var h = React.createElement;
     pg.tabs = pg.tabs || {};
+    pg.scroll = pg.scroll || {};
     var tabsSeen = 0;
 
     function event(wid, kind, value) {
@@ -482,8 +483,15 @@ var ProLeakRender = (function () {
             return h('div', props, labels[i]);
           });
           var body = tabs[active] ? (tabs[active].children || []).map(build) : [];
-          return h('div', { key: node.wid, className: 'proleak-tabs' }, h('div', { className: 'proleak-tabbar' }, head),
-            h('div', { className: 'proleak-tabbody scrollable' }, body));
+          // A rebuilt page keeps each tab's scroll: the menu rebuilds on every change it shows.
+          var at = key + '/' + labels[active];
+          var scroll = {
+            key: at, className: 'proleak-tabbody scrollable',
+            onScroll: function (ev) { pg.scroll[at] = ev.target.scrollTop; },
+            ref: function (el) { if (el && pg.scroll[at]) { el.scrollTop = pg.scroll[at]; } },
+          };
+          return h('div', { key: key, className: 'proleak-tabs' }, h('div', { className: 'proleak-tabbar' }, head),
+            h('div', scroll, body));
         }
         default:
           return h('div', { key: node.wid, className: 'proleak-error' }, 'unknown widget ' + node.type);

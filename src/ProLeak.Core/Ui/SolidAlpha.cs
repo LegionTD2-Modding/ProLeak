@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace ProLeak.Core.Ui;
@@ -27,12 +28,24 @@ public static class SolidAlpha
     /// </summary>
     public static string Address(string folder, string picture) => folder + "/solid/" + HudPictures.Path(picture).Substring("hud/img/".Length);
 
-    /// <summary>Makes every pixel of <paramref name="rgba"/> (4 bytes a pixel) fully opaque or clear, in place.</summary>
+    /// <summary>
+    /// The way the copies are made, kept with each cached copy: raised when <see cref="Apply"/>
+    /// changes, so the copies made before are made again.
+    /// </summary>
+    public const int Format = 2;
+
+    /// <summary>
+    /// Stretches the opacity of <paramref name="rgba"/> (4 bytes a pixel), in place, so its most
+    /// opaque pixel becomes fully opaque and each other keeps its share of that.
+    /// </summary>
     public static void Apply(byte[] rgba)
     {
+        var most = 0;
+        for (var i = 3; i < rgba.Length; i += 4) { most = Math.Max(most, rgba[i]); }
+        if (most == 0 || most == 255) { return; }
         for (var i = 3; i < rgba.Length; i += 4)
         {
-            if (rgba[i] != 0) { rgba[i] = 255; }
+            rgba[i] = Convert.ToByte((rgba[i] * 255 + most / 2) / most);
         }
     }
 }

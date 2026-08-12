@@ -563,7 +563,7 @@ class FakeBridge:
 
     def ClearDebugGames(self):
         self.debug_cleared = getattr(self, "debug_cleared", 0) + 1
-        self.debug.update(games=0, official=0, bytes=0)
+        self.debug.update(work="clear")
         return None
 
     def ShareDebugGames(self):

@@ -374,30 +374,48 @@ internal sealed class GameServices : IGameServices
     {
         if (_runtime is not { } runtime) { return "ProLeak is not running"; }
         if (_debugBusy) { return "the debug games are already being shared or reported on"; }
-        var games = ProLeak.Core.Logging.DebugGames.Official(folder, current);
-        if (games.Count == 0) { return "no game on the official servers has been captured yet"; }
         _debugBusy = true;
         var main = runtime.MainQueue;
         var name = "proleak-debug-games-" + DateTime.Now.ToString("yyyyMMdd-HHmm", System.Globalization.CultureInfo.InvariantCulture) + ".zip";
-        Ui.FileDialog.Save("Share the debug games", name, "Zip archive", "zip", to =>
-        {
-            if (to == null)
+        // Finding the official games reads every capture's header: off the main thread.
+        OfficialGames(runtime, folder, current, finished, "The debug games could not be shared", games => main.Enqueue(() =>
+            Ui.FileDialog.Save("Share the debug games", name, "Zip archive", "zip", to =>
             {
-                main.Enqueue(() => DebugDone(finished));
-                return;
-            }
-            try
-            {
-                var count = ProLeak.Core.Logging.DebugGames.Zip(games, to);
-                DebugToast(runtime, "Debug games shared", $"{count} game(s) saved to {to}. They hold the players' names and account ids.", false, finished);
-            }
-            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is System.IO.InvalidDataException)
-            {
-                DebugToast(runtime, "The debug games could not be shared", e.Message, true, finished);
-            }
-        }, problem => DebugToast(runtime, "The debug games could not be shared", problem, true, finished));
+                if (to == null)
+                {
+                    main.Enqueue(() => DebugDone(finished));
+                    return;
+                }
+                try
+                {
+                    var count = ProLeak.Core.Logging.DebugGames.Zip(games, to);
+                    DebugToast(runtime, "Debug games shared", $"{count} game(s) saved to {to}. They hold the players' names and account ids.", false, finished);
+                }
+                catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is System.IO.InvalidDataException)
+                {
+                    DebugToast(runtime, "The debug games could not be shared", e.Message, true, finished);
+                }
+            }, problem => DebugToast(runtime, "The debug games could not be shared", problem, true, finished))));
         return null;
     }
+
+    /// <summary>
+    /// On a thread-pool thread, the official captures of <paramref name="folder"/>, then
+    /// <paramref name="then"/> on that thread (the file dialog opens on the main thread, which
+    /// owns the game's window); with none, a toast under <paramref name="header"/> and the work ends.
+    /// </summary>
+    private void OfficialGames(ProLeakRuntime runtime, string folder, string? current, Action finished, string header,
+        Action<System.Collections.Generic.IReadOnlyList<string>> then) =>
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            var games = ProLeak.Core.Logging.DebugGames.Official(folder, current);
+            if (games.Count == 0)
+            {
+                DebugToast(runtime, header, "No game on the official servers has been captured yet.", true, finished);
+                return;
+            }
+            then(games);
+        });
 
     public string? ShareDebugReport(string folder, string? current, Action<int, int> progress, Action finished)
     {
@@ -405,17 +423,15 @@ internal sealed class GameServices : IGameServices
         if (_debugBusy) { return "the debug games are already being shared or reported on"; }
         // The replays run ProLeak's match, which a local game in progress also runs.
         if (LocalServer.LocalHost.ServesTheClient()) { return "leave the local game or the replay first"; }
-        var games = ProLeak.Core.Logging.DebugGames.Official(folder, current);
-        if (games.Count == 0) { return "no game on the official servers has been captured yet"; }
         _debugBusy = true;
         var main = runtime.MainQueue;
         var maps = System.IO.Path.Combine(UnityEngine.Application.streamingAssetsPath, "Maps");
         var game = GameVersion();
         var proleak = ProLeakPlugin.CoreVersion.ToString();
         var log = runtime.Log;
-        main.Enqueue(() => progress(0, games.Count));
-        System.Threading.Tasks.Task.Run(() =>
+        OfficialGames(runtime, folder, current, finished, "The report could not be made", games =>
         {
+            main.Enqueue(() => progress(0, games.Count));
             var reports = new System.Collections.Generic.List<System.Collections.Generic.Dictionary<string, object?>>();
             for (var i = 0; i < games.Count; i++)
             {

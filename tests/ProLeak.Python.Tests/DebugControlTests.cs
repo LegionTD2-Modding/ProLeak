@@ -64,13 +64,56 @@ public sealed class DebugControlTests : IDisposable
         var current = Capture("20261105-120000-c");
         c.CurrentFile = () => current;
         c.Begin("games");
-        Assert.NotNull(c.Clear().Problem);
+        Assert.NotNull(c.Clear());
         Assert.Equal(2, Directory.GetFiles(Captures).Length);
         c.Finish();
-        var (removed, problem) = c.Clear();
-        Assert.Equal(1, removed);
-        Assert.Null(problem);
+        Assert.Null(c.Clear());
+        RunCounts();
         Assert.Equal(new[] { current }, Directory.GetFiles(Captures));
+    }
+
+    // Removing hundreds of captures takes longer than a menu click may: the menu shows the work
+    // under way, then counts again once it is done.
+    [Fact]
+    public void ClearingRunsOffTheCallersThreadAndTheMenuCountsAgainAfter()
+    {
+        var c = Control();
+        Capture("20261105-100000-a");
+        Status(c);
+        RunCounts();
+        Assert.Equal("1", JsonTree.Str(Status(c), "games"));
+        c.ChangedNow();
+        Assert.Null(c.Clear());
+        Assert.Single(Directory.GetFiles(Captures));
+        Assert.Equal("clear", JsonTree.Str(Status(c), "work"));
+        Assert.False(c.Begin("games"));
+        RunCounts();
+        Assert.Empty(Directory.GetFiles(Captures));
+        Assert.True(c.ChangedNow());
+        var status = Status(c);
+        Assert.Null(JsonTree.Str(status, "work"));
+        RunCounts();
+        Assert.True(c.ChangedNow());
+        Assert.Equal("0", JsonTree.Str(Status(c), "games"));
+    }
+
+    // A clear that lands while a count is reading the headers leaves that count out of date: the
+    // menu builds again once it ends, and that build counts again.
+    [Fact]
+    public void ACountOverTakenByAClearAsksForAnotherBuild()
+    {
+        var c = Control();
+        Capture("20261105-100000-a");
+        Status(c);
+        RunCounts();
+        c.ChangedNow();
+        _clock += DebugControl.RecountMillis;
+        Status(c);                          // a count is due and queued
+        var count = _counts[0];
+        _counts.Clear();
+        c.Set(false);                       // the captures' state changed while it waits
+        count();
+        Assert.True(c.ChangedNow());
     }
 
     [Fact]
@@ -104,6 +147,7 @@ public sealed class DebugControlTests : IDisposable
         Assert.False(c.ChangedNow());
         Capture("20261105-110000-b");
         c.Clear();
+        RunCounts();
         Status(c);
         RunCounts();
         Assert.True(c.ChangedNow());

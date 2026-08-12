@@ -43,6 +43,20 @@ public sealed class SolidCacheTests : IDisposable
         Assert.Equal(2, _made);
     }
 
+    // A copy kept by a ProLeak that made it otherwise (its source stamp alone, or another format)
+    // is made again.
+    [Fact]
+    public void ACopyMadeTheOldWayIsMadeAgain()
+    {
+        var source = new byte[] { 1 };
+        new SolidCache(_dir, Make).Of("ui/defense_wht.png", source);
+        var stamp = Path.Combine(_dir, "ui", "defense_wht.png.source");
+        File.WriteAllText(stamp, File.ReadAllText(stamp).Split(' ').Last());
+        new SolidCache(_dir, Make).Of("ui/defense_wht.png", source);
+        Assert.Equal(2, _made);
+        Assert.StartsWith(SolidAlpha.Format + " ", File.ReadAllText(stamp));
+    }
+
     [Fact]
     public void ACopyThatCannotBeMadeIsNotKept()
     {

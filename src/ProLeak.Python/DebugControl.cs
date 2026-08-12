@@ -26,6 +26,7 @@ public sealed class DebugControl
     private string? _work;
     private int _done;
     private int _total;
+    private string? _problem;
     private bool _changed;
     private readonly Action<Action> _run;
     private readonly Func<long> _now;
@@ -85,7 +86,7 @@ public sealed class DebugControl
         lock (_lock)
         {
             if (_work != null) { return false; }
-            (_work, _done, _total, _changed) = (kind, 0, 0, true);
+            (_work, _done, _total, _changed, _problem) = (kind, 0, 0, true, null);
             return true;
         }
     }
@@ -118,18 +119,22 @@ public sealed class DebugControl
     /// (as <c>clear</c> work, which the menu shows). Null when it started, or why not; a
     /// failure shows in the status as <c>problem</c>.
     /// </summary>
-    public (int Removed, string? Problem) Clear()
+    public string? Clear()
     {
-        lock (_lock)
+        if (!Begin("clear")) { return "the debug games are being shared or reported on"; }
+        var current = CurrentFile?.Invoke();
+        _run(() =>
         {
-            if (_work != null) { return (0, "the debug games are being shared or reported on"); }
-        }
-        try { return (DebugGames.Clear(Folder, CurrentFile?.Invoke()), null); }
-        catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return (0, $"they could not all be removed: {e.Message}"); }
-        finally
-        {
-            lock (_lock) { _stale = true; }
-        }
+            string? problem = null;
+            try { DebugGames.Clear(Folder, current); }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { problem = $"they could not all be removed: {e.Message}"; }
+            finally
+            {
+                lock (_lock) { _problem = problem; }
+                Finish();
+            }
+        });
+        return null;
     }
 
     /// <summary>
@@ -146,7 +151,7 @@ public sealed class DebugControl
             {
                 ["on"] = _config.Capture, ["capturing"] = _config.CaptureEnabled && current != null,
                 ["games"] = _usage?.Games, ["official"] = _usage?.Official, ["bytes"] = _usage?.Bytes,
-                ["work"] = _work, ["done"] = _done, ["total"] = _total,
+                ["work"] = _work, ["done"] = _done, ["total"] = _total, ["problem"] = _problem,
             });
         }
     }
@@ -174,6 +179,8 @@ public sealed class DebugControl
                     _counting = false;
                     _counted = _now();
                     if (usage != null && usage != _usage) { (_usage, _changed) = (usage, true); }
+                    // The captures changed during this count: the menu builds again and counts anew.
+                    if (_stale) { _changed = true; }
                 }
             }
         });

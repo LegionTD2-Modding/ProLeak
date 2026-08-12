@@ -147,6 +147,11 @@ def _debug_games():
     if work == "games":
         rows.append(ui.text("Saving the debug games..."))
         return rows
+    if work == "clear":
+        rows.append(ui.text("Removing the debug games..."))
+        return rows
+    if status.get("problem"):
+        rows.append(ui.text(f"The debug games could not be cleared: {status['problem']}."))
     rows.append(ui.row(ui.button("Share report", on_click=_share_report, style="small", tone="primary"),
                        ui.button("Share debug games", on_click=_share_debug_games, style="small"),
                        ui.button("Clear", on_click=_clear_debug_games, style="small", tone="danger")))

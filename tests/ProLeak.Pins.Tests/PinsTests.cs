@@ -297,6 +297,20 @@ public class PinsTests
 
     private static bool IsCast(string line) => Cast.IsMatch(StringLiteral.Replace(line, "\"\""));
 
+    // Finding the official debug games reads every capture's header, longer than a Mods menu click
+    // may run: sharing them or their report finds them on a thread-pool thread.
+    [Fact]
+    public void SharingTheDebugGamesFindsThemOffTheMainThread()
+    {
+        var services = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "GameServices.cs"));
+        var uses = System.Text.RegularExpressions.Regex.Matches(services, @"DebugGames\.Official\(").Count;
+        Assert.Equal(1, uses);
+        var at = services.IndexOf("DebugGames.Official(", System.StringComparison.Ordinal);
+        var helper = services.LastIndexOf("private void OfficialGames(", at, System.StringComparison.Ordinal);
+        Assert.True(helper >= 0, "DebugGames.Official is called outside OfficialGames");
+        Assert.Contains("Task.Run(", services.Substring(helper, at - helper));
+    }
+
     // The game turns its life bars on again at each of its slow ticks (UnitLifebars): a bar hidden
     // under a fighter's icon goes by its scale, which the game never sets, so it never flickers back.
     [Fact]

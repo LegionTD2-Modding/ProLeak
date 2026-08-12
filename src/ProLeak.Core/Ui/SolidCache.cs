@@ -35,7 +35,7 @@ public sealed class SolidCache
         if (name.Length == 0 || name.Split('/', '\\').Any(part => part.Length == 0 || part == "." || part == "..")) { return null; }
         var file = Path.Combine(_folder, name);
         var stamp = file + ".source";
-        var sum = Sum(source);
+        var sum = $"{SolidAlpha.Format} {Sum(source)}";
         try
         {
             if (File.Exists(file) && File.Exists(stamp) && File.ReadAllText(stamp).Trim() == sum) { return File.ReadAllBytes(file); }

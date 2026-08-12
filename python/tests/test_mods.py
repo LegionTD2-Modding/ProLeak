@@ -1010,6 +1010,19 @@ def test_the_report_says_it_is_being_made_and_hides_the_buttons_meanwhile(bridge
     assert {"Share report", "Share debug games", "Clear"} <= labels
 
 
+def test_clearing_says_it_is_under_way_then_names_what_failed(bridge):
+    bridge.dev = True
+    click(open_mods(bridge), "Clear")
+    pop = sent(bridge, "popup")[-1]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    dev = group_of(open_mods(bridge), "Developer mode")
+    assert "Removing the debug games..." in texts_in(dev)
+    assert not {"Share report", "Share debug games", "Clear"} & {n["props"]["label"] for n in walk(dev) if n["type"] == "button"}
+    bridge.debug.update(work=None, problem="they could not all be removed: in use")
+    dev = group_of(open_mods(bridge), "Developer mode")
+    assert "The debug games could not be cleared: they could not all be removed: in use." in texts_in(dev)
+
+
 def test_debug_games_turned_off_show_only_their_switch(bridge):
     bridge.dev = True
     bridge.debug["on"] = False

@@ -6,12 +6,22 @@ namespace ProLeak.Core.Tests;
 
 public class SolidAlphaTests
 {
+    // The game's shield tops out at 89, with specks of 1 around it: made fully opaque, each speck
+    // would show as a white dot.
     [Fact]
-    public void EveryPixelWithAnyOpacityBecomesFullyOpaque()
+    public void TheMostOpaquePixelsBecomeFullyOpaqueAndFaintSpecksStayFaint()
     {
-        var rgba = new byte[] { 255, 255, 255, 89, 255, 255, 255, 1, 255, 255, 255, 0, 10, 20, 30, 255 };
+        var rgba = new byte[] { 255, 255, 255, 89, 255, 255, 255, 1, 255, 255, 255, 0, 255, 255, 255, 45 };
         SolidAlpha.Apply(rgba);
-        Assert.Equal(new byte[] { 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 0, 10, 20, 30, 255 }, rgba);
+        Assert.Equal(new byte[] { 255, 255, 255, 255, 255, 255, 255, 3, 255, 255, 255, 0, 255, 255, 255, 129 }, rgba);
+    }
+
+    [Fact]
+    public void APictureAlreadyFullyOpaqueSomewhereStaysAsItIs()
+    {
+        var rgba = new byte[] { 1, 2, 3, 255, 4, 5, 6, 30 };
+        SolidAlpha.Apply(rgba);
+        Assert.Equal(new byte[] { 1, 2, 3, 255, 4, 5, 6, 30 }, rgba);
     }
 
     [Fact]

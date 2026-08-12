@@ -607,3 +607,19 @@ test('an entry can carry a short label in its top right corner', () => {
     field('proleak-entry-corner'));
   assert.strictEqual(plain, null);
 });
+
+test('a tab keeps where it was scrolled when the page is built again with new widget ids', () => {
+  const tree = (n) => ({ type: 'tabs', wid: `a.b/p/${n}`, props: {}, children: [
+    { type: 'tab', wid: `a.b/p/${n + 1}`, props: { label: 'One' }, children: [{ type: 'text', wid: `a.b/p/${n + 2}`, props: { text: 'first' } }] },
+  ] });
+  const pg = { id: 'a.b/p', title: 'T', tree: tree(3) };
+  const body = (el) => find(el, (e) => e.props && e.props.className === 'proleak-tabbody scrollable');
+  const first = body(page(pg, () => {}, React, {}));
+  first.props.onScroll({ target: { scrollTop: 420 } });
+  pg.tree = tree(30);                       // the debug games' progress rebuilt the page
+  const again = body(page(pg, () => {}, React, {}));
+  assert.strictEqual(again.props.key, first.props.key);
+  const el = { scrollTop: 0 };
+  again.props.ref(el);
+  assert.strictEqual(el.scrollTop, 420);
+});
