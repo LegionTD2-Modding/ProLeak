@@ -357,11 +357,12 @@ public class PinsTests
 
     // The icons on the ground never carry a mana bar.
     [Fact]
-    public void TheGroundManaBarsShowOnlyGrowingMana()
+    public void TheIconsOnTheGroundCarryNoManaBar()
     {
+        var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));
         var bars = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "FighterBars.cs"));
-        Assert.Contains("var has = full != null && Progresses(GameWorld.TypeOf(unit));", bars);
-        Assert.Contains("IconBars.Progresses(", bars);
+        Assert.DoesNotContain("Mana", art);
+        Assert.DoesNotContain("Mana", bars);
     }
 
     // The types show in place of the fighters' icons while Ctrl is held; the sends under the lanes never carry them.

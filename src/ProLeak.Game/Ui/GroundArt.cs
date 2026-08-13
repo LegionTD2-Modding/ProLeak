@@ -43,9 +43,6 @@ internal static class GroundArt
     private static readonly Color HeadText = new(216f / 255f, 240f / 255f, 238f / 255f, 1f);
     private static readonly Color LeakRed = new(1f, 0.2f, 0.2f, 1f);
     private static readonly Color ClearGreen = new(0.2f, 1f, 0.2f, 1f);
-    // A fighter icon's mana bar, and the dark behind it.
-    private static readonly Color ManaBlue = new(0.25f, 0.55f, 1f, 1f);
-    private static readonly Color BarBack = new(0f, 0f, 0f, 0.85f);
     // A send still queued shows this faint, as the game's teammates block shows one.
     private const float QueuedFaint = 0.4f;
     private static readonly Color Tagline = new(0.8f, 0.8f, 0.8f, 1f);
@@ -171,11 +168,7 @@ internal static class GroundArt
         {
             // The game's bars over the unit hide while its icon shows (FighterBars).
             var unit = Convert.ToInt16(Number(data, "unit"), CultureInfo.InvariantCulture);
-            var wide = box.Width - 2f * edge;
-            var manaTall = box.Height * IconBars.ManaTall;
-            var back = box.Fill(BarBack, edge, edge, wide, manaTall);
-            var mana = box.Fill(ManaBlue, edge, edge, wide, manaTall);
-            FighterBars.Track(unit, back, mana.transform, wide);
+            FighterBars.Track(unit, box.Root);
         }
     }
 
@@ -211,8 +204,7 @@ internal static class GroundArt
         if (armor.Length > 0) { box.Half(Texture(HudPictures.Path(armor)), Color.white, x, y, w, h, upper: false); }
         var (tw, th) = (w * TypeTextWide, h * TypeTextTall);
         Percent(box, types, "attack", x, y + h - th, tw, th, TextAlignmentOptions.TopLeft);
-        // Clear of the mana bar along the foot.
-        Percent(box, types, "armor", x + w - tw, y + box.Height * IconBars.ManaTall, tw, th, TextAlignmentOptions.BottomRight);
+        Percent(box, types, "armor", x + w - tw, y, tw, th, TextAlignmentOptions.BottomRight);
     }
 
     private static void Percent(Box box, IReadOnlyDictionary<string, object?> types, string key, float x, float y, float w, float h, TextAlignmentOptions align)
@@ -459,6 +451,9 @@ internal static class GroundArt
 
         public float Width { get; }
         public float Height { get; }
+
+        /// <summary>The object the box is drawn under: it goes with the box.</summary>
+        public GameObject Root => _root.gameObject;
 
         private GameObject Part(string name, float x, float y)
         {
