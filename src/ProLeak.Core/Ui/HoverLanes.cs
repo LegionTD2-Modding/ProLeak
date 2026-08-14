@@ -26,7 +26,8 @@ public static class HoverLanes
         if (!overview || !playing.Contains(hovered)) { return (null, Array.Empty<int>()); }
         var target = defender(hovered);
         int? glow = target != hovered && playing.Contains(target) ? target : null;
-        return (glow, playing.Where(p => p != hovered && defender(p) == hovered).OrderBy(p => p).ToList());
+        // The player sent to who also sends back (one player a team) shows the swords alone.
+        return (glow, playing.Where(p => p != hovered && p != glow && defender(p) == hovered).OrderBy(p => p).ToList());
     }
 
     /// <summary>How far past the map's lanes the night reaches on every side, in map units: out of any view.</summary>

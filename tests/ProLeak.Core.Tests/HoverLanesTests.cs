@@ -11,12 +11,24 @@ public class HoverLanesTests
     private static readonly int[] Playing = { 1, 2, 3, 4, 5, 6, 7, 8 };
     private static int Across(int p) => p <= 4 ? p + 4 : p - 4;
 
+    // The game's sends in a 4v4: 1>5, 2>6, 3>7, 4>8, 5>2, 6>1, 7>4, 8>3.
+    private static int Official(int p) => new[] { 0, 5, 6, 7, 8, 2, 1, 4, 3 }[p];
+
     [Fact]
     public void TheLaneAPlayerSendsToGlowsAndTheLaneSendingToThemShowsChevrons()
     {
+        var (glow, senders) = HoverLanes.Of(2, Playing, Official, overview: true);
+        Assert.Equal(6, glow);
+        Assert.Equal(new[] { 5 }, senders);
+    }
+
+    // One player a team: the player sent to is the one sending back, and the swords alone show.
+    [Fact]
+    public void APlayerBothSentToAndSendingShowsTheSwordsAlone()
+    {
         var (glow, senders) = HoverLanes.Of(2, Playing, Across, overview: true);
         Assert.Equal(6, glow);
-        Assert.Equal(new[] { 6 }, senders);
+        Assert.Empty(senders);
     }
 
     [Fact]
@@ -27,7 +39,8 @@ public class HoverLanesTests
         var (glow, senders) = HoverLanes.Of(1, playing, p => p == 6 ? 1 : Across(p), overview: true);
         Assert.Null(glow);
         Assert.Equal(new[] { 6 }, senders);
-        Assert.Equal(new[] { 6 }, HoverLanes.Of(2, playing, p => p == 6 ? 2 : Across(p), overview: true).Senders);
+        // Lane 2 sends to player 6, who sends back: the swords alone.
+        Assert.Empty(HoverLanes.Of(2, playing, p => p == 6 ? 2 : Across(p), overview: true).Senders);
     }
 
     [Theory]
