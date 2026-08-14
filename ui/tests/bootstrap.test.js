@@ -36,6 +36,7 @@ function loadBootstrap(opts) {
   global.ProLeakLogo = { create: () => ({ show: (r) => logoCalls.push(['show', r]), hide: (r) => logoCalls.push(['hide', r]),
     stickersChanged: () => logoCalls.push(['stickers']) }), layers: () => [] };
   engine.on('loadView', (v) => { globalState.currentView = v; seen.push([v, global.creditsMenu]); });
+  engine.on('refreshGuildWarActive', (on) => { globalState.guildWarActive = on; });
   delete require.cache[require.resolve('../bootstrap.js')];
   require('../bootstrap.js');
   const toPage = (m) => engine.trigger('proleak', JSON.stringify(m));
@@ -339,4 +340,17 @@ test('every popup button has a name, which the game reads when the mouse enters 
   b.toPage({ op: 'popup', id: 'a.b/popup/1', title: 't', text: 'x', buttons: ['Watch anyway', 'Cancel'] });
   const shown = b.triggered.find((t) => t[0] === 'loadPopupExplicit');
   assert.ok(shown[4].every((it) => typeof it.name === 'string' && it.name.length > 0));
+});
+
+test('the loading screen of a game ProLeak serves never says it is a Guild War match', () => {
+  const b = loadBootstrap();
+  engine.trigger('refreshGuildWarActive', true);
+  b.toPage({ op: 'logo.loading', id: 'core/logo', show: true });
+  assert.strictEqual(globalState.guildWarActive, false);
+  engine.trigger('refreshGuildWarActive', true);
+  assert.strictEqual(globalState.guildWarActive, false);
+  // An official game afterwards shows the game's own value.
+  b.toPage({ op: 'logo.loading', id: 'core/logo', show: false });
+  engine.trigger('refreshGuildWarActive', true);
+  assert.strictEqual(globalState.guildWarActive, true);
 });

@@ -341,6 +341,8 @@
       replayClass(!!m.show);
     },
     'logo.loading': function (m) {
+      servedLoading = !!m.show;
+      if (servedLoading) { noGuildWar(); }
       if (!Logo) { return; }
       if (m.show) { Logo.show('loading'); } else { Logo.hide('loading'); }
     },
@@ -397,6 +399,12 @@
       setTimeout(function () { due = false; History.decorate(); }, 50);
     }).observe(window.document.body, { childList: true, subtree: true });
   }
+
+  // A game ProLeak serves (a local game, a replay) is never a Guild War match: its loading
+  // screen keeps the game's Guild War line off, whatever the game was told before.
+  var servedLoading = false;
+  function noGuildWar() { if (window.globalState) { globalState.guildWarActive = false; } }
+  engine.on('refreshGuildWarActive', function () { if (servedLoading) { noGuildWar(); } });
 
   engine.on('proleak', function (json) {
     var m;
