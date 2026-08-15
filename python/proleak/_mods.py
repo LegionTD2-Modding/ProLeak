@@ -441,27 +441,27 @@ def _queue(name):
 
 
 # Recordings went (deleted, moved): the last page there is.
-_RECORDINGS_PAGE = 20
-_recordings_shown = [_RECORDINGS_PAGE]
+_recordings_shown = [0]
 
 
 def _recordings():
-    entries = json.loads(str(_runtime.bridge().RecordingsJson()))
+    page = int(_runtime.bridge().RecordingsPageSize)
+    listing = json.loads(str(_runtime.bridge().RecordingsJson(page + _recordings_shown[0])))
+    entries, total = listing["recordings"], listing["total"]
     head = [ui.row(ui.heading("Recordings"), ui.button("Import", on_click=_import, style="small"), align="split")]
     if not entries:
         return [*head, ui.text("No recordings yet. Press Start recording games, then play a game, or import one.")]
-    shown = entries[:_recordings_shown[0]]
-    rows = [*head, ui._matches(*[_recording_row(r) for r in shown])]
-    rest = len(entries) - len(shown)
+    rows = [*head, ui._matches(*[_recording_row(r) for r in entries])]
+    rest = total - len(entries)
     if rest > 0:
         rows.append(ui.row(ui.text(f"{rest} older not listed."),
-                           ui.button(f"Show {min(rest, _RECORDINGS_PAGE)} more", on_click=_more_recordings, style="small"),
+                           ui.button(f"Show {min(rest, page)} more", on_click=_more_recordings, style="small"),
                            align="split"))
     return rows
 
 
 def _more_recordings():
-    _recordings_shown[0] += _RECORDINGS_PAGE
+    _recordings_shown[0] += int(_runtime.bridge().RecordingsPageSize)
     ui.refresh("mods")
 
 

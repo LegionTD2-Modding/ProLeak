@@ -511,7 +511,7 @@ def test_watching_and_deleting_share_one_row_with_delete_on_the_right(bridge):
 
 
 def test_the_recordings_tab_lists_the_newest_and_shows_more_on_demand(bridge, monkeypatch):
-    monkeypatch.setattr(_mods, "_recordings_shown", [_mods._RECORDINGS_PAGE])
+    monkeypatch.setattr(_mods, "_recordings_shown", [0])
     bridge.recordings = [recording(f"20261014-21{i:04d}-r{i}.ltd2demo") for i in range(45)]
     pg = open_mods(bridge)
     listed = [m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]
@@ -525,7 +525,7 @@ def test_the_recordings_tab_lists_the_newest_and_shows_more_on_demand(bridge, mo
 
 
 def test_many_recordings_keep_the_mods_page_within_one_message(bridge, monkeypatch):
-    monkeypatch.setattr(_mods, "_recordings_shown", [_mods._RECORDINGS_PAGE])
+    monkeypatch.setattr(_mods, "_recordings_shown", [0])
     bridge.recordings = [recording(f"20261014-21{i:04d}-r{i}.ltd2demo") for i in range(300)]
     pg = open_mods(bridge)
     # A page of recordings keeps the page well under what one message may carry

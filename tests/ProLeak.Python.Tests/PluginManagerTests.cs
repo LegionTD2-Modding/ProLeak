@@ -557,7 +557,7 @@ public class PluginManagerTests : System.IDisposable
         string Outcome() => _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Eval("__import__('sys').modules['proleak._runtime']._mods_outcome").As<string>()));
         _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
             "import proleak._runtime as r\nr._mods_outcome = 'none'\nr._mods_real = r.mods_changed\n" +
-            "def _rebuild():\n    try:\n        r.bridge().RecordingsJson()\n        r._mods_outcome = 'ok'\n" +
+            "def _rebuild():\n    try:\n        r.bridge().RecordingsJson(20)\n        r._mods_outcome = 'ok'\n" +
             "    except Exception as e:\n        r._mods_outcome = str(e)\nr.mods_changed = _rebuild\n")));
         try
         {

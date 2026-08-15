@@ -32,6 +32,9 @@ public static class RecordingList
     public const string Extension = ".ltd2demo";
     private const int TrailerBytes = 8 + 4 + 8;
 
+    /// <summary>How many recordings <paramref name="folder"/> holds (read or not).</summary>
+    public static int Count(string folder) => Directory.Exists(folder) ? Directory.GetFiles(folder, "*" + Extension).Length : 0;
+
     public static IReadOnlyList<RecordingSummary> Of(string folder, int most)
     {
         if (!Directory.Exists(folder)) { return Array.Empty<RecordingSummary>(); }

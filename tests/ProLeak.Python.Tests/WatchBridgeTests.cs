@@ -1,6 +1,8 @@
 using System;
 using System.IO;
+using System.Collections.Generic;
 using System.Linq;
+using ProLeak.Core.Text;
 using ProLeak.Core.Recording;
 using Xunit;
 
@@ -87,7 +89,7 @@ public class WatchBridgeTests
             Card = new RecordingCard { Value = 925, WaveUnit = "kobra_unit_id", Opening = new[] { ("seedling_unit_id", 2) }, LegionIcon = "icons/Items/MastermindVariant8.png",
                 Build = new[] { ("holy_avenger_unit_id", 2) } },
         });
-        var json = AsCore(() => _f.Runtime.Bridge.RecordingsJson())!;
+        var json = AsCore(() => _f.Runtime.Bridge.RecordingsJson(20))!;
         Assert.Contains("\"value\":925", json);
         Assert.Contains("\"wave_icon\":\"hud/img/icons/kobra_unit_id.png\"", json);
         Assert.Contains("\"opening\":[{\"icon\":\"hud/img/icons/seedling_unit_id.png\",\"count\":2}]", json);
@@ -95,11 +97,29 @@ public class WatchBridgeTests
         Assert.Contains("{\"icon\":\"hud/img/icons/holy_avenger_unit_id.png\",\"count\":2}", json);
     }
 
+    // The Mods page lists a page of recordings and offers the rest: the bridge gives as many as
+    // asked for and how many there are.
+    [Fact]
+    public void TheListGivesAsManyRecordingsAsAskedAndHowManyThereAre()
+    {
+        // Newer than every other test's, which share the folder.
+        for (var i = 0; i < 25; i++) { Recording($"20271014-13{i:D2}00-p.ltd2demo"); }
+        var all = Directory.GetFiles(_f.Runtime.Record.Folder, "*.ltd2demo").Length;
+        var listing = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(JsonTree.Parse(AsCore(() => _f.Runtime.Bridge.RecordingsJson(20))!));
+        Assert.Equal(all.ToString(System.Globalization.CultureInfo.InvariantCulture), JsonTree.Str(listing, "total"));
+        var listed = Assert.IsAssignableFrom<IReadOnlyList<object?>>(listing["recordings"]);
+        Assert.Equal(20, listed.Count);
+        Assert.Equal("20271014-132400-p.ltd2demo", JsonTree.Str(Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(listed[0]), "file"));
+        Assert.Equal(20, _f.Runtime.Bridge.RecordingsPageSize);
+        // The other tests look for their own among the newest.
+        foreach (var file in Directory.GetFiles(_f.Runtime.Record.Folder, "20271014-*")) { File.Delete(file); }
+    }
+
     [Fact]
     public void TheListNamesEachRecordingsGame()
     {
         Recording("20261014-130000-c.ltd2demo");
-        var json = AsCore(() => _f.Runtime.Bridge.RecordingsJson())!;
+        var json = AsCore(() => _f.Runtime.Bridge.RecordingsJson(20))!;
         Assert.Contains("\"file\":\"20261014-130000-c.ltd2demo\"", json);
         Assert.Contains("\"result\":\"Won\"", json);
     }
@@ -241,7 +261,7 @@ public class WatchBridgeTests
     {
         _f.Runtime.Record.Set(false);
         Recording("20261014-150000-i.ltd2demo");
-        Assert.Contains("20261014-150000-i.ltd2demo", AsCore(() => _f.Runtime.Bridge.RecordingsJson()));
+        Assert.Contains("20261014-150000-i.ltd2demo", AsCore(() => _f.Runtime.Bridge.RecordingsJson(20)));
         _f.Game.Recordings.Clear();
         Assert.Null(AsCore(() => _f.Runtime.Bridge.Watch("20261014-150000-i.ltd2demo")));
         Assert.Single(_f.Game.Recordings);

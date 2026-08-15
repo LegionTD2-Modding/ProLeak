@@ -905,11 +905,11 @@ public sealed partial class Bridge
     /// result, waves, cut, size, the game version it was played on and whether it plays on this
     /// one (<see cref="IGameServices.RecordingState"/>).
     /// </summary>
-    public string RecordingsJson()
+    public string RecordingsJson(int most)
     {
         RequireModsMenu("RecordingsJson");
-        if (_s.Record == null) { return "[]"; }
-        return Json.Write(RecordingList.Of(_s.Record.Folder, MostRecordingsListed).Select(r => new Dictionary<string, object?>
+        if (_s.Record == null) { return Json.Write(new Dictionary<string, object?> { ["total"] = 0, ["recordings"] = new List<object?>() }); }
+        var listed = RecordingList.Of(_s.Record.Folder, Math.Max(0, most)).Select(r => (object?)new Dictionary<string, object?>
         {
             ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
             ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
@@ -917,7 +917,8 @@ public sealed partial class Bridge
             // The creature of the wave the game ended on, as the game's match history shows it;
             // a game left before wave 1 shows wave 1's.
             ["wave_icon"] = _s.Game.WaveIcon(Math.Max(1, r.Footer?.Waves ?? 1)),
-        }).ToList());
+        }).ToList();
+        return Json.Write(new Dictionary<string, object?> { ["total"] = RecordingList.Count(_s.Record.Folder), ["recordings"] = listed });
     }
 
     // A recording's card as the list draws it, each unit as the game's icon.
@@ -935,7 +936,10 @@ public sealed partial class Bridge
     }
 
     /// <summary>How many recordings a page of the Mods page lists at most (fewer when fewer fit the screen).</summary>
-    public const int MostRecordingsListed = 10;
+    public const int RecordingsPage = 20;
+
+    /// <summary><see cref="RecordingsPage"/>, for the Mods page.</summary>
+    public int RecordingsPageSize => RecordingsPage;
 
     /// <summary>
     /// Plays the recording named <paramref name="file"/> in the recordings folder (a name only:

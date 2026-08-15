@@ -130,7 +130,7 @@ public sealed class ProLeakRuntime
         var log = o.Log;
         System.Threading.Tasks.Task.Run(() =>
         {
-            try { ProLeak.Core.Recording.RecordingList.Prime(recordings, Bridge.MostRecordingsListed); }
+            try { ProLeak.Core.Recording.RecordingList.Prime(recordings, Bridge.RecordingsPage); }
             catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
             {
                 log.Log(LogHub.CoreSource, LogLevel.Warning, "recordings could not be read ahead: " + e.Message);

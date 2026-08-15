@@ -576,7 +576,9 @@ class FakeBridge:
             self.debug.update(work="report", done=0, total=self.debug.get("official", 0))
         return self.debug_answer
 
-    def RecordingsJson(self): return json.dumps(self.recordings)
+    RecordingsPageSize = 20
+
+    def RecordingsJson(self, most): return json.dumps({"total": len(self.recordings), "recordings": self.recordings[:most]})
 
     def WatchCheck(self, file):
         if self.watch_checks:
