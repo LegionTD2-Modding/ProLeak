@@ -833,6 +833,10 @@ internal sealed partial class LocalHost
                 case NoticeOut n:
                     Send(new DisplayGameTextMessage { header = n.Header, content = n.Text, duration = n.Seconds, image = n.Image }, n.Connection);
                     break;
+                case GarrisonOut g:
+                    Send(new SyncUnitGarrisonMessage { unit = g.Unit, supplierTypes = g.Types.ToList(), supplierCounts = g.Counts.ToList(),
+                        supplierProgresses = g.Counts.Select(_ => 0f).ToList() }, g.Connection);
+                    break;
                 case BarracksEnabledOut be:
                     Send(new SetBarracksEnabledMessage { barracksEnabled = be.Barracks, kingUpgradesEnabled = be.KingUpgrades, barracksDisabledDescription = be.BarracksText,
                         kingUpgradesDisabledDescription = be.KingUpgradesText }, be.Connection);
