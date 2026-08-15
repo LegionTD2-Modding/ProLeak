@@ -207,8 +207,8 @@
 .billboards .regular-billboards.proleak-card-rows .button.billboard { height: 30.7vh; max-height: 30.7vh; }
 .billboards .regular-billboards.proleak-card-rows .button.billboard img.big { height: 19.7vh; }
 .billboards .regular-billboards.proleak-card-rows .button.billboard .name { font-size: 2vh; }
-.billboards .regular-billboards.proleak-card-rows .button.billboard .description { padding: 4px 8px 8px 8px; font-size: 1.35vh; }
-.billboards .regular-billboards.proleak-card-rows .button.billboard .billboard-description { height: 11vh; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard .description { padding: 4px 8px 8px 8px; font-size: 1.25vh; }
+.billboards .regular-billboards.proleak-card-rows .button.billboard .billboard-description { height: 11vh; overflow: hidden; }
 .billboards .regular-billboards.proleak-card-rows .billboard-attached-link { max-width: 14vh; margin: 1.5vh auto; }
 
 /* A watched game: ProLeak's boards in place of the game's scoreboard and power scores. */
