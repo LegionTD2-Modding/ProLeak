@@ -207,6 +207,8 @@ public static class Surface
         E("pov.chat-open", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsChatActive", "camera"),
         E("watch.ping-event", SurfaceKind.Field, Game, "Assets.Features.Hud.MinimapGraphics", "OnPing", "camera"),
         E("watch.ping-sounds", SurfaceKind.Type, Game, "Assets.Features.Hud.HudSounds", "", "camera"),
+        E("playback.mercs-received-event", SurfaceKind.Field, Game, "Assets.Features.Core.ReceiveServerMessages", "OnMercenariesReceivedUpdated", "playback"),
+        E("playback.king-stacks", SurfaceKind.Type, Game, "Assets.Features.Gameplay.Researches", "", "playback"),
         M("watch.versus", Game, "Assets.Features.Hud.HudMasteries", "ShowVersusWindow", new[] { "Coherent.UIGT.View" }, "camera"),
         E("watch.unit-focused", SurfaceKind.Field, Game, "Assets.Api.SelectionApi", "OnUnitFocused", "camera"),
         E("watch.unit-hovered", SurfaceKind.Field, Game, "Assets.Api.SelectionApi", "OnUnitHovered", "camera"),

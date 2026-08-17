@@ -367,6 +367,17 @@ public class PinsTests
         Assert.Contains("copy.AddComponent<MeshFilter>().sharedMesh = mesh;", shaders);
     }
 
+    // A jump tells the research levels again, and the king upgrade bars count each on top of what
+    // they showed: once the towers settle, they are counted again from the kings' buffs at once
+    // (the game's own recount waits a second of game time, which a jump that lands paused lacks).
+    [Fact]
+    public void AJumpRecountsTheKingUpgradeBars()
+    {
+        var rebuild = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "ScoreboardRebuild.cs")).Replace("\r\n", "\n");
+        Assert.Contains("if (Watch.Active) { return; }\n        KingStacks();\n        Settled?.Invoke(", rebuild);
+        Assert.Contains("GameSurface.Field(\"playback.mercs-received-event\")", rebuild);
+    }
+
     // The icons on the ground never carry a mana bar.
     [Fact]
     public void TheIconsOnTheGroundCarryNoManaBar()

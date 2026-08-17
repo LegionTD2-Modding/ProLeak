@@ -41,7 +41,27 @@ internal static class ScoreboardRebuild
         var now = Time.unscaledTime;
         if (!Watch.Due(now)) { return; }
         Watch.Read(now, Rebuild());
-        if (!Watch.Active) { Settled?.Invoke(Watch.GaveUp ? $"the towers still changed after {RefileWatch.MostSeconds} s" : "towers settled"); }
+        if (Watch.Active) { return; }
+        KingStacks();
+        Settled?.Invoke(Watch.GaveUp ? $"the towers still changed after {RefileWatch.MostSeconds} s" : "towers settled");
+    }
+
+    private static readonly System.Reflection.FieldInfo? MercsReceived = GameSurface.Field("playback.mercs-received-event");
+    private static readonly Type? Researches = GameSurface.Type("playback.king-stacks");
+
+    // The king upgrade bars count each upgrade the research messages tell, on top of what they
+    // showed: a jump that tells them again overfills them. They are counted again from the kings'
+    // buffs, as the game's own recount does (Researches, a second of game time after mercenaries
+    // arrive, which a jump that lands paused does not reach). A jump can also leave a king's
+    // cosmetic buffs (what both recounts read) off its buff list, so they are matched to it first.
+    private static void KingStacks()
+    {
+        if (Researches == null || MercsReceived?.GetValue(null) is not Delegate received) { return; }
+        foreach (var handler in received.GetInvocationList())
+        {
+            var declaring = handler.Method.DeclaringType;
+            if (declaring == Researches || declaring?.DeclaringType == Researches) { handler.DynamicInvoke(); }
+        }
     }
 
     /// <summary>The game is no longer watched.</summary>
