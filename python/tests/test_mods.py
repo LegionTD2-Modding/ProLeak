@@ -1097,3 +1097,13 @@ def test_a_friend_out_of_a_running_game_can_rejoin_it(bridge):
     bridge.friends["rejoin"] = False
     labels = [n["props"]["label"] for n in walk(tab(open_mods(bridge), "Multiplayer")) if n["type"] == "button"]
     assert labels == ["Leave the lobby"]
+
+
+def test_joining_a_friends_lobby_opens_the_mods_menu_on_multiplayer(bridge):
+    bridge.dev = True
+    _runtime.invoke("core", 2000, _mods.install)
+    bridge.friends = {"available": True, "role": "guest", "rejoin": False, "members": [{"name": "Host", "ready": True, "version": "0.1.0"}]}
+    _runtime.friends_joined()
+    opened = sent(bridge, "page.open")[-1]
+    assert (opened["id"], opened["tab"]) == ("core/mods", "Multiplayer")
+    assert "Host: ready" in texts_in(tab(sent(bridge, "page.set")[-1], "Multiplayer"))

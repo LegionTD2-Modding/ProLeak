@@ -1082,11 +1082,15 @@ def _dispatch(owner, msg):
             pg.is_open = False
 
 
-def _open_for(owner, name):
+def _open_for(owner, name, tab=None):
+    """Opens a page of `owner`'s, on its tab labelled `tab` when it has one."""
     pg = _find_page(owner, name)
     pg.redraw()
     pg.is_open = True
-    _send(owner, {"op": "page.open", "id": pg.id})
+    msg = {"op": "page.open", "id": pg.id}
+    if tab is not None:
+        msg["tab"] = tab
+    _send(owner, msg)
 
 
 _js_handlers = {}       # (owner, evt) -> fn

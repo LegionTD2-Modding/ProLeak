@@ -314,6 +314,13 @@ def mods_changed():
         invoke("core", 2000, _mods.changed)
 
 
+def friends_joined():
+    """Called by the core once this player joined a friend's lobby."""
+    from . import _mods
+    if _mods.installed:
+        invoke("core", 2000, _mods.friends_joined)
+
+
 # ownership by module
 
 def _owner_for_module(name):

@@ -1167,6 +1167,19 @@ public sealed partial class Bridge
     /// <summary>True once after the debug games' work moved on: the Mods menu shows it.</summary>
     internal bool DebugChangedNow() => _s.Debug?.ChangedNow() == true;
 
+    private int _friendsChanged;
+    private int _friendsJoined;
+
+    /// <summary>Any thread. The friends lobby changed: the Mods menu shows it at the next frame.</summary>
+    public void FriendsChanged() => System.Threading.Interlocked.Exchange(ref _friendsChanged, 1);
+
+    /// <summary>Any thread. This player joined a friend's lobby: the Mods menu opens on Multiplayer.</summary>
+    public void FriendsJoined() => System.Threading.Interlocked.Exchange(ref _friendsJoined, 1);
+
+    internal bool FriendsChangedNow() => System.Threading.Interlocked.Exchange(ref _friendsChanged, 0) == 1;
+
+    internal bool FriendsJoinedNow() => System.Threading.Interlocked.Exchange(ref _friendsJoined, 0) == 1;
+
     /// <summary>Record games' state, as JSON <c>{on, folder, file, error}</c>.</summary>
     public string RecordStatusJson() => _s.Record?.StatusJson() ?? "null";
 

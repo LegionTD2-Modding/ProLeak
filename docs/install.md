@@ -139,6 +139,7 @@ Legion TD 2/  the game folder
     cache/registry.json  registry and release lookups, kept for an hour
     cache/plugin-needs.json  what each plugin uses, from its source
     cache/solid/  the game's swords, shield and arrows made solid, once
+    cache/friends-lobby.txt  the friend's lobby joined, joined again at start
     .installed  the list of installed files
 ```
 

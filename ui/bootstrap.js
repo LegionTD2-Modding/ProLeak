@@ -248,7 +248,11 @@
       P.pages[m.id] = { id: m.id, title: m.title, tree: m.tree, tabs: old ? old.tabs : {} };
       if (P.open === m.id) { draw(); }
     },
-    'page.open': function (m) { open(m.id); },
+    // With a tab, the page opens on its first tab bar's tab of that label.
+    'page.open': function (m) {
+      if (m.tab && P.pages[m.id]) { P.pages[m.id].tabs.tabs0 = m.tab; }
+      open(m.id);
+    },
     'page.remove': function (m) {
       delete P.pages[m.id];
       if (P.open !== m.id) { return; }

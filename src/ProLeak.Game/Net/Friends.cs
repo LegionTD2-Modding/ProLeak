@@ -50,26 +50,43 @@ internal sealed class Friends : IDisposable
     private int _hostPort;
     private CSteamID _lobby = CSteamID.Nil;
     private Proxy? _proxy;
+    private readonly ProLeak.Core.Net.SavedLobby? _saved;
 
     /// <param name="account">The player's PlayFab id.</param>
     /// <param name="tell">Shows the player a line (a toast).</param>
     /// <param name="saved">The friend's lobby kept across starts: joined again at start, to rejoin its game.</param>
-    public Friends(string version, Func<string> account, IReadOnlyDictionary<string, (byte Tag, ushort Subject)> messages, Action<string> info, Action<string> tell)
+    public Friends(string version, Func<string> account, IReadOnlyDictionary<string, (byte Tag, ushort Subject)> messages, Action<string> info, Action<string> tell,
+        ProLeak.Core.Net.SavedLobby? saved = null)
     {
         _version = version;
         _account = account;
         _messages = messages;
         _info = info;
         _tell = tell;
+        _saved = saved;
         _callbacks.Add(Callback<LobbyCreated_t>.Create(LobbyCreated));
         _callbacks.Add(Callback<LobbyEnter_t>.Create(LobbyEntered));
         _callbacks.Add(Callback<LobbyDataUpdate_t>.Create(LobbyData));
+        _callbacks.Add(Callback<LobbyChatUpdate_t>.Create(_ => Changed?.Invoke()));
         _callbacks.Add(Callback<GameLobbyJoinRequested_t>.Create(JoinRequested));
         _callbacks.Add(Callback<P2PSessionRequest_t>.Create(SessionRequested));
         _callbacks.Add(Callback<P2PSessionConnectFail_t>.Create(SessionFailed));
+        // An invite accepted while the game was closed, else the friend's lobby this player was in
+        // when the game last closed: into it.
+        if (_saved?.Read() is { } kept)
+        {
+            Is = Role.Guest;
+            SteamMatchmaking.JoinLobby(new CSteamID(kept));
+        }
     }
 
     public Role Is { get; private set; }
+
+    /// <summary>The lobby changed: opened, joined or left, a member came, went or told its data, a game started or ended.</summary>
+    public event Action? Changed;
+
+    /// <summary>This player accepted a friend's invite and is in their lobby.</summary>
+    public event Action? Joined;
 
     /// <summary>This player's ProLeak version, which every friend must play.</summary>
     public string Version => _version;
@@ -146,6 +163,7 @@ internal sealed class Friends : IDisposable
         foreach (var (steam, slot, playFabId) in seats) { _gate.Invite(steam, slot, playFabId); }
         SteamMatchmaking.SetLobbyData(_lobby, StartKey, Guid.NewGuid().ToString("N"));
         _info($"FRIENDS game started on {port} for {seats.Count} friend(s)");
+        Changed?.Invoke();
     }
 
     /// <summary>The host's game ended: its friends' links close; the lobby stays for the next one.</summary>
@@ -155,6 +173,7 @@ internal sealed class Friends : IDisposable
         foreach (var peer in _links.Keys.ToList()) { Close(peer, "the game is over"); }
         _gate = null;
         if (_lobby != CSteamID.Nil) { SteamMatchmaking.SetLobbyData(_lobby, StartKey, ""); }
+        Changed?.Invoke();
     }
 
     public void Leave()
@@ -166,6 +185,8 @@ internal sealed class Friends : IDisposable
         _lobby = CSteamID.Nil;
         _gate = null;
         Is = Role.None;
+        _saved?.Write(null);
+        Changed?.Invoke();
     }
 
     private void LobbyCreated(LobbyCreated_t c)
@@ -175,6 +196,7 @@ internal sealed class Friends : IDisposable
         {
             Is = Role.None;
             _tell("The lobby could not open: " + c.m_eResult);
+            Changed?.Invoke();
             return;
         }
         _lobby = new CSteamID(c.m_ulSteamIDLobby);
@@ -182,6 +204,7 @@ internal sealed class Friends : IDisposable
         SteamMatchmaking.SetLobbyMemberData(_lobby, AccountKey, _account());
         SteamMatchmaking.SetLobbyMemberData(_lobby, VersionKey, _version);
         _tell("Your lobby is open: invite friends, then play a mode.");
+        Changed?.Invoke();
     }
 
     // A friend accepted the host's invite in the Steam overlay.
@@ -196,20 +219,33 @@ internal sealed class Friends : IDisposable
     {
         if (Is != Role.Guest) { return; }
         var lobby = new CSteamID(e.m_ulSteamIDLobby);
+        // A lobby that is gone (the one kept from the last start, its host away) lets nobody in.
+        if (e.m_EChatRoomEnterResponse != Convert.ToUInt32(EChatRoomEnterResponse.k_EChatRoomEnterResponseSuccess))
+        {
+            Is = Role.None;
+            _saved?.Write(null);
+            Changed?.Invoke();
+            return;
+        }
         var version = SteamMatchmaking.GetLobbyData(lobby, VersionKey);
         if (version.Length == 0)
         {
             // Some other game's lobby.
             SteamMatchmaking.LeaveLobby(lobby);
             Is = Role.None;
+            _saved?.Write(null);
+            Changed?.Invoke();
             return;
         }
         _lobby = lobby;
         SteamMatchmaking.SetLobbyMemberData(_lobby, AccountKey, _account());
         SteamMatchmaking.SetLobbyMemberData(_lobby, VersionKey, _version);
+        _saved?.Write(lobby.m_SteamID);
         _tell(version == _version
             ? $"You joined {SteamFriends.GetFriendPersonaName(SteamMatchmaking.GetLobbyOwner(_lobby))}'s lobby; the game starts when they play."
             : $"The host plays ProLeak {version} and you play {_version}: update to the same version to play together.");
+        Changed?.Invoke();
+        Joined?.Invoke();
     }
 
     /// <summary>At a friend: the host's game runs and this player is not in it (they left, or it dropped them).</summary>
@@ -226,6 +262,7 @@ internal sealed class Friends : IDisposable
     // The host started: the friend's proxy opens and says hello.
     private void LobbyData(LobbyDataUpdate_t u)
     {
+        if (_lobby.m_SteamID == u.m_ulSteamIDLobby) { Changed?.Invoke(); }
         if (Is != Role.Guest || _lobby.m_SteamID != u.m_ulSteamIDLobby || u.m_ulSteamIDMember != u.m_ulSteamIDLobby || _proxy != null) { return; }
         if (SteamMatchmaking.GetLobbyData(_lobby, StartKey).Length == 0) { return; }
         Join();
@@ -340,6 +377,7 @@ internal sealed class Friends : IDisposable
             _tell(m.Op == RelayMessage.Refused ? "The host's game did not take you: " + m.Reason + "." : "The host's game is over.");
             proxy.Dispose();
             _proxy = null;
+            Changed?.Invoke();
         }
     }
 
@@ -399,6 +437,7 @@ internal sealed class Friends : IDisposable
             Send(proxy.Host, ControlChannel, RelayMessage.SayBye().ToBytes());
             proxy.Dispose();
             _proxy = null;
+            Changed?.Invoke();
         }
     }
 
@@ -444,6 +483,7 @@ internal sealed class Friends : IDisposable
             _proxy.Dispose();
             _proxy = null;
             _tell("The connection to the host was lost.");
+            Changed?.Invoke();
         }
         SteamNetworking.CloseP2PSessionWithUser(new CSteamID(peer));
     }

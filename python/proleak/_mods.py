@@ -686,6 +686,11 @@ def changed():
         _watch(_waiting_watch, waited=True)
 
 
+def friends_joined():
+    """This player joined a friend's lobby: the Mods menu opens on Multiplayer (when it shows)."""
+    ui._open_for("core", "mods", tab="Multiplayer")
+
+
 _pending = {}       # plugin id -> enabled state asked for and not shown by the core yet
 _reloading = set()  # plugin ids asked to reload; the core reloads them at the next frame
 _refused = {}       # plugin id (or "core") -> why the last install or update could not start

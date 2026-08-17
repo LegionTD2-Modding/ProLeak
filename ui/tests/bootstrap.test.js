@@ -354,3 +354,13 @@ test('the loading screen of a game ProLeak serves never says it is a Guild War m
   engine.trigger('refreshGuildWarActive', true);
   assert.strictEqual(globalState.guildWarActive, true);
 });
+
+test('a page opened on a tab shows that tab', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'page.set', id: 'core/mods', title: 'Mods', tree: { type: 'tabs', children: [] } });
+  b.toPage({ op: 'page.open', id: 'core/mods', tab: 'Multiplayer' });
+  assert.strictEqual(window.ProLeak.pages['core/mods'].tabs.tabs0, 'Multiplayer');
+  // Without a tab it keeps the one chosen.
+  b.toPage({ op: 'page.open', id: 'core/mods' });
+  assert.strictEqual(window.ProLeak.pages['core/mods'].tabs.tabs0, 'Multiplayer');
+});

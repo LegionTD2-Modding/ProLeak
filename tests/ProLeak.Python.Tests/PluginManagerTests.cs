@@ -546,6 +546,35 @@ public class PluginManagerTests : System.IDisposable
         }
     }
 
+    // Steam's lobby callbacks come between frames: the next frame rebuilds the Mods menu once, and
+    // a join opens it.
+    [Fact]
+    public void AFriendsLobbyChangeTellsTheModsMenuOnceAndAJoinOpensIt()
+    {
+        int Count(string name) => _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Eval($"__import__('sys').modules['proleak._runtime']._{name}_calls").As<int>()));
+        _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
+            "import proleak._runtime as r\nr._mods_calls = 0\nr._joined_calls = 0\nr._mods_real = r.mods_changed\nr._joined_real = r.friends_joined\n" +
+            "def _count():\n    r._mods_calls += 1\nr.mods_changed = _count\n" +
+            "def _joined():\n    r._joined_calls += 1\nr.friends_joined = _joined\n")));
+        try
+        {
+            Frame();
+            _f.Runtime.Bridge.FriendsChanged();
+            _f.Runtime.Bridge.FriendsChanged();
+            Frame();
+            Frame();
+            Assert.Equal((1, 0), (Count("mods"), Count("joined")));
+            _f.Runtime.Bridge.FriendsJoined();
+            Frame();
+            Assert.Equal(1, Count("joined"));
+        }
+        finally
+        {
+            _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
+                "import proleak._runtime as r\nr.mods_changed = r._mods_real\nr.friends_joined = r._joined_real\n")));
+        }
+    }
+
     [Fact]
     public void TheModsMenuRebuildsAsTheModsMenuAfterAStateChange()
     {

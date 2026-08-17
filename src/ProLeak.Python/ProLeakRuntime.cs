@@ -232,6 +232,18 @@ public sealed class ProLeakRuntime
         if (Bridge.ImportedNow()) { _pluginsChanged = true; }
         // A debug report moved on or ended: the Advanced tab shows it.
         if (Bridge.DebugChangedNow()) { _pluginsChanged = true; }
+        // The friends lobby changed: the Multiplayer tab shows it.
+        if (Bridge.FriendsChangedNow()) { _pluginsChanged = true; }
+        // This player joined a friend's lobby: the Mods menu opens on the Multiplayer tab.
+        if (Bridge.FriendsJoinedNow())
+        {
+            Host.Run(() =>
+            {
+                using var caller = Host.Caller.Enter(LogHub.CoreSource);
+                try { Host.Runtime.InvokeMethod("friends_joined").Dispose(); }
+                catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
+            });
+        }
         if (_pluginsChanged)
         {
             // Told once per frame, after every request has landed.

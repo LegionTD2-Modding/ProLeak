@@ -840,7 +840,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 text => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
                 {
                     ["op"] = "toast", ["header"] = "Multiplayer", ["seconds"] = 8, ["text"] = text,
-                })));
+                })),
+                new ProLeak.Core.Net.SavedLobby(Path.Combine(runtime.Paths.Cache, "friends-lobby.txt")));
+            _friends.Changed += runtime.Bridge.FriendsChanged;
+            _friends.Joined += runtime.Bridge.FriendsJoined;
             var local = _local;
             _friends.SignIn = local.SignIn;
             local.RecordsMode = mode => runtime.Bridge.ModeRecords(mode);
