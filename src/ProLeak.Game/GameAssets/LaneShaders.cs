@@ -47,6 +47,8 @@ internal sealed class LaneShaders
         public Renderer? Decal;
         // The decal's copy that shows what the shader drew.
         public Renderer? Layer;
+        // The decal's own mesh, made from the scene's static batch (null: its mesh is its own).
+        public Mesh? Own;
         public PlaneUv? Uv;
         // The lane's build grid on the texture (least u, v, most u, v) and one block's size there.
         public Vector4 Grid = new(0f, 0f, 1f, 1f);
@@ -124,8 +126,8 @@ internal sealed class LaneShaders
     {
         var name = (ClientApi.Is2v2Map() ? "LaneDecal_Lane" : "C_LaneDecal_Lane") + e.Lane.ToString(System.Globalization.CultureInfo.InvariantCulture);
         var decal = GameObject.Find(name)?.GetComponent<Renderer>();
-        var mesh = decal?.GetComponent<MeshFilter>()?.sharedMesh;
-        if (decal == null || mesh == null) { return false; }
+        if (decal == null || OwnMesh(decal) is not { } own) { return false; }
+        var (mesh, made) = own;
         // The mesh lies in the plane of its two longest axes; its texture runs across that plane.
         var size = mesh.bounds.size;
         var axes = new[] { (0, size.x), (1, size.y), (2, size.z) }.OrderByDescending(a => a.Item2).Take(2).Select(a => a.Item1).ToArray();
@@ -135,14 +137,19 @@ internal sealed class LaneShaders
         e.AxisB = axes[1];
         e.Uv = PlaneUv.Fit(Enumerable.Range(0, Math.Min(vertices.Length, uvs.Length))
             .Select(i => (vertices[i][e.AxisA], vertices[i][e.AxisB], uvs[i].x, uvs[i].y)).ToList());
-        if (e.Uv == null) { return false; }
+        if (e.Uv == null)
+        {
+            if (made) { UnityEngine.Object.Destroy(mesh); }
+            return false;
+        }
         e.Decal = decal;
         e.Originals.Clear();
         foreach (var p in TextureProperties.Where(decal.material.HasProperty)) { e.Originals[p] = decal.material.GetTexture(p); }
         e.Last.Clear();
         GridOf(e, decal);
         Restore(e);
-        e.Layer = Layer(decal, e.Lane, e.Surface ? e.Display ?? e.Material : null);
+        e.Own = made ? mesh : null;
+        e.Layer = Layer(decal, mesh, e.Lane, e.Surface ? e.Display ?? e.Material : null);
         if (e.Surface) { e.FromWorld = FromWorld(e, decal, e.Layer.transform.position); }
         return true;
     }
@@ -192,9 +199,35 @@ internal sealed class LaneShaders
         e.Block = new Vector4(Mathf.Abs(x1.U - at.U) + Mathf.Abs(z1.U - at.U), Mathf.Abs(x1.V - at.V) + Mathf.Abs(z1.V - at.V), 0f, 0f);
     }
 
+    // The decal's mesh in its own space, and whether it was made here. In a scene whose statics
+    // are batched, the renderer draws one sub-mesh of the scene's combined mesh, whose vertices lie
+    // in world space (the build batches with no root): copied whole, a lane's layer would draw
+    // every static object of the scene. The 2v2 map batches as it loads, so its combined mesh can
+    // be read and the decal's sub-mesh copied; the 4v4 map's batches are baked into the build and
+    // cannot be read back, so its decals are drawn as what they are, Unity's built-in plane.
+    // Null when it cannot be read.
+    private static (Mesh Mesh, bool Made)? OwnMesh(Renderer decal)
+    {
+        var shared = decal.GetComponent<MeshFilter>()?.sharedMesh;
+        if (shared == null) { return null; }
+        if (!decal.isPartOfStaticBatch || decal is not MeshRenderer batched) { return (shared, false); }
+        var index = batched.subMeshStartIndex;
+        if (index < 0 || index >= shared.subMeshCount || !shared.isReadable) { return null; }
+        var (used, triangles) = SubMesh.Of(shared.GetTriangles(index));
+        var vertices = shared.vertices;
+        var uvs = shared.uv;
+        var mesh = new Mesh { name = decal.name + " (ProLeak)" };
+        mesh.vertices = used.Select(i => decal.transform.InverseTransformPoint(vertices[i])).ToArray();
+        mesh.uv = used.Select(i => i < uvs.Length ? uvs[i] : Vector2.zero).ToArray();
+        mesh.triangles = triangles;
+        mesh.RecalculateBounds();
+        mesh.RecalculateNormals();
+        return (mesh, true);
+    }
+
     // A copy of the decal's plane just over it, drawn after it: with a copy of the decal's material,
     // or with the surface material given.
-    private static Renderer Layer(Renderer decal, int lane, Material? surface)
+    private static Renderer Layer(Renderer decal, Mesh mesh, int lane, Material? surface)
     {
         var copy = new GameObject("ProLeak lane shader " + lane.ToString(System.Globalization.CultureInfo.InvariantCulture));
         copy.layer = decal.gameObject.layer;
@@ -204,7 +237,7 @@ internal sealed class LaneShaders
         t.localRotation = decal.transform.localRotation;
         t.localScale = decal.transform.localScale;
         t.position += Vector3.up * Lift;
-        copy.AddComponent<MeshFilter>().sharedMesh = decal.GetComponent<MeshFilter>().sharedMesh;
+        copy.AddComponent<MeshFilter>().sharedMesh = mesh;
         var renderer = copy.AddComponent<MeshRenderer>();
         var queue = LaneUnits.LayerQueue(decal.sharedMaterial.renderQueue);
         if (surface != null) { surface.renderQueue = queue; }
@@ -351,6 +384,8 @@ internal sealed class LaneShaders
             UnityEngine.Object.Destroy(e.Layer.gameObject);
         }
         e.Layer = null;
+        if (e.Own != null) { UnityEngine.Object.Destroy(e.Own); }
+        e.Own = null;
     }
 
     /// <summary>Stops every shader, the lanes back to their own skins alone.</summary>

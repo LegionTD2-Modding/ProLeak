@@ -355,6 +355,18 @@ public class PinsTests
         Assert.Contains("folder + \"/solid/\" + HudPictures.Path(picture).Substring(\"hud/img/\".Length)", solid);
     }
 
+    // The 2v2 map's statics are batched: a lane's decal draws one sub-mesh of the scene's combined
+    // mesh, and its layer copies that sub-mesh alone (a copy of the whole drew every static object
+    // once a lane, on the wrong lane).
+    [Fact]
+    public void ALaneShaderCopiesItsDecalsOwnSubMesh()
+    {
+        var shaders = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "GameAssets", "LaneShaders.cs"));
+        Assert.Contains("decal.isPartOfStaticBatch", shaders);
+        Assert.Contains("SubMesh.Of(shared.GetTriangles(index))", shaders);
+        Assert.Contains("copy.AddComponent<MeshFilter>().sharedMesh = mesh;", shaders);
+    }
+
     // The icons on the ground never carry a mana bar.
     [Fact]
     public void TheIconsOnTheGroundCarryNoManaBar()
