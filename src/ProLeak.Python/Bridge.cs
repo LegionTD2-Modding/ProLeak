@@ -909,7 +909,7 @@ public sealed partial class Bridge
     {
         RequireModsMenu("RecordingsJson");
         if (_s.Record == null) { return Json.Write(new Dictionary<string, object?> { ["total"] = 0, ["recordings"] = new List<object?>() }); }
-        var listed = RecordingList.Of(_s.Record.Folder, Math.Max(0, most)).Select(r => (object?)new Dictionary<string, object?>
+        var listed = RecordingList.Of(_s.Record.Folder, Math.Max(0, most)).Select<RecordingSummary, object?>(r => new Dictionary<string, object?>
         {
             ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
             ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
