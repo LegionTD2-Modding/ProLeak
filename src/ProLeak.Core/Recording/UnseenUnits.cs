@@ -14,4 +14,8 @@ public static class UnseenUnits
 
     public static bool Is(bool fighting, bool hidden, bool dead, bool drawn, bool modelled, bool active) =>
         fighting && !hidden && !dead && (!drawn || !modelled || !active);
+
+    /// <summary>A tower on the board in a build phase (<paramref name="building"/>) that the game does not draw.</summary>
+    public static bool Tower(bool building, bool hidden, bool dead, bool drawn, bool modelled, bool active) =>
+        building && active && !hidden && !dead && (!drawn || !modelled);
 }

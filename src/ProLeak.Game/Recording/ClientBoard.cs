@@ -137,7 +137,9 @@ internal static class ClientBoard
             var modelled = state?.Model != null;
             var active = p.Active.GetMostRecentValue();
             var fighting = p.AttackTarget.GetMostRecentValue() >= 0 && p.AttackTarget.GetMostRecentValueTick() >= lately;
-            if (!UnseenUnits.Is(fighting, (flags & TargetFilter.Hidden) != 0, (flags & TargetFilter.Dead) != 0, drawn, modelled, active)) { continue; }
+            var (hidden, dead) = ((flags & TargetFilter.Hidden) != 0, (flags & TargetFilter.Dead) != 0);
+            var tower = !aag.Natives.Api.VisibilityApi.CachedIsBattlePhase && (flags & TargetFilter.Building) != 0;
+            if (!UnseenUnits.Is(fighting, hidden, dead, drawn, modelled, active) && !UnseenUnits.Tower(tower, hidden, dead, drawn, modelled, active)) { continue; }
             var keys = p.Active.Keys;
             var tail = string.Join(" ", Enumerable.Range(Math.Max(0, keys.Count - 3), Math.Min(3, keys.Count)).Select(i => keys[i] + ":" + (p.Active.Values[i] ? "on" : "off")));
             found.Add($"{unit} {p.UnitType.GetMostRecentValue()} P{p.Owner.GetMostRecentValue()}: shown {drawn}, model {modelled}, on the board {active} ({tail})");
