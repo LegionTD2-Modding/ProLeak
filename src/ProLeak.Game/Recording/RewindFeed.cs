@@ -103,7 +103,9 @@ internal sealed class RewindFeed
                     for (var k = 0; k < keys.Count; k++)
                     {
                         latest = Math.Max(latest, keys[k].tick);
-                        units.Add(new UnitEvent(at, k, keys[k].unit, UnitEventKind.Keyframe, keys[k].keyframeType));
+                        // Each buff's stacks are a keyframe of their own: kept apart by the buff.
+                        var of = keys[k].keyframeType == UnitEvent.BuffStacksKeyframe && keys[k].value is ushort[] { Length: > 0 } stacked ? stacked[0] : 0;
+                        units.Add(new UnitEvent(at, k, keys[k].unit, UnitEventKind.Keyframe, keys[k].keyframeType, of));
                     }
                     break;
                 default:

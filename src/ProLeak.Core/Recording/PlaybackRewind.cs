@@ -26,13 +26,14 @@ public enum FeedPhase { Settled, Window, Skipped, Unsent }
 /// <summary>Something the feed says of a unit, and where: the message (its place in the feed) and the unit's place in it.</summary>
 public readonly struct UnitEvent
 {
-    public UnitEvent(int message, int index, short unit, UnitEventKind kind, byte keyframeType = 0)
+    public UnitEvent(int message, int index, short unit, UnitEventKind kind, byte keyframeType = 0, int keyframeOf = 0)
     {
         Message = message;
         Index = index;
         Unit = unit;
         Kind = kind;
         KeyframeType = keyframeType;
+        KeyframeOf = keyframeOf;
     }
 
     public int Message { get; }
@@ -41,6 +42,14 @@ public readonly struct UnitEvent
     public UnitEventKind Kind { get; }
     /// <summary>A keyframe's type: which kind of the unit's state it sets.</summary>
     public byte KeyframeType { get; }
+    /// <summary>
+    /// Which one of that kind it sets, for a kind a unit holds several of (a buff's stacks: the
+    /// buff, <see cref="BuffStacksKeyframe"/>); 0 otherwise.
+    /// </summary>
+    public int KeyframeOf { get; }
+
+    /// <summary>The keyframe that sets one buff's stacks on a unit (the buff type and its stacks).</summary>
+    public const byte BuffStacksKeyframe = 36;
 }
 
 /// <summary>
@@ -117,7 +126,7 @@ public static class PlaybackRewind
         private readonly UnitEvent _created;
         private readonly bool _createdSkipped;
         private UnitEvent? _synced;
-        private readonly Dictionary<byte, (UnitEvent Event, bool Skipped)> _keys = new();
+        private readonly Dictionary<(byte Type, int Of), (UnitEvent Event, bool Skipped)> _keys = new();
 
         /// <summary>False once hidden, until a full sync shows it again (the client keeps a hidden unit's state).</summary>
         public bool Alive { get; set; } = true;
@@ -136,7 +145,7 @@ public static class PlaybackRewind
             _keys.Clear();
         }
 
-        public void Key(UnitEvent e, bool skipped) => _keys[e.KeyframeType] = (e, skipped);
+        public void Key(UnitEvent e, bool skipped) => _keys[(e.KeyframeType, e.KeyframeOf)] = (e, skipped);
 
         public IEnumerable<UnitEvent> Skipped()
         {

@@ -148,6 +148,17 @@ public class PlaybackAheadTests
         Assert.Equal(new[] { "9@3C", "9@5K5", "9@6K24" }, send.Select(Shown));
     }
 
+    // Each buff's stacks come in a keyframe of their own: the latest of each buff is sent, not the
+    // latest of them all.
+    [Fact]
+    public void EachBuffsStacksKeepTheirOwnLatestKeyframe()
+    {
+        UnitEvent Stacks(int message, int buff) => new(message, 0, 9, UnitEventKind.Keyframe, UnitEvent.BuffStacksKeyframe, buff);
+        var events = new[] { E(3, 9, UnitEventKind.Created), Stacks(4, 101), Stacks(5, 102), Stacks(6, 101) };
+        var send = PlaybackRewind.PlanAhead(events, Phase).Send;
+        Assert.Equal(new[] { "9@3C", "9@5K36", "9@6K36" }, send.Select(Shown));
+    }
+
     [Fact]
     public void AFullSyncLeavesOutTheKeyframesBeforeIt()
     {
