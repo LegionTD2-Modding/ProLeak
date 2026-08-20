@@ -45,8 +45,8 @@ PowerScore = (
 
   ```python
   IncomeMultiplier = IncomeAtLastSpawn * (
-      3.49 + Weight * (1 - math.exp(Rate * (Wave + 1)))
-  )
+      3.49 + 0.8 * (1 - math.exp(0.08 * (Wave + 1)))
+  ) / Scale
   ```
 
   | Game | `Scale` |
@@ -83,9 +83,9 @@ one, blue four against four, green any other):
 xychart-beta
     x-axis "Wave" [1, 3, 5, 7, 9, 11, 13, 15, 17, 19, 21]
     y-axis "Factor" -0.5 --> 3.5
-    line [3.31, 3.12, 2.89, 2.64, 2.36, 2.03, 1.67, 1.27, 0.81, 0.29, -0.30]
-    line [3.39, 3.27, 3.12, 2.94, 2.71, 2.42, 2.07, 1.62, 1.08, 0.40, -0.44]
+    line [3.04, 2.89, 2.72, 2.52, 2.28, 2.00, 1.67, 1.28, 0.83, 0.30, -0.33]
     line [3.35, 3.19, 3.00, 2.77, 2.51, 2.20, 1.84, 1.41, 0.91, 0.33, -0.36]
+    line [3.19, 3.04, 2.85, 2.64, 2.39, 2.10, 1.75, 1.35, 0.87, 0.31, -0.34]
 ```
 
 ## Shutdown bounty
