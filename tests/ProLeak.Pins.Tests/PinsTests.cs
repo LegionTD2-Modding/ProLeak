@@ -378,6 +378,16 @@ public class PinsTests
         Assert.Contains("GameSurface.Field(\"playback.mercs-received-event\")", rebuild);
     }
 
+    // 26.11's stream layout raises the shadows' reach while its main camera shows, and only the
+    // game's own stream stop puts it back: leaving the 2v2 overview puts it back itself.
+    [Fact]
+    public void LeavingTheOverviewPutsTheShadowsBack()
+    {
+        var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
+        var end = overview.Substring(overview.IndexOf("public static void End()", System.StringComparison.Ordinal));
+        Assert.Contains("RestoreShadows?.Invoke(null, null);", end.Substring(0, end.IndexOf("WatchHud.Changed();", System.StringComparison.Ordinal)));
+    }
+
     // The icons on the ground never carry a mana bar.
     [Fact]
     public void TheIconsOnTheGroundCarryNoManaBar()

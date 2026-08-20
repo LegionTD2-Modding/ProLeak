@@ -177,6 +177,7 @@ public static class Surface
         E("panes.aoi-off", SurfaceKind.Field, Game, "Assets.Features.Gameplay.AreaOfInterest", "forceDisableAOI", "camera"),
         E("overview.camera", SurfaceKind.Type, Game, StreamCamera, "", "camera"),
         M("overview.apply-layout", Game, StreamCamera, "ApplyLayout", new[] { "System.Boolean", "System.Boolean" }, "camera"),
+        M("overview.restore-shadows", Game, StreamCamera, "RestoreStreamShadowDistance", Array.Empty<string>(), "camera"),
         E("overview.refresh", SurfaceKind.Method, Game, StreamCamera, "Refresh", "camera"),
         E("overview.theme", SurfaceKind.Method, Game, StreamCamera, "OnHudThemeChanged", "camera"),
         E("overview.lighting", SurfaceKind.Method, Game, StreamCamera, "OnLightingThemeChanged", "camera"),

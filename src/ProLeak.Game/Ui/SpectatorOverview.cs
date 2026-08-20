@@ -31,6 +31,9 @@ namespace ProLeak.Game.Ui;
 internal static class SpectatorOverview
 {
     private static readonly MethodInfo? ApplyLayout = GameSurface.Method("overview.apply-layout");
+    // The layout raises the shadows' reach while the main camera shows; the game's own stream
+    // stop puts it back, which never runs for the overview.
+    private static readonly MethodInfo? RestoreShadows = GameSurface.Method("overview.restore-shadows");
     private static readonly MethodInfo? Refresh = GameSurface.Method("overview.refresh");
     private static readonly MethodInfo? Theme = GameSurface.Method("overview.theme");
     private static readonly MethodInfo? Lighting = GameSurface.Method("overview.lighting");
@@ -149,6 +152,7 @@ internal static class SpectatorOverview
             Lifebars?.Invoke(null, null);
             UnitLifebars.SetGameCameraRendering(enabled: false);
             foreach (var flag in Flags) { flag?.SetValue(null, false); }
+            RestoreShadows?.Invoke(null, null);
         }
         GameCamera.StreamKeepLocked = false;
         Cinematic?.SetValue(null, false);
