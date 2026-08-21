@@ -424,6 +424,16 @@ public class PinsTests
         Assert.Contains("Guard(ScoreboardRebuild.Tick);", hud);
     }
 
+    // The Moneylender's button reaches the local server, and its answers reach the button.
+    [Fact]
+    public void TheLocalServerHearsAndAnswersTheMoneylender()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.cs"));
+        Assert.Contains("_match?.LendMoney(sender, gold)", Block(host, "Is(tag, subject, LendRequest)", "else if"));
+        Assert.Contains("new ConfirmMoneyLendMessage { lendedGold = ml.Gold, penalty = ml.Penalty }", host);
+        Assert.Contains("new SyncMoneyLendMessage { enabled = mo.Enabled }", host);
+    }
+
     // While watching, no legion spell's pick arrow and no lane flag's name on hover.
     [Fact]
     public void WatchingHidesThePickArrowsAndTheLaneFlagsLine()

@@ -585,6 +585,13 @@ internal sealed partial class LocalHost
             var (variant, lockedIn) = (m.variant.ToString(), (m.unitTypes ?? Array.Empty<string>()).ToList());
             _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant, lockedIn)));
         }
+        else if (Is(tag, subject, LendRequest))
+        {
+            var m = new LendMoneyMessage();
+            m.DeserializePayload(ref reader);
+            var gold = m.expectedGold;
+            _main.Enqueue(() => Apply(_match?.LendMoney(sender, gold)));
+        }
         else if (Is(tag, subject, ExtraGoldChoice))
         {
             var m = new ChooseExtraGoldVariantMessage();
@@ -657,6 +664,7 @@ internal sealed partial class LocalHost
     private static readonly GenericMessage HireRequest = new HireMessage();
     private static readonly GenericMessage VariantChoice = new ChooseMastermindVariantMessage();
     private static readonly GenericMessage ExtraGoldChoice = new ChooseExtraGoldVariantMessage();
+    private static readonly GenericMessage LendRequest = new LendMoneyMessage();
     private static readonly GenericMessage PauseRequest = new TryPauseGameMessage();
     private static readonly GenericMessage QueueRequest = new QueueActionMessage();
     private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
@@ -932,6 +940,12 @@ internal sealed partial class LocalHost
                     break;
                 case ExtraGoldMenuOut em:
                     Send(new ShowExtraGoldVariantMenuMessage(), em.Connection);
+                    break;
+                case MoneyLentOut ml:
+                    Send(new ConfirmMoneyLendMessage { lendedGold = ml.Gold, penalty = ml.Penalty }, ml.Connection);
+                    break;
+                case MoneylenderOut mo:
+                    Send(new SyncMoneyLendMessage { enabled = mo.Enabled }, mo.Connection);
                     break;
                 case ForcePickLegionOut fp:
                     Send(new ForcePickLegionMessage { legionType = fp.LegionType }, fp.Connection);
