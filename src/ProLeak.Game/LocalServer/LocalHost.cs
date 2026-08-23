@@ -700,6 +700,7 @@ internal sealed partial class LocalHost
             {
                 keyframes.Add(keyframe.Value.Keyframe);
                 keyframesTo = keyframe.Value.Connection;
+                if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted)); }
                 continue;
             }
             SendKeyframes(keyframes, keyframesTo);
@@ -1133,6 +1134,7 @@ internal sealed partial class LocalHost
     private const byte SpeedKeyframe = 11;
     private const byte FlagsKeyframe = 18;
     private const byte BuffsKeyframe = 20;
+    private const byte BuffStacksKeyframe = 36;
     private const byte BonusDamageKeyframe = 14;
     private const byte AttackRateKeyframe = 17;
     private const byte ModelScaleKeyframe = 28;
@@ -1147,7 +1149,7 @@ internal sealed partial class LocalHost
             new PositionVelocity(new aag.Natives.Lib.Primitives.Point(mv.X, mv.Z), new Velocity(mv.VelocityX, mv.VelocityZ), ++_messageNumber)), mv.Connection),
         FacingOut fa => (new UnitKeyframeMessage(fa.Unit, FacingKeyframe, fa.Tick, new AngleValue(fa.Degrees)), fa.Connection),
         SpeedOut sp => (new UnitKeyframeMessage(sp.Unit, SpeedKeyframe, sp.Tick, new MoveSpeed(sp.MoveSpeed)), sp.Connection),
-        UnitBuffsOut bu => (new UnitKeyframeMessage(bu.Unit, BuffsKeyframe, bu.Tick, bu.Buffs.Select(MapApi.SerializeBuffType).ToArray()), bu.Connection),
+        UnitBuffsOut bu => (new UnitKeyframeMessage(bu.Unit, BuffsKeyframe, bu.Tick, CountedStacks.Listed(bu.Buffs).Select(MapApi.SerializeBuffType).ToArray()), bu.Connection),
         UnitFlagsOut fl => (new UnitKeyframeMessage(fl.Unit, FlagsKeyframe, fl.Tick, Flags(fl)), fl.Connection),
         LifeOut li => (new UnitKeyframeMessage(li.Unit, LifeKeyframe, li.Tick, li.Life), li.Connection),
         MaxLifeOut ml => (new UnitKeyframeMessage(ml.Unit, MaxLifeKeyframe, ml.Tick, ml.MaxLife), ml.Connection),
@@ -1164,6 +1166,13 @@ internal sealed partial class LocalHost
             (new UnitKeyframeMessage(an.Unit, AnimationKeyframe, an.Tick, animation), an.Connection),
         _ => null,
     };
+
+    // A counted buff is listed once, its stacks in a keyframe of their own.
+    private readonly CountedStacks _counted = new();
+
+    private IEnumerable<UnitKeyframeMessage> StackCounts(UnitBuffsOut bu) =>
+        _counted.Next(bu.Unit, bu.Buffs).Select(c => new UnitKeyframeMessage(bu.Unit, BuffStacksKeyframe, bu.Tick,
+            new[] { MapApi.SerializeBuffType(c.Buff), Convert.ToUInt16(Math.Min(c.Stacks, ushort.MaxValue)) })).ToList();
 
     private TargetFilter Flags(UnitFlagsOut f)
     {

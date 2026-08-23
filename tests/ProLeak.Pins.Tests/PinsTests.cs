@@ -434,6 +434,16 @@ public class PinsTests
         Assert.Contains("new SyncMoneyLendMessage { enabled = mo.Enabled }", host);
     }
 
+    // Eternal Flame's stacks go to the client as one listing and a count beside it.
+    [Fact]
+    public void TheHostSendsACountedBuffsStacksAsACount()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.cs"));
+        Assert.Contains("CountedStacks.Listed(bu.Buffs)", host);
+        Assert.Contains("if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted)); }", host);
+        Assert.Contains("_counted.Next(bu.Unit, bu.Buffs)", host);
+    }
+
     // While watching, no legion spell's pick arrow and no lane flag's name on hover.
     [Fact]
     public void WatchingHidesThePickArrowsAndTheLaneFlagsLine()
