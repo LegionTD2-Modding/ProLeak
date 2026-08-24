@@ -106,6 +106,14 @@ test('widget updates redraw the mounted page', () => {
   host.componentWillUnmount.call(instance);
 });
 
+test('a page set again keeps each tab where it was scrolled', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'page.set', id: 'core/mods', title: 'Mods', tree: { type: 'tabs', children: [] } });
+  window.ProLeak.pages['core/mods'].scroll = { 'tabs0/Recordings': 420 };
+  b.toPage({ op: 'page.set', id: 'core/mods', title: 'Mods', tree: { type: 'tabs', children: [] } });
+  assert.deepStrictEqual(window.ProLeak.pages['core/mods'].scroll, { 'tabs0/Recordings': 420 });
+});
+
 test('a toast uses the launcher notification outside a game and the game feed inside one', () => {
   const menu = loadBootstrap();
   menu.toPage({ op: 'toast', header: 'H', text: 'T', seconds: 2 });
