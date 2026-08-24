@@ -126,16 +126,9 @@ public sealed class ProLeakRuntime
         runtime.Debug = new DebugControl(config, paths.CoreConfigPath, System.IO.Path.Combine(paths.Root, "captures"));
         services.Debug = runtime.Debug;
         // The Mods page lists recordings within a handler's budget: their summaries are read ahead.
-        var recordings = runtime.Record.Folder;
         var log = o.Log;
-        System.Threading.Tasks.Task.Run(() =>
-        {
-            try { ProLeak.Core.Recording.RecordingList.Prime(recordings, Bridge.RecordingsPage); }
-            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException)
-            {
-                log.Log(LogHub.CoreSource, LogLevel.Warning, "recordings could not be read ahead: " + e.Message);
-            }
-        });
+        ProLeak.Core.Recording.RecordingList.ReadAhead(runtime.Record.Folder, Bridge.RecordingsPage,
+            m => log.Log(LogHub.CoreSource, LogLevel.Warning, m));
         return runtime;
     }
 

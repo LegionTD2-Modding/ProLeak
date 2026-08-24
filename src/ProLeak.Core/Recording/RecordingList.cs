@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading.Tasks;
 
 namespace ProLeak.Core.Recording;
 
@@ -69,8 +70,25 @@ public static class RecordingList
         return summary;
     }
 
-    /// <summary>Reads the newest recordings' summaries ahead, so the first listing finds them read.</summary>
-    public static void Prime(string folder, int most) => Of(folder, most);
+    /// <summary>
+    /// Reads the <paramref name="most"/> newest recordings' summaries past the <paramref name="skip"/>
+    /// newest on a worker thread, so a listing of them finds them read.
+    /// </summary>
+    public static Task ReadAhead(string folder, int most, Action<string> warn) => Task.Run(() =>
+    {
+        try { Of(folder, most); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            warn("recordings could not be read ahead: " + e.Message);
+        }
+    });
+
+    /// <summary>Whether the summary of <paramref name="path"/> is read and the file unchanged since.</summary>
+    public static bool IsRead(string path)
+    {
+        var info = new FileInfo(path);
+        return Read.TryGetValue(path, out var known) && known.Length == info.Length && known.Written == info.LastWriteTimeUtc;
+    }
 
     // The index and footer the trailer points at, or null when the end is missing or damaged.
     private static DemoFooter? Footer(Stream s)

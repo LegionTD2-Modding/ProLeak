@@ -918,8 +918,14 @@ public sealed partial class Bridge
             // a game left before wave 1 shows wave 1's.
             ["wave_icon"] = _s.Game.WaveIcon(Math.Max(1, r.Footer?.Waves ?? 1)),
         }).ToList();
+        // The next page is read now, off the main thread, so going to it reads nothing on the frame.
+        RecordingsReadAhead = RecordingList.ReadAhead(_s.Record.Folder, Math.Max(0, most) + RecordingsPage,
+            m => _s.Log.Log(LogHub.CoreSource, LogLevel.Warning, m));
         return Json.Write(new Dictionary<string, object?> { ["total"] = RecordingList.Count(_s.Record.Folder), ["recordings"] = listed });
     }
+
+    /// <summary>The reading ahead of the page after the last listing.</summary>
+    internal System.Threading.Tasks.Task RecordingsReadAhead { get; private set; } = System.Threading.Tasks.Task.CompletedTask;
 
     // A recording's card as the list draws it, each unit as the game's icon.
     private Dictionary<string, object?> CardJson(RecordingCard c)

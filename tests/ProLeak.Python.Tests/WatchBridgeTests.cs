@@ -115,6 +115,20 @@ public class WatchBridgeTests
         foreach (var file in Directory.GetFiles(_f.Runtime.Record.Folder, "20271014-*")) { File.Delete(file); }
     }
 
+    // The next page lists within a handler's budget, as the first page: a listing reads the page
+    // after it ahead.
+    [Fact]
+    public async System.Threading.Tasks.Task AListingReadsTheNextPageAhead()
+    {
+        // Newer than every other test's, which share the folder.
+        var paths = Enumerable.Range(0, 45).Select(i => Recording($"20281014-13{i:D2}00-r.ltd2demo")).OrderByDescending(p => p, StringComparer.Ordinal).ToList();
+        AsCore(() => _f.Runtime.Bridge.RecordingsJson(20));
+        await _f.Runtime.Bridge.RecordingsReadAhead.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.All(paths.Take(40), p => Assert.True(RecordingList.IsRead(p), p));
+        Assert.False(RecordingList.IsRead(paths[44]));
+        foreach (var file in Directory.GetFiles(_f.Runtime.Record.Folder, "20281014-*")) { File.Delete(file); }
+    }
+
     [Fact]
     public void TheListNamesEachRecordingsGame()
     {
