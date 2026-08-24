@@ -244,7 +244,7 @@ internal sealed class GameServices : IGameServices
 
     public long UnitPanelTake(short unit)
     {
-        if (Ui.UnitPanels.Take(unit, Started) is not { } taken) { return 0; }
+        if (Timed("unit panel take", () => Ui.UnitPanels.Take(unit, Started)) is not { } taken) { return 0; }
         _panels[++_nextPanel] = taken;
         return _nextPanel;
     }
