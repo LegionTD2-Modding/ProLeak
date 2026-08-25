@@ -210,9 +210,13 @@ internal sealed class LaneShaders
     {
         var shared = decal.GetComponent<MeshFilter>()?.sharedMesh;
         if (shared == null) { return null; }
-        if (!decal.isPartOfStaticBatch || decal is not MeshRenderer batched) { return (shared, false); }
-        var index = batched.subMeshStartIndex;
-        if (index < 0 || index >= shared.subMeshCount || !shared.isReadable) { return null; }
+        var batched = decal.isPartOfStaticBatch && decal is MeshRenderer;
+        var index = decal is MeshRenderer r ? r.subMeshStartIndex : -1;
+        switch (DecalMesh.Source(batched, shared.isReadable, index, shared.subMeshCount))
+        {
+            case DecalMeshSource.Shared: return (shared, false);
+            case DecalMeshSource.Plane: return BuiltinPlane() is { } plane ? (plane, false) : null;
+        }
         var (used, triangles) = SubMesh.Of(shared.GetTriangles(index));
         var vertices = shared.vertices;
         var uvs = shared.uv;
@@ -223,6 +227,18 @@ internal sealed class LaneShaders
         mesh.RecalculateBounds();
         mesh.RecalculateNormals();
         return (mesh, true);
+    }
+
+    private static Mesh? _plane;
+
+    // Unity's built-in plane (the game's default resources), as a primitive is made with.
+    private static Mesh? BuiltinPlane()
+    {
+        if (_plane != null) { return _plane; }
+        var primitive = GameObject.CreatePrimitive(PrimitiveType.Plane);
+        _plane = primitive.GetComponent<MeshFilter>().sharedMesh;
+        UnityEngine.Object.Destroy(primitive);
+        return _plane;
     }
 
     // A copy of the decal's plane just over it, drawn after it: with a copy of the decal's material,

@@ -364,6 +364,9 @@ public class PinsTests
         var shaders = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "GameAssets", "LaneShaders.cs"));
         Assert.Contains("decal.isPartOfStaticBatch", shaders);
         Assert.Contains("SubMesh.Of(shared.GetTriangles(index))", shaders);
+        // A batch baked into the build (the 4v4 map's) cannot be read: the decal is the built-in plane.
+        Assert.Contains("DecalMesh.Source(batched, shared.isReadable, index, shared.subMeshCount)", shaders);
+        Assert.Contains("case DecalMeshSource.Plane: return BuiltinPlane()", shaders);
         Assert.Contains("copy.AddComponent<MeshFilter>().sharedMesh = mesh;", shaders);
     }
 
