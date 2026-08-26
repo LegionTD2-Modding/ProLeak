@@ -73,11 +73,22 @@ internal sealed class Friends : IDisposable
         _callbacks.Add(Callback<P2PSessionConnectFail_t>.Create(SessionFailed));
         // An invite accepted while the game was closed, else the friend's lobby this player was in
         // when the game last closed: into it.
-        if (_saved?.Read() is { } kept)
+        if ((ProLeak.Core.Net.LobbyLaunch.InvitedLobby(Environment.GetCommandLineArgs()) ?? _saved?.Read()) is { } kept)
         {
             Is = Role.Guest;
             SteamMatchmaking.JoinLobby(new CSteamID(kept));
         }
+    }
+
+    // The account this player told the lobby last.
+    private string _told = "";
+
+    // Tells the lobby this player's account; again once the game has signed in, when it had not yet.
+    private void TellAccount()
+    {
+        if (_lobby == CSteamID.Nil || ProLeak.Core.Net.LobbyLaunch.AccountToTell(_told, _account()) is not { } account) { return; }
+        SteamMatchmaking.SetLobbyMemberData(_lobby, AccountKey, account);
+        _told = account;
     }
 
     public Role Is { get; private set; }
@@ -201,7 +212,8 @@ internal sealed class Friends : IDisposable
         }
         _lobby = new CSteamID(c.m_ulSteamIDLobby);
         SteamMatchmaking.SetLobbyData(_lobby, VersionKey, _version);
-        SteamMatchmaking.SetLobbyMemberData(_lobby, AccountKey, _account());
+        _told = "";
+        TellAccount();
         SteamMatchmaking.SetLobbyMemberData(_lobby, VersionKey, _version);
         _tell("Your lobby is open: invite friends, then play a mode.");
         Changed?.Invoke();
@@ -238,7 +250,8 @@ internal sealed class Friends : IDisposable
             return;
         }
         _lobby = lobby;
-        SteamMatchmaking.SetLobbyMemberData(_lobby, AccountKey, _account());
+        _told = "";
+        TellAccount();
         SteamMatchmaking.SetLobbyMemberData(_lobby, VersionKey, _version);
         _saved?.Write(lobby.m_SteamID);
         _tell(version == _version
@@ -292,6 +305,7 @@ internal sealed class Friends : IDisposable
     /// <summary>Each frame: Steam's packets in, the loopback sockets' bytes out.</summary>
     public void Tick()
     {
+        TellAccount();
         foreach (var channel in new[] { ControlChannel, DataChannel })
         {
             while (SteamNetworking.IsP2PPacketAvailable(out var size, channel))

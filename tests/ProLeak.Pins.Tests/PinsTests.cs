@@ -370,6 +370,18 @@ public class PinsTests
         Assert.Contains("copy.AddComponent<MeshFilter>().sharedMesh = mesh;", shaders);
     }
 
+    // A friend who accepts an invite while the game is closed is started with the lobby on the
+    // command line, and one who joins before the game signed in tells their account once it has:
+    // else the host sees them unable to play.
+    [Fact]
+    public void AFriendJoinsTheInvitesLobbyAndTellsTheirAccountOnceSignedIn()
+    {
+        var friends = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "Friends.cs")).Replace("\r\n", "\n");
+        Assert.Contains("LobbyLaunch.InvitedLobby(Environment.GetCommandLineArgs())", friends);
+        Assert.Contains("public void Tick()\n    {\n        TellAccount();", friends);
+        Assert.DoesNotContain("SetLobbyMemberData(_lobby, AccountKey, _account())", friends);
+    }
+
     // A jump tells the research levels again, and the king upgrade bars count each on top of what
     // they showed: once the towers settle, they are counted again from the kings' buffs at once
     // (the game's own recount waits a second of game time, which a jump that lands paused lacks).

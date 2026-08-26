@@ -24,6 +24,14 @@ def install():
     ui.main_menu.add("Mods", page="mods")
     ui.game_menu.add("Mods", page="mods")
     ui.page("mods", title="Mods")(_build)
+    if _joined_early[0]:
+        _joined_early[0] = False
+        friends_joined()
+
+
+# A friend's lobby joined before the menu was there (an invite that started the game): it opens
+# on Multiplayer once it is.
+_joined_early = [False]
 
 
 _CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup")

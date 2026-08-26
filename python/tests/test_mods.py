@@ -1099,6 +1099,18 @@ def test_a_friend_out_of_a_running_game_can_rejoin_it(bridge):
     assert labels == ["Leave the lobby"]
 
 
+def test_a_friends_lobby_joined_before_the_menu_is_there_opens_it_on_multiplayer(bridge, monkeypatch):
+    # An invite accepted while the game was closed: the lobby is joined as the game starts.
+    bridge.dev = True
+    monkeypatch.setattr(_mods, "installed", False)
+    bridge.friends = {"available": True, "role": "guest", "rejoin": False, "members": [{"name": "Host", "ready": True, "version": "0.1.0"}]}
+    _runtime.friends_joined()
+    assert not sent(bridge, "page.open")
+    _runtime.invoke("core", 2000, _mods.install)
+    opened = sent(bridge, "page.open")[-1]
+    assert (opened["id"], opened["tab"]) == ("core/mods", "Multiplayer")
+
+
 def test_joining_a_friends_lobby_opens_the_mods_menu_on_multiplayer(bridge):
     bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)

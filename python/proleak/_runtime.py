@@ -319,6 +319,8 @@ def friends_joined():
     from . import _mods
     if _mods.installed:
         invoke("core", 2000, _mods.friends_joined)
+    else:
+        _mods._joined_early[0] = True
 
 
 # ownership by module
