@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using Assets.Api;
+using Assets.Features.Gameplay;
 using Assets.Features.Hud;
+using Coherent.UIGT;
 using ProLeak.Core.Ui;
 using ProLeak.Game.World;
 using UnityEngine;
@@ -46,9 +48,6 @@ internal static class ScoreboardRebuild
         Settled?.Invoke(Watch.GaveUp ? $"the towers still changed after {RefileWatch.MostSeconds} s" : "towers settled");
     }
 
-    private static readonly System.Reflection.FieldInfo? MercsReceived = GameSurface.Field("playback.mercs-received-event");
-    private static readonly Type? Researches = GameSurface.Type("playback.king-stacks");
-
     // The king upgrade bars count each upgrade the research messages tell, on top of what they
     // showed: a jump that tells them again overfills them. They are counted again from the kings'
     // buffs, as the game's own recount does (Researches, a second of game time after mercenaries
@@ -56,12 +55,23 @@ internal static class ScoreboardRebuild
     // cosmetic buffs (what both recounts read) off its buff list, so they are matched to it first.
     private static void KingStacks()
     {
-        if (Researches == null || MercsReceived?.GetValue(null) is not Delegate received) { return; }
-        foreach (var handler in received.GetInvocationList())
-        {
-            var declaring = handler.Method.DeclaringType;
-            if (declaring == Researches || declaring?.DeclaringType == Researches) { handler.DynamicInvoke(); }
-        }
+        if (UnitPanels.HudView is not { } view) { return; }
+        var left = HudApi.GetHudSourceUnit(HudSection.LeftKing);
+        var right = HudApi.GetHudSourceUnit(HudSection.RightKing);
+        if (left == -1 || right == -1) { return; }
+        // The game keeps one count for each king and adds to it in place.
+        Recount(Researches.LastLeftKingStacks, left);
+        Recount(Researches.LastRightKingStacks, right);
+        view.TriggerEvent("refreshKingUpgrades", Researches.LastLeftKingStacks, Researches.LastRightKingStacks);
+    }
+
+    private static void Recount(Researches.KingUpgradeStacks? stacks, short king)
+    {
+        if (stacks == null) { return; }
+        var buffs = Snapshot.UnitProperties[king].CosmeticBuffs;
+        stacks.attack = buffs.GetCount("king_upgraded_attack_buff_id");
+        stacks.regen = buffs.GetCount("king_upgraded_regen_buff_id");
+        stacks.spell = buffs.GetCount("king_upgraded_spell_buff_id");
     }
 
     /// <summary>The game is no longer watched.</summary>

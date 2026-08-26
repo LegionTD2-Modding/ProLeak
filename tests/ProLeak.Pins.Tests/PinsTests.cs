@@ -378,7 +378,8 @@ public class PinsTests
     {
         var rebuild = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "ScoreboardRebuild.cs")).Replace("\r\n", "\n");
         Assert.Contains("if (Watch.Active) { return; }\n        KingStacks();\n        Settled?.Invoke(", rebuild);
-        Assert.Contains("GameSurface.Field(\"playback.mercs-received-event\")", rebuild);
+        Assert.Contains("Recount(Researches.LastLeftKingStacks, left);", rebuild);
+        Assert.Contains("view.TriggerEvent(\"refreshKingUpgrades\", Researches.LastLeftKingStacks, Researches.LastRightKingStacks);", rebuild);
     }
 
     // 26.11's stream layout raises the shadows' reach while its main camera shows, and only the
