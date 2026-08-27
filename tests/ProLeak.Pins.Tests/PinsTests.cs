@@ -382,6 +382,16 @@ public class PinsTests
         Assert.DoesNotContain("SetLobbyMemberData(_lobby, AccountKey, _account())", friends);
     }
 
+    // A friend who leaves the host's game says why (their game's connection, or bytes the relay
+    // cannot read), and the host's log names it.
+    [Fact]
+    public void AFriendLeavingTheGameTellsTheHostWhy()
+    {
+        var friends = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "Friends.cs"));
+        Assert.Contains("Send(proxy.Host, ControlChannel, RelayMessage.SayBye(why).ToBytes());", friends);
+        Assert.Contains("Close(peer, m.Reason.Length > 0 ? \"they left: \" + m.Reason : \"they left\")", friends);
+    }
+
     // A jump tells the research levels again, and the king upgrade bars count each on top of what
     // they showed: once the towers settle, they are counted again from the kings' buffs at once
     // (the game's own recount waits a second of game time, which a jump that lands paused lacks).

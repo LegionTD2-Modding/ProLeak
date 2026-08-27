@@ -356,7 +356,7 @@ internal sealed class Friends : IDisposable
             SignIn?.Invoke(connection, link.PlayFabId);
         }
         else if (m.Op == RelayMessage.Mode && _links.TryGetValue(peer, out var teller)) { Heard?.Invoke(teller.Slot, m.Message, m.Data); }
-        else if (m.Op == RelayMessage.Bye) { Close(peer, "they left"); }
+        else if (m.Op == RelayMessage.Bye) { Close(peer, m.Reason.Length > 0 ? "they left: " + m.Reason : "they left"); }
     }
 
     /// <summary>At the host: tells the friend at <paramref name="connection"/>'s mode client. False when no friend holds it.</summary>
@@ -448,7 +448,10 @@ internal sealed class Friends : IDisposable
         }
         if (closed)
         {
-            Send(proxy.Host, ControlChannel, RelayMessage.SayBye().ToBytes());
+            // The host hears why, and logs it with its own.
+            var why = proxy.Filter.Error ?? "their game closed its connection";
+            _info("FRIENDS left the host's game: " + why);
+            Send(proxy.Host, ControlChannel, RelayMessage.SayBye(why).ToBytes());
             proxy.Dispose();
             _proxy = null;
             Changed?.Invoke();
