@@ -75,6 +75,23 @@ test('tabs show the first tab and switch locally', () => {
   assert.ok(find(el, (e) => e.children && e.children[0] === 'second'));
 });
 
+test('an unavailable tab is greyed out with its tooltip and never opens', () => {
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'tabs', wid: 'core/mods/1', props: {}, children: [
+    { type: 'tab', wid: 'core/mods/2', props: { label: 'Mods' }, children: [{ type: 'text', wid: 'core/mods/3', props: { text: 'mods' } }] },
+    { type: 'tab', wid: 'core/mods/4', props: { label: 'Multiplayer', unavailable: 'Coming soon.' },
+      children: [{ type: 'text', wid: 'core/mods/5', props: { text: 'friends' } }] },
+  ] } };
+  pg.redraw = () => {};
+  pg.tabs = { tabs0: 'Multiplayer' };
+  const el = page(pg, () => {}, React, {});
+  const soon = find(el, (e) => e.props && e.props['data-tab'] === 1);
+  assert.strictEqual(soon.props.className, 'proleak-tab proleak-tab-unavailable simple-tooltip');
+  assert.strictEqual(soon.props.onClick, undefined);
+  assert.ok(find(soon, (e) => e.props && e.props.className === 'tooltiptext' && e.children[0] === 'Coming soon.'));
+  assert.ok(find(el, (e) => e.children && e.children[0] === 'mods'));
+  assert.ok(!find(el, (e) => e.children && e.children[0] === 'friends'));
+});
+
 test('a logo tab is the logo layers at the end of the bar, its label its tooltip', () => {
   global.ProLeakLogo = require('../logo.js');
   const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'tabs', wid: 'core/mods/1', props: {}, children: [

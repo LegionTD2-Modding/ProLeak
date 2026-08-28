@@ -562,7 +562,7 @@ def settings_form() -> list[Widget]:
     return []
 
 
-def tab(label: str, *widgets: Widget) -> Widget:
+def tab(label: str, *widgets: Widget, unavailable: str = "") -> Widget:
     """One tab of a page's `tabs` (the builder's `p.tabs(...)`).
 
     Args:
@@ -579,7 +579,10 @@ def tab(label: str, *widgets: Widget) -> Widget:
             p.tabs(ui.tab("Waves", ui.text("Nothing leaked yet")),
                    ui.tab("Settings", *ui.settings_form()))
     """
-    return Widget("tab", {"label": str(label)}, children=widgets)
+    props = {"label": str(label)}
+    if unavailable:
+        props["unavailable"] = str(unavailable)
+    return Widget("tab", props, children=widgets)
 
 
 def _logo():

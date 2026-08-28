@@ -17,6 +17,9 @@
   transition: background-color 0.15s ease-out, border-color 0.15s ease-out, color 0.15s ease-out; }
 .proleak-tab:hover { background-color: rgba(255, 255, 255, 0.1); border-bottom-color: rgba(230, 180, 76, 0.6); color: #ffe2a0; }
 .proleak-tab.active { border-bottom-color: #e6b44c; }
+/* A tab that cannot open yet: greyed out, no light under the mouse, its reason in a tooltip. */
+.proleak-tab.proleak-tab-unavailable, .proleak-tab.proleak-tab-unavailable:hover { color: rgba(255, 255, 255, 0.35); cursor: default;
+  background-color: transparent; border-bottom-color: transparent; }
 /* A page that is one tab bar fills the game's frame: the bar stays put, the open tab's content scrolls. */
 .proleak-page.proleak-page-tabbed { height: 100%; margin: 0; box-sizing: border-box; overflow: hidden; }
 .proleak-page-tabbed > .proleak-column, .proleak-page-tabbed > .proleak-column > .proleak-tabs,

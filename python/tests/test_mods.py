@@ -1071,6 +1071,8 @@ def test_the_friends_tab_shows_in_developer_mode_and_opens_and_invites(bridge):
     bridge.friends = {"available": True, "role": "none", "members": []}
     pg = open_mods(bridge)
     assert "Multiplayer" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
+    # Multiplayer is paused: its tab shows greyed out and cannot be opened, developer mode or not.
+    assert tab(pg, "Multiplayer")["props"]["unavailable"] == "Coming soon."
     click(pg, "Open a lobby")
     assert bridge.friends_actions == ["host"]
     bridge.friends = {"available": True, "role": "host",

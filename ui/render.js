@@ -468,10 +468,19 @@ var ProLeakRender = (function () {
           // Kept by the tabs' place on the page and the chosen label: a rebuilt page has new widget ids.
           var labels = tabs.map(function (t) { return (t.props || {}).label || ''; });
           var key = 'tabs' + (tabsSeen++);
-          var active = Math.max(0, labels.indexOf(pg.tabs[key]));
+          // An unavailable tab never opens: asked for, the first one that can opens instead.
+          var open = function (i) { return i >= 0 && !(tabs[i].props || {}).unavailable; };
+          var active = labels.indexOf(pg.tabs[key]);
+          for (var first = 0; !open(active) && first < tabs.length; first++) { if (open(first)) { active = first; } }
+          active = Math.max(0, active);
           var head = tabs.map(function (t, i) {
             var props = { key: t.wid, 'data-tab': i, className: 'proleak-tab' + (i === active ? ' active' : ''),
               onClick: function () { pg.tabs[key] = labels[i]; if (pg.redraw) { pg.redraw(); } } };
+            // An unavailable tab is greyed out, its reason its tooltip.
+            if ((t.props || {}).unavailable) {
+              return h('div', { key: t.wid, 'data-tab': i, className: 'proleak-tab proleak-tab-unavailable simple-tooltip', onMouseEnter: placeTip },
+                labels[i], h('span', { className: 'tooltiptext' }, String(t.props.unavailable)));
+            }
             // A logo tab is ProLeak's logo, at the right end of the bar, its label its tooltip.
             if ((t.props || {}).logo && typeof ProLeakLogo !== 'undefined') {
               props.className += ' proleak-tab-logo';

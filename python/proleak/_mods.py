@@ -77,7 +77,7 @@ def _build(p):
     p.title = _title(dist)
     tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
     if status.get("dev"):
-        tabs.append(ui.tab("Multiplayer", *_friends()))
+        tabs.append(ui.tab("Multiplayer", *_friends(), unavailable="Coming soon."))
     tabs += [ui.tab("Advanced", *_settings(status), *_sharing(), *_stream(), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
