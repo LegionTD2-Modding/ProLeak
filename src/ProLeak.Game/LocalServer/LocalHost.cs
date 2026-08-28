@@ -1509,7 +1509,7 @@ internal sealed partial class LocalHost
             w.Write(Array.Empty<short>());                // targeted by
             w.Write(WithUnnamed(Created(MapApi.GetTargetFilter(stats.Flags.Concat(u.Flags).Distinct().ToArray())), false, u.Uncontrollable));
             w.Write(u.Abilities.Select(MapApi.SerializeAbilityType).ToArray());   // extra abilities: a fighter's card
-            w.Write(u.Buffs.Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
+            w.Write(CountedStacks.Synced(u.Buffs).Select(MapApi.SerializeBuffType).ToArray());   // extra buffs, one per stack
             w.Write(string.Join(",", u.Buildings));       // buildings built: the build bar
             w.Write(string.Join(",", u.Trained));         // units trained: a town's worker button
             w.Write(0f);

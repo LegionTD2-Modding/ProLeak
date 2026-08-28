@@ -468,6 +468,7 @@ public class PinsTests
         Assert.Contains("CountedStacks.Listed(bu.Buffs)", host);
         Assert.Contains("if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted)); }", host);
         Assert.Contains("_counted.Next(bu.Unit, bu.Buffs)", host);
+        Assert.Contains("CountedStacks.Synced(u.Buffs)", host);
     }
 
     // While watching, no legion spell's pick arrow and no lane flag's name on hover.
