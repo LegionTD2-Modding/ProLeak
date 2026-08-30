@@ -34,6 +34,16 @@ public class ConfigTests : IDisposable
     }
 
     [Fact]
+    public void ProLeaksOwnCodeHasItsOwnBudgetUnlessSet()
+    {
+        // The Mods menu reads files on a click (a page of recordings, a debug report): past a plugin's 50 ms.
+        Assert.Equal(Budget.Core, CoreConfig.Load(Path.Combine(_dir, "nope.yml")).BudgetFor("core"));
+        Assert.True(Budget.Core.HandlerMs > Budget.Default.HandlerMs);
+        var c = CoreConfig.Load(Write("proleak.yml", "budgets:\n  core: {handler_ms: 300}\n"));
+        Assert.Equal(new Budget(300, Budget.Default.LoadMs), c.BudgetFor("core"));
+    }
+
+    [Fact]
     public void CoreConfigReadsAllKeys()
     {
         var c = CoreConfig.Load(Write("proleak.yml", @"

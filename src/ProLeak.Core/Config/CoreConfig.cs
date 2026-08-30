@@ -12,6 +12,12 @@ public readonly struct Budget : IEquatable<Budget>
 {
     public static readonly Budget Default = new(50, 2000);
 
+    /// <summary>
+    /// ProLeak's own budget: its menus read files on a click (the recordings list, a debug
+    /// report), so its handlers get a second where a plugin's get 50 ms.
+    /// </summary>
+    public static readonly Budget Core = new(1000, 10000);
+
     public Budget(int handlerMs, int loadMs)
     {
         HandlerMs = handlerMs;
@@ -137,7 +143,8 @@ public sealed class CoreConfig
     /// <summary>A PEM public key trusted for ProLeak updates besides the built-in ones (dev mode only).</summary>
     public string? ReleaseKeyOverride => Dev ? ReleaseKey : null;
 
-    public Budget BudgetFor(string id) => _budgets.TryGetValue(id, out var b) ? b : Budget.Default;
+    public Budget BudgetFor(string id) =>
+        _budgets.TryGetValue(id, out var b) ? b : id == Drift.FeatureMap.Core ? Budget.Core : Budget.Default;
 
     public static CoreConfig Load(string path)
     {

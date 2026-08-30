@@ -74,6 +74,8 @@ budgets:
 | `handler_ms` | 50 | Each event handler, UI callback and timer, in milliseconds. |
 | `load_ms` | 2000 | Loading and unloading the plugin, in milliseconds. |
 
+ProLeak's own code (the id `core`) has 1000 ms and 10000 ms unless set here.
+
 !!! warning
 
     Raise a limit only for a plugin you trust: a handler that takes 100 ms stalls the game for
