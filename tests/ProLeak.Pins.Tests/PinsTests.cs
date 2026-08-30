@@ -400,6 +400,8 @@ public class PinsTests
     {
         var rebuild = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "ScoreboardRebuild.cs")).Replace("\r\n", "\n");
         Assert.Contains("if (Watch.Active) { return; }\n        KingStacks();\n        Settled?.Invoke(", rebuild);
+        Assert.Contains("MatchCosmeticBuffs(left);\n        MatchCosmeticBuffs(right);\n        if (UnitPanels.HudView is not { } view) { return; }\n        // The game keeps", rebuild);
+        Assert.Contains("BuffMatch.Of(have, Snapshot.UnitProperties[unit].ExtraBuffs.Get())", rebuild);
         Assert.Contains("Recount(Researches.LastLeftKingStacks, left);", rebuild);
         Assert.Contains("view.TriggerEvent(\"refreshKingUpgrades\", Researches.LastLeftKingStacks, Researches.LastRightKingStacks);", rebuild);
     }

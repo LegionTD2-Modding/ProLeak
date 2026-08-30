@@ -55,14 +55,27 @@ internal static class ScoreboardRebuild
     // cosmetic buffs (what both recounts read) off its buff list, so they are matched to it first.
     private static void KingStacks()
     {
-        if (UnitPanels.HudView is not { } view) { return; }
         var left = HudApi.GetHudSourceUnit(HudSection.LeftKing);
         var right = HudApi.GetHudSourceUnit(HudSection.RightKing);
         if (left == -1 || right == -1) { return; }
+        MatchCosmeticBuffs(left);
+        MatchCosmeticBuffs(right);
+        if (UnitPanels.HudView is not { } view) { return; }
         // The game keeps one count for each king and adds to it in place.
         Recount(Researches.LastLeftKingStacks, left);
         Recount(Researches.LastRightKingStacks, right);
         view.TriggerEvent("refreshKingUpgrades", Researches.LastLeftKingStacks, Researches.LastRightKingStacks);
+    }
+
+    private static void MatchCosmeticBuffs(short unit)
+    {
+        var buffs = Snapshot.UnitProperties[unit].CosmeticBuffs;
+        var have = buffs.Values.ToDictionary(b => b, buffs.GetCount, StringComparer.Ordinal);
+        foreach (var (buff, change) in BuffMatch.Of(have, Snapshot.UnitProperties[unit].ExtraBuffs.Get()))
+        {
+            for (var i = 0; i < change; i++) { buffs.Add(buff); }
+            for (var i = 0; i > change; i--) { buffs.Remove(buff); }
+        }
     }
 
     private static void Recount(Researches.KingUpgradeStacks? stacks, short king)
