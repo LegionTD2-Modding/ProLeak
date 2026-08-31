@@ -19,6 +19,19 @@ public class ClockTrimTests
     }
 
     [Fact]
+    public void TheGamesClockStandsWhileTheRecordingsDoes()
+    {
+        var trim = new ClockTrim();
+        // A jump at the fastest rate: the game's clock waits while the game reads the point's
+        // state, then runs at that rate with the recording.
+        Assert.Equal(0f, trim.Rate(8f, recordingStands: true));
+        Assert.Equal(8f, trim.Rate(8f, recordingStands: false));
+        Assert.Equal(0f, trim.Rate(0f, recordingStands: false));
+        Assert.True(trim.Heartbeat(50000, 50300));
+        Assert.Equal(7.6f, trim.Rate(8f, recordingStands: false), 3);
+    }
+
+    [Fact]
     public void ALittleAheadIsLeftAlone()
     {
         var trim = new ClockTrim();

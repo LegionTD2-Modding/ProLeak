@@ -24,6 +24,13 @@ public sealed class ClockTrim
     public float Rate(float rate) => Slowing ? rate * Slower : rate;
 
     /// <summary>
+    /// The speed the game's clock runs at, for a playback rate, while the recorded clock runs or
+    /// stands (a jump being made): standing, the game's clock stands too. Run on, it would get
+    /// ahead of the recording, and the next heartbeat would set it back.
+    /// </summary>
+    public float Rate(float rate, bool recordingStands) => rate > 0f && !recordingStands ? Rate(rate) : 0f;
+
+    /// <summary>
     /// A heartbeat carrying <paramref name="serverTime"/> went out while the game's clock read
     /// <paramref name="clientTime"/>. True when the clock's speed changes.
     /// </summary>

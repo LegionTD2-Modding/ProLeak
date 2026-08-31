@@ -83,6 +83,8 @@ internal sealed partial class LocalHost
         public Queue<long> UnseenChecks { get; } = new();
         // A jump's point until the game has read what lies before it: heartbeats from before are left out.
         public long? JumpedTo { get; set; }
+        // A jump is being made: the recorded clock stands until the game has read the point.
+        public bool Jumping => Player.Frozen && (JumpTo != null || JumpedTo != null);
         // Started further back: once the clock runs, it stands at the start while what lies before goes out.
         public bool FreezeWhenTimed { get; set; }
         // Records were left for the next frame: what lies before the point is still going out.
@@ -1180,6 +1182,7 @@ internal sealed partial class LocalHost
             w.Player.Freeze(NowMillis);
             w.JumpedTo = ahead;
             aag.Natives.Snapshot.SetAllTime(ahead);
+            SendRate(w, w.Player.Rate);
             Ui.ScreenPanes.Shared.Cut();
             // As a heartbeat from there would: once the game's clock runs again, it runs on until
             // the next one comes.
@@ -1478,7 +1481,7 @@ internal sealed partial class LocalHost
 
     private void SendRate(Watching w, float rate)
     {
-        if (w.Connection is { } c) { Send(new RefreshPlaybackRateMessage { playbackRate = rate > 0f ? w.Trim.Rate(rate * w.Player.RecordedRate) : rate }, c); }
+        if (w.Connection is { } c) { Send(new RefreshPlaybackRateMessage { playbackRate = w.Trim.Rate(rate * w.Player.RecordedRate, w.Jumping) }, c); }
     }
 
     // A message's recorded bytes, sent as they are.
