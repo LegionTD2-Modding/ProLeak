@@ -336,8 +336,8 @@ def tab(pg, label):
 def test_the_last_tab_is_the_logo_and_holds_the_about_text(bridge):
     pg = open_mods(bridge)
     tabs = [n for n in walk(pg["tree"]) if n["type"] == "tab"]
-    assert [t["props"]["label"] for t in tabs] == ["Mods", "Recordings", "Advanced", "About"]
-    assert [t["props"].get("logo", False) for t in tabs] == [False] * 3 + [True]
+    assert [t["props"]["label"] for t in tabs] == ["Mods", "Recordings", "Multiplayer", "Advanced", "About"]
+    assert [t["props"].get("logo", False) for t in tabs] == [False] * 4 + [True]
     about = tabs[-1]
     assert about["children"][0]["type"] == "logo"
     assert "ProLeak 0.1.0 by kidev." in texts_in(about)
@@ -416,7 +416,7 @@ def test_the_advanced_tab_holds_special_settings_shared_recordings_the_stream_th
 
 def test_recorded_games_have_their_own_tab_before_advanced(bridge):
     labels = tab_labels(open_mods(bridge))
-    assert labels.index("Recordings") == labels.index("Advanced") - 1
+    assert labels.index("Recordings") == labels.index("Mods") + 1 < labels.index("Advanced")
     assert {"Record games", "Recordings"} <= set(badges({"tree": tab(open_mods(bridge), "Recordings")}))
 
 
@@ -1065,14 +1065,14 @@ def test_without_developer_mode_a_developer_plugin_is_hidden(bridge):
 
 
 
-def test_the_friends_tab_shows_in_developer_mode_and_opens_and_invites(bridge):
-    assert "Multiplayer" not in [n["props"]["label"] for n in walk(open_mods(bridge)["tree"]) if n["type"] == "tab"]
+def test_the_friends_tab_shows_greyed_out_for_everyone_and_invites_in_developer_mode(bridge):
+    # Multiplayer is paused: its tab shows greyed out and cannot be opened, developer mode or not.
+    assert tab(open_mods(bridge), "Multiplayer")["props"]["unavailable"] == "Coming soon"
     bridge.dev = True
     bridge.friends = {"available": True, "role": "none", "members": []}
     pg = open_mods(bridge)
     assert "Multiplayer" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
-    # Multiplayer is paused: its tab shows greyed out and cannot be opened, developer mode or not.
-    assert tab(pg, "Multiplayer")["props"]["unavailable"] == "Coming soon."
+    assert tab(pg, "Multiplayer")["props"]["unavailable"] == "Coming soon"
     click(pg, "Open a lobby")
     assert bridge.friends_actions == ["host"]
     bridge.friends = {"available": True, "role": "host",

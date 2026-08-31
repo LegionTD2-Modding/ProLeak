@@ -76,8 +76,8 @@ def _build(p):
         rows.append(ui.text("No plugins yet. Put plugins in the ProLeak/plugins folder."))
     p.title = _title(dist)
     tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
-    if status.get("dev"):
-        tabs.append(ui.tab("Multiplayer", *_friends(), unavailable="Coming soon."))
+    # Multiplayer is paused: its tab shows greyed out for everyone.
+    tabs.append(ui.tab("Multiplayer", *(_friends() if status.get("dev") else []), unavailable="Coming soon"))
     tabs += [ui.tab("Advanced", *_settings(status), *_sharing(), *_stream(), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
