@@ -359,11 +359,43 @@ public class PlaybackStartTests
 
     private static long? Countdown(params DemoRecord[] records) => PlaybackStart.Countdown(records, r => r.Dev!);
 
+    // ProLeak's own line, recorded with the tick the client's clock read.
+    private static DemoRecord Dev(long tick) => new() { Kind = DemoKind.Dev, Tick = tick, Dev = "InitMessage" };
+
     [Fact]
     public void TheCountdownStartsWhenTheWaveIsSetAgainAfterTheGameStarted()
     {
         // An official game: the wave is set with the start, then again 32 seconds later.
         Assert.Equal(42300, Countdown(R("SetWaveNumberMessage", 10250), R("GameStartedMessage", 10250), R("SetWaveNumberMessage", 42300)));
+    }
+
+    [Fact]
+    public void ARecordingWhoseClockStartedAgainWithTheGameCountsDownWhereTheServersClockResumes()
+    {
+        // An official 4v4: the recorded clock went from 10600 back to 100 at the start and read
+        // the server's again at 39100; wave 3's build phase came at 300.
+        var records = new[]
+        {
+            R("SetWaveNumberMessage", 10600), R("GameStartedMessage", 10600), Dev(10600), R("SyncTimeHeartbeatMessage", 100),
+            R("SetWaveNumberMessage", 300), Dev(300), R("SetWaveTimeMessage", 300), R("ForceSyncUnitBatchMessage", 39100),
+            R("SetWaveNumberMessage", 96200),
+        };
+        Assert.Equal(5, GameStartClock.Mend(records, r => r.Dev!));
+        Assert.Equal(new long[] { 10600, 10600, 39100, 39100, 39100, 39100, 39100, 39100, 96200 }, records.Select(r => r.Tick));
+        Assert.Equal(39100, Countdown(records));
+    }
+
+    [Fact]
+    public void AClockThatRunsOnThroughTheStartIsLeftAlone()
+    {
+        var records = new[] { R("SetWaveNumberMessage", 10250), R("GameStartedMessage", 10250), R("SetWaveNumberMessage", 42300) };
+        Assert.Equal(0, GameStartClock.Mend(records, r => r.Dev!));
+        Assert.Equal(new long[] { 10250, 10250, 42300 }, records.Select(r => r.Tick));
+        // Cut before the clock reads the server's again, or without a start: nothing to mend.
+        var cut = new[] { R("GameStartedMessage", 10600), R("SetWaveNumberMessage", 300) };
+        Assert.Equal(0, GameStartClock.Mend(cut, r => r.Dev!));
+        Assert.Equal(300, cut[1].Tick);
+        Assert.Equal(0, GameStartClock.Mend(new[] { R("SetWaveNumberMessage", 300) }, r => r.Dev!));
     }
 
     [Fact]

@@ -243,6 +243,7 @@ internal sealed partial class LocalHost
             using var reader = DemoReader.Open(File.OpenRead(path));
             var header = reader.Header;
             var records = reader.Records().ToList();
+            GameStartClock.Mend(records, RecordName);
             var used = records.Where(r => r.Kind == DemoKind.Server).Select(r => (r.Tag, r.Subject)).Distinct().ToList();
             var natives = DriftCheck.Loaded("Natives");
             var verdict = ReplayCheck.Check(header, reader.Footer, used, v => SurfaceFile.Embedded($"history.{v}.json"), gameVersion,
