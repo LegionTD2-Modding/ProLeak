@@ -361,6 +361,39 @@ test('while playback goes somewhere the game spinner shows, drawn before the see
   assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
 });
 
+test('the screen behind the spinner darkens before the seek goes out and brightens again once playback is there', () => {
+  const doc = fakeDocument(true);
+  const sent = [];
+  const waiting = [];
+  const b = ProLeakPlaybar.create(doc, (m) => sent.push(m), (fn, ms) => waiting.push({ fn, ms }));
+  const shade = () => doc.getElementById('proleak-playback-dim');
+  b.set(shown({ seconds: 30 }));
+  assert.strictEqual(shade(), null);
+  b.seekWave(2);
+  // Darkening, under the spinner: the seek goes out once it has darkened.
+  assert.strictEqual(shade().className, 'proleak-playback-dim');
+  assert.strictEqual(shade().parentNode, doc.body);
+  assert.strictEqual(waiting[0].ms, 150);
+  waiting.shift().fn();
+  assert.deepStrictEqual(sent.map((m) => m.value), [136.6]);
+  b.set(shown({ seconds: 136, loading: true }));
+  assert.strictEqual(shade().className, 'proleak-playback-dim');
+  // Landed: it brightens, and goes once it has.
+  b.set(shown({ seconds: 136 }));
+  assert.strictEqual(doc.getElementById('proleak-playback-seeking'), null);
+  assert.strictEqual(shade().className, 'proleak-playback-dim proleak-playback-dim-out');
+  const gone = waiting.filter((w) => w.ms === 300);
+  assert.strictEqual(gone.length, 1);
+  // Another jump loading meanwhile darkens it again, and the brightening's end leaves it.
+  b.set(shown({ seconds: 136, loading: true }));
+  assert.strictEqual(shade().className, 'proleak-playback-dim');
+  gone[0].fn();
+  assert.ok(shade());
+  b.set(shown({ seconds: 200 }));
+  waiting.filter((w) => w.ms === 300).slice(-1)[0].fn();
+  assert.strictEqual(shade(), null);
+});
+
 test('hiding the bar takes it, the pause button and the timeline away', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown({ timeline: true }));
@@ -568,7 +601,7 @@ test('a jump that just landed holds the next one a moment; pause and speed go at
   settled(waiting);
   press(byClass(doc.body, 'proleak-timeline-step')[1], 0);
   assert.deepStrictEqual(sent.map((m) => m.button), ['seek', 'pause']);
-  waiting.filter((w) => w.ms === 50).forEach((w) => w.fn());
+  waiting.filter((w) => w.ms === 150).forEach((w) => w.fn());
   assert.deepStrictEqual(sent.map((m) => m.button), ['seek', 'pause', 'next']);
 });
 

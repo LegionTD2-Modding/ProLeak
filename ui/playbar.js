@@ -50,9 +50,16 @@ var ProLeakPlaybar = (function () {
   var FightIcon = 'proleak/solid/ui/attack_wht.png';
   var SeekingId = 'proleak-playback-seeking';
   var Spinner = 'hud/img/ui/loading.gif';
+  var DimId = 'proleak-playback-dim';
+  var DimClass = 'proleak-playback-dim';
+  var DimOutClass = DimClass + ' proleak-playback-dim-out';
+  // How long the screen takes to darken as the spinner shows, and to brighten once it goes (as
+  // proleak.css animates it).
+  var DimInMillis = 150;
+  var DimOutMillis = 300;
   // The spinner is drawn, and the screen darkened, before the seek goes out: the game stands
   // still while it jumps.
-  var DrawnMillis = 50;
+  var DrawnMillis = DimInMillis;
   // Playback this close to where it went has arrived; the spinner goes after GiveUpMillis anyway.
   var ArrivedSeconds = 2;
   var GiveUpMillis = 15000;
@@ -124,11 +131,38 @@ var ProLeakPlaybar = (function () {
     }
 
     function showSpinner() {
+      dim(true);
       if (doc.getElementById(SeekingId)) { return; }
       var spinner = el('img', 'proleak-playback-seeking');
       spinner.id = SeekingId;
       spinner.setAttribute('src', Spinner);
       doc.body.appendChild(spinner);
+    }
+
+    function hideSpinner() {
+      remove(SeekingId);
+      dim(false);
+    }
+
+    // The screen behind the spinner darkens as it shows, and brightens again as it goes; the shade
+    // is taken away once it has.
+    function dim(on) {
+      var shade = doc.getElementById(DimId);
+      if (on) {
+        if (!shade) {
+          shade = el('div', DimClass);
+          shade.id = DimId;
+          doc.body.appendChild(shade);
+        } else if (shade.className !== DimClass) {
+          shade.className = DimClass;
+        }
+        return;
+      }
+      if (!shade || shade.className === DimOutClass) { return; }
+      shade.className = DimOutClass;
+      after(function () {
+        if (shade.className === DimOutClass && shade.parentNode) { shade.parentNode.removeChild(shade); }
+      }, DimOutMillis);
     }
 
     function remove(id) {
@@ -138,7 +172,7 @@ var ProLeakPlaybar = (function () {
 
     function arrived() {
       going = null;
-      remove(SeekingId);
+      hideSpinner();
     }
 
     function settle() {
@@ -544,7 +578,7 @@ var ProLeakPlaybar = (function () {
       if (!m.show || m.refused || (going && !m.loading && (going.taken || there(going, m.seconds)))) { arrived(); }
       if (wasBusy && !going && m.show && !m.loading && !m.refused) { settle(); }
       // A jump the bar did not send (a loop, a chat command) loads too.
-      if (m.show && (m.loading || going)) { showSpinner(); } else if (!going) { remove(SeekingId); }
+      if (m.show && (m.loading || going)) { showSpinner(); } else if (!going) { hideSpinner(); }
       if (!m.show) {
         state = null;
         remove(Id);
@@ -562,7 +596,7 @@ var ProLeakPlaybar = (function () {
         remove(Id);
         remove(PauseId);
         remove(TimelineId);
-        remove(SeekingId);
+        hideSpinner();
         bodyClass(OverWaves, false);
         point(false);
         peeking = null;

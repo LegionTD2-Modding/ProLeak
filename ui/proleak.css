@@ -83,6 +83,13 @@
 #Masthead > .proleak-playback-bar { position: absolute; top: 100%; left: 50%; right: auto; margin-top: 2px; }
 /* While playback goes somewhere: the game's loading spinner, in the middle of the screen. */
 .proleak-playback-seeking { position: fixed; z-index: 60; left: 50%; top: 50%; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; }
+/* Under the spinner, the whole screen a little darker: it darkens as the spinner shows and
+   brightens again as it goes (playbar.js waits as long). */
+.proleak-playback-dim { position: fixed; z-index: 59; left: 0; top: 0; right: 0; bottom: 0; background: black; opacity: 0.35;
+  pointer-events: none; animation: proleak-dim-in 150ms ease-out; }
+.proleak-playback-dim.proleak-playback-dim-out { opacity: 0; animation: proleak-dim-out 300ms ease-in; }
+@keyframes proleak-dim-in { from { opacity: 0; } to { opacity: 0.35; } }
+@keyframes proleak-dim-out { from { opacity: 0.35; } to { opacity: 0; } }
 .proleak-playback-row { position: relative; display: block; text-align: center; line-height: normal; }
 .proleak-playback-row > span.debug-link { display: inline-block; margin: 2px; padding: 3px 8px; font-size: 13px; line-height: normal; white-space: nowrap; }
 /* As the game's end of match popup lays its Continue: in the middle of the screen. */
