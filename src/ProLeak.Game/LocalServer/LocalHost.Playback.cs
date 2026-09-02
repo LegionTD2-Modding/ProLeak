@@ -1195,6 +1195,7 @@ internal sealed partial class LocalHost
         var stopped = false;
         var most = MostPerFrame;
         var due = w.Player.Due(NowMillis, most);
+        var stale = new HashSet<DemoRecord>(HeartbeatFeed.Stale(due.Select(RecordName).ToList()).Select(i => due[i]));
         ProLeak.Core.Recording.FeedOrder.Send(due, r => r.Tick, w.Pending, recorded,
             r =>
             {
@@ -1255,6 +1256,9 @@ internal sealed partial class LocalHost
                 if (r.Tick < w.SeekFloor && SeekFeed.Passes(name)) { return true; }
                 // The clock already stands at the jump's point: a heartbeat from before would set it back.
                 if (w.JumpedTo is { } point && r.Tick < point && name == nameof(SyncTimeHeartbeatMessage)) { return true; }
+                // A later heartbeat goes out in the same frame: this one would set the clock back.
+                if (stale.Contains(r)) { return true; }
+                if (name == nameof(SyncTimeHeartbeatMessage) && SetsClockBack(payload)) { return true; }
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
@@ -1339,6 +1343,17 @@ internal sealed partial class LocalHost
         Info($"LOCAL loop: {refused}");
         w.LoopWave = null;
         ShowBar(w);
+    }
+
+    // A recorded heartbeat the game's clock is well past (a long frame ran it on): it would set
+    // the clock back, so it stays out and the clock waits for the next.
+    private bool SetsClockBack(byte[] payload)
+    {
+        if (!(Recording.WireBytes.Decode(typeof(SyncTimeHeartbeatMessage), payload) is SyncTimeHeartbeatMessage m) || m.forced) { return false; }
+        var clock = aag.Natives.Snapshot.CurrentTime;
+        if (!ClockTrim.SetsBack(m.currentTime, clock)) { return false; }
+        Info($"LOCAL heartbeat of {m.currentTime} left out: the game's clock is {clock - m.currentTime} ms past it");
+        return true;
     }
 
     // The game's clock as a heartbeat goes out: while it runs ahead of the recording, it runs a

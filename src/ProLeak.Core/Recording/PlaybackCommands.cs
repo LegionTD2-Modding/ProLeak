@@ -255,6 +255,28 @@ public static class SeekFeed
 }
 
 /// <summary>
+/// The heartbeats left out of what one frame sends. The game sets its clock back to a heartbeat's
+/// time when its clock is more than half a second past it. A long frame (a jump's board made
+/// again, the game's own setup of a wave) makes several due at once, the game's clock having run
+/// on as far meanwhile: only the last goes out.
+/// </summary>
+public static class HeartbeatFeed
+{
+    private const string Heartbeat = "SyncTimeHeartbeatMessage";
+
+    /// <summary>Indices into one frame's message names: every heartbeat but the last.</summary>
+    public static IReadOnlyList<int> Stale(IReadOnlyList<string> names)
+    {
+        var last = -1;
+        for (var i = names.Count - 1; i >= 0 && last < 0; i--)
+        {
+            if (names[i] == Heartbeat) { last = i; }
+        }
+        return Enumerable.Range(0, Math.Max(last, 0)).Where(i => names[i] == Heartbeat).ToList();
+    }
+}
+
+/// <summary>
 /// Which seats of a recording were ProLeak's own bots: the bots of a local game, whose welcome
 /// lists them by the bot account. An official game's bots stay the game's.
 /// </summary>

@@ -245,6 +245,26 @@ public class RecordedBotsTests
     }
 }
 
+public class HeartbeatFeedTests
+{
+    [Fact]
+    public void OfHeartbeatsDueInOneFrameOnlyTheLastGoesOut()
+    {
+        // A 250 ms frame at 8x: 2 s of records due at once, two heartbeats among them. The game's
+        // clock stands past the first's time by more than half a second, and would go back to it.
+        var names = new[] { "UnitKeyframesBatchMessage", "SyncTimeHeartbeatMessage", "ForceSyncUnitBatchMessage", "SyncTimeHeartbeatMessage", "UnitKeyframesBatchMessage" };
+        Assert.Equal(new[] { 1 }, HeartbeatFeed.Stale(names));
+    }
+
+    [Fact]
+    public void ALoneHeartbeatGoesOut()
+    {
+        Assert.Empty(HeartbeatFeed.Stale(new[] { "UnitKeyframesBatchMessage", "SyncTimeHeartbeatMessage" }));
+        Assert.Empty(HeartbeatFeed.Stale(new[] { "SyncTimeHeartbeatMessage" }));
+        Assert.Empty(HeartbeatFeed.Stale(System.Array.Empty<string>()));
+    }
+}
+
 public class SeekFeedTests
 {
     [Theory]

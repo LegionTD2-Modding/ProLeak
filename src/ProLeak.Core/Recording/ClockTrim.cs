@@ -18,6 +18,9 @@ public sealed class ClockTrim
     // Ahead by more than this, the clock slows; back to LiveLate, it runs at speed again.
     private const long Slack = 100;
 
+    /// <summary>The game sets its clock back to a heartbeat's time when it is more than this past it.</summary>
+    public const long SetBackPast = 500;
+
     public bool Slowing { get; private set; }
 
     /// <summary>The speed the game's clock runs at, for a playback rate.</summary>
@@ -29,6 +32,16 @@ public sealed class ClockTrim
     /// ahead of the recording, and the next heartbeat would set it back.
     /// </summary>
     public float Rate(float rate, bool recordingStands) => rate > 0f && !recordingStands ? Rate(rate) : 0f;
+
+    /// <summary>
+    /// Whether a heartbeat carrying <paramref name="serverTime"/> goes out too late and would set
+    /// back the game's clock, reading <paramref name="clientTime"/>: the recorded clock, at
+    /// <paramref name="recordedTime"/>, ran on past it as far (a long frame at a fast rate). A game
+    /// merely ahead of a recording on time gets it, and sets its clock back once, as it would live.
+    /// Left out, the game's clock stands at the last heartbeat's grace until the recording comes
+    /// level with it.
+    /// </summary>
+    public static bool SetsBack(long serverTime, long clientTime) => clientTime - serverTime > SetBackPast;
 
     /// <summary>
     /// A heartbeat carrying <paramref name="serverTime"/> went out while the game's clock read

@@ -32,6 +32,18 @@ public class ClockTrimTests
     }
 
     [Fact]
+    public void AHeartbeatTheClockIsWellPastWouldSetItBack()
+    {
+        // After a jump's long frame at 8x: the game and the recording at 1636300, a heartbeat of
+        // 1635100 going out only now.
+        Assert.True(ClockTrim.SetsBack(1635100, 1636300));
+        Assert.False(ClockTrim.SetsBack(1636100, 1636300));
+        Assert.False(ClockTrim.SetsBack(1635800, 1636300));
+        // Behind, the game moves its clock on: never back.
+        Assert.False(ClockTrim.SetsBack(1637100, 1636300));
+    }
+
+    [Fact]
     public void ALittleAheadIsLeftAlone()
     {
         var trim = new ClockTrim();
