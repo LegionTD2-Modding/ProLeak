@@ -245,8 +245,11 @@ public class PinsTests
         // The game's loading screen lasts until the keyframes are planned.
         Assert.Contains("(name != nameof(GameStartedMessage) || w.Board is not { IsCompleted: false }", text);
         Assert.Contains("Send(Recording.PlaybackJump.Landing(target), connection);", jump);
-        Assert.Contains("Recording.ClientBoard.Clear();", jump);
-        Assert.Contains("Recording.ClientBoard.Rebuild(point);", Block(text, "private void CatchUp(", "ShowBar(w);"));
+        // The models taken away, then the point's units and states, go out a slice each frame, and
+        // the board is made again over frames once the game has read them.
+        Assert.Contains("foreach (var step in Recording.ClientBoard.Clear()) { w.JumpSends.Enqueue(step); }", jump);
+        Assert.Contains("SendJumpSlice(w);", Block(text, "private void FeedPlayback(", "CatchUp(w);"));
+        Assert.Contains("Recording.ClientBoard.Rebuild(point, RebuildMillisPerFrame, out var rebuilt)", Block(text, "private void CatchUp(", "ShowBar(w);"));
         // Without the recording read for it, ahead plays the records between, as a heartbeat-safe jump.
         Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", Block(text, "if (jump is { } ahead)", "var stopped"));
     }

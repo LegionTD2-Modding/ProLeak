@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Reflection;
 using ProLeak.Core.Recording;
@@ -36,11 +37,26 @@ namespace ProLeak.Game.Recording;
 /// </summary>
 internal static class ClientBoard
 {
-    // The board is being made again: every unit shown, shown at once.
-    private static bool _making;
+    /// <summary>What the game does on its own while a jump loads.</summary>
+    public static JumpBoard Jump { get; } = new();
+
+    // The board being made again, a share of the units each frame.
+    private static Rebuilding? _rebuild;
+
+    private sealed class Rebuilding
+    {
+        public long At;
+        public short Next;
+        public int Made, Away, Failed;
+    }
 
     /// <summary>The game's unit activation, model making and tower filing, stepped in front of once the game has started.</summary>
-    public static void Patch(GameAssets.LatePatches late) => late.Prefix("playback.board.activate", "playback", typeof(ClientBoard), nameof(ActivatePrefix));
+    public static void Patch(GameAssets.LatePatches late)
+    {
+        late.Prefix("playback.board.activate", "playback", typeof(ClientBoard), nameof(ActivatePrefix));
+        late.Prefix("playback.board.make-model", "playback", typeof(ClientBoard), nameof(MakeModelPrefix));
+        late.Prefix("playback.board.file-tower", "playback", typeof(ClientBoard), nameof(FileTowerPrefix));
+    }
 
     // While a jump loads, a unit shows without fading in.
     [PatchBody]
@@ -49,22 +65,61 @@ internal static class ClientBoard
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
-            if (_making) { instant = true; }
+            if (!Jump.UnitsFadeIn) { instant = true; }
         }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
+    }
+
+    // Between the models taken away and the board made again, the game makes no model: the board
+    // makes it.
+    [PatchBody]
+    private static bool MakeModelPrefix(MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return Jump.GameMakesModels; }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
+    // While the board is made, or waits to be, no tower is filed on its own: all are filed after.
+    [PatchBody]
+    private static bool FileTowerPrefix(MethodBase __originalMethod)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { return Jump.GameFilesTowers; }
+        catch (Exception e)
+        {
+            PatchGuard.Fail(__originalMethod, e);
+            return true;
+        }
+    }
+
+    /// <summary>A jump began to load, or has loaded (or playback stopped).</summary>
+    public static void Load(bool on)
+    {
+        Jump.Load(on);
+        if (!on) { _rebuild = null; }
     }
 
     /// <summary>
     /// Every unit's model to take away (main thread), as the game does for a unit it is told to
     /// hide: one step each, for the jump to spread over frames ahead of what it sends.
     /// </summary>
-    public static void Clear()
+    public static List<Action> Clear()
     {
+        Jump.Clear();
+        _rebuild = null;
+        var steps = new List<Action>();
         for (short unit = 0; unit < Count(); unit++)
         {
             if (Snapshot.UnitProperties[unit] == null || CardEquips.MonumentUnits?.Contains(unit) == true) { continue; }
-            TakeAway(unit);
+            var taken = unit;
+            steps.Add(() => TakeAway(taken));
         }
+        return steps;
     }
 
     /// <summary>
@@ -73,46 +128,52 @@ internal static class ClientBoard
     /// call, then every player's change checks run. False until the last unit is made; then what
     /// it made (those of them whose model it kept), kept away and could not make.
     /// </summary>
-    public static (int Made, int Away, int Failed) Rebuild(long at)
+    public static bool Rebuild(long at, double budgetMillis, out (int Made, int Away, int Failed) result)
     {
-        var (made, away, failed) = (0, 0, 0);
-        _making = true;
+        result = default;
+        if (_rebuild == null || _rebuild.At != at) { _rebuild = new Rebuilding { At = at }; }
+        var r = _rebuild;
+        var clock = Stopwatch.StartNew();
+        Jump.Making = true;
         try
         {
-            (made, away, failed) = Units(at);
+            while (r.Next < Count() && clock.Elapsed.TotalMilliseconds < budgetMillis)
+            {
+                Unit(r, r.Next);
+                r.Next++;
+            }
         }
-        finally { _making = false; }
+        finally { Jump.Making = false; }
+        if (r.Next < Count()) { return false; }
         foreach (var player in Snapshot.PlayerProperties)
         {
             if (player == null) { continue; }
             try { ClientRewind.Check(player, fresh: false); }
-            catch (Exception) { failed++; }
+            catch (Exception) { r.Failed++; }
         }
-        return (made, away, failed);
+        result = (r.Made, r.Away, r.Failed);
+        _rebuild = null;
+        Jump.Made();
+        return true;
     }
 
-    private static (int Made, int Away, int Failed) Units(long at)
+    private static void Unit(Rebuilding r, short unit)
     {
-        var (made, away, failed) = (0, 0, 0);
-        for (short unit = 0; unit < Count(); unit++)
+        var p = Snapshot.UnitProperties[unit];
+        if (p == null || CardEquips.MonumentUnits?.Contains(unit) == true) { return; }
+        try
         {
-            var p = Snapshot.UnitProperties[unit];
-            if (p == null || CardEquips.MonumentUnits?.Contains(unit) == true) { continue; }
-            try
+            if (!ClientRewind.ExistsAt(p.Active, r.At))
             {
-                if (!ClientRewind.ExistsAt(p.Active, at))
-                {
-                    TakeAway(unit);
-                    away++;
-                    continue;
-                }
-                Make(unit, p, at);
-                failed += ClientRewind.Check(p, fresh: true) > 0 ? 1 : 0;
-                made++;
+                TakeAway(unit);
+                r.Away++;
+                return;
             }
-            catch (Exception) { failed++; }
+            Make(unit, p, r.At);
+            r.Failed += ClientRewind.Check(p, fresh: true) > 0 ? 1 : 0;
+            r.Made++;
         }
-        return (made, away, failed);
+        catch (Exception) { r.Failed++; }
     }
 
     private static int Count() => Math.Min(Math.Max(UnitApi.HighestIndex, 0), Snapshot.UnitProperties.Length);
