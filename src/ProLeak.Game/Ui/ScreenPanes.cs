@@ -103,6 +103,17 @@ internal sealed class ScreenPanes
         }
     }
 
+    /// <summary>A replay jump loads: the motion blur stays off meanwhile and a few frames after.</summary>
+    public bool Jumping
+    {
+        get => _blur.Jumping;
+        set
+        {
+            _blur.Jumping = value;
+            if (value) { BlurOff(); }
+        }
+    }
+
     // Frames of a swap still traced, and the pane camera it moved.
     private int _trace;
     private Camera? _traced;

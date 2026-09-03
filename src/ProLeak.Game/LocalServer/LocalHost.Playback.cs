@@ -1272,6 +1272,8 @@ internal sealed partial class LocalHost
         }
         // Paused or settling a paused seek, motion blur would hold the smear of what jumped.
         Ui.ScreenPanes.Shared.Still = w.Paused;
+        // While a jump loads, every unit placed at once, then walking at the fastest rate, would smear.
+        Ui.ScreenPanes.Shared.Jumping = w.Loading;
         var seconds = Math.Max(0, w.Player.RecordedNow(NowMillis) - w.First) / 1000;
         if (w.Player.Timed && seconds != w.BarSeconds) { ShowBar(w); }
 

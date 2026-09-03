@@ -11,10 +11,25 @@ namespace ProLeak.Core.Ui;
 /// </summary>
 public sealed class BlurHold
 {
+    /// <summary>Frames the blur stays off once a jump has loaded: the frame the rate drops back, and the next.</summary>
+    public const int AfterJump = 2;
+
     private int _frames;
+    private bool _jumping;
 
     /// <summary>The game's clock stands.</summary>
     public bool Still { get; set; }
+
+    /// <summary>A replay jump loads.</summary>
+    public bool Jumping
+    {
+        get => _jumping;
+        set
+        {
+            if (_jumping && !value) { Hold(AfterJump); }
+            _jumping = value;
+        }
+    }
 
     /// <summary>The blur stays off this frame and the next <paramref name="frames"/> - 1.</summary>
     public void Hold(int frames) => _frames = Math.Max(_frames, frames);
@@ -23,6 +38,6 @@ public sealed class BlurHold
     public bool Next()
     {
         if (_frames > 0) { _frames--; }
-        return Still || _frames > 0;
+        return Still || _jumping || _frames > 0;
     }
 }

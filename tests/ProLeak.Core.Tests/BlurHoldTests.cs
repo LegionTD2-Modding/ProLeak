@@ -25,4 +25,19 @@ public class BlurHoldTests
         blur.Still = false;
         Assert.False(blur.Next());
     }
+
+    [Fact]
+    public void AJumpKeepsTheBlurOffWhileItLoadsAndAMomentAfter()
+    {
+        var blur = new BlurHold();
+        blur.Jumping = true;
+        // The units placed, then playing on at the fastest rate to the point.
+        for (var i = 0; i < 30; i++) { Assert.True(blur.Next()); }
+        blur.Jumping = false;
+        for (var i = 0; i < BlurHold.AfterJump - 1; i++) { Assert.True(blur.Next()); }
+        Assert.False(blur.Next());
+        // Told again it is not jumping: nothing more held.
+        blur.Jumping = false;
+        Assert.False(blur.Next());
+    }
 }

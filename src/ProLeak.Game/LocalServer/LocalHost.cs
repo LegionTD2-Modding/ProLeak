@@ -439,6 +439,7 @@ internal sealed partial class LocalHost
             Recording.PlaybackAudio.Unmute();
             Recording.JumpQuiet.Set(false);
             Ui.ScreenPanes.Shared.Still = false;
+            Ui.ScreenPanes.Shared.Jumping = false;
             Ui.PlannedBuilds.Clear();
         }
         _watching = null;
