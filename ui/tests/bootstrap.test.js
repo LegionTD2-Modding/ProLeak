@@ -263,6 +263,9 @@ test('the playback bar follows what ProLeak sends', () => {
   assert.deepStrictEqual(sets.map((m) => m.show), [true]);
   // While the replay plays, the HUD is a replay's.
   assert.strictEqual(document.body.className, 'game proleak-replay');
+  // Away from the match while the replay goes on (its loading screen, a menu over it): still a replay's.
+  b.toPage({ op: 'playback.bar', id: 'core/playback', show: false, replay: true });
+  assert.strictEqual(document.body.className, 'game proleak-replay');
   b.toPage({ op: 'playback.bar', id: 'core/playback', show: false });
   assert.strictEqual(document.body.className, 'game');
   delete global.ProLeakPlaybar;

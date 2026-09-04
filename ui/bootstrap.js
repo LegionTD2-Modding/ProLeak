@@ -342,7 +342,8 @@
       if (Overview && m.show) { Overview.widest(m.widest || null, m.empty || null); }
       suddenAll = m.show && m.suddenDeaths >= 0 ? m.suddenDeaths : null;
       if (Waves && Waves.suddenDeath) { Waves.suddenDeath(suddenNow, suddenAll); }
-      replayClass(!!m.show);
+      // A replay's HUD from the start: the bar is away until the match shows, the replay is not.
+      replayClass(!!m.show || !!m.replay);
     },
     'logo.loading': function (m) {
       servedLoading = !!m.show;

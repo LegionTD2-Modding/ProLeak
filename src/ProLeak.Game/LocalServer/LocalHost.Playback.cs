@@ -406,6 +406,9 @@ internal sealed partial class LocalHost
             Net.NetTaps.ReceiveFailed = ClientReadFailed;
             GameIds.Remember(w.GameId);
             _watching = w;
+            // The bar waits for the match; the page has a replay's HUD from now on.
+            w.BarAway = true;
+            HideBar(replay: true);
             Recording.PlaybackDaylight.On = true;
             _server = _listener;
             _clock = Stopwatch.StartNew();
@@ -1481,7 +1484,7 @@ internal sealed partial class LocalHost
         // Out of the match's views (it is leaving, or loading), the bar is away.
         if (!PlaybackBar.ShowsIn(HudApi.CurrentView))
         {
-            if (!w.BarAway) { HideBar(); }
+            if (!w.BarAway) { HideBar(replay: true); }
             w.BarAway = true;
             return;
         }
@@ -1513,7 +1516,10 @@ internal sealed partial class LocalHost
         }));
     }
 
-    private void HideBar() => BarChanged?.Invoke(Json.Write(new Dictionary<string, object?> { ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = false }));
+    // The bar away; with replay, while the replay goes on (the page keeps a replay's HUD, from the
+    // loading screen on, so the game's own spectator HUD never shows).
+    private void HideBar(bool replay = false) =>
+        BarChanged?.Invoke(Json.Write(new Dictionary<string, object?> { ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = false, ["replay"] = replay }));
 
     /// <summary>A control of the playback bar was used, with its value (a rate, seconds into the recording).</summary>
     public void PressPlaybackButton(string button, float value)

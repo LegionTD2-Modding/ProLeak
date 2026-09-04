@@ -221,9 +221,11 @@
 .billboards .regular-billboards.proleak-card-rows .button.billboard .billboard-description { height: 11vh; overflow: hidden; }
 .billboards .regular-billboards.proleak-card-rows .billboard-attached-link { max-width: 14vh; margin: 1.5vh auto; }
 
-/* A watched game: ProLeak's boards in place of the game's scoreboard and power scores. */
+/* A watched game: ProLeak's boards in place of the game's scoreboard and power scores. A replay
+   hides them from its start, before the watched game is told to the page. */
 .proleak-watching #SpectatorScoreboard, .proleak-watching .Module.spectator, .proleak-watching .Module.stackrank,
-.proleak-watching .Module.miniscoreboard { display: none !important; }
+.proleak-watching .Module.miniscoreboard, .proleak-replay #SpectatorScoreboard, .proleak-replay .Module.spectator,
+.proleak-replay .Module.stackrank, .proleak-replay .Module.miniscoreboard { display: none !important; }
 /* The overview: the HUD laid out for watching. */
 .proleak-overview .Module.minimap, .proleak-overview .Module.ReadyButton { display: none !important; }
 /* A replay: the Ready button's line ("Waiting for ...") goes in both views. */
