@@ -41,7 +41,8 @@ public sealed class ClockTrim
     /// Left out, the game's clock stands at the last heartbeat's grace until the recording comes
     /// level with it.
     /// </summary>
-    public static bool SetsBack(long serverTime, long clientTime) => clientTime - serverTime > SetBackPast;
+    public static bool SetsBack(long serverTime, long clientTime, long recordedTime) =>
+        clientTime - serverTime > SetBackPast && recordedTime - serverTime > SetBackPast;
 
     /// <summary>
     /// A heartbeat carrying <paramref name="serverTime"/> went out while the game's clock read

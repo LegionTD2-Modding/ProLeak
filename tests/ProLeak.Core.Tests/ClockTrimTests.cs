@@ -36,11 +36,22 @@ public class ClockTrimTests
     {
         // After a jump's long frame at 8x: the game and the recording at 1636300, a heartbeat of
         // 1635100 going out only now.
-        Assert.True(ClockTrim.SetsBack(1635100, 1636300));
-        Assert.False(ClockTrim.SetsBack(1636100, 1636300));
-        Assert.False(ClockTrim.SetsBack(1635800, 1636300));
+        Assert.True(ClockTrim.SetsBack(1635100, 1636300, 1636300));
+        Assert.False(ClockTrim.SetsBack(1636100, 1636300, 1636300));
+        Assert.False(ClockTrim.SetsBack(1635800, 1636300, 1636300));
         // Behind, the game moves its clock on: never back.
-        Assert.False(ClockTrim.SetsBack(1637100, 1636300));
+        Assert.False(ClockTrim.SetsBack(1637100, 1636300, 1637100));
+    }
+
+    [Fact]
+    public void AGameAheadOfARecordingOnTimeGetsItsHeartbeats()
+    {
+        // A replay's start: the game's clock 800 ms ahead, each heartbeat going out as recorded.
+        // Each one held back would leave the game ahead for good; it sets its clock back once.
+        for (var beat = 41100L; beat <= 46100; beat += 1000)
+        {
+            Assert.False(ClockTrim.SetsBack(beat, beat + 800, beat + 20));
+        }
     }
 
     [Fact]

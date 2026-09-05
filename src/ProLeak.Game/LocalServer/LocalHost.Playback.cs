@@ -1294,7 +1294,7 @@ internal sealed partial class LocalHost
                 if (w.JumpedTo is { } point && r.Tick < point && name == nameof(SyncTimeHeartbeatMessage)) { return true; }
                 // A later heartbeat goes out in the same frame: this one would set the clock back.
                 if (stale.Contains(r)) { return true; }
-                if (name == nameof(SyncTimeHeartbeatMessage) && SetsClockBack(payload)) { return true; }
+                if (name == nameof(SyncTimeHeartbeatMessage) && SetsClockBack(w, payload)) { return true; }
                 if (name == WelcomeName)
                 {
                     var welcome = Recording.WireBytes.Decode(typeof(GameServerWelcomeMessage), payload);
@@ -1383,11 +1383,11 @@ internal sealed partial class LocalHost
 
     // A recorded heartbeat the game's clock is well past (a long frame ran it on): it would set
     // the clock back, so it stays out and the clock waits for the next.
-    private bool SetsClockBack(byte[] payload)
+    private bool SetsClockBack(Watching w, byte[] payload)
     {
         if (!(Recording.WireBytes.Decode(typeof(SyncTimeHeartbeatMessage), payload) is SyncTimeHeartbeatMessage m) || m.forced) { return false; }
         var clock = aag.Natives.Snapshot.CurrentTime;
-        if (!ClockTrim.SetsBack(m.currentTime, clock)) { return false; }
+        if (!ClockTrim.SetsBack(m.currentTime, clock, w.Player.RecordedNow(NowMillis))) { return false; }
         Info($"LOCAL heartbeat of {m.currentTime} left out: the game's clock is {clock - m.currentTime} ms past it");
         return true;
     }
