@@ -334,7 +334,7 @@ internal sealed partial class LocalHost
     }
 
     private string? StartWatching(string path, string gameVersion, bool accept, long? startAt, bool paused = false, float rate = 1f, int? loop = null,
-        bool timeline = false)
+        bool timeline = true)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
