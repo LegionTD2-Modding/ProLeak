@@ -84,6 +84,8 @@ internal sealed partial class LocalHost
         public Queue<Action> JumpSends { get; } = new();
         public ProLeak.Core.Recording.JumpPace Pace { get; } = new();
         public bool Rebuilding { get; set; }
+        // How fast a jump plays on to its point: the fastest rate the game draws smoothly at.
+        public ProLeak.Core.Recording.HoldPace HoldPace { get; } = new(DemoPlayer.FastestRate);
         // When to look again, after a jump, for units the game has fighting and does not draw.
         public Queue<long> UnseenChecks { get; } = new();
         // A jump's point until the game has read what lies before it: heartbeats from before are left out.
@@ -649,8 +651,21 @@ internal sealed partial class LocalHost
     {
         if (PlaybackSeek.Until(keyframe, target, paused) is not { } until) { return; }
         w.Seek.Hold(until, w.Last, w.Rate, paused);
-        w.Player.SetRate(DemoPlayer.FastestRate, now);
+        w.HoldPace.Begin(now);
+        w.Player.SetRate(w.HoldPace.Rate, now);
         w.Player.Resume(now);
+    }
+
+    // Each frame of a hold playing on to its point: slower while the game's frames run long,
+    // faster again while they run short.
+    private void PaceHold(Watching w)
+    {
+        if (!w.Seek.Holding || w.Player.Frozen || w.Player.Paused) { return; }
+        var frame = UnityEngine.Time.unscaledDeltaTime * 1000.0;
+        if (!w.HoldPace.Next(frame, NowMillis)) { return; }
+        w.Player.SetRate(w.HoldPace.Rate, NowMillis);
+        SendRate(w, w.Player.Rate);
+        Info($"LOCAL jump plays on at {w.HoldPace.Rate}x (frames of {frame:0} ms)");
     }
 
     private void Restart(Watching w, long target)
@@ -1263,6 +1278,7 @@ internal sealed partial class LocalHost
             Recording.PlaybackAudio.UnmuteAt(NowMillis + SoundBackAfterMillis);
             ShowBar(w);
         }
+        PaceHold(w);
         Recording.PlaybackAudio.Tick(NowMillis);
         Loop(w);
         // Quiet while a jump loads, and only then (a seek that went nowhere ends it here).
