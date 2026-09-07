@@ -254,6 +254,19 @@ public class PinsTests
         Assert.Contains("Send(Recording.PlaybackJump.Landing(ahead), connection);", Block(text, "if (jump is { } ahead)", "var stopped"));
     }
 
+    // The game's clock stands whenever the recorded clock does: a jump, and the start of a replay,
+    // where the recorded clock waits for the game to read what came before. Run on meanwhile, the
+    // game's clock comes out ahead of the recording and stays there.
+    [Fact]
+    public void TheGamesClockStandsWheneverTheRecordedClockDoes()
+    {
+        var text = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("w.Trim.Rate(rate * w.Player.RecordedRate, w.Player.Frozen)", Block(text, "private void SendRate(Watching w, float rate)", "\n    }\n"));
+        var start = Block(text, "if (w.FreezeWhenTimed && w.Player.Timed)", "CatchUp(w);");
+        Assert.Contains("w.Player.Freeze(NowMillis);", start);
+        Assert.Contains("SendRate(w, w.Player.Rate);", start);
+    }
+
     private static string Block(string text, string start, string end = "};")
     {
         var from = text.IndexOf(start, System.StringComparison.Ordinal) + start.Length;
