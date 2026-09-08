@@ -37,7 +37,7 @@ internal sealed class RewindFeed
     private readonly IReadOnlyList<DemoRecord> _records;
 
     private RewindFeed(IReadOnlyList<DemoRecord> records, IReadOnlyList<FeedItem> items, long[] recordTicks, long[] messageTicks,
-        IReadOnlyList<UnitEvent> units, IReadOnlyList<(int, string, long)> state, int endScreen)
+        IReadOnlyList<UnitEvent> units, IReadOnlyList<(int, string, long)> state, IReadOnlyList<(int, float)> rates, int endScreen)
     {
         _records = records;
         Items = items;
@@ -45,6 +45,7 @@ internal sealed class RewindFeed
         MessageTicks = messageTicks;
         Units = units;
         State = state;
+        Rates = rates;
         EndScreen = endScreen;
     }
 
@@ -53,6 +54,8 @@ internal sealed class RewindFeed
     public long[] MessageTicks { get; }
     public IReadOnlyList<UnitEvent> Units { get; }
     public IReadOnlyList<(int Message, string Key, long Tick)> State { get; }
+    /// <summary>Each recorded rate of the game (RefreshPlaybackRateMessage): its record and the rate, in order.</summary>
+    public IReadOnlyList<(int Record, float Rate)> Rates { get; }
     /// <summary>The record of the end screen (the game is over from there), or int.MaxValue.</summary>
     public int EndScreen { get; }
 
@@ -74,6 +77,7 @@ internal sealed class RewindFeed
         var messageTicks = new long[records.Count];
         var units = new List<UnitEvent>();
         var state = new List<(int, string, long)>();
+        var rates = new List<(int, float)>();
         var endScreen = int.MaxValue;
         var next = 0;
         void Read(FeedItem item, byte[] payload, int record)
@@ -92,6 +96,9 @@ internal sealed class RewindFeed
                         latest = Math.Max(latest, list[k].tick);
                         units.Add(new UnitEvent(at, k, list[k].unit, list[k].isNewUnit ? UnitEventKind.Created : UnitEventKind.Synced));
                     }
+                    break;
+                case nameof(RefreshPlaybackRateMessage):
+                    if (record >= 0) { rates.Add((record, Decode<RefreshPlaybackRateMessage>(payload).playbackRate)); }
                     break;
                 case nameof(ForceHideUnitMessage):
                     var hide = Decode<ForceHideUnitMessage>(payload);
@@ -138,7 +145,7 @@ internal sealed class RewindFeed
             Read(new FeedItem(i, null, n), r.Payload, i);
         }
         for (; next < added.Count; next++) { Read(new FeedItem(-1, added[next], addedName(added[next].Tag, added[next].Subject)), added[next].Payload, -1); }
-        return new RewindFeed(records, items, recordTicks, messageTicks, units, state, endScreen);
+        return new RewindFeed(records, items, recordTicks, messageTicks, units, state, rates, endScreen);
     }
 
     /// <summary>A message's bytes as recorded or added.</summary>

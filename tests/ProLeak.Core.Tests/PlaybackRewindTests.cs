@@ -17,6 +17,22 @@ public class PlaybackRewindTests
     };
 
     [Fact]
+    public void AJumpPlaysAtTheRecordedRateOfTheLastRecordBeforeThoseItSendsAgain()
+    {
+        // Official 26.11: each fight plays at 1.3 from its start (record 4) to its end (record 9);
+        // a pause (0) leaves the rate as it was.
+        var rates = new (int, float)[] { (1, 1f), (2, 0f), (4, 1.3f), (9, 1f), (12, 1.3f) };
+        // Going on from record 10 (a build phase): 1, though a fight was playing before the jump.
+        Assert.Equal(1f, PlaybackRewind.RecordedRate(rates, 10));
+        // Going on from record 5 (in the fight): 1.3, though a build phase was playing before it.
+        Assert.Equal(1.3f, PlaybackRewind.RecordedRate(rates, 5));
+        // From record 4, the fight's own rate goes out again with the records.
+        Assert.Equal(1f, PlaybackRewind.RecordedRate(rates, 4));
+        Assert.Equal(1f, PlaybackRewind.RecordedRate(rates, 3));
+        Assert.Equal(1f, PlaybackRewind.RecordedRate(Array.Empty<(int, float)>(), 7));
+    }
+
+    [Fact]
     public void TheLatestSettledStateOfEachKindIsSentAgain()
     {
         var state = new (int, string, long)[] { (0, "wave", 100), (1, "gold/1", 200), (2, "wave", 300), (3, "gold/1", 400), (4, "gold/2", 500), (7, "wave", 900) };

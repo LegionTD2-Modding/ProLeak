@@ -267,6 +267,14 @@ public class PinsTests
         Assert.Contains("SendRate(w, w.Player.Rate);", start);
     }
 
+    [Fact]
+    public void AJumpPlaysAtTheRecordedRateWhereItGoesOn()
+    {
+        var text = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        var jump = Block(text, "private string? JumpNow(Watching w, long target, ushort connection)", "\n    }\n");
+        Assert.Contains("w.Player.SetRecordedRate(PlaybackRewind.RecordedRate(feed.Rates, plan.SettledTarget), now);", jump);
+    }
+
     private static string Block(string text, string start, string end = "};")
     {
         var from = text.IndexOf(start, System.StringComparison.Ordinal) + start.Length;

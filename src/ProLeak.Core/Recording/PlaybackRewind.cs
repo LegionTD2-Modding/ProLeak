@@ -246,6 +246,23 @@ public static class PlaybackRewind
     }
 
     /// <summary>
+    /// The recorded game's rate where a jump goes on from record <paramref name="from"/>: the last
+    /// rate above 0 recorded before it (<paramref name="rates"/>: each rate record's place and its
+    /// rate, in order), or 1 before any. A fight plays at its own rate, and the records from
+    /// <paramref name="from"/> on bring theirs as they go out again.
+    /// </summary>
+    public static float RecordedRate(IReadOnlyList<(int Record, float Rate)> rates, int from)
+    {
+        var rate = 1f;
+        foreach (var (record, r) in rates)
+        {
+            if (record >= from) { break; }
+            if (r > 0f) { rate = r; }
+        }
+        return rate;
+    }
+
+    /// <summary>
     /// Scheduled actions cut back to before <paramref name="from"/>: those at or after it go (the
     /// messages sent again schedule them again). The count left, which have all run.
     /// </summary>

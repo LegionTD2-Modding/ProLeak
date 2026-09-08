@@ -591,6 +591,8 @@ internal sealed partial class LocalHost
         var plan = w.Jumps.TryGetValue(target, out var planned) ? planned : feed.Jump(w.First, target);
         if (w.Player.Position < plan.SettledCut) { return "the recording has not reached the start of the game yet"; }
         if (!w.Player.JumpTo(target, plan.SettledTarget, now)) { return "the point lies before the recording's start"; }
+        // The recorded game's rate there (a fight plays faster than a build phase), whatever played before.
+        w.Player.SetRecordedRate(PlaybackRewind.RecordedRate(feed.Rates, plan.SettledTarget), now);
         Recording.ClientRewind.To(w.First);
         w.Rolls.Cut(w.First);
         aag.Natives.Snapshot.SetAllTime(target);
