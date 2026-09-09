@@ -83,7 +83,7 @@ var ProLeakCards = (function () {
   // PvE card does (config.js). The subtitle has a box of its own, which a smaller card cuts at its
   // foot; the tooltip lies outside it, so nothing around the tooltip cuts it.
   function description(c) {
-    var text = escapeHtml(c.subtitle);
+    var text = '<span class="proleak-card-subtitle">' + escapeHtml(c.subtitle) + '</span>';
     if (!c.tooltip) { return text; }
     return '<span class="simple-tooltip tab-tooltip-below" style="cursor: help;">' + text
       + '<span class="tooltiptext wider">' + lines(c.tooltip) + '</span></span>';

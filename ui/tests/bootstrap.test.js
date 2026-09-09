@@ -322,7 +322,8 @@ test('the Solo and Co-op screen asks for the modes and shows them after the game
   assert.strictEqual(getLocalizedMenuTitle('training'), 'game:training');
   const cards = getTrainingPlayMenu();
   assert.deepStrictEqual(cards.map((c) => [c.displayName, c.description, c.image]), [['Tutorial', undefined, undefined],
-    ['Legion TD 2', 'Local.', '../../proleak/mode-card.gif'], ['Reverse', 'Attack.', '../../proleak/modes/a.b/card.png']]);
+    ['Legion TD 2', '<span class="proleak-card-subtitle">Local.</span>', '../../proleak/mode-card.gif'],
+    ['Reverse', '<span class="proleak-card-subtitle">Attack.</span>', '../../proleak/modes/a.b/card.png']]);
   cards[2].behavior();
   assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'a.b:rev' });
   delete global.ProLeakCards;

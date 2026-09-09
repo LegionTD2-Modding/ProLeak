@@ -14,8 +14,8 @@ const CARD = { id: 'a.b:rev', title: 'Reverse <weekly>', subtitle: 'Attack & def
 test('a card shows as the game card with its text escaped and its tooltip below its description as the PvE card', () => {
   const [item] = Cards.items([CARD], () => {}, () => {});
   assert.strictEqual(item.displayName, 'Reverse &lt;weekly&gt;');
-  assert.strictEqual(item.description, '<span class="simple-tooltip tab-tooltip-below" style="cursor: help;">Attack &amp; defend.'
-    + '<span class="tooltiptext wider">Two lanes.<br>No kings.</span></span>');
+  assert.strictEqual(item.description, '<span class="simple-tooltip tab-tooltip-below" style="cursor: help;">'
+    + '<span class="proleak-card-subtitle">Attack &amp; defend.</span><span class="tooltiptext wider">Two lanes.<br>No kings.</span></span>');
   assert.strictEqual(item.disabledTooltip, '');
   assert.strictEqual(item.extraClasses, 'proleak-card proleak-card-0 proleak-hue-120');
   assert.strictEqual(item.proleak, true);
@@ -30,7 +30,7 @@ test('a card plays its mode and its link opens its information', () => {
   assert.deepStrictEqual([played, shown, item.attachedLinkText], [['a.b:rev'], ['a.b:rev'], 'Rules']);
   const [bare] = Cards.items([{ id: 'p:m', title: 'M', subtitle: 'S', image: 'y.png' }], () => {}, () => {});
   assert.strictEqual(bare.attachedLinkText, undefined);
-  assert.deepStrictEqual([bare.description, bare.disabledTooltip], ['S', '']);
+  assert.deepStrictEqual([bare.description, bare.disabledTooltip], ['<span class="proleak-card-subtitle">S</span>', '']);
   assert.strictEqual(bare.extraClasses, 'proleak-card proleak-card-0 proleak-hue-' + Cards.DefaultHue);
 });
 
@@ -121,8 +121,20 @@ test('the smaller card size in the style sheet is the one rows are counted with,
   // Every card as tall as the picture (14vh at 422 / 300) and the description together.
   const px = (rule) => Number(new RegExp(rule).exec(css)[1]);
   const picture = px('proleak-card-rows \\.button\\.billboard img\\.big \\{ height: ([0-9.]+)vh; \\}');
-  const text = px('proleak-card-rows \\.button\\.billboard \\.billboard-description \\{ height: ([0-9.]+)vh; overflow: hidden; \\}');
+  const text = px('proleak-card-rows \\.button\\.billboard \\.billboard-description \\{ height: ([0-9.]+)vh; \\}');
   const card = px('proleak-card-rows \\.button\\.billboard \\{ height: ([0-9.]+)vh; max-height: [0-9.]+vh; \\}');
   assert.strictEqual(picture, Math.round(14 * 422 / 300 * 10) / 10);
   assert.strictEqual(Math.round((picture + text) * 10) / 10, card);
+});
+
+// The tooltip lies in the description box: a box around it that cuts what overflows would cut it at
+// the card's foot. The title and the subtitle are cut in boxes of their own.
+test('nothing around a smaller card\'s tooltip cuts it, its title and subtitle cut in their own boxes', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rules = css.split('}').filter((r) => /proleak-card-rows/.test(r) && /overflow:\s*hidden/.test(r))
+    .map((r) => r.split('{')[0].trim());
+  assert.deepStrictEqual(rules, ['.billboards .regular-billboards.proleak-card-rows .button.billboard .name',
+    '.billboards .regular-billboards.proleak-card-rows .button.billboard .proleak-card-subtitle']);
+  const [item] = Cards.items([CARD], () => {}, () => {});
+  assert.ok(item.description.indexOf('</span><span class="tooltiptext') > 0);
 });
