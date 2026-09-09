@@ -97,6 +97,16 @@ public class WatchBridgeTests
         Assert.Contains("{\"icon\":\"hud/img/icons/holy_avenger_unit_id.png\",\"count\":2}", json);
     }
 
+    // Each listed recording names the game version it was played on and whether it plays here.
+    [Fact]
+    public void AListedRecordingNamesItsGameVersionAndWhetherItPlaysHere()
+    {
+        Recording("20261014-120000-v.ltd2demo");
+        var json = AsCore(() => _f.Runtime.Bridge.RecordingsJson(200))!;
+        Assert.Contains("\"file\":\"20261014-120000-v.ltd2demo\"", json);
+        Assert.Contains("\"version\":\"26.10\",\"replay\":\"current\"", json);
+    }
+
     // The Mods page lists a page of recordings and offers the rest: the bridge gives as many as
     // asked for and how many there are.
     [Fact]

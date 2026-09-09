@@ -498,10 +498,22 @@ def _recording_row(r):
         game["card"] = r["card"]
     if r.get("wave_icon"):
         game["wave_icon"] = r["wave_icon"]
-    return ui._match(game, ui.row(ui.button("Watch", on_click=lambda: _watch(name), style="small", tone="primary"),
-                                  ui.button("Share", on_click=lambda: _share(name), style="small"),
+    # A recording of another game says so, and whether it still plays here; one that does not has
+    # no Watch button.
+    replay = r.get("replay") or "current"
+    played_on = f"Game {r.get('version') or 'unknown'}"
+    if replay in _REPLAY_NOTES:
+        game["note"], game["note_tone"] = f"{played_on}: {_REPLAY_NOTES[replay][0]}", _REPLAY_NOTES[replay][1]
+    buttons = [] if replay == "refused" else [ui.button("Watch", on_click=lambda: _watch(name), style="small", tone="primary")]
+    return ui._match(game, ui.row(*buttons, ui.button("Share", on_click=lambda: _share(name), style="small"),
                                   ui.button("Delete", on_click=lambda: _ask_delete(name), style="small", tone="danger"),
                                   align="split"))
+
+
+# What a recording of another game says under its size, by what its check found, and in which tone.
+_REPLAY_NOTES = {"checking": ("checking whether it still plays...", "neutral"),
+                 "translated": ("still plays, converted", "busy"),
+                 "refused": ("cannot be watched on this version", "bad")}
 
 
 def _stamp(name):

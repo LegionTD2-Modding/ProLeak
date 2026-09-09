@@ -160,6 +160,31 @@ internal sealed partial class LocalHost
         return Json.Write(new Dictionary<string, object?> { ["kind"] = kind, ["lines"] = lines });
     }
 
+    /// <summary>
+    /// Whether the recording at <paramref name="path"/> plays on this game, as the Recordings tab
+    /// marks it: <c>current</c> (recorded on this game's version and files), <c>checking</c>,
+    /// <c>translated</c> or <c>refused</c> (what <see cref="WatchCheckJson"/> would find).
+    /// </summary>
+    public string RecordingState(string path, DemoHeader header, string gameVersion)
+    {
+        var sameFiles = header.GameFiles.Count == 0 || header.GameFiles.All(kv => !DriftCheck.RunningFiles.TryGetValue(kv.Key, out var h) || h == kv.Value);
+        if (header.GameVersion == gameVersion && sameFiles) { return "current"; }
+        var info = new FileInfo(path);
+        var key = $"{path}|{(info.Exists ? info.Length : -1)}|{(info.Exists ? info.LastWriteTimeUtc.Ticks : 0)}|{gameVersion}";
+        _verdicts ??= new RecordingVerdicts(p => Read(p, gameVersion).Verdict?.Kind ?? ReplayKind.Refused);
+        return _verdicts.Of(path, key) switch
+        {
+            null => "checking",
+            ReplayKind.Refused => "refused",
+            _ => "translated",
+        };
+    }
+
+    /// <summary>True once after the Recordings tab's checks found something new.</summary>
+    public bool RecordingStatesChanged() => _verdicts?.ChangedNow() ?? false;
+
+    private RecordingVerdicts? _verdicts;
+
     /// <summary>The recording at <paramref name="path"/> has been read and checked.</summary>
     public bool WatchRead(string path, string gameVersion) => Prepared(path, gameVersion).IsCompleted;
 

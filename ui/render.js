@@ -407,7 +407,8 @@ var ProLeakRender = (function () {
             c.opening && c.opening.length ? h('div', { className: 'build-container' }, h('span', { className: 'label' }, 'Opening: '),
               towers(c.opening)) : null,
             legion.length || spell.length ? h('div', { className: 'build-container' }, legion.concat(spell)) : null) : null,
-          h('div', { className: 'proleak-match-facts' }, h('div', null, String(p.place || '')), h('div', null, String(p.size || '')))),
+          h('div', { className: 'proleak-match-facts' }, h('div', null, String(p.place || '')), h('div', null, String(p.size || '')),
+            p.note ? h('div', { className: 'proleak-match-' + (p.note_tone || 'neutral') }, String(p.note)) : null)),
         h('div', { className: 'proleak-match-actions' }, kids()));
     }
 

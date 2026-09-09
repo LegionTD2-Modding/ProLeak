@@ -221,6 +221,8 @@ public sealed class ProLeakRuntime
         Plugins.ProcessRequests();
         // A recording the Mods menu waits for has been read: the menu goes on with it.
         if (Bridge.WatchReadNow()) { _pluginsChanged = true; }
+        // A listed recording of another game has been checked: the Recordings tab marks it.
+        if (Bridge.RecordingStatesNow()) { _pluginsChanged = true; }
         // A recording has been imported: the Recordings tab lists it.
         if (Bridge.ImportedNow()) { _pluginsChanged = true; }
         // A debug report moved on or ended: the Advanced tab shows it.

@@ -305,6 +305,8 @@ public sealed class FakeGame : IGameServices
     }
     public System.Collections.Generic.List<string> Recordings { get; } = new();
     public string WatchCheck(string path) => "{\"kind\":\"Same\",\"lines\":[]}";
+    public string RecordingState(string path, ProLeak.Core.Recording.DemoHeader header) => "current";
+    public bool RecordingStatesChanged() => false;
     public string? Watch(string path, bool accept)
     {
         Recordings.Add(path);

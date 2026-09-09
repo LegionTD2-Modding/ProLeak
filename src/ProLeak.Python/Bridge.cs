@@ -913,6 +913,7 @@ public sealed partial class Bridge
         {
             ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
             ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
+            ["version"] = r.Header.GameVersion, ["replay"] = _s.Game.RecordingState(r.Path, r.Header),
             ["card"] = r.Footer?.Card is { } c ? CardJson(c) : null,
             // The creature of the wave the game ended on, as the game's match history shows it;
             // a game left before wave 1 shows wave 1's.
@@ -979,6 +980,9 @@ public sealed partial class Bridge
     }
 
     private string? _readingWatch;
+
+    /// <summary>True once after a listed recording's check finished: the Recordings tab marks it.</summary>
+    internal bool RecordingStatesNow() => _s.Game.RecordingStatesChanged();
 
     /// <summary>True once, when the recording the Mods menu waits for has been read.</summary>
     internal bool WatchReadNow()

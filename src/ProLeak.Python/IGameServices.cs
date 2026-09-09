@@ -171,6 +171,13 @@ public interface IGameServices
     /// <summary>Plays a recording through the local server, as a spectator or from its player's seat. Null, or why not.</summary>
     /// <summary>Whether a recording plays on the running game: <c>{kind, lines}</c> as JSON.</summary>
     string WatchCheck(string path);
+    /// <summary>
+    /// Whether a listed recording plays on the running game: <c>current</c>, <c>checking</c>,
+    /// <c>translated</c> or <c>refused</c>, its check run away from the frame.
+    /// </summary>
+    string RecordingState(string path, ProLeak.Core.Recording.DemoHeader header);
+    /// <summary>True once after a listed recording's check finished.</summary>
+    bool RecordingStatesChanged();
 
     /// <summary>Plays a recording; one of another game version only with <paramref name="accept"/>. Null, or why not.</summary>
     string? Watch(string path, bool accept);
@@ -351,6 +358,8 @@ public sealed class NullGameServices : IGameServices
     public string? ShareModeImage(string owner, string path) => null;
     public string? SharePluginIcon(string id, string path) => null;
     public string WatchCheck(string path) => "{\"kind\":\"Refused\",\"lines\":[\"This recording cannot be replayed because the game is not running.\"]}";
+    public string RecordingState(string path, ProLeak.Core.Recording.DemoHeader header) => "current";
+    public bool RecordingStatesChanged() => false;
     public string? WatchingPath() => null;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";
     public string? ImportRecording(string folder, Action imported) => "not in game";

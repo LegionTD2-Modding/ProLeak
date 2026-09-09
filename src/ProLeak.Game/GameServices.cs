@@ -318,6 +318,11 @@ internal sealed class GameServices : IGameServices
         })
         : Local.WatchCheckJson(path, GameVersion());
 
+    public string RecordingState(string path, ProLeak.Core.Recording.DemoHeader header) =>
+        Local == null ? "current" : Local.RecordingState(path, header, GameVersion());
+
+    public bool RecordingStatesChanged() => Local?.RecordingStatesChanged() ?? false;
+
     public string? WatchControl(string op, float value) => Local == null ? "no recording is playing" : Local.WatchControl(op, value);
 
     public string WatchStatusJson() => Local?.WatchStatusJson() ?? "null";

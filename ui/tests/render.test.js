@@ -526,6 +526,15 @@ test('recordings are the game match history list, one row per game', () => {
   assert.ok(find(rows[0], (e) => e.children && e.children.indexOf('Watch') >= 0));
 });
 
+test('a recording of another game shows its note under its size, in its tone', () => {
+  const el = matches(Object.assign({}, won, { note: 'Game 26.10: cannot be watched on this version', note_tone: 'bad' }), won);
+  const rows = find(el, field('match-history-container')).children;
+  const facts = find(rows[0], field('proleak-match-facts'));
+  assert.strictEqual(textOf(facts.children[2]), 'Game 26.10: cannot be watched on this version');
+  assert.ok(field('proleak-match-bad')(facts.children[2]));
+  assert.strictEqual(find(rows[1], field('proleak-match-facts')).children.filter((c) => c).length, 2);
+});
+
 test('a lost game reads Defeat and a game left early names how it ended', () => {
   const el = matches({ date: 'a', result: 'Lost', tone: 'bad', queue: 'q', place: 'p', wave: 3, size: 's' },
     { date: 'b', result: 'Left', tone: 'neutral', queue: 'q', place: 'p', wave: 3, size: 's' });

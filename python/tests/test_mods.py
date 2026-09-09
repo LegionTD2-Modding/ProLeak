@@ -491,6 +491,20 @@ def test_each_recording_is_a_match_history_row(bridge):
     assert (lost["result"], lost["tone"], lost["place"], lost["wave"]) == ("Lost", "bad", "Local, classic board", 4)
 
 
+def test_a_recording_of_another_game_says_whether_it_still_plays_and_one_that_cannot_has_no_watch(bridge):
+    bridge.recordings = [recording(version="26.11b", replay="current"),
+                         recording("20261013-100000-def.ltd2demo", version="26.11a", replay="translated"),
+                         recording("20261012-090000-ghi.ltd2demo", version="26.10", replay="refused"),
+                         recording("20261011-090000-jkl.ltd2demo", version="26.11", replay="checking")]
+    pg = open_mods(bridge)
+    rows = [match_of(pg, s) for s in ("2026-10-14 21:30", "2026-10-13 10:00", "2026-10-12 09:00", "2026-10-11 09:00")]
+    assert [(r["props"].get("note"), r["props"].get("note_tone")) for r in rows] == [
+        (None, None), ("Game 26.11a: still plays, converted", "busy"), ("Game 26.10: cannot be watched on this version", "bad"),
+        ("Game 26.11: checking whether it still plays...", "neutral")]
+    labels = [[n["props"]["label"] for n in walk(r) if n["type"] == "button"] for r in rows]
+    assert labels == [["Watch", "Share", "Delete"], ["Watch", "Share", "Delete"], ["Share", "Delete"], ["Watch", "Share", "Delete"]]
+
+
 def test_a_recording_shows_its_games_card(bridge):
     card = {"value": 925, "workers": 9, "income": 120, "leak_first": 3, "leak_second": 1, "wave_icon": "hud/img/icons/Kobra.png",
             "opening": [{"icon": "hud/img/icons/Holy.png", "count": 1}], "legion_icon": "hud/img/icons/Items/MastermindVariant8.png", "spell_icon": "",
