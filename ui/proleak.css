@@ -73,6 +73,15 @@
 .proleak-small.proleak-quiet:hover { background: rgba(96, 96, 96, 0.75); border-color: white; color: white; }
 .proleak-small.proleak-danger { background: rgba(160, 36, 36, 0.85); border-color: rgba(255, 120, 120, 0.85); color: white; }
 .proleak-small.proleak-danger:hover { background: rgba(200, 48, 48, 0.95); border-color: white; color: white; }
+.proleak-small.proleak-warn { background: rgba(140, 96, 20, 0.85); border-color: rgba(230, 180, 76, 0.85); color: white; }
+.proleak-small.proleak-warn:hover { background: rgba(176, 120, 26, 0.95); border-color: white; color: white; }
+.proleak-small.proleak-good { background: rgba(36, 120, 48, 0.85); border-color: rgba(90, 209, 90, 0.85); color: white; }
+.proleak-small.proleak-good:hover { background: rgba(46, 150, 60, 0.95); border-color: white; color: white; }
+/* An icon button: square, as tall as a labelled one. */
+.proleak-small.proleak-small-icon { padding: 6px 8px; }
+.proleak-small.proleak-small-icon:hover { padding: 3px 5px; }
+.proleak-small.proleak-small-icon img { display: block; width: 1.4em; height: 1.4em; }
+.proleak-small.proleak-small-icon .tooltiptext { width: auto; white-space: nowrap; }
 /* Ko-fi's own button colours and shape. */
 .proleak-small.proleak-kofi { background: #ff6433; border-color: #ff6433; border-radius: 7px; color: white; font-weight: bold;
   box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.2); }

@@ -426,11 +426,24 @@ test('a byline reads "By author (vversion)" with the author in gold', () => {
 });
 
 test('a small button shows its tone', () => {
-  const tones = ['primary', 'quiet', 'kofi', undefined].map((tone) => {
+  const tones = ['primary', 'quiet', 'kofi', 'warn', 'good', undefined].map((tone) => {
     const { el } = render({ type: 'button', wid: 'a.b/p/1', props: { label: 'Go', style: 'small', tone } }, []);
     return find(el, field('proleak-small')).props.className;
   });
-  assert.deepStrictEqual(tones, ['button proleak-small em', 'button proleak-small proleak-quiet', 'button proleak-small proleak-kofi', 'button proleak-small']);
+  assert.deepStrictEqual(tones, ['button proleak-small em', 'button proleak-small proleak-quiet', 'button proleak-small proleak-kofi',
+    'button proleak-small proleak-warn', 'button proleak-small proleak-good', 'button proleak-small']);
+});
+
+test('a small button with an icon shows the icon, its label the tooltip, and still clicks', () => {
+  const sent = [];
+  const { el } = render({ type: 'button', wid: 'a.b/p/1', props: { label: 'Reload', style: 'small', tone: 'quiet', icon: 'hud/img/small-icons/cycle.png' } }, sent);
+  const btn = find(el, field('proleak-small-icon'));
+  assert.strictEqual(btn.props.className, 'button proleak-small proleak-small-icon simple-tooltip proleak-quiet');
+  assert.strictEqual(btn.children[0].props.src, 'hud/img/small-icons/cycle.png');
+  assert.deepStrictEqual(btn.children[1].children, ['Reload']);
+  assert.strictEqual(typeof btn.props.onMouseEnter, 'function');
+  btn.props.onMouseDown();
+  assert.strictEqual(sent.length, 1);
 });
 
 test('the chosen tab stays chosen when the page is built again with new widget ids', () => {

@@ -62,7 +62,14 @@ var ProLeakRender = (function () {
       var click = function () { event(node.wid, 'click'); };
       var style = p.style || 'standard';
       if (style === 'small') {
-        var tone = { primary: ' em', quiet: ' proleak-quiet', danger: ' proleak-danger', kofi: ' proleak-kofi' }[p.tone] || '';
+        var tone = { primary: ' em', quiet: ' proleak-quiet', danger: ' proleak-danger', warn: ' proleak-warn', good: ' proleak-good',
+          kofi: ' proleak-kofi' }[p.tone] || '';
+        // A button with an icon shows it in place of its label, the label its tooltip (none with notip).
+        if (p.icon) {
+          return h('div', { key: node.wid, className: 'button proleak-small proleak-small-icon simple-tooltip' + tone, onMouseDown: click,
+            onMouseEnter: placeTip },
+          h('img', { src: String(p.icon), alt: '' }), h('span', { className: 'tooltiptext' }, String(p.label)));
+        }
         return h('div', { key: node.wid, className: 'button proleak-small' + tone, onMouseDown: click }, p.label);
       }
       var gameName = { standard: 'StandardMenuButton', emphasized: 'EmphasizedMenuButton', text: 'TextMenuButton' }[style];

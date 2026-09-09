@@ -38,11 +38,17 @@ def test_a_plugin_row_ends_with_its_author_and_version(bridge):
     assert byline["props"]["version"] == "1.0.0" and byline["props"]["author"]
 
 
-def test_settings_is_the_main_button_and_the_others_are_quiet(bridge):
+def test_settings_is_the_main_button_on_the_left_and_the_others_on_the_right_in_their_colours(bridge):
     pg = open_mods(bridge)
-    tones = {n["props"]["label"]: n["props"].get("tone") for n in walk(group_of(pg, "One")) if n["type"] == "button"}
-    assert tones["Settings"] == "primary"
-    assert tones["Disable"] == tones["Reload"] == "quiet"
+    one = group_of(pg, "One")
+    split = next(n for n in walk(one) if n["type"] == "row" and (n.get("props") or {}).get("align") == "split")
+    left, right = split["children"][:-1], split["children"][-1]
+    assert [(n["props"]["label"], n["props"].get("tone")) for n in left] == [("Settings", "primary")]
+    assert right["type"] == "row" and right["props"]["align"] == "end"
+    assert [(n["props"]["label"], n["props"].get("tone")) for n in right["children"]] == [("Disable", "warn"), ("Reload", "quiet")]
+    # Reload is the game's cycle icon, without a tooltip.
+    assert right["children"][1]["props"]["icon"] == "hud/img/small-icons/cycle.png"
+    assert "icon" not in right["children"][0]["props"]
 
 
 def test_disable_and_reload_buttons_call_the_core(bridge):
@@ -95,8 +101,8 @@ def test_toggling_shows_the_requested_state_and_settings_reuse_their_page(bridge
     pg = open_mods(bridge)
     buttons = {n["props"]["label"]: n["wid"] for n in walk(pg["tree"]) if n["type"] == "button"}
     _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": buttons["Disable"], "kind": "click"}))
-    labels = [n["props"]["label"] for n in walk(sent(bridge, "page.set")[-1]["tree"]) if n["type"] == "button"]
-    assert "Enable" in labels
+    tones = {n["props"]["label"]: n["props"].get("tone") for n in walk(sent(bridge, "page.set")[-1]["tree"]) if n["type"] == "button"}
+    assert tones["Enable"] == "good" and "Disable" not in tones
     counts = []
     for _ in range(3):
         pg = [m for m in sent(bridge, "page.set") if m["id"] == "core/mods"][-1]
@@ -911,6 +917,9 @@ def test_the_helmet_is_a_file_the_game_ui_has():
 def test_an_installed_plugin_is_uninstalled_once_confirmed(bridge):
     bridge.distribution = distribution()
     pg = open_mods(bridge)
+    # Uninstall is red, the last button on the right.
+    end = [n for n in walk(group_of(pg, "One")) if n["type"] == "row" and (n.get("props") or {}).get("align") == "end"][0]
+    assert (end["children"][-1]["props"]["label"], end["children"][-1]["props"]["tone"]) == ("Uninstall", "danger")
     click(pg, "Uninstall")
     popup = sent(bridge, "popup")[-1]
     assert "Uninstall One?" in str(popup)

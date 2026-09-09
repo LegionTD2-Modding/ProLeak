@@ -595,6 +595,18 @@ def _kofi(on_click):
     return Widget("button", {"label": "Support ProLeak on Ko-fi", "style": "small", "tone": "kofi"}, on_click=on_click)
 
 
+def _small(label, on_click, tone=None, icon=None):
+    """A small button of the Mods page, with the tones the public one does not offer (`warn`
+    amber, `good` green); with `icon`, the image in place of its label, the label its tooltip
+    unless `tip` is False."""
+    props = {"label": str(label), "style": "small"}
+    if tone:
+        props["tone"] = tone
+    if icon:
+        props["icon"] = str(icon)
+    return Widget("button", props, on_click=on_click)
+
+
 def _logo_tab(label, *widgets):
     """The Mods page's last tab: ProLeak's logo at the right end of the bar, `label` its tooltip."""
     return Widget("tab", {"label": str(label), "logo": True}, children=widgets)

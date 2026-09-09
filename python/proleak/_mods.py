@@ -629,6 +629,9 @@ def _registry_row(e):
 # A plugin without an icon shows ProLeak's helmet (ui/bot-base.svg, which UiHost ships).
 _HELMET = "proleak/bot-base.svg"
 
+# The game's cycle arrows (its change-pose button).
+_RELOAD = "hud/img/small-icons/cycle.png"
+
 _BADGES = {"Loaded": ("Loaded", "good"), "Disabled": ("Disabled", "bad"), "Faulted": ("Faulted", "bad"),
            "Refused": ("Refused", "bad"), "Unavailable": ("Unavailable", "bad")}
 
@@ -655,19 +658,21 @@ def _plugin_row(pl, dist=None):
         badge, tone, reason = "Uninstalling...", "busy", ""
     elif source.get("busy"):
         badge, tone = "Updating...", "busy"
-    buttons = []
+    # Settings and an update on the left; on the right, as the recordings' Delete, what changes
+    # whether the plugin runs: Disable (amber) or Enable (green), Reload (the game's cycle icon,
+    # without a tooltip), Uninstall or Delete (red).
+    start = []
     if pl.get("settings"):
-        buttons.append(("Settings", lambda: _open_settings(pl), "primary"))
-    buttons += [
-        ("Disable" if enabled else "Enable", lambda: _toggle(pid, not enabled), "quiet"),
-        ("Reload", lambda: _reload(pid), "quiet"),
-    ]
+        start.append(ui._small("Settings", lambda: _open_settings(pl), "primary"))
     update = source.get("update")
     if update and not source.get("busy"):
-        buttons.append((f"Update to {update}", lambda: _update(pid)))
+        start.append(ui._small(f"Update to {update}", lambda: _update(pid)))
+    end = [ui._small("Disable", lambda: _toggle(pid, False), "warn") if enabled else ui._small("Enable", lambda: _toggle(pid, True), "good"),
+           ui._small("Reload", lambda: _reload(pid), "quiet", icon=_RELOAD)]
     dev = bool(source.get("dev"))
     if dist is not None and pid not in _removing:
-        buttons.append(("Delete", lambda: _ask_delete_plugin(pl), "quiet") if dev else ("Uninstall", lambda: _ask_uninstall(pl), "quiet"))
+        end.append(ui._small("Delete", lambda: _ask_delete_plugin(pl), "danger") if dev
+                   else ui._small("Uninstall", lambda: _ask_uninstall(pl), "danger"))
     lines = [reason, pl.get("description", "")]
     if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry") and not dev:
         lines.append("Not from the registry")
@@ -680,8 +685,10 @@ def _plugin_row(pl, dist=None):
     # Without an icon of its own, the one its latest approved version has, else ProLeak's helmet.
     listed = next((e for e in (dist or {}).get("registry") or [] if e["id"] == pid), {})
     # A plugin added from a folder on this computer is marked Local, top right.
-    return ui.entry(pl["name"], *lines, buttons=buttons, badge=badge, tone=tone, author=pl["author"], version=pl["version"],
-                    icon=pl.get("icon") or listed.get("icon") or _HELMET, corner="Local" if dev else None)
+    box = ui.entry(pl["name"], *lines, badge=badge, tone=tone, author=pl["author"], version=pl["version"],
+                   icon=pl.get("icon") or listed.get("icon") or _HELMET, corner="Local" if dev else None)
+    box.children.append(ui.row(*start, ui.row(*end, align="end"), align="split"))
+    return box
 
 
 def changed():
