@@ -621,6 +621,7 @@ internal sealed partial class LocalHost
         if (!w.Player.JumpTo(target, plan.SettledTarget, now)) { return "the point lies before the recording's start"; }
         // The recorded game's rate there (a fight plays faster than a build phase), whatever played before.
         w.Player.SetRecordedRate(PlaybackRewind.RecordedRate(feed.Rates, plan.SettledTarget), now);
+        Recording.ClientBoard.Note();
         Recording.ClientRewind.To(w.First);
         w.Rolls.Cut(w.First);
         aag.Natives.Snapshot.SetAllTime(target);
@@ -727,8 +728,9 @@ internal sealed partial class LocalHost
             w.Rebuilding = true;
             if (!Recording.ClientBoard.Rebuild(point, RebuildMillisPerFrame, out var rebuilt)) { return; }
             w.Rebuilding = false;
-            var (made, away, failed) = rebuilt;
-            Info($"LOCAL board made again at {Math.Max(0, point - w.First) / 1000}s: {made} units, {away} away" + (failed > 0 ? $", {failed} could not be made" : ""));
+            var (made, kept, away, failed) = rebuilt;
+            Info($"LOCAL board made again at {Math.Max(0, point - w.First) / 1000}s: {made} units" + (kept > 0 ? $" ({kept} kept)" : "") + $", {away} away"
+                + (failed > 0 ? $", {failed} could not be made" : ""));
             w.JumpTo = null;
             w.UnseenChecks.Clear();
             foreach (var after in UnseenAfterMillis) { w.UnseenChecks.Enqueue(now + after); }

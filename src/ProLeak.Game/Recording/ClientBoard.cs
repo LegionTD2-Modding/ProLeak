@@ -40,6 +40,14 @@ internal static class ClientBoard
     /// <summary>What the game does on its own while a jump loads.</summary>
     public static JumpBoard Jump { get; } = new();
 
+    /// <summary>Whether a jump keeps the models of the units that stay the same (<c>replay_keep_units:</c>).</summary>
+    public static Func<bool> KeepUnchanged { get; set; } = () => false;
+
+    // Each unit shown before the jump, as it was: noted before the client is cut back.
+    private static readonly Dictionary<short, (string Type, ushort Color, bool Building)> _before = new();
+    // The units whose model stays through the jump, and what they were.
+    private static readonly Dictionary<short, (string Type, ushort Color, bool Building)> _kept = new();
+
     // The board being made again, a share of the units each frame.
     private static Rebuilding? _rebuild;
 
@@ -47,7 +55,7 @@ internal static class ClientBoard
     {
         public long At;
         public short Next;
-        public int Made, Away, Failed;
+        public int Made, Kept, Away, Failed;
     }
 
     /// <summary>The game's unit activation, model making and tower filing, stepped in front of once the game has started.</summary>
@@ -101,7 +109,37 @@ internal static class ClientBoard
     public static void Load(bool on)
     {
         Jump.Load(on);
-        if (!on) { _rebuild = null; }
+        if (!on)
+        {
+            _rebuild = null;
+            _before.Clear();
+            _kept.Clear();
+        }
+    }
+
+    /// <summary>
+    /// Notes each unit shown now (main thread, before the client is cut back for a jump), for
+    /// <see cref="Clear"/> to keep its model when <see cref="KeepUnchanged"/>.
+    /// </summary>
+    public static void Note()
+    {
+        _before.Clear();
+        if (!KeepUnchanged()) { return; }
+        for (short unit = 0; unit < Count(); unit++)
+        {
+            var p = Snapshot.UnitProperties[unit];
+            if (p == null || CardEquips.MonumentUnits?.Contains(unit) == true || !p.Active.GetMostRecentValue()) { continue; }
+            if (World.GameWorld.UnitState(unit) is not { Model: not null } state || !state.Container.activeSelf) { continue; }
+            if (Of(p) is { } shown) { _before[unit] = shown; }
+        }
+    }
+
+    // What a unit is, when it is alive and not hidden; null otherwise.
+    private static (string Type, ushort Color, bool Building)? Of(UnitProperties p)
+    {
+        var flags = p.Flags.GetMostRecentValue();
+        if ((flags & (TargetFilter.Dead | TargetFilter.Hidden)) != 0) { return null; }
+        return (p.UnitType.GetMostRecentValue(), p.Color.GetMostRecentValue(), (flags & TargetFilter.Building) != 0);
     }
 
     /// <summary>
@@ -112,13 +150,23 @@ internal static class ClientBoard
     {
         Jump.Clear();
         _rebuild = null;
+        _kept.Clear();
         var steps = new List<Action>();
         for (short unit = 0; unit < Count(); unit++)
         {
             if (Snapshot.UnitProperties[unit] == null || CardEquips.MonumentUnits?.Contains(unit) == true) { continue; }
+            // A unit noted shown keeps its model, out of sight until the board is made again.
+            if (_before.TryGetValue(unit, out var shown))
+            {
+                _kept[unit] = shown;
+                var parked = unit;
+                steps.Add(() => Park(parked));
+                continue;
+            }
             var taken = unit;
             steps.Add(() => TakeAway(taken));
         }
+        _before.Clear();
         return steps;
     }
 
@@ -128,7 +176,7 @@ internal static class ClientBoard
     /// call, then every player's change checks run. False until the last unit is made; then what
     /// it made (those of them whose model it kept), kept away and could not make.
     /// </summary>
-    public static bool Rebuild(long at, double budgetMillis, out (int Made, int Away, int Failed) result)
+    public static bool Rebuild(long at, double budgetMillis, out (int Made, int Kept, int Away, int Failed) result)
     {
         result = default;
         if (_rebuild == null || _rebuild.At != at) { _rebuild = new Rebuilding { At = at }; }
@@ -151,8 +199,9 @@ internal static class ClientBoard
             try { ClientRewind.Check(player, fresh: false); }
             catch (Exception) { r.Failed++; }
         }
-        result = (r.Made, r.Away, r.Failed);
+        result = (r.Made, r.Kept, r.Away, r.Failed);
         _rebuild = null;
+        _kept.Clear();
         Jump.Made();
         return true;
     }
@@ -165,10 +214,22 @@ internal static class ClientBoard
         {
             if (!ClientRewind.ExistsAt(p.Active, r.At))
             {
+                // Its model too, when it was kept.
                 TakeAway(unit);
                 r.Away++;
                 return;
             }
+            // The same unit as before the jump, its model still there: moved, and only what changed shows.
+            if (_kept.TryGetValue(unit, out var was) && Of(p) is { } now && now.Equals(was) && World.GameWorld.UnitState(unit) is { Model: not null })
+            {
+                Keep(unit, p, r.At);
+                r.Failed += ClientRewind.Check(p, fresh: false) > 0 ? 1 : 0;
+                r.Made++;
+                r.Kept++;
+                return;
+            }
+            // Kept for nothing (another unit now, or the game took its model): as any other, taken away first.
+            if (_kept.ContainsKey(unit)) { TakeAway(unit); }
             Make(unit, p, r.At);
             r.Failed += ClientRewind.Check(p, fresh: true) > 0 ? 1 : 0;
             r.Made++;
@@ -218,6 +279,28 @@ internal static class ClientBoard
         Rendering.DestroyModel(state);
         state.Container.transform.position = Vector3.zero;
         state.Container.SetActive(false);
+    }
+
+    // A kept model out of sight while the jump loads: the game moves it as the point's messages
+    // come, from where the client was cut back to.
+    private static void Park(short unit)
+    {
+        if (World.GameWorld.UnitState(unit) is { } state) { state.Container.SetActive(false); }
+    }
+
+    // A kept unit at the point: placed, in the grid, shown with the model it had, breathing or walking.
+    private static void Keep(short unit, UnitProperties p, long at)
+    {
+        var position = p.Position.GetPosition(at);
+        Snapshot.Grid.Remove(unit);
+        Snapshot.Grid.Add(position, unit);
+        Snapshot.CachedPosition[unit] = position;
+        Snapshot.CachedActive[unit] = true;
+        if (World.GameWorld.UnitState(unit) is not { } state) { return; }
+        state.Container.transform.position = EnvironmentApi.GetRenderPosition(position);
+        state.Container.transform.rotation = p.Facing.GetMostRecentValue().GetRotation();
+        state.Container.SetActive(true);
+        p.AnimationState.Set(p.Position.GetLastVelocity(at).Equals(aag.Natives.Lib.Primitives.Velocity.Zero) ? AnimationType.Breathe : AnimationType.Forward);
     }
 
     // The buffs and abilities the game keeps of a unit apart from its timelines, which its change

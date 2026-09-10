@@ -253,6 +253,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         Ui.UiHost.CountCaveSends = () => runtime.Config.CountCaveSends;
         _local.ReplayCatchUp = () => runtime.Config.ReplayCatchUp;
+        Recording.ClientBoard.KeepUnchanged = () => runtime.Config.ReplayKeepUnits;
         Ui.SpectatorChat.Patch(services.Store.Late);
         Ui.SpectatorPointers.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>

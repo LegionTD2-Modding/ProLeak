@@ -86,6 +86,13 @@ public sealed class CoreConfig
     /// </summary>
     public ProLeak.Core.Recording.CatchUp ReplayCatchUp { get; set; } = ProLeak.Core.Recording.CatchUp.Smooth;
 
+    /// <summary>
+    /// A replay jump keeps the model of each unit that is the same before and after it
+    /// (<c>replay_keep_units:</c>, on unless set to false): it is moved, and only what changed
+    /// about it shows. Off, every unit is made again.
+    /// </summary>
+    public bool ReplayKeepUnits { get; set; }
+
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
 
@@ -221,6 +228,10 @@ public sealed class CoreConfig
                 case "replay_catch_up":
                     if (ProLeak.Core.Recording.CatchUps.Parse(scalar) is { } catchUp) { c.ReplayCatchUp = catchUp; }
                     else { c._warnings.Add("replay_catch_up: expected normal, smooth, balanced, fast or fastest"); }
+                    break;
+                case "replay_keep_units":
+                    if (scalar == "true" || scalar == "false") { c.ReplayKeepUnits = scalar == "true"; }
+                    else { c._warnings.Add("replay_keep_units: expected true or false"); }
                     break;
                 case "render_savings":
                     if (scalar == "true" || scalar == "false") { c.RenderSavings = scalar == "true"; }
@@ -391,6 +402,7 @@ public sealed class CoreConfig
         if (Record) { root.Add("record", "true"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
+        if (ReplayKeepUnits) { root.Add("replay_keep_units", "true"); }
         if (ReplayCatchUp != ProLeak.Core.Recording.CatchUp.Smooth) { root.Add("replay_catch_up", ProLeak.Core.Recording.CatchUps.Name(ReplayCatchUp)); }
         if (ShareKeep != ProLeak.Core.Recording.ShareKeeps.Default)
         {

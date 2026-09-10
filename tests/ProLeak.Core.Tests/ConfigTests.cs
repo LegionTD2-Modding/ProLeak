@@ -273,6 +273,21 @@ budgets:
     }
 
     [Fact]
+    public void AReplayJumpMakesEveryUnitAgainUnlessSetToKeepTheSameOnes()
+    {
+        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).ReplayKeepUnits);
+        Assert.True(CoreConfig.Load(Write("keep.yml", "replay_keep_units: true\n")).ReplayKeepUnits);
+        var bad = CoreConfig.Load(Write("bad-keep.yml", "replay_keep_units: maybe\n"));
+        Assert.False(bad.ReplayKeepUnits);
+        Assert.Contains("replay_keep_units: expected true or false", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-keep.yml");
+        new CoreConfig { ReplayKeepUnits = true }.Save(path);
+        Assert.True(CoreConfig.Load(path).ReplayKeepUnits);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("replay_keep_units", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void RecordIsOffUnlessSet()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);
