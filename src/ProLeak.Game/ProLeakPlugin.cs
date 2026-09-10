@@ -164,6 +164,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["version"] = CoreVersion.ToString(), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
+                ["replay_catch_up"] = ProLeak.Core.Recording.CatchUps.Name(Runtime?.Config.ReplayCatchUp ?? ProLeak.Core.Recording.CatchUp.Smooth),
             }),
             CoreVersion = CoreVersion,
             RegisterEvents = registry =>
@@ -251,6 +252,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.SpectatorAlarms.Patch(services.Store.Late);
         Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         Ui.UiHost.CountCaveSends = () => runtime.Config.CountCaveSends;
+        _local.ReplayCatchUp = () => runtime.Config.ReplayCatchUp;
         Ui.SpectatorChat.Patch(services.Store.Late);
         Ui.SpectatorPointers.Patch(services.Store.Late);
         services.Store.ScreenChanged += (shown, done, total) =>

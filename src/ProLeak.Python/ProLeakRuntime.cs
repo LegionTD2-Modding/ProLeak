@@ -118,6 +118,7 @@ public sealed class ProLeakRuntime
         services.SetDev = runtime.SetDev;
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
+        services.SetReplayCatchUp = runtime.SetReplayCatchUp;
         runtime.Stream = new StreamControl(config, paths.CoreConfigPath, paths.Data, registry, bus, o.Log, () => runtime.Frame,
             o.CoreVersion.ToString());
         services.Stream = runtime.Stream;
@@ -186,6 +187,14 @@ public sealed class ProLeakRuntime
     {
         if (Config.CountCaveSends == on) { return; }
         Config.CountCaveSends = on;
+        Config.Save(Paths.CoreConfigPath);
+    }
+
+    /// <summary>Main thread. Sets how hard a replay jump catches up and saves it; the next jump catches up so.</summary>
+    public void SetReplayCatchUp(ProLeak.Core.Recording.CatchUp catchUp)
+    {
+        if (Config.ReplayCatchUp == catchUp) { return; }
+        Config.ReplayCatchUp = catchUp;
         Config.Save(Paths.CoreConfigPath);
     }
 

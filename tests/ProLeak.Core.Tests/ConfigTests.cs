@@ -255,6 +255,24 @@ budgets:
     }
 
     [Fact]
+    public void AReplayJumpCatchesUpSmoothlyUnlessSetAndIsSavedOnlyWhenSet()
+    {
+        Assert.Equal(ProLeak.Core.Recording.CatchUp.Smooth, CoreConfig.Load(Path.Combine(_dir, "none.yml")).ReplayCatchUp);
+        Assert.Equal(ProLeak.Core.Recording.CatchUp.Fastest, CoreConfig.Load(Write("catch.yml", "replay_catch_up: fastest\n")).ReplayCatchUp);
+        foreach (var bad in new[] { "maybe", "2", "Fast" })
+        {
+            var read = CoreConfig.Load(Write("bad-catch.yml", $"replay_catch_up: {bad}\n"));
+            Assert.Equal(ProLeak.Core.Recording.CatchUp.Smooth, read.ReplayCatchUp);
+            Assert.Contains("replay_catch_up: expected normal, smooth, balanced, fast or fastest", read.Warnings);
+        }
+        var path = Path.Combine(_dir, "saved-catch.yml");
+        new CoreConfig { ReplayCatchUp = ProLeak.Core.Recording.CatchUp.Normal }.Save(path);
+        Assert.Equal(ProLeak.Core.Recording.CatchUp.Normal, CoreConfig.Load(path).ReplayCatchUp);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("replay_catch_up", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void RecordIsOffUnlessSet()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);

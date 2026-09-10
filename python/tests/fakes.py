@@ -344,6 +344,7 @@ class FakeBridge:
         self.dev = False
         self.savings = True
         self.cave_counts = True
+        self.catch_up = "smooth"
         self.asset_calls = []
         self.local_answer = None
         self.installs = []
@@ -428,7 +429,7 @@ class FakeBridge:
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev,
                                                    "render_savings": self.savings,
-                                                   "count_cave_sends": self.cave_counts})
+                                                   "count_cave_sends": self.cave_counts, "replay_catch_up": self.catch_up})
 
     def Available(self, name): return self.unavailable.get(name, "")
 
@@ -639,6 +640,11 @@ class FakeBridge:
     def SetCountCaveSends(self, on):
         self.cave_sets = getattr(self, "cave_sets", []) + [on]
         self.cave_counts = on
+
+    def SetReplayCatchUp(self, level):
+        self.catch_up_sets = getattr(self, "catch_up_sets", []) + [level]
+        self.catch_up = level
+        return None
 
     def SetRenderSavings(self, on):
         self.savings_sets = getattr(self, "savings_sets", []) + [on]

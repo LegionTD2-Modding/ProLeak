@@ -107,6 +107,20 @@ public class WatchBridgeTests
         Assert.Contains("\"version\":\"26.10\",\"replay\":\"current\"", json);
     }
 
+    [Fact]
+    public void OnlyTheModsMenuSetsTheReplayCatchUpAndOnlyToALevel()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetReplayCatchUp("fast"));
+        Assert.Contains("not a catch-up level", AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("Fast")));
+        Assert.Equal(CatchUp.Smooth, _f.Runtime.Config.ReplayCatchUp);
+        try
+        {
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("fastest")));
+            Assert.Equal(CatchUp.Fastest, _f.Runtime.Config.ReplayCatchUp);
+        }
+        finally { AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("smooth")); }
+    }
+
     // The Mods page lists a page of recordings and offers the rest: the bridge gives as many as
     // asked for and how many there are.
     [Fact]

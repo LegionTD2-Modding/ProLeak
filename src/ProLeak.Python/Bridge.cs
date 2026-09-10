@@ -66,6 +66,8 @@ public sealed class CoreServices
     public Action<bool> SetRenderSavings { get; set; } = _ => { };
     /// <summary>Turns the counted cave sends on or off and saves it (the runtime's).</summary>
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
+    /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
+    public Action<ProLeak.Core.Recording.CatchUp> SetReplayCatchUp { get; set; } = _ => { };
     public StreamControl? Stream { get; set; }
     public RecordControl? Record { get; set; }
     public DebugControl? Debug { get; set; }
@@ -621,6 +623,18 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetCountCaveSends");
         _s.SetCountCaveSends(on);
+    }
+
+    /// <summary>
+    /// Sets how hard a replay jump catches up (<c>replay_catch_up:</c>: normal, smooth, balanced,
+    /// fast or fastest) and saves it. Null, or why not.
+    /// </summary>
+    public string? SetReplayCatchUp(string level)
+    {
+        RequireModsMenu("SetReplayCatchUp");
+        if (ProLeak.Core.Recording.CatchUps.Parse(level) is not { } catchUp) { return $"{level} is not a catch-up level"; }
+        _s.SetReplayCatchUp(catchUp);
+        return null;
     }
 
     /// <summary>Turns the rendering savings (<c>render_savings:</c>) on or off and saves it.</summary>

@@ -4,6 +4,30 @@ using System.Linq;
 namespace ProLeak.Core.Recording;
 
 /// <summary>
+/// How hard a replay jump catches up with its point (<c>replay_catch_up:</c>): from not at all
+/// (the watcher's own speed) to the fastest rate whatever the frames. In between, the longer the
+/// game's frames may run before the rate drops.
+/// </summary>
+public enum CatchUp { Normal, Smooth, Balanced, Fast, Fastest }
+
+public static class CatchUps
+{
+    /// <summary>The level of its lower-case name (<c>replay_catch_up:</c>), or null.</summary>
+    public static CatchUp? Parse(string? name) => name switch
+    {
+        "normal" => CatchUp.Normal,
+        "smooth" => CatchUp.Smooth,
+        "balanced" => CatchUp.Balanced,
+        "fast" => CatchUp.Fast,
+        "fastest" => CatchUp.Fastest,
+        _ => null,
+    };
+
+    /// <summary>Its lower-case name.</summary>
+    public static string Name(CatchUp level) => level.ToString().ToLowerInvariant();
+}
+
+/// <summary>
 /// How fast a jump plays on to its point (<see cref="PlaybackSeek"/>'s hold). It starts at the
 /// fastest rate. While the game's frames run long (a crowded fight to simulate several times
 /// over), the rate halves, down to <see cref="Least"/>; while they run short, it doubles back.
@@ -33,10 +57,14 @@ public sealed class HoldPace
     private readonly double[] _frames = new double[Frames];
     private int _next;
     private long _changed;
+    private float _top;
+    private double _long = LongMillis;
+    private double _short = ShortMillis;
 
     public HoldPace(float fastest)
     {
         _fastest = fastest;
+        _top = fastest;
         Rate = fastest;
     }
 
@@ -47,10 +75,18 @@ public sealed class HoldPace
     /// A hold begins at <paramref name="now"/>: at the fastest rate, or once as fast for
     /// <see cref="CatchUp.Normal"/>.
     /// </summary>
-    public void Begin(long now)
+    public void Begin(long now, CatchUp catchUp = CatchUp.Smooth)
     {
-        Rate = _fastest;
-        for (var i = 0; i < Frames; i++) { _frames[i] = ShortMillis; }
+        _top = catchUp == CatchUp.Normal ? Least : _fastest;
+        (_long, _short) = catchUp switch
+        {
+            CatchUp.Balanced => (70.0, 35.0),
+            CatchUp.Fast => (110.0, 55.0),
+            CatchUp.Fastest => (double.PositiveInfinity, double.PositiveInfinity),
+            _ => (LongMillis, ShortMillis),
+        };
+        Rate = _top;
+        for (var i = 0; i < Frames; i++) { _frames[i] = _short; }
         _changed = now;
     }
 
@@ -61,7 +97,7 @@ public sealed class HoldPace
         _next = (_next + 1) % Frames;
         if (now - _changed < SettleMillis) { return false; }
         var middle = _frames.OrderBy(f => f).ElementAt(Frames / 2);
-        var rate = middle > LongMillis ? Math.Max(Least, Rate / 2) : middle < ShortMillis ? Math.Min(_fastest, Rate * 2) : Rate;
+        var rate = middle > _long ? Math.Max(Least, Rate / 2) : middle < _short ? Math.Min(_top, Rate * 2) : Rate;
         if (rate == Rate) { return false; }
         Rate = rate;
         _changed = now;

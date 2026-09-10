@@ -72,4 +72,40 @@ public class HoldPaceTests
         pace.Begin(now);
         Assert.Equal(8f, pace.Rate);
     }
+
+    [Fact]
+    public void ACatchUpAtNormalSpeedNeverSpeedsUp()
+    {
+        var pace = new HoldPace(8f);
+        long now = 0;
+        pace.Begin(now, CatchUp.Normal);
+        Assert.Equal(1f, pace.Rate);
+        Assert.Null(Run(pace, 5, ref now, 3000));
+        Assert.Equal(1f, pace.Rate);
+    }
+
+    [Fact]
+    public void TheFastestCatchUpKeepsTheFastestRateWhateverTheFrames()
+    {
+        var pace = new HoldPace(8f);
+        long now = 0;
+        pace.Begin(now, CatchUp.Fastest);
+        Assert.Null(Run(pace, 500, ref now, 10000));
+        Assert.Equal(8f, pace.Rate);
+    }
+
+    [Fact]
+    public void AHarderCatchUpLetsFramesRunLongerBeforeTheRateDrops()
+    {
+        // Frames of 60 ms: Smooth halves, Balanced keeps 8x; frames of 90 ms: Balanced halves, Fast keeps 8x.
+        float After(CatchUp c, long frame)
+        {
+            var pace = new HoldPace(8f);
+            long now = 0;
+            pace.Begin(now, c);
+            Run(pace, frame, ref now, 2000);
+            return pace.Rate;
+        }
+        Assert.Equal(new[] { 4f, 8f, 4f, 8f }, new[] { After(CatchUp.Smooth, 60), After(CatchUp.Balanced, 60), After(CatchUp.Balanced, 90), After(CatchUp.Fast, 90) });
+    }
 }

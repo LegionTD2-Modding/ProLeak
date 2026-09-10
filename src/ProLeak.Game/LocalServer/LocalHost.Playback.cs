@@ -185,6 +185,9 @@ internal sealed partial class LocalHost
 
     private RecordingVerdicts? _verdicts;
 
+    /// <summary>How hard a replay jump catches up with its point, read at each jump (<c>replay_catch_up:</c>).</summary>
+    public Func<ProLeak.Core.Recording.CatchUp> ReplayCatchUp { get; set; } = () => ProLeak.Core.Recording.CatchUp.Smooth;
+
     /// <summary>The recording at <paramref name="path"/> has been read and checked.</summary>
     public bool WatchRead(string path, string gameVersion) => Prepared(path, gameVersion).IsCompleted;
 
@@ -672,11 +675,11 @@ internal sealed partial class LocalHost
     // game draws smoothly at (HoldPace, as hard as ReplayCatchUp says), up to its point
     // (PlaybackSeek.Until), then pauses or plays on at the watcher's rate. The bar shows the
     // watcher's rate meanwhile.
-    private static void Hold(Watching w, long keyframe, long target, bool paused, long now)
+    private void Hold(Watching w, long keyframe, long target, bool paused, long now)
     {
         if (PlaybackSeek.Until(keyframe, target, paused) is not { } until) { return; }
         w.Seek.Hold(until, w.Last, w.Rate, paused);
-        w.HoldPace.Begin(now);
+        w.HoldPace.Begin(now, ReplayCatchUp());
         w.Player.SetRate(w.HoldPace.Rate, now);
         w.Player.Resume(now);
     }

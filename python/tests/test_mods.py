@@ -861,7 +861,7 @@ def change(pg, node, value):
 
 
 def choices_of(pg):
-    return {n["props"]["label"]: n for n in walk(tab(pg, "Advanced")) if n["type"] == "choice"}
+    return {n["props"]["label"]: n for n in walk(group_of(pg, "Shared recordings")) if n["type"] == "choice"}
 
 
 def test_the_share_options_are_one_choice_for_each_kind_of_player(bridge):
@@ -978,14 +978,25 @@ def test_developer_mode_is_turned_on_and_off_in_the_advanced_tab(bridge):
 def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
     settings = group_of(pg, "Special settings")
-    assert [(n["props"]["label"], n["props"]["value"]) for n in walk(settings) if n["type"] == "toggle"] == [
-        ("Split-screen performance", True), ("Counted cave sends", True)]
+    assert [(n["props"]["label"], n["props"]["value"]) for n in walk(settings) if n["type"] in ("toggle", "choice")] == [
+        ("Split-screen performance", True), ("Counted cave sends", True), ("Replay jump catch-up", "Smooth")]
     assert not [n for n in walk(settings) if n["type"] in ("text", "button")]
     change(pg, toggle_in(pg, "Counted cave sends"), False)
     pg = open_mods(bridge)
     change(pg, toggle_in(pg, "Split-screen performance"), False)
     assert bridge.cave_sets == [False]
     assert bridge.savings_sets == [False]
+
+
+def test_the_replay_catch_up_is_a_choice_from_normal_speed_to_the_fastest(bridge):
+    pg = open_mods(bridge)
+    pick = next(n for n in walk(group_of(pg, "Special settings")) if n["type"] == "choice")
+    assert (pick["props"]["label"], pick["props"]["options"], pick["props"]["value"]) == (
+        "Replay jump catch-up", ["Normal speed", "Smooth", "Balanced", "Fast", "Fastest"], "Smooth")
+    change(pg, pick, "Fastest")
+    assert bridge.catch_up_sets == ["fastest"]
+    pg = open_mods(bridge)
+    assert next(n for n in walk(group_of(pg, "Special settings")) if n["type"] == "choice")["props"]["value"] == "Fastest"
 
 
 def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_clearing(bridge):

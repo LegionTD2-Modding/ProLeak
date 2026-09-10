@@ -216,9 +216,26 @@ def _settings(status):
     the grouped cave sends, both on unless turned off. Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
     lane shown in build phases and where its fighters' icons show, and how a jump catches up."""
+    level = status.get("replay_catch_up", "smooth")
+    catch_up = ui.choice("Replay jump catch-up", list(_CATCH_UP), on_change=_set_catch_up,
+                         bind=ui.state(next((k for k, v in _CATCH_UP.items() if v == level), "Smooth")))
     return [ui.group(ui.heading("Special settings"),
                      ui.toggle("Split-screen performance", bind=ui.state(status.get("render_savings", True)), on_change=_set_savings),
-                     ui.toggle("Counted cave sends", bind=ui.state(status.get("count_cave_sends", True)), on_change=_set_cave_counts))]
+                     ui.toggle("Counted cave sends", bind=ui.state(status.get("count_cave_sends", True)), on_change=_set_cave_counts),
+                     catch_up)]
+
+
+# How hard a replay jump plays on to its point, as the choice names it: from the watcher's own
+# speed, through rates that drop sooner or later while the game's frames run long, to the fastest
+# rate whatever the frames.
+_CATCH_UP = {"Normal speed": "normal", "Smooth": "smooth", "Balanced": "balanced", "Fast": "fast", "Fastest": "fastest"}
+
+
+def _set_catch_up(label):
+    problem = _runtime.bridge().SetReplayCatchUp(_CATCH_UP.get(label, label))
+    if problem:
+        ui.toast(ui._sentence(problem), header="Special settings")
+    ui.refresh("mods")
 
 
 def _set_cave_counts(on):
