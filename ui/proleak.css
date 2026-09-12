@@ -162,6 +162,7 @@
 .proleak-timeline-ghost-knob { position: absolute; left: -4px; top: 50%; width: 7px; height: 7px; margin-top: -4px; box-sizing: border-box;
   background: rgba(207, 232, 255, 0.85); border: 1px solid #000; border-radius: 50%; }
 .proleak-row-end > * { margin-right: 0; margin-left: 1vw; }
+.proleak-row-end > .proleak-small { margin-left: 0.35vw; }
 .proleak-row-split { display: flex; align-items: center; }
 .proleak-row-split > .proleak-row-last { margin-left: auto; margin-right: 0; }
 .proleak-group + .proleak-heading { margin-top: 3vh; }
@@ -235,6 +236,9 @@
 .billboards .regular-billboards.proleak-card-rows .button.billboard .name { max-height: 5vh; overflow: hidden; }
 .billboards .regular-billboards.proleak-card-rows .button.billboard .proleak-card-subtitle { display: block; max-height: 4.5vh; overflow: hidden; }
 .billboards .regular-billboards.proleak-card-rows .billboard-attached-link { max-width: 14vh; margin: 1.5vh auto; }
+.billboard.proleak-tip-left .tab-tooltip-below { display: block; }
+.billboard.proleak-tip-left .tab-tooltip-below .tooltiptext { left: auto; right: 0; }
+.billboard.proleak-tip-left .tab-tooltip-below .tooltiptext:not(.no-carat)::after { left: auto; right: 5px; margin-left: 0; margin-right: -5px; }
 
 /* A watched game: ProLeak's boards in place of the game's scoreboard and power scores. A replay
    hides them from its start, before the watched game is told to the page. */

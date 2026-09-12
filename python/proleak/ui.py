@@ -595,7 +595,7 @@ def _kofi(on_click):
     return Widget("button", {"label": "Support ProLeak on Ko-fi", "style": "small", "tone": "kofi"}, on_click=on_click)
 
 
-def _small(label, on_click, tone=None, icon=None):
+def _small(label, on_click, tone=None, icon=None, tip=True):
     """A small button of the Mods page, with the tones the public one does not offer (`warn`
     amber, `good` green); with `icon`, the image in place of its label, the label its tooltip
     unless `tip` is False."""
@@ -604,6 +604,8 @@ def _small(label, on_click, tone=None, icon=None):
         props["tone"] = tone
     if icon:
         props["icon"] = str(icon)
+        if not tip:
+            props["notip"] = True
     return Widget("button", props, on_click=on_click)
 
 
@@ -1095,6 +1097,12 @@ def _dispatch(owner, msg):
         pg = _pages.get(msg.get("page"))
         if pg:
             pg.is_open = False
+    elif op == "page.shown":
+        # Back from a page opened on it showed it again: what changed meanwhile shows.
+        pg = _pages.get(msg.get("page"))
+        if pg:
+            pg.is_open = True
+            pg.redraw()
 
 
 def _open_for(owner, name, tab=None):

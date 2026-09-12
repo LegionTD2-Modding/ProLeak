@@ -65,6 +65,10 @@ var ProLeakRender = (function () {
         var tone = { primary: ' em', quiet: ' proleak-quiet', danger: ' proleak-danger', warn: ' proleak-warn', good: ' proleak-good',
           kofi: ' proleak-kofi' }[p.tone] || '';
         // A button with an icon shows it in place of its label, the label its tooltip (none with notip).
+        if (p.icon && p.notip) {
+          return h('div', { key: node.wid, className: 'button proleak-small proleak-small-icon' + tone, onMouseDown: click },
+            h('img', { src: String(p.icon), alt: String(p.label) }));
+        }
         if (p.icon) {
           return h('div', { key: node.wid, className: 'button proleak-small proleak-small-icon simple-tooltip' + tone, onMouseDown: click,
             onMouseEnter: placeTip },
@@ -399,14 +403,15 @@ var ProLeakRender = (function () {
             h('div', { className: 'gameresult' }, result, h('span', { className: 'queue' }, String(p.queue || '')),
               p.wave ? h('div', { className: 'game-length' }, 'Wave ' + p.wave) : null,
               h('div', { className: 'game-date' }, String(p.date || '')))),
+          // Without a card the stats and build columns stay, empty, so the facts keep their place.
           c ? h('div', { className: 'stats' }, stat('Value', String(c.value)), stat('Worker', String(c.workers)), stat('Income', String(c.income)),
             h('div', { className: 'stat' }, h('img', { src: 'hud/img/icons/LeakRatio.png' }),
-              h('span', { style: { color: '#fff' } }, c.leak_first + '/' + c.leak_second))) : null,
+              h('span', { style: { color: '#fff' } }, c.leak_first + '/' + c.leak_second))) : h('div', { className: 'stats' }),
           c ? h('div', { className: 'build' },
             h('div', { className: 'build-container' }, towers(c.build)),
             c.opening && c.opening.length ? h('div', { className: 'build-container' }, h('span', { className: 'label' }, 'Opening: '),
               towers(c.opening)) : null,
-            legion.length || spell.length ? h('div', { className: 'build-container' }, legion.concat(spell)) : null) : null,
+            legion.length || spell.length ? h('div', { className: 'build-container' }, legion.concat(spell)) : null) : h('div', { className: 'build' }),
           h('div', { className: 'proleak-match-facts' }, h('div', null, String(p.place || '')), h('div', null, String(p.size || '')),
             p.note ? h('div', { className: 'proleak-match-' + (p.note_tone || 'neutral') }, String(p.note)) : null)),
         h('div', { className: 'proleak-match-actions' }, kids()));

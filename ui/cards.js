@@ -143,8 +143,11 @@ var ProLeakCards = (function () {
             React.createElement('div', { className: 'billboards' + (own <= 4 ? ' wide' : '') },
               React.createElement('ul', { className: 'regular-billboards' + (rows ? ' proleak-card-rows' : '') + (scroll ? ' proleak-card-scroll' : ''),
                 style: style },
-              all.map(function (item) {
-                if (!item) { return null; }
+              all.filter(function (item) { return item; }).map(function (item, at) {
+                // In rows, a card in the right half of its row opens its tooltip leftwards: the
+                // tooltip is wider than a card, and a scrolling list cuts what passes its right edge.
+                var extra = item.extraClasses || '';
+                if (rows && at % rows.perRow >= rows.perRow / 2) { extra += ' proleak-tip-left'; }
                 return React.createElement(buttons.BillboardMenuButton, {
                   key: item.menuId, name: item.name, displayName: item.displayName != null ? item.displayName : item.name,
                   description: item.description, behavior: item.behavior, disabled: item.disabled, highlighted: item.highlighted,
@@ -153,7 +156,7 @@ var ProLeakCards = (function () {
                   greenTooltip: item.greenTooltip, greenTooltipTitle: item.greenTooltipTitle, yellowTooltip: item.yellowTooltip,
                   yellowTooltipTitle: item.yellowTooltipTitle, redTooltip: item.redTooltip, redTooltipTitle: item.redTooltipTitle,
                   attachedIcons: item.attachedIcons, descriptionClass: item.descriptionClass, attachedLinkText: item.attachedLinkText,
-                  attachedLinkAction: item.attachedLinkAction, widthOverride: '', extraClasses: item.extraClasses, isNew: item.isNew,
+                  attachedLinkAction: item.attachedLinkAction, widthOverride: '', extraClasses: extra, isNew: item.isNew,
                 });
               })),
               React.createElement('div', { className: 'confirmation-buttons' },

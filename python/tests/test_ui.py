@@ -31,6 +31,21 @@ def test_menu_item_defaults_to_before_the_promo_slot_and_clicks_open_its_page(br
     assert sent(bridge, "menu.remove")[-1]["id"] == add["item"]["id"]
 
 
+def test_a_page_shown_again_by_back_refreshes_and_redraws_what_changed(bridge):
+    shown = ["first"]
+    as_plugin("p.back", lambda: ui.page("home")(lambda p: p.add(ui.text(shown[0]))))
+    as_plugin("p.back", lambda: ui.open("home"))
+    event("p.back", op="page.closed", page="p.back/home")
+    shown[0] = "second"
+    as_plugin("p.back", lambda: ui.refresh("home"))
+    assert "second" not in json.dumps(sent(bridge, "page.set")[-1])
+    event("p.back", op="page.shown", page="p.back/home")
+    assert "second" in json.dumps(sent(bridge, "page.set")[-1])
+    shown[0] = "third"
+    as_plugin("p.back", lambda: ui.refresh("home"))
+    assert "third" in json.dumps(sent(bridge, "page.set")[-1])
+
+
 def test_widgets_serialise_with_owned_ids_and_click_runs_the_callback(bridge):
     clicks = []
 

@@ -48,7 +48,17 @@ def test_settings_is_the_main_button_on_the_left_and_the_others_on_the_right_in_
     assert [(n["props"]["label"], n["props"].get("tone")) for n in right["children"]] == [("Disable", "warn"), ("Reload", "quiet")]
     # Reload is the game's cycle icon, without a tooltip.
     assert right["children"][1]["props"]["icon"] == "hud/img/small-icons/cycle.png"
+    assert right["children"][1]["props"]["notip"] is True
     assert "icon" not in right["children"][0]["props"]
+
+
+def test_a_disabled_plugin_shows_its_state_in_the_badge_alone(bridge):
+    bridge.plugins[0]["state"] = "Disabled"
+    bridge.plugins[0]["reason"] = "disabled"
+    one = group_of(open_mods(bridge), "One")
+    texts = [n["props"].get("text", "") for n in walk(one) if n["type"] == "text"]
+    assert not any("isabled" in t for t in texts)
+    assert badges({"tree": one})["One"] == ("Disabled", "bad")
 
 
 def test_disable_and_reload_buttons_call_the_core(bridge):

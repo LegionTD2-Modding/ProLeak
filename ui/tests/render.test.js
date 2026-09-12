@@ -446,6 +446,19 @@ test('a small button with an icon shows the icon, its label the tooltip, and sti
   assert.strictEqual(sent.length, 1);
 });
 
+test('a small icon button with notip shows the icon alone and still clicks', () => {
+  const sent = [];
+  const { el } = render({ type: 'button', wid: 'a.b/p/1',
+    props: { label: 'Reload', style: 'small', tone: 'quiet', icon: 'hud/img/small-icons/cycle.png', notip: true } }, sent);
+  const btn = find(el, field('proleak-small-icon'));
+  assert.strictEqual(btn.props.className, 'button proleak-small proleak-small-icon proleak-quiet');
+  assert.strictEqual(btn.children.length, 1);
+  assert.strictEqual(btn.children[0].props.src, 'hud/img/small-icons/cycle.png');
+  assert.ok(!find(btn, field('tooltiptext')));
+  btn.props.onMouseDown();
+  assert.strictEqual(sent.length, 1);
+});
+
 test('the chosen tab stays chosen when the page is built again with new widget ids', () => {
   const tree = (n) => ({ type: 'tabs', wid: `a.b/p/${n}`, props: {}, children: [
     { type: 'tab', wid: `a.b/p/${n + 1}`, props: { label: 'One' }, children: [{ type: 'text', wid: `a.b/p/${n + 2}`, props: { text: 'first' } }] },
@@ -562,11 +575,16 @@ test('a game with its card shows the wave icon, the stats, the build, the openin
   assert.strictEqual(find(build, field('spell')).children[0].props.src, 'hud/img/icons/Items/M8.png');
 });
 
-test('a game recorded without a card shows only what the recording knows', () => {
+test('a game recorded without a card shows only what the recording knows, each column in its place', () => {
   const plain = Object.assign({}, won);
   delete plain.card;
   const row = find(matches(plain), field('match-history-row'));
-  assert.ok(!find(row, field('stats')) && !find(row, field('build')));
+  const stats = find(row, field('stats'));
+  const build = find(row, field('build'));
+  assert.ok(stats && build, 'the stats and build columns stay');
+  assert.strictEqual(stats.children.length + build.children.length, 0);
+  const columns = (r) => find(r, field('proleak-match-game')).children.filter(Boolean).map((e) => e.props.className);
+  assert.deepStrictEqual(columns(row), columns(find(matches(won), field('match-history-row'))));
   assert.ok(find(row, field('wave-icon')), 'the icon column keeps its place');
   assert.strictEqual(textOf(find(row, field('victory'))), 'Victory!');
 });

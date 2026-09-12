@@ -9,8 +9,9 @@
   // An update card: a calm green, so it reads as news rather than a fault.
   var UpdateCard = { backgroundColor: 'rgba(24, 96, 52, 0.75)', border: '1px solid #b6f2c8' };
   var UpdateHeader = { backgroundColor: 'rgba(46, 160, 67, 0.75)', color: 'white' };
+  // `back`: by page id, the page it was opened from, which Back goes to before the game's menu.
   var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, opening: null, host: null, view: '',
-    panels: {}, scripts: {} };
+    panels: {}, scripts: {}, back: {} };
   var Host = null;
   // The logo shows on the Mods page and while a local game loads.
   var Logo = window.ProLeakLogo ? ProLeakLogo.create(window.document) : null;
@@ -199,9 +200,14 @@
     if (P.open && P.host) { P.host.forceUpdate(); }
   }
 
-  function open(id) {
+  // A page opened from another page (a plugin's settings from the Mods page) goes back to it.
+  function open(id, returning) {
     var pg = P.pages[id];
     if (!pg) { return; }
+    if (!returning && P.open && P.open !== id && P.view === 'credits') {
+      P.back[id] = P.open;
+      wrapBack();
+    }
     var credits = window.creditsMenu;
     window.creditsMenu = [{ key: 'proleak-page', menuId: 1, name: 'proleak', displayName: pg.title,
       content: React.createElement(hostClass(), { id: id }), narrow: true }];
@@ -212,6 +218,25 @@
       window.creditsMenu = credits;
       P.opening = null;
     }
+  }
+
+  // The game's Back leaves the credits frame for its menu; from a page with a page to go back to,
+  // it opens that page instead. Wrapped when first needed, and again when the game assigns its own anew.
+  var gameBack = null;
+  var ourBack = null;
+  function wrapBack() {
+    if (!window.bindings || typeof bindings.goBack !== 'function' || bindings.goBack === ourBack) { return; }
+    gameBack = bindings.goBack;
+    ourBack = bindings.goBack = function () {
+      var to = P.view === 'credits' && P.open ? P.back[P.open] : null;
+      if (to && P.pages[to]) {
+        delete P.back[P.open];
+        open(to, true);
+        send({ op: 'page.shown', page: to });
+        return;
+      }
+      return gameBack.apply(this, arguments);
+    };
   }
 
   function close() {
@@ -431,6 +456,7 @@
       return;
     }
     close();
+    P.back = {};
   });
 
   var gameTitle = window.getLocalizedMenuTitle;

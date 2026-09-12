@@ -670,7 +670,8 @@ def _plugin_row(pl, dist=None):
     known = dist is not None and not dist.get("error") and not dist.get("checking")
     source = ((dist or {}).get("plugins") or {}).get(pid) or {}
     badge, tone = _BADGES.get(pl["state"], (pl["state"], "neutral"))
-    reason = ui._sentence(pl.get("reason", ""))
+    # A disabled plugin says so in its badge alone: the row keeps its height.
+    reason = "" if pl["state"] == "Disabled" else ui._sentence(pl.get("reason", ""))
     if "name" not in pl:
         return ui.entry(pid, reason, badge=badge, tone=tone)
     enabled = pl["state"] != "Disabled"
@@ -697,7 +698,7 @@ def _plugin_row(pl, dist=None):
     if update and not source.get("busy"):
         start.append(ui._small(f"Update to {update}", lambda: _update(pid)))
     end = [ui._small("Disable", lambda: _toggle(pid, False), "warn") if enabled else ui._small("Enable", lambda: _toggle(pid, True), "good"),
-           ui._small("Reload", lambda: _reload(pid), "quiet", icon=_RELOAD)]
+           ui._small("Reload", lambda: _reload(pid), "quiet", icon=_RELOAD, tip=False)]
     dev = bool(source.get("dev"))
     if dist is not None and pid not in _removing:
         end.append(ui._small("Delete", lambda: _ask_delete_plugin(pl), "danger") if dev

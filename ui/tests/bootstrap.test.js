@@ -75,6 +75,30 @@ test('Back from a page closes it and the game credits title comes back', () => {
   assert.strictEqual(getLocalizedMenuTitle('credits'), 'game:credits');
 });
 
+test('Back from a page opened on another page goes back to that page, then to the menu', () => {
+  const b = loadBootstrap();
+  b.openPage('core/mods', 'Mods');
+  b.openPage('core/mods.settings.x', 'X settings');
+  bindings.goBack();
+  assert.strictEqual(window.ProLeak.open, 'core/mods');
+  assert.strictEqual(getLocalizedMenuTitle('credits'), 'Mods');
+  assert.ok(b.sent.some((m) => m.op === 'page.closed' && m.page === 'core/mods.settings.x'));
+  assert.ok(b.sent.some((m) => m.op === 'page.shown' && m.page === 'core/mods'));
+  bindings.goBack();
+  assert.strictEqual(window.ProLeak.open, null);
+  assert.deepStrictEqual(b.triggered[b.triggered.length - 1], ['loadView', 'launcher']);
+});
+
+test('a page opened from the menu after leaving another goes back to the menu', () => {
+  const b = loadBootstrap();
+  b.openPage('core/mods', 'Mods');
+  b.openPage('core/mods.settings.x', 'X settings');
+  engine.trigger('loadView', 'launcher');
+  b.openPage('core/mods.settings.x', 'X settings');
+  bindings.goBack();
+  assert.strictEqual(window.ProLeak.open, null);
+});
+
 test('ClosingAnOpenPageOnUnload', () => {
   const b = loadBootstrap();
   b.openPage('a.b/p', 'P');
