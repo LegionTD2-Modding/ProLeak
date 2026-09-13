@@ -218,11 +218,44 @@ def _settings(status):
     lane shown in build phases and where its fighters' icons show, and how a jump catches up."""
     level = status.get("replay_catch_up", "smooth")
     catch_up = ui.choice("Replay jump catch-up", list(_CATCH_UP), on_change=_set_catch_up,
-                         bind=ui.state(next((k for k, v in _CATCH_UP.items() if v == level), "Smooth")))
+                         bind=ui.state(_label(_CATCH_UP, level, "Smooth")))
+    replay = status.get("replay") or {}
     return [ui.group(ui.heading("Special settings"),
                      ui.toggle("Split-screen performance", bind=ui.state(status.get("render_savings", True)), on_change=_set_savings),
                      ui.toggle("Counted cave sends", bind=ui.state(status.get("count_cave_sends", True)), on_change=_set_cave_counts),
-                     catch_up)]
+                     catch_up,
+                     _replay_toggle("Replay autotab in build phases", "replay_autotab", replay),
+                     _replay_choice("Replay autotab icons", "replay_autotab_icons", _ICONS, replay),
+                     _replay_choice("Replay start view", "replay_start_view", _VIEWS, replay),
+                     _replay_toggle("Replay start: interface hidden", "replay_start_hide_interface", replay),
+                     _replay_toggle("Replay start: timeline shown", "replay_start_timeline", replay))]
+
+
+# Where autotab's icons show, and the view a replay starts in, as the choices name them.
+_ICONS = {"Over the units": "over", "Alone, units hidden": "alone", "On the ground, under the units": "ground"}
+_VIEWS = {"Overview": "overview", "Overview from above": "top_down", "Standard": "standard"}
+
+
+def _label(choices, value, default):
+    return next((k for k, v in choices.items() if v == value), default)
+
+
+def _replay_toggle(label, key, replay):
+    return ui.toggle(label, bind=ui.state(replay.get(key, "true") == "true"),
+                     on_change=lambda on: _set_replay(key, "true" if on else "false"))
+
+
+def _replay_choice(label, key, choices, replay):
+    first = next(iter(choices))
+    return ui.choice(label, list(choices), bind=ui.state(_label(choices, replay.get(key), first)),
+                     on_change=lambda picked: _set_replay(key, choices.get(picked, picked)))
+
+
+def _set_replay(key, value):
+    problem = _runtime.bridge().SetReplayView(key, value)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Special settings")
+    ui.refresh("mods")
 
 
 # How hard a replay jump plays on to its point, as the choice names it: from the watcher's own

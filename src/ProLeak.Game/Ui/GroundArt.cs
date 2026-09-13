@@ -98,8 +98,8 @@ internal static class GroundArt
         if (!(w > 0f) || !(h > 0f)) { return null; }
         var centre = (points[0] + points[1] + points[2] + points[3]) / 4f;
         var kind = item.TryGetValue("kind", out var k) ? k as string ?? "" : "";
-        var mode = GroundLayers.Of(kind);
         var data = item.TryGetValue("data", out var d) && d is IReadOnlyDictionary<string, object?> map ? map : new Dictionary<string, object?>();
+        var mode = GroundLayers.Of(kind, data.TryGetValue("ground", out var g) && g is true);
         var root = new GameObject("ProLeak.Ground." + kind);
         // The life bars are in the floating layer in the overview, and the HUD camera's out of it.
         root.layer = mode switch

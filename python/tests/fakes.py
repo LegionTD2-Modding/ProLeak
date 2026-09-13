@@ -345,6 +345,9 @@ class FakeBridge:
         self.savings = True
         self.cave_counts = True
         self.catch_up = "smooth"
+        self.replay = {"replay_autotab": "true", "replay_autotab_icons": "over", "replay_start_view": "overview",
+                       "replay_start_hide_interface": "true", "replay_start_timeline": "true"}
+        self.replay_sets = []
         self.asset_calls = []
         self.local_answer = None
         self.installs = []
@@ -429,7 +432,8 @@ class FakeBridge:
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev,
                                                    "render_savings": self.savings,
-                                                   "count_cave_sends": self.cave_counts, "replay_catch_up": self.catch_up})
+                                                   "count_cave_sends": self.cave_counts, "replay_catch_up": self.catch_up,
+                                                   "replay": dict(self.replay)})
 
     def Available(self, name): return self.unavailable.get(name, "")
 
@@ -644,6 +648,13 @@ class FakeBridge:
     def SetReplayCatchUp(self, level):
         self.catch_up_sets = getattr(self, "catch_up_sets", []) + [level]
         self.catch_up = level
+        return None
+
+    def SetReplayView(self, key, value):
+        self.replay_sets.append((key, value))
+        if key not in self.replay:
+            return f"{key} is not a replay setting"
+        self.replay[key] = value
         return None
 
     def SetRenderSavings(self, on):

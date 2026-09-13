@@ -93,6 +93,30 @@ public sealed class CoreConfig
     /// </summary>
     public bool ReplayKeepUnits { get; set; }
 
+    /// <summary>
+    /// Autotab: in a replay's overview, every lane shows through each build phase
+    /// (<c>replay_autotab:</c>, on unless set to false). <c>-autotab</c> flips it until the next replay.
+    /// </summary>
+    public bool ReplayAutotab { get; set; } = true;
+
+    /// <summary>
+    /// Where the fighters' icons show while autotab shows every lane (<c>replay_autotab_icons:</c>
+    /// <c>over</c>, <c>alone</c> or <c>ground</c>; <c>alone</c> unless set).
+    /// </summary>
+    public ProLeak.Core.Recording.AutotabIcons ReplayAutotabIcons { get; set; } = ProLeak.Core.Recording.AutotabIcons.Over;
+
+    /// <summary>
+    /// The view each replay starts in (<c>replay_start_view:</c> <c>overview</c>, <c>top_down</c>
+    /// or <c>standard</c>; <c>top_down</c> unless set).
+    /// </summary>
+    public ProLeak.Core.Recording.ReplayStartView ReplayStartView { get; set; } = ProLeak.Core.Recording.ReplayStartView.Overview;
+
+    /// <summary>Each replay starts with the interface hidden (<c>replay_start_hide_interface:</c>, on unless set to false).</summary>
+    public bool ReplayStartHideInterface { get; set; } = true;
+
+    /// <summary>Each replay starts with its timeline shown (<c>replay_start_timeline:</c>, on unless set to false).</summary>
+    public bool ReplayStartTimeline { get; set; } = true;
+
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
 
@@ -232,6 +256,13 @@ public sealed class CoreConfig
                 case "replay_keep_units":
                     if (scalar == "true" || scalar == "false") { c.ReplayKeepUnits = scalar == "true"; }
                     else { c._warnings.Add("replay_keep_units: expected true or false"); }
+                    break;
+                case ProLeak.Core.Recording.ReplayViews.Autotab:
+                case ProLeak.Core.Recording.ReplayViews.Icons:
+                case ProLeak.Core.Recording.ReplayViews.StartView:
+                case ProLeak.Core.Recording.ReplayViews.StartHideInterface:
+                case ProLeak.Core.Recording.ReplayViews.StartTimeline:
+                    if (ProLeak.Core.Recording.ReplayViews.Set(c, key, scalar) is { } wrong) { c._warnings.Add(wrong); }
                     break;
                 case "render_savings":
                     if (scalar == "true" || scalar == "false") { c.RenderSavings = scalar == "true"; }
@@ -404,6 +435,10 @@ public sealed class CoreConfig
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
         if (ReplayKeepUnits) { root.Add("replay_keep_units", "true"); }
         if (ReplayCatchUp != ProLeak.Core.Recording.CatchUp.Smooth) { root.Add("replay_catch_up", ProLeak.Core.Recording.CatchUps.Name(ReplayCatchUp)); }
+        foreach (var key in ProLeak.Core.Recording.ReplayViews.Keys.Where(k => !ProLeak.Core.Recording.ReplayViews.IsDefault(this, k)))
+        {
+            root.Add(key, ProLeak.Core.Recording.ReplayViews.Get(this, key));
+        }
         if (ShareKeep != ProLeak.Core.Recording.ShareKeeps.Default)
         {
             root.Add("share_keep", new YamlSequenceNode(ProLeak.Core.Recording.ShareKeeps.Names(ShareKeep).Select(n => new YamlScalarNode(n))));

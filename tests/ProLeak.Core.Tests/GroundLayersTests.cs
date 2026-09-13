@@ -26,4 +26,16 @@ public class GroundLayersTests
         Assert.Equal(GroundLayer.Floating, GroundLayers.Of("fighter"));
         Assert.Equal(GroundLayer.OverBars, GroundLayers.Of("leak"));
     }
+
+    [Fact]
+    public void AFightersIconOnTheGroundLiesUnderTheUnitsOverTheNightAndTheTints()
+    {
+        var ground = GroundLayers.Of("fighter", ground: true);
+        Assert.Equal(GroundLayers.Of("card"), ground);
+        Assert.True(GroundLayers.DepthTested(ground));
+        Assert.True(GroundLayers.Queue(ground) > GroundLayers.Queue(GroundLayers.Of("night")));
+        Assert.True(GroundLayers.Queue(ground) > GroundLayers.Queue(GroundLayers.Of("tint")));
+        // Only a fighter's icon goes to the ground.
+        Assert.Equal(GroundLayer.Floating, GroundLayers.Of("sends", ground: true));
+    }
 }

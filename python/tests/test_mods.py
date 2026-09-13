@@ -989,7 +989,9 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
     settings = group_of(pg, "Special settings")
     assert [(n["props"]["label"], n["props"]["value"]) for n in walk(settings) if n["type"] in ("toggle", "choice")] == [
-        ("Split-screen performance", True), ("Counted cave sends", True), ("Replay jump catch-up", "Smooth")]
+        ("Split-screen performance", True), ("Counted cave sends", True), ("Replay jump catch-up", "Smooth"),
+        ("Replay autotab in build phases", True), ("Replay autotab icons", "Over the units"), ("Replay start view", "Overview"),
+        ("Replay start: interface hidden", True), ("Replay start: timeline shown", True)]
     assert not [n for n in walk(settings) if n["type"] in ("text", "button")]
     change(pg, toggle_in(pg, "Counted cave sends"), False)
     pg = open_mods(bridge)
@@ -1007,6 +1009,30 @@ def test_the_replay_catch_up_is_a_choice_from_normal_speed_to_the_fastest(bridge
     assert bridge.catch_up_sets == ["fastest"]
     pg = open_mods(bridge)
     assert next(n for n in walk(group_of(pg, "Special settings")) if n["type"] == "choice")["props"]["value"] == "Fastest"
+
+
+def test_the_replay_settings_set_autotab_its_icons_and_what_a_replay_starts_with(bridge):
+    def choice(pg, label):
+        return next(n for n in walk(group_of(pg, "Special settings")) if n["type"] == "choice" and n["props"]["label"] == label)
+
+    pg = open_mods(bridge)
+    assert choice(pg, "Replay autotab icons")["props"]["options"] == ["Over the units", "Alone, units hidden", "On the ground, under the units"]
+    assert choice(pg, "Replay start view")["props"]["options"] == ["Overview", "Overview from above", "Standard"]
+    change(pg, choice(pg, "Replay autotab icons"), "Alone, units hidden")
+    pg = open_mods(bridge)
+    change(pg, choice(pg, "Replay start view"), "Overview from above")
+    pg = open_mods(bridge)
+    change(pg, toggle_in(pg, "Replay autotab in build phases"), False)
+    pg = open_mods(bridge)
+    change(pg, toggle_in(pg, "Replay start: interface hidden"), False)
+    pg = open_mods(bridge)
+    change(pg, toggle_in(pg, "Replay start: timeline shown"), False)
+    assert bridge.replay_sets == [("replay_autotab_icons", "alone"), ("replay_start_view", "top_down"), ("replay_autotab", "false"),
+                                  ("replay_start_hide_interface", "false"), ("replay_start_timeline", "false")]
+    pg = open_mods(bridge)
+    assert choice(pg, "Replay autotab icons")["props"]["value"] == "Alone, units hidden"
+    assert choice(pg, "Replay start view")["props"]["value"] == "Overview from above"
+    assert toggle_in(pg, "Replay start: timeline shown")["props"]["value"] is False
 
 
 def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_clearing(bridge):

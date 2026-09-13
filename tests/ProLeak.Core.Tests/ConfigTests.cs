@@ -288,6 +288,61 @@ budgets:
     }
 
     [Fact]
+    public void TheReplaySettingsKeepTheirDefaultsUnlessSetAndSaveOnlyWhatDiffers()
+    {
+        var none = CoreConfig.Load(Path.Combine(_dir, "none.yml"));
+        Assert.True(none.ReplayAutotab);
+        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Over, none.ReplayAutotabIcons);
+        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Overview, none.ReplayStartView);
+        Assert.True(none.ReplayStartHideInterface);
+        Assert.True(none.ReplayStartTimeline);
+        var set = CoreConfig.Load(Write("replay.yml", "replay_autotab: false\nreplay_autotab_icons: alone\nreplay_start_view: top_down\n"
+            + "replay_start_hide_interface: false\nreplay_start_timeline: false\n"));
+        Assert.Empty(set.Warnings);
+        Assert.False(set.ReplayAutotab);
+        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Alone, set.ReplayAutotabIcons);
+        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.TopDown, set.ReplayStartView);
+        Assert.False(set.ReplayStartHideInterface);
+        Assert.False(set.ReplayStartTimeline);
+        var bad = CoreConfig.Load(Write("bad-replay.yml", "replay_autotab: maybe\nreplay_autotab_icons: under\nreplay_start_view: Overview\n"));
+        Assert.True(bad.ReplayAutotab);
+        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Over, bad.ReplayAutotabIcons);
+        Assert.Contains("replay_autotab: expected true or false", bad.Warnings);
+        Assert.Contains("replay_autotab_icons: expected over, alone or ground", bad.Warnings);
+        Assert.Contains("replay_start_view: expected overview, top_down or standard", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-replay.yml");
+        new CoreConfig { ReplayAutotabIcons = ProLeak.Core.Recording.AutotabIcons.Ground, ReplayStartTimeline = false }.Save(path);
+        var text = File.ReadAllText(path);
+        Assert.Contains("replay_autotab_icons: ground", text);
+        Assert.Contains("replay_start_timeline: false", text);
+        Assert.DoesNotContain("replay_autotab:", text);
+        Assert.DoesNotContain("replay_start_view", text);
+        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Ground, CoreConfig.Load(path).ReplayAutotabIcons);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("replay_", File.ReadAllText(path));
+    }
+
+    [Theory]
+    [InlineData("overview", true, false)]
+    [InlineData("top_down", true, true)]
+    [InlineData("standard", false, false)]
+    public void AReplayStartsInTheViewItsSettingNames(string name, bool overview, bool topDown)
+    {
+        Assert.Equal((overview, topDown), ProLeak.Core.Recording.ReplayViews.Camera(ProLeak.Core.Recording.ReplayViews.ParseView(name)!.Value));
+    }
+
+    [Fact]
+    public void AReplaySettingRefusesAnUnknownKeyAndAValueItDoesNotTake()
+    {
+        var c = new CoreConfig();
+        Assert.Equal("replay_catch_up is not a replay setting", ProLeak.Core.Recording.ReplayViews.Set(c, "replay_catch_up", "fast"));
+        Assert.NotNull(ProLeak.Core.Recording.ReplayViews.Set(c, ProLeak.Core.Recording.ReplayViews.StartView, "top-down"));
+        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Overview, c.ReplayStartView);
+        Assert.Null(ProLeak.Core.Recording.ReplayViews.Set(c, ProLeak.Core.Recording.ReplayViews.StartView, "standard"));
+        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Standard, c.ReplayStartView);
+    }
+
+    [Fact]
     public void RecordIsOffUnlessSet()
     {
         Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);

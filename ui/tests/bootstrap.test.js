@@ -327,6 +327,21 @@ test('a watched game reaches the boards, the top bar waves and the chat switch; 
   ['ProLeakOverview', 'ProLeakWaves', 'ProLeakHudChat', 'ProLeakPlaybar'].forEach((n) => { delete global[n]; });
 });
 
+test('a replay sets the interface as its setting says once, and a jump that starts it again leaves it', () => {
+  const got = [];
+  global.ProLeakHudChat = { create: () => ({ set: () => {}, start: (hidden) => got.push(hidden) }) };
+  global.ProLeakPlaybar = { create: () => ({ set: () => {} }) };
+  const b = loadBootstrap();
+  const bar = (m) => b.toPage(Object.assign({ op: 'playback.bar', id: 'core/playback', show: true }, m));
+  bar({ game: 'a', hide_interface: false });
+  bar({ game: 'a', hide_interface: false });
+  bar({ game: 'b', hide_interface: null });
+  bar({ game: 'c', hide_interface: true });
+  bar({ show: false, replay: true });
+  assert.deepStrictEqual(got, [false, true]);
+  ['ProLeakHudChat', 'ProLeakPlaybar'].forEach((n) => { delete global[n]; });
+});
+
 test('the Solo and Co-op screen asks for the modes and shows them after the game cards', () => {
   global.ProLeakCards = require('../cards.js');
   const style = { id: '', textContent: '' };

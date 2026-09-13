@@ -119,6 +119,7 @@ public sealed class ProLeakRuntime
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
         services.SetReplayCatchUp = runtime.SetReplayCatchUp;
+        services.SetReplayView = runtime.SetReplayView;
         runtime.Stream = new StreamControl(config, paths.CoreConfigPath, paths.Data, registry, bus, o.Log, () => runtime.Frame,
             o.CoreVersion.ToString());
         services.Stream = runtime.Stream;
@@ -196,6 +197,18 @@ public sealed class ProLeakRuntime
         if (Config.ReplayCatchUp == catchUp) { return; }
         Config.ReplayCatchUp = catchUp;
         Config.Save(Paths.CoreConfigPath);
+    }
+
+    /// <summary>
+    /// Main thread. Sets a replay setting (<see cref="ProLeak.Core.Recording.ReplayViews"/>) and saves
+    /// it; autotab and its icons change at once, the others at the next replay. Null, or why not.
+    /// </summary>
+    public string? SetReplayView(string key, string value)
+    {
+        var was = ProLeak.Core.Recording.ReplayViews.Keys.Contains(key) ? ProLeak.Core.Recording.ReplayViews.Get(Config, key) : null;
+        if (ProLeak.Core.Recording.ReplayViews.Set(Config, key, value) is { } wrong) { return wrong; }
+        if (was != value) { Config.Save(Paths.CoreConfigPath); }
+        return null;
     }
 
     /// <summary>Main thread. Turns the rendering savings on or off and saves it; the next frame draws with it.</summary>

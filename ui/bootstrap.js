@@ -43,6 +43,8 @@
     }
   }
   var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document, null, null, function (m) { send(m); }, clearGameChat) : null;
+  // The replay (its game id) whose interface was last set as the replay settings say.
+  var startedGame = null;
   // A watched game's HUD: ProLeak's boards in place of the game's scoreboards, a player's lane
   // under the mouse, every lane on Tab.
   var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine, null, null, {
@@ -364,6 +366,11 @@
         if (P.view) { Playbar.view(P.view); }
       }
       if (Playbar) { Playbar.set(m); }
+      // Once for each replay started: the interface as its setting has it.
+      if (HudChat && m.show && m.game && typeof m.hide_interface === 'boolean' && m.game !== startedGame) {
+        startedGame = m.game;
+        HudChat.start(m.hide_interface);
+      }
       if (Overview && m.show) { Overview.widest(m.widest || null, m.empty || null); }
       suddenAll = m.show && m.suddenDeaths >= 0 ? m.suddenDeaths : null;
       if (Waves && Waves.suddenDeath) { Waves.suddenDeath(suddenNow, suddenAll); }

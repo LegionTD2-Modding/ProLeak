@@ -5,6 +5,7 @@ using Assets.Api;
 using Assets.Features.Gameplay;
 using Assets.Features.Hud;
 using ProLeak.Core.Ui;
+using ProLeak.Game.World;
 using UnityEngine;
 using aag.Natives;
 using aag.Natives.Api;
@@ -32,7 +33,31 @@ internal static class OverviewHover
     /// set out for the coming wave (PlannedBuilds), without bars. With <paramref name="ground"/>,
     /// the icons lie on the ground under the units (GroundLayers).
     /// </summary>
-    public static IEnumerable<object?> Fighters(ushort player, bool bars, bool types, bool grown = false)
+    public static IEnumerable<object?> Fighters(ushort player, bool bars, bool types, bool grown = false, bool ground = false)
+    {
+        foreach (var item in Placed(player, bars, types, grown))
+        {
+            if (ground && item is Dictionary<string, object?> { } placed && placed.TryGetValue("data", out var d) && d is Dictionary<string, object?> data)
+            {
+                data["ground"] = true;
+            }
+            yield return item;
+        }
+    }
+
+    /// <summary>The units standing on the player's lane under their fighters' icons: each tower, and the fighter it sends into a wave.</summary>
+    public static IEnumerable<short> Units(ushort player)
+    {
+        foreach (var kv in Scoreboard.GetGridData(player))
+        {
+            var tower = kv.Value.UnitId;
+            if (!GameWorld.UnitSlot(tower)) { continue; }
+            yield return tower;
+            if (GameWorld.FighterOf(tower) is var fighter and >= 0) { yield return fighter; }
+        }
+    }
+
+    private static IEnumerable<object?> Placed(ushort player, bool bars, bool types, bool grown)
     {
         var lane = SquareApi.GetRegion("Lane" + player).Area;
         if (lane.Width <= 0f) { yield break; }

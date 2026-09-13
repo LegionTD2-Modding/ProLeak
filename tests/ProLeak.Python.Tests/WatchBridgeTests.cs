@@ -121,6 +121,27 @@ public class WatchBridgeTests
         finally { AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("smooth")); }
     }
 
+    [Fact]
+    public void OnlyTheModsMenuSetsAReplaySettingAndOnlyToAValueItTakes()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "alone"));
+        Assert.Contains("expected over, alone or ground", AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "Alone")));
+        Assert.Contains("not a replay setting", AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_catch_up", "fast")));
+        Assert.Equal(AutotabIcons.Over, _f.Runtime.Config.ReplayAutotabIcons);
+        try
+        {
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "alone")));
+            Assert.Equal(AutotabIcons.Alone, _f.Runtime.Config.ReplayAutotabIcons);
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_start_timeline", "false")));
+            Assert.False(_f.Runtime.Config.ReplayStartTimeline);
+        }
+        finally
+        {
+            AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "over"));
+            AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_start_timeline", "true"));
+        }
+    }
+
     // The Mods page lists a page of recordings and offers the rest: the bridge gives as many as
     // asked for and how many there are.
     [Fact]

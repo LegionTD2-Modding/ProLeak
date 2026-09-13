@@ -101,6 +101,8 @@ internal sealed partial class LocalHost
         public float Rate => Seek.Holding ? Seek.HeldRate : Player.Rate;
         // The timeline shows (-timeline); from the start as replay_start_timeline says.
         public bool Timeline { get; set; }
+        // A replay just started: whether the interface starts hidden (null: a jump started it again, and it stays as it was).
+        public bool? HideInterface { get; set; }
         // The game's clock kept from running ahead of the recording.
         public ProLeak.Core.Recording.ClockTrim Trim { get; } = new();
         public long BarSeconds { get; set; } = -1;
@@ -356,13 +358,26 @@ internal sealed partial class LocalHost
     /// <summary>Plays the recording at <paramref name="path"/> on the next frame, as a spectator. Null, or why it cannot.</summary>
     public string? Watch(string path, string gameVersion, bool accept = false)
     {
-        var problem = StartWatching(path, gameVersion, accept, null);
-        if (problem != null) { _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL will not watch {Path.GetFileName(path)}: {problem}"); }
-        return problem;
+        // A replay starts as the replay settings say (a jump that starts it again keeps what the watcher chose).
+        var start = ReplayStart();
+        var problem = StartWatching(path, gameVersion, accept, null, timeline: start.ReplayStartTimeline, hideInterface: start.ReplayStartHideInterface);
+        if (problem != null)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL will not watch {Path.GetFileName(path)}: {problem}");
+            return problem;
+        }
+        Ui.WatchHud.ReplayStarts();
+        var (overview, topDown) = ProLeak.Core.Recording.ReplayViews.Camera(start.ReplayStartView);
+        if (Ui.SpectatorOverview.Set(overview) is { } refused) { Info("LOCAL replay starts out of the overview: " + refused); }
+        Ui.TopDown.Set(topDown && Ui.SpectatorOverview.On);
+        return null;
     }
 
+    /// <summary>The settings a replay starts with (<c>replay_start_view:</c>, <c>replay_start_timeline:</c>, <c>replay_start_hide_interface:</c>), read at each replay.</summary>
+    public Func<ProLeak.Core.Config.CoreConfig> ReplayStart { get; set; } = () => new ProLeak.Core.Config.CoreConfig();
+
     private string? StartWatching(string path, string gameVersion, bool accept, long? startAt, bool paused = false, float rate = 1f, int? loop = null,
-        bool timeline = true)
+        bool timeline = true, bool? hideInterface = null)
     {
         if (Running || Active != null || _starting) { return "a local game is already running"; }
         var watcher = ConfigApi.PlayFabId;
@@ -419,6 +434,7 @@ internal sealed partial class LocalHost
                 FreezeWhenTimed = true,
                 LoopWave = loop,
                 Timeline = timeline,
+                HideInterface = hideInterface,
                 End = PlaybackEnd.EndOf(records, RecordName),
             };
             w.LastFight = PlaybackTimeline.LastFight(w.Waves, w.First, w.Last);
@@ -1544,6 +1560,8 @@ internal sealed partial class LocalHost
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true, ["refused"] = refused,
             ["paused"] = w.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Rate, ["timeline"] = w.Timeline,
             ["loop"] = w.LoopWave, ["loading"] = w.Loading, ["over"] = w.Over,
+            // Once for each replay started, by its game id: the interface hidden or shown.
+            ["game"] = w.GameId, ["hide_interface"] = w.HideInterface,
             // It reached its end screen, which has the game's own Continue.
             ["ended"] = w.EndNotice == null,
             ["rates"] = PlaybackBar.Rates.Select<float, object?>(r => r).ToList(),

@@ -127,6 +127,12 @@ var ProLeakHudChat = (function () {
           timer = null;
         }
       },
+      // A replay starts: the interface hidden or shown, as if the switch had been used.
+      start: function (hidden) {
+        touched = true;
+        muted = !!hidden;
+        draw();
+      },
     };
   }
 

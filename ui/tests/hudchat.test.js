@@ -140,3 +140,17 @@ test('the switch is named for what it does: Hide interface, then Show interface'
   button.listeners.mousedown({ stopPropagation() {} });
   assert.strictEqual(button.attrs.title, 'Show interface');
 });
+
+test('a replay starts with the interface as its setting says, whatever the overview, until the switch is used', () => {
+  const { doc, chat } = page(false);
+  chat.start(false);
+  chat.set(true, true);
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+  chat.start(true);
+  chat.set(true, false);
+  assert.match(doc.body.className, /proleak-chat-muted/);
+  doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });
+  assert.doesNotMatch(doc.body.className, /proleak-chat-muted/);
+  chat.start(true);
+  assert.match(doc.body.className, /proleak-chat-muted/);
+});

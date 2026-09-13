@@ -455,7 +455,7 @@ public class PinsTests
     public void TheTypesShowOnTheFightersOnlyWithCtrl()
     {
         var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
-        Assert.Contains("OverviewHover.Fighters(p, bars: _hoverAll, _types, grown: _hoverLegion && p == _hover)", hud);
+        Assert.Contains("OverviewHover.Fighters(p, bars: _hoverAll, _types, grown: _hoverLegion && p == _hover, ground: ground)", hud);
         Assert.Contains("KeyCode.LeftControl", hud);
         Assert.DoesNotContain("TypeMarks.Of", hud);
         var art = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "GroundArt.cs"));

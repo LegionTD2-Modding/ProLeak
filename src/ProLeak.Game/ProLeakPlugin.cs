@@ -165,6 +165,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
                 ["replay_catch_up"] = ProLeak.Core.Recording.CatchUps.Name(Runtime?.Config.ReplayCatchUp ?? ProLeak.Core.Recording.CatchUp.Smooth),
+                ["replay"] = ProLeak.Core.Recording.ReplayViews.Keys.ToDictionary<string, string, object?>(k => k,
+                    k => ProLeak.Core.Recording.ReplayViews.Get(Runtime?.Config ?? new ProLeak.Core.Config.CoreConfig(), k)),
             }),
             CoreVersion = CoreVersion,
             RegisterEvents = registry =>
@@ -253,6 +255,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         Ui.UiHost.CountCaveSends = () => runtime.Config.CountCaveSends;
         _local.ReplayCatchUp = () => runtime.Config.ReplayCatchUp;
+        _local.ReplayStart = () => runtime.Config;
+        Ui.WatchHud.AutotabSetting = () => runtime.Config.ReplayAutotab;
+        Ui.WatchHud.IconsSetting = () => runtime.Config.ReplayAutotabIcons;
         Recording.ClientBoard.KeepUnchanged = () => runtime.Config.ReplayKeepUnits;
         Ui.SpectatorChat.Patch(services.Store.Late);
         Ui.SpectatorPointers.Patch(services.Store.Late);

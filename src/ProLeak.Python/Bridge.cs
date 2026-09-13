@@ -68,6 +68,8 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
     public Action<ProLeak.Core.Recording.CatchUp> SetReplayCatchUp { get; set; } = _ => { };
+    /// <summary>Sets a replay setting (a key of ReplayViews) and saves it (the runtime's): null, or why not.</summary>
+    public Func<string, string, string?> SetReplayView { get; set; } = (_, _) => "replay settings cannot be changed here";
     public StreamControl? Stream { get; set; }
     public RecordControl? Record { get; set; }
     public DebugControl? Debug { get; set; }
@@ -635,6 +637,17 @@ public sealed partial class Bridge
         if (ProLeak.Core.Recording.CatchUps.Parse(level) is not { } catchUp) { return $"{level} is not a catch-up level"; }
         _s.SetReplayCatchUp(catchUp);
         return null;
+    }
+
+    /// <summary>
+    /// Sets a replay setting and saves it: <c>replay_autotab</c>, <c>replay_start_hide_interface</c>
+    /// or <c>replay_start_timeline</c> to true or false, <c>replay_autotab_icons</c> to over, alone or
+    /// ground, <c>replay_start_view</c> to overview, top_down or standard. Null, or why not.
+    /// </summary>
+    public string? SetReplayView(string key, string value)
+    {
+        RequireModsMenu("SetReplayView");
+        return _s.SetReplayView(key, value);
     }
 
     /// <summary>Turns the rendering savings (<c>render_savings:</c>) on or off and saves it.</summary>

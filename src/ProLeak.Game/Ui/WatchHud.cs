@@ -72,7 +72,22 @@ internal static class WatchHud
     /// Autotab: every lane shown through each build phase of the overview, as <c>replay_autotab:</c>
     /// says (<see cref="AutotabSetting"/>); set (<c>-autotab</c>), it holds until the next replay starts.
     /// </summary>
-    public static bool AutoTab { get; set; } = true;
+    public static bool AutoTab
+    {
+        get => _autoTab ?? AutotabSetting();
+        set => _autoTab = value;
+    }
+
+    private static bool? _autoTab;
+
+    /// <summary>Whether autotab is on (<c>replay_autotab:</c>), read each time.</summary>
+    public static Func<bool> AutotabSetting { get; set; } = () => true;
+
+    /// <summary>Where the fighters' icons show while autotab shows every lane (<c>replay_autotab_icons:</c>), read each time.</summary>
+    public static Func<ProLeak.Core.Recording.AutotabIcons> IconsSetting { get; set; } = () => ProLeak.Core.Recording.AutotabIcons.Over;
+
+    /// <summary>A replay starts: autotab follows its setting again, and the view switches by itself again.</summary>
+    public static void ReplayStarts() => _autoTab = null;
 
     /// <summary>Whether developer mode is on, read each time: the overview then offers its camera tool.</summary>
     public static Func<bool> DevMode { get; set; } = () => false;
@@ -132,6 +147,7 @@ internal static class WatchHud
         Guard(SendIcons.Tick);
         Guard(WatchHides.Tick);
         Guard(FighterBars.Tick);
+        Guard(FighterBodies.Tick);
         Guard(ScoreboardRebuild.Tick);
         // Ctrl let go (its press goes through the game's input, which leaves it out in menus and the chat).
         if (_types && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl)) { Types(false); }
@@ -326,6 +342,7 @@ internal static class WatchHud
         WatchHides.End();
         GroundOverlay.Set(Fighters, new List<object?>());
         FighterBars.End();
+        FighterBodies.Hide(Enumerable.Empty<short>());
         ScoreboardRebuild.End();
         GroundOverlay.Set(Fighters, new List<object?>());
         GroundOverlay.Set(Sends, new List<object?>());
@@ -602,8 +619,11 @@ internal static class WatchHud
     private static void SendHover()
     {
         var players = Asked();
-        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, _types, grown: _hoverLegion && p == _hover)).ToList());
+        var placed = _hoverAuto ? IconsSetting() : ProLeak.Core.Recording.AutotabIcons.Over;
+        var ground = placed == ProLeak.Core.Recording.AutotabIcons.Ground;
+        GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, _types, grown: _hoverLegion && p == _hover, ground: ground)).ToList());
         GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
+        FighterBodies.Hide(placed == ProLeak.Core.Recording.AutotabIcons.Alone ? players.SelectMany(OverviewHover.Units) : Enumerable.Empty<short>());
         _hoverShown = players.Count > 0;
     }
 

@@ -32,8 +32,9 @@ public static class GroundLayers
     /// The layer of an item of <paramref name="kind"/>; with <paramref name="ground"/>, a fighter's
     /// icon lies under the units, as the name cards do.
     /// </summary>
-    public static GroundLayer Of(string kind) => kind switch
+    public static GroundLayer Of(string kind, bool ground = false) => kind switch
     {
+        "fighter" when ground => GroundLayer.OverNight,
         "card" or "chevrons" or "swords" => GroundLayer.OverNight,
         "tint" or "lit" => GroundLayer.Ground,
         "fighter" or "sends" => GroundLayer.Floating,
