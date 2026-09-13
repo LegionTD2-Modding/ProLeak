@@ -63,12 +63,26 @@ internal static class OverviewHover
         if (lane.Width <= 0f) { yield break; }
         if (!WatchPhase.Fight && PlannedBuilds.For(player, HudApi.GetWaveNumber()) is { } plan)
         {
+            // The towers the game still stands on the lane (from the last fight): a planned fighter
+            // on a tower's square takes its legion spells, and its bars hide as the others' do.
+            var standing = Scoreboard.GetGridData(player).Select(kv =>
+            {
+                var (cx, cz) = LaneFocus.Cell(kv.Key.x, kv.Key.y);
+                return (X: cx, Z: cz, Unit: kv.Value.UnitId);
+            }).ToList();
             foreach (var (px, py, type) in plan)
             {
                 var icon = Icon(type);
                 if (icon.Length == 0) { continue; }
                 var planned = new Dictionary<string, object?> { ["image"] = icon };
+                var unit = SquareMatch.On(px, py, standing);
+                if (bars && GameWorld.UnitSlot(unit)) { planned["unit"] = unit; }
                 if (types && TypeMarks.Of(type) is { } marks) { planned["types"] = marks; }
+                else if (Spells(unit) is { Count: > 0 } spells)
+                {
+                    planned["spells"] = spells;
+                    if (grown) { planned["grown"] = true; }
+                }
                 yield return GroundOverlay.At("fighter", lane.BottomLeft.x + px, lane.BottomLeft.z + py, 2f * HalfFighter, 2f * HalfFighter, planned);
             }
             yield break;

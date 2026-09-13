@@ -35,6 +35,11 @@ internal static class FighterBars
             hiding.Add(unit);
             hiding.Add(tower);
         }
+        // The units hidden under their icons (icons alone) lose their bars too.
+        foreach (var unit in FighterBodies.Hidden)
+        {
+            if (GameWorld.UnitSlot(unit)) { hiding.Add(unit); }
+        }
         foreach (var unit in hiding)
         {
             if (GameWorld.LifebarOf(unit) is not { } bar) { continue; }

@@ -19,7 +19,12 @@ internal static class FighterBodies
     private const float LookSeconds = 0.25f;
     private static readonly HashSet<short> Units = new();
     private static readonly HashSet<Renderer> Off = new();
+    // The units whose effects were stopped, to start them again.
+    private static readonly HashSet<short> Stopped = new();
     private static float _next;
+
+    /// <summary>The units hidden now, whose bars hide too.</summary>
+    public static IReadOnlyCollection<short> Hidden => Units;
 
     /// <summary>The units hidden, in place of the ones hidden before (none: every unit shows).</summary>
     public static void Hide(IEnumerable<short> units)
@@ -53,6 +58,12 @@ internal static class FighterBodies
                 renderer.forceRenderingOff = true;
                 Off.Add(renderer);
             }
+            // A unit on screen: its effects stop, each time, as one it gained since may have started.
+            if (GameWorld.UnitObject(unit) is { } shown)
+            {
+                shown.AttachmentPoints.Hide();
+                Stopped.Add(unit);
+            }
         }
     }
 
@@ -63,5 +74,12 @@ internal static class FighterBodies
             if (renderer != null) { renderer.forceRenderingOff = false; }
         }
         Off.Clear();
+        // Only a unit still on screen and no longer hidden gets its effects back: the game stops a
+        // unit's own when it hides it.
+        foreach (var unit in Stopped)
+        {
+            if (!Units.Contains(unit) && GameWorld.UnitObject(unit) is { } shown) { shown.AttachmentPoints.Unhide(); }
+        }
+        Stopped.IntersectWith(Units);
     }
 }
