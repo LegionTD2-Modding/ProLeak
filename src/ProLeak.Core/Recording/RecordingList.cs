@@ -36,11 +36,17 @@ public static class RecordingList
     /// <summary>How many recordings <paramref name="folder"/> holds (read or not).</summary>
     public static int Count(string folder) => Directory.Exists(folder) ? Directory.GetFiles(folder, "*" + Extension).Length : 0;
 
-    public static IReadOnlyList<RecordingSummary> Of(string folder, int most)
+    /// <summary>
+    /// The newest recordings' summaries, newest first: at most <paramref name="most"/>, past the
+    /// <paramref name="skip"/> newest files (a page of the list). A file this version cannot read
+    /// is left out.
+    /// </summary>
+    public static IReadOnlyList<RecordingSummary> Of(string folder, int most, int skip = 0)
     {
         if (!Directory.Exists(folder)) { return Array.Empty<RecordingSummary>(); }
         var list = new List<RecordingSummary>();
-        foreach (var path in Directory.GetFiles(folder, "*" + Extension).OrderByDescending(p => System.IO.Path.GetFileName(p), StringComparer.Ordinal))
+        foreach (var path in Directory.GetFiles(folder, "*" + Extension).OrderByDescending(p => System.IO.Path.GetFileName(p), StringComparer.Ordinal)
+                     .Skip(Math.Max(0, skip)))
         {
             if (list.Count >= most) { break; }
             try { list.Add(Summarise(path)); }
@@ -74,9 +80,9 @@ public static class RecordingList
     /// Reads the <paramref name="most"/> newest recordings' summaries past the <paramref name="skip"/>
     /// newest on a worker thread, so a listing of them finds them read.
     /// </summary>
-    public static Task ReadAhead(string folder, int most, Action<string> warn) => Task.Run(() =>
+    public static Task ReadAhead(string folder, int most, Action<string> warn, int skip = 0) => Task.Run(() =>
     {
-        try { Of(folder, most); }
+        try { Of(folder, most, skip); }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {
             warn("recordings could not be read ahead: " + e.Message);

@@ -426,6 +426,21 @@ def _matches(*rows):
     return Widget("matches", children=rows)
 
 
+def _line(s, tone=None):
+    """A line of text of the Mods page, in a tone (`warn` orange, `bad` red) or white."""
+    props = {"text": str(s)}
+    if tone:
+        props["tone"] = tone
+    return Widget("text", props)
+
+
+def _fit(name, rows, guess, *widgets, inner=False):
+    """A page of a Mods page list: `widgets` are its `rows` rows (or with `inner`, its one widget's
+    children are). Once drawn, the page says how many rows fit its tab without scrolling (op `fit`);
+    `guess` while no count was told yet. With `even`, every row is as tall as the tallest seen."""
+    return Widget("fit", {"name": str(name), "rows": int(rows), "guess": bool(guess), "inner": bool(inner)}, children=widgets)
+
+
 def _match(game, *widgets):
     """One game of a match history list: `game` holds what the row shows, `widgets` sit under it."""
     return Widget("match", dict(game), children=widgets)
@@ -1097,6 +1112,12 @@ def _dispatch(owner, msg):
         pg = _pages.get(msg.get("page"))
         if pg:
             pg.is_open = False
+    elif op == "fit" and owner == "core":
+        # How many rows of a Mods page list fit its tab.
+        rows = msg.get("rows")
+        if isinstance(rows, int) and not isinstance(rows, bool) and rows > 0:
+            from . import _mods
+            _runtime.run_reported(owner, "list fit", _mods._fitted, str(msg.get("name", "")), rows)
     elif op == "page.shown":
         # Back from a page opened on it showed it again: what changed meanwhile shows.
         pg = _pages.get(msg.get("page"))

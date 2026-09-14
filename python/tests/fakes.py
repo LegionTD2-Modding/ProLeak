@@ -446,7 +446,7 @@ class FakeBridge:
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
-             "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder",
+             "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder", "MoveOldRecordings": "recorder",
              "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
              "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetDoodadsNearJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
              "AssetLighting": "assets.lighting", "AssetLoaded": "assets.resources", "AssetMapReplace": "assets.map",
@@ -584,7 +584,13 @@ class FakeBridge:
 
     RecordingsPageSize = 20
 
-    def RecordingsJson(self, most): return json.dumps({"total": len(self.recordings), "recordings": self.recordings[:most]})
+    def RecordingsJson(self, most, skip=0):
+        self.recordings_asked = getattr(self, "recordings_asked", []) + [(most, skip)]
+        return json.dumps({"total": len(self.recordings), "recordings": self.recordings[skip:skip + most]})
+
+    def MoveOldRecordings(self):
+        self.moved_old = getattr(self, "moved_old", 0) + 1
+        return getattr(self, "move_answer", None)
 
     def WatchCheck(self, file):
         if self.watch_checks:

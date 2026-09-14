@@ -2,6 +2,9 @@
 var ProLeakRender = (function () {
   'use strict';
 
+  // The room a fit list leaves free under its page links, in pixels.
+  var FitSpare = 12;
+
   // Whether a page's tree is one tab bar: the builder's column holding only its tabs.
   function onlyTabs(tree) {
     if (!tree) { return false; }
@@ -46,7 +49,19 @@ var ProLeakRender = (function () {
   }
 
   function page(pg, send, React, registry) {
-    var h = React.createElement;
+    // Each build gives the widgets new ids: an element keyed by its widget's id is keyed by the
+    // widget's place in the tree instead, so a rebuilt page keeps its elements (an entry's icon
+    // is not loaded again, which flickers).
+    var keys = {};
+    (function walk(node, path) {
+      if (!node) { return; }
+      if (node.wid) { keys[node.wid] = path; }
+      (node.children || []).forEach(function (c, i) { walk(c, path + '/' + (c && c.type) + i); });
+    }(pg.tree, 'w'));
+    var h = function (type, props) {
+      if (props && props.key !== undefined && Object.prototype.hasOwnProperty.call(keys, props.key)) { props.key = keys[props.key]; }
+      return React.createElement.apply(React, arguments);
+    };
     pg.tabs = pg.tabs || {};
     pg.scroll = pg.scroll || {};
     var tabsSeen = 0;
@@ -233,6 +248,33 @@ var ProLeakRender = (function () {
 
     function text(key, fallback) {
       return typeof registry.loc === 'function' ? registry.loc(key, fallback) : fallback;
+    }
+
+    // How many rows of a fit list fit its tab: told once for each count, and only fewer than
+    // listed (more once, while Python still guesses), so lists of uneven rows settle. An even list
+    // makes every row as tall as the tallest it has shown, so its count can grow too.
+    pg.fits = pg.fits || {};
+    function fitted(el, p) {
+      var body = el.parentNode;
+      while (body && !(body.className && String(body.className).split(' ').indexOf('proleak-tabbody') >= 0)) { body = body.parentNode; }
+      // With inner, the rows are the children of the list's one element (the match history's list).
+      var list = p.inner && el.children && el.children[0] ? el.children[0] : el;
+      var rows = list.children ? Array.prototype.slice.call(list.children) : [];
+      if (!body || !rows.length || !body.getBoundingClientRect) { return; }
+      var rects = rows.map(function (r) { return r.getBoundingClientRect(); });
+      var gap = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
+      var tallest = Math.max.apply(null, rects.map(function (r) { return r.height; }));
+      if (!(tallest > 0)) { return; }
+      var after = 0;
+      for (var next = el.nextSibling; next; next = next.nextSibling) {
+        if (next.getBoundingClientRect) { after += next.getBoundingClientRect().height; }
+      }
+      var room = body.getBoundingClientRect().bottom - el.getBoundingClientRect().top - after - FitSpare;
+      var fit = Math.max(1, Math.floor((room + gap) / (tallest + gap)));
+      var listed = Number(p.rows) || 0;
+      if (pg.fits[p.name] === fit || fit === listed || (!p.guess && fit > listed)) { return; }
+      pg.fits[p.name] = fit;
+      send({ op: 'fit', page: pg.id, name: String(p.name), rows: fit });
     }
 
     // A color as hue (0-360) with saturation and value (0-1).
@@ -442,7 +484,8 @@ var ProLeakRender = (function () {
             p.icon ? h('img', { className: 'proleak-entry-icon', src: String(p.icon), alt: '' }) : h('div', { className: 'proleak-entry-icon' }),
             h('div', { className: 'proleak-entry-body' }, kids()), corner);
         }
-        case 'text': return h('p', { key: node.wid, className: 'proleak-text' }, String(p.text));
+        // A line in a tone (the log's warnings and errors): its colour.
+        case 'text': return h('p', { key: node.wid, className: 'proleak-text' + (p.tone ? ' proleak-tone-' + p.tone : '') }, String(p.text));
         case 'byline':
           return h('p', { key: node.wid, className: 'proleak-byline' },
             h('span', { className: 'proleak-byline-author' }, 'By ' + String(p.author)),
@@ -470,6 +513,11 @@ var ProLeakRender = (function () {
           return field(node, h('input', { type: 'text', className: 'proleak-input', defaultValue: p.value,
             onBlur: function (ev) { event(node.wid, 'change', ev.target.value); },
             onKeyDown: function (ev) { if (ev.keyCode === 13) { event(node.wid, 'change', ev.target.value); } } }));
+        // A page of a list, as many rows as fit the open tab without scrolling: once drawn, it says
+        // how many fit (Python lists that many from then on), from the tallest row, the room from
+        // the list's top to the tab's foot, and what stands under the list (its page links).
+        case 'fit':
+          return h('div', { key: node.wid, className: 'proleak-fit', ref: function (el) { if (el) { fitted(el, p); } } }, kids());
         case 'table':
           return h('table', { key: node.wid, className: 'proleak-table' },
             h('thead', null, h('tr', null, (p.headers || []).map(function (c, i) { return h('th', { key: i }, String(c)); }))),

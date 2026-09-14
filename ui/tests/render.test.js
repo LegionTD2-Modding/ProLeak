@@ -680,3 +680,62 @@ test('a tab keeps where it was scrolled when the page is built again with new wi
   again.props.ref(el);
   assert.strictEqual(el.scrollTop, 420);
 });
+
+// Each build gives the widgets new ids; the elements keep their keys, so the page keeps its
+// elements (an entry's icon would load again and flicker).
+test('a page built again with new widget ids keeps the keys of its elements', () => {
+  const tree = (n) => ({ type: 'column', wid: 'p/' + n, props: {}, children: [
+    { type: 'group', wid: 'p/' + (n + 1), props: { icon: 'a.png' }, children: [{ type: 'heading', wid: 'p/' + (n + 2), props: { text: 'One' } }] },
+    { type: 'group', wid: 'p/' + (n + 3), props: { icon: 'b.png' }, children: [{ type: 'heading', wid: 'p/' + (n + 4), props: { text: 'Two' } }] }] });
+  const keysOf = (el) => (el && typeof el === 'object' ? [el.props && el.props.key].concat(...(el.children || []).map(keysOf)) : [])
+    .filter((k) => k !== undefined);
+  const first = keysOf(page({ id: 'a.b/p', title: 'T', tree: tree(1) }, () => {}, React, {}));
+  const again = keysOf(page({ id: 'a.b/p', title: 'T', tree: tree(100) }, () => {}, React, {}));
+  assert.ok(first.length >= 2);
+  assert.deepStrictEqual(again, first);
+  assert.strictEqual(new Set(first).size, first.length);
+});
+
+// A fit list measures, once drawn, how many of its rows fit the open tab without scrolling.
+function fitDom(rowHeights, bodyBottom, top, under) {
+  const rect = (t, h) => ({ top: t, bottom: t + h, height: h });
+  let y = top;
+  const rows = rowHeights.map((hgt) => { const r = rect(y, hgt); y += hgt + 10; return { getBoundingClientRect: () => r }; });
+  const body = { className: 'proleak-tabbody scrollable', getBoundingClientRect: () => rect(0, bodyBottom) };
+  const pager = { getBoundingClientRect: () => rect(y, under), nextSibling: null };
+  const el = { parentNode: body, children: rows, nextSibling: pager, getBoundingClientRect: () => rect(top, y - top) };
+  return el;
+}
+
+function fitRef(props) {
+  const sent = [];
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'fit', wid: 'core/mods/1', props, children: [] } };
+  const el = find(page(pg, (m) => sent.push(m), React, {}), field('proleak-fit'));
+  return { ref: el.props.ref, sent };
+}
+
+test('a fit list says how many rows fit its tab, from its tallest row, less what stands under it', () => {
+  // Room: 800 - 100 - 40 - 12 = 648; rows of 140 with gaps of 10: 4 rows (4 * 150 - 10 = 590).
+  const { ref, sent } = fitRef({ name: 'recordings', rows: 6, guess: true });
+  ref(fitDom([120, 140, 100], 800, 100, 40));
+  assert.deepStrictEqual(sent, [{ op: 'fit', page: 'core/mods', name: 'recordings', rows: 4 }]);
+  ref(fitDom([120, 140, 100], 800, 100, 40));
+  assert.strictEqual(sent.length, 1);
+});
+
+test('once measured, a fit list only ever asks for fewer rows', () => {
+  const more = fitRef({ name: 'mods', rows: 2, guess: false });
+  more.ref(fitDom([100], 800, 100, 40));
+  assert.deepStrictEqual(more.sent, []);
+  const fewer = fitRef({ name: 'mods', rows: 9, guess: false });
+  fewer.ref(fitDom([100], 800, 100, 40));
+  assert.deepStrictEqual(fewer.sent, [{ op: 'fit', page: 'core/mods', name: 'mods', rows: 6 }]);
+});
+
+test('a line in a tone shows in its colour class, a plain line without one', () => {
+  const tree = { type: 'column', wid: 'p/0', props: {}, children: [
+    { type: 'text', wid: 'p/1', props: { text: 'slow', tone: 'warn' } }, { type: 'text', wid: 'p/2', props: { text: 'hello' } }] };
+  const el = page({ id: 'core/mods', title: 'T', tree }, () => {}, React, {});
+  assert.ok(find(el, field('proleak-tone-warn')));
+  assert.strictEqual(find(el, (e) => e.children && e.children[0] === 'hello').props.className, 'proleak-text');
+});

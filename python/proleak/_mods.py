@@ -68,18 +68,127 @@ def _build(p):
     dist = _distribution()
     if dist is not None:
         _runtime.bridge().BrowsePlugins()
-    # A plugin added in developer mode shows only while developer mode is on.
-    shown = [pl for pl in plugins if status.get("dev") or not _imported(pl["id"], dist)]
-    rows = [_plugin_row(pl, dist) for pl in shown]
-    rows += _available(dist, {pl["id"] for pl in plugins})
-    if not rows:
-        rows.append(ui.text("No plugins yet. Put plugins in the ProLeak/plugins folder."))
     p.title = _title(dist)
-    tabs = [ui.tab("Mods", *rows), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
+    tabs = [ui.tab("Mods", *_mods_tab(plugins, status, dist)), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
     # Multiplayer is paused: its tab shows greyed out for everyone.
     tabs.append(ui.tab("Multiplayer", *(_friends() if status.get("dev") else []), unavailable="Coming soon"))
     tabs += [ui.tab("Advanced", *_settings(status), *_sharing(), *_stream(), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
+
+
+# The Mods tab's filter, as the choice names it: whether a plugin (installed: its state; else a
+# registry entry) shows under it.
+_FILTERS = {
+    "All": lambda pl, entry: True,
+    "Installed": lambda pl, entry: pl is not None,
+    "Enabled": lambda pl, entry: pl is not None and pl["state"] != "Disabled",
+    "Disabled": lambda pl, entry: pl is not None and pl["state"] == "Disabled",
+    "With a problem": lambda pl, entry: pl is not None and pl["state"] in ("Faulted", "Refused", "Unavailable"),
+    "Updates": lambda pl, entry: pl is not None and bool(entry.get("update")),
+    "Not installed": lambda pl, entry: pl is None,
+}
+
+# What each paged list shows (by name): its search and its filter, and the page shown.
+_view = {"search": "", "filter": "All"}
+_pages = {"mods": 0, "recordings": 0}
+# How many rows of each paged list fit their tab, as the page measured it; a guess until then.
+_fits = {}
+_GUESS = {"mods": 5, "recordings": 4}
+
+
+def _mods_tab(plugins, status, dist):
+    """The plugins, installed ones first, each part in alphabetical order, a page at a time, with a
+    search and a filter over them."""
+    # A plugin added in developer mode shows only while developer mode is on.
+    shown = sorted((pl for pl in plugins if status.get("dev") or not _imported(pl["id"], dist)),
+                   key=lambda pl: (str(pl.get("name") or pl["id"]).casefold(), pl["id"]))
+    sources = ((dist or {}).get("plugins") or {})
+    listed = [(pl, sources.get(pl["id"]) or {}) for pl in shown]
+    installed = {pl["id"] for pl in plugins}
+    registry = sorted((e for e in (dist or {}).get("registry") or [] if e["id"] not in installed),
+                      key=lambda e: (str(e.get("name") or e["id"]).casefold(), e["id"]))
+    listed += [(None, e) for e in registry]
+    keep = _FILTERS.get(_view["filter"], _FILTERS["All"])
+    words = _view["search"].casefold().split()
+    found = [(pl, e) for pl, e in listed if keep(pl, e) and all(w in _haystack(pl, e) for w in words)]
+    rows = [ui.input("Search", bind=ui.state(_view["search"]), on_change=_search),
+            ui.choice("Show", list(_FILTERS), bind=ui.state(_view["filter"]), on_change=_filter)]
+    if not plugins and not registry:
+        rows.append(ui.text("No plugins yet. Put plugins in the ProLeak/plugins folder."))
+    elif not found:
+        rows.append(ui.text("No plugin matches."))
+    else:
+        size, page, pages = _paged("mods", len(found))
+        part = found[page * size:(page + 1) * size]
+        rows.append(ui._fit("mods", size, "mods" not in _fits,
+                            *[_plugin_row(pl, dist) if pl is not None else _registry_row(e) for pl, e in part]))
+        rows += _pager("mods", page, pages)
+    # The registry says why it lists nothing yet, where its plugins would show.
+    if dist is not None and _view["filter"] in ("All", "Not installed"):
+        if dist.get("error"):
+            rows.append(ui.text(ui._sentence(dist["error"])))
+        elif dist.get("checking"):
+            rows.append(ui.text("Reading the plugin registry..."))
+    return rows
+
+
+def _haystack(pl, entry):
+    """What a search looks through: the plugin's name, id, author and description."""
+    source = pl if pl is not None else entry
+    return " ".join(str(source.get(k) or "") for k in ("name", "id", "author", "description")).casefold()
+
+
+def _search(text):
+    _view["search"] = str(text or "").strip()
+    _pages["mods"] = 0
+    ui.refresh("mods")
+
+
+def _filter(label):
+    _view["filter"] = label if label in _FILTERS else "All"
+    _pages["mods"] = 0
+    ui.refresh("mods")
+
+
+def _paged(name, total):
+    """A paged list's rows a page, the page shown (kept inside the list) and how many pages."""
+    size = max(1, _fits.get(name) or _GUESS[name])
+    pages = max(1, -(-total // size))
+    _pages[name] = min(max(0, _pages.get(name, 0)), pages - 1)
+    return size, _pages[name], pages
+
+
+def _pager(name, page, pages):
+    """A page link of the list `name` was clicked: that page shows (kept inside the list when shown)."""
+    if pages <= 1:
+        return []
+    near = sorted({0, pages - 1, *range(max(0, page - 2), min(pages, page + 3))})
+    parts = [ui._small("<", lambda: _go(name, page - 1), "quiet")] if page > 0 else []
+    last = -1
+    for i in near:
+        if i > last + 1:
+            parts.append(ui.text("..."))
+        parts.append(ui._small(str(i + 1), lambda i=i: _go(name, i), "primary" if i == page else "quiet"))
+        last = i
+    if page < pages - 1:
+        parts.append(ui._small(">", lambda: _go(name, page + 1), "quiet"))
+    return [ui.row(*parts)]
+
+
+def _go(name, page):
+    _pages[name] = page
+    ui.refresh("mods")
+
+
+def _fitted(name, rows):
+    """The page measured how many rows of the list `name` fit its tab: the list shows that many,
+    the first of the page shown kept in view."""
+    if name not in _GUESS or _fits.get(name) == rows:
+        return
+    first = _pages.get(name, 0) * (_fits.get(name) or _GUESS[name])
+    _fits[name] = rows
+    _pages[name] = first // rows
+    ui.refresh("mods")
 
 
 def _friends():
@@ -302,7 +411,6 @@ def _about(status, dist):
     """The About tab: the logo, the version and links, the game version and the credits."""
     links = [("GitHub", lambda: _open("github"), "quiet"), ("Website", lambda: _open("website"), "quiet")]
     update = _core_update(dist)
-    log = [ui.text(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))] or [ui.text("Nothing logged yet.")]
     about = ui.entry("ProLeak", f"ProLeak {status['version']} by kidev.", "Free software under the GNU AGPL 3.0.", buttons=links)
     about.children[-1].children.append(ui._kofi(lambda: _open("kofi")))
     return [ui._logo(),
@@ -313,7 +421,38 @@ def _about(status, dist):
                      ui.text("Legion TD 2 is made by AutoAttack Games."),
                      ui.text("ProLeak runs on BepInEx and HarmonyX, Python through Python.NET and CPython, "
                              "and YAML through YamlDotNet.")),
-            ui.group(ui.heading("Logs"), *log)]
+            _logs()]
+
+
+# The log's levels, as the filter names them, by the level each line names ("12:00:00 WARNING core: ..."),
+# and the tone each shows in.
+_LEVELS = {"Info": ("DEBUG", "INFO"), "Warnings": ("WARNING",), "Errors": ("ERROR",)}
+_LOG_TONES = {"WARNING": "warn", "ERROR": "bad"}
+_log_shown = list(_LEVELS)
+
+
+def _logs():
+    """The Logs tab: a line with the search on the left and the levels to show on the right, then the
+    last lines of the log, scrolling on their own, warnings orange and errors red."""
+    lines = [str(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
+    wanted = {level for name in _log_shown for level in _LEVELS.get(name, ())}
+    shown = []
+    for line in lines:
+        parts = line.split(" ", 2)
+        level = parts[1] if len(parts) > 1 else ""
+        if level in wanted or (level not in _LOG_TONES and "INFO" in wanted):
+            shown.append(ui._line(line, _LOG_TONES.get(level)))
+    if not lines:
+        shown = [ui.text("Nothing logged yet.")]
+    elif not shown:
+        shown = [ui.text("No line of the levels shown.")]
+    pick = ui.multi("Show", list(_LEVELS), bind=ui.state(list(_log_shown)), on_change=_show_levels)
+    return ui.group(ui.heading("Logs"), pick, *shown)
+
+
+def _show_levels(names):
+    _log_shown[:] = [n for n in _LEVELS if n in (names or [])]
+    ui.refresh("mods")
 
 
 def _open(link):
@@ -426,9 +565,24 @@ def _record():
     if status.get("error"):
         lines.append(ui._sentence(status["error"]))
     buttons = [("Stop recording games", lambda: _set_record(False), "primary") if on
-               else ("Start recording games", lambda: _set_record(True), "primary")]
+               else ("Start recording games", lambda: _set_record(True), "primary"),
+               ("Move old recordings", _ask_move_old, "danger")]
     badge, tone = ("On", "good") if on else ("Off", "neutral")
     return [ui.entry("Record games", *lines, buttons=buttons, badge=badge, tone=tone)]
+
+
+def _ask_move_old():
+    ui.popup("Recordings", "Move every recording that can no longer be watched on this game version into the "
+             "recordings/.old folder? They leave the list; their files stay there.",
+             buttons=("Move", "Cancel"), on_result=lambda label: _move_old() if label == "Move" else None)
+
+
+def _move_old():
+    problem = _runtime.bridge().MoveOldRecordings()
+    if problem:
+        ui.toast(ui._sentence(problem), header="Recordings")
+    else:
+        ui.toast("Checking the recordings; the old ones move once checked.", header="Recordings")
 
 
 # What the log's search looks for.
@@ -502,29 +656,26 @@ def _queue(name):
     return words[:1].upper() + words[1:] if words else "Unknown"
 
 
-# Recordings went (deleted, moved): the last page there is.
-_recordings_shown = [0]
-
-
 def _recordings():
-    page = int(_runtime.bridge().RecordingsPageSize)
-    listing = json.loads(str(_runtime.bridge().RecordingsJson(page + _recordings_shown[0])))
-    entries, total = listing["recordings"], listing["total"]
+    """The recordings, newest first, a page at a time: as many as fit the tab (at most the bridge's
+    page), under a line with the search, the page links, the filter and Import. Searched or
+    filtered, the list is what matches of every recording."""
+    bridge = _runtime.bridge()
+    size = min(max(1, _fits.get("recordings") or _GUESS["recordings"]), int(bridge.RecordingsPageSize))
+    page = max(0, _pages["recordings"])
+    listing = json.loads(str(bridge.RecordingsJson(size, page * size)))
+    total = listing["total"]
+    pages = max(1, -(-total // size))
+    if page >= pages:
+        # Recordings went (deleted, moved): the last page there is.
+        _pages["recordings"] = page = pages - 1
+        listing = json.loads(str(bridge.RecordingsJson(size, page * size)))
+    entries = listing["recordings"]
     head = [ui.row(ui.heading("Recordings"), ui.button("Import", on_click=_import, style="small"), align="split")]
     if not entries:
         return [*head, ui.text("No recordings yet. Press Start recording games, then play a game, or import one.")]
-    rows = [*head, ui._matches(*[_recording_row(r) for r in entries])]
-    rest = total - len(entries)
-    if rest > 0:
-        rows.append(ui.row(ui.text(f"{rest} older not listed."),
-                           ui.button(f"Show {min(rest, page)} more", on_click=_more_recordings, style="small"),
-                           align="split"))
-    return rows
-
-
-def _more_recordings():
-    _recordings_shown[0] += int(_runtime.bridge().RecordingsPageSize)
-    ui.refresh("mods")
+    return [*head, ui._fit("recordings", size, "recordings" not in _fits, ui._matches(*[_recording_row(r) for r in entries]), inner=True),
+            *_pager("recordings", page, pages)]
 
 
 def _import():
@@ -653,17 +804,6 @@ def _renew_token():
     global _renewed
     _renewed = _runtime.bridge().RenewStreamToken() is None
     ui.refresh("mods")
-
-
-def _available(dist, installed):
-    """The registry's plugins that are not installed, after the installed ones."""
-    if dist is None:
-        return []
-    if dist.get("error"):
-        return [ui.text(ui._sentence(dist["error"]))]
-    if dist.get("checking"):
-        return [ui.text("Reading the plugin registry...")]
-    return [_registry_row(e) for e in dist.get("registry") or [] if e["id"] not in installed]
 
 
 def _registry_row(e):

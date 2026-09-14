@@ -4,6 +4,18 @@ import pathlib
 from proleak import _mods, _runtime
 
 
+import pytest
+
+
+@pytest.fixture(autouse=True)
+def fresh_view(monkeypatch):
+    """Each test starts on the first page of every list, unfiltered, with nothing measured."""
+    monkeypatch.setattr(_mods, "_view", {"search": "", "filter": "All"})
+    monkeypatch.setattr(_mods, "_pages", {"mods": 0, "recordings": 0})
+    monkeypatch.setattr(_mods, "_fits", {})
+    monkeypatch.setattr(_mods, "_log_shown", list(_mods._LEVELS))
+
+
 def sent(bridge, op):
     return [m for _, m in bridge.ui if m["op"] == op]
 
@@ -223,8 +235,10 @@ def test_the_mods_tab_lists_the_registry_plugins_after_the_installed_ones(bridge
     pg = open_mods(bridge)
     assert "Browse" not in tab_labels(pg)
     mods = next(n for n in walk(pg["tree"]) if n["type"] == "tab" and n["props"]["label"] == "Mods")
-    titles = [texts_in(g)[0] for g in mods["children"] if g["type"] == "group"]
-    assert titles[-2:] == ["kidev.names", "kidev.future"] and titles.index("One") < titles.index("kidev.names")
+    listed = next(n for n in walk(mods) if n["type"] == "fit")
+    titles = [texts_in(g)[0] for g in listed["children"] if g["type"] == "group"]
+    # Installed first, then the registry's, each part in alphabetical order.
+    assert titles[-2:] == ["kidev.future", "kidev.names"] and titles.index("One") < titles.index("kidev.names")
     assert bridge.browsed >= 1
     names = group_of(pg, "kidev.names")
     assert "Names above units." in texts_in(names)
@@ -375,6 +389,22 @@ def test_about_ends_with_the_log(bridge):
     logs = group_of(open_mods(bridge), "Logs")
     assert texts_in(logs)[0] == "Logs"
     assert len(texts_in(logs)) > 1
+
+
+def test_the_log_colours_warnings_and_errors_and_shows_the_levels_ticked(bridge, monkeypatch):
+    lines = ["12:00:00 INFO core: hello", "12:00:01 WARNING core: slow", "12:00:02 ERROR a.one: broke", "12:00:03 DEBUG core: detail"]
+    monkeypatch.setattr(bridge, "LogTail", lambda source, count: json.dumps(lines), raising=False)
+    pg = open_mods(bridge)
+    logs = group_of(pg, "Logs")
+    shown = [(n["props"]["text"], n["props"].get("tone")) for n in walk(logs) if n["type"] == "text"]
+    assert shown == [(lines[0], None), (lines[1], "warn"), (lines[2], "bad"), (lines[3], None)]
+    pick = next(n for n in walk(logs) if n["type"] == "multi")
+    assert (pick["props"]["label"], pick["props"]["options"], pick["props"]["value"]) == ("Show", ["Info", "Warnings", "Errors"],
+                                                                                          ["Info", "Warnings", "Errors"])
+    pg = changed(pg, pick, ["Errors", "Warnings"])
+    assert [n["props"]["text"] for n in walk(group_of(pg, "Logs")) if n["type"] == "text"] == [lines[1], lines[2]]
+    pg = changed(pg, next(n for n in walk(group_of(pg, "Logs")) if n["type"] == "multi"), [])
+    assert [n["props"]["text"] for n in walk(group_of(pg, "Logs")) if n["type"] == "text"] == ["No line of the levels shown."]
 
 
 def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
@@ -540,22 +570,46 @@ def test_watching_and_deleting_share_one_row_with_delete_on_the_right(bridge):
     assert buttons[-1]["props"]["tone"] == "danger"
 
 
-def test_the_recordings_tab_lists_the_newest_and_shows_more_on_demand(bridge, monkeypatch):
-    monkeypatch.setattr(_mods, "_recordings_shown", [0])
+def matches_in(pg):
+    return [m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]
+
+
+def test_the_recordings_tab_lists_a_page_that_fits_with_links_to_the_others(bridge):
     bridge.recordings = [recording(f"20261014-21{i:04d}-r{i}.ltd2demo") for i in range(45)]
     pg = open_mods(bridge)
-    listed = [m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]
-    assert len(listed) == 20
-    assert any(n["type"] == "text" and n["props"]["text"] == "25 older not listed." for n in walk(pg["tree"]))
-    pg = click(pg, "Show 20 more")
-    assert len([m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]) == 40
-    pg = click(pg, "Show 5 more")
-    assert len([m for m in walk(tab(pg, "Recordings")) if m["type"] == "match"]) == 45
-    assert not any(n["type"] == "button" and n["props"]["label"].startswith("Show ") for n in walk(pg["tree"]))
+    # A guess until the page measures what fits.
+    assert len(matches_in(pg)) == 4
+    listed = next(n for n in walk(tab(pg, "Recordings")) if n["type"] == "fit")
+    assert listed["props"] == {"name": "recordings", "rows": 4, "guess": True, "inner": True}
+    _runtime.ui_event("core", json.dumps({"op": "fit", "page": pg["id"], "name": "recordings", "rows": 6}))
+    pg = sent(bridge, "page.set")[-1]
+    assert [m["props"]["date"] for m in matches_in(pg)][0] == _mods._stamp("20261014-210000-r0.ltd2demo")
+    assert len(matches_in(pg)) == 6
+    assert next(n for n in walk(tab(pg, "Recordings")) if n["type"] == "fit")["props"]["guess"] is False
+    links = [b["props"]["label"] for b in walk(tab(pg, "Recordings")) if b["type"] == "button" and b["props"]["label"] not in
+             ("Import", "Watch", "Share", "Delete", "Stop recording games", "Start recording games", "Move old recordings")]
+    assert links == ["1", "2", "3", "8", ">"]
+    pg = click(pg, "8")
+    assert len(matches_in(pg)) == 3
+    assert bridge.recordings_asked[-1] == (6, 42)
+    labels = [b["props"]["label"] for b in walk(tab(pg, "Recordings")) if b["type"] == "button"]
+    assert "<" in labels and ">" not in labels
+    # Only one page is ever asked for: the frame never reads every recording.
+    assert all(most <= 20 for most, _ in bridge.recordings_asked)
 
 
-def test_many_recordings_keep_the_mods_page_within_one_message(bridge, monkeypatch):
-    monkeypatch.setattr(_mods, "_recordings_shown", [0])
+def test_the_page_links_light_the_page_shown_and_dot_the_far_ones(bridge):
+    bridge.recordings = [recording(f"20261014-21{i:04d}-r{i}.ltd2demo") for i in range(40)]
+    pg = open_mods(bridge)
+    pg = click(pg, "10")
+    pg = click(pg, "8")
+    row = [n for n in walk(tab(pg, "Recordings")) if n["type"] == "row"][-1]
+    shown = [(c["props"].get("label") or c["props"].get("text"), c["props"].get("tone")) for c in row["children"]]
+    assert shown == [("<", "quiet"), ("1", "quiet"), ("...", None), ("6", "quiet"), ("7", "quiet"), ("8", "primary"),
+                     ("9", "quiet"), ("10", "quiet"), (">", "quiet")]
+
+
+def test_many_recordings_keep_the_mods_page_within_one_message(bridge):
     bridge.recordings = [recording(f"20261014-21{i:04d}-r{i}.ltd2demo") for i in range(300)]
     pg = open_mods(bridge)
     # A page of recordings keeps the page well under what one message may carry
@@ -567,12 +621,12 @@ def test_the_recordings_list_sits_apart_from_record_games(bridge):
     bridge.recordings = [recording(), recording("20261013-100000-def.ltd2demo")]
     body = tab(open_mods(bridge), "Recordings")["children"]
     kinds = [(n["type"], n["props"].get("text") if n["type"] == "heading" else None) for n in body]
-    assert kinds[-3:] == [("group", None), ("row", None), ("matches", None)]
+    assert kinds[-3:] == [("group", None), ("row", None), ("fit", None)]
     # A searched page asks for its own recordings by name, never more than a page.
     head = body[-2]
     assert head["props"]["align"] == "split"
     assert [c["type"] for c in head["children"]] == ["heading", "button"]
-    assert [m["type"] for m in body[-1]["children"]] == ["match", "match"]
+    assert [m["type"] for m in body[-1]["children"][0]["children"]] == ["match", "match"]
 
 
 def test_import_asks_the_core_for_a_recording_and_says_why_it_cannot(bridge):
@@ -1197,3 +1251,67 @@ def test_joining_a_friends_lobby_opens_the_mods_menu_on_multiplayer(bridge):
     opened = sent(bridge, "page.open")[-1]
     assert (opened["id"], opened["tab"]) == ("core/mods", "Multiplayer")
     assert "Host: ready" in texts_in(tab(sent(bridge, "page.set")[-1], "Multiplayer"))
+
+
+def mod_titles(pg):
+    listed = next((n for n in walk(tab(pg, "Mods")) if n["type"] == "fit"), None)
+    return [texts_in(g)[0] for g in listed["children"]] if listed else []
+
+
+def plugin(pid, name, state="Loaded", description="d"):
+    return {"id": pid, "name": name, "version": "1.0.0", "author": "x", "description": description, "state": state, "reason": ""}
+
+
+def test_the_installed_plugins_stay_in_alphabetical_order_whatever_their_state(bridge):
+    bridge.plugins = [plugin("c.zed", "Zed"), plugin("c.alpha", "alpha", state="Disabled"), plugin("c.mid", "Mid")]
+    assert mod_titles(open_mods(bridge)) == ["alpha", "Mid", "Zed"]
+    bridge.plugins[1]["state"] = "Loaded"
+    _runtime.mods_changed()
+    assert mod_titles(sent(bridge, "page.set")[-1]) == ["alpha", "Mid", "Zed"]
+
+
+def test_the_mods_tab_searches_and_filters_and_goes_back_to_its_first_page(bridge):
+    bridge.plugins = [plugin(f"c.p{i:02d}", f"Plugin {i:02d}", state="Disabled" if i % 3 == 0 else "Loaded",
+                             description="Draws boards." if i == 7 else "d") for i in range(12)]
+    bridge.distribution = distribution(plugins={})
+    pg = open_mods(bridge)
+    assert len(mod_titles(pg)) == 5
+    pg = click(pg, "3")
+    assert mod_titles(pg)[0] == "Plugin 10"
+    search = next(n for n in walk(tab(pg, "Mods")) if n["type"] == "input")
+    pg = changed(pg, search, "  BOARDS ")
+    assert mod_titles(pg) == ["Plugin 07"]
+    pg = changed(pg, next(n for n in walk(tab(pg, "Mods")) if n["type"] == "input"), "")
+    show = next(n for n in walk(tab(pg, "Mods")) if n["type"] == "choice" and n["props"]["label"] == "Show")
+    assert show["props"]["options"] == ["All", "Installed", "Enabled", "Disabled", "With a problem", "Updates", "Not installed"]
+    pg = changed(pg, show, "Disabled")
+    assert mod_titles(pg) == ["Plugin 00", "Plugin 03", "Plugin 06", "Plugin 09"]
+    pg = changed(pg, next(n for n in walk(tab(pg, "Mods")) if n["type"] == "choice" and n["props"]["label"] == "Show"), "Not installed")
+    assert mod_titles(pg) == ["kidev.future", "kidev.names"]
+    pg = changed(pg, next(n for n in walk(tab(pg, "Mods")) if n["type"] == "choice" and n["props"]["label"] == "Show"), "With a problem")
+    assert mod_titles(pg) == [] and "No plugin matches." in texts_in(tab(pg, "Mods"))
+
+
+def changed(pg, node, value):
+    change(pg, node, value)
+    return sent(bridge_of(), "page.set")[-1]
+
+
+def test_move_old_recordings_sits_beside_record_games_in_red_and_asks_first(bridge):
+    pg = open_mods(bridge)
+    record = group_of(pg, "Record games")
+    buttons = [(b["props"]["label"], b["props"].get("tone")) for b in walk(record) if b["type"] == "button"]
+    assert buttons == [("Start recording games", "primary"), ("Move old recordings", "danger")]
+    click_in(pg, record, "Move old recordings")
+    pop = sent(bridge, "popup")[-1]
+    assert pop["buttons"] == ["Move", "Cancel"] and "recordings/.old" in pop["text"]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 1}))
+    assert getattr(bridge, "moved_old", 0) == 0
+    click_in(pg, record, "Move old recordings")
+    pop = sent(bridge, "popup")[-1]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert bridge.moved_old == 1
+    bridge.move_answer = "the old recordings are already being moved"
+    click_in(pg, record, "Move old recordings")
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": sent(bridge, "popup")[-1]["id"], "index": 0}))
+    assert sent(bridge, "toast")[-1]["text"] == "The old recordings are already being moved"

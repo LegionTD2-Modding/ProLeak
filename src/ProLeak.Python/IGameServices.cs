@@ -218,6 +218,12 @@ public interface IGameServices
     /// leaves out, away from the frame; a card says how it went. Null when the dialog opened, else why not.
     /// </summary>
     string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep);
+    /// <summary>
+    /// Main thread. Moves each recording of <paramref name="folder"/> that no longer plays on this
+    /// game into its <c>.old</c> folder, away from the frame, leaving out the one playing; a card says
+    /// how many, and the Recordings tab is drawn again. Null when it started, else why not.
+    /// </summary>
+    string? MoveOldRecordings(string folder, string? current);
 
     /// <summary>
     /// Main thread. Asks which recording to import (the system's open dialog), then copies it into
@@ -362,6 +368,7 @@ public sealed class NullGameServices : IGameServices
     public bool RecordingStatesChanged() => false;
     public string? WatchingPath() => null;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) => "not in game";
+    public string? MoveOldRecordings(string folder, string? current) => "not in game";
     public string? ImportRecording(string folder, Action imported) => "not in game";
     public string? ShareDebugGames(string folder, string? current, Action finished) => "not in game";
     public string? ShareDebugReport(string folder, string? current, Action<int, int> progress, Action finished) => "not in game";

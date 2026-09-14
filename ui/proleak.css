@@ -1,5 +1,7 @@
 .proleak-page { color: white; }
 .proleak-page .proleak-text { color: white; margin: 0.5vh 0; }
+.proleak-page .proleak-text.proleak-tone-warn { color: #f0a030; }
+.proleak-page .proleak-text.proleak-tone-bad { color: #ff5c5c; }
 .proleak-byline { margin: 0.5vh 0; color: white; font-size: 0.9em; }
 .proleak-byline-author { color: #e6b44c; text-shadow: 1px 1px 3px black; }
 .proleak-byline-version { color: rgba(255, 255, 255, 0.75); }

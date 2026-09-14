@@ -317,6 +317,8 @@ public sealed class FakeGame : IGameServices
     public string? Watching { get; set; }
     public string? WatchingPath() => Watching;
     public string? ShareRecording(string path, ProLeak.Core.Recording.ShareKeep keep) { Shared.Add((path, keep)); return null; }
+    public List<(string Folder, string? Current)> Moved { get; } = new();
+    public string? MoveOldRecordings(string folder, string? current) { Moved.Add((folder, current)); return null; }
     public List<string> Imports { get; } = new();
     public Action? Imported { get; private set; }
     public string? ImportRecording(string folder, Action imported)

@@ -44,6 +44,11 @@ has three buttons:
 :material-delete: **Delete**
 :   Removes the file, after asking.
 
+**Move old recordings**, under **Recordings** in `Mods > Advanced`, moves every recording
+that can no longer be watched on this game version into `ProLeak/recordings/.old`, after asking.
+They leave the list; their files stay in that folder, and moving one back into
+`ProLeak/recordings/` lists it again.
+
 **Import**, at the end of the line over the list, brings in a recording someone shared with you: it
 asks for the file, as a browser asks which file to upload, and copies it into `ProLeak/recordings/`,
 where it lists and plays like your own. A file that is not a ProLeak recording is left out, with the
@@ -63,7 +68,7 @@ with what it did and the command that undoes it:
 | Speed slider | `-speed 2` | Sets the speed: normal speed (1) in the middle, 2, 4 and 8 times faster to the right, half, a quarter and an eighth to the left. |
 | ++space++ | `-standard`, `-overview` | Steps through the views: the standard view, the [overview](#the-overview), the overview looking straight down (as `-orthographic`), then the standard view again. A replay starts in the view **View at the start** sets (the overview looking straight down unless changed); the choice lasts until the next replay. |
 | ++tab++ | | Shows every player's lane (see [The watching HUD](#the-watching-hud)) while held; with autotab off, ++tab++ shows them and ++tab++ again hides them. |
-| Right click on the wave number | `-timeline` | Shows the timeline over the top bar's row of waves, which it hides; again, or a right click on the timeline, hides it. It shows from the start of a replay unless **Show the timeline at the start** is off. It stays where it is, except while ++ctrl+shift++ is held (the game's own key to move its HUD): then it is outlined as the game's own modules are, and dragging it anywhere but its line moves it, and the waves show again. Hidden and shown again, it is back over the waves. |
+| Right click on the wave number | `-timeline` | Shows the timeline over the top bar's row of waves, which it hides; a second right click on the wave number, or a right click on the timeline, hides it again. It shows from the start of a replay unless **Show the timeline at the start** is off. It stays where it is, except while ++ctrl+shift++ is held (the game's own key to move its HUD): then it is outlined as the game's own modules are, and dragging it anywhere but its line moves it, and the waves show again. Hidden and shown again, it is back over the waves. |
 | ++q++ | | Adds the legion spell and the power score to the boards and puts their leak totals in place of their resources (see [The watching HUD](#the-watching-hud)); ++q++ again takes them back. |
 | | `-numbers` | Shows the gold, healing and damage numbers over the units; `-numbers` again hides them. The choice lasts for the session. |
 | | `-autotab` | Turns autotab off in the overview (see [The watching HUD](#the-watching-hud)), or on when **Every lane's fighters in build phases** is off; `-autotab` again turns it back. The choice lasts until the next replay. |

@@ -182,6 +182,21 @@ internal sealed partial class LocalHost
         };
     }
 
+    /// <summary>
+    /// Any thread. Whether the recording at <paramref name="path"/> no longer plays on this game
+    /// (<c>refused</c> as <see cref="RecordingState"/> marks it, or unreadable). Reads the whole
+    /// recording when it was played on another version.
+    /// </summary>
+    public static bool NoLongerPlays(string path, string gameVersion)
+    {
+        DemoHeader header;
+        try { header = RecordingList.Summarise(path).Header; }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException || e is DemoFormatException) { return true; }
+        var sameFiles = header.GameFiles.Count == 0 || header.GameFiles.All(kv => !DriftCheck.RunningFiles.TryGetValue(kv.Key, out var h) || h == kv.Value);
+        if (header.GameVersion == gameVersion && sameFiles) { return false; }
+        return (Read(path, gameVersion).Verdict?.Kind ?? ReplayKind.Refused) == ReplayKind.Refused;
+    }
+
     /// <summary>True once after the Recordings tab's checks found something new.</summary>
     public bool RecordingStatesChanged() => _verdicts?.ChangedNow() ?? false;
 

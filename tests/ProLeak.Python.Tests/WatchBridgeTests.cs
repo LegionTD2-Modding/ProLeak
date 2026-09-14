@@ -122,6 +122,27 @@ public class WatchBridgeTests
     }
 
     [Fact]
+    public void OnlyTheModsMenuMovesTheOldRecordingsAndTheGameBeingRecordedStays()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.MoveOldRecordings());
+        Assert.Empty(_f.Game.Moved);
+        var path = Path.Combine(_f.Runtime.Record.Folder, "20261014-120000-now.ltd2demo");
+        _f.Runtime.Record.CurrentFile = () => path;
+        try
+        {
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.MoveOldRecordings()));
+            var moved = _f.Game.Moved.Single();
+            Assert.Equal(_f.Runtime.Record.Folder, moved.Folder);
+            Assert.Equal(path, moved.Current);
+        }
+        finally
+        {
+            _f.Runtime.Record.CurrentFile = null;
+            _f.Game.Moved.Clear();
+        }
+    }
+
+    [Fact]
     public void OnlyTheModsMenuSetsAReplaySettingAndOnlyToAValueItTakes()
     {
         Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "alone"));
@@ -156,6 +177,11 @@ public class WatchBridgeTests
         Assert.Equal(20, listed.Count);
         Assert.Equal("20271014-132400-p.ltd2demo", JsonTree.Str(Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(listed[0]), "file"));
         Assert.Equal(20, _f.Runtime.Bridge.RecordingsPageSize);
+        // A later page starts past the newest it skips.
+        var second = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(JsonTree.Parse(AsCore(() => _f.Runtime.Bridge.RecordingsJson(3, 20))!));
+        var page = Assert.IsAssignableFrom<IReadOnlyList<object?>>(second["recordings"]);
+        Assert.Equal(new[] { "20271014-130400-p.ltd2demo", "20271014-130300-p.ltd2demo", "20271014-130200-p.ltd2demo" },
+            page.Select(r => JsonTree.Str(Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(r), "file")));
         // The other tests look for their own among the newest.
         foreach (var file in Directory.GetFiles(_f.Runtime.Record.Folder, "20271014-*")) { File.Delete(file); }
     }

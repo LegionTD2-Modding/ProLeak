@@ -321,7 +321,39 @@ internal sealed class GameServices : IGameServices
     public string RecordingState(string path, ProLeak.Core.Recording.DemoHeader header) =>
         Local == null ? "current" : Local.RecordingState(path, header, GameVersion());
 
-    public bool RecordingStatesChanged() => Local?.RecordingStatesChanged() ?? false;
+    public bool RecordingStatesChanged() => (Local?.RecordingStatesChanged() ?? false) | System.Threading.Interlocked.Exchange(ref _recordingsMoved, 0) == 1;
+
+    // Set once the old recordings were moved: the Recordings tab is drawn again.
+    private int _recordingsMoved;
+    private bool _moving;
+
+    public string? MoveOldRecordings(string folder, string? current)
+    {
+        if (_runtime is not { } runtime) { return "ProLeak is not running"; }
+        if (_moving) { return "the old recordings are already being moved"; }
+        _moving = true;
+        var main = runtime.MainQueue;
+        var version = GameVersion();
+        // The one playing stays: it is open.
+        var keep = current ?? WatchingPath();
+        System.Threading.Tasks.Task.Run(() =>
+        {
+            var (moved, failed) = ProLeak.Core.Recording.RecordingArchive.MoveRefused(folder,
+                p => LocalServer.LocalHost.NoLongerPlays(p, version), keep);
+            main.Enqueue(() =>
+            {
+                _moving = false;
+                System.Threading.Interlocked.Exchange(ref _recordingsMoved, 1);
+                var text = moved == 0 ? "Every recording still plays on this game." : $"{moved} recording(s) moved to recordings/{ProLeak.Core.Recording.RecordingArchive.Folder}.";
+                if (failed.Count > 0) { text += $" {failed.Count} could not be moved: {string.Join("; ", failed.Take(3))}."; }
+                runtime.Ui.Send(ProLeak.Core.Logging.LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+                {
+                    ["op"] = "toast", ["header"] = "Old recordings", ["text"] = text, ["seconds"] = failed.Count > 0 ? 15 : 8, ["until_closed"] = failed.Count > 0,
+                }));
+            });
+        });
+        return null;
+    }
 
     public string? WatchControl(string op, float value) => Local == null ? "no recording is playing" : Local.WatchControl(op, value);
 

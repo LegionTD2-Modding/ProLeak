@@ -932,11 +932,14 @@ public sealed partial class Bridge
     /// result, waves, cut, size, the game version it was played on and whether it plays on this
     /// one (<see cref="IGameServices.RecordingState"/>).
     /// </summary>
-    public string RecordingsJson(int most)
+    public string RecordingsJson(int most) => RecordingsJson(most, 0);
+
+    /// <summary>A page of the list: as <see cref="RecordingsJson(int)"/>, past the <paramref name="skip"/> newest.</summary>
+    public string RecordingsJson(int most, int skip)
     {
         RequireModsMenu("RecordingsJson");
         if (_s.Record == null) { return Json.Write(new Dictionary<string, object?> { ["total"] = 0, ["recordings"] = new List<object?>() }); }
-        var listed = RecordingList.Of(_s.Record.Folder, Math.Max(0, most)).Select<RecordingSummary, object?>(r => new Dictionary<string, object?>
+        var listed = RecordingList.Of(_s.Record.Folder, Math.Max(0, most), Math.Max(0, skip)).Select<RecordingSummary, object?>(r => new Dictionary<string, object?>
         {
             ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
             ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
@@ -947,8 +950,8 @@ public sealed partial class Bridge
             ["wave_icon"] = _s.Game.WaveIcon(Math.Max(1, r.Footer?.Waves ?? 1)),
         }).ToList();
         // The next page is read now, off the main thread, so going to it reads nothing on the frame.
-        RecordingsReadAhead = RecordingList.ReadAhead(_s.Record.Folder, Math.Max(0, most) + RecordingsPage,
-            m => _s.Log.Log(LogHub.CoreSource, LogLevel.Warning, m));
+        RecordingsReadAhead = RecordingList.ReadAhead(_s.Record.Folder, Math.Max(0, most),
+            m => _s.Log.Log(LogHub.CoreSource, LogLevel.Warning, m), Math.Max(0, skip) + Math.Max(0, most));
         return Json.Write(new Dictionary<string, object?> { ["total"] = RecordingList.Count(_s.Record.Folder), ["recordings"] = listed });
     }
 
@@ -1040,6 +1043,19 @@ public sealed partial class Bridge
         {
             return $"it could not be deleted: {e.Message}";
         }
+    }
+
+    /// <summary>
+    /// Moves the recordings that no longer play on this game into the recordings folder's
+    /// <c>.old</c> folder, out of the list (the game being recorded stays). Null when it started,
+    /// else why not; a card says how many once done.
+    /// </summary>
+    public string? MoveOldRecordings()
+    {
+        RequireModsMenu("MoveOldRecordings");
+        if (_s.Record == null) { return "recording games is not available"; }
+        Require();
+        return _s.Game.MoveOldRecordings(_s.Record.Folder, _s.Record.CurrentFile?.Invoke());
     }
 
     /// <summary>
@@ -1499,6 +1515,7 @@ public sealed partial class Bridge
         ["Sound"] = "sounds",
         ["SoundNames"] = "sounds",
         ["ShareRecording"] = "recorder",
+        ["MoveOldRecordings"] = "recorder",
         ["SoundUnit"] = "sounds",
         ["UnitJson"] = "world",
         ["UnitsJson"] = "world",
