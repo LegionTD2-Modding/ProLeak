@@ -228,12 +228,16 @@ def _settings(status):
                      _replay_choice("Replay autotab icons", "replay_autotab_icons", _ICONS, replay),
                      _replay_choice("Replay start view", "replay_start_view", _VIEWS, replay),
                      _replay_toggle("Replay start: interface hidden", "replay_start_hide_interface", replay),
-                     _replay_toggle("Replay start: timeline shown", "replay_start_timeline", replay))]
+                     _replay_toggle("Replay start: timeline shown", "replay_start_timeline", replay),
+                     _replay_choice("Replay build phase view", "replay_build_view", _PHASE_VIEWS, replay),
+                     _replay_choice("Replay fight view", "replay_fight_view", _PHASE_VIEWS, replay))]
 
 
 # Where autotab's icons show, and the view a replay starts in, as the choices name them.
 _ICONS = {"Over the units": "over", "Alone, units hidden": "alone", "On the ground, under the units": "ground"}
 _VIEWS = {"Overview": "overview", "Overview from above": "top_down", "Standard": "standard"}
+# The view each build phase or fight switches to as it starts.
+_PHASE_VIEWS = {"Keep the current view": "keep", "Overview": "overview", "Overview from above": "top_down"}
 
 
 def _label(choices, value, default):

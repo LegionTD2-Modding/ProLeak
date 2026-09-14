@@ -86,6 +86,34 @@ internal static class WatchHud
     /// <summary>Where the fighters' icons show while autotab shows every lane (<c>replay_autotab_icons:</c>), read each time.</summary>
     public static Func<ProLeak.Core.Recording.AutotabIcons> IconsSetting { get; set; } = () => ProLeak.Core.Recording.AutotabIcons.Over;
 
+    /// <summary>
+    /// The views a replay starts in and each build phase and each fight switch to
+    /// (<c>replay_start_view:</c>, <c>replay_build_view:</c>, <c>replay_fight_view:</c>), read at each.
+    /// </summary>
+    public static Func<(ProLeak.Core.Recording.PhaseView Build, ProLeak.Core.Recording.PhaseView Fight)> PhaseViews { get; set; } =
+        () => (ProLeak.Core.Recording.PhaseView.Keep, ProLeak.Core.Recording.PhaseView.Keep);
+
+    // The phase the view last followed in a game watched live: a fight (true) or a build phase.
+    private static bool _phaseSeen;
+
+    // A replay: the view its phase asks for (ReplayAutoView). A game watched live: a build phase or
+    // a fight started, the view its setting names, unless it is shown already.
+    private static void PhaseView()
+    {
+        if (Phase.Battle == _phaseSeen) { return; }
+        _phaseSeen = Phase.Battle;
+        var (build, fight) = PhaseViews();
+        if (ProLeak.Core.Recording.ReplayViews.Camera(_phaseSeen ? fight : build) is not { } view) { return; }
+        if (SpectatorOverview.On == view.Overview && TopDown.On == view.TopDown) { return; }
+        if (SpectatorOverview.Set(view.Overview) is { } refused)
+        {
+            Problem?.Invoke("the overview: " + refused);
+            return;
+        }
+        TopDown.Set(view.TopDown && SpectatorOverview.On);
+        Changed();
+    }
+
     /// <summary>A replay starts: autotab follows its setting again, and the view switches by itself again.</summary>
     public static void ReplayStarts() => _autoTab = null;
 
@@ -154,6 +182,7 @@ internal static class WatchHud
         Guard(PaneFloats.Overlays);
         Guard(GroundOverlay.Tick);
         Guard(GoIfDue);
+        Guard(PhaseView);
         if (Grid.Take()) { Guard(() => EnvironmentApi.EnableGridOverlay(enabled: true)); }
         if (Time.unscaledTime < _next) { return; }
         _next = Time.unscaledTime + HudSeconds;
@@ -319,6 +348,8 @@ internal static class WatchHud
         _next = 0f;
         Hook();
         Phase.Reset(WatchPhase.Fight);
+        // The phase a game is watched from never switches the view: only one starting while it plays.
+        _phaseSeen = Phase.Battle;
         Guard(LeakMarks.Begin);
         // A game watched starts in the overview (ViewCycle.Start) until Space or -standard leaves it.
         if (SpectatorOverview.On && !SpectatorOverview.Shown) { Guard(() => SpectatorOverview.Begin()); }

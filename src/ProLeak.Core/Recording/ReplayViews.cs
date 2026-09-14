@@ -14,6 +14,13 @@ public enum ReplayStartView { Overview, TopDown, Standard }
 public enum AutotabIcons { Over, Alone, Ground }
 
 /// <summary>
+/// The view a watched game switches to as a build phase or a fight starts
+/// (<c>replay_build_view:</c>, <c>replay_fight_view:</c>): none (the view stays), the overview, or
+/// the overview looking straight down.
+/// </summary>
+public enum PhaseView { Keep, Overview, TopDown }
+
+/// <summary>
 /// The Mods menu's Replay settings, each a key of proleak.yml: autotab
 /// (<c>replay_autotab:</c>), where its icons show (<c>replay_autotab_icons:</c>), and what a replay
 /// starts with: its view (<c>replay_start_view:</c>), the interface hidden
@@ -28,9 +35,11 @@ public static class ReplayViews
     public const string StartView = "replay_start_view";
     public const string StartHideInterface = "replay_start_hide_interface";
     public const string StartTimeline = "replay_start_timeline";
+    public const string BuildView = "replay_build_view";
+    public const string FightView = "replay_fight_view";
 
     /// <summary>Every key, in the order the menu lists them.</summary>
-    public static IReadOnlyList<string> Keys { get; } = new[] { Autotab, Icons, StartView, StartHideInterface, StartTimeline };
+    public static IReadOnlyList<string> Keys { get; } = new[] { Autotab, Icons, StartView, StartHideInterface, StartTimeline, BuildView, FightView };
 
     /// <summary>The view of its name (<c>overview</c>, <c>top_down</c>, <c>standard</c>), or null.</summary>
     public static ReplayStartView? ParseView(string? name) => name switch
@@ -47,6 +56,33 @@ public static class ReplayViews
         "over" => AutotabIcons.Over,
         "alone" => AutotabIcons.Alone,
         "ground" => AutotabIcons.Ground,
+        _ => null,
+    };
+
+    /// <summary>The phase view of its name (<c>keep</c>, <c>overview</c>, <c>top_down</c>), or null.</summary>
+    public static PhaseView? ParsePhase(string? name) => name switch
+    {
+        "keep" => PhaseView.Keep,
+        "overview" => PhaseView.Overview,
+        "top_down" => PhaseView.TopDown,
+        _ => null,
+    };
+
+    public static string Name(PhaseView view) => view switch
+    {
+        PhaseView.Overview => "overview",
+        PhaseView.TopDown => "top_down",
+        _ => "keep",
+    };
+
+    /// <summary>
+    /// The overview on and looking straight down that a phase starting in <paramref name="view"/>
+    /// switches to, or null when the view stays.
+    /// </summary>
+    public static (bool Overview, bool TopDown)? Camera(PhaseView view) => view switch
+    {
+        PhaseView.Overview => (true, false),
+        PhaseView.TopDown => (true, true),
         _ => null,
     };
 
@@ -97,6 +133,12 @@ public static class ReplayViews
                 if (ParseView(value) is not { } view) { return $"{key}: expected overview, top_down or standard"; }
                 config.ReplayStartView = view;
                 return null;
+            case BuildView:
+            case FightView:
+                if (ParsePhase(value) is not { } phase) { return $"{key}: expected keep, overview or top_down"; }
+                if (key == BuildView) { config.ReplayBuildView = phase; }
+                else { config.ReplayFightView = phase; }
+                return null;
             default:
                 return $"{key} is not a replay setting";
         }
@@ -110,6 +152,8 @@ public static class ReplayViews
         StartView => Name(config.ReplayStartView),
         StartHideInterface => Bool(config.ReplayStartHideInterface),
         StartTimeline => Bool(config.ReplayStartTimeline),
+        BuildView => Name(config.ReplayBuildView),
+        FightView => Name(config.ReplayFightView),
         _ => throw new ArgumentException($"{key} is not a replay setting", nameof(key)),
     };
 

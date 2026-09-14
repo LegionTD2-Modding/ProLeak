@@ -296,14 +296,18 @@ budgets:
         Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Overview, none.ReplayStartView);
         Assert.True(none.ReplayStartHideInterface);
         Assert.True(none.ReplayStartTimeline);
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.Keep, none.ReplayBuildView);
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.Keep, none.ReplayFightView);
         var set = CoreConfig.Load(Write("replay.yml", "replay_autotab: false\nreplay_autotab_icons: alone\nreplay_start_view: top_down\n"
-            + "replay_start_hide_interface: false\nreplay_start_timeline: false\n"));
+            + "replay_start_hide_interface: false\nreplay_start_timeline: false\nreplay_build_view: top_down\nreplay_fight_view: overview\n"));
         Assert.Empty(set.Warnings);
         Assert.False(set.ReplayAutotab);
         Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Alone, set.ReplayAutotabIcons);
         Assert.Equal(ProLeak.Core.Recording.ReplayStartView.TopDown, set.ReplayStartView);
         Assert.False(set.ReplayStartHideInterface);
         Assert.False(set.ReplayStartTimeline);
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.TopDown, set.ReplayBuildView);
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.Overview, set.ReplayFightView);
         var bad = CoreConfig.Load(Write("bad-replay.yml", "replay_autotab: maybe\nreplay_autotab_icons: under\nreplay_start_view: Overview\n"));
         Assert.True(bad.ReplayAutotab);
         Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Over, bad.ReplayAutotabIcons);
@@ -329,6 +333,17 @@ budgets:
     public void AReplayStartsInTheViewItsSettingNames(string name, bool overview, bool topDown)
     {
         Assert.Equal((overview, topDown), ProLeak.Core.Recording.ReplayViews.Camera(ProLeak.Core.Recording.ReplayViews.ParseView(name)!.Value));
+    }
+
+    [Theory]
+    [InlineData("keep", false, false, false)]
+    [InlineData("overview", true, true, false)]
+    [InlineData("top_down", true, true, true)]
+    public void APhaseSwitchesToTheViewItsSettingNamesOrKeepsTheView(string name, bool switches, bool overview, bool topDown)
+    {
+        var view = ProLeak.Core.Recording.ReplayViews.Camera(ProLeak.Core.Recording.ReplayViews.ParsePhase(name)!.Value);
+        Assert.Equal(switches, view.HasValue);
+        if (view is { } v) { Assert.Equal((overview, topDown), v); }
     }
 
     [Fact]

@@ -346,7 +346,8 @@ class FakeBridge:
         self.cave_counts = True
         self.catch_up = "smooth"
         self.replay = {"replay_autotab": "true", "replay_autotab_icons": "over", "replay_start_view": "overview",
-                       "replay_start_hide_interface": "true", "replay_start_timeline": "true"}
+                       "replay_start_hide_interface": "true", "replay_start_timeline": "true",
+                       "replay_build_view": "keep", "replay_fight_view": "keep"}
         self.replay_sets = []
         self.asset_calls = []
         self.local_answer = None

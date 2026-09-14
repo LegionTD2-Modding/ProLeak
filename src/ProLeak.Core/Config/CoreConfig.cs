@@ -117,6 +117,18 @@ public sealed class CoreConfig
     /// <summary>Each replay starts with its timeline shown (<c>replay_start_timeline:</c>, on unless set to false).</summary>
     public bool ReplayStartTimeline { get; set; } = true;
 
+    /// <summary>
+    /// The view a watched game switches to as each build phase starts (<c>replay_build_view:</c>
+    /// <c>keep</c>, <c>overview</c> or <c>top_down</c>; <c>top_down</c> unless set).
+    /// </summary>
+    public ProLeak.Core.Recording.PhaseView ReplayBuildView { get; set; } = ProLeak.Core.Recording.PhaseView.Keep;
+
+    /// <summary>
+    /// The view a watched game switches to as each fight starts (<c>replay_fight_view:</c>, as
+    /// <see cref="ReplayBuildView"/>; <c>overview</c> unless set).
+    /// </summary>
+    public ProLeak.Core.Recording.PhaseView ReplayFightView { get; set; } = ProLeak.Core.Recording.PhaseView.Keep;
+
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
 
@@ -267,6 +279,8 @@ public sealed class CoreConfig
                 case ProLeak.Core.Recording.ReplayViews.StartView:
                 case ProLeak.Core.Recording.ReplayViews.StartHideInterface:
                 case ProLeak.Core.Recording.ReplayViews.StartTimeline:
+                case ProLeak.Core.Recording.ReplayViews.BuildView:
+                case ProLeak.Core.Recording.ReplayViews.FightView:
                     if (ProLeak.Core.Recording.ReplayViews.Set(c, key, scalar) is { } wrong) { c._warnings.Add(wrong); }
                     break;
                 case "render_savings":
