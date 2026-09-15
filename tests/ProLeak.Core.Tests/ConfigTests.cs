@@ -507,10 +507,7 @@ budgets:
         Assert.Null(bad.LocalSettings.SpecialMode);
         Assert.Contains(bad.Warnings, w => w.StartsWith("local_special_mode: expected one of super_fiesta, ordered_chaos", StringComparison.Ordinal));
         Assert.Equal("leak_2_win", CoreConfig.Load(Write("leak.yml", "local_special_mode: leak_2_win\n")).LocalSettings.SpecialMode);
-        var lizards = CoreConfig.Load(Write("lizards.yml", "local_special_mode: lizard_invasion\n"));
-        Assert.Null(lizards.LocalSettings.SpecialMode);
-        Assert.Contains("local_special_mode: the game no longer plays lizard_invasion", lizards.Warnings);
-        Assert.DoesNotContain("lizard_invasion", bad.Warnings.Single(w => w.StartsWith("local_special_mode: expected", StringComparison.Ordinal)));
+        Assert.Equal("lizard_invasion", CoreConfig.Load(Write("lizards.yml", "local_special_mode: lizard_invasion\n")).LocalSettings.SpecialMode);
     }
 
     [Fact]

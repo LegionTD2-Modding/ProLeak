@@ -178,8 +178,6 @@ sets the same modes from its `setup`.
 | `pve` | PvE: the barracks and king upgrades stay closed; each player's mythium becomes a quarter of it in income before the rewards, and each team's gathered mythium is sent for it (mercenaries and king upgrades) on waves drawn at random; the whole map is in view |
 | `vanilla` | Vanilla: its notice only |
 
-Lizard Invasion is not offered: the game disables it and ships none of its rules.
-
 | Arcade mode | |
 |---|---|
 | `x2` | X2: twice each wave's units (bosses too), kings with half again their life and damage, each wave's recommended value doubled, and the kings hasted from wave 5's rewards to wave 9's |

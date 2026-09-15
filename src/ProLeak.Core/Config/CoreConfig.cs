@@ -163,17 +163,12 @@ public sealed class CoreConfig
     public bool LocalShowAllReady { get; set; }
     /// <summary>A local game shows the map's seasonal decorations (<c>local_seasonal:</c>).</summary>
     public bool LocalSeasonal { get; set; }
-    /// <summary>The game's special modes, each at its number (a local game plays all but <see cref="UnplayableSpecialModes"/>).</summary>
+    /// <summary>The special modes a local game can play, each at the game's number for it.</summary>
     public static readonly IReadOnlyList<string> LocalSpecialModes = new[]
     {
         "super_fiesta", "ordered_chaos", "double_lock_in", "lizard_invasion", "blitz", "dual_build_duel", "giga_mercs",
         "leak_2_win", "superhero", "mini_and_wumbo", "tower_defense", "pve", "vanilla",
     };
-    /// <summary>
-    /// The special modes of <see cref="LocalSpecialModes"/> no game plays: the game disables them
-    /// and ships none of their rules. They keep their numbers.
-    /// </summary>
-    public static readonly IReadOnlyList<string> UnplayableSpecialModes = new[] { "lizard_invasion" };
     /// <summary>The arcade modes a local game can play.</summary>
     public static readonly IReadOnlyList<string> LocalArcadeModeNames = new[]
     {
@@ -352,9 +347,8 @@ public sealed class CoreConfig
                     else { c._warnings.Add("local_income_and_chill: expected true or false"); }
                     break;
                 case "local_special_mode":
-                    if (scalar != null && UnplayableSpecialModes.Contains(scalar)) { c._warnings.Add($"local_special_mode: the game no longer plays {scalar}"); }
-                    else if (scalar != null && LocalSpecialModes.Contains(scalar)) { c.LocalSpecialMode = scalar; }
-                    else { c._warnings.Add("local_special_mode: expected one of " + string.Join(", ", LocalSpecialModes.Except(UnplayableSpecialModes))); }
+                    if (scalar != null && LocalSpecialModes.Contains(scalar)) { c.LocalSpecialMode = scalar; }
+                    else { c._warnings.Add("local_special_mode: expected one of " + string.Join(", ", LocalSpecialModes)); }
                     break;
                 case "local_arcade_modes":
                     if (kv.Value is YamlSequenceNode arcade && arcade.Children.All(m => m is YamlScalarNode { Value: { } name } && LocalArcadeModeNames.Contains(name)))
