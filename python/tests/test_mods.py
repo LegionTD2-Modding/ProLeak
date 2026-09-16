@@ -318,12 +318,15 @@ def test_a_hand_copied_plugin_is_marked_once_the_registry_is_known(bridge):
     d["plugins"]["a.one"].update(from_registry=False)
     bridge.distribution = d
     pg = open_mods(bridge)
-    assert "Not from the registry" in texts_in(group_of(pg, "One"))
+    # A tag beside its state, no line of its own.
+    head = next(n for n in walk(group_of(pg, "One")) if n["type"] == "heading")
+    assert (head["props"]["badge"], head["props"]["tag"]) == ("Loaded", "Not from the registry")
+    assert "Not from the registry" not in texts_in(group_of(pg, "One"))[1:]
     bridge.distribution = distribution(registry=[], error="offline")
     bridge.distribution["plugins"]["a.one"]["from_registry"] = False
     _runtime.mods_changed()
     pg = sent(bridge, "page.set")[-1]
-    assert "Not from the registry" not in texts_in(group_of(pg, "One"))
+    assert "tag" not in next(n for n in walk(group_of(pg, "One")) if n["type"] == "heading")["props"]
 
 
 def test_a_newer_proleak_is_announced_and_installed_in_one_click(bridge):
@@ -588,7 +591,7 @@ def test_the_recordings_tab_lists_a_page_that_fits_with_links_to_the_others(brid
     # A guess until the page measures what fits.
     assert len(matches_in(pg)) == 4
     listed = next(n for n in walk(tab(pg, "Recordings")) if n["type"] == "fit")
-    assert listed["props"] == {"name": "recordings", "rows": 4, "guess": True, "inner": True}
+    assert listed["props"] == {"name": "recordings", "rows": 4, "guess": True, "inner": True, "even": True}
     _runtime.ui_event("core", json.dumps({"op": "fit", "page": pg["id"], "name": "recordings", "rows": 6}))
     pg = sent(bridge, "page.set")[-1]
     assert [m["props"]["date"] for m in matches_in(pg)][0] == _mods._stamp("20261014-210000-r0.ltd2demo")

@@ -806,3 +806,28 @@ test('a tab holding a list paged to fit never scrolls; another tab does', () => 
   const other = body(page(pg, () => {}, React, {}));
   assert.ok(field('scrollable')(other) && !field('proleak-tabbody-fit')(other));
 });
+
+test('a heading can carry a plain tag after its badge', () => {
+  const el = page({ id: 'p', title: 'T', tree: { type: 'heading', wid: 'p/1', props: { text: 'One', badge: 'Loaded', tone: 'good',
+    tag: 'Not from the registry' } } }, () => {}, React, {});
+  const spans = el.children[0].children.filter((c) => c && c.type === 'span');
+  assert.deepStrictEqual(spans.map((s) => s.children[0]), ['Loaded', 'Not from the registry']);
+  assert.ok(field('proleak-badge-tag')(spans[1]) && field('proleak-badge-neutral')(spans[1]));
+});
+
+test('an even fit list makes every row as tall as the tallest it has shown, and may then ask for more', () => {
+  const sent = [];
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'fit', wid: 'core/mods/1', props: { name: 'recordings', rows: 3, even: true }, children: [] } };
+  const ref = find(page(pg, (m) => sent.push(m), React, {}), field('proleak-fit')).props.ref;
+  const dom = fitDom([100, 140], 800, 100, 0);
+  dom.children.forEach((r) => { r.style = {}; });
+  ref(dom);
+  assert.deepStrictEqual(dom.children.map((r) => r.style.minHeight), ['140px', '140px']);
+  // Room 800 - 100 - 12 = 688 for rows of 140 and gaps of 10: 4, more than listed, asked for.
+  assert.deepStrictEqual(sent, [{ op: 'fit', page: 'core/mods', name: 'recordings', rows: 4 }]);
+  // A later page of shorter rows keeps them at the tallest height seen.
+  const later = fitDom([90, 90], 800, 100, 0);
+  later.children.forEach((r) => { r.style = {}; });
+  ref(later);
+  assert.deepStrictEqual(later.children.map((r) => r.style.minHeight), ['140px', '140px']);
+});

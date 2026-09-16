@@ -685,7 +685,8 @@ def _recordings():
     if not entries:
         return [bar, ui.text("No recording matches." if searched else
                              "No recordings yet. Turn on Record games in the Advanced tab, then play a game, or import one.")]
-    return [bar, ui._fit("recordings", size, "recordings" not in _fits, ui._matches(*[_recording_row(r) for r in entries]), inner=True)]
+    return [bar, ui._fit("recordings", size, "recordings" not in _fits, ui._matches(*[_recording_row(r) for r in entries]),
+                         inner=True, even=True)]
 
 
 def _recording_haystack(r):
@@ -901,8 +902,6 @@ def _plugin_row(pl, dist=None):
         end.append(ui._small("Delete", lambda: _ask_delete_plugin(pl), "danger") if dev
                    else ui._small("Uninstall", lambda: _ask_uninstall(pl), "danger"))
     lines = [reason, pl.get("description", "")]
-    if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry") and not dev:
-        lines.append("Not from the registry")
     if source.get("error"):
         lines.append(f"Update failed: {source['error']}")
     if source.get("check_error"):
@@ -914,6 +913,9 @@ def _plugin_row(pl, dist=None):
     # A plugin added from a folder on this computer is marked Local, top right.
     box = ui.entry(pl["name"], *lines, badge=badge, tone=tone, author=pl["author"], version=pl["version"],
                    icon=pl.get("icon") or listed.get("icon") or _HELMET, corner="Local" if dev else None)
+    # A plugin copied in by hand: a tag beside its state.
+    if known and pid in (dist.get("plugins") or {}) and not source.get("from_registry") and not dev:
+        box.children[0].props["tag"] = "Not from the registry"
     box.children.append(ui.row(*start, ui.row(*end, align="end"), align="split"))
     return box
 

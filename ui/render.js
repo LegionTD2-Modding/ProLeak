@@ -283,6 +283,7 @@ var ProLeakRender = (function () {
     // listed (more once, while Python still guesses), so lists of uneven rows settle. An even list
     // makes every row as tall as the tallest it has shown, so its count can grow too.
     pg.fits = pg.fits || {};
+    pg.tallest = pg.tallest || {};
     function fitted(el, p) {
       var body = el.parentNode;
       while (body && !(body.className && String(body.className).split(' ').indexOf('proleak-tabbody') >= 0)) { body = body.parentNode; }
@@ -294,6 +295,12 @@ var ProLeakRender = (function () {
       var gap = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
       var tallest = Math.max.apply(null, rects.map(function (r) { return r.height; }));
       if (!(tallest > 0)) { return; }
+      if (p.even) {
+        tallest = pg.tallest[p.name] = Math.max(tallest, pg.tallest[p.name] || 0);
+        rows.forEach(function (r) {
+          if (r.style) { r.style.boxSizing = 'border-box'; r.style.minHeight = tallest + 'px'; }
+        });
+      }
       var after = 0;
       for (var next = el.nextSibling; next; next = next.nextSibling) {
         if (next.getBoundingClientRect) { after += next.getBoundingClientRect().height; }
@@ -301,7 +308,7 @@ var ProLeakRender = (function () {
       var room = body.getBoundingClientRect().bottom - el.getBoundingClientRect().top - after - FitSpare;
       var fit = Math.max(1, Math.floor((room + gap) / (tallest + gap)));
       var listed = Number(p.rows) || 0;
-      if (pg.fits[p.name] === fit || fit === listed || (!p.guess && fit > listed)) { return; }
+      if (pg.fits[p.name] === fit || fit === listed || (!p.guess && !p.even && fit > listed)) { return; }
       pg.fits[p.name] = fit;
       send({ op: 'fit', page: pg.id, name: String(p.name), rows: fit });
     }
@@ -546,7 +553,9 @@ var ProLeakRender = (function () {
         case 'heading':
           return h('h1', { key: node.wid, className: 'proleak-heading' },
             p.icon ? h('img', { className: 'proleak-heading-icon', src: String(p.icon), alt: '' }) : null, String(p.text),
-            p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null);
+            p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null,
+            // A second, plain tag at the heading's right end (a plugin not from the registry).
+            p.tag ? h('span', { className: 'proleak-badge proleak-badge-neutral proleak-badge-tag' }, String(p.tag)) : null);
         case 'image': return h('img', { key: node.wid, className: 'proleak-image', src: p.src });
         // ProLeak's whole logo, its layers stacked as on the logo tab.
         case 'logo':

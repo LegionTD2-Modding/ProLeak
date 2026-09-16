@@ -434,11 +434,14 @@ def _line(s, tone=None):
     return Widget("text", props)
 
 
-def _fit(name, rows, guess, *widgets, inner=False):
+def _fit(name, rows, guess, *widgets, inner=False, even=False):
     """A page of a Mods page list: `widgets` are its `rows` rows (or with `inner`, its one widget's
     children are). Once drawn, the page says how many rows fit its tab without scrolling (op `fit`);
     `guess` while no count was told yet. With `even`, every row is as tall as the tallest seen."""
-    return Widget("fit", {"name": str(name), "rows": int(rows), "guess": bool(guess), "inner": bool(inner)}, children=widgets)
+    props = {"name": str(name), "rows": int(rows), "guess": bool(guess), "inner": bool(inner)}
+    if even:
+        props["even"] = True
+    return Widget("fit", props, children=widgets)
 
 
 def _bar(*widgets):

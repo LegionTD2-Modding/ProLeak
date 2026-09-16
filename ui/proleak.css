@@ -384,18 +384,22 @@
 .options-container li.proleak-bar { display: flex; align-items: center; padding: 0.5rem 1rem; }
 .proleak-bar > * { flex: none; margin: 0 0.6vw 0 0; }
 .proleak-bar > :last-child { margin-right: 0; }
-.proleak-bar > .proleak-pager { flex: 1 1 auto; }
+.proleak-bar > .proleak-pager { flex: 1 0 auto; }
 .proleak-bar > .proleak-small { margin-top: 0; }
 .options-container li.proleak-field.proleak-field-bare { display: inline-block; background: none; margin: 0; padding: 0; }
 .options-container li.proleak-field.proleak-field-bare .value { width: auto; }
 .proleak-bar .proleak-input { width: 14vw; height: 2.4rem; box-sizing: border-box; }
-.proleak-bar .proleak-dropdown { width: 11vw; }
+/* The game sizes every dropdown button for its options rows (320px, more at larger scales): here
+   one is as wide as its longest choice. */
+.proleak-bar .proleak-dropdown { width: 10em; }
+.options-container .proleak-bar .proleak-dropdown .dropdown-button,
+.options-container .proleak-row-split .proleak-dropdown .dropdown-button { width: 100%; box-sizing: border-box; }
 /* A heading with a control at its right (the log's levels). */
 .proleak-row-split > .proleak-heading { margin: 0; }
-.proleak-row-split .proleak-dropdown { width: 16vw; }
+.proleak-row-split .proleak-dropdown { width: 14em; }
 /* Page links: each one wide, the dots too, so they keep their width whatever page shows. */
 .proleak-pager { display: flex; justify-content: center; align-items: center; }
-.proleak-small.proleak-pager-link, .proleak-pager-dots { width: 3.2rem; margin: 0 0.15vw; padding: 6px 0; text-align: center;
+.proleak-small.proleak-pager-link, .proleak-pager-dots { flex: none; width: 3.2rem; margin: 0 0.15vw; padding: 6px 0; text-align: center;
   box-sizing: border-box; }
 .proleak-small.proleak-pager-link:hover { padding: 3px 0; }
 .proleak-pager-dots { display: inline-block; border: 1px solid transparent; color: #cfcfcf; }
@@ -408,3 +412,7 @@
 .proleak-fit-mods .proleak-group .proleak-heading { margin-bottom: 0.2vh; }
 .proleak-fit-mods .proleak-text, .proleak-fit-mods .proleak-byline { margin: 0.2vh 0; }
 .proleak-fit-mods .proleak-small { margin-top: 0.3vh; }
+/* A recording row as tall as the tallest shown (render.js sets it): its buttons at its foot. */
+.proleak-matches .match-history-row.proleak-match { display: flex; flex-direction: column; }
+.proleak-matches .match-history-row.proleak-match .proleak-match-game { flex: 1 0 auto; }
+.proleak-badge.proleak-badge-tag { margin-left: 0.4vw; }
