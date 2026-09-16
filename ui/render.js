@@ -5,6 +5,31 @@ var ProLeakRender = (function () {
   // The room a fit list leaves free under its page links, in pixels.
   var FitSpare = 12;
 
+  // How many page numbers a list's page links show: with more pages, the first, the last, the one
+  // shown and its neighbours, dots (null) for the pages between.
+  var PagerSlots = 7;
+
+  // The page numbers (from 0) and dots a list's page links show for `page` of `pages`: always
+  // PagerSlots of them once there are that many pages, so the links keep their width.
+  function pagerSlots(page, pages) {
+    var all = [], i;
+    if (pages <= PagerSlots) {
+      for (i = 0; i < pages; i++) { all.push(i); }
+      return all;
+    }
+    var edge = PagerSlots - 2;
+    if (page < edge - 1) {
+      for (i = 0; i < edge; i++) { all.push(i); }
+      return all.concat([null, pages - 1]);
+    }
+    if (page > pages - edge) {
+      all = [0, null];
+      for (i = pages - edge; i < pages; i++) { all.push(i); }
+      return all;
+    }
+    return [0, null, page - 1, page, page + 1, null, pages - 1];
+  }
+
   // Whether a page's tree is one tab bar: the builder's column holding only its tabs.
   function onlyTabs(tree) {
     if (!tree) { return false; }
@@ -104,6 +129,10 @@ var ProLeakRender = (function () {
     // the top of the page would cut it.
     function field(node, control) {
       var p = node.props || {};
+      // Without a label (a list's search or filter): the control alone.
+      if (!p.label && !p.help && !p.subtitle) {
+        return h('li', { key: node.wid, className: 'proleak-field proleak-field-bare' }, h('div', { className: 'value' }, control));
+      }
       return h('li', { key: node.wid, className: 'proleak-field' },
         h('div', { className: 'description' }, String(p.label || ''),
           p.help ? h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeTip },
@@ -459,6 +488,29 @@ var ProLeakRender = (function () {
         h('div', { className: 'proleak-match-actions' }, kids()));
     }
 
+    // A list's page links: back, the page numbers (the one shown lit) with dots between, on. Always
+    // as wide: the arrows keep their place at the first and last page, unseen.
+    function pager(node) {
+      var p = node.props || {};
+      var pages = Math.max(1, Number(p.pages) || 1);
+      var at = Math.min(pages - 1, Math.max(0, Number(p.page) || 0));
+      var go = function (to) { return function () { event(node.wid, 'change', to); }; };
+      var link = function (key, label, to, lit, hidden) {
+        return h('div', { key: key, className: 'button proleak-small proleak-pager-link' + (lit ? ' em' : ' proleak-quiet') +
+          (hidden ? ' proleak-pager-hidden' : ''), onMouseDown: hidden ? undefined : go(to) }, label);
+      };
+      var parts = [];
+      if (pages > 1) {
+        parts.push(link('back', '<', at - 1, false, at === 0));
+        pagerSlots(at, pages).forEach(function (i, n) {
+          parts.push(i === null ? h('span', { key: 'dots' + n, className: 'proleak-pager-dots' }, '...')
+            : link('p' + n, String(i + 1), i, i === at, false));
+        });
+        parts.push(link('on', '>', at + 1, false, at === pages - 1));
+      }
+      return h('div', { key: node.wid, className: 'proleak-pager' }, parts);
+    }
+
     function build(node) {
       if (!node) { return null; }
       var p = node.props || {};
@@ -511,13 +563,18 @@ var ProLeakRender = (function () {
         case 'color': return colorPicker(node);
         case 'input':
           return field(node, h('input', { type: 'text', className: 'proleak-input', defaultValue: p.value,
+            placeholder: p.placeholder ? text(String(p.placeholder).toLowerCase(), String(p.placeholder)) : undefined,
             onBlur: function (ev) { event(node.wid, 'change', ev.target.value); },
             onKeyDown: function (ev) { if (ev.keyCode === 13) { event(node.wid, 'change', ev.target.value); } } }));
         // A page of a list, as many rows as fit the open tab without scrolling: once drawn, it says
         // how many fit (Python lists that many from then on), from the tallest row, the room from
         // the list's top to the tab's foot, and what stands under the list (its page links).
         case 'fit':
-          return h('div', { key: node.wid, className: 'proleak-fit', ref: function (el) { if (el) { fitted(el, p); } } }, kids());
+          return h('div', { key: node.wid, className: 'proleak-fit proleak-fit-' + String(p.name),
+            ref: function (el) { if (el) { fitted(el, p); } } }, kids());
+        // The line over a list: its search, page links, filter and buttons.
+        case 'bar': return h('li', { key: node.wid, className: 'proleak-bar' }, kids());
+        case 'pager': return pager(node);
         case 'table':
           return h('table', { key: node.wid, className: 'proleak-table' },
             h('thead', null, h('tr', null, (p.headers || []).map(function (c, i) { return h('th', { key: i }, String(c)); }))),
@@ -553,10 +610,13 @@ var ProLeakRender = (function () {
             return h('div', props, labels[i]);
           });
           var body = tabs[active] ? (tabs[active].children || []).map(build) : [];
+          // A tab with a list paged to fit never scrolls; one with a part that scrolls on its own
+          // gives that part the rest of its height.
+          var fits = tabs[active] && (tabs[active].children || []).some(function (c) { return c && c.type === 'fit'; });
           // A rebuilt page keeps each tab's scroll: the menu rebuilds on every change it shows.
           var at = key + '/' + labels[active];
           var scroll = {
-            key: at, className: 'proleak-tabbody scrollable',
+            key: at, className: 'proleak-tabbody' + (fits ? ' proleak-tabbody-fit' : ' scrollable'),
             onScroll: function (ev) { pg.scroll[at] = ev.target.scrollTop; },
             ref: function (el) { if (el && pg.scroll[at]) { el.scrollTop = pg.scroll[at]; } },
           };
@@ -573,7 +633,7 @@ var ProLeakRender = (function () {
     return h('ul', { className: 'options-container proleak-page' + (onlyTabs(pg.tree) ? ' proleak-page-tabbed' : '') }, build(pg.tree));
   }
 
-  return { page: page, helpBelow: helpBelow, tipShift: tipShift, placeTip: placeTip };
+  return { page: page, helpBelow: helpBelow, tipShift: tipShift, placeTip: placeTip, pagerSlots: pagerSlots };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakRender; }

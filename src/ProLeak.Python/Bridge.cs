@@ -939,20 +939,62 @@ public sealed partial class Bridge
     {
         RequireModsMenu("RecordingsJson");
         if (_s.Record == null) { return Json.Write(new Dictionary<string, object?> { ["total"] = 0, ["recordings"] = new List<object?>() }); }
-        var listed = RecordingList.Of(_s.Record.Folder, Math.Max(0, most), Math.Max(0, skip)).Select<RecordingSummary, object?>(r => new Dictionary<string, object?>
-        {
-            ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
-            ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
-            ["version"] = r.Header.GameVersion, ["replay"] = _s.Game.RecordingState(r.Path, r.Header),
-            ["card"] = r.Footer?.Card is { } c ? CardJson(c) : null,
-            // The creature of the wave the game ended on, as the game's match history shows it;
-            // a game left before wave 1 shows wave 1's.
-            ["wave_icon"] = _s.Game.WaveIcon(Math.Max(1, r.Footer?.Waves ?? 1)),
-        }).ToList();
+        var listed = RecordingList.Of(_s.Record.Folder, Math.Max(0, most), Math.Max(0, skip)).Select(Listed).ToList();
         // The next page is read now, off the main thread, so going to it reads nothing on the frame.
         RecordingsReadAhead = RecordingList.ReadAhead(_s.Record.Folder, Math.Max(0, most),
             m => _s.Log.Log(LogHub.CoreSource, LogLevel.Warning, m), Math.Max(0, skip) + Math.Max(0, most));
         return Json.Write(new Dictionary<string, object?> { ["total"] = RecordingList.Count(_s.Record.Folder), ["recordings"] = listed });
+    }
+
+    // A recording as the list shows it.
+    private object? Listed(RecordingSummary r) => new Dictionary<string, object?>
+    {
+        ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["slot"] = r.Header.Slot,
+        ["local"] = r.Header.Local, ["result"] = r.Footer?.Result, ["waves"] = r.Footer?.Waves, ["cut"] = r.Cut, ["size"] = r.Size,
+        ["version"] = r.Header.GameVersion, ["replay"] = _s.Game.RecordingState(r.Path, r.Header),
+        ["card"] = r.Footer?.Card is { } c ? CardJson(c) : null,
+        // The creature of the wave the game ended on, as the game's match history shows it;
+        // a game left before wave 1 shows wave 1's.
+        ["wave_icon"] = _s.Game.WaveIcon(Math.Max(1, r.Footer?.Waves ?? 1)),
+    };
+
+    /// <summary>
+    /// Every recording, newest first, as JSON: each its file, map, queue, whether it is local, its
+    /// result, whether it was cut and the game version it was played on (what a search or filter
+    /// of the list looks at). Reads the head and end of each recording not read yet.
+    /// </summary>
+    public string RecordingIndexJson()
+    {
+        RequireModsMenu("RecordingIndexJson");
+        if (_s.Record == null) { return "[]"; }
+        return Json.Write(RecordingList.Of(_s.Record.Folder, int.MaxValue).Select<RecordingSummary, object?>(r => new Dictionary<string, object?>
+        {
+            ["file"] = System.IO.Path.GetFileName(r.Path), ["map"] = r.Header.Map, ["queue"] = r.Header.Queue, ["local"] = r.Header.Local,
+            ["result"] = r.Footer?.Result, ["cut"] = r.Cut, ["version"] = r.Header.GameVersion,
+        }).ToList());
+    }
+
+    /// <summary>
+    /// The recordings named in <paramref name="files"/> (a JSON list of file names in the recordings
+    /// folder), in that order, as <see cref="RecordingsJson(int)"/> lists them. A name that is not
+    /// a recording there is left out.
+    /// </summary>
+    public string RecordingsNamedJson(string files)
+    {
+        RequireModsMenu("RecordingsNamedJson");
+        var names = JsonTree.Parse(files) as IReadOnlyList<object?> ?? throw new ArgumentException("RecordingsNamedJson: a JSON list of file names");
+        if (names.Count > RecordingsPage) { throw new ArgumentException($"RecordingsNamedJson: at most {RecordingsPage} recordings"); }
+        var listed = new List<object?>();
+        foreach (var name in names.OfType<string>())
+        {
+            if (RecordingPath(name).Path is not { } path) { continue; }
+            try { listed.Add(Listed(RecordingList.Summarise(path))); }
+            catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException || e is DemoFormatException)
+            {
+                // A file this version cannot read as a recording, now or at all: left out, as from the list.
+            }
+        }
+        return Json.Write(new Dictionary<string, object?> { ["total"] = listed.Count, ["recordings"] = listed });
     }
 
     /// <summary>The reading ahead of the page after the last listing.</summary>

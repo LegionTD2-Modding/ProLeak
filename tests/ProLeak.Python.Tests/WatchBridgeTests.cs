@@ -200,6 +200,41 @@ public class WatchBridgeTests
         foreach (var file in Directory.GetFiles(_f.Runtime.Record.Folder, "20281014-*")) { File.Delete(file); }
     }
 
+    // A search or filter of the list looks at every recording: the index names each with what they
+    // look at, newest first.
+    [Fact]
+    public void TheIndexNamesEveryRecordingWithWhatASearchLooksAt()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.RecordingIndexJson());
+        // Newer than every other test's, which share the folder.
+        Recording("20291014-130000-x.ltd2demo");
+        Recording("20291014-140000-x.ltd2demo");
+        var index = Assert.IsAssignableFrom<IReadOnlyList<object?>>(JsonTree.Parse(AsCore(() => _f.Runtime.Bridge.RecordingIndexJson())!));
+        Assert.Equal(Directory.GetFiles(_f.Runtime.Record.Folder, "*.ltd2demo").Length, index.Count);
+        var first = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(index[0]);
+        Assert.Equal("20291014-140000-x.ltd2demo", JsonTree.Str(first, "file"));
+        Assert.Equal(("Normal", "Won", "26.10", "legiontd2"), (JsonTree.Str(first, "queue"), JsonTree.Str(first, "result"), JsonTree.Str(first, "version"), JsonTree.Str(first, "map")));
+        foreach (var file in Directory.GetFiles(_f.Runtime.Record.Folder, "20291014-*")) { File.Delete(file); }
+    }
+
+    // A page of a searched list: the recordings it names, in its order, and nothing outside the folder.
+    [Fact]
+    public void NamedRecordingsListInTheirOrderAndOnlyFromTheFolder()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.RecordingsNamedJson("[]"));
+        Recording("20261014-150500-n.ltd2demo");
+        Recording("20261014-150600-n.ltd2demo");
+        var json = AsCore(() => _f.Runtime.Bridge.RecordingsNamedJson(
+            "[\"20261014-150500-n.ltd2demo\",\"../20261014-150600-n.ltd2demo\",\"none.ltd2demo\",\"20261014-150600-n.ltd2demo\"]"))!;
+        var listing = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(JsonTree.Parse(json));
+        var listed = Assert.IsAssignableFrom<IReadOnlyList<object?>>(listing["recordings"]);
+        Assert.Equal(new[] { "20261014-150500-n.ltd2demo", "20261014-150600-n.ltd2demo" },
+            listed.Select(r => JsonTree.Str(Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(r), "file")));
+        Assert.Contains("\"replay\":\"current\"", json);
+        // At most a page of them.
+        Assert.ThrowsAny<Exception>(() => AsCore(() => _f.Runtime.Bridge.RecordingsNamedJson("[" + string.Join(",", Enumerable.Repeat("\"a.ltd2demo\"", 21)) + "]")));
+    }
+
     [Fact]
     public void TheListNamesEachRecordingsGame()
     {

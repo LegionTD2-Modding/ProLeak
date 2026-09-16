@@ -739,3 +739,70 @@ test('a line in a tone shows in its colour class, a plain line without one', () 
   assert.ok(find(el, field('proleak-tone-warn')));
   assert.strictEqual(find(el, (e) => e.children && e.children[0] === 'hello').props.className, 'proleak-text');
 });
+
+const { pagerSlots } = require('../render.js');
+
+test('page links keep seven numbers once there are that many pages, dots for the pages between', () => {
+  assert.deepStrictEqual(pagerSlots(0, 3), [0, 1, 2]);
+  assert.deepStrictEqual(pagerSlots(0, 10), [0, 1, 2, 3, 4, null, 9]);
+  assert.deepStrictEqual(pagerSlots(3, 10), [0, 1, 2, 3, 4, null, 9]);
+  assert.deepStrictEqual(pagerSlots(4, 10), [0, null, 3, 4, 5, null, 9]);
+  assert.deepStrictEqual(pagerSlots(6, 10), [0, null, 5, 6, 7, 8, 9]);
+  assert.deepStrictEqual(pagerSlots(9, 10), [0, null, 5, 6, 7, 8, 9]);
+  for (let pages = 7; pages < 40; pages++) {
+    for (let at = 0; at < pages; at++) {
+      const slots = pagerSlots(at, pages);
+      assert.strictEqual(slots.length, 7);
+      assert.ok(slots.indexOf(at) >= 0 && slots[0] === 0 && slots[6] === pages - 1);
+      // Dots stand for two pages or more, never for one a number could show.
+      slots.forEach((s, i) => { if (s === null) { assert.ok(slots[i + 1] - slots[i - 1] > 2); } });
+    }
+  }
+});
+
+function pagerEl(at, pages, sent) {
+  const tree = { type: 'pager', wid: 'core/mods/9', props: { page: at, pages } };
+  return page({ id: 'core/mods', title: 'T', tree }, (m) => sent.push(m), React, {});
+}
+
+test('page links light the page shown, keep their arrows unseen at the ends and go where clicked', () => {
+  const sent = [];
+  const el = find(pagerEl(0, 10, sent), field('proleak-pager'));
+  const labels = el.children.map((c) => c.children[0]);
+  assert.deepStrictEqual(labels, ['<', '1', '2', '3', '4', '5', '...', '10', '>']);
+  assert.ok(field('proleak-pager-hidden')(el.children[0]));
+  assert.ok(!field('proleak-pager-hidden')(el.children[8]));
+  assert.ok(field('em')(el.children[1]));
+  assert.ok(field('proleak-pager-dots')(el.children[6]));
+  el.children[7].props.onMouseDown();
+  el.children[8].props.onMouseDown();
+  assert.deepStrictEqual(sent.map((m) => m.value), [9, 1]);
+  // One page: the box stays, empty, so the line keeps its layout.
+  assert.deepStrictEqual(find(pagerEl(0, 1, []), field('proleak-pager')).children, []);
+});
+
+test('a list\'s line holds its search, written in, and its filter without a label', () => {
+  const tree = { type: 'bar', wid: 'p/0', props: {}, children: [
+    { type: 'input', wid: 'p/1', props: { label: '', value: '', placeholder: 'Search' } },
+    { type: 'choice', wid: 'p/2', props: { label: '', options: ['All', 'Won'], value: 'All' } }] };
+  const el = page({ id: 'core/mods', title: 'T', tree }, () => {}, React, { loc: (k, f) => (k === 'search' ? 'Chercher' : f) });
+  const bar = find(el, field('proleak-bar'));
+  assert.strictEqual(bar.type, 'li');
+  assert.strictEqual(find(bar, (e) => e.type === 'input').props.placeholder, 'Chercher');
+  assert.ok(!find(bar, field('description')));
+  assert.strictEqual(bar.children.filter(field('proleak-field-bare')).length, 2);
+});
+
+test('a tab holding a list paged to fit never scrolls; another tab does', () => {
+  const tree = { type: 'tabs', wid: 'p/0', props: {}, children: [
+    { type: 'tab', wid: 'p/1', props: { label: 'List' }, children: [{ type: 'fit', wid: 'p/2', props: { name: 'mods', rows: 1 }, children: [] }] },
+    { type: 'tab', wid: 'p/3', props: { label: 'Other' }, children: [{ type: 'text', wid: 'p/4', props: { text: 'x' } }] }] };
+  const pg = { id: 'core/mods', title: 'T', tree };
+  const body = (el) => find(el, field('proleak-tabbody'));
+  const first = body(page(pg, () => {}, React, {}));
+  assert.ok(field('proleak-tabbody-fit')(first) && !field('scrollable')(first));
+  assert.ok(find(first, field('proleak-fit-mods')));
+  pg.tabs.tabs0 = 'Other';
+  const other = body(page(pg, () => {}, React, {}));
+  assert.ok(field('scrollable')(other) && !field('proleak-tabbody-fit')(other));
+});

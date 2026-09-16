@@ -588,6 +588,17 @@ class FakeBridge:
         self.recordings_asked = getattr(self, "recordings_asked", []) + [(most, skip)]
         return json.dumps({"total": len(self.recordings), "recordings": self.recordings[skip:skip + most]})
 
+    def RecordingIndexJson(self):
+        keys = ("file", "map", "queue", "local", "result", "cut", "version")
+        return json.dumps([{k: r.get(k) for k in keys} for r in self.recordings])
+
+    def RecordingsNamedJson(self, files):
+        names = json.loads(files)
+        self.named_asked = getattr(self, "named_asked", []) + [names]
+        by_name = {r["file"]: r for r in self.recordings}
+        listed = [by_name[n] for n in names if n in by_name]
+        return json.dumps({"total": len(listed), "recordings": listed})
+
     def MoveOldRecordings(self):
         self.moved_old = getattr(self, "moved_old", 0) + 1
         return getattr(self, "move_answer", None)

@@ -69,10 +69,10 @@ def _build(p):
     if dist is not None:
         _runtime.bridge().BrowsePlugins()
     p.title = _title(dist)
-    tabs = [ui.tab("Mods", *_mods_tab(plugins, status, dist)), ui.tab("Recordings", *_watching(), *_record(), *_recordings())]
+    tabs = [ui.tab("Mods", *_mods_tab(plugins, status, dist)), ui.tab("Recordings", *_watching(), *_recordings())]
     # Multiplayer is paused: its tab shows greyed out for everyone.
     tabs.append(ui.tab("Multiplayer", *(_friends() if status.get("dev") else []), unavailable="Coming soon"))
-    tabs += [ui.tab("Advanced", *_settings(status), *_sharing(), *_stream(), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
+    tabs += [ui.tab("Advanced", *_settings(status), *_record(), *_stream(), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
     p.tabs(*tabs)
 
 
@@ -89,7 +89,7 @@ _FILTERS = {
 }
 
 # What each paged list shows (by name): its search and its filter, and the page shown.
-_view = {"search": "", "filter": "All"}
+_view = {"mods": {"search": "", "filter": "All"}, "recordings": {"search": "", "filter": "All"}}
 _pages = {"mods": 0, "recordings": 0}
 # How many rows of each paged list fit their tab, as the page measured it; a guess until then.
 _fits = {}
@@ -108,23 +108,22 @@ def _mods_tab(plugins, status, dist):
     registry = sorted((e for e in (dist or {}).get("registry") or [] if e["id"] not in installed),
                       key=lambda e: (str(e.get("name") or e["id"]).casefold(), e["id"]))
     listed += [(None, e) for e in registry]
-    keep = _FILTERS.get(_view["filter"], _FILTERS["All"])
-    words = _view["search"].casefold().split()
+    view = _view["mods"]
+    keep = _FILTERS.get(view["filter"], _FILTERS["All"])
+    words = view["search"].casefold().split()
     found = [(pl, e) for pl, e in listed if keep(pl, e) and all(w in _haystack(pl, e) for w in words)]
-    rows = [ui.input("Search", bind=ui.state(_view["search"]), on_change=_search),
-            ui.choice("Show", list(_FILTERS), bind=ui.state(_view["filter"]), on_change=_filter)]
+    size, page, pages = _paged("mods", len(found))
+    rows = [_list_bar("mods", list(_FILTERS), page, pages)]
     if not plugins and not registry:
         rows.append(ui.text("No plugins yet. Put plugins in the ProLeak/plugins folder."))
     elif not found:
         rows.append(ui.text("No plugin matches."))
     else:
-        size, page, pages = _paged("mods", len(found))
         part = found[page * size:(page + 1) * size]
         rows.append(ui._fit("mods", size, "mods" not in _fits,
                             *[_plugin_row(pl, dist) if pl is not None else _registry_row(e) for pl, e in part]))
-        rows += _pager("mods", page, pages)
     # The registry says why it lists nothing yet, where its plugins would show.
-    if dist is not None and _view["filter"] in ("All", "Not installed"):
+    if dist is not None and view["filter"] in ("All", "Not installed"):
         if dist.get("error"):
             rows.append(ui.text(ui._sentence(dist["error"])))
         elif dist.get("checking"):
@@ -138,15 +137,24 @@ def _haystack(pl, entry):
     return " ".join(str(source.get(k) or "") for k in ("name", "id", "author", "description")).casefold()
 
 
-def _search(text):
-    _view["search"] = str(text or "").strip()
-    _pages["mods"] = 0
+def _list_bar(name, filters, page, pages, *buttons):
+    """The line over a paged list: its search, its page links and its filter, then `buttons`."""
+    view = _view[name]
+    return ui._bar(ui._search(ui.state(view["search"]), lambda text: _search(name, text)),
+                   ui._pager(page, pages, lambda to: _go(name, to)),
+                   ui.choice("", filters, bind=ui.state(view["filter"]), on_change=lambda label: _filter(name, filters, label)),
+                   *buttons)
+
+
+def _search(name, text):
+    _view[name]["search"] = str(text or "").strip()
+    _pages[name] = 0
     ui.refresh("mods")
 
 
-def _filter(label):
-    _view["filter"] = label if label in _FILTERS else "All"
-    _pages["mods"] = 0
+def _filter(name, filters, label):
+    _view[name]["filter"] = label if label in filters else "All"
+    _pages[name] = 0
     ui.refresh("mods")
 
 
@@ -158,25 +166,11 @@ def _paged(name, total):
     return size, _pages[name], pages
 
 
-def _pager(name, page, pages):
-    """A page link of the list `name` was clicked: that page shows (kept inside the list when shown)."""
-    if pages <= 1:
-        return []
-    near = sorted({0, pages - 1, *range(max(0, page - 2), min(pages, page + 3))})
-    parts = [ui._small("<", lambda: _go(name, page - 1), "quiet")] if page > 0 else []
-    last = -1
-    for i in near:
-        if i > last + 1:
-            parts.append(ui.text("..."))
-        parts.append(ui._small(str(i + 1), lambda i=i: _go(name, i), "primary" if i == page else "quiet"))
-        last = i
-    if page < pages - 1:
-        parts.append(ui._small(">", lambda: _go(name, page + 1), "quiet"))
-    return [ui.row(*parts)]
-
-
 def _go(name, page):
-    _pages[name] = page
+    """A page link of the list `name` was clicked: that page shows (kept inside the list when shown)."""
+    if isinstance(page, bool) or not isinstance(page, (int, float)):
+        return
+    _pages[name] = max(0, int(page))
     ui.refresh("mods")
 
 
@@ -446,8 +440,8 @@ def _logs():
         shown = [ui.text("Nothing logged yet.")]
     elif not shown:
         shown = [ui.text("No line of the levels shown.")]
-    pick = ui.multi("Show", list(_LEVELS), bind=ui.state(list(_log_shown)), on_change=_show_levels)
-    return ui.group(ui.heading("Logs"), pick, *shown)
+    pick = ui.multi("", list(_LEVELS), bind=ui.state(list(_log_shown)), on_change=_show_levels)
+    return ui.group(ui.row(ui.heading("Logs"), pick, align="split"), *shown)
 
 
 def _show_levels(names):
@@ -551,12 +545,25 @@ def _force(feature):
     ui.refresh("mods")
 
 
+# What the log's search looks for.
+_GROUPS = (("Your own", "my_name", "my_id"), ("Your teammates'", "ally_names", "ally_ids"),
+           ("Your opponents'", "enemy_names", "enemy_ids"))
+# Whose names and ids a shared recording keeps, each group with its share_keep: names.
+# What a shared copy keeps: the players whose names it keeps, and those whose account ids it keeps,
+# each player as the choice names them, by their share_keep: name; and every name in the order the
+# setting lists them.
+_KEEP_CHOICES = {"Nothing": (False, False), "Name": (True, False), "Account id": (False, True),
+                 "Name and account id": (True, True)}
+
+
 def _record():
+    """The Advanced tab's Recordings: Record games, what a shared copy keeps, and moving the
+    recordings that no longer play aside."""
     status = json.loads(str(_runtime.bridge().RecordStatusJson()))
     if status is None:
-        return [ui.text("Recording games is not available.")]
-    on = status.get("on")
-    lines = ["Saves each game you play, to watch it again later."]
+        return [ui.group(ui.heading("Recordings"), ui.text("Recording games is not available."))]
+    on = bool(status.get("on"))
+    lines = ["Saves each game you play, to watch it again from the Recordings tab."]
     if status.get("file"):
         lines.append("Recording this game." if on else
                      "This game is still recorded; the change applies from the next game.")
@@ -564,11 +571,20 @@ def _record():
         lines.append("Recording starts with the next game.")
     if status.get("error"):
         lines.append(ui._sentence(status["error"]))
-    buttons = [("Stop recording games", lambda: _set_record(False), "primary") if on
-               else ("Start recording games", lambda: _set_record(True), "primary"),
-               ("Move old recordings", _ask_move_old, "danger")]
-    badge, tone = ("On", "good") if on else ("Off", "neutral")
-    return [ui.entry("Record games", *lines, buttons=buttons, badge=badge, tone=tone)]
+    kept = set(status.get("share_keep") or [])
+    choices = []
+    for label, name_key, id_key in _GROUPS:
+        now = next(c for c, keep in _KEEP_CHOICES.items() if keep == (name_key in kept, id_key in kept))
+        choices.append(ui.choice(label, list(_KEEP_CHOICES), bind=ui.state(now),
+                                 on_change=lambda choice, keys=(name_key, id_key): _set_keep(keys, choice)))
+    return [ui.group(ui.heading("Recordings"),
+                     ui.toggle("Record games", bind=ui.state(on), on_change=_set_record),
+                     *[ui.text(line) for line in lines],
+                     ui.text("Share, in the Recordings tab and the match history, saves a copy of a recording to "
+                             "send. The copy keeps what is chosen here; any other name becomes Player and its "
+                             "slot, and any other account id a stand-in."),
+                     *choices,
+                     ui.row(ui._small("Move old recordings", _ask_move_old, "danger")))]
 
 
 def _ask_move_old():
@@ -585,34 +601,6 @@ def _move_old():
         ui.toast("Checking the recordings; the old ones move once checked.", header="Recordings")
 
 
-# What the log's search looks for.
-_GROUPS = (("Your own", "my_name", "my_id"), ("Your teammates'", "ally_names", "ally_ids"),
-           ("Your opponents'", "enemy_names", "enemy_ids"))
-# Whose names and ids a shared recording keeps, each group with its share_keep: names.
-# What a shared copy keeps: the players whose names it keeps, and those whose account ids it keeps,
-# each player as the choice names them, by their share_keep: name; and every name in the order the
-# setting lists them.
-_KEEP_CHOICES = {"Nothing": (False, False), "Name": (True, False), "Account id": (False, True),
-                 "Name and account id": (True, True)}
-
-
-def _sharing():
-    status = json.loads(str(_runtime.bridge().RecordStatusJson()))
-    if status is None:
-        return []
-    kept = set(status.get("share_keep") or [])
-    choices = []
-    for label, name_key, id_key in _GROUPS:
-        now = next(c for c, keep in _KEEP_CHOICES.items() if keep == (name_key in kept, id_key in kept))
-        choices.append(ui.choice(label, list(_KEEP_CHOICES), bind=ui.state(now),
-                                 on_change=lambda choice, keys=(name_key, id_key): _set_keep(keys, choice)))
-    return [ui.group(ui.heading("Shared recordings"),
-                     ui.text("Share, in the Recordings tab and the match history, saves a copy of a recording to "
-                             "send. The copy keeps what is chosen here; any other name becomes Player and its "
-                             "slot, and any other account id a stand-in."),
-                     *choices)]
-
-
 def _set_keep(keys, choice):
     status = json.loads(str(_runtime.bridge().RecordStatusJson())) or {}
     kept = set(status.get("share_keep") or []) - set(keys)
@@ -621,7 +609,7 @@ def _set_keep(keys, choice):
     order = [k for _, *pair in _GROUPS for k in pair]
     problem = _runtime.bridge().SetShareKeep(json.dumps([k for k in order if k in kept]))
     if problem:
-        ui.toast(ui._sentence(problem), header="Shared recordings")
+        ui.toast(ui._sentence(problem), header="Recordings")
     ui.refresh("mods")
 
 
@@ -632,7 +620,7 @@ def _share(file):
 
 
 def _set_record(on):
-    _runtime.bridge().SetRecord(on)
+    _runtime.bridge().SetRecord(bool(on))
     ui.refresh("mods")
 
 
@@ -656,6 +644,18 @@ def _queue(name):
     return words[:1].upper() + words[1:] if words else "Unknown"
 
 
+# The Recordings tab's filter, as the choice names it: whether a recording (as the index names
+# it) shows under it.
+_RECORDING_FILTERS = {
+    "All": lambda r: True,
+    "Won": lambda r: not r.get("cut") and r.get("result") == "Won",
+    "Lost": lambda r: not r.get("cut") and r.get("result") == "Lost",
+    "Official": lambda r: not r.get("local"),
+    "Local": lambda r: bool(r.get("local")),
+    "Cut short": lambda r: bool(r.get("cut")),
+}
+
+
 def _recordings():
     """The recordings, newest first, a page at a time: as many as fit the tab (at most the bridge's
     page), under a line with the search, the page links, the filter and Import. Searched or
@@ -663,19 +663,39 @@ def _recordings():
     bridge = _runtime.bridge()
     size = min(max(1, _fits.get("recordings") or _GUESS["recordings"]), int(bridge.RecordingsPageSize))
     page = max(0, _pages["recordings"])
-    listing = json.loads(str(bridge.RecordingsJson(size, page * size)))
-    total = listing["total"]
-    pages = max(1, -(-total // size))
-    if page >= pages:
-        # Recordings went (deleted, moved): the last page there is.
-        _pages["recordings"] = page = pages - 1
+    view = _view["recordings"]
+    keep = _RECORDING_FILTERS.get(view["filter"], _RECORDING_FILTERS["All"])
+    words = view["search"].casefold().split()
+    searched = bool(words) or view["filter"] != "All"
+    if searched:
+        found = [r["file"] for r in json.loads(str(bridge.RecordingIndexJson()))
+                 if keep(r) and all(w in _recording_haystack(r) for w in words)]
+        pages = max(1, -(-len(found) // size))
+        _pages["recordings"] = page = min(page, pages - 1)
+        entries = json.loads(str(bridge.RecordingsNamedJson(json.dumps(found[page * size:(page + 1) * size]))))["recordings"]
+    else:
         listing = json.loads(str(bridge.RecordingsJson(size, page * size)))
-    entries = listing["recordings"]
-    head = [ui.row(ui.heading("Recordings"), ui.button("Import", on_click=_import, style="small"), align="split")]
+        pages = max(1, -(-listing["total"] // size))
+        if page >= pages:
+            # Recordings went (deleted, moved): the last page there is.
+            _pages["recordings"] = page = pages - 1
+            listing = json.loads(str(bridge.RecordingsJson(size, page * size)))
+        entries = listing["recordings"]
+    bar = _list_bar("recordings", list(_RECORDING_FILTERS), page, pages, ui._small("Import", _import))
     if not entries:
-        return [*head, ui.text("No recordings yet. Press Start recording games, then play a game, or import one.")]
-    return [*head, ui._fit("recordings", size, "recordings" not in _fits, ui._matches(*[_recording_row(r) for r in entries]), inner=True),
-            *_pager("recordings", page, pages)]
+        return [bar, ui.text("No recording matches." if searched else
+                             "No recordings yet. Turn on Record games in the Advanced tab, then play a game, or import one.")]
+    return [bar, ui._fit("recordings", size, "recordings" not in _fits, ui._matches(*[_recording_row(r) for r in entries]), inner=True)]
+
+
+def _recording_haystack(r):
+    """What a search of the recordings looks through: the date, how the game ended, the queue,
+    official or local, the board and the game version."""
+    name = r.get("file") or ""
+    ended = "Cut short" if r.get("cut") else (r.get("result") or "Left")
+    board = "2v2 board" if str(r.get("map") or "").endswith("_2v2") else "classic board"
+    where = "Local" if r.get("local") else "Official"
+    return " ".join((_stamp(name), ended, _queue(r.get("queue")), where, board, f"Game {r.get('version') or ''}")).casefold()
 
 
 def _import():

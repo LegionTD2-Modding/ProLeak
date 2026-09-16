@@ -441,6 +441,22 @@ def _fit(name, rows, guess, *widgets, inner=False):
     return Widget("fit", {"name": str(name), "rows": int(rows), "guess": bool(guess), "inner": bool(inner)}, children=widgets)
 
 
+def _bar(*widgets):
+    """One line of the Mods page over a list: its search, page links, filter and buttons, side by side."""
+    return Widget("bar", children=widgets)
+
+
+def _search(bind, on_change):
+    """The search box of a Mods page list: no label, the game's "Search" written in it while empty."""
+    return Widget("input", {"label": "", "value": "", "placeholder": "Search"}, on_change=on_change, bind=bind)
+
+
+def _pager(page, pages, on_go):
+    """The page links of a Mods page list, `page` (from 0) of `pages` lit; `on_go` is called with
+    the page clicked. Always as wide, whatever the page and however many there are."""
+    return Widget("pager", {"page": int(page), "pages": int(pages)}, on_change=on_go)
+
+
 def _match(game, *widgets):
     """One game of a match history list: `game` holds what the row shows, `widgets` sit under it."""
     return Widget("match", dict(game), children=widgets)
