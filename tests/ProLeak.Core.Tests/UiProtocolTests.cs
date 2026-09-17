@@ -1,3 +1,4 @@
+using System.Linq;
 using ProLeak.Core.Ui;
 using Xunit;
 
@@ -12,6 +13,8 @@ public class UiProtocolTests
     [InlineData("{\"op\":\"postgame.reopen\"}", "postgame.reopen", "")]
     [InlineData("{\"op\":\"playback.control\",\"id\":\"core/playback\",\"button\":\"pause\"}", "playback.control", "core")]
     [InlineData("{\"op\":\"unitmenu.pick\",\"id\":\"core/unitmenu/4\"}", "unitmenu.pick", "core")]
+    [InlineData("{\"op\":\"fit\",\"page\":\"core/mods\",\"name\":\"recordings\",\"rows\":6}", "fit", "core")]
+    [InlineData("{\"op\":\"page.shown\",\"page\":\"core/mods\"}", "page.shown", "core")]
     public void AcceptsKnownMessagesAndFindsTheOwner(string json, string op, string owner)
     {
         var m = UiProtocol.Incoming(json)!;
@@ -31,6 +34,22 @@ public class UiProtocolTests
     [InlineData("{op: menu.click, id: kidev.a/menu/1}")]
     [InlineData("{\"op\":\"menu.click\",\"id\":\"kidev.a/menu/1\",}")]
     public void RefusesMalformedOrHostileIncoming(string json) => Assert.Null(UiProtocol.Incoming(json));
+
+    // Every message the game's page sends ProLeak is one the protocol knows: an op it does not is
+    // dropped before Python hears it.
+    [Fact]
+    public void EveryOpThePageSendsIsKnown()
+    {
+        var dir = new System.IO.DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "versions.yml"))) { dir = dir.Parent; }
+        Assert.NotNull(dir);
+        var sent = System.IO.Directory.GetFiles(System.IO.Path.Combine(dir!.FullName, "ui"), "*.js")
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(System.IO.File.ReadAllText(f), "op: '([a-z.]+)'").Select(m => m.Groups[1].Value))
+            .Concat(new[] { "history.watch", "history.share" })
+            .Distinct().ToList();
+        Assert.Contains("fit", sent);
+        Assert.Equal(new string[0], sent.Where(op => !UiProtocol.IncomingOps.Contains(op)).ToArray());
+    }
 
     [Fact]
     public void APageOverTheIncomingLimitGoesOutWhole() =>

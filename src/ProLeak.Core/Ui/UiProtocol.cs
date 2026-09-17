@@ -49,6 +49,8 @@ public static class UiProtocol
         ["event"] = new[] { "page", "wid" },
         ["popup.result"] = new[] { "id" },
         ["page.closed"] = new[] { "page" },
+        ["page.shown"] = new[] { "page" },
+        ["fit"] = new[] { "page" },
         ["js"] = new[] { "id" },
         ["unitmenu.pick"] = new[] { "id" },
         ["modes.play"] = new[] { "id" },
@@ -97,6 +99,9 @@ public static class UiProtocol
         ["board.remove"] = new[] { "id" },
         ["waves.set"] = new[] { "id" },
     };
+
+    /// <summary>The ops the game's page may send ProLeak.</summary>
+    public static IReadOnlyCollection<string> IncomingOps => In.Keys;
 
     [ThreadStatic] private static string? _lastRefusal;
 
