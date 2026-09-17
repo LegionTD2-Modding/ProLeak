@@ -9,6 +9,15 @@ var ProLeakRender = (function () {
   // shown and its neighbours, dots (null) for the pages between.
   var PagerSlots = 7;
 
+  // How many units a recording's build line and its opening line (after its label) show before
+  // their dots: what one line of the game's match history holds.
+  var BuildLine = 13;
+  var OpeningLine = 11;
+
+  // The width of a dropdown without a label whose longest text is `chars` long: the text, and the
+  // room for its arrow on both sides so the text sits in the middle.
+  function dropdownWidth(chars) { return (Math.ceil(chars * 0.55 * 10) / 10 + 2.4) + 'em'; }
+
   // The page numbers (from 0) and dots a list's page links show for `page` of `pages`: always
   // PagerSlots of them once there are that many pages, so the links keep their width.
   function pagerSlots(page, pages) {
@@ -179,7 +188,11 @@ var ProLeakRender = (function () {
         var on = chosen.indexOf(item) < 0;
         event(node.wid, 'change', options.filter(function (o) { return o === item ? on : chosen.indexOf(o) >= 0; }));
       };
-      return field(node, h('div', { className: 'proleak-dropdown' },
+      // Without a label (a list's filter, the log's levels), as wide as its longest text: the game
+      // sizes its dropdowns for its options rows.
+      var bare = !p.label && !p.help && !p.subtitle;
+      var longest = multi ? options.join(', ').length : Math.max.apply(null, options.map(function (o) { return String(o).length; }).concat([1]));
+      return field(node, h('div', { className: 'proleak-dropdown', style: bare ? { width: dropdownWidth(longest) } : undefined },
         backer(node.wid),
         h('div', { className: 'dropdown-button button', onMouseDown: function (ev) {
           if (resetOnRightClick(node, ev)) { return; }
@@ -459,6 +472,16 @@ var ProLeakRender = (function () {
       });
     }
 
+    // A line of units kept to one line: past `most`, the first ones, then dots that show them all
+    // under the mouse in a box as the replay boards show a lane's fighters: big icons, each with
+    // how many on its corner, UnitsAcross a row.
+    function unitLine(list, most) {
+      var all = towers(list);
+      if (all.length <= most) { return all; }
+      return all.slice(0, most - 1).concat([h('div', { key: 'more', className: 'tower proleak-match-more simple-tooltip', onMouseEnter: placeTip },
+        '...', h('span', { className: 'tooltiptext proleak-match-units' }, towers(list)))]);
+    }
+
     function stat(icon, value) {
       return h('span', { className: 'stat' }, h('img', { src: 'hud/img/icons/' + icon + '.png' }), h('span', { style: { color: '#fff' } }, value));
     }
@@ -486,9 +509,9 @@ var ProLeakRender = (function () {
             h('div', { className: 'stat' }, h('img', { src: 'hud/img/icons/LeakRatio.png' }),
               h('span', { style: { color: '#fff' } }, c.leak_first + '/' + c.leak_second))) : h('div', { className: 'stats' }),
           c ? h('div', { className: 'build' },
-            h('div', { className: 'build-container' }, towers(c.build)),
+            h('div', { className: 'build-container' }, unitLine(c.build, BuildLine)),
             c.opening && c.opening.length ? h('div', { className: 'build-container' }, h('span', { className: 'label' }, 'Opening: '),
-              towers(c.opening)) : null,
+              unitLine(c.opening, OpeningLine)) : null,
             legion.length || spell.length ? h('div', { className: 'build-container' }, legion.concat(spell)) : null) : h('div', { className: 'build' }),
           h('div', { className: 'proleak-match-facts' }, h('div', null, String(p.place || '')), h('div', null, String(p.size || '')),
             p.note ? h('div', { className: 'proleak-match-' + (p.note_tone || 'neutral') }, String(p.note)) : null)),
@@ -583,6 +606,21 @@ var ProLeakRender = (function () {
             ref: function (el) { if (el) { fitted(el, p); } } }, kids());
         // The line over a list: its search, page links, filter and buttons.
         case 'bar': return h('li', { key: node.wid, className: 'proleak-bar' }, kids());
+        // The part of a tab that scrolls on its own (the log): it stays at its end while it is
+        // there, so new lines show, and where it was put otherwise.
+        case 'scroll': {
+          var spot = 'scroll:' + (keys[node.wid] || node.wid);
+          return h('li', { key: node.wid, className: 'proleak-scroll',
+            onScroll: function (ev) {
+              var t = ev.target;
+              pg.scroll[spot] = t.scrollTop + t.clientHeight >= t.scrollHeight - 4 ? 'end' : t.scrollTop;
+            },
+            ref: function (el) {
+              if (!el) { return; }
+              var at = pg.scroll[spot];
+              el.scrollTop = at === undefined || at === 'end' ? el.scrollHeight : at;
+            } }, kids());
+        }
         case 'pager': return pager(node);
         case 'table':
           return h('table', { key: node.wid, className: 'proleak-table' },
@@ -621,11 +659,13 @@ var ProLeakRender = (function () {
           var body = tabs[active] ? (tabs[active].children || []).map(build) : [];
           // A tab with a list paged to fit never scrolls; one with a part that scrolls on its own
           // gives that part the rest of its height.
-          var fits = tabs[active] && (tabs[active].children || []).some(function (c) { return c && c.type === 'fit'; });
+          var holds = function (type) { return tabs[active] && (tabs[active].children || []).some(function (c) { return c && c.type === type; }); };
+          var fits = holds('fit');
+          var fills = holds('scroll');
           // A rebuilt page keeps each tab's scroll: the menu rebuilds on every change it shows.
           var at = key + '/' + labels[active];
           var scroll = {
-            key: at, className: 'proleak-tabbody' + (fits ? ' proleak-tabbody-fit' : ' scrollable'),
+            key: at, className: 'proleak-tabbody' + (fills ? ' proleak-tabbody-fill' : fits ? ' proleak-tabbody-fit' : ' scrollable'),
             onScroll: function (ev) { pg.scroll[at] = ev.target.scrollTop; },
             ref: function (el) { if (el && pg.scroll[at]) { el.scrollTop = pg.scroll[at]; } },
           };

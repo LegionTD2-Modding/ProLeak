@@ -444,6 +444,17 @@ def _fit(name, rows, guess, *widgets, inner=False, even=False):
     return Widget("fit", props, children=widgets)
 
 
+def _help(widget, text):
+    """`widget` (a labelled control) with `text` in the "?" tooltip beside its label."""
+    widget.props["help"] = str(text)
+    return widget
+
+
+def _scroll(*widgets):
+    """The part of a Mods page tab that scrolls on its own, filling the rest of the tab (the log)."""
+    return Widget("scroll", children=widgets)
+
+
 def _bar(*widgets):
     """One line of the Mods page over a list: its search, page links, filter and buttons, side by side."""
     return Widget("bar", children=widgets)

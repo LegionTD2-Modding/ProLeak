@@ -138,6 +138,16 @@ test('a page set again keeps each tab where it was scrolled', () => {
   assert.deepStrictEqual(window.ProLeak.pages['core/mods'].scroll, { 'tabs0/Recordings': 420 });
 });
 
+test('a page set again keeps what it measured: how many rows fit and the tallest row', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'page.set', id: 'core/mods', title: 'Mods', tree: { type: 'tabs', children: [] } });
+  window.ProLeak.pages['core/mods'].fits = { recordings: 6 };
+  window.ProLeak.pages['core/mods'].tallest = { recordings: 148 };
+  b.toPage({ op: 'page.set', id: 'core/mods', title: 'Mods', tree: { type: 'tabs', children: [] } });
+  assert.deepStrictEqual(window.ProLeak.pages['core/mods'].fits, { recordings: 6 });
+  assert.deepStrictEqual(window.ProLeak.pages['core/mods'].tallest, { recordings: 148 });
+});
+
 test('a toast uses the launcher notification outside a game and the game feed inside one', () => {
   const menu = loadBootstrap();
   menu.toPage({ op: 'toast', header: 'H', text: 'T', seconds: 2 });

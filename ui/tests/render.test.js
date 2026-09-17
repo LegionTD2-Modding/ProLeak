@@ -831,3 +831,52 @@ test('an even fit list makes every row as tall as the tallest it has shown, and 
   ref(later);
   assert.deepStrictEqual(later.children.map((r) => r.style.minHeight), ['140px', '140px']);
 });
+
+test('a recording\'s units past one line end in dots that show them all in a tooltip', () => {
+  const units = (n) => Array.from({ length: n }, (_, i) => ({ icon: 'u' + i + '.png', count: 1 }));
+  const card = { value: 1, workers: 1, income: 1, leak_first: 0, leak_second: 0, build: units(20), opening: units(5) };
+  const tree = { type: 'matches', wid: 'p/0', props: {}, children: [{ type: 'match', wid: 'p/1', props: { result: 'Won', card } }] };
+  const el = page({ id: 'core/mods', title: 'T', tree }, () => {}, React, {});
+  const lines = [];
+  (function all(e) { if (e && typeof e === 'object') { if (field('build-container')(e)) { lines.push(e); } (e.children || []).forEach(all); } }(el));
+  const build = lines[0].children;
+  assert.strictEqual(build.length, 13);
+  const more = build[12];
+  assert.ok(field('proleak-match-more')(more) && field('simple-tooltip')(more));
+  assert.strictEqual(find(more, field('proleak-match-units')).children.length, 20);
+  // A line that fits shows its units alone.
+  assert.strictEqual(lines[1].children.filter(field('tower')).length, 5);
+  assert.ok(!find(lines[1], field('proleak-match-more')));
+});
+
+test('a dropdown without a label is as wide as its longest text', () => {
+  const width = (options, type) => find(page({ id: 'p', title: 'T', tree: { type: type || 'choice', wid: 'p/1',
+    props: { label: '', options, value: type ? [] : options[0] } } }, () => {}, React, {}), field('proleak-dropdown')).props.style.width;
+  assert.ok(parseFloat(width(['All', 'With a problem'])) > parseFloat(width(['All', 'Cut short'])));
+  assert.ok(parseFloat(width(['Info', 'Warnings', 'Errors'], 'multi')) > parseFloat(width(['All', 'With a problem'])));
+  const labelled = find(page({ id: 'p', title: 'T', tree: { type: 'choice', wid: 'p/1', props: { label: 'Mode', options: ['a'], value: 'a' } } },
+    () => {}, React, {}), field('proleak-dropdown'));
+  assert.strictEqual(labelled.props.style, undefined);
+});
+
+test('a tab with a part that scrolls on its own fills with it, which keeps to its end while there', () => {
+  const tree = { type: 'tabs', wid: 'p/0', props: {}, children: [
+    { type: 'tab', wid: 'p/1', props: { label: 'Logs' }, children: [{ type: 'bar', wid: 'p/2', props: {}, children: [] },
+      { type: 'scroll', wid: 'p/3', props: {}, children: [{ type: 'text', wid: 'p/4', props: { text: 'x' } }] }] }] };
+  const pg = { id: 'core/mods', title: 'T', tree };
+  const el = page(pg, () => {}, React, {});
+  const body = find(el, field('proleak-tabbody'));
+  assert.ok(field('proleak-tabbody-fill')(body) && !field('scrollable')(body));
+  const box = find(el, field('proleak-scroll'));
+  const dom = { scrollTop: 0, scrollHeight: 900, clientHeight: 300 };
+  box.props.ref(dom);
+  assert.strictEqual(dom.scrollTop, 900);
+  box.props.onScroll({ target: { scrollTop: 100, scrollHeight: 900, clientHeight: 300 } });
+  const again = { scrollTop: 0, scrollHeight: 1000, clientHeight: 300 };
+  find(page(pg, () => {}, React, {}), field('proleak-scroll')).props.ref(again);
+  assert.strictEqual(again.scrollTop, 100);
+  box.props.onScroll({ target: { scrollTop: 600, scrollHeight: 900, clientHeight: 300 } });
+  const end = { scrollTop: 0, scrollHeight: 1000, clientHeight: 300 };
+  find(page(pg, () => {}, React, {}), field('proleak-scroll')).props.ref(end);
+  assert.strictEqual(end.scrollTop, 1000);
+});

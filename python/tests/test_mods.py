@@ -374,7 +374,7 @@ def test_the_last_tab_is_the_logo_and_holds_the_about_text(bridge):
     about = tabs[-1]
     assert about["children"][0]["type"] == "logo"
     assert "ProLeak 0.1.0 by kidev." in texts_in(about)
-    assert [texts_in(g)[0] for g in about["children"] if g["type"] == "group"] == ["ProLeak", "Game version", "Credits", "Logs"]
+    assert [texts_in(g)[0] for g in about["children"] if g["type"] == "group"] == ["ProLeak", "Game version", "Credits"]
 
 
 def test_about_links_to_the_repository_the_website_and_ko_fi(bridge):
@@ -388,30 +388,33 @@ def test_about_links_to_the_repository_the_website_and_ko_fi(bridge):
     assert kofi[0]["props"]["tone"] == "kofi"
 
 
-def test_about_ends_with_the_log(bridge):
-    logs = group_of(open_mods(bridge), "Logs")
-    assert texts_in(logs)[0] == "Logs"
-    assert len(texts_in(logs)) > 1
+def test_the_log_is_a_tab_after_advanced_in_developer_mode_only(bridge):
+    assert "Logs" not in tab_labels(open_mods(bridge))
+    bridge.dev = True
+    labels = tab_labels(open_mods(bridge))
+    assert labels.index("Logs") == labels.index("Advanced") + 1 == labels.index("About") - 1
+    # Its title and levels on one line, then the lines, which scroll on their own.
+    assert [n["type"] for n in tab(open_mods(bridge), "Logs")["children"]] == ["bar", "scroll"]
 
 
 def test_the_log_colours_warnings_and_errors_and_shows_the_levels_ticked(bridge, monkeypatch):
     lines = ["12:00:00 INFO core: hello", "12:00:01 WARNING core: slow", "12:00:02 ERROR a.one: broke", "12:00:03 DEBUG core: detail"]
     monkeypatch.setattr(bridge, "LogTail", lambda source, count: json.dumps(lines), raising=False)
+    bridge.dev = True
     pg = open_mods(bridge)
-    logs = group_of(pg, "Logs")
+    logs = tab(pg, "Logs")
     shown = [(n["props"]["text"], n["props"].get("tone")) for n in walk(logs) if n["type"] == "text"]
     assert shown == [(lines[0], None), (lines[1], "warn"), (lines[2], "bad"), (lines[3], None)]
     # A line with the search on the left and the levels' dropdown, without a label, on the right.
     head = logs["children"][0]
-    assert head["type"] == "row" and head["props"]["align"] == "split"
     assert [c["type"] for c in head["children"]] == ["heading", "multi"]
     pick = head["children"][1]
     assert (pick["props"]["label"], pick["props"]["options"], pick["props"]["value"]) == ("", ["Info", "Warnings", "Errors"],
                                                                                           ["Info", "Warnings", "Errors"])
     pg = changed(pg, pick, ["Errors", "Warnings"])
-    assert [n["props"]["text"] for n in walk(group_of(pg, "Logs")) if n["type"] == "text"] == [lines[1], lines[2]]
-    pg = changed(pg, next(n for n in walk(group_of(pg, "Logs")) if n["type"] == "multi"), [])
-    assert [n["props"]["text"] for n in walk(group_of(pg, "Logs")) if n["type"] == "text"] == ["No line of the levels shown."]
+    assert [n["props"]["text"] for n in walk(tab(pg, "Logs")) if n["type"] == "text"] == [lines[1], lines[2]]
+    pg = changed(pg, next(n for n in walk(tab(pg, "Logs")) if n["type"] == "multi"), [])
+    assert [n["props"]["text"] for n in walk(tab(pg, "Logs")) if n["type"] == "text"] == ["No line of the levels shown."]
 
 
 def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
@@ -459,7 +462,7 @@ def test_the_advanced_tab_holds_special_settings_recordings_the_stream_then_deve
     assert "Advanced" in tab_labels(pg)
     assert "Stream" not in tab_labels(pg)
     headings = lambda pg: [g["children"][0]["props"]["text"] for g in tab(pg, "Advanced")["children"] if g["type"] == "group"]
-    assert headings(pg) == ["Special settings", "Recordings", "Stream", "Developer mode"]
+    assert headings(pg) == ["Special settings", "Replay settings", "Recordings", "Stream", "Developer mode"]
     # Off, developer mode shows nothing of what it brings.
     dev = group_of(pg, "Developer mode")
     assert [n["props"]["label"] for n in walk(dev) if n["type"] in ("toggle", "button")] == ["Enabled"]
@@ -490,7 +493,9 @@ def test_record_games_turns_on_and_off(bridge):
     pg = changed(pg, record_toggle(pg), True)
     assert bridge.record_calls == [True]
     assert record_toggle(pg)["props"]["value"] is True
-    assert "Recording starts with the next game." in texts_in(group_of(pg, "Recordings"))
+    # What it does is in its "?" tooltip, and the group holds no line about it while all is well.
+    assert "from the next one" in record_toggle(pg)["props"]["help"]
+    assert texts_in(group_of(pg, "Recordings")) == ["Recordings"]
     assert not bridge.stream["running"]                       # the stream's button was not the one pressed
     changed(pg, record_toggle(pg), False)
     assert bridge.record_calls == [True, False]
@@ -1078,57 +1083,62 @@ def test_developer_mode_is_turned_on_and_off_in_the_advanced_tab(bridge):
 
 def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
-    settings = group_of(pg, "Special settings")
-    assert [(n["props"]["label"], n["props"]["value"]) for n in walk(settings) if n["type"] in ("toggle", "choice")] == [
-        ("Split-screen performance", True), ("Counted cave sends", True), ("Replay jump catch-up", "Smooth"),
-        ("Replay autotab in build phases", True), ("Replay autotab icons", "Over the units"), ("Replay start view", "Overview"),
-        ("Replay start: interface hidden", True), ("Replay start: timeline shown", True),
-        ("Replay build phase view", "Keep the current view"), ("Replay fight view", "Keep the current view")]
-    assert not [n for n in walk(settings) if n["type"] in ("text", "button")]
-    change(pg, toggle_in(pg, "Counted cave sends"), False)
+    special, replays = group_of(pg, "Special settings"), group_of(pg, "Replay settings")
+    assert [(n["props"]["label"], n["props"]["value"]) for n in walk(special) if n["type"] in ("toggle", "choice")] == [
+        ("Optimize split screens", True), ("Group the sends over each cave", True)]
+    controls = [n for g in (special, replays) for n in walk(g) if n["type"] in ("toggle", "choice")]
+    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[2:]] == [("View at the start", "Overview"),
+        ("Hide the interface at the start", True), ("Show the timeline at the start", True),
+        ("View when a build phase starts", "Keep the current view"), ("View when a fight starts", "Keep the current view"),
+        ("Every lane's fighters in build phases", True), ("Fighter icons in build phases", "Over the units"),
+        ("Catching up after a jump", "Smooth")]
+    # What each does is in its "?" tooltip: no text outside the lines.
+    assert all(n["props"].get("help") for n in controls)
+    assert not [n for g in (special, replays) for n in walk(g) if n["type"] in ("text", "button")]
+    change(pg, toggle_in(pg, "Group the sends over each cave"), False)
     pg = open_mods(bridge)
-    change(pg, toggle_in(pg, "Split-screen performance"), False)
+    change(pg, toggle_in(pg, "Optimize split screens"), False)
     assert bridge.cave_sets == [False]
     assert bridge.savings_sets == [False]
 
 
 def test_the_replay_catch_up_is_a_choice_from_normal_speed_to_the_fastest(bridge):
     pg = open_mods(bridge)
-    pick = next(n for n in walk(group_of(pg, "Special settings")) if n["type"] == "choice")
+    pick = [n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "choice"][-1]
     assert (pick["props"]["label"], pick["props"]["options"], pick["props"]["value"]) == (
-        "Replay jump catch-up", ["Normal speed", "Smooth", "Balanced", "Fast", "Fastest"], "Smooth")
+        "Catching up after a jump", ["Normal speed", "Smooth", "Balanced", "Fast", "Fastest"], "Smooth")
     change(pg, pick, "Fastest")
     assert bridge.catch_up_sets == ["fastest"]
     pg = open_mods(bridge)
-    assert next(n for n in walk(group_of(pg, "Special settings")) if n["type"] == "choice")["props"]["value"] == "Fastest"
+    assert [n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "choice"][-1]["props"]["value"] == "Fastest"
 
 
 def test_the_replay_settings_set_autotab_its_icons_and_what_a_replay_starts_with(bridge):
     def choice(pg, label):
-        return next(n for n in walk(group_of(pg, "Special settings")) if n["type"] == "choice" and n["props"]["label"] == label)
+        return next(n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "choice" and n["props"]["label"] == label)
 
     pg = open_mods(bridge)
-    assert choice(pg, "Replay autotab icons")["props"]["options"] == ["Over the units", "Alone, units hidden", "On the ground, under the units"]
-    assert choice(pg, "Replay start view")["props"]["options"] == ["Overview", "Overview from above", "Standard"]
-    change(pg, choice(pg, "Replay autotab icons"), "Alone, units hidden")
+    assert choice(pg, "Fighter icons in build phases")["props"]["options"] == ["Over the units", "Alone, units hidden", "On the ground, under the units"]
+    assert choice(pg, "View at the start")["props"]["options"] == ["Overview", "Overview from above", "Standard"]
+    change(pg, choice(pg, "Fighter icons in build phases"), "Alone, units hidden")
     pg = open_mods(bridge)
-    change(pg, choice(pg, "Replay start view"), "Overview from above")
+    change(pg, choice(pg, "View at the start"), "Overview from above")
     pg = open_mods(bridge)
-    change(pg, toggle_in(pg, "Replay autotab in build phases"), False)
+    change(pg, toggle_in(pg, "Every lane's fighters in build phases"), False)
     pg = open_mods(bridge)
-    change(pg, toggle_in(pg, "Replay start: interface hidden"), False)
+    change(pg, toggle_in(pg, "Hide the interface at the start"), False)
     pg = open_mods(bridge)
-    change(pg, toggle_in(pg, "Replay start: timeline shown"), False)
+    change(pg, toggle_in(pg, "Show the timeline at the start"), False)
     assert bridge.replay_sets == [("replay_autotab_icons", "alone"), ("replay_start_view", "top_down"), ("replay_autotab", "false"),
                                   ("replay_start_hide_interface", "false"), ("replay_start_timeline", "false")]
     pg = open_mods(bridge)
-    assert choice(pg, "Replay autotab icons")["props"]["value"] == "Alone, units hidden"
-    assert choice(pg, "Replay start view")["props"]["value"] == "Overview from above"
-    assert toggle_in(pg, "Replay start: timeline shown")["props"]["value"] is False
-    assert choice(pg, "Replay build phase view")["props"]["options"] == ["Keep the current view", "Overview", "Overview from above"]
-    change(pg, choice(pg, "Replay build phase view"), "Overview from above")
+    assert choice(pg, "Fighter icons in build phases")["props"]["value"] == "Alone, units hidden"
+    assert choice(pg, "View at the start")["props"]["value"] == "Overview from above"
+    assert toggle_in(pg, "Show the timeline at the start")["props"]["value"] is False
+    assert choice(pg, "View when a build phase starts")["props"]["options"] == ["Keep the current view", "Overview", "Overview from above"]
+    change(pg, choice(pg, "View when a build phase starts"), "Overview from above")
     pg = open_mods(bridge)
-    change(pg, choice(pg, "Replay fight view"), "Overview")
+    change(pg, choice(pg, "View when a fight starts"), "Overview")
     assert bridge.replay_sets[-2:] == [("replay_build_view", "top_down"), ("replay_fight_view", "overview")]
 
 
@@ -1137,7 +1147,8 @@ def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_cleari
     pg = open_mods(bridge)
     dev = group_of(pg, "Developer mode")
     assert toggle_in(pg, "Record debug games")["props"]["value"] is True
-    assert any("3 games (2 on the official servers), 5.0 MB." in t for t in texts_in(dev))
+    # What they take is in the switch's "?" tooltip.
+    assert "3 games (2 on the official servers), 5.0 MB." in toggle_in(pg, "Record debug games")["props"]["help"]
     labels = [n["props"]["label"] for n in walk(dev) if n["type"] == "button"]
     assert labels[-3:] == ["Share report", "Share debug games", "Clear"]
     click(pg, "Share debug games")
@@ -1157,11 +1168,9 @@ def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_cleari
 def test_debug_games_say_they_are_being_counted_until_the_count_is_in(bridge):
     bridge.dev = True
     bridge.debug.update(games=None, official=None, bytes=None)
-    dev = group_of(open_mods(bridge), "Developer mode")
-    assert any(t.endswith("Counting the debug games...") for t in texts_in(dev))
+    assert toggle_in(open_mods(bridge), "Record debug games")["props"]["help"].endswith("Counting the debug games...")
     bridge.debug.update(games=1, official=0, bytes=512)
-    dev = group_of(open_mods(bridge), "Developer mode")
-    assert any("1 game (0 on the official servers), 512 B." in t for t in texts_in(dev))
+    assert "1 game (0 on the official servers), 512 B." in toggle_in(open_mods(bridge), "Record debug games")["props"]["help"]
 
 
 def test_the_report_says_it_is_being_made_and_hides_the_buttons_meanwhile(bridge):
@@ -1354,3 +1363,11 @@ def test_move_old_recordings_sits_under_record_games_in_red_and_asks_first(bridg
     click_in(pg, record, "Move old recordings")
     _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": sent(bridge, "popup")[-1]["id"], "index": 0}))
     assert sent(bridge, "toast")[-1]["text"] == "The old recordings are already being moved"
+
+
+def test_developer_mode_says_what_it_brings_in_tooltips_only(bridge):
+    bridge.dev = True
+    pg = open_mods(bridge)
+    assert "local games show in Solo & Co-op" in toggle_in(pg, "Enabled")["props"]["help"]
+    assert "captured in full detail" in toggle_in(pg, "Record debug games")["props"]["help"]
+    assert texts_in(group_of(pg, "Developer mode")) == ["Developer mode"]

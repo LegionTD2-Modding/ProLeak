@@ -272,7 +272,9 @@
     },
     'page.set': function (m) {
       var old = P.pages[m.id];
-      P.pages[m.id] = { id: m.id, title: m.title, tree: m.tree, tabs: old ? old.tabs : {}, scroll: old ? old.scroll : {} };
+      // What the page measured (how many rows fit, the tallest row) stays with it, as its tabs and scroll.
+      P.pages[m.id] = { id: m.id, title: m.title, tree: m.tree, tabs: old ? old.tabs : {}, scroll: old ? old.scroll : {},
+        fits: old ? old.fits : {}, tallest: old ? old.tallest : {} };
       if (P.open === m.id) { draw(); }
     },
     // With a tab, the page opens on its first tab bar's tab of that label.

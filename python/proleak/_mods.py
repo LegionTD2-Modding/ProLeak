@@ -72,7 +72,11 @@ def _build(p):
     tabs = [ui.tab("Mods", *_mods_tab(plugins, status, dist)), ui.tab("Recordings", *_watching(), *_recordings())]
     # Multiplayer is paused: its tab shows greyed out for everyone.
     tabs.append(ui.tab("Multiplayer", *(_friends() if status.get("dev") else []), unavailable="Coming soon"))
-    tabs += [ui.tab("Advanced", *_settings(status), *_record(), *_stream(), *_developer(status)), ui._logo_tab("About", *_about(status, dist))]
+    tabs.append(ui.tab("Advanced", *_settings(status), *_record(), *_stream(), *_developer(status)))
+    # The log: a tab of its own in developer mode.
+    if status.get("dev"):
+        tabs.append(ui.tab("Logs", *_logs()))
+    tabs.append(ui._logo_tab("About", *_about(status, dist)))
     p.tabs(*tabs)
 
 
@@ -121,7 +125,7 @@ def _mods_tab(plugins, status, dist):
     else:
         part = found[page * size:(page + 1) * size]
         rows.append(ui._fit("mods", size, "mods" not in _fits,
-                            *[_plugin_row(pl, dist) if pl is not None else _registry_row(e) for pl, e in part]))
+                            *[_plugin_row(pl, dist) if pl is not None else _registry_row(e) for pl, e in part], even=True))
     # The registry says why it lists nothing yet, where its plugins would show.
     if dist is not None and view["filter"] in ("All", "Not installed"):
         if dist.get("error"):
@@ -226,13 +230,14 @@ def _developer(status):
     """Developer mode: a switch, and while on, what it brings: adding a plugin from a folder, and
     Record debug games with what is done with them."""
     on = bool(status.get("dev"))
-    head = (ui.heading("Developer mode"), ui.toggle("Enabled", bind=ui.state(on), on_change=_set_dev))
+    head = (ui.heading("Developer mode"),
+            ui._help(ui.toggle("Enabled", bind=ui.state(on), on_change=_set_dev),
+                     "Plugins reload when their files change, local games show in Solo & Co-op, the Logs tab shows, and "
+                     "a plugin can be added from a folder on this computer (outside the game's folder). Turned off, the "
+                     "plugins added that way are disabled and hidden; their files stay."))
     if not on:
         return [ui.group(*head)]
     return [ui.group(*head,
-                     ui.text("Plugins reload when their files change, local games show in Solo & Co-op, and a plugin can be "
-                             "added from a folder on this computer (outside the game's folder). Turned off, the plugins added "
-                             "that way are disabled and hidden; their files stay."),
                      ui.row(ui.button("Add a plugin", on_click=_add_plugin, style="small", tone="quiet")),
                      *_debug_games())]
 
@@ -243,13 +248,14 @@ def _debug_games():
     if status is None:
         return [ui.text("Debug games are not available.")]
     on = bool(status.get("on"))
-    rows = [ui.toggle("Record debug games", bind=ui.state(on), on_change=_set_debug_games)]
+    about = "Every game is captured in full detail, apart from the recordings of Record games."
+    if on:
+        games, official = status.get("games"), status.get("official")
+        about += (" Counting the debug games..." if games is None else
+                  f" {games} game{'' if games == 1 else 's'} ({official} on the official servers), {_size(status.get('bytes') or 0)}.")
+    rows = [ui._help(ui.toggle("Record debug games", bind=ui.state(on), on_change=_set_debug_games), about)]
     if not on:
         return rows
-    games, official = status.get("games"), status.get("official")
-    taken = ("Counting the debug games..." if games is None else
-             f"{games} game{'' if games == 1 else 's'} ({official} on the official servers), {_size(status.get('bytes') or 0)}.")
-    rows.append(ui.text(f"Every game is captured in full detail, apart from the recordings of Record games. {taken}"))
     work = status.get("work")
     if work == "report":
         rows.append(ui.text(f"Making the report: replaying game {min(status.get('done', 0) + 1, status.get('total', 0))} "
@@ -320,20 +326,40 @@ def _settings(status):
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
     lane shown in build phases and where its fighters' icons show, and how a jump catches up."""
     level = status.get("replay_catch_up", "smooth")
-    catch_up = ui.choice("Replay jump catch-up", list(_CATCH_UP), on_change=_set_catch_up,
-                         bind=ui.state(_label(_CATCH_UP, level, "Smooth")))
+    catch_up = ui._help(ui.choice("Catching up after a jump", list(_CATCH_UP), on_change=_set_catch_up,
+                                  bind=ui.state(_label(_CATCH_UP, level, "Smooth"))),
+                        "A jump in a replay lands on the nearest saved point before the moment asked for, then plays "
+                        "fast up to it. Smooth, Balanced and Fast slow down while the game stutters (Smooth the "
+                        "soonest); Fastest never does; Normal speed plays on at the replay's own speed.")
     replay = status.get("replay") or {}
     return [ui.group(ui.heading("Special settings"),
-                     ui.toggle("Split-screen performance", bind=ui.state(status.get("render_savings", True)), on_change=_set_savings),
-                     ui.toggle("Counted cave sends", bind=ui.state(status.get("count_cave_sends", True)), on_change=_set_cave_counts),
-                     catch_up,
-                     _replay_toggle("Replay autotab in build phases", "replay_autotab", replay),
-                     _replay_choice("Replay autotab icons", "replay_autotab_icons", _ICONS, replay),
-                     _replay_choice("Replay start view", "replay_start_view", _VIEWS, replay),
-                     _replay_toggle("Replay start: interface hidden", "replay_start_hide_interface", replay),
-                     _replay_toggle("Replay start: timeline shown", "replay_start_timeline", replay),
-                     _replay_choice("Replay build phase view", "replay_build_view", _PHASE_VIEWS, replay),
-                     _replay_choice("Replay fight view", "replay_fight_view", _PHASE_VIEWS, replay))]
+                     ui._help(ui.toggle("Optimize split screens", bind=ui.state(status.get("render_savings", True)), on_change=_set_savings),
+                              "The extra views of a split screen (the replay overview's, or a plugin's) draw without "
+                              "shadows or smoothed edges, so the game stays smooth. Off, they look like the main view."),
+                     ui._help(ui.toggle("Group the sends over each cave", bind=ui.state(status.get("count_cave_sends", True)),
+                                        on_change=_set_cave_counts),
+                              "The mercenaries and king upgrades sent to a lane show over its cave once for each kind, "
+                              "with how many on the icon. Off, one icon for each, as the game shows them. Applies from "
+                              "the next game.")),
+            ui.group(ui.heading("Replay settings"),
+                     _replay_choice("View at the start", "replay_start_view", _VIEWS, replay,
+                                    "Overview: every lane at once. Overview from above: the same, looking straight down. "
+                                    "Standard: the game's own view of the recorded player's lane."),
+                     _replay_toggle("Hide the interface at the start", "replay_start_hide_interface", replay,
+                                    "A replay starts without the chat, the game's messages and the speed slider."),
+                     _replay_toggle("Show the timeline at the start", "replay_start_timeline", replay,
+                                    "A replay starts with its timeline over the top bar, to jump to any moment."),
+                     _replay_choice("View when a build phase starts", "replay_build_view", _PHASE_VIEWS, replay,
+                                    "The view a replay switches to as each build phase starts."),
+                     _replay_choice("View when a fight starts", "replay_fight_view", _PHASE_VIEWS, replay,
+                                    "The view a replay switches to as each fight starts."),
+                     _replay_toggle("Every lane's fighters in build phases", "replay_autotab", replay,
+                                    "In the overview, every lane shows its fighters through each build phase, as Tab "
+                                    "shows one lane's."),
+                     _replay_choice("Fighter icons in build phases", "replay_autotab_icons", _ICONS, replay,
+                                    "Where the fighters' icons show while every lane shows its fighters: over the "
+                                    "units, alone (the units hidden), or on the ground under the units."),
+                     catch_up)]
 
 
 # Where autotab's icons show, and the view a replay starts in, as the choices name them.
@@ -347,15 +373,15 @@ def _label(choices, value, default):
     return next((k for k, v in choices.items() if v == value), default)
 
 
-def _replay_toggle(label, key, replay):
-    return ui.toggle(label, bind=ui.state(replay.get(key, "true") == "true"),
-                     on_change=lambda on: _set_replay(key, "true" if on else "false"))
+def _replay_toggle(label, key, replay, help_text):
+    return ui._help(ui.toggle(label, bind=ui.state(replay.get(key, "true") == "true"),
+                              on_change=lambda on: _set_replay(key, "true" if on else "false")), help_text)
 
 
-def _replay_choice(label, key, choices, replay):
+def _replay_choice(label, key, choices, replay, help_text):
     first = next(iter(choices))
-    return ui.choice(label, list(choices), bind=ui.state(_label(choices, replay.get(key), first)),
-                     on_change=lambda picked: _set_replay(key, choices.get(picked, picked)))
+    return ui._help(ui.choice(label, list(choices), bind=ui.state(_label(choices, replay.get(key), first)),
+                              on_change=lambda picked: _set_replay(key, choices.get(picked, picked))), help_text)
 
 
 def _set_replay(key, value):
@@ -414,8 +440,7 @@ def _about(status, dist):
             ui.group(ui.heading("Credits"),
                      ui.text("Legion TD 2 is made by AutoAttack Games."),
                      ui.text("ProLeak runs on BepInEx and HarmonyX, Python through Python.NET and CPython, "
-                             "and YAML through YamlDotNet.")),
-            _logs()]
+                             "and YAML through YamlDotNet."))]
 
 
 # The log's levels, as the filter names them, by the level each line names ("12:00:00 WARNING core: ..."),
@@ -441,7 +466,7 @@ def _logs():
     elif not shown:
         shown = [ui.text("No line of the levels shown.")]
     pick = ui.multi("", list(_LEVELS), bind=ui.state(list(_log_shown)), on_change=_show_levels)
-    return ui.group(ui.row(ui.heading("Logs"), pick, align="split"), *shown)
+    return [ui._bar(ui.heading("Logs"), pick), ui._scroll(*shown)]
 
 
 def _show_levels(names):
@@ -563,26 +588,26 @@ def _record():
     if status is None:
         return [ui.group(ui.heading("Recordings"), ui.text("Recording games is not available."))]
     on = bool(status.get("on"))
-    lines = ["Saves each game you play, to watch it again from the Recordings tab."]
-    if status.get("file"):
-        lines.append("Recording this game." if on else
-                     "This game is still recorded; the change applies from the next game.")
-    elif on:
-        lines.append("Recording starts with the next game.")
+    lines = []
+    if status.get("file") and not on:
+        lines.append("This game is still recorded; the change applies from the next game.")
     if status.get("error"):
         lines.append(ui._sentence(status["error"]))
     kept = set(status.get("share_keep") or [])
     choices = []
     for label, name_key, id_key in _GROUPS:
         now = next(c for c, keep in _KEEP_CHOICES.items() if keep == (name_key in kept, id_key in kept))
-        choices.append(ui.choice(label, list(_KEEP_CHOICES), bind=ui.state(now),
-                                 on_change=lambda choice, keys=(name_key, id_key): _set_keep(keys, choice)))
+        whose = {"my_name": "your own name and account id", "ally_names": "your teammates' names and account ids",
+                 "enemy_names": "your opponents' names and account ids"}[name_key]
+        choices.append(ui._help(ui.choice(label, list(_KEEP_CHOICES), bind=ui.state(now),
+                                          on_change=lambda choice, keys=(name_key, id_key): _set_keep(keys, choice)),
+                                f"What a shared copy of a recording keeps of {whose} (Share is in the "
+                                "Recordings tab and the match history). A name it drops becomes Player and its slot; an "
+                                "account id it drops, a stand-in."))
     return [ui.group(ui.heading("Recordings"),
-                     ui.toggle("Record games", bind=ui.state(on), on_change=_set_record),
+                     ui._help(ui.toggle("Record games", bind=ui.state(on), on_change=_set_record),
+                              "Saves each game you play from the next one, to watch it again from the Recordings tab."),
                      *[ui.text(line) for line in lines],
-                     ui.text("Share, in the Recordings tab and the match history, saves a copy of a recording to "
-                             "send. The copy keeps what is chosen here; any other name becomes Player and its "
-                             "slot, and any other account id a stand-in."),
                      *choices,
                      ui.row(ui._small("Move old recordings", _ask_move_old, "danger")))]
 
