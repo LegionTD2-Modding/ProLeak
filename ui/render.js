@@ -16,7 +16,22 @@ var ProLeakRender = (function () {
 
   // The width of a dropdown without a label whose longest text is `chars` long: the text, and the
   // room for its arrow on both sides so the text sits in the middle.
-  function dropdownWidth(chars) { return (Math.ceil(chars * 0.55 * 10) / 10 + 2.4) + 'em'; }
+  function dropdownWidth(chars) { return (Math.ceil(chars * 0.6 * 10) / 10 + 3.2) + 'em'; }
+
+  // A recording's units box: how many icons a row, and its width for `n` of them (each icon 36px
+  // and 2px apart, 6px of padding and a border each side).
+  var UnitsAcross = 10;
+  function unitsWidth(n) { return Math.min(Math.max(1, n), UnitsAcross) * 38 + 14; }
+  function unitsHeight(n) { return Math.ceil(Math.max(1, n) / UnitsAcross) * 38 + 14; }
+
+  // Over the dots, the units box (`height` tall) opens below them, or above when the tab would cut
+  // it below; it runs left from the dots.
+  function placeUnits(dots, height) {
+    if (!dots || !dots.getBoundingClientRect) { return; }
+    var view = clipper(dots);
+    var bottom = view ? view.getBoundingClientRect().bottom : (window.innerHeight || 1e9);
+    dots.classList.toggle('proleak-match-more-up', dots.getBoundingClientRect().bottom + height + 4 > bottom);
+  }
 
   // The page numbers (from 0) and dots a list's page links show for `page` of `pages`: always
   // PagerSlots of them once there are that many pages, so the links keep their width.
@@ -478,8 +493,14 @@ var ProLeakRender = (function () {
     function unitLine(list, most) {
       var all = towers(list);
       if (all.length <= most) { return all; }
-      return all.slice(0, most - 1).concat([h('div', { key: 'more', className: 'tower proleak-match-more simple-tooltip', onMouseEnter: placeTip },
-        '...', h('span', { className: 'tooltiptext proleak-match-units' }, towers(list)))]);
+      var units = (list || []).filter(function (t) { return t.icon && t.count > 0; });
+      var box = h('div', { className: 'proleak-match-units', style: { width: unitsWidth(units.length) + 'px', height: unitsHeight(units.length) + 'px' } },
+        units.map(function (t, i) {
+          return h('span', { key: i, className: 'proleak-match-unit' }, h('img', { src: t.icon }),
+            t.count > 1 ? h('span', { className: 'proleak-match-unit-count' }, String(t.count)) : null);
+        }));
+      var enter = function (ev) { placeUnits(ev && ev.currentTarget, unitsHeight(units.length)); };
+      return all.slice(0, most - 1).concat([h('div', { key: 'more', className: 'proleak-match-more', onMouseEnter: enter }, '...', box)]);
     }
 
     function stat(icon, value) {
@@ -682,7 +703,7 @@ var ProLeakRender = (function () {
     return h('ul', { className: 'options-container proleak-page' + (onlyTabs(pg.tree) ? ' proleak-page-tabbed' : '') }, build(pg.tree));
   }
 
-  return { page: page, helpBelow: helpBelow, tipShift: tipShift, placeTip: placeTip, pagerSlots: pagerSlots };
+  return { page: page, helpBelow: helpBelow, tipShift: tipShift, placeTip: placeTip, pagerSlots: pagerSlots, placeUnits: placeUnits };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakRender; }

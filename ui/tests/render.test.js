@@ -842,8 +842,12 @@ test('a recording\'s units past one line end in dots that show them all in a too
   const build = lines[0].children;
   assert.strictEqual(build.length, 13);
   const more = build[12];
-  assert.ok(field('proleak-match-more')(more) && field('simple-tooltip')(more));
-  assert.strictEqual(find(more, field('proleak-match-units')).children.length, 20);
+  assert.ok(field('proleak-match-more')(more));
+  // The box: every unit as a big icon, ten a row, its count on it when more than one.
+  const box = find(more, field('proleak-match-units'));
+  assert.strictEqual(box.children.length, 20);
+  assert.deepStrictEqual(box.props.style, { width: '394px', height: '90px' });
+  assert.ok(box.children.every((u) => field('proleak-match-unit')(u) && u.children.length === 1));
   // A line that fits shows its units alone.
   assert.strictEqual(lines[1].children.filter(field('tower')).length, 5);
   assert.ok(!find(lines[1], field('proleak-match-more')));
@@ -879,4 +883,23 @@ test('a tab with a part that scrolls on its own fills with it, which keeps to it
   const end = { scrollTop: 0, scrollHeight: 1000, clientHeight: 300 };
   find(page(pg, () => {}, React, {}), field('proleak-scroll')).props.ref(end);
   assert.strictEqual(end.scrollTop, 1000);
+});
+
+test('the units box opens below its dots, or above when the tab would cut it', () => {
+  const { placeUnits } = require('../render.js');
+  const saved = global.window;
+  global.window = { innerHeight: 1000, getComputedStyle: () => ({ overflowY: 'hidden', overflow: '' }) };
+  const view = { getBoundingClientRect: () => ({ bottom: 600 }), parentElement: null };
+  const dots = (bottom) => {
+    const on = new Set();
+    return { on, parentElement: view, getBoundingClientRect: () => ({ bottom }),
+      classList: { toggle: (c, yes) => { if (yes) { on.add(c); } else { on.delete(c); } } } };
+  };
+  const low = dots(520);
+  placeUnits(low, 90);
+  assert.ok(low.on.has('proleak-match-more-up'));
+  const high = dots(200);
+  placeUnits(high, 90);
+  assert.ok(!high.on.has('proleak-match-more-up'));
+  global.window = saved;
 });

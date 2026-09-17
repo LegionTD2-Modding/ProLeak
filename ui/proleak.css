@@ -414,7 +414,8 @@
 .proleak-fit-mods .proleak-small { margin-top: 0.3vh; }
 /* A recording row as tall as the tallest shown (render.js sets it): its buttons at its foot. */
 .proleak-matches .match-history-row.proleak-match { display: flex; flex-direction: column; }
-.proleak-matches .match-history-row.proleak-match .proleak-match-game { flex: 1 0 auto; }
+/* Its content in the middle of the room it has, so a short row has the room above it a full one has. */
+.proleak-matches .match-history-row.proleak-match .proleak-match-game { flex: 1 0 auto; display: flex; align-items: center; }
 .proleak-badge.proleak-badge-tag { margin-left: 0.4vw; }
 /* A tab with a part that scrolls on its own (the log): the tab stays, that part takes the rest. */
 .proleak-page-tabbed .proleak-tabbody.proleak-tabbody-fill { display: flex; flex-direction: column; overflow: hidden; }
@@ -422,6 +423,20 @@
 .options-container .proleak-tabbody-fill > li.proleak-scroll { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
 /* A recording's units past one line: dots, all of them in a tooltip framed as the replay boards'. */
 .proleak-matches .match-history-row.proleak-match .build { overflow: visible; }
-.proleak-match-more { position: relative; vertical-align: top; line-height: 24px; padding: 0 4px; color: #ccc; cursor: default; }
-.proleak-match-more .tooltiptext.proleak-match-units { width: auto; min-width: 0; max-width: 340px; white-space: normal; padding: 6px;
-  background: rgb(10, 12, 16); border: 1px solid rgba(181, 246, 241, 0.6); text-align: left; line-height: 0; }
+.proleak-match-more { position: relative; display: inline-block; vertical-align: top; line-height: 24px; padding: 0 4px; color: #ccc;
+  cursor: default; }
+/* The units box, framed as the replay boards' fighters box. */
+.proleak-match-units { display: none; position: absolute; z-index: 30; right: 0; top: 100%; margin-top: 2px; padding: 6px;
+  box-sizing: border-box; background: rgb(10, 12, 16); border: 1px solid rgba(181, 246, 241, 0.6); line-height: 0; white-space: normal;
+  text-align: left; }
+.proleak-match-more:hover .proleak-match-units { display: block; }
+.proleak-match-more.proleak-match-more-up .proleak-match-units { top: auto; bottom: 100%; margin: 0 0 2px 0; }
+.proleak-match-unit { position: relative; display: inline-block; width: 36px; height: 36px; margin: 0 2px 2px 0; }
+.match-history-container .match-history-row .build .proleak-match-units .proleak-match-unit img { display: block; width: 36px; height: 36px; }
+.proleak-match-unit-count { position: absolute; right: 0; bottom: 0; font-size: 14px; line-height: 14px; font-weight: bold; color: #fff;
+  text-shadow: -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000, 0 0 2px #000; }
+/* A dropdown without a label: its text alone on one line in the middle, its arrow at the right. */
+.options-container .proleak-field-bare .proleak-dropdown .dropdown-button { position: relative; white-space: nowrap; text-align: center;
+  padding-left: 1.6em; padding-right: 1.6em; overflow: hidden; text-overflow: ellipsis; }
+.proleak-field-bare .dropdown-button .proleak-dropdown-arrow { position: absolute; right: 0.6em; top: 50%; width: auto; float: none;
+  transform: translateY(-50%); line-height: 0; }
