@@ -14,6 +14,7 @@ def fresh_view(monkeypatch):
     monkeypatch.setattr(_mods, "_pages", {"mods": 0, "recordings": 0})
     monkeypatch.setattr(_mods, "_fits", {})
     monkeypatch.setattr(_mods, "_log_shown", list(_mods._LEVELS))
+    monkeypatch.setattr(_mods, "_log_search", [""])
 
 
 def sent(bridge, op):
@@ -407,7 +408,7 @@ def test_the_log_colours_warnings_and_errors_and_shows_the_levels_ticked(bridge,
     assert shown == [(lines[0], None), (lines[1], "warn"), (lines[2], "bad"), (lines[3], None)]
     # A line with the search on the left and the levels' dropdown, without a label, on the right.
     head = logs["children"][0]
-    assert [c["type"] for c in head["children"]] == ["heading", "multi"]
+    assert [c["type"] for c in head["children"]] == ["input", "multi"]
     pick = head["children"][1]
     assert (pick["props"]["label"], pick["props"]["options"], pick["props"]["value"]) == ("", ["Info", "Warnings", "Errors"],
                                                                                           ["Info", "Warnings", "Errors"])
@@ -415,6 +416,11 @@ def test_the_log_colours_warnings_and_errors_and_shows_the_levels_ticked(bridge,
     assert [n["props"]["text"] for n in walk(tab(pg, "Logs")) if n["type"] == "text"] == [lines[1], lines[2]]
     pg = changed(pg, next(n for n in walk(tab(pg, "Logs")) if n["type"] == "multi"), [])
     assert [n["props"]["text"] for n in walk(tab(pg, "Logs")) if n["type"] == "text"] == ["No line of the levels shown."]
+    pg = changed(pg, next(n for n in walk(tab(pg, "Logs")) if n["type"] == "multi"), ["Info", "Warnings", "Errors"])
+    pg = changed(pg, next(n for n in walk(tab(pg, "Logs")) if n["type"] == "input"), "  BROKE ")
+    assert [n["props"]["text"] for n in walk(tab(pg, "Logs")) if n["type"] == "text"] == [lines[2]]
+    pg = changed(pg, next(n for n in walk(tab(pg, "Logs")) if n["type"] == "input"), "nowhere")
+    assert [n["props"]["text"] for n in walk(tab(pg, "Logs")) if n["type"] == "text"] == ["No line matches."]
 
 
 def test_the_stream_is_in_the_advanced_tab_and_turns_on_and_off(bridge):
@@ -967,25 +973,32 @@ def change(pg, node, value):
 
 
 def choices_of(pg):
-    return {n["props"]["label"]: n for n in walk(group_of(pg, "Recordings")) if n["type"] == "choice"}
+    return {n["props"]["label"]: n for n in walk(group_of(pg, "Recordings")) if n["type"] == "multi"}
 
 
-def test_the_share_options_are_one_choice_for_each_kind_of_player(bridge):
+def test_a_shared_copy_keeps_the_names_and_the_account_ids_of_the_players_ticked(bridge):
     choices = choices_of(open_mods(bridge))
-    assert list(choices) == ["Your own", "Your teammates'", "Your opponents'"]
-    assert all(c["props"]["options"] == ["Nothing", "Name", "Account id", "Name and account id"] for c in choices.values())
-    assert [c["props"]["value"] for c in choices.values()] == ["Name", "Nothing", "Nothing"]
+    assert list(choices) == ["Shared copies keep the names of", "Shared copies keep the account ids of"]
+    assert all(c["props"]["options"] == ["You", "Your teammates", "Your opponents"] and c["props"]["help"] for c in choices.values())
+    assert [c["props"]["value"] for c in choices.values()] == [["You"], []]
 
 
-def test_a_share_option_changed_is_saved_with_the_others(bridge):
+def test_a_share_choice_changed_is_saved_with_the_other(bridge):
     pg = open_mods(bridge)
-    change(pg, choices_of(pg)["Your opponents'"], "Name and account id")
-    assert bridge.record["share_keep"] == ["my_name", "enemy_names", "enemy_ids"]
+    change(pg, choices_of(pg)["Shared copies keep the account ids of"], ["Your opponents"])
+    assert bridge.record["share_keep"] == ["my_name", "enemy_ids"]
     pg = sent(bridge, "page.set")[-1]
-    change(pg, choices_of(pg)["Your own"], "Account id")
-    assert bridge.record["share_keep"] == ["my_id", "enemy_names", "enemy_ids"]
+    change(pg, choices_of(pg)["Shared copies keep the names of"], ["Your teammates", "Your opponents"])
+    assert bridge.record["share_keep"] == ["ally_names", "enemy_names", "enemy_ids"]
     pg = sent(bridge, "page.set")[-1]
-    assert [c["props"]["value"] for c in choices_of(pg).values()] == ["Account id", "Nothing", "Name and account id"]
+    assert [c["props"]["value"] for c in choices_of(pg).values()] == [["Your teammates", "Your opponents"], ["Your opponents"]]
+
+
+def test_move_old_recordings_has_a_question_mark_saying_what_it_does(bridge):
+    row = next(n for n in walk(group_of(open_mods(bridge), "Recordings"))
+               if n["type"] == "row" and any(c["props"].get("label") == "Move old recordings" for c in n["children"]))
+    assert [c["type"] for c in row["children"]] == ["button", "hint"]
+    assert "recordings/.old" in row["children"][1]["props"]["text"]
 
 
 def test_each_recording_has_a_share_button(bridge):

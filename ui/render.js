@@ -595,7 +595,7 @@ var ProLeakRender = (function () {
             p.version ? ' ' : null,
             p.version ? h('span', { className: 'proleak-byline-version' }, '(v' + String(p.version) + ')') : null);
         case 'heading':
-          return h('h1', { key: node.wid, className: 'proleak-heading' },
+          return h('h1', { key: node.wid, className: 'proleak-heading' + (p.tag ? ' proleak-heading-tagged' : '') },
             p.icon ? h('img', { className: 'proleak-heading-icon', src: String(p.icon), alt: '' }) : null, String(p.text),
             p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null,
             // A second, plain tag at the heading's right end (a plugin not from the registry).
@@ -627,6 +627,11 @@ var ProLeakRender = (function () {
             ref: function (el) { if (el) { fitted(el, p); } } }, kids());
         // The line over a list: its search, page links, filter and buttons.
         case 'bar': return h('li', { key: node.wid, className: 'proleak-bar' }, kids());
+        // The game's "?" alone, beside a button, its text the tooltip.
+        case 'hint':
+          return h('div', { key: node.wid, className: 'simple-tooltip proleak-help proleak-hint', onMouseEnter: placeTip },
+            h('img', { src: 'hud/img/small-icons/help.png', style: { width: '16px' } }),
+            h('span', { className: 'tooltiptext' }, String(p.text)));
         // The part of a tab that scrolls on its own (the log): it stays at its end while it is
         // there, so new lines show, and where it was put otherwise.
         case 'scroll': {

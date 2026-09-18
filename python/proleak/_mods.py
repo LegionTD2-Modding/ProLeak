@@ -455,18 +455,28 @@ def _logs():
     last lines of the log, scrolling on their own, warnings orange and errors red."""
     lines = [str(line) for line in json.loads(str(_runtime.bridge().LogTail("", 200)))]
     wanted = {level for name in _log_shown for level in _LEVELS.get(name, ())}
+    words = _log_search[0].casefold().split()
     shown = []
     for line in lines:
         parts = line.split(" ", 2)
         level = parts[1] if len(parts) > 1 else ""
-        if level in wanted or (level not in _LOG_TONES and "INFO" in wanted):
+        if (level in wanted or (level not in _LOG_TONES and "INFO" in wanted)) and all(w in line.casefold() for w in words):
             shown.append(ui._line(line, _LOG_TONES.get(level)))
     if not lines:
         shown = [ui.text("Nothing logged yet.")]
     elif not shown:
-        shown = [ui.text("No line of the levels shown.")]
+        shown = [ui.text("No line matches." if words else "No line of the levels shown.")]
     pick = ui.multi("", list(_LEVELS), bind=ui.state(list(_log_shown)), on_change=_show_levels)
-    return [ui._bar(ui.heading("Logs"), pick), ui._scroll(*shown)]
+    return [ui._bar(ui._search(ui.state(_log_search[0]), _search_log), pick), ui._scroll(*shown)]
+
+
+# What the log's search looks for.
+_log_search = [""]
+
+
+def _search_log(text):
+    _log_search[0] = str(text or "").strip()
+    ui.refresh("mods")
 
 
 def _show_levels(names):
@@ -570,15 +580,13 @@ def _force(feature):
     ui.refresh("mods")
 
 
-# What the log's search looks for.
-_GROUPS = (("Your own", "my_name", "my_id"), ("Your teammates'", "ally_names", "ally_ids"),
-           ("Your opponents'", "enemy_names", "enemy_ids"))
 # Whose names and ids a shared recording keeps, each group with its share_keep: names.
 # What a shared copy keeps: the players whose names it keeps, and those whose account ids it keeps,
 # each player as the choice names them, by their share_keep: name; and every name in the order the
 # setting lists them.
-_KEEP_CHOICES = {"Nothing": (False, False), "Name": (True, False), "Account id": (False, True),
-                 "Name and account id": (True, True)}
+_KEEP_NAMES = {"You": "my_name", "Your teammates": "ally_names", "Your opponents": "enemy_names"}
+_KEEP_IDS = {"You": "my_id", "Your teammates": "ally_ids", "Your opponents": "enemy_ids"}
+_KEEP_ORDER = ("my_name", "my_id", "ally_names", "ally_ids", "enemy_names", "enemy_ids")
 
 
 def _record():
@@ -594,22 +602,27 @@ def _record():
     if status.get("error"):
         lines.append(ui._sentence(status["error"]))
     kept = set(status.get("share_keep") or [])
-    choices = []
-    for label, name_key, id_key in _GROUPS:
-        now = next(c for c, keep in _KEEP_CHOICES.items() if keep == (name_key in kept, id_key in kept))
-        whose = {"my_name": "your own name and account id", "ally_names": "your teammates' names and account ids",
-                 "enemy_names": "your opponents' names and account ids"}[name_key]
-        choices.append(ui._help(ui.choice(label, list(_KEEP_CHOICES), bind=ui.state(now),
-                                          on_change=lambda choice, keys=(name_key, id_key): _set_keep(keys, choice)),
-                                f"What a shared copy of a recording keeps of {whose} (Share is in the "
-                                "Recordings tab and the match history). A name it drops becomes Player and its slot; an "
-                                "account id it drops, a stand-in."))
+    names = ui._help(ui.multi("Shared copies keep the names of", list(_KEEP_NAMES),
+                              bind=ui.state([who for who, key in _KEEP_NAMES.items() if key in kept]),
+                              on_change=lambda picked: _set_keep(_KEEP_NAMES, picked)),
+                     "Share (in the Recordings tab and the match history) saves a copy of a recording to send. "
+                     "The copy keeps the names of the players ticked here; every other name becomes Player and "
+                     "its slot, such as Player 5.")
+    ids = ui._help(ui.multi("Shared copies keep the account ids of", list(_KEEP_IDS),
+                            bind=ui.state([who for who, key in _KEEP_IDS.items() if key in kept]),
+                            on_change=lambda picked: _set_keep(_KEEP_IDS, picked)),
+                   "A shared copy keeps the account ids of the players ticked here; every other account id "
+                   "becomes a stand-in. An account id finds the player's profile.")
     return [ui.group(ui.heading("Recordings"),
                      ui._help(ui.toggle("Record games", bind=ui.state(on), on_change=_set_record),
                               "Saves each game you play from the next one, to watch it again from the Recordings tab."),
                      *[ui.text(line) for line in lines],
-                     *choices,
-                     ui.row(ui._small("Move old recordings", _ask_move_old, "danger")))]
+                     names, ids,
+                     ui.row(ui._small("Move old recordings", _ask_move_old, "danger"),
+                            ui._hint("Moves every recording that can no longer be watched on this game version (the "
+                                     "Recordings tab marks them \"cannot be watched\") into the recordings/.old folder, "
+                                     "after asking. They leave the list; their files stay, and moving one back lists it "
+                                     "again.")))]
 
 
 def _ask_move_old():
@@ -626,13 +639,12 @@ def _move_old():
         ui.toast("Checking the recordings; the old ones move once checked.", header="Recordings")
 
 
-def _set_keep(keys, choice):
+def _set_keep(keys, picked):
+    """The players ticked in one of the share choices (`keys`, names or account ids) changed."""
     status = json.loads(str(_runtime.bridge().RecordStatusJson())) or {}
-    kept = set(status.get("share_keep") or []) - set(keys)
-    name, account = _KEEP_CHOICES[choice]
-    kept |= {key for key, on in zip(keys, (name, account)) if on}
-    order = [k for _, *pair in _GROUPS for k in pair]
-    problem = _runtime.bridge().SetShareKeep(json.dumps([k for k in order if k in kept]))
+    kept = set(status.get("share_keep") or []) - set(keys.values())
+    kept |= {keys[who] for who in picked or [] if who in keys}
+    problem = _runtime.bridge().SetShareKeep(json.dumps([k for k in _KEEP_ORDER if k in kept]))
     if problem:
         ui.toast(ui._sentence(problem), header="Recordings")
     ui.refresh("mods")

@@ -450,6 +450,11 @@ def _help(widget, text):
     return widget
 
 
+def _hint(text):
+    """The game's "?" icon alone (beside a button), `text` its tooltip."""
+    return Widget("hint", {"text": str(text)})
+
+
 def _scroll(*widgets):
     """The part of a Mods page tab that scrolls on its own, filling the rest of the tab (the log)."""
     return Widget("scroll", children=widgets)

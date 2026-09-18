@@ -416,7 +416,13 @@
 .proleak-matches .match-history-row.proleak-match { display: flex; flex-direction: column; }
 /* Its content in the middle of the room it has, so a short row has the room above it a full one has. */
 .proleak-matches .match-history-row.proleak-match .proleak-match-game { flex: 1 0 auto; display: flex; align-items: center; }
-.proleak-badge.proleak-badge-tag { margin-left: 0.4vw; }
+/* A heading with a tag: the tag against the right, where the row's last button ends. */
+.proleak-heading.proleak-heading-tagged { display: flex; align-items: center; }
+.proleak-heading-tagged > .proleak-badge.proleak-badge-tag { margin-left: auto; }
+/* A "?" beside a button. */
+.proleak-row > .proleak-hint { margin-left: 0; vertical-align: middle; }
+/* A line without page links: its last control against the right (the log's levels). */
+.proleak-bar > .proleak-field-bare:last-child { margin-left: auto; }
 /* A tab with a part that scrolls on its own (the log): the tab stays, that part takes the rest. */
 .proleak-page-tabbed .proleak-tabbody.proleak-tabbody-fill { display: flex; flex-direction: column; overflow: hidden; }
 .proleak-tabbody-fill > * { flex: none; }

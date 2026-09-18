@@ -903,3 +903,19 @@ test('the units box opens below its dots, or above when the tab would cut it', (
   assert.ok(!high.on.has('proleak-match-more-up'));
   global.window = saved;
 });
+
+test('a heading with a tag lays out its tag at its right end', () => {
+  const el = page({ id: 'p', title: 'T', tree: { type: 'heading', wid: 'p/1', props: { text: 'One', badge: 'Loaded', tag: 'Not from the registry' } } },
+    () => {}, React, {});
+  assert.ok(field('proleak-heading-tagged')(find(el, field('proleak-heading'))));
+  const plain = page({ id: 'p', title: 'T', tree: { type: 'heading', wid: 'p/1', props: { text: 'One', badge: 'Loaded' } } }, () => {}, React, {});
+  assert.ok(!field('proleak-heading-tagged')(find(plain, field('proleak-heading'))));
+});
+
+test('a hint is the game\'s "?" alone, its text the tooltip', () => {
+  const el = page({ id: 'p', title: 'T', tree: { type: 'hint', wid: 'p/1', props: { text: 'Moves the old ones.' } } }, () => {}, React, {});
+  const hint = find(el, field('proleak-hint'));
+  assert.ok(field('simple-tooltip')(hint) && typeof hint.props.onMouseEnter === 'function');
+  assert.strictEqual(find(hint, (e) => e.type === 'img').props.src, 'hud/img/small-icons/help.png');
+  assert.deepStrictEqual(find(hint, field('tooltiptext')).children, ['Moves the old ones.']);
+});
