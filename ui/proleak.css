@@ -422,7 +422,7 @@
 /* A "?" beside a button. */
 .proleak-row > .proleak-hint { margin-left: 0; vertical-align: middle; }
 /* A line without page links: its last control against the right (the log's levels). */
-.proleak-bar > .proleak-field-bare:last-child { margin-left: auto; }
+.options-container .proleak-bar > li.proleak-field.proleak-field-bare:last-child { margin-left: auto; }
 /* A tab with a part that scrolls on its own (the log): the tab stays, that part takes the rest. */
 .proleak-page-tabbed .proleak-tabbody.proleak-tabbody-fill { display: flex; flex-direction: column; overflow: hidden; }
 .proleak-tabbody-fill > * { flex: none; }
