@@ -49,6 +49,8 @@ public static class PlaybackCommands
                 return ("numbers", 0f);
             case "-autotab":
                 return ("autotab", 0f);
+            case "-autoview":
+                return ("autoview", 0f);
             case "-orthographic":
                 return ("orthographic", 0f);
             case "-perspective":

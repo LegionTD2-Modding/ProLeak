@@ -343,14 +343,16 @@ def _settings(status):
                               "the next game.")),
             ui.group(ui.heading("Replay settings"),
                      _replay_choice("View at the start", "replay_start_view", _VIEWS, replay,
-                                    "Overview: every lane at once. Overview from above: the same, looking straight down. "
-                                    "Standard: the game's own view of the recorded player's lane."),
+                                    "The view through the first build phase, while the players connect. Overview: every "
+                                    "lane at once. Overview from above: the same, looking straight down. Standard: the "
+                                    "game's own view of the recorded player's lane."),
                      _replay_toggle("Hide the interface at the start", "replay_start_hide_interface", replay,
                                     "A replay starts without the chat, the game's messages and the speed slider."),
                      _replay_toggle("Show the timeline at the start", "replay_start_timeline", replay,
                                     "A replay starts with its timeline over the top bar, to jump to any moment."),
                      _replay_choice("View when a build phase starts", "replay_build_view", _PHASE_VIEWS, replay,
-                                    "The view a replay switches to as each build phase starts."),
+                                    "The view a replay switches to as each build phase after the first starts. -autoview in the "
+                                    "chat stops these switches for the replay."),
                      _replay_choice("View when a fight starts", "replay_fight_view", _PHASE_VIEWS, replay,
                                     "The view a replay switches to as each fight starts."),
                      _replay_toggle("Every lane's fighters in build phases", "replay_autotab", replay,

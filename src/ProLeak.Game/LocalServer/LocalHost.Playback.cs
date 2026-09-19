@@ -388,6 +388,21 @@ internal sealed partial class LocalHost
         return null;
     }
 
+    /// <summary>
+    /// The phase the replay watched plays, from its timeline: the phase, whether it is the
+    /// recording's first build phase, and whether a jump is still landing; null outside a replay or
+    /// before its clock runs.
+    /// </summary>
+    public (ProLeak.Core.Recording.TimelineMark At, bool First, bool Loading)? ReplayAt()
+    {
+        if (_watching is not { } w || !w.Player.Timed || w.First < 0) { return null; }
+        var marks = ProLeak.Core.Recording.PlaybackTimeline.Marks(w.Waves, w.First, w.Last);
+        if (marks.Count == 0) { return null; }
+        var now = w.Player.RecordedNow(NowMillis);
+        var at = marks.LastOrDefault(m => m.Tick <= now) ?? marks[0];
+        return (at, at == marks[0] && !at.Fight, w.Loading);
+    }
+
     /// <summary>The settings a replay starts with (<c>replay_start_view:</c>, <c>replay_start_timeline:</c>, <c>replay_start_hide_interface:</c>), read at each replay.</summary>
     public Func<ProLeak.Core.Config.CoreConfig> ReplayStart { get; set; } = () => new ProLeak.Core.Config.CoreConfig();
 
@@ -561,6 +576,9 @@ internal sealed partial class LocalHost
             case "autotab":
                 Ui.WatchHud.AutoTab = !Ui.WatchHud.AutoTab;
                 Ui.WatchHud.Changed();
+                return null;
+            case "autoview":
+                Ui.WatchHud.ToggleAutoView();
                 return null;
             case "orthographic":
                 Ui.TopDown.Set(!Ui.TopDown.On);
@@ -1242,6 +1260,7 @@ internal sealed partial class LocalHost
             _ => ProLeak.Core.Recording.PlaybackReplies.Line(op, op switch
             {
                 "autotab" => Ui.WatchHud.AutoTab,
+                "autoview" => Ui.WatchHud.AutoView.On,
                 "timeline" => w.Timeline,
                 "numbers" => Ui.SpectatorFloats.Floats.Shown,
                 "orthographic" => Ui.TopDown.On,

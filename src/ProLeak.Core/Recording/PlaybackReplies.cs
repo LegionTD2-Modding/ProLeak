@@ -16,6 +16,8 @@ public static class PlaybackReplies
     {
         "autotab" => on ? "Autotab on: in the overview every lane shows through each build phase. -autotab turns it off."
             : "Autotab off: Tab shows every lane until pressed again. -autotab turns it back on.",
+        "autoview" => on ? "Autoview on: the view switches as the replay settings say at each build phase and fight. -autoview turns it off."
+            : "Autoview off: the view stays as you set it. -autoview turns it back on.",
         "timeline" => on ? "Timeline shown. -timeline hides it." : "Timeline hidden. -timeline shows it.",
         "numbers" => on ? "Gold, healing and damage numbers shown. -numbers hides them." : "Gold, healing and damage numbers hidden. -numbers shows them.",
         "orthographic" => on ? "The cameras look straight down. -perspective goes back to the game's view."

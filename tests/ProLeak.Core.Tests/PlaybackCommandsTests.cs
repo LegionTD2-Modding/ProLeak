@@ -25,6 +25,7 @@ public class PlaybackCommandsTests
     [InlineData("-timeline", "timeline", 0f)]
     [InlineData("-numbers", "numbers", 0f)]
     [InlineData("-autotab", "autotab", 0f)]
+    [InlineData("-autoview", "autoview", 0f)]
     [InlineData("-orthographic", "orthographic", 0f)]
     [InlineData("-cameras", "cameras", 0f)]
     [InlineData("-perspective", "perspective", 0f)]

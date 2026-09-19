@@ -90,8 +90,29 @@ internal static class WatchHud
     /// The views a replay starts in and each build phase and each fight switch to
     /// (<c>replay_start_view:</c>, <c>replay_build_view:</c>, <c>replay_fight_view:</c>), read at each.
     /// </summary>
-    public static Func<(ProLeak.Core.Recording.PhaseView Build, ProLeak.Core.Recording.PhaseView Fight)> PhaseViews { get; set; } =
-        () => (ProLeak.Core.Recording.PhaseView.Keep, ProLeak.Core.Recording.PhaseView.Keep);
+    public static Func<(ProLeak.Core.Recording.ReplayStartView Start, ProLeak.Core.Recording.PhaseView Build, ProLeak.Core.Recording.PhaseView Fight)> PhaseViews { get; set; } =
+        () => (ProLeak.Core.Recording.ReplayStartView.Overview, ProLeak.Core.Recording.PhaseView.Keep, ProLeak.Core.Recording.PhaseView.Keep);
+
+    /// <summary>
+    /// The phase a replay plays, from its timeline (null outside a replay, or before its waves are
+    /// known): the phase, whether it is the recording's first build phase, and whether a jump is
+    /// still landing.
+    /// </summary>
+    public static Func<(ProLeak.Core.Recording.TimelineMark At, bool First, bool Loading)?> ReplayAt { get; set; } = () => null;
+
+    /// <summary>The view a replay switches to by itself (<c>-autoview</c>).</summary>
+    public static readonly ProLeak.Core.Recording.ReplayAutoView AutoView = new(() => PhaseViews());
+
+    /// <summary><c>-autoview</c>: the replay's view switches by itself, or no more; on again, the phase's view now.</summary>
+    public static bool ToggleAutoView()
+    {
+        var at = ReplayAt();
+        if (AutoView.Toggle(at?.At, at?.First ?? false) is { } view) { Show(view); }
+        return AutoView.On;
+    }
+
+    // A build phase is on: from a replay's timeline, else as the overview tracks it.
+    private static bool Building => ReplayAt() is { } replay ? !replay.At.Fight : !Phase.Battle;
 
     // The phase the view last followed in a game watched live: a fight (true) or a build phase.
     private static bool _phaseSeen;
@@ -100,10 +121,20 @@ internal static class WatchHud
     // a fight started, the view its setting names, unless it is shown already.
     private static void PhaseView()
     {
+        if (ReplayAt() is { } replay)
+        {
+            if (AutoView.Tick(replay.At, replay.First, replay.Loading) is { } wanted) { Show(wanted); }
+            return;
+        }
         if (Phase.Battle == _phaseSeen) { return; }
         _phaseSeen = Phase.Battle;
-        var (build, fight) = PhaseViews();
-        if (ProLeak.Core.Recording.ReplayViews.Camera(_phaseSeen ? fight : build) is not { } view) { return; }
+        var (_, build, fight) = PhaseViews();
+        if (ProLeak.Core.Recording.ReplayViews.Camera(_phaseSeen ? fight : build) is { } view) { Show(view); }
+    }
+
+    // The overview (straight down or not) or the standard view, unless it shows already.
+    private static void Show((bool Overview, bool TopDown) view)
+    {
         if (SpectatorOverview.On == view.Overview && TopDown.On == view.TopDown) { return; }
         if (SpectatorOverview.Set(view.Overview) is { } refused)
         {
@@ -115,7 +146,11 @@ internal static class WatchHud
     }
 
     /// <summary>A replay starts: autotab follows its setting again, and the view switches by itself again.</summary>
-    public static void ReplayStarts() => _autoTab = null;
+    public static void ReplayStarts()
+    {
+        _autoTab = null;
+        AutoView.Start();
+    }
 
     /// <summary>Whether developer mode is on, read each time: the overview then offers its camera tool.</summary>
     public static Func<bool> DevMode { get; set; } = () => false;
@@ -413,7 +448,7 @@ internal static class WatchHud
         var json = Json(new Dictionary<string, object?>
         {
             ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true,
-            ["build"] = !Phase.Battle, ["autotab"] = AutoTab,
+            ["build"] = Building, ["autotab"] = AutoTab,
             // Developer mode's camera tool, once -cameras asked for it this game, while the 4v4 overview shows.
             ["cameras"] = PaneTuning.Shared.Shown(DevMode(), SpectatorOverview.Tunable)
                 ? new Dictionary<string, object?>

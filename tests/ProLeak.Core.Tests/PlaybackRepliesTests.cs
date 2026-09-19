@@ -8,6 +8,8 @@ public class PlaybackRepliesTests
     [Theory]
     [InlineData("autotab", true, "-autotab")]
     [InlineData("autotab", false, "-autotab")]
+    [InlineData("autoview", true, "-autoview")]
+    [InlineData("autoview", false, "-autoview")]
     [InlineData("timeline", true, "-timeline")]
     [InlineData("timeline", false, "-timeline")]
     [InlineData("numbers", true, "-numbers")]
