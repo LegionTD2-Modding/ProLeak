@@ -21,6 +21,14 @@ public enum AutotabIcons { Over, Alone, Ground }
 public enum PhaseView { Keep, Overview, TopDown }
 
 /// <summary>
+/// What a lane's mark on the ground shows while a game is watched (<c>replay_lane_marks:</c>): the
+/// result (LEAK, the pro leak or CLEARED, with the percent leaked), the time into the fight, and on
+/// a clear the share of the lane's fighters still standing. None: no mark.
+/// </summary>
+[Flags]
+public enum LaneMarks { None = 0, Result = 1, Time = 2, Survivors = 4 }
+
+/// <summary>
 /// The Mods menu's Replay settings, each a key of proleak.yml: autotab
 /// (<c>replay_autotab:</c>), where its icons show (<c>replay_autotab_icons:</c>), and what a replay
 /// starts with: its view (<c>replay_start_view:</c>), the interface hidden
@@ -37,9 +45,39 @@ public static class ReplayViews
     public const string StartTimeline = "replay_start_timeline";
     public const string BuildView = "replay_build_view";
     public const string FightView = "replay_fight_view";
+    public const string LaneMarksKey = "replay_lane_marks";
+
+    // Each lane mark part by its name in proleak.yml, in the order it writes them.
+    private static readonly (string Name, LaneMarks Mark)[] MarkNames = { ("result", LaneMarks.Result), ("time", LaneMarks.Time), ("survivors", LaneMarks.Survivors) };
 
     /// <summary>Every key, in the order the menu lists them.</summary>
-    public static IReadOnlyList<string> Keys { get; } = new[] { Autotab, Icons, StartView, StartHideInterface, StartTimeline, BuildView, FightView };
+    public static IReadOnlyList<string> Keys { get; } = new[] { Autotab, Icons, StartView, StartHideInterface, StartTimeline, BuildView, FightView, LaneMarksKey };
+
+    /// <summary>The lane mark parts of a comma-separated list of their names (<c>result, time</c>), <c>off</c> for none, or null.</summary>
+    public static LaneMarks? ParseMarks(string? value)
+    {
+        var text = (value ?? "").Trim();
+        if (text == "off") { return LaneMarks.None; }
+        var marks = LaneMarks.None;
+        foreach (var part in text.Split(','))
+        {
+            var name = part.Trim();
+            var known = Array.Find(MarkNames, m => m.Name == name);
+            if (known.Name == null) { return null; }
+            marks |= known.Mark;
+        }
+        return marks;
+    }
+
+    public static string Name(LaneMarks marks)
+    {
+        var names = new List<string>();
+        foreach (var (name, mark) in MarkNames)
+        {
+            if ((marks & mark) != 0) { names.Add(name); }
+        }
+        return names.Count == 0 ? "off" : string.Join(", ", names);
+    }
 
     /// <summary>The view of its name (<c>overview</c>, <c>top_down</c>, <c>standard</c>), or null.</summary>
     public static ReplayStartView? ParseView(string? name) => name switch
@@ -139,6 +177,10 @@ public static class ReplayViews
                 if (key == BuildView) { config.ReplayBuildView = phase; }
                 else { config.ReplayFightView = phase; }
                 return null;
+            case LaneMarksKey:
+                if (ParseMarks(value) is not { } marks) { return $"{key}: expected off, or any of result, time and survivors, separated by commas"; }
+                config.ReplayLaneMarks = marks;
+                return null;
             default:
                 return $"{key} is not a replay setting";
         }
@@ -154,6 +196,7 @@ public static class ReplayViews
         StartTimeline => Bool(config.ReplayStartTimeline),
         BuildView => Name(config.ReplayBuildView),
         FightView => Name(config.ReplayFightView),
+        LaneMarksKey => Name(config.ReplayLaneMarks),
         _ => throw new ArgumentException($"{key} is not a replay setting", nameof(key)),
     };
 

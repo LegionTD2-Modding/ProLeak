@@ -246,30 +246,34 @@ internal static class GroundArt
         }
     }
 
+    // A lane's result (LeakMarks): its large line (LEAK, the pro leak emote or CLEARED) over its
+    // small one (the percent, the time, the fighters still standing), in the result's colour. A mark
+    // with one line alone stands it in the middle, as tall as the large line.
     private static void Leak(Box box, IReadOnlyDictionary<string, object?> data)
     {
-        var percent = Convert.ToInt32(Number(data, "percent"), CultureInfo.InvariantCulture).ToString(CultureInfo.InvariantCulture) + "%";
+        var big = Str(data, "big");
+        var small = Str(data, "small");
+        var cleared = data.TryGetValue("cleared", out var c) && c is true;
+        var pro = data.TryGetValue("pro", out var p) && p is true;
+        var color = cleared ? ClearGreen : pro ? Color.white : LeakRed;
         var upper = box.Height * 0.58f;
-        if (data.TryGetValue("cleared", out var cleared) && cleared is true)
+        var middle = (box.Height - upper) / 2f;
+        if (big.Length == 0)
         {
-            // A lane's result (LeakMarks): its large line (LEAK, the pro leak emote or CLEARED) over its
-            // small one (the percent, the time, the fighters still standing), in the result's colour. A mark
-            // with one line alone stands it in the middle, as tall as the large line.
-            box.Text("CLEARED", ClearGreen, 0f, (box.Height - upper) / 2f, box.Width, upper);
+            box.Text(small, color, 0f, middle, box.Width, upper);
             return;
         }
-        if (data.TryGetValue("pro", out var p) && p is true)
+        var top = small.Length == 0 ? middle : box.Height - upper;
+        if (big == "PRO")
         {
             // The emote at its own shape, as high as LEAK stands.
             var emote = Texture(HudPictures.Path("emotesbig/proleak.png"));
             var tall = upper * 0.95f;
             var wide = emote != null && emote.height > 0 ? Mathf.Min(box.Width, tall * emote.width / emote.height) : tall;
-            box.Picture(emote, (box.Width - wide) / 2f, box.Height - tall, wide, tall);
-            box.Text(percent, Color.white, 0f, 0f, box.Width, box.Height - upper);
-            return;
+            box.Picture(emote, (box.Width - wide) / 2f, top + upper - tall, wide, tall);
         }
-        box.Text("LEAK", LeakRed, 0f, box.Height - upper, box.Width, upper);
-        box.Text(percent, LeakRed, 0f, 0f, box.Width, box.Height - upper);
+        else { box.Text(big, color, 0f, top, box.Width, upper); }
+        if (small.Length > 0) { box.Text(small, color, 0f, 0f, box.Width, box.Height - upper); }
     }
 
     // As the loading screen shows a player: avatar, name in their colour, guild or tagline,

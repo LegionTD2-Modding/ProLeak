@@ -5,6 +5,8 @@ using ProLeak.Core.World;
 using UnityEngine;
 using aag.Natives;
 using aag.Natives.Api;
+using Assets.Features.Hud;
+using ProLeak.Game.World;
 
 namespace ProLeak.Game.Ui;
 
@@ -25,7 +27,11 @@ internal static class LeakMarks
     private const float Aspect = 0.6f;
 
     private static readonly LaneLeaks Leaks = new();
-    private static readonly Dictionary<ushort, LaneLeak> Shown = new();
+    // Each lane's result as it came: how long into the fight (seconds), and on a clear its fighters still standing (percent).
+    private static readonly Dictionary<ushort, (LaneLeak Leak, float Seconds, int? Survivors)> Shown = new();
+
+    /// <summary>What a mark shows (<c>replay_lane_marks:</c>), read each frame.</summary>
+    public static System.Func<ProLeak.Core.Recording.LaneMarks> Marks { get; set; } = () => ProLeak.Core.Recording.LaneMarks.Result;
 
     /// <summary>A game is watched: what leaked before is not marked.</summary>
     public static void Begin()
@@ -48,21 +54,35 @@ internal static class LeakMarks
         if (Recording.PlaybackAudio.Muted) { Leaks.Skip(leaked); }
         else
         {
-            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked)) { Shown[leak.Player] = leak; }
+            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked))
+            {
+                var seconds = (Snapshot.CurrentTime - WatchHud.FightFrom) / 1000f;
+                Shown[leak.Player] = (leak, seconds, leak.Cleared ? Survivors(leak.Player) : null);
+            }
         }
         if (!WatchHud.Fighting) { Shown.Clear(); }
         var items = new List<object?>();
+        var marks = Marks();
         foreach (var kv in Shown.OrderBy(kv => kv.Key))
         {
             var lane = SquareApi.GetRegion("Lane" + kv.Key).Area;
             if (lane.Width <= 0f) { continue; }
+            var (leak, seconds, survivors) = kv.Value;
+            if (LaneMarkText.Mark(leak, marks, seconds, survivors) is not { } read) { continue; }
             var width = lane.Width * Share;
             items.Add(GroundOverlay.At("leak", lane.Center.x, lane.Center.z, width, width * Aspect, new Dictionary<string, object?>
             {
-                ["pro"] = kv.Value.Pro, ["cleared"] = kv.Value.Cleared, ["percent"] = Mathf.RoundToInt(kv.Value.Percent), ["overview"] = SpectatorOverview.Shown,
+                ["big"] = read.Big, ["small"] = read.Small, ["pro"] = leak.Pro, ["cleared"] = leak.Cleared, ["overview"] = SpectatorOverview.Shown,
             }));
         }
         GroundOverlay.Set(Owner, items);
+    }
+
+    // The share of a player's fighters still standing: each tower's fighter alive, of every tower on the lane.
+    private static int? Survivors(ushort player)
+    {
+        var towers = Scoreboard.GetGridData(player).Values.Select(g => g.UnitId).Where(GameWorld.UnitSlot).ToList();
+        return LaneMarkText.Survivors(towers.Count(t => GameWorld.FighterOf(t) is var f and >= 0 && GameWorld.IsAlive(f)), towers.Count);
     }
 
     // Each playing player's leaked percent per wave, as the game holds them.

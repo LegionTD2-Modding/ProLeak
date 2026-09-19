@@ -287,6 +287,9 @@ internal static class WatchHud
     private const long FightersOut = 2000;
     private static long _fightFrom;
 
+    /// <summary>When the fight playing started, in the game's milliseconds (its "day" theme).</summary>
+    internal static long FightFrom => _fightFrom;
+
     /// <summary>
     /// Where the game's server points a player's camera bookmark: the centre of the player's
     /// fighters (in the build phase, the fighters on their lane, each where the lane shows it:

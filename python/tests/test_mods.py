@@ -1384,3 +1384,19 @@ def test_developer_mode_says_what_it_brings_in_tooltips_only(bridge):
     assert "local games show in Solo & Co-op" in toggle_in(pg, "Enabled")["props"]["help"]
     assert "captured in full detail" in toggle_in(pg, "Record debug games")["props"]["help"]
     assert texts_in(group_of(pg, "Developer mode")) == ["Developer mode"]
+
+
+def test_the_lane_results_are_ticked_parts_and_nothing_ticked_is_off(bridge):
+    pg = open_mods(bridge)
+    marks = next(n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "multi")
+    assert (marks["props"]["label"], marks["props"]["options"], marks["props"]["value"]) == (
+        "Lane results on the ground", ["Result", "Time", "Survivors"], ["Result"])
+    assert marks["props"]["help"]
+    pg = changed(pg, marks, ["Survivors", "Result", "Time"])
+    assert bridge.replay_sets[-1] == ("replay_lane_marks", "result, time, survivors")
+    marks = next(n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "multi")
+    assert marks["props"]["value"] == ["Result", "Time", "Survivors"]
+    changed(pg, marks, [])
+    assert bridge.replay_sets[-1] == ("replay_lane_marks", "off")
+    pg = open_mods(bridge)
+    assert next(n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "multi")["props"]["value"] == []

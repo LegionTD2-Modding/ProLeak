@@ -129,6 +129,12 @@ public sealed class CoreConfig
     /// </summary>
     public ProLeak.Core.Recording.PhaseView ReplayFightView { get; set; } = ProLeak.Core.Recording.PhaseView.Keep;
 
+    /// <summary>
+    /// What a lane's mark on the ground shows while a game is watched (<c>replay_lane_marks:</c>,
+    /// <c>off</c> or any of <c>result</c>, <c>time</c>, <c>survivors</c>; all three unless set).
+    /// </summary>
+    public ProLeak.Core.Recording.LaneMarks ReplayLaneMarks { get; set; } = ProLeak.Core.Recording.LaneMarks.Result;
+
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
     public bool Record { get; set; }
 
@@ -276,6 +282,7 @@ public sealed class CoreConfig
                 case ProLeak.Core.Recording.ReplayViews.StartTimeline:
                 case ProLeak.Core.Recording.ReplayViews.BuildView:
                 case ProLeak.Core.Recording.ReplayViews.FightView:
+                case ProLeak.Core.Recording.ReplayViews.LaneMarksKey:
                     if (ProLeak.Core.Recording.ReplayViews.Set(c, key, scalar) is { } wrong) { c._warnings.Add(wrong); }
                     break;
                 case "render_savings":

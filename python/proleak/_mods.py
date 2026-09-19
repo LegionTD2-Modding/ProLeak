@@ -361,12 +361,19 @@ def _settings(status):
                      _replay_choice("Fighter icons in build phases", "replay_autotab_icons", _ICONS, replay,
                                     "Where the fighters' icons show while every lane shows its fighters: over the "
                                     "units, alone (the units hidden), or on the ground under the units."),
+                     _replay_multi("Lane results on the ground", "replay_lane_marks", _LANE_MARKS, replay,
+                                   "What shows over a lane as it leaks or clears in a watched game. Result: LEAK or the "
+                                   "pro leak over the percent leaked, or CLEARED. Time: how long into the fight it came. "
+                                   "Survivors: on a clear, the share of the lane's fighters still standing. Nothing "
+                                   "ticked: no mark."),
                      catch_up)]
 
 
 # Where autotab's icons show, and the view a replay starts in, as the choices name them.
 _ICONS = {"Over the units": "over", "Alone, units hidden": "alone", "On the ground, under the units": "ground"}
 _VIEWS = {"Overview": "overview", "Overview from above": "top_down", "Standard": "standard"}
+# What a lane's mark on the ground shows, as the choice names each part.
+_LANE_MARKS = {"Result": "result", "Time": "time", "Survivors": "survivors"}
 # The view each build phase or fight switches to as it starts.
 _PHASE_VIEWS = {"Keep the current view": "keep", "Overview": "overview", "Overview from above": "top_down"}
 
@@ -384,6 +391,14 @@ def _replay_choice(label, key, choices, replay, help_text):
     first = next(iter(choices))
     return ui._help(ui.choice(label, list(choices), bind=ui.state(_label(choices, replay.get(key), first)),
                               on_change=lambda picked: _set_replay(key, choices.get(picked, picked))), help_text)
+
+
+def _replay_multi(label, key, choices, replay, help_text):
+    """A replay setting that is a list of parts (proleak.yml writes "result, time", or "off")."""
+    held = {part.strip() for part in str(replay.get(key, "result")).split(",")}
+    return ui._help(ui.multi(label, list(choices), bind=ui.state([k for k, v in choices.items() if v in held]),
+                             on_change=lambda picked: _set_replay(key, ", ".join(v for k, v in choices.items() if k in (picked or [])) or "off")),
+                    help_text)
 
 
 def _set_replay(key, value):
