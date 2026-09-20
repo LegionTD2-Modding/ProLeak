@@ -127,7 +127,7 @@ test('the speed knob sits on its notch and lands on the notch it is let go on', 
   assert.deepStrictEqual(sent, [{ op: 'playback.control', id: 'core/playback', button: 'rate', value: 8 }]);
 });
 
-test('the timeline shows while asked for: the time, divisions, each build phase as a shield under its wave and fight as swords, where playback is', () => {
+test('the timeline shows while asked for: the time, a tick at each phase start, each build phase as a shield under its wave and fight as swords, where playback is', () => {
   const { doc, bar: b } = bar(true);
   b.set(shown());
   assert.strictEqual(doc.getElementById('proleak-playback-timeline'), null);
@@ -135,9 +135,9 @@ test('the timeline shows while asked for: the time, divisions, each build phase 
   const panel = doc.getElementById('proleak-playback-timeline');
   // 900 seconds: the time every other minute, but beside wave 2's icon (2mn16); a short tick only
   // where each phase starts, none at the times.
-  const divisions = byClass(panel, 'proleak-timeline-division');
-  assert.strictEqual(divisions.length, 14);
-  assert.deepStrictEqual(byClass(panel, 'proleak-timeline-half').map((d) => d.style.left), [1, 3, 5, 7, 9, 11, 13].map((m) => (m * 60 / 900 * 100) + '%'));
+  const ticks = byClass(panel, 'proleak-timeline-division');
+  assert.ok(ticks.length > 0 && ticks.every((d) => (' ' + d.className + ' ').indexOf(' proleak-timeline-half ') >= 0));
+  assert.deepStrictEqual(ticks.map((d) => d.style.left), byClass(panel, 'proleak-timeline-mark').map((m) => m.style.left));
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-minute').map((t) => t.textContent), ['4mn', '6mn', '8mn', '10mn', '12mn', '14mn']);
   assert.deepStrictEqual(byClass(panel, 'proleak-timeline-build').map((m) => m.style.left), ['0%', (136.6 / 900 * 100) + '%']);
   // Each build phase holds its wave's icon (above the line) and the shield (under it); a fight, the swords.

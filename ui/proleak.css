@@ -140,9 +140,9 @@
 .proleak-timeline-peek-fight { color: #ff6b5b; }
 .proleak-timeline-peek-offset { color: #9aa4b0; }
 .proleak-timeline-line { position: relative; flex: 1; align-self: stretch; cursor: pointer; }
-/* The line in the middle of its band: the whole band takes a click. Divisions cross it, each
-   labelled one with its time above; a wave's icon stands above its build phase, the phases' own
-   icons under the line. */
+/* The line in the middle of its band: the whole band takes a click. A short tick crosses it where
+   each phase starts, the times stand above it; a wave's icon stands above its build phase, the
+   phases' own icons under the line. */
 .proleak-timeline-rail { position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px; background: rgba(255, 255, 255, 0.55);
   pointer-events: none; }
 .proleak-timeline-division { position: absolute; top: 50%; width: 1px; height: 9px; margin-top: -4px; background: rgba(255, 255, 255, 0.45);

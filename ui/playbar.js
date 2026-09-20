@@ -37,8 +37,6 @@ var ProLeakPlaybar = (function () {
   var MostMarks = 8;
   // A time label stays out when a wave's icon stands closer than this share of the line.
   var LabelRoom = 0.03;
-  // A division halfway between two labelled ones, when it falls on a whole number of seconds this long or more.
-  var LeastHalf = 15;
   // A click this close to the start of a phase goes to it.
   var SnapPixels = 6;
   // The game's shield, swords and arrows, solid: ProLeak makes the copies from the game's own as it
@@ -470,20 +468,19 @@ var ProLeakPlaybar = (function () {
       line.appendChild(el('span', 'proleak-timeline-rail'));
       var builds = (m.marks || []).filter(function (k) { return !k.fight && k.icon; });
       var step = markStep(length);
-      var half = step / 2 >= LeastHalf && step % 2 === 0;
-      for (var t = half ? step / 2 : step; t < length; t += half ? step / 2 : step) {
-        var labelled = t % step === 0;
-        var division = el('span', 'proleak-timeline-division' + (labelled ? '' : ' proleak-timeline-half'));
-        division.style.left = at(t, length);
-        line.appendChild(division);
+      for (var t = step; t < length; t += step) {
         var crowded = builds.some(function (k) { return Math.abs(k.seconds - t) < LabelRoom * length; });
-        if (labelled && !crowded) {
+        if (!crowded) {
           var label = el('span', 'proleak-timeline-minute', markLabel(t));
           label.style.left = at(t, length);
           line.appendChild(label);
         }
       }
       (m.marks || []).forEach(function (mark) {
+        // A short tick across the line where the phase starts.
+        var tick = el('span', 'proleak-timeline-division proleak-timeline-half');
+        tick.style.left = at(mark.seconds, length);
+        line.appendChild(tick);
         var spot = el('span', 'proleak-timeline-mark ' + (mark.fight ? 'proleak-timeline-fight' : 'proleak-timeline-build'));
         spot.style.left = at(mark.seconds, length);
         spot.setAttribute('title', (mark.fight ? 'Wave ' : 'Build phase of wave ') + mark.wave);
