@@ -84,7 +84,7 @@ public sealed class CoreConfig
     /// How hard a replay jump catches up with its point (<c>replay_catch_up:</c> <c>normal</c>,
     /// <c>smooth</c>, <c>balanced</c>, <c>fast</c> or <c>fastest</c>; <c>fastest</c> unless set).
     /// </summary>
-    public ProLeak.Core.Recording.CatchUp ReplayCatchUp { get; set; } = ProLeak.Core.Recording.CatchUp.Smooth;
+    public ProLeak.Core.Recording.CatchUp ReplayCatchUp { get; set; } = ProLeak.Core.Recording.CatchUp.Fastest;
 
     /// <summary>
     /// A replay jump keeps the model of each unit that is the same before and after it
@@ -103,13 +103,13 @@ public sealed class CoreConfig
     /// Where the fighters' icons show while autotab shows every lane (<c>replay_autotab_icons:</c>
     /// <c>over</c>, <c>alone</c> or <c>ground</c>; <c>alone</c> unless set).
     /// </summary>
-    public ProLeak.Core.Recording.AutotabIcons ReplayAutotabIcons { get; set; } = ProLeak.Core.Recording.AutotabIcons.Over;
+    public ProLeak.Core.Recording.AutotabIcons ReplayAutotabIcons { get; set; } = ProLeak.Core.Recording.AutotabIcons.Alone;
 
     /// <summary>
     /// The view each replay starts in (<c>replay_start_view:</c> <c>overview</c>, <c>top_down</c>
     /// or <c>standard</c>; <c>top_down</c> unless set).
     /// </summary>
-    public ProLeak.Core.Recording.ReplayStartView ReplayStartView { get; set; } = ProLeak.Core.Recording.ReplayStartView.Overview;
+    public ProLeak.Core.Recording.ReplayStartView ReplayStartView { get; set; } = ProLeak.Core.Recording.ReplayStartView.TopDown;
 
     /// <summary>Each replay starts with the interface hidden (<c>replay_start_hide_interface:</c>, on unless set to false).</summary>
     public bool ReplayStartHideInterface { get; set; } = true;
@@ -121,22 +121,23 @@ public sealed class CoreConfig
     /// The view a watched game switches to as each build phase starts (<c>replay_build_view:</c>
     /// <c>keep</c>, <c>overview</c> or <c>top_down</c>; <c>top_down</c> unless set).
     /// </summary>
-    public ProLeak.Core.Recording.PhaseView ReplayBuildView { get; set; } = ProLeak.Core.Recording.PhaseView.Keep;
+    public ProLeak.Core.Recording.PhaseView ReplayBuildView { get; set; } = ProLeak.Core.Recording.PhaseView.TopDown;
 
     /// <summary>
     /// The view a watched game switches to as each fight starts (<c>replay_fight_view:</c>, as
     /// <see cref="ReplayBuildView"/>; <c>overview</c> unless set).
     /// </summary>
-    public ProLeak.Core.Recording.PhaseView ReplayFightView { get; set; } = ProLeak.Core.Recording.PhaseView.Keep;
+    public ProLeak.Core.Recording.PhaseView ReplayFightView { get; set; } = ProLeak.Core.Recording.PhaseView.Overview;
 
     /// <summary>
     /// What a lane's mark on the ground shows while a game is watched (<c>replay_lane_marks:</c>,
     /// <c>off</c> or any of <c>result</c>, <c>time</c>, <c>survivors</c>; all three unless set).
     /// </summary>
-    public ProLeak.Core.Recording.LaneMarks ReplayLaneMarks { get; set; } = ProLeak.Core.Recording.LaneMarks.Result;
+    public ProLeak.Core.Recording.LaneMarks ReplayLaneMarks { get; set; } =
+        ProLeak.Core.Recording.LaneMarks.Result | ProLeak.Core.Recording.LaneMarks.Time | ProLeak.Core.Recording.LaneMarks.Survivors;
 
     /// <summary>Records every game to <c>ProLeak/recordings</c> (<c>record:</c>, on unless set to false).</summary>
-    public bool Record { get; set; }
+    public bool Record { get; set; } = true;
 
     /// <summary>What a shared recording keeps of the players' names and ids (<c>share_keep:</c>).</summary>
     public ProLeak.Core.Recording.ShareKeep ShareKeep { get; set; } = ProLeak.Core.Recording.ShareKeeps.Default;
@@ -451,11 +452,11 @@ public sealed class CoreConfig
         }
         if (!Capture) { root.Add("capture", "false"); }
         if (DriftDump) { root.Add("drift_dump", "true"); }
-        if (Record) { root.Add("record", "true"); }
+        if (!Record) { root.Add("record", "false"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
         if (ReplayKeepUnits) { root.Add("replay_keep_units", "true"); }
-        if (ReplayCatchUp != ProLeak.Core.Recording.CatchUp.Smooth) { root.Add("replay_catch_up", ProLeak.Core.Recording.CatchUps.Name(ReplayCatchUp)); }
+        if (ReplayCatchUp != ProLeak.Core.Recording.CatchUp.Fastest) { root.Add("replay_catch_up", ProLeak.Core.Recording.CatchUps.Name(ReplayCatchUp)); }
         foreach (var key in ProLeak.Core.Recording.ReplayViews.Keys.Where(k => !ProLeak.Core.Recording.ReplayViews.IsDefault(this, k)))
         {
             root.Add(key, ProLeak.Core.Recording.ReplayViews.Get(this, key));

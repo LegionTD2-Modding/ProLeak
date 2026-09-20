@@ -69,7 +69,7 @@ def _build(p):
     if dist is not None:
         _runtime.bridge().BrowsePlugins()
     p.title = _title(dist)
-    tabs = [ui.tab("Mods", *_mods_tab(plugins, status, dist)), ui.tab("Recordings", *_watching(), *_recordings())]
+    tabs = [ui.tab("Mods", *_mods_tab(plugins, status, dist)), ui.tab("Recordings", *(_watching() if status.get("dev") else []), *_recordings())]
     # Multiplayer is paused: its tab shows greyed out for everyone.
     tabs.append(ui.tab("Multiplayer", *(_friends() if status.get("dev") else []), unavailable="Coming soon"))
     tabs.append(ui.tab("Advanced", *_settings(status), *_record(), *_stream(), *_developer(status)))
@@ -325,9 +325,9 @@ def _settings(status):
     the grouped cave sends, both on unless turned off. Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
     lane shown in build phases and where its fighters' icons show, and how a jump catches up."""
-    level = status.get("replay_catch_up", "smooth")
+    level = status.get("replay_catch_up", "fastest")
     catch_up = ui._help(ui.choice("Catching up after a jump", list(_CATCH_UP), on_change=_set_catch_up,
-                                  bind=ui.state(_label(_CATCH_UP, level, "Smooth"))),
+                                  bind=ui.state(_label(_CATCH_UP, level, "Fastest"))),
                         "A jump in a replay lands on the nearest saved point before the moment asked for, then plays "
                         "fast up to it. Smooth, Balanced and Fast slow down while the game stutters (Smooth the "
                         "soonest); Fastest never does; Normal speed plays on at the replay's own speed.")
@@ -395,7 +395,7 @@ def _replay_choice(label, key, choices, replay, help_text):
 
 def _replay_multi(label, key, choices, replay, help_text):
     """A replay setting that is a list of parts (proleak.yml writes "result, time", or "off")."""
-    held = {part.strip() for part in str(replay.get(key, "result")).split(",")}
+    held = {part.strip() for part in str(replay.get(key, "result, time, survivors")).split(",")}
     return ui._help(ui.multi(label, list(choices), bind=ui.state([k for k, v in choices.items() if v in held]),
                              on_change=lambda picked: _set_replay(key, ", ".join(v for k, v in choices.items() if k in (picked or [])) or "off")),
                     help_text)
@@ -842,6 +842,7 @@ def _start_watching(file, accept):
 
 
 def _watching():
+    """The replay playing, its controls and where it stands: in developer mode only."""
     status = json.loads(str(_runtime.bridge().WatchStatusJson()))
     if not status:
         return []

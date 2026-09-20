@@ -203,7 +203,7 @@ internal sealed partial class LocalHost
     private RecordingVerdicts? _verdicts;
 
     /// <summary>How hard a replay jump catches up with its point, read at each jump (<c>replay_catch_up:</c>).</summary>
-    public Func<ProLeak.Core.Recording.CatchUp> ReplayCatchUp { get; set; } = () => ProLeak.Core.Recording.CatchUp.Smooth;
+    public Func<ProLeak.Core.Recording.CatchUp> ReplayCatchUp { get; set; } = () => ProLeak.Core.Recording.CatchUp.Fastest;
 
     /// <summary>The recording at <paramref name="path"/> has been read and checked.</summary>
     public bool WatchRead(string path, string gameVersion) => Prepared(path, gameVersion).IsCompleted;

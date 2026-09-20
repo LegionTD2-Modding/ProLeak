@@ -112,13 +112,13 @@ public class WatchBridgeTests
     {
         Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetReplayCatchUp("fast"));
         Assert.Contains("not a catch-up level", AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("Fast")));
-        Assert.Equal(CatchUp.Smooth, _f.Runtime.Config.ReplayCatchUp);
+        Assert.Equal(CatchUp.Fastest, _f.Runtime.Config.ReplayCatchUp);
         try
         {
-            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("fastest")));
-            Assert.Equal(CatchUp.Fastest, _f.Runtime.Config.ReplayCatchUp);
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("smooth")));
+            Assert.Equal(CatchUp.Smooth, _f.Runtime.Config.ReplayCatchUp);
         }
-        finally { AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("smooth")); }
+        finally { AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("fastest")); }
     }
 
     [Fact]
@@ -145,20 +145,20 @@ public class WatchBridgeTests
     [Fact]
     public void OnlyTheModsMenuSetsAReplaySettingAndOnlyToAValueItTakes()
     {
-        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "alone"));
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "over"));
         Assert.Contains("expected over, alone or ground", AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "Alone")));
         Assert.Contains("not a replay setting", AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_catch_up", "fast")));
-        Assert.Equal(AutotabIcons.Over, _f.Runtime.Config.ReplayAutotabIcons);
+        Assert.Equal(AutotabIcons.Alone, _f.Runtime.Config.ReplayAutotabIcons);
         try
         {
-            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "alone")));
-            Assert.Equal(AutotabIcons.Alone, _f.Runtime.Config.ReplayAutotabIcons);
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "over")));
+            Assert.Equal(AutotabIcons.Over, _f.Runtime.Config.ReplayAutotabIcons);
             Assert.Null(AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_start_timeline", "false")));
             Assert.False(_f.Runtime.Config.ReplayStartTimeline);
         }
         finally
         {
-            AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "over"));
+            AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_autotab_icons", "alone"));
             AsCore(() => _f.Runtime.Bridge.SetReplayView("replay_start_timeline", "true"));
         }
     }

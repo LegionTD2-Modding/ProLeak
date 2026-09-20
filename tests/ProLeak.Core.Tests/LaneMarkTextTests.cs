@@ -47,7 +47,7 @@ public class LaneMarkTextTests
     public void TheSettingReadsAndWritesItsTicks()
     {
         var config = new CoreConfig();
-        Assert.Equal(LaneMarks.Result, config.ReplayLaneMarks);
+        Assert.Equal(LaneMarks.Result | LaneMarks.Time | LaneMarks.Survivors, config.ReplayLaneMarks);
         Assert.True(ReplayViews.IsDefault(config, ReplayViews.LaneMarksKey));
         Assert.Null(ReplayViews.Set(config, ReplayViews.LaneMarksKey, "time, result"));
         Assert.Equal(LaneMarks.Result | LaneMarks.Time, config.ReplayLaneMarks);

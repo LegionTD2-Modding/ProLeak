@@ -732,9 +732,11 @@ def test_no_recordings_says_how_to_make_some(bridge):
     assert any("Turn on Record games in the Advanced tab" in t for t in texts_in(tab(open_mods(bridge), "Recordings")))
 
 
-def test_a_recording_playing_has_its_controls(bridge):
+def test_a_recording_playing_has_its_controls_in_developer_mode_only(bridge):
     bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "rate": 1.0,
                            "paused": False, "waiting": None, "seconds": 65, "length": 1800, "finished": False}
+    assert "Watching" not in texts_in(tab(open_mods(bridge), "Recordings"))
+    bridge.dev = True
     pg = open_mods(bridge)
     group = group_of(pg, "Watching")
     assert any("1:05 of 30:00" in t for t in texts_in(group))
@@ -750,6 +752,7 @@ def test_a_recording_playing_has_its_controls(bridge):
 def test_a_paused_recording_offers_resume(bridge):
     bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "rate": 2.0,
                            "paused": True, "waiting": None, "seconds": 0, "length": 60, "finished": False}
+    bridge.dev = True
     group = group_of(open_mods(bridge), "Watching")
     assert "Resume" in [n["props"]["label"] for n in walk(group) if n["type"] == "button"]
 
@@ -869,6 +872,7 @@ def test_a_playback_the_game_could_not_read_says_where_it_stopped(bridge):
     bridge.watch_status = {"file": "x.ltd2demo", "map": "legiontd2", "queue": "Normal", "rate": 1.0,
                            "paused": True, "waiting": None, "seconds": 125, "length": 600, "finished": False,
                            "stopped": "the game could not read SetWaveTimeMessage at 2:05"}
+    bridge.dev = True
     pg = open_mods(bridge)
     adv = tab(pg, "Recordings")
     assert "Playback stopped: the game could not read SetWaveTimeMessage at 2:05." in texts_in(adv)

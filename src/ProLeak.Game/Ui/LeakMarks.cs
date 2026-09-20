@@ -31,7 +31,7 @@ internal static class LeakMarks
     private static readonly Dictionary<ushort, (LaneLeak Leak, float Seconds, int? Survivors)> Shown = new();
 
     /// <summary>What a mark shows (<c>replay_lane_marks:</c>), read each frame.</summary>
-    public static System.Func<ProLeak.Core.Recording.LaneMarks> Marks { get; set; } = () => ProLeak.Core.Recording.LaneMarks.Result;
+    public static System.Func<ProLeak.Core.Recording.LaneMarks> Marks { get; set; } = () => new ProLeak.Core.Config.CoreConfig().ReplayLaneMarks;
 
     /// <summary>A game is watched: what leaked before is not marked.</summary>
     public static void Begin()

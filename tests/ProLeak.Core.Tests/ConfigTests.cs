@@ -255,14 +255,14 @@ budgets:
     }
 
     [Fact]
-    public void AReplayJumpCatchesUpSmoothlyUnlessSetAndIsSavedOnlyWhenSet()
+    public void AReplayJumpCatchesUpFastestUnlessSetAndIsSavedOnlyWhenSet()
     {
-        Assert.Equal(ProLeak.Core.Recording.CatchUp.Smooth, CoreConfig.Load(Path.Combine(_dir, "none.yml")).ReplayCatchUp);
-        Assert.Equal(ProLeak.Core.Recording.CatchUp.Fastest, CoreConfig.Load(Write("catch.yml", "replay_catch_up: fastest\n")).ReplayCatchUp);
+        Assert.Equal(ProLeak.Core.Recording.CatchUp.Fastest, CoreConfig.Load(Path.Combine(_dir, "none.yml")).ReplayCatchUp);
+        Assert.Equal(ProLeak.Core.Recording.CatchUp.Smooth, CoreConfig.Load(Write("catch.yml", "replay_catch_up: smooth\n")).ReplayCatchUp);
         foreach (var bad in new[] { "maybe", "2", "Fast" })
         {
             var read = CoreConfig.Load(Write("bad-catch.yml", $"replay_catch_up: {bad}\n"));
-            Assert.Equal(ProLeak.Core.Recording.CatchUp.Smooth, read.ReplayCatchUp);
+            Assert.Equal(ProLeak.Core.Recording.CatchUp.Fastest, read.ReplayCatchUp);
             Assert.Contains("replay_catch_up: expected normal, smooth, balanced, fast or fastest", read.Warnings);
         }
         var path = Path.Combine(_dir, "saved-catch.yml");
@@ -292,25 +292,29 @@ budgets:
     {
         var none = CoreConfig.Load(Path.Combine(_dir, "none.yml"));
         Assert.True(none.ReplayAutotab);
-        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Over, none.ReplayAutotabIcons);
-        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Overview, none.ReplayStartView);
+        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Alone, none.ReplayAutotabIcons);
+        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.TopDown, none.ReplayStartView);
         Assert.True(none.ReplayStartHideInterface);
         Assert.True(none.ReplayStartTimeline);
-        Assert.Equal(ProLeak.Core.Recording.PhaseView.Keep, none.ReplayBuildView);
-        Assert.Equal(ProLeak.Core.Recording.PhaseView.Keep, none.ReplayFightView);
-        var set = CoreConfig.Load(Write("replay.yml", "replay_autotab: false\nreplay_autotab_icons: alone\nreplay_start_view: top_down\n"
-            + "replay_start_hide_interface: false\nreplay_start_timeline: false\nreplay_build_view: top_down\nreplay_fight_view: overview\n"));
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.TopDown, none.ReplayBuildView);
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.Overview, none.ReplayFightView);
+        Assert.Equal(ProLeak.Core.Recording.LaneMarks.Result | ProLeak.Core.Recording.LaneMarks.Time | ProLeak.Core.Recording.LaneMarks.Survivors,
+            none.ReplayLaneMarks);
+        var set = CoreConfig.Load(Write("replay.yml", "replay_autotab: false\nreplay_autotab_icons: over\nreplay_start_view: overview\n"
+            + "replay_start_hide_interface: false\nreplay_start_timeline: false\nreplay_build_view: keep\nreplay_fight_view: top_down\n"
+            + "replay_lane_marks: result\n"));
         Assert.Empty(set.Warnings);
         Assert.False(set.ReplayAutotab);
-        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Alone, set.ReplayAutotabIcons);
-        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.TopDown, set.ReplayStartView);
+        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Over, set.ReplayAutotabIcons);
+        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Overview, set.ReplayStartView);
         Assert.False(set.ReplayStartHideInterface);
         Assert.False(set.ReplayStartTimeline);
-        Assert.Equal(ProLeak.Core.Recording.PhaseView.TopDown, set.ReplayBuildView);
-        Assert.Equal(ProLeak.Core.Recording.PhaseView.Overview, set.ReplayFightView);
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.Keep, set.ReplayBuildView);
+        Assert.Equal(ProLeak.Core.Recording.PhaseView.TopDown, set.ReplayFightView);
+        Assert.Equal(ProLeak.Core.Recording.LaneMarks.Result, set.ReplayLaneMarks);
         var bad = CoreConfig.Load(Write("bad-replay.yml", "replay_autotab: maybe\nreplay_autotab_icons: under\nreplay_start_view: Overview\n"));
         Assert.True(bad.ReplayAutotab);
-        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Over, bad.ReplayAutotabIcons);
+        Assert.Equal(ProLeak.Core.Recording.AutotabIcons.Alone, bad.ReplayAutotabIcons);
         Assert.Contains("replay_autotab: expected true or false", bad.Warnings);
         Assert.Contains("replay_autotab_icons: expected over, alone or ground", bad.Warnings);
         Assert.Contains("replay_start_view: expected overview, top_down or standard", bad.Warnings);
@@ -352,23 +356,29 @@ budgets:
         var c = new CoreConfig();
         Assert.Equal("replay_catch_up is not a replay setting", ProLeak.Core.Recording.ReplayViews.Set(c, "replay_catch_up", "fast"));
         Assert.NotNull(ProLeak.Core.Recording.ReplayViews.Set(c, ProLeak.Core.Recording.ReplayViews.StartView, "top-down"));
-        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Overview, c.ReplayStartView);
+        Assert.Equal(ProLeak.Core.Recording.ReplayStartView.TopDown, c.ReplayStartView);
         Assert.Null(ProLeak.Core.Recording.ReplayViews.Set(c, ProLeak.Core.Recording.ReplayViews.StartView, "standard"));
         Assert.Equal(ProLeak.Core.Recording.ReplayStartView.Standard, c.ReplayStartView);
     }
 
     [Fact]
-    public void RecordIsOffUnlessSet()
+    public void RecordIsOnUnlessSetOffAndIsSavedOnlyOff()
     {
-        Assert.False(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);
-        Assert.True(CoreConfig.Load(Write("record.yml", "record: true\n")).Record);
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).Record);
+        Assert.False(CoreConfig.Load(Write("record.yml", "record: false\n")).Record);
+        var path = Path.Combine(_dir, "saved-record.yml");
+        new CoreConfig { Record = false }.Save(path);
+        Assert.Contains("record: false", File.ReadAllText(path));
+        Assert.False(CoreConfig.Load(path).Record);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("record", File.ReadAllText(path));
     }
 
     [Fact]
-    public void ABadRecordValueWarnsAndStaysOff()
+    public void ABadRecordValueWarnsAndStaysOn()
     {
         var c = CoreConfig.Load(Write("bad-record.yml", "record: maybe\n"));
-        Assert.False(c.Record);
+        Assert.True(c.Record);
         Assert.Contains("record: expected true or false", c.Warnings);
     }
 

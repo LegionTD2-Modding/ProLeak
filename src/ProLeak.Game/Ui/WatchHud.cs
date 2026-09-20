@@ -84,14 +84,14 @@ internal static class WatchHud
     public static Func<bool> AutotabSetting { get; set; } = () => true;
 
     /// <summary>Where the fighters' icons show while autotab shows every lane (<c>replay_autotab_icons:</c>), read each time.</summary>
-    public static Func<ProLeak.Core.Recording.AutotabIcons> IconsSetting { get; set; } = () => ProLeak.Core.Recording.AutotabIcons.Over;
+    public static Func<ProLeak.Core.Recording.AutotabIcons> IconsSetting { get; set; } = () => ProLeak.Core.Recording.AutotabIcons.Alone;
 
     /// <summary>
     /// The views a replay starts in and each build phase and each fight switch to
     /// (<c>replay_start_view:</c>, <c>replay_build_view:</c>, <c>replay_fight_view:</c>), read at each.
     /// </summary>
     public static Func<(ProLeak.Core.Recording.ReplayStartView Start, ProLeak.Core.Recording.PhaseView Build, ProLeak.Core.Recording.PhaseView Fight)> PhaseViews { get; set; } =
-        () => (ProLeak.Core.Recording.ReplayStartView.Overview, ProLeak.Core.Recording.PhaseView.Keep, ProLeak.Core.Recording.PhaseView.Keep);
+        () => (ProLeak.Core.Recording.ReplayStartView.TopDown, ProLeak.Core.Recording.PhaseView.TopDown, ProLeak.Core.Recording.PhaseView.Overview);
 
     /// <summary>
     /// The phase a replay plays, from its timeline (null outside a replay, or before its waves are
