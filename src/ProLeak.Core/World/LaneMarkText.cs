@@ -22,7 +22,7 @@ public static class LaneMarkText
         if (result && !leak.Cleared) { parts.Add(Convert.ToInt32(Math.Round(leak.Percent)).ToString(CultureInfo.InvariantCulture) + "%"); }
         if ((marks & LaneMarks.Survivors) != 0 && leak.Cleared && survivors is { } alive)
         {
-            parts.Add(alive.ToString(CultureInfo.InvariantCulture) + "% alive");
+            parts.Add(alive.ToString(CultureInfo.InvariantCulture) + "%");
         }
         if ((marks & LaneMarks.Time) != 0 && seconds is { } t) { parts.Add(Clock(t)); }
         return (big, parts.Count == 0 ? null : string.Join("  ", parts));

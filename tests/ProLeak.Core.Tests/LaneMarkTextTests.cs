@@ -26,12 +26,12 @@ public class LaneMarkTextTests
     {
         var all = LaneMarks.Result | LaneMarks.Time | LaneMarks.Survivors;
         Assert.Equal(("LEAK", "40%  1:05"), LaneMarkText.Of(Leak(40f), all, 65.4f, null));
-        Assert.Equal(("CLEARED", "75% alive  0:42"), LaneMarkText.Of(Leak(0f), all, 42f, 75));
+        Assert.Equal(("CLEARED", "75%  0:42"), LaneMarkText.Of(Leak(0f), all, 42f, 75));
         // Survivors are a clear's only.
         Assert.Equal(("PRO", "12%"), LaneMarkText.Of(Leak(12f), LaneMarks.Result | LaneMarks.Survivors, 42f, 90));
         // Without the result, the line alone.
         string? noResult = null;
-        Assert.Equal((noResult, "75% alive  0:42"), LaneMarkText.Of(Leak(0f), LaneMarks.Time | LaneMarks.Survivors, 42f, 75));
+        Assert.Equal((noResult, "75%  0:42"), LaneMarkText.Of(Leak(0f), LaneMarks.Time | LaneMarks.Survivors, 42f, 75));
     }
 
     // Nothing ticked: no mark.
