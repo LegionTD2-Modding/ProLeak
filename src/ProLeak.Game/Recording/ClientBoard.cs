@@ -41,7 +41,7 @@ internal static class ClientBoard
     public static JumpBoard Jump { get; } = new();
 
     /// <summary>Whether a jump keeps the models of the units that stay the same (<c>replay_keep_units:</c>).</summary>
-    public static Func<bool> KeepUnchanged { get; set; } = () => false;
+    public static Func<bool> KeepUnchanged { get; set; } = () => true;
 
     // Each unit shown before the jump, as it was: noted before the client is cut back.
     private static readonly Dictionary<short, (string Type, ushort Color, bool Building)> _before = new();

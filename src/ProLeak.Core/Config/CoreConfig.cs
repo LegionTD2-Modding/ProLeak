@@ -91,7 +91,7 @@ public sealed class CoreConfig
     /// (<c>replay_keep_units:</c>, on unless set to false): it is moved, and only what changed
     /// about it shows. Off, every unit is made again.
     /// </summary>
-    public bool ReplayKeepUnits { get; set; }
+    public bool ReplayKeepUnits { get; set; } = true;
 
     /// <summary>
     /// Autotab: in a replay's overview, every lane shows through each build phase
@@ -455,7 +455,7 @@ public sealed class CoreConfig
         if (!Record) { root.Add("record", "false"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
-        if (ReplayKeepUnits) { root.Add("replay_keep_units", "true"); }
+        if (!ReplayKeepUnits) { root.Add("replay_keep_units", "false"); }
         if (ReplayCatchUp != ProLeak.Core.Recording.CatchUp.Fastest) { root.Add("replay_catch_up", ProLeak.Core.Recording.CatchUps.Name(ReplayCatchUp)); }
         foreach (var key in ProLeak.Core.Recording.ReplayViews.Keys.Where(k => !ProLeak.Core.Recording.ReplayViews.IsDefault(this, k)))
         {
