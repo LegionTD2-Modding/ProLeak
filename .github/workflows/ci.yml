@@ -62,6 +62,10 @@ jobs:
         with:
           node-version: ${{ env.NODE_PIN }}
 
+      # ProLeak.Game compiles against the game declarations in refs/stubs.
+      - name: Game assemblies
+        run: tools/game-stubs.sh
+
       - name: Build
         run: dotnet build -c Release
 

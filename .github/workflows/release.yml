@@ -40,6 +40,10 @@ jobs:
         with:
           global-json-file: global.json
 
+      # ProLeak.Game compiles against the game declarations in refs/stubs.
+      - name: Game assemblies
+        run: tools/game-stubs.sh
+
       - name: Package
         run: tools/package.sh "${GITHUB_REF_NAME#v}" dist
 

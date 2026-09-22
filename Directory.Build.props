@@ -8,6 +8,8 @@
     <Version>0.1.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RefsDir>$(MSBuildThisFileDirectory)refs/</RefsDir>
+    <!-- The game assemblies ProLeak.Game compiles against: the stripped ones, or the stubs built from refs/stubs. -->
+    <GameAssembliesDir Condition="'$(GameAssembliesDir)' == ''">$(RefsDir)</GameAssembliesDir>
     <!-- The local server's sources: a checkout of ProLeakServer, beside this repository by default. -->
     <ProLeakServerDir Condition="'$(ProLeakServerDir)' == ''">$(MSBuildThisFileDirectory)../ProLeakServer/</ProLeakServerDir>
   </PropertyGroup>

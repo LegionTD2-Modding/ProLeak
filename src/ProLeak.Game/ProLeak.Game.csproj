@@ -9,27 +9,27 @@
     <PackageReference Include="BepInEx.Core" PrivateAssets="all" />
   </ItemGroup>
   <ItemGroup>
-    <Reference Include="Assembly-CSharp" HintPath="$(RefsDir)Assembly-CSharp.dll" Private="false" />
-    <Reference Include="Assembly-CSharp-firstpass" HintPath="$(RefsDir)Assembly-CSharp-firstpass.dll" Private="false" />
-    <Reference Include="Natives" HintPath="$(RefsDir)Natives.dll" Private="false" />
-    <Reference Include="GameData" HintPath="$(RefsDir)GameData.dll" Private="false" />
-    <Reference Include="CoherentUIGTNet" HintPath="$(RefsDir)CoherentUIGTNet.dll" Private="false" />
-    <Reference Include="UnityEngine" HintPath="$(RefsDir)UnityEngine.dll" Private="false" />
-    <Reference Include="UnityEngine.CoreModule" HintPath="$(RefsDir)UnityEngine.CoreModule.dll" Private="false" />
-    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(RefsDir)UnityEngine.PhysicsModule.dll" Private="false" />
-    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(RefsDir)UnityEngine.InputLegacyModule.dll" Private="false" />
-    <Reference Include="UnityEngine.AudioModule" HintPath="$(RefsDir)UnityEngine.AudioModule.dll" Private="false" />
-    <Reference Include="UnityEngine.UnityWebRequestModule" HintPath="$(RefsDir)UnityEngine.UnityWebRequestModule.dll" Private="false" />
-    <Reference Include="UnityEngine.UnityWebRequestAudioModule" HintPath="$(RefsDir)UnityEngine.UnityWebRequestAudioModule.dll" Private="false" />
-    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(RefsDir)UnityEngine.TextRenderingModule.dll" Private="false" />
-    <Reference Include="Unity.TextMeshPro" HintPath="$(RefsDir)Unity.TextMeshPro.dll" Private="false" />
-    <Reference Include="Unity.PopcornFX.Runtime" HintPath="$(RefsDir)Unity.PopcornFX.Runtime.dll" Private="false" />
-    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(RefsDir)UnityEngine.AssetBundleModule.dll" Private="false" />
-    <Reference Include="UnityEngine.TerrainModule" HintPath="$(RefsDir)UnityEngine.TerrainModule.dll" Private="false" />
-    <Reference Include="UnityEngine.UI" HintPath="$(RefsDir)UnityEngine.UI.dll" Private="false" />
-    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(RefsDir)UnityEngine.ImageConversionModule.dll" Private="false" />
-    <Reference Include="UnityEngine.UIModule" HintPath="$(RefsDir)UnityEngine.UIModule.dll" Private="false" />
-    <Reference Include="com.rlabrecque.steamworks.net" HintPath="$(RefsDir)com.rlabrecque.steamworks.net.dll" Private="false" />
+    <Reference Include="Assembly-CSharp" HintPath="$(GameAssembliesDir)Assembly-CSharp.dll" Private="false" />
+    <Reference Include="Assembly-CSharp-firstpass" HintPath="$(GameAssembliesDir)Assembly-CSharp-firstpass.dll" Private="false" />
+    <Reference Include="Natives" HintPath="$(GameAssembliesDir)Natives.dll" Private="false" />
+    <Reference Include="GameData" HintPath="$(GameAssembliesDir)GameData.dll" Private="false" />
+    <Reference Include="CoherentUIGTNet" HintPath="$(GameAssembliesDir)CoherentUIGTNet.dll" Private="false" />
+    <Reference Include="UnityEngine" HintPath="$(GameAssembliesDir)UnityEngine.dll" Private="false" />
+    <Reference Include="UnityEngine.CoreModule" HintPath="$(GameAssembliesDir)UnityEngine.CoreModule.dll" Private="false" />
+    <Reference Include="UnityEngine.PhysicsModule" HintPath="$(GameAssembliesDir)UnityEngine.PhysicsModule.dll" Private="false" />
+    <Reference Include="UnityEngine.InputLegacyModule" HintPath="$(GameAssembliesDir)UnityEngine.InputLegacyModule.dll" Private="false" />
+    <Reference Include="UnityEngine.AudioModule" HintPath="$(GameAssembliesDir)UnityEngine.AudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UnityWebRequestModule" HintPath="$(GameAssembliesDir)UnityEngine.UnityWebRequestModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UnityWebRequestAudioModule" HintPath="$(GameAssembliesDir)UnityEngine.UnityWebRequestAudioModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TextRenderingModule" HintPath="$(GameAssembliesDir)UnityEngine.TextRenderingModule.dll" Private="false" />
+    <Reference Include="Unity.TextMeshPro" HintPath="$(GameAssembliesDir)Unity.TextMeshPro.dll" Private="false" />
+    <Reference Include="Unity.PopcornFX.Runtime" HintPath="$(GameAssembliesDir)Unity.PopcornFX.Runtime.dll" Private="false" />
+    <Reference Include="UnityEngine.AssetBundleModule" HintPath="$(GameAssembliesDir)UnityEngine.AssetBundleModule.dll" Private="false" />
+    <Reference Include="UnityEngine.TerrainModule" HintPath="$(GameAssembliesDir)UnityEngine.TerrainModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UI" HintPath="$(GameAssembliesDir)UnityEngine.UI.dll" Private="false" />
+    <Reference Include="UnityEngine.ImageConversionModule" HintPath="$(GameAssembliesDir)UnityEngine.ImageConversionModule.dll" Private="false" />
+    <Reference Include="UnityEngine.UIModule" HintPath="$(GameAssembliesDir)UnityEngine.UIModule.dll" Private="false" />
+    <Reference Include="com.rlabrecque.steamworks.net" HintPath="$(GameAssembliesDir)com.rlabrecque.steamworks.net.dll" Private="false" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../ProLeak.Core/ProLeak.Core.csproj" />
@@ -43,6 +43,6 @@
   </ItemGroup>
   <Target Name="RequireGameAssemblies" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')"
-           Text="%(Reference.HintPath) is missing." />
+           Text="%(Reference.HintPath) is missing: run tools/game-stubs.sh." />
   </Target>
 </Project>

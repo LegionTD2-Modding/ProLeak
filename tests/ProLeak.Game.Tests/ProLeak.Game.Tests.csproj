@@ -39,7 +39,5 @@
     <ProjectReference Include="../../src/ProLeak.Rules/ProLeak.Rules.csproj" />
     <ProjectReference Include="../Fixtures/RulesA/RulesA.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../Fixtures/RulesB/RulesB.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />
-    <!-- Built first so its IL can be checked against the recorded surface; never referenced. -->
-    <ProjectReference Include="../../src/ProLeak.Game/ProLeak.Game.csproj" ReferenceOutputAssembly="false" />
   </ItemGroup>
 </Project>

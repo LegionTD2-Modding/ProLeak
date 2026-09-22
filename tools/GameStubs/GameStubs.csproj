@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <IlToolsVersion>10.0.0</IlToolsVersion>
+    <IlToolsDir>$(NuGetPackageRoot)runtime.$(NETCoreSdkPortableRuntimeIdentifier).microsoft.netcore.</IlToolsDir>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Mono.Cecil" />
+    <PackageDownload Include="runtime.$(NETCoreSdkPortableRuntimeIdentifier).Microsoft.NETCore.ILAsm" Version="[$(IlToolsVersion)]" />
+    <PackageDownload Include="runtime.$(NETCoreSdkPortableRuntimeIdentifier).Microsoft.NETCore.ILDAsm" Version="[$(IlToolsVersion)]" />
+  </ItemGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ilasm</_Parameter1>
+      <_Parameter2>$(IlToolsDir)ilasm/$(IlToolsVersion)/runtimes/$(NETCoreSdkPortableRuntimeIdentifier)/native/ilasm</_Parameter2>
+    </AssemblyAttribute>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>ildasm</_Parameter1>
+      <_Parameter2>$(IlToolsDir)ildasm/$(IlToolsVersion)/runtimes/$(NETCoreSdkPortableRuntimeIdentifier)/native/ildasm</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
+</Project>
