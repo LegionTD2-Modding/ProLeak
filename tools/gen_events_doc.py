@@ -3,7 +3,6 @@
 import json
 import pathlib
 import re
-import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
@@ -118,11 +117,9 @@ if __name__ == "__main__":
     events = json.loads((ROOT / "catalog" / "events.json").read_text())
     pages = render(events)
     target = ROOT / "docs" / "events"
-    if len(sys.argv) > 1 and sys.argv[1] == "--check":
-        stale = [n for n, t in pages.items() if not (target / n).exists() or (target / n).read_text() != t]
-        extra = sorted(p.name for p in target.glob("*.md") if p.name not in pages) if target.exists() else []
-        sys.exit(1 if stale or extra or (ROOT / "docs" / "events.md").exists() else 0)
     target.mkdir(exist_ok=True)
+    for path in target.glob("*.md"):
+        if path.name not in pages:
+            path.unlink()
     for name, text in pages.items():
         (target / name).write_text(text)
-    (ROOT / "docs" / "events.md").unlink(missing_ok=True)

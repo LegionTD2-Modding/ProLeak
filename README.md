@@ -33,6 +33,9 @@ https://proleak.org/.
 
 ## Building and testing
 
+ProLeak.Game compiles against the game's assemblies. [tools/game-stubs.sh](tools/game-stubs.sh)
+builds them into [refs](refs) from the declarations in [refs/stubs](refs/stubs), then:
+
     tools/game-stubs.sh
     dotnet build -c Release
     eval "$(tools/py-env.sh | sed 's/^/export /')"

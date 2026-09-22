@@ -9,6 +9,9 @@ case ${1:-build} in
   *) echo "usage: tools/docs.sh build|serve" >&2; exit 2 ;;
 esac
 cd "$root"
+# The generated reference pages: events and the plugin API.
+python3 tools/gen_events_doc.py
+python3 tools/gen_api_pages.py
 exec uv run --no-project --python "$(pin python)" \
   --with "mkdocs==$(pin mkdocs)" \
   --with "mkdocs-material==$(pin mkdocs_material)" \

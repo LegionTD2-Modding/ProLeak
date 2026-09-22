@@ -61,17 +61,10 @@ def pages():
 
 
 if __name__ == "__main__":
-    check = len(sys.argv) > 1 and sys.argv[1] == "--check"
     expected = pages()
-    stale = []
+    OUT.mkdir(parents=True, exist_ok=True)
+    for path in OUT.glob("*.md"):
+        if path.name not in expected:
+            path.unlink()
     for name, text in expected.items():
-        path = OUT / name
-        if check:
-            if not path.exists() or path.read_text() != text:
-                stale.append(name)
-        else:
-            OUT.mkdir(parents=True, exist_ok=True)
-            path.write_text(text)
-    extra = sorted(p.name for p in OUT.glob("*.md") if p.name not in expected) if OUT.exists() else []
-    if check and (stale or extra):
-        sys.exit(f"stale API pages: {stale + extra}; run tools/gen_api_pages.py")
+        (OUT / name).write_text(text)

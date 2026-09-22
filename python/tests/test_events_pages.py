@@ -18,12 +18,6 @@ def test_the_events_split_into_an_overview_and_three_pages():
         assert f"({page})" in pages["index.md"]
 
 
-def test_the_committed_pages_are_current():
-    for name, text in gen.render(EVENTS).items():
-        assert (_root / "docs" / "events" / name).read_text() == text, name
-    assert not (_root / "docs" / "events.md").exists()
-
-
 def test_game_names_in_the_catalogs_prose_are_code():
     assert gen.code_names("String[] field of AuthenticateSessionTicketMessage.") == (
         "`String[]` field of `AuthenticateSessionTicketMessage`.")
