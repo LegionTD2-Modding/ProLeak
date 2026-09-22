@@ -692,7 +692,11 @@ public class PinsTests
     public void NoCStyleCasts()
     {
         var found = new List<string>();
-        foreach (var file in Directory.EnumerateFiles(Root, "*.cs", SearchOption.AllDirectories)
+        // ProLeak's sources and the server's, found where the build finds them.
+        var server = Path.Combine(System.Environment.GetEnvironmentVariable("ProLeakServerDir") ?? Path.Combine(Root, "..", "ProLeakServer"), "src");
+        Assert.True(Directory.Exists(server), $"{server} does not exist");
+        foreach (var file in new[] { "src", "tests", "tools" }.Select(d => Path.Combine(Root, d)).Append(server)
+                     .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
                      .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
                                  !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
                                  !f.Contains($"{Path.DirectorySeparatorChar}refs{Path.DirectorySeparatorChar}")))
