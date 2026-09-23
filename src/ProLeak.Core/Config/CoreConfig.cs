@@ -40,8 +40,6 @@ public sealed class CoreConfig
     public bool Dev { get; set; }
     public string ChatPrefix { get; set; } = "!";
     public ISet<string> Disabled { get; } = new SortedSet<string>(StringComparer.Ordinal);
-    /// <summary>An older list of features to run anyway (<c>run_anyway:</c>); read once to move it to run-anyway.json, never written.</summary>
-    public ISet<string> RunAnyway { get; } = new SortedSet<string>(StringComparer.Ordinal);
     public IReadOnlyList<string> Warnings => _warnings;
     /// <summary>The <c>authority:</c> key as written; see <see cref="AuthorityOverride"/>.</summary>
     public string? Authority { get; set; }
@@ -241,13 +239,6 @@ public sealed class CoreConfig
                         foreach (var s in seq.Children.OfType<YamlScalarNode>()) { c.Disabled.Add(s.Value ?? ""); }
                     }
                     else { c._warnings.Add("disabled: expected a list of plugin ids"); }
-                    break;
-                case "run_anyway":
-                    if (kv.Value is YamlSequenceNode run)
-                    {
-                        foreach (var s in run.Children.OfType<YamlScalarNode>()) { c.RunAnyway.Add(s.Value ?? ""); }
-                    }
-                    else { c._warnings.Add("run_anyway: expected a list of feature names"); }
                     break;
                 case "budgets":
                     if (kv.Value is YamlMappingNode bm)

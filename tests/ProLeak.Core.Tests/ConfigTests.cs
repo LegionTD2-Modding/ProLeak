@@ -81,19 +81,6 @@ budgets:
     }
 
     [Fact]
-    public void AnOldRunAnywayIsReadSoItCanMoveAndIsNotWrittenBack()
-    {
-        // The list lives in run-anyway.json; proleak.yml loses it on the next save.
-        var p = Path.Combine(_dir, "proleak.yml");
-        File.WriteAllText(p, "run_anyway: [ui, world]\n");
-        var c = CoreConfig.Load(p);
-        Assert.Equal(new HashSet<string> { "ui", "world" }, c.RunAnyway);
-        c.Save(p);
-        Assert.Empty(CoreConfig.Load(p).RunAnyway);
-        Assert.Single(CoreConfig.Load(Write("proleak.yml", "run_anyway: ui\n")).Warnings);
-    }
-
-    [Fact]
     public void DistributionOverridesApplyInDevMode()
     {
         var c = CoreConfig.Load(Write("proleak.yml", "dev: true\nauthority: file:///tmp/a.json\nreleases: /tmp/releases\nrelease_key: /tmp/dev.pem\n"));

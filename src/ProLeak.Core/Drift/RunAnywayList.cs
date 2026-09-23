@@ -75,13 +75,9 @@ public sealed class RunAnywayList
         if (_features.Remove(id)) { Save(); }
     }
 
-    /// <summary>
-    /// Decides this start, from each feature's state on the running game. <paramref name="legacy"/>
-    /// is an older list from <c>proleak.yml</c>, taken over once.
-    /// </summary>
-    public RunAnywayStart Start(Func<string, FeatureState> state, IEnumerable<string> legacy)
+    /// <summary>Decides this start, from each feature's state on the running game.</summary>
+    public RunAnywayStart Start(Func<string, FeatureState> state)
     {
-        foreach (var id in legacy) { _features.Add(id); }
         var suspended = _running ? _features.ToList() : new List<string>();
         if (_running) { _features.Clear(); }
         var force = new List<string>();

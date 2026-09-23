@@ -479,13 +479,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     {
         var list = ProLeak.Core.Drift.RunAnywayList.Load(Path.Combine(paths.Root, "config", "run-anyway.json"));
         _runAnyway = list;
-        var legacy = Runtime!.Config.RunAnyway.ToList();
-        var start = list.Start(Features!.State, legacy);
-        if (legacy.Count > 0)
-        {
-            Runtime.Config.RunAnyway.Clear();
-            Runtime.Config.Save(Path.Combine(paths.Root, "config", "proleak.yml"));
-        }
+        var start = list.Start(Features!.State);
         var notes = new List<string>();
         foreach (var f in start.Force)
         {
@@ -503,7 +497,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         if (notes.Count > 0)
         {
-            Runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+            Runtime!.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
             {
                 ["op"] = "toast", ["header"] = "Game version", ["seconds"] = 12, ["text"] = string.Join(". ", notes) + ".",
             }));

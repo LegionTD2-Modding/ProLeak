@@ -40,7 +40,7 @@ public class RunAnywayListTests : IDisposable
     public void AtStartWhatStillNeedsItIsRunAnywayAndWhatNoLongerDoesIsDropped()
     {
         Saved("ui", "world", "recorder");
-        var start = RunAnywayList.Load(PathOf).Start(States(("ui", FeatureState.Changed), ("recorder", FeatureState.Missing)), new List<string>());
+        var start = RunAnywayList.Load(PathOf).Start(States(("ui", FeatureState.Changed), ("recorder", FeatureState.Missing)));
         Assert.Equal(new[] { "ui" }, start.Force);
         Assert.Equal(new[] { "world" }, start.NoLongerNeeded);
         Assert.Equal(new[] { "recorder" }, start.CannotRun);
@@ -53,9 +53,9 @@ public class RunAnywayListTests : IDisposable
     {
         Saved("ui");
         var first = RunAnywayList.Load(PathOf);
-        Assert.Equal(new[] { "ui" }, first.Start(States(("ui", FeatureState.Changed)), new List<string>()).Force);
+        Assert.Equal(new[] { "ui" }, first.Start(States(("ui", FeatureState.Changed))).Force);
         // No Stopped(): the game went down with ui forced.
-        var next = RunAnywayList.Load(PathOf).Start(States(("ui", FeatureState.Changed)), new List<string>());
+        var next = RunAnywayList.Load(PathOf).Start(States(("ui", FeatureState.Changed)));
         Assert.Empty(next.Force);
         Assert.Equal(new[] { "ui" }, next.Suspended);
         Assert.Empty(RunAnywayList.Load(PathOf).Features);
@@ -66,9 +66,9 @@ public class RunAnywayListTests : IDisposable
     {
         Saved("ui");
         var first = RunAnywayList.Load(PathOf);
-        first.Start(States(("ui", FeatureState.Changed)), new List<string>());
+        first.Start(States(("ui", FeatureState.Changed)));
         first.Stopped();
-        Assert.Equal(new[] { "ui" }, RunAnywayList.Load(PathOf).Start(States(("ui", FeatureState.Changed)), new List<string>()).Force);
+        Assert.Equal(new[] { "ui" }, RunAnywayList.Load(PathOf).Start(States(("ui", FeatureState.Changed))).Force);
     }
 
     [Fact]
@@ -76,14 +76,6 @@ public class RunAnywayListTests : IDisposable
     {
         var list = Saved("ui", "world");
         list.Remove("world");
-        Assert.Equal(new[] { "ui" }, RunAnywayList.Load(PathOf).Features);
-    }
-
-    [Fact]
-    public void AnOldListInTheConfigMovesOverOnce()
-    {
-        var start = RunAnywayList.Load(PathOf).Start(States(("ui", FeatureState.Changed)), new List<string> { "ui" });
-        Assert.Equal(new[] { "ui" }, start.Force);
         Assert.Equal(new[] { "ui" }, RunAnywayList.Load(PathOf).Features);
     }
 
