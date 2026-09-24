@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using ProLeak.Core.GameAssets;
 using Xunit;
 
@@ -41,4 +42,19 @@ public class LaneUnitsTests
 
     [Fact]
     public void AGridAlreadyDrawnLaterKeepsItsOrder() => Assert.Equal(3000, LaneUnits.GridQueue(gridQueue: 3000, layerQueue: 2451));
+
+    [Fact]
+    public void TheFloorIsTheSkinTheDecalHolds()
+    {
+        var game = new Dictionary<string, string?> { ["_TextureSample0"] = "skin" };
+        Assert.Equal("skin", LaneUnits.Floor(game));
+        var standard = new Dictionary<string, string?> { ["_MainTex"] = "main", ["_TextureSample0"] = "other" };
+        Assert.Equal("main", LaneUnits.Floor(standard));
+        var unset = new Dictionary<string, string?> { ["_MainTex"] = null, ["_TextureSample0"] = "skin" };
+        Assert.Equal("skin", LaneUnits.Floor(unset));
+    }
+
+    [Fact]
+    public void ADecalWithNoSkinHasNoFloor() =>
+        Assert.Null(LaneUnits.Floor(new Dictionary<string, string?> { ["_MainTex"] = null }));
 }

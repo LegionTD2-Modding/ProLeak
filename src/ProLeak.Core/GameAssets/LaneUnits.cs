@@ -11,6 +11,19 @@ namespace ProLeak.Core.GameAssets;
 /// </summary>
 public static class LaneUnits
 {
+    /// <summary>
+    /// The texture properties a lane's decal keeps its skin in, by the materials the game uses: a
+    /// standard one's <c>_MainTex</c>, or the game's own decal shader's <c>_TextureSample0</c>.
+    /// </summary>
+    public static readonly IReadOnlyList<string> SkinProperties = new[] { "_MainTex", "_DecalTex", "_TextureSample0" };
+
+    /// <summary>
+    /// The lane's own skin (a shader's <c>_Floor</c>), from the textures its decal held in each of
+    /// <see cref="SkinProperties"/> it has: the first one set. Null when none is.
+    /// </summary>
+    public static T? Floor<T>(IReadOnlyDictionary<string, T?> originals) where T : class =>
+        SkinProperties.Select(p => originals.TryGetValue(p, out var t) ? t : null).FirstOrDefault(t => t != null);
+
     public static bool Fed(bool hidden, bool dead, bool shown) => shown && !hidden && !dead;
 
     /// <summary>

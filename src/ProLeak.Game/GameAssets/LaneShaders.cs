@@ -25,7 +25,6 @@ internal sealed class LaneShaders
     public const int MostUnits = 64;
     // A unit's footprint on the lane, in map units.
     private const float UnitRadius = 0.5f;
-    private static readonly string[] TextureProperties = { "_MainTex", "_DecalTex", "_TextureSample0" };
     // The build grid's planes, drawn over the shader's layer.
     private static readonly System.Reflection.FieldInfo? GridOverlays = GameSurface.Field("lanes.grid-overlays");
     // How far over the lane's decal its layer lies, in map units.
@@ -144,7 +143,7 @@ internal sealed class LaneShaders
         }
         e.Decal = decal;
         e.Originals.Clear();
-        foreach (var p in TextureProperties.Where(decal.material.HasProperty)) { e.Originals[p] = decal.material.GetTexture(p); }
+        foreach (var p in LaneUnits.SkinProperties.Where(decal.material.HasProperty)) { e.Originals[p] = decal.material.GetTexture(p); }
         e.Last.Clear();
         GridOf(e, decal);
         Restore(e);
@@ -282,7 +281,8 @@ internal sealed class LaneShaders
         var m = e.Material!;
         m.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
         m.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
-        if (e.Originals.TryGetValue("_MainTex", out var floor) && floor != null) { m.SetTexture("_Floor", floor); }
+        var floor = LaneUnits.Floor(e.Originals);
+        if (floor != null) { m.SetTexture("_Floor", floor); }
         var count = Units(e);
         m.SetFloat("_UnitCount", count);
         m.SetVectorArray("_Units", _units);
