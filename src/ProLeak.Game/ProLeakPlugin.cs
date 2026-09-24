@@ -322,6 +322,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 var n = InstallHooks(late, Skipped(unresolved));
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
                 StartupLogin.Install(_harmony, _phase, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
+                OldLogsSnooze.Install(_harmony, System.IO.Path.Combine(paths.Root, "data", "old-logs-asked.txt"),
+                    m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m), m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
                 TickLoading();
                 try { Hooks.PurchaseHooks.Attach(Runtime); }
                 catch (Exception e)

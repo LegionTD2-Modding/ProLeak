@@ -274,6 +274,7 @@ public static class Surface
         M("assets.lighting.theme", Game, "Assets.Api.EnvironmentApi", "SetLightingTheme", new[] { "System.String" }, "assets.lighting"),
         M("assets.music.play-clips", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "UnityEngine.AudioClip[]" }, "assets.music"),
         M("startup.login.try", Game, "Assets.Features.Lobby.Login", "TryLoginIfReady", Array.Empty<string>(), "startup.login"),
+        M("startup.old-logs.hud-event", Game, "Assets.Api.HudApi", "TriggerHudEvent", new[] { "System.String", "System.String" }, "startup.old-logs"),
     };
 
     private static readonly Dictionary<string, SurfaceEntry> ById = Entries.ToDictionary(e => e.Id, StringComparer.Ordinal);

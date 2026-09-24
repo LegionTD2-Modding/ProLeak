@@ -134,6 +134,7 @@ Legion TD 2/  the game folder
     data/
       <id>/  files a plugin writes (`ctx.data_dir`)
       stream.json  port and token of the event stream, while it listens
+      old-logs-asked.txt  when the game last asked to delete its old logs
     recordings/  the games ProLeak saved, to watch again
     logs/  `core.log` and `<id>.log`
     cache/registry.json  registry and release lookups, kept for an hour

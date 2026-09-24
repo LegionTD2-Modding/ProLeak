@@ -29,6 +29,11 @@ you click it. The card is red when ProLeak itself failed.
 | A plugin: its load and the game assets it registered | 60 s | That plugin is off, as `faulted` in the Mods menu. Card: "*Plugin* failed to load". Reloading it or turning it on again fails the same way while its assets are missing. |
 | The online files: the plugin registry, ProLeak and plugin updates, the donors | 60 s (20 s per request) | Nothing is off; the card says which file could not be read and why (the site offline, a file invalid). Card: "ProLeak could not read its online files". |
 
+The game asks at each start to delete its debug logs older than 14 days once they take 200 MB
+or more. With ProLeak it asks at most once every 14 days, whatever the answer; the time it last
+asked is kept in `ProLeak/data/old-logs-asked.txt`. Deleting that file lets it ask at the next
+start.
+
 ## ProLeak failed to start
 
 ```text
