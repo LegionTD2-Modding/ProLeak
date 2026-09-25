@@ -355,7 +355,8 @@ internal sealed class LaneShaders
             var t = World.GameWorld.UnitObject(id)?.Container?.transform;
             if (t == null) { continue; }
             var flags = Snapshot.UnitProperties[id].Flags.Get();
-            if (!LaneUnits.Fed((flags & TargetFilter.Hidden) != 0, (flags & TargetFilter.Dead) != 0, t.gameObject.activeInHierarchy)) { continue; }
+            if (!LaneUnits.Fed((flags & TargetFilter.Hidden) != 0, (flags & TargetFilter.Dead) != 0, t.gameObject.activeInHierarchy,
+                    ModelScale(Snapshot.UnitProperties[id].UnitType.Get() ?? ""))) { continue; }
             var p = t.position;
             if (p.x < bounds.min.x || p.x > bounds.max.x || p.z < bounds.min.z || p.z > bounds.max.z) { continue; }
             var local = toLocal.MultiplyPoint3x4(p);
@@ -379,6 +380,19 @@ internal sealed class LaneShaders
             _info[i] = Vector4.zero;
         }
         return count;
+    }
+
+    private readonly Dictionary<string, float> _modelScales = new(StringComparer.Ordinal);
+
+    // The map's modelscale of a unit type, read once.
+    private float ModelScale(string type)
+    {
+        if (!_modelScales.TryGetValue(type, out var scale))
+        {
+            float read = type.Length == 0 ? 0f : MapApi.Get("units", type, "modelscale");
+            _modelScales[type] = scale = read;
+        }
+        return scale;
     }
 
     private static RenderTexture Target(int width, int height, bool feedback)

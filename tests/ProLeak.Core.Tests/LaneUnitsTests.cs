@@ -7,15 +7,24 @@ namespace ProLeak.Core.Tests;
 public class LaneUnitsTests
 {
     [Fact]
-    public void AUnitTheGameDrawsIsFed() => Assert.True(LaneUnits.Fed(hidden: false, dead: false, shown: true));
+    public void AUnitTheGameDrawsIsFed()
+    {
+        Assert.True(LaneUnits.Fed(hidden: false, dead: false, shown: true, modelScale: 1f));
+        Assert.True(LaneUnits.Fed(hidden: false, dead: false, shown: true, modelScale: 0.08f));
+    }
 
     [Fact]
     public void AUnitTheGameHidesIsNotFed()
     {
-        Assert.False(LaneUnits.Fed(hidden: true, dead: false, shown: true));
-        Assert.False(LaneUnits.Fed(hidden: false, dead: true, shown: true));
-        Assert.False(LaneUnits.Fed(hidden: false, dead: false, shown: false));
+        Assert.False(LaneUnits.Fed(hidden: true, dead: false, shown: true, modelScale: 1f));
+        Assert.False(LaneUnits.Fed(hidden: false, dead: true, shown: true, modelScale: 1f));
+        Assert.False(LaneUnits.Fed(hidden: false, dead: false, shown: false, modelScale: 1f));
     }
+
+    // A player's builder stands in the middle of the lane, its model active and drawn at 0.01.
+    [Fact]
+    public void AUnitTheMapDrawsTooSmallToSeeIsNotFed() =>
+        Assert.False(LaneUnits.Fed(hidden: false, dead: false, shown: true, modelScale: 0.01f));
 
     [Fact]
     public void TheShadersLayerDrawsOverTheLaneAndUnderTheGrid()

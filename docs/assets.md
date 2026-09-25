@@ -195,16 +195,16 @@ The game's effects are paths such as `Particles/VFX/Effects/GoldCoins.pkfx`.
 
 ## Lane skins drawn by a shader
 
-`lane_shader(lane, material)` draws over a lane with a material from one of the plugin's
-bundles, every frame. What it draws lies on a layer above the lane's skin and below the build
-grid; the skin shows through wherever the material's output is transparent (its alpha). The
-material reads the time, the phase, the lane's own skin (`_Floor`) and the units standing on the
-lane: where each is on the texture and how fast it moves there, its footprint and its side.
-`set(name, value)` hands it any other value, such as how much of the last wave leaked. With
-`feedback=True` the material also reads what it drew the frame before, which lets it keep a state
-(a heat that builds up, a ripple that spreads), and a `display` material colours that state for
-the lane. The display reads the same values as the material, the units included, so it can draw
-the state and react to the units in one pass. A shader draws on any server, since the game's own lane skins are free.
+`lane_shader(lane, material)` draws over a lane with a material from one of the plugin's bundles,
+every frame. What it draws lies on a layer above the lane's skin and below the build grid; the skin
+shows through wherever the material's output is transparent (its alpha). The material reads the
+time, the phase, the lane's own skin (`_Floor`) and the units the game draws on the lane: where each
+is on the texture and how fast it moves there, its footprint and its side. `set(name, value)` hands
+it any other value, such as how much of the last wave leaked. With `feedback=True` the material also
+reads what it drew the frame before, which lets it keep a state (a heat that builds up, a ripple
+that spreads), and a `display` material colours that state for the lane. The display reads the same
+values as the material, the units included, so it can draw the state and react to the units in one
+pass. A shader draws on any server, since the game's own lane skins are free.
 
 With `surface=True` the last material draws on the lane in the scene, seen by each camera from
 its own place, which gives it a depth: a hole the lane's walls go down into, a relief. It reads

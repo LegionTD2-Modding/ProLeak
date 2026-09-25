@@ -6,11 +6,18 @@ namespace ProLeak.Core.GameAssets;
 
 /// <summary>
 /// Which units a lane's shader is fed: those the game draws. A unit the game hides (one in the
-/// fog, a tower under the fighter it turned into) or one dead and waiting to go would leave
+/// fog, a tower under the fighter it turned into), one dead and waiting to go, or one the map
+/// draws too small to see (a player's builder, which stands in the middle of the lane) would leave
 /// ripples and heat where nothing shows.
 /// </summary>
 public static class LaneUnits
 {
+    /// <summary>
+    /// The least model scale (the map's <c>modelscale</c>) of a unit the game shows. The map
+    /// draws the units that must exist but never show, such as builders and barracks, at 0.01;
+    /// the smallest unit it shows, a Pack Rat Nest, is at 0.08.
+    /// </summary>
+    public const float ShownScale = 0.05f;
     /// <summary>
     /// The texture properties a lane's decal keeps its skin in, by the materials the game uses: a
     /// standard one's <c>_MainTex</c>, or the game's own decal shader's <c>_TextureSample0</c>.
@@ -24,7 +31,7 @@ public static class LaneUnits
     public static T? Floor<T>(IReadOnlyDictionary<string, T?> originals) where T : class =>
         SkinProperties.Select(p => originals.TryGetValue(p, out var t) ? t : null).FirstOrDefault(t => t != null);
 
-    public static bool Fed(bool hidden, bool dead, bool shown) => shown && !hidden && !dead;
+    public static bool Fed(bool hidden, bool dead, bool shown, float modelScale) => shown && !hidden && !dead && modelScale >= ShownScale;
 
     /// <summary>
     /// What a shader reads of a unit besides its place (<c>_UnitsInfo</c>): its footprint radius on
