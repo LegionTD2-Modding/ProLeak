@@ -192,7 +192,8 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     | `_Block` | one block's (map unit's) size on the texture: `(u, v)` |
     | `_MainTex` | with `feedback`, what it drew the frame before; else the lane's skin |
 
-    and every value given to [LaneShader.set][proleak.assets.LaneShader.set].
+    and every value given to [LaneShader.set][proleak.assets.LaneShader.set]. A `display` reads the
+    same, with what `material` drew as `_MainTex`.
 
     With `surface`, the last material (`display`, else `material`) draws on the lane's layer in the
     scene, as any model of the map does, instead of into a texture. It sees the scene's camera, so

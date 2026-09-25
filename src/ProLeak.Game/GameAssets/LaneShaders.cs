@@ -277,23 +277,10 @@ internal sealed class LaneShaders
 
     private void Draw(Entry e)
     {
-        var decal = e.Decal!;
         var m = e.Material!;
-        m.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
-        m.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
         var floor = LaneUnits.Floor(e.Originals);
-        if (floor != null) { m.SetTexture("_Floor", floor); }
         var count = Units(e);
-        m.SetFloat("_UnitCount", count);
-        m.SetVectorArray("_Units", _units);
-        m.SetVectorArray("_UnitsInfo", _info);
-        m.SetVector("_Grid", e.Grid);
-        m.SetVector("_Block", e.Block);
-        foreach (var kv in e.Values)
-        {
-            if (float.IsNaN(kv.Value.y)) { m.SetFloat(kv.Key, kv.Value.x); }
-            else { m.SetVector(kv.Key, kv.Value); }
-        }
+        Feed(m, e, floor, count);
         if (e.Surface)
         {
             m.SetMatrix("_LaneFromWorld", e.FromWorld);
@@ -315,16 +302,7 @@ internal sealed class LaneShaders
         Texture drawn = e.Feedback ? e.Back! : e.Front;
         if (e.Display != null)
         {
-            e.Display.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
-            e.Display.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
-            if (floor != null) { e.Display.SetTexture("_Floor", floor); }
-            e.Display.SetVector("_Grid", e.Grid);
-            e.Display.SetVector("_Block", e.Block);
-            foreach (var kv in e.Values)
-            {
-                if (float.IsNaN(kv.Value.y)) { e.Display.SetFloat(kv.Key, kv.Value.x); }
-                else { e.Display.SetVector(kv.Key, kv.Value); }
-            }
+            Feed(e.Display, e, floor, count);
             if (e.Surface)
             {
                 e.Display.SetMatrix("_LaneFromWorld", e.FromWorld);
@@ -340,6 +318,25 @@ internal sealed class LaneShaders
         var layer = e.Layer.sharedMaterial;
         foreach (var p in e.Originals.Keys) { layer.SetTexture(p, drawn); }
         GridOver(layer.renderQueue);
+    }
+
+    // What each of a lane's materials reads every frame: the time, the phase, the lane's skin, the
+    // units on the lane (count of them, from Units), the grid and the values the plugin set.
+    private void Feed(Material m, Entry e, Texture? floor, int count)
+    {
+        m.SetFloat("_LaneTime", Time.timeSinceLevelLoad);
+        m.SetFloat("_Phase", VisibilityApi.CachedIsBattlePhase ? 1f : 0f);
+        if (floor != null) { m.SetTexture("_Floor", floor); }
+        m.SetFloat("_UnitCount", count);
+        m.SetVectorArray("_Units", _units);
+        m.SetVectorArray("_UnitsInfo", _info);
+        m.SetVector("_Grid", e.Grid);
+        m.SetVector("_Block", e.Block);
+        foreach (var kv in e.Values)
+        {
+            if (float.IsNaN(kv.Value.y)) { m.SetFloat(kv.Key, kv.Value.x); }
+            else { m.SetVector(kv.Key, kv.Value); }
+        }
     }
 
     // The units the game draws over the lane's decal (LaneUnits): where each stands on its texture,
