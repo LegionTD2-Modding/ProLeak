@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using HarmonyLib;
 using UnityEngine;
 using aag.Natives;
+using ProLeak.Core.World;
 
 namespace ProLeak.Game.World;
 
@@ -67,25 +68,20 @@ internal static class GameWorld
     public static bool UnitSlot(short id) => id >= 0 && id < Snapshot.UnitProperties.Length && Snapshot.UnitProperties[id] != null;
 
     // When a wave starts the server sends each fighter with its tower: the fighter's TowerUnit
-    // names the tower and the tower's FighterUnit names the fighter.
+    // names the tower and the tower's FighterUnit names the fighter. FighterLink checks the pair,
+    // as a slot keeps both ids from its earlier units.
 
     /// <summary>The fighter unit a tower sends into a wave, or -1.</summary>
-    public static short FighterOf(short tower)
-    {
-        var props = Snapshot.UnitProperties;
-        if (tower < 0 || tower >= props.Length || props[tower] == null) { return -1; }
-        var fighter = props[tower].FighterUnit;
-        if (fighter < 0 || fighter == tower || fighter >= props.Length || props[fighter] == null) { return -1; }
-        return props[fighter].TowerUnit == tower ? fighter : NoUnit;
-    }
+    public static short FighterOf(short tower) => FighterLink.FighterOf(tower, LinkSlot);
 
     /// <summary>The tower a wave fighter belongs to, or -1.</summary>
-    public static short TowerOf(short fighter)
+    public static short TowerOf(short fighter) => FighterLink.TowerOf(fighter, LinkSlot);
+
+    private static LinkEnd? LinkSlot(short id)
     {
         var props = Snapshot.UnitProperties;
-        if (fighter < 0 || fighter >= props.Length || props[fighter] == null) { return -1; }
-        var tower = props[fighter].TowerUnit;
-        return tower >= 0 && tower != fighter ? tower : NoUnit;
+        if (id < 0 || id >= props.Length || props[id] is not { } p) { return null; }
+        return new LinkEnd(p.TowerUnit, p.FighterUnit, (p.Flags.Get() & TargetFilter.Building) != 0, p.Owner.Get(), p.UnitClass ?? "");
     }
 
     /// <summary>The game's object for unit <paramref name="id"/> while its model is shown, else null.</summary>

@@ -1962,6 +1962,15 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method UnitProperties::get_VfxScaleMultiplier
+  .method public hidebysig specialname instance string
+          get_UnitClass() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method UnitProperties::get_UnitClass
   .method public hidebysig instance void
           RestoreDefaults(uint16 player,
                           string unitType,
@@ -1986,6 +1995,10 @@
   {
     .get instance float32 aag.Natives.Lib.Properties.UnitProperties::get_VfxScaleMultiplier()
   } // end of property UnitProperties::VfxScaleMultiplier
+  .property instance callconv(8) string UnitClass()
+  {
+    .get instance string aag.Natives.Lib.Properties.UnitProperties::get_UnitClass()
+  } // end of property UnitProperties::UnitClass
 } // end of class aag.Natives.Lib.Properties.UnitProperties
 .class public sequential ansi sealed beforefieldinit aag.Natives.Lib.Primitives.AngleValue
        extends [mscorlib]System.ValueType
