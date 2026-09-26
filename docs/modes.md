@@ -430,6 +430,13 @@ and the type and wave kind commands; the server answers them all the same.
 | `-maphack` | yes | shows the whole map for the rest of the game |
 | `-mana X` | yes | sets the selected unit's mana to X percent |
 | `-lockwave` | yes | the wave comes again with the same sends and resources until typed again |
+| `-sethp X`, `-setdamage X` | yes | sets the selected unit's max life and life, or its base damage, to X |
+| `-setaspd X` | yes | sets the selected unit's attack rate multiplier to X |
+| `-stacks X` | yes | sets the selected fighter's stacks to X: a Hydra's, Sakura's or Nekomata's buff stacks, a Kingpin's mana, a Mud Man's or Golem's harden (1 active, -1 recovering) |
+| `-playback X` | yes | plays the game at X times its speed (0 stands it still, at most 100) until typed again |
+| `-blitz` | yes | turns Blitz on from the next wave's start or end |
+| `-eg` | yes | offers the Extra Gold choice again |
+| `-bigbattle` | yes | each player builds the same 36 fighters on their lane, with 99999 gold |
 
 ## Budgets and faults
 
