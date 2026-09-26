@@ -168,7 +168,7 @@ sets the same modes from its `setup`.
 | `ordered_chaos` | Ordered Chaos: the Chaos playstyle (or Chaos mode) gives 6 income, and every Chaos player gets the same roll each wave |
 | `double_lock_in` | Double Lock-In: a Lock-In locks in two fighters, and every bot plays Lock-In with two at random |
 | `lizard_invasion` | Lizard Invasion: after the rewards of waves 4, 9, 14 and 19 each player's barracks hires a free Lizard for the next wave, so every player is attacked by an extra Lizard on waves 5, 10, 15 and 20 (the game gives no count; its text names one Lizard) |
-| `blitz` | Blitz: from the end of wave 1 the game plays at twice its usual speed, build phases and battles alike (the game's files say the game is sped up after wave 1, not how much; twice is the game's own wave 1 fast forward) |
+| `blitz` | Blitz: from the end of wave 1 the game plays faster, build phases and battles alike, at the rates official Blitz games played: battles at 1.8 (waves 2 and 3) and 1.7 (wave 4 on), build phases at 1.6 (after waves 1 to 4) and 1.5 (after wave 5 on); the rates past wave 5 are unrecorded and hold wave 5's |
 | `dual_build_duel` | Dual Build Duel (classic map): every player starts in the middle with the lane closed, and the lane stays closed; bots build in the middle too, around their partner's towers |
 | `giga_mercs` | Giga Mercs (below) |
 | `leak_2_win` | Leak 2 Win: kings have twice their life; a player's leak heals their king by a fifth of its missing life, a clear takes a tenth of its life |
