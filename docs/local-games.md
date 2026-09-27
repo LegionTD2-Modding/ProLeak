@@ -138,6 +138,13 @@ chat commands work as they do there:
 | `-start` | starts the wave in a second |
 | `-clear` | removes the wave's units once all have spawned |
 | `-lockwave` | repeats the current wave until used again, with the same gold, mythium and mercenaries each time |
+| `-sethp N`, `-setdamage N` | sets the selected unit's max life and life, or its base damage, to N |
+| `-setaspd X` | sets the selected unit's attack rate multiplier to X |
+| `-stacks N` | sets the selected fighter's stacks: a Hydra's, Sakura's or Nekomata's buffs, a Kingpin's mana, a Mud Man's or Golem's harden (1 active, -1 recovering) |
+| `-playback X` | sets the game's speed to X (0 stands it still, up to 100); a battle still speeds up in steps to its own rate |
+| `-blitz` | turns Blitz on from the next wave's start or end |
+| `-eg` | offers the Extra Gold choice again |
+| `-bigbattle` | each player builds the same 36 fighters, with 99999 gold |
 
 ## Shared middle lanes
 
