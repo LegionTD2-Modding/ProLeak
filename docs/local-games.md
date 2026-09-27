@@ -142,7 +142,7 @@ chat commands work as they do there:
 | `-setaspd X` | sets the selected unit's attack rate multiplier to X |
 | `-stacks N` | sets the selected fighter's stacks: a Hydra's, Sakura's or Nekomata's buffs, a Kingpin's mana, a Mud Man's or Golem's harden (1 active, -1 recovering) |
 | `-playback X` | sets the game's speed to X (0 stands it still, up to 100); a battle still speeds up in steps to its own rate |
-| `-blitz` | turns Blitz on from the next wave's start or end |
+| `-blitz` | turns Blitz on from the next wave's start or end (wave 1 included) |
 | `-eg` | offers the Extra Gold choice again |
 | `-bigbattle` | each player builds the same 36 fighters, with 99999 gold |
 
@@ -175,7 +175,7 @@ sets the same modes from its `setup`.
 | `ordered_chaos` | Ordered Chaos: the Chaos playstyle (or Chaos mode) gives 6 income, and every Chaos player gets the same roll each wave |
 | `double_lock_in` | Double Lock-In: a Lock-In locks in two fighters, and every bot plays Lock-In with two at random |
 | `lizard_invasion` | Lizard Invasion: after the rewards of waves 4, 9, 14 and 19 each player's barracks hires a free Lizard for the next wave, so every player is attacked by an extra Lizard on waves 5, 10, 15 and 20 (the game gives no count; its text names one Lizard) |
-| `blitz` | Blitz: from the end of wave 1 the game plays faster, build phases and battles alike, at the rates official Blitz games played: battles at 1.8 (waves 2 and 3) and 1.7 (wave 4 on), build phases at 1.6 (after waves 1 to 4) and 1.5 (after wave 5 on); the rates past wave 5 are unrecorded and hold wave 5's |
+| `blitz` | Blitz: from the end of wave 1 the game plays faster, build phases and battles alike, at the rates official Blitz games played. A battle starts at 1.8 on waves 1 to 3 and loses 0.1 every three waves to 1.4 on waves 13 to 15; waves 16 to 20 start at 1.2 and wave 21 at 0.9, each rising to 1.3. A build phase plays at 1.6 after waves 1 to 4, 1.5 after waves 5 to 8, 1.4 after 9 to 11, 1.3 after 12 to 14, 1.2 after 15 and 16, 1.1 after 17 and 18, and 1 from wave 19 on. These rates come from the 2v2 map; the classic map plays the same |
 | `dual_build_duel` | Dual Build Duel (classic map): every player starts in the middle with the lane closed, and the lane stays closed; bots build in the middle too, around their partner's towers |
 | `giga_mercs` | Giga Mercs (below) |
 | `leak_2_win` | Leak 2 Win: kings have twice their life; a player's leak heals their king by a fifth of its missing life, a clear takes a tenth of its life |

@@ -434,7 +434,7 @@ and the type and wave kind commands; the server answers them all the same.
 | `-setaspd X` | yes | sets the selected unit's attack rate multiplier to X |
 | `-stacks X` | yes | sets the selected fighter's stacks to X: a Hydra's, Sakura's or Nekomata's buff stacks, a Kingpin's mana, a Mud Man's or Golem's harden (1 active, -1 recovering) |
 | `-playback X` | yes | sets the game's speed to X (0 stands it still, at most 100); a battle still speeds up in steps to its own rate, and from then on build phases keep the speed they find |
-| `-blitz` | yes | turns Blitz on from the next wave's start or end |
+| `-blitz` | yes | turns Blitz on from the next wave's start or end (wave 1 included) |
 | `-eg` | yes | offers the Extra Gold choice again |
 | `-bigbattle` | yes | each player builds the same 36 fighters on their lane, with 99999 gold |
 
