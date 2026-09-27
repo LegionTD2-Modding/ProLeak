@@ -10,6 +10,8 @@
     <PackageReference Include="System.Reflection.MetadataLoadContext" />
     <PackageReference Include="YamlDotNet" />
     <PackageReference Include="BepInEx.Core" ExcludeAssets="build" />
+    <!-- Compiled against the reference assemblies; the tests that run it load the installed game's copy. -->
+    <Reference Include="Natives" HintPath="$(GameAssembliesDir)Natives.dll" Private="false" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../src/ProLeak.Game/LocalServer/LoopbackPatch.cs" Link="LoopbackPatch.cs" />
@@ -32,6 +34,7 @@
     <Compile Include="../../src/ProLeak.Game/Recording/PlaybackDaylight.cs" Link="PlaybackDaylight.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/ShippedTuning.cs" Link="ShippedTuning.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/NativeChecks.cs" Link="NativeChecks.cs" />
+    <Compile Include="../../src/ProLeak.Game/World/UnitPoints.cs" Link="UnitPoints.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />

@@ -53,7 +53,7 @@ internal static class UnitHooks
     }
 
     [PatchBody]
-    private static void Activated(short unit, bool newUnit, MethodBase __originalMethod)
+    private static void Activated(short unit, long tick, bool newUnit, MethodBase __originalMethod)
     {
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
@@ -61,7 +61,8 @@ internal static class UnitHooks
             _plates?.OnUnitActivated(unit);
             if (newUnit) { _worldChanged(); }
             if (!newUnit || !_rt.Bus.HasHandlers("unit.spawned", Phase.Post)) { return; }
-            var d = GameWorld.Describe(unit);
+            // Where the server put it: a reused id still holds its previous unit at render time.
+            var d = GameWorld.Describe(unit, tick);
             if (d == null) { return; }
             _rt.Bus.Post("unit.spawned", new DictionaryPayload(new Dictionary<string, object?>
             {

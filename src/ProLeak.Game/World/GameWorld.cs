@@ -16,12 +16,13 @@ internal static class GameWorld
     private static readonly System.Reflection.PropertyInfo? Instance = GameSurface.Property("world.game.z");
     private static readonly System.Reflection.FieldInfo? Units = GameSurface.Field("world.game.units");
 
-    public static Dictionary<string, object?>? Describe(short id)
+    /// <param name="at">The tick to read the position at (the unit's sync tick when it activates); render time when null.</param>
+    public static Dictionary<string, object?>? Describe(short id, long? at = null)
     {
         if (id < 0 || id >= Snapshot.UnitProperties.Length) { return null; }
         var p = Snapshot.UnitProperties[id];
         if (p == null) { return null; }
-        var pos = p.Position.CurrentPosition;
+        var pos = at is { } tick ? UnitPoints.At(p.Position, tick) : p.Position.CurrentPosition;
         return new Dictionary<string, object?>
         {
             ["id"] = Convert.ToInt32(id),

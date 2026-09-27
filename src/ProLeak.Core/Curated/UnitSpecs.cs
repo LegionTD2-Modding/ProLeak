@@ -10,8 +10,8 @@ public static class UnitSpecs
         CuratedFields.Field("unit", FieldType.Integer, typeof(int), doc: "Unit id (reused after the unit dies)."),
         CuratedFields.Field("type", FieldType.String, typeof(string), doc: "Unit type id, for example pirate_skeleton_unit_id."),
         CuratedFields.Field("owner", FieldType.Integer, typeof(int), doc: "Owning player slot."),
-        CuratedFields.Field("x", FieldType.Float, typeof(float), doc: "Map x position."),
-        CuratedFields.Field("z", FieldType.Float, typeof(float), doc: "Map z position."),
+        CuratedFields.Field("x", FieldType.Float, typeof(float), doc: "Map x position where the unit came in."),
+        CuratedFields.Field("z", FieldType.Float, typeof(float), doc: "Map z position where the unit came in."),
     }, cancellable: false, postOnly: true, doc: "A unit appears on the map: a placed fighter, a wave fighter, a mercenary, a wave unit, a worker or a king.");
 
     public static readonly EventSpec Died = new("unit.died", EventOrigin.Curated, new[]
