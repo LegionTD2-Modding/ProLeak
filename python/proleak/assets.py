@@ -16,6 +16,8 @@ from __future__ import annotations
 
 import json
 import math
+import re
+from collections.abc import Mapping
 
 from . import _runtime, data
 from .errors import mapped
@@ -132,6 +134,9 @@ class Effect:
             _runtime.bridge().AssetEffectStop(self._handle)
 
 
+_UNIT_TYPE = re.compile(r"[a-z0-9_]+")
+
+
 class LaneShader:
     """A lane's skin drawn by a shader, from [lane_shader][proleak.assets.lane_shader].
 
@@ -166,6 +171,26 @@ class LaneShader:
         with mapped():
             _runtime.bridge().AssetLaneShaderSet(self._handle, str(name), ",".join(repr(float(v)) for v in values))
 
+    def unit_values(self, values: Mapping[str, float]) -> None:
+        """Gives each unit of these types a number the shader reads with it (`_UnitsInfo`'s w, and
+        a fallen unit's in `_Fallen`); a unit of any other type reads 0. Each call replaces the
+        last.
+
+        Args:
+            values: A number for each unit type, such as `{"crab_unit_id": 2}`.
+
+        Example:
+            shader.unit_values({"crab_unit_id": 1, "mecha_unit_id": 2})
+        """
+        pairs = []
+        for unit_type, value in values.items():
+            number = float(value)
+            if not isinstance(unit_type, str) or not _UNIT_TYPE.fullmatch(unit_type) or not math.isfinite(number):
+                raise ValueError("a unit value is a unit type and a finite number")
+            pairs.append(f"{unit_type}={number!r}")
+        with mapped():
+            _runtime.bridge().AssetLaneShaderUnitValues(self._handle, ";".join(pairs))
+
     def remove(self) -> None:
         """Gives the lane its skin back."""
         with mapped():
@@ -187,10 +212,12 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     | `_Floor` | the lane's own skin |
     | `_UnitCount` | how many units stand on the lane (at most 64) |
     | `_Units[64]` | each unit's place on the texture and its speed there: `(u, v, du/dt, dv/dt)` |
-    | `_UnitsInfo[64]` | each unit's footprint radius (in u), side (1 the lane's team, -1 the other) and 1 when it flies (0 on the ground) |
+    | `_UnitsInfo[64]` | each unit's footprint radius (in u), side (1 the lane's team, -1 the other), 1 when it flies (0 on the ground) and its type's value from [LaneShader.unit_values][proleak.assets.LaneShader.unit_values] |
+    | `_FallenCount` | how many units fell on the lane in the last 2 s (at most 16) |
+    | `_Fallen[16]` | each fallen unit's place on the texture, the seconds since it fell and its type's value: `(u, v, seconds, value)` |
     | `_Grid` | where the lane's build grid lies on the texture: `(u_min, v_min, u_max, v_max)` |
     | `_Block` | one block's (map unit's) size on the texture: `(u, v)` |
-    | `_MainTex` | with `feedback`, what it drew the frame before; else the lane's skin |
+    | `_MainTex` | with `feedback`, what it drew the frame before (transparent black on the first frame); else the lane's skin |
 
     and every value given to [LaneShader.set][proleak.assets.LaneShader.set]. A `display` reads the
     same, with what `material` drew as `_MainTex`.

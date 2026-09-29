@@ -38,8 +38,41 @@ public class LaneUnitsTests
     [Fact]
     public void AFlyingUnitIsMarkedForTheShader()
     {
-        Assert.Equal((0.02f, -1f, 1f), LaneUnits.Info(-0.02f, lanesTeam: false, flying: true));
-        Assert.Equal((0.02f, 1f, 0f), LaneUnits.Info(0.02f, lanesTeam: true, flying: false));
+        Assert.Equal((0.02f, -1f, 1f, 0f), LaneUnits.Info(-0.02f, lanesTeam: false, flying: true, value: 0f));
+        Assert.Equal((0.02f, 1f, 0f, 0f), LaneUnits.Info(0.02f, lanesTeam: true, flying: false, value: 0f));
+    }
+
+    [Fact]
+    public void AUnitCarriesItsTypesValue()
+    {
+        var values = new Dictionary<string, float> { ["crab_unit_id"] = 2f };
+        Assert.Equal(2f, LaneUnits.ValueOf(values, "crab_unit_id"));
+        Assert.Equal(0f, LaneUnits.ValueOf(values, "hopper_unit_id"));
+        Assert.Equal(2f, LaneUnits.Info(0.02f, lanesTeam: false, flying: false, value: 2f).Value);
+    }
+
+    [Fact]
+    public void AUnitThatFallsIsHeardForTwoSecondsFromTheFrameItShowsDead()
+    {
+        var fallen = new LaneFallen();
+        Assert.Null(fallen.Seen(7, dead: false, now: 10f));
+        Assert.Equal(0f, fallen.Seen(7, dead: true, now: 10.5f));
+        Assert.Equal(1.5f, fallen.Seen(7, dead: true, now: 12f));
+        Assert.Null(fallen.Seen(7, dead: true, now: 12.6f));
+    }
+
+    // The game hands a gone unit's id to the next one.
+    [Fact]
+    public void AnIdTakenAgainFallsAgain()
+    {
+        var fallen = new LaneFallen();
+        fallen.Seen(7, dead: true, now: 10f);
+        Assert.Null(fallen.Seen(7, dead: false, now: 20f));
+        Assert.Equal(0f, fallen.Seen(7, dead: true, now: 30f));
+        fallen.Seen(8, dead: true, now: 30f);
+        fallen.Keep(new HashSet<short> { 8 });
+        Assert.Equal(0f, fallen.Seen(7, dead: true, now: 31f));
+        Assert.Equal(1f, fallen.Seen(8, dead: true, now: 31f));
     }
 
     [Fact]

@@ -35,10 +35,14 @@ public static class LaneUnits
 
     /// <summary>
     /// What a shader reads of a unit besides its place (<c>_UnitsInfo</c>): its footprint radius on
-    /// the texture, its side (1 the lane's team, -1 the other) and 1 when it flies (0 on the ground).
+    /// the texture, its side (1 the lane's team, -1 the other), 1 when it flies (0 on the ground)
+    /// and the value the plugin gave its type (<see cref="ValueOf"/>).
     /// </summary>
-    public static (float Radius, float Side, float Flying) Info(float radius, bool lanesTeam, bool flying) =>
-        (Math.Abs(radius), lanesTeam ? 1f : -1f, flying ? 1f : 0f);
+    public static (float Radius, float Side, float Flying, float Value) Info(float radius, bool lanesTeam, bool flying, float value) =>
+        (Math.Abs(radius), lanesTeam ? 1f : -1f, flying ? 1f : 0f, value);
+
+    /// <summary>The value a plugin gave a unit type for its lane shader; 0 for a type it named none for.</summary>
+    public static float ValueOf(IReadOnlyDictionary<string, float> values, string type) => values.TryGetValue(type, out var v) ? v : 0f;
 
     /// <summary>
     /// The texture area the lane's build grid covers (<c>_Grid</c>: least u and v, then most), from
@@ -54,6 +58,43 @@ public static class LaneUnits
 
     /// <summary>A build grid plane's draw order, moved after the shader's layer when it came before.</summary>
     public static int GridQueue(int gridQueue, int layerQueue) => gridQueue <= layerQueue ? layerQueue + 1 : gridQueue;
+}
+
+/// <summary>
+/// The units a lane's shader hears fell (<c>_Fallen</c>): one the game marks dead while it still
+/// stands on the lane, for <see cref="Seconds"/> from the first frame it shows dead, at most
+/// <see cref="Most"/> at a time.
+/// </summary>
+public sealed class LaneFallen
+{
+    /// <summary>The most fallen units a material reads.</summary>
+    public const int Most = 16;
+    /// <summary>How long a shader hears of a fall.</summary>
+    public const float Seconds = 2f;
+
+    private readonly Dictionary<short, float> _fell = new();
+
+    /// <summary>
+    /// A unit seen this frame (<paramref name="now"/> in seconds): the seconds since it fell, or
+    /// null while it lives and once <see cref="Seconds"/> have passed.
+    /// </summary>
+    public float? Seen(short unit, bool dead, float now)
+    {
+        if (!dead)
+        {
+            _fell.Remove(unit);
+            return null;
+        }
+        if (!_fell.TryGetValue(unit, out var at)) { _fell[unit] = at = now; }
+        var since = now - at;
+        return since <= Seconds ? since : null;
+    }
+
+    /// <summary>Forgets the units not seen this frame: gone, their ids free for the next ones.</summary>
+    public void Keep(ICollection<short> seen)
+    {
+        foreach (var gone in _fell.Keys.Where(k => !seen.Contains(k)).ToList()) { _fell.Remove(gone); }
+    }
 }
 
 /// <summary>

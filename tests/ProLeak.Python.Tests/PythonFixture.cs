@@ -180,6 +180,8 @@ public sealed class FakeGame : IGameServices
         return _assetHandles;
     }
     public void LaneShaderSet(long shader, string name, float[] value) => LaneValues[shader][name] = value;
+    public Dictionary<long, IReadOnlyDictionary<string, float>> LaneUnitValues { get; } = new();
+    public void LaneShaderUnitValues(long shader, IReadOnlyDictionary<string, float> values) => LaneUnitValues[shader] = values;
     public void LaneShaderStop(long shader) => LaneShaders.Remove(shader);
 
     public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit)

@@ -154,6 +154,17 @@ def test_a_lane_shader_draws_a_lane_with_a_bundle_material(bridge):
     assert calls[3] == ("lane_stop", shader._handle)
 
 
+def test_a_lane_shader_gives_unit_types_their_values(bridge):
+    lanes = assets.load_bundle("art/lanes.bundle")
+    shader = assets.lane_shader(2, lanes.model("assets/heat.mat"))
+    shader.unit_values({"crab_unit_id": 2, "mecha_unit_id": 0.5})
+    call = [c for c in bridge.asset_calls if c[0] == "lane_unit_values"][-1]
+    assert call[1:] == (shader._handle, "crab_unit_id=2.0;mecha_unit_id=0.5")
+    for bad in ({"": 1}, {"Crab Unit": 1}, {"crab_unit_id=1;x": 1}, {"crab_unit_id": float("nan")}, {"crab_unit_id": float("inf")}):
+        with pytest.raises(ValueError):
+            shader.unit_values(bad)
+
+
 def test_a_lane_shader_can_draw_on_the_lane_itself(bridge):
     lanes = assets.load_bundle("art/lanes.bundle")
     assets.lane_shader(4, lanes.model("assets/hole.mat"), surface=True)

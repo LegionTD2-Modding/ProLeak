@@ -480,6 +480,7 @@ class FakeBridge:
     def AssetLaneShader(self, lane, material, display, feedback, surface, width, height):
         return self._asset("lane_shader", lane, material, display, feedback, surface, width, height)
     def AssetLaneShaderSet(self, handle, name, numbers): self._asset("lane_set", handle, name, numbers)
+    def AssetLaneShaderUnitValues(self, handle, pairs): self._asset("lane_unit_values", handle, pairs)
     def AssetLaneShaderStop(self, handle): self._asset("lane_stop", handle)
     def AssetEffectSwap(self, path, to): self._asset("swap", path, to)
     def AssetEffectRestore(self, path): self._asset("restore_effect", path)

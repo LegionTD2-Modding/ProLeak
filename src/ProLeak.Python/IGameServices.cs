@@ -136,6 +136,7 @@ public interface IGameServices
     /// <summary>Starts a lane's skin drawn by a bundle material (and a display material after it); its handle.</summary>
     long LaneShaderStart(int lane, string material, string? display, bool feedback, bool surface, int width, int height);
     void LaneShaderSet(long shader, string name, float[] value);
+    void LaneShaderUnitValues(long shader, IReadOnlyDictionary<string, float> values);
     void LaneShaderStop(long shader);
     void EffectStop(long effect);
     /// <summary>
@@ -349,6 +350,7 @@ public sealed class NullGameServices : IGameServices
     public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit) => throw new InvalidOperationException("not in game");
     public long LaneShaderStart(int lane, string material, string? display, bool feedback, bool surface, int width, int height) => throw new InvalidOperationException("not in game");
     public void LaneShaderSet(long shader, string name, float[] value) { }
+    public void LaneShaderUnitValues(long shader, IReadOnlyDictionary<string, float> values) { }
     public void LaneShaderStop(long shader) { }
     public void EffectStop(long effect) { }
     public void MapReplace(string? model) { }

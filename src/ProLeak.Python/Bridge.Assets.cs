@@ -449,6 +449,36 @@ public sealed partial class Bridge
         if (_laneShaders.TryGetValue(shader, out var handle)) { _s.Game.LaneShaderSet(handle, name, values); }
     }
 
+    /// <summary>The most unit types a lane shader takes values for.</summary>
+    public const int MostLaneUnitValues = 4096;
+
+    /// <summary>
+    /// Gives each unit of the named types a value a lane shader's materials read; the others read 0.
+    /// <paramref name="pairs"/> is <c>type=value</c> pairs, semicolon-separated (invariant culture);
+    /// each call replaces the last.
+    /// </summary>
+    public void AssetLaneShaderUnitValues(long shader, string pairs)
+    {
+        Plugin("assets.LaneShader.unit_values");
+        RequireMain("assets.LaneShader.unit_values");
+        var values = new Dictionary<string, float>(StringComparer.Ordinal);
+        foreach (var pair in pairs.Split(new[] { ';' }, StringSplitOptions.RemoveEmptyEntries))
+        {
+            var cut = pair.IndexOf('=');
+            var type = cut > 0 ? pair.Substring(0, cut) : "";
+            if (!UnitTypeId.IsMatch(type) || !float.TryParse(pair.Substring(cut + 1), NumberStyles.Float, CultureInfo.InvariantCulture, out var value)
+                || float.IsNaN(value) || float.IsInfinity(value))
+            {
+                throw new ArgumentException("LaneShader.unit_values: a unit type such as crab_unit_id and a finite number for each");
+            }
+            values[type] = value;
+        }
+        if (values.Count > MostLaneUnitValues) { throw new ArgumentException($"LaneShader.unit_values: at most {MostLaneUnitValues} unit types"); }
+        if (_laneShaders.TryGetValue(shader, out var handle)) { _s.Game.LaneShaderUnitValues(handle, values); }
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex UnitTypeId = new("^[a-z0-9_]+$", System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
     /// <summary>Stops a lane shader the calling plugin started.</summary>
     public void AssetLaneShaderStop(long shader)
     {

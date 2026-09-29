@@ -314,6 +314,32 @@ public class AssetsBridgeTests : IDisposable
     }
 
     [Fact]
+    public void ALaneShaderGivesTheUnitsOfTheNamedTypesTheirValues()
+    {
+        var a = Plugin("asu", "b = assets.load_bundle('models.bundle')\ns = assets.lane_shader(3, b.model('assets/heat.mat'))\n"
+            + "s.unit_values({'crab_unit_id': 2, 'mecha_unit_id': 0.5})");
+        Assert.Equal("ok", Seen());
+        var id = Assert.Single(_f.Game.LaneShaders).Key;
+        Assert.Equal(new Dictionary<string, float> { ["crab_unit_id"] = 2f, ["mecha_unit_id"] = 0.5f }, _f.Game.LaneUnitValues[id]);
+        Disable(a);
+    }
+
+    // The bridge itself, past the Python side's own check.
+    [Theory]
+    [InlineData("Crab Unit=1")]
+    [InlineData("crab_unit_id")]
+    [InlineData("crab_unit_id=nan")]
+    [InlineData("=1")]
+    public void ALaneShaderRefusesAValueForSomethingThatIsNoUnitType(string pairs)
+    {
+        var a = Plugin("asv", "b = assets.load_bundle('models.bundle')\ns = assets.lane_shader(3, b.model('assets/heat.mat'))\n"
+            + $"r.bridge().AssetLaneShaderUnitValues(s._handle, '{pairs}')");
+        Assert.Contains("LaneShader.unit_values: a unit type such as crab_unit_id and a finite number for each", Seen());
+        Assert.False(_f.Game.LaneUnitValues.ContainsKey(Assert.Single(_f.Game.LaneShaders).Key));
+        Disable(a);
+    }
+
+    [Fact]
     public void ALaneShaderDrawsOnTheSurfaceWithADisplayThatShowsItsKeptState()
     {
         var a = Plugin("ass", "b = assets.load_bundle('models.bundle')\n"

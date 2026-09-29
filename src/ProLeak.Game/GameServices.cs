@@ -753,6 +753,7 @@ internal sealed class GameServices : IGameServices
     public long LaneShaderStart(int lane, string material, string? display, bool feedback, bool surface, int width, int height) =>
         Lanes.Start(lane, material, display, feedback, surface, width, height);
     public void LaneShaderSet(long shader, string name, float[] value) => Lanes.Set(shader, name, value);
+    public void LaneShaderUnitValues(long shader, IReadOnlyDictionary<string, float> values) => Lanes.SetUnitValues(shader, values);
     public void LaneShaderStop(long shader) => Lanes.Stop(shader);
 
     public void EffectStop(long effect) => Scene?.Stop(effect);

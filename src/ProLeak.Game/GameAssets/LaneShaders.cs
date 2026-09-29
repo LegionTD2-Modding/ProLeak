@@ -12,9 +12,9 @@ namespace ProLeak.Game.GameAssets;
 /// <summary>
 /// Lane skins drawn by a shader: each frame a plugin's material draws into a texture, shown on a
 /// copy of the lane's decal laid over it: above the lane's own skin, which shows through wherever
-/// the texture is transparent, and below the build grid. The material reads the time, the phase
-/// and the units on the lane (where each is on the texture and how fast it moves), and with
-/// feedback the texture it drew the frame before. On the surface, the last material (the display,
+/// the texture is transparent, and below the build grid. The material reads the time, the phase,
+/// the units on the lane (where each is on the texture and how fast it moves) and those that just
+/// fell there, and with feedback the texture it drew the frame before. On the surface, the last material (the display,
 /// else the material) draws on that copy itself, in the scene, and reads where a world point lies
 /// on the lane: what it draws can have a depth that each camera sees from its own place. Main
 /// thread.
@@ -56,12 +56,17 @@ internal sealed class LaneShaders
         public readonly Dictionary<string, Texture?> Originals = new();
         public readonly Dictionary<short, Vector2> Last = new();
         public readonly Dictionary<string, Vector4> Values = new();
+        // A value for each unit type the plugin named (LaneUnits.ValueOf).
+        public IReadOnlyDictionary<string, float> UnitValues = new Dictionary<string, float>();
+        public readonly LaneFallen Fallen = new();
     }
 
     private readonly Dictionary<long, Entry> _entries = new();
     private readonly Func<string, Material?> _resolve;
     private readonly Vector4[] _units = new Vector4[MostUnits];
     private readonly Vector4[] _info = new Vector4[MostUnits];
+    private readonly Vector4[] _fallen = new Vector4[LaneFallen.Most];
+    private int _fallenCount;
     private long _next;
 
     /// <param name="resolve">A material by its bundle path; null while its bundle loads.</param>
@@ -88,6 +93,12 @@ internal sealed class LaneShaders
         e.Values[name] = value.Length == 1
             ? new Vector4(value[0], float.NaN, 0f, 0f)
             : new Vector4(value.ElementAtOrDefault(0), value.ElementAtOrDefault(1), value.ElementAtOrDefault(2), value.ElementAtOrDefault(3));
+    }
+
+    /// <summary>Gives each unit of the named types a value the materials read (<c>_UnitsInfo</c>'s w, and a fallen unit's); 0 for the others.</summary>
+    public void SetUnitValues(long id, IReadOnlyDictionary<string, float> values)
+    {
+        if (_entries.TryGetValue(id, out var e)) { e.UnitValues = new Dictionary<string, float>(values, StringComparer.Ordinal); }
     }
 
     public void Stop(long id)
@@ -330,6 +341,8 @@ internal sealed class LaneShaders
         m.SetFloat("_UnitCount", count);
         m.SetVectorArray("_Units", _units);
         m.SetVectorArray("_UnitsInfo", _info);
+        m.SetFloat("_FallenCount", _fallenCount);
+        m.SetVectorArray("_Fallen", _fallen);
         m.SetVector("_Grid", e.Grid);
         m.SetVector("_Block", e.Block);
         foreach (var kv in e.Values)
@@ -340,45 +353,57 @@ internal sealed class LaneShaders
     }
 
     // The units the game draws over the lane's decal (LaneUnits): where each stands on its texture,
-    // how fast it moves there, its footprint, whose it is (1 the lane's team, -1 the other side)
-    // and whether it flies.
+    // how fast it moves there, its footprint, whose it is (1 the lane's team, -1 the other side),
+    // whether it flies and its type's value; and those that fell there in the last seconds
+    // (LaneFallen): where, how long ago, and their type's value.
     private int Units(Entry e)
     {
         var bounds = e.Decal!.bounds;
         var toLocal = e.Decal.transform.worldToLocalMatrix;
         var dt = Mathf.Max(Time.deltaTime, 0.0001f);
+        var clock = Time.timeSinceLevelLoad;
         var count = 0;
+        _fallenCount = 0;
         var seen = new HashSet<short>();
         foreach (var id in World.GameWorld.LiveUnits())
         {
-            if (count == MostUnits) { break; }
             var t = World.GameWorld.UnitObject(id)?.Container?.transform;
             if (t == null) { continue; }
             var flags = Snapshot.UnitProperties[id].Flags.Get();
-            if (!LaneUnits.Fed((flags & TargetFilter.Hidden) != 0, (flags & TargetFilter.Dead) != 0, t.gameObject.activeInHierarchy,
-                    ModelScale(Snapshot.UnitProperties[id].UnitType.Get() ?? ""))) { continue; }
+            var dead = (flags & TargetFilter.Dead) != 0;
+            var type = Snapshot.UnitProperties[id].UnitType.Get() ?? "";
+            if (!LaneUnits.Fed((flags & TargetFilter.Hidden) != 0, false, t.gameObject.activeInHierarchy, ModelScale(type))) { continue; }
+            if (dead ? _fallenCount == LaneFallen.Most : count == MostUnits) { continue; }
             var p = t.position;
             if (p.x < bounds.min.x || p.x > bounds.max.x || p.z < bounds.min.z || p.z > bounds.max.z) { continue; }
             var local = toLocal.MultiplyPoint3x4(p);
             var (u, v) = e.Uv!.At(local[e.AxisA], local[e.AxisB]);
+            seen.Add(id);
+            if (e.Fallen.Seen(id, dead, clock) is { } since)
+            {
+                _fallen[_fallenCount++] = new Vector4(u, v, since, LaneUnits.ValueOf(e.UnitValues, type));
+            }
+            if (dead) { continue; }
             var now = new Vector2(u, v);
             var velocity = e.Last.TryGetValue(id, out var before) ? (now - before) / dt : Vector2.zero;
             e.Last[id] = now;
-            seen.Add(id);
             var reach = toLocal.MultiplyVector(new Vector3(UnitRadius, 0f, 0f));
             var (ru, _) = e.Uv.Along(reach[e.AxisA], reach[e.AxisB]);
             var owner = Snapshot.UnitProperties[id].Owner.Get();
-            var info = LaneUnits.Info(ru, owner == e.Lane || PlayerApi.IsPlayerAlly(owner, Convert.ToUInt16(e.Lane)), (flags & TargetFilter.Air) != 0);
+            var info = LaneUnits.Info(ru, owner == e.Lane || PlayerApi.IsPlayerAlly(owner, Convert.ToUInt16(e.Lane)), (flags & TargetFilter.Air) != 0,
+                LaneUnits.ValueOf(e.UnitValues, type));
             _units[count] = new Vector4(u, v, velocity.x, velocity.y);
-            _info[count] = new Vector4(info.Radius, info.Side, info.Flying, 0f);
+            _info[count] = new Vector4(info.Radius, info.Side, info.Flying, info.Value);
             count++;
         }
         foreach (var gone in e.Last.Keys.Where(k => !seen.Contains(k)).ToList()) { e.Last.Remove(gone); }
+        e.Fallen.Keep(seen);
         for (var i = count; i < MostUnits; i++)
         {
             _units[i] = Vector4.zero;
             _info[i] = Vector4.zero;
         }
+        for (var i = _fallenCount; i < LaneFallen.Most; i++) { _fallen[i] = Vector4.zero; }
         return count;
     }
 
@@ -395,10 +420,16 @@ internal sealed class LaneShaders
         return scale;
     }
 
+    // A texture a material draws into, empty (transparent black) to start with: a new render
+    // texture's contents are undefined, and a material that keeps its state reads them back.
     private static RenderTexture Target(int width, int height, bool feedback)
     {
         var rt = new RenderTexture(width, height, 0, feedback ? RenderTextureFormat.ARGBHalf : RenderTextureFormat.ARGB32) { wrapMode = TextureWrapMode.Clamp };
         rt.Create();
+        var was = RenderTexture.active;
+        RenderTexture.active = rt;
+        GL.Clear(false, true, Color.clear);
+        RenderTexture.active = was;
         return rt;
     }
 
