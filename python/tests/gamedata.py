@@ -4,7 +4,7 @@ TABLES = {
     "units": {
         "peewee_unit_id": {"name": "Peewee", "iconpath": "Icons/Peewee.png", "legion": "element_legion_id", "infotier": "2", "inforole": "dps",
                            "unitclass": "ai_fighter", "goldcost": "50", "mythiumcost": "0", "foodcost": "1",
-                           "totalvalue": "50", "incomebonus": "0", "attacktype": "Magic", "armortype": "Swift",
+                           "totalvalue": "50", "incomebonus": "0", "attacktype": "Magic", "armortype": "Swift", "skintype": "skin_flesh",
                            "upgradesto": ["veteran_unit_id"], "upgradesfrom": [], "abilities": []},
         "veteran_unit_id": {"name": "Veteran", "legion": "element_legion_id", "infotier": "2", "inforole": "dps",
                             "unitclass": "ai_fighter", "goldcost": "90", "totalvalue": "140", "attacktype": "Magic",

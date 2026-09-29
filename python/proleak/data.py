@@ -111,6 +111,8 @@ class UnitInfo:
         """Its attack type, such as `atk_pierce`."""
         self.armor_type: str = raw.get("armortype", "")
         """Its armor type, such as `arm_fortified`."""
+        self.skin_type: str = raw.get("skintype", "")
+        """What the game says its body is made of, such as `skin_flesh` or `skin_metal`; empty for none."""
         self.abilities: list[str] = _strs(raw.get("abilities"))
         """The ids of its abilities."""
         self._to = _strs(raw.get("upgradesto"))
