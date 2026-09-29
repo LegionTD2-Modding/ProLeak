@@ -66,6 +66,7 @@ internal sealed class LaneShaders
     private readonly Vector4[] _units = new Vector4[MostUnits];
     private readonly Vector4[] _info = new Vector4[MostUnits];
     private readonly Vector4[] _fallen = new Vector4[LaneFallen.Most];
+    private readonly Vector4[] _fallenInfo = new Vector4[LaneFallen.Most];
     private int _fallenCount;
     private long _next;
 
@@ -343,6 +344,7 @@ internal sealed class LaneShaders
         m.SetVectorArray("_UnitsInfo", _info);
         m.SetFloat("_FallenCount", _fallenCount);
         m.SetVectorArray("_Fallen", _fallen);
+        m.SetVectorArray("_FallenInfo", _fallenInfo);
         m.SetVector("_Grid", e.Grid);
         m.SetVector("_Block", e.Block);
         foreach (var kv in e.Values)
@@ -355,7 +357,7 @@ internal sealed class LaneShaders
     // The units the game draws over the lane's decal (LaneUnits): where each stands on its texture,
     // how fast it moves there, its footprint, whose it is (1 the lane's team, -1 the other side),
     // whether it flies and its type's value; and those that fell there in the last seconds
-    // (LaneFallen): where, how long ago, and their type's value.
+    // (LaneFallen): where, how long ago and their type's value, with what they were as they stood.
     private int Units(Entry e)
     {
         var bounds = e.Decal!.bounds;
@@ -379,21 +381,23 @@ internal sealed class LaneShaders
             var local = toLocal.MultiplyPoint3x4(p);
             var (u, v) = e.Uv!.At(local[e.AxisA], local[e.AxisB]);
             seen.Add(id);
-            if (e.Fallen.Seen(id, dead, clock) is { } since)
-            {
-                _fallen[_fallenCount++] = new Vector4(u, v, since, LaneUnits.ValueOf(e.UnitValues, type));
-            }
-            if (dead) { continue; }
-            var now = new Vector2(u, v);
-            var velocity = e.Last.TryGetValue(id, out var before) ? (now - before) / dt : Vector2.zero;
-            e.Last[id] = now;
             var reach = toLocal.MultiplyVector(new Vector3(UnitRadius, 0f, 0f));
             var (ru, _) = e.Uv.Along(reach[e.AxisA], reach[e.AxisB]);
             var owner = Snapshot.UnitProperties[id].Owner.Get();
             var info = LaneUnits.Info(ru, owner == e.Lane || PlayerApi.IsPlayerAlly(owner, Convert.ToUInt16(e.Lane)), (flags & TargetFilter.Air) != 0,
                 LaneUnits.ValueOf(e.UnitValues, type));
+            var row = new Vector4(info.Radius, info.Side, info.Flying, info.Value);
+            if (e.Fallen.Seen(id, dead, clock) is { } since)
+            {
+                _fallen[_fallenCount] = new Vector4(u, v, since, info.Value);
+                _fallenInfo[_fallenCount++] = row;
+            }
+            if (dead) { continue; }
+            var now = new Vector2(u, v);
+            var velocity = e.Last.TryGetValue(id, out var before) ? (now - before) / dt : Vector2.zero;
+            e.Last[id] = now;
             _units[count] = new Vector4(u, v, velocity.x, velocity.y);
-            _info[count] = new Vector4(info.Radius, info.Side, info.Flying, info.Value);
+            _info[count] = row;
             count++;
         }
         foreach (var gone in e.Last.Keys.Where(k => !seen.Contains(k)).ToList()) { e.Last.Remove(gone); }
@@ -403,7 +407,11 @@ internal sealed class LaneShaders
             _units[i] = Vector4.zero;
             _info[i] = Vector4.zero;
         }
-        for (var i = _fallenCount; i < LaneFallen.Most; i++) { _fallen[i] = Vector4.zero; }
+        for (var i = _fallenCount; i < LaneFallen.Most; i++)
+        {
+            _fallen[i] = Vector4.zero;
+            _fallenInfo[i] = Vector4.zero;
+        }
         return count;
     }
 

@@ -215,6 +215,7 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     | `_UnitsInfo[64]` | each unit's footprint radius (in u), side (1 the lane's team, -1 the other), 1 when it flies (0 on the ground) and its type's value from [LaneShader.unit_values][proleak.assets.LaneShader.unit_values] |
     | `_FallenCount` | how many units fell on the lane in the last 2 s (at most 16) |
     | `_Fallen[16]` | each fallen unit's place on the texture, the seconds since it fell and its type's value: `(u, v, seconds, value)` |
+    | `_FallenInfo[16]` | what each fallen unit was as it stood, as `_UnitsInfo` gives it: `(radius, side, flies, value)` |
     | `_Grid` | where the lane's build grid lies on the texture: `(u_min, v_min, u_max, v_max)` |
     | `_Block` | one block's (map unit's) size on the texture: `(u, v)` |
     | `_MainTex` | with `feedback`, what it drew the frame before (transparent black on the first frame); else the lane's skin |
