@@ -39,6 +39,8 @@ internal sealed class LaneShaders
         public Material? Display;
         public bool Feedback;
         public bool Surface;
+        // How far over the lane a surface layer stands, in map units.
+        public float Raised;
         // A world point's place on the lane and height over it (LaneSpace), for a surface material.
         public Matrix4x4 FromWorld = Matrix4x4.identity;
         public int Width, Height;
@@ -77,12 +79,12 @@ internal sealed class LaneShaders
     /// Starts drawing <paramref name="lane"/>'s skin with the material at <paramref name="material"/>
     /// (a copy of it), and the one at <paramref name="display"/> after it when given; each is taken
     /// once its bundle has loaded. With <paramref name="surface"/> the last of them draws on the lane
-    /// in the scene.
+    /// in the scene, <paramref name="lift"/> map units over it.
     /// </summary>
-    public long Start(int lane, string material, string? display, bool feedback, bool surface, int width, int height)
+    public long Start(int lane, string material, string? display, bool feedback, bool surface, int width, int height, float lift)
     {
         var id = ++_next;
-        _entries[id] = new Entry { Lane = lane, MaterialPath = material, DisplayPath = display, Feedback = feedback, Surface = surface, Width = width, Height = height };
+        _entries[id] = new Entry { Lane = lane, MaterialPath = material, DisplayPath = display, Feedback = feedback, Surface = surface, Width = width, Height = height, Raised = lift };
         return id;
     }
 
@@ -160,7 +162,7 @@ internal sealed class LaneShaders
         GridOf(e, decal);
         Restore(e);
         e.Own = made ? mesh : null;
-        e.Layer = Layer(decal, mesh, e.Lane, e.Surface ? e.Display ?? e.Material : null);
+        e.Layer = Layer(decal, mesh, e.Lane, e.Surface ? e.Display ?? e.Material : null, e.Raised);
         if (e.Surface) { e.FromWorld = FromWorld(e, decal, e.Layer.transform.position); }
         return true;
     }
@@ -253,8 +255,9 @@ internal sealed class LaneShaders
     }
 
     // A copy of the decal's plane just over it, drawn after it: with a copy of the decal's material,
-    // or with the surface material given.
-    private static Renderer Layer(Renderer decal, Mesh mesh, int lane, Material? surface)
+    // or with the surface material given; a raised one stands that high over it, drawn after the
+    // scene's solid models (LaneUnits.RaisedQueue).
+    private static Renderer Layer(Renderer decal, Mesh mesh, int lane, Material? surface, float raised)
     {
         var copy = new GameObject("ProLeak lane shader " + lane.ToString(System.Globalization.CultureInfo.InvariantCulture));
         copy.layer = decal.gameObject.layer;
@@ -263,10 +266,10 @@ internal sealed class LaneShaders
         t.localPosition = decal.transform.localPosition;
         t.localRotation = decal.transform.localRotation;
         t.localScale = decal.transform.localScale;
-        t.position += Vector3.up * Lift;
+        t.position += Vector3.up * (Lift + raised);
         copy.AddComponent<MeshFilter>().sharedMesh = mesh;
         var renderer = copy.AddComponent<MeshRenderer>();
-        var queue = LaneUnits.LayerQueue(decal.sharedMaterial.renderQueue);
+        var queue = LaneUnits.RaisedQueue(LaneUnits.LayerQueue(decal.sharedMaterial.renderQueue), raised);
         if (surface != null) { surface.renderQueue = queue; }
         renderer.sharedMaterial = surface ?? new Material(decal.sharedMaterial) { renderQueue = queue };
         renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;

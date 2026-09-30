@@ -148,7 +148,7 @@ def test_a_lane_shader_draws_a_lane_with_a_bundle_material(bridge):
         shader.set("_Tint", (1, 2, 3, 4, 5))
     shader.remove()
     calls = [c for c in bridge.asset_calls if c[0].startswith("lane")]
-    assert calls[0][1:] == (2, "bundle:1:assets/heat.mat", "bundle:1:assets/show.mat", True, False, 256, 512)
+    assert calls[0][1:] == (2, "bundle:1:assets/heat.mat", "bundle:1:assets/show.mat", True, False, 256, 512, 0.0)
     assert calls[1][1:] == (shader._handle, "_Leak", "0.5")
     assert calls[2][1:] == (shader._handle, "_Tint", "1.0,0.0,0.0,1.0")
     assert calls[3] == ("lane_stop", shader._handle)
@@ -169,4 +169,14 @@ def test_a_lane_shader_can_draw_on_the_lane_itself(bridge):
     lanes = assets.load_bundle("art/lanes.bundle")
     assets.lane_shader(4, lanes.model("assets/hole.mat"), surface=True)
     call = [c for c in bridge.asset_calls if c[0] == "lane_shader"][-1]
-    assert call[1:] == (4, "bundle:1:assets/hole.mat", None, False, True, 512, 1024)
+    assert call[1:] == (4, "bundle:1:assets/hole.mat", None, False, True, 512, 1024, 0.0)
+
+
+def test_a_lane_shader_on_the_surface_can_stand_over_the_lane(bridge):
+    lanes = assets.load_bundle("art/lanes.bundle")
+    assets.lane_shader(4, lanes.model("assets/line.mat"), surface=True, lift=0.12)
+    call = [c for c in bridge.asset_calls if c[0] == "lane_shader"][-1]
+    assert call[1:] == (4, "bundle:1:assets/line.mat", None, False, True, 512, 1024, 0.12)
+    for bad in ({"lift": 0.12}, {"lift": -0.1, "surface": True}, {"lift": 2.5, "surface": True}, {"lift": float("nan"), "surface": True}):
+        with pytest.raises(ValueError):
+            assets.lane_shader(4, lanes.model("assets/line.mat"), **bad)

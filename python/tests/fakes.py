@@ -477,8 +477,8 @@ class FakeBridge:
     def AssetPlaySound(self, path, where, x, z, unit): self._asset("play_sound", path, where, x, z, unit)
     def AssetEffectPlay(self, path, x, z, y, seconds, scale, unit): return self._asset("play_effect", path, x, z, y, seconds, scale, unit)
     def AssetEffectStop(self, handle): self._asset("stop_effect", handle)
-    def AssetLaneShader(self, lane, material, display, feedback, surface, width, height):
-        return self._asset("lane_shader", lane, material, display, feedback, surface, width, height)
+    def AssetLaneShader(self, lane, material, display, feedback, surface, width, height, lift):
+        return self._asset("lane_shader", lane, material, display, feedback, surface, width, height, lift)
     def AssetLaneShaderSet(self, handle, name, numbers): self._asset("lane_set", handle, name, numbers)
     def AssetLaneShaderUnitValues(self, handle, pairs): self._asset("lane_unit_values", handle, pairs)
     def AssetLaneShaderStop(self, handle): self._asset("lane_stop", handle)

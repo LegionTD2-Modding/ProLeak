@@ -36,6 +36,14 @@ public class LaneUnitsTests
     }
 
     [Fact]
+    public void ARaisedLayerDrawsAfterTheSolidModelsAndALayerOnTheLaneKeepsItsPlace()
+    {
+        Assert.Equal(LaneUnits.SeeThroughQueue, LaneUnits.RaisedQueue(2451, lift: 0.12f));
+        Assert.Equal(3100, LaneUnits.RaisedQueue(3100, lift: 0.12f));
+        Assert.Equal(2451, LaneUnits.RaisedQueue(2451, lift: 0f));
+    }
+
+    [Fact]
     public void AFlyingUnitIsMarkedForTheShader()
     {
         Assert.Equal((0.02f, -1f, 1f, 0f), LaneUnits.Info(-0.02f, lanesTeam: false, flying: true, value: 0f));

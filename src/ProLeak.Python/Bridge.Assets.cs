@@ -408,12 +408,16 @@ public sealed partial class Bridge
 
     private readonly Dictionary<long, long> _laneShaders = new();
 
+    // How high over its lane a surface layer may stand, in map units.
+    private const float MostLift = 2f;
+
     /// <summary>
     /// Draws a lane's skin with a material of the calling plugin's bundles (and a display material
-    /// after it, the last drawn on the lane in the scene with <paramref name="surface"/>); its
-    /// handle. A lane skin is not something players buy: allowed everywhere.
+    /// after it, the last drawn on the lane in the scene with <paramref name="surface"/>, raised
+    /// <paramref name="lift"/> map units over it); its handle. A lane skin is not something players
+    /// buy: allowed everywhere.
     /// </summary>
-    public long AssetLaneShader(int lane, string material, string? display, bool feedback, bool surface, int width, int height)
+    public long AssetLaneShader(int lane, string material, string? display, bool feedback, bool surface, int width, int height, float lift)
     {
         var owner = Plugin("assets.lane_shader");
         RequireMain("assets.lane_shader");
@@ -421,12 +425,13 @@ public sealed partial class Bridge
         if (lane < 1 || lane > 8) { throw new ArgumentException("assets.lane_shader: lanes are 1 to 8"); }
         if (width < 16 || height < 16 || width > 2048 || height > 2048) { throw new ArgumentException("assets.lane_shader: a size is 16 to 2048 pixels each way"); }
         if (surface && feedback && display == null) { throw new ArgumentException("assets.lane_shader: on the surface, a material that keeps its state needs a display to show it"); }
+        if (!(lift >= 0f && lift <= MostLift) || (lift > 0f && !surface)) { throw new ArgumentException("assets.lane_shader: lift is 0 to 2 map units, and only on the surface"); }
         var (path, uses) = Source(owner, material, "assets.lane_shader");
         if (AssetPaths.Bundle(path) == null) { throw new ArgumentException("assets.lane_shader: the material comes from one of the plugin's bundles"); }
         var shown = display == null ? null : Source(owner, display, "assets.lane_shader").Path;
         var id = ++_assetIds;
         Hold(owner, "lane-shader:" + id.ToString(CultureInfo.InvariantCulture), path, shown == null ? new[] { path } : new[] { path, shown }, uses,
-            () => _laneShaders[id] = _s.Game.LaneShaderStart(lane, path, shown, feedback, surface, width, height),
+            () => _laneShaders[id] = _s.Game.LaneShaderStart(lane, path, shown, feedback, surface, width, height, lift),
             () =>
             {
                 if (_laneShaders.TryGetValue(id, out var handle)) { _s.Game.LaneShaderStop(handle); }

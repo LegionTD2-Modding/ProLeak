@@ -198,7 +198,7 @@ class LaneShader:
 
 
 def lane_shader(lane: int, material: str, *, display: str | None = None, feedback: bool = False,
-                surface: bool = False, size: tuple[int, int] = (512, 1024)) -> LaneShader:
+                surface: bool = False, size: tuple[int, int] = (512, 1024), lift: float = 0.0) -> LaneShader:
     """Draws over a lane's skin with a shader: each frame `material` draws into a texture shown on a
     layer over the lane, above its skin (the game's, or the player's own lane skin) and below the
     build grid. The skin shows through wherever the texture is transparent.
@@ -231,6 +231,11 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     in those coordinates, so the shader finds walls at a constant u or v and a floor at a constant
     height. `_MainTex` is the lane's skin, or what `material` drew when `display` shows it.
 
+    A `lift` raises the surface layer over the lane and draws it after the scene's solid models,
+    tested against their depth: the part of each unit lower than the layer is hidden behind it,
+    as if it stood in water that high. Such a layer covers the lane with whatever it draws, so it
+    is mostly transparent: a second shader over a lane whose skin another one draws.
+
     Args:
         lane: The lane, 1 to 8.
         material: A material of one of the plugin's bundles, from
@@ -242,12 +247,16 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
             With `surface`, it needs a `display` to show what it keeps.
         surface: True draws the last material on the lane in the scene, with the camera.
         size: The texture's width and height in pixels, 16 to 2048 each.
+        lift: With `surface`, how far over the lane the layer stands, in map units (0 to 2).
     """
     _runtime.require_main("assets.lane_shader")
     width, height = size
+    lift = float(lift)
+    if not 0.0 <= lift <= 2.0 or (lift > 0.0 and not surface):
+        raise ValueError("lift is 0 to 2 map units, and only on the surface")
     with mapped():
         handle = _runtime.bridge().AssetLaneShader(int(lane), str(material), None if display is None else str(display), bool(feedback),
-                                                  bool(surface), int(width), int(height))
+                                                  bool(surface), int(width), int(height), float(lift))
     return LaneShader(handle, int(lane))
 
 

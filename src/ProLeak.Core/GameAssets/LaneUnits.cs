@@ -56,6 +56,15 @@ public static class LaneUnits
     /// <summary>The draw order of a lane shader's layer: right after the lane's own decal.</summary>
     public static int LayerQueue(int decalQueue) => decalQueue + 1;
 
+    /// <summary>The draw order the scene's see-through objects start at (Unity's Transparent queue).</summary>
+    public const int SeeThroughQueue = 3000;
+
+    /// <summary>
+    /// The draw order of a layer raised <paramref name="lift"/> over its lane: after the scene's solid
+    /// models, so that it hides what of them stands lower than it; a layer on the lane keeps its own.
+    /// </summary>
+    public static int RaisedQueue(int layerQueue, float lift) => lift > 0f ? Math.Max(layerQueue, SeeThroughQueue) : layerQueue;
+
     /// <summary>A build grid plane's draw order, moved after the shader's layer when it came before.</summary>
     public static int GridQueue(int gridQueue, int layerQueue) => gridQueue <= layerQueue ? layerQueue + 1 : gridQueue;
 }

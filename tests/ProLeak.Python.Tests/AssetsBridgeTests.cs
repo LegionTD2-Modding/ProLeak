@@ -350,6 +350,16 @@ public class AssetsBridgeTests : IDisposable
         Disable(a);
     }
 
+    [Fact]
+    public void ALaneShaderOnTheSurfaceStandsAsHighOverTheLaneAsItIsLifted()
+    {
+        var a = Plugin("asl2", "b = assets.load_bundle('models.bundle')\n"
+            + "t = assets.lane_shader(3, b.model('assets/hole.mat'), surface=True, lift=0.12)");
+        Assert.Equal("ok", Seen());
+        Assert.Equal(0.12f, Assert.Single(_f.Game.LaneShaders).Value.Lift, 4);
+        Disable(a);
+    }
+
     // Leaving a game takes everything changed in it along, so the next game starts from the
     // game's own; a change made in the menu stays.
     [Fact]
@@ -437,6 +447,9 @@ public class AssetsBridgeTests : IDisposable
     [InlineData("assets.lane_shader(1, 'Materials/Lane')", "comes from one of the plugin's bundles")]
     [InlineData("assets.lane_shader(1, 'bundle:1:x.mat', size=(8, 8))", "16 to 2048 pixels")]
     [InlineData("assets.lane_shader(1, 'bundle:1:x.mat', feedback=True, surface=True)", "needs a display to show it")]
+    [InlineData("r.bridge().AssetLaneShader(1, 'bundle:1:x.mat', None, False, False, 512, 1024, 0.1)", "lift is 0 to 2 map units, and only on the surface")]
+    [InlineData("r.bridge().AssetLaneShader(1, 'bundle:1:x.mat', None, False, True, 512, 1024, 2.5)", "lift is 0 to 2 map units, and only on the surface")]
+    [InlineData("r.bridge().AssetLaneShader(1, 'bundle:1:x.mat', None, False, True, 512, 1024, float('nan'))", "lift is 0 to 2 map units, and only on the surface")]
     [InlineData("assets.load_sound('theme.mp3')", "WAV or OGG")]
     [InlineData("assets.doodads(near=(10, 20), radius=0)", "radius must be a positive distance")]
     [InlineData("assets.doodads(near=(10, float('nan')), radius=5)", "near must be a map point")]
