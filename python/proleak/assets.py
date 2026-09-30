@@ -234,7 +234,9 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     A `lift` raises the surface layer over the lane and draws it after the scene's solid models,
     tested against their depth: the part of each unit lower than the layer is hidden behind it,
     as if it stood in water that high. Such a layer covers the lane with whatever it draws, so it
-    is mostly transparent: a second shader over a lane whose skin another one draws.
+    is mostly transparent: a second shader over a lane whose skin another one draws. It is a grid
+    of points across the lane (64 by 32 quads), so the material's vertex function may move them
+    and shape the surface, lower in one place than another.
 
     Args:
         lane: The lane, 1 to 8.

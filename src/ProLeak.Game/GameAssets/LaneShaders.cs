@@ -50,6 +50,8 @@ internal sealed class LaneShaders
         public Renderer? Layer;
         // The decal's own mesh, made from the scene's static batch (null: its mesh is its own).
         public Mesh? Own;
+        // A raised layer's grid (PlaneGrid), made here.
+        public Mesh? Shaped;
         public PlaneUv? Uv;
         // The lane's build grid on the texture (least u, v, most u, v) and one block's size there.
         public Vector4 Grid = new(0f, 0f, 1f, 1f);
@@ -162,9 +164,35 @@ internal sealed class LaneShaders
         GridOf(e, decal);
         Restore(e);
         e.Own = made ? mesh : null;
-        e.Layer = Layer(decal, mesh, e.Lane, e.Surface ? e.Display ?? e.Material : null, e.Raised);
+        if (e.Surface && e.Raised > 0f) { e.Shaped = Shaped(e, mesh); }
+        e.Layer = Layer(decal, e.Shaped ?? mesh, e.Lane, e.Surface ? e.Display ?? e.Material : null, e.Raised);
         if (e.Surface) { e.FromWorld = FromWorld(e, decal, e.Layer.transform.position); }
         return true;
+    }
+
+    // A raised layer's mesh: a grid of quads over the rectangle the decal's mesh spans in its plane,
+    // in the decal's own space, each point with the texture coordinates the decal has there.
+    private static Mesh Shaped(Entry e, Mesh decalMesh)
+    {
+        var bounds = decalMesh.bounds;
+        var normal = 3 - e.AxisA - e.AxisB;
+        var (points, triangles) = PlaneGrid.Of(bounds.min[e.AxisA], bounds.max[e.AxisA], bounds.min[e.AxisB], bounds.max[e.AxisB], PlaneGrid.Along, PlaneGrid.Across);
+        var vertices = new Vector3[points.Count];
+        var uvs = new Vector2[points.Count];
+        for (var i = 0; i < points.Count; i++)
+        {
+            var v = Vector3.zero;
+            v[e.AxisA] = points[i].A;
+            v[e.AxisB] = points[i].B;
+            v[normal] = bounds.center[normal];
+            vertices[i] = v;
+            var (u, w) = e.Uv!.At(points[i].A, points[i].B);
+            uvs[i] = new Vector2(u, w);
+        }
+        var mesh = new Mesh { name = "ProLeak raised lane " + e.Lane.ToString(System.Globalization.CultureInfo.InvariantCulture), vertices = vertices, uv = uvs, triangles = triangles };
+        mesh.RecalculateBounds();
+        mesh.RecalculateNormals();
+        return mesh;
     }
 
     // Where a world point lies on the lane's texture, and its height over the layer at origin.
@@ -455,6 +483,8 @@ internal sealed class LaneShaders
         e.Layer = null;
         if (e.Own != null) { UnityEngine.Object.Destroy(e.Own); }
         e.Own = null;
+        if (e.Shaped != null) { UnityEngine.Object.Destroy(e.Shaped); }
+        e.Shaped = null;
     }
 
     /// <summary>Stops every shader, the lanes back to their own skins alone.</summary>
