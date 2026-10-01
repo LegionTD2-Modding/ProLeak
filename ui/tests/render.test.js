@@ -378,20 +378,27 @@ test('a key binding listens after a click, takes the next key and Escape cancels
   assert.strictEqual(sent.length, 3);
 });
 
-test('a key binding takes a mouse button while it listens and shows its name', () => {
+test('a key binding asks the game which mouse button a press was, and shows its name', () => {
   const sent = [];
   const tree = { type: 'key', wid: 'a.b/p/2', props: { label: 'Cast key', value: 'Q' } };
   let { pg, el } = render(tree, sent);
   let stopped = 0;
-  const mouse = (button) => ({ button, stopPropagation() { stopped++; }, preventDefault() {} });
-  pg.mouseDown(mouse(1));                                            // not listening: the press is the form's
+  const mouse = (button, which) => ({ button, nativeEvent: { which }, stopPropagation() { stopped++; }, preventDefault() {} });
+  pg.mouseDown(mouse(0, 1));                                         // not listening: the press is the form's
   assert.deepStrictEqual([sent, stopped], [[], 0]);
   press(find(el, field('toggle-button')));
-  pg.mouseDown(mouse(1));
-  assert.deepStrictEqual([sent.map((m) => m.value), stopped], [['Mouse1'], 1]);
-  tree.props.value = 'Mouse1';
+  pg.mouseDown(mouse(0, 1));                                         // a side button reaches the page as a left one
+  assert.deepStrictEqual([sent, stopped], [[{ op: 'key.mouse', page: 'a.b/p', wid: 'a.b/p/2', which: 1, button: 0 }], 1]);
+  pg.mouseDown(mouse(0, 1));                                         // not listening any more
+  assert.strictEqual(sent.length, 1);
+  tree.props.value = 'Mouse3';
   el = render(tree, sent, pg).el;
-  assert.strictEqual(find(el, field('toggle-button')).children[0], 'Right mouse');
+  assert.strictEqual(find(el, field('toggle-button')).children[0], 'Mouse 4');
+});
+
+test('an empty key binding reads None, as the game\'s options do', () => {
+  const { el } = render({ type: 'key', wid: 'a.b/p/2', props: { label: 'Key acting as Shift', value: '' } }, []);
+  assert.strictEqual(find(el, field('toggle-button')).children[0], 'None');
 });
 
 test('the color picker opens as a popup and leaves its line as it is', () => {

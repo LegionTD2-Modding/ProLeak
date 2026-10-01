@@ -720,6 +720,23 @@
     IL_0001:  throw
   } // end of method Graphics::Blit
 } // end of class UnityEngine.Graphics
+.class public auto ansi sealed beforefieldinit UnityEngine.GL
+       extends [netstandard]System.Object
+{
+  .field public static literal int32 TRIANGLES = int32(0x00000004)
+  .field public static literal int32 TRIANGLE_STRIP = int32(0x00000005)
+  .field public static literal int32 QUADS = int32(0x00000007)
+  .field public static literal int32 LINES = int32(0x00000001)
+  .field public static literal int32 LINE_STRIP = int32(0x00000002)
+  .method public hidebysig static void  Clear(bool clearDepth,
+                                              bool clearColor,
+                                              valuetype UnityEngine.Color backgroundColor) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method GL::Clear
+} // end of class UnityEngine.GL
 .class public auto ansi sealed beforefieldinit UnityEngine.QualitySettings
        extends UnityEngine.Object
 {
@@ -1518,6 +1535,21 @@
 .class public auto ansi beforefieldinit UnityEngine.RenderTexture
        extends UnityEngine.Texture
 {
+  .method public hidebysig specialname static
+          class UnityEngine.RenderTexture
+          get_active() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method RenderTexture::get_active
+  .method public hidebysig specialname static
+          void  set_active(class UnityEngine.RenderTexture 'value') cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method RenderTexture::set_active
   .method public hidebysig instance bool
           Create() cil managed internalcall
   {
@@ -1536,6 +1568,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method RenderTexture::.ctor
+  .property callconv(8) class UnityEngine.RenderTexture
+          active()
+  {
+    .get class UnityEngine.RenderTexture UnityEngine.RenderTexture::get_active()
+    .set void UnityEngine.RenderTexture::set_active(class UnityEngine.RenderTexture)
+  } // end of property RenderTexture::active
 } // end of class UnityEngine.RenderTexture
 .class public auto ansi sealed UnityEngine.CursorLockMode
        extends [netstandard]System.Enum
@@ -1963,6 +2001,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Color::get_black
+  .method public hidebysig specialname static
+          valuetype UnityEngine.Color  get_clear() cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Color::get_clear
   .property callconv(8) valuetype UnityEngine.Color
           white()
   {
@@ -1973,6 +2018,11 @@
   {
     .get valuetype UnityEngine.Color UnityEngine.Color::get_black()
   } // end of property Color::black
+  .property callconv(8) valuetype UnityEngine.Color
+          clear()
+  {
+    .get valuetype UnityEngine.Color UnityEngine.Color::get_clear()
+  } // end of property Color::clear
 } // end of class UnityEngine.Color
 .class public explicit ansi sealed beforefieldinit UnityEngine.Color32
        extends [netstandard]System.ValueType

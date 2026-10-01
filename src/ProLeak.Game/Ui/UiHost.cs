@@ -331,6 +331,11 @@ internal sealed class UiHost
                 }
                 return;
             }
+            if (m.Op == "key.mouse")
+            {
+                if (ProLeak.Core.Ui.KeyBindingMouse.Event(json, HeldMouse) is { } change) { FromJs?.Invoke(change); }
+                return;
+            }
             if (m.Op == "playback.control")
             {
                 if (ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> o && ProLeak.Core.Text.JsonTree.Str(o, "button") is { } pressed)
@@ -348,6 +353,10 @@ internal sealed class UiHost
             _log.Log(LogHub.CoreSource, LogLevel.Error, "UI message: " + e);
         }
     }
+
+    // Whether the game holds a mouse button, by its Unity name (Mouse0 to Mouse6).
+    private static bool HeldMouse(string name) =>
+        Enum.TryParse<UnityEngine.KeyCode>(name, out var key) && UnityEngine.Input.GetKey(key);
 
     // The number the page's message holds under key, or null.
     private static double? Fraction(IReadOnlyDictionary<string, object?> message, string key) =>

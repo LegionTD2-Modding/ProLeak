@@ -242,12 +242,14 @@ var ProLeakRender = (function () {
       return KEYS[c] || null;
     }
 
-    // The names the game's hotkey list shows.
+    // The names the game's hotkey list shows; an empty binding reads None, as the game's do.
     function keyLabel(name) {
       var n = String(name || '');
+      if (!n) { return 'None'; }
       if (n.indexOf('Alpha') === 0) { return n.substring(5); }
       var friendly = { UpArrow: 'Up', DownArrow: 'Down', LeftArrow: 'Left', RightArrow: 'Right', LeftBracket: '[', RightBracket: ']',
-        Mouse0: 'Left mouse', Mouse1: 'Right mouse', Mouse2: 'Middle mouse', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5' };
+        Mouse0: 'Left mouse', Mouse1: 'Right mouse', Mouse2: 'Middle mouse', Mouse3: 'Mouse 4', Mouse4: 'Mouse 5', Mouse5: 'Mouse 6',
+        Mouse6: 'Mouse 7' };
       return friendly[n] || n;
     }
 
@@ -261,13 +263,19 @@ var ProLeakRender = (function () {
       if (ev.preventDefault) { ev.preventDefault(); }
       redraw();
     };
-    // A mouse button pressed while a binding listens is its new value too (Mouse0 is the left
-    // button). It reaches the window before the binding's own press, which then does nothing.
+    // A mouse button pressed while a binding listens is its new value too. The game's browser
+    // reports a side button as a left one, so the game names the button it holds (key.mouse),
+    // with the page's numbers for when it holds none. The press reaches the window before the
+    // binding's own, which then does nothing.
     pg.mouseDown = function (ev) {
       var wid = pg.listening;
-      if (!wid || !(ev.button >= 0 && ev.button <= 4)) { return; }
+      if (!wid) { return; }
       pg.listening = null;
-      event(wid, 'change', 'Mouse' + ev.button);
+      var native = ev.nativeEvent || ev;
+      var msg = { op: 'key.mouse', page: pg.id, wid: wid };
+      if (typeof native.which === 'number') { msg.which = native.which; }
+      if (typeof ev.button === 'number') { msg.button = ev.button; }
+      send(msg);
       if (ev.stopPropagation) { ev.stopPropagation(); }
       if (ev.preventDefault) { ev.preventDefault(); }
       redraw();

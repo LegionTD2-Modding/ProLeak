@@ -47,6 +47,7 @@ public static class UiProtocol
         ["playback.control"] = new[] { "id" },
         ["menu.click"] = new[] { "id" },
         ["event"] = new[] { "page", "wid" },
+        ["key.mouse"] = new[] { "page", "wid" },
         ["popup.result"] = new[] { "id" },
         ["page.closed"] = new[] { "page" },
         ["page.shown"] = new[] { "page" },

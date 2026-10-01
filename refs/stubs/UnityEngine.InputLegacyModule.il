@@ -47,6 +47,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Input::GetKey
+  .method public hidebysig static bool  GetKeyUp(valuetype [UnityEngine.CoreModule]UnityEngine.KeyCode key) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Input::GetKeyUp
   .method public hidebysig static bool  GetKeyDown(valuetype [UnityEngine.CoreModule]UnityEngine.KeyCode key) cil managed
   {
     .maxstack  8

@@ -362,6 +362,10 @@
 {
   .assembly extern UnityEngine.CoreModule
 }
+.class extern forwarder UnityEngine.GL
+{
+  .assembly extern UnityEngine.CoreModule
+}
 .class extern forwarder UnityEngine.Graphics
 {
   .assembly extern UnityEngine.CoreModule
