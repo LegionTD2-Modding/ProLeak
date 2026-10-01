@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using System;
 using ProLeak.Core.Config;
@@ -119,6 +120,7 @@ public sealed class ProLeakRuntime
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
         services.SetReplayCatchUp = runtime.SetReplayCatchUp;
+        services.SetModifierKey = runtime.SetModifierKey;
         services.SetReplayView = runtime.SetReplayView;
         runtime.Stream = new StreamControl(config, paths.CoreConfigPath, paths.Data, registry, bus, o.Log, () => runtime.Frame,
             o.CoreVersion.ToString());
@@ -189,6 +191,23 @@ public sealed class ProLeakRuntime
         if (Config.CountCaveSends == on) { return; }
         Config.CountCaveSends = on;
         Config.Save(Paths.CoreConfigPath);
+    }
+
+    /// <summary>Called with the keys acting as modifiers each time they change (the game applies them).</summary>
+    public Action<IDictionary<string, string>> ModifierKeysChanged { get; set; } = _ => { };
+
+    /// <summary>
+    /// Main thread. Sets the key acting as <paramref name="modifier"/>, or clears it with none, saves
+    /// it and applies it at once. Null, or why not (ModifierBinds.Refusal; the key's name is Unity's).
+    /// </summary>
+    public string? SetModifierKey(string modifier, string? key)
+    {
+        if (ProLeak.Core.Config.ModifierBinds.Refusal(modifier, key, k => k != "None" && _services.Game.KeyHeld(k) != null) is { } refused) { return refused; }
+        if (string.IsNullOrEmpty(key)) { Config.ModifierKeys.Remove(modifier); }
+        else { Config.ModifierKeys[modifier] = key!; }
+        Config.Save(Paths.CoreConfigPath);
+        ModifierKeysChanged(Config.ModifierKeys);
+        return null;
     }
 
     /// <summary>Main thread. Sets how hard a replay jump catches up and saves it; the next jump catches up so.</summary>

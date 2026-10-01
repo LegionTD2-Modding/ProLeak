@@ -46,6 +46,7 @@ rest of the file still applies. An unknown key is ignored with a warning.
 | `replay_fight_view` | `overview` | The view a watched game switches to as each fight starts, as `replay_build_view`. **View when a fight starts** under **Replay settings** sets it. |
 | `replay_lane_marks` | `result, time, survivors` | What a lane's mark on the ground shows as it leaks or clears in a watched game: `off`, or any of `result` (LEAK or the pro leak over the percent leaked, or CLEARED), `time` (how long into the fight it came) and `survivors` (on a clear, the share of the lane's fighters still standing), separated by commas. **Lane results on the ground** under **Replay settings** sets it. |
 | `render_savings` | `true` | A split screen's panes (the overview's, or a plugin's) render without shadows or anti-aliasing, which draws about nine in ten fewer shadow casters. `false` renders them like the main view. **Optimize split screens** under **Special settings** in `Mods > Advanced` sets it. |
+| `shift_key`, `ctrl_key`, `alt_key` | none | A key that acts as Shift, Ctrl or Alt: while it is held, the game reads the modifier as held, so a mouse button such as `Mouse3` (the fourth button) can stand in for it. A Unity key name; a modifier key cannot act as another. **Key acting as Shift**, **Key acting as Ctrl** and **Key acting as Alt** under **Special settings** in `Mods > Advanced` set them (right-click clears one); a change acts at once. |
 | `stream` | `false` | Start the event stream with the game. See [Stream events](stream-events.md). |
 | `chat_prefix` | `"!"` | The prefix of chat commands: 1 to 3 characters, without spaces. |
 | `disabled` | `[]` | Plugin ids that stay unloaded. **Disable** in the Mods menu adds to it. |
@@ -84,7 +85,7 @@ ProLeak's own code (the id `core`) has 1000 ms and 10000 ms unless set here.
 ## Developer mode
 
 `dev: true` turns on developer mode, and so does **Enabled** under **Developer mode** in **Mods >
-Advanced**, which saves the key. The block shows the rest of developer mode only while it is on:
+Advanced**, which saves the key. While developer mode is on:
 
 - a plugin reloads when a file in its folder changes;
 - the **Solo & Co-op** screen shows the cards that start [local games](local-games.md), and the

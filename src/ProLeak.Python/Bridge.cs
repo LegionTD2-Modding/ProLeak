@@ -68,6 +68,8 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
     public Action<ProLeak.Core.Recording.CatchUp> SetReplayCatchUp { get; set; } = _ => { };
+    /// <summary>Sets the key acting as a modifier (none clears it) and saves it (the runtime's): null, or why not.</summary>
+    public Func<string, string?, string?> SetModifierKey { get; set; } = (_, _) => "keys cannot act as modifiers here";
     /// <summary>Sets a replay setting (a key of ReplayViews) and saves it (the runtime's): null, or why not.</summary>
     public Func<string, string, string?> SetReplayView { get; set; } = (_, _) => "replay settings cannot be changed here";
     public StreamControl? Stream { get; set; }
@@ -625,6 +627,17 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetCountCaveSends");
         _s.SetCountCaveSends(on);
+    }
+
+    /// <summary>
+    /// Sets the key acting as <paramref name="modifier"/> (<c>shift</c>, <c>ctrl</c> or <c>alt</c>;
+    /// <c>shift_key:</c> and so on), a Unity key name such as <c>Mouse3</c>, or none to clear it,
+    /// and saves it; it acts at once. Null, or why not.
+    /// </summary>
+    public string? SetModifierKey(string modifier, string? key)
+    {
+        RequireModsMenu("SetModifierKey");
+        return _s.SetModifierKey(modifier, key);
     }
 
     /// <summary>

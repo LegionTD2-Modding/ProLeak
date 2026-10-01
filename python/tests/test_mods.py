@@ -1119,6 +1119,24 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     assert bridge.savings_sets == [False]
 
 
+def test_keys_can_act_as_shift_ctrl_and_alt_and_a_modifier_key_is_refused(bridge):
+    pg = open_mods(bridge)
+    keys = [n for n in walk(group_of(pg, "Special settings")) if n["type"] == "key"]
+    assert [(n["props"]["label"], n["props"]["value"], n["props"]["default"]) for n in keys] == [
+        ("Key acting as Shift", "", ""), ("Key acting as Ctrl", "", ""), ("Key acting as Alt", "Mouse4", "")]
+    assert all(n["props"].get("help") for n in keys)
+    change(pg, keys[0], "Mouse3")
+    pg = open_mods(bridge)
+    alt = [n for n in walk(group_of(pg, "Special settings")) if n["type"] == "key"][2]
+    change(pg, alt, "")
+    pg = open_mods(bridge)
+    ctrl = [n for n in walk(group_of(pg, "Special settings")) if n["type"] == "key"][1]
+    change(pg, ctrl, "RightAlt")
+    assert bridge.modifier_sets == [("shift", "Mouse3"), ("alt", None), ("ctrl", "RightAlt")]
+    assert bridge.modifier_keys == {"shift": "Mouse3"}
+    assert sent(bridge, "toast")[-1]["text"] == "A modifier key cannot act as another"
+
+
 def test_the_replay_catch_up_is_a_choice_from_normal_speed_to_the_fastest(bridge):
     pg = open_mods(bridge)
     pick = [n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "choice"][-1]

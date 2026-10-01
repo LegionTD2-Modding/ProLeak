@@ -122,6 +122,27 @@ public class WatchBridgeTests
     }
 
     [Fact]
+    public void OnlyTheModsMenuBindsAKeyToAModifierAndOnlyAKeyThatIsNoModifier()
+    {
+        var applied = new List<IDictionary<string, string>>();
+        _f.Runtime.ModifierKeysChanged = binds => applied.Add(new Dictionary<string, string>(binds));
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetModifierKey("shift", "Mouse0"));
+        Assert.Equal("Mouse9 is no key", AsCore(() => _f.Runtime.Bridge.SetModifierKey("shift", "Mouse9")));
+        Assert.Equal("a key acts as shift, ctrl or alt", AsCore(() => _f.Runtime.Bridge.SetModifierKey("meta", "Mouse0")));
+        Assert.Empty(_f.Runtime.Config.ModifierKeys);
+        Assert.Empty(applied);
+        try
+        {
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetModifierKey("shift", "Mouse0")));
+            Assert.Equal("Mouse0", _f.Runtime.Config.ModifierKeys["shift"]);
+            Assert.Equal("Mouse0", Assert.Single(applied)["shift"]);
+            Assert.Null(AsCore(() => _f.Runtime.Bridge.SetModifierKey("shift", null)));
+            Assert.Empty(_f.Runtime.Config.ModifierKeys);
+        }
+        finally { AsCore(() => _f.Runtime.Bridge.SetModifierKey("shift", null)); }
+    }
+
+    [Fact]
     public void OnlyTheModsMenuMovesTheOldRecordingsAndTheGameBeingRecordedStays()
     {
         Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.MoveOldRecordings());

@@ -232,6 +232,22 @@ budgets:
     }
 
     [Fact]
+    public void KeysActingAsModifiersAreReadAndSavedAndAModifierKeyIsRefused()
+    {
+        var c = CoreConfig.Load(Write("binds.yml", "shift_key: Mouse3\nalt_key: Mouse4\n"));
+        Assert.Equal("Mouse3", c.ModifierKeys["shift"]);
+        Assert.Equal("Mouse4", c.ModifierKeys["alt"]);
+        Assert.False(c.ModifierKeys.ContainsKey("ctrl"));
+        var saved = Path.Combine(_dir, "binds-saved.yml");
+        c.Save(saved);
+        Assert.Equal("Mouse3", CoreConfig.Load(saved).ModifierKeys["shift"]);
+        var bad = CoreConfig.Load(Write("bad-binds.yml", "ctrl_key: RightAlt\nshift_key: Mouse 3\n"));
+        Assert.Empty(bad.ModifierKeys);
+        Assert.Contains("ctrl_key: a modifier key cannot act as another", bad.Warnings);
+        Assert.Contains("shift_key: Mouse 3 is no key", bad.Warnings);
+    }
+
+    [Fact]
     public void CountedCaveSendsAreSavedOnlyWhenOff()
     {
         var path = Path.Combine(_dir, "saved-cave.yml");

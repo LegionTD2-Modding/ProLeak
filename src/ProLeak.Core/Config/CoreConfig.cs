@@ -79,6 +79,12 @@ public sealed class CoreConfig
     public bool CountCaveSends { get; set; } = true;
 
     /// <summary>
+    /// The key acting as each modifier (<c>shift_key:</c>, <c>ctrl_key:</c>, <c>alt_key:</c>; see
+    /// <see cref="ModifierBinds"/>), by the modifier's name; a modifier with none is absent.
+    /// </summary>
+    public IDictionary<string, string> ModifierKeys { get; } = new Dictionary<string, string>(StringComparer.Ordinal);
+
+    /// <summary>
     /// How hard a replay jump catches up with its point (<c>replay_catch_up:</c> <c>normal</c>,
     /// <c>smooth</c>, <c>balanced</c>, <c>fast</c> or <c>fastest</c>; <c>fastest</c> unless set).
     /// </summary>
@@ -258,6 +264,13 @@ public sealed class CoreConfig
                 case "count_cave_sends":
                     if (scalar == "true" || scalar == "false") { c.CountCaveSends = scalar == "true"; }
                     else { c._warnings.Add("count_cave_sends: expected true or false"); }
+                    break;
+                case "shift_key":
+                case "ctrl_key":
+                case "alt_key":
+                    var modifier = key.Substring(0, key.Length - "_key".Length);
+                    if (ModifierBinds.Refusal(modifier, scalar, ModifierBinds.IsKeyName) is { } refused) { c._warnings.Add($"{key}: {refused}"); }
+                    else if (!string.IsNullOrEmpty(scalar)) { c.ModifierKeys[modifier] = scalar!; }
                     break;
                 case "replay_catch_up":
                     if (ProLeak.Core.Recording.CatchUps.Parse(scalar) is { } catchUp) { c.ReplayCatchUp = catchUp; }
@@ -446,6 +459,7 @@ public sealed class CoreConfig
         if (!Record) { root.Add("record", "false"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
+        foreach (var modifier in ModifierBinds.Modifiers.Where(ModifierKeys.ContainsKey)) { root.Add(modifier + "_key", ModifierKeys[modifier]); }
         if (!ReplayKeepUnits) { root.Add("replay_keep_units", "false"); }
         if (ReplayCatchUp != ProLeak.Core.Recording.CatchUp.Fastest) { root.Add("replay_catch_up", ProLeak.Core.Recording.CatchUps.Name(ReplayCatchUp)); }
         foreach (var key in ProLeak.Core.Recording.ReplayViews.Keys.Where(k => !ProLeak.Core.Recording.ReplayViews.IsDefault(this, k)))

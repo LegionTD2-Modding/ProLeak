@@ -344,6 +344,8 @@ class FakeBridge:
         self.dev = False
         self.savings = True
         self.cave_counts = True
+        self.modifier_keys = {"alt": "Mouse4"}
+        self.modifier_sets = []
         self.catch_up = "smooth"
         self.replay = {"replay_autotab": "true", "replay_autotab_icons": "over", "replay_start_view": "overview",
                        "replay_start_hide_interface": "true", "replay_start_timeline": "true",
@@ -434,6 +436,7 @@ class FakeBridge:
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev,
                                                    "render_savings": self.savings,
                                                    "count_cave_sends": self.cave_counts, "replay_catch_up": self.catch_up,
+                                                   "modifier_keys": dict(self.modifier_keys),
                                                    "replay": dict(self.replay)})
 
     def Available(self, name): return self.unavailable.get(name, "")
@@ -658,6 +661,16 @@ class FakeBridge:
     def SetDevMode(self, on):
         self.dev_sets = getattr(self, "dev_sets", []) + [on]
         self.dev = on
+        return None
+
+    def SetModifierKey(self, modifier, key):
+        self.modifier_sets.append((modifier, key))
+        if key in ("LeftShift", "RightAlt"):
+            return "a modifier key cannot act as another"
+        if key:
+            self.modifier_keys[modifier] = key
+        else:
+            self.modifier_keys.pop(modifier, None)
         return None
 
     def SetCountCaveSends(self, on):

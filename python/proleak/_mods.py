@@ -324,7 +324,8 @@ def _settings(status):
     """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens and
     the grouped cave sends, both on unless turned off. Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
-    lane shown in build phases and where its fighters' icons show, and how a jump catches up."""
+    lane shown in build phases and where its fighters' icons show, and how a jump catches up. The
+    special settings end with the keys that act as Shift, Ctrl and Alt."""
     level = status.get("replay_catch_up", "fastest")
     catch_up = ui._help(ui.choice("Catching up after a jump", list(_CATCH_UP), on_change=_set_catch_up,
                                   bind=ui.state(_label(_CATCH_UP, level, "Fastest"))),
@@ -340,7 +341,8 @@ def _settings(status):
                                         on_change=_set_cave_counts),
                               "The mercenaries and king upgrades sent to a lane show over its cave once for each kind, "
                               "with how many on the icon. Off, one icon for each, as the game shows them. Applies from "
-                              "the next game.")),
+                              "the next game."),
+                     *[_modifier_key(modifier, status) for modifier in _MODIFIERS]),
             ui.group(ui.heading("Replay settings"),
                      _replay_choice("View at the start", "replay_start_view", _VIEWS, replay,
                                     "The view through the first build phase, while the players connect. Overview: every "
@@ -416,6 +418,27 @@ _CATCH_UP = {"Normal speed": "normal", "Smooth": "smooth", "Balanced": "balanced
 
 def _set_catch_up(label):
     problem = _runtime.bridge().SetReplayCatchUp(_CATCH_UP.get(label, label))
+    if problem:
+        ui.toast(ui._sentence(problem), header="Special settings")
+    ui.refresh("mods")
+
+
+# The modifiers a key can act as, by the name the bridge takes, as the settings name them.
+_MODIFIERS = {"shift": "Shift", "ctrl": "Ctrl", "alt": "Alt"}
+
+
+def _modifier_key(modifier, status):
+    """The key that acts as a modifier: click it, then press a key or a mouse button; right-click clears it."""
+    name = _MODIFIERS[modifier]
+    control = ui.key(f"Key acting as {name}", bind=ui.state((status.get("modifier_keys") or {}).get(modifier, "")),
+                     on_change=lambda key: _set_modifier_key(modifier, key))
+    control.props["default"] = ""
+    return ui._help(control, f"While this key is held the game reads {name} as held, as if you held it: a mouse "
+                             f"button can stand in for {name}. Right-click clears it.")
+
+
+def _set_modifier_key(modifier, key):
+    problem = _runtime.bridge().SetModifierKey(modifier, key or None)
     if problem:
         ui.toast(ui._sentence(problem), header="Special settings")
     ui.refresh("mods")

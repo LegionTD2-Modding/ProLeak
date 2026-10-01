@@ -164,6 +164,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["version"] = CoreVersion.ToString(), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
+                ["modifier_keys"] = Runtime?.Config.ModifierKeys.ToDictionary<KeyValuePair<string, string>, string, object?>(kv => kv.Key, kv => kv.Value)
+                    ?? new Dictionary<string, object?>(),
                 ["replay_catch_up"] = ProLeak.Core.Recording.CatchUps.Name(Runtime?.Config.ReplayCatchUp ?? ProLeak.Core.Recording.CatchUp.Fastest),
                 ["replay"] = ProLeak.Core.Recording.ReplayViews.Keys.ToDictionary<string, string, object?>(k => k,
                     k => ProLeak.Core.Recording.ReplayViews.Get(Runtime?.Config ?? new ProLeak.Core.Config.CoreConfig(), k)),
@@ -194,6 +196,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["op"] = "toast", ["header"] = "Game version", ["seconds"] = 8, ["text"] = text + ".",
             })));
         };
+        Hooks.ModifierKeyHooks.Set(Runtime.Config.ModifierKeys);
+        Runtime.ModifierKeysChanged = Hooks.ModifierKeyHooks.Set;
+        try { Hooks.ModifierKeyHooks.Patch(_harmony); }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, $"keys acting as shift, ctrl or alt are off: {e.Message}"); }
         var advanced = new Advanced.AdvancedApi(Runtime);
         services.Attach(Runtime, advanced);
         _plates = new Ui.Nameplates { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
