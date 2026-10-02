@@ -2,6 +2,9 @@
 import json
 import threading
 
+# The host's handler budget for ProLeak's own code (CoreConfig Budget.Core); a plugin gets self.budget.
+CORE_HANDLER_MS = 1000
+
 
 class ReadOnlyFieldException(Exception):
     pass
@@ -394,7 +397,7 @@ class FakeBridge:
             del self.subscriptions[t]
 
     def ReportError(self, owner, where, tb, is_timeout): self.errors.append((owner, where, tb, is_timeout))
-    def HandlerBudgetMs(self, owner): return self.budget
+    def HandlerBudgetMs(self, owner): return CORE_HANDLER_MS if owner == "core" else self.budget
     def EnterPlugin(self, owner): return None
     def ServerKind(self): return self.kind
     def Allows(self, cap): return cap == "observe" or (cap == "actions" and self.kind == "local")

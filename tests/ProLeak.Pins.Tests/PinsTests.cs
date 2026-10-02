@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using System.Xml.Linq;
 using Xunit;
 using YamlDotNet.Serialization;
@@ -53,6 +54,20 @@ public class PinsTests
             Assert.True(PackageKeys.ContainsKey(id), $"{id} has no pin key");
             Assert.Equal(pins[PackageKeys[id]], pv.Attribute("Version")!.Value);
         }
+    }
+
+    // The Python tests' fake host gives ProLeak's own code and plugins the host's handler budgets.
+    [Fact]
+    public void TheFakeHostKeepsTheHandlerBudgets()
+    {
+        var config = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Core", "Config", "CoreConfig.cs"));
+        var fakes = File.ReadAllText(Path.Combine(Root, "python", "tests", "fakes.py"));
+        var core = Regex.Match(config, @"Budget Core = new\((\d+),").Groups[1].Value;
+        var plugin = Regex.Match(config, @"Budget Default = new\((\d+),").Groups[1].Value;
+        Assert.NotEmpty(core);
+        Assert.NotEmpty(plugin);
+        Assert.Matches($@"(?m)^CORE_HANDLER_MS = {core}$", fakes);
+        Assert.Matches($@"self\.budget = {plugin}\b", fakes);
     }
 
     [Fact]
