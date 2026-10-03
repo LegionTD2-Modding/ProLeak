@@ -437,6 +437,7 @@ and the type and wave kind commands; the server answers them all the same.
 | `-blitz` | yes | turns Blitz on from the next wave's start or end (wave 1 included) |
 | `-eg` | yes | offers the Extra Gold choice again |
 | `-bigbattle` | yes | each player builds the same 36 fighters on their lane, with 99999 gold |
+| `-mob` | yes | twenty crabs of the west waves appear at random by the player's king |
 
 ## Budgets and faults
 

@@ -145,6 +145,7 @@ chat commands work as they do there:
 | `-blitz` | turns Blitz on from the next wave's start or end (wave 1 included) |
 | `-eg` | offers the Extra Gold choice again |
 | `-bigbattle` | each player builds the same 36 fighters, with 99999 gold |
+| `-mob` | twenty crabs of the west waves appear at random by the player's king |
 
 ## Shared middle lanes
 

@@ -25,7 +25,7 @@ public sealed class ModeCommands
     public static readonly IReadOnlyList<string> Cheats = new[]
     {
         "greedisgood", "builder", "wave", "gold", "income", "mythium", "supply", "workers", "nodouble", "goldall", "mythiumall", "start", "clear", "clearwest", "cleareast", "win", "lose", "heal", "healwest", "healeast", "autoheal", "smite", "powerup", "maphack", "mana", "lockwave",
-        "sethp", "setdamage", "setaspd", "stacks", "playback", "blitz", "eg", "bigbattle",
+        "sethp", "setdamage", "setaspd", "stacks", "playback", "blitz", "eg", "bigbattle", "mob",
     };
 
     /// <summary>
