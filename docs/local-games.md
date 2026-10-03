@@ -146,6 +146,7 @@ chat commands work as they do there:
 | `-eg` | offers the Extra Gold choice again |
 | `-bigbattle` | each player builds the same 36 fighters, with 99999 gold |
 | `-mob` | twenty crabs of the west waves appear at random by the player's king |
+| `-disablecoop N` | ends coop mode for the rest of the game (see [Recommended value](game-logic.md#recommended-value)) |
 
 ## Shared middle lanes
 

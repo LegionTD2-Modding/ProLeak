@@ -438,6 +438,7 @@ and the type and wave kind commands; the server answers them all the same.
 | `-eg` | yes | offers the Extra Gold choice again |
 | `-bigbattle` | yes | each player builds the same 36 fighters on their lane, with 99999 gold |
 | `-mob` | yes | twenty crabs of the west waves appear at random by the player's king |
+| `-disablecoop X` | yes | ends coop mode (a game with one side empty) for the rest of the game, whatever X |
 
 ## Budgets and faults
 

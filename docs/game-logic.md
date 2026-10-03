@@ -92,7 +92,8 @@ xychart-beta
 
 <!-- game-sources rules: Shutdowns, Equalizer; client: MvpScore -->
 When a player's lane leaks, the other team is paid that player's shutdown bounty, at most once
-per player per wave. A player has a bounty only when their team is ahead.
+per player per wave. A player has a bounty only when their team is ahead. A coop game (see
+[Recommended value](#recommended-value)) pays none.
 
 A player's bounty on a wave, from the power scores of that wave:
 
@@ -311,6 +312,10 @@ ExtraRecommendedValue = (
 The result is rounded to tens. Allies see the new values at once, and enemies as the
 mercenaries warp to the lanes.
 
+A game with one side empty (a player alone, or a team against nobody) runs in coop mode: the
+server skips the update after each wave's rewards, so only the end of a sudden death wave sets
+the extra value, and it pays no shutdown bounty. `-wave` sets every extra value back to 0.
+
 ## MVP score
 
 <!-- game-sources rules: VictoryDefeat; client: MvpScore -->
@@ -527,7 +532,7 @@ attack speed and less damage taken), each stack showing them 5% larger:
 The stacks are the plain buff after the first sudden death and the red one otherwise, so wave
 21 itself has two red stacks on the classic map. X2 doubles `n`. The sandbox's `-wave` command
 sets `n` from the wave number (`-wave 23` sets 2) without beginning sudden death: the wave it
-sets ends as a regular wave and begins it.
+sets ends as a regular wave, and sudden death begins as it ends.
 
 The recommended value grows as described in [Recommended value](#recommended-value); as a sudden
 death wave ends, the mythium sent for it stops counting toward it.
