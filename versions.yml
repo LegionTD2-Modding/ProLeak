@@ -1,5 +1,5 @@
 # Every pinned version. Copies elsewhere must match; tests/ProLeak.Pins.Tests checks them.
-dotnet_sdk: 10.0.113
+dotnet_sdk: 10.0.114
 bepinex: 5.4.23.5
 bepinex_core_nuget: 5.4.21
 python: 3.12.10
