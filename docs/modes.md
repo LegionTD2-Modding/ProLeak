@@ -293,7 +293,7 @@ target, and the event is not raised for that pair while the ignore holds. The
 | `game.wave`, `game.tick` | the wave, the server clock in milliseconds |
 | `game.random(n)`, `game.random_float()` | the game's own seeded stream |
 | `game.after(ms, fn)`, `game.every(ms, fn)`, `game.cancel(timer)` | timers on the server clock; none runs after the game ends |
-| `game.start_wave()` | ends the build phase now, as `-start` does; nothing out of a build phase |
+| `game.start_wave()` | starts the wave in a second, as `-start` does but paying no mythium; nothing out of a build phase |
 | `game.end(won=True)` | ends the game at once, won or lost by the players |
 | `game.pause()` | pauses the game as its own pause does; the player's pause key or button resumes it, and a paused game runs no mode handler or timer |
 | `game.speed` | how many seconds of the game pass in a second; set it (above 0, at most 8) for slow motion or fast forward, over the game's own faster battles, and to None to give the game its own back. A mode's wave 1 keeps its battle speed to the end (the game's own doubles it after 65 s). Timers follow the game's time: `game.speed = 0.25` then `game.after(1000, ...)` waits 4 s |
@@ -315,7 +315,7 @@ fighter a builder placed), and:
   wave unit walks its route again from where it stands.
 - `ai_choice`: what its own AI would do now, controlled or not: `{"target": unit, "x": ...,
   "z": ...}` with the enemy it would attack and where it stands, or `target` None and the point
-  its route leads to. None for a dead unit, or one with neither.
+  its route leads to. It is None for a dead unit, or one with neither.
 - `fights = False`: it takes no target of its own, but still walks its route and follows orders.
   With `controlled`, `spawn` and `send`, a unit can stand still, stand and fight, walk a lane, or
   walk it and fight.
@@ -418,7 +418,7 @@ and the type and wave kind commands; the server answers them all the same.
 | `-workers X` | yes | sets the player's workers to X |
 | `-nodouble` | yes | switches double workers on or off (each town trains a double worker once wave 15 is cleared) |
 | `-wave X` | yes | sets the wave to X |
-| `-start` | yes | starts the wave now |
+| `-start` | yes | starts the wave in a second; past wave 1, with less than the build time left, each player first gets the mythium their workers would have gathered in the time skipped |
 | `-clear` | yes | clears the wave, once it has finished spawning |
 | `-clearwest`, `-cleareast` | yes | clears one side's wave at any time: its fighters warp to their catch area and its gate opens |
 | `-win`, `-lose` | yes | sends thirty Dire Toads at the east king or the west one |

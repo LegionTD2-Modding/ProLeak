@@ -135,7 +135,7 @@ chat commands work as they do there:
 | `-wave N` | sets the wave to N at any time, with an hour on the timer |
 | `-mana N` | sets the selected unit's mana to N percent of its most |
 | `-nodouble` | turns double workers (from wave 15) on or off |
-| `-start` | starts the wave in a second |
+| `-start` | starts the wave in a second; past wave 1 each player first gets the mythium their workers would have gathered in the build time skipped |
 | `-clear` | removes the wave's units once all have spawned |
 | `-lockwave` | repeats the current wave until used again, with the same gold, mythium and mercenaries each time |
 | `-sethp N`, `-setdamage N` | sets the selected unit's max life and life, or its base damage, to N |
