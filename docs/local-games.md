@@ -123,8 +123,8 @@ starting `LOCAL rules:`.
 ## Sandbox
 
 `local_sandbox: true` plays the game as the official sandbox: 10000 gold and mythium, a supply
-cap of 100, an hour to build before the first wave, sales at full value and the debug bar. Its
-chat commands work as they do there:
+cap of 100, an hour to build before the first wave, sales at full value (until the player picks
+the Mastermind) and the debug bar. Its chat commands work as they do there:
 
 | Command | Does |
 |---|---|
