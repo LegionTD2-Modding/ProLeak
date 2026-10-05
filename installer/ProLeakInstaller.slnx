@@ -1,0 +1,5 @@
+<Solution>
+  <Project Path="src/ProLeakSetup.Core/ProLeakSetup.Core.csproj" />
+  <Project Path="src/ProLeakSetup/ProLeakSetup.csproj" />
+  <Project Path="tests/ProLeakSetup.Tests/ProLeakSetup.Tests.csproj" />
+</Solution>

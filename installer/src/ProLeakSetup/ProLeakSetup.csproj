@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+    <AssemblyName>ProLeakSetup</AssemblyName>
+    <ApplicationIcon>../../package/Assets/ProLeak.ico</ApplicationIcon>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../ProLeakSetup.Core/ProLeakSetup.Core.csproj" />
+    <EmbeddedResource Include="../../package/Assets/Square150x150Logo.png" LogicalName="Logo.png" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,50 @@
+name: MSIX package
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag of the package (vX.Y.Z)
+        required: true
+
+jobs:
+  package:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - run: dotnet test tests/ProLeakSetup.Tests
+      - name: Build the package folder
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+          MSSTORE_IDENTITY_NAME: ${{ secrets.MSSTORE_IDENTITY_NAME }}
+          MSSTORE_PUBLISHER: ${{ secrets.MSSTORE_PUBLISHER }}
+          MSSTORE_PUBLISHER_NAME: ${{ secrets.MSSTORE_PUBLISHER_NAME }}
+          MSSTORE_DISPLAY_NAME: ${{ secrets.MSSTORE_DISPLAY_NAME }}
+        run: tools/build.sh --version "$TAG"
+      - name: Pack it
+        shell: pwsh
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          $makeappx = Get-ChildItem "${env:ProgramFiles(x86)}\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName | Select-Object -Last 1
+          & $makeappx.FullName pack /d out/layout /p "out/ProLeak-$($env:TAG.TrimStart('v')).msix" /o
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      # The org's app; its token publishes the release.
+      - id: bot
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+      - name: Release it
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          proleak=$(basename out/layout/payload/ProLeak_*.zip .zip)
+          gh release create "$TAG" out/*.msix --target "$GITHUB_SHA" --title "ProLeak installer $TAG" \
+            --notes "Microsoft Store package of ${proleak/_/ }."

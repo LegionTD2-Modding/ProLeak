@@ -1,0 +1,7 @@
+# Every pinned version. The build reads them from here.
+dotnet_sdk: 10.0.113
+bepinex: 5.4.23.5
+bepinex_sha256: 82f9878551030f54657792c0740d9d51a09500eeae1fba21106b0c441e6732c4
+xunit: 2.9.3
+xunit_runner: 3.1.5
+test_sdk: 18.10.1
