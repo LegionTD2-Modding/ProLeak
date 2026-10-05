@@ -16,16 +16,20 @@ public sealed class Payload
     public const string SumsFile = "SHA256SUMS";
     public const string BepInExFile = "bepinex.zip";
 
-    private Payload(string dir, string proLeakZip, string version)
+    private readonly string? _proLeakSum;
+    private readonly string? _bepInExSum;
+
+    private Payload(string proLeakZip, string? proLeakSum, string bepInExZip, string? bepInExSum, string version)
     {
-        Dir = dir;
         ProLeakZip = proLeakZip;
+        _proLeakSum = proLeakSum;
+        BepInExZip = bepInExZip;
+        _bepInExSum = bepInExSum;
         Version = version;
     }
 
-    public string Dir { get; }
     public string ProLeakZip { get; }
-    public string BepInExZip => Path.Combine(Dir, BepInExFile);
+    public string BepInExZip { get; }
 
     /// <summary>The ProLeak version it holds.</summary>
     public string Version { get; }
@@ -36,24 +40,25 @@ public sealed class Payload
         if (!Directory.Exists(dir)) { return null; }
         var zip = Directory.GetFiles(dir, "ProLeak_*.zip").OrderBy(f => f, StringComparer.Ordinal).FirstOrDefault();
         if (zip == null) { return null; }
-        var name = Path.GetFileNameWithoutExtension(zip);
-        return new Payload(dir, zip, name.Substring("ProLeak_".Length));
+        var sumsPath = Path.Combine(dir, SumsFile);
+        var sums = File.Exists(sumsPath) ? File.ReadAllText(sumsPath) : "";
+        var version = Path.GetFileNameWithoutExtension(zip).Substring("ProLeak_".Length);
+        return new Payload(zip, LatestRelease.Sum(sums, Path.GetFileName(zip)), Path.Combine(dir, BepInExFile),
+            LatestRelease.Sum(sums, BepInExFile), version);
     }
+
+    /// <summary>This payload with another ProLeak release (a downloaded one) in place of its own.</summary>
+    public Payload WithRelease(string zip, string sum, string version) => new(zip, sum, BepInExZip, _bepInExSum, version);
 
     /// <summary>Null when every file matches its sum, else why not.</summary>
     public string? Check()
     {
-        var sums = Path.Combine(Dir, SumsFile);
-        if (!File.Exists(sums)) { return SumsFile + " is missing"; }
-        var lines = File.ReadAllLines(sums);
-        foreach (var file in new[] { ProLeakZip, BepInExZip })
+        foreach (var (file, sum) in new[] { (ProLeakZip, _proLeakSum), (BepInExZip, _bepInExSum) })
         {
             var name = Path.GetFileName(file);
-            var line = lines.FirstOrDefault(l => l.EndsWith("  " + name, StringComparison.Ordinal));
-            if (line == null || !File.Exists(file)) { return $"{name} is missing"; }
-            var expected = line.Substring(0, line.IndexOf(' ', StringComparison.Ordinal));
+            if (sum == null || !File.Exists(file)) { return $"{name} is missing"; }
             using var stream = File.OpenRead(file);
-            if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(stream)), expected, StringComparison.Ordinal))
+            if (!string.Equals(Convert.ToHexStringLower(SHA256.HashData(stream)), sum, StringComparison.Ordinal))
             {
                 return $"{name} does not match its checksum";
             }

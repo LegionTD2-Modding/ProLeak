@@ -151,5 +151,21 @@ public class SetupTests : IDisposable
         Assert.Throws<InvalidOperationException>(() => Setup.Install(Game, Payload.In(PayloadDir)!));
         Assert.False(File.Exists(Path.Combine(Game, "..", "escaped.txt")));
     }
+
+    [Fact]
+    public void ADownloadedReleaseInstallsInPlaceOfTheOneCarriedAndIsCheckedToo()
+    {
+        var downloads = Path.Combine(_dir, "downloads");
+        Directory.CreateDirectory(downloads);
+        var zip = Path.Combine(downloads, "ProLeak_2.0.0.zip");
+        Zip(zip, ("BepInEx/plugins/ProLeak/ProLeak.Game.dll", "newer"));
+        var sum = Convert.ToHexStringLower(SHA256.HashData(File.ReadAllBytes(zip)));
+        var newer = Payload.In(PayloadDir)!.WithRelease(zip, sum, "2.0.0");
+        Assert.Equal("2.0.0", newer.Version);
+        Setup.Install(Game, newer);
+        Assert.Equal("newer", File.ReadAllText(At("BepInEx/plugins/ProLeak/ProLeak.Game.dll")));
+        var wrong = Payload.In(PayloadDir)!.WithRelease(zip, new string('0', 64), "2.0.0");
+        Assert.Throws<InvalidOperationException>(() => Setup.Install(Game, wrong));
+    }
 }
 
