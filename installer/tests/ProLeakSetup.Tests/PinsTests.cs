@@ -29,4 +29,27 @@ public class PinsTests
         Assert.Contains($"Include=\"xunit.runner.visualstudio\" Version=\"{Pin("xunit_runner")}\"", tests);
         Assert.Contains($"Include=\"Microsoft.NET.Test.Sdk\" Version=\"{Pin("test_sdk")}\"", tests);
     }
+
+    [Fact]
+    public void TheWindowsPackagesAreThePinnedAvalonia()
+    {
+        var window = File.ReadAllText(Path.Combine(Root(), "src", "ProLeakSetup", "ProLeakSetup.csproj"));
+        foreach (var package in new[] { "Avalonia", "Avalonia.Desktop", "Avalonia.Themes.Fluent" })
+        {
+            Assert.Contains($"Include=\"{package}\" Version=\"{Pin("avalonia")}\"", window);
+        }
+    }
+
+    [Fact]
+    public void TheAppImageToolsArePinnedAndCheckedBeforeTheyRun()
+    {
+        var build = File.ReadAllText(Path.Combine(Root(), "tools", "build.sh"));
+        Assert.DoesNotContain("/continuous/", build);
+        Assert.Contains("\"$(pin appimagetool_sha256)\"", build);
+        Assert.Contains("\"$(pin appimage_runtime_sha256)\"", build);
+        Assert.Contains("--runtime-file", build);
+        Assert.Matches("^[0-9a-f]{64}$", Pin("appimagetool_sha256"));
+        Assert.Matches("^[0-9a-f]{64}$", Pin("appimage_runtime_sha256"));
+    }
 }
+

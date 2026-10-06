@@ -23,6 +23,15 @@ public static class Setup
     // Folders that belong to ProLeak's release: replaced whole on each install.
     private static readonly string[] Owned = { "BepInEx/plugins/ProLeak", "ProLeak/lib", "ProLeak/python" };
 
+    /// <summary>The installed ProLeak's version (X.Y.Z, its assembly's), or null when none is installed.</summary>
+    public static string? InstalledVersion(string game)
+    {
+        var dll = At(game, "BepInEx/plugins/ProLeak/ProLeak.Game.dll");
+        if (!File.Exists(dll)) { return null; }
+        try { return System.Reflection.AssemblyName.GetAssemblyName(dll).Version?.ToString(3); }
+        catch (Exception e) when (e is BadImageFormatException || e is IOException) { return null; }
+    }
+
     /// <summary>Whether ProLeak is installed in the game at <paramref name="game"/>.</summary>
     public static bool Installed(string game) => File.Exists(At(game, Record));
 

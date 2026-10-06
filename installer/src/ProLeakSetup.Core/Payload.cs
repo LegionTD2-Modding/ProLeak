@@ -47,6 +47,10 @@ public sealed class Payload
             LatestRelease.Sum(sums, BepInExFile), version);
     }
 
+    /// <summary>A payload of the given files and their SHA-256 sums.</summary>
+    public static Payload Of(string proLeakZip, string proLeakSum, string bepInExZip, string bepInExSum, string version) =>
+        new(proLeakZip, proLeakSum, bepInExZip, bepInExSum, version);
+
     /// <summary>This payload with another ProLeak release (a downloaded one) in place of its own.</summary>
     public Payload WithRelease(string zip, string sum, string version) => new(zip, sum, BepInExZip, _bepInExSum, version);
 

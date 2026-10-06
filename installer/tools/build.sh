@@ -17,6 +17,8 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 pin() { awk -F': *' -v k="$1" '$1 == k { print $2 }' "$root/versions.yml"; }
 repo=LegionTD2-Modding/ProLeak
+target=${1:-}
+case "$target" in msix|exe|appimage) shift ;; *) echo "build: the first argument is msix, exe or appimage" >&2; exit 2 ;; esac
 package="" release="" keys=""
 while [ $# -gt 0 ]; do
   case "$1" in
@@ -34,8 +36,50 @@ bep_sha=$(pin bepinex_sha256)
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/proleak-installer"
 out="$root/out"
 layout="$out/layout"
-rm -rf "$out"
-mkdir -p "$cache" "$layout/payload" "$layout/Assets"
+mkdir -p "$cache" "$out"
+publish="$root/src/ProLeakSetup/ProLeakSetup.csproj"
+single=(-c Release --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+  "-p:Version=$package")
+
+if [ "$target" = exe ]; then
+  rm -rf "$out/exe"
+  dotnet publish "$publish" -r win-x64 "${single[@]}" -o "$out/exe" >/dev/null
+  cp "$out/exe/ProLeakSetup.exe" "$out/ProLeakSetup-$package.exe"
+  echo "build: $out/ProLeakSetup-$package.exe"
+  exit 0
+fi
+
+if [ "$target" = appimage ]; then
+  appdir="$out/AppDir"
+  rm -rf "$appdir"
+  mkdir -p "$appdir/usr/bin"
+  dotnet publish "$publish" -r linux-x64 "${single[@]}" -o "$appdir/usr/bin" >/dev/null
+  rm -f "$appdir/usr/bin/"*.pdb
+  ln -s usr/bin/ProLeakSetup "$appdir/AppRun"
+  cp "$root/package/Assets/Square150x150Logo.png" "$appdir/proleak-setup.png"
+  printf '[Desktop Entry]\nType=Application\nName=ProLeak\nComment=Installs ProLeak into Legion TD 2\nExec=ProLeakSetup\nIcon=proleak-setup\nCategories=Game;\nTerminal=false\n' \
+    > "$appdir/proleak-setup.desktop"
+  # The pinned appimagetool and the runtime it puts in front of the image, each checked before use.
+  fetch_pinned() {
+    local file=$1 url=$2 sha=$3
+    [ -f "$file" ] || curl -fsSL -o "$file" "$url"
+    echo "$sha  $file" | sha256sum -c - >/dev/null || { rm -f "$file"; echo "build: checksum mismatch for $file" >&2; exit 1; }
+  }
+  tool="$cache/appimagetool-$(pin appimagetool)-x86_64.AppImage"
+  runtime="$cache/appimage-runtime-$(pin appimage_runtime)-x86_64"
+  fetch_pinned "$tool" "https://github.com/AppImage/appimagetool/releases/download/$(pin appimagetool)/appimagetool-x86_64.AppImage" \
+    "$(pin appimagetool_sha256)"
+  fetch_pinned "$runtime" "https://github.com/AppImage/type2-runtime/releases/download/$(pin appimage_runtime)/runtime-x86_64" \
+    "$(pin appimage_runtime_sha256)"
+  chmod +x "$tool"
+  APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$tool" --no-appstream --runtime-file "$runtime" "$appdir" \
+    "$out/ProLeakSetup-$package-x86_64.AppImage" >/dev/null 2>&1
+  echo "build: $out/ProLeakSetup-$package-x86_64.AppImage"
+  exit 0
+fi
+
+rm -rf "$layout"
+mkdir -p "$layout/payload" "$layout/Assets"
 
 if [ -z "$release" ]; then
   release="$out/release"
@@ -73,8 +117,7 @@ cp "$release/ProLeak_$version.zip" "$layout/payload/"
 cp "$bepzip" "$layout/payload/bepinex.zip"
 (cd "$layout/payload" && sha256sum "ProLeak_$version.zip" bepinex.zip > SHA256SUMS)
 
-dotnet publish "$root/src/ProLeakSetup/ProLeakSetup.csproj" -c Release -r win-x64 --self-contained \
-  -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o "$layout" >/dev/null
+dotnet publish "$publish" -r win-x64 "${single[@]}" -o "$layout" >/dev/null
 rm -f "$layout"/*.pdb
 cp "$root/package/Assets/"*.png "$layout/Assets/"
 sed -e "s|@NAME@|${MSSTORE_IDENTITY_NAME:-ProLeak.Local}|" \

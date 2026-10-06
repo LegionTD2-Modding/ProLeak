@@ -23,6 +23,9 @@ installer, puts `BepInEx.cfg` back as it was, and on request deletes the plugins
 well. The installer does nothing while the game runs. On Linux it shows the launch option Proton
 needs to load BepInEx (`WINEDLLOVERRIDES="winhttp=n,b" %command%`).
 
+The Store package also carries the ProLeak release that was latest when it was built, with
+BepInEx, and installs it when GitHub cannot be reached.
+
 Each release of this repository is built by the **Installers** workflow, run by hand with the
 release's tag: it builds the `.exe` and the AppImage and publishes them as that release. The
 Store package is built with `tools/build.sh msix` and is not part of a release.

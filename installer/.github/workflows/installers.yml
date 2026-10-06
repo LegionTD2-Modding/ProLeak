@@ -1,14 +1,14 @@
-name: MSIX package
+name: Installers
 
 on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Release tag of the package (vX.Y.Z)
+        description: Release tag of the installers (vX.Y.Z)
         required: true
 
 jobs:
-  package:
+  windows:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v7
@@ -16,7 +16,7 @@ jobs:
         with:
           global-json-file: global.json
       - run: dotnet test tests/ProLeakSetup.Tests
-      - name: Build the package folder
+      - name: Build the Store package folder and the Windows installer
         shell: bash
         env:
           TAG: ${{ inputs.tag }}
@@ -24,8 +24,10 @@ jobs:
           MSSTORE_PUBLISHER: ${{ secrets.MSSTORE_PUBLISHER }}
           MSSTORE_PUBLISHER_NAME: ${{ secrets.MSSTORE_PUBLISHER_NAME }}
           MSSTORE_DISPLAY_NAME: ${{ secrets.MSSTORE_DISPLAY_NAME }}
-        run: tools/build.sh --version "$TAG"
-      - name: Pack it
+        run: |
+          tools/build.sh msix --version "$TAG"
+          tools/build.sh exe --version "$TAG"
+      - name: Pack the Store package
         shell: pwsh
         env:
           TAG: ${{ inputs.tag }}
@@ -39,12 +41,35 @@ jobs:
         with:
           client-id: ${{ secrets.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
-      - name: Release it
+      - name: Release them
         shell: bash
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
           TAG: ${{ inputs.tag }}
         run: |
           proleak=$(basename out/layout/payload/ProLeak_*.zip .zip)
-          gh release create "$TAG" out/*.msix --target "$GITHUB_SHA" --title "ProLeak installer $TAG" \
-            --notes "Microsoft Store package of ${proleak/_/ }."
+          gh release create "$TAG" out/*.msix out/ProLeakSetup-*.exe --target "$GITHUB_SHA" --title "ProLeak installer $TAG" \
+            --notes "The Microsoft Store package (carrying ${proleak/_/ }) and the installers for Windows and Linux, which download the latest ProLeak."
+
+  linux:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+      - name: Build the Linux installer
+        env:
+          TAG: ${{ inputs.tag }}
+        run: tools/build.sh appimage --version "$TAG"
+      - id: bot
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+      - name: Add it to the release
+        env:
+          GH_TOKEN: ${{ steps.bot.outputs.token }}
+          TAG: ${{ inputs.tag }}
+        run: gh release upload "$TAG" out/ProLeakSetup-*-x86_64.AppImage
