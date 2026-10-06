@@ -30,6 +30,10 @@ Each release of this repository is built by the **Installers** workflow, run by 
 release's tag: it builds the `.exe` and the AppImage and publishes them as that release. The
 Store package is built with `tools/build.sh msix` and is not part of a release.
 
+The `gh-pages` branch is the site at https://get.proleak.org/, which serves the install scripts
+of ProLeak's latest release (`install.sh`, `install.ps1`). ProLeak's release workflow writes it
+for each release; nothing else should.
+
 | Part | What it is |
 |---|---|
 | [src/ProLeakSetup.Core](src/ProLeakSetup.Core) | Finding the game, downloading and checking a release, installing and removing. |
