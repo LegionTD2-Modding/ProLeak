@@ -51,5 +51,17 @@ public class PinsTests
         Assert.Matches("^[0-9a-f]{64}$", Pin("appimagetool_sha256"));
         Assert.Matches("^[0-9a-f]{64}$", Pin("appimage_runtime_sha256"));
     }
-}
 
+    // Every release carries the installers under the same two names, which ProLeak's site links.
+    [Fact]
+    public void EveryReleaseNamesItsInstallersTheSame()
+    {
+        var build = File.ReadAllText(Path.Combine(Root(), "tools", "build.sh"));
+        Assert.Contains("cp \"$out/exe/ProLeakSetup.exe\" \"$out/ProLeakSetup.exe\"", build);
+        Assert.Contains("\"$out/ProLeakSetup-x86_64.AppImage\" >/dev/null 2>&1", build);
+        var workflow = File.ReadAllText(Path.Combine(Root(), ".github", "workflows", "installers.yml"));
+        Assert.Contains("gh release create \"$TAG\" out/ProLeakSetup.exe ", workflow);
+        Assert.Contains("gh release upload \"$TAG\" out/ProLeakSetup-x86_64.AppImage", workflow);
+        Assert.DoesNotContain("ProLeakSetup-$package", build);
+    }
+}

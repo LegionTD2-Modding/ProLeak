@@ -33,7 +33,7 @@ jobs:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
           TAG: ${{ inputs.tag }}
         run: |
-          gh release create "$TAG" out/ProLeakSetup-*.exe --target "$GITHUB_SHA" --title "ProLeak installer $TAG" \
+          gh release create "$TAG" out/ProLeakSetup.exe --target "$GITHUB_SHA" --title "ProLeak installer $TAG" \
             --notes "The installers for Windows and Linux, which download the latest ProLeak."
 
   linux:
@@ -57,4 +57,4 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
           TAG: ${{ inputs.tag }}
-        run: gh release upload "$TAG" out/ProLeakSetup-*-x86_64.AppImage
+        run: gh release upload "$TAG" out/ProLeakSetup-x86_64.AppImage

@@ -44,8 +44,8 @@ single=(-c Release --self-contained -p:PublishSingleFile=true -p:IncludeNativeLi
 if [ "$target" = exe ]; then
   rm -rf "$out/exe"
   dotnet publish "$publish" -r win-x64 "${single[@]}" -o "$out/exe" >/dev/null
-  cp "$out/exe/ProLeakSetup.exe" "$out/ProLeakSetup-$package.exe"
-  echo "build: $out/ProLeakSetup-$package.exe"
+  cp "$out/exe/ProLeakSetup.exe" "$out/ProLeakSetup.exe"
+  echo "build: $out/ProLeakSetup.exe"
   exit 0
 fi
 
@@ -73,8 +73,8 @@ if [ "$target" = appimage ]; then
     "$(pin appimage_runtime_sha256)"
   chmod +x "$tool"
   APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$tool" --no-appstream --runtime-file "$runtime" "$appdir" \
-    "$out/ProLeakSetup-$package-x86_64.AppImage" >/dev/null 2>&1
-  echo "build: $out/ProLeakSetup-$package-x86_64.AppImage"
+    "$out/ProLeakSetup-x86_64.AppImage" >/dev/null 2>&1
+  echo "build: $out/ProLeakSetup-x86_64.AppImage"
   exit 0
 fi
 
