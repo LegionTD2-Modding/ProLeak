@@ -39,6 +39,9 @@ public class PinsTests
         ["xunit.runner.visualstudio"] = "xunit_runner",
         ["Microsoft.NET.Test.Sdk"] = "test_sdk",
         ["System.Reflection.MetadataLoadContext"] = "metadataloadcontext",
+        ["Avalonia"] = "avalonia",
+        ["Avalonia.Desktop"] = "avalonia",
+        ["Avalonia.Themes.Fluent"] = "avalonia",
     };
 
     [Fact]

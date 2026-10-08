@@ -6,7 +6,8 @@ using Xunit;
 
 namespace ProLeakSetup.Tests;
 
-// Each pin in versions.yml is the one the build uses; a copy elsewhere must match it.
+// Each pin in ProLeak's versions.yml is the one the installer's build uses; a copy elsewhere must
+// match it.
 public class PinsTests
 {
     private static string Root()
@@ -20,30 +21,20 @@ public class PinsTests
         File.ReadAllLines(Path.Combine(Root(), "versions.yml")).Select(l => Regex.Match(l, "^" + Regex.Escape(key) + ": *(.+)$"))
             .First(m => m.Success).Groups[1].Value.Trim();
 
-    [Fact]
-    public void TheSdkAndTestPackagesAreThePinnedOnes()
-    {
-        Assert.Contains($"\"version\": \"{Pin("dotnet_sdk")}\"", File.ReadAllText(Path.Combine(Root(), "global.json")));
-        var tests = File.ReadAllText(Path.Combine(Root(), "tests", "ProLeakSetup.Tests", "ProLeakSetup.Tests.csproj"));
-        Assert.Contains($"Include=\"xunit\" Version=\"{Pin("xunit")}\"", tests);
-        Assert.Contains($"Include=\"xunit.runner.visualstudio\" Version=\"{Pin("xunit_runner")}\"", tests);
-        Assert.Contains($"Include=\"Microsoft.NET.Test.Sdk\" Version=\"{Pin("test_sdk")}\"", tests);
-    }
+    private static string Build() => File.ReadAllText(Path.Combine(Root(), "installer", "tools", "build.sh"));
 
     [Fact]
-    public void TheWindowsPackagesAreThePinnedAvalonia()
+    public void ReleasesComeFromThePinnedRepo()
     {
-        var window = File.ReadAllText(Path.Combine(Root(), "src", "ProLeakSetup", "ProLeakSetup.csproj"));
-        foreach (var package in new[] { "Avalonia", "Avalonia.Desktop", "Avalonia.Themes.Fluent" })
-        {
-            Assert.Contains($"Include=\"{package}\" Version=\"{Pin("avalonia")}\"", window);
-        }
+        var source = File.ReadAllText(Path.Combine(Root(), "installer", "src", "ProLeakSetup.Core", "LatestRelease.cs"));
+        Assert.Contains($"Repo = \"{Pin("repo")}\";", source);
+        Assert.Contains("repo=$(pin repo)", Build());
     }
 
     [Fact]
     public void TheAppImageToolsArePinnedAndCheckedBeforeTheyRun()
     {
-        var build = File.ReadAllText(Path.Combine(Root(), "tools", "build.sh"));
+        var build = Build();
         Assert.DoesNotContain("/continuous/", build);
         Assert.Contains("\"$(pin appimagetool_sha256)\"", build);
         Assert.Contains("\"$(pin appimage_runtime_sha256)\"", build);
@@ -56,12 +47,15 @@ public class PinsTests
     [Fact]
     public void EveryReleaseNamesItsInstallersTheSame()
     {
-        var build = File.ReadAllText(Path.Combine(Root(), "tools", "build.sh"));
+        var build = Build();
         Assert.Contains("cp \"$out/exe/ProLeakSetup.exe\" \"$out/ProLeakSetup.exe\"", build);
         Assert.Contains("\"$out/ProLeakSetup-x86_64.AppImage\" >/dev/null 2>&1", build);
-        var workflow = File.ReadAllText(Path.Combine(Root(), ".github", "workflows", "installers.yml"));
-        Assert.Contains("gh release create \"$TAG\" out/ProLeakSetup.exe ", workflow);
-        Assert.Contains("gh release upload \"$TAG\" out/ProLeakSetup-x86_64.AppImage", workflow);
         Assert.DoesNotContain("ProLeakSetup-$package", build);
+        var release = File.ReadAllText(Path.Combine(Root(), ".github", "workflows", "release.yml"));
+        var create = release.Split('\n').Single(line => line.Contains("gh release create"));
+        Assert.Contains(" dist/ProLeakSetup.exe ", create);
+        Assert.Contains(" dist/ProLeakSetup-x86_64.AppImage ", create);
+        Assert.Contains("path: installer/out/ProLeakSetup.exe\n", release);
+        Assert.Contains("path: installer/out/ProLeakSetup-x86_64.AppImage\n", release);
     }
 }

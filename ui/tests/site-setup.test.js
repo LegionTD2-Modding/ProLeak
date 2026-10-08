@@ -3,7 +3,7 @@ const test = require('node:test');
 const assert = require('node:assert');
 const Setup = require('../../docs/javascripts/setup.js');
 
-const DOWNLOAD = 'https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest/download/';
+const DOWNLOAD = 'https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/';
 
 // The home page's button as a release build writes it.
 function button(attrs) {
@@ -61,7 +61,7 @@ test('without a file for the system, on another system, or a file from elsewhere
   Setup.apply(page([elsewhere]), WINDOWS);
   assert.strictEqual(elsewhere.attrs.href, 'install/');
   // Only the setup files' own names, from the latest release.
-  const named = button({ 'data-pl-windows': 'https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/download/v1.2.0/ProLeakSetup.exe' });
+  const named = button({ 'data-pl-windows': 'https://github.com/LegionTD2-Modding/ProLeak/releases/download/v1.2.0/ProLeakSetup.exe' });
   Setup.apply(page([named]), WINDOWS);
   assert.strictEqual(named.attrs.href, 'install/');
   const other = button({ 'data-pl-windows': DOWNLOAD + 'Other.exe' });

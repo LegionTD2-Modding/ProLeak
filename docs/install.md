@@ -14,13 +14,13 @@ updates or removes it. Both files are unsigned.
 
 === ":fontawesome-brands-windows: Windows"
 
-    1. Download [ProLeakSetup.exe](https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest){ data-pl-setup="windows" }
+    1. Download [ProLeakSetup.exe](https://github.com/LegionTD2-Modding/ProLeak/releases/latest){ data-pl-setup="windows" }
         and run it.
     2. Start the game. A **Mods** entry appears in the main menu.
 
 === ":fontawesome-brands-linux: Linux (Proton)"
 
-    1. Download [ProLeakSetup-x86_64.AppImage](https://github.com/LegionTD2-Modding/ProLeakInstaller/releases/latest){ data-pl-setup="linux" },
+    1. Download [ProLeakSetup-x86_64.AppImage](https://github.com/LegionTD2-Modding/ProLeak/releases/latest){ data-pl-setup="linux" },
         make it executable (`chmod +x` on it, or the file's **Properties**) and run it.
     2. Set the launch option it shows: in Steam, open the game's **Properties**, **General**, and
         set its launch options to:

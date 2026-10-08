@@ -29,6 +29,7 @@ https://proleak.org/.
 - [tools](tools): the game assemblies build, generated docs pages, the docs site build,
   packaging, the approval bot and the debugging tools.
 - [install.ps1](install.ps1), [install.sh](install.sh): installers for players.
+- [installer](installer): ProLeak Setup, the installer window for Windows and Linux.
 - [docs](docs): user documentation.
 
 ## Building and testing

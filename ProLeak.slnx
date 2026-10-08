@@ -1,4 +1,9 @@
 <Solution>
+  <Folder Name="/installer/">
+    <Project Path="installer/src/ProLeakSetup.Core/ProLeakSetup.Core.csproj" />
+    <Project Path="installer/src/ProLeakSetup/ProLeakSetup.csproj" />
+    <Project Path="installer/tests/ProLeakSetup.Tests/ProLeakSetup.Tests.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="src/ProLeak.Core/ProLeak.Core.csproj" />
     <Project Path="src/ProLeak.Game/ProLeak.Game.csproj" />

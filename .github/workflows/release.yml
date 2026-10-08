@@ -1,53 +1,123 @@
-name: Release
+name: "[RELEASE] Publish a release of ProLeak"
 
 on:
-  push:
-    tags:
-      - v*
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump"
+        required: true
+        type: choice
+        default: patch
+        options:
+          - patch
+          - minor
+          - major
+      dry_run:
+        description: "Dry run"
+        required: false
+        type: boolean
+        default: false
+      skip_pypi:
+        description: "Don't upload to PyPI"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
 
 jobs:
+  # Inputs reach scripts through the environment only, never interpolated.
+  version:
+    runs-on: ubuntu-26.04
+    outputs:
+      version: ${{ steps.compute.outputs.version }}
+      tag: ${{ steps.compute.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - name: Compute the next version
+        id: compute
+        env:
+          BUMP: ${{ inputs.bump }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          SKIP_PYPI: ${{ inputs.skip_pypi }}
+        run: |
+          set -eu
+          latest="$(git tag --list 'v[0-9]*' --sort=-version:refname | head -n1)"
+          core="$(printf '%s\n' "${latest#v}" | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' || echo 0.0.0)"
+          major="${core%%.*}"
+          rest="${core#*.}"
+          minor="${rest%%.*}"
+          patch="${rest#*.}"
+          case "$BUMP" in
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            patch) patch=$((patch + 1)) ;;
+            *) echo "::error::unknown bump: $BUMP"; exit 1 ;;
+          esac
+          version="${major}.${minor}.${patch}"
+          echo "Latest tag: ${latest:-none} -> $BUMP bump: $version"
+          if git rev-parse -q --verify "refs/tags/v$version" > /dev/null; then
+            echo "::error::tag v$version already exists"
+            exit 1
+          fi
+          if [ "$DRY_RUN" = "true" ]; then
+            echo "::notice::Dry run: v$version will be built but NOT tagged or published"
+          elif [ "$SKIP_PYPI" = "true" ]; then
+            echo "::notice::Skipping PyPI: v$version will be tagged and released on GitHub only"
+          fi
+          {
+            echo "version=$version"
+            echo "tag=v$version"
+          } >> "$GITHUB_OUTPUT"
+
   test:
     uses: ./.github/workflows/ci.yml
+    secrets: inherit
 
-  release:
-    needs: test
-    runs-on: ubuntu-latest
+  package:
+    needs: version
+    runs-on: ubuntu-26.04
     env:
       ProLeakServerDir: ${{ github.workspace }}/ProLeakServer/
       ProLeakDir: ${{ github.workspace }}/
-    permissions:
-      contents: write
     steps:
       # The org's app; its tokens act for every run, push and release.
-      - id: bot
-        uses: actions/create-github-app-token@v3
+      - name: Mint a token for the org's app
+        id: bot
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
-          repositories: ProLeak,ProLeakServer
+          repositories: ProLeakServer
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      # The local server's sources.
-      - uses: actions/checkout@v7
+      - name: Check out the local server's sources
+        uses: actions/checkout@v7.0.1
         with:
           repository: LegionTD2-Modding/ProLeakServer
           token: ${{ steps.bot.outputs.token }}
           path: ProLeakServer
 
-      - uses: actions/setup-dotnet@v6
+      - uses: actions/setup-dotnet@v6.1.0
         with:
           global-json-file: global.json
 
       # ProLeak.Game compiles against the game declarations in refs/stubs.
-      - name: Game assemblies
+      - name: Build the game assemblies
         run: tools/game-stubs.sh
 
-      - name: Package
-        run: tools/package.sh "${GITHUB_REF_NAME#v}" dist
+      - name: Package ProLeak
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: tools/package.sh "$VERSION" dist
 
-      - name: Sign
+      - name: Sign the checksums
         env:
           PROLEAK_RELEASE_KEY: ${{ secrets.PROLEAK_RELEASE_KEY }}
         run: |
@@ -60,26 +130,140 @@ jobs:
       - name: Check the signature against the committed keys
         run: tools/verify-release.sh dist
 
-      - name: Publish
+      - name: Keep the package
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: proleak
+          path: dist/
+          if-no-files-found: error
+
+  installer-windows:
+    needs: version
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Run the installer tests
+        run: dotnet test installer/tests/ProLeakSetup.Tests
+
+      - name: Build the Windows installer
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: installer/tools/build.sh exe --version "$VERSION"
+
+      - name: Keep the Windows installer
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: installer-windows
+          path: installer/out/ProLeakSetup.exe
+          if-no-files-found: error
+
+  installer-linux:
+    needs: version
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+
+      - uses: actions/setup-dotnet@v6.1.0
+        with:
+          global-json-file: global.json
+
+      - name: Build the Linux installer
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: installer/tools/build.sh appimage --version "$VERSION"
+
+      - name: Keep the Linux installer
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: installer-linux
+          path: installer/out/ProLeakSetup-x86_64.AppImage
+          if-no-files-found: error
+
+  # Built apart from the upload, so only the pypi job holds the OIDC token.
+  build-pypi:
+    needs: version
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+
+      - name: Build the plugin API package at the release's version
+        working-directory: python
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          uv version --frozen "$VERSION"
+          uv build --out-dir ../dist-pypi
+
+      - name: Keep the plugin API package
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: pypi
+          path: dist-pypi/
+          if-no-files-found: error
+
+  release:
+    needs: [version, test, package, installer-windows, installer-linux, build-pypi]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-26.04
+    outputs:
+      tag: ${{ needs.version.outputs.tag }}
+    steps:
+      - name: Mint a token for the org's app
+        id: bot
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ secrets.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+          repositories: ProLeak
+
+      - uses: actions/checkout@v7.0.1
+
+      - name: Download the package
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: proleak
+          path: dist
+
+      - name: Download the installers
+        uses: actions/download-artifact@v8.0.2
+        with:
+          pattern: installer-*
+          merge-multiple: true
+          path: dist
+
+      - name: Publish the release and tag the build commit
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
-        run: gh release create "$GITHUB_REF_NAME" dist/ProLeak_*.zip dist/SHA256SUMS dist/SHA256SUMS.sig install.ps1 install.sh --title "ProLeak $GITHUB_REF_NAME" --generate-notes
+          TAG: ${{ needs.version.outputs.tag }}
+        run: gh release create "$TAG" dist/ProLeak_*.zip dist/SHA256SUMS dist/SHA256SUMS.sig dist/ProLeakSetup.exe dist/ProLeakSetup-x86_64.AppImage install.ps1 install.sh --target "$GITHUB_SHA" --title "ProLeak $TAG" --generate-notes
 
   # Needs the org's app on the get_repo pin's repository and its Pages publishing the gh-pages
   # branch, which this job writes; the get pin's domain points at the org's Pages.
   get:
     needs: release
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - id: bot
-        uses: actions/create-github-app-token@v3
+      - name: Mint a token for the org's app
+        id: bot
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.BOT_CLIENT_ID }}
           private-key: ${{ secrets.BOT_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
           repositories: ProLeakInstaller
 
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
       - name: Check out the get site
         env:
@@ -94,7 +278,8 @@ jobs:
             git -C get-site remote add origin "$url"
           fi
 
-      - id: who
+      - name: Look up the app's bot user
+        id: who
         env:
           GH_TOKEN: ${{ steps.bot.outputs.token }}
           SLUG: ${{ steps.bot.outputs.app-slug }}
@@ -104,47 +289,45 @@ jobs:
         env:
           BOT_LOGIN: ${{ steps.bot.outputs.app-slug }}[bot]
           BOT_EMAIL: ${{ steps.who.outputs.id }}+${{ steps.bot.outputs.app-slug }}[bot]@users.noreply.github.com
+          TAG: ${{ needs.release.outputs.tag }}
         run: |
           tools/get-site.sh get-site
           cd get-site
           git add -A
           git diff --cached --quiet && exit 0
-          git -c user.name="$BOT_LOGIN" -c user.email="$BOT_EMAIL" commit -q -m "Serve the install scripts of $GITHUB_REF_NAME"
+          git -c user.name="$BOT_LOGIN" -c user.email="$BOT_EMAIL" commit -q -m "Serve the install scripts of $TAG"
           git push origin gh-pages
 
   # Publishes through PyPI's trusted publishing: the proleak project needs this repository,
   # release.yml and the pypi environment as its publisher.
   pypi:
-    needs: release
-    runs-on: ubuntu-latest
+    needs: [build-pypi, release]
+    if: ${{ !inputs.dry_run && !inputs.skip_pypi }}
+    runs-on: ubuntu-26.04
     permissions:
       id-token: write
     environment:
       name: pypi
       url: https://pypi.org/project/proleak/
     steps:
-      - uses: actions/checkout@v7
+      - name: Download the plugin API package
+        uses: actions/download-artifact@v8.0.2
+        with:
+          name: pypi
+          path: dist-pypi
 
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
-
-      - name: Build the plugin API package at the tag's version
-        working-directory: python
-        run: |
-          uv version --frozen "${GITHUB_REF_NAME#v}"
-          uv build --out-dir ../dist-pypi
-
-      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+      - name: Publish the plugin API package to PyPI
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: dist-pypi
 
-  # Needs the repository's Pages source set to GitHub Actions and a v* tag rule on the
-  # github-pages environment so a tag may deploy.
+  # Needs the repository's Pages source set to GitHub Actions.
   docs:
-    needs: test
+    needs: release
     concurrency:
       group: pages
       cancel-in-progress: false
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pages: write
@@ -153,25 +336,27 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v7.0.1
 
-      - uses: astral-sh/setup-uv@07a047e608db84b3d8c06cd9a7c7dcc9c355c18e # v10.3.2
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       # The site names and links the setup files of this release.
-      - name: Read ProLeak Setup's latest release
+      - name: Read this release's files
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh api repos/LegionTD2-Modding/ProLeakInstaller/releases/latest > "$RUNNER_TEMP/setup-release.json" || echo '{}' > "$RUNNER_TEMP/setup-release.json"
+          TAG: ${{ needs.release.outputs.tag }}
+        run: gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/setup-release.json"
 
-      - name: Build the site at this tag
+      - name: Build the site at this release
         env:
-          PROLEAK_DOCS_REF: ${{ github.ref_name }}
+          PROLEAK_DOCS_REF: ${{ needs.release.outputs.tag }}
           PROLEAK_SETUP_RELEASE: ${{ runner.temp }}/setup-release.json
         run: tools/docs.sh build
 
-      - uses: actions/upload-pages-artifact@v5
+      - uses: actions/upload-pages-artifact@v5.0.0
         with:
           path: site
 
-      - id: deploy
-        uses: actions/deploy-pages@v5
+      - name: Deploy the site
+        id: deploy
+        uses: actions/deploy-pages@v5.0.1

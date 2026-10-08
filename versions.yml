@@ -33,3 +33,8 @@ bepinex_sha256: 82f9878551030f54657792c0740d9d51a09500eeae1fba21106b0c441e6732c4
 python_embed_sha256: 4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3
 websockets: 15.0.1
 hatchling: 1.27.0
+avalonia: 12.1.4
+appimagetool: 1.9.1
+appimagetool_sha256: ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0
+appimage_runtime: 20251108
+appimage_runtime_sha256: 2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d

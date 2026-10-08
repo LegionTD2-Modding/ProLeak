@@ -1,9 +1,8 @@
 # ProLeak installer
 
-The installer of [ProLeak](https://github.com/LegionTD2-Modding/ProLeak), the mod loader for
-Legion TD 2, in three forms: a Microsoft Store package (MSIX), `ProLeakSetup.exe` for Windows and
-`ProLeakSetup-x86_64.AppImage` for Linux. The `.exe` and the AppImage keep these names in every
-release and are not signed.
+ProLeak Setup, the installer of ProLeak, in three forms: a Microsoft Store package (MSIX),
+`ProLeakSetup.exe` for Windows and `ProLeakSetup-x86_64.AppImage` for Linux. The `.exe` and the
+AppImage keep these names in every release and are not signed.
 
 It is one window, with ProLeak's animated logo, which plays while it works. It finds Legion TD 2
 through Steam (on Linux in its native, older and Flatpak folders), or lets the player choose its
@@ -26,13 +25,9 @@ needs to load BepInEx (`WINEDLLOVERRIDES="winhttp=n,b" %command%`).
 The Store package also carries the ProLeak release that was latest when it was built, with
 BepInEx, and installs it when GitHub cannot be reached.
 
-Each release of this repository is built by the **Installers** workflow, run by hand with the
-release's tag: it builds the `.exe` and the AppImage and publishes them as that release. The
-Store package is built with `tools/build.sh msix` and is not part of a release.
-
-The `gh-pages` branch is the site at https://get.proleak.org/, which serves the install scripts
-of ProLeak's latest release (`install.sh`, `install.ps1`). ProLeak's release workflow writes it
-for each release; nothing else should.
+[ProLeak's release workflow](../.github/workflows/release.yml) builds the `.exe` and the AppImage
+and publishes them with each ProLeak release. The Store package is built with
+`tools/build.sh msix` and is not part of a release.
 
 | Part | What it is |
 |---|---|

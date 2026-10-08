@@ -223,9 +223,9 @@ def plugin_list(markdown, authority_repo, registry_repo, helmet):
     return _PLUGIN_LIST.sub(lambda m: block, markdown)
 
 
-# ProLeak Setup's repository, the names every release gives the setup files (its installers.yml),
-# where GitHub serves a release's files, and where it serves the latest release's.
-SETUP_REPO = "LegionTD2-Modding/ProLeakInstaller"
+# ProLeak Setup's repository, the names every release gives the setup files (release.yml), where
+# GitHub serves a release's files, and where it serves the latest release's.
+SETUP_REPO = _pin("repo")
 _SETUP_FILES = {"windows": "ProLeakSetup.exe", "linux": "ProLeakSetup-x86_64.AppImage"}
 _SETUP_SERVED = re.compile(rf"^https://github\.com/{re.escape(SETUP_REPO)}/releases/download/[^/?#\s\"]+/[^/?#\s\"]+$")
 SETUP_LATEST = f"https://github.com/{SETUP_REPO}/releases/latest/download/"

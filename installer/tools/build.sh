@@ -15,8 +15,8 @@
 # MSSTORE_PUBLISHER_NAME and MSSTORE_DISPLAY_NAME.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
-pin() { awk -F': *' -v k="$1" '$1 == k { print $2 }' "$root/versions.yml"; }
-repo=LegionTD2-Modding/ProLeak
+pin() { awk -F': *' -v k="$1" '$1 == k { print $2 }' "$root/../versions.yml"; }
+repo=$(pin repo)
 target=${1:-}
 case "$target" in msix|exe|appimage) shift ;; *) echo "build: the first argument is msix, exe or appimage" >&2; exit 2 ;; esac
 package="" release="" keys=""
