@@ -48,7 +48,7 @@ sum. They need nothing else.
 
     Or keep the script, which also takes the [switches](#switches):
 
-    1. Download [install.ps1](https://get.proleak.org/install.ps1)
+    1. Download [install.ps1](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.ps1)
         from the latest release.
     2. Right-click an empty spot of the folder that holds it and pick **Open in Terminal**
         (on Windows 10, hold ++shift++ and pick **Open PowerShell window here**). Run:
@@ -67,7 +67,7 @@ sum. They need nothing else.
     curl -fsSL https://get.proleak.org/install.sh | bash
     ```
 
-    Or download [install.sh](https://get.proleak.org/install.sh)
+    Or download [install.sh](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh)
     from the latest release and run it:
 
     ```bash
@@ -155,7 +155,8 @@ ProLeak needs to run alongside the game.
 
 === ":fontawesome-brands-windows: Windows"
 
-    In PowerShell, in the folder that holds `install.ps1`:
+    In PowerShell, in the folder that holds
+    [install.ps1](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.ps1):
 
     ```powershell
     Set-ExecutionPolicy -Scope Process Bypass -Force
@@ -167,6 +168,9 @@ ProLeak needs to run alongside the game.
     2. Removes `ProLeak/` entirely.
 
 === ":fontawesome-brands-linux: Linux (Proton)"
+
+    In the folder that holds
+    [install.sh](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh):
 
     ```bash
     bash install.sh --uninstall  # (1)!

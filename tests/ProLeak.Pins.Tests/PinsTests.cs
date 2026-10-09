@@ -157,25 +157,21 @@ public class PinsTests
             release.IndexOf("gh release create", System.StringComparison.Ordinal));
     }
 
-    // Each release carries the install scripts and serves them at the get pin's address (its
-    // get site, after the release is out), where the install page takes them from.
+    // Each release carries the install scripts: get.proleak.org runs the latest release's, and the
+    // install page links them for download.
     [Fact]
-    public void ReleasesCarryTheInstallers()
+    public void ReleasesCarryTheInstallScripts()
     {
         var release = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "release.yml"));
         var create = release.Split('\n').Single(line => line.Contains("gh release create"));
         Assert.Contains(" install.ps1 ", create);
         Assert.Contains(" install.sh ", create);
-        var get = Block(release, "  get:\n", "  # Publishes through PyPI");
-        Assert.Contains("needs: release", get);
-        Assert.Contains("tools/get-site.sh get-site", get);
-        Assert.Contains("repo=$(python3 tools/pin.py get_repo)", get);
-        Assert.Contains("git push origin gh-pages", get);
-        Assert.Contains("repositories: " + Pins()["get_repo"].Split('/')[1] + "\n", get);
         var page = File.ReadAllText(Path.Combine(Root, "docs", "install.md"));
         Assert.Contains($"powershell -c \"irm {Pins()["get"]}install.ps1 | iex\"", page);
         Assert.Contains($"curl -fsSL {Pins()["get"]}install.sh | bash", page);
-        Assert.DoesNotContain("/releases/latest/download/install.", page);
+        var latest = $"https://github.com/{Pins()["repo"]}/releases/latest/download/";
+        Assert.Contains($"[install.ps1]({latest}install.ps1)", page);
+        Assert.Contains($"[install.sh]({latest}install.sh)", page);
     }
 
     // Reflection by name on the game goes through the game surface (GameSurface, Core's Surface),
