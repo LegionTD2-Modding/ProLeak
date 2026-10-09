@@ -26,8 +26,8 @@ The Store package also carries the ProLeak release that was latest when it was b
 BepInEx, and installs it when GitHub cannot be reached.
 
 [ProLeak's release workflow](../.github/workflows/release.yml) builds the `.exe` and the AppImage
-and publishes them with each ProLeak release. The Store package is built with
-`tools/build.sh msix` and is not part of a release.
+and publishes them with each ProLeak release. [`make installer-msix`](../Makefile) builds the Store
+package, which is not part of a release.
 
 | Part | What it is |
 |---|---|

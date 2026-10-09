@@ -1,0 +1,117 @@
+SHELL := /bin/bash
+.DEFAULT_GOAL := help
+
+VERSION ?= 0.0.0
+MSIX_RELEASE ?=
+PWSH ?= $(shell command -v pwsh 2>/dev/null)
+
+UV_PY = uv run --no-project --python "$$(python3 tools/pin.py python)" --with "pytest==$$(python3 tools/pin.py pytest)"
+PY_ENV = eval "$$(tools/py-env.sh)" && export PROLEAK_TEST_PYTHON PROLEAK_TEST_PYDLL PROLEAK_TEST_PYHOME
+
+.PHONY: help
+help:
+	@echo "ProLeak: make <target>"
+	@echo
+	@echo "  Build"
+	@echo "    build              the solution: ProLeak, its tools and the installer (Release)"
+	@echo "    stubs              the game assemblies in refs/, built from refs/stubs (replaces"
+	@echo "                       the ones there)"
+	@echo "    package            dist/ProLeak_\$$VERSION.zip and its SHA256SUMS"
+	@echo "    installers         installer-exe + installer-appimage"
+	@echo "    installer-exe      installer/out/ProLeakSetup.exe"
+	@echo "    installer-appimage installer/out/ProLeakSetup-x86_64.AppImage"
+	@echo "    installer-msix     the Store package's folder, installer/out/layout"
+	@echo "    docs               the site, strict, into site/"
+	@echo "    docs-serve         a live preview of the site"
+	@echo
+	@echo "  Check"
+	@echo "    test               every suite CI runs: test-cs test-python test-tools test-client"
+	@echo "                       test-ui test-install"
+	@echo "    check-all          test + docs"
+	@echo
+	@echo "  Clean"
+	@echo "    clean              bin/ obj/ dist/ site/ installer/out/ and Python caches"
+	@echo "    distclean          clean + the docs plugin cache (.cache/) and python/.venv"
+	@echo
+	@echo "  Variables: VERSION=$(VERSION)  PWSH=$(if $(PWSH),$(PWSH),<none>)"
+
+.PHONY: build
+build:
+	dotnet build -c Release
+
+.PHONY: stubs
+stubs:
+	tools/game-stubs.sh
+
+.PHONY: package
+package:
+	mkdir -p dist
+	tools/package.sh "$(VERSION)" dist
+
+.PHONY: installers
+installers: installer-exe installer-appimage
+
+.PHONY: installer-exe
+installer-exe:
+	installer/tools/build.sh exe --version "$(VERSION)"
+
+.PHONY: installer-appimage
+installer-appimage:
+	installer/tools/build.sh appimage --version "$(VERSION)"
+
+.PHONY: installer-msix
+installer-msix:
+	installer/tools/build.sh msix --version "$(VERSION)" $(if $(MSIX_RELEASE),--release "$(MSIX_RELEASE)")
+
+.PHONY: docs
+docs:
+	tools/docs.sh build
+
+.PHONY: docs-serve
+docs-serve:
+	tools/docs.sh serve
+
+.PHONY: test
+test: test-cs test-python test-tools test-client test-ui test-install
+
+.PHONY: test-cs
+test-cs:
+	$(PY_ENV) && dotnet test -c Release
+
+.PHONY: test-python
+test-python:
+	cd python && uv run --no-project --python "$$(python3 ../tools/pin.py python)" --with "pytest==$$(python3 ../tools/pin.py pytest)" pytest -q
+
+.PHONY: test-tools
+test-tools:
+	$(UV_PY) pytest -q tools/tests
+
+.PHONY: test-client
+test-client:
+	cd clients/python && uv run --no-project --python "$$(python3 ../../tools/pin.py python)" \
+	    --with "pytest==$$(python3 ../../tools/pin.py pytest)" \
+	    --with "websockets==$$(python3 ../../tools/pin.py websockets)" python -m pytest -q tests
+
+.PHONY: test-ui
+test-ui:
+	node --test ui/tests/*.test.js
+
+.PHONY: test-install
+test-install:
+	PWSH="$(PWSH)" tests/install/test_install.sh
+
+.PHONY: check-all
+check-all: test docs
+
+.PHONY: clean
+clean:
+	find src tests tools installer -type d \( -name bin -o -name obj \) -prune -exec rm -rf {} +
+	rm -rf obj dist site installer/out
+	find . -path ./.git -prune -o -type d \( -name __pycache__ -o -name .pytest_cache -o -name .ruff_cache \) \
+	    -prune -exec rm -rf {} +
+	@echo "removed the build outputs and Python caches"
+
+.PHONY: distclean
+distclean: clean
+	rm -rf .cache python/.venv
+	@echo "removed the docs plugin cache and python/.venv"

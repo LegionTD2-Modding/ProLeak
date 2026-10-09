@@ -61,6 +61,9 @@ check the API names and events it uses.
 [tools/py-env.sh](tools/py-env.sh) installs the pinned CPython with uv when it is missing.
 Every pinned version lives in [versions.yml](versions.yml).
 
+The [Makefile](Makefile) runs the same steps and builds the installers and the release zip;
+`make help` lists its targets, and `make clean` removes every build output.
+
 ## License
 
 GNU Affero General Public License v3.0; see [LICENSE](LICENSE).
