@@ -27,6 +27,20 @@ def test_the_hop_stays_still_for_reduced_motion():
     assert "animation: none;" in reduced
 
 
+def test_the_feature_tiles_hold_still_for_reduced_motion():
+    assert "transform: scale(1.04)" in rule(".md-typeset .pl-feature:hover::before")
+    blocks = re.findall(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\n\}", CSS, re.S)
+    still = [b for b in blocks if ".md-typeset .pl-feature:hover::before" in b]
+    assert still and "transform: none;" in still[0]
+
+
+def test_each_feature_tile_names_its_screenshot():
+    home = (pathlib.Path(__file__).parents[2] / "docs" / "README.md").read_text()
+    for tile, shot in (("mods", "mods.webp"), ("replays", "replays.webp")):
+        assert f'class="pl-feature pl-feature--{tile}"' in home
+        assert f'url("../images/home/{shot}")' in rule(f".md-typeset .pl-feature--{tile}")
+
+
 MKDOCS = (pathlib.Path(__file__).parents[2] / "mkdocs.yml").read_text()
 
 

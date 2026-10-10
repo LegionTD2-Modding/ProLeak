@@ -18,23 +18,32 @@ hide:
 
 </div>
 
+<div class="pl-features" markdown>
+
+<div class="pl-feature pl-feature--mods" markdown>
+
+## [:material-puzzle: Install and create mods](plugins.md){ .pl-card-link }
+
+Mods made with ProLeak are called plugins. They read and change the game, from its units and
+data to its menus, sounds and hotkeys. The Mods menu installs them and keeps them up to date,
+and a plugin of your own needs only a few lines of Python: see [Your first
+plugin](first-plugin.md).
+
+</div>
+
+<div class="pl-feature pl-feature--replays" markdown>
+
+## [:material-replay: Replay your games](replay-your-games.md){ .pl-card-link }
+
+ProLeak can save every game you play, official or local, to a single file you can keep and
+share. Watch it again as a spectator or from your own seat with your HUD, from the **Watch**
+button in your match history.
+
+</div>
+
+</div>
+
 <div class="grid cards" markdown>
-
--   :material-puzzle:{ .lg .middle } **[Plugins](first-plugin.md){ .pl-card-link }**
-
-    ---
-
-    Python plugins that read and change the game: its players, units and data, its menus and
-    sounds, chat commands and hotkeys. Players install them from the Mods menu, and each start of
-    the game updates them; a plugin needs only a folder and a few lines of Python.
-
--   :material-replay:{ .lg .middle } **[Replay your games](replay-your-games.md){ .pl-card-link }**
-
-    ---
-
-    ProLeak can save every game you play, official or local, to a single file you can keep and
-    share. Watch it again as a spectator or from your own seat with your HUD, from the **Watch**
-    button in your match history.
 
 -   :material-server:{ .lg .middle } **[Local games](local-games.md){ .pl-card-link }**
 

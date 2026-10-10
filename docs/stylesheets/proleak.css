@@ -294,6 +294,125 @@
   }
 }
 
+/* The home page's two feature tiles: a screenshot of the feature with its title and text over a
+   dark fade at the foot. Without the screenshot the tile keeps the steel gradient. */
+.md-typeset .pl-features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: 1rem;
+  margin: 0 0 1rem;
+}
+
+.md-typeset .pl-feature {
+  --pl-shot: none;
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  min-height: clamp(22rem, 32vw, 28rem);
+  padding: 1.4rem 1.5rem 1.2rem;
+  overflow: hidden;
+  border-radius: 0.4rem;
+  border-bottom: 3px solid var(--pl-orange);
+  background-color: var(--md-primary-fg-color--dark);
+  color: #eef1f4;
+  box-shadow: var(--md-shadow-z1);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.md-typeset .pl-feature--mods {
+  --pl-shot: url("../images/home/mods.webp");
+}
+
+.md-typeset .pl-feature--replays {
+  --pl-shot: url("../images/home/replays.webp");
+}
+
+.md-typeset .pl-feature::before,
+.md-typeset .pl-feature::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.md-typeset .pl-feature::before {
+  background: var(--pl-shot) center / cover no-repeat,
+    linear-gradient(135deg, var(--md-primary-fg-color--light) 0%, var(--md-primary-fg-color--dark) 100%);
+  transition: transform 0.4s ease;
+}
+
+.md-typeset .pl-feature::after {
+  background: linear-gradient(180deg, #16191d00 20%, #16191dcc 55%, #16191df2 100%);
+}
+
+.md-typeset .pl-feature:hover {
+  transform: translateY(-0.1rem);
+  box-shadow: var(--md-shadow-z2);
+}
+
+.md-typeset .pl-feature:hover::before {
+  transform: scale(1.04);
+}
+
+.md-typeset .pl-feature h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-wrap: balance;
+  text-shadow: 0 1px 3px #16191d;
+}
+
+.md-typeset .pl-feature h2 .headerlink {
+  display: none;
+}
+
+.md-typeset .pl-feature h2 a {
+  color: #ffffff;
+}
+
+.md-typeset .pl-feature h2 .twemoji {
+  color: var(--pl-orange);
+}
+
+.md-typeset .pl-feature p {
+  max-width: 36rem;
+  margin: 0;
+  color: #eef1f4e6;
+  text-shadow: 0 1px 2px #16191d;
+}
+
+/* As on the cards, the title's link covers the tile, and the links in its text sit above it. */
+.md-typeset .pl-feature .pl-card-link::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+}
+
+.md-typeset .pl-feature p a {
+  position: relative;
+  z-index: 2;
+  color: #f5a547;
+}
+
+.md-typeset .pl-feature p strong {
+  color: #ffffff;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .md-typeset .pl-feature,
+  .md-typeset .pl-feature::before {
+    transition: none;
+  }
+  .md-typeset .pl-feature:hover,
+  .md-typeset .pl-feature:hover::before {
+    transform: none;
+  }
+}
+
 .md-typeset .grid.cards .twemoji.lg,
 .md-typeset .grid.cards > ul > li > p > .twemoji:first-child {
   color: var(--pl-orange);
