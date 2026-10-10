@@ -2,6 +2,9 @@
 // (data-pl-windows, data-pl-linux) and the version (data-pl-version); as the page opens it shows
 // the visitor's system's icon (data-pl-os), links that system's file and names the system.
 // Without a file for it, the button keeps its link and words; on another system, its icon too.
+// A visit from get.proleak.org lands on the install page at #get: the page moves to the automatic
+// install, opens the visitor's system's tab and downloads that system's file when the release
+// build linked one.
 var ProLeakSetup = (function () {
   "use strict";
   var Served = /^https:\/\/github\.com\/LegionTD2-Modding\/ProLeak\/releases\/latest\/download\/(ProLeakSetup\.exe|ProLeakSetup-x86_64\.AppImage)$/;
@@ -33,14 +36,44 @@ var ProLeakSetup = (function () {
     }
   }
 
-  return { system: system, apply: apply };
+  // The tab of the tabbed set that holds this element, turned on.
+  function openTab(element) {
+    var block = element && element.closest ? element.closest(".tabbed-block") : null;
+    var set = block && block.closest ? block.closest(".tabbed-set") : null;
+    if (!set) { return; }
+    var blocks = set.querySelectorAll(".tabbed-content > .tabbed-block");
+    var inputs = set.querySelectorAll(".tabbed-set > input");
+    for (var i = 0; i < blocks.length; i++) {
+      if (blocks[i] === block && inputs[i]) { inputs[i].checked = true; }
+    }
+  }
+
+  function arrive(doc, nav, loc, hist) {
+    if (!loc || loc.hash !== "#get") { return null; }
+    if (hist && hist.replaceState) { hist.replaceState(null, "", "#automatic-install"); }
+    var own = system(nav);
+    var link = own && doc.querySelector ? doc.querySelector('[data-pl-setup="' + own + '"]') : null;
+    openTab(link);
+    var section = doc.getElementById ? doc.getElementById("automatic-install") : null;
+    if (section && section.scrollIntoView) { section.scrollIntoView(); }
+    var url = link ? link.getAttribute("href") : null;
+    if (!url || !Served.test(url)) { return null; }
+    loc.assign(url);
+    return url;
+  }
+
+  return { system: system, apply: apply, arrive: arrive };
 }());
 
 if (typeof module !== "undefined") {
   module.exports = ProLeakSetup;
 } else if (typeof document$ !== "undefined") {
   // Instant navigation swaps the page without reloading the scripts.
-  document$.subscribe(function () { ProLeakSetup.apply(document, navigator); });
+  document$.subscribe(function () {
+    ProLeakSetup.apply(document, navigator);
+    ProLeakSetup.arrive(document, navigator, location, history);
+  });
 } else {
   ProLeakSetup.apply(document, navigator);
+  ProLeakSetup.arrive(document, navigator, location, history);
 }
