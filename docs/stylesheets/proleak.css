@@ -93,20 +93,46 @@
   margin-left: 0.2rem;
 }
 
-/* The home page: the logo on the header's band, the buttons under it. */
+/* The home page's blocks (the hero, the feature tiles and the cards) share one shape: the content's
+   width, these corners, the orange edge at their foot and this gap between them. */
+:root {
+  --pl-block-radius: 0.4rem;
+  --pl-block-edge: 3px solid var(--pl-orange);
+  --pl-block-gap: 1rem;
+}
+
+/* The home page: the logo, its tagline and the download button, kept short so the feature tiles
+   show under it. */
 .md-typeset .pl-hero {
   text-align: center;
-  margin: -1.2rem -0.8rem 2rem;
-  padding: 2.5rem 1rem 2rem;
+  margin: 0 0 var(--pl-block-gap);
+  padding: 1.5rem 1rem 1.2rem;
   background: linear-gradient(180deg, var(--md-primary-fg-color) 0%, var(--md-primary-fg-color--dark) 100%);
   color: var(--md-primary-bg-color);
-  border-bottom: 3px solid var(--pl-orange);
-  border-radius: 0 0 0.4rem 0.4rem;
+  border-bottom: var(--pl-block-edge);
+  border-radius: var(--pl-block-radius);
 }
 
 /* The page actions would sit on the hero. */
 .md-content__inner:has(.pl-hero) > .md-content__button {
   display: none;
+}
+
+/* The hero stands one block gap under the tabs, as the blocks stand under it. */
+.md-main__inner:has(.pl-hero) {
+  margin-top: var(--pl-block-gap);
+}
+
+.md-content__inner:has(.pl-hero) {
+  padding-top: 0;
+}
+
+.md-content__inner:has(.pl-hero)::before {
+  display: none;
+}
+
+.md-content__inner:has(.pl-hero) .admonition {
+  border-radius: var(--pl-block-radius);
 }
 
 .md-typeset .pl-hero h1 {
@@ -118,13 +144,13 @@
 }
 
 .md-typeset .pl-hero img {
-  width: min(24rem, 85%);
+  width: min(17rem, 75%);
   height: auto;
 }
 
 .md-typeset .pl-hero .pl-tagline {
-  font-size: 1.25rem;
-  margin: 0.75rem 0 1.5rem;
+  font-size: 1.05rem;
+  margin: 0.4rem 0 1rem;
   color: var(--md-primary-bg-color);
 }
 
@@ -144,8 +170,8 @@
 
 /* Under the hero's buttons, smaller: the other ways to install. */
 .md-typeset .pl-hero .pl-setup-other {
-  margin: 0.5rem 0 0;
-  font-size: 0.7rem;
+  margin: 0.4rem 0 0;
+  font-size: 0.6rem;
 }
 
 .md-typeset .pl-hero .pl-setup-other a {
@@ -159,7 +185,8 @@
 }
 
 /* The hero's buttons rise and glow under the mouse, their icon riding up with them in a short
-   hop; a light sweeps across the orange one now and then. */
+   hop; a light sweeps across the orange one now and then. The light is the button's own
+   background, so the button's corners clip it wherever the button moves. */
 .md-typeset .pl-hero .md-button {
   position: relative;
   overflow: hidden;
@@ -180,24 +207,17 @@
   background-color: var(--pl-orange);
   border-color: var(--pl-orange);
   box-shadow: 0 0.2rem 0.8rem rgba(243, 147, 33, 0.35);
-}
-
-.md-typeset .pl-hero .md-button--primary::after {
-  content: "";
-  position: absolute;
-  top: 0;
-  left: -60%;
-  width: 40%;
-  height: 100%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.45), transparent);
-  transform: skewX(-20deg);
+  background-image: linear-gradient(100deg, transparent 40%, rgba(255, 255, 255, 0.45) 50%, transparent 60%);
+  background-size: 250% 100%;
+  background-repeat: no-repeat;
+  background-position: 100% 0;
   animation: pl-sweep 4s ease-in-out infinite;
-  pointer-events: none;
 }
 
+/* At 100% the light is just past the button's left side, at 0% just past its right. */
 @keyframes pl-sweep {
-  0%, 70% { left: -60%; }
-  100% { left: 130%; }
+  0%, 70% { background-position: 100% 0; }
+  100% { background-position: 0% 0; }
 }
 
 .md-typeset .pl-hero .md-button:hover,
@@ -237,9 +257,9 @@
   .md-typeset .pl-hero .md-button .twemoji {
     transition: none;
   }
-  .md-typeset .pl-hero .md-button--primary::after {
+  .md-typeset .pl-hero .md-button--primary {
     animation: none;
-    display: none;
+    background-image: none;
   }
   .md-typeset .pl-hero .md-button:hover .twemoji,
   .md-typeset .pl-hero .md-button:focus-visible .twemoji {
@@ -249,10 +269,13 @@
 
 .md-typeset .grid.cards {
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  gap: var(--pl-block-gap);
+  margin: 0 0 var(--pl-block-gap);
 }
 
 .md-typeset .grid.cards > ul > li {
-  border-top: 3px solid var(--pl-orange);
+  border-bottom: var(--pl-block-edge);
+  border-radius: var(--pl-block-radius);
 }
 
 .md-typeset .grid.cards > ul > li:hover {
@@ -294,13 +317,14 @@
   }
 }
 
-/* The home page's two feature tiles: a screenshot of the feature with its title and text over a
-   dark fade at the foot. Without the screenshot the tile keeps the steel gradient. */
+/* The home page's two feature tiles: a screenshot of the feature, its title and text at the top
+   over a dark fade, so they show as the page opens and the picture shows under them. Without the
+   screenshot the tile keeps the steel gradient. */
 .md-typeset .pl-features {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
-  gap: 1rem;
-  margin: 0 0 1rem;
+  gap: var(--pl-block-gap);
+  margin: 0 0 var(--pl-block-gap);
 }
 
 .md-typeset .pl-feature {
@@ -309,12 +333,12 @@
   isolation: isolate;
   display: flex;
   flex-direction: column;
-  justify-content: flex-end;
+  justify-content: flex-start;
   min-height: clamp(22rem, 32vw, 28rem);
-  padding: 1.4rem 1.5rem 1.2rem;
+  padding: 1.2rem 1.5rem 1.4rem;
   overflow: hidden;
-  border-radius: 0.4rem;
-  border-bottom: 3px solid var(--pl-orange);
+  border-radius: var(--pl-block-radius);
+  border-bottom: var(--pl-block-edge);
   background-color: var(--md-primary-fg-color--dark);
   color: #eef1f4;
   box-shadow: var(--md-shadow-z1);
@@ -344,7 +368,7 @@
 }
 
 .md-typeset .pl-feature::after {
-  background: linear-gradient(180deg, #16191d00 20%, #16191dcc 55%, #16191df2 100%);
+  background: linear-gradient(180deg, #16191df2 0%, #16191dcc 40%, #16191d00 75%);
 }
 
 .md-typeset .pl-feature:hover {
@@ -427,11 +451,6 @@
   .md-typeset .grid.cards.pl-start {
     grid-template-columns: 1fr;
   }
-}
-
-.md-typeset .grid.cards.pl-start > ul > li {
-  border-top-width: 1px;
-  border-left: 3px solid var(--pl-orange);
 }
 
 /* Steps: a numbered list whose numbers stand out, as Material's own setup pages do. */

@@ -141,7 +141,7 @@ plugins:
         logo: ui/bot-base.svg
 nav:
   - Home: README.md
-  - Using ProLeak:
+  - Getting started:
       - Installing: install.md
       - Plugins: plugins.md
       - Settings: settings.md
