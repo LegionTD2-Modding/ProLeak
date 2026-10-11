@@ -66,6 +66,8 @@ public sealed class CoreServices
     public Action<bool> SetRenderSavings { get; set; } = _ => { };
     /// <summary>Turns the counted cave sends on or off and saves it (the runtime's).</summary>
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
+    /// <summary>Sets the game menu background's opacity in percent and saves it (the runtime's).</summary>
+    public Action<int> SetGameMenuOpacity { get; set; } = _ => { };
     /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
     public Action<ProLeak.Core.Recording.CatchUp> SetReplayCatchUp { get; set; } = _ => { };
     /// <summary>Sets the key acting as a modifier (none clears it) and saves it (the runtime's): null, or why not.</summary>
@@ -627,6 +629,13 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetCountCaveSends");
         _s.SetCountCaveSends(on);
+    }
+
+    /// <summary>Sets the game menu background's opacity (<c>game_menu_opacity:</c>), 0 to 100, and saves it.</summary>
+    public void SetGameMenuOpacity(int percent)
+    {
+        RequireModsMenu("SetGameMenuOpacity");
+        _s.SetGameMenuOpacity(percent);
     }
 
     /// <summary>

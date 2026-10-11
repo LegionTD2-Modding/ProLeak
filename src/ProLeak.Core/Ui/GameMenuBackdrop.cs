@@ -1,0 +1,24 @@
+using System.Collections.Generic;
+using ProLeak.Core.Logging;
+
+namespace ProLeak.Core.Ui;
+
+/// <summary>
+/// The message that sets how opaque the game menu's background is in a match. The game shows its
+/// main menu's wallpaper behind the menu Escape opens, which hides the match; the page draws that
+/// wallpaper at this opacity while the menu shows (ui/gamemenu.js).
+/// </summary>
+public static class GameMenuBackdrop
+{
+    public const string Op = "gamemenu.backdrop";
+
+    /// <summary>The message for an opacity in percent, 0 to 100 (outside it, the nearest end).</summary>
+    public static string Message(int percent)
+    {
+        var clamped = percent < 0 ? 0 : percent > 100 ? 100 : percent;
+        return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+        {
+            ["op"] = Op, ["id"] = LogHub.CoreSource + "/gamemenu", ["opacity"] = clamped / 100.0,
+        });
+    }
+}

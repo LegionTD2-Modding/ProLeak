@@ -248,6 +248,30 @@ budgets:
     }
 
     [Fact]
+    public void TheGameMenuOpacityIsReadAsAPercentAndAnythingElseIsRefused()
+    {
+        Assert.Equal(CoreConfig.DefaultGameMenuOpacity, CoreConfig.Load(Path.Combine(_dir, "none.yml")).GameMenuOpacity);
+        Assert.Equal(40, CoreConfig.Load(Write("menu.yml", "game_menu_opacity: 40\n")).GameMenuOpacity);
+        Assert.Equal(0, CoreConfig.Load(Write("menu-clear.yml", "game_menu_opacity: 0\n")).GameMenuOpacity);
+        foreach (var bad in new[] { "101", "-5", "0.5", "half" })
+        {
+            var c = CoreConfig.Load(Write("bad-menu.yml", "game_menu_opacity: " + bad + "\n"));
+            Assert.Equal(CoreConfig.DefaultGameMenuOpacity, c.GameMenuOpacity);
+            Assert.Contains("game_menu_opacity: expected a whole number from 0 to 100", c.Warnings);
+        }
+    }
+
+    [Fact]
+    public void TheGameMenuOpacityIsSavedOnlyWhenNotTheDefault()
+    {
+        var path = Path.Combine(_dir, "saved-menu.yml");
+        new CoreConfig { GameMenuOpacity = 35 }.Save(path);
+        Assert.Equal(35, CoreConfig.Load(path).GameMenuOpacity);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("game_menu_opacity", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void CountedCaveSendsAreSavedOnlyWhenOff()
     {
         var path = Path.Combine(_dir, "saved-cave.yml");

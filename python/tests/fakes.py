@@ -347,6 +347,7 @@ class FakeBridge:
         self.dev = False
         self.savings = True
         self.cave_counts = True
+        self.game_menu_opacity = 100
         self.modifier_keys = {"alt": "Mouse4"}
         self.modifier_sets = []
         self.catch_up = "smooth"
@@ -439,6 +440,7 @@ class FakeBridge:
     def StatusJson(self): return json.dumps({"version": "0.1.0", "game_built": "26.9", "game_running": "26.9", "dev": self.dev,
                                                    "render_savings": self.savings,
                                                    "count_cave_sends": self.cave_counts, "replay_catch_up": self.catch_up,
+                                                   "game_menu_opacity": self.game_menu_opacity,
                                                    "modifier_keys": dict(self.modifier_keys),
                                                    "replay": dict(self.replay)})
 
@@ -679,6 +681,10 @@ class FakeBridge:
     def SetCountCaveSends(self, on):
         self.cave_sets = getattr(self, "cave_sets", []) + [on]
         self.cave_counts = on
+
+    def SetGameMenuOpacity(self, percent):
+        self.menu_opacity_sets = getattr(self, "menu_opacity_sets", []) + [percent]
+        self.game_menu_opacity = percent
 
     def SetReplayCatchUp(self, level):
         self.catch_up_sets = getattr(self, "catch_up_sets", []) + [level]

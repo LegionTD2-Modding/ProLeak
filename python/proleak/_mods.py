@@ -322,7 +322,8 @@ def _cleared():
 
 def _settings(status):
     """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens and
-    the grouped cave sends, both on unless turned off. Replay settings: what a replay starts with (its view,
+    the grouped cave sends, both on unless turned off, and the game menu's background in a match.
+    Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
     lane shown in build phases and where its fighters' icons show, and how a jump catches up. The
     special settings end with the keys that act as Shift, Ctrl and Alt."""
@@ -342,6 +343,10 @@ def _settings(status):
                               "The mercenaries and king upgrades sent to a lane show over its cave once for each kind, "
                               "with how many on the icon. Off, one icon for each, as the game shows them. Applies from "
                               "the next game."),
+                     ui._help(ui.slider("Game menu background", 0, 100, step=5,
+                                        bind=ui.state(status.get("game_menu_opacity", 100)), on_change=_set_game_menu_opacity),
+                              "How much the background of the menu Escape opens in a match hides the game, in percent. "
+                              "At 100 it hides the game, as the game does; lower, the game shows through it."),
                      *[_modifier_key(modifier, status) for modifier in _MODIFIERS]),
             ui.group(ui.heading("Replay settings"),
                      _replay_choice("View at the start", "replay_start_view", _VIEWS, replay,
@@ -447,6 +452,10 @@ def _set_modifier_key(modifier, key):
 def _set_cave_counts(on):
     _runtime.bridge().SetCountCaveSends(bool(on))
     ui.refresh("mods")
+
+
+def _set_game_menu_opacity(value):
+    _runtime.bridge().SetGameMenuOpacity(int(round(float(value))))
 
 
 def _set_savings(on):

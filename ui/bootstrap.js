@@ -25,6 +25,8 @@
   }
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
+  // The game menu in a match, over the match at the opacity the setting gives.
+  var GameMenu = window.ProLeakGameMenu ? ProLeakGameMenu.create(window.document) : null;
   // A watched game's top bar: every wave, a player's results on them, a click to go there.
   var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
     return Playbar ? Playbar.seekWave(wave) : false;
@@ -404,6 +406,7 @@
 
   ops['history.recordings'] = function (m) { if (History) { History.set(m); } };
   ops['stickers.donors'] = function (m) { if (Stickers) { Stickers.donors(m.donors); } };
+  ops['gamemenu.backdrop'] = function (m) { if (GameMenu) { GameMenu.opacity(m.opacity); } };
 
   // The match history page tells its rows whose history it shows through these two bindings,
   // which it assigns again each time it mounts: ProLeak hears every assignment's calls.
@@ -457,6 +460,7 @@
     var was = P.view;
     P.view = v;
     if (Playbar) { Playbar.view(v); }
+    if (GameMenu) { GameMenu.view(v); }
     if (v === 'training' && was !== 'training') { send({ op: 'modes.want', id: 'core/modes' }); }
     if (v === 'credits' && P.opening) {
       if (P.open && P.open !== P.opening) { close(); }

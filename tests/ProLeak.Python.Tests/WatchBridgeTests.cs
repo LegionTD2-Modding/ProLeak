@@ -4,6 +4,8 @@ using System.Collections.Generic;
 using System.Linq;
 using ProLeak.Core.Text;
 using ProLeak.Core.Recording;
+using ProLeak.Core.Config;
+using ProLeak.Core.Ui;
 using Xunit;
 
 namespace ProLeak.Python.Tests;
@@ -119,6 +121,25 @@ public class WatchBridgeTests
             Assert.Equal(CatchUp.Smooth, _f.Runtime.Config.ReplayCatchUp);
         }
         finally { AsCore(() => _f.Runtime.Bridge.SetReplayCatchUp("fastest")); }
+    }
+
+    // The Mods menu's slider sets the game menu's opacity, saves it and tells the game's page; a
+    // plugin cannot, and neither can a value outside 0 to 100.
+    [Fact]
+    public void OnlyTheModsMenuSetsTheGameMenuOpacityAndThePageHearsIt()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetGameMenuOpacity(40));
+        Assert.Equal(CoreConfig.DefaultGameMenuOpacity, _f.Runtime.Config.GameMenuOpacity);
+        Assert.Throws<ArgumentOutOfRangeException>(() => AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(101); return null; }));
+        try
+        {
+            _f.Game.UiSent.Clear();
+            AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(40); return null; });
+            Assert.Equal(40, _f.Runtime.Config.GameMenuOpacity);
+            Assert.Equal(40, CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath).GameMenuOpacity);
+            Assert.Contains(GameMenuBackdrop.Message(40), _f.Game.UiSent);
+        }
+        finally { AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(CoreConfig.DefaultGameMenuOpacity); return null; }); }
     }
 
     [Fact]

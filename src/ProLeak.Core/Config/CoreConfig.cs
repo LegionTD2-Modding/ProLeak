@@ -78,6 +78,16 @@ public sealed class CoreConfig
     /// </summary>
     public bool CountCaveSends { get; set; } = true;
 
+    /// <summary>The game menu background's opacity a new player gets, in percent.</summary>
+    public const int DefaultGameMenuOpacity = 100;
+
+    /// <summary>
+    /// How opaque the background of the menu that Escape opens in a match is, in percent
+    /// (<c>game_menu_opacity:</c>, 0 to 100): 100 hides the match, as the game does, and less lets it
+    /// show through. It applies the next time the menu shows.
+    /// </summary>
+    public int GameMenuOpacity { get; set; } = DefaultGameMenuOpacity;
+
     /// <summary>
     /// The key acting as each modifier (<c>shift_key:</c>, <c>ctrl_key:</c>, <c>alt_key:</c>; see
     /// <see cref="ModifierBinds"/>), by the modifier's name; a modifier with none is absent.
@@ -264,6 +274,10 @@ public sealed class CoreConfig
                 case "count_cave_sends":
                     if (scalar == "true" || scalar == "false") { c.CountCaveSends = scalar == "true"; }
                     else { c._warnings.Add("count_cave_sends: expected true or false"); }
+                    break;
+                case "game_menu_opacity":
+                    if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var opacity) && opacity <= 100) { c.GameMenuOpacity = opacity; }
+                    else { c._warnings.Add("game_menu_opacity: expected a whole number from 0 to 100"); }
                     break;
                 case "shift_key":
                 case "ctrl_key":
@@ -459,6 +473,7 @@ public sealed class CoreConfig
         if (!Record) { root.Add("record", "false"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
+        if (GameMenuOpacity != DefaultGameMenuOpacity) { root.Add("game_menu_opacity", GameMenuOpacity.ToString(CultureInfo.InvariantCulture)); }
         foreach (var modifier in ModifierBinds.Modifiers.Where(ModifierKeys.ContainsKey)) { root.Add(modifier + "_key", ModifierKeys[modifier]); }
         if (!ReplayKeepUnits) { root.Add("replay_keep_units", "false"); }
         if (ReplayCatchUp != ProLeak.Core.Recording.CatchUp.Fastest) { root.Add("replay_catch_up", ProLeak.Core.Recording.CatchUps.Name(ReplayCatchUp)); }

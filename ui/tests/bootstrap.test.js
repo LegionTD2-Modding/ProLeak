@@ -425,3 +425,24 @@ test('a page opened on a tab shows that tab', () => {
   b.toPage({ op: 'page.open', id: 'core/mods' });
   assert.strictEqual(window.ProLeak.pages['core/mods'].tabs.tabs0, 'Multiplayer');
 });
+
+test('the game menu in a match shows the match through the wallpaper at the opacity ProLeak sends', () => {
+  const styles = {};
+  global.document = {
+    head: { appendChild: (el) => { styles[el.id] = el; } },
+    getElementById: (id) => styles[id] || null,
+    createElement: () => ({ id: '', textContent: '' }),
+  };
+  global.ProLeakGameMenu = require('../gamemenu.js');
+  try {
+    const b = loadBootstrap({ inGame: true });
+    b.toPage({ op: 'gamemenu.backdrop', id: 'core/gamemenu', opacity: 0.3 });
+    engine.trigger('loadView', 'gamemenu');
+    assert.strictEqual(styles['proleak-gamemenu'].textContent, '#WallpaperApp{opacity:0.3}');
+    engine.trigger('loadView', 'game');
+    assert.strictEqual(styles['proleak-gamemenu'].textContent, '');
+  } finally {
+    delete global.ProLeakGameMenu;
+    delete global.document;
+  }
+});
