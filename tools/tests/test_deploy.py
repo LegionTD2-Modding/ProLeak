@@ -76,3 +76,71 @@ def test_a_game_it_cannot_find_or_cannot_build_against_is_refused(tmp_path):
     assert run.returncode == 1 and "holds no Legion TD 2.exe" in run.stderr
     run = deploy(repo, home, str(game(tmp_path / "bare", managed=False)))
     assert run.returncode == 1 and "holds no Assembly-CSharp.dll" in run.stderr
+
+
+def test_deploy_only_reads_git():
+    calls = re.findall(r"\bgit\b[^\n]*", (ROOT / "tools" / "deploy.sh").read_text())
+    runs = [c for c in calls if c.startswith("git -C")]
+    assert runs == ["git -C \"$root\" tag --list 'v[0-9]*' --sort=-version:refname | head -n1)"]
+
+
+def test_print_leaves_the_tags_as_they_were(tmp_path):
+    repo = checkout(tmp_path, ["v0.1.0"])
+    home = tmp_path / "home"
+    home.mkdir()
+    assert deploy(repo, home, str(game(tmp_path / "g"))).returncode == 0
+    tags = subprocess.run(["git", "-C", str(repo), "tag", "--list"], capture_output=True, text=True, check=True)
+    assert tags.stdout == "v0.1.0\n"
+
+
+def plugin(folder, manifest):
+    folder.mkdir(parents=True)
+    if manifest is not None:
+        (folder / "plugin.yml").write_text(manifest)
+    return folder
+
+
+def test_plugins_and_settings_install_with_it_from_relative_or_absolute_paths(tmp_path):
+    repo = checkout(tmp_path, [])
+    home = tmp_path / "home"
+    home.mkdir()
+    where = game(tmp_path / "g")
+    one = plugin(tmp_path / "work" / "one", "id: me.one\nname: One\n")
+    two = plugin(tmp_path / "two", 'id: "me.two-b"  # quoted\n')
+    settings = tmp_path / "settings"
+    settings.mkdir()
+    (settings / "proleak.yml").write_text("dev: true\n")
+    (settings / "me.one.yml").write_text("size: 2\n")
+    (settings / ".hidden").write_text("")
+    env = dict(os.environ, HOME=str(home))
+    run = subprocess.run(["bash", str(repo / "tools" / "deploy.sh"), "--print", "--plugins", f'["work/one", "{two}"]',
+                          "--config", "settings", str(where)], env=env, cwd=tmp_path, capture_output=True, text=True)
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines()[3:] == [f"plugin: me.one from {one}", f"plugin: me.two-b from {two}",
+                                           f"config: me.one.yml from {settings}/me.one.yml",
+                                           f"config: proleak.yml from {settings}/proleak.yml"]
+    # One path needs no list; one settings file goes alone.
+    run = subprocess.run(["bash", str(repo / "tools" / "deploy.sh"), "--print", "--plugins", "work/one",
+                          "--config", "settings/proleak.yml", str(where)], env=env, cwd=tmp_path, capture_output=True, text=True)
+    assert run.stdout.splitlines()[3:] == [f"plugin: me.one from {one}", f"config: proleak.yml from {settings}/proleak.yml"]
+
+
+def test_a_plugin_or_settings_it_cannot_install_stops_it_before_the_build(tmp_path):
+    repo = checkout(tmp_path, [])
+    home = tmp_path / "home"
+    home.mkdir()
+    where = str(game(tmp_path / "g"))
+    plugin(tmp_path / "bare", None)
+    plugin(tmp_path / "bad", "id: Not_An.Id\n")
+    plugin(tmp_path / "a", "id: me.same\n")
+    plugin(tmp_path / "b", "id: me.same\n")
+    for args, said in [(["--plugins", '["nowhere"]'], "no plugin folder at nowhere"),
+                       (["--plugins", '["bare"]'], "holds no plugin.yml"),
+                       (["--plugins", '["bad"]'], "has no valid id"),
+                       (["--plugins", '["a", "b"]'], "two plugin folders have the id me.same"),
+                       (["--plugins", '["a",'], "is no JSON list of paths"),
+                       (["--config", "nothing.yml"], "no settings file or folder at nothing.yml")]:
+        run = subprocess.run(["bash", str(repo / "tools" / "deploy.sh"), "--print", *args, where],
+                             env=dict(os.environ, HOME=str(home)), cwd=tmp_path, capture_output=True, text=True)
+        assert run.returncode != 0 and said in run.stderr, (args, run.stderr)
+        assert "version:" not in run.stdout

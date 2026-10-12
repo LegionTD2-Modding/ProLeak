@@ -3,6 +3,8 @@ SHELL := /bin/bash
 
 VERSION ?= 0.0.0
 GAME ?=
+PLUGINS ?=
+CONFIG ?=
 MSIX_RELEASE ?=
 PWSH ?= $(shell command -v pwsh 2>/dev/null)
 
@@ -18,7 +20,9 @@ help:
 	@echo "    stubs              the game assemblies in refs/, built from refs/stubs (replaces"
 	@echo "                       the ones there)"
 	@echo "    deploy             build against the game's own assemblies and install into it"
-	@echo "                       (GAME=folder, else the one Steam's libraries hold)"
+	@echo "                       (GAME=folder, else the one Steam's libraries hold;"
+	@echo "                       PLUGINS='[\"path\", ...]' installs plugins with it;"
+	@echo "                       CONFIG=file or folder replaces those settings files)"
 	@echo "    deploy-print       the game folder, assemblies and version deploy would use"
 	@echo "    package            dist/ProLeak_\$$VERSION.zip and its SHA256SUMS"
 	@echo "    installers         installer-exe + installer-appimage"
@@ -48,12 +52,14 @@ stubs:
 	tools/game-stubs.sh
 
 .PHONY: deploy
+DEPLOY_ARGS = $(if $(PLUGINS),--plugins '$(PLUGINS)') $(if $(CONFIG),--config "$(CONFIG)") $(if $(GAME),"$(GAME)")
+
 deploy:
-	tools/deploy.sh $(if $(GAME),"$(GAME)")
+	tools/deploy.sh $(DEPLOY_ARGS)
 
 .PHONY: deploy-print
 deploy-print:
-	@tools/deploy.sh --print $(if $(GAME),"$(GAME)")
+	@tools/deploy.sh --print $(DEPLOY_ARGS)
 
 .PHONY: package
 package:

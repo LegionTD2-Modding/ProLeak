@@ -64,7 +64,9 @@ Every pinned version lives in [versions.yml](versions.yml).
 The [Makefile](Makefile) runs the same steps and builds the installers and the release zip;
 `make help` lists its targets, and `make clean` removes every build output. `make deploy` builds
 ProLeak against the game Steam has installed and installs it there
-([tools/deploy.sh](tools/deploy.sh); `GAME=folder` picks another install).
+([tools/deploy.sh](tools/deploy.sh)): `GAME=folder` picks another install,
+`PLUGINS='["path", ...]'` installs plugin folders with it, and `CONFIG=path` puts a settings file
+or folder in `ProLeak/config`, which it otherwise leaves as it is.
 
 ## License
 
