@@ -2,6 +2,7 @@ SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
 VERSION ?= 0.0.0
+GAME ?=
 MSIX_RELEASE ?=
 PWSH ?= $(shell command -v pwsh 2>/dev/null)
 
@@ -16,6 +17,9 @@ help:
 	@echo "    build              the solution: ProLeak, its tools and the installer (Release)"
 	@echo "    stubs              the game assemblies in refs/, built from refs/stubs (replaces"
 	@echo "                       the ones there)"
+	@echo "    deploy             build against the game's own assemblies and install into it"
+	@echo "                       (GAME=folder, else the one Steam's libraries hold)"
+	@echo "    deploy-print       the game folder, assemblies and version deploy would use"
 	@echo "    package            dist/ProLeak_\$$VERSION.zip and its SHA256SUMS"
 	@echo "    installers         installer-exe + installer-appimage"
 	@echo "    installer-exe      installer/out/ProLeakSetup.exe"
@@ -33,7 +37,7 @@ help:
 	@echo "    clean              bin/ obj/ dist/ site/ installer/out/ and Python caches"
 	@echo "    distclean          clean + the docs plugin cache (.cache/) and python/.venv"
 	@echo
-	@echo "  Variables: VERSION=$(VERSION)  PWSH=$(if $(PWSH),$(PWSH),<none>)"
+	@echo "  Variables: VERSION=$(VERSION)  GAME=$(if $(GAME),$(GAME),<Steam's>)  PWSH=$(if $(PWSH),$(PWSH),<none>)"
 
 .PHONY: build
 build:
@@ -42,6 +46,14 @@ build:
 .PHONY: stubs
 stubs:
 	tools/game-stubs.sh
+
+.PHONY: deploy
+deploy:
+	tools/deploy.sh $(if $(GAME),"$(GAME)")
+
+.PHONY: deploy-print
+deploy-print:
+	@tools/deploy.sh --print $(if $(GAME),"$(GAME)")
 
 .PHONY: package
 package:

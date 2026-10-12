@@ -62,7 +62,9 @@ check the API names and events it uses.
 Every pinned version lives in [versions.yml](versions.yml).
 
 The [Makefile](Makefile) runs the same steps and builds the installers and the release zip;
-`make help` lists its targets, and `make clean` removes every build output.
+`make help` lists its targets, and `make clean` removes every build output. `make deploy` builds
+ProLeak against the game Steam has installed and installs it there
+([tools/deploy.sh](tools/deploy.sh); `GAME=folder` picks another install).
 
 ## License
 
