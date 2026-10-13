@@ -5,6 +5,13 @@ VERSION ?= 0.0.0
 GAME ?=
 PLUGINS ?=
 CONFIG ?=
+UPDATES ?= $(or $(XDG_CACHE_HOME),$(HOME)/.cache)/proleak/updates
+MAPS ?=
+RULES ?=
+BEFORE ?=
+STEPS ?=
+RULES_COMMAND ?=
+EXTRA_TESTS ?=
 MSIX_RELEASE ?=
 PWSH ?= $(shell command -v pwsh 2>/dev/null)
 
@@ -31,6 +38,8 @@ help:
 	@echo "    installer-msix     the Store package's folder, installer/out/layout"
 	@echo "    docs               the site, strict, into site/"
 	@echo "    docs-serve         a live preview of the site"
+	@echo "    update-report      after a game update: what changed and what ProLeak needs, in"
+	@echo "                       \$$UPDATES/<version>-<build>/report.md (GAME, BEFORE, STEPS, ...)"
 	@echo
 	@echo "  Check"
 	@echo "    test               every suite CI runs: test-cs test-python test-tools test-client"
@@ -80,6 +89,14 @@ installer-appimage:
 .PHONY: installer-msix
 installer-msix:
 	installer/tools/build.sh msix --version "$(VERSION)" $(if $(MSIX_RELEASE),--release "$(MSIX_RELEASE)")
+
+.PHONY: update-report
+update-report:
+	@game="$(GAME)"; [ -n "$$game" ] || game=$$(tools/find-game.sh) || exit 1; \
+	python3 tools/game-update.py --game "$$game" --out "$(UPDATES)" \
+	  $(if $(MAPS),--maps "$(MAPS)") $(if $(RULES),--rules "$(RULES)") $(if $(BEFORE),--before "$(BEFORE)") \
+	  $(if $(STEPS),--steps "$(STEPS)") $(if $(RULES_COMMAND),--rules-command '$(RULES_COMMAND)') \
+	  $(if $(EXTRA_TESTS),--extra-tests '$(EXTRA_TESTS)')
 
 .PHONY: docs
 docs:

@@ -73,6 +73,18 @@ public class PinsTests
         Assert.Matches($@"self\.budget = {plugin}\b", fakes);
     }
 
+    // The dotnet tools the game files are made with (the stripped assemblies, the decompiles) are
+    // the pinned ones.
+    [Theory]
+    [InlineData("jetbrains.refasmer.clitool", "refasmer")]
+    [InlineData("bepinex.assemblypublicizer.cli", "assembly_publicizer")]
+    [InlineData("ilspycmd", "ilspycmd")]
+    public void TheLocalDotnetToolsAreThePinnedOnes(string tool, string key)
+    {
+        using var json = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root, ".config", "dotnet-tools.json")));
+        Assert.Equal(Pins()[key], json.RootElement.GetProperty("tools").GetProperty(tool).GetProperty("version").GetString());
+    }
+
     [Fact]
     public void SdkMatchesPin()
     {

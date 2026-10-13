@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "jetbrains.refasmer.clitool": { "version": "2.0.3", "commands": ["refasmer"] },
+    "bepinex.assemblypublicizer.cli": { "version": "0.4.3", "commands": ["assembly-publicizer"] },
+    "ilspycmd": { "version": "11.1.0.9782", "commands": ["ilspycmd"] }
+  }
+}

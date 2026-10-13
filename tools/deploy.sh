@@ -3,8 +3,8 @@
 # it, as install.sh installs a release (BepInEx too when the game has none). It leaves the
 # player's settings (ProLeak/config) as they are unless --config gives new ones.
 # Usage: tools/deploy.sh [--print] [--plugins LIST] [--config PATH] [GAME_DIR]
-#   GAME_DIR        the game folder; without it, the one Steam's libraries hold, as install.sh
-#                   finds it
+#   GAME_DIR        the game folder; without it, the one Steam's libraries hold
+#                   (tools/find-game.sh)
 #   --plugins LIST  plugin folders to install with it, as a JSON list of paths (["a", "/b"]) or
 #                   one path; each goes to ProLeak/plugins/<its id>, without hidden files
 #   --config PATH   a settings file, or a folder of them, put in ProLeak/config in place of the
@@ -27,25 +27,8 @@ while [ $# -gt 0 ]; do
   esac
 done
 
-# The same libraries, in the same order, as install.sh's find_game.
-find_game() {
-  local vdf lib
-  for vdf in "$HOME/.steam/steam/steamapps/libraryfolders.vdf" \
-             "$HOME/.local/share/Steam/steamapps/libraryfolders.vdf" \
-             "$HOME/.var/app/com.valvesoftware.Steam/.local/share/Steam/steamapps/libraryfolders.vdf"; do
-    [ -f "$vdf" ] || continue
-    while IFS= read -r lib; do
-      if [ -f "$lib/steamapps/common/Legion TD 2/Legion TD 2.exe" ]; then
-        echo "$lib/steamapps/common/Legion TD 2"
-        return 0
-      fi
-    done < <(grep -oE '"path"[[:space:]]+"[^"]+"' "$vdf" | sed -E 's/.*"([^"]+)"$/\1/')
-  done
-  return 1
-}
-
 if [ -z "$game" ]; then
-  game=$(find_game) || { echo "deploy: Legion TD 2 is in none of Steam's libraries; pass its folder" >&2; exit 1; }
+  game=$("$root/tools/find-game.sh") || exit 1
 fi
 [ -f "$game/Legion TD 2.exe" ] || { echo "deploy: $game holds no Legion TD 2.exe" >&2; exit 1; }
 managed="$game/Legion TD 2_Data/Managed"

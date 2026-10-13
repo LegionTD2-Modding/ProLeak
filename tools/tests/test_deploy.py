@@ -13,8 +13,8 @@ def libraries(script):
     return re.findall(r'"([^"]+)"', block)
 
 
-def test_deploy_reads_steams_libraries_as_install_sh_does():
-    assert libraries("tools/deploy.sh") == libraries("install.sh")
+def test_the_game_is_found_in_steams_libraries_as_install_sh_finds_it():
+    assert libraries("tools/find-game.sh") == libraries("install.sh")
     assert len(libraries("install.sh")) == 3
 
 
@@ -22,7 +22,8 @@ def checkout(tmp_path, tags):
     """A checkout holding tools/deploy.sh, tagged as given."""
     repo = tmp_path / "repo"
     (repo / "tools").mkdir(parents=True)
-    shutil.copy(ROOT / "tools" / "deploy.sh", repo / "tools" / "deploy.sh")
+    for tool in ("deploy.sh", "find-game.sh"):
+        shutil.copy(ROOT / "tools" / tool, repo / "tools" / tool)
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
     subprocess.run(git[:3] + ["init", "-q"], check=True)
     subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "start"], check=True)
@@ -69,7 +70,7 @@ def test_a_game_it_cannot_find_or_cannot_build_against_is_refused(tmp_path):
     home = tmp_path / "home"
     home.mkdir()
     run = deploy(repo, home)
-    assert run.returncode == 1 and "in none of Steam's libraries" in run.stderr
+    assert run.returncode == 1 and "is in none of Steam's libraries" in run.stderr
     empty = tmp_path / "empty"
     empty.mkdir()
     run = deploy(repo, home, str(empty))

@@ -21,5 +21,9 @@
     <Project Path="tools/DemoInfo/DemoInfo.csproj" />
     <Project Path="tools/GameStubs/GameStubs.csproj" />
     <Project Path="tools/ApprovalBot/ApprovalBot.csproj" />
+    <Project Path="tools/CatalogDump/CatalogDump.csproj" />
+    <Project Path="tools/Fingerprints/Fingerprints.csproj" />
+    <Project Path="tools/GameTables/GameTables.csproj" />
+    <Project Path="tools/MessageTable/MessageTable.csproj" />
   </Folder>
 </Solution>

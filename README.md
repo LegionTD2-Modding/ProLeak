@@ -68,6 +68,11 @@ ProLeak against the game Steam has installed and installs it there
 `PLUGINS='["path", ...]'` installs plugin folders with it, and `CONFIG=path` puts a settings file
 or folder in `ProLeak/config`, which it otherwise leaves as it is.
 
+After a game update, `make update-report` regenerates ProLeak's game files from the installed game
+and writes a report of what changed and what ProLeak needs for it
+([tools/game-update.py](tools/game-update.py)). It decompiles with the pinned `ilspycmd`, a local
+dotnet tool, and keeps each build's game assemblies so the next update compares with them.
+
 ## License
 
 GNU Affero General Public License v3.0; see [LICENSE](LICENSE).
