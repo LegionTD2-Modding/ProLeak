@@ -98,6 +98,8 @@ _pages = {"mods": 0, "recordings": 0}
 # How many rows of each paged list fit their tab, as the page measured it; a guess until then.
 _fits = {}
 _GUESS = {"mods": 5, "recordings": 4}
+# How many entries each paged list held when it was last drawn.
+_totals = {}
 
 
 def _mods_tab(plugins, status, dist):
@@ -167,6 +169,7 @@ def _paged(name, total):
     size = max(1, _fits.get(name) or _GUESS[name])
     pages = max(1, -(-total // size))
     _pages[name] = min(max(0, _pages.get(name, 0)), pages - 1)
+    _totals[name] = total
     return size, _pages[name], pages
 
 
@@ -179,14 +182,26 @@ def _go(name, page):
 
 
 def _fitted(name, rows):
-    """The page measured how many rows of the list `name` fit its tab: the list shows that many,
-    the first of the page shown kept in view."""
+    """The page measured how many rows of the list `name` fit its tab (as it opens, or after the
+    window changed size): the list shows that many, on the page that holds the most of the entries
+    shown before."""
     if name not in _GUESS or _fits.get(name) == rows:
         return
-    first = _pages.get(name, 0) * (_fits.get(name) or _GUESS[name])
+    size = _fits.get(name) or _GUESS[name]
+    first = _pages.get(name, 0) * size
     _fits[name] = rows
-    _pages[name] = first // rows
+    _pages[name] = _page_keeping(first, size, _totals.get(name, first + size), rows)
     ui.refresh("mods")
+
+
+def _page_keeping(first, shown, total, size):
+    """The page of `size` entries that holds the most of the `shown` entries from `first` (of
+    `total`), the earliest of them on a tie."""
+    last = min(first + shown, total)
+    if last <= first:
+        return first // size
+    candidates = range(first // size, (last - 1) // size + 1)
+    return max(candidates, key=lambda p: (min(last, (p + 1) * size) - max(first, p * size), -p))
 
 
 def _friends():
@@ -757,11 +772,13 @@ def _recordings():
         found = [r["file"] for r in json.loads(str(bridge.RecordingIndexJson()))
                  if keep(r) and all(w in _recording_haystack(r) for w in words)]
         pages = max(1, -(-len(found) // size))
+        _totals["recordings"] = len(found)
         _pages["recordings"] = page = min(page, pages - 1)
         entries = json.loads(str(bridge.RecordingsNamedJson(json.dumps(found[page * size:(page + 1) * size]))))["recordings"]
     else:
         listing = json.loads(str(bridge.RecordingsJson(size, page * size)))
         pages = max(1, -(-listing["total"] // size))
+        _totals["recordings"] = listing["total"]
         if page >= pages:
             # Recordings went (deleted, moved): the last page there is.
             _pages["recordings"] = page = pages - 1

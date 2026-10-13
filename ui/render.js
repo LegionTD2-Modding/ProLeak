@@ -320,12 +320,18 @@ var ProLeakRender = (function () {
     // makes every row as tall as the tallest it has shown, so its count can grow too.
     pg.fits = pg.fits || {};
     pg.tallest = pg.tallest || {};
-    function fitted(el, p) {
-      var body = el.parentNode;
-      while (body && !(body.className && String(body.className).split(' ').indexOf('proleak-tabbody') >= 0)) { body = body.parentNode; }
+    // Each fit list drawn now, by name, to measure again after the window changes size.
+    pg.fitted = pg.fitted || {};
+    function rowsOf(el, p) {
       // With inner, the rows are the children of the list's one element (the match history's list).
       var list = p.inner && el.children && el.children[0] ? el.children[0] : el;
-      var rows = list.children ? Array.prototype.slice.call(list.children) : [];
+      return list.children ? Array.prototype.slice.call(list.children) : [];
+    }
+    function fitted(el, p) {
+      pg.fitted[p.name] = { el: el, p: p };
+      var body = el.parentNode;
+      while (body && !(body.className && String(body.className).split(' ').indexOf('proleak-tabbody') >= 0)) { body = body.parentNode; }
+      var rows = rowsOf(el, p);
       if (!body || !rows.length || !body.getBoundingClientRect) { return; }
       var rects = rows.map(function (r) { return r.getBoundingClientRect(); });
       var gap = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
@@ -348,6 +354,21 @@ var ProLeakRender = (function () {
       pg.fits[p.name] = fit;
       send({ op: 'fit', page: pg.id, name: String(p.name), rows: fit });
     }
+
+    // The window changed size (the game's resolution): the rows' height and the room change with
+    // it, so each list drawn measures again from nothing, and may now hold more rows.
+    pg.refit = function () {
+      Object.keys(pg.fitted).forEach(function (name) {
+        var drawn = pg.fitted[name];
+        delete pg.fits[name];
+        delete pg.tallest[name];
+        rowsOf(drawn.el, drawn.p).forEach(function (r) { if (r.style) { r.style.minHeight = ''; } });
+        var again = {};
+        for (var k in drawn.p) { if (Object.prototype.hasOwnProperty.call(drawn.p, k)) { again[k] = drawn.p[k]; } }
+        again.guess = true;
+        fitted(drawn.el, again);
+      });
+    };
 
     // A color as hue (0-360) with saturation and value (0-1).
     function toHsv(hex) {
@@ -632,7 +653,7 @@ var ProLeakRender = (function () {
         // the list's top to the tab's foot, and what stands under the list (its page links).
         case 'fit':
           return h('div', { key: node.wid, className: 'proleak-fit proleak-fit-' + String(p.name),
-            ref: function (el) { if (el) { fitted(el, p); } } }, kids());
+            ref: function (el) { if (el) { fitted(el, p); } else { delete pg.fitted[p.name]; } } }, kids());
         // The line over a list: its search, page links, filter and buttons.
         case 'bar': return h('li', { key: node.wid, className: 'proleak-bar' }, kids());
         // The game's "?" alone, beside a button, its text the tooltip.

@@ -446,3 +446,22 @@ test('the game menu in a match shows the match through the wallpaper at the opac
     delete global.document;
   }
 });
+
+test('a change of the window size has the open page measure its lists again and a closed one forget', async () => {
+  const b = loadBootstrap();
+  b.openPage('core/mods', 'Mods');
+  b.toPage({ op: 'page.set', id: 'a.b/other', title: 'Other', tree: { type: 'column', children: [] } });
+  const open = window.ProLeak.pages['core/mods'];
+  const closed = window.ProLeak.pages['a.b/other'];
+  closed.fits = { list: 4 };
+  closed.tallest = { list: 90 };
+  let refits = 0;
+  open.refit = () => { refits++; };
+  b.windowEvents.resize.forEach((fn) => fn());
+  b.windowEvents.resize.forEach((fn) => fn());
+  assert.deepStrictEqual([closed.fits, closed.tallest], [{}, {}]);
+  assert.strictEqual(refits, 0);
+  await new Promise((r) => setTimeout(r, 250));
+  // Once the size settled, once.
+  assert.strictEqual(refits, 1);
+});

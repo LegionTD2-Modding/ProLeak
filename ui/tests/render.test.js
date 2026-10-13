@@ -926,3 +926,55 @@ test('a hint is the game\'s "?" alone, its text the tooltip', () => {
   assert.strictEqual(find(hint, (e) => e.type === 'img').props.src, 'hud/img/small-icons/help.png');
   assert.deepStrictEqual(find(hint, field('tooltiptext')).children, ['Moves the old ones.']);
 });
+
+// The window changes size: the rows and the room change, and a list measured before measures again.
+function resizableDom(rowHeights, top) {
+  const dom = { bottom: 800, heights: rowHeights };
+  const rect = (t, h) => ({ top: t, bottom: t + h, height: h });
+  const rows = rowHeights.map((_, i) => ({
+    style: {},
+    getBoundingClientRect: () => {
+      const y = top + dom.heights.slice(0, i).reduce((a, b) => a + b + 10, 0);
+      return rect(y, dom.heights[i]);
+    },
+  }));
+  const body = { className: 'proleak-tabbody', getBoundingClientRect: () => rect(0, dom.bottom) };
+  const el = { parentNode: body, children: rows, nextSibling: null, getBoundingClientRect: () => rect(top, 0) };
+  return { dom, el, rows };
+}
+
+test('after the window changes size a list measured before measures again, and may hold more rows', () => {
+  const sent = [];
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'fit', wid: 'core/mods/1',
+    props: { name: 'mods', rows: 6, guess: false, even: true }, children: [] } };
+  const el = find(page(pg, (m) => sent.push(m), React, {}), field('proleak-fit'));
+  const { dom, el: list, rows } = resizableDom([100, 100], 100);
+  el.props.ref(list);
+  // Room: 800 - 100 - 12 = 688 for rows of 100 with gaps of 10: 6, as listed, so nothing is said.
+  assert.deepStrictEqual(sent, []);
+  assert.strictEqual(rows[0].style.minHeight, '100px');
+  // A higher resolution: smaller rows in a taller tab. The rows' old height is dropped first.
+  dom.bottom = 1100;
+  dom.heights = [60, 60];
+  pg.refit();
+  assert.deepStrictEqual(sent, [{ op: 'fit', page: 'core/mods', name: 'mods', rows: 14 }]);
+  assert.strictEqual(rows[0].style.minHeight, '60px');
+  // A lower one: fewer.
+  dom.bottom = 500;
+  dom.heights = [100, 100];
+  pg.refit();
+  assert.deepStrictEqual(sent[1], { op: 'fit', page: 'core/mods', name: 'mods', rows: 3 });
+});
+
+test('a list no longer drawn is not measured again', () => {
+  const sent = [];
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'fit', wid: 'core/mods/1',
+    props: { name: 'mods', rows: 6, guess: false, even: true }, children: [] } };
+  const el = find(page(pg, (m) => sent.push(m), React, {}), field('proleak-fit'));
+  const { dom, el: list } = resizableDom([100, 100], 100);
+  el.props.ref(list);
+  el.props.ref(null);
+  dom.bottom = 1100;
+  pg.refit();
+  assert.deepStrictEqual(sent, []);
+});

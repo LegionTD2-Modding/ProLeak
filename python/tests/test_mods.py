@@ -13,6 +13,7 @@ def fresh_view(monkeypatch):
     monkeypatch.setattr(_mods, "_view", {"mods": {"search": "", "filter": "All"}, "recordings": {"search": "", "filter": "All"}})
     monkeypatch.setattr(_mods, "_pages", {"mods": 0, "recordings": 0})
     monkeypatch.setattr(_mods, "_fits", {})
+    monkeypatch.setattr(_mods, "_totals", {})
     monkeypatch.setattr(_mods, "_log_shown", list(_mods._LEVELS))
     monkeypatch.setattr(_mods, "_log_search", [""])
 
@@ -1352,6 +1353,41 @@ def mod_titles(pg):
 
 def plugin(pid, name, state="Loaded", description="d"):
     return {"id": pid, "name": name, "version": "1.0.0", "author": "x", "description": description, "state": state, "reason": ""}
+
+
+def fit(pg, name, rows):
+    _runtime.ui_event("core", json.dumps({"op": "fit", "page": pg["id"], "name": name, "rows": rows}))
+
+
+def test_a_new_count_of_rows_shows_the_page_holding_most_of_the_entries_shown_before(bridge):
+    bridge.plugins = [plugin(f"c.p{i:02d}", f"Plugin {i:02d}") for i in range(20)]
+    bridge.distribution = distribution(plugins={})
+    pg = open_mods(bridge)
+    fit(pg, "mods", 10)
+    pg = go_to(sent(bridge, "page.set")[-1], "Mods", 2)
+    assert mod_titles(pg)[0] == "Plugin 10"
+    # The window shrank: 4 rows a page. Plugins 10 to 19 were shown; pages 4 and 5 each hold four of
+    # them, page 3 two: the earlier of the two best shows.
+    fit(pg, "mods", 4)
+    assert mod_titles(sent(bridge, "page.set")[-1]) == ["Plugin 12", "Plugin 13", "Plugin 14", "Plugin 15"]
+    # It grew again: 7 rows. Plugins 12 to 15 were shown; page 2 (07 to 13) and page 3 (14 to 19)
+    # hold two each: the earlier shows.
+    fit(pg, "mods", 7)
+    assert mod_titles(sent(bridge, "page.set")[-1])[0] == "Plugin 07"
+
+
+def test_a_page_gone_with_a_larger_count_gives_way_to_the_page_holding_its_entries(bridge):
+    bridge.plugins = [plugin(f"c.p{i:02d}", f"Plugin {i:02d}") for i in range(12)]
+    bridge.distribution = distribution(plugins={})
+    pg = open_mods(bridge)
+    fit(pg, "mods", 5)
+    pg = go_to(sent(bridge, "page.set")[-1], "Mods", 3)
+    shown = mod_titles(pg)
+    # The twelve plugins and the registry's two: the last page holds the last four.
+    assert shown[:2] == ["Plugin 10", "Plugin 11"] and len(shown) == 4
+    # Page 3 is gone with 10 rows a page: those four are on page 2, which shows them.
+    fit(pg, "mods", 10)
+    assert mod_titles(sent(bridge, "page.set")[-1])[-4:] == shown
 
 
 def test_the_installed_plugins_stay_in_alphabetical_order_whatever_their_state(bridge):

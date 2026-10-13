@@ -13,6 +13,8 @@
   var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, opening: null, host: null, view: '',
     panels: {}, scripts: {}, back: {} };
   var Host = null;
+  // How long the window's size stays put before an open page measures its lists again, in ms.
+  var ResizeSettle = 200;
   // The logo shows on the Mods page and while a local game loads.
   var Logo = window.ProLeakLogo ? ProLeakLogo.create(window.document) : null;
   var LogoPage = 'core/mods';
@@ -203,6 +205,25 @@
   function draw() {
     if (P.open && P.host) { P.host.forceUpdate(); }
   }
+
+  // A change of the window's size (the game's resolution) changes how many rows of a paged list
+  // fit: a closed page forgets what it measured and measures again when it opens, and the open one
+  // measures again once the size has settled.
+  var refitDue = null;
+  window.addEventListener('resize', function () {
+    for (var id in P.pages) {
+      if (Object.prototype.hasOwnProperty.call(P.pages, id) && id !== P.open) {
+        P.pages[id].fits = {};
+        P.pages[id].tallest = {};
+      }
+    }
+    if (refitDue) { clearTimeout(refitDue); }
+    refitDue = setTimeout(function () {
+      refitDue = null;
+      var pg = P.open ? P.pages[P.open] : null;
+      if (pg && pg.refit) { pg.refit(); }
+    }, ResizeSettle);
+  });
 
   // A page opened from another page (a plugin's settings from the Mods page) goes back to it.
   function open(id, returning) {
