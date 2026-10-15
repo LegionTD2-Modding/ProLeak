@@ -6,13 +6,14 @@
 #   GAME_DIR        the game folder; without it, the one Steam's libraries hold
 #                   (tools/find-game.sh)
 #   --plugins LIST  plugin folders to install with it, as a JSON list of paths (["a", "/b"]) or
-#                   one path; each goes to ProLeak/plugins/<its id>, without hidden files
+#                   one path; each goes to ProLeak/plugins/<its id>: the files git tracks in a
+#                   plugin git tracks (as they are on disk), else its files but hidden ones
 #   --config PATH   a settings file, or a folder of them, put in ProLeak/config in place of the
 #                   files of the same name
 #   --print         prints what it would build and install, and builds nothing
 # Relative paths start from the folder it runs in. The build's version is one patch past the
 # newest v* tag, with -dev (v0.1.0 gives 0.1.1-dev): ProLeak's update at start replaces it only
-# once a newer release is out. Git is only read, never written.
+# once a newer release is out (0.0.1-dev outside a git checkout). Git is only read, never written.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 
@@ -78,13 +79,35 @@ if [ -n "$config" ]; then
   fi
 fi
 
-latest=$(git -C "$root" tag --list 'v[0-9]*' --sort=-version:refname | head -n1)
+latest=$(git -C "$root" tag --list 'v[0-9]*' --sort=-version:refname 2>/dev/null | head -n1 || true)
 core=$(printf '%s\n' "${latest#v}" | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' || echo 0.0.0)
 version="${core%.*}.$(( ${core##*.} + 1 ))-dev"
 
+# The rsync rules that copy only the files git tracks in a plugin folder (each file and the folders
+# above it); nothing when git tracks no plugin.yml there.
+tracked_rules() {
+  git -C "$1" ls-files -z -- . 2>/dev/null | python3 -c '
+import sys
+files = [f for f in sys.stdin.buffer.read().decode().split("\0") if f]
+if "plugin.yml" not in files:
+    sys.exit(0)
+escape = lambda s: "".join("\\" + c if c in "[]*?\\" else c for c in s)
+rules = set()
+for f in files:
+    parts = f.split("/")
+    rules.update("+ /" + escape("/".join(parts[:i])) + "/" for i in range(1, len(parts)))
+    rules.add("+ /" + escape(f))
+print("\n".join(sorted(rules)))
+'
+}
+
 if [ $print = 1 ]; then
   printf 'game: %s\nassemblies: %s\nversion: %s\n' "$game" "$managed" "$version"
-  for i in "${!plugin_ids[@]}"; do printf 'plugin: %s from %s\n' "${plugin_ids[$i]}" "${plugin_dirs[$i]}"; done
+  for i in "${!plugin_ids[@]}"; do
+    how=""
+    [ -z "$(tracked_rules "${plugin_dirs[$i]}")" ] || how=" (the files git tracks)"
+    printf 'plugin: %s from %s%s\n' "${plugin_ids[$i]}" "${plugin_dirs[$i]}" "$how"
+  done
   for f in "${config_files[@]+"${config_files[@]}"}"; do printf 'config: %s from %s\n' "$(basename "$f")" "$f"; done
   exit 0
 fi
@@ -107,8 +130,16 @@ PROLEAK_OFFLINE_DIR="$root/dist/deploy" bash install.sh --game "$game" --version
 
 # Each id was checked above, so each copy lands in a folder of its own under ProLeak/plugins.
 for i in "${!plugin_ids[@]}"; do
-  rsync -a --delete --exclude '.*' --exclude '__pycache__' "${plugin_dirs[$i]}/" "$game/ProLeak/plugins/${plugin_ids[$i]}/"
-  echo "deploy: plugin ${plugin_ids[$i]} installed from ${plugin_dirs[$i]}"
+  dir=${plugin_dirs[$i]}
+  dest="$game/ProLeak/plugins/${plugin_ids[$i]}/"
+  rules=$(tracked_rules "$dir")
+  if [ -n "$rules" ]; then
+    rsync -a --delete --delete-excluded --filter='merge -' --exclude='*' "$dir/" "$dest" <<< "$rules"
+    echo "deploy: plugin ${plugin_ids[$i]} installed from the files git tracks in $dir"
+  else
+    rsync -a --delete --exclude '.*' --exclude '__pycache__' "$dir/" "$dest"
+    echo "deploy: plugin ${plugin_ids[$i]} installed from $dir"
+  fi
 done
 for f in "${config_files[@]+"${config_files[@]}"}"; do
   cp "$f" "$game/ProLeak/config/"

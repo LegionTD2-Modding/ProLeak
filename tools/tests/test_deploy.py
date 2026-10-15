@@ -80,9 +80,8 @@ def test_a_game_it_cannot_find_or_cannot_build_against_is_refused(tmp_path):
 
 
 def test_deploy_only_reads_git():
-    calls = re.findall(r"\bgit\b[^\n]*", (ROOT / "tools" / "deploy.sh").read_text())
-    runs = [c for c in calls if c.startswith("git -C")]
-    assert runs == ["git -C \"$root\" tag --list 'v[0-9]*' --sort=-version:refname | head -n1)"]
+    runs = re.findall(r"\bgit -C \S+ (\S+ \S+)", (ROOT / "tools" / "deploy.sh").read_text())
+    assert runs == ["tag --list", "ls-files -z"]
 
 
 def test_print_leaves_the_tags_as_they_were(tmp_path):
@@ -145,3 +144,33 @@ def test_a_plugin_or_settings_it_cannot_install_stops_it_before_the_build(tmp_pa
                              env=dict(os.environ, HOME=str(home)), cwd=tmp_path, capture_output=True, text=True)
         assert run.returncode != 0 and said in run.stderr, (args, run.stderr)
         assert "version:" not in run.stdout
+
+
+def test_a_plugin_git_tracks_installs_its_tracked_files_and_another_its_visible_ones(tmp_path):
+    repo = checkout(tmp_path, [])
+    home = tmp_path / "home"
+    home.mkdir()
+    tracked = plugin(tmp_path / "tracked", "id: me.tracked\n")
+    (tracked / "main.py").write_text("")
+    (tracked / "notes.txt").write_text("")
+    git = ["git", "-C", str(tracked), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
+    subprocess.run(git[:3] + ["init", "-q"], check=True)
+    subprocess.run(git + ["add", "plugin.yml", "main.py"], check=True)
+    loose = plugin(tmp_path / "loose", "id: me.loose\n")
+    run = deploy(repo, home, "--plugins", f'["{tracked}", "{loose}"]', str(game(tmp_path / "g")))
+    assert run.returncode == 0, run.stderr
+    assert run.stdout.splitlines()[3:] == [f"plugin: me.tracked from {tracked} (the files git tracks)",
+                                           f"plugin: me.loose from {loose}"]
+
+
+def test_the_rules_for_a_tracked_plugin_copy_each_tracked_file_and_the_folders_above_it(tmp_path):
+    folder = plugin(tmp_path / "p", "id: me.p\n")
+    (folder / "art").mkdir()
+    (folder / "art" / "a[1].png").write_text("")
+    (folder / "local.txt").write_text("")
+    subprocess.run(["git", "-C", str(folder), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(folder), "add", "plugin.yml", "art/a[1].png"], check=True)
+    script = (ROOT / "tools" / "deploy.sh").read_text()
+    body = script[script.index("tracked_rules() {"):script.index("\n}\n", script.index("tracked_rules() {")) + 3]
+    out = subprocess.run(["bash", "-c", body + f'\ntracked_rules "{folder}"'], capture_output=True, text=True, check=True)
+    assert out.stdout.splitlines() == ["+ /art/", "+ /art/a\\[1\\].png", "+ /plugin.yml"]
