@@ -1,6 +1,8 @@
 SHELL := /bin/bash
 .DEFAULT_GOAL := help
 
+-include local.mk
+
 VERSION ?= 0.0.0
 GAME ?=
 PLUGINS ?=
