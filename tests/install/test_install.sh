@@ -144,6 +144,22 @@ if out=$(PATH="$work/nonet:$PATH" "$root/install.sh" --game "$kept" 2>&1); then
 fi
 echo "$out" | grep -q "latest release"
 
+# The install ends naming the Proton launch option until Steam starts the game with it.
+fakehome="$work/home"
+conf="$fakehome/.local/share/Steam/userdata/111/config"
+mkdir -p "$conf"
+steam_config() {   # steam_config LAUNCH_OPTIONS
+  printf '"UserLocalConfigStore"\n{\n\t"Software"\n\t{\n\t\t"Valve"\n\t\t{\n\t\t\t"Steam"\n\t\t\t{\n\t\t\t\t"apps"\n\t\t\t\t{\n\t\t\t\t\t"220"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LaunchOptions"\t\t"WINEDLLOVERRIDES=\\"winhttp=n,b\\" %%command%%"\n\t\t\t\t\t}\n\t\t\t\t\t"469600"\n\t\t\t\t\t{\n\t\t\t\t\t\t"LaunchOptions"\t\t"%s"\n\t\t\t\t\t}\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' "$1" > "$conf/localconfig.vdf"
+}
+steam_config ''
+out=$(HOME="$fakehome" PROLEAK_OFFLINE_DIR="$work/dist" "$root/install.sh" --game "$kept" --version 0.0.0-test)
+echo "$out" | grep -q 'One step left' || { echo "install did not name the missing launch option" >&2; exit 1; }
+echo "$out" | grep -qF 'WINEDLLOVERRIDES="winhttp=n,b" %command%'
+steam_config 'WINEDLLOVERRIDES=\"winhttp=n,b\" %command%'
+out=$(HOME="$fakehome" PROLEAK_OFFLINE_DIR="$work/dist" "$root/install.sh" --game "$kept" --version 0.0.0-test)
+echo "$out" | grep -q 'Steam already starts the game' || { echo "install missed the launch option Steam has" >&2; exit 1; }
+"$root/install.sh" --game "$kept" --uninstall >/dev/null
+
 check sh
 if [ -n "$pwsh" ]; then check ps1; else echo "install test (ps1): skipped, no pwsh"; fi
 echo "install test: PASS"

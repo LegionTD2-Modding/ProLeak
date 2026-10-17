@@ -20,16 +20,18 @@ updates or removes it. Both files are unsigned.
 
 === ":fontawesome-brands-linux: Linux (Proton)"
 
-    1. Download [ProLeakSetup-x86_64.AppImage](https://github.com/LegionTD2-Modding/ProLeak/releases/latest){ data-pl-setup="linux" },
+    1. Close Steam.
+    2. Download [ProLeakSetup-x86_64.AppImage](https://github.com/LegionTD2-Modding/ProLeak/releases/latest){ data-pl-setup="linux" },
         make it executable (`chmod +x` on it, or the file's **Properties**) and run it.
-    2. Set the launch option it shows: in Steam, open the game's **Properties**, **General**, and
-        set its launch options to:
+        It installs ProLeak and adds this launch option to the game's launch options in Steam:
 
         ```text
         WINEDLLOVERRIDES="winhttp=n,b" %command%
         ```
 
-        The override makes Proton load BepInEx's `winhttp.dll` instead of its own.
+        The override makes Proton load BepInEx's `winhttp.dll` instead of its own. Steam rewrites
+        its settings as it closes, so the installer changes them only while Steam is closed. With
+        Steam open, it shows the option to set by hand (the game's **Properties**, **General**).
 
     3. Start the game. A **Mods** entry appears in the main menu.
 
@@ -74,7 +76,8 @@ sum. They need nothing else.
     bash install.sh
     ```
 
-    Then, in Steam, open the game's **Properties**, **General**, and set its launch options to:
+    It ends with the launch option to set, unless Steam already starts the game with it: in
+    Steam, open the game's **Properties**, **General**, and set its launch options to:
 
     ```text
     WINEDLLOVERRIDES="winhttp=n,b" %command%

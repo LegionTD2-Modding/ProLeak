@@ -134,4 +134,37 @@ rm -rf "$game/BepInEx/plugins/ProLeak" "$game/ProLeak/lib" "$game/ProLeak/python
 cp -r "$work/pkg/BepInEx" "$work/pkg/ProLeak" "$game/"
 cat "$work/bepfiles" "$work/files" > "$record"
 echo "ProLeak $v installed into $game"
-echo "Steam launch option for Proton: WINEDLLOVERRIDES=\"winhttp=n,b\" %command%"
+
+# "set" when every Steam account that has played the game starts it with the override Proton needs.
+launch_option() {
+  local f state any=0
+  for f in "$HOME"/.steam/steam/userdata/*/config/localconfig.vdf \
+           "$HOME"/.local/share/Steam/userdata/*/config/localconfig.vdf \
+           "$HOME"/.var/app/com.valvesoftware.Steam/.local/share/Steam/userdata/*/config/localconfig.vdf; do
+    [ -f "$f" ] || continue
+    state=$(awk '
+      /^[ \t]*"469600"[ \t]*$/ { want = 1; next }
+      want && /^[ \t]*\{/ { app = 1; depth = 1; want = 0; seen = 1; next }
+      { want = 0 }
+      app {
+        if ($0 ~ /\{/) depth++
+        if ($0 ~ /\}/ && --depth == 0) app = 0
+        if (depth == 1 && /"LaunchOptions"/ && /winhttp=n,b/) ok = 1
+      }
+      END { if (seen) print (ok ? "set" : "unset") }' "$f")
+    [ "$state" = unset ] && { echo unset; return; }
+    [ "$state" = set ] && any=1
+  done
+  [ $any = 1 ] && echo set || echo unset
+}
+
+echo
+if [ "$(launch_option)" = set ]; then
+  echo "Steam already starts the game with the launch option Proton needs to load ProLeak."
+else
+  echo "One step left: in Steam, open Legion TD 2's Properties, General, and set its launch options to:"
+  echo
+  echo "    WINEDLLOVERRIDES=\"winhttp=n,b\" %command%"
+  echo
+  echo "Proton loads ProLeak only with it."
+fi

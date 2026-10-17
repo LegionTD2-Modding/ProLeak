@@ -18,12 +18,11 @@ namespace ProLeakSetup;
 /// chosen), and what can be done there. Without ProLeak it installs ProLeak's latest release with
 /// the BepInEx that release pins, both downloaded and checked; with ProLeak it updates it when a
 /// newer release is out, or removes it. The Store package also carries a release, installed when
-/// GitHub cannot be reached. On Linux it also gives the launch option Proton needs.
+/// GitHub cannot be reached. On Linux it sets the launch option Proton needs in Steam, which it
+/// can only do while Steam is closed; otherwise it ends with that step for the player.
 /// </summary>
 internal sealed class SetupWindow : Window
 {
-    // The launch option that makes Proton load BepInEx's winhttp.dll instead of its own.
-    private const string LaunchOption = "WINEDLLOVERRIDES=\"winhttp=n,b\" %command%";
 
     private readonly Payload? _carried = Payload.In(Path.Combine(AppContext.BaseDirectory, "payload"));
     private readonly Image _logo = new() { Width = 360, Height = 130, Stretch = Stretch.Uniform };
@@ -31,7 +30,10 @@ internal sealed class SetupWindow : Window
     private readonly TextBlock _folder = new() { TextWrapping = TextWrapping.Wrap };
     private readonly TextBlock _state = new() { TextWrapping = TextWrapping.Wrap, FontWeight = FontWeight.SemiBold };
     private readonly TextBlock _status = new() { TextWrapping = TextWrapping.Wrap };
-    private readonly SelectableTextBlock _launch = new() { Text = LaunchOption, FontFamily = new FontFamily("monospace") };
+    // The launch option that makes Proton load BepInEx's winhttp.dll instead of its own.
+    private readonly SelectableTextBlock _launch = new() { Text = SteamLaunchOptions.Wanted, FontFamily = new FontFamily("monospace") };
+    private readonly TextBlock _launchSaid = new() { TextWrapping = TextWrapping.Wrap };
+    private readonly Button _setLaunch = new() { Content = "Set it in Steam" };
     private readonly StackPanel _linux = new() { Spacing = 4 };
     private readonly Button _main = new();
     private readonly Button _remove = new() { Content = "Remove ProLeak" };
@@ -55,8 +57,9 @@ internal sealed class SetupWindow : Window
         var all = new Button { Content = "Remove everything" };
         var cancel = new Button { Content = "Cancel" };
         _removing.Children.AddRange(new Control[] { keep, all, cancel });
-        _linux.Children.Add(new TextBlock { TextWrapping = TextWrapping.Wrap, Text = "On Linux, set the game's launch options in Steam (Properties, General) to:" });
+        _linux.Children.Add(_launchSaid);
         _linux.Children.Add(_launch);
+        _linux.Children.Add(_setLaunch);
         _linux.IsVisible = false;
         var folderRow = new DockPanel();
         DockPanel.SetDock(_change, Dock.Right);
@@ -80,7 +83,9 @@ internal sealed class SetupWindow : Window
         keep.Click += async (_, _) => await Remove(purge: false);
         all.Click += async (_, _) => await Remove(purge: true);
         _change.Click += async (_, _) => await Choose();
+        _setLaunch.Click += (_, _) => SetLaunchOption(retried: true);
         _game = FindGame();
+        if (!OperatingSystem.IsWindows() && GameFolder.IsGame(_game) && Setup.Installed(_game!)) { SetLaunchOption(retried: false); }
         Show(null);
         Opened += async (_, _) =>
         {
@@ -98,8 +103,45 @@ internal sealed class SetupWindow : Window
         {
             return GameFolder.Find(Microsoft.Win32.Registry.GetValue(@"HKEY_CURRENT_USER\Software\Valve\Steam", "SteamPath", null) as string);
         }
-        var home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        return GameFolder.LinuxSteamRoots(home).Select(GameFolder.Find).FirstOrDefault(g => g != null);
+        return GameFolder.LinuxSteamRoots(Home()).Select(GameFolder.Find).FirstOrDefault(g => g != null);
+    }
+
+    private static string Home() => Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+
+    private static bool SteamRunning() =>
+        Process.GetProcesses().Any(p =>
+        {
+            try { return p.ProcessName == "steam" || p.ProcessName == "steamwebhelper"; }
+            catch (InvalidOperationException) { return false; }
+        });
+
+    // Sets the launch option in Steam when it can, and says where things stand.
+    private void SetLaunchOption(bool retried)
+    {
+        SteamLaunchOptions.Outcome outcome;
+        try { outcome = SteamLaunchOptions.Apply(Home(), SteamRunning()); }
+        catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
+        {
+            ShowLaunch(SteamLaunchOptions.Outcome.NoEntry, "ProLeak could not set it in Steam (" + e.Message + ").");
+            return;
+        }
+        ShowLaunch(outcome, retried && outcome == SteamLaunchOptions.Outcome.SteamRunning ? "Steam is still open: close it first." : null);
+    }
+
+    private void ShowLaunch(SteamLaunchOptions.Outcome outcome, string? why = null)
+    {
+        var done = outcome == SteamLaunchOptions.Outcome.Set || outcome == SteamLaunchOptions.Outcome.AlreadySet;
+        _launchSaid.FontWeight = done ? FontWeight.Normal : FontWeight.Bold;
+        _launchSaid.Text = outcome switch
+        {
+            SteamLaunchOptions.Outcome.Set => "ProLeak added the launch option Proton needs to the game's launch options in Steam.",
+            SteamLaunchOptions.Outcome.AlreadySet => "Steam starts the game with the launch option Proton needs to load ProLeak.",
+            SteamLaunchOptions.Outcome.SteamRunning => "One step left. Steam is open, so ProLeak cannot set the launch option Proton needs: "
+                + "close Steam and press Set it in Steam, or in Steam open Legion TD 2's Properties, General, and set its launch options to:",
+            _ => "One step left: in Steam, open Legion TD 2's Properties, General, and set its launch options to:",
+        } + (why == null ? "" : "\n" + why);
+        _launch.IsVisible = !done;
+        _setLaunch.IsVisible = outcome == SteamLaunchOptions.Outcome.SteamRunning;
     }
 
     private static HttpClient Client() => new() { Timeout = TimeSpan.FromSeconds(120), DefaultRequestHeaders = { { "User-Agent", "ProLeakSetup" } } };
@@ -201,6 +243,7 @@ internal sealed class SetupWindow : Window
             var game = _game!;
             await Task.Run(() => Setup.Install(game, payload));
             said = $"ProLeak {payload.Version} is installed. Start the game: a Mods entry appears in its main menu.";
+            if (!OperatingSystem.IsWindows()) { SetLaunchOption(retried: false); }
         }
         catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is InvalidOperationException || e is IOException
                                   || e is UnauthorizedAccessException || e is InvalidDataException)
