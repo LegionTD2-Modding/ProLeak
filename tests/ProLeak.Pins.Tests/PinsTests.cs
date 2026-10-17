@@ -758,8 +758,8 @@ public class PinsTests
         var project = File.ReadAllText(Path.Combine(Root, "clients", "python", "pyproject.toml"));
         Assert.Contains($"\"websockets=={Pins()["websockets"]}\"", project);
         Assert.Contains($"\"hatchling=={Pins()["hatchling"]}\"", project);
-        var ci = File.ReadAllText(Path.Combine(Root, ".github", "workflows", "ci.yml"));
-        Assert.Contains("$(python3 ../../tools/pin.py websockets)", ci);
+        var make = File.ReadAllText(Path.Combine(Root, "Makefile"));
+        Assert.Contains("$$(python3 ../../tools/pin.py websockets)", make);
     }
 
     [Fact]

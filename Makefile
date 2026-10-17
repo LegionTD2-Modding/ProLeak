@@ -16,6 +16,8 @@ RULES_COMMAND ?=
 EXTRA_TESTS ?=
 MSIX_RELEASE ?=
 PWSH ?= $(shell command -v pwsh 2>/dev/null)
+SERVER_DIR ?= $(abspath $(or $(ProLeakServerDir),$(CURDIR)/../ProLeakServer))
+export ProLeakServerDir := $(SERVER_DIR)/
 
 UV_PY = uv run --no-project --python "$$(python3 tools/pin.py python)" --with "pytest==$$(python3 tools/pin.py pytest)"
 PY_ENV = eval "$$(tools/py-env.sh)" && export PROLEAK_TEST_PYTHON PROLEAK_TEST_PYDLL PROLEAK_TEST_PYHOME
@@ -46,13 +48,15 @@ help:
 	@echo "  Check"
 	@echo "    test               every suite CI runs: test-cs test-python test-tools test-client"
 	@echo "                       test-ui test-install"
-	@echo "    check-all          test + docs"
+	@echo "    test-docs          the API reference tests, with the pinned griffelib"
+	@echo "    check-all          test + test-docs + docs"
 	@echo
 	@echo "  Clean"
 	@echo "    clean              bin/ obj/ dist/ site/ installer/out/ and Python caches"
 	@echo "    distclean          clean + the docs plugin cache (.cache/) and python/.venv"
 	@echo
-	@echo "  Variables: VERSION=$(VERSION)  GAME=$(if $(GAME),$(GAME),<Steam's>)  PWSH=$(if $(PWSH),$(PWSH),<none>)"
+	@echo "  Variables: VERSION=$(VERSION)  GAME=$(if $(GAME),$(GAME),<Steam's>)  SERVER_DIR=$(SERVER_DIR)"
+	@echo "             PWSH=$(if $(PWSH),$(PWSH),<none>)"
 
 .PHONY: build
 build:
@@ -137,8 +141,13 @@ test-ui:
 test-install:
 	PWSH="$(PWSH)" tests/install/test_install.sh
 
+.PHONY: test-docs
+test-docs:
+	uv run --no-project --python "$$(python3 tools/pin.py python)" --with "griffelib==$$(python3 tools/pin.py griffelib)" \
+	    --with "pytest==$$(python3 tools/pin.py pytest)" python -m pytest -q tools/tests/test_apidoc.py
+
 .PHONY: check-all
-check-all: test docs
+check-all: test test-docs docs
 
 .PHONY: clean
 clean:

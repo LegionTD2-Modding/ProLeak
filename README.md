@@ -34,21 +34,18 @@ https://proleak.org/.
 
 ## Building and testing
 
-ProLeak.Game compiles against the game's assemblies. [tools/game-stubs.sh](tools/game-stubs.sh)
-builds them into [refs](refs) from the declarations in [refs/stubs](refs/stubs), then:
+The [Makefile](Makefile) builds and tests ProLeak, as CI does; `make help` lists its targets.
+ProLeak.Game compiles against the game's assemblies, which `make stubs` builds into [refs](refs)
+from the declarations in [refs/stubs](refs/stubs). ProLeakServer's sources are read from
+`SERVER_DIR`, `../ProLeakServer` by default.
 
-    tools/game-stubs.sh
-    dotnet build -c Release
-    eval "$(tools/py-env.sh | sed 's/^/export /')"
-    dotnet test
-    cd python && uv run --no-project --python "$(python3 ../tools/pin.py python)" --with "pytest==$(python3 ../tools/pin.py pytest)" pytest -q
-    node --test ui/tests/*.test.js
-    tests/install/test_install.sh
+    make stubs
+    make build
+    make test        # every suite CI runs
+    make check-all   # those, the API reference tests and the strict site build
 
-The documentation site builds from [docs](docs) and [mkdocs.yml](mkdocs.yml):
-
-    tools/docs.sh build      # strict, into site/
-    tools/docs.sh serve      # live preview
+The documentation site builds from [docs](docs) and [mkdocs.yml](mkdocs.yml): `make docs` builds
+it, strict, into `site/`, and `make docs-serve` previews it live.
 
 [tools/docs.sh](tools/docs.sh) writes the event pages from
 [catalog/events.json](catalog/events.json) and the API pages from the docstrings of
@@ -61,12 +58,11 @@ check the API names and events it uses.
 [tools/py-env.sh](tools/py-env.sh) installs the pinned CPython with uv when it is missing.
 Every pinned version lives in [versions.yml](versions.yml).
 
-The [Makefile](Makefile) runs the same steps and builds the installers and the release zip;
-`make help` lists its targets, and `make clean` removes every build output. `make deploy` builds
-ProLeak against the game Steam has installed and installs it there
-([tools/deploy.sh](tools/deploy.sh)): `GAME=folder` picks another install,
-`PLUGINS='["path", ...]'` installs plugin folders with it, and `CONFIG=path` puts a settings file
-or folder in `ProLeak/config`, which it otherwise leaves as it is.
+`make package` builds the release zip, `make installers` the installers, and `make clean` removes
+every build output. `make deploy` builds ProLeak against the game Steam has installed and installs
+it there ([tools/deploy.sh](tools/deploy.sh)): `GAME=folder` picks another install,
+`PLUGINS='["path", ...]'` installs plugin folders with it, and `CONFIG=path` puts a settings file or
+folder in `ProLeak/config`, which it otherwise leaves as it is.
 
 After a game update, `make update-report` regenerates ProLeak's game files from the installed game
 and writes a report of what changed and what ProLeak needs for it

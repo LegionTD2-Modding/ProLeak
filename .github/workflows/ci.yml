@@ -54,9 +54,6 @@ jobs:
 
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
-      - name: Install the pinned CPython for the tests
-        run: tools/py-env.sh | tee -a "$GITHUB_ENV"
-
       - name: Read the Node pin
         run: echo "NODE_PIN=$(python3 tools/pin.py node)" >> "$GITHUB_ENV"
 
@@ -66,30 +63,28 @@ jobs:
 
       # ProLeak.Game compiles against the game declarations in refs/stubs.
       - name: Build the game assemblies
-        run: tools/game-stubs.sh
+        run: make stubs
 
       - name: Build the solution
-        run: dotnet build -c Release
+        run: make build
 
       - name: Run the C# tests
-        run: dotnet test -c Release --no-build
+        run: make test-cs
 
       - name: Run the Python tests
-        working-directory: python
-        run: uv run --no-project --python "$(python3 ../tools/pin.py python)" --with "pytest==$(python3 ../tools/pin.py pytest)" pytest -q
+        run: make test-python
 
       - name: Run the tool tests
-        run: uv run --no-project --python "$(python3 tools/pin.py python)" --with "pytest==$(python3 tools/pin.py pytest)" pytest -q tools/tests
+        run: make test-tools
 
       - name: Run the stream client tests
-        working-directory: clients/python
-        run: uv run --no-project --python "$(python3 ../../tools/pin.py python)" --with "pytest==$(python3 ../../tools/pin.py pytest)" --with "websockets==$(python3 ../../tools/pin.py websockets)" python -m pytest -q tests
+        run: make test-client
 
       - name: Run the UI tests
-        run: node --test ui/tests/*.test.js
+        run: make test-ui
 
       - name: Run the install script tests
-        run: tests/install/test_install.sh
+        run: make test-install
 
       - name: Check that the text files are pure ASCII
         run: |
@@ -105,10 +100,7 @@ jobs:
       - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
 
       - name: Build the site in strict mode
-        run: tools/docs.sh build
+        run: make docs
 
       - name: Run the API reference tests
-        run: |
-          uv run --no-project --python "$(python3 tools/pin.py python)" \
-            --with "griffelib==$(python3 tools/pin.py griffelib)" \
-            --with "pytest==$(python3 tools/pin.py pytest)" python -m pytest -q tools/tests/test_apidoc.py
+        run: make test-docs
