@@ -30,8 +30,9 @@ updates or removes it. Both files are unsigned.
         ```
 
         The override makes Proton load BepInEx's `winhttp.dll` instead of its own. Steam rewrites
-        its settings as it closes, so the installer changes them only while Steam is closed. With
-        Steam open, it shows the option to set by hand (the game's **Properties**, **General**).
+        its settings as it closes, so the installer waits for Steam to close before it installs,
+        updates or removes ProLeak. Removing ProLeak takes the option out again, unless a
+        BepInEx you installed yourself stays.
 
     3. Start the game. A **Mods** entry appears in the main menu.
 
@@ -183,6 +184,8 @@ ProLeak needs to run alongside the game.
     1. Keeps `ProLeak/plugins` and `ProLeak/config`.
     2. Removes `ProLeak/` entirely.
 
-    Remove the `WINEDLLOVERRIDES` launch option afterwards.
+    Then remove `WINEDLLOVERRIDES="winhttp=n,b"` from the game's launch options in Steam, unless
+    a BepInEx you installed yourself stays. ProLeak Setup removes it for you: close Steam, run it
+    and press **Remove ProLeak**.
 
 Uninstalling puts `BepInEx.cfg` back as the installer found it. BepInEx's logs stay.

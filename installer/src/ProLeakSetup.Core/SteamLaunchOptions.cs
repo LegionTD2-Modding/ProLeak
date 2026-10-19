@@ -10,7 +10,7 @@ namespace ProLeakSetup.Core;
 /// The game's launch options in Steam on Linux, where Proton loads BepInEx's <c>winhttp.dll</c>
 /// only with <c>WINEDLLOVERRIDES="winhttp=n,b"</c>. Steam keeps them in each account's
 /// <c>userdata/&lt;id&gt;/config/localconfig.vdf</c> and writes that file again as it closes, so
-/// they are set only while Steam is closed.
+/// they change only while Steam is closed.
 /// </summary>
 public static class SteamLaunchOptions
 {
@@ -22,7 +22,11 @@ public static class SteamLaunchOptions
     private const string Variable = "WINEDLLOVERRIDES=\"";
     private static readonly string[] AppPath = { "UserLocalConfigStore", "Software", "Valve", "Steam", "apps", AppId };
 
-    public enum Outcome { Set, AlreadySet, SteamRunning, NoEntry }
+    /// <summary>
+    /// What a change did: changed the files, found them as wanted, wrote nothing because Steam
+    /// runs, or found no account that has played the game.
+    /// </summary>
+    public enum Outcome { Changed, Unchanged, SteamRunning, NoEntry }
 
     /// <summary>
     /// The launch options with the override in them: <paramref name="current"/> as it is when it
@@ -48,6 +52,26 @@ public static class SteamLaunchOptions
         return Wanted + " " + options;
     }
 
+    /// <summary>
+    /// The launch options without the override: <paramref name="current"/> as it is when it lacks
+    /// it, its <c>WINEDLLOVERRIDES</c> without the override (dropped when that leaves it empty), and
+    /// "" for a bare <c>%command%</c>, which is what Steam runs without launch options.
+    /// </summary>
+    public static string Without(string? current)
+    {
+        var options = (current ?? "").Trim();
+        var at = options.IndexOf(Variable, StringComparison.Ordinal);
+        var end = at < 0 ? -1 : options.IndexOf('"', at + Variable.Length);
+        if (end < 0) { return options; }
+        var listed = options.Substring(at + Variable.Length, end - at - Variable.Length).Split(';');
+        var kept = listed.Where(o => o.Trim() != Override).ToArray();
+        if (kept.Length == listed.Length) { return options; }
+        var rest = kept.Length > 0
+            ? options.Substring(0, at + Variable.Length) + string.Join(";", kept) + options.Substring(end)
+            : (options.Substring(0, at).TrimEnd() + " " + options.Substring(end + 1).TrimStart()).Trim();
+        return rest == "%command%" ? "" : rest;
+    }
+
     /// <summary>The game's launch options in a <c>localconfig.vdf</c> text ("" when it has none), or null when it has no entry for the game.</summary>
     public static string? Current(string vdf)
     {
@@ -57,13 +81,20 @@ public static class SteamLaunchOptions
     }
 
     /// <summary>The text with the game's launch options set to <see cref="With"/> of its own, or null when it has no entry for the game.</summary>
-    public static string? Set(string vdf)
+    public static string? Set(string vdf) => Edit(vdf, With);
+
+    /// <summary>The text with the game's launch options set to <see cref="Without"/> of its own, or null when it has no entry for the game.</summary>
+    public static string? Unset(string vdf) => Edit(vdf, Without);
+
+    private static string? Edit(string vdf, Func<string?, string> edit)
     {
         var app = Find(Parse(vdf), AppPath);
         if (app == null) { return null; }
         var key = app.Children.FirstOrDefault(c => IsKey(c, "LaunchOptions") && c.Value != null);
-        var value = Quote(With(key?.Value));
+        var edited = edit(key?.Value);
+        var value = Quote(edited);
         if (key != null) { return vdf.Substring(0, key.ValueStart) + value + vdf.Substring(key.ValueEnd); }
+        if (edited.Length == 0) { return vdf; }
         // A line of its own just before the entry's closing brace, one tab deeper.
         var lineStart = vdf.LastIndexOf('\n', app.BlockEnd - 1) + 1;
         var indent = vdf.Substring(lineStart, app.BlockEnd - lineStart);
@@ -100,24 +131,29 @@ public static class SteamLaunchOptions
     }
 
     /// <summary>
-    /// Sets the game's launch options in every account that has played it, each file kept first as
-    /// <c>localconfig.vdf.proleak-backup</c>. Nothing is written while Steam runs.
+    /// Adds the override to the game's launch options in every account that has played it, each
+    /// file kept first as <c>localconfig.vdf.proleak-backup</c>. Nothing is written while Steam runs.
     /// </summary>
-    public static Outcome Apply(string home, bool steamRunning)
+    public static Outcome Apply(string home, bool steamRunning) => Change(home, steamRunning, With);
+
+    /// <summary>Takes the override out of the game's launch options, as <see cref="Apply"/> puts it in.</summary>
+    public static Outcome Remove(string home, bool steamRunning) => Change(home, steamRunning, Without);
+
+    private static Outcome Change(string home, bool steamRunning, Func<string?, string> edit)
     {
         var files = ConfigFiles(home).Select(f => (File: f, Text: File.ReadAllText(f))).Where(f => Current(f.Text) != null).ToList();
         if (files.Count == 0) { return Outcome.NoEntry; }
-        var missing = files.Where(f => !Current(f.Text)!.Contains(Override, StringComparison.Ordinal)).ToList();
-        if (missing.Count == 0) { return Outcome.AlreadySet; }
+        var stale = files.Where(f => edit(Current(f.Text)) != Current(f.Text)!.Trim()).ToList();
+        if (stale.Count == 0) { return Outcome.Unchanged; }
         if (steamRunning) { return Outcome.SteamRunning; }
-        foreach (var (file, text) in missing)
+        foreach (var (file, text) in stale)
         {
             File.Copy(file, file + BackupSuffix, overwrite: true);
             var written = file + ".proleak-new";
-            File.WriteAllText(written, Set(text)!, new UTF8Encoding(false));
+            File.WriteAllText(written, Edit(text, edit)!, new UTF8Encoding(false));
             File.Move(written, file, overwrite: true);
         }
-        return Outcome.Set;
+        return Outcome.Changed;
     }
 
     private static string Real(string path)

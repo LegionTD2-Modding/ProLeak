@@ -109,6 +109,8 @@ public class SetupTests : IDisposable
         Assert.Contains("HideManagerGameObject = true", File.ReadAllText(At("BepInEx/config/BepInEx.cfg")));
         Setup.Uninstall(Game, purge: false);
         Assert.Equal("mine", File.ReadAllText(At("winhttp.dll")));
+        // The launch option stays for the BepInEx that stays.
+        Assert.True(Setup.HasLoader(Game));
         Assert.Contains("HideManagerGameObject = false", File.ReadAllText(At("BepInEx/config/BepInEx.cfg")));
         Assert.False(Directory.Exists(At("BepInEx/plugins/ProLeak")));
     }
@@ -119,8 +121,10 @@ public class SetupTests : IDisposable
         Setup.Install(Game, Payload.In(PayloadDir)!);
         Directory.CreateDirectory(At("ProLeak/plugins/a.b"));
         File.WriteAllText(At("ProLeak/plugins/a.b/main.py"), "");
+        Assert.True(Setup.HasLoader(Game));
         Setup.Uninstall(Game, purge: false);
         Assert.False(File.Exists(At("winhttp.dll")));
+        Assert.False(Setup.HasLoader(Game));
         Assert.False(Directory.Exists(At("BepInEx")));
         Assert.False(Directory.Exists(At("ProLeak/python")));
         Assert.True(File.Exists(At("ProLeak/plugins/a.b/main.py")));

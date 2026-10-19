@@ -35,6 +35,9 @@ public static class Setup
     /// <summary>Whether ProLeak is installed in the game at <paramref name="game"/>.</summary>
     public static bool Installed(string game) => File.Exists(At(game, Record));
 
+    /// <summary>Whether the game at <paramref name="game"/> holds BepInEx's loader, which Proton loads only with the launch option.</summary>
+    public static bool HasLoader(string game) => File.Exists(At(game, "winhttp.dll"));
+
     /// <summary>Installs (or upgrades) ProLeak from the payload; throws <see cref="InvalidOperationException"/> with why it cannot.</summary>
     public static void Install(string game, Payload payload)
     {
