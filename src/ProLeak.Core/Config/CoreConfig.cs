@@ -79,12 +79,13 @@ public sealed class CoreConfig
     public bool CountCaveSends { get; set; } = true;
 
     /// <summary>The game menu background's opacity a new player gets, in percent.</summary>
-    public const int DefaultGameMenuOpacity = 100;
+    public const int DefaultGameMenuOpacity = 0;
 
     /// <summary>
-    /// How opaque the background of the menu that Escape opens in a match is, in percent
-    /// (<c>game_menu_opacity:</c>, 0 to 100): 100 hides the match, as the game does, and less lets it
-    /// show through. It applies the next time the menu shows.
+    /// How opaque the main menu's wallpaper is behind the menu that Escape opens in a match and the
+    /// menus opened from it, in percent (<c>game_menu_opacity:</c>, 0 to 100): 0 leaves only the
+    /// menus' diagonal lines over the match, and 100 hides the match, as the game does. It applies
+    /// the next time a menu shows.
     /// </summary>
     public int GameMenuOpacity { get; set; } = DefaultGameMenuOpacity;
 

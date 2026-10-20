@@ -359,7 +359,7 @@ def _settings(status):
                               "with how many on the icon. Off, one icon for each, as the game shows them. Applies from "
                               "the next game."),
                      ui._help(ui.slider("Game menu background", 0, 100, step=5,
-                                        bind=ui.state(status.get("game_menu_opacity", 100)), on_change=_set_game_menu_opacity),
+                                        bind=ui.state(status.get("game_menu_opacity", 0)), on_change=_set_game_menu_opacity),
                               "How much the background of the menu Escape opens in a match hides the game, in percent. "
                               "At 100 it hides the game, as the game does; lower, the game shows through it."),
                      *[_modifier_key(modifier, status) for modifier in _MODIFIERS]),
