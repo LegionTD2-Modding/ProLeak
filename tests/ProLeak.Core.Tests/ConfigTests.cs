@@ -262,6 +262,21 @@ budgets:
     }
 
     [Fact]
+    public void ThePlainGameMenuBackgroundIsOnUnlessTurnedOffAndSavedOnlyWhenOff()
+    {
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).GameMenuPlain);
+        Assert.False(CoreConfig.Load(Write("plain-off.yml", "game_menu_plain: false\n")).GameMenuPlain);
+        var bad = CoreConfig.Load(Write("plain-bad.yml", "game_menu_plain: maybe\n"));
+        Assert.True(bad.GameMenuPlain);
+        Assert.Contains("game_menu_plain: expected true or false", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-plain.yml");
+        new CoreConfig { GameMenuPlain = false }.Save(path);
+        Assert.False(CoreConfig.Load(path).GameMenuPlain);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("game_menu_plain", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void TheGameMenuOpacityIsSavedOnlyWhenNotTheDefault()
     {
         var path = Path.Combine(_dir, "saved-menu.yml");

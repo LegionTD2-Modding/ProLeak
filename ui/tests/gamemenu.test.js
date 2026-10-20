@@ -15,23 +15,40 @@ function page() {
 }
 
 const style = (doc) => doc.getElementById('proleak-gamemenu').textContent;
+const Pictures = '#WallpaperApp>.menu-backer{display:none}';
+const FirstFrame = '#WallpaperApp>.menu-backer:first-child>:last-child{display:none}';
 
-test('the game menu shows the match through the wallpaper at the setting\'s opacity', () => {
+test('a faded wallpaper drops its still first frame, so the animation shows once', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
-  menu.opacity(0.4);
+  menu.backdrop(0.4, false);
   menu.view('gamemenu');
-  assert.strictEqual(style(doc), '#WallpaperApp{opacity:0.4}');
-  menu.opacity(0);
+  assert.strictEqual(style(doc), '#WallpaperApp{opacity:0.4}' + FirstFrame);
+  // At full opacity the animation covers it: the game's own look.
+  menu.backdrop(1, false);
+  assert.strictEqual(style(doc), '');
+  menu.backdrop(0, false);
   assert.strictEqual(style(doc), '#WallpaperApp{display:none}');
   // One style element, rewritten in place.
   assert.strictEqual(doc.head.children.length, 1);
 });
 
-test('the menus opened from the game menu keep the match in view until the match or the main menu loads', () => {
+test('a plain background is the wallpaper\'s black base alone, at the opacity', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
-  menu.opacity(0);
+  menu.view('gamemenu');
+  menu.backdrop(0.4, true);
+  assert.strictEqual(style(doc), '#WallpaperApp{opacity:0.4}' + Pictures);
+  menu.backdrop(1, true);
+  assert.strictEqual(style(doc), Pictures);
+  menu.backdrop(0, true);
+  assert.strictEqual(style(doc), '#WallpaperApp{display:none}');
+});
+
+test('the menus opened from the game menu keep its background until the match or the main menu loads', () => {
+  const doc = page();
+  const menu = GameMenu.create(doc);
+  menu.backdrop(0, false);
   menu.view('game');
   menu.view('gamemenu');
   for (const deeper of ['options', 'credits', 'store']) {
@@ -52,19 +69,13 @@ test('the menus opened from the game menu keep the match in view until the match
   assert.strictEqual(style(doc), '');
 });
 
-test('every other view, full opacity and a value out of range keep the game\'s wallpaper', () => {
+test('an opacity out of range keeps the one before, and the view name\'s case does not matter', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
-  menu.opacity(0.4);
-  menu.view('launcher');
-  assert.strictEqual(style(doc), '');
-  menu.view('game');
-  assert.strictEqual(style(doc), '');
+  menu.backdrop(0.4, true);
   menu.view('GameMenu');
-  menu.opacity(1);
-  assert.strictEqual(style(doc), '');
   for (const bad of [1.5, -0.1, NaN, '0.4', null]) {
-    menu.opacity(bad);
-    assert.strictEqual(style(doc), '');
+    menu.backdrop(bad, true);
+    assert.strictEqual(style(doc), '#WallpaperApp{opacity:0.4}' + Pictures);
   }
 });

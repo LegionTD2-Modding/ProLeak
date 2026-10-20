@@ -120,8 +120,9 @@ public sealed class ProLeakRuntime
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
         services.SetGameMenuOpacity = runtime.SetGameMenuOpacity;
+        services.SetGameMenuPlain = runtime.SetGameMenuPlain;
         // Held until the game's page is ready, as every message to it.
-        ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.GameMenuBackdrop.Message(config.GameMenuOpacity));
+        ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.GameMenuBackdrop.Message(config.GameMenuOpacity, config.GameMenuPlain));
         services.SetReplayCatchUp = runtime.SetReplayCatchUp;
         services.SetModifierKey = runtime.SetModifierKey;
         services.SetReplayView = runtime.SetReplayView;
@@ -206,7 +207,19 @@ public sealed class ProLeakRuntime
         if (Config.GameMenuOpacity == percent) { return; }
         Config.GameMenuOpacity = percent;
         Config.Save(Paths.CoreConfigPath);
-        Ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.GameMenuBackdrop.Message(percent));
+        Ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.GameMenuBackdrop.Message(percent, Config.GameMenuPlain));
+    }
+
+    /// <summary>
+    /// Main thread. Makes the game menu's background plain black or the main menu's wallpaper,
+    /// saves it and gives it to the game's page, so the menu's next showing uses it.
+    /// </summary>
+    public void SetGameMenuPlain(bool plain)
+    {
+        if (Config.GameMenuPlain == plain) { return; }
+        Config.GameMenuPlain = plain;
+        Config.Save(Paths.CoreConfigPath);
+        Ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.GameMenuBackdrop.Message(Config.GameMenuOpacity, plain));
     }
 
     /// <summary>Called with the keys acting as modifiers each time they change (the game applies them).</summary>

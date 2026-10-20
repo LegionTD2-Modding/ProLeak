@@ -68,6 +68,7 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     /// <summary>Sets the game menu background's opacity in percent and saves it (the runtime's).</summary>
     public Action<int> SetGameMenuOpacity { get; set; } = _ => { };
+    public Action<bool> SetGameMenuPlain { get; set; } = _ => { };
     /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
     public Action<ProLeak.Core.Recording.CatchUp> SetReplayCatchUp { get; set; } = _ => { };
     /// <summary>Sets the key acting as a modifier (none clears it) and saves it (the runtime's): null, or why not.</summary>
@@ -636,6 +637,13 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetGameMenuOpacity");
         _s.SetGameMenuOpacity(percent);
+    }
+
+    /// <summary>Makes the game menu's background plain black or the main menu's wallpaper (<c>game_menu_plain:</c>) and saves it.</summary>
+    public void SetGameMenuPlain(bool plain)
+    {
+        RequireModsMenu("SetGameMenuPlain");
+        _s.SetGameMenuPlain(plain);
     }
 
     /// <summary>

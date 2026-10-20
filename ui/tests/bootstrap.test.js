@@ -436,9 +436,9 @@ test('the game menu in a match shows the match through the wallpaper at the opac
   global.ProLeakGameMenu = require('../gamemenu.js');
   try {
     const b = loadBootstrap({ inGame: true });
-    b.toPage({ op: 'gamemenu.backdrop', id: 'core/gamemenu', opacity: 0.3 });
+    b.toPage({ op: 'gamemenu.backdrop', id: 'core/gamemenu', opacity: 0.3, plain: true });
     engine.trigger('loadView', 'gamemenu');
-    assert.strictEqual(styles['proleak-gamemenu'].textContent, '#WallpaperApp{opacity:0.3}');
+    assert.strictEqual(styles['proleak-gamemenu'].textContent, '#WallpaperApp{opacity:0.3}#WallpaperApp>.menu-backer{display:none}');
     engine.trigger('loadView', 'game');
     assert.strictEqual(styles['proleak-gamemenu'].textContent, '');
   } finally {

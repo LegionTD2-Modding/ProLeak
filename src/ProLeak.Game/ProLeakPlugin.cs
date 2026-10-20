@@ -164,6 +164,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["version"] = CoreVersion.ToString(), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
+                ["game_menu_plain"] = Runtime?.Config.GameMenuPlain != false,
                 ["game_menu_opacity"] = Runtime?.Config.GameMenuOpacity ?? ProLeak.Core.Config.CoreConfig.DefaultGameMenuOpacity,
                 ["modifier_keys"] = Runtime?.Config.ModifierKeys.ToDictionary<KeyValuePair<string, string>, string, object?>(kv => kv.Key, kv => kv.Value)
                     ?? new Dictionary<string, object?>(),

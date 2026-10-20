@@ -358,10 +358,15 @@ def _settings(status):
                               "The mercenaries and king upgrades sent to a lane show over its cave once for each kind, "
                               "with how many on the icon. Off, one icon for each, as the game shows them. Applies from "
                               "the next game."),
+                     ui._help(ui.toggle("Use plain background in game", bind=ui.state(status.get("game_menu_plain", True)),
+                                        on_change=_set_game_menu_plain),
+                              "The menu Escape opens in a match, and the menus opened from it, stand on plain black, "
+                              "the colour of their lines. Off, on the main menu's animated background, as the game "
+                              "draws it."),
                      ui._help(ui.slider("Game menu background", 0, 100, step=5,
-                                        bind=ui.state(status.get("game_menu_opacity", 0)), on_change=_set_game_menu_opacity),
-                              "How much the background of the menu Escape opens in a match hides the game, in percent. "
-                              "At 100 it hides the game, as the game does; lower, the game shows through it."),
+                                        bind=ui.state(status.get("game_menu_opacity", 40)), on_change=_set_game_menu_opacity),
+                              "How much that background, plain or animated, hides the game, in percent. At 0 only "
+                              "the menus' lines cover the game; at 100 the background hides it."),
                      *[_modifier_key(modifier, status) for modifier in _MODIFIERS]),
             ui.group(ui.heading("Replay settings"),
                      _replay_choice("View at the start", "replay_start_view", _VIEWS, replay,
@@ -471,6 +476,11 @@ def _set_cave_counts(on):
 
 def _set_game_menu_opacity(value):
     _runtime.bridge().SetGameMenuOpacity(int(round(float(value))))
+
+
+def _set_game_menu_plain(on):
+    _runtime.bridge().SetGameMenuPlain(bool(on))
+    ui.refresh("mods")
 
 
 def _set_savings(on):
