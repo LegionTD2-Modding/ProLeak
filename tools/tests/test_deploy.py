@@ -18,12 +18,15 @@ def test_the_game_is_found_in_steams_libraries_as_install_sh_finds_it():
     assert len(libraries("install.sh")) == 3
 
 
-def checkout(tmp_path, tags):
-    """A checkout holding tools/deploy.sh, tagged as given."""
+def checkout(tmp_path, tags, version="0.1.0"):
+    """A checkout holding tools/deploy.sh and a Directory.Build.props at a version, tagged as given."""
     repo = tmp_path / "repo"
     (repo / "tools").mkdir(parents=True)
     for tool in ("deploy.sh", "find-game.sh"):
         shutil.copy(ROOT / "tools" / tool, repo / "tools" / tool)
+    if version:
+        (repo / "Directory.Build.props").write_text(
+            f"<Project>\n  <PropertyGroup>\n    <Version>{version}</Version>\n  </PropertyGroup>\n</Project>\n")
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
     subprocess.run(git[:3] + ["init", "-q"], check=True)
     subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "start"], check=True)
@@ -58,11 +61,16 @@ def test_print_finds_the_game_in_steams_libraries_and_versions_past_the_newest_t
     run = deploy(repo, home)
     assert run.returncode == 0, run.stderr
     assert run.stdout == f"game: {found}\nassemblies: {found}/Legion TD 2_Data/Managed\nversion: 0.2.11-dev\n"
-    # A folder given wins over the libraries; without tags the version starts from 0.0.0.
+    # A folder given wins over the libraries; without tags the version starts from the project's,
+    # so a plugin asking for that version takes the build.
     other = game(tmp_path / "elsewhere")
     run = deploy(checkout(tmp_path / "untagged", []), home, str(other))
     assert run.returncode == 0, run.stderr
-    assert run.stdout.splitlines()[::2] == [f"game: {other}", "version: 0.0.1-dev"]
+    assert run.stdout.splitlines()[::2] == [f"game: {other}", "version: 0.1.1-dev"]
+    # Without either, it refuses to guess one.
+    run = deploy(checkout(tmp_path / "bare", [], version=None), home, str(other))
+    assert run.returncode != 0
+    assert "no v* tag and no <Version>" in run.stderr
 
 
 def test_a_game_it_cannot_find_or_cannot_build_against_is_refused(tmp_path):
