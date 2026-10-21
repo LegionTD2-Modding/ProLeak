@@ -78,20 +78,14 @@ public sealed class CoreConfig
     /// </summary>
     public bool CountCaveSends { get; set; } = true;
 
-    /// <summary>
-    /// The background of the menu that Escape opens in a match, and of the menus opened from it, is
-    /// plain black, the colour of the menus' diagonal lines (<c>game_menu_plain:</c>, on unless set
-    /// to false); off, it is the main menu's animated wallpaper, as the game draws it.
-    /// </summary>
-    public bool GameMenuPlain { get; set; } = true;
-
     /// <summary>The game menu background's opacity a new player gets, in percent.</summary>
-    public const int DefaultGameMenuOpacity = 40;
+    public const int DefaultGameMenuOpacity = 75;
 
     /// <summary>
-    /// How opaque that background is, plain or the wallpaper, in percent (<c>game_menu_opacity:</c>,
-    /// 0 to 100): 0 leaves only the menus' diagonal lines over the match, and 100 hides the match.
-    /// It applies the next time a menu shows.
+    /// How opaque the background of the menu that Escape opens in a match, and of the menus opened
+    /// from it, is in percent (<c>game_menu_opacity:</c>, 0 to 100). At 100 it is the main menu's
+    /// animated wallpaper, as the game draws it; below, plain black, the colour of the menus'
+    /// diagonal lines, at that opacity over the match. It applies the next time a menu shows.
     /// </summary>
     public int GameMenuOpacity { get; set; } = DefaultGameMenuOpacity;
 
@@ -281,10 +275,6 @@ public sealed class CoreConfig
                 case "count_cave_sends":
                     if (scalar == "true" || scalar == "false") { c.CountCaveSends = scalar == "true"; }
                     else { c._warnings.Add("count_cave_sends: expected true or false"); }
-                    break;
-                case "game_menu_plain":
-                    if (scalar == "true" || scalar == "false") { c.GameMenuPlain = scalar == "true"; }
-                    else { c._warnings.Add("game_menu_plain: expected true or false"); }
                     break;
                 case "game_menu_opacity":
                     if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var opacity) && opacity <= 100) { c.GameMenuOpacity = opacity; }
@@ -484,7 +474,6 @@ public sealed class CoreConfig
         if (!Record) { root.Add("record", "false"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
-        if (!GameMenuPlain) { root.Add("game_menu_plain", "false"); }
         if (GameMenuOpacity != DefaultGameMenuOpacity) { root.Add("game_menu_opacity", GameMenuOpacity.ToString(CultureInfo.InvariantCulture)); }
         foreach (var modifier in ModifierBinds.Modifiers.Where(ModifierKeys.ContainsKey)) { root.Add(modifier + "_key", ModifierKeys[modifier]); }
         if (!ReplayKeepUnits) { root.Add("replay_keep_units", "false"); }

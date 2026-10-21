@@ -3,79 +3,93 @@ const test = require('node:test');
 const assert = require('node:assert');
 const GameMenu = require('../gamemenu.js');
 
-// The page, reduced to its head and the elements found by id.
+// The page, reduced to its root element (with the game's scale class), its head and the elements
+// found by id.
 function page() {
   const byId = {};
   const head = { children: [], appendChild(el) { this.children.push(el); byId[el.id] = el; } };
   return {
     head,
+    documentElement: { className: 'ui-s-2560x1440' },
     getElementById: (id) => byId[id] || null,
     createElement: (tag) => ({ tag, id: '', textContent: '' }),
   };
 }
 
 const style = (doc) => doc.getElementById('proleak-gamemenu').textContent;
-const Pictures = '#WallpaperApp>.menu-backer{display:none}';
-const FirstFrame = '#WallpaperApp>.menu-backer:first-child>:last-child{display:none}';
+const marked = (doc) => doc.documentElement.className.split(' ').includes('proleak-gamemenu');
 
-test('a faded wallpaper drops its still first frame, so the animation shows once', () => {
+test('below full opacity the background is plain black at that opacity, and at 0 only the lines', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
-  menu.backdrop(0.4, false);
-  menu.view('gamemenu');
-  assert.strictEqual(style(doc), '#WallpaperApp{opacity:0.4}' + FirstFrame);
-  // At full opacity the animation covers it: the game's own look.
-  menu.backdrop(1, false);
+  menu.opacity(0.75);
+  assert.strictEqual(style(doc), 'html.proleak-gamemenu #WallpaperApp{opacity:0.75}'
+    + 'html.proleak-gamemenu #WallpaperApp>.menu-backer{display:none}');
+  menu.opacity(0);
+  assert.strictEqual(style(doc), 'html.proleak-gamemenu #WallpaperApp{display:none}');
+  // At full opacity, the game's own animated wallpaper.
+  menu.opacity(1);
   assert.strictEqual(style(doc), '');
-  menu.backdrop(0, false);
-  assert.strictEqual(style(doc), '#WallpaperApp{display:none}');
   // One style element, rewritten in place.
   assert.strictEqual(doc.head.children.length, 1);
 });
 
-test('a plain background is the wallpaper\'s black base alone, at the opacity', () => {
+test('the style is in the page before any menu opens, so the wallpaper built with the menu takes it', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
+  menu.opacity(0.75);
+  menu.view('game');
+  const before = style(doc);
+  assert.ok(before.includes('#WallpaperApp{opacity:0.75}'));
+  // Opening the menu only marks the root element: the rules it needs are already there.
   menu.view('gamemenu');
-  menu.backdrop(0.4, true);
-  assert.strictEqual(style(doc), '#WallpaperApp{opacity:0.4}' + Pictures);
-  menu.backdrop(1, true);
-  assert.strictEqual(style(doc), Pictures);
-  menu.backdrop(0, true);
-  assert.strictEqual(style(doc), '#WallpaperApp{display:none}');
+  assert.strictEqual(style(doc), before);
+  assert.ok(marked(doc));
+  // The game's own classes on the root element stay.
+  assert.ok(doc.documentElement.className.split(' ').includes('ui-s-2560x1440'));
+  menu.view('game');
+  assert.ok(!marked(doc));
+  assert.strictEqual(doc.documentElement.className, 'ui-s-2560x1440');
 });
 
-test('the menus opened from the game menu keep its background until the match or the main menu loads', () => {
+test('the menus opened from the game menu show the match until the match or the main menu loads', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
-  menu.backdrop(0, false);
   menu.view('game');
   menu.view('gamemenu');
-  for (const deeper of ['options', 'credits', 'store']) {
+  for (const deeper of ['options', 'credits', 'store', 'gamemenu']) {
     menu.view(deeper);
-    assert.strictEqual(style(doc), '#WallpaperApp{display:none}', deeper);
+    assert.ok(marked(doc), deeper);
   }
-  menu.view('gamemenu');
-  assert.strictEqual(style(doc), '#WallpaperApp{display:none}');
   // Back in the match, then the post-game screens: the game's own wallpaper.
   menu.view('game');
-  assert.strictEqual(style(doc), '');
   menu.view('postgame');
-  assert.strictEqual(style(doc), '');
-  // The main menu's settings keep the wallpaper too.
-  menu.view('gamemenu');
+  assert.ok(!marked(doc));
+  // The main menu's settings keep the wallpaper too, and the view name's case does not matter.
+  menu.view('GameMenu');
+  assert.ok(marked(doc));
   menu.view('launcher');
   menu.view('options');
-  assert.strictEqual(style(doc), '');
+  assert.ok(!marked(doc));
 });
 
-test('an opacity out of range keeps the one before, and the view name\'s case does not matter', () => {
+test('the codex keeps the game\'s wallpaper over the light and backdrop it stages in the match', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
-  menu.backdrop(0.4, true);
-  menu.view('GameMenu');
+  menu.view('game');
+  menu.view('gamemenu');
+  menu.view('codex');
+  assert.ok(!marked(doc));
+  menu.view('gamemenu');
+  assert.ok(marked(doc));
+});
+
+test('an opacity out of range keeps the one before', () => {
+  const doc = page();
+  const menu = GameMenu.create(doc);
+  menu.opacity(0.4);
   for (const bad of [1.5, -0.1, NaN, '0.4', null]) {
-    menu.backdrop(bad, true);
-    assert.strictEqual(style(doc), '#WallpaperApp{opacity:0.4}' + Pictures);
+    menu.opacity(bad);
+    assert.ok(style(doc).includes('{opacity:0.4}'));
   }
 });

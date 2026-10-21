@@ -348,7 +348,6 @@ class FakeBridge:
         self.savings = True
         self.cave_counts = True
         self.game_menu_opacity = 100
-        self.game_menu_plain = True
         self.modifier_keys = {"alt": "Mouse4"}
         self.modifier_sets = []
         self.catch_up = "smooth"
@@ -442,7 +441,6 @@ class FakeBridge:
                                                    "render_savings": self.savings,
                                                    "count_cave_sends": self.cave_counts, "replay_catch_up": self.catch_up,
                                                    "game_menu_opacity": self.game_menu_opacity,
-                                                   "game_menu_plain": self.game_menu_plain,
                                                    "modifier_keys": dict(self.modifier_keys),
                                                    "replay": dict(self.replay)})
 
@@ -683,10 +681,6 @@ class FakeBridge:
     def SetCountCaveSends(self, on):
         self.cave_sets = getattr(self, "cave_sets", []) + [on]
         self.cave_counts = on
-
-    def SetGameMenuPlain(self, on):
-        self.menu_plain_sets = getattr(self, "menu_plain_sets", []) + [on]
-        self.game_menu_plain = on
 
     def SetGameMenuOpacity(self, percent):
         self.menu_opacity_sets = getattr(self, "menu_opacity_sets", []) + [percent]

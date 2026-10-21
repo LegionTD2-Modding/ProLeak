@@ -137,27 +137,9 @@ public class WatchBridgeTests
             AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(65); return null; });
             Assert.Equal(65, _f.Runtime.Config.GameMenuOpacity);
             Assert.Equal(65, CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath).GameMenuOpacity);
-            Assert.Contains(GameMenuBackdrop.Message(65, true), _f.Game.UiSent);
+            Assert.Contains(GameMenuBackdrop.Message(65), _f.Game.UiSent);
         }
         finally { AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(CoreConfig.DefaultGameMenuOpacity); return null; }); }
-    }
-
-    // The Mods menu's toggle makes the game menu's background plain or the wallpaper, saves it and
-    // tells the game's page with the opacity it keeps; a plugin cannot.
-    [Fact]
-    public void OnlyTheModsMenuMakesTheGameMenuPlainAndThePageHearsIt()
-    {
-        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetGameMenuPlain(false));
-        Assert.True(_f.Runtime.Config.GameMenuPlain);
-        try
-        {
-            _f.Game.UiSent.Clear();
-            AsCore(() => { _f.Runtime.Bridge.SetGameMenuPlain(false); return null; });
-            Assert.False(_f.Runtime.Config.GameMenuPlain);
-            Assert.False(CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath).GameMenuPlain);
-            Assert.Contains(GameMenuBackdrop.Message(CoreConfig.DefaultGameMenuOpacity, false), _f.Game.UiSent);
-        }
-        finally { AsCore(() => { _f.Runtime.Bridge.SetGameMenuPlain(true); return null; }); }
     }
 
     [Fact]

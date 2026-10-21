@@ -426,21 +426,24 @@ test('a page opened on a tab shows that tab', () => {
   assert.strictEqual(window.ProLeak.pages['core/mods'].tabs.tabs0, 'Multiplayer');
 });
 
-test('the game menu in a match shows the match through the wallpaper at the opacity ProLeak sends', () => {
+test('the game menu in a match shows the match through a plain background at the opacity ProLeak sends', () => {
   const styles = {};
   global.document = {
     head: { appendChild: (el) => { styles[el.id] = el; } },
+    documentElement: { className: '' },
     getElementById: (id) => styles[id] || null,
     createElement: () => ({ id: '', textContent: '' }),
   };
   global.ProLeakGameMenu = require('../gamemenu.js');
   try {
     const b = loadBootstrap({ inGame: true });
-    b.toPage({ op: 'gamemenu.backdrop', id: 'core/gamemenu', opacity: 0.3, plain: true });
+    b.toPage({ op: 'gamemenu.backdrop', id: 'core/gamemenu', opacity: 0.3 });
+    assert.strictEqual(styles['proleak-gamemenu'].textContent,
+      'html.proleak-gamemenu #WallpaperApp{opacity:0.3}html.proleak-gamemenu #WallpaperApp>.menu-backer{display:none}');
     engine.trigger('loadView', 'gamemenu');
-    assert.strictEqual(styles['proleak-gamemenu'].textContent, '#WallpaperApp{opacity:0.3}#WallpaperApp>.menu-backer{display:none}');
+    assert.strictEqual(document.documentElement.className, 'proleak-gamemenu');
     engine.trigger('loadView', 'game');
-    assert.strictEqual(styles['proleak-gamemenu'].textContent, '');
+    assert.strictEqual(document.documentElement.className, '');
   } finally {
     delete global.ProLeakGameMenu;
     delete global.document;

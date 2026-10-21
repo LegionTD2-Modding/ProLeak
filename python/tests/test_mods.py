@@ -1103,9 +1103,9 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
     special, replays = group_of(pg, "Special settings"), group_of(pg, "Replay settings")
     assert [(n["props"]["label"], n["props"]["value"]) for n in walk(special) if n["type"] in ("toggle", "choice")] == [
-        ("Optimize split screens", True), ("Group the sends over each cave", True), ("Use plain background in game", True)]
+        ("Optimize split screens", True), ("Group the sends over each cave", True)]
     controls = [n for g in (special, replays) for n in walk(g) if n["type"] in ("toggle", "choice")]
-    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[3:]] == [("View at the start", "Overview"),
+    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[2:]] == [("View at the start", "Overview"),
         ("Hide the interface at the start", True), ("Show the timeline at the start", True),
         ("View when a build phase starts", "Keep the current view"), ("View when a fight starts", "Keep the current view"),
         ("Every lane's fighters in build phases", True), ("Fighter icons in build phases", "Over the units"),
@@ -1129,18 +1129,6 @@ def test_the_game_menu_background_is_a_percent_slider_that_saves_whole_numbers(b
     assert sliders[0]["props"].get("help")
     change(pg, sliders[0], 35.0)
     assert bridge.menu_opacity_sets == [35]
-
-
-def test_the_plain_game_menu_background_comes_right_before_its_opacity_and_saves(bridge):
-    pg = open_mods(bridge)
-    special = [n for n in walk(group_of(pg, "Special settings")) if n["type"] in ("toggle", "slider")]
-    labels = [n["props"]["label"] for n in special]
-    assert labels.index("Use plain background in game") + 1 == labels.index("Game menu background")
-    plain = toggle_in(pg, "Use plain background in game")
-    assert plain["props"]["value"] is True and plain["props"].get("help")
-    change(pg, plain, False)
-    assert bridge.menu_plain_sets == [False]
-    assert toggle_in(open_mods(bridge), "Use plain background in game")["props"]["value"] is False
 
 
 def test_keys_can_act_as_shift_ctrl_and_alt_and_a_modifier_key_is_refused(bridge):
