@@ -135,7 +135,7 @@ test-client:
 
 .PHONY: test-ui
 test-ui:
-	node --test ui/tests/*.test.js
+	GAME="$(GAME)" node --test ui/tests/*.test.js
 
 .PHONY: test-install
 test-install:

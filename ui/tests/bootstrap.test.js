@@ -450,6 +450,17 @@ test('the game menu in a match shows the match through a plain background at the
   }
 });
 
+test('the page installs the stop for the game\'s settings sliders', () => {
+  const installed = [];
+  global.ProLeakSliders = { install: (win) => { installed.push(win); return true; } };
+  try {
+    loadBootstrap();
+    assert.deepStrictEqual(installed, [window]);
+  } finally {
+    delete global.ProLeakSliders;
+  }
+});
+
 test('a change of the window size has the open page measure its lists again and a closed one forget', async () => {
   const b = loadBootstrap();
   b.openPage('core/mods', 'Mods');

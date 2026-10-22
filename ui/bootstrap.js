@@ -512,6 +512,8 @@
 
   // The game's options go back without asking when nothing was changed.
   if (window.ProLeakOptionsBack) { ProLeakOptionsBack.install(window, engine); }
+  // The game's settings sliders stop once their page closes.
+  if (window.ProLeakSliders) { ProLeakSliders.install(window); }
   wrapCards('getTrainingPlayMenu');
   // The card screens' menu keeps the game's regular layout once ProLeak's cards are on it.
   if (window.ProLeakCards && window.BillboardMenu) {
