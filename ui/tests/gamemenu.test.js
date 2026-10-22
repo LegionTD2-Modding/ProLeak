@@ -73,15 +73,63 @@ test('the menus opened from the game menu show the match until the match or the 
   assert.ok(!marked(doc));
 });
 
-test('the codex keeps the game\'s wallpaper over the light and backdrop it stages in the match', () => {
+test('the codex keeps the background of the view it opened from', () => {
+  const doc = page();
+  const menu = GameMenu.create(doc);
+  menu.view('game');
+  menu.view('gamemenu');
+  menu.view('options');
+  menu.view('codex');
+  assert.ok(marked(doc));
+  menu.view('gamemenu');
+  assert.ok(marked(doc));
+  // From the main menu, the wallpaper.
+  menu.view('launcher');
+  menu.view('codex');
+  assert.ok(!marked(doc));
+  // From the post-game screens, the wallpaper.
+  menu.view('game');
+  menu.view('postgame');
+  menu.view('codex');
+  assert.ok(!marked(doc));
+});
+
+test('the codex shows the match through its Units tab, where the game loads the match and the codex again', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
   menu.view('game');
   menu.view('gamemenu');
   menu.view('codex');
+  // The Units tab.
+  menu.view('game');
   assert.ok(!marked(doc));
-  menu.view('gamemenu');
+  menu.view('codex');
   assert.ok(marked(doc));
+  // Opened straight from the match, the same.
+  menu.view('game');
+  menu.view('codex');
+  assert.ok(marked(doc));
+});
+
+test('the game hears when the match shows through, once per change', () => {
+  const doc = page();
+  const told = [];
+  const menu = GameMenu.create(doc, (m) => told.push(m));
+  menu.opacity(0.75);
+  menu.view('game');
+  assert.deepStrictEqual(told, []);
+  menu.view('gamemenu');
+  menu.view('options');
+  menu.view('codex');
+  assert.deepStrictEqual(told, [{ op: 'gamemenu.through', id: 'core/gamemenu', on: true }]);
+  menu.view('game');
+  assert.deepStrictEqual(told.map((m) => m.on), [true, false]);
+  // At full opacity the game's own wallpaper hides the match.
+  menu.view('gamemenu');
+  menu.opacity(1);
+  assert.deepStrictEqual(told.map((m) => m.on), [true, false, true, false]);
+  menu.opacity(0.5);
+  assert.deepStrictEqual(told.map((m) => m.on), [true, false, true, false, true]);
 });
 
 test('an opacity out of range keeps the one before', () => {

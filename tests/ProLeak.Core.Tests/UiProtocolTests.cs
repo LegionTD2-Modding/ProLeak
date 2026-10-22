@@ -90,6 +90,7 @@ public class UiProtocolTests
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"chat.muted\",\"id\":\"core/chat\",\"muted\":true}")!.Owner);
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"cursor.point\",\"id\":\"core/playback\",\"on\":true}")!.Owner);
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"cameras.tune\",\"id\":\"core/cameras\",\"key\":\"width\",\"step\":1}")!.Owner);
+        Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"gamemenu.through\",\"id\":\"core/gamemenu\",\"on\":true}")!.Owner);
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"page.open\",\"id\":\"core/mods\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"toast\",\"header\":\"h\",\"text\":\"t\",\"seconds\":3}"));
     }

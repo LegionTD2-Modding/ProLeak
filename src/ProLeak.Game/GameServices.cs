@@ -52,8 +52,13 @@ internal sealed class GameServices : IGameServices
     public string AdvancedType(string owner, string name) =>
         (_advanced ?? throw new System.InvalidOperationException("advanced API unavailable")).ResolveType(owner, name);
 
-    /// <summary>Set by the plugin once the UI host is installed.</summary>
-    public Action<string>? UiSink { get; set; }
+    private readonly Action<string>? _uiSink;
+
+    /// <param name="uiSink">The UI host's send, or null when the UI is disabled.</param>
+    public GameServices(Action<string>? uiSink)
+    {
+        _uiSink = uiSink;
+    }
     /// <summary>Copies a mode's card picture for the game's UI (set once the UI is installed).</summary>
     public Func<string, string, string>? ImageShare { get; set; }
 
@@ -72,7 +77,7 @@ internal sealed class GameServices : IGameServices
         catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return null; }
     }
 
-    public void UiSend(string json) => UiSink?.Invoke(json);
+    public void UiSend(string json) => _uiSink?.Invoke(json);
 
     /// <summary>Set by the plugin at startup.</summary>
     private Ui.Nameplates? _plates;

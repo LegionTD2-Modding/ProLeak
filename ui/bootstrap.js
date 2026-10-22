@@ -28,7 +28,7 @@
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
   // The game menu in a match, over the match at the opacity the setting gives.
-  var GameMenu = window.ProLeakGameMenu ? ProLeakGameMenu.create(window.document) : null;
+  var GameMenu = window.ProLeakGameMenu ? ProLeakGameMenu.create(window.document, function (m) { send(m); }) : null;
   // A watched game's top bar: every wave, a player's results on them, a click to go there.
   var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
     return Playbar ? Playbar.seekWave(wave) : false;

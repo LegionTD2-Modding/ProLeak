@@ -296,6 +296,14 @@ internal sealed class UiHost
                 }
                 return;
             }
+            if (m.Op == "gamemenu.through")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> through)
+                {
+                    CodexLight.Through(ProLeak.Core.Text.JsonTree.Str(through, "on") == "true");
+                }
+                return;
+            }
             if (m.Op == "cameras.tune")
             {
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> tune)

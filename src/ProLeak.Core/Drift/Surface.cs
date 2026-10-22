@@ -247,6 +247,8 @@ public static class Surface
         M("playback.quiet.global-sound", Game, "Assets.Api.SfxApi", "PlayGlobalSound", new[] { "UnityEngine.AudioClip" }, "playback"),
         E("ui.hud.register-bindings", SurfaceKind.Method, Game, "Assets.Controllers.HudController", "RegisterBindings", "ui"),
         E("ui.hud.view", SurfaceKind.Field, Game, "Assets.Controllers.HudController", "view", "ui"),
+        E("ui.codex.light", SurfaceKind.Field, Game, "Assets.Features.Hud.HudCodex", "light", "ui"),
+        E("ui.codex.preview-refreshed", SurfaceKind.Event, Game, "Assets.Features.Hud.HudCodex", "OnRefreshPreviewUnit", "ui"),
         M("ui.view.bind-call", "CoherentUIGTNet", "Coherent.UIGT.View", "BindCall", new[] { "System.String", "System.Delegate" }, "ui"),
         M("ui.panel.buffs", Game, "Assets.Features.Hud.HudUnits+HudBuffProperties", "CreateBuffs", new[] { "System.Int16" }, "ui"),
         E("ui.panel.last-life", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUnits", "lastUnitHp", "ui"),

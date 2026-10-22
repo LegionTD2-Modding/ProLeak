@@ -144,7 +144,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var messages = RuntimeMessages.Build(w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w));
         var unresolved = HookTable.Unresolved(HookTable.All,
             (type, method) => HookTable.Exists(GameSurface.ByName(type), method));
-        var services = new GameServices { Features = Features };
+        // The page hears ProLeak from its first message on, which ProLeak sends while it starts.
+        var services = new GameServices(UiHost == null ? null : UiHost.Send) { Features = Features };
         Runtime = ProLeakRuntime.Create(new RuntimeOptions
         {
             Root = paths.Root,
@@ -280,7 +281,6 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         services.GameVersion = () => _gameRunning;
         if (UiHost != null)
         {
-            services.UiSink = UiHost.Send;
             services.ImageShare = UiHost.ShareModeImage;
             services.GroundImageShare = UiHost.ShareGroundImage;
             services.IconShare = UiHost.SharePluginIcon;
@@ -324,6 +324,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 if (done || Runtime == null) { return; }
                 done = true;
                 _uiBound = true;
+                Ui.CodexLight.Attach(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
                 if (_services != null) { _services.Started = true; }
                 StartFriends();
                 var n = InstallHooks(late, Skipped(unresolved));
