@@ -158,23 +158,102 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task HelloThenOnlyTheSubscribedEvents()
+    public async Task HelloSaysWhatIsSharedThenEveryEventFollows()
     {
+        Assert.False(_server.Wants("unit.built"));                       // nothing reaches the ring without a client
         using var ws = await Connect();
         var hello = await Receive(ws);
         Assert.Contains("\"type\":\"hello\"", hello);
+        Assert.Contains("\"protocol\":2", hello);
+        Assert.Contains("\"shares\":{\"events\":true,\"log\":false,\"world\":0}", hello);
         Assert.Contains("\"unit.built\"", hello);
-        Assert.False(_server.Wants("unit.built"));                       // nothing reaches the ring before a subscribe
-        await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"unit.*\"]}");
         await WaitFor(() => _server.Wants("unit.built"));
-        Assert.False(_server.Wants("wave.started"));
+        Assert.True(_server.Wants("wave.started"));
+        Assert.False(_server.Wants("net.in.unknown"));                    // only the events the stream can share
         Emit("wave.started");
         Emit("unit.built");
+        Assert.Contains("\"name\":\"wave.started\"", await Receive(ws));
         var msg = await Receive(ws);
         Assert.Contains("\"type\":\"event\"", msg);
         Assert.Contains("\"name\":\"unit.built\"", msg);
         Assert.Contains("\"fields\":{\"unit\":0}", msg);
     }
+
+    [Fact]
+    public async Task EventsAreNotSentOnceTheyAreNoLongerShared()
+    {
+        using var ws = await Connect();
+        await Receive(ws);
+        await WaitFor(() => _server.Wants("unit.built"));
+        _server.SetShares(new StreamShares(false, true, 0));
+        Assert.Contains("\"type\":\"shares\",\"shares\":{\"events\":false,\"log\":true,\"world\":0}", await Receive(ws));
+        Assert.False(_server.Wants("unit.built"));
+        _ring.Write(new LeakRecord("event", "unit.built", "post", false, new Dictionary<string, object?>(), DateTime.UtcNow.Ticks, 1, 0));
+        _ring.Write(new LeakRecord("log", "core", "info", false, new Dictionary<string, object?> { ["message"] = "after" }, DateTime.UtcNow.Ticks, 1, 0));
+        Assert.Contains("\"message\":\"after\"", await Receive(ws));      // the event written before the change is not sent
+    }
+
+    [Fact]
+    public async Task ChangedSharesReachEveryClient()
+    {
+        using var a = await Connect();
+        using var b = await Connect();
+        await Receive(a);
+        await Receive(b);
+        _server.SetShares(new StreamShares(true, false, 15));
+        Assert.Contains("\"world\":15", await Receive(a));
+        Assert.Contains("\"world\":15", await Receive(b));
+        Assert.Equal(15, _server.Shares.World);
+    }
+
+    [Fact]
+    public async Task ANewClientAsksForAWholeWorld()
+    {
+        _server.SetShares(new StreamShares(true, false, 10));
+        _server.TakeFullRequest();
+        Assert.False(_server.TakeFullRequest());
+        using var ws = await Connect();
+        await Receive(ws);
+        await WaitFor(() => _server.WantsWorld);
+        Assert.True(_server.TakeFullRequest());
+        Assert.False(_server.TakeFullRequest());
+    }
+
+    [Fact]
+    public async Task WorldRecordsGoToEveryClientWhileTheWorldIsShared()
+    {
+        using var a = await Connect();
+        using var b = await Connect();
+        await Receive(a);
+        await Receive(b);
+        Assert.False(_server.WantsWorld);
+        World("{\"type\":\"world.update\",\"n\":1}");
+        Emit("wave.started");                                                // drained in order: the world record went first
+        Assert.Contains("wave.started", await Receive(a));
+        Assert.Contains("wave.started", await Receive(b));
+        _server.SetShares(new StreamShares(true, false, 10));
+        await Receive(a);
+        await Receive(b);
+        Assert.True(_server.WantsWorld);
+        World("{\"type\":\"world.update\",\"n\":2}");
+        Assert.Equal("{\"type\":\"world.update\",\"n\":2}", await Receive(a));
+        Assert.Equal("{\"type\":\"world.update\",\"n\":2}", await Receive(b));
+    }
+
+    [Fact]
+    public async Task TurningTheWorldOffEndsIt()
+    {
+        _server.SetShares(new StreamShares(true, false, 10));
+        using var ws = await Connect();
+        Assert.Contains("\"world\":10", await Receive(ws));
+        _server.SetShares(new StreamShares(true, false, 0));
+        Assert.Contains("\"world\":0", await Receive(ws));
+        Assert.Contains("\"type\":\"world.end\"", await Receive(ws));
+        Assert.False(_server.WantsWorld);
+    }
+
+    private void World(string json) =>
+        _ring.Write(new LeakRecord("world", "world", "post", false, new Dictionary<string, object?> { ["json"] = json }, DateTime.UtcNow.Ticks, 1, 0));
 
     [Fact]
     public async Task AnEventNoPluginHandlesStillReachesTheStream()
@@ -186,10 +265,9 @@ public class StreamServerTests : IDisposable
         }, cancellable: false, postOnly: true));
         var bus = new ProLeak.Core.Events.EventBus(registry, ProLeak.Core.Gating.Gate.From(new FixedConnection()), new NoFaults(), _ => 0);
         LeakTap.Attach(bus, _ring, _server.Wants);
+        Assert.False(bus.HasHandlers("unit.built", ProLeak.Core.Events.Phase.Post));
         using var ws = await Connect();
         await Receive(ws);
-        Assert.False(bus.HasHandlers("unit.built", ProLeak.Core.Events.Phase.Post));
-        await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
         await WaitFor(() => bus.HasHandlers("unit.built", ProLeak.Core.Events.Phase.Post));
         bus.Post("unit.built", new ProLeak.Core.Events.DictionaryPayload(new Dictionary<string, object?> { ["unit"] = 6 }), 9);
         var msg = await Receive(ws);
@@ -208,24 +286,25 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task ABadSubscribeGetsAnErrorAndTheConnectionStays()
+    public async Task ARequestIsRefusedAndTheConnectionStays()
     {
         using var ws = await Connect();
         await Receive(ws);
-        await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"net.*\"]}");
-        Assert.Contains("network events are not streamed", await Receive(ws));
         await Send(ws, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
-        await WaitFor(() => _server.Wants("unit.built"));
+        Assert.Contains("the stream takes no requests", await Receive(ws));
         Assert.Equal(WebSocketState.Open, ws.State);
+        Emit("unit.built");
+        Assert.Contains("\"name\":\"unit.built\"", await Receive(ws));
     }
 
     [Fact]
-    public async Task TheLogChannelIsSentToClientsThatAskForIt()
+    public async Task ALogLineGoesOutOnlyWhenTheLogIsShared()
     {
         using var ws = await Connect();
         await Receive(ws);
         Assert.False(_server.WantsLog);
-        await Send(ws, "{\"type\": \"subscribe\", \"events\": [], \"log\": true}");
+        _server.SetShares(new StreamShares(true, true, 0));
+        await Receive(ws);
         await WaitFor(() => _server.WantsLog);
         _ring.Write(new LeakRecord("log", "kidev.unit-tags", "info", false, new Dictionary<string, object?> { ["message"] = "hi" }, DateTime.UtcNow.Ticks, 1, 0));
         var msg = await Receive(ws);
@@ -271,9 +350,17 @@ public class StreamServerTests : IDisposable
         using var tcp = new TcpClient("127.0.0.1", port);
         var s = tcp.GetStream();
         var bytes = Encoding.ASCII.GetBytes($"GET /?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a2V5a2V5a2V5a2V5a2V5aw==\r\nSec-WebSocket-Version: 13\r\n\r\n")
-            .Concat(MaskedText("{\"type\": \"subscribe\", \"events\": [\"unit.died\"]}")).ToArray();
+            .Concat(MaskedText("{\"type\": \"subscribe\"}")).ToArray();
         s.Write(bytes, 0, bytes.Length);                                    // one write: both arrive together
-        await WaitFor(() => _server.Wants("unit.died"));
+        s.ReadTimeout = 3000;
+        var seen = new StringBuilder();
+        var buffer = new byte[4096];
+        while (!seen.ToString().Contains("takes no requests"))
+        {
+            var n = s.Read(buffer, 0, buffer.Length);
+            Assert.True(n > 0);
+            seen.Append(Encoding.UTF8.GetString(buffer, 0, n));
+        }
     }
 
     [Fact]
@@ -285,8 +372,6 @@ public class StreamServerTests : IDisposable
         var s = tcp.GetStream();
         var req = Encoding.ASCII.GetBytes($"GET /?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a2V5a2V5a2V5a2V5a2V5aw==\r\nSec-WebSocket-Version: 13\r\n\r\n");
         s.Write(req, 0, req.Length);
-        var sub = MaskedText("{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
-        s.Write(sub, 0, sub.Length);
         await WaitFor(() => _server.Wants("unit.built"));
         var big = new string('x', 60_000);
         var deadline = DateTime.UtcNow.AddSeconds(20);
@@ -353,7 +438,7 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task RingLossesAreReportedOnlyToClientsThatSubscribed()
+    public async Task RingLossesAreReportedToEveryClientAndAskForAWholeWorld()
     {
         var ring = new LeakRing(8);
         var server = Extra("lossy.json", null, ring);
@@ -368,17 +453,20 @@ public class StreamServerTests : IDisposable
                 await Receive(ws);
                 return ws;
             }
-            using var listening = await Open();
-            using var idle = await Open();
-            await Send(listening, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
+            using var a = await Open();
+            using var b = await Open();
             await WaitFor(() => server.Wants("unit.built"));
+            server.TakeFullRequest();
             for (var i = 0; i < 20_000; i++)
             {
                 ring.Write(new LeakRecord("event", "unit.built", "post", false, new Dictionary<string, object?>(), DateTime.UtcNow.Ticks, 1, 0));
             }
-            var seen = new List<string>();
-            while (!seen.Any(m => m.Contains("\"dropped\""))) { seen.Add(await Receive(listening)); }
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => Receive(idle, 500));
+            foreach (var ws in new[] { a, b })
+            {
+                var seen = new List<string>();
+                while (!seen.Any(m => m.Contains("\"dropped\""))) { seen.Add(await Receive(ws)); }
+            }
+            Assert.True(server.TakeFullRequest());
         }
         finally
         {
@@ -457,7 +545,7 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public async Task InterestFollowsTheLastSubscriptionUnderChurn()
+    public async Task WantsFollowsTheClientsUnderChurn()
     {
         // Up to 41 handshakes run at once here: the pending limit (its own tests cover it) stays above that.
         var server = Extra("churn.json", new StreamOptions { MaxClients = 48, MaxPending = 48 });
@@ -472,22 +560,20 @@ public class StreamServerTests : IDisposable
                 await Receive(ws);
                 return ws;
             }
-            using var steady = await Open();
             var tasks = new List<Task>();
             for (var i = 0; i < 40; i++)
             {
                 tasks.Add(Task.Run(async () =>
                 {
                     using var brief = await Open();
-                    await Send(brief, "{\"type\": \"subscribe\", \"events\": [\"unit.died\"]}");
                     await brief.CloseAsync(WebSocketCloseStatus.NormalClosure, "", CancellationToken.None);
                 }));
-                await Send(steady, i % 2 == 0 ? "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}" : "{\"type\": \"subscribe\", \"events\": []}");
             }
-            await Send(steady, "{\"type\": \"subscribe\", \"events\": [\"unit.built\"]}");
             await Task.WhenAll(tasks);
-            await WaitFor(() => server.Clients == 1);
-            await WaitFor(() => server.Wants("unit.built") && !server.Wants("unit.died"));
+            await WaitFor(() => server.Clients == 0);
+            await WaitFor(() => !server.Wants("unit.built"));
+            using var steady = await Open();
+            await WaitFor(() => server.Wants("unit.built"));
         }
         finally
         {

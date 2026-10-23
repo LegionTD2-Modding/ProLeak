@@ -14,6 +14,23 @@ using ProLeak.Core.Text;
 
 namespace ProLeak.Core.Streaming;
 
+/// <summary>What the stream shares: the game events, the log lines, the world (its rate a second, 0 when off).</summary>
+public sealed class StreamShares
+{
+    public StreamShares(bool events, bool log, int world)
+    {
+        Events = events;
+        Log = log;
+        World = world < 0 ? 0 : world;
+    }
+
+    public bool Events { get; }
+    public bool Log { get; }
+    public int World { get; }
+
+    internal Dictionary<string, object?> ToMap() => new() { ["events"] = Events, ["log"] = Log, ["world"] = World };
+}
+
 public sealed class StreamOptions
 {
     public const int DefaultPort = 47600;
@@ -26,8 +43,10 @@ public sealed class StreamOptions
     public string Token { get; set; } = "";
     /// <summary>Where <c>{port, token}</c> is written while the server listens.</summary>
     public string TokenFile { get; set; } = "";
-    /// <summary>The events clients may subscribe to.</summary>
+    /// <summary>The events the stream can share.</summary>
     public IReadOnlyList<string> Events { get; set; } = Array.Empty<string>();
+    /// <summary>What the stream shares when it starts.</summary>
+    public StreamShares Shares { get; set; } = new(true, false, 0);
     public string Version { get; set; } = "";
     public int MaxClients { get; set; } = 8;
     public int MaxPending { get; set; } = 16;
@@ -40,9 +59,10 @@ public sealed class StreamOptions
 }
 
 /// <summary>
-/// The leak stream: a WebSocket server on 127.0.0.1 that sends the records of a
-/// <see cref="LeakRing"/> to the clients that subscribed to them. The game thread only reads
-/// <see cref="Wants"/> and <see cref="WantsLog"/> and writes to the ring.
+/// The leak stream: a WebSocket server on 127.0.0.1 that sends every client the records of a
+/// <see cref="LeakRing"/> that its <see cref="StreamShares"/> share. Clients make no requests. The
+/// game thread reads <see cref="Wants"/>, <see cref="WantsLog"/> and <see cref="WantsWorld"/>, and
+/// writes to the ring.
 /// </summary>
 public sealed class StreamServer
 {
@@ -58,7 +78,6 @@ public sealed class StreamServer
         public TcpClient Tcp { get; }
         public NetworkStream Stream { get; }
         public ClientQueue Queue { get; }
-        public volatile Subscription Sub = Subscription.None;
         private int _closed;
         public bool Closed => Volatile.Read(ref _closed) != 0;
         /// <summary>True for the one caller that closes the client.</summary>
@@ -76,8 +95,10 @@ public sealed class StreamServer
     private Thread? _accept;
     private Thread? _drain;
     private volatile bool _running;
-    private volatile HashSet<string> _wanted = new(StringComparer.Ordinal);
-    private volatile bool _wantsLog;
+    private volatile StreamShares _shares;
+    private readonly HashSet<string> _events;
+    private volatile bool _anyClient;
+    private int _fullRequested;
     private volatile string _token = "";
     private int _pending;
 
@@ -85,6 +106,8 @@ public sealed class StreamServer
     {
         _opt = options;
         _ring = ring;
+        _shares = options.Shares;
+        _events = new HashSet<string>(options.Events, StringComparer.Ordinal);
     }
 
     public int Port { get; private set; }
@@ -101,11 +124,48 @@ public sealed class StreamServer
 
     public bool Running => _running;
 
-    /// <summary>True when some client subscribed to <paramref name="eventName"/>. Any thread, lock free.</summary>
-    public bool Wants(string eventName) => _running && _wanted.Contains(eventName);
+    /// <summary>What the stream shares now.</summary>
+    public StreamShares Shares => _shares;
 
-    /// <summary>True when some client wants the log channel.</summary>
-    public bool WantsLog => _running && _wantsLog;
+    /// <summary>True when the stream shares events, <paramref name="eventName"/> is one of them, and a client is connected. Any thread, lock free.</summary>
+    public bool Wants(string eventName) => _running && _anyClient && _shares.Events && _events.Contains(eventName);
+
+    /// <summary>True when the stream shares the log and a client is connected.</summary>
+    public bool WantsLog => _running && _anyClient && _shares.Log;
+
+    /// <summary>True when the stream shares the world and a client is connected.</summary>
+    public bool WantsWorld => _running && _anyClient && _shares.World > 0;
+
+    /// <summary>
+    /// True once after a client connected or lost world messages: the next world record must hold
+    /// the whole world. Any thread.
+    /// </summary>
+    public bool TakeFullRequest() => Interlocked.Exchange(ref _fullRequested, 0) != 0;
+
+    /// <summary>
+    /// Changes what the stream shares and tells every client. Turning the world off ends it for
+    /// them (<c>world.end</c>); turning it on makes the next world record whole.
+    /// </summary>
+    public void SetShares(StreamShares shares)
+    {
+        var before = _shares;
+        _shares = shares;
+        if (shares.World > 0) { Interlocked.Exchange(ref _fullRequested, 1); }
+        var frames = new List<byte[]> { Frames.Text(Json.Write(new Dictionary<string, object?> { ["type"] = "shares", ["shares"] = shares.ToMap() })) };
+        if (before.World > 0 && shares.World == 0)
+        {
+            frames.Add(Frames.Text(Json.Write(new Dictionary<string, object?> { ["type"] = "world.end", ["time"] = Now() })));
+        }
+        List<Client> all;
+        lock (_lock) { all = _clients.ToList(); }
+        foreach (var c in all)
+        {
+            foreach (var f in frames) { c.Queue.Add(f); }
+        }
+    }
+
+    /// <summary>The stream's time stamp for now (UTC, milliseconds).</summary>
+    public static string Now() => Time(DateTime.UtcNow.Ticks);
 
     /// <summary>Starts listening; null on success, else why not.</summary>
     public string? Start()
@@ -293,10 +353,14 @@ public sealed class StreamServer
             Write(stream, Encoding.ASCII.GetBytes(Handshake.Accept(request!.Key)));
             tcp.ReceiveTimeout = 0;
             tcp.SendTimeout = Convert.ToInt32(_opt.Stall.TotalMilliseconds);
+            var shares = _shares;
             client.Queue.Add(Json.Write(new Dictionary<string, object?>
             {
-                ["type"] = "hello", ["protocol"] = 1, ["proleak"] = _opt.Version, ["events"] = _opt.Events.ToList(),
+                ["type"] = "hello", ["protocol"] = 2, ["proleak"] = _opt.Version, ["shares"] = shares.ToMap(),
+                ["events"] = shares.Events ? _opt.Events.ToList() : new List<string>(),
             }));
+            Interlocked.Exchange(ref _fullRequested, 1);
+            Recompute();
             var c = client;
             new Thread(() => WriteLoop(c)) { IsBackground = true, Name = "ProLeak stream writer" }.Start();
         }
@@ -386,13 +450,7 @@ public sealed class StreamServer
             switch (frame.Opcode)
             {
                 case Opcode.Text:
-                    var (sub, bad) = Subscription.Parse(frame.Text, _opt.Events);
-                    if (sub == null) { Error(client, bad ?? "bad subscription"); }
-                    else
-                    {
-                        client.Sub = sub;
-                        Recompute();
-                    }
+                    Error(client, "the stream takes no requests");
                     break;
                 case Opcode.Ping:
                     client.Queue.AddPong(frame.Payload);
@@ -463,10 +521,7 @@ public sealed class StreamServer
     {
         lock (_recompute)
         {
-            List<Client> all;
-            lock (_lock) { all = _clients.Where(c => !c.Closed).ToList(); }
-            _wanted = new HashSet<string>(_opt.Events.Where(n => all.Any(c => c.Sub.Matches(n))), StringComparer.Ordinal);
-            _wantsLog = all.Any(c => c.Sub.Log);
+            lock (_lock) { _anyClient = _clients.Any(c => !c.Closed); }
         }
     }
 
@@ -480,18 +535,27 @@ public sealed class StreamServer
             lock (_lock) { all = _clients.ToList(); }
             if (dropped > seenDropped)
             {
-                foreach (var c in all.Where(c => !c.Sub.IsEmpty)) { c.Queue.AddDropped(dropped - seenDropped); }
+                foreach (var c in all) { c.Queue.AddDropped(dropped - seenDropped); }
                 seenDropped = dropped;
+                Interlocked.Exchange(ref _fullRequested, 1);       // a world update may be among the lost
             }
             var any = false;
+            var shares = _shares;
             while (_ring.TryRead(out var record))
             {
                 any = true;
-                var log = record.Channel == "log";
-                var targets = all.Where(c => !c.Closed && (log ? c.Sub.Log : c.Sub.Matches(record.Name))).ToList();
-                if (targets.Count == 0) { continue; }
-                var frame = Frames.Text(log ? LogJson(record) : EventJson(record));
-                foreach (var c in targets) { c.Queue.Add(frame); }
+                var text = record.Channel switch
+                {
+                    "log" => shares.Log ? LogJson(record) : null,
+                    "world" => shares.World > 0 && record.Fields.TryGetValue("json", out var json) ? json as string : null,
+                    _ => shares.Events ? EventJson(record) : null,
+                };
+                if (text == null) { continue; }
+                var frame = Frames.Text(text);
+                foreach (var c in all.Where(c => !c.Closed))
+                {
+                    if (!c.Queue.Add(frame) && record.Channel == "world") { Interlocked.Exchange(ref _fullRequested, 1); }
+                }
             }
             if (!any) { Thread.Sleep(5); }
         }

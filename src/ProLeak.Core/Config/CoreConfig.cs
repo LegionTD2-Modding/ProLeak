@@ -163,6 +163,16 @@ public sealed class CoreConfig
     public int StreamPort { get; set; } = Streaming.StreamOptions.DefaultPort;
     /// <summary>The leak stream's token (<c>stream_token:</c>), kept until renewed in the Mods menu.</summary>
     public string? StreamToken { get; set; }
+    /// <summary>Whether the leak stream shares the game events (<c>stream_events:</c>).</summary>
+    public bool StreamEvents { get; set; } = true;
+    /// <summary>Whether the leak stream shares ProLeak's log lines (<c>stream_log:</c>).</summary>
+    public bool StreamLog { get; set; }
+    /// <summary>Whether the leak stream shares the whole world (<c>stream_world:</c>).</summary>
+    public bool StreamWorld { get; set; } = true;
+    public const int DefaultStreamWorldRate = 10;
+    public const int MaxStreamWorldRate = 30;
+    /// <summary>How many times a second the leak stream sends the world (<c>stream_world_rate:</c>), 1 to 30.</summary>
+    public int StreamWorldRate { get; set; } = DefaultStreamWorldRate;
     /// <summary>The game Elo of a local game, which some game rules read; none, no Elo rule applies.</summary>
     public int? LocalGameElo { get; set; }
     /// <summary>The map a local game plays (a zip in the game's Maps folder, without the extension); none, the one its lanes call for.</summary>
@@ -337,6 +347,25 @@ public sealed class CoreConfig
                     if (Streaming.StreamServer.ValidToken(scalar)) { c.StreamToken = scalar; }
                     else { c._warnings.Add("stream_token: expected 32 hex characters; a new token is made"); }
                     break;
+                case "stream_events":
+                    if (scalar == "true" || scalar == "false") { c.StreamEvents = scalar == "true"; }
+                    else { c._warnings.Add("stream_events: expected true or false"); }
+                    break;
+                case "stream_log":
+                    if (scalar == "true" || scalar == "false") { c.StreamLog = scalar == "true"; }
+                    else { c._warnings.Add("stream_log: expected true or false"); }
+                    break;
+                case "stream_world":
+                    if (scalar == "true" || scalar == "false") { c.StreamWorld = scalar == "true"; }
+                    else { c._warnings.Add("stream_world: expected true or false"); }
+                    break;
+                case "stream_world_rate":
+                    if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var rate) && rate >= 1 && rate <= MaxStreamWorldRate)
+                    {
+                        c.StreamWorldRate = rate;
+                    }
+                    else { c._warnings.Add($"stream_world_rate: expected a number from 1 to {MaxStreamWorldRate}"); }
+                    break;
                 case "stream_origins":
                     if (kv.Value is YamlSequenceNode origins)
                     {
@@ -489,6 +518,10 @@ public sealed class CoreConfig
         if (Stream) { root.Add("stream", "true"); }
         if (StreamPort != Streaming.StreamOptions.DefaultPort) { root.Add("stream_port", StreamPort.ToString(CultureInfo.InvariantCulture)); }
         if (StreamToken != null) { root.Add("stream_token", StreamToken); }
+        if (!StreamEvents) { root.Add("stream_events", "false"); }
+        if (StreamLog) { root.Add("stream_log", "true"); }
+        if (!StreamWorld) { root.Add("stream_world", "false"); }
+        if (StreamWorldRate != DefaultStreamWorldRate) { root.Add("stream_world_rate", StreamWorldRate.ToString(CultureInfo.InvariantCulture)); }
         if (StreamOrigins.Count > 0) { root.Add("stream_origins", new YamlSequenceNode(StreamOrigins.Select(o => new YamlScalarNode(o)))); }
         if (LocalGameElo is { } elo) { root.Add("local_game_elo", elo.ToString(CultureInfo.InvariantCulture)); }
         if (LocalMap != null) { root.Add("local_map", LocalMap); }

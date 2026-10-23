@@ -1,0 +1,130 @@
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using ProLeak.Core.Streaming;
+using ProLeak.Core.World;
+using Xunit;
+
+namespace ProLeak.Core.Tests;
+
+public class WorldFeedTests
+{
+    private static readonly IReadOnlyDictionary<string, IReadOnlyList<float>> Regions =
+        new Dictionary<string, IReadOnlyList<float>> { ["Lane1"] = new[] { 8f, 77.5f, 17f, 91.5f }, ["LKing"] = new[] { 18f, 38f, 27f, 46f } };
+
+    private static UnitState Mudman(float x = 10f, float hp = 600f, long gen = 3) => new()
+    {
+        Id = 812, Generation = gen, Type = "mudman_unit_id", Class = "ai_fighter", Owner = 1, X = x, Z = 82f,
+        Hp = hp, MaxHp = 600f, Alive = true,
+    };
+
+    private static WorldFrame Frame(params UnitState[] units) => new()
+    {
+        Frame = 100, Wave = 7, Phase = "fight",
+        Players = new[] { new PlayerState { Slot = 1, Name = "Kidev", Team = 1, Gold = 412, Lane = new[] { 8f, 77.5f, 17f, 91.5f } } },
+        Teams = new[] { new TeamState { Id = 1, Players = new ushort[] { 1 }, King = 21 } },
+        Units = units,
+    };
+
+    private static JsonElement Next(WorldFeed feed, WorldFrame? frame, bool full = false)
+    {
+        var json = feed.Next(frame, () => Regions, full, "2026-11-27T10:00:00.000Z");
+        Assert.NotNull(json);
+        return JsonDocument.Parse(json!).RootElement;
+    }
+
+    [Fact]
+    public void TheFirstFrameIsWhole()
+    {
+        var m = Next(new WorldFeed(), Frame(Mudman()));
+        Assert.Equal("world", m.GetProperty("type").GetString());
+        Assert.Equal(7, m.GetProperty("game").GetProperty("wave").GetInt32());
+        Assert.Equal("fight", m.GetProperty("game").GetProperty("phase").GetString());
+        Assert.Equal(77.5, m.GetProperty("map").GetProperty("regions").GetProperty("Lane1")[1].GetDouble());
+        Assert.Equal("Kidev", m.GetProperty("players")[0].GetProperty("name").GetString());
+        Assert.Equal(21, m.GetProperty("teams")[0].GetProperty("king").GetInt32());
+        var unit = m.GetProperty("units")[0];
+        Assert.Equal("mudman_unit_id", unit.GetProperty("type").GetString());
+        Assert.Equal("fighter", unit.GetProperty("kind").GetString());
+        Assert.Equal(3, unit.GetProperty("gen").GetInt64());
+    }
+
+    [Fact]
+    public void AnUpdateCarriesOnlyWhatChanged()
+    {
+        var feed = new WorldFeed();
+        Next(feed, Frame(Mudman()));
+        var m = Next(feed, Frame(Mudman(x: 11f, hp: 500f)));
+        Assert.Equal("world.update", m.GetProperty("type").GetString());
+        var unit = m.GetProperty("units").GetProperty("812");
+        Assert.Equal(new[] { "x", "hp" }, unit.EnumerateObject().Select(p => p.Name).ToArray());
+        Assert.Equal(11, unit.GetProperty("x").GetDouble());
+        Assert.False(m.TryGetProperty("players", out _));
+        Assert.False(m.TryGetProperty("game", out _));
+        Assert.False(m.TryGetProperty("map", out _));
+    }
+
+    [Fact]
+    public void AReusedIdIsSentWhole()
+    {
+        var feed = new WorldFeed();
+        Next(feed, Frame(Mudman(gen: 3)));
+        var m = Next(feed, Frame(Mudman(gen: 4)));
+        var unit = m.GetProperty("units").GetProperty("812");
+        Assert.Equal(4, unit.GetProperty("gen").GetInt64());
+        Assert.Equal("mudman_unit_id", unit.GetProperty("type").GetString());
+        Assert.True(unit.TryGetProperty("x", out _));
+    }
+
+    [Fact]
+    public void AUnitThatLeftIsGone()
+    {
+        var feed = new WorldFeed();
+        Next(feed, Frame(Mudman()));
+        var m = Next(feed, Frame());
+        Assert.Equal(812, m.GetProperty("gone")[0].GetInt32());
+    }
+
+    [Fact]
+    public void ValuesAreRoundedSoAUnitStandingStillSendsNothing()
+    {
+        var feed = new WorldFeed();
+        var first = Next(feed, Frame(Mudman(x: 10.123f, hp: 41.26f)));
+        Assert.Equal(10.12, first.GetProperty("units")[0].GetProperty("x").GetDouble());
+        Assert.Equal(41.3, first.GetProperty("units")[0].GetProperty("hp").GetDouble());
+        Assert.Null(feed.Next(Frame(Mudman(x: 10.1201f, hp: 41.27f)), () => Regions, false, "t"));
+    }
+
+    [Fact]
+    public void NoWorldAfterAGameEndsItOnce()
+    {
+        var feed = new WorldFeed();
+        Assert.Null(feed.Next(null, () => Regions, false, "t"));
+        Next(feed, Frame(Mudman()));
+        Assert.Equal("world.end", Next(feed, null).GetProperty("type").GetString());
+        Assert.Null(feed.Next(null, () => Regions, false, "t"));
+        // The next game starts whole.
+        Assert.Equal("world", Next(feed, Frame(Mudman())).GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public void AResetOrAFullRequestSendsTheNextWhole()
+    {
+        var feed = new WorldFeed();
+        Next(feed, Frame(Mudman()));
+        feed.Reset();
+        Assert.Equal("world", Next(feed, Frame(Mudman())).GetProperty("type").GetString());
+        Assert.Equal("world", Next(feed, Frame(Mudman()), full: true).GetProperty("type").GetString());
+    }
+
+    [Fact]
+    public void AFighterFightingForAPlacedOneIsAWaveFighter()
+    {
+        var wave = Mudman();
+        wave.Tower = 700;
+        Assert.Equal("wave_fighter", WorldFeed.Kind(wave));
+        Assert.Equal("mercenary", WorldFeed.Kind(new UnitState { Class = "ai_attacker" }));
+        Assert.Equal("wave", WorldFeed.Kind(new UnitState { Class = "ai_creature" }));
+        Assert.Equal("other", WorldFeed.Kind(new UnitState { Class = "ai_dummy" }));
+    }
+}

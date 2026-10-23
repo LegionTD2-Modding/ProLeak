@@ -32,23 +32,24 @@ public sealed class ClientQueue
         _maxBytes = maxBytes;
     }
 
-    public void Add(string json) => Add(Frames.Text(json));
+    public bool Add(string json) => Add(Frames.Text(json));
 
-    /// <summary>Queues a text frame built once for every client that gets it.</summary>
-    public void Add(byte[] frame)
+    /// <summary>Queues a text frame built once for every client that gets it; false when it was dropped.</summary>
+    public bool Add(byte[] frame)
     {
         lock (_lock)
         {
-            if (_closing) { return; }
+            if (_closing) { return false; }
             if (_messages.Count >= _limit || _bytes + frame.Length > _maxBytes)
             {
                 _dropped++;
-                return;
+                return false;
             }
             _messages.Enqueue(frame);
             _bytes += frame.Length;
         }
         _ready.Release();
+        return true;
     }
 
     /// <summary>Answers a ping; only the latest unanswered ping is answered (RFC 6455 5.5.3).</summary>

@@ -170,6 +170,49 @@ budgets:
         Assert.Equal(new[] { "null", "http://localhost:8080" }, again.StreamOrigins);
     }
 
+    [Fact]
+    public void TheStreamSharesItsEventsAndTheWorldTenTimesASecondByDefault()
+    {
+        var c = CoreConfig.Load(Path.Combine(_dir, "none.yml"));
+        Assert.True(c.StreamEvents);
+        Assert.False(c.StreamLog);
+        Assert.True(c.StreamWorld);
+        Assert.Equal(10, c.StreamWorldRate);
+    }
+
+    [Fact]
+    public void TheStreamSharesAreReadAndSaved()
+    {
+        var p = Write("shares.yml", "stream_events: false\nstream_log: true\nstream_world: false\nstream_world_rate: 30\n");
+        var c = CoreConfig.Load(p);
+        Assert.Empty(c.Warnings);
+        Assert.False(c.StreamEvents);
+        Assert.True(c.StreamLog);
+        Assert.False(c.StreamWorld);
+        Assert.Equal(30, c.StreamWorldRate);
+        c.Save(p);
+        var again = CoreConfig.Load(p);
+        Assert.False(again.StreamEvents);
+        Assert.True(again.StreamLog);
+        Assert.False(again.StreamWorld);
+        Assert.Equal(30, again.StreamWorldRate);
+        // The defaults are not written.
+        var d = Path.Combine(_dir, "defaults.yml");
+        CoreConfig.Load(Path.Combine(_dir, "none.yml")).Save(d);
+        Assert.DoesNotContain("stream_", File.ReadAllText(d));
+    }
+
+    [Theory]
+    [InlineData("0")]
+    [InlineData("31")]
+    [InlineData("fast")]
+    public void AWorldRateOutsideOneToThirtyWarnsAndKeepsTheDefault(string rate)
+    {
+        var c = CoreConfig.Load(Write("rate.yml", "stream_world_rate: " + rate + "\n"));
+        Assert.Equal(10, c.StreamWorldRate);
+        Assert.Contains(c.Warnings, w => w.StartsWith("stream_world_rate:", StringComparison.Ordinal));
+    }
+
     [Theory]
     [InlineData("1v1", 1)]
     [InlineData("2v2", 2)]
