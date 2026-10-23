@@ -326,7 +326,8 @@ class FakeBridge:
             {"id": "b.broken", "state": "Refused", "reason": "version: not a version"},
         ]
         self.distribution = None
-        self.stream = {"enabled": False, "running": False, "port": 47600, "clients": 0, "error": None}
+        self.stream = {"enabled": False, "running": False, "port": 47600, "clients": 0, "error": None,
+                       "events": True, "log": False, "world": True, "rate": 10}
         self.stream_answer = None
         self.record = {"on": False, "folder": "recordings", "file": None, "error": None, "share_keep": ["my_name"]}
         self.debug = {"on": True, "capturing": False, "games": 3, "official": 2, "bytes": 5 * 1024 * 1024, "work": None, "done": 0, "total": 0}
@@ -563,6 +564,10 @@ class FakeBridge:
     def RenewStreamToken(self):
         self.renewed = getattr(self, "renewed", 0) + 1
         return None
+
+    def SetStreamShares(self, events, log, world, rate):
+        if not 1 <= rate <= 30: raise ValueError("the world rate is 1 to 30 a second")
+        self.stream.update(events=bool(events), log=bool(log), world=bool(world), rate=int(rate))
 
     def SetStream(self, on):
         if self.stream_answer is None:

@@ -59,6 +59,10 @@ rest of the file still applies. An unknown key is ignored with a warning.
 | `stream_port` | `47600` | The stream's port on `127.0.0.1`, from 1024 to 65535. |
 | `stream_origins` | `[]` | Browser pages allowed to connect to the stream. |
 | `stream_token` | made at first start | The stream's token. `Mods > Advanced > New token` replaces it. |
+| `stream_events` | `true` | Share the game events. **Share events** under the stream in `Mods > Advanced` sets it. See [What it shares](stream-events.md#what-it-shares). |
+| `stream_log` | `false` | Share ProLeak's and the plugins' log lines. **Share log lines** sets it. |
+| `stream_world` | `true` | Share every player and every unit of the game shown. **Share the world** sets it. |
+| `stream_world_rate` | `10` | World updates a second, from 1 to 30. **World updates a second** sets it. |
 
 ## Plugin time limits
 

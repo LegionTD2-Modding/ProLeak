@@ -1223,6 +1223,14 @@ public sealed partial class Bridge
         return _s.Stream == null ? "the stream is not available" : _s.Stream.Renew();
     }
 
+    /// <summary>Sets and saves what the leak stream shares: events, log lines, the world and its rate a second.</summary>
+    public void SetStreamShares(bool events, bool log, bool world, int rate)
+    {
+        RequireModsMenu("SetStreamShares");
+        if (_s.Stream == null) { throw new InvalidOperationException("the stream is not available"); }
+        _s.Stream.SetShares(events, log, world, rate);
+    }
+
     /// <summary>Turns the leak stream on or off and saves it. Null, or why it could not start.</summary>
     public string? SetStream(bool on)
     {

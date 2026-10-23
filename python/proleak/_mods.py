@@ -593,7 +593,7 @@ def _stream():
     if status is None:
         return [ui.text("The stream is not available.")]
     running = status.get("running")
-    lines = ["Sends game events and the log to programs on this computer, such as an OBS overlay or a bot."]
+    lines = ["Sends what happens in the game to programs on this computer, such as an OBS overlay or a bot."]
     if running:
         clients = status.get("clients", 0)
         lines.append(f"127.0.0.1:{status['port']}, {clients} client{'' if clients == 1 else 's'}")
@@ -606,7 +606,34 @@ def _stream():
     if running:
         buttons.append(("New token", _renew_token, "quiet"))
     badge, tone = ("Listening", "good") if running else ("Off", "neutral")
-    return [ui.entry("Stream", *lines, buttons=buttons, badge=badge, tone=tone)]
+    shares = [
+        ui._help(ui.toggle("Share events", bind=ui.state(status.get("events", True)),
+                           on_change=lambda on: _set_share("events", on)),
+                 "The game events, as plugins receive them: builds, waves, leaks, chat."),
+        ui._help(ui.toggle("Share log lines", bind=ui.state(status.get("log", False)),
+                           on_change=lambda on: _set_share("log", on)),
+                 "ProLeak's and the plugins' log lines, which may name folders on this computer."),
+        ui._help(ui.toggle("Share the world", bind=ui.state(status.get("world", True)),
+                           on_change=lambda on: _set_share("world", on)),
+                 "Every player and every unit of the game shown, with positions and health: the whole state "
+                 "once, then what changed. The game reads the world only while a program is connected."),
+    ]
+    if status.get("world", True):
+        shares.append(ui._help(ui.slider("World updates a second", 1, 30, step=1, bind=ui.state(status.get("rate", 10)),
+                                         on_change=lambda value: _set_share("rate", int(round(float(value))))),
+                               "How often the world goes out. More is smoother for the programs, and costs the "
+                               "game a little more."))
+    return [ui.entry("Stream", *lines, buttons=buttons, badge=badge, tone=tone), *shares]
+
+
+def _set_share(key, value):
+    status = json.loads(str(_runtime.bridge().StreamStatusJson())) or {}
+    shares = {"events": status.get("events", True), "log": status.get("log", False),
+              "world": status.get("world", True), "rate": status.get("rate", 10)}
+    shares[key] = value
+    _runtime.bridge().SetStreamShares(bool(shares["events"]), bool(shares["log"]), bool(shares["world"]),
+                                      int(shares["rate"]))
+    ui.refresh("mods")
 
 
 _STATES = {"Changed": "changed", "Missing": "missing on this game version", "Failed": "failed this session",

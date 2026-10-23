@@ -4,9 +4,9 @@ icon: material/broadcast
 
 # Stream events
 
-ProLeak can send its events and log lines to programs outside the game: an OBS overlay, a
-Twitch bot, a script. The stream is a WebSocket on `127.0.0.1`. It is off until you turn it on,
-and a slow client never slows the game.
+ProLeak can send what happens in the game to programs outside it: an OBS overlay, a Twitch bot,
+a script, a page that draws the game. The stream is a WebSocket on `127.0.0.1`. It is off until
+you turn it on, and a slow client never slows the game.
 
 ## Turning it on
 
@@ -35,6 +35,21 @@ and kept, as `stream_token` in `proleak.yml`, until you press **New token** in `
 A new token disconnects every client that used the old one; clients connect again with the
 new token from `stream.json`.
 
+## What it shares
+
+The settings under the stream's entry in `Mods > Advanced` decide what every client receives.
+Clients cannot ask for anything else.
+
+| Setting | Key | Default | Sends |
+|---|---|---|---|
+| **Share events** | `stream_events` | on | The [game events](events/curated.md); raw network events (`net.*`) never. |
+| **Share log lines** | `stream_log` | off | ProLeak's and the plugins' log lines. They may name folders on your computer. |
+| **Share the world** | `stream_world` | on | Every player and every unit of the game shown. See [The world](#the-world). |
+| **World updates a second** | `stream_world_rate` | 10 | How often the world goes out, 1 to 30. |
+
+A change applies at once: connected clients get a `shares` message. The game sends events, log
+lines and the world only while a client is connected, and reads the world only then.
+
 ## Access
 
 - Every client sends the token in the address: `ws://127.0.0.1:47600/?token=<token>`. A
@@ -44,8 +59,7 @@ new token from `stream.json`.
   file) has the origin `null`. Programs that send no `Origin`, such as the Python client, need
   only the token.
 - At most 8 clients connect at once.
-- Anyone who can read the game folder can read `stream.json`, and with it the stream (events
-  only: the stream takes no commands).
+- Anyone who can read the game folder can read `stream.json`, and with it the stream.
 
 !!! warning "Listing `null`"
 
@@ -55,45 +69,96 @@ new token from `stream.json`.
 
 ## Messages
 
-Every message is a JSON text frame. On connecting, the server says hello and lists the events
-a client can ask for:
+Every message is a JSON text frame. On connecting, the server says hello, with what it shares
+and the events it can send:
 
 ```json
 {
   "type": "hello",
-  "protocol": 1,
+  "protocol": 2,
   "proleak": "0.1.0",
+  "shares": {"events": true, "log": false, "world": 10},
   "events": ["chat.received", "unit.built", "..."]
 }
 ```
 
-Events arrive once the client subscribes. A subscription replaces the previous one:
-
-```json
-{"type": "subscribe", "events": ["wave.*", "unit.built"], "log": true}
-```
-
-In a pattern, `*` stands for one or more whole name parts: `wave.*` takes `wave.started` and
-`wave.ended`. The [game events](events/curated.md) can be streamed; raw network events (`net.*`)
-cannot.
-
-Then the server sends:
+`world` is the number of world updates a second, 0 when the world is not shared. `events` is
+empty when events are not shared.
 
 | `type` | Fields |
 |---|---|
+| `shares` | `shares`, as in `hello`: the settings changed |
 | `event` | `name`, `phase` (`pre` or `post`), `cancelled`, `frame`, `time` (UTC), `fields` (as the events reference lists them; units and players by id) |
 | `log` | `time`, `level`, `source` (a plugin id, or `core`), `message` |
+| `world`, `world.update`, `world.end` | See [The world](#the-world) |
 | `dropped` | `count`: messages this client missed since the last report |
-| `error` | `message`: why a request was refused. After a refused subscription the connection stays open; after a malformed frame (binary, fragmented, or larger than 64 KB) it closes |
+| `error` | `message`: why a frame was refused. A text frame gets `the stream takes no requests` and the connection stays open; a malformed frame (binary, fragmented, or larger than 64 KB) closes it |
 
 Each event arrives once for its post phase, and also for its pre phase when a plugin handles
-that phase. A subscription takes at most 64 patterns.
+that phase.
 
 A client that reads slowly loses messages rather than holding the game back, and gets a
 `dropped` message before the next one it receives. A client that accepts no data for 10 s is
 disconnected.
 
+## The world
+
+While the world is shared, a client receives the whole state of the game shown (`world`), then
+what changed (`world.update`) at the set rate, then `world.end` when no game is shown any more
+or the world is no longer shared. A new client, and a client that lost messages, gets a whole
+`world` again.
+
+```json
+{
+  "type": "world", "frame": 1234, "time": "2026-11-27T18:00:00.123Z",
+  "game": {"wave": 7, "phase": "fight"},
+  "map": {"regions": {"Lane1": [8, 77.5, 17, 91.5],
+                      "LKing": [18, 38, 27, 46]}},
+  "players": [{"slot": 1, "name": "Kidev", "team": 1, "gold": 412,
+               "mythium": 40, "income": 38, "workers": 6, "food": 20,
+               "food_cap": 24, "value": 1240, "connected": true,
+               "afk": false, "legion": "element_legion_id",
+               "attacking": 5, "defending": 5, "leaked": {"7": 0},
+               "sent": {"7": ["imp_unit_id"]}, "received": {"7": []},
+               "lane": [8, 77.5, 17, 91.5]}],
+  "teams": [{"id": 1, "players": [1, 2], "king": 21}],
+  "units": [{"id": 812, "gen": 3, "type": "mudman_unit_id",
+             "kind": "fighter", "owner": 1, "x": 10.5, "z": 82,
+             "hp": 420, "max_hp": 600, "alive": true, "hidden": false,
+             "placed": -1, "fighter": 845}]
+}
+```
+
+- `map.regions`: the map's named areas, `[left, bottom, right, top]` in map units: the lanes
+  (`Lane1`...), the spawns (`Spawn1`...), the kings' areas and the paths between them.
+- `phase`: `build`, `fight` or `none`.
+- `kind`: `fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`. A placed
+  fighter stays `hidden` during a wave while a `wave_fighter` fights for it: `fighter` names the
+  wave fighter of a placed one, `placed` the placed fighter of a wave fighter, -1 for none.
+- `leaked`, `sent` and `received` are by wave: the leaked percent, the mercenaries sent and
+  received.
+- Positions are rounded to 0.01 and health to 0.1.
+
+`world.update` holds only what changed:
+
+```json
+{
+  "type": "world.update", "frame": 1240, "time": "...",
+  "game": {"phase": "build"},
+  "players": {"1": {"gold": 430}},
+  "units": {"812": {"x": 10.7, "hp": 380}},
+  "gone": [845]
+}
+```
+
+A unit in `units` is merged into the one of the same id, except when its `gen` differs or the id
+is new: then it arrives whole and replaces it (the game gives the id of a dead unit to a new
+one). `teams`, when present, is the whole list. `world.end` has `type` and `time` only.
+
 ## Clients
+
+Programs built on the stream run outside the game: you start and stop them yourself, and the
+Mods menu does not list them.
 
 === ":material-monitor: OBS overlay"
 
@@ -109,11 +174,9 @@ disconnected.
     <script>
       const token = new URLSearchParams(location.search).get("token");
       const ws = new WebSocket(`ws://127.0.0.1:47600/?token=${token}`);
-      const subscribe = {type: "subscribe", events: ["wave.started"]};
-      ws.onopen = () => ws.send(JSON.stringify(subscribe));
       ws.onmessage = (m) => {
         const msg = JSON.parse(m.data);
-        if (msg.type === "event") {
+        if (msg.type === "event" && msg.name === "wave.started") {
           const wave = document.getElementById("wave");
           wave.textContent = `Wave ${msg.fields.wave}`;
         }
@@ -123,7 +186,8 @@ disconnected.
 
 === ":material-language-python: Python"
 
-    [proleak-client](../clients/python/README.md) reads `stream.json` itself:
+    [proleak-client](../clients/python/README.md) reads `stream.json` itself, keeps the messages a
+    program wants and keeps the world up to date:
 
     ```python
     import asyncio
@@ -131,7 +195,7 @@ disconnected.
 
     async def main():
         async with proleak_client.connect() as client:
-            await client.subscribe(["unit.built"])
+            client.keep(events=["unit.built"], world=False)
             async for message in client:
                 print(message["name"], message["fields"])
 

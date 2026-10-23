@@ -458,6 +458,25 @@ def test_a_running_stream_offers_a_new_token(bridge):
     assert any("New token: clients must use it" in t for t in texts_in(tab(pg, "Advanced")))
 
 
+def test_the_stream_entry_sets_what_it_shares(bridge):
+    bridge.dev = True
+    pg = open_mods(bridge)
+    adv = tab(pg, "Advanced")
+    toggles = {n["props"]["label"]: n for n in walk(adv) if n["type"] == "toggle"}
+    assert {"Share events", "Share log lines", "Share the world"} <= set(toggles)
+    assert any(n["props"]["label"] == "World updates a second" for n in walk(adv) if n["type"] == "slider")
+    pg = changed(pg, toggles["Share log lines"], True)
+    assert bridge.stream["log"] is True
+    slider = next(n for n in walk(tab(pg, "Advanced")) if n["type"] == "slider" and n["props"]["label"] == "World updates a second")
+    pg = changed(pg, slider, 20)
+    assert bridge.stream["rate"] == 20
+    assert bridge.stream["world"] is True and bridge.stream["events"] is True
+    pg = changed(pg, next(n for n in walk(tab(pg, "Advanced")) if n["type"] == "toggle" and n["props"]["label"] == "Share the world"), False)
+    assert bridge.stream["world"] is False
+    # Without the world, no rate to set.
+    assert not any(n["props"].get("label") == "World updates a second" for n in walk(tab(pg, "Advanced")) if n["type"] == "slider")
+
+
 def click_in(pg, node, label):
     wid = next(n["wid"] for n in walk(node) if n["type"] == "button" and n["props"]["label"] == label)
     _runtime.ui_event("core", json.dumps({"op": "event", "page": pg["id"], "wid": wid, "kind": "click"}))

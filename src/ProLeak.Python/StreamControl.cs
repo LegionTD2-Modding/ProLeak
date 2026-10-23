@@ -7,12 +7,14 @@ using ProLeak.Core.Leak;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Streaming;
 using ProLeak.Core.Text;
+using ProLeak.Core.World;
 
 namespace ProLeak.Python;
 
 /// <summary>
-/// Turns the leak stream on and off from the config and the Mods menu. The bus and the log write
-/// to the ring only while a client of a running server wants what they carry. Main thread.
+/// Turns the leak stream on and off from the config and the Mods menu, and sets what it shares.
+/// The bus and the log write to the ring only while a client is connected and their share is
+/// on; <see cref="Tick"/> writes the world at the set rate likewise. Main thread.
 /// </summary>
 public sealed class StreamControl
 {
@@ -23,6 +25,9 @@ public sealed class StreamControl
     private readonly LogHub _log;
     private readonly string _version;
     private readonly LeakRing _ring = new(65536);
+    private readonly System.Func<long> _frame;
+    private readonly WorldFeed _feed = new();
+    private long _nextWorldMs = long.MinValue;
     private StreamServer? _server;
     private string? _error;
 
@@ -35,11 +40,12 @@ public sealed class StreamControl
         _registry = registry;
         _log = log;
         _version = version;
+        _frame = frame;
         LeakTap.Attach(bus, _ring, Wants);
         log.AddSink(LeakTap.LogSink(_ring, frame, () => _server?.WantsLog == true));
     }
 
-    /// <summary>True when a stream client subscribed to <paramref name="eventName"/>.</summary>
+    /// <summary>True when the stream shares <paramref name="eventName"/> with a connected client.</summary>
     public bool Wants(string eventName) => _server?.Wants(eventName) == true;
 
     /// <summary>Starts the server when the config asks for it. Null, or why it could not start.</summary>
@@ -60,6 +66,55 @@ public sealed class StreamControl
         }
         return Start();
     }
+
+    /// <summary>
+    /// Saves what the stream shares and tells a running stream's clients. <paramref name="rate"/>
+    /// is the world's updates a second, 1 to <see cref="CoreConfig.MaxStreamWorldRate"/>.
+    /// </summary>
+    public void SetShares(bool events, bool log, bool world, int rate)
+    {
+        if (rate < 1 || rate > CoreConfig.MaxStreamWorldRate)
+        {
+            throw new System.ArgumentOutOfRangeException(nameof(rate), $"the world rate is 1 to {CoreConfig.MaxStreamWorldRate} a second");
+        }
+        if (_config.StreamEvents == events && _config.StreamLog == log && _config.StreamWorld == world && _config.StreamWorldRate == rate) { return; }
+        _config.StreamEvents = events;
+        _config.StreamLog = log;
+        _config.StreamWorld = world;
+        _config.StreamWorldRate = rate;
+        _config.Save(_configPath);
+        _server?.SetShares(Shares());
+        if (!world) { _feed.Reset(); }
+    }
+
+    /// <summary>A new game is shown: the next world record holds the whole world.</summary>
+    public void ResetWorld() => _feed.Reset();
+
+    /// <summary>
+    /// Writes the world to the stream when it is shared with a connected client and its time has
+    /// come (<c>stream_world_rate</c> times a second, by <paramref name="nowMs"/>). The world is
+    /// read only then. Main thread, each frame.
+    /// </summary>
+    public void Tick(System.Func<WorldFrame?> world, System.Func<IReadOnlyDictionary<string, IReadOnlyList<float>>> regions, long nowMs)
+    {
+        var server = _server;
+        if (server == null || !server.WantsWorld)
+        {
+            _feed.Reset();
+            _nextWorldMs = long.MinValue;
+            return;
+        }
+        if (nowMs < _nextWorldMs) { return; }
+        var period = 1000L / System.Math.Max(1, server.Shares.World);
+        _nextWorldMs = _nextWorldMs == long.MinValue || nowMs - _nextWorldMs >= period ? nowMs + period : _nextWorldMs + period;
+        var json = _feed.Next(world(), regions, server.TakeFullRequest(), StreamServer.Now());
+        if (json == null) { return; }
+        _ring.Write(new LeakRecord("world", "world", "post", false, new Dictionary<string, object?> { ["json"] = json },
+            System.DateTime.UtcNow.Ticks, _frame(), 0));
+    }
+
+    private StreamShares Shares() =>
+        new(_config.StreamEvents, _config.StreamLog, _config.StreamWorld ? _config.StreamWorldRate : 0);
 
     public void Stop()
     {
@@ -101,6 +156,7 @@ public sealed class StreamControl
             TokenFile = _tokenFile,
             Token = Token(),
             Events = events,
+            Shares = Shares(),
             Version = _version,
             Log = m => _log.Log(LogHub.CoreSource, LogLevel.Info, m),
         }, _ring);
@@ -114,7 +170,7 @@ public sealed class StreamControl
         return null;
     }
 
-    /// <summary>JSON <c>{enabled, running, port, clients, error}</c> for the Mods menu.</summary>
+    /// <summary>JSON <c>{enabled, running, port, clients, error, events, log, world, rate}</c> for the Mods menu.</summary>
     public string StatusJson() => Json.Write(new Dictionary<string, object?>
     {
         ["enabled"] = _config.Stream,
@@ -122,5 +178,9 @@ public sealed class StreamControl
         ["port"] = _config.StreamPort,
         ["clients"] = _server?.Clients ?? 0,
         ["error"] = _error,
+        ["events"] = _config.StreamEvents,
+        ["log"] = _config.StreamLog,
+        ["world"] = _config.StreamWorld,
+        ["rate"] = _config.StreamWorldRate,
     });
 }
