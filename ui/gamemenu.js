@@ -1,7 +1,7 @@
 // The menu Escape opens in a match is the game's "gamemenu" view, and the game shows its main
 // menu's wallpaper behind every view but the match itself, which hides the match. The views
 // opened from that menu (settings, Mods and the others) keep it as their root until the match or
-// the main menu loads again. While that root holds, ProLeak draws the background from its
+// the main menu loads again, or the match is left. While that root holds, ProLeak draws the background from its
 // game_menu_opacity setting: at 1 the wallpaper, as the game draws it; below, the wallpaper's
 // black base alone (the colour of the diagonal lines each menu draws) at that opacity, down to
 // only the lines at 0.
@@ -18,8 +18,13 @@ var ProLeakGameMenu = (function () {
   'use strict';
   var StyleId = 'proleak-gamemenu';
   var Shown = 'proleak-gamemenu';
-  // The views that set the game's menu root; every other view keeps the root it opened from.
-  var Roots = { game: true, gamemenu: true, launcher: true, gateway: true };
+  // The views that set the game's menu root, and those that leave the match (quitting, the
+  // loading of another game, its start and its end), whose scene is being taken down or built:
+  // every other view keeps the root it opened from.
+  var Roots = {
+    game: true, gamemenu: true, launcher: true, gateway: true,
+    loggingin: true, loading: true, pregame: true, postgame: true,
+  };
 
   // The style for an opacity: none at full opacity, the game's own look.
   function rule(opacity) {

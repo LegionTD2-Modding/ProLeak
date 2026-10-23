@@ -73,6 +73,23 @@ test('the menus opened from the game menu show the match until the match or the 
   assert.ok(!marked(doc));
 });
 
+test('leaving the match from the game menu ends it: the map being taken down stays behind the wallpaper', () => {
+  for (const leave of ['loggingin', 'loading', 'pregame', 'postgame']) {
+    const doc = page();
+    const told = [];
+    const menu = GameMenu.create(doc, (m) => told.push(m.on));
+    menu.opacity(0.75);
+    menu.view('game');
+    menu.view('gamemenu');
+    menu.view(leave);
+    assert.ok(!marked(doc), leave);
+    assert.deepStrictEqual(told, [true, false], leave);
+    // A menu opened over it keeps the wallpaper too.
+    menu.view('options');
+    assert.ok(!marked(doc), leave);
+  }
+});
+
 test('the codex keeps the background of the view it opened from', () => {
   const doc = page();
   const menu = GameMenu.create(doc);
