@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using aag.Natives.Api;
 
 namespace ProLeak.Game.World;
@@ -14,5 +15,18 @@ internal static class Regions
         if (!started || !SquareApi.RegionExists(name)) { return "null"; }
         var a = SquareApi.GetRegion(name).Area;
         return ProLeak.Core.Text.Json.Write(new[] { a.BottomLeft.x, a.BottomLeft.z, a.TopRight.x, a.TopRight.z });
+    }
+
+    /// <summary>Every region of the map, as <c>[left, bottom, right, top]</c> in map units; empty before the game has started.</summary>
+    public static IReadOnlyDictionary<string, IReadOnlyList<float>> All(bool started)
+    {
+        var all = new Dictionary<string, IReadOnlyList<float>>(System.StringComparer.Ordinal);
+        if (!started) { return all; }
+        foreach (var name in SquareApi.GetRegionNames())
+        {
+            var a = SquareApi.GetRegion(name).Area;
+            all[name] = new[] { a.BottomLeft.x, a.BottomLeft.z, a.TopRight.x, a.TopRight.z };
+        }
+        return all;
     }
 }

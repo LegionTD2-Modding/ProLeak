@@ -82,6 +82,9 @@ public sealed class WorldPump
         _currentFrame = -1;
     }
 
+    /// <summary>This frame's world, read once a frame, or null when no game is running.</summary>
+    public WorldFrame? Read() => Current();
+
     /// <summary>This frame's world as JSON, or null when no game is running.</summary>
     public string? Json() => Current()?.ToJson();
 

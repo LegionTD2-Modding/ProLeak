@@ -5477,6 +5477,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method SquareApi::GetRegion
+  .method public hidebysig static class [mscorlib]System.Collections.Generic.IList`1<string>
+          GetRegionNames() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SquareApi::GetRegionNames
   .method public hidebysig static class [mscorlib]System.Collections.Generic.IList`1<valuetype aag.Natives.Lib.Primitives.Rectangle>
           GetBuildableAreas(uint16 player) cil managed
   {

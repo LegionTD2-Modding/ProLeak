@@ -1062,6 +1062,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     // A new game or a reconnect makes the next frame a baseline for the frame-diff events and
     // starts every unit afresh. A fault here stays out of the rest of the frame.
+    private static readonly System.Diagnostics.Stopwatch StreamClock = System.Diagnostics.Stopwatch.StartNew();
+
     private void TickWorld()
     {
         if (_world == null || _reader == null || Tracker == null) { return; }
@@ -1073,9 +1075,12 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 _worldConnection = connection;
                 _world.Reset();
                 _reader.Reset();
+                Runtime?.Stream.ResetWorld();
             }
             _reader.Track();
             _world.Tick();
+            var world = _world;
+            Runtime?.Stream.Tick(world.Read, () => World.Regions.All(true), StreamClock.ElapsedMilliseconds);
             // A game's first world read costs most; it happens here rather than in a plugin's handler.
             if (!_worldRead && _world.Json() != null) { _worldRead = true; }
             _worldFaults = 0;
