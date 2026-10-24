@@ -10,11 +10,29 @@ from proleak_client import StreamUnavailable
 TOKEN = "0123456789abcdef0123456789abcdef"
 
 
-class Stub:
-    """Answers like ProLeak: refuses a wrong token, says hello, sends events matching the subscription."""
+HELLO = {"type": "hello", "protocol": 2, "proleak": "0.1.0", "shares": {"events": True, "log": True, "world": 10},
+         "events": ["unit.built", "wave.started"]}
+UNIT = {"id": 812, "gen": 3, "type": "mudman_unit_id", "kind": "fighter", "owner": 1, "x": 10, "z": 82, "hp": 600}
+SENT = [
+    {"type": "event", "name": "unit.built", "fields": {"unit": 6}},
+    {"type": "event", "name": "wave.started", "fields": {"wave": 7}},
+    {"type": "log", "source": "core", "message": "hi"},
+    {"type": "world", "frame": 1, "game": {"wave": 7, "phase": "fight"}, "map": {"regions": {"Lane1": [8, 77.5, 17, 91.5]}},
+     "players": [{"slot": 1, "name": "Kidev", "gold": 400}], "teams": [{"id": 1, "players": [1], "king": 21}], "units": [UNIT]},
+    {"type": "world.update", "frame": 2, "players": {"1": {"gold": 430}}, "units": {"812": {"x": 11}}},
+    {"type": "shares", "shares": {"events": True, "log": False, "world": 5}},
+    {"type": "world.update", "frame": 3, "units": {"812": {"gen": 4, "type": "peewee_unit_id", "x": 1, "z": 2}}},
+    {"type": "event", "name": "wave.started", "fields": {"wave": 8}},
+]
 
-    def __init__(self):
-        self.subscriptions = []
+
+class Stub:
+    """Answers like ProLeak: refuses a wrong token, says hello, then sends what it shares. It
+    records anything a client sends (a client never should)."""
+
+    def __init__(self, messages=()):
+        self.messages = list(messages)
+        self.received = []
         self.origins = []
 
     async def handler(self, ws):
@@ -22,14 +40,11 @@ class Stub:
         if f"token={TOKEN}" not in ws.request.path:
             await ws.close(1008)
             return
-        await ws.send(json.dumps({"type": "hello", "protocol": 1, "proleak": "0.1.0", "events": ["unit.built", "wave.started"]}))
+        await ws.send(json.dumps(HELLO))
+        for m in self.messages:
+            await ws.send(json.dumps(m))
         async for raw in ws:
-            msg = json.loads(raw)
-            self.subscriptions.append(msg)
-            if "unit.*" in msg["events"]:
-                await ws.send(json.dumps({"type": "event", "name": "unit.built", "fields": {"unit": 6}}))
-            if msg.get("log"):
-                await ws.send(json.dumps({"type": "log", "source": "core", "message": "hi"}))
+            self.received.append(raw)
 
     def process_request(self, connection, request):
         if f"token={TOKEN}" not in request.path:
@@ -48,27 +63,102 @@ def write_game(tmp_path, port):
     return tmp_path
 
 
-def test_reads_the_stream_file_subscribes_and_iterates(tmp_path):
-    stub = Stub()
-
+def collect(stub, count, setup=lambda client: None, game=None):
+    """The first `count` messages a client keeps, and the client."""
     async def main():
         async with serve(stub.handler, "127.0.0.1", 0, process_request=stub.process_request) as server:
             port = server.sockets[0].getsockname()[1]
-            async with proleak_client.connect(write_game(tmp_path, port)) as client:
-                assert client.events == ["unit.built", "wave.started"]
-                await client.subscribe(["unit.*"], log=True)
+            target = proleak_client.connect(write_game(game, port)) if game else proleak_client.connect(port=port, token=TOKEN)
+            async with target as client:
+                setup(client)
                 got = []
                 async for message in client:
                     got.append(message)
-                    if len(got) == 2:
+                    if len(got) == count:
                         break
-                return got
+                return got, client
+    return run(main())
 
-    got = run(main())
-    assert got == [{"type": "event", "name": "unit.built", "fields": {"unit": 6}},
-                   {"type": "log", "source": "core", "message": "hi"}]
-    assert stub.subscriptions == [{"type": "subscribe", "events": ["unit.*"], "log": True}]
+
+def test_reads_the_stream_file_and_receives_what_is_shared_without_asking(tmp_path):
+    stub = Stub(SENT)
+    got, client = collect(stub, len(SENT), game=tmp_path)
+    assert got == SENT
+    assert client.events == ["unit.built", "wave.started"]
+    assert stub.received == []                        # the stream takes no requests
     assert stub.origins == [None]                     # a script sends no Origin, so no origin list is needed
+
+
+def test_shares_come_from_hello_and_follow_shares_messages():
+    stub = Stub(SENT)
+    got, client = collect(stub, 6)
+    assert got[-1]["type"] == "shares"
+    assert client.shares == {"events": True, "log": False, "world": 5}
+
+
+def test_keep_filters_events_by_pattern_and_drops_log_and_world():
+    stub = Stub(SENT)
+    got, _ = collect(stub, 3, setup=lambda c: c.keep(events=["wave.*"], log=False, world=False))
+    assert [m.get("name", m["type"]) for m in got] == ["wave.started", "shares", "wave.started"]
+
+
+def test_the_world_is_kept_up_to_date_even_when_its_messages_are_not_kept():
+    stub = Stub(SENT)
+    got, client = collect(stub, 5, setup=lambda c: c.keep(world=False))
+    assert got[-1] == {"type": "event", "name": "wave.started", "fields": {"wave": 8}}
+    world = client.world
+    assert world.game == {"wave": 7, "phase": "fight"}
+    assert world.map["regions"]["Lane1"] == [8, 77.5, 17, 91.5]
+    assert world.players[1]["gold"] == 430
+    assert world.teams == [{"id": 1, "players": [1], "king": 21}]
+    assert world.frame == 3
+
+
+def test_world_replaces_unit_on_new_gen():
+    world = proleak_client.World(SENT[3])
+    world.apply({"type": "world.update", "units": {"812": {"x": 11}}})
+    assert world.units[812]["type"] == "mudman_unit_id" and world.units[812]["x"] == 11
+    world.apply({"type": "world.update", "units": {"812": {"gen": 4, "type": "peewee_unit_id", "x": 1, "z": 2}}})
+    assert world.units[812] == {"gen": 4, "type": "peewee_unit_id", "x": 1, "z": 2}
+    world.apply({"type": "world.update", "gone": [812]})
+    assert 812 not in world.units
+
+
+def test_world_end_clears_the_world():
+    stub = Stub([SENT[3], {"type": "world.end", "time": "t"}, SENT[0]])
+    got, client = collect(stub, 3)
+    assert got[1]["type"] == "world.end"
+    assert client.world is None
+
+
+def test_an_update_before_any_whole_world_is_ignored():
+    stub = Stub([SENT[4], SENT[0]])
+    _, client = collect(stub, 2)
+    assert client.world is None
+
+
+def test_patterns_stand_for_whole_name_parts():
+    from proleak_client import _matches
+    assert _matches("wave.*", "wave.started")
+    assert _matches("*", "unit.built")
+    assert _matches("unit.*.x", "unit.a.b.x")
+    assert not _matches("wave.*", "wave")
+    assert not _matches("wav*", "wave.started")
+
+
+def test_another_protocol_is_refused():
+    async def handler(ws):
+        await ws.send(json.dumps({"type": "hello", "protocol": 1, "events": []}))
+        await ws.wait_closed()
+
+    async def main():
+        async with serve(handler, "127.0.0.1", 0) as server:
+            port = server.sockets[0].getsockname()[1]
+            async with proleak_client.connect(port=port, token=TOKEN):
+                pass
+
+    with pytest.raises(StreamUnavailable, match="protocol 1"):
+        run(main())
 
 
 def test_a_port_and_token_can_be_given_directly():
@@ -136,15 +226,13 @@ def test_a_server_that_hangs_up_before_its_greeting_is_unavailable():
 
 def test_a_lost_connection_is_an_error_and_a_clean_close_ends_the_iteration():
     async def handler(ws):
-        await ws.send(json.dumps({"type": "hello", "events": []}))
-        await ws.recv()
+        await ws.send(json.dumps({"type": "hello", "protocol": 2, "events": []}))
         await ws.close(1011 if "lose" in ws.request.path else 1000)
 
     async def main(path_hint):
         async with serve_with(handler) as server:
             port = server.sockets[0].getsockname()[1]
             async with proleak_client.connect(port=port, token=TOKEN + path_hint) as client:
-                await client.subscribe([])
                 return [m async for m in client]
 
     assert run(main("")) == []
@@ -156,7 +244,7 @@ def test_large_messages_arrive():
     big = "x" * (3 * 1024 * 1024)
 
     async def handler(ws):
-        await ws.send(json.dumps({"type": "hello", "events": []}))
+        await ws.send(json.dumps({"type": "hello", "protocol": 2, "events": []}))
         await ws.send(json.dumps({"type": "log", "message": big}))
 
     async def main():
