@@ -552,9 +552,13 @@ public sealed class StreamServer
                 };
                 if (text == null) { continue; }
                 var frame = Frames.Text(text);
+                var world = record.Channel == "world";
                 foreach (var c in all.Where(c => !c.Closed))
                 {
-                    if (!c.Queue.Add(frame) && record.Channel == "world") { Interlocked.Exchange(ref _fullRequested, 1); }
+                    if (world ? !c.Queue.AddWorld(frame) : !c.Queue.Add(frame))
+                    {
+                        if (world) { Interlocked.Exchange(ref _fullRequested, 1); }
+                    }
                 }
             }
             if (!any) { Thread.Sleep(5); }

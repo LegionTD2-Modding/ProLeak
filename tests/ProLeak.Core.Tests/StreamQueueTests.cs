@@ -37,6 +37,16 @@ public class StreamQueueTests
     }
 
     [Fact]
+    public void WorldMessagesGoFirstAndAFloodOfOthersCannotCrowdThemOut()
+    {
+        var q = new ClientQueue(3);
+        for (var i = 0; i < 10; i++) { q.Add($"{{\"log\":{i}}}"); }
+        Assert.True(q.AddWorld(Frames.Text("{\"type\":\"world.update\"}")));
+        var texts = Enumerable.Range(0, 3).Select(_ => q.TryTake(out var f) ? Text(f) : null).ToList();
+        Assert.Equal(new[] { "{\"type\":\"dropped\",\"count\":7}", "{\"type\":\"world.update\"}", "{\"log\":0}" }, texts);
+    }
+
+    [Fact]
     public void APongJumpsTheQueue()
     {
         var q = new ClientQueue(1);
