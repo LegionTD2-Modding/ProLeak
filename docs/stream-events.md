@@ -120,7 +120,9 @@ or the world is no longer shared. A new client, and a client that lost messages,
                "afk": false, "legion": "element_legion_id",
                "attacking": 5, "defending": 5, "leaked": {"7": 0},
                "sent": {"7": ["imp_unit_id"]}, "received": {"7": []},
-               "lane": [8, 77.5, 17, 91.5]}],
+               "king_upgrades": {"attack": 2, "regen": 0, "spell": 1},
+               "king_sent": {"7": ["king_attack_research_id"]},
+               "king_received": {"7": []}, "lane": [8, 77.5, 17, 91.5]}],
   "teams": [{"id": 1, "players": [1, 2], "king": 21}],
   "units": [{"id": 812, "gen": 3, "type": "mudman_unit_id",
              "kind": "fighter", "owner": 1, "x": 10.5, "z": 82,
@@ -136,7 +138,8 @@ or the world is no longer shared. A new client, and a client that lost messages,
   fighter stays `hidden` during a wave while a `wave_fighter` fights for it: `fighter` names the
   wave fighter of a placed one, `placed` the placed fighter of a wave fighter, -1 for none.
 - `leaked`, `sent` and `received` are by wave: the leaked percent, the mercenaries sent and
-  received.
+  received. `king_sent` and `king_received` are the king upgrades bought by wave, as the game
+  shows them with the sends; `king_upgrades` the levels bought.
 - Positions are rounded to 0.01 and health to 0.1.
 
 `world.update` holds only what changed:

@@ -77,6 +77,10 @@ public sealed class PlayerState
     public IReadOnlyDictionary<string, int> KingUpgrades { get; set; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<int, IReadOnlyList<string>> MercsSent { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
     public IReadOnlyDictionary<int, IReadOnlyList<string>> MercsReceived { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
+    /// <summary>By wave, the king upgrades (research ids) the player bought, as the lane they attack is shown them.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<string>> KingUpgradesSent { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
+    /// <summary>By wave, the king upgrades the player's attacker bought, as the game shows them to this player.</summary>
+    public IReadOnlyDictionary<int, IReadOnlyList<string>> KingUpgradesReceived { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
     public IReadOnlyDictionary<int, float> Leaked { get; set; } = new Dictionary<int, float>();
     public IReadOnlyList<short> Selected { get; set; } = Array.Empty<short>();
 
@@ -135,6 +139,7 @@ public sealed class WorldFrame
         {
             var target = Players.FirstOrDefault(t => t.Slot == p.Attacking && t.Slot != p.Slot);
             p.MercsSent = target?.MercsReceived ?? new Dictionary<int, IReadOnlyList<string>>();
+            p.KingUpgradesSent = target?.KingUpgradesReceived ?? new Dictionary<int, IReadOnlyList<string>>();
         }
     }
 

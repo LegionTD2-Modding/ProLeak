@@ -50,6 +50,26 @@ public class WorldFeedTests
     }
 
     [Fact]
+    public void APlayerCarriesTheKingUpgradesBoughtAndTheirLevels()
+    {
+        var frame = Frame(Mudman());
+        var buyer = new PlayerState
+        {
+            Slot = 1, Attacking = 5, KingUpgrades = new Dictionary<string, int> { ["attack"] = 2, ["regen"] = 0, ["spell"] = 1 },
+        };
+        var target = new PlayerState
+        {
+            Slot = 5, Defending = 1,
+            KingUpgradesReceived = new Dictionary<int, IReadOnlyList<string>> { [7] = new[] { "king_attack_research_id" } },
+        };
+        frame.Players = new[] { buyer, target };
+        frame.FillSentFromReceived();
+        var p = Next(new WorldFeed(), frame).GetProperty("players")[0];
+        Assert.Equal(2, p.GetProperty("king_upgrades").GetProperty("attack").GetInt32());
+        Assert.Equal("king_attack_research_id", p.GetProperty("king_sent").GetProperty("7")[0].GetString());
+    }
+
+    [Fact]
     public void AnUpdateCarriesOnlyWhatChanged()
     {
         var feed = new WorldFeed();

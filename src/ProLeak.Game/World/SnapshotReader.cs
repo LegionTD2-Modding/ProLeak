@@ -271,6 +271,7 @@ internal sealed class SnapshotReader
             KingUpgrades = Enumerable.Range(0, KingResearches.Length)
                 .ToDictionary(i => KingUpgradeNames[i], i => PlayerApi.GetResearchLevel(slot, KingResearches[i])),
             MercsReceived = ByWave(p.MercenariesReceivedPerWave),
+            KingUpgradesReceived = ByWave(p.OpponentKingUpgradesPerWave),
             Leaked = p.LeakedPercentPerWave.ToDictionary(kv => kv.Key, kv => kv.Value),
             Selected = selected,
             Lane = lane,

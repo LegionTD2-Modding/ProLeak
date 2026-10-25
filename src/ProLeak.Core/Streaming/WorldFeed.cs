@@ -140,6 +140,9 @@ public sealed class WorldFeed
         ["leaked"] = p.Leaked.ToDictionary(kv => Key(kv.Key), kv => Box(Round1(kv.Value))),
         ["sent"] = p.MercsSent.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
         ["received"] = p.MercsReceived.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
+        ["king_upgrades"] = p.KingUpgrades.ToDictionary(kv => kv.Key, kv => Box(kv.Value)),
+        ["king_sent"] = p.KingUpgradesSent.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
+        ["king_received"] = p.KingUpgradesReceived.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
         ["lane"] = p.Lane.Select(Round2).ToList(),
     };
 
