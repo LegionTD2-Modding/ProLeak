@@ -157,7 +157,8 @@ or the world is no longer shared. A new client, and a client that lost messages,
 
 A unit in `units` is merged into the one of the same id, except when its `gen` differs or the id
 is new: then it arrives whole and replaces it (the game gives the id of a dead unit to a new
-one). `teams`, when present, is the whole list. `world.end` has `type` and `time` only.
+one). `teams`, when present, is the whole list, and so is `map` when the map's regions loaded after
+the game was first sent. `world.end` has `type` and `time` only.
 
 ## Clients
 

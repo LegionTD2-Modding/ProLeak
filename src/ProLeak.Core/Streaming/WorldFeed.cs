@@ -26,6 +26,7 @@ public sealed class WorldFeed
     private readonly Dictionary<ushort, Dictionary<string, object?>> _players = new();
     private readonly Dictionary<short, Dictionary<string, object?>> _units = new();
     private string _teams = "";
+    private bool _mapEmpty;
     private bool _sending;
     private bool _whole = true;
 
@@ -57,10 +58,12 @@ public sealed class WorldFeed
             Keep(game, players, units, teamsJson);
             _sending = true;
             _whole = false;
+            var map = Map(regions());
+            _mapEmpty = map.Count == 0;
             return Json.Write(new Dictionary<string, object?>
             {
                 ["type"] = "world", ["frame"] = now.Frame, ["time"] = time, ["game"] = game,
-                ["map"] = new Dictionary<string, object?> { ["regions"] = regions().ToDictionary(kv => kv.Key, kv => Box(kv.Value.Select(Round2).ToList())) },
+                ["map"] = new Dictionary<string, object?> { ["regions"] = map },
                 ["players"] = players.Values.Select(Box).ToList(),
                 ["teams"] = teams,
                 ["units"] = units.Values.Select(Box).ToList(),
@@ -68,6 +71,13 @@ public sealed class WorldFeed
         }
         var message = new Dictionary<string, object?> { ["type"] = "world.update", ["frame"] = now.Frame, ["time"] = time };
         var changed = false;
+        // A game shown before its map has loaded has no regions yet: they go out once it has.
+        if (_mapEmpty && Map(regions()) is { Count: > 0 } loaded)
+        {
+            message["map"] = new Dictionary<string, object?> { ["regions"] = loaded };
+            _mapEmpty = false;
+            changed = true;
+        }
         if (Changes(_game, game) is { } g)
         {
             message["game"] = g;
@@ -129,6 +139,9 @@ public sealed class WorldFeed
         _units.Clear();
         _teams = "";
     }
+
+    private static Dictionary<string, object?> Map(IReadOnlyDictionary<string, IReadOnlyList<float>> regions) =>
+        regions.ToDictionary(kv => kv.Key, kv => Box(kv.Value.Select(Round2).ToList()));
 
     private static Dictionary<string, object?> Game(WorldFrame w) => new() { ["wave"] = w.Wave, ["phase"] = w.Phase };
 

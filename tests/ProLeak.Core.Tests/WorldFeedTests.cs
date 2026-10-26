@@ -98,6 +98,22 @@ public class WorldFeedTests
     }
 
     [Fact]
+    public void AMapThatLoadsAfterTheGameIsShownGoesOutOnceItHasRegions()
+    {
+        var feed = new WorldFeed();
+        IReadOnlyDictionary<string, IReadOnlyList<float>> none = new Dictionary<string, IReadOnlyList<float>>();
+        var first = JsonDocument.Parse(feed.Next(Frame(Mudman()), () => none, false, "t")!).RootElement;
+        Assert.Empty(first.GetProperty("map").GetProperty("regions").EnumerateObject());
+        Assert.Null(feed.Next(Frame(Mudman()), () => none, false, "t"));
+        var update = Next(feed, Frame(Mudman()));
+        Assert.Equal(77.5, update.GetProperty("map").GetProperty("regions").GetProperty("Lane1")[1].GetDouble());
+        // Once sent, the regions are not read again.
+        var reads = 0;
+        Assert.Null(feed.Next(Frame(Mudman()), () => { reads++; return Regions; }, false, "t"));
+        Assert.Equal(0, reads);
+    }
+
+    [Fact]
     public void AUnitThatLeftIsGone()
     {
         var feed = new WorldFeed();

@@ -124,6 +124,12 @@ def test_world_replaces_unit_on_new_gen():
     assert 812 not in world.units
 
 
+def test_a_map_that_comes_later_replaces_the_empty_one():
+    world = proleak_client.World(dict(SENT[3], map={"regions": {}}))
+    world.apply({"type": "world.update", "map": {"regions": {"Lane1": [8, 77.5, 17, 91.5]}}})
+    assert world.map["regions"]["Lane1"] == [8, 77.5, 17, 91.5]
+
+
 def test_world_end_clears_the_world():
     stub = Stub([SENT[3], {"type": "world.end", "time": "t"}, SENT[0]])
     got, client = collect(stub, 3)

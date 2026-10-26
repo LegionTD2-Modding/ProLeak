@@ -70,6 +70,8 @@ class World:
         game gave to a new unit) or that is new replaces the one of its id, `gone` units go."""
         self.frame = update.get("frame", self.frame)
         self.game.update(update.get("game", {}))
+        if "map" in update:
+            self.map = dict(update["map"])
         for slot, fields in update.get("players", {}).items():
             self.players.setdefault(int(slot), {}).update(fields)
         if "teams" in update:
