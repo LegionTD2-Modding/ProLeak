@@ -26,6 +26,15 @@ def test_only_the_setup_files_own_names_count():
     assert hooks.setup_files(release("ProLeakSetup-1.2.0.exe", "ProLeakSetup-1.2.0-x86_64.AppImage", "ProLeakSetup.exe.sig")) == {}
 
 
+def test_a_site_built_from_a_commit_names_the_latest_release():
+    assert hooks.site_version("3f9a0c1", release("ProLeakSetup.exe")) == "1.2.0"
+    assert hooks.site_version("main", release("ProLeakSetup.exe")) == "1.2.0"
+    # Without a release, the tag the site is built at, if any.
+    assert hooks.site_version("v1.3.0", "") == "1.3.0"
+    assert hooks.site_version("main", "") is None
+    assert hooks.site_version("main", "not json") is None
+
+
 def test_a_file_served_from_elsewhere_or_no_release_gives_nothing():
     assert hooks.setup_files(release("ProLeakSetup.exe", url="https://example.com/ProLeakSetup.exe")) == {}
     assert hooks.setup_files(release("ProLeakSetup.exe", url=DOWNLOAD + 'a" onclick="x')) == {}

@@ -260,6 +260,18 @@ def release_version(ref):
     return match.group(1) if match else None
 
 
+def site_version(ref, release):
+    """The ProLeak version the site names: the tag of the release it was given (GitHub's JSON),
+    so a site built from a commit of main still names the latest release; else the tag it is
+    built at; None for neither."""
+    try:
+        data = json.loads(release) if release else {}
+    except (TypeError, ValueError):
+        data = {}
+    tag = data.get("tag_name") if isinstance(data, dict) else None
+    return release_version(tag if isinstance(tag, str) else None) or release_version(ref)
+
+
 def setup_links(markdown, files, version):
     """The links to ProLeak Setup as a release build fills them: a system's link names and links
     its file; the home page's (auto) names the version and carries each system's file for
@@ -282,7 +294,7 @@ def setup_links(markdown, files, version):
 
 
 def _setup_release():
-    """ProLeak Setup's latest release as a release build read it (PROLEAK_SETUP_RELEASE, a file of
+    """ProLeak's latest release as the site build read it (PROLEAK_SETUP_RELEASE, a file of
     GitHub's JSON); empty when the build was not given one."""
     path = os.environ.get("PROLEAK_SETUP_RELEASE", "")
     try:
@@ -481,5 +493,6 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
     markdown = api(mermaid_font(trees(plugin_list(game_tables(game_sources(markdown), path), _pin("authority"), _pin("registry"),
                                                    _relative_url(HELMET, page.url)), path)), path, page.url, url_of)
     ref = os.environ.get("PROLEAK_DOCS_REF", "main")
-    markdown = setup_links(markdown, setup_files(_setup_release()), release_version(ref))
+    release = _setup_release()
+    markdown = setup_links(markdown, setup_files(release), site_version(ref, release))
     return rewrite(markdown, path, _repo(), ref, IMAGES)

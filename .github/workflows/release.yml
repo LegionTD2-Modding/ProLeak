@@ -271,42 +271,12 @@ jobs:
         with:
           packages-dir: dist-pypi
 
-  # Needs the repository's Pages source set to GitHub Actions.
   docs:
     needs: release
-    concurrency:
-      group: pages
-      cancel-in-progress: false
-    runs-on: ubuntu-26.04
     permissions:
       contents: read
       pages: write
       id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-
-      # The site names and links the setup files of this release.
-      - name: Read this release's files
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.release.outputs.tag }}
-        run: gh api "repos/$GITHUB_REPOSITORY/releases/tags/$TAG" > "$RUNNER_TEMP/setup-release.json"
-
-      - name: Build the site at this release
-        env:
-          PROLEAK_DOCS_REF: ${{ needs.release.outputs.tag }}
-          PROLEAK_SETUP_RELEASE: ${{ runner.temp }}/setup-release.json
-        run: make docs
-
-      - uses: actions/upload-pages-artifact@v5.0.0
-        with:
-          path: site
-
-      - name: Deploy the site
-        id: deploy
-        uses: actions/deploy-pages@v5.0.1
+    uses: ./.github/workflows/site.yml
+    with:
+      ref: ${{ needs.release.outputs.tag }}
