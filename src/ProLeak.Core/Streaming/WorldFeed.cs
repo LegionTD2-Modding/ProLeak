@@ -150,7 +150,7 @@ public sealed class WorldFeed
     {
         ["id"] = u.Id, ["gen"] = u.Generation, ["type"] = u.Type, ["kind"] = Kind(u), ["owner"] = u.Owner,
         ["x"] = Round2(u.X), ["z"] = Round2(u.Z), ["hp"] = Round1(u.Hp), ["max_hp"] = Round1(u.MaxHp),
-        ["alive"] = u.Alive, ["hidden"] = u.Hidden, ["placed"] = u.Tower, ["fighter"] = u.Fighter,
+        ["alive"] = u.Alive, ["hidden"] = u.Hidden, ["placed"] = u.Tower, ["fighter"] = u.Fighter, ["target"] = u.Target,
     };
 
     /// <summary>The world API's kind of a unit: a fighter fighting for a placed one is a wave fighter.</summary>

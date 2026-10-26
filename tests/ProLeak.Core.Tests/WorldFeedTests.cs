@@ -47,6 +47,7 @@ public class WorldFeedTests
         Assert.Equal("mudman_unit_id", unit.GetProperty("type").GetString());
         Assert.Equal("fighter", unit.GetProperty("kind").GetString());
         Assert.Equal(3, unit.GetProperty("gen").GetInt64());
+        Assert.Equal(-1, unit.GetProperty("target").GetInt32());
     }
 
     [Fact]
