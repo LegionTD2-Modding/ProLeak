@@ -84,6 +84,16 @@ public sealed class PlayerState
     public IReadOnlyDictionary<int, float> Leaked { get; set; } = new Dictionary<int, float>();
     public IReadOnlyList<short> Selected { get; set; } = Array.Empty<short>();
 
+    /// <summary>The player's rating at the start of the match, 0 when the game has none (a bot).</summary>
+    public int Rating { get; set; }
+    /// <summary>The game's rank icon for the rating (<c>icons/Ranks/Gold.png</c>), its division (<c>II</c>, "" above the divisions) and its colour (<c>e3bd59</c>).</summary>
+    public string RankIcon { get; set; } = "";
+    public string RankDivision { get; set; } = "";
+    public string RankColor { get; set; } = "";
+    /// <summary>The player's avatar and picture (the legion or playstyle icon) as the game names them, under its HUD images.</summary>
+    public string Avatar { get; set; } = "";
+    public string Image { get; set; } = "";
+
     /// <summary>The lane rectangle: x0, z0, x1, z1.</summary>
     public IReadOnlyList<float> Lane { get; set; } = Array.Empty<float>();
 
@@ -124,6 +134,10 @@ public sealed class WorldFrame
 
     /// <summary>"build", "fight" or "none".</summary>
     public string Phase { get; set; } = "none";
+
+    /// <summary>The seconds the game's wave timer shows, and whether it stands still.</summary>
+    public int Countdown { get; set; }
+    public bool CountdownPaused { get; set; }
 
     public IReadOnlyList<PlayerState> Players { get; set; } = Array.Empty<PlayerState>();
     public IReadOnlyList<TeamState> Teams { get; set; } = Array.Empty<TeamState>();

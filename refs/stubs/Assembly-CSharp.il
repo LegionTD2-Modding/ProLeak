@@ -612,6 +612,34 @@
     IL_0001:  throw
   } // end of method Scoreboard::GetBottomBoxData
 } // end of class Assets.Features.Hud.Scoreboard
+.class public abstract auto ansi sealed Assets.Features.Hud.WaveTimer
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig specialname static
+          int32  get_SecondsRemaining() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method WaveTimer::get_SecondsRemaining
+  .method public hidebysig specialname static
+          bool  get_IsPaused() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method WaveTimer::get_IsPaused
+  .property callconv(8) int32 SecondsRemaining()
+  {
+    .get int32 Assets.Features.Hud.WaveTimer::get_SecondsRemaining()
+  } // end of property WaveTimer::SecondsRemaining
+  .property callconv(8) bool IsPaused()
+  {
+    .get bool Assets.Features.Hud.WaveTimer::get_IsPaused()
+  } // end of property WaveTimer::IsPaused
+} // end of class Assets.Features.Hud.WaveTimer
 .class public abstract auto ansi sealed Assets.Features.Gameplay.GameCamera
        extends [mscorlib]System.Object
 {

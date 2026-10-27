@@ -71,6 +71,35 @@ public class WorldFeedTests
     }
 
     [Fact]
+    public void TheGameCarriesItsCountdownAndAPlayerTheirRankAndPictures()
+    {
+        var frame = Frame(Mudman());
+        frame.Countdown = 35;
+        frame.CountdownPaused = true;
+        frame.Players = new[]
+        {
+            new PlayerState
+            {
+                Slot = 1, Rating = 1650, RankIcon = "icons/Ranks/Platinum.png", RankDivision = "IV", RankColor = "74c3cc",
+                Avatar = "icons/Avatars/Peewee.png", Image = "Icons/Element.png",
+            },
+        };
+        var feed = new WorldFeed();
+        var m = Next(feed, frame);
+        Assert.Equal(35, m.GetProperty("game").GetProperty("countdown").GetInt32());
+        Assert.True(m.GetProperty("game").GetProperty("paused").GetBoolean());
+        var p = m.GetProperty("players")[0];
+        Assert.Equal(1650, p.GetProperty("rating").GetInt32());
+        Assert.Equal("icons/Ranks/Platinum.png", p.GetProperty("rank").GetProperty("icon").GetString());
+        Assert.Equal("74c3cc", p.GetProperty("rank").GetProperty("color").GetString());
+        Assert.Equal("icons/Avatars/Peewee.png", p.GetProperty("avatar").GetString());
+        // A second later, the countdown alone.
+        frame.Countdown = 34;
+        var update = Next(feed, frame);
+        Assert.Equal(new[] { "countdown" }, update.GetProperty("game").EnumerateObject().Select(e => e.Name).ToArray());
+    }
+
+    [Fact]
     public void AnUpdateCarriesOnlyWhatChanged()
     {
         var feed = new WorldFeed();

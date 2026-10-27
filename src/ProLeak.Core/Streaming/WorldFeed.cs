@@ -143,7 +143,10 @@ public sealed class WorldFeed
     private static Dictionary<string, object?> Map(IReadOnlyDictionary<string, IReadOnlyList<float>> regions) =>
         regions.ToDictionary(kv => kv.Key, kv => Box(kv.Value.Select(Round2).ToList()));
 
-    private static Dictionary<string, object?> Game(WorldFrame w) => new() { ["wave"] = w.Wave, ["phase"] = w.Phase };
+    private static Dictionary<string, object?> Game(WorldFrame w) => new()
+    {
+        ["wave"] = w.Wave, ["phase"] = w.Phase, ["countdown"] = w.Countdown, ["paused"] = w.CountdownPaused,
+    };
 
     private static Dictionary<string, object?> Player(PlayerState p) => new()
     {
@@ -157,6 +160,9 @@ public sealed class WorldFeed
         ["king_sent"] = p.KingUpgradesSent.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
         ["king_received"] = p.KingUpgradesReceived.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
         ["lane"] = p.Lane.Select(Round2).ToList(),
+        ["rating"] = p.Rating,
+        ["rank"] = new Dictionary<string, object?> { ["icon"] = p.RankIcon, ["division"] = p.RankDivision, ["color"] = p.RankColor },
+        ["avatar"] = p.Avatar, ["image"] = p.Image,
     };
 
     private static Dictionary<string, object?> Unit(UnitState u) => new()

@@ -308,6 +308,27 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Extensions::GetFallbackDefenderPlayer
+  .method public hidebysig static string
+          GetRatingImage(int32 rating) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Extensions::GetRatingImage
+  .method public hidebysig static string
+          GetRatingDivisionNumeral(int32 rating) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Extensions::GetRatingDivisionNumeral
+  .method public hidebysig static string
+          GetRatingColor(int32 rating) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Extensions::GetRatingColor
   .method public hidebysig static valuetype aag.Natives.Lib.Primitives.Point
           GetCenterOfMass(class [mscorlib]System.Collections.Generic.IList`1<int16> units) cil managed
   {
@@ -1834,6 +1855,24 @@
   .field public initonly class [mscorlib]System.Collections.Generic.Dictionary`2<int32,float32> LeakedPercentPerWave
   .field public initonly class [mscorlib]System.Collections.Generic.Dictionary`2<int32,class [mscorlib]System.Collections.Generic.List`1<string>> OpponentKingUpgradesPerWave
   .field public static initonly uint16[] CrossPartner
+  .method public hidebysig specialname instance string
+          get_Avatar() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerProperties::get_Avatar
+  .method public hidebysig specialname instance void
+          set_Avatar(string 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerProperties::set_Avatar
   .method public hidebysig specialname instance valuetype aag.Natives.Lib.Primitives.Rgb
           get_Color() cil managed
   {
@@ -1861,6 +1900,24 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method PlayerProperties::set_CountryCode
+  .method public hidebysig specialname instance float32
+          get_EloAtStartOfMatch() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerProperties::get_EloAtStartOfMatch
+  .method public hidebysig specialname instance void
+          set_EloAtStartOfMatch(float32 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerProperties::set_EloAtStartOfMatch
   .method public hidebysig instance int32
           GetResearchLevel(string researchType) cil managed
   {
@@ -1875,6 +1932,11 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method PlayerProperties::GetRecommendedValue
+  .property instance callconv(8) string Avatar()
+  {
+    .get instance string aag.Natives.Lib.Properties.PlayerProperties::get_Avatar()
+    .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_Avatar(string)
+  } // end of property PlayerProperties::Avatar
   .property instance callconv(8) valuetype aag.Natives.Lib.Primitives.Rgb
           Color()
   {
@@ -1885,6 +1947,11 @@
     .get instance string aag.Natives.Lib.Properties.PlayerProperties::get_CountryCode()
     .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_CountryCode(string)
   } // end of property PlayerProperties::CountryCode
+  .property instance callconv(8) float32 EloAtStartOfMatch()
+  {
+    .get instance float32 aag.Natives.Lib.Properties.PlayerProperties::get_EloAtStartOfMatch()
+    .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_EloAtStartOfMatch(float32)
+  } // end of property PlayerProperties::EloAtStartOfMatch
 } // end of class aag.Natives.Lib.Properties.PlayerProperties
 .class public auto ansi beforefieldinit aag.Natives.Lib.Properties.ResearchProperties
        extends [mscorlib]System.Object

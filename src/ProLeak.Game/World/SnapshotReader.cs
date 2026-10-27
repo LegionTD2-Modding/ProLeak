@@ -135,6 +135,8 @@ internal sealed class SnapshotReader
             // The client never receives the server's match phase; the game sets this flag on the
             // spawning event (and on the day theme sent after a reconnect) and clears it at intermission.
             Phase = VisibilityApi.CachedIsBattlePhase ? "fight" : "build",
+            Countdown = Assets.Features.Hud.WaveTimer.SecondsRemaining,
+            CountdownPaused = Assets.Features.Hud.WaveTimer.IsPaused,
             Players = playing.Select(p => ReadPlayer(p, teams, p == me ? selected : Array.Empty<short>())).ToList(),
             Teams = teams,
             Units = units,
@@ -248,8 +250,15 @@ internal sealed class SnapshotReader
         string named = builder.Length > 0 ? MapApi.Get("units", builder, "legion") ?? "" : "";
         var legion = named.Length > 0 ? named : builder;
         var lane = Lane(slot);
+        var rating = Convert.ToInt32(Math.Round(p.EloAtStartOfMatch));
         return new PlayerState
         {
+            Rating = rating,
+            RankIcon = Extensions.GetRatingImage(rating) ?? "",
+            RankDivision = Extensions.GetRatingDivisionNumeral(rating) ?? "",
+            RankColor = Extensions.GetRatingColor(rating) ?? "",
+            Avatar = p.Avatar ?? "",
+            Image = p.Image.Get() ?? "",
             Slot = slot,
             Name = p.Name.Get() ?? "",
             Team = teams.FindIndex(t => t.Players.Contains(slot)),

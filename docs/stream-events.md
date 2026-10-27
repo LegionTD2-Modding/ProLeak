@@ -111,7 +111,7 @@ or the world is no longer shared. A new client, and a client that lost messages,
 ```json
 {
   "type": "world", "frame": 1234, "time": "2026-11-27T18:00:00.123Z",
-  "game": {"wave": 7, "phase": "fight"},
+  "game": {"wave": 7, "phase": "fight", "countdown": 35, "paused": false},
   "map": {"regions": {"Lane1": [8, 77.5, 17, 91.5],
                       "LKing": [18, 38, 27, 46]}},
   "players": [{"slot": 1, "name": "Kidev", "team": 1, "gold": 412,
@@ -122,7 +122,12 @@ or the world is no longer shared. A new client, and a client that lost messages,
                "sent": {"7": ["imp_unit_id"]}, "received": {"7": []},
                "king_upgrades": {"attack": 2, "regen": 0, "spell": 1},
                "king_sent": {"7": ["king_attack_research_id"]},
-               "king_received": {"7": []}, "lane": [8, 77.5, 17, 91.5]}],
+               "king_received": {"7": []}, "lane": [8, 77.5, 17, 91.5],
+               "rating": 1650,
+               "rank": {"icon": "icons/Ranks/Platinum.png",
+                        "division": "IV", "color": "74c3cc"},
+               "avatar": "icons/Avatars/Peewee.png",
+               "image": "Icons/Element.png"}],
   "teams": [{"id": 1, "players": [1, 2], "king": 21}],
   "units": [{"id": 812, "gen": 3, "type": "mudman_unit_id",
              "kind": "fighter", "owner": 1, "x": 10.5, "z": 82,
@@ -133,7 +138,11 @@ or the world is no longer shared. A new client, and a client that lost messages,
 
 - `map.regions`: the map's named areas, `[left, bottom, right, top]` in map units: the lanes
   (`Lane1`...), the spawns (`Spawn1`...), the kings' areas and the paths between them.
-- `phase`: `build`, `fight` or `none`.
+- `phase`: `build`, `fight` or `none`. `countdown`: the seconds the game's wave timer shows,
+  `paused` whether it stands still.
+- `rating`: the player's rating at the start of the match (0 for a bot); `rank` the game's own
+  icon, division and colour for it. `avatar` and `image` (the legion's or playstyle's icon) are
+  paths under the game's HUD images (`uiresources/AeonGT/hud/img`).
 - `kind`: `fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`. A placed
   fighter stays `hidden` during a wave while a `wave_fighter` fights for it: `fighter` names the
   wave fighter of a placed one, `placed` the placed fighter of a wave fighter, -1 for none.
