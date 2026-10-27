@@ -139,6 +139,18 @@ public sealed class WorldFrame
     public int Countdown { get; set; }
     public bool CountdownPaused { get; set; }
 
+    /// <summary>
+    /// The seconds the wave timer shows at <paramref name="renderTime"/> for a timer ending at
+    /// <paramref name="endTick"/> (both in milliseconds), rounded as the game rounds them; 0
+    /// without a timer or once it ran out.
+    /// </summary>
+    public static int CountdownAt(long endTick, long renderTime) =>
+        endTick <= 0 || renderTime > endTick ? 0 : Convert.ToInt32(Math.Round((endTick - renderTime) / 1000.0, 0, MidpointRounding.AwayFromZero));
+
+    /// <summary>The enemies left on the west and the east side in a fight, as the game's header counts them.</summary>
+    public int EnemiesWest { get; set; }
+    public int EnemiesEast { get; set; }
+
     public IReadOnlyList<PlayerState> Players { get; set; } = Array.Empty<PlayerState>();
     public IReadOnlyList<TeamState> Teams { get; set; } = Array.Empty<TeamState>();
     public IReadOnlyList<UnitState> Units { get; set; } = Array.Empty<UnitState>();

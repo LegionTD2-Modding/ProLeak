@@ -76,6 +76,8 @@ public class WorldFeedTests
         var frame = Frame(Mudman());
         frame.Countdown = 35;
         frame.CountdownPaused = true;
+        frame.EnemiesWest = 12;
+        frame.EnemiesEast = 9;
         frame.Players = new[]
         {
             new PlayerState
@@ -88,6 +90,8 @@ public class WorldFeedTests
         var m = Next(feed, frame);
         Assert.Equal(35, m.GetProperty("game").GetProperty("countdown").GetInt32());
         Assert.True(m.GetProperty("game").GetProperty("paused").GetBoolean());
+        Assert.Equal(12, m.GetProperty("game").GetProperty("enemies").GetProperty("west").GetInt32());
+        Assert.Equal(9, m.GetProperty("game").GetProperty("enemies").GetProperty("east").GetInt32());
         var p = m.GetProperty("players")[0];
         Assert.Equal(1650, p.GetProperty("rating").GetInt32());
         Assert.Equal("icons/Ranks/Platinum.png", p.GetProperty("rank").GetProperty("icon").GetString());
@@ -98,6 +102,15 @@ public class WorldFeedTests
         var update = Next(feed, frame);
         Assert.Equal(new[] { "countdown" }, update.GetProperty("game").EnumerateObject().Select(e => e.Name).ToArray());
     }
+
+    [Theory]
+    [InlineData(0L, 5000L, 0)]
+    [InlineData(40000L, 5000L, 35)]
+    [InlineData(40000L, 4500L, 36)]
+    [InlineData(40000L, 39999L, 0)]
+    [InlineData(40000L, 41000L, 0)]
+    public void TheCountdownIsTheSecondsLeftAsTheGameRoundsThem(long endTick, long renderTime, int seconds) =>
+        Assert.Equal(seconds, WorldFrame.CountdownAt(endTick, renderTime));
 
     [Fact]
     public void AnUpdateCarriesOnlyWhatChanged()

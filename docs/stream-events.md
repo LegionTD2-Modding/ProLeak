@@ -111,7 +111,8 @@ or the world is no longer shared. A new client, and a client that lost messages,
 ```json
 {
   "type": "world", "frame": 1234, "time": "2026-11-27T18:00:00.123Z",
-  "game": {"wave": 7, "phase": "fight", "countdown": 35, "paused": false},
+  "game": {"wave": 7, "phase": "fight", "countdown": 35, "paused": false,
+           "enemies": {"west": 12, "east": 9}},
   "map": {"regions": {"Lane1": [8, 77.5, 17, 91.5],
                       "LKing": [18, 38, 27, 46]}},
   "players": [{"slot": 1, "name": "Kidev", "team": 1, "gold": 412,
@@ -139,7 +140,8 @@ or the world is no longer shared. A new client, and a client that lost messages,
 - `map.regions`: the map's named areas, `[left, bottom, right, top]` in map units: the lanes
   (`Lane1`...), the spawns (`Spawn1`...), the kings' areas and the paths between them.
 - `phase`: `build`, `fight` or `none`. `countdown`: the seconds the game's wave timer shows,
-  `paused` whether it stands still.
+  `paused` whether it stands still. `enemies`: the enemies left on each side in a fight, as the
+  game's top bar counts them.
 - `rating`: the player's rating at the start of the match (0 for a bot); `rank` the game's own
   icon, division and colour for it. `avatar` and `image` (the legion's or playstyle's icon) are
   paths under the game's HUD images (`uiresources/AeonGT/hud/img`).

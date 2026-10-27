@@ -135,8 +135,10 @@ internal sealed class SnapshotReader
             // The client never receives the server's match phase; the game sets this flag on the
             // spawning event (and on the day theme sent after a reconnect) and clears it at intermission.
             Phase = VisibilityApi.CachedIsBattlePhase ? "fight" : "build",
-            Countdown = Assets.Features.Hud.WaveTimer.SecondsRemaining,
+            Countdown = WorldFrame.CountdownAt(Assets.Features.Hud.WaveTimer.endTick, Snapshot.RenderTime),
             CountdownPaused = Assets.Features.Hud.WaveTimer.IsPaused,
+            EnemiesWest = Assets.Api.HudApi.WestEnemiesRemaining,
+            EnemiesEast = Assets.Api.HudApi.EastEnemiesRemaining,
             Players = playing.Select(p => ReadPlayer(p, teams, p == me ? selected : Array.Empty<short>())).ToList(),
             Teams = teams,
             Units = units,

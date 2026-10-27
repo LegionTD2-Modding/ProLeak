@@ -146,6 +146,7 @@ public sealed class WorldFeed
     private static Dictionary<string, object?> Game(WorldFrame w) => new()
     {
         ["wave"] = w.Wave, ["phase"] = w.Phase, ["countdown"] = w.Countdown, ["paused"] = w.CountdownPaused,
+        ["enemies"] = new Dictionary<string, object?> { ["west"] = w.EnemiesWest, ["east"] = w.EnemiesEast },
     };
 
     private static Dictionary<string, object?> Player(PlayerState p) => new()

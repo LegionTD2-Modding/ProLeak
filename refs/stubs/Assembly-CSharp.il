@@ -615,13 +615,7 @@
 .class public abstract auto ansi sealed Assets.Features.Hud.WaveTimer
        extends [mscorlib]System.Object
 {
-  .method public hidebysig specialname static
-          int32  get_SecondsRemaining() cil managed
-  {
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method WaveTimer::get_SecondsRemaining
+  .field public static int64 endTick
   .method public hidebysig specialname static
           bool  get_IsPaused() cil managed
   {
@@ -631,10 +625,6 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method WaveTimer::get_IsPaused
-  .property callconv(8) int32 SecondsRemaining()
-  {
-    .get int32 Assets.Features.Hud.WaveTimer::get_SecondsRemaining()
-  } // end of property WaveTimer::SecondsRemaining
   .property callconv(8) bool IsPaused()
   {
     .get bool Assets.Features.Hud.WaveTimer::get_IsPaused()
@@ -1135,6 +1125,20 @@
     IL_0001:  throw
   } // end of method HudApi::get_CurrentPopup
   .method public hidebysig specialname static
+          int32  get_WestEnemiesRemaining() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::get_WestEnemiesRemaining
+  .method public hidebysig specialname static
+          int32  get_EastEnemiesRemaining() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::get_EastEnemiesRemaining
+  .method public hidebysig specialname static
           void  add_OnSetWaveNumber(class [Natives]aag.Natives.IntEvent 'value') cil managed
   {
     .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
@@ -1329,6 +1333,14 @@
   {
     .get string Assets.Api.HudApi::get_CurrentPopup()
   } // end of property HudApi::CurrentPopup
+  .property callconv(8) int32 WestEnemiesRemaining()
+  {
+    .get int32 Assets.Api.HudApi::get_WestEnemiesRemaining()
+  } // end of property HudApi::WestEnemiesRemaining
+  .property callconv(8) int32 EastEnemiesRemaining()
+  {
+    .get int32 Assets.Api.HudApi::get_EastEnemiesRemaining()
+  } // end of property HudApi::EastEnemiesRemaining
 } // end of class Assets.Api.HudApi
 .class public abstract auto ansi sealed Assets.Api.InputApi
        extends [mscorlib]System.Object
