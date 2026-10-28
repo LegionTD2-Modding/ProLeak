@@ -198,6 +198,7 @@ internal sealed class SnapshotReader
             Id = id,
             Type = type,
             Owner = p.Owner.Get(),
+            Color = p.Color.Get(),
             Class = ClassOf(type),
             Hp = p.Hp.GetLife(t),
             MaxHp = p.Hp.GetMaxLife(t),

@@ -131,7 +131,8 @@ or the world is no longer shared. A new client, and a client that lost messages,
                "image": "Icons/Element.png"}],
   "teams": [{"id": 1, "players": [1, 2], "king": 21}],
   "units": [{"id": 812, "gen": 3, "type": "mudman_unit_id",
-             "kind": "fighter", "owner": 1, "x": 10.5, "z": 82,
+             "kind": "fighter", "owner": 1, "color": 1,
+             "x": 10.5, "z": 82,
              "hp": 420, "max_hp": 600, "alive": true, "hidden": false,
              "placed": -1, "fighter": 845, "target": 901}]
 }
@@ -148,6 +149,8 @@ or the world is no longer shared. A new client, and a client that lost messages,
 - `kind`: `fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`. A placed
   fighter stays `hidden` during a wave while a `wave_fighter` fights for it: `fighter` names the
   wave fighter of a placed one, `placed` the placed fighter of a wave fighter, -1 for none.
+- `color`: the player whose colour the unit wears. A mercenary belongs to an `owner` the game
+  keeps for all of them; `color` is the player who sent it.
 - `target`: the unit this one attacks, -1 for none.
 - `leaked`, `sent` and `received` are by wave: the leaked percent, the mercenaries sent and
   received. `king_sent` and `king_received` are the king upgrades bought by wave, as the game

@@ -113,6 +113,19 @@ public class WorldFeedTests
         Assert.Equal(seconds, WorldFrame.CountdownAt(endTick, renderTime));
 
     [Fact]
+    public void AMercenaryCarriesThePlayerWhoSentIt()
+    {
+        var imp = new UnitState
+        {
+            Id = 640, Generation = 1, Type = "imp_unit_id", Class = "ai_attacker", Owner = 12, Color = 5, X = 22.5f, Z = 92f,
+            Hp = 200f, MaxHp = 200f, Alive = true,
+        };
+        var unit = Next(new WorldFeed(), Frame(imp)).GetProperty("units")[0];
+        Assert.Equal(12, unit.GetProperty("owner").GetInt32());
+        Assert.Equal(5, unit.GetProperty("color").GetInt32());
+    }
+
+    [Fact]
     public void AnUpdateCarriesOnlyWhatChanged()
     {
         var feed = new WorldFeed();

@@ -168,7 +168,7 @@ public sealed class WorldFeed
 
     private static Dictionary<string, object?> Unit(UnitState u) => new()
     {
-        ["id"] = u.Id, ["gen"] = u.Generation, ["type"] = u.Type, ["kind"] = Kind(u), ["owner"] = u.Owner,
+        ["id"] = u.Id, ["gen"] = u.Generation, ["type"] = u.Type, ["kind"] = Kind(u), ["owner"] = u.Owner, ["color"] = u.Color,
         ["x"] = Round2(u.X), ["z"] = Round2(u.Z), ["hp"] = Round1(u.Hp), ["max_hp"] = Round1(u.MaxHp),
         ["alive"] = u.Alive, ["hidden"] = u.Hidden, ["placed"] = u.Tower, ["fighter"] = u.Fighter, ["target"] = u.Target,
     };

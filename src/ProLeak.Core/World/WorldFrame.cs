@@ -11,6 +11,9 @@ public sealed class UnitState
     public short Id { get; set; }
     public string Type { get; set; } = "";
     public ushort Owner { get; set; }
+
+    /// <summary>The player whose colour the unit wears: for a mercenary, the player who sent it.</summary>
+    public ushort Color { get; set; }
     public string Class { get; set; } = "";
     public float Hp { get; set; }
     public float MaxHp { get; set; }
