@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Assets.Features.Hud;
 using aag.Natives.Api;
+using ProLeak.Core.World;
 
 namespace ProLeak.Game.World;
 
@@ -38,5 +39,23 @@ internal static class TabBuild
             });
         }
         return ProLeak.Core.Text.Json.Write(rows);
+    }
+
+    /// <summary>The player's Tab fighters as build spots: type and tile centre.</summary>
+    public static IReadOnlyList<BuildSpot> Spots(ushort player, bool started)
+    {
+        var spots = new List<BuildSpot>();
+        if (!started) { return spots; }
+        var lane = SquareApi.GetRegion("Lane" + player.ToString(System.Globalization.CultureInfo.InvariantCulture)).Area;
+        if (lane.Width <= 0f) { return spots; }
+        foreach (var kv in Scoreboard.GetGridData(player))
+        {
+            if (string.IsNullOrEmpty(kv.Value.UnitType)) { continue; }
+            spots.Add(new BuildSpot
+            {
+                Type = kv.Value.UnitType, X = lane.BottomLeft.x + kv.Key.x / CellsPerUnit, Z = lane.BottomLeft.z + kv.Key.y / CellsPerUnit,
+            });
+        }
+        return spots;
     }
 }

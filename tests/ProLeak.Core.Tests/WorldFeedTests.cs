@@ -126,6 +126,34 @@ public class WorldFeedTests
     }
 
     [Fact]
+    public void AnEnemysEconomyTheGameKeepsFromThePlayerIsUnknown()
+    {
+        var frame = Frame(Mudman());
+        var enemy = new PlayerState { Slot = 5, Team = 1, Gold = 0, Mythium = 0, Income = 0, Workers = 0f, Value = 245, Secret = true };
+        frame.Players = new[] { frame.Players[0], enemy };
+        var players = Next(new WorldFeed(), frame).GetProperty("players");
+        foreach (var field in new[] { "gold", "mythium", "income", "workers", "food", "food_cap", "value" })
+        {
+            Assert.Equal(JsonValueKind.Null, players[1].GetProperty(field).ValueKind);
+        }
+        Assert.Equal(412, players[0].GetProperty("gold").GetInt32());
+    }
+
+    [Fact]
+    public void TheGameCarriesTheCamerasViewAndAPlayerTheirLastBuild()
+    {
+        var frame = Frame(Mudman());
+        frame.View = new[] { 3.333f, 60f, 40f, 101.5f };
+        frame.Players[0].Build = new[] { new BuildSpot { Type = "proton_unit_id", X = 10.5f, Z = 80f } };
+        var m = Next(new WorldFeed(), frame);
+        Assert.Equal(new[] { 3.33, 60, 40, 101.5 }, m.GetProperty("game").GetProperty("view").EnumerateArray().Select(v => v.GetDouble()));
+        var spot = m.GetProperty("players")[0].GetProperty("build")[0];
+        Assert.Equal("proton_unit_id", spot.GetProperty("type").GetString());
+        Assert.Equal(10.5, spot.GetProperty("x").GetDouble());
+        Assert.Equal(80, spot.GetProperty("z").GetDouble());
+    }
+
+    [Fact]
     public void AnUpdateCarriesOnlyWhatChanged()
     {
         var feed = new WorldFeed();

@@ -31,13 +31,17 @@ internal sealed class SnapshotReader
     private UnitGenerations? _generations;
     private bool _seeding = true;
     private readonly Dictionary<string, string> _classes = new();
+    private readonly Func<bool> _started;
 
     /// <param name="inGame">True while connected to a game server.</param>
     /// <param name="related">True when two unit types are one unit before and after an upgrade or downgrade.</param>
     /// <param name="spellMarks">The abilities a legion spell puts on the fighter it is placed on.</param>
-    public SnapshotReader(Func<bool> inGame, Func<string, string, bool> related, Func<string, IReadOnlyCollection<string>> spellMarks)
+    /// <param name="started">True once the game's HUD may be read (TabBuild).</param>
+    public SnapshotReader(Func<bool> inGame, Func<string, string, bool> related, Func<string, IReadOnlyCollection<string>> spellMarks,
+        Func<bool> started)
     {
         _inGame = inGame;
+        _started = started;
         _related = related;
         _spellMarks = spellMarks;
     }
@@ -139,7 +143,8 @@ internal sealed class SnapshotReader
             CountdownPaused = Assets.Features.Hud.WaveTimer.IsPaused,
             EnemiesWest = Assets.Api.HudApi.WestEnemiesRemaining,
             EnemiesEast = Assets.Api.HudApi.EastEnemiesRemaining,
-            Players = playing.Select(p => ReadPlayer(p, teams, p == me ? selected : Array.Empty<short>())).ToList(),
+            View = View(),
+            Players = playing.Select(p => ReadPlayer(p, teams, p == me ? selected : Array.Empty<short>(), me, _started())).ToList(),
             Teams = teams,
             Units = units,
         };
@@ -245,7 +250,15 @@ internal sealed class SnapshotReader
         return teams;
     }
 
-    private static PlayerState ReadPlayer(ushort slot, List<TeamState> teams, IReadOnlyList<short> selected)
+    // The area the camera asks the server for (GameCamera sends it in RefreshAreaOfInterestMessage).
+    private static IReadOnlyList<float> View()
+    {
+        var a = Assets.Features.Gameplay.AreaOfInterest.GetAreaOfInterest();
+        if (a.Width <= 0f) { return Array.Empty<float>(); }
+        return new[] { a.BottomLeft.x, a.BottomLeft.z, a.TopRight.x, a.TopRight.z };
+    }
+
+    private static PlayerState ReadPlayer(ushort slot, List<TeamState> teams, IReadOnlyList<short> selected, ushort me, bool started)
     {
         var p = Snapshot.PlayerProperties[slot];
         // The player's legion is a builder unit; its data names the legion.
@@ -253,9 +266,15 @@ internal sealed class SnapshotReader
         string named = builder.Length > 0 ? MapApi.Get("units", builder, "legion") ?? "" : "";
         var legion = named.Length > 0 ? named : builder;
         var lane = Lane(slot);
-        var rating = Convert.ToInt32(Math.Round(p.EloAtStartOfMatch));
+        // The rating the loading screen showed: a bot's from the game, a player's from their profile.
+        var stickers = Assets.Features.Hud.HudLoadingScreen.lastLoadingStickerProperties;
+        var rating = stickers != null && slot < stickers.Length && stickers[slot] != null ? stickers[slot].rating : 0;
+        // As the game's scoreboard: an enemy's economy is kept from a player, never from a spectator.
+        var secret = !Assets.Api.ClientApi.IsSpectator() && PlayerApi.IsPlayerEnemy(me, slot);
         return new PlayerState
         {
+            Secret = secret,
+            Build = secret ? TabBuild.Spots(slot, started) : Array.Empty<BuildSpot>(),
             Rating = rating,
             RankIcon = Extensions.GetRatingImage(rating) ?? "",
             RankDivision = Extensions.GetRatingDivisionNumeral(rating) ?? "",

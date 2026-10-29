@@ -298,7 +298,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].PowerupSelected.Get() ?? "";
         var connection = Tracker;
         var reader = new World.SnapshotReader(() => connection.Machine.Current is { InGameServer: true, Welcomed: true },
-            services.Data.UpgradeRelated, services.Data.SpellMarks);
+            services.Data.UpgradeRelated, services.Data.SpellMarks, () => services.Started);
         _reader = reader;
         _world = new ProLeak.Core.World.WorldPump(() => reader.Read(Time.frameCount), Runtime.Bus, () => Time.frameCount,
             services.Data.UpgradesInto, () => reader.ReadHeader(Time.frameCount), reader.ReadUnit);

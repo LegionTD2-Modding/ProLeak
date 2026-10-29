@@ -87,7 +87,20 @@ public sealed class PlayerState
     public IReadOnlyDictionary<int, float> Leaked { get; set; } = new Dictionary<int, float>();
     public IReadOnlyList<short> Selected { get; set; } = Array.Empty<short>();
 
-    /// <summary>The player's rating at the start of the match, 0 when the game has none (a bot).</summary>
+    /// <summary>
+    /// True when the game keeps this player's economy from the local player (an enemy, while the
+    /// local player plays rather than watches): its gold, mythium, income, workers, supply and value
+    /// are not the player's.
+    /// </summary>
+    public bool Secret { get; set; }
+
+    /// <summary>
+    /// For a player the game keeps their lane from: their fighters as the game's scoreboard (Tab) last
+    /// showed them, at the start of their last fight. Empty for the others.
+    /// </summary>
+    public IReadOnlyList<BuildSpot> Build { get; set; } = Array.Empty<BuildSpot>();
+
+    /// <summary>The player's rating as the game's loading screen showed it, 0 when it showed none.</summary>
     public int Rating { get; set; }
     /// <summary>The game's rank icon for the rating (<c>icons/Ranks/Gold.png</c>), its division (<c>II</c>, "" above the divisions) and its colour (<c>e3bd59</c>).</summary>
     public string RankIcon { get; set; } = "";
@@ -117,6 +130,14 @@ public sealed class PlayerState
         lists.ToDictionary(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture), kv => Boxed(kv.Value));
 
     private static object? Boxed<T>(T value) => value;
+}
+
+/// <summary>A fighter of a player's last build: its type and its tile's centre.</summary>
+public sealed class BuildSpot
+{
+    public string Type { get; set; } = "";
+    public float X { get; set; }
+    public float Z { get; set; }
 }
 
 /// <summary>A team and its king.</summary>
@@ -149,6 +170,12 @@ public sealed class WorldFrame
     /// </summary>
     public static int CountdownAt(long endTick, long renderTime) =>
         endTick <= 0 || renderTime > endTick ? 0 : Convert.ToInt32(Math.Round((endTick - renderTime) / 1000.0, 0, MidpointRounding.AwayFromZero));
+
+    /// <summary>
+    /// The area the game's camera asks the server for (x0, z0, x1, z1): the server keeps the units
+    /// inside it up to date, and hides the others from the client. Empty when unknown.
+    /// </summary>
+    public IReadOnlyList<float> View { get; set; } = Array.Empty<float>();
 
     /// <summary>The enemies left on the west and the east side in a fight, as the game's header counts them.</summary>
     public int EnemiesWest { get; set; }

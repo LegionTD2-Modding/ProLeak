@@ -147,12 +147,15 @@ public sealed class WorldFeed
     {
         ["wave"] = w.Wave, ["phase"] = w.Phase, ["countdown"] = w.Countdown, ["paused"] = w.CountdownPaused,
         ["enemies"] = new Dictionary<string, object?> { ["west"] = w.EnemiesWest, ["east"] = w.EnemiesEast },
+        ["view"] = w.View.Select(Round2).ToList(),
     };
 
     private static Dictionary<string, object?> Player(PlayerState p) => new()
     {
-        ["slot"] = p.Slot, ["name"] = p.Name, ["team"] = p.Team, ["gold"] = p.Gold, ["mythium"] = p.Mythium,
-        ["income"] = p.Income, ["workers"] = Round1(p.Workers), ["food"] = p.Food, ["food_cap"] = p.FoodCap, ["value"] = p.Value,
+        ["slot"] = p.Slot, ["name"] = p.Name, ["team"] = p.Team,
+        ["gold"] = Known(p, p.Gold), ["mythium"] = Known(p, p.Mythium), ["income"] = Known(p, p.Income),
+        ["workers"] = Known(p, Round1(p.Workers)), ["food"] = Known(p, p.Food), ["food_cap"] = Known(p, p.FoodCap),
+        ["value"] = Known(p, p.Value),
         ["connected"] = p.Connected, ["afk"] = p.Afk, ["legion"] = p.Legion, ["attacking"] = p.Attacking, ["defending"] = p.Defending,
         ["leaked"] = p.Leaked.ToDictionary(kv => Key(kv.Key), kv => Box(Round1(kv.Value))),
         ["sent"] = p.MercsSent.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
@@ -164,7 +167,11 @@ public sealed class WorldFeed
         ["rating"] = p.Rating,
         ["rank"] = new Dictionary<string, object?> { ["icon"] = p.RankIcon, ["division"] = p.RankDivision, ["color"] = p.RankColor },
         ["avatar"] = p.Avatar, ["image"] = p.Image,
+        ["build"] = p.Build.Select(b => Box(new Dictionary<string, object?> { ["type"] = b.Type, ["x"] = Round2(b.X), ["z"] = Round2(b.Z) })).ToList(),
     };
+
+    // One of the player's economy numbers, or null when the game keeps it from the local player.
+    private static object? Known<T>(PlayerState p, T value) => p.Secret ? null : Box(value);
 
     private static Dictionary<string, object?> Unit(UnitState u) => new()
     {

@@ -505,6 +505,11 @@
     IL_0001:  throw
   } // end of method HudAutosend::GetPlayerSendDecision
 } // end of class Assets.Features.Hud.HudAutosend
+.class public abstract auto ansi sealed Assets.Features.Hud.HudLoadingScreen
+       extends [mscorlib]System.Object
+{
+  .field public static class [Natives]aag.Natives.Lib.ViewObjects.LoadingStickerProperties[] lastLoadingStickerProperties
+} // end of class Assets.Features.Hud.HudLoadingScreen
 .class public abstract auto ansi sealed Assets.Features.Hud.HudMatchHistory
        extends [mscorlib]System.Object
 {
@@ -630,6 +635,17 @@
     .get bool Assets.Features.Hud.WaveTimer::get_IsPaused()
   } // end of property WaveTimer::IsPaused
 } // end of class Assets.Features.Hud.WaveTimer
+.class public abstract auto ansi sealed Assets.Features.Gameplay.AreaOfInterest
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static valuetype [Natives]aag.Natives.Lib.Primitives.Rectangle
+          GetAreaOfInterest() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method AreaOfInterest::GetAreaOfInterest
+} // end of class Assets.Features.Gameplay.AreaOfInterest
 .class public abstract auto ansi sealed Assets.Features.Gameplay.GameCamera
        extends [mscorlib]System.Object
 {

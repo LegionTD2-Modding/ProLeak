@@ -1900,24 +1900,6 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method PlayerProperties::set_CountryCode
-  .method public hidebysig specialname instance float32
-          get_EloAtStartOfMatch() cil managed
-  {
-    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
-             = {}
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method PlayerProperties::get_EloAtStartOfMatch
-  .method public hidebysig specialname instance void
-          set_EloAtStartOfMatch(float32 'value') cil managed
-  {
-    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
-             = {}
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method PlayerProperties::set_EloAtStartOfMatch
   .method public hidebysig instance int32
           GetResearchLevel(string researchType) cil managed
   {
@@ -1947,11 +1929,6 @@
     .get instance string aag.Natives.Lib.Properties.PlayerProperties::get_CountryCode()
     .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_CountryCode(string)
   } // end of property PlayerProperties::CountryCode
-  .property instance callconv(8) float32 EloAtStartOfMatch()
-  {
-    .get instance float32 aag.Natives.Lib.Properties.PlayerProperties::get_EloAtStartOfMatch()
-    .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_EloAtStartOfMatch(float32)
-  } // end of property PlayerProperties::EloAtStartOfMatch
 } // end of class aag.Natives.Lib.Properties.PlayerProperties
 .class public auto ansi beforefieldinit aag.Natives.Lib.Properties.ResearchProperties
        extends [mscorlib]System.Object
@@ -5503,6 +5480,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method PlayerApi::IsPlayerAlly
+  .method public hidebysig static bool  IsPlayerEnemy(uint16 player,
+                                                      uint16 other) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerApi::IsPlayerEnemy
   .method public hidebysig static int32  GetResearchLevel(uint16 player,
                                                           string researchType) cil managed
   {
