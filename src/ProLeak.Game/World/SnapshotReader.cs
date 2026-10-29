@@ -250,9 +250,10 @@ internal sealed class SnapshotReader
         return teams;
     }
 
-    // The area the camera asks the server for (GameCamera sends it in RefreshAreaOfInterestMessage).
+    // The area last asked of the server (ServerViewTap), else the camera's, which the game sends.
     private static IReadOnlyList<float> View()
     {
+        if (Net.ServerViewTap.Sent is { Count: 4 } sent) { return sent; }
         var a = Assets.Features.Gameplay.AreaOfInterest.GetAreaOfInterest();
         if (a.Width <= 0f) { return Array.Empty<float>(); }
         return new[] { a.BottomLeft.x, a.BottomLeft.z, a.TopRight.x, a.TopRight.z };

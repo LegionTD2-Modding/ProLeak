@@ -135,7 +135,9 @@ or the world is no longer shared. A new client, and a client that lost messages,
              "kind": "fighter", "owner": 1, "color": 1,
              "x": 10.5, "z": 82,
              "hp": 420, "max_hp": 600, "alive": true, "hidden": false,
-             "placed": -1, "fighter": 845, "target": 901}]
+             "placed": -1, "fighter": 845, "target": 901,
+             "mana": 12, "max_mana": 40, "spell": "",
+             "buffs": {"energize_buff_id": 1}}]
 }
 ```
 
@@ -144,9 +146,13 @@ or the world is no longer shared. A new client, and a client that lost messages,
 - `phase`: `build`, `fight` or `none`. `countdown`: the seconds the game's wave timer shows,
   `paused` whether it stands still. `enemies`: the enemies left on each side in a fight, as the
   game's top bar counts them.
-- `view`: the area the game's camera asks the server for, `[left, bottom, right, top]`. The server
+- `view`: the area the game last asked the server for, `[left, bottom, right, top]`. The server
   keeps the units inside it up to date. A unit outside it stops changing and turns `hidden`, and
-  a unit that appears outside it reaches the client only once the camera shows it.
+  a unit that appears outside it reaches the client only once the area covers it. The game asks
+  for the area its camera shows; while a client is sent the world, ProLeak makes it ask for the
+  whole map instead, so every lane stays up to date, and gives the camera's area back once no
+  client is sent the world. The server sends more and the game keeps every unit of the map
+  moving, which costs some frame time.
 - `rating`: the player's rating as the game's loading screen showed it (0 when it showed none);
   `rank` the game's own icon, division and colour for it. `avatar` and `image` (the legion's or
   playstyle's icon) are paths under the game's HUD images (`uiresources/AeonGT/hud/img`).
@@ -160,10 +166,12 @@ or the world is no longer shared. A new client, and a client that lost messages,
 - `color`: the player whose colour the unit wears. A mercenary belongs to an `owner` the game
   keeps for all of them; `color` is the player who sent it.
 - `target`: the unit this one attacks, -1 for none.
+- `mana` and `max_mana`; `spell`, the legion spell placed on the fighter (a powerup id, "" for
+  none); `buffs`, the effects on the unit and their stacks.
 - `leaked`, `sent` and `received` are by wave: the leaked percent, the mercenaries sent and
   received. `king_sent` and `king_received` are the king upgrades bought by wave, as the game
   shows them with the sends; `king_upgrades` the levels bought.
-- Positions are rounded to 0.01 and health to 0.1.
+- Positions are rounded to 0.01, health and mana to 0.1.
 
 `world.update` holds only what changed:
 

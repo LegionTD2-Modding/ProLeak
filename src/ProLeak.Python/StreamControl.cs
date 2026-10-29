@@ -87,6 +87,9 @@ public sealed class StreamControl
         if (!world) { _feed.Reset(); }
     }
 
+    /// <summary>True while a connected client is sent the world.</summary>
+    public bool WatchesWorld => _server?.WantsWorld == true;
+
     /// <summary>A new game is shown: the next world record holds the whole world.</summary>
     public void ResetWorld() => _feed.Reset();
 

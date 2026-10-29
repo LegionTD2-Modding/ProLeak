@@ -351,6 +351,8 @@ internal static class NetTaps
     {
         __state = null;
         if (!PatchGuard.Active(__originalMethod)) { return true; }
+        try { ServerViewTap.Rewrite(m); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         bool send;
         try { send = SendCore(m, out __state); }
         catch (Exception e)

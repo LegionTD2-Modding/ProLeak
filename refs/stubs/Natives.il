@@ -3247,6 +3247,18 @@
     IL_0001:  throw
   } // end of method ReceiveEmoteMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.ReceiveEmoteMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.RefreshAreaOfInterestMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public valuetype aag.Natives.Lib.Primitives.Rectangle area
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method RefreshAreaOfInterestMessage::.ctor
+} // end of class aag.Natives.Lib.Networking.Messages.RefreshAreaOfInterestMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.RefreshAutosendEnabledMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {

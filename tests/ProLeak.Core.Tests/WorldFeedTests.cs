@@ -154,6 +154,30 @@ public class WorldFeedTests
     }
 
     [Fact]
+    public void AUnitCarriesItsManaItsLegionSpellAndItsEffects()
+    {
+        var mudman = Mudman();
+        mudman.Mana = 12.345f;
+        mudman.MaxMana = 40f;
+        mudman.Spell = "hero_powerup_id";
+        mudman.Buffs = new Dictionary<string, int> { ["regen_buff_id"] = 1, ["energize_buff_id"] = 3 };
+        var feed = new WorldFeed();
+        var unit = Next(feed, Frame(mudman)).GetProperty("units")[0];
+        Assert.Equal(12.3, unit.GetProperty("mana").GetDouble());
+        Assert.Equal(40, unit.GetProperty("max_mana").GetDouble());
+        Assert.Equal("hero_powerup_id", unit.GetProperty("spell").GetString());
+        Assert.Equal(new[] { "energize_buff_id", "regen_buff_id" }, unit.GetProperty("buffs").EnumerateObject().Select(p => p.Name));
+        Assert.Equal(3, unit.GetProperty("buffs").GetProperty("energize_buff_id").GetInt32());
+        // The same effects in another order are no change.
+        var again = Mudman();
+        again.Mana = 12.345f;
+        again.MaxMana = 40f;
+        again.Spell = "hero_powerup_id";
+        again.Buffs = new Dictionary<string, int> { ["energize_buff_id"] = 3, ["regen_buff_id"] = 1 };
+        Assert.Null(feed.Next(Frame(again), () => Regions, false, "t"));
+    }
+
+    [Fact]
     public void AnUpdateCarriesOnlyWhatChanged()
     {
         var feed = new WorldFeed();

@@ -1371,6 +1371,16 @@
     IL_0001:  throw
   } // end of method InputApi::BindHardcodedKey
 } // end of class Assets.Api.InputApi
+.class public abstract auto ansi sealed Assets.Api.NetworkApi
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static void  SendMessage(class [Natives]aag.Natives.Lib.Networking.Common.GenericMessage m) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method NetworkApi::SendMessage
+} // end of class Assets.Api.NetworkApi
 .class public abstract auto ansi sealed Assets.Api.PlayFabApi
        extends [mscorlib]System.Object
 {

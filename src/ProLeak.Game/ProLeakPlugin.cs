@@ -1076,6 +1076,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 _world.Reset();
                 _reader.Reset();
                 Runtime?.Stream.ResetWorld();
+                Net.ServerViewTap.Reset();
+            }
+            if (connection is { InGameServer: true, Welcomed: true })
+            {
+                Net.ServerViewTap.Tick(Runtime?.Stream.WatchesWorld == true, () => World.Regions.All(true));
             }
             _reader.Track();
             _world.Tick();

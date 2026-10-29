@@ -178,6 +178,8 @@ public sealed class WorldFeed
         ["id"] = u.Id, ["gen"] = u.Generation, ["type"] = u.Type, ["kind"] = Kind(u), ["owner"] = u.Owner, ["color"] = u.Color,
         ["x"] = Round2(u.X), ["z"] = Round2(u.Z), ["hp"] = Round1(u.Hp), ["max_hp"] = Round1(u.MaxHp),
         ["alive"] = u.Alive, ["hidden"] = u.Hidden, ["placed"] = u.Tower, ["fighter"] = u.Fighter, ["target"] = u.Target,
+        ["mana"] = Round1(u.Mana), ["max_mana"] = Round1(u.MaxMana), ["spell"] = u.Spell,
+        ["buffs"] = u.Buffs.OrderBy(kv => kv.Key, StringComparer.Ordinal).ToDictionary(kv => kv.Key, kv => Box(kv.Value)),
     };
 
     /// <summary>The world API's kind of a unit: a fighter fighting for a placed one is a wave fighter.</summary>
