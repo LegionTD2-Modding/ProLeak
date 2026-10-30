@@ -619,7 +619,7 @@ def _stream():
                  "once, then what changed. The game reads the world only while a program is connected."),
     ]
     if status.get("world", True):
-        shares.append(ui._help(ui.slider("World updates a second", 1, 30, step=1, bind=ui.state(status.get("rate", 10)),
+        shares.append(ui._help(ui.slider("World updates a second", 1, 30, step=1, bind=ui.state(status.get("rate", 5)),
                                          on_change=lambda value: _set_share("rate", int(round(float(value))))),
                                "How often the world goes out. More is smoother for the programs, and costs the "
                                "game a little more."))

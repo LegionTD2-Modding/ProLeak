@@ -45,7 +45,7 @@ Clients cannot ask for anything else.
 | **Share events** | `stream_events` | on | The [game events](events/curated.md); raw network events (`net.*`) never. |
 | **Share log lines** | `stream_log` | off | ProLeak's and the plugins' log lines. They may name folders on your computer. |
 | **Share the world** | `stream_world` | on | Every player and every unit of the game shown. See [The world](#the-world). |
-| **World updates a second** | `stream_world_rate` | 10 | How often the world goes out, 1 to 30. |
+| **World updates a second** | `stream_world_rate` | 5 | How often the world goes out, 1 to 30. |
 
 A change applies at once: connected clients get a `shares` message. The game sends events, log
 lines and the world only while a client is connected, and reads the world only then.
@@ -149,10 +149,10 @@ or the world is no longer shared. A new client, and a client that lost messages,
 - `view`: the area the game last asked the server for, `[left, bottom, right, top]`. The server
   keeps the units inside it up to date. A unit outside it stops changing and turns `hidden`, and
   a unit that appears outside it reaches the client only once the area covers it. The game asks
-  for the area its camera shows; while a client is sent the world, ProLeak makes it ask for the
-  whole map instead, so every lane stays up to date, and gives the camera's area back once no
-  client is sent the world. The server sends more and the game keeps every unit of the map
-  moving, which costs some frame time.
+  for the area its camera shows, larger as the camera zooms out; while a client is sent the
+  world, ProLeak makes it ask for the whole map instead, so every lane stays up to date, and
+  gives the camera's area back once no client is sent the world. Fog of war still hides what the
+  server hides.
 - `rating`: the player's rating as the game's loading screen showed it (0 when it showed none);
   `rank` the game's own icon, division and colour for it. `avatar` and `image` (the legion's or
   playstyle's icon) are paths under the game's HUD images (`uiresources/AeonGT/hud/img`).

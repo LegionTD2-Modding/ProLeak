@@ -169,7 +169,7 @@ public sealed class CoreConfig
     public bool StreamLog { get; set; }
     /// <summary>Whether the leak stream shares the whole world (<c>stream_world:</c>).</summary>
     public bool StreamWorld { get; set; } = true;
-    public const int DefaultStreamWorldRate = 10;
+    public const int DefaultStreamWorldRate = 5;
     public const int MaxStreamWorldRate = 30;
     /// <summary>How many times a second the leak stream sends the world (<c>stream_world_rate:</c>), 1 to 30.</summary>
     public int StreamWorldRate { get; set; } = DefaultStreamWorldRate;

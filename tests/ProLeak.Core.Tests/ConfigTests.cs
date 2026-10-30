@@ -177,7 +177,7 @@ budgets:
         Assert.True(c.StreamEvents);
         Assert.False(c.StreamLog);
         Assert.True(c.StreamWorld);
-        Assert.Equal(10, c.StreamWorldRate);
+        Assert.Equal(5, c.StreamWorldRate);
     }
 
     [Fact]
@@ -209,7 +209,7 @@ budgets:
     public void AWorldRateOutsideOneToThirtyWarnsAndKeepsTheDefault(string rate)
     {
         var c = CoreConfig.Load(Write("rate.yml", "stream_world_rate: " + rate + "\n"));
-        Assert.Equal(10, c.StreamWorldRate);
+        Assert.Equal(5, c.StreamWorldRate);
         Assert.Contains(c.Warnings, w => w.StartsWith("stream_world_rate:", StringComparison.Ordinal));
     }
 
