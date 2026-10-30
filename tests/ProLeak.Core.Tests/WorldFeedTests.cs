@@ -178,6 +178,20 @@ public class WorldFeedTests
     }
 
     [Fact]
+    public void APlayerCarriesTheirMastermindTheirRollAndTheirLegionSpell()
+    {
+        var frame = Frame(Mudman());
+        frame.Players[0].Legion = "mastermind_legion_id";
+        frame.Players[0].Mastermind = "greed_mastermind_id";
+        frame.Players[0].Rolls = new[] { "proton_unit_id", "atom_unit_id" };
+        frame.Players[0].Spell = "hero_powerup_id";
+        var p = Next(new WorldFeed(), frame).GetProperty("players")[0];
+        Assert.Equal("greed_mastermind_id", p.GetProperty("mastermind").GetString());
+        Assert.Equal(new[] { "proton_unit_id", "atom_unit_id" }, p.GetProperty("rolls").EnumerateArray().Select(r => r.GetString()));
+        Assert.Equal("hero_powerup_id", p.GetProperty("spell").GetString());
+    }
+
+    [Fact]
     public void AnUpdateCarriesOnlyWhatChanged()
     {
         var feed = new WorldFeed();

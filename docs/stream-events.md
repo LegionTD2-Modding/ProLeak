@@ -120,6 +120,7 @@ or the world is no longer shared. A new client, and a client that lost messages,
                "mythium": 40, "income": 38, "workers": 6, "food": 20,
                "food_cap": 24, "value": 1240, "connected": true,
                "afk": false, "legion": "element_legion_id",
+               "mastermind": "", "rolls": [], "spell": "",
                "attacking": 5, "defending": 5, "leaked": {"7": 0},
                "sent": {"7": ["imp_unit_id"]}, "received": {"7": []},
                "king_upgrades": {"attack": 2, "regen": 0, "spell": 1},
@@ -156,6 +157,9 @@ or the world is no longer shared. A new client, and a client that lost messages,
 - `rating`: the player's rating as the game's loading screen showed it (0 when it showed none);
   `rank` the game's own icon, division and colour for it. `avatar` and `image` (the legion's or
   playstyle's icon) are paths under the game's HUD images (`uiresources/AeonGT/hud/img`).
+- `mastermind`: the mastermind the player plays (`greed_mastermind_id`), "" for another legion;
+  `rolls`, the fighters their roll offers now (unit type ids); `spell`, the legion spell they
+  chose (a powerup id), "" before they choose.
 - An enemy's `gold`, `mythium`, `income`, `workers`, `food`, `food_cap` and `value` are `null`
   unless the game is watched: the game keeps them from its players. `build` holds an enemy's
   fighters as the game's scoreboard (Tab) last showed them, `[{"type", "x", "z"}]` at the start
