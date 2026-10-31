@@ -1900,42 +1900,6 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method PlayerProperties::set_CountryCode
-  .method public hidebysig specialname instance int32
-          get_RerollsRemaining() cil managed
-  {
-    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
-             = {}
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method PlayerProperties::get_RerollsRemaining
-  .method public hidebysig specialname instance void
-          set_RerollsRemaining(int32 'value') cil managed
-  {
-    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
-             = {}
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method PlayerProperties::set_RerollsRemaining
-  .method public hidebysig specialname instance int32
-          get_RerollsMax() cil managed
-  {
-    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
-             = {}
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method PlayerProperties::get_RerollsMax
-  .method public hidebysig specialname instance void
-          set_RerollsMax(int32 'value') cil managed
-  {
-    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
-             = {}
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method PlayerProperties::set_RerollsMax
   .method public hidebysig instance int32
           GetResearchLevel(string researchType) cil managed
   {
@@ -1965,16 +1929,6 @@
     .get instance string aag.Natives.Lib.Properties.PlayerProperties::get_CountryCode()
     .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_CountryCode(string)
   } // end of property PlayerProperties::CountryCode
-  .property instance callconv(8) int32 RerollsRemaining()
-  {
-    .get instance int32 aag.Natives.Lib.Properties.PlayerProperties::get_RerollsRemaining()
-    .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_RerollsRemaining(int32)
-  } // end of property PlayerProperties::RerollsRemaining
-  .property instance callconv(8) int32 RerollsMax()
-  {
-    .get instance int32 aag.Natives.Lib.Properties.PlayerProperties::get_RerollsMax()
-    .set instance void aag.Natives.Lib.Properties.PlayerProperties::set_RerollsMax(int32)
-  } // end of property PlayerProperties::RerollsMax
 } // end of class aag.Natives.Lib.Properties.PlayerProperties
 .class public auto ansi beforefieldinit aag.Natives.Lib.Properties.ResearchProperties
        extends [mscorlib]System.Object
@@ -4881,6 +4835,13 @@
 .class public auto ansi beforefieldinit aag.Natives.Lib.Collections.StringListTimeline
        extends [mscorlib]System.Object
 {
+  .method public hidebysig specialname instance class [mscorlib]System.Collections.Generic.IList`1<string>
+          get_Values() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method StringListTimeline::get_Values
   .method public hidebysig instance class [mscorlib]System.Collections.Generic.IList`1<string>
           Get() cil managed
   {
@@ -4888,6 +4849,11 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method StringListTimeline::Get
+  .property instance callconv(8) class [mscorlib]System.Collections.Generic.IList`1<string>
+          Values()
+  {
+    .get instance class [mscorlib]System.Collections.Generic.IList`1<string> aag.Natives.Lib.Collections.StringListTimeline::get_Values()
+  } // end of property StringListTimeline::Values
 } // end of class aag.Natives.Lib.Collections.StringListTimeline
 .class public abstract auto ansi beforefieldinit aag.Natives.Lib.Collections.Timeline`1<T>
        extends [mscorlib]System.Object

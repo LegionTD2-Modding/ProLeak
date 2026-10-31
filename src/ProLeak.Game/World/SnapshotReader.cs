@@ -275,8 +275,8 @@ internal sealed class SnapshotReader
         return new PlayerState
         {
             Secret = secret,
-            RerollsRemaining = p.RerollsRemaining,
-            RerollsMax = p.RerollsMax,
+            // The game sends a player every roll's changes, an enemy's roll only to a spectator.
+            Rerolls = secret ? -1 : GameIds.Rerolls(p.Rolls.Values),
             Build = secret ? TabBuild.Spots(slot, started) : Array.Empty<BuildSpot>(),
             Rating = rating,
             RankIcon = Extensions.GetRatingImage(rating) ?? "",

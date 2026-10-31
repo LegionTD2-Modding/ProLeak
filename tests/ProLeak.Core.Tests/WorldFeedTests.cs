@@ -192,19 +192,28 @@ public class WorldFeedTests
     }
 
     [Fact]
-    public void APlayerCarriesTheRerollsTheyUsedWhenTheGameCountsThem()
+    public void APlayerCarriesTheRerollsTheyMade()
     {
         var frame = Frame(Mudman());
-        var other = new PlayerState { Slot = 2, Team = 1, RerollsRemaining = -1, RerollsMax = -1 };
-        frame.Players[0].RerollsRemaining = 1;
-        frame.Players[0].RerollsMax = 3;
-        frame.Players = new[] { frame.Players[0], other };
-        var players = Next(new WorldFeed(), frame).GetProperty("players");
-        var rerolls = players[0].GetProperty("rerolls");
-        Assert.Equal(2, rerolls.GetProperty("used").GetInt32());
-        Assert.Equal(1, rerolls.GetProperty("left").GetInt32());
-        Assert.Equal(3, rerolls.GetProperty("max").GetInt32());
-        Assert.Equal(JsonValueKind.Null, players[1].GetProperty("rerolls").ValueKind);
+        frame.Players[0].Rerolls = 2;
+        Assert.Equal(2, Next(new WorldFeed(), frame).GetProperty("players")[0].GetProperty("rerolls").GetInt32());
+    }
+
+    [Fact]
+    public void APlayersRerollsAreNullWithoutACount()
+    {
+        var frame = Frame(Mudman());
+        frame.Players[0].Rerolls = -1;
+        Assert.Equal(JsonValueKind.Null, Next(new WorldFeed(), frame).GetProperty("players")[0].GetProperty("rerolls").ValueKind);
+    }
+
+    [Fact]
+    public void AnEnemysRerollsAreNull()
+    {
+        var frame = Frame(Mudman());
+        frame.Players[0].Rerolls = 2;
+        frame.Players[0].Secret = true;
+        Assert.Equal(JsonValueKind.Null, Next(new WorldFeed(), frame).GetProperty("players")[0].GetProperty("rerolls").ValueKind);
     }
 
     [Fact]

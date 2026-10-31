@@ -120,7 +120,7 @@ or the world is no longer shared. A new client, and a client that lost messages,
                "mythium": 40, "income": 38, "workers": 6, "food": 20,
                "food_cap": 24, "value": 1240, "connected": true,
                "afk": false, "legion": "element_legion_id",
-               "mastermind": "", "rolls": [], "spell": "", "rerolls": null,
+               "mastermind": "", "rolls": [], "spell": "", "rerolls": 0,
                "attacking": 5, "defending": 5, "leaked": {"7": 0},
                "sent": {"7": ["imp_unit_id"]}, "received": {"7": []},
                "king_upgrades": {"attack": 2, "regen": 0, "spell": 1},
@@ -159,10 +159,10 @@ or the world is no longer shared. A new client, and a client that lost messages,
   playstyle's icon) are paths under the game's HUD images (`uiresources/AeonGT/hud/img`).
 - `mastermind`: the mastermind the player plays (`greed_mastermind_id`), "" for another legion;
   `rolls`, the fighters their roll offers now (unit type ids); `spell`, the legion spell they
-  chose (a powerup id), "" before they choose. `rerolls`: `{"used", "left", "max"}`, the re-rolls
-  of their roll, `null` while the game has no count of them.
-- An enemy's `gold`, `mythium`, `income`, `workers`, `food`, `food_cap` and `value` are `null`
-  unless the game is watched: the game keeps them from its players. `build` holds an enemy's
+  chose (a powerup id), "" before they choose. `rerolls`: how often their roll changed to bring
+  in a fighter it lacked (a Mastermind's first pick from the fighters offered is no reroll).
+- An enemy's `gold`, `mythium`, `income`, `workers`, `food`, `food_cap`, `value` and `rerolls`
+  are `null` unless the game is watched: the game keeps them from its players. `build` holds an enemy's
   fighters as the game's scoreboard (Tab) last showed them, `[{"type", "x", "z"}]` at the start
   of their last fight; it is empty for the others.
 - `kind`: `fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`. A placed

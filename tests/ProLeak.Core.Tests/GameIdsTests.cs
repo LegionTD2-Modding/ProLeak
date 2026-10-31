@@ -50,4 +50,33 @@ public class GameIdsTests
 
     [Fact]
     public void AnEnemyTowerLeavingViewIsNotASale() => Assert.False(GameIds.IsSale(tick: 1200, friendly: false));
+
+    // The user's own game (26.11b, a mastermind): the window's eleven offers, the six picked, then one reroll.
+    private const string Offered = "seedling_unit_id,peewee_unit_id,angler_unit_id,ranger_unit_id,pirate_skeleton_unit_id,infiltrator_unit_id,dwarf_banker_unit_id,crab_warlock_unit_id,grarl_unit_id,lord_of_death_unit_id,mr_brewpot_unit_id";
+    private const string Picked = "seedling_unit_id,peewee_unit_id,angler_unit_id,ranger_unit_id,grarl_unit_id,lord_of_death_unit_id";
+    private const string Rerolled = "seedling_unit_id,peewee_unit_id,angler_unit_id,ranger_unit_id,grarl_unit_id,priestess_of_the_abyss_unit_id";
+
+    [Fact]
+    public void PickingFromTheOfferedFightersIsNoReroll() =>
+        Assert.Equal(0, GameIds.Rerolls(new[] { "", Offered, Picked }));
+
+    [Fact]
+    public void ARollThatBringsInAFighterIsAReroll() =>
+        Assert.Equal(1, GameIds.Rerolls(new[] { "", Offered, Picked, Rerolled }));
+
+    [Fact]
+    public void EveryRerollCounts() =>
+        Assert.Equal(2, GameIds.Rerolls(new[] { Picked, Rerolled, Picked }));
+
+    [Fact]
+    public void TheSameFightersInAnotherOrderAreNoReroll() =>
+        Assert.Equal(0, GameIds.Rerolls(new[] { "a_unit_id,b_unit_id", "b_unit_id,a_unit_id" }));
+
+    [Fact]
+    public void AnEmptyRollBetweenTwoIsSkipped() =>
+        Assert.Equal(1, GameIds.Rerolls(new[] { Picked, "", Rerolled }));
+
+    [Fact]
+    public void AFixedRollIsNeverRerolled() =>
+        Assert.Equal(0, GameIds.Rerolls(new[] { "", Picked, Picked }));
 }

@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 
 namespace ProLeak.Core.World;
@@ -36,6 +38,26 @@ public static class GameIds
         if (!Unset(set)) { return set; }
         var i = Array.IndexOf(Fallback, player);
         return i > 0 ? Convert.ToUInt16(i) : NoPlayer;
+    }
+
+    /// <summary>
+    /// The rerolls a player made, from their roll's values in order (the game's Rolls timeline,
+    /// fighter ids joined by commas). A reroll is a roll that brings in a fighter the one before
+    /// lacked: a Mastermind's first pick keeps six of the fighters its window offered (the game
+    /// sets those as the roll first) and brings none. An empty roll is skipped.
+    /// </summary>
+    public static int Rerolls(IEnumerable<string> rolls)
+    {
+        HashSet<string>? before = null;
+        var count = 0;
+        foreach (var raw in rolls)
+        {
+            if (raw.Length == 0) { continue; }
+            var now = new HashSet<string>(raw.Split(','), StringComparer.Ordinal);
+            if (before != null && !now.IsSubsetOf(before)) { count++; }
+            before = now;
+        }
+        return count;
     }
 
     /// <summary>A game enum name in snake case, as the game spells its ids: OnMyWay becomes on_my_way.</summary>

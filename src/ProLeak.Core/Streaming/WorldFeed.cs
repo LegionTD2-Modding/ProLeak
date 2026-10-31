@@ -171,9 +171,8 @@ public sealed class WorldFeed
         ["build"] = p.Build.Select(b => Box(new Dictionary<string, object?> { ["type"] = b.Type, ["x"] = Round2(b.X), ["z"] = Round2(b.Z) })).ToList(),
     };
 
-    // The re-rolls a player used (the game counts those left of the most), null without a count.
-    private static object? Rerolls(PlayerState p) => p.RerollsMax < 0 || p.RerollsRemaining < 0 ? null
-        : new Dictionary<string, object?> { ["used"] = p.RerollsMax - p.RerollsRemaining, ["left"] = p.RerollsRemaining, ["max"] = p.RerollsMax };
+    // The rerolls a player made, null for a player the game keeps their roll from.
+    private static object? Rerolls(PlayerState p) => p.Secret || p.Rerolls < 0 ? null : Box(p.Rerolls);
 
     // One of the player's economy numbers, or null when the game keeps it from the local player.
     private static object? Known<T>(PlayerState p, T value) => p.Secret ? null : Box(value);
