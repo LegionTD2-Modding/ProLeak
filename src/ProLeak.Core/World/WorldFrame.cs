@@ -100,6 +100,10 @@ public sealed class PlayerState
     /// </summary>
     public IReadOnlyList<BuildSpot> Build { get; set; } = Array.Empty<BuildSpot>();
 
+    /// <summary>The re-rolls the player has left and may make at most, -1 while the game has no count.</summary>
+    public int RerollsRemaining { get; set; } = -1;
+    public int RerollsMax { get; set; } = -1;
+
     /// <summary>The player's rating as the game's loading screen showed it, 0 when it showed none.</summary>
     public int Rating { get; set; }
     /// <summary>The game's rank icon for the rating (<c>icons/Ranks/Gold.png</c>), its division (<c>II</c>, "" above the divisions) and its colour (<c>e3bd59</c>).</summary>

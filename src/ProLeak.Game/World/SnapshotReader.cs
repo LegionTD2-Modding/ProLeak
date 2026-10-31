@@ -275,6 +275,8 @@ internal sealed class SnapshotReader
         return new PlayerState
         {
             Secret = secret,
+            RerollsRemaining = p.RerollsRemaining,
+            RerollsMax = p.RerollsMax,
             Build = secret ? TabBuild.Spots(slot, started) : Array.Empty<BuildSpot>(),
             Rating = rating,
             RankIcon = Extensions.GetRatingImage(rating) ?? "",

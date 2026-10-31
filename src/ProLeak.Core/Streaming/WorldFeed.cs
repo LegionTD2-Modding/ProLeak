@@ -157,7 +157,7 @@ public sealed class WorldFeed
         ["workers"] = Known(p, Round1(p.Workers)), ["food"] = Known(p, p.Food), ["food_cap"] = Known(p, p.FoodCap),
         ["value"] = Known(p, p.Value),
         ["connected"] = p.Connected, ["afk"] = p.Afk, ["legion"] = p.Legion, ["mastermind"] = p.Mastermind, ["rolls"] = p.Rolls,
-        ["spell"] = p.Spell, ["attacking"] = p.Attacking, ["defending"] = p.Defending,
+        ["spell"] = p.Spell, ["rerolls"] = Rerolls(p), ["attacking"] = p.Attacking, ["defending"] = p.Defending,
         ["leaked"] = p.Leaked.ToDictionary(kv => Key(kv.Key), kv => Box(Round1(kv.Value))),
         ["sent"] = p.MercsSent.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
         ["received"] = p.MercsReceived.ToDictionary(kv => Key(kv.Key), kv => Box(kv.Value)),
@@ -170,6 +170,10 @@ public sealed class WorldFeed
         ["avatar"] = p.Avatar, ["image"] = p.Image,
         ["build"] = p.Build.Select(b => Box(new Dictionary<string, object?> { ["type"] = b.Type, ["x"] = Round2(b.X), ["z"] = Round2(b.Z) })).ToList(),
     };
+
+    // The re-rolls a player used (the game counts those left of the most), null without a count.
+    private static object? Rerolls(PlayerState p) => p.RerollsMax < 0 || p.RerollsRemaining < 0 ? null
+        : new Dictionary<string, object?> { ["used"] = p.RerollsMax - p.RerollsRemaining, ["left"] = p.RerollsRemaining, ["max"] = p.RerollsMax };
 
     // One of the player's economy numbers, or null when the game keeps it from the local player.
     private static object? Known<T>(PlayerState p, T value) => p.Secret ? null : Box(value);
