@@ -186,6 +186,21 @@ public class PinsTests
         Assert.Contains($"[install.sh]({latest}install.sh)", page);
     }
 
+    // Every run acts as the org's app: no workflow reads the run's own token or commits as
+    // github-actions[bot].
+    [Fact]
+    public void WorkflowsActAsTheOrgsApp()
+    {
+        foreach (var file in Directory.GetFiles(Path.Combine(Root, ".github", "workflows"), "*.yml"))
+        {
+            var text = File.ReadAllText(file);
+            foreach (var banned in new[] { "github.token", "secrets.GITHUB_TOKEN", "github-actions[bot]" })
+            {
+                Assert.False(text.Contains(banned, System.StringComparison.Ordinal), $"{Path.GetFileName(file)} uses {banned}");
+            }
+        }
+    }
+
     // Reflection by name on the game goes through the game surface (GameSurface, Core's Surface),
     // so every member ProLeak reaches has a recorded fingerprint. Reflection on ProLeak's own types
     // and the framework's, by nameof, is allowed where listed.
