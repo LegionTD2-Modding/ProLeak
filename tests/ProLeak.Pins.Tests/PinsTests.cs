@@ -729,18 +729,108 @@ public class PinsTests
         Assert.Contains("box.Fill(Color.black, x, place.Bottom, place.Side, place.Side);", art);
     }
 
+    // ProLeak's sources and the server's, found where the build finds them.
+    private static IEnumerable<string> CSharpSources()
+    {
+        var server = Path.Combine(System.Environment.GetEnvironmentVariable("ProLeakServerDir") ?? Path.Combine(Root, "..", "ProLeakServer"), "src");
+        Assert.True(Directory.Exists(server), $"{server} does not exist");
+        return new[] { "src", "tests", "tools", "installer" }.Select(d => Path.Combine(Root, d)).Append(server)
+            .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
+            .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
+                        !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
+                        !f.Contains($"{Path.DirectorySeparatorChar}refs{Path.DirectorySeparatorChar}"));
+    }
+
+    [Fact]
+    public void ControlStatementsAreBraced()
+    {
+        var found = CSharpSources()
+            .SelectMany(file => Unbraced(File.ReadAllLines(file)).Select(i => $"{Path.GetRelativePath(Root, file)}:{i + 1}"))
+            .ToList();
+        Assert.True(found.Count == 0, string.Join("\n", found));
+    }
+
+    [Fact]
+    public void AnUnbracedBodyIsSeen()
+    {
+        Assert.Equal(new[] { 0 }, Unbraced(new[] { "if (a) Run();" }));
+        Assert.Equal(new[] { 0 }, Unbraced(new[] { "foreach (var p in t.Fields) yield return p;" }));
+        Assert.Equal(new[] { 0 }, Unbraced(new[] { "for (var i = 0; i < n; i++)", "    Run(i);" }));
+        Assert.Equal(new[] { 1 }, Unbraced(new[] { "if (a) { Run(); }", "else Stop();" }));
+        Assert.Equal(new[] { 0 }, Unbraced(new[] { "if (Check(a,", "        b)) Run();" }));
+        Assert.Empty(Unbraced(new[] { "if (a) { Run(); }", "else if (b) { Stop(); }", "else { Wait(); }" }));
+        Assert.Empty(Unbraced(new[] { "while (Next(\"if (x) y;\"))", "{", "    Run();", "}" }));
+        Assert.Empty(Unbraced(new[] { "do { Run(); }", "while (a);" }));
+        Assert.Empty(Unbraced(new[] { "// if (a) Run();" }));
+    }
+
+    private static readonly System.Text.RegularExpressions.Regex ControlHead = new(@"^(\}\s*)?(else\s+)?(if|for|foreach|while)\s*\(");
+    private static readonly System.Text.RegularExpressions.Regex ElseHead = new(@"^(\}\s*)?else\b");
+
+    // A line's code without its string and char literals and its line comment, trimmed.
+    private static string CodeOf(string line)
+    {
+        var code = System.Text.RegularExpressions.Regex.Replace(line, "\"(?:\\\\.|[^\"\\\\])*\"", "\"\"");
+        code = System.Text.RegularExpressions.Regex.Replace(code, @"'(?:\\.|[^'\\])'", "''");
+        var comment = code.IndexOf("//", System.StringComparison.Ordinal);
+        return (comment < 0 ? code : code.Substring(0, comment)).Trim();
+    }
+
+    // The lines that start an if, else, for, foreach or while whose body has no braces.
+    private static List<int> Unbraced(string[] lines)
+    {
+        var found = new List<int>();
+        for (var i = 0; i < lines.Length; i++)
+        {
+            var code = CodeOf(lines[i]);
+            if (code.StartsWith("*", System.StringComparison.Ordinal)) { continue; }
+            var end = i;
+            string rest;
+            var head = ControlHead.Match(code);
+            if (head.Success)
+            {
+                var depth = 0;
+                var text = code;
+                var at = head.Length - 1;
+                var closed = false;
+                while (!closed)
+                {
+                    for (; at < text.Length && !closed; at++)
+                    {
+                        if (text[at] == '(') { depth++; }
+                        else if (text[at] == ')') { depth--; closed = depth == 0; }
+                    }
+                    if (!closed)
+                    {
+                        if (++end >= lines.Length) { break; }
+                        text = CodeOf(lines[end]);
+                        at = 0;
+                    }
+                }
+                if (!closed) { continue; }
+                rest = text.Substring(at).Trim();
+                if (head.Groups[3].Value == "while" && rest == ";") { continue; }
+            }
+            else
+            {
+                var otherwise = ElseHead.Match(code);
+                if (!otherwise.Success) { continue; }
+                rest = code.Substring(otherwise.Length).Trim();
+            }
+            if (rest.Length == 0)
+            {
+                rest = lines.Skip(end + 1).Select(CodeOf).FirstOrDefault(l => l.Length > 0) ?? "{";
+            }
+            if (!rest.StartsWith("{", System.StringComparison.Ordinal)) { found.Add(i); }
+        }
+        return found;
+    }
+
     [Fact]
     public void NoCStyleCasts()
     {
         var found = new List<string>();
-        // ProLeak's sources and the server's, found where the build finds them.
-        var server = Path.Combine(System.Environment.GetEnvironmentVariable("ProLeakServerDir") ?? Path.Combine(Root, "..", "ProLeakServer"), "src");
-        Assert.True(Directory.Exists(server), $"{server} does not exist");
-        foreach (var file in new[] { "src", "tests", "tools" }.Select(d => Path.Combine(Root, d)).Append(server)
-                     .SelectMany(d => Directory.EnumerateFiles(d, "*.cs", SearchOption.AllDirectories))
-                     .Where(f => !f.Contains($"{Path.DirectorySeparatorChar}obj{Path.DirectorySeparatorChar}") &&
-                                 !f.Contains($"{Path.DirectorySeparatorChar}bin{Path.DirectorySeparatorChar}") &&
-                                 !f.Contains($"{Path.DirectorySeparatorChar}refs{Path.DirectorySeparatorChar}")))
+        foreach (var file in CSharpSources())
         {
             var lines = File.ReadAllLines(file);
             for (var i = 0; i < lines.Length; i++)

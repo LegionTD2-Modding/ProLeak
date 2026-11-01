@@ -312,8 +312,8 @@ sealed class Stubs : IAssemblyResolver
             {
                 kept.Add(p);
                 MarkType(p.PropertyType);
-                if (p.GetMethod != null && Visible(p.GetMethod)) MarkMethod(p.GetMethod);
-                if (p.SetMethod != null && Visible(p.SetMethod)) MarkMethod(p.SetMethod);
+                if (p.GetMethod != null && Visible(p.GetMethod)) { MarkMethod(p.GetMethod); }
+                if (p.SetMethod != null && Visible(p.SetMethod)) { MarkMethod(p.SetMethod); }
             }
         }
         if (m.IsAddOn || m.IsRemoveOn)
@@ -322,8 +322,8 @@ sealed class Stubs : IAssemblyResolver
             {
                 kept.Add(e);
                 MarkType(e.EventType);
-                if (e.AddMethod != null) MarkMethod(e.AddMethod);
-                if (e.RemoveMethod != null) MarkMethod(e.RemoveMethod);
+                if (e.AddMethod != null) { MarkMethod(e.AddMethod); }
+                if (e.RemoveMethod != null) { MarkMethod(e.RemoveMethod); }
             }
         }
     }
@@ -385,16 +385,16 @@ sealed class Stubs : IAssemblyResolver
     static IEnumerable<ICustomAttributeProvider> AttributeProviders(TypeDefinition t)
     {
         yield return t;
-        foreach (var p in t.GenericParameters) yield return p;
-        foreach (var f in t.Fields) yield return f;
-        foreach (var p in t.Properties) yield return p;
-        foreach (var e in t.Events) yield return e;
+        foreach (var p in t.GenericParameters) { yield return p; }
+        foreach (var f in t.Fields) { yield return f; }
+        foreach (var p in t.Properties) { yield return p; }
+        foreach (var e in t.Events) { yield return e; }
         foreach (var m in t.Methods)
         {
             yield return m;
             yield return m.MethodReturnType;
-            foreach (var p in m.Parameters) yield return p;
-            foreach (var p in m.GenericParameters) yield return p;
+            foreach (var p in m.Parameters) { yield return p; }
+            foreach (var p in m.GenericParameters) { yield return p; }
         }
     }
 
@@ -427,8 +427,8 @@ sealed class Stubs : IAssemblyResolver
         Remove(t.Events);
         foreach (var p in t.Properties)
         {
-            if (p.GetMethod != null && !kept.Contains(p.GetMethod)) p.GetMethod = null;
-            if (p.SetMethod != null && !kept.Contains(p.SetMethod)) p.SetMethod = null;
+            if (p.GetMethod != null && !kept.Contains(p.GetMethod)) { p.GetMethod = null; }
+            if (p.SetMethod != null && !kept.Contains(p.SetMethod)) { p.SetMethod = null; }
         }
         foreach (var m in t.Methods)
         {
