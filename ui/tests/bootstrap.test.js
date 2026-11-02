@@ -2,6 +2,13 @@
 const test = require('node:test');
 const assert = require('node:assert');
 
+// The page logs a handler that throws and goes on; here that fails the test whose message did it.
+const log = console.log;
+console.log = (...args) => {
+  if (typeof args[0] === 'string' && args[0].startsWith('ProLeak UI: ')) { throw new Error(args[0]); }
+  log(...args);
+};
+
 // The game page, reduced to what bootstrap.js touches. The game's own loadView listener is
 // registered first, as on the real page, and records the credits menu it would render.
 function loadBootstrap(opts) {
@@ -312,7 +319,7 @@ test('a watched game reaches the boards, the top bar waves and the chat switch; 
   global.ProLeakOverview = { create: (doc, send, engine, every, stop, h) => {
     hooks = h;
     return { state: (m) => got.push(['state', m.watching]), players: () => got.push(['players']), key: (m) => got.push(['key', m.key]),
-      layout: () => {}, hover: () => {}, advanced: () => false };
+      layout: () => {}, hover: () => {}, advanced: () => false, widest: (w, never) => got.push(['widest', w, never]) };
   } };
   global.ProLeakWaves = { create: () => ({ watching: (on) => got.push(['waves', on]), waves: () => got.push(['wave list']),
     focus: (p) => got.push(['focus', p]), advanced: (on) => got.push(['waves advanced', on]) }) };
@@ -323,11 +330,11 @@ test('a watched game reaches the boards, the top bar waves and the chat switch; 
   b.toPage({ op: 'overview.players', id: 'core/overview', players: [] });
   b.toPage({ op: 'overview.waves', id: 'core/overview', waves: [] });
   b.toPage({ op: 'overview.key', id: 'core/overview', key: 'tab' });
-  b.toPage({ op: 'playback.bar', id: 'core/playback', show: true });
+  b.toPage({ op: 'playback.bar', id: 'core/playback', show: true, widest: { gold: 100 }, empty: ['rerolls'] });
   hooks.advanced(true);
   hooks.focus(3, {}, {});
   assert.deepStrictEqual(got, [['state', true], ['waves', true], ['chat', true], ['players'], ['wave list'], ['key', 'tab'],
-    ['waves advanced', true], ['focus', 3]]);
+    ['widest', { gold: 100 }, ['rerolls']], ['waves advanced', true], ['focus', 3]]);
   // The game's rank pictures are asked for when a rank is drawn: its scripts may come after ProLeak's.
   delete global.getRatingImageSimplified;
   assert.strictEqual(hooks.simpleRatingImage(1650, false), '');
