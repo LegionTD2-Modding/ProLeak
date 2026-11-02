@@ -53,6 +53,8 @@ public static class ServerEvents
             Int("player", "Player slot.", "player"), Int("amount", "Gold paid.", editable: true));
         yield return Post("gate.opened", "A corridor gate opened.",
             Text("side", "\"west\" or \"east\"."), Text("reason", "\"wave\" (its wave was through), \"mode\" (the mode opened it), \"broken\" or \"cleared\" (a -clearwest or -cleareast)."));
+        yield return Post("gate.damaged", "A corridor gate with a life took a hit.",
+            Text("side", "\"west\" or \"east\"."), Share("life", "Its life after the hit; 0 opens it."));
         yield return Post("lane.leaked", "A lane's fighters all fell while its wave still came: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."),
             Share("percent", "The share of the wave's bounty still walking, 0 to 100, as the game counts a leak."));
         yield return Post("wave.leaked", "A lane's wave walked past the end of its lane into the king's corridor, its fighters standing or not: once a wave.",
@@ -60,6 +62,8 @@ public static class ServerEvents
             Share("percent", "The share of the wave's bounty still walking, 0 to 100, as the game counts a leak."));
         yield return Post("mode.message", "The mode's own client-scope code sent its server a message (modes.tell).",
             Text("message", "The message's name."), Text("data", "Its data, as JSON text."), Int("slot", "The sender's slot."));
+        yield return Post("unit.order_done", "A unit finished the mode's last order: a move reached its point, or an attack's target is gone.",
+            Int("unit", "Unit id.", "unit"), Text("order", "\"move\" or \"attack\"."));
         yield return Post("lane.cleared", "A lane's fighters killed the last of its wave without a leak: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));
     }
 }

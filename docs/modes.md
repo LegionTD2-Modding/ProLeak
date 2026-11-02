@@ -273,6 +273,8 @@ Pre handlers may change the editable fields or cancel.
 | `lane.cleared` | `lane`, `wave`; once a wave, when the lane's fighters killed its last wave unit without a leak | |
 | `mode.message` | `message`, `data` (JSON text), `slot`; what the mode's own client-scope code sent with `modes.tell(name, data)`, on the next tick | |
 | `gate.opened` | `side`, `reason` (`wave`, `mode` or `broken`) | |
+| `gate.damaged` | `side`, `life`; each hit on a gate a mode gave a life, with the life left after it | |
+| `unit.order_done` | `unit`, `order` (`move` or `attack`); a move order (`order_move`, `order_route`) reached its last point, or the target of an `order_attack` is gone. A new order, or `controlled = False`, drops the last one without the event | |
 
 `game.tick` and `unit.damaged` are raised only while a handler is subscribed.
 
