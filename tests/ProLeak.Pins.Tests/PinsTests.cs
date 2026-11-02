@@ -858,21 +858,14 @@ public class PinsTests
     }
 
     [Fact]
-    public void TheStreamClientCarriesThePins()
-    {
-        var project = File.ReadAllText(Path.Combine(Root, "clients", "python", "pyproject.toml"));
-        Assert.Contains($"\"websockets=={Pins()["websockets"]}\"", project);
-        Assert.Contains($"\"hatchling=={Pins()["hatchling"]}\"", project);
-        var make = File.ReadAllText(Path.Combine(Root, "Makefile"));
-        Assert.Contains("$$(python3 ../../tools/pin.py websockets)", make);
-    }
-
-    [Fact]
     public void ThePluginApiPackageCarriesThePins()
     {
         var project = File.ReadAllText(Path.Combine(Root, "python", "pyproject.toml"));
         Assert.Contains($"\"hatchling=={Pins()["hatchling"]}\"", project);
         Assert.Contains($"requires-python = \">={string.Join(".", Pins()["python"].Split('.').Take(2))}\"", project);
+        Assert.Contains($"\"websockets=={Pins()["websockets"]}\"", project);
+        var make = File.ReadAllText(Path.Combine(Root, "Makefile"));
+        Assert.Contains("--with \"websockets==$$(python3 ../tools/pin.py websockets)\"", make);
     }
 
     // A plugin's asset bundle must be built with the game's Unity: the docs name the pinned one.

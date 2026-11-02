@@ -226,15 +226,15 @@ Mods menu does not list them.
 
 === ":material-language-python: Python"
 
-    [proleak-client](../clients/python/README.md) reads `stream.json` itself, keeps the messages a
-    program wants and keeps the world up to date:
+    `proleak.stream`, in the [proleak](https://pypi.org/project/proleak/) package, reads
+    `stream.json` itself, keeps the messages a program wants and keeps the world up to date:
 
     ```python
     import asyncio
-    import proleak_client
+    from proleak import stream
 
     async def main():
-        async with proleak_client.connect() as client:
+        async with stream.connect() as client:
             client.keep(events=["unit.built"], world=False)
             async for message in client:
                 print(message["name"], message["fields"])

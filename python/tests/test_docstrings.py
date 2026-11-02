@@ -8,6 +8,7 @@ import re
 
 import proleak
 import proleak.modes
+import proleak.stream
 from proleak._events import Event
 
 _root = pathlib.Path(__file__).resolve().parents[2]
@@ -15,8 +16,8 @@ _spec = importlib.util.spec_from_file_location("apidoc", _root / "tools" / "apid
 apidoc = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(apidoc)
 
-# The public modules, with modes, which has a page of its own.
-_MODULES = [*proleak.__all__, "modes"]
+# The public modules, with modes and stream, which have pages of their own.
+_MODULES = [*proleak.__all__, "modes", "stream"]
 
 
 def undocumented():
@@ -151,7 +152,7 @@ def _server_events():
 
 
 def _ours(module):
-    """Whether a module name is the API's: proleak or a module of it, never proleak_client."""
+    """Whether a module name is the API's: proleak or a module of it, never another package."""
     return module == "proleak" or module.startswith("proleak.")
 
 
@@ -230,7 +231,7 @@ def test_the_example_check_finds_a_wrong_name_and_a_wrong_event():
     assert "proleak.world.playerz" in paths and not _exists("proleak.world.playerz")
     assert _exists("proleak.world.player") and _exists("proleak.world.wave") and _exists("proleak.ui.main_menu.add")
     assert events == [("proleak.on", "wave.begun")]
-    assert _uses("import proleak_client\nproleak_client.connect()\n") == (set(), [])
+    assert _uses("import websockets\nwebsockets.connect()\n") == (set(), [])
 
 
 _FENCE = re.compile(r"^( *)```python[^\n]*\n(.*?)^\1```", re.M | re.S)
@@ -271,7 +272,7 @@ def test_the_guide_check_reads_blocks_inside_tabs_and_admonitions():
     whole = next(code for where, code in blocks.items() if where.startswith("first-plugin.md")
                  and "@chat.command" in code and "show_toast" in code)
     assert whole.startswith("from proleak import chat, on, settings, ui, world\n")
-    assert any(where.startswith("stream-events.md") and "proleak_client" in code for where, code in blocks.items())
+    assert any(where.startswith("stream-events.md") and "stream.connect" in code for where, code in blocks.items())
 
 
 # The widest code line that fits the site's code blocks without scrolling, on a 1280-pixel

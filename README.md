@@ -19,15 +19,14 @@ release.
 - [src/ProLeak.Python](src/ProLeak.Python): CPython host, plugin manager, and the bridge Python
   calls.
 - [src/ProLeak.Game](src/ProLeak.Game): the BepInEx plugin and its Harmony hooks.
-- [python/proleak](python/proleak): the API plugins import.
+- [python/proleak](python/proleak): the API plugins import, and
+  [proleak.stream](python/proleak/stream.py), the client programs use to read the leak stream.
 - [ui](ui): the script ProLeak loads into the game's UI page, with its tests.
 - [tests](tests): the C# test projects and the installer test.
 - [refs](refs): what ProLeak reads from the game's assemblies (message table, fingerprints, type
   names). [refs/stubs](refs/stubs) declares the game types and members ProLeak.Game uses, without
   bodies.
 - [catalog/events.json](catalog/events.json): every event with its fields and rules.
-- [clients/python](clients/python): `proleak-client`, the Python package that reads the
-  leak stream.
 - [tools](tools): the game assemblies build, generated docs pages, the docs site build,
   packaging, the approval bot and the debugging tools.
 - [install.ps1](install.ps1), [install.sh](install.sh): installers for players.

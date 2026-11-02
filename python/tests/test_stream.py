@@ -1,11 +1,13 @@
 import asyncio
+import importlib
 import json
+import sys
 
 import pytest
 from websockets.asyncio.server import serve
 
-import proleak_client
-from proleak_client import StreamUnavailable
+from proleak import stream
+from proleak.stream import StreamUnavailable
 
 TOKEN = "0123456789abcdef0123456789abcdef"
 
@@ -68,7 +70,7 @@ def collect(stub, count, setup=lambda client: None, game=None):
     async def main():
         async with serve(stub.handler, "127.0.0.1", 0, process_request=stub.process_request) as server:
             port = server.sockets[0].getsockname()[1]
-            target = proleak_client.connect(write_game(game, port)) if game else proleak_client.connect(port=port, token=TOKEN)
+            target = stream.connect(write_game(game, port)) if game else stream.connect(port=port, token=TOKEN)
             async with target as client:
                 setup(client)
                 got = []
@@ -115,7 +117,7 @@ def test_the_world_is_kept_up_to_date_even_when_its_messages_are_not_kept():
 
 
 def test_world_replaces_unit_on_new_gen():
-    world = proleak_client.World(SENT[3])
+    world = stream.World(SENT[3])
     world.apply({"type": "world.update", "units": {"812": {"x": 11}}})
     assert world.units[812]["type"] == "mudman_unit_id" and world.units[812]["x"] == 11
     world.apply({"type": "world.update", "units": {"812": {"gen": 4, "type": "peewee_unit_id", "x": 1, "z": 2}}})
@@ -125,7 +127,7 @@ def test_world_replaces_unit_on_new_gen():
 
 
 def test_a_map_that_comes_later_replaces_the_empty_one():
-    world = proleak_client.World(dict(SENT[3], map={"regions": {}}))
+    world = stream.World(dict(SENT[3], map={"regions": {}}))
     world.apply({"type": "world.update", "map": {"regions": {"Lane1": [8, 77.5, 17, 91.5]}}})
     assert world.map["regions"]["Lane1"] == [8, 77.5, 17, 91.5]
 
@@ -144,7 +146,7 @@ def test_an_update_before_any_whole_world_is_ignored():
 
 
 def test_patterns_stand_for_whole_name_parts():
-    from proleak_client import _matches
+    from proleak.stream import _matches
     assert _matches("wave.*", "wave.started")
     assert _matches("*", "unit.built")
     assert _matches("unit.*.x", "unit.a.b.x")
@@ -160,7 +162,7 @@ def test_another_protocol_is_refused():
     async def main():
         async with serve(handler, "127.0.0.1", 0) as server:
             port = server.sockets[0].getsockname()[1]
-            async with proleak_client.connect(port=port, token=TOKEN):
+            async with stream.connect(port=port, token=TOKEN):
                 pass
 
     with pytest.raises(StreamUnavailable, match="protocol 1"):
@@ -173,7 +175,7 @@ def test_a_port_and_token_can_be_given_directly():
     async def main():
         async with serve(stub.handler, "127.0.0.1", 0, process_request=stub.process_request) as server:
             port = server.sockets[0].getsockname()[1]
-            async with proleak_client.connect(port=port, token=TOKEN) as client:
+            async with stream.connect(port=port, token=TOKEN) as client:
                 return client.hello["proleak"]
 
     assert run(main()) == "0.1.0"
@@ -185,7 +187,7 @@ def test_a_wrong_token_is_refused():
     async def main():
         async with serve(stub.handler, "127.0.0.1", 0, process_request=stub.process_request) as server:
             port = server.sockets[0].getsockname()[1]
-            async with proleak_client.connect(port=port, token="f" * 32):
+            async with stream.connect(port=port, token="f" * 32):
                 pass
 
     with pytest.raises(StreamUnavailable, match="refused"):
@@ -194,12 +196,12 @@ def test_a_wrong_token_is_refused():
 
 def test_a_stream_that_is_off_says_how_to_turn_it_on(tmp_path):
     with pytest.raises(StreamUnavailable, match="Mods"):
-        run(proleak_client.connect(tmp_path).__aenter__())
+        run(stream.connect(tmp_path).__aenter__())
 
 
 def test_nothing_listening_is_unavailable(tmp_path):
     async def main():
-        async with proleak_client.connect(port=1, token=TOKEN):
+        async with stream.connect(port=1, token=TOKEN):
             pass
 
     with pytest.raises(StreamUnavailable, match="nothing"):
@@ -209,7 +211,7 @@ def test_nothing_listening_is_unavailable(tmp_path):
 def test_the_game_folder_comes_from_the_environment(tmp_path, monkeypatch):
     write_game(tmp_path, 47600)
     monkeypatch.setenv("PROLEAK_GAME", str(tmp_path))
-    assert proleak_client.find() == (47600, TOKEN)
+    assert stream.find() == (47600, TOKEN)
 
 
 def serve_with(handler):
@@ -223,7 +225,7 @@ def test_a_server_that_hangs_up_before_its_greeting_is_unavailable():
     async def main():
         async with serve_with(handler) as server:
             port = server.sockets[0].getsockname()[1]
-            async with proleak_client.connect(port=port, token=TOKEN):
+            async with stream.connect(port=port, token=TOKEN):
                 pass
 
     with pytest.raises(StreamUnavailable, match="greeting"):
@@ -238,7 +240,7 @@ def test_a_lost_connection_is_an_error_and_a_clean_close_ends_the_iteration():
     async def main(path_hint):
         async with serve_with(handler) as server:
             port = server.sockets[0].getsockname()[1]
-            async with proleak_client.connect(port=port, token=TOKEN + path_hint) as client:
+            async with stream.connect(port=port, token=TOKEN + path_hint) as client:
                 return [m async for m in client]
 
     assert run(main("")) == []
@@ -256,8 +258,22 @@ def test_large_messages_arrive():
     async def main():
         async with serve_with(handler) as server:
             port = server.sockets[0].getsockname()[1]
-            async with proleak_client.connect(port=port, token=TOKEN) as client:
+            async with stream.connect(port=port, token=TOKEN) as client:
                 async for m in client:
                     return m
 
     assert run(main())["message"] == big
+
+
+def test_without_websockets_the_import_says_the_module_is_for_programs_outside_the_game(monkeypatch):
+    # The game's Python has no websockets: a plugin importing the module learns what it is for.
+    for name in [n for n in sys.modules if n == "websockets" or n.startswith("websockets.")]:
+        monkeypatch.delitem(sys.modules, name)
+    monkeypatch.setitem(sys.modules, "websockets", None)
+    monkeypatch.delitem(sys.modules, "proleak.stream")
+    with pytest.raises(ImportError, match="programs outside the game.*proleak.on"):
+        importlib.import_module("proleak.stream")
+
+
+def test_with_websockets_the_module_imports():
+    assert importlib.import_module("proleak.stream").connect is stream.connect

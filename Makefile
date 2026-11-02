@@ -46,7 +46,7 @@ help:
 	@echo "                       \$$UPDATES/<version>-<build>/report.md (GAME, BEFORE, STEPS, ...)"
 	@echo
 	@echo "  Check"
-	@echo "    test               every suite CI runs: test-cs test-python test-tools test-client"
+	@echo "    test               every suite CI runs: test-cs test-python test-tools"
 	@echo "                       test-ui test-install"
 	@echo "    test-docs          the API reference tests, with the pinned griffelib"
 	@echo "    check-all          test + test-docs + docs"
@@ -113,7 +113,7 @@ docs-serve:
 	tools/docs.sh serve
 
 .PHONY: test
-test: test-cs test-python test-tools test-client test-ui test-install
+test: test-cs test-python test-tools test-ui test-install
 
 .PHONY: test-cs
 test-cs:
@@ -121,17 +121,12 @@ test-cs:
 
 .PHONY: test-python
 test-python:
-	cd python && uv run --no-project --python "$$(python3 ../tools/pin.py python)" --with "pytest==$$(python3 ../tools/pin.py pytest)" pytest -q
+	cd python && uv run --no-project --python "$$(python3 ../tools/pin.py python)" --with "pytest==$$(python3 ../tools/pin.py pytest)" \
+	    --with "websockets==$$(python3 ../tools/pin.py websockets)" pytest -q
 
 .PHONY: test-tools
 test-tools:
 	$(UV_PY) pytest -q tools/tests
-
-.PHONY: test-client
-test-client:
-	cd clients/python && uv run --no-project --python "$$(python3 ../../tools/pin.py python)" \
-	    --with "pytest==$$(python3 ../../tools/pin.py pytest)" \
-	    --with "websockets==$$(python3 ../../tools/pin.py websockets)" python -m pytest -q tests
 
 .PHONY: test-ui
 test-ui:

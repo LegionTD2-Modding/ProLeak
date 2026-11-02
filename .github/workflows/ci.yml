@@ -77,9 +77,6 @@ jobs:
       - name: Run the tool tests
         run: make test-tools
 
-      - name: Run the stream client tests
-        run: make test-client
-
       - name: Run the UI tests
         run: make test-ui
 

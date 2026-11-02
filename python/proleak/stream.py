@@ -1,29 +1,27 @@
-"""Receive Legion TD 2 events and the game world from ProLeak's leak stream.
+"""Receive Legion TD 2 events and the game world from ProLeak's leak stream, in a program outside the game.
 
-    import asyncio
-    import proleak_client
-
-    async def main():
-        async with proleak_client.connect() as client:
-            client.keep(events=["wave.*", "unit.built"], world=False)
-            async for message in client:
-                print(message)
-
-    asyncio.run(main())
-
-Turn the stream on in the game first: Mods > Advanced > Turn on the stream. What the stream sends
-(events, log lines, the world) is set there too; `client.shares` says what it shares.
+A plugin gets the same events through [on][proleak._api.on]. Turn the stream on in the game
+first: Mods > Advanced > Turn on the stream. What the stream sends (events, log lines, the world)
+is set there too; a client's `shares` says what it shares. The messages
+are described in [Stream events](../stream-events.md).
 """
 import json
 import os
 import pathlib
 
-from websockets.asyncio.client import connect as _ws_connect
-from websockets.exceptions import ConnectionClosed, ConnectionClosedOK, InvalidStatus
+try:
+    from websockets.asyncio.client import connect as _ws_connect
+    from websockets.exceptions import ConnectionClosed, ConnectionClosedOK, InvalidStatus
+except ImportError:
+    # The game's Python has no websockets: this is what a plugin that imports the module reads.
+    raise ImportError("proleak.stream is for programs outside the game that read the leak stream, and needs the "
+                      "websockets package (pip install proleak brings it); a plugin gets the same events through "
+                      "proleak.on") from None
 
 __all__ = ["PROTOCOL", "StreamClient", "StreamUnavailable", "World", "connect", "find"]
 
 PROTOCOL = 2
+"""The version of the stream's messages this module reads."""
 
 _STEAM_GAME = ("steamapps", "common", "Legion TD 2")
 _DEFAULT_GAMES = (
@@ -38,8 +36,13 @@ class StreamUnavailable(Exception):
 
 
 def find(game_dir=None):
-    """`(port, token)` from `<game>/ProLeak/data/stream.json`. The game folder is `game_dir`, else
-    the `PROLEAK_GAME` environment variable, else Steam's default library folder."""
+    """`(port, token)` from `<game>/ProLeak/data/stream.json`, which ProLeak writes while the stream
+    is on. Raises [StreamUnavailable][proleak.stream.StreamUnavailable] when no folder holds it.
+
+    Args:
+        game_dir: The game folder. None: the `PROLEAK_GAME` environment variable, else Steam's
+            default library folder.
+    """
     candidates = [pathlib.Path(game_dir)] if game_dir else (
         [pathlib.Path(os.environ["PROLEAK_GAME"])] if os.environ.get("PROLEAK_GAME") else list(_DEFAULT_GAMES))
     for game in candidates:
@@ -66,8 +69,12 @@ class World:
         self.units = {int(u["id"]): dict(u) for u in message.get("units", [])}
 
     def apply(self, update):
-        """Applies a `world.update`: changed fields merge, a unit whose `gen` differs (an id the
-        game gave to a new unit) or that is new replaces the one of its id, `gone` units go."""
+        """Applies a `world.update` message: changed fields merge, a unit whose `gen` differs (an id
+        the game gave to a new unit) or that is new replaces the one of its id, `gone` units go.
+
+        Args:
+            update: The `world.update` message, as the stream sent it.
+        """
         self.frame = update.get("frame", self.frame)
         self.game.update(update.get("game", {}))
         if "map" in update:
@@ -114,10 +121,15 @@ class StreamClient:
         self._world = True
 
     def keep(self, events=True, log=True, world=True):
-        """Keeps only these messages when iterating; the rest are dropped here, the stream still
-        sends them. `events`: True for all, False for none, or names and patterns (`*` stands for
-        whole name parts, as in `"wave.*"`); `log` and `world`: whether to keep log lines and world
-        messages. `client.world` stays up to date either way. Replaces the previous call."""
+        """Keeps only these messages when iterating; the rest are dropped here, and the stream still
+        sends them. `world` stays up to date either way. Replaces the previous call.
+
+        Args:
+            events: True for every event, False for none, or event names and patterns (`*` stands
+                for whole name parts, as in `"wave.*"`).
+            log: Whether to keep log lines.
+            world: Whether to keep world messages.
+        """
         self._events = events if isinstance(events, bool) else [str(e) for e in events]
         self._log = bool(log)
         self._world = bool(world)
@@ -163,11 +175,34 @@ class StreamClient:
                 return message
 
     async def close(self):
+        """Closes the connection; `async with` closes it on leaving."""
         await self._ws.close()
 
 
 class connect: # noqa: N801  (used as `async with connect() as client`)
-    """Connect to the stream of the game in `game_dir` (see [find]), or to `port` with `token`."""
+    """Connects to the stream, as `async with stream.connect() as client`, and gives the
+    [StreamClient][proleak.stream.StreamClient]. Raises
+    [StreamUnavailable][proleak.stream.StreamUnavailable] when the stream is off or refuses.
+
+    Args:
+        game_dir: The game folder whose `stream.json` names the port and the token (see
+            [find][proleak.stream.find]).
+        port: The stream's port, in place of reading `stream.json`; `token` comes with it.
+        token: The stream's token, with `port`.
+
+    Example:
+        import asyncio
+
+        from proleak import stream
+
+        async def main():
+            async with stream.connect() as client:
+                client.keep(events=["wave.*", "unit.built"], world=False)
+                async for message in client:
+                    print(message["name"], message["fields"])
+
+        asyncio.run(main())
+    """
 
     def __init__(self, game_dir=None, *, port=None, token=None):
         self._game_dir = game_dir
@@ -193,7 +228,7 @@ class connect: # noqa: N801  (used as `async with connect() as client`)
         if hello.get("protocol") != PROTOCOL:
             await ws.close()
             raise StreamUnavailable(f"the stream speaks protocol {hello.get('protocol')}, this client {PROTOCOL}: "
-                                    "update ProLeak or proleak-client")
+                                    "install the proleak package of the game's ProLeak version")
         self._client = StreamClient(ws, hello)
         return self._client
 

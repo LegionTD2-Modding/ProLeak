@@ -7,14 +7,15 @@ import sys
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 OUT = ROOT / "docs" / "api"
-# Modules a plugin imports by name only: the package does not import them itself.
-BY_NAME = ("modes",)
+# Modules imported by name only: the package does not import them itself.
+BY_NAME = ("modes", "stream")
 # Each module's page title, as the navigation in mkdocs.yml also names it.
 TITLES = {
     "actions": "Player actions", "advanced": "Raw game access", "assets": "Game assets", "camera": "Camera", "chat": "Chat",
     "data": "Game data", "errors": "Errors", "game": "Game state", "input": "Mouse and keyboard",
     "log": "Logging", "modes": "Game modes", "plugins": "Plugin lifecycle", "server": "Server kinds",
-    "settings": "Plugin settings", "sfx": "Sounds", "store": "Stored values", "tasks": "Background tasks", "timers": "Timers",
+    "settings": "Plugin settings", "sfx": "Sounds", "store": "Stored values", "stream": "Leak stream",
+    "tasks": "Background tasks", "timers": "Timers",
     "ui": "User interface", "world": "World",
 }
 # Each page's icon in the navigation, from the theme's Material Design icons.
@@ -24,7 +25,8 @@ ICONS = {
     "data": "material/database", "errors": "material/alert-circle", "game": "material/gamepad-square",
     "input": "material/keyboard", "log": "material/text-box-outline", "modes": "material/gamepad-variant",
     "plugins": "material/puzzle", "server": "material/server-network", "settings": "material/tune",
-    "sfx": "material/volume-high", "store": "material/database-lock", "tasks": "material/timer-sand", "timers": "material/timer-outline",
+    "sfx": "material/volume-high", "store": "material/database-lock", "stream": "material/access-point",
+    "tasks": "material/timer-sand", "timers": "material/timer-outline",
     "ui": "material/view-dashboard", "world": "material/earth",
 }
 
@@ -44,7 +46,7 @@ def pages():
     modules = sorted([n for n in proleak.__all__ if inspect.ismodule(getattr(proleak, n))] + list(BY_NAME),
                      key=lambda n: TITLES[n])
     index = ["# API reference", "",
-             "Every module a plugin imports, and the event handlers of the package itself.", "",
+             "Every module a plugin or a stream program imports, and the event handlers of the package itself.", "",
              "| Page | Module | Description |", "|---|---|---|"]
     for name in modules:
         summary = " ".join((inspect.getdoc(getattr(proleak, name)) or "").split("\n\n")[0].split())

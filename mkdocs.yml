@@ -177,6 +177,7 @@ nav:
           - Game data: api/data.md
           - Game modes: api/modes.md
           - Game state: api/game.md
+          - Leak stream: api/stream.md
           - Logging: api/log.md
           - Mouse and keyboard: api/input.md
           - Player actions: api/actions.md

@@ -6,10 +6,11 @@ build-backend = "hatchling.build"
 name = "proleak"
 # The release job sets the version from the tag.
 version = "0.0.0"
-description = "The plugin API of ProLeak, the mod loader for Legion TD 2."
+description = "The plugin API of ProLeak, the mod loader for Legion TD 2, and a client of its leak stream."
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
+dependencies = ["websockets==15.0.1"]
 
 [project.urls]
 Documentation = "https://proleak.org/"
