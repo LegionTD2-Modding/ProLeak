@@ -195,12 +195,39 @@ the game shows, and `labels` puts a short text (12 characters at most) on some w
 plugin's texts get their own line. `ui.waves_bar()` gives the bar back to the game, and so does
 leaving the game.
 
+## Additions to the game's HUD
+
+```python
+ui.king_bar("west", 0.6)
+ui.top_buttons([("Start", start), ("Reset", reset)])
+ui.hide_hud("ready_button", "fighter_buttons")
+ui.screen_button("weekly_challenge", "Play the reverse", play)
+```
+
+These add to the game's own HUD in its own looks, and hold until the plugin calls again or
+unloads:
+
+- `ui.king_bar(side, value)` draws a thin bar under a king's life bar (`"west"` or `"east"`),
+  filled from 0 to 1 and emptying toward the middle as the kings' bars do. Each plugin has one bar
+  a side; `value=None` takes it away. `image=` picks another of the game's HUD images for the
+  fill (gold by default).
+- `ui.top_buttons([(label, on_click), ...])` puts buttons under the top bar's pause button, in the
+  look of the replay's wave buttons. An empty list takes them away.
+- `ui.hide_hud(*parts)` hides `"ready_button"` or `"fighter_buttons"` (the bottom bar's fighter
+  buttons; the bar stays) however often the game draws them, while any plugin hides them.
+  `ui.hide_hud()` shows the plugin's parts again.
+- `ui.screen_button(screen, label, on_click)` adds a button at the bottom of a game screen:
+  `"weekly_challenge"`, the weekly challenge's. `label=None` takes it away.
+
 ## Panels and scripts
 
 !!! warning "Reviewed by the approved list"
 
     Panels and scripts reach the game's page directly. They can change anything on screen,
     including what the cosmetic rule protects, so the approved plugin list reviews them.
+
+Panels and scripts are for what the rest of this page cannot do. A script depends on the game's
+page as it is drawn today, and a game update can break it without notice.
 
 ```python
 hud = ui.panel("score", '<button data-proleak-evt="reset">Reset</button>',

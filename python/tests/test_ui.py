@@ -378,3 +378,46 @@ def test_the_waves_bar_takes_each_plugins_wish_and_gives_it_back_on_unload(bridg
         as_plugin("p.wv", lambda: ui.waves_bar(labels={"3": "x"}))
     bridge.release_owner("p.wv")
     assert sent(bridge, "waves.set")[-1] == {"op": "waves.set", "id": "p.wv/waves", "expanded": False, "labels": {}}
+
+
+def test_a_king_bar_is_set_per_side_and_taken_away_on_unload(bridge):
+    as_plugin("p.kb", lambda: ui.king_bar("west", 1.4))
+    assert sent(bridge, "hud.king_bar")[-1] == {"op": "hud.king_bar", "id": "p.kb/kingbar/west", "side": "west", "value": 1.0, "image": None}
+    with pytest.raises(ValueError, match="west or east"):
+        as_plugin("p.kb", lambda: ui.king_bar("north", 0.5))
+    bridge.release_owner("p.kb")
+    assert sent(bridge, "hud.king_bar")[-1] == {"op": "hud.king_bar", "id": "p.kb/kingbar/west", "side": "west", "value": None}
+
+
+def test_a_top_button_click_calls_its_plugin_only(bridge):
+    pressed = []
+    as_plugin("p.tb", lambda: ui.top_buttons([("Start", lambda: pressed.append("start")), ("Reset", lambda: pressed.append("reset"))]))
+    assert sent(bridge, "hud.buttons")[-1]["buttons"] == [{"key": "0", "label": "Start"}, {"key": "1", "label": "Reset"}]
+    ui._dispatch("p.tb", {"op": "hud.click", "id": "p.tb/buttons", "key": "1"})
+    ui._dispatch("p.other", {"op": "hud.click", "id": "p.tb/buttons", "key": "0"})
+    assert pressed == ["reset"]
+    bridge.release_owner("p.tb")
+    assert sent(bridge, "hud.buttons")[-1] == {"op": "hud.buttons", "id": "p.tb/buttons", "buttons": []}
+    ui._dispatch("p.tb", {"op": "hud.click", "id": "p.tb/buttons", "key": "1"})
+    assert pressed == ["reset"]
+
+
+def test_hiding_hud_parts_names_known_parts_only(bridge):
+    as_plugin("p.hh", lambda: ui.hide_hud("ready_button", "fighter_buttons"))
+    assert sent(bridge, "hud.hide")[-1] == {"op": "hud.hide", "id": "p.hh/hide", "parts": ["ready_button", "fighter_buttons"]}
+    with pytest.raises(ValueError, match="no HUD part"):
+        as_plugin("p.hh", lambda: ui.hide_hud("minimap"))
+    as_plugin("p.hh", ui.hide_hud)
+    assert sent(bridge, "hud.hide")[-1]["parts"] == []
+
+
+def test_a_screen_button_calls_its_plugin_until_taken_away(bridge):
+    pressed = []
+    as_plugin("p.sb", lambda: ui.screen_button("weekly_challenge", "Go", lambda: pressed.append(1)))
+    assert sent(bridge, "hud.screen")[-1] == {"op": "hud.screen", "id": "p.sb/screen/weekly_challenge", "screen": "weekly_challenge", "label": "Go"}
+    ui._dispatch("p.sb", {"op": "hud.click", "id": "p.sb/screen/weekly_challenge", "key": "screen"})
+    as_plugin("p.sb", lambda: ui.screen_button("weekly_challenge", None))
+    ui._dispatch("p.sb", {"op": "hud.click", "id": "p.sb/screen/weekly_challenge", "key": "screen"})
+    assert pressed == [1]
+    with pytest.raises(ValueError, match="no screen"):
+        as_plugin("p.sb", lambda: ui.screen_button("shop", "Go"))

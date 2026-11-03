@@ -38,6 +38,8 @@
   var suddenAll = null;
   // Plugins' black boards, placed on the screen or in a pane of the overview.
   var Boards = window.ProLeakBoards ? ProLeakBoards.create(window.document, function () { return [window.innerWidth, window.innerHeight]; }) : null;
+  // Plugins' additions to the game's HUD: king bars, top bar buttons, hidden parts, screen buttons.
+  var Hud = window.ProLeakHud ? ProLeakHud.create(window.document, window, function (m) { send(m); }) : null;
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
@@ -418,6 +420,10 @@
     'board.set': function (m) { if (Boards) { Boards.set(m); } },
     'board.remove': function (m) { if (Boards) { Boards.remove(m); } },
     'waves.set': function (m) { if (Waves) { Waves.set(m); } },
+    'hud.king_bar': function (m) { if (Hud) { Hud.kingBar(m); } },
+    'hud.buttons': function (m) { if (Hud) { Hud.buttons(m); } },
+    'hud.hide': function (m) { if (Hud) { Hud.hide(m); } },
+    'hud.screen': function (m) { if (Hud) { Hud.screen(m); } },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
     'panel.send': function (m) { ProLeakPanels.deliver(m.id, m.evt, m.data); },

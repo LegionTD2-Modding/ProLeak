@@ -1126,6 +1126,10 @@ def _dispatch(owner, msg):
                 _runtime.run_reported(owner, "match history", _mods._watch, file)
             else:
                 _runtime.run_reported(owner, "match history", _mods._share, file)
+    elif op == "hud.click":
+        fn = _hud_clicks.get(msg.get("id"), {}).get(msg.get("key"))
+        if fn is not None and str(msg.get("id")).startswith(owner + "/"):
+            _runtime.run_reported(owner, "hud click", fn)
     elif op == "popup.result":
         entry = _popups.pop(msg.get("id"), None)
         if entry is None or entry[0] != owner:
@@ -1961,3 +1965,129 @@ def waves_bar(expanded: bool = False, labels: dict[int, object] | None = None, c
             _send(owner, {"op": "waves.set", "id": f"{owner}/waves", "expanded": False, "labels": {}})
 
         _waves[owner] = _runtime.own(owner, "ui_waves", release)
+
+
+# The HUD additions: each plugin's release token by id, and its buttons' functions by id and key.
+_hud = {}
+_hud_clicks: dict[str, dict[str, Callable[[], None]]] = {}
+
+
+def _hud_set(owner, msg, clear):
+    """Sends a HUD addition and, the first time, arranges its removal when the plugin unloads."""
+    hud_id = msg["id"]
+    _send(owner, msg)
+    if hud_id not in _hud:
+        def release():
+            _hud.pop(hud_id, None)
+            _hud_clicks.pop(hud_id, None)
+            _send(owner, dict(clear, id=hud_id))
+
+        _hud[hud_id] = _runtime.own(owner, "ui_hud", release)
+
+
+def king_bar(side: str, value: float | None, *, image: str | None = None) -> None:
+    """A thin bar under one side's king life bar at the top of the HUD, filled to `value`, emptying
+    toward the middle as the kings' bars do. Each plugin has one bar a side; a second plugin's
+    goes under the first. Whatever covers the top bar (the pause menu, the legion window) covers
+    it too.
+
+    Args:
+        side: `"west"` or `"east"`.
+        value: From 0 (empty) to 1 (full). None takes the bar away.
+        image: One of the game's HUD images for the fill, such as
+            `"hud/img/hudv2/lifebar_gold.png"`. None: the gold one.
+
+    Example:
+        from proleak import on, ui
+
+        @on("wave.started")
+        def full(ev):
+            ui.king_bar("west", 1.0)
+    """
+    _runtime.require_main("ui.king_bar")
+    if side not in ("west", "east"):
+        raise ValueError(f"ui.king_bar: a side is west or east, got {side!r}")
+    owner = _runtime.owner_of()
+    msg = {"op": "hud.king_bar", "id": f"{owner}/kingbar/{side}", "side": side,
+           "value": None if value is None else max(0.0, min(1.0, float(value))), "image": image}
+    _hud_set(owner, msg, {"op": "hud.king_bar", "side": side, "value": None})
+
+
+def top_buttons(buttons: list[tuple[str, Callable[[], None]]]) -> None:
+    """Buttons under the top bar's pause button, in the game's small yellow-framed look (the replay's
+    wave buttons). They stand in a game's HUD only. A call replaces the plugin's buttons; an empty
+    list takes them away.
+
+    Args:
+        buttons: `(label, on_click)` pairs, in order.
+
+    Example:
+        from proleak import on, ui
+
+        @on("game.started")
+        def buttons(ev):
+            ui.top_buttons([("Start", lambda: ui.toast("Go"))])
+    """
+    _runtime.require_main("ui.top_buttons")
+    owner = _runtime.owner_of()
+    hud_id = f"{owner}/buttons"
+    shown = [{"key": str(i), "label": str(label)} for i, (label, _) in enumerate(buttons)]
+    _hud_clicks[hud_id] = {str(i): fn for i, (_, fn) in enumerate(buttons)}
+    _hud_set(owner, {"op": "hud.buttons", "id": hud_id, "buttons": shown}, {"op": "hud.buttons", "buttons": []})
+
+
+HUD_PARTS = ("ready_button", "fighter_buttons")
+"""The HUD parts [hide_hud][proleak.ui.hide_hud] hides."""
+
+
+def hide_hud(*parts: str) -> None:
+    """Hides parts of the game's HUD while the plugin asks, however often the game draws them:
+    `"ready_button"` (the Ready button), `"fighter_buttons"` (the bottom bar's fighter buttons;
+    the bar stays). A call replaces the plugin's hidden parts; `hide_hud()` shows them all again.
+    A part stays hidden while any plugin hides it.
+
+    Args:
+        parts: Names from [HUD_PARTS][proleak.ui.HUD_PARTS].
+
+    Example:
+        from proleak import on, ui
+
+        @on("game.started")
+        def no_ready(ev):
+            ui.hide_hud("ready_button")
+    """
+    _runtime.require_main("ui.hide_hud")
+    unknown = [p for p in parts if p not in HUD_PARTS]
+    if unknown:
+        raise ValueError(f"ui.hide_hud: no HUD part {unknown[0]!r} (the parts are {', '.join(HUD_PARTS)})")
+    owner = _runtime.owner_of()
+    _hud_set(owner, {"op": "hud.hide", "id": f"{owner}/hide", "parts": list(parts)}, {"op": "hud.hide", "parts": []})
+
+
+SCREENS = ("weekly_challenge",)
+"""The game screens [screen_button][proleak.ui.screen_button] adds to."""
+
+
+def screen_button(screen: str, label: str | None, on_click: Callable[[], None] | None = None) -> None:
+    """A button at the bottom of one of the game's screens, in the game's own button look:
+    `"weekly_challenge"` (the weekly challenge's screen). Each plugin has one a screen.
+
+    Args:
+        screen: A name from [SCREENS][proleak.ui.SCREENS].
+        label: The button's text. None takes the button away.
+        on_click: Called on a click.
+
+    Example:
+        from proleak import ui
+
+        def on_load(ctx):
+            ui.screen_button("weekly_challenge", "Hello", lambda: ui.toast("Hi"))
+    """
+    _runtime.require_main("ui.screen_button")
+    if screen not in SCREENS:
+        raise ValueError(f"ui.screen_button: no screen {screen!r} (the screens are {', '.join(SCREENS)})")
+    owner = _runtime.owner_of()
+    hud_id = f"{owner}/screen/{screen}"
+    _hud_clicks[hud_id] = {} if on_click is None or label is None else {"screen": on_click}
+    _hud_set(owner, {"op": "hud.screen", "id": hud_id, "screen": screen, "label": None if label is None else str(label)},
+             {"op": "hud.screen", "screen": screen, "label": None})

@@ -79,12 +79,13 @@ public class UiProtocolTests
             Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
             Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
         }
-        foreach (var op in new[] { "board.set", "board.remove", "waves.set" })
+        foreach (var op in new[] { "board.set", "board.remove", "waves.set", "hud.king_bar", "hud.buttons", "hud.hide", "hud.screen" })
         {
             Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"a.b/x\"}"));
             Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"c.d/x\"}"));
         }
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"overview.hover\",\"id\":\"core/overview\",\"player\":3}")!.Owner);
+        Assert.Equal("a.b", UiProtocol.Incoming("{\"op\":\"hud.click\",\"id\":\"a.b/buttons\",\"key\":\"start\"}")!.Owner);
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"overview.go\",\"id\":\"core/overview\",\"player\":3}")!.Owner);
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"overview.point\",\"id\":\"core/overview\",\"x\":0.5,\"y\":0.5}")!.Owner);
         Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"chat.muted\",\"id\":\"core/chat\",\"muted\":true}")!.Owner);

@@ -65,6 +65,7 @@ public static class UiProtocol
         ["cursor.point"] = new[] { "id" },
         ["cameras.tune"] = new[] { "id" },
         ["gamemenu.through"] = new[] { "id" },
+        ["hud.click"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.
@@ -101,6 +102,10 @@ public static class UiProtocol
         ["board.set"] = new[] { "id" },
         ["board.remove"] = new[] { "id" },
         ["waves.set"] = new[] { "id" },
+        ["hud.king_bar"] = new[] { "id" },
+        ["hud.buttons"] = new[] { "id" },
+        ["hud.hide"] = new[] { "id" },
+        ["hud.screen"] = new[] { "id" },
     };
 
     /// <summary>The ops the game's page may send ProLeak.</summary>
