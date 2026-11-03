@@ -192,8 +192,12 @@ public interface IGameServices
     /// <summary>Main thread. The player's fighters as the scoreboard (Tab) shows them, as JSON rows.</summary>
     string TabBuildJson(ushort player);
 
-    /// <summary>Main thread. The game's unit panel for <paramref name="unit"/> as it is now, kept under a handle; 0 for a unit the game does not hold.</summary>
-    long UnitPanelTake(short unit);
+    /// <summary>
+    /// Main thread. The game's unit panel for <paramref name="unit"/> as it is now, kept under a
+    /// handle; 0 for a unit the game does not hold. With <paramref name="follow"/> it is taken again
+    /// as the unit dies or the game hides it.
+    /// </summary>
+    long UnitPanelTake(short unit, bool follow);
 
     /// <summary>Main thread. Shows a kept unit panel in the game's own.</summary>
     void UnitPanelShow(long handle);
@@ -385,7 +389,7 @@ public sealed class NullGameServices : IGameServices
     public string WeeklyWinnerJson() => "null";
     public string TabBuildJson(ushort player) => "[]";
     public string RegionJson(string name) => "null";
-    public long UnitPanelTake(short unit) => 0;
+    public long UnitPanelTake(short unit, bool follow) => 0;
     public void UnitPanelShow(long handle) { }
     public void UnitPanelHide() { }
     public void UnitPanelDrop(long handle) { }

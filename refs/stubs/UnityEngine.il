@@ -326,6 +326,10 @@
 {
   .assembly extern UnityEngine.UIModule
 }
+.class extern forwarder UnityEngine.CapsuleCollider
+{
+  .assembly extern UnityEngine.PhysicsModule
+}
 .class extern forwarder UnityEngine.Collider
 {
   .assembly extern UnityEngine.PhysicsModule

@@ -2416,6 +2416,8 @@
 {
   .field public initonly float32 Radius
   .field public initonly float32 SelectionRadius
+  .field public initonly float32 SelectionHeight
+  .field public initonly float32 SelectionOffset
   .field public static class aag.Natives.Lib.Primitives.Size Default
   .method public hidebysig static class aag.Natives.Lib.Primitives.Size
           GetSize(string descriptor) cil managed

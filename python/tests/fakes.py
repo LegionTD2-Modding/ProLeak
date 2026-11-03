@@ -740,7 +740,10 @@ class FakeBridge:
     panels_shown = []
     panels_hidden = 0
 
-    def UnitPanelTake(self, owner, unit):
+    panels_follow = []
+
+    def UnitPanelTake(self, owner, unit, follow):
+        self.panels_follow.append(follow)
         return 0 if unit == 99 else 700 + unit
 
     def UnitPanelShow(self, token): self.panels_shown.append(token)

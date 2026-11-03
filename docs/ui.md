@@ -143,9 +143,15 @@ game does not hold. `panel.show()` puts it back in the game's panel later, the u
 until the player selects a unit; `ui.hide_unit_panel()` closes it. A kept panel is forgotten with
 `panel.release()` or when the plugin unloads.
 
+`ui.unit_panel(unit, follow=True)` keeps a panel that follows its unit: ProLeak takes it again as
+the unit dies or the game hides it for good (sold, removed, gone at the end of a fight), so it
+shows the unit as it last was in the game. That last take costs a few milliseconds in the frame
+the unit leaves, for each panel following it.
+
 ```python
 kept = ui.unit_panel(fighter)  # while the fighter is in the game
 kept.show()  # later, as the game showed it then
+last = ui.unit_panel(fighter, follow=True)  # as the fighter leaves
 ```
 
 ## Right-click pings

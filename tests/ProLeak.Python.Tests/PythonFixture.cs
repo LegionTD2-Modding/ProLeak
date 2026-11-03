@@ -224,9 +224,11 @@ public sealed class FakeGame : IGameServices
     public Dictionary<long, short> Panels { get; } = new();
     public List<long> PanelsShown { get; } = new();
     public int PanelsHidden { get; private set; }
-    public long UnitPanelTake(short unit)
+    public List<bool> PanelsFollow { get; } = new();
+    public long UnitPanelTake(short unit, bool follow)
     {
         if (unit == 99) { return 0; }
+        PanelsFollow.Add(follow);
         Panels[Panels.Count + 1] = unit;
         return Panels.Count;
     }

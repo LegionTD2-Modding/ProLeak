@@ -315,6 +315,13 @@ def test_a_units_panel_is_kept_and_shown_in_the_games_own_later(bridge):
     assert as_plugin("p.up", lambda: ui.unit_panel(99)) is None
 
 
+def test_a_units_panel_follows_its_unit_only_when_asked(bridge):
+    bridge.panels_follow.clear()
+    as_plugin("p.up", lambda: ui.unit_panel(31))
+    as_plugin("p.up", lambda: ui.unit_panel(32, follow=True))
+    assert bridge.panels_follow == [False, True]
+
+
 def test_a_plugin_holds_right_click_pings_off_once_until_it_lets_them_go(bridge):
     as_plugin("p.rc", lambda: ui.right_click_pings(False))
     as_plugin("p.rc", lambda: ui.right_click_pings(False))

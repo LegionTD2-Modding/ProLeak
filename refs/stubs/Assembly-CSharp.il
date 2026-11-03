@@ -173,6 +173,30 @@
        extends [UnityEngine.CoreModule]UnityEngine.MonoBehaviour
 {
 } // end of class BillBoard
+.class public auto ansi sealed Assets.HitboxEvent
+       extends [mscorlib]System.MulticastDelegate
+{
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor(object 'object',
+                               native int 'method') runtime managed
+  {
+  } // end of method HitboxEvent::.ctor
+  .method public hidebysig newslot virtual
+          instance void  Invoke(valuetype Assets.MouseButtonType clickType) runtime managed
+  {
+  } // end of method HitboxEvent::Invoke
+  .method public hidebysig newslot virtual
+          instance class [mscorlib]System.IAsyncResult
+          BeginInvoke(valuetype Assets.MouseButtonType clickType,
+                      class [mscorlib]System.AsyncCallback callback,
+                      object 'object') runtime managed
+  {
+  } // end of method HitboxEvent::BeginInvoke
+  .method public hidebysig newslot virtual
+          instance void  EndInvoke(class [mscorlib]System.IAsyncResult result) runtime managed
+  {
+  } // end of method HitboxEvent::EndInvoke
+} // end of class Assets.HitboxEvent
 .class public auto ansi sealed Assets.EmoteEvent
        extends [mscorlib]System.MulticastDelegate
 {
@@ -222,6 +246,14 @@
   .field public static literal valuetype Assets.InputPressedType Down = int32(0x00000001)
   .field public static literal valuetype Assets.InputPressedType Held = int32(0x00000002)
 } // end of class Assets.InputPressedType
+.class public auto ansi sealed Assets.MouseButtonType
+       extends [mscorlib]System.Enum
+{
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype Assets.MouseButtonType Left = int32(0x00000000)
+  .field public static literal valuetype Assets.MouseButtonType Right = int32(0x00000001)
+  .field public static literal valuetype Assets.MouseButtonType Middle = int32(0x00000002)
+} // end of class Assets.MouseButtonType
 .class public auto ansi sealed Assets.FullScreenEffectType
        extends [mscorlib]System.Enum
 {

@@ -793,11 +793,16 @@ def place(model: str, x: float, z: float, *, y: float | None = None, turn: float
     return Doodad({"path": path, "x": x, "y": y or 0.0, "z": z, "turn": turn, "scale": scale, "visible": True, "effect": "", "like": model})
 
 
-def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None, scale: float = 1.0) -> Doodad:
+def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None, scale: float = 1.0,
+               pickable: bool = False) -> Doodad:
     """Places a unit type's own model at map point `(x, z)`, as the game previews one (the build
-    aimer and the Codex show it so), and returns it. It is a picture only: the game selects,
-    hovers and targets nothing there, and no unit stands behind it; [ring][proleak.assets.Doodad.ring]
-    shows the game's own selection ring under it. It needs no [register][proleak.assets.register].
+    aimer and the Codex show it so), and returns it. No unit stands behind it: the game selects
+    and targets nothing there. [ring][proleak.assets.Doodad.ring] shows the game's own selection
+    ring under it. It needs no [register][proleak.assets.register].
+
+    A pickable model takes the cursor as the game's units do, with the hitbox the game gives a
+    unit of its type: the plugin hears `model.hovered`, `model.unhovered` and `model.clicked`
+    with the model's `path`, and a click on it gives no ground order.
 
     Args:
         unit_type: The unit type, such as `"peewee_unit_id"`. One the game does not have raises
@@ -807,13 +812,22 @@ def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None,
         turn: The direction it faces, in degrees round the vertical axis. None: as the game
             shows a fighter being placed.
         scale: Its size against its own, above 0 and at most 10.
+        pickable: True: hovered and clicked as a unit is.
 
     Example:
         from proleak import assets, on
 
+        statue = {}
+
         @on("game.started")
-        def statue(ev):
-            assets.place_unit("peewee_unit_id", 42, 61)
+        def place(ev):
+            peewee = assets.place_unit("peewee_unit_id", 42, 61, pickable=True)
+            statue["model"] = peewee
+
+        @on("model.hovered")
+        def hovered(ev):
+            if "model" in statue and ev.model == statue["model"].path:
+                statue["model"].ring("hover")
     """
     _runtime.require_main("assets.place_unit")
     if data.unit(unit_type) is None:
@@ -821,6 +835,8 @@ def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None,
     look = {"x": float(x), "z": float(z), "scale": float(scale)}
     if turn is not None:
         look["turn"] = float(turn)
+    if pickable:
+        look["pickable"] = True
     with mapped():
         path = str(_runtime.bridge().AssetPlace("unit:" + str(unit_type), json.dumps(look)))
     return Doodad({"path": path, "x": x, "y": 0.0, "z": z, "turn": turn or 0.0, "scale": scale, "visible": True, "effect": "",

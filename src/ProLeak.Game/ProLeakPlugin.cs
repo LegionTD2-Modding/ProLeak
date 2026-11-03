@@ -209,6 +209,14 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Action<string> warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
         services.Store = new GameAssets.AssetStore(_harmony, new GameAssets.LatePatches(id => GameSurface.Method(id), warn), warn);
         services.Scene = new GameAssets.SceneAssets(services.Store, warn) { Trace = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m) };
+        services.Scene.Picked += (path, what, button) =>
+        {
+            var name = "model." + what;
+            if (!Runtime.Bus.HasHandlers(name, ProLeak.Core.Events.Phase.Post)) { return; }
+            var fields = new Dictionary<string, object?> { ["model"] = path };
+            if (what == "clicked") { fields["button"] = button; }
+            Runtime.Bus.Post(name, new ProLeak.Core.Events.DictionaryPayload(fields), Runtime.Frame);
+        };
         services.Store.Precached += (path, failure) =>
         {
             if (failure == null || Runtime == null) { return; }
@@ -219,6 +227,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Hooks.InputHooks.ViewHolds = () => services.Pov?.Holding == true;
         Hooks.InputHooks.EndView = () => services.Pov?.Leave();
         Hooks.UnitHooks.Died = unit => services.Pov?.UnitDied(unit);
+        Hooks.UnitHooks.Leaving = services.UnitLeaving;
         _local = new LocalServer.LocalHost(_log, Runtime.MainQueue, CoreVersion.ToString(), _harmony);
         // A local game's recording keeps each wave's state under its chain.
         _local.WaveSettled += (wave, state) => _recording?.WaveState(wave, aag.Natives.Snapshot.CurrentTime, state);

@@ -28,12 +28,15 @@ public sealed class DoodadLook
     /// <summary>Whose unit the ring marks, coloured as the game's: <c>own</c> (green), <c>ally</c> (yellow), <c>enemy</c> (red).</summary>
     public string? RingSide { get; set; }
 
+    /// <summary>A placed unit model the cursor picks as the game picks a unit: hovered and clicked.</summary>
+    public bool? Pickable { get; set; }
+
     /// <summary>The states a ring takes, empty for none.</summary>
     public static readonly IReadOnlyList<string> Rings = new[] { "", "hover", "selected" };
     /// <summary>Whose unit a ring marks.</summary>
     public static readonly IReadOnlyList<string> RingSides = new[] { "own", "ally", "enemy" };
 
-    private static readonly string[] Fields = { "visible", "x", "y", "z", "turn", "scale", "effect", "ring", "ring_side" };
+    private static readonly string[] Fields = { "visible", "x", "y", "z", "turn", "scale", "effect", "ring", "ring_side", "pickable" };
 
     /// <summary>A look from a JSON object of these fields; anything else or a refused value throws with the reason.</summary>
     public static DoodadLook Parse(string json)
@@ -54,15 +57,8 @@ public sealed class DoodadLook
         {
             X = Number("x"), Y = Number("y"), Z = Number("z"), Turn = Number("turn"), Scale = Number("scale"),
         };
-        if (obj.TryGetValue("visible", out var visible) && visible != null)
-        {
-            look.Visible = visible as string switch
-            {
-                "true" => true,
-                "false" => false,
-                _ => throw new ArgumentException($"a doodad's visible is true or false, got {visible}"),
-            };
-        }
+        look.Visible = Flag(obj, "visible");
+        look.Pickable = Flag(obj, "pickable");
         if (look.Scale is { } s && (s <= 0 || s > MostScale)) { throw new ArgumentException($"a doodad's scale is above 0 and at most {MostScale}, got {s}"); }
         if (obj.TryGetValue("effect", out var effect) && effect != null)
         {
@@ -80,11 +76,23 @@ public sealed class DoodadLook
         return look;
     }
 
+    private static bool? Flag(IReadOnlyDictionary<string, object?> obj, string key)
+    {
+        if (!obj.TryGetValue(key, out var v) || v == null) { return null; }
+        return v as string switch
+        {
+            "true" => true,
+            "false" => false,
+            _ => throw new ArgumentException($"a doodad's {key} is true or false, got {v}"),
+        };
+    }
+
     /// <summary>This look with <paramref name="change"/>'s fields laid over it.</summary>
     public DoodadLook With(DoodadLook change) => new()
     {
         Visible = change.Visible ?? Visible, X = change.X ?? X, Y = change.Y ?? Y, Z = change.Z ?? Z, Turn = change.Turn ?? Turn,
         Scale = change.Scale ?? Scale, Effect = change.Effect ?? Effect, Ring = change.Ring ?? Ring, RingSide = change.RingSide ?? RingSide,
+        Pickable = change.Pickable ?? Pickable,
     };
 
     private static bool Contains(IReadOnlyList<string> items, string item)

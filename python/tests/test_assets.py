@@ -45,6 +45,14 @@ def test_a_unit_types_model_is_placed_and_faces_as_the_game_shows_it(bridge):
         assets.place_unit("nobody_unit_id", 5, 6)
 
 
+def test_a_placed_unit_model_takes_the_cursor_only_when_pickable(bridge):
+    bridge.tables = TABLES
+    assets.place_unit("peewee_unit_id", 5, 6)
+    assert "pickable" not in bridge.asset_calls[-1][2]
+    assets.place_unit("peewee_unit_id", 5, 6, pickable=True)
+    assert bridge.asset_calls[-1][2]["pickable"] is True
+
+
 def test_a_bundles_models_are_placed_or_put_in_place_of_the_games(bridge):
     b = assets.load_bundle("models.bundle")
     assert b.names() == ["assets/tower.prefab"]

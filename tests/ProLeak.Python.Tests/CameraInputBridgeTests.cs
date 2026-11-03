@@ -187,13 +187,15 @@ public class CameraInputBridgeTests
     public void AUnitPanelIsKeptForItsPluginAndForgottenWithIt()
     {
         Kind("Normal");
-        var token = _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", 31));
+        var token = _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", 31, false));
         Assert.NotEqual(0L, token);
         Assert.Single(_f.Game.Panels);
+        _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", 32, true));
+        Assert.Equal(new[] { false, true }, _f.Game.PanelsFollow);
         _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelShow(token));
         Assert.Single(_f.Game.PanelsShown);
-        Assert.Equal(0L, _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", 99)));
-        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", -1)));
+        Assert.Equal(0L, _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", 99, false)));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelTake("t.p", -1, false)));
         _f.Runtime.Owners.ReleaseAll("t.p");
         Assert.Empty(_f.Game.Panels);
         Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.UnitPanelShow(token)));

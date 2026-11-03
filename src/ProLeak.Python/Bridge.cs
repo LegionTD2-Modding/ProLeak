@@ -849,15 +849,16 @@ public sealed partial class Bridge
     private readonly Dictionary<long, long> _panelHandles = new();
 
     /// <summary>
-    /// Main thread. Keeps the game's unit panel for <paramref name="unit"/> as it is now, for
-    /// <paramref name="owner"/>; its token, or 0 for a unit the game does not hold.
+    /// Main thread. Keeps the game's unit panel for <paramref name="unit"/> as it is now (and, with
+    /// <paramref name="follow"/>, as it last is when it leaves the game), for <paramref name="owner"/>;
+    /// its token, or 0 for a unit the game does not hold.
     /// </summary>
-    public long UnitPanelTake(string owner, int unit)
+    public long UnitPanelTake(string owner, int unit, bool follow)
     {
         RequireMain("ui.unit_panel");
         Require();
         if (unit < 0 || unit > short.MaxValue) { throw new ArgumentException($"there is no unit {unit}"); }
-        var handle = _s.Game.UnitPanelTake(Convert.ToInt16(unit));
+        var handle = _s.Game.UnitPanelTake(Convert.ToInt16(unit), follow);
         if (handle == 0) { return 0; }
         long token = 0;
         token = _s.Owners.Add(owner, new OwnedAction("unit panel", () =>

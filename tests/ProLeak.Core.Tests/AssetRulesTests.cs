@@ -71,6 +71,15 @@ public class AssetRulesTests
     }
 
     [Fact]
+    public void APlacedModelIsPickableOnlyWhenItsLookSaysSo()
+    {
+        Assert.True(DoodadLook.Parse("{\"x\": 1, \"z\": 2, \"pickable\": true}").Pickable);
+        Assert.Null(DoodadLook.Parse("{\"x\": 1, \"z\": 2}").Pickable);
+        Assert.True(DoodadLook.Parse("{\"pickable\": true}").With(DoodadLook.Parse("{\"x\": 4}")).Pickable);
+        Assert.Contains("pickable is true or false", Assert.Throws<ArgumentException>(() => DoodadLook.Parse("{\"pickable\": 1}")).Message);
+    }
+
+    [Fact]
     public void ADoodadsRingIsHoverSelectedOrNoneAndMarksOneSide()
     {
         var look = DoodadLook.Parse("{\"ring\": \"hover\", \"ring_side\": \"enemy\"}");

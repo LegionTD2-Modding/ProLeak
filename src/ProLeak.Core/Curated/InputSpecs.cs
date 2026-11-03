@@ -35,5 +35,21 @@ public static class InputSpecs
         CuratedFields.Field("data", FieldType.String, typeof(string), doc: "Its data, as JSON text."),
     }, cancellable: false, postOnly: true, doc: "The running mode's server-scope code sent this player's client a message with game.tell, from this computer or from a friend's host.");
 
-    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold };
+    public static readonly EventSpec ModelHovered = new("model.hovered", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("model", FieldType.String, typeof(string), doc: "The placed model's path, as its Doodad.path."),
+    }, cancellable: false, postOnly: true, doc: "The cursor moves onto a pickable placed model (assets.place_unit with pickable=True).");
+
+    public static readonly EventSpec ModelUnhovered = new("model.unhovered", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("model", FieldType.String, typeof(string), doc: "The placed model's path, as its Doodad.path."),
+    }, cancellable: false, postOnly: true, doc: "The cursor leaves a pickable placed model, or the model goes from under it.");
+
+    public static readonly EventSpec ModelClicked = new("model.clicked", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("model", FieldType.String, typeof(string), doc: "The placed model's path, as its Doodad.path."),
+        CuratedFields.Field("button", FieldType.Integer, typeof(int), doc: "0 left, 1 right, 2 middle."),
+    }, cancellable: false, postOnly: true, doc: "The player clicks a pickable placed model. The game takes the click as one on a unit: it gives no ground order.");
+
+    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold, ModelHovered, ModelUnhovered, ModelClicked };
 }

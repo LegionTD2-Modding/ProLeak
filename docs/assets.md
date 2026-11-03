@@ -175,10 +175,31 @@ assets.place_unit("peewee_unit_id", 60, 40)  # (8)!
 8. A unit type's own model, as the build aimer shows it; `turn=` sets the way it faces.
 
 `place` and `place_unit` return a `Doodad` that moves, turns, resizes and hides like the map's;
-`reset()` removes it. A unit's model is a picture only: the game selects, hovers and targets
-nothing there. `ring("hover")` and `ring("selected")` show the game's own selection ring under
-it, half seen with the game's hover cursor or whole, red for an enemy's unit (`side="own"` green,
-`"ally"` yellow); `ring(None)` takes it away. The game loads and makes models, and starts effects,
+`reset()` removes it. No unit stands behind a unit's model: the game selects and targets nothing
+there. `ring("hover")` and `ring("selected")` show the game's own selection ring under it, half
+seen with the game's hover cursor or whole, red for an enemy's unit (`side="own"` green, `"ally"`
+yellow); `ring(None)` takes it away.
+
+`place_unit(..., pickable=True)` gives the model the hitbox the game gives a unit of its type.
+The game then reports the cursor on it as on a unit: the plugin hears `model.hovered` and
+`model.unhovered` as the cursor comes and goes, and `model.clicked` (with `button`) on a click,
+each with `ev.model`, the model's `path`. A click on it gives no ground order.
+
+```python
+from proleak import assets, on
+
+echo = assets.place_unit("peewee_unit_id", 60, 40, pickable=True)
+
+@on("model.hovered")
+def hovered(ev):
+    if ev.model == echo.path:
+        echo.ring("hover")
+
+@on("model.unhovered")
+def left(ev):
+    if ev.model == echo.path:
+        echo.ring(None)
+``` The game loads and makes models, and starts effects,
 over the next frames (a few milliseconds of each), so these calls return at once and their result
 shows a frame or more later.
 

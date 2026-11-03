@@ -1700,12 +1700,18 @@ class UnitPanel:
             _runtime.bridge().Release(token)
 
 
-def unit_panel(unit: Unit | int) -> UnitPanel | None:
+def unit_panel(unit: Unit | int, *, follow: bool = False) -> UnitPanel | None:
     """Keeps the game's unit panel for `unit` as it is now, to show it again later with
     [UnitPanel.show][proleak.ui.UnitPanel.show]. None when the game does not hold the unit now.
 
+    A panel that follows its unit is taken again as the unit dies or the game hides it for good
+    (sold, removed, gone at the end of a fight), so it shows the unit as it last was in the game.
+    That last take costs the game a few milliseconds in the frame the unit leaves, for each panel
+    following it.
+
     Args:
         unit: The unit, as a [Unit][proleak.world.Unit] or its id.
+        follow: True: taken again as the unit leaves the game. False: kept as it is now.
 
     Example:
         from proleak import on, ui, world
@@ -1719,7 +1725,7 @@ def unit_panel(unit: Unit | int) -> UnitPanel | None:
     _runtime.require_main("ui.unit_panel")
     unit_id = unit if isinstance(unit, int) else unit.id
     with mapped():
-        token = int(_runtime.bridge().UnitPanelTake(_runtime.owner_of(), int(unit_id)))
+        token = int(_runtime.bridge().UnitPanelTake(_runtime.owner_of(), int(unit_id), bool(follow)))
     return None if token == 0 else UnitPanel(token, int(unit_id))
 
 

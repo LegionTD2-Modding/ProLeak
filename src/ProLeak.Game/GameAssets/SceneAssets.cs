@@ -68,6 +68,11 @@ internal sealed class SceneAssets
     // The game's selection ring under each doodad that shows one, and those hovered now.
     private readonly Dictionary<string, GameObject> _rings = new(StringComparer.Ordinal);
     private readonly HashSet<string> _hovered = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, GameObject> _hitboxes = new(StringComparer.Ordinal);
+    private readonly HashSet<string> _underCursor = new(StringComparer.Ordinal);
+
+    /// <summary>A pickable model was hovered ("hovered"), left ("unhovered") or clicked ("clicked", with its button).</summary>
+    public event Action<string, string, int>? Picked;
     private readonly Dictionary<long, Playing> _playing = new();
     private readonly PendingWork<string> _pendingLooks = new(StringComparer.Ordinal);
     private readonly PendingWork<long> _pendingEffects = new();
@@ -294,6 +299,7 @@ internal sealed class SceneAssets
     public void Remove(string id)
     {
         DropRing(id);
+        DropHitbox(id);
         _likes.Remove(id);
         _looks.Remove(id);
         _pendingLooks.Drop(id);
@@ -384,6 +390,49 @@ internal sealed class SceneAssets
         _at[t] = t.position;
         if (look.Effect != null) { ShowEffect(t, look.Effect); }
         if (look.Ring != null) { ShowRing(path, t, look.Ring, look.RingSide ?? "enemy"); }
+        if (look.Pickable == true) { AddHitbox(path, t); }
+        else if (look.Pickable == false) { DropHitbox(path); }
+    }
+
+    // The game's own Hitbox (as UnitHitboxes gives each unit): a capsule of the unit type's selection
+    // size on the click layer. The game's mouse pass calls its hover and unhover, and its click
+    // handler calls OnClick for a hitbox of no unit (Unit -1) and gives no ground order.
+    private void AddHitbox(string path, Transform t)
+    {
+        if (_hitboxes.ContainsKey(path) || !_likes.TryGetValue(path, out var like) || AssetPaths.UnitType(like) is not { } type) { return; }
+        var onHover = GameSurface.Field("assets.hitbox.on-hover");
+        var onUnhover = GameSurface.Field("assets.hitbox.on-unhover");
+        var onClick = GameSurface.Field("assets.hitbox.on-click");
+        if (onHover == null || onUnhover == null || onClick == null) { throw new InvalidOperationException("the game has no unit hitbox on this version"); }
+        var box = new GameObject("proleak-hitbox");
+        box.transform.SetParent(t, worldPositionStays: false);
+        var size = aag.Natives.Lib.Primitives.Size.GetSize(MapApi.Get("units", type, "selectionscale"));
+        float modelScale = MapApi.Get("units", type, "modelscale");
+        var capsule = box.AddComponent<CapsuleCollider>();
+        capsule.radius = size.SelectionRadius;
+        capsule.height = size.SelectionHeight * modelScale;
+        box.transform.localPosition = new Vector3(0f, size.SelectionOffset, 0f);
+        var hitbox = box.AddComponent(onHover.DeclaringType);
+        onHover.SetValue(hitbox, new Action(() => Pick(path, "hovered", -1)));
+        onUnhover.SetValue(hitbox, new Action(() => Pick(path, "unhovered", -1)));
+        onClick.SetValue(hitbox, new Assets.HitboxEvent(button => Pick(path, "clicked", Convert.ToInt32(button))));
+        _hitboxes[path] = box;
+    }
+
+    private void Pick(string path, string what, int button)
+    {
+        if (what == "hovered" && !_underCursor.Add(path)) { return; }
+        if (what == "unhovered" && !_underCursor.Remove(path)) { return; }
+        Picked?.Invoke(path, what, button);
+    }
+
+    // A model taken from under the cursor is left: Unity sends no exit for a destroyed collider.
+    private void DropHitbox(string path)
+    {
+        if (!_hitboxes.TryGetValue(path, out var box)) { return; }
+        _hitboxes.Remove(path);
+        if (box != null) { UnityEngine.Object.Destroy(box); }
+        Pick(path, "unhovered", -1);
     }
 
     // The game's selection ring (UnitSelection): its circle under the model, sized by the unit

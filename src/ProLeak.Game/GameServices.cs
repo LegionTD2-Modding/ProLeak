@@ -244,24 +244,24 @@ internal sealed class GameServices : IGameServices
 
     public string RegionJson(string name) => World.Regions.Json(name, Started);
 
-    private readonly Dictionary<long, Ui.UnitPanels.Taken> _panels = new();
-    private long _nextPanel;
+    private ProLeak.Core.Ui.KeptPanels<Ui.UnitPanels.Taken>? _panels;
 
-    public long UnitPanelTake(short unit)
-    {
-        if (Timed("unit panel take", () => Ui.UnitPanels.Take(unit, Started)) is not { } taken) { return 0; }
-        _panels[++_nextPanel] = taken;
-        return _nextPanel;
-    }
+    private ProLeak.Core.Ui.KeptPanels<Ui.UnitPanels.Taken> Panels =>
+        _panels ??= new(unit => Timed("unit panel take", () => Ui.UnitPanels.Take(unit, Started)));
+
+    public long UnitPanelTake(short unit, bool follow) => Panels.Take(unit, follow);
 
     public void UnitPanelShow(long handle)
     {
-        if (_panels.TryGetValue(handle, out var taken)) { Ui.UnitPanels.Show(taken); }
+        if (Panels.Get(handle) is { } taken) { Ui.UnitPanels.Show(taken); }
     }
 
     public void UnitPanelHide() => Ui.UnitPanels.Hide();
 
-    public void UnitPanelDrop(long handle) => _panels.Remove(handle);
+    public void UnitPanelDrop(long handle) => Panels.Drop(handle);
+
+    /// <summary>The unit dies or the game hides it: the panels that follow it are taken one last time.</summary>
+    public void UnitLeaving(short unit) => _panels?.Leaving(unit);
 
     public void RightClickPings(bool on) => Ui.RightClickPings.On = on;
 
