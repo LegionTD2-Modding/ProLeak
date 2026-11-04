@@ -10,14 +10,40 @@ using ProLeak.Core.Versioning;
 
 namespace ProLeak.Core.Distribution;
 
-/// <summary>One approved version of a registry plugin: its version, its commit and what it changes.</summary>
+/// <summary>The bundle the registry built from a version's bundle folder: where it is, its SHA-256 and its size.</summary>
+public sealed class RegistryBundle : IEquatable<RegistryBundle>
+{
+    /// <summary>The most bytes a plugin's bundle may hold, as assets.load_bundle reads.</summary>
+    public const long MaxBytes = 256L * 1024 * 1024;
+
+    public RegistryBundle(string url, string sha256, long size)
+    {
+        Url = url;
+        Sha256 = sha256;
+        Size = size;
+    }
+
+    public string Url { get; }
+
+    /// <summary>64 lowercase hex digits.</summary>
+    public string Sha256 { get; }
+
+    public long Size { get; }
+
+    public bool Equals(RegistryBundle? o) => o != null && Url == o.Url && Sha256 == o.Sha256 && Size == o.Size;
+    public override bool Equals(object? obj) => obj is RegistryBundle b && Equals(b);
+    public override int GetHashCode() => (Url, Sha256, Size).GetHashCode();
+}
+
+/// <summary>One approved version of a registry plugin: its version, its commit, what it changes, and its built bundle.</summary>
 public readonly struct RegistryVersion : IEquatable<RegistryVersion>
 {
-    public RegistryVersion(SemVer version, string commit, string notes)
+    public RegistryVersion(SemVer version, string commit, string notes, RegistryBundle? bundle = null)
     {
         Version = version;
         Commit = commit;
         Notes = notes;
+        Bundle = bundle;
     }
 
     public SemVer Version { get; }
@@ -28,9 +54,12 @@ public readonly struct RegistryVersion : IEquatable<RegistryVersion>
     /// <summary>What the version changes, as its update notice shows it.</summary>
     public string Notes { get; }
 
-    public bool Equals(RegistryVersion o) => Version.Equals(o.Version) && Commit == o.Commit && Notes == o.Notes;
+    /// <summary>The bundle the registry built from the version's bundle folder; null for a version without one, or not built yet.</summary>
+    public RegistryBundle? Bundle { get; }
+
+    public bool Equals(RegistryVersion o) => Version.Equals(o.Version) && Commit == o.Commit && Notes == o.Notes && Equals(Bundle, o.Bundle);
     public override bool Equals(object? obj) => obj is RegistryVersion v && Equals(v);
-    public override int GetHashCode() => (Version, Commit, Notes).GetHashCode();
+    public override int GetHashCode() => (Version, Commit, Notes, Bundle).GetHashCode();
 }
 
 /// <summary>One installable plugin listed in the registry, with every version approved for it.</summary>
@@ -225,9 +254,32 @@ public static class Registry
             {
                 return (null, $"registry: {id}: versions must be increasing ({version} after {versions[versions.Count - 1].Version})");
             }
-            versions.Add(new RegistryVersion(version, commit, notes));
+            RegistryBundle? bundle = null;
+            if (v.TryGetValue("bundle", out var rawBundle) && rawBundle != null)
+            {
+                var (built, bundleError) = Bundle(rawBundle);
+                if (built == null) { return (null, $"registry: {id} {version}: {bundleError}"); }
+                bundle = built;
+            }
+            versions.Add(new RegistryVersion(version, commit, notes, bundle));
         }
         return (versions, null);
+    }
+
+    private static readonly Regex Sha256Pattern = new("^[0-9a-f]{64}$", RegexOptions.CultureInvariant);
+
+    private static (RegistryBundle? Bundle, string? Error) Bundle(object raw)
+    {
+        if (raw is not IReadOnlyDictionary<string, object?> b) { return (null, "bundle must be an object"); }
+        var url = JsonTree.Str(b, "url") ?? "";
+        if (!url.StartsWith("https://", StringComparison.Ordinal)) { return (null, $"bundle url must be https: '{url}'"); }
+        var sha = JsonTree.Str(b, "sha256") ?? "";
+        if (!Sha256Pattern.IsMatch(sha)) { return (null, $"bad bundle sha256 '{sha}' (expected 64 lowercase hex digits)"); }
+        if (!long.TryParse(JsonTree.Str(b, "size"), NumberStyles.None, CultureInfo.InvariantCulture, out var size) || size < 1 || size > RegistryBundle.MaxBytes)
+        {
+            return (null, $"bad bundle size '{JsonTree.Str(b, "size")}' (1 to {RegistryBundle.MaxBytes} bytes)");
+        }
+        return (new RegistryBundle(url, sha, size), null);
     }
 
     /// <summary>The registry file for <paramref name="entries"/>, as it is kept in its repository.</summary>
@@ -250,6 +302,14 @@ public static class Registry
                 sb.Append(j == 0 ? "\n" : ",\n").Append("        {\n");
                 Field(sb, 10, "version", Json.Write(v.Version.ToString()), false);
                 Field(sb, 10, "commit", Json.Write(v.Commit), false);
+                if (v.Bundle is { } b)
+                {
+                    sb.Append(' ', 10).Append("\"bundle\": {\n");
+                    Field(sb, 12, "url", Json.Write(b.Url), false);
+                    Field(sb, 12, "sha256", Json.Write(b.Sha256), false);
+                    Field(sb, 12, "size", b.Size.ToString(CultureInfo.InvariantCulture), true);
+                    sb.Append(' ', 10).Append("},\n");
+                }
                 Field(sb, 10, "notes", Json.Write(v.Notes), true);
                 sb.Append("        }");
             }

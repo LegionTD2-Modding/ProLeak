@@ -65,7 +65,7 @@ class Bundle:
     Example:
         from proleak import assets, log, on
 
-        statues = assets.load_bundle("art/statues.bundle")
+        statues = assets.load_bundle("plugin.bundle")
 
         @on("game.started")
         def place(ev):
@@ -143,7 +143,7 @@ class LaneShader:
     Example:
         from proleak import assets, on
 
-        lanes = assets.load_bundle("art/lanes.bundle")
+        lanes = assets.load_bundle("plugin.bundle")
         heat = assets.lane_shader(1, lanes.model("assets/lanes/heat.mat"),
                                   display=lanes.model("assets/lanes/show.mat"),
                                   feedback=True)
@@ -323,17 +323,17 @@ def load_sound(file: str) -> Sound:
 
 
 def load_bundle(file: str) -> Bundle:
-    """Loads a Unity asset bundle of the plugin's folder (at most 256 MB), built for the game's Unity
-    version (2022.3.76f1), while the plugin loads (in its module or `on_load`). It loads in the
-    background.
+    """Loads a Unity asset bundle of the plugin's folder (at most 256 MB) while the plugin loads (in
+    its module or `on_load`). It loads in the background. A plugin's bundle is `"plugin.bundle"`,
+    which the registry builds from its `bundle` folder.
 
     Args:
-        file: The file's path in the plugin's folder, such as `"art/statues.bundle"`.
+        file: The file's path in the plugin's folder, such as `"plugin.bundle"`.
 
     Example:
         from proleak import assets
 
-        robots = assets.load_bundle("art/robots.bundle")
+        robots = assets.load_bundle("plugin.bundle")
         assets.register("Models/Characters/Mech/APS")
         robot = robots.model("assets/robot.prefab")
         assets.replace("Models/Characters/Mech/APS", robot)
@@ -886,7 +886,7 @@ def replace_map(model: str) -> None:
     Example:
         from proleak import assets
 
-        arena = assets.load_bundle("art/arena.bundle")
+        arena = assets.load_bundle("plugin.bundle")
         assets.replace_map(arena.model("assets/scenes/arena.unity"))
     """
     _runtime.require_main("assets.replace_map")

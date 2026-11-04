@@ -22,6 +22,8 @@ pillow: 13.0.0
 cairosvg: 2.9.1
 game: "26.11b"
 unity: 2022.3.76f1
+# The editor that builds plugin bundles; its bundles load in the game's Unity.
+bundle_unity: 2022.3.62f2
 node: 22.22.0
 repo: LegionTD2-Modding/ProLeak
 site: https://proleak.org/

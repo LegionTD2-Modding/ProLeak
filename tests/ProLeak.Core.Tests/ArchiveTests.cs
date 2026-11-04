@@ -139,11 +139,25 @@ public class ArchiveTests : IDisposable
     [Theory]
     [InlineData("plugin.yml", true)]
     [InlineData("a/b.py", true)]
-    [InlineData("x.JSON", true)]
     [InlineData("sound.ogg", true)]
+    [InlineData("ui/page.html", true)]
+    [InlineData("art/icon.svg", true)]
+    [InlineData("x.json", false)]
+    [InlineData("notes.md", false)]
+    [InlineData("data.yml", false)]
+    [InlineData("plugin.bundle", false)]
+    [InlineData("bundle/Lanes/water.png", false)]
+    [InlineData("bundle/Lanes/Water.shader", false)]
     [InlineData("a.pyc", false)]
     [InlineData("a.dll", false)]
     [InlineData("Makefile", false)]
     [InlineData("a.py.exe", false)]
     public void PluginFileAllowlist(string path, bool kept) => Assert.Equal(kept, Archive.PluginFiles(path));
+
+    [Fact]
+    public void ABundleFolderIsKnownByWhatTheInstallLeftOut()
+    {
+        Assert.True(Archive.HasBundleSources(new[] { "build.sh", "bundle/Lanes/Water.shader" }));
+        Assert.False(Archive.HasBundleSources(new[] { "build.sh", "art/bundle.txt" }));
+    }
 }

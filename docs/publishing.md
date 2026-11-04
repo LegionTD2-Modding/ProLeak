@@ -35,15 +35,29 @@ Check each of these for every version:
       approved: an update is refused until every approved tag points at its approved commit again.
 
 ProLeak downloads the repository's source archive at the approved commit and extracts only
-these files, anywhere in the tree:
+these files, anywhere in the tree but the `bundle` folder:
 
 ```text
-plugin.yml  *.py  *.js  *.css  *.json  *.yml  *.yaml  *.txt  *.md
-*.png  *.jpg  *.jpeg  *.ogg  *.wav
+plugin.yml  *.py  *.js  *.css  *.html
+*.png  *.jpg  *.jpeg  *.svg  *.gif  *.webp  *.ogg  *.wav
 ```
 
 Every other file is skipped and named in the log. An archive larger than 20 MB, with more
 than 2,000 entries, or with an absolute path, a `..` segment or a link is refused.
+
+### The bundle folder
+
+A plugin's Unity assets (shaders, materials with their `.meta` files, textures, models,
+prefabs, scenes) go in a `bundle` folder at the root of its repository, laid out as a Unity
+project's `Assets` folder. When it approves a version, the registry builds that folder into
+one bundle with Unity 2022.3.62f2 (its bundles load in the game's own Unity) and records the
+bundle's SHA-256 in `approved.json`. ProLeak installs it as `plugin.bundle` beside the
+plugin's `plugin.yml`, after checking the hash, and the plugin loads it with
+`assets.load_bundle("plugin.bundle")`. The folder holds assets only: a script, a DLL or an
+assembly definition in it refuses the build.
+
+`tools/build-bundle.sh <plugin folder>` in ProLeak builds the same bundle on your computer, with
+the Unity editor the registry uses, for a plugin imported in developer mode.
 
 ## Requesting approval
 

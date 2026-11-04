@@ -88,7 +88,9 @@ The map's doodads and the plugin's own sounds and bundle models need no register
 
 Both work while the plugin loads (in its module or `on_load`) and load in the background: `state` is
 `loading`, `ready`, or `failed:` and the reason. A sound or model given a place while it loads takes
-it once ready. A bundle must be built with the game's Unity version (2022.3.76f1).
+it once ready. A plugin's bundle is `plugin.bundle`, built from its `bundle` folder (see
+[The bundle folder](publishing.md#the-bundle-folder)). A game sound needs no loading: every call
+that takes a sound takes its path, such as `"Sounds/Effects/GoldCoins"`.
 
 ## Playing
 
@@ -233,7 +235,7 @@ its own place, which gives it a depth: a hole the lane's walls go down into, a r
 lane, and the scene's camera position. The skin shows through wherever it is transparent, and the
 build grid stays over it.
 
-The bundle is built with the game's Unity version for Windows, the shader as a ShaderLab
+The bundle is built from the plugin's `bundle` folder for Windows, the shader as a ShaderLab
 `CGPROGRAM` pass drawn with `Graphics.Blit` (`vert_img`, `v2f_img`). A surface material is a
 transparent pass of its own vertex and fragment programs (`Blend SrcAlpha OneMinusSrcAlpha`,
 `ZWrite Off`).

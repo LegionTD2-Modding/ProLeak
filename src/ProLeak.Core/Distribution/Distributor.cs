@@ -634,7 +634,21 @@ public sealed class Distributor
         _fetch.Fetch(ArchiveUrl(entry.Repo, version.Commit, _opt.ReleasesOverride), Archive.MaxBytes, (zip, zipError) =>
         {
             if (zip == null) { PluginFailed(id, $"download failed ({zipError})"); return; }
-            Stage(entry, version, zip, installed != null);
+            if (version.Bundle is not { } bundle)
+            {
+                Stage(entry, version, zip, null, installed != null);
+                return;
+            }
+            _fetch.Fetch(bundle.Url, bundle.Size, (built, bundleError) =>
+            {
+                if (built == null) { PluginFailed(id, $"bundle download failed ({bundleError})"); return; }
+                if (built.LongLength != bundle.Size || !Sha256Sums.Hex(built).Equals(bundle.Sha256, StringComparison.Ordinal))
+                {
+                    PluginFailed(id, "its bundle is not the one the registry built (checksum mismatch)");
+                    return;
+                }
+                Stage(entry, version, zip, built, installed != null);
+            });
         });
         return null;
     }
@@ -647,13 +661,13 @@ public sealed class Distributor
         public string Name = "";
     }
 
-    private void Stage(RegistryEntry entry, RegistryVersion version, byte[] zip, bool update)
+    private void Stage(RegistryEntry entry, RegistryVersion version, byte[] zip, byte[]? bundle, bool update)
     {
         var id = entry.Id;
         var folders = _folders;
         var core = _opt.CoreVersion;
         var now = _opt.Clock();
-        Off(() => Unpack(folders, entry, version, zip, core, now), e => new Staged { Error = e }, staged =>
+        Off(() => Unpack(folders, entry, version, zip, bundle, core, now), e => new Staged { Error = e }, staged =>
         {
             if (staged.Skipped.Count > 0)
             {
@@ -664,12 +678,19 @@ public sealed class Distributor
         });
     }
 
-    // Worker thread: extracts the archive into staging and checks what it holds.
-    private static Staged Unpack(PluginFolders folders, RegistryEntry entry, RegistryVersion version, byte[] zip, SemVer core, DateTime now)
+    // Worker thread: extracts the archive into staging, with the registry's bundle (checked already), and checks what it holds.
+    private static Staged Unpack(PluginFolders folders, RegistryEntry entry, RegistryVersion version, byte[] zip, byte[]? bundle, SemVer core,
+        DateTime now)
     {
         var staging = folders.PrepareStaging(entry.Id);
         var result = Archive.Extract(new MemoryStream(zip, false), staging, true, Archive.PluginFiles, Archive.MaxEntries, Archive.MaxBytes);
         if (!result.Ok) { return new Staged { Error = result.Error }; }
+        if (bundle != null) { File.WriteAllBytes(Path.Combine(staging, Archive.BundleFile), bundle); }
+        else if (Archive.HasBundleSources(result.Skipped))
+        {
+            Directory.Delete(staging, true);
+            return new Staged { Error = "the registry has not built its bundle yet", Skipped = result.Skipped };
+        }
         var ymlPath = Path.Combine(staging, "plugin.yml");
         var yml = File.Exists(ymlPath) ? File.ReadAllText(ymlPath) : null;
         var (manifest, reason) = InstallCheck.Check(yml, entry, version, core);

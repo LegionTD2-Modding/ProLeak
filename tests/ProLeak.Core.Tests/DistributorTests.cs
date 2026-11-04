@@ -180,11 +180,11 @@ public class DistributorTests : IDisposable
     private void List(string id, string repo, string description) => _approved.Add((id, repo, description, new List<RegistryVersion>()));
 
     // Approves a version in the served registry, keeping the versions in order.
-    private void Approve(string id, string version)
+    private void Approve(string id, string version, RegistryBundle? bundle = null)
     {
         var (_, repo, _, versions) = _approved.Single(p => p.Id == id);
         versions.RemoveAll(v => v.Version.Equals(SemVer.Parse(version)));
-        versions.Add(new RegistryVersion(SemVer.Parse(version), C(repo, version), "Notes for " + version + "."));
+        versions.Add(new RegistryVersion(SemVer.Parse(version), C(repo, version), "Notes for " + version + ".", bundle));
         versions.Sort((a, b) => a.Version.CompareTo(b.Version));
         _fetch.Set(RegUrl, Registry.Write(_approved.Where(p => p.Versions.Count > 0)
             .Select(p => new RegistryEntry(p.Id, p.Repo, p.Description, null, p.Versions.ToList())).ToList()));
@@ -419,6 +419,57 @@ public class DistributorTests : IDisposable
         Assert.True(changes >= 2);
         Assert.Contains(_log, l => l.Contains("run.exe"));
         Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "staging", "kidev.names")));
+    }
+
+    private const string BundleUrl = "https://example.org/bundles/kidev.names-1.3.0.bundle";
+    private static readonly byte[] Built = Encoding.UTF8.GetBytes("UnityFS the built bundle");
+
+    // Version 1.3.0 of kidev.names, whose sources hold a bundle folder; approved with the bundle
+    // the registry built (`recorded`), which the registry serves as `served`.
+    private void PublishWithBundle(byte[]? recorded, byte[]? served)
+    {
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
+        var commit = C("kidev/names", "1.3.0");
+        _fetch.Responses[Distributor.ArchiveUrl("kidev/names", commit)] = Zip(($"names-{commit}/plugin.yml", Yml("kidev.names", "1.3.0")),
+            ($"names-{commit}/main.py", "v = '1.3.0'"), ($"names-{commit}/bundle/Lanes/Water.shader", "Shader \"Water\" {}"));
+        if (recorded != null) { Approve("kidev.names", "1.3.0", new RegistryBundle(BundleUrl, Sha256Sums.Hex(recorded), recorded.Length)); }
+        if (served != null) { _fetch.Responses[BundleUrl] = served; }
+    }
+
+    [Fact]
+    public void APluginInstallsWithTheBundleTheRegistryBuilt()
+    {
+        PublishWithBundle(Built, Built);
+        var d = Make();
+        d.Start();
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Equal("v = '1.3.0'", LiveCode("kidev.names"));
+        Assert.Equal(Built, File.ReadAllBytes(Path.Combine(Plugins, "kidev.names", "plugin.bundle")));
+        Assert.False(Directory.Exists(Path.Combine(Plugins, "kidev.names", "bundle")));
+    }
+
+    [Fact]
+    public void ABundleThatIsNotTheOneTheRegistryBuiltRefusesTheInstall()
+    {
+        var other = Built.ToArray();
+        other[^1] ^= 1;
+        PublishWithBundle(Built, other);
+        var d = Make();
+        d.Start();
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Contains("checksum", Entry(d, "kidev.names")["error"] as string);
+        Assert.False(File.Exists(Path.Combine(Plugins, "kidev.names", "plugin.bundle")));
+    }
+
+    [Fact]
+    public void APluginWithABundleFolderWaitsForTheRegistryToBuildIt()
+    {
+        PublishWithBundle(null, null);
+        var d = Make();
+        d.Start();
+        Assert.Null(d.Install("kidev.names"));
+        Assert.Contains("not built its bundle yet", Entry(d, "kidev.names")["error"] as string);
+        Assert.False(File.Exists(Path.Combine(Plugins, "kidev.names", "main.py")));
     }
 
     [Fact]

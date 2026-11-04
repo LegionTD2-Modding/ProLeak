@@ -50,7 +50,8 @@ public static class DevPlugins
                 if (Path.GetFileName(file).StartsWith(".", StringComparison.Ordinal)) { continue; }
                 var relative = Relative(from, file);
                 if ((File.GetAttributes(file) & FileAttributes.ReparsePoint) != 0) { return (skipped, $"{relative} is a link"); }
-                if (!Archive.PluginFiles(relative))
+                // A bundle built on this computer (tools/build-bundle.sh) is the developer's own.
+                if (!Archive.PluginFiles(relative) && relative != Archive.BundleFile)
                 {
                     skipped.Add(relative);
                     continue;

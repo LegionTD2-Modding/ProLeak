@@ -858,6 +858,14 @@ public class PinsTests
     }
 
     [Fact]
+    public void PluginBundlesAreBuiltWithTheBundleUnityPin()
+    {
+        var script = File.ReadAllText(Path.Combine(Root, "tools", "build-bundle.sh"));
+        Assert.Contains("tools/pin.py\" bundle_unity", script);
+        Assert.Matches(@"^2022\.3\.\d+f\d+$", Pins()["bundle_unity"]);
+    }
+
+    [Fact]
     public void ThePluginApiPackageCarriesThePins()
     {
         var project = File.ReadAllText(Path.Combine(Root, "python", "pyproject.toml"));
@@ -870,11 +878,9 @@ public class PinsTests
 
     // A plugin's asset bundle must be built with the game's Unity: the docs name the pinned one.
     [Fact]
-    public void TheBundleDocsNameTheUnityPin()
+    public void TheBundleDocsNameTheBundleUnityPin()
     {
-        var unity = Pins()["unity"];
-        Assert.Contains($"game's Unity version ({unity})", File.ReadAllText(Path.Combine(Root, "docs", "assets.md")));
-        Assert.Contains($"version ({unity})", File.ReadAllText(Path.Combine(Root, "python", "proleak", "assets.py")));
+        Assert.Contains($"Unity {Pins()["bundle_unity"]}", File.ReadAllText(Path.Combine(Root, "docs", "publishing.md")));
     }
 
     [Fact]

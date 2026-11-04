@@ -30,18 +30,33 @@ public static class Archive
 
     private static readonly HashSet<string> PluginExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".py", ".js", ".css", ".json", ".yml", ".yaml", ".txt", ".md", ".png", ".jpg", ".jpeg", ".ogg", ".wav",
+        ".py", ".js", ".css", ".html", ".png", ".jpg", ".jpeg", ".svg", ".gif", ".webp", ".ogg", ".wav",
     };
+
+    /// <summary>The folder of a plugin's Unity assets, which the registry builds into <see cref="BundleFile"/>.</summary>
+    public const string BundleFolder = "bundle";
+
+    /// <summary>The bundle built from a plugin's bundle folder, beside its plugin.yml.</summary>
+    public const string BundleFile = "plugin.bundle";
 
     // ZipArchiveEntry.ExternalAttributes is missing from netstandard2.0 but present on every runtime ProLeak runs on.
     private static readonly PropertyInfo? ExternalAttributes = typeof(ZipArchiveEntry).GetProperty("ExternalAttributes");
 
-    /// <summary>The files a plugin release may contain: <c>plugin.yml</c>, Python, UI scripts and plain assets.</summary>
+    /// <summary>
+    /// The files a plugin installs from its sources: <c>plugin.yml</c>, Python, its page scripts,
+    /// styles, pages and pictures, and its sounds. The bundle folder's assets reach the game only
+    /// as the bundle the registry builds from them.
+    /// </summary>
     public static bool PluginFiles(string path)
     {
+        if (path.StartsWith(BundleFolder + "/", StringComparison.Ordinal)) { return false; }
         var name = path.Substring(path.LastIndexOf('/') + 1);
         return name == "plugin.yml" || PluginExtensions.Contains(Path.GetExtension(name));
     }
+
+    /// <summary>Whether files left out of an install were a bundle folder's: the plugin needs its built bundle.</summary>
+    public static bool HasBundleSources(IEnumerable<string> skipped) =>
+        skipped.Any(p => p.StartsWith(BundleFolder + "/", StringComparison.Ordinal));
 
     /// <summary>
     /// Extracts <paramref name="zip"/> into <paramref name="dest"/>, which must not exist yet.

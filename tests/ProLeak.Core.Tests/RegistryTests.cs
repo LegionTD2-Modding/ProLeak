@@ -84,6 +84,42 @@ public class RegistryTests
 
     private static string Reg(params string[] plugins) => "{\"schema\": 2, \"plugins\": [" + string.Join(", ", plugins) + "]}";
 
+    private const string Sha = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+
+    private static string Built(string bundle) =>
+        $"{{\"version\": \"1.0.0\", \"commit\": \"{A}\", \"bundle\": {bundle}, \"notes\": \"Notes.\"}}";
+
+    [Fact]
+    public void AVersionKeepsTheBundleTheRegistryBuiltAndWritesItBack()
+    {
+        var json = Reg(One("a", "a/b", Built($"{{\"url\": \"https://example.org/a-1.0.0.bundle\", \"sha256\": \"{Sha}\", \"size\": 2048}}")));
+        var (entries, error) = Registry.Parse(json);
+        Assert.Null(error);
+        var bundle = entries[0].Versions[0].Bundle!;
+        Assert.Equal(("https://example.org/a-1.0.0.bundle", Sha, 2048L), (bundle.Url, bundle.Sha256, bundle.Size));
+        Assert.Equal(entries, Registry.Parse(Registry.Write(entries)).Entries);
+        Assert.Null(Registry.Parse(Reg(One("a", "a/b", V("1.0.0", A)))).Entries[0].Versions[0].Bundle);
+    }
+
+    public static IEnumerable<object[]> RefusedBundles() => new[]
+    {
+        new object[] { Built("\"x\""), "bundle must be an object" },
+        new object[] { Built($"{{\"url\": \"http://example.org/a\", \"sha256\": \"{Sha}\", \"size\": 1}}"), "https" },
+        new object[] { Built("{\"url\": \"https://example.org/a\", \"sha256\": \"abc\", \"size\": 1}"), "sha256" },
+        new object[] { Built($"{{\"url\": \"https://example.org/a\", \"sha256\": \"{Sha.ToUpperInvariant()}\", \"size\": 1}}"), "sha256" },
+        new object[] { Built($"{{\"url\": \"https://example.org/a\", \"sha256\": \"{Sha}\", \"size\": 0}}"), "size" },
+        new object[] { Built($"{{\"url\": \"https://example.org/a\", \"sha256\": \"{Sha}\", \"size\": 268435457}}"), "size" },
+    };
+
+    [Theory]
+    [MemberData(nameof(RefusedBundles))]
+    public void ABadBundleRefusesTheRegistry(string version, string reason)
+    {
+        var (entries, error) = Registry.Parse(Reg(One("a", "a/b", version)));
+        Assert.Empty(entries);
+        Assert.Contains(reason, error);
+    }
+
     // The registry as the bot writes it.
     private const string Sample = """
         {
