@@ -36,12 +36,14 @@ function page() {
   return { doc, body, head, masthead };
 }
 
+// The game's redraws, as ProLeakRedraw runs them: each function with the views it follows.
 function hud(win) {
   const p = page();
   const sent = [];
-  const timers = [];
-  const h = ProLeakHud.create(p.doc, win || {}, (m) => sent.push(m), (fn) => { timers.push(fn); return timers.length; }, () => timers.pop());
-  return Object.assign(p, { h, sent, timers });
+  const followed = [];
+  const h = ProLeakHud.create(p.doc, win || {}, (m) => sent.push(m), { after: (names, fn) => followed.push({ names, fn }) });
+  const redraw = () => followed.forEach((f) => f.fn());
+  return Object.assign(p, { h, sent, followed, redraw });
 }
 
 test('a king bar sits under its king and fills from its own side', () => {
@@ -54,10 +56,13 @@ test('a king bar sits under its king and fills from its own side', () => {
   assert.strictEqual(outer.children[0].style.width, '25%');
   assert.ok(outer.children[0].style.cssText.indexOf('right: 0') >= 0);
   assert.ok(outer.children[0].style.backgroundImage.indexOf('lifebar_gold') >= 0);
-  assert.strictEqual(t.timers.length, 1);
+  assert.deepStrictEqual(t.followed[0].names, ['Masthead', 'Kings', 'Wave']);
+  // The game drew the kings again without it: the bar is put back with the redraw.
+  outer.parentNode.removeChild(outer);
+  t.redraw();
+  assert.ok(outer.parentNode);
   t.h.kingBar({ id: 'a.b/kingbar/west', side: 'west', value: null });
   assert.strictEqual(outer.parentNode, null);
-  assert.strictEqual(t.timers.length, 0);
 });
 
 test('buttons stand in the top bar and a click goes back to its plugin', () => {
@@ -70,9 +75,9 @@ test('buttons stand in the top bar and a click goes back to its plugin', () => {
   assert.strictEqual(span.textContent, 'Start');
   span.listeners.mousedown({});
   assert.deepStrictEqual(t.sent, [{ op: 'hud.click', id: 'a.b/buttons', key: 'start' }]);
-  // The game drew its top bar again without them: the next look puts them back.
+  // The game drew its top bar again without them: the redraw puts them back.
   t.masthead.removeChild(box);
-  t.timers[0]();
+  t.redraw();
   assert.strictEqual(box.parentNode, t.masthead);
   t.h.buttons({ id: 'a.b/buttons', buttons: [] });
   assert.strictEqual(t.doc.getElementById('proleak-hud-buttons'), null);

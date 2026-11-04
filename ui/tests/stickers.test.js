@@ -28,14 +28,15 @@ function card(name) {
 function page(names) {
   const body = node('body');
   const cards = names.map((n) => body.appendChild(card(n)));
-  const timers = [];
+  const followed = [];
   const doc = {
     body,
     createElement: (t) => node(t),
     getElementById: (id) => all(body).find((n) => n.id === id) || null,
     querySelectorAll: () => all(body).filter((n) => n.className === 'loadingSticker'),
   };
-  return { doc, cards, timers, stickers: ProLeakStickers.create(doc, (fn) => { timers.push(fn); return timers.length; }, () => timers.pop()) };
+  const redraw = () => followed.forEach((f) => f.fn());
+  return { doc, cards, followed, redraw, stickers: ProLeakStickers.create(doc, { after: (names, fn) => followed.push({ names, fn }) }) };
 }
 
 const DONORS = [{ name: 'Kidev', animation: 'buttonSS.webm' }, { name: 'Ann', animation: 'buttonPE.webm' }];
@@ -66,11 +67,10 @@ test('only a bare file of the game\'s animations is played', () => {
 test('the animation goes with the loading screen', () => {
   const p = page(['Kidev']);
   p.stickers.donors(DONORS);
-  assert.strictEqual(p.timers.length, 1);
+  assert.deepStrictEqual(p.followed[0].names, ['LoadingView', 'LoadingSticker', 'LoadingStickerSpectator']);
   p.doc.body.removeChild(p.cards[0]);
-  p.timers[0]();
+  p.redraw();
   assert.strictEqual(p.doc.getElementById('proleak-sticker-shines'), null);
-  assert.strictEqual(p.timers.length, 0);
 });
 
 test('no card of a donor, no animation; a name followed by a mark still is theirs', () => {

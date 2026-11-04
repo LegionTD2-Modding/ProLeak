@@ -8,7 +8,6 @@ var ProLeakStickers = (function () {
   // A bare file name of the game's animations: nothing else is ever loaded.
   var Animation = /^[A-Za-z0-9_-]{1,64}\.webm$/;
   var HolderId = 'proleak-sticker-shines';
-  var LookEvery = 250;
 
   // The name a card shows: its name line's last part (the flag before it carries a tooltip).
   function nameOf(sticker) {
@@ -24,8 +23,8 @@ var ProLeakStickers = (function () {
     return shown === name || (shown.indexOf(name) === 0 && /\s/.test(shown.charAt(name.length)));
   }
 
-  function create(doc, every, stop) {
-    var timer = null;
+  // redraw: a ProLeakRedraw.
+  function create(doc, redraw) {
     var donors = [];
 
     // Each card that shows a donor, with the animation it wears.
@@ -47,10 +46,6 @@ var ProLeakStickers = (function () {
       var holder = doc.getElementById(HolderId);
       if (!cards.length) {
         if (holder && holder.parentNode) { holder.parentNode.removeChild(holder); }
-        if (timer !== null) {
-          (stop || clearInterval)(timer);
-          timer = null;
-        }
         return;
       }
       if (!holder) {
@@ -84,8 +79,9 @@ var ProLeakStickers = (function () {
         video.style.width = r.width + 'px';
         video.style.height = r.height + 'px';
       });
-      if (timer === null) { timer = (every || setInterval)(look, LookEvery); }
     }
+
+    if (redraw) { redraw.after(['LoadingView', 'LoadingSticker', 'LoadingStickerSpectator'], function () { if (donors.length) { look(); } }); }
 
     // The donors file was read: each { name, animation }; one without both, or with anything but
     // a bare .webm file name, is left out.

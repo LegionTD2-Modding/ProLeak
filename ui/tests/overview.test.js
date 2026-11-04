@@ -40,7 +40,7 @@ function page(hooks) {
   const engine = { on: (name, fn) => { handlers[name] = fn; } };
   const sent = [];
   const calls = [];
-  const o = ProLeakOverview.create(doc, (m) => sent.push(m), engine, () => 1, () => {}, Object.assign({
+  const o = ProLeakOverview.create(doc, (m) => sent.push(m), engine, { after: () => {} }, Object.assign({
     focus: (p, r, m) => calls.push(['focus', p, r, m]), advanced: (on) => calls.push(['advanced', on]),
     simpleRatingImage: (r) => (r >= 1600 ? 'hud/img/icons/Ranks/Simple/Platinum.png' : 'hud/img/icons/Ranks/Simple/Gold.png'), queue: () => 'Normal',
   }, hooks || {}));

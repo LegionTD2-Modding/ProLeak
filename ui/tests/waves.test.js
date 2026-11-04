@@ -54,7 +54,7 @@ function page(wave) {
     addEventListener(name, fn) { listeners[name] = fn; },
   };
   const seeks = [];
-  const w = ProLeakWaves.create(doc, holder, (to) => { seeks.push(to); return to !== 21; }, () => 1, () => {}, wave);
+  const w = ProLeakWaves.create(doc, holder, (to) => { seeks.push(to); return to !== 21; }, { after: () => {} }, wave);
   return { doc, holder, bar, drawn, listeners, seeks, w };
 }
 

@@ -23,7 +23,6 @@ var ProLeakOverview = (function () {
   // The end popup's banner: its title sits this far down, over the emblem its header draws.
   var BannerTop = '35.18vh';
   var BannerArt = 'img/victory/';
-  var LookEvery = 250;
   // How long autotab fades the lanes in or out, and how often a fade steps, in milliseconds.
   var FadeMs = 500;
   var FadeStep = 25;
@@ -63,11 +62,10 @@ var ProLeakOverview = (function () {
   // number(value) as the game writes a power score, focus(player, results, received) and
   // advanced(on) while the top bar shows every wave for Tab, width() and height() of the screen in pixels,
   // later(fn, ms) to run something once after a while.
-  function create(doc, send, engine, every, stop, hooks) {
+  function create(doc, send, engine, redraw, hooks) {
     var game = hooks || {};
     var watching = false;
     var shown = false;
-    var timer = null;
     var panes = [];
     var standard = false;
     var info = null;
@@ -154,6 +152,8 @@ var ProLeakOverview = (function () {
         headers[i].removeAttribute('data-proleak-banner');
       }
     }
+
+    if (redraw) { redraw.after(['PopupView'], function () { if (shown) { hideBanner(); } }); }
 
     function rowsByPlayer() {
       var rows = {};
@@ -839,14 +839,7 @@ var ProLeakOverview = (function () {
         shown = watching && !!m.shown;
         bodyClass('proleak-watching', watching);
         bodyClass('proleak-overview', shown);
-        if (shown && timer === null) {
-          hideBanner();
-          timer = (every || setInterval)(hideBanner, LookEvery);
-        } else if (!shown && timer !== null) {
-          (stop || clearInterval)(timer);
-          timer = null;
-          if (was) { restoreBanner(); }
-        }
+        if (shown) { hideBanner(); } else if (was) { restoreBanner(); }
         autotabOn = !!m.autotab;
         build = !!m.build;
         if (!watching) {

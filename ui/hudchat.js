@@ -11,7 +11,6 @@ var ProLeakHudChat = (function () {
   var Shown = 'hud/img/scoreboard/name-chat.png';
   var Hidden = 'hud/img/scoreboard/name-chat-muted.png';
   var MutedClass = 'proleak-chat-muted';
-  var LookEvery = 250;
   // Where the switch goes without the menu buttons: as far from the screen's corner as they stand.
   var Right = 6;
   var Bottom = 226;
@@ -19,13 +18,13 @@ var ProLeakHudChat = (function () {
   // The menu buttons hidden with the chat, by their icons: the damage tracker and the wave guide.
   var HiddenButtons = ['small-icons/stats.png', 'small-icons/guide.png'];
 
-  // send(message) tells the game whether the chat is hidden; clear() empties the game's chat.
-  function create(doc, every, stop, send, clear) {
+  // redraw is a ProLeakRedraw; send(message) tells the game whether the chat is hidden; clear()
+  // empties the game's chat.
+  function create(doc, redraw, send, clear) {
     var shown = false;
     var muted = false;
     var touched = false;
     var told = false;
-    var timer = null;
 
     function bodyClass(on) {
       var body = doc.body;
@@ -115,17 +114,15 @@ var ProLeakHudChat = (function () {
       place();
     }
 
+    // The game draws its menu buttons again: the switch goes back over them.
+    if (redraw) { redraw.after(['Module'], function () { if (shown) { place(); } }); }
+
     return {
       // While a game is watched; whether the overview shows.
       set: function (on, overview) {
         shown = !!on;
         if (!touched) { muted = shown && !!overview; }
         draw();
-        if (shown && timer === null) { timer = (every || setInterval)(place, LookEvery); }
-        if (!shown && timer !== null) {
-          (stop || clearInterval)(timer);
-          timer = null;
-        }
       },
       // A replay starts: the interface hidden or shown, as if the switch had been used.
       start: function (hidden) {

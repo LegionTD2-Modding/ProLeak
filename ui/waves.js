@@ -15,7 +15,6 @@ var ProLeakWaves = (function () {
   var OpenClass = 'proleak-waves-open';
   var ExtraClass = 'proleak-waves-extra';
   var Cleared = 'hud/img/ui/accept-check.png';
-  var LookEvery = 250;
   var Color = /^#[0-9a-fA-F]{6}$/;
 
   // The game's last wave, which each sudden death plays again, and how many places its bar has.
@@ -23,8 +22,8 @@ var ProLeakWaves = (function () {
   var Places = 5;
 
   // holder: the object the game keeps its bindings on; seek(wave) goes to the build phase before
-  // the wave, true when it could; wave() the wave the game is at.
-  function create(doc, holder, seek, every, stop, wave) {
+  // the wave, true when it could; redraw a ProLeakRedraw; wave() the wave the game is at.
+  function create(doc, holder, seek, redraw, wave) {
     var real = null;
     var own = [];
     var all = [];
@@ -35,7 +34,7 @@ var ProLeakWaves = (function () {
     var player = 0;
     var results = {};
     var received = {};
-    var timer = null;
+    var looking = false;
     // Each plugin's wish: { expanded, labels: { wave: text }, color }.
     var plugins = {};
     // While open: the first wave shown before and where it was, the bar moved to keep it there.
@@ -244,13 +243,11 @@ var ProLeakWaves = (function () {
       if (open) { hold(); }
       markExtras();
       badges();
-      var looking = open || labelled();
-      if (looking && timer === null) { timer = (every || setInterval)(badges, LookEvery); }
-      if (!looking && timer !== null) {
-        (stop || clearInterval)(timer);
-        timer = null;
-      }
+      looking = open || labelled();
     }
+
+    // The game draws its top bar's waves again: the badges go back over them.
+    if (redraw) { redraw.after(['Wave'], function () { if (looking) { badges(); } }); }
 
     // The game assigns its own function each time its top bar mounts: ProLeak hears every call.
     function relay(waves) {

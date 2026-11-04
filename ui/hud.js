@@ -2,11 +2,10 @@
 // life bar (each side's, one per plugin), buttons under the top bar's pause button (the look of
 // the replay's wave buttons), parts of the HUD hidden while a plugin asks (the Ready button, the
 // bottom bar's fighter buttons), and a button on a game screen (the weekly challenge's). A click
-// on a button goes back to its plugin as hud.click. The game draws the top bar again at will, so
-// while a bar or a button shows it is put back where it belongs at each look.
+// on a button goes back to its plugin as hud.click. Each time the game draws its top bar again,
+// the bars and buttons are put back where they belong.
 var ProLeakHud = (function () {
   'use strict';
-  var LookEvery = 250;
   var ButtonsId = 'proleak-hud-buttons';
   var Gold = 'hud/img/hudv2/lifebar_gold.png';
   // The HUD parts a plugin may hide, and the rule that hides each however often the game draws it.
@@ -17,17 +16,14 @@ var ProLeakHud = (function () {
   // The game screens a plugin may add a button to, by the game's view class.
   var Screens = { weekly_challenge: 'WeeklyChallengeView' };
 
-  // send(message) reaches ProLeak; every(fn, ms) and stop(timer) are setInterval and clearInterval.
-  function create(doc, win, send, every, stop) {
-    every = every || function (fn, ms) { return setInterval(fn, ms); };
-    stop = stop || function (t) { clearInterval(t); };
+  // send(message) reaches ProLeak; redraw is a ProLeakRedraw.
+  function create(doc, win, send, redraw) {
     var bars = {};      // id -> { side, value, image, outer, fill }
     var buttons = {};   // id -> [{ key, label }]
     var hidden = {};    // id -> [part]
     var screens = {};   // id -> { screen, label }
     var box = null;
     var rule = null;
-    var timer = null;
     var patched = {};   // screen -> the view's own render
 
     function kingBar(side) {
@@ -152,14 +148,7 @@ var ProLeakHud = (function () {
       placeButtons();
     }
 
-    function watch() {
-      var wanted = Object.keys(bars).length > 0 || Object.keys(buttons).length > 0;
-      if (wanted && timer === null) { timer = every(look, LookEvery); }
-      if (!wanted && timer !== null) {
-        stop(timer);
-        timer = null;
-      }
-    }
+    if (redraw) { redraw.after(['Masthead', 'Kings', 'Wave'], look); }
 
     function kingBarSet(m) {
       var old = bars[m.id];
@@ -174,14 +163,12 @@ var ProLeakHud = (function () {
         bars[m.id] = b;
       }
       placeBars();
-      watch();
     }
 
     function buttonsSet(m) {
       var list = Array.isArray(m.buttons) ? m.buttons.filter(function (b) { return b && typeof b.key === 'string' && typeof b.label === 'string'; }) : [];
       if (list.length === 0) { delete buttons[m.id]; } else { buttons[m.id] = list; }
       drawButtons();
-      watch();
     }
 
     function hideSet(m) {

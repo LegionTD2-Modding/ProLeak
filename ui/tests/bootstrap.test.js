@@ -316,7 +316,7 @@ test('the playback bar follows what ProLeak sends', () => {
 test('a watched game reaches the boards, the top bar waves and the chat switch; Tab opens every wave', () => {
   const got = [];
   let hooks = null;
-  global.ProLeakOverview = { create: (doc, send, engine, every, stop, h) => {
+  global.ProLeakOverview = { create: (doc, send, engine, redraw, h) => {
     hooks = h;
     return { state: (m) => got.push(['state', m.watching]), players: () => got.push(['players']), key: (m) => got.push(['key', m.key]),
       layout: () => {}, hover: () => {}, advanced: () => false, widest: (w, never) => got.push(['widest', w, never]) };

@@ -26,7 +26,7 @@ function page(withButtons, send) {
     getElementById: (id) => all(body).find((n) => n.id === id) || null,
     querySelectorAll: (sel) => (sel === '.Module.menubuttons .hud-button' ? buttons : []),
   };
-  return { doc, chat: ProLeakHudChat.create(doc, () => 1, () => {}, send) };
+  return { doc, chat: ProLeakHudChat.create(doc, { after: () => {} }, send) };
 }
 
 test('while a game is watched the chat icon is one of the game\'s HUD buttons, above the highest menu button, as far as they stand apart', () => {
@@ -73,7 +73,7 @@ test('while the chat is hidden, the damage tracker and wave guide buttons hide i
     getElementById: (id) => all(body).find((n) => n.id === id) || null,
     querySelectorAll: (sel) => (sel === '.Module.menubuttons .hud-button' ? buttons : []),
   };
-  const chat = ProLeakHudChat.create(doc, () => 1, () => {});
+  const chat = ProLeakHudChat.create(doc, { after: () => {} });
   chat.set(true, false);
   const button = doc.getElementById('proleak-chat-switch');
   assert.strictEqual(button.style.top, '780px');
@@ -123,7 +123,7 @@ test('with the menu buttons at the top of the screen, the switch goes under the 
 test('hiding the chat empties it; showing it again leaves it as it is', () => {
   let cleared = 0;
   const { doc } = page(false);
-  const chat = ProLeakHudChat.create(doc, () => 1, () => {}, () => {}, () => { cleared++; });
+  const chat = ProLeakHudChat.create(doc, { after: () => {} }, () => {}, () => { cleared++; });
   chat.set(true, true);
   assert.strictEqual(cleared, 1);
   doc.getElementById('proleak-chat-switch').listeners.mousedown({ stopPropagation() {} });

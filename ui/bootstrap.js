@@ -25,6 +25,8 @@
     });
     window.addEventListener('resize', function () { Logo.stickersChanged(); });
   }
+  // Runs ProLeak's placements right after the game draws one of its views again.
+  var Redraw = window.ProLeakRedraw ? ProLeakRedraw.create(window) : null;
   // The bar shown while a recording plays (in place of the game's sandbox bar).
   var Playbar = null;
   // The game menu in a match, over the match at the opacity the setting gives.
@@ -32,14 +34,14 @@
   // A watched game's top bar: every wave, a player's results on them, a click to go there.
   var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
     return Playbar ? Playbar.seekWave(wave) : false;
-  }, null, null, function () { return window.globalState ? globalState.waveNumber : 0; }) : null;
+  }, Redraw, function () { return window.globalState ? globalState.waveNumber : 0; }) : null;
   // Sudden deaths so far (the game's count), and in a replay how many it has in all.
   var suddenNow = 0;
   var suddenAll = null;
   // Plugins' black boards, placed on the screen or in a pane of the overview.
   var Boards = window.ProLeakBoards ? ProLeakBoards.create(window.document, function () { return [window.innerWidth, window.innerHeight]; }) : null;
   // Plugins' additions to the game's HUD: king bars, top bar buttons, hidden parts, screen buttons.
-  var Hud = window.ProLeakHud ? ProLeakHud.create(window.document, window, function (m) { send(m); }) : null;
+  var Hud = window.ProLeakHud ? ProLeakHud.create(window.document, window, function (m) { send(m); }, Redraw) : null;
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
@@ -48,12 +50,12 @@
       bindings.clearChat[ChatType.ingame]();
     }
   }
-  var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document, null, null, function (m) { send(m); }, clearGameChat) : null;
+  var HudChat = window.ProLeakHudChat ? ProLeakHudChat.create(window.document, Redraw, function (m) { send(m); }, clearGameChat) : null;
   // The replay (its game id) whose interface was last set as the replay settings say.
   var startedGame = null;
   // A watched game's HUD: ProLeak's boards in place of the game's scoreboards, a player's lane
   // under the mouse, every lane on Tab.
-  var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine, null, null, {
+  var Overview = window.ProLeakOverview ? ProLeakOverview.create(window.document, function (m) { send(m); }, engine, Redraw, {
     text: function (key, fallback) { return typeof window.loc === 'function' ? String(window.loc(key, fallback)) : fallback; },
     // Looked up at each call: the game's scripts may define it after this one runs.
     simpleRatingImage: function (r, classic) {
@@ -74,7 +76,7 @@
   // Developer mode's camera tool, in the 4v4 overview.
   var Cameras = window.ProLeakCameras ? ProLeakCameras.create(window.document, function (m) { send(m); }) : null;
   // Donors' name cards on loading screens.
-  var Stickers = window.ProLeakStickers ? ProLeakStickers.create(window.document) : null;
+  var Stickers = window.ProLeakStickers ? ProLeakStickers.create(window.document, Redraw) : null;
   if (Stickers) {
     ['refreshLoadingSticker', 'refreshLoadingStickerProgress'].forEach(function (name) {
       engine.on(name, function () { setTimeout(Stickers.changed, 0); });
