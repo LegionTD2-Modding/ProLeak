@@ -426,6 +426,7 @@
     'hud.buttons': function (m) { if (Hud) { Hud.buttons(m); } },
     'hud.hide': function (m) { if (Hud) { Hud.hide(m); } },
     'hud.screen': function (m) { if (Hud) { Hud.screen(m); } },
+    'hud.left': function () { if (Hud) { Hud.left(); } },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
     'panel.send': function (m) { ProLeakPanels.deliver(m.id, m.evt, m.data); },

@@ -3,7 +3,8 @@
 // the replay's wave buttons), parts of the HUD hidden while a plugin asks (the Ready button, the
 // bottom bar's fighter buttons), and a button on a game screen (the weekly challenge's). A click
 // on a button goes back to its plugin as hud.click. Each time the game draws its top bar again,
-// the bars and buttons are put back where they belong.
+// the bars and buttons are put back where they belong. Leaving the game takes the bars, the
+// buttons and the hidden parts away; the screens' buttons stay.
 var ProLeakHud = (function () {
   'use strict';
   var ButtonsId = 'proleak-hud-buttons';
@@ -186,7 +187,19 @@ var ProLeakHud = (function () {
       patchScreen(m.screen);
     }
 
-    return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, look: look };
+    function left() {
+      Object.keys(bars).forEach(function (id) {
+        var b = bars[id];
+        if (b.outer && b.outer.parentNode) { b.outer.parentNode.removeChild(b.outer); }
+      });
+      bars = {};
+      buttons = {};
+      hidden = {};
+      drawButtons();
+      drawHidden();
+    }
+
+    return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, look: look, left: left };
   }
 
   return { create: create, Parts: Object.keys(Parts), Screens: Object.keys(Screens) };

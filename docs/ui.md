@@ -205,7 +205,8 @@ ui.screen_button("weekly_challenge", "Play the reverse", play)
 ```
 
 These add to the game's own HUD in its own looks, and hold until the plugin calls again or
-unloads:
+unloads. Leaving the game takes the king bars, the top bar buttons and the hidden parts away (a
+menu over the game keeps them); a screen's button stays.
 
 - `ui.king_bar(side, value)` draws a thin bar under a king's life bar (`"west"` or `"east"`),
   filled from 0 to 1 and emptying toward the middle as the kings' bars do. Each plugin has one bar

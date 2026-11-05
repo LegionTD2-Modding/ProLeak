@@ -113,3 +113,25 @@ test('a screen button is drawn by the screen and a click goes back to its plugin
   t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: null });
   assert.strictEqual(new WeeklyChallengeView().render().props.children.length, 1);
 });
+
+test('leaving the game takes the bars, the buttons and the hidden parts away, and keeps the screens\' buttons', () => {
+  function WeeklyChallengeView() {}
+  const React = {
+    Children: { toArray: (c) => [].concat(c || []) },
+    createElement: (type, props, child) => ({ type, props: Object.assign({}, props, { children: child }) }),
+    cloneElement: (el, props, children) => ({ type: el.type, props: Object.assign({}, el.props, props, { children }) }),
+  };
+  WeeklyChallengeView.prototype.render = function () { return React.createElement('div', {}, ['board']); };
+  const t = hud({ React, WeeklyChallengeView });
+  t.h.kingBar({ id: 'a.b/kingbar/west', side: 'west', value: 0.5 });
+  t.h.buttons({ id: 'a.b/buttons', buttons: [{ key: '0', label: 'Start' }] });
+  t.h.hide({ id: 'a.b/hide', parts: ['ready_button'] });
+  t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: 'Go' });
+  t.h.left();
+  assert.strictEqual(all(t.body).filter((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0).length, 0);
+  assert.strictEqual(t.doc.getElementById('proleak-hud-buttons'), null);
+  assert.strictEqual(t.head.children.length, 0);
+  t.redraw();
+  assert.strictEqual(all(t.body).filter((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0).length, 0);
+  assert.strictEqual(new WeeklyChallengeView().render().props.children.length, 2);
+});

@@ -164,6 +164,8 @@ internal static class WatchHud
     /// <summary>A game is watched as a spectator, its HUD in view.</summary>
     public static bool Watching => _watching;
 
+    private static bool _gameGoesOn;
+
     /// <summary>
     /// Each frame: follows the game watched, and the keys the watching HUD takes. Nothing of the
     /// game is read until <paramref name="started"/> (its UI bound): reading its HUD earlier runs
@@ -180,9 +182,15 @@ internal static class WatchHud
             // The game is left: its waves, and the plugins' texts on them, go with it.
             if (!inGame) { Send(new Dictionary<string, object?> { ["op"] = "overview.waves", ["id"] = "core/overview", ["waves"] = new List<object?>() }); }
         }
-        // A menu over the game (Escape, the options) keeps the marks; leaving the game takes them.
+        // A menu over the game (Escape, the options) keeps the marks; leaving the game takes them,
+        // and the plugins' king bars, top bar buttons and hidden HUD parts with them.
         var gameGoesOn = ProLeak.Core.Ui.GameViews.GameGoesOn(HudApi.CurrentView);
         Guard(() => GroundMarks.Tick(gameGoesOn));
+        if (gameGoesOn != _gameGoesOn)
+        {
+            _gameGoesOn = gameGoesOn;
+            if (!gameGoesOn) { Send(new Dictionary<string, object?> { ["op"] = "hud.left", ["id"] = "core/hud" }); }
+        }
         if (inGame) { Guard(Waves); }
         var watching = inGame && ClientApi.IsSpectator();
         if (watching != _watching)
