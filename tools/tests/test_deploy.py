@@ -182,3 +182,22 @@ def test_the_rules_for_a_tracked_plugin_copy_each_tracked_file_and_the_folders_a
     body = script[script.index("tracked_rules() {"):script.index("\n}\n", script.index("tracked_rules() {")) + 3]
     out = subprocess.run(["bash", "-c", body + f'\ntracked_rules "{folder}"'], capture_output=True, text=True, check=True)
     assert out.stdout.splitlines() == ["+ /art/", "+ /art/a\\[1\\].png", "+ /plugin.yml"]
+
+
+def test_a_tracked_plugins_bundle_folder_deploys_as_its_built_bundle(tmp_path):
+    folder = plugin(tmp_path / "p", "id: me.p\n")
+    (folder / "bundle" / "Lanes").mkdir(parents=True)
+    (folder / "bundle" / "Lanes" / "Water.shader").write_text("Shader {}")
+    subprocess.run(["git", "-C", str(folder), "init", "-q"], check=True)
+    subprocess.run(["git", "-C", str(folder), "add", "plugin.yml", "bundle/Lanes/Water.shader"], check=True)
+    script = (ROOT / "tools" / "deploy.sh").read_text()
+    body = script[script.index("tracked_rules() {"):script.index("\n}\n", script.index("tracked_rules() {")) + 3]
+
+    def rules():
+        return subprocess.run(["bash", "-c", body + f'\ntracked_rules "{folder}"'], capture_output=True, text=True, check=True)
+
+    unbuilt = rules()
+    assert unbuilt.stdout.splitlines() == ["+ /plugin.yml"]
+    assert "tools/build-bundle.sh" in unbuilt.stderr
+    (folder / "plugin.bundle").write_text("UnityFS")
+    assert rules().stdout.splitlines() == ["+ /plugin.bundle", "+ /plugin.yml"]

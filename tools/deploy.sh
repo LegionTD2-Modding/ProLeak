@@ -90,13 +90,20 @@ fi
 version="${core%.*}.$(( ${core##*.} + 1 ))-dev"
 
 # The rsync rules that copy only the files git tracks in a plugin folder (each file and the folders
-# above it); nothing when git tracks no plugin.yml there.
+# above it), as an install lays them out: the bundle folder's sources stay out and the bundle built
+# from them (tools/build-bundle.sh) goes in; nothing when git tracks no plugin.yml there.
 tracked_rules() {
   git -C "$1" ls-files -z -- . 2>/dev/null | python3 -c '
-import sys
+import os, sys
 files = [f for f in sys.stdin.buffer.read().decode().split("\0") if f]
 if "plugin.yml" not in files:
     sys.exit(0)
+sources = [f for f in files if f.startswith("bundle/")]
+files = [f for f in files if not f.startswith("bundle/")]
+if sources and os.path.isfile(os.path.join(sys.argv[1], "plugin.bundle")):
+    files.append("plugin.bundle")
+elif sources:
+    print("deploy: " + sys.argv[1] + " has a bundle folder but no plugin.bundle: run tools/build-bundle.sh " + sys.argv[1], file=sys.stderr)
 escape = lambda s: "".join("\\" + c if c in "[]*?\\" else c for c in s)
 rules = set()
 for f in files:
@@ -104,7 +111,7 @@ for f in files:
     rules.update("+ /" + escape("/".join(parts[:i])) + "/" for i in range(1, len(parts)))
     rules.add("+ /" + escape(f))
 print("\n".join(sorted(rules)))
-'
+' "$1"
 }
 
 if [ $print = 1 ]; then
