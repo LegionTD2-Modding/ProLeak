@@ -11,6 +11,9 @@
 // showing the match. While the match shows through, ProLeak tells the game (gamemenu.through), which
 // keeps the codex's own light off the match.
 //
+// The game shows its main menu's bottom bar (the social links and the chat) under every view
+// but the match and the game menu. While the match shows through, ProLeak hides it.
+//
 // The rules stay in the page and apply under a class on the root element, set while the match
 // shows through. The game builds the wallpaper again each time a menu opens over the match, so
 // the class is set before the wallpaper exists, and the page styles it as it appears.
@@ -25,6 +28,8 @@ var ProLeakGameMenu = (function () {
     game: true, gamemenu: true, launcher: true, gateway: true,
     loggingin: true, loading: true, pregame: true, postgame: true,
   };
+
+  var Footer = 'html.' + Shown + ' #ChatApp{display:none}';
 
   // The style for an opacity: none at full opacity, the game's own look.
   function rule(opacity) {
@@ -73,7 +78,7 @@ var ProLeakGameMenu = (function () {
       told = through;
       if (send) { send({ op: 'gamemenu.through', id: 'core/gamemenu', on: through }); }
     }
-    style('');
+    style(Footer);
     return {
       view: function (v) {
         var from = view;
@@ -85,14 +90,14 @@ var ProLeakGameMenu = (function () {
       },
       opacity: function (o) {
         if (typeof o !== 'number' || !(o >= 0 && o <= 1)) { return; }
-        style(rule(o));
+        style(Footer + rule(o));
         faded = o < 1;
         tell();
       },
     };
   }
 
-  return { create: create, rule: rule, shown: shown, codexShown: codexShown };
+  return { create: create, rule: rule, shown: shown, codexShown: codexShown, Footer: Footer };
 }());
 
 if (typeof module !== 'undefined') { module.exports = ProLeakGameMenu; }

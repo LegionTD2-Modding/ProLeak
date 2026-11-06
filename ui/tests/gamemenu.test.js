@@ -16,7 +16,8 @@ function page() {
   };
 }
 
-const style = (doc) => doc.getElementById('proleak-gamemenu').textContent;
+// The wallpaper's rules, after the bottom bar's.
+const style = (doc) => doc.getElementById('proleak-gamemenu').textContent.replace(GameMenu.Footer, '');
 const marked = (doc) => doc.documentElement.className.split(' ').includes('proleak-gamemenu');
 
 test('below full opacity the background is plain black at that opacity, and at 0 only the lines', () => {
@@ -157,4 +158,23 @@ test('an opacity out of range keeps the one before', () => {
     menu.opacity(bad);
     assert.ok(style(doc).includes('{opacity:0.4}'));
   }
+});
+
+test('while the match shows through, the main menu\'s bottom bar is hidden whatever the opacity', () => {
+  const doc = page();
+  const menu = GameMenu.create(doc);
+  const footer = () => doc.getElementById('proleak-gamemenu').textContent.includes('html.proleak-gamemenu #ChatApp{display:none}');
+  assert.ok(footer());
+  for (const o of [1, 0.75, 0]) {
+    menu.opacity(o);
+    assert.ok(footer());
+  }
+  menu.view('game');
+  menu.view('gamemenu');
+  menu.view('options');
+  assert.ok(marked(doc));
+  // Opened from the main menu, the options keep the game's bottom bar: the root is not marked.
+  menu.view('launcher');
+  menu.view('options');
+  assert.ok(!marked(doc));
 });
