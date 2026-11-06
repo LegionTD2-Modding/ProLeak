@@ -1,7 +1,7 @@
-"""Read the game camera and the mouse; moving the camera, riding a unit in first person, and
+"""Read the game camera and the mouse, and view the game from a unit. Moving the camera and
 pointing a pane of a split screen from code need the `actions` capability (local games and
-replays only). Reading, splitting the screen into panes, and the overview of a game watched as a
-spectator need none."""
+replays only). Reading, a unit view, splitting the screen into panes, and the overview of a game
+watched as a spectator need none."""
 from __future__ import annotations
 
 import json

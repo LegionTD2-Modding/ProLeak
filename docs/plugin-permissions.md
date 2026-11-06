@@ -35,7 +35,7 @@ disconnect. A queue type it does not know is `unknown`.
 | Capability | Allows | menu | official, unknown | local |
 |---|---|:-:|:-:|:-:|
 | `observe` | Events, editing incoming messages and game events, UI, sounds, the game's [assets](assets.md) other than cosmetics, reading the game | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } |
-| `actions` | Editing or cancelling `net.out.*` and this player's [purchases, send mode, signals, pings and emotes](player-actions.md), `actions.*`, `chat.send(text)`, camera moves (pointing a pane of a split screen too), `advanced.patch` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
+| `actions` | Editing or cancelling `net.out.*` and this player's [purchases, send mode, signals, pings and emotes](player-actions.md), `actions.*`, `chat.send(text)`, camera moves other than a unit view (pointing a pane of a split screen too), `advanced.patch` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 | `cosmetics.modify` | Editing cosmetic fields and messages, and the [assets](assets.md#cosmetics) players buy | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 | `raw.access` | `advanced.type` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 

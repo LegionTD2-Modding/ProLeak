@@ -32,10 +32,10 @@ def test_camera_set_needs_actions(bridge):
     assert as_plugin("p.c", camera.get)["fov"] == 60
 
 
-def test_pov_needs_actions_and_a_unit(bridge):
-    bridge.kind = "official_casual"
-    with pytest.raises(NotAllowedHere):
-        as_plugin("p.v", lambda: camera.pov(7))
+def test_pov_works_on_every_server_and_needs_a_unit(bridge):
+    for kind in ("official_ranked", "official_casual"):
+        bridge.kind = kind
+        as_plugin("p.v", lambda: camera.pov(7)).end()
     bridge.kind = "local"
     with pytest.raises(ValueError):
         as_plugin("p.v", lambda: camera.pov(3))

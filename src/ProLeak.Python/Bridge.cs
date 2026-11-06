@@ -465,7 +465,6 @@ public sealed partial class Bridge
     public long Pov(string owner, int unit, string json)
     {
         RequireMain("camera.pov");
-        _s.Gate.Demand(Capability.Actions);
         var view = View(json);
         if (_pov is { } held)
         {

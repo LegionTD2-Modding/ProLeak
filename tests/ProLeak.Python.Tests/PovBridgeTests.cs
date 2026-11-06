@@ -38,12 +38,14 @@ public class PovBridgeTests : IDisposable
     private long Pov(string owner, int unit, string json = "{}") => _f.Main.Run(() => _f.Runtime.Bridge.Pov(owner, unit, json));
 
     [Fact]
-    public void AViewIsRefusedInOfficialGamesAndAllowedInLocalOnes()
+    public void AViewWorksInOfficialGamesAsInLocalOnes()
     {
-        foreach (var queue in new[] { "Normal", "MediumBots" })
+        foreach (var queue in new[] { "Normal", "MediumBots", "Custom" })
         {
             Kind(queue);
-            Assert.Throws<NotAllowedHereException>(() => Pov("t.pov", 7));
+            var held = Pov("t.pov", 7);
+            Assert.True(_f.Runtime.Bridge.PovAlive(held));
+            _f.Main.Run(() => _f.Runtime.Bridge.PovEnd(held));
         }
         Local();
         var token = Pov("t.pov", 7, "{\"forward\": 0.5, \"show_unit\": true}");

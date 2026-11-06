@@ -147,13 +147,12 @@ sfx.play_global(path)  # (6)!
 
 ## camera
 
-[:material-lock: Local games only](plugin-permissions.md#capabilities){ .pl-local title="Needs the actions capability, which only local games allow" } (except `camera.get()` and the overview)
+[:material-lock: Local games only](plugin-permissions.md#capabilities){ .pl-local title="Needs the actions capability, which only local games allow" } (except reading, the unit views, the split screen and the overview)
 
 `camera.get()` returns `{x, y, z, yaw, pitch, fov}`, or None while the game has no camera.
-`camera.set(...)`,
-`camera.focus_unit(unit_id)`, `camera.reset()`, `camera.pov(...)`,
-`camera.third_person(...)`, `camera.split(...)` and `camera.invert()` need `actions`;
-`camera.split` also works in replays. `camera.invert()` turns the game's inverted camera on (the
+`camera.set(...)`, `camera.focus_unit(unit_id)`, `camera.reset()` and `camera.invert()` need
+`actions`. The unit views (`camera.pov(...)`, `camera.third_person(...)`) and
+`camera.split(...)` work on every server. `camera.invert()` turns the game's inverted camera on (the
 map seen from its other end, its panning turned with it) until `camera.invert(False)` or the end
 of the game.
 

@@ -826,7 +826,6 @@ class FakeBridge:
 
     def Pov(self, owner, unit, view):
         """Unit 7 exists; one view at a time, as the core keeps it."""
-        self.Demand("actions")
         if self.pov and self.pov[1] != owner:
             raise ArgumentException(f"camera.pov: {self.pov[1]} holds the camera view")
         if self.pov:
