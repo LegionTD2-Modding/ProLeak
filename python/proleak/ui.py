@@ -2069,8 +2069,9 @@ SCREENS = ("weekly_challenge",)
 
 
 def screen_button(screen: str, label: str | None, on_click: Callable[[], None] | None = None) -> None:
-    """A button at the bottom of one of the game's screens, in the game's own button look:
-    `"weekly_challenge"` (the weekly challenge's screen). Each plugin has one a screen.
+    """A button at the bottom of one of the game's screens, in the look of the screen's main
+    button: `"weekly_challenge"` (the weekly challenge's screen, its Start Challenge look). Each
+    plugin has one a screen.
 
     Args:
         screen: A name from [SCREENS][proleak.ui.SCREENS].

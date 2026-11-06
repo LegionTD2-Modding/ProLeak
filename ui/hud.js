@@ -116,7 +116,8 @@ var ProLeakHud = (function () {
       rule.textContent = css.join('\n');
     }
 
-    // A screen's view draws the plugins' buttons after its own children, at the bottom middle.
+    // A screen's view draws the plugins' buttons after its own children, at the bottom middle, as
+    // the game's emphasized button (the weekly challenge's Start Challenge, big and yellow).
     function patchScreen(screen) {
       var View = win[Screens[screen]];
       var React = win.React;
@@ -129,16 +130,17 @@ var ProLeakHud = (function () {
         if (!shown || ids.length === 0) { return shown; }
         var children = React.Children.toArray(shown.props.children);
         ids.forEach(function (id, i) {
+          var click = function () { send({ op: 'hud.click', id: id, key: 'screen' }); };
+          var label = screens[id].label;
+          var button = win.EmphasizedMenuButton
+            ? React.createElement(win.EmphasizedMenuButton, { name: label, displayName: label, behavior: click })
+            : React.createElement('div', { className: 'button big em', onMouseDown: click }, label);
           children.push(React.createElement('div', {
             key: 'proleak-screen-' + id,
-            className: 'button',
-            style: { position: 'absolute', bottom: (6 + 6 * i) + 'vh', left: '50%', transform: 'translateX(-50%)', padding: '1vh 2vh',
+            className: 'mission-select',
+            style: { position: 'absolute', bottom: (4 + 9 * i) + 'vh', left: '50%', transform: 'translateX(-50%)', margin: 0,
               pointerEvents: 'all', zIndex: 10 },
-            onMouseDown: function (e) {
-              if (e && e.stopPropagation) { e.stopPropagation(); }
-              send({ op: 'hud.click', id: id, key: 'screen' });
-            },
-          }, screens[id].label));
+          }, button));
         });
         return React.cloneElement(shown, {}, children);
       };

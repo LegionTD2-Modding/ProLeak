@@ -103,12 +103,18 @@ test('a screen button is drawn by the screen and a click goes back to its plugin
   };
   function WeeklyChallengeView() {}
   WeeklyChallengeView.prototype.render = function () { return React.createElement('div', {}, ['board']); };
-  const t = hud({ React, WeeklyChallengeView });
+  function EmphasizedMenuButton() {}
+  const t = hud({ React, WeeklyChallengeView, EmphasizedMenuButton });
   t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: 'Reverse' });
   const shown = new WeeklyChallengeView().render();
-  const button = shown.props.children[1];
-  assert.strictEqual(button.props.children, 'Reverse');
-  button.props.onMouseDown({});
+  // The game's own emphasized button, as the screen's Start Challenge, at the bottom middle.
+  const holder = shown.props.children[1];
+  assert.strictEqual(holder.props.className, 'mission-select');
+  assert.strictEqual(holder.props.style.position, 'absolute');
+  const button = holder.props.children;
+  assert.strictEqual(button.type, EmphasizedMenuButton);
+  assert.strictEqual(button.props.displayName, 'Reverse');
+  button.props.behavior();
   assert.deepStrictEqual(t.sent, [{ op: 'hud.click', id: 'a.b/screen/weekly_challenge', key: 'screen' }]);
   t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: null });
   assert.strictEqual(new WeeklyChallengeView().render().props.children.length, 1);

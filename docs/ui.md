@@ -217,7 +217,8 @@ menu over the game keeps them); a screen's button stays.
 - `ui.hide_hud(*parts)` hides `"ready_button"` or `"fighter_buttons"` (the bottom bar's fighter
   buttons; the bar stays) however often the game draws them, while any plugin hides them.
   `ui.hide_hud()` shows the plugin's parts again.
-- `ui.screen_button(screen, label, on_click)` adds a button at the bottom of a game screen:
+- `ui.screen_button(screen, label, on_click)` adds a button at the bottom of a game screen, in
+  the look of the screen's main button (the weekly challenge's Start Challenge):
   `"weekly_challenge"`, the weekly challenge's. `label=None` takes it away.
 
 ## Panels and scripts
