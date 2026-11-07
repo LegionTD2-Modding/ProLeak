@@ -17,6 +17,10 @@ var ProLeakHud = (function () {
   // The game screens a plugin may add a button to, by the game's view class.
   var Screens = { weekly_challenge: 'WeeklyChallengeView' };
 
+  function escapeHtml(text) {
+    return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
   // send(message) reaches ProLeak; redraw is a ProLeakRedraw.
   function create(doc, win, send, redraw) {
     var bars = {};      // id -> { side, value, image, outer, fill }
@@ -132,8 +136,9 @@ var ProLeakHud = (function () {
         ids.forEach(function (id, i) {
           var click = function () { send({ op: 'hud.click', id: id, key: 'screen' }); };
           var label = screens[id].label;
+          // The game's button writes its displayName into the page as HTML.
           var button = win.EmphasizedMenuButton
-            ? React.createElement(win.EmphasizedMenuButton, { name: label, displayName: label, behavior: click })
+            ? React.createElement(win.EmphasizedMenuButton, { name: label, displayName: escapeHtml(label), behavior: click })
             : React.createElement('div', { className: 'button big em', onMouseDown: click }, label);
           children.push(React.createElement('div', {
             key: 'proleak-screen-' + id,

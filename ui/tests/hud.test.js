@@ -116,6 +116,10 @@ test('a screen button is drawn by the screen and a click goes back to its plugin
   assert.strictEqual(button.props.displayName, 'Reverse');
   button.props.behavior();
   assert.deepStrictEqual(t.sent, [{ op: 'hud.click', id: 'a.b/screen/weekly_challenge', key: 'screen' }]);
+  // The game's button writes its displayName as HTML: a label shows as the text it is.
+  t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: '<img src=x onerror="go()">' });
+  assert.strictEqual(new WeeklyChallengeView().render().props.children[1].props.children.props.displayName,
+    '&lt;img src=x onerror=&quot;go()&quot;&gt;');
   t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: null });
   assert.strictEqual(new WeeklyChallengeView().render().props.children.length, 1);
 });
