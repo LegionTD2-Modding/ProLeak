@@ -26,12 +26,13 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
-    public void CameraSetRefusedInOfficialGamesAndAllowedInLocalOnes()
+    public void TheCameraIsSetInOfficialGamesAsInLocalOnes()
     {
         foreach (var queue in new[] { "Normal", "MediumBots" })
         {
             Kind(queue);
-            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 90}")));
+            _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 45}"));
+            Assert.Equal(45.0, _f.Game.CameraValues!["yaw"]);
         }
         Local();
         _f.Main.Run(() => _f.Runtime.Bridge.CameraSet("t.cam", "{\"yaw\": 90, \"fov\": 70.5}"));
@@ -41,12 +42,13 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
-    public void InvertingTheCameraIsRefusedInOfficialGamesAndAllowedInLocalOnes()
+    public void TheCameraIsInvertedInOfficialGamesAsInLocalOnes()
     {
         _f.Game.Inverted = null;
         Kind("Normal");
-        Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraInvert("t.cam", true)));
-        Assert.Null(_f.Game.Inverted);
+        _f.Main.Run(() => _f.Runtime.Bridge.CameraInvert("t.cam", true));
+        Assert.True(_f.Game.Inverted);
+        _f.Game.Inverted = null;
         Local();
         _f.Main.Run(() => _f.Runtime.Bridge.CameraInvert("t.cam", true));
         Assert.True(_f.Game.Inverted);
@@ -56,19 +58,19 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
-    public void CameraFocusAndResetRefusedInOfficialGamesAndAllowedInLocalOnes()
+    public void TheCameraIsFocusedAndResetInOfficialGamesAsInLocalOnes()
     {
+        _f.Game.CameraCalls = 0;
         foreach (var queue in new[] { "Normal", "MediumBots" })
         {
             Kind(queue);
-            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3)));
-            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam")));
+            _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3));
+            _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam"));
         }
-        Assert.Equal(0, _f.Game.CameraCalls);
         Local();
         _f.Main.Run(() => _f.Runtime.Bridge.CameraFocus("t.cam", 3));
         _f.Main.Run(() => _f.Runtime.Bridge.CameraReset("t.cam"));
-        Assert.Equal(2, _f.Game.CameraCalls);
+        Assert.Equal(6, _f.Game.CameraCalls);
         _f.Game.CameraCalls = 0;
         _f.Conn.Current = ConnectionSnapshot.Menu;
     }
@@ -111,16 +113,18 @@ public class CameraInputBridgeTests
     private const string Halves = "[[0, 0, 0.5, 1], [0.5, 0, 0.5, 1]]";
 
     [Fact]
-    public void ASplitThatFollowsTheMouseIsMadeInOfficialGamesWhosePanesOnlyTheirPlayerMoves()
+    public void ASplitThatFollowsTheMouseIsMadeAndItsPanesPointedInOfficialGames()
     {
         Kind("Normal");
+        _f.Game.Looks.Clear();
         var token = _f.Main.Run(() => _f.Runtime.Bridge.Split("t.split", Halves, true));
         try
         {
             Assert.Equal((2, true), (_f.Game.Panes!.Count, _f.Game.FollowsMouse));
-            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.PaneLook(token, 1, "{\"x\": 22, \"z\": 48}")));
-            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.PaneFit(token, 1, 0, 0, 10, 10)));
-            Assert.False(_f.Game.Looks.ContainsKey(1));
+            _f.Main.Run(() => _f.Runtime.Bridge.PaneLook(token, 1, "{\"x\": 22, \"z\": 48}"));
+            Assert.Equal(22f, _f.Game.Looks[1].X);
+            _f.Main.Run(() => _f.Runtime.Bridge.PaneFit(token, 0, 0, 0, 10, 10));
+            Assert.True(_f.Game.Looks.ContainsKey(0));
         }
         finally
         {

@@ -824,7 +824,6 @@ class FakeBridge:
         return json.dumps({"x": 0, "y": 20, "z": 0, "yaw": 0, "pitch": 60, "fov": 60})
 
     def CameraSet(self, owner, values):
-        self.Demand("actions")
         self.camera_set.append(json.loads(values))
 
     def Pov(self, owner, unit, view):
@@ -864,13 +863,12 @@ class FakeBridge:
                            "distance": self.pov_orbit.get("distance", v.get("distance", 6.0))})
 
     def CameraFocus(self, owner, unit):
-        self.Demand("actions")
+        self.camera_moves = getattr(self, "camera_moves", 0) + 1
 
     def CameraReset(self, owner):
-        self.Demand("actions")
+        self.camera_moves = getattr(self, "camera_moves", 0) + 1
 
     def CameraInvert(self, owner, on):
-        self.Demand("actions")
         self.inverted = bool(on)
 
     overview = False
@@ -925,11 +923,9 @@ class FakeBridge:
         return bool(self.split) and self.split[0] == token
 
     def PaneLook(self, token, pane, look):
-        self.Demand("actions")
         self._pane(token, pane).update(json.loads(look))
 
     def PaneFit(self, token, pane, min_x, min_z, max_x, max_z):
-        self.Demand("actions")
         self._pane(token, pane).update({"x": (min_x + max_x) / 2, "z": (min_z + max_z) / 2})
 
     def PaneJson(self, token, pane):

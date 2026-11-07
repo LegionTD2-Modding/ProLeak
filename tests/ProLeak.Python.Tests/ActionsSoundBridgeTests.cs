@@ -25,6 +25,23 @@ public class ActionsSoundBridgeTests
     }
 
     [Fact]
+    public void ChatSendRefusedInOfficialGamesAndAllowedInLocalOnes()
+    {
+        _f.Game.Sent.Clear();
+        foreach (var queue in new[] { "Normal", "MediumBots" })
+        {
+            Kind(queue);
+            Assert.Throws<NotAllowedHereException>(() => _f.Main.Run(() => _f.Runtime.Bridge.ChatSend("t.act", "gg")));
+        }
+        Assert.Empty(_f.Game.Sent);
+        Local();
+        _f.Main.Run(() => _f.Runtime.Bridge.ChatSend("t.act", "gg"));
+        Assert.Equal(new[] { "gg" }, _f.Game.Sent);
+        _f.Game.Sent.Clear();
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void ActionRefusedInOfficialGamesAndAllowedInLocalOnes()
     {
         const string args = "{\"unit\": 3, \"type\": \"gargoyle_unit_id\"}";

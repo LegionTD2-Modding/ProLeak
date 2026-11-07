@@ -294,7 +294,6 @@ public sealed partial class Bridge
     public void CameraSet(string owner, string json)
     {
         RequireMain("camera.set");
-        _s.Gate.Demand(Capability.Actions);
         Require();
         _s.Game.CameraSet(JsonObject.Numbers(json));
     }
@@ -331,7 +330,6 @@ public sealed partial class Bridge
     public void CameraFocus(string owner, int unit)
     {
         RequireMain("camera.focus_unit");
-        _s.Gate.Demand(Capability.Actions);
         Require();
         _s.Game.CameraFocus(unit);
     }
@@ -354,7 +352,6 @@ public sealed partial class Bridge
     public void CameraReset(string owner)
     {
         RequireMain("camera.reset");
-        _s.Gate.Demand(Capability.Actions);
         Require();
         _s.Game.CameraReset();
     }
@@ -362,7 +359,6 @@ public sealed partial class Bridge
     public void CameraInvert(string owner, bool on)
     {
         RequireMain("camera.invert");
-        _s.Gate.Demand(Capability.Actions);
         Require();
         _s.Game.CameraInvert(on);
     }
@@ -414,7 +410,6 @@ public sealed partial class Bridge
     public void PaneLook(long token, int pane, string json)
     {
         RequireMain("camera.pane");
-        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
         Require();
         CheckPane(token, pane);
         var (look, error) = ProLeak.Core.World.PaneLook.Parse(json);
@@ -425,7 +420,6 @@ public sealed partial class Bridge
     public void PaneFit(long token, int pane, double minX, double minZ, double maxX, double maxZ)
     {
         RequireMain("camera.pane");
-        if (!_s.Game.Replaying()) { _s.Gate.Demand(Capability.Actions); }
         Require();
         CheckPane(token, pane);
         if (!(minX < maxX && minZ < maxZ)) { throw new ArgumentException("pane.show: the part of the map runs from its smaller x and z to its larger ones"); }

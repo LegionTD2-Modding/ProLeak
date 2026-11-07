@@ -7,10 +7,11 @@ icon: material/shield-check
 ProLeak decides what a plugin may do from the game you are in:
 
 - In official games (matchmade, against bots, custom lobbies), a plugin watches the game and
-  shows things: it reads events and the game state, builds UI, plays sounds and answers chat
-  commands.
-- In [local games](local-games.md), a plugin may also act for the player, change cosmetics and
-  reach the game's classes directly.
+  changes what this computer shows: it reads events and the game state, builds UI, plays sounds,
+  moves the camera, splits the screen and answers chat commands.
+- In [local games](local-games.md), a plugin may also act for the player (anything that reaches
+  the game server: purchases, orders, chat), change cosmetics and reach the game's classes
+  directly.
 
 Each call that needs more than watching checks the game first, and a refused call raises
 `NotAllowedHere`.
@@ -34,8 +35,8 @@ disconnect. A queue type it does not know is `unknown`.
 
 | Capability | Allows | menu | official, unknown | local |
 |---|---|:-:|:-:|:-:|
-| `observe` | Events, editing incoming messages and game events, UI, sounds, the game's [assets](assets.md) other than cosmetics, reading the game | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } |
-| `actions` | Editing or cancelling `net.out.*` and this player's [purchases, send mode, signals, pings and emotes](player-actions.md), `actions.*`, `chat.send(text)`, camera moves other than a unit view (pointing a pane of a split screen too), `advanced.patch` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
+| `observe` | Events, editing incoming messages and game events, UI, sounds, the camera (moves, unit views, split-screen panes), the game's [assets](assets.md) other than cosmetics, reading the game | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } |
+| `actions` | What reaches the game server: editing or cancelling `net.out.*` and this player's [purchases, send mode, signals, pings and emotes](player-actions.md), `actions.*`, `chat.send(text)`; and `advanced.patch` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 | `cosmetics.modify` | Editing cosmetic fields and messages, and the [assets](assets.md#cosmetics) players buy | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 | `raw.access` | `advanced.type` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 

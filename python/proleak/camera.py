@@ -1,7 +1,6 @@
-"""Read the game camera and the mouse, and view the game from a unit. Moving the camera and
-pointing a pane of a split screen from code need the `actions` capability (local games and
-replays only). Reading, a unit view, splitting the screen into panes, and the overview of a game
-watched as a spectator need none."""
+"""Read and move the game camera, read the mouse, view the game from a unit and split the screen
+into panes. The camera only changes what this computer shows, so every call works on every
+server."""
 from __future__ import annotations
 
 import json
@@ -534,12 +533,10 @@ def split(columns: int = 2, rows: int = 1, areas: list[Area] | None = None, foll
     player keeps moving it. Life bars, effects and units show in every pane as in the game's own
     view.
 
-    Splitting works in any game; pointing a pane from code
-    ([Pane.look_at][proleak.camera.Pane.look_at], [Pane.show][proleak.camera.Pane.show]) needs
-    the `actions` capability, or a replay playing. Up to four panes show at once (each draws the
-    whole scene again, which costs frame time). One plugin holds the split at a time; it ends
-    with [unsplit][proleak.camera.unsplit], when the plugin unloads, when the game ends, or when
-    the [overview][proleak.camera.overview] takes the screen.
+    Up to four panes show at once (each draws the whole scene again, which costs frame time).
+    One plugin holds the split at a time; it ends with [unsplit][proleak.camera.unsplit], when
+    the plugin unloads, when the game ends, or when the [overview][proleak.camera.overview] takes
+    the screen.
 
     Args:
         columns: How many panes side by side.

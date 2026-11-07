@@ -50,12 +50,12 @@ def require(capability: str) -> None:
         capability: `observe`, `actions`, `cosmetics.modify` or `raw.access`.
 
     Example:
-        from proleak import camera, server
+        from proleak import actions, server
 
-        def tour():
+        def max_supply():
             # NotAllowedHere off a local server.
             server.require("actions")
-            camera.set(x=40, z=60, pitch=45)
+            actions.upgrade("upgrade_supply_research_id", 1)
     """
     with mapped():
         _runtime.bridge().Demand(str(capability))

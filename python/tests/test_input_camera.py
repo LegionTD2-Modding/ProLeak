@@ -1,7 +1,6 @@
 import pytest
 
 from proleak import _runtime, camera, input as pl_input
-from proleak.errors import NotAllowedHere
 
 
 def as_plugin(owner, fn):
@@ -22,13 +21,16 @@ def test_key_registers_a_watch_and_filters_modifiers(bridge):
     assert ("p.k", "F") not in bridge.keys
 
 
-def test_camera_set_needs_actions(bridge):
-    bridge.kind = "official_casual"
-    with pytest.raises(NotAllowedHere):
+def test_the_camera_moves_from_code_on_every_server(bridge):
+    for kind in ("official_ranked", "official_casual", "local"):
+        bridge.kind = kind
         as_plugin("p.c", lambda: camera.set(yaw=90))
-    bridge.kind = "local"
-    as_plugin("p.c", lambda: camera.set(yaw=90))
-    assert bridge.camera_set[-1]["yaw"] == 90
+        assert bridge.camera_set[-1]["yaw"] == 90
+        as_plugin("p.c", lambda: camera.focus_unit(3))
+        as_plugin("p.c", camera.reset)
+        as_plugin("p.c", camera.invert)
+        assert bridge.inverted is True
+    assert bridge.camera_moves == 6
     assert as_plugin("p.c", camera.get)["fov"] == 60
 
 
@@ -155,14 +157,12 @@ def test_the_overview_needs_no_capability_and_turns_on_and_off(bridge):
 
 
 
-def test_a_split_is_made_anywhere_and_its_panes_pointed_from_code_only_with_actions(bridge):
-    bridge.kind = "official_casual"
+def test_a_split_is_made_and_its_panes_pointed_from_code_on_every_server(bridge):
+    bridge.kind = "official_ranked"
     lanes, king = as_plugin("p.s", lambda: camera.split(2, follow_mouse=True))
     assert bridge.follows_mouse is True
-    with pytest.raises(NotAllowedHere):
-        as_plugin("p.s", lambda: king.look_at(x=22, z=48))
-    with pytest.raises(NotAllowedHere):
-        as_plugin("p.s", lambda: lanes.show(8, 77, 37, 92))
+    as_plugin("p.s", lambda: king.look_at(x=22, z=48))
+    assert (king.x, king.z) == (22, 48)
     as_plugin("p.s", camera.unsplit)
     bridge.kind = "local"
     lanes, king = as_plugin("p.s", lambda: camera.split(2))
