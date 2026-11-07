@@ -386,6 +386,44 @@ test('the Solo and Co-op screen asks for the modes and shows them after the game
   delete global.document;
 });
 
+test('the Legion TD 2 card opens its setup window, and Play there starts the game with the choice', () => {
+  global.ProLeakCards = require('../cards.js');
+  const b = loadBootstrap();
+  const popups = [];
+  global.showFullScreenPopup = (el, clickToClose) => popups.push([el, clickToClose]);
+  global.EmphasizedMenuButton = function EmphasizedMenuButton() {};
+  global.StandardMenuButton = function StandardMenuButton() {};
+  global.getTrainingPlayMenu = () => [];
+  const setup = { teams: 2, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false,
+    special_modes: ['giga_mercs'], arcade_mode_names: ['fog'] };
+  engine.trigger('loadView', 'training');
+  b.toPage({ op: 'modes.cards', id: 'core/modes', cards: [
+    { id: 'proleak:classic', title: 'Legion TD 2', subtitle: 'Local.', image: '../../proleak/classic-card.gif', setup }] });
+  const [card] = getTrainingPlayMenu();
+  assert.ok(card.extraClasses.split(' ').includes('proleak-card-classic'));
+  const before = b.sent.length;
+  card.behavior();
+  // The card plays nothing yet: the window opens, and stays open on a click beside it.
+  assert.strictEqual(b.sent.length, before);
+  const [[el, clickToClose]] = popups;
+  assert.strictEqual(clickToClose, false);
+  assert.deepStrictEqual([el.props.setup, el.props.mode], [setup, 'proleak:classic']);
+  const window = Object.assign({ props: el.props, setState(c) { Object.assign(this.state, c); } }, el.type);
+  window.state = window.getInitialState();
+  window.setState({ teams: 4, cheats: true });
+  const tree = window.render();
+  const play = (function find(n) {
+    if (!n || typeof n !== 'object') { return null; }
+    if (n.props && n.props.displayName === 'Play') { return n; }
+    return [].concat(n.children || [], n.props && n.props.children || []).reduce((got, c) => got || find(c), null);
+  }(tree));
+  play.props.behavior();
+  assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'proleak:classic',
+    setup: { teams: 4, cheats: true, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false } });
+  assert.ok(b.triggered.some((t) => t[0] === 'hideFullScreenPopup'));
+  ['showFullScreenPopup', 'EmphasizedMenuButton', 'StandardMenuButton', 'ProLeakCards'].forEach((n) => { delete global[n]; });
+});
+
 test('the same cards again leave the screen as it is, and reopening asks once more', () => {
   global.ProLeakCards = require('../cards.js');
   const b = loadBootstrap();
@@ -446,7 +484,8 @@ test('the game menu in a match shows the match through a plain background at the
     const b = loadBootstrap({ inGame: true });
     b.toPage({ op: 'gamemenu.backdrop', id: 'core/gamemenu', opacity: 0.3 });
     assert.strictEqual(styles['proleak-gamemenu'].textContent,
-      'html.proleak-gamemenu #WallpaperApp{opacity:0.3}html.proleak-gamemenu #WallpaperApp>.menu-backer{display:none}');
+      'html.proleak-gamemenu #ChatApp{display:none}'
+      + 'html.proleak-gamemenu #WallpaperApp{opacity:0.3}html.proleak-gamemenu #WallpaperApp>.menu-backer{display:none}');
     engine.trigger('loadView', 'gamemenu');
     assert.strictEqual(document.documentElement.className, 'proleak-gamemenu');
     engine.trigger('loadView', 'game');

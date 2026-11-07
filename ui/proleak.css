@@ -446,3 +446,22 @@
   padding-left: 1.6em; padding-right: 1.6em; overflow: hidden; text-overflow: ellipsis; }
 .proleak-field-bare .dropdown-button .proleak-dropdown-arrow { position: absolute; right: 0.6em; top: 50%; width: auto; float: none;
   transform: translateY(-50%); line-height: 0; }
+
+/* The Legion TD 2 card: its helmet (classic-card.gif, on a clear ground) over the game's lava card back. */
+.button.billboard.proleak-card-classic img.big { background: url('../hud/img/cards/lava/back.png') center / 100% 100% no-repeat; }
+
+/* The Legion TD 2 card's setup window, in the look of the game's options. */
+.proleak-setup { width: 900px; margin: auto; padding: 24px 32px; text-align: left; color: #ddd;
+  background: rgba(14, 22, 27, 0.95); border: 1px solid rgba(255, 255, 255, 0.5); }
+.proleak-setup-title { font-size: 3vh; line-height: 6vh; text-align: center; color: white; margin-bottom: 12px; }
+.proleak-setup-row { display: flex; align-items: center; padding: 10px 0; border-top: 1px solid rgba(255, 255, 255, 0.12); }
+.proleak-setup-label { width: 300px; flex: none; font-size: 2vh; color: white; }
+.proleak-setup-hint { font-size: 1.4vh; color: #9aa4a8; margin-top: 4px; }
+.proleak-setup-controls { flex: 1; display: flex; flex-wrap: wrap; }
+.proleak-setup-pick { margin: 3px; padding: 6px 14px; min-width: 70px; text-align: center; background: rgba(64, 64, 64, 0.8); }
+.proleak-setup-pick.picked { background: rgba(54, 89, 102, 1); outline: 1px solid #f3d36b; color: white; }
+.proleak-setup-dropdown { position: relative; }
+.proleak-setup-dropdown .dropdown-panel { position: absolute; z-index: 20; max-height: 40vh; overflow-y: auto; }
+.proleak-setup .toggle-button.disabled { opacity: 0.4; cursor: default; }
+.proleak-setup-buttons { display: flex; justify-content: center; margin-top: 20px; }
+.proleak-setup-buttons .button { margin: 0 12px; }

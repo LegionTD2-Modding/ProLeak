@@ -120,6 +120,7 @@ public sealed class ProLeakRuntime
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
         services.SetGameMenuOpacity = runtime.SetGameMenuOpacity;
+        services.SetLocalChoice = runtime.SetLocalChoice;
         // Held until the game's page is ready, as every message to it.
         ui.Send(LogHub.CoreSource, ProLeak.Core.Ui.GameMenuBackdrop.Message(config.GameMenuOpacity));
         services.SetReplayCatchUp = runtime.SetReplayCatchUp;
@@ -200,6 +201,12 @@ public sealed class ProLeakRuntime
     /// Main thread. Sets the game menu background's opacity in percent (0 to 100), saves it and
     /// gives it to the game's page, so the menu's next showing uses it.
     /// </summary>
+    public void SetLocalChoice(LocalChoice choice)
+    {
+        choice.ApplyTo(Config);
+        Config.Save(Paths.CoreConfigPath);
+    }
+
     public void SetGameMenuOpacity(int percent)
     {
         if (percent < 0 || percent > 100) { throw new ArgumentOutOfRangeException(nameof(percent), percent, "the game menu's opacity is a percent from 0 to 100"); }

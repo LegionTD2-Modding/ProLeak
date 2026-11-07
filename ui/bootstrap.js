@@ -149,9 +149,27 @@
   // The game modes' cards follow the game's own on its Solo & Co-op screen (the training view).
   P.modeCards = [];
 
+  // The Legion TD 2 card opens its setup window, and Play there starts the game with the choice.
+  var Setup = null;
+  function setupWindow(c) {
+    if (typeof window.showFullScreenPopup !== 'function') { return; }
+    if (!Setup) {
+      var close = function () { engine.trigger('hideFullScreenPopup'); };
+      Setup = ProLeakCards.setupClass(React, function () {
+        return { EmphasizedMenuButton: window.EmphasizedMenuButton, StandardMenuButton: window.StandardMenuButton };
+      }, function (choice, mode) {
+        close();
+        send({ op: 'modes.play', id: 'core/modes', mode: mode, setup: choice });
+      }, close);
+    }
+    window.showFullScreenPopup(React.createElement(Setup, { setup: c.setup, mode: c.id, key: JSON.stringify(c.setup) }), false);
+  }
+
   function cardItems() {
     if (!window.ProLeakCards) { return []; }
-    return ProLeakCards.items(P.modeCards, function (c) { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); }, function (c) {
+    return ProLeakCards.items(P.modeCards, function (c) {
+      if (c.setup) { setupWindow(c); } else { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); }
+    }, function (c) {
       if (typeof window.showFullScreenPopup === 'function') { window.showFullScreenPopup(ProLeakCards.infoPopup(React, c), true); }
     });
   }

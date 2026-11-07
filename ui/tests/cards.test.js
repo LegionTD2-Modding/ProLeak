@@ -153,3 +153,74 @@ test('in rows, the cards in the right half of each row open their tooltip leftwa
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
   assert.match(css, /\.billboard\.proleak-tip-left \.tab-tooltip-below \.tooltiptext \{ left: auto; right: 0; \}/);
 });
+
+// The setup window as the game draws it: its state, and its tree after each change.
+function setupWindow(setup, buttons) {
+  const played = [];
+  let closed = 0;
+  const Setup = Cards.setupClass(React, () => buttons || {}, (choice, mode) => played.push([choice, mode]), () => { closed += 1; });
+  const w = Object.assign({ props: { setup, mode: 'proleak:classic' }, setState(c) { Object.assign(this.state, c); } }, Setup);
+  w.state = w.getInitialState();
+  const nodes = () => (function all(n) {
+    if (!n || typeof n !== 'object') { return []; }
+    return [n].concat(...[].concat(n.children || []).map(all));
+  }(w.render()));
+  const byText = (text) => nodes().find((n) => n.children && n.children[0] === text
+    || n.props && n.props.displayName === text);
+  return { w, played, nodes, byText, closed: () => closed };
+}
+
+const SETUP = { teams: null, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false, income_and_chill: false,
+  special_modes: ['giga_mercs', 'leak_2_win'], arcade_mode_names: ['x2', 'fog'] };
+
+test('the setup window opens on the last choice, the game modes off when none is set', () => {
+  const t = setupWindow(SETUP);
+  assert.deepStrictEqual(Cards.choiceOf(t.w.state), { teams: null, cheats: false, special_mode: null, arcade_modes: [], gold_rush: false,
+    income_and_chill: false });
+  assert.strictEqual(t.w.state.modes, false);
+  // No mode rows while the game modes are off.
+  assert.strictEqual(t.byText('Special mode'), undefined);
+  const kept = setupWindow(Object.assign({}, SETUP, { teams: 4, arcade_modes: ['fog'] }));
+  assert.deepStrictEqual([kept.w.state.teams, kept.w.state.modes], [4, true]);
+  assert.ok(kept.byText('Special mode'));
+});
+
+test('the players, the cheats and each mode are picked in the window, and Play sends them', () => {
+  const t = setupWindow(SETUP);
+  t.byText('2v2').props.onMouseDown();
+  t.byText('Off').props.onMouseDown();           // the cheats' toggle, first of the two
+  assert.strictEqual(t.w.state.cheats, true);
+  const toggles = t.nodes().filter((n) => n.props && /toggle-button/.test(n.props.className));
+  toggles[1].props.onMouseDown();                 // the game modes
+  t.byText('None').props.onMouseDown();            // opens the special modes' list
+  assert.strictEqual(t.w.state.open, true);
+  t.byText('Leak 2 Win').props.onMouseDown();
+  t.byText('Fog').props.onMouseDown();
+  t.byText('Play').props.onMouseDown();
+  assert.deepStrictEqual(t.played, [[{ teams: 2, cheats: true, special_mode: 'leak_2_win', arcade_modes: ['fog'], gold_rush: false,
+    income_and_chill: false }, 'proleak:classic']]);
+  // Turning the game modes off leaves every mode out of the choice, and Back closes the window.
+  t.w.setState({ modes: false });
+  assert.deepStrictEqual(Cards.choiceOf(t.w.state).arcade_modes, []);
+  t.byText('Back').props.onMouseDown();
+  assert.strictEqual(t.closed(), 1);
+});
+
+test('Gold Rush waits for a side of more than two players, the classic map', () => {
+  const t = setupWindow(Object.assign({}, SETUP, { income_and_chill: true }));
+  const rush = () => t.nodes().filter((n) => n.props && /toggle-button/.test(n.props.className))[2];
+  assert.ok(/disabled/.test(rush().props.className));
+  assert.strictEqual(rush().props.onMouseDown, null);
+  t.w.setState({ teams: 4 });
+  assert.ok(!/disabled/.test(rush().props.className));
+});
+
+test('the window\'s Play and Back are the game\'s own buttons when it has them', () => {
+  function EmphasizedMenuButton() {}
+  function StandardMenuButton() {}
+  const t = setupWindow(SETUP, { EmphasizedMenuButton, StandardMenuButton });
+  assert.strictEqual(t.byText('Play').type, EmphasizedMenuButton);
+  assert.strictEqual(t.byText('Back').type, StandardMenuButton);
+  t.byText('Play').props.behavior();
+  assert.strictEqual(t.played.length, 1);
+});

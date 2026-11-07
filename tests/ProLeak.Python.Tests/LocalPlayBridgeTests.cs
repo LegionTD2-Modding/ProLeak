@@ -1,4 +1,5 @@
 using System;
+using ProLeak.Core.Config;
 using Xunit;
 
 namespace ProLeak.Python.Tests;
@@ -21,7 +22,10 @@ public class LocalPlayBridgeTests : IDisposable
         _f.Runtime.Config.LocalGameElo = null;
         _f.Runtime.Config.LocalMap = null;
         _f.Runtime.Config.LocalAutoPick = null;
+        LocalChoice.Parse(Plain).Choice!.ApplyTo(_f.Runtime.Config);
     }
+
+    private const string Plain = "{\"teams\":null,\"cheats\":false,\"special_mode\":null,\"arcade_modes\":[],\"gold_rush\":false,\"income_and_chill\":false}";
 
     private string? AsCore(Func<string?> call) => _f.Main.Run(() => _f.Host.Run(() =>
     {
@@ -77,5 +81,34 @@ public class LocalPlayBridgeTests : IDisposable
         _f.Runtime.Config.LocalAutoPickSeconds = 15;
         AsCore(() => _f.Runtime.Bridge.PlayLocally());
         Assert.Equal(("random:random", 15), (_f.Game.Local?.AutoPick, _f.Game.Local?.AutoPickSeconds));
+    }
+
+    [Fact]
+    public void TheLegionTd2CardsChoicePlaysAndIsKeptForTheNextGame()
+    {
+        _f.Runtime.Config.Dev = true;
+        const string choice = "{\"teams\":2,\"cheats\":true,\"special_mode\":\"giga_mercs\",\"arcade_modes\":[\"fog\",\"x2\"],"
+            + "\"gold_rush\":false,\"income_and_chill\":true}";
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.PlayClassic(choice));
+        Assert.Equal(0, _f.Game.LocalPlays);
+        Assert.Null(AsCore(() => _f.Runtime.Bridge.PlayClassic(choice)));
+        var local = _f.Game.Local!;
+        Assert.Equal((2, true, "giga_mercs", true, false), (local.Teams, local.Sandbox, local.SpecialMode, local.IncomeAndChill, local.GoldRush));
+        Assert.Equal(new[] { "fog", "x2" }, local.ArcadeModes);
+        var saved = CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath);
+        Assert.Equal((2, true, "giga_mercs"), (saved.LocalTeams, saved.LocalSandbox, saved.LocalSpecialMode));
+        Assert.Equal(new[] { "fog", "x2" }, saved.LocalArcadeModes);
+        // The card opens on it next time.
+        Assert.Contains("\"special_mode\":\"giga_mercs\"", _f.Runtime.Bridge.ModesJson());
+    }
+
+    [Fact]
+    public void AChoiceTheConfigWouldRefuseNeitherPlaysNorIsKept()
+    {
+        _f.Runtime.Config.Dev = true;
+        var problem = AsCore(() => _f.Runtime.Bridge.PlayClassic(Plain.Replace("\"special_mode\":null", "\"special_mode\":\"turbo\"")));
+        Assert.Contains("special_mode", problem);
+        Assert.Equal(0, _f.Game.LocalPlays);
+        Assert.Null(_f.Runtime.Config.LocalSpecialMode);
     }
 }

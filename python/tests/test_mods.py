@@ -813,7 +813,26 @@ def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
     assert (card["subtitle"], card["tooltip"], card["hue"], card["info"], card["info_popup"]) == (
         "Attack the weekly build.", "Two lanes.", 120.0, "Rules", "Attack it.\n\n- One\n- Two")
     # Only what the card shows goes to the page.
-    assert set(card) == {"id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup"}
+    assert set(card) == {"id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup"}
+
+
+SETUP = {"teams": 2, "cheats": True, "special_mode": None, "arcade_modes": ["fog"], "gold_rush": False, "income_and_chill": False}
+
+
+def test_the_legion_td_2_card_opens_on_the_last_choice_and_plays_the_new_one(bridge):
+    bridge.modes_json[0]["setup"] = dict(SETUP, special_modes=["giga_mercs"], arcade_mode_names=["fog"])
+    bridge.modes_json.append(REVERSE)
+    shown = _open_modes(bridge)
+    assert shown["cards"][0]["setup"]["teams"] == 2 and shown["cards"][1]["setup"] is None
+    choice = dict(SETUP, teams=4)
+    _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "proleak:classic", "setup": choice}))
+    assert bridge.classic_plays == [choice]
+    bridge.classic_answer = "special_mode: expected one of giga_mercs, or null"
+    _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "proleak:classic", "setup": choice}))
+    assert [m["text"] for _, m in bridge.ui if m["op"] == "toast"] == ["Special_mode: expected one of giga_mercs, or null"]
+    # A plugin's card plays its mode, whatever setup a message carries.
+    _runtime.ui_event("core", json.dumps({"op": "modes.play", "id": "core/modes", "mode": "kidev.rev:rev", "setup": choice}))
+    assert bridge.mode_plays == ["kidev.rev:rev"] and len(bridge.classic_plays) == 2
 
 
 def test_only_the_core_asks_for_the_cards(bridge):

@@ -34,7 +34,7 @@ def install():
 _joined_early = [False]
 
 
-_CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup")
+_CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup")
 
 
 def _send_cards():
@@ -46,11 +46,17 @@ def _send_cards():
     ui._send("core", {"op": "modes.cards", "id": "core/modes", "cards": cards})
 
 
-def _play_card(mode_id):
-    """A mode's card on the Solo & Co-op screen was clicked."""
+def _play_card(mode_id, setup=None):
+    """A mode's card on the Solo & Co-op screen was clicked; the Legion TD 2 card's comes with its
+    setup window's choice."""
     mode = next((m for m in json.loads(str(_runtime.bridge().ModesJson())) if m["id"] == mode_id), None)
     if mode is None:
         ui.toast(f"There is no mode {mode_id} any more.", header="Game modes")
+        return
+    if setup is not None and mode["owner"] == "proleak":
+        problem = _runtime.bridge().PlayClassic(json.dumps(setup))
+        if problem is not None:
+            ui.toast(ui._sentence(problem), header="Game modes")
         return
     _play_mode(mode)
 

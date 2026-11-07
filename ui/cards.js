@@ -95,7 +95,7 @@ var ProLeakCards = (function () {
       var item = {
         key: 'proleak-mode-' + i, menuId: 'proleak-mode-' + i, name: 'proleak-mode', proleak: true,
         displayName: escapeHtml(c.title), description: description(c), image: c.image, content: null, disabled: false,
-        disabledTooltip: '', extraClasses: 'proleak-card proleak-card-' + i + ' proleak-hue-' + hueOf(c),
+        disabledTooltip: '', extraClasses: 'proleak-card proleak-card-' + i + ' proleak-hue-' + hueOf(c) + (c.setup ? ' proleak-card-classic' : ''),
         behavior: function () { play(c); },
       };
       if (c.info) {
@@ -167,8 +167,112 @@ var ProLeakCards = (function () {
     });
   }
 
+  // The Legion TD 2 card's setup: the players a side, the sandbox's cheats, and the game's own
+  // modes. Each name shows as the game's queues and lobbies call it.
+  var Teams = [[null, 'Solo'], [2, '2v2'], [4, '4v4']];
+  var SpecialNames = {
+    super_fiesta: 'Super Fiesta', ordered_chaos: 'Ordered Chaos', double_lock_in: 'Double Lock-In', lizard_invasion: 'Lizard Invasion',
+    blitz: 'Blitz', dual_build_duel: 'Dual Build Duel', giga_mercs: 'Giga Mercs', leak_2_win: 'Leak 2 Win', superhero: 'Superhero',
+    mini_and_wumbo: 'Mini and Wumbo', tower_defense: 'Tower Defense', pve: 'PvE', vanilla: 'Vanilla',
+  };
+  var ArcadeNames = {
+    x2: 'X2', no_t1s: 'No T1s', duel: 'Duel', chaos: 'Chaos', all_visible: 'All Visible', hybrid: 'Hybrid', prophet: 'Prophet',
+    team_mercenaries: 'Team Mercenaries', fog: 'Fog', no_saving: 'No Saving', extra_gold: 'Extra Gold', mastermind: 'Mastermind',
+  };
+  // Gold Rush plays on the classic map, which a side of more than two players takes.
+  var GoldRushTeams = 3;
+
+  function nameOf(names, key) { return names[key] || String(key).replace(/_/g, ' '); }
+
+  // What the window sends: the game modes off leave every mode out.
+  function choiceOf(s) {
+    return {
+      teams: s.teams, cheats: s.cheats, special_mode: s.modes ? s.special : null, arcade_modes: s.modes ? s.arcade.slice() : [],
+      gold_rush: s.modes && s.goldRush, income_and_chill: s.modes && s.incomeAndChill,
+    };
+  }
+
+  // The setup window's class. `game()` gives the game's EmphasizedMenuButton and
+  // StandardMenuButton (none: plain buttons in their look); play(choice, mode) starts the game
+  // and close() closes the window. Its props: the card's setup and mode.
+  function setupClass(React, game, play, close) {
+    var h = React.createElement;
+
+    // The game's options toggle: lit when on, grey and outlined when off.
+    function toggle(on, text, act, disabled) {
+      var style = on ? {} : { background: '#909090', outline: '1px solid white' };
+      return h('div', { className: 'toggle-button button' + (disabled ? ' disabled' : ''), style: style,
+        onMouseDown: disabled ? null : act }, text);
+    }
+
+    function button(kind, label, act) {
+      var buttons = game();
+      if (buttons[kind]) { return h(buttons[kind], { name: label, displayName: label, behavior: act }); }
+      return h('div', { className: 'button big' + (kind === 'EmphasizedMenuButton' ? ' em' : ''), onMouseDown: act }, label);
+    }
+
+    function row(label, hint, controls) {
+      return h('div', { className: 'proleak-setup-row' },
+        h('div', { className: 'proleak-setup-label' }, label, hint ? h('div', { className: 'proleak-setup-hint' }, hint) : null),
+        h('div', { className: 'proleak-setup-controls' }, controls));
+    }
+
+    return React.createClass({
+      getInitialState: function () {
+        var c = this.props.setup || {};
+        var arcade = (c.arcade_modes || []).slice();
+        return {
+          teams: c.teams === 2 || c.teams === 4 ? c.teams : null, cheats: !!c.cheats, special: c.special_mode || null, arcade: arcade,
+          goldRush: !!c.gold_rush, incomeAndChill: !!c.income_and_chill, open: false,
+          modes: !!(c.special_mode || arcade.length || c.gold_rush || c.income_and_chill),
+        };
+      },
+      render: function () {
+        var self = this;
+        var s = this.state;
+        var c = this.props.setup || {};
+        var set = function (change) { return function () { self.setState(change); }; };
+        var flip = function (key) { return function () { var change = {}; change[key] = !self.state[key]; self.setState(change); }; };
+        var rows = [
+          row('Players', 'You and ProLeak bots in the other seats.', Teams.map(function (t) {
+            return h('div', { key: String(t[1]), className: 'button proleak-setup-pick' + (s.teams === t[0] ? ' picked' : ''),
+              onMouseDown: set({ teams: t[0] }) }, t[1]);
+          })),
+          row('Cheats', 'The sandbox: 10000 gold and mythium, an hour to build, and its chat commands.',
+            toggle(s.cheats, s.cheats ? 'On' : 'Off', flip('cheats'))),
+          row('Game modes', 'The special and arcade modes of the game\'s own queues.', toggle(s.modes, s.modes ? 'On' : 'Off', flip('modes'))),
+        ];
+        if (s.modes) {
+          var specials = [null].concat(c.special_modes || []);
+          rows.push(row('Special mode', null, h('div', { className: 'proleak-setup-dropdown' },
+            h('div', { className: 'hide-popup-backer fixed' + (s.open ? '' : ' hidden'), onMouseDown: set({ open: false }) }),
+            h('div', { className: 'dropdown-button button', onMouseDown: set({ open: true }) }, s.special ? nameOf(SpecialNames, s.special) : 'None'),
+            h('div', { className: 'dropdown-panel' + (s.open ? '' : ' hidden') }, specials.map(function (m) {
+              return h('div', { key: String(m), className: 'dropdown-item' + (m === s.special ? ' selected' : ''),
+                onMouseDown: set({ special: m, open: false }) }, m ? nameOf(SpecialNames, m) : 'None');
+            })))));
+          rows.push(row('Arcade modes', null, (c.arcade_mode_names || []).map(function (m) {
+            var on = s.arcade.indexOf(m) >= 0;
+            return h('div', { key: m, className: 'button proleak-setup-pick' + (on ? ' picked' : ''), onMouseDown: function () {
+              self.setState({ arcade: on ? self.state.arcade.filter(function (x) { return x !== m; }) : self.state.arcade.concat([m]) });
+            } }, nameOf(ArcadeNames, m));
+          })));
+          var rush = s.teams !== null && s.teams >= GoldRushTeams;
+          rows.push(row('Gold Rush', rush ? null : 'Plays on the 4v4 map.', toggle(s.goldRush && rush, s.goldRush && rush ? 'On' : 'Off', flip('goldRush'), !rush)));
+          rows.push(row('Income and Chill', null, toggle(s.incomeAndChill, s.incomeAndChill ? 'On' : 'Off', flip('incomeAndChill'))));
+        }
+        return h('div', { id: 'ProLeakLocalSetup', className: 'proleak-setup' },
+          h('div', { className: 'proleak-setup-title' }, 'Legion TD 2'),
+          h('div', { className: 'proleak-setup-rows' }, rows),
+          h('div', { className: 'proleak-setup-buttons' },
+            button('StandardMenuButton', 'Back', close),
+            button('EmphasizedMenuButton', 'Play', function () { play(choiceOf(self.state), self.props.mode); })));
+      },
+    });
+  }
+
   var api = { items: items, hueRules: hueRules, applyHues: applyHues, infoPopup: infoPopup, menuClass: menuClass, rotate: rotate,
-    rowsFor: rowsFor, rowWidth: rowWidth, DefaultHue: DefaultHue, RowCards: RowCards };
+    rowsFor: rowsFor, rowWidth: rowWidth, setupClass: setupClass, choiceOf: choiceOf, DefaultHue: DefaultHue, RowCards: RowCards };
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; }
   return api;
 }());

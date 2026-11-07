@@ -1113,7 +1113,8 @@ def _dispatch(owner, msg):
                 _runtime.run_reported(owner, "ui change", w.on_change, value)
     elif op == "modes.play" and owner == "core":
         from . import _mods
-        _runtime.run_reported(owner, "mode card", _mods._play_card, str(msg.get("mode", "")))
+        setup = msg.get("setup")
+        _runtime.run_reported(owner, "mode card", _mods._play_card, str(msg.get("mode", "")), setup if isinstance(setup, dict) else None)
     elif op == "modes.want" and owner == "core":
         from . import _mods
         _runtime.run_reported(owner, "mode cards", _mods._send_cards)

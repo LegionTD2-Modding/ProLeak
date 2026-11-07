@@ -19,10 +19,17 @@ game.
 1. In the main menu, open **Solo & Co-op**.
 2. Pick a card after the game's own: **Legion TD 2** plays the game as the official server does;
    each other card is a [game mode](modes.md) from a plugin.
-3. The game is prepared, and the loading screen opens with ProLeak's logo.
+3. The Legion TD 2 card opens its setup window. Pick the players (**Solo**, **2v2** or **4v4**,
+   see [Teams and bots](#teams-and-bots)), turn **Cheats** on for the [sandbox](#sandbox), and
+   turn **Game modes** on to pick a [special mode, arcade modes](#special-modes), Gold Rush or
+   Income and Chill. Press **Play**.
+4. The game is prepared, and the loading screen opens with ProLeak's logo.
 
-The `local_*` keys of `ProLeak/config/proleak.yml` set up local games. ProLeak reads the file as
-the game starts, so a change applies after a restart. A 2v2 sandbox against bots:
+The setup window writes its choice to the `local_teams`, `local_sandbox`, `local_special_mode`,
+`local_arcade_modes`, `local_gold_rush` and `local_income_and_chill` keys of
+`ProLeak/config/proleak.yml`, and opens on it the next time. The other `local_*` keys of that file
+set up the rest. ProLeak reads the file as the game starts, so a change made there applies after a
+restart. A 2v2 sandbox against bots:
 
 ```yaml
 dev: true

@@ -41,7 +41,7 @@
     <EmbeddedResource Include="$(RefsDir)VERSION" LogicalName="ProLeak.Game.refs.VERSION" />
   </ItemGroup>
   <ItemGroup>
-    <EmbeddedResource Include="../../ui/*.js;../../ui/*.css;../../ui/*.svg;../../ui/mode-card.gif" LogicalName="ProLeak.Game.ui.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../ui/*.js;../../ui/*.css;../../ui/*.svg;../../ui/mode-card.gif;../../ui/classic-card.gif" LogicalName="ProLeak.Game.ui.%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="RequireGameAssemblies" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')"

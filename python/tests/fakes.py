@@ -455,7 +455,7 @@ class FakeBridge:
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
-             "PlayLocally": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder", "MoveOldRecordings": "recorder",
+             "PlayLocally": "local-server", "PlayClassic": "local-server", "Watch": "playback", "WatchControl": "playback", "ShareRecording": "recorder", "MoveOldRecordings": "recorder",
              "ChatSay": "chat", "ChatSend": "chat", "AssetBundleLoad": "assets.models", "AssetDoodadSet": "assets.map",
              "AssetDoodadJson": "assets.map", "AssetDoodadsJson": "assets.map", "AssetDoodadsNearJson": "assets.map", "AssetEffectPlay": "assets.effects", "AssetEffectSwap": "assets.effects",
              "AssetLighting": "assets.lighting", "AssetLoaded": "assets.resources", "AssetMapReplace": "assets.map",
@@ -558,6 +558,9 @@ class FakeBridge:
     def PlayLocally(self):
         self.local_plays = getattr(self, "local_plays", 0) + 1
         return self.local_answer
+    def PlayClassic(self, choice):
+        self.classic_plays = getattr(self, "classic_plays", []) + [json.loads(choice)]
+        return getattr(self, "classic_answer", None)
     def DistributionJson(self): return json.dumps(self.distribution)
     def StreamStatusJson(self): return json.dumps(self.stream)
 

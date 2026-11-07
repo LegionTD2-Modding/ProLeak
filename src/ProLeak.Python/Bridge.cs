@@ -68,6 +68,8 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     /// <summary>Sets the game menu background's opacity in percent and saves it (the runtime's).</summary>
     public Action<int> SetGameMenuOpacity { get; set; } = _ => { };
+    /// <summary>Keeps the Legion TD 2 card's choice in the config and saves it (the runtime's).</summary>
+    public Action<LocalChoice> SetLocalChoice { get; set; } = _ => { };
     /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
     public Action<ProLeak.Core.Recording.CatchUp> SetReplayCatchUp { get; set; } = _ => { };
     /// <summary>Sets the key acting as a modifier (none clears it) and saves it (the runtime's): null, or why not.</summary>
@@ -712,6 +714,21 @@ public sealed partial class Bridge
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
 
+    /// <summary>
+    /// Starts the plain local game with the Legion TD 2 card's choice (<see cref="LocalChoice"/>
+    /// JSON), which the config keeps for the next one: null, or why not.
+    /// </summary>
+    public string? PlayClassic(string json)
+    {
+        RequireModsMenu("PlayClassic");
+        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
+        Require();
+        var (choice, error) = LocalChoice.Parse(json);
+        if (choice == null) { return error; }
+        _s.SetLocalChoice(choice);
+        return _s.Game.PlayLocally(_s.Config.LocalSettings);
+    }
+
     /// <summary>The game modes plugins registered.</summary>
     public Modes.ModeHost GameModes { get; }
 
@@ -793,19 +810,22 @@ public sealed partial class Bridge
         return path;
     }
 
-    /// <summary>The modes, as JSON: the default game first, then each plugin's.</summary>
-    public string ModesJson() => Json.Write(new[] { ClassicMode }.Concat(GameModes.Catalog.Modes.Select(m => new Dictionary<string, object?>
+    /// <summary>The modes, as JSON: the default game first (with the choice its card opens on), then each plugin's.</summary>
+    public string ModesJson() => Json.Write(new[] { Classic() }.Concat(GameModes.Catalog.Modes.Select(m => new Dictionary<string, object?>
     {
         ["id"] = m.Id, ["owner"] = m.Owner, ["name"] = m.Name, ["title"] = m.Title, ["map"] = m.Map, ["players"] = m.Players,
         ["subtitle"] = m.Card.Subtitle, ["image"] = m.Card.Image, ["tooltip"] = m.Card.Tooltip, ["hue"] = m.Card.Hue,
         ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup, ["playing"] = GameModes.Running?.Id == m.Id,
     })).ToList());
 
-    private static readonly Dictionary<string, object?> ClassicMode = new()
+    // The Legion TD 2 card glows the orange of its lava back.
+    private const int ClassicHue = 25;
+
+    private Dictionary<string, object?> Classic() => new()
     {
         ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "", ["players"] = 0,
-        ["subtitle"] = "The game as the official server plays it, on this computer.", ["image"] = ProLeak.Python.Modes.ModeCatalog.DefaultImage,
-        ["tooltip"] = "", ["hue"] = null, ["info"] = "", ["info_popup"] = "", ["playing"] = false,
+        ["subtitle"] = "The game as the official server plays it, on this computer.", ["image"] = ProLeak.Python.Modes.ModeCatalog.ClassicImage,
+        ["tooltip"] = "", ["hue"] = ClassicHue, ["info"] = "", ["info_popup"] = "", ["playing"] = false, ["setup"] = LocalChoice.Of(_s.Config).ToCard(),
     };
 
     /// <summary>
@@ -1581,6 +1601,7 @@ public sealed partial class Bridge
         ["ModePlay"] = "local-server",
         ["ModeRegister"] = "local-server",
         ["PlayLocally"] = "local-server",
+        ["PlayClassic"] = "local-server",
         ["Pov"] = "camera",
         ["PovJson"] = "camera",
         ["PovSet"] = "camera",
