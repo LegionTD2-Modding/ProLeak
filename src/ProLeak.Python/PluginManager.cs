@@ -297,6 +297,24 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         _log.Log(LogHub.CoreSource, LogLevel.Info, $"loaded {p.Id} {m.Version}");
     }
 
+    // What the entry module's on_timeout hook is told when it ran past its own budget: it is not
+    // called again for that.
+    private const string TimeoutHook = "on_timeout";
+
+    // A plugin back from a handler that ran past its budget: its entry module's on_timeout hook
+    // learns which (a view or a hold the handler started may be one the plugin never kept).
+    private void TimedOut(PluginInfo p, string where)
+    {
+        if (where == TimeoutHook) { return; }
+        var budget = _config.BudgetFor(p.Id).HandlerMs;
+        _host.Run(() =>
+        {
+            using var caller = _host.Caller.Enter(p.Id);
+            try { _host.Runtime.InvokeMethod("timed_out", p.Id.ToPython(), budget.ToPython(), where.ToPython()).Dispose(); }
+            catch (Exception e) { OnHandlerException(p.Id, TimeoutHook, PythonHandler.Translate(p.Id, e)); }
+        });
+    }
+
     private void Unload(PluginInfo p, PluginState after, string reason)
     {
         if (p.State != PluginState.Loaded) { Set(p, after, reason); return; }
@@ -368,7 +386,11 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                     Unload(p, PluginState.Faulted, r.Reason);
                     break;
                 case PluginRequestKind.Resume:
-                    if (p.State == PluginState.Loaded) { p.Active = true; }
+                    if (p.State == PluginState.Loaded)
+                    {
+                        p.Active = true;
+                        TimedOut(p, r.Reason);
+                    }
                     break;
                 case PluginRequestKind.Unload:
                     Unload(p, PluginState.Disabled, r.Reason.Length > 0 ? r.Reason : "unloaded");
@@ -540,7 +562,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             // Out for the rest of the frame either way: no second stall before the boundary.
             p.Active = false;
             if (_overruns.Record(owner)) { Request(PluginRequestKind.Fault, owner, $"{where} ran past its time budget {Overruns} times within 10 s"); }
-            else { Request(PluginRequestKind.Resume, owner, ""); }
+            else { Request(PluginRequestKind.Resume, owner, where); }
         }
         else if (_faults.Record(owner))
         {

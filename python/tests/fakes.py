@@ -850,6 +850,12 @@ class FakeBridge:
         if token in self.owned:
             self.owned.pop(token)[2]()
 
+    def PovEndHeld(self, owner):
+        if not self.pov or self.pov[1] != owner:
+            return False
+        self.owned.pop(self.pov[0])[2]()
+        return True
+
     def PovAlive(self, token): return bool(self.pov) and self.pov[0] == token
 
     def PovJson(self, token):

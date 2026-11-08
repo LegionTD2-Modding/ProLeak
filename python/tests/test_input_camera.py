@@ -202,3 +202,13 @@ def test_camera_invert_turns_the_games_inverted_camera_on_and_off(bridge):
     assert bridge.inverted is True
     _runtime.invoke("p.test", 2000, lambda: camera.invert(False))
     assert bridge.inverted is False
+
+
+def test_end_view_ends_the_view_the_plugin_holds_even_without_its_handle(bridge):
+    bridge.kind = "local"
+    assert as_plugin("p.v", camera.end_view) is False
+    as_plugin("p.v", lambda: camera.pov(7))          # the handle is dropped, as a timed-out handler drops it
+    assert as_plugin("p.other", camera.end_view) is False
+    assert bridge.pov is not None
+    assert as_plugin("p.v", camera.end_view) is True
+    assert bridge.pov is None

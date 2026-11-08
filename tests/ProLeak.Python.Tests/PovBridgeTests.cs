@@ -107,4 +107,16 @@ public class PovBridgeTests : IDisposable
         Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.PovSet(token, "{\"up\": 99}")));
         Assert.Contains("\"anchor\":\"head\"", _f.Runtime.Bridge.PovJson(token));
     }
+
+    [Fact]
+    public void ThePluginHoldingAViewEndsItWithoutItsToken()
+    {
+        Assert.False(_f.Main.Run(() => _f.Runtime.Bridge.PovEndHeld("t.pov")));
+        var token = Pov("t.pov", 7);
+        Assert.False(_f.Main.Run(() => _f.Runtime.Bridge.PovEndHeld("t.pov2")));
+        Assert.True(_f.Runtime.Bridge.PovAlive(token));
+        Assert.True(_f.Main.Run(() => _f.Runtime.Bridge.PovEndHeld("t.pov")));
+        Assert.False(_f.Runtime.Bridge.PovAlive(token));
+        Assert.Equal(0, _f.Runtime.Owners.Count("t.pov"));
+    }
 }

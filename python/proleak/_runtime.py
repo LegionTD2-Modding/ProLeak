@@ -248,6 +248,13 @@ def _warn_stray_on_load(plugin_id, module_name, entry_module, hook):
                                               "so call it from there")
 
 
+def timed_out(plugin_id, budget_ms, where):
+    """A handler of the plugin ran past its budget: its entry module's `on_timeout` learns where."""
+    hook = getattr(_entries.get(plugin_id), "on_timeout", None)
+    if callable(hook):
+        invoke(plugin_id, budget_ms, hook, str(where))
+
+
 def unload_plugin(plugin_id, budget_ms):
     mod = _entries.pop(plugin_id, None)
     hook = getattr(mod, "on_unload", None) if mod is not None else None

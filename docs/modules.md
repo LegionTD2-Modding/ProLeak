@@ -220,7 +220,8 @@ Both return a `Pov`:
 
 One plugin holds the view at a time. It ends with `view.end()`, when its unit leaves the game,
 when the plugin unloads, or when the player moves the camera with the minimap or a camera key.
-The camera then goes back to where it was.
+The camera then goes back to where it was. `camera.end_view()` ends the view the plugin holds
+without its `Pov`, and returns False when it holds none.
 
 ### A split screen
 

@@ -434,6 +434,23 @@ class Pov:
 
 
 
+def end_view() -> bool:
+    """End the unit view this plugin holds and put the camera back; False when it holds none.
+
+    It ends the view whether or not the plugin still has its [Pov][proleak.camera.Pov]: a handler
+    that ran past its budget right after [pov][proleak.camera.pov] returned never kept it.
+
+    Example:
+        from proleak import camera
+
+        def on_timeout(where):
+            camera.end_view()
+    """
+    _runtime.require_main("camera.end_view")
+    with mapped():
+        return bool(_runtime.bridge().PovEndHeld(_runtime.owner_of()))
+
+
 Area = tuple[float, float, float, float]
 
 _held = {}              # plugin id -> its split's token

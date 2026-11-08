@@ -493,6 +493,15 @@ public sealed partial class Bridge
         _s.Owners.Remove(token);
     }
 
+    /// <summary>Main thread. Ends the unit view <paramref name="owner"/> holds, if any: false when it holds none.</summary>
+    public bool PovEndHeld(string owner)
+    {
+        RequireMain("camera.end_view");
+        if (_pov is not { } held || held.Owner != owner) { return false; }
+        _s.Owners.Remove(held.Token);
+        return true;
+    }
+
     public bool PovAlive(long token) => _pov?.Token == token;
 
     public string PovJson(long token)

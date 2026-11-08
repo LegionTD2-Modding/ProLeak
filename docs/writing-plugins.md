@@ -126,13 +126,27 @@ raises `BlockingCallOnMainThread`.
 
 | Code | Budget |
 |---|---|
-| Handlers, UI callbacks, timers | 50 ms |
+| Handlers, UI callbacks, timers, `on_timeout` | 50 ms |
 | `on_load`, `on_unload` | 2 s |
 
 Past the budget ProLeak raises `PluginTimeout` inside the handler, lets the game continue with
 the event unchanged, and skips the plugin's code for the rest of that frame. The third time
 within 10 s, it unloads the plugin as `faulted`. A player can raise one plugin's budgets in
 [Settings](settings.md#plugin-time-limits).
+
+At the next frame, the entry module's `on_timeout(where)` runs, with `where` naming what ran
+past its budget (an event name such as `input.key`, or a callback such as `ui click`). The
+timeout can land just after a call that started something the plugin then never kept, such as a
+unit view, so `on_timeout` puts such things back. An `on_timeout` that runs past its own budget
+is not called again for it.
+
+```python
+from proleak import camera
+
+
+def on_timeout(where):
+    camera.end_view()
+```
 
 An exception in a handler is logged with its traceback, and the event goes on as if that
 handler had done nothing. Five exceptions from one plugin within 10 s unload it as `faulted`.

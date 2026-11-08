@@ -298,6 +298,36 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void ATimedOutPluginsOnTimeoutLearnsWhereAsItResumes()
+    {
+        var id = PluginKit.UniqueId("late");
+        PluginKit.Write(Plugins, id, "from proleak import log, on\n@on('chat.send', pre=True)\ndef h(ev):\n    while True:\n        pass\n"
+            + "def on_timeout(where):\n    log.info('timed out in ' + where)\n");
+        Load(id);
+        Chat("a");
+        // The plugin stays out for the rest of the frame, its hook with it.
+        Assert.DoesNotContain(_f.Ring.Snapshot(id), r => r.Message.StartsWith("timed out", StringComparison.Ordinal));
+        Frame();
+        Assert.Single(_f.Ring.Snapshot(id), r => r.Message == "timed out in chat.send");
+        Assert.True(_f.Runtime.Plugins.IsRunning(id));
+    }
+
+    [Fact]
+    public void AnOnTimeoutThatRunsPastItsBudgetIsNotCalledForItself()
+    {
+        var id = PluginKit.UniqueId("later");
+        PluginKit.Write(Plugins, id, "from proleak import on\n@on('chat.send', pre=True)\ndef h(ev):\n    while True:\n        pass\n"
+            + "def on_timeout(where):\n    while True:\n        pass\n");
+        Load(id);
+        Chat("a");
+        Frame();
+        Frame();
+        Frame();
+        Assert.Single(_f.Faults, x => x.Owner == id && x.Event == "on_timeout");
+        Assert.True(_f.Runtime.Plugins.IsRunning(id));
+    }
+
+    [Fact]
     public void TheThirdTimeoutWithinTenSecondsFaultsThePlugin()
     {
         var id = PluginKit.UniqueId("spin3");
