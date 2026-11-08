@@ -193,6 +193,15 @@ public interface IGameServices
     string TabBuildJson(ushort player);
 
     /// <summary>
+    /// Main thread. Selects <paramref name="units"/> as the game's click does, replacing the selection
+    /// unless <paramref name="add"/>; those of them now selected.
+    /// </summary>
+    IReadOnlyList<short> SelectUnits(IReadOnlyList<short> units, bool add);
+
+    /// <summary>Main thread. Deselects <paramref name="units"/>, or every unit when null.</summary>
+    void DeselectUnits(IReadOnlyList<short>? units);
+
+    /// <summary>
     /// Main thread. The game's unit panel for <paramref name="unit"/> as it is now, kept under a
     /// handle; 0 for a unit the game does not hold. With <paramref name="follow"/> it is taken again
     /// as the unit dies or the game hides it.
@@ -388,6 +397,8 @@ public sealed class NullGameServices : IGameServices
     public string WatchStatusJson() => "null";
     public string WeeklyWinnerJson() => "null";
     public string TabBuildJson(ushort player) => "[]";
+    public IReadOnlyList<short> SelectUnits(IReadOnlyList<short> units, bool add) => throw new InvalidOperationException("not in game");
+    public void DeselectUnits(IReadOnlyList<short>? units) => throw new InvalidOperationException("not in game");
     public string RegionJson(string name) => "null";
     public long UnitPanelTake(short unit, bool follow) => 0;
     public void UnitPanelShow(long handle) { }

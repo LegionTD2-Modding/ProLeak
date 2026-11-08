@@ -202,3 +202,19 @@ def test_a_players_tab_build_is_read_from_the_scoreboard(game):
     build = as_plugin(enemy.tab_build)
     assert game.tab_read == 5
     assert [(f.unit_type, f.unit_id, f.x, f.z, f.placed_at) for f in build] == [("peewee_unit_id", 31, 12.5, 20.0, 64000)]
+
+
+def test_select_replaces_the_selection_or_adds_to_it_and_leaves_out_what_the_game_would_not_select(game):
+    for kind in ("official_ranked", "local"):
+        game.kind = kind
+        picked = as_plugin(lambda: world.select(6, world.unit(8)))
+        assert [u.id for u in picked] == [6, 8] and game.selection == [6, 8]
+    assert [u.id for u in as_plugin(lambda: world.select(40, add=True))] == [40]
+    assert game.selection == [6, 8, 40]
+    # A king here cannot be selected: with nothing left to select, the selection stays.
+    assert as_plugin(lambda: world.select(2)) == []
+    assert game.selection == [6, 8, 40]
+    as_plugin(lambda: world.deselect(8))
+    assert game.selection == [6, 40]
+    as_plugin(world.deselect)
+    assert game.selection == []

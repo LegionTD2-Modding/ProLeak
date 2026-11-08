@@ -151,6 +151,28 @@ Name comparisons ignore case.
 
 To find the units an aura touches, look for its buff: `world.units(buff="<buff type>")`.
 
+## Selecting units
+
+`world.select(*units, add=False)` selects units for you as clicking them does: the selection
+rings, the unit panel and the game's selection keys follow. It replaces the selection unless
+`add=True`, and returns the units now selected. A unit the game would not let you select (hidden,
+dead, or marked unselectable) is left out; with none left, the selection stays as it is.
+`world.deselect(*units)` takes units out of the selection, and with none given clears it.
+
+Selecting works on every server: it changes what your computer shows. As for a click, the game
+tells its server which unit the panel shows.
+
+```python
+from proleak import input, world
+
+
+@input.key("F2")
+def my_king(ev):
+    you = world.player()
+    if you is not None:
+        world.select(*world.units(kind="king", owner=you))
+```
+
 ## Game data
 
 | Call | Returns |

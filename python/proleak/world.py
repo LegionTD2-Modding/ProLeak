@@ -883,6 +883,57 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
     return out
 
 
+def _ids(units):
+    return json.dumps([int(getattr(u, "id", u)) for u in units])
+
+
+def select(*units: Unit | int, add: bool = False) -> list[Unit]:
+    """Select units for the player, as clicking them does: their selection rings, the unit panel
+    and the game's own selection keys follow. Returns those now selected.
+
+    The selection is replaced unless `add` is True. A unit the game would not let the player select
+    (a hidden or dead one, or one it marks unselectable) is left out, and with none left the
+    selection stays as it is. Fighters, workers, kings, mercenaries and the wave's creatures can all
+    be selected, the other players' too. Selecting changes only what this computer shows, so it
+    works on every server; the game tells its server which unit the panel shows, as for a click.
+
+    Args:
+        *units: The units, as [Unit][proleak.world.Unit] objects or ids.
+        add: Adds to the selection in place of replacing it.
+
+    Example:
+        from proleak import input, world
+
+        @input.key("F2")
+        def my_king(ev):
+            you = world.player()
+            if you is not None:
+                world.select(*world.units(kind="king", owner=you))
+    """
+    _runtime.require_main("world.select")
+    with mapped():
+        picked = json.loads(str(_runtime.bridge().SelectJson(_ids(units), bool(add))))
+    return [u for u in (unit(i) for i in picked) if u is not None]
+
+
+def deselect(*units: Unit | int) -> None:
+    """Take units out of the player's selection; with none given, clear the selection.
+
+    Args:
+        *units: The units, as [Unit][proleak.world.Unit] objects or ids.
+
+    Example:
+        from proleak import input, world
+
+        @input.key("F3")
+        def drop_workers(ev):
+            world.deselect(*world.units(kind="worker"))
+    """
+    _runtime.require_main("world.deselect")
+    with mapped():
+        _runtime.bridge().Deselect(_ids(units) if units else None)
+
+
 def __getattr__(name):
     if name == "wave":
         return (_header() or {}).get("wave", 0)

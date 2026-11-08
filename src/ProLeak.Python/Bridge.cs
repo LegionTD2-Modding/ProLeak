@@ -867,6 +867,32 @@ public sealed partial class Bridge
         return _s.Game.TabBuildJson(Convert.ToUInt16(slot));
     }
 
+    /// <summary>
+    /// Main thread. Selects the units (a JSON list of ids) as the game's click does, replacing the
+    /// selection unless <paramref name="add"/>: those now selected, as a JSON list.
+    /// </summary>
+    public string SelectJson(string json, bool add)
+    {
+        RequireMain("world.select");
+        Require();
+        return Json.Write(_s.Game.SelectUnits(UnitIds(json, "world.select"), add).Select(u => Convert.ToInt32(u)).ToList());
+    }
+
+    /// <summary>Main thread. Deselects the units (a JSON list of ids), or every unit when null.</summary>
+    public void Deselect(string? json)
+    {
+        RequireMain("world.deselect");
+        Require();
+        _s.Game.DeselectUnits(json == null ? null : UnitIds(json, "world.deselect"));
+    }
+
+    private static IReadOnlyList<short> UnitIds(string json, string api)
+    {
+        if (JsonTree.Parse(json) is not IReadOnlyList<object?> list) { throw new ArgumentException($"{api}: expected a list of unit ids"); }
+        return list.Select(v => short.TryParse(v as string, System.Globalization.NumberStyles.None, System.Globalization.CultureInfo.InvariantCulture, out var id)
+            ? id : throw new ArgumentException($"{api}: there is no unit {v}")).ToList();
+    }
+
     // Each kept unit panel's game handle, by its token.
     private readonly Dictionary<long, long> _panelHandles = new();
 
@@ -1605,6 +1631,8 @@ public sealed partial class Bridge
         ["ModeRegister"] = "local-server",
         ["PlayLocally"] = "local-server",
         ["PlayClassic"] = "local-server",
+        ["SelectJson"] = "world",
+        ["Deselect"] = "world",
         ["Pov"] = "camera",
         ["PovJson"] = "camera",
         ["PovSet"] = "camera",

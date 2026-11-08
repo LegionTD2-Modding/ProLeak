@@ -451,7 +451,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "WorldHeaderJson": "world", "WorldUnitJson": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "PingsHold": "ui", "PaneLook": "camera",
+             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "SelectJson": "world", "Deselect": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "PingsHold": "ui", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -917,6 +917,19 @@ class FakeBridge:
 
     def RegionJson(self, name):
         return json.dumps([11.5, 97.5, 13.5, 99.5]) if name == "Spawn1" else "null"
+
+    def SelectJson(self, ids, add):
+        """The units of the world but its kings can be selected, as the game's click selects them."""
+        w = json.loads(self.world) if self.world is not None else {"units": []}
+        selectable = {u["id"] for u in w["units"] if u.get("class") != "ai_king" and not u.get("hidden")}
+        current = getattr(self, "selection", [])
+        picked = [i for i in dict.fromkeys(json.loads(ids)) if i in selectable]
+        if picked:
+            self.selection = (current if add else []) + [i for i in picked if add is False or i not in current]
+        return json.dumps([i for i in dict.fromkeys(json.loads(ids)) if i in getattr(self, "selection", [])])
+
+    def Deselect(self, ids):
+        self.selection = [] if ids is None else [i for i in getattr(self, "selection", []) if i not in json.loads(ids)]
 
     def TabBuildJson(self, slot):
         self.tab_read = slot

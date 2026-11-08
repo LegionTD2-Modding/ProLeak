@@ -242,6 +242,15 @@ internal sealed class GameServices : IGameServices
 
     public string TabBuildJson(ushort player) => World.TabBuild.Json(player, Started);
 
+    public IReadOnlyList<short> SelectUnits(IReadOnlyList<short> units, bool add) =>
+        Started ? World.UnitSelect.Select(units, add) : throw new InvalidOperationException("world.select: no game is running");
+
+    public void DeselectUnits(IReadOnlyList<short>? units)
+    {
+        if (!Started) { throw new InvalidOperationException("world.deselect: no game is running"); }
+        World.UnitSelect.Deselect(units);
+    }
+
     public string RegionJson(string name) => World.Regions.Json(name, Started);
 
     private ProLeak.Core.Ui.KeptPanels<Ui.UnitPanels.Taken>? _panels;

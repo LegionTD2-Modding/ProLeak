@@ -237,6 +237,19 @@ public sealed class FakeGame : IGameServices
     public void UnitPanelDrop(long handle) => Panels.Remove(handle);
     public List<bool> RightClickPingsSet { get; } = new();
     public void RightClickPings(bool on) => RightClickPingsSet.Add(on);
+    /// <summary>Units 3 and 7 can be selected; the selection as the game holds it.</summary>
+    public List<short> Selection { get; } = new();
+    public IReadOnlyList<short> SelectUnits(IReadOnlyList<short> units, bool add)
+    {
+        var (clear, select) = ProLeak.Core.World.SelectionPlan.For(Selection, units, add, u => u == 3 || u == 7);
+        if (clear) { Selection.Clear(); }
+        Selection.AddRange(select);
+        return units.Where(Selection.Contains).Distinct().ToList();
+    }
+    public void DeselectUnits(IReadOnlyList<short>? units)
+    {
+        if (units == null) { Selection.Clear(); } else { Selection.RemoveAll(units.Contains); }
+    }
     public List<ushort> TabBuildsRead { get; } = new();
     public string TabBuildJson(ushort player)
     {
