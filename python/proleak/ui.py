@@ -2095,6 +2095,32 @@ def screen_button(screen: str, label: str | None, on_click: Callable[[], None] |
              {"op": "hud.screen", "screen": screen, "label": None})
 
 
+def extend_tooltip(action: int, on: bool = True) -> None:
+    """Show the extended text of a HUD action's tooltip, as holding Ctrl does; `on=False` shows its
+    short text again.
+
+    The tooltip keeps it while it shows (letting go of Ctrl shows the short text again). A
+    `tooltip.shown` event names the action whose tooltip shows.
+
+    Args:
+        action: The action, as `tooltip.shown` gives it.
+        on: True for the extended text, False for the short one.
+
+    Example:
+        from proleak import on, ui
+
+        @on("tooltip.shown")
+        def always_extended(ev):
+            if ev.long_text:
+                ui.extend_tooltip(ev.action)
+    """
+    _runtime.require_main("ui.extend_tooltip")
+    if isinstance(action, bool) or not isinstance(action, int) or action < 1:
+        raise ValueError("ui.extend_tooltip: an action is a number from 1, as tooltip.shown gives it")
+    owner = _runtime.owner_of()
+    _send(owner, {"op": "tooltip.extend", "id": f"{owner}/tooltip", "action": action, "on": bool(on)})
+
+
 MENUS = ("launcher", "play", "training", "challenge", "campaign", "learn", "codex", "options", "store", "myprofile",
          "matchhistory", "leaderboards", "guild", "news", "credits", "gamemenu")
 """The game's menus [open_menu][proleak.ui.open_menu] goes to, by the game's own view names."""

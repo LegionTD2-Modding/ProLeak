@@ -294,6 +294,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             services.GroundImageShare = UiHost.ShareGroundImage;
             services.IconShare = UiHost.SharePluginIcon;
             UiHost.FromJs += json => Runtime?.Ui.FromGame(json);
+            UiHost.Tooltip += (name, fields) =>
+            {
+                var rt = Runtime;
+                if (rt != null && rt.Bus.HasHandlers(name, ProLeak.Core.Events.Phase.Post)) { rt.Bus.Post(name, new ProLeak.Core.Events.DictionaryPayload(fields), rt.Frame); }
+            };
         }
         services.Data.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
         services.Slow = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, "slow: " + m);

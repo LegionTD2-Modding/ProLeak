@@ -51,5 +51,19 @@ public static class InputSpecs
         CuratedFields.Field("button", FieldType.Integer, typeof(int), doc: "0 left, 1 right, 2 middle."),
     }, cancellable: false, postOnly: true, doc: "The player clicks a pickable placed model. The game takes the click as one on a unit: it gives no ground order.");
 
-    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold, ModelHovered, ModelUnhovered, ModelClicked };
+    public static readonly EventSpec TooltipShown = new("tooltip.shown", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("action", FieldType.Integer, typeof(int), doc: "The HUD action whose tooltip shows: a button of the bottom bar (a fighter, a mercenary, an upgrade, a king upgrade)."),
+        CuratedFields.Field("header", FieldType.String, typeof(string), doc: "Its title, as plain text."),
+        CuratedFields.Field("subheader", FieldType.String, typeof(string), doc: "Its second line, as plain text."),
+        CuratedFields.Field("text", FieldType.String, typeof(string), doc: "Its text, as plain text."),
+        CuratedFields.Field("long_text", FieldType.String, typeof(string), doc: "Its extended text (what Ctrl shows), as plain text; empty when it has none."),
+    }, cancellable: false, postOnly: true, doc: "The tooltip of a HUD action shows (the cursor moves onto its button). ui.extend_tooltip shows its extended text.");
+
+    public static readonly EventSpec TooltipHidden = new("tooltip.hidden", EventOrigin.Curated, new[]
+    {
+        CuratedFields.Field("action", FieldType.Integer, typeof(int), doc: "The HUD action whose tooltip went."),
+    }, cancellable: false, postOnly: true, doc: "The tooltip of a HUD action goes (the cursor leaves its button).");
+
+    public static readonly IReadOnlyList<EventSpec> All = new[] { Click, Hover, Key, ModeTold, ModelHovered, ModelUnhovered, ModelClicked, TooltipShown, TooltipHidden };
 }

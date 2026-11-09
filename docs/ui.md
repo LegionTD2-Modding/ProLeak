@@ -221,6 +221,25 @@ menu over the game keeps them); a screen's button stays.
   the look of the screen's main button (the weekly challenge's Start Challenge):
   `"weekly_challenge"`, the weekly challenge's. `label=None` takes it away.
 
+## Tooltips
+
+When the tooltip of a HUD action shows (the cursor moves onto a button of the bottom bar: a
+fighter, a mercenary, an upgrade, a king upgrade), plugins get a `tooltip.shown` event with the
+action's number and its texts as plain text: `header`, `subheader`, `text` and `long_text`, the
+extended text Ctrl shows. `tooltip.hidden` follows when it goes. `ui.extend_tooltip(action)` shows
+the extended text as holding Ctrl does, and `ui.extend_tooltip(action, on=False)` the short one
+again; letting go of Ctrl also shows the short one.
+
+```python
+from proleak import on, ui
+
+
+@on("tooltip.shown")
+def always_extended(ev):
+    if ev.long_text:
+        ui.extend_tooltip(ev.action)
+```
+
 ## Going to a menu
 
 `ui.open_menu(view, tab=None, unit=None)` goes straight to a place in the game's menus, as the

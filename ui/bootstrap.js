@@ -44,6 +44,8 @@
   var Hud = window.ProLeakHud ? ProLeakHud.create(window.document, window, function (m) { send(m); }, Redraw) : null;
   // Plugins going to a place in the game's menus.
   var Navigate = window.ProLeakNavigate ? ProLeakNavigate.create(window, engine, Redraw) : null;
+  // The HUD actions' tooltips, reported to plugins, which may open their extended text.
+  var Tooltips = window.ProLeakTooltips ? ProLeakTooltips.create(engine, Redraw, function (m) { send(m); }) : null;
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
@@ -448,6 +450,7 @@
     'hud.screen': function (m) { if (Hud) { Hud.screen(m); } },
     'hud.left': function () { if (Hud) { Hud.left(); } },
     'menu.go': function (m) { if (Navigate) { Navigate.go(m); } },
+    'tooltip.extend': function (m) { if (Tooltips) { Tooltips.extend(m); } },
     'panel.set': function (m) { ProLeakPanels.set(m, send); },
     'panel.remove': function (m) { ProLeakPanels.remove(m.id); },
     'panel.send': function (m) { ProLeakPanels.deliver(m.id, m.evt, m.data); },

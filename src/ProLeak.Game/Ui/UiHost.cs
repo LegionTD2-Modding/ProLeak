@@ -25,7 +25,7 @@ internal sealed class UiHost
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
         "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "classic-card.gif", "caveicons.js", "cameras.js", "optionsback.js", "gamemenu.js", "sliders.js",
-        "hud.js", "redraw.js", "navigate.js",
+        "hud.js", "redraw.js", "navigate.js", "tooltips.js",
     };
     private static UiHost? _instance;
 
@@ -56,6 +56,9 @@ internal sealed class UiHost
     }
 
     public event Action<string>? FromJs;
+
+    /// <summary>The page reports a HUD action's tooltip shown or hidden: the event's name and fields.</summary>
+    public event Action<string, Dictionary<string, object?>>? Tooltip;
 
     /// <summary>The game bound its UI view: the game is running. Raised on the main thread.</summary>
     public event Action? Bound;
@@ -116,6 +119,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/redraw.js\"></script>"
                    + "<script src=\"proleak/hud.js\"></script>"
                    + "<script src=\"proleak/navigate.js\"></script>"
+                   + "<script src=\"proleak/tooltips.js\"></script>"
                    + "<script src=\"proleak/hudchat.js\"></script>"
                    + "<script src=\"proleak/stickers.js\"></script>"
                    + "<script src=\"proleak/cards.js\"></script>"
@@ -289,6 +293,15 @@ internal sealed class UiHost
                     var player = int.TryParse(ProLeak.Core.Text.JsonTree.Str(hover, "player"), out var p) ? p : 0;
                     WatchHud.Hover(player, ProLeak.Core.Text.JsonTree.Str(hover, "all") == "true", ProLeak.Core.Text.JsonTree.Str(hover, "fade") ?? "",
                         ProLeak.Core.Text.JsonTree.Str(hover, "auto") == "true", ProLeak.Core.Text.JsonTree.Str(hover, "legion") == "true");
+                }
+                return;
+            }
+            if (m.Op == "tooltip.shown" || m.Op == "tooltip.hidden")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> tip
+                    && ProLeak.Core.Ui.Tooltips.Fields(m.Op, tip) is { } fields)
+                {
+                    Tooltip?.Invoke(m.Op, fields);
                 }
                 return;
             }

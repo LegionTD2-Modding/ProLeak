@@ -438,3 +438,13 @@ def test_open_menu_goes_to_a_menu_tab_and_codex_unit_and_only_where_a_click_coul
                         (lambda: ui.open_menu("codex", tab=0), "a tab"), (lambda: ui.open_menu("codex", tab=True), "a tab")):
         with pytest.raises(ValueError, match=match):
             as_plugin("p.nav", call)
+
+
+def test_extend_tooltip_asks_the_page_for_the_extended_text(bridge):
+    as_plugin("p.tip", lambda: ui.extend_tooltip(7))
+    assert sent(bridge, "tooltip.extend")[-1] == {"op": "tooltip.extend", "id": "p.tip/tooltip", "action": 7, "on": True}
+    as_plugin("p.tip", lambda: ui.extend_tooltip(7, on=False))
+    assert sent(bridge, "tooltip.extend")[-1]["on"] is False
+    for bad in (0, True, "7"):
+        with pytest.raises(ValueError, match="an action"):
+            as_plugin("p.tip", lambda bad=bad: ui.extend_tooltip(bad))
