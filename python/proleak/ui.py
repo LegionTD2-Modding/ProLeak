@@ -2093,3 +2093,50 @@ def screen_button(screen: str, label: str | None, on_click: Callable[[], None] |
     _hud_clicks[hud_id] = {} if on_click is None or label is None else {"screen": on_click}
     _hud_set(owner, {"op": "hud.screen", "id": hud_id, "screen": screen, "label": None if label is None else str(label)},
              {"op": "hud.screen", "screen": screen, "label": None})
+
+
+MENUS = ("launcher", "play", "training", "challenge", "campaign", "learn", "codex", "options", "store", "myprofile",
+         "matchhistory", "leaderboards", "guild", "news", "credits", "gamemenu")
+"""The game's menus [open_menu][proleak.ui.open_menu] goes to, by the game's own view names."""
+IN_GAME_MENUS = ("gamemenu", "options", "codex", "myprofile")
+"""The menus a game's own Escape menu reaches, the only ones [open_menu][proleak.ui.open_menu] goes to during a game."""
+
+
+def open_menu(view: str, tab: int | str | None = None, unit: str | None = None) -> None:
+    """Go to a place in the game's menus at once, as the player's clicks would.
+
+    The game opens the view, then picks the tab once it has drawn the view's tabs, and for the
+    Codex shows a unit's page. During a game only the menus the Escape menu reaches open
+    ([IN_GAME_MENUS][proleak.ui.IN_GAME_MENUS]).
+
+    Args:
+        view: A name from [MENUS][proleak.ui.MENUS], such as `"codex"` or `"options"`.
+        tab: The tab, by its number from the left (1 is the first) or the name the game gives
+            it in its menu items, ignoring case, such as `"Units"` in the Codex.
+        unit: The Codex only: the unit type whose page shows, such as `"peewee_unit_id"`.
+
+    Example:
+        from proleak import input, ui, world
+
+        @input.key("C", alt=True)
+        def codex(ev):
+            you = world.player()
+            picked = you.selected() if you else []
+            if picked:
+                ui.open_menu("codex", tab="Units", unit=picked[0].type)
+    """
+    _runtime.require_main("ui.open_menu")
+    from . import data, server
+    if view not in MENUS:
+        raise ValueError(f"ui.open_menu: no menu {view!r} (the menus are {', '.join(MENUS)})")
+    if server.kind != "menu" and view not in IN_GAME_MENUS:
+        raise ValueError(f"ui.open_menu: during a game only {', '.join(IN_GAME_MENUS)} open")
+    if tab is not None and not ((isinstance(tab, int) and not isinstance(tab, bool) and tab >= 1) or (isinstance(tab, str) and tab)):
+        raise ValueError("ui.open_menu: a tab is a number from 1 or a name")
+    if unit is not None:
+        if view != "codex":
+            raise ValueError("ui.open_menu: a unit's page is in the codex")
+        if data.unit(str(unit)) is None:
+            raise ValueError(f"ui.open_menu: there is no unit {unit!r}")
+    owner = _runtime.owner_of()
+    _send(owner, {"op": "menu.go", "id": f"{owner}/menu", "view": view, "tab": tab, "unit": None if unit is None else str(unit)})

@@ -421,3 +421,20 @@ def test_a_screen_button_calls_its_plugin_until_taken_away(bridge):
     assert pressed == [1]
     with pytest.raises(ValueError, match="no screen"):
         as_plugin("p.sb", lambda: ui.screen_button("shop", "Go"))
+
+
+def test_open_menu_goes_to_a_menu_tab_and_codex_unit_and_only_where_a_click_could(bridge):
+    from tests.gamedata import TABLES
+    bridge.tables = TABLES
+    bridge.kind = "menu"
+    as_plugin("p.nav", lambda: ui.open_menu("leaderboards", tab=2))
+    assert sent(bridge, "menu.go")[-1] == {"op": "menu.go", "id": "p.nav/menu", "view": "leaderboards", "tab": 2, "unit": None}
+    bridge.kind = "official_ranked"
+    as_plugin("p.nav", lambda: ui.open_menu("codex", tab="Units", unit="peewee_unit_id"))
+    assert sent(bridge, "menu.go")[-1]["unit"] == "peewee_unit_id"
+    for call, match in ((lambda: ui.open_menu("store"), "during a game"), (lambda: ui.open_menu("shop"), "no menu"),
+                        (lambda: ui.open_menu("options", unit="peewee_unit_id"), "in the codex"),
+                        (lambda: ui.open_menu("codex", unit="nobody_unit_id"), "no unit"),
+                        (lambda: ui.open_menu("codex", tab=0), "a tab"), (lambda: ui.open_menu("codex", tab=True), "a tab")):
+        with pytest.raises(ValueError, match=match):
+            as_plugin("p.nav", call)

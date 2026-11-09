@@ -12,9 +12,9 @@ var ProLeakRedraw = (function () {
     var subscribers = {};   // view name -> [fn]
     var wrapped = {};
 
-    function run(name) {
+    function run(name, view) {
       (subscribers[name] || []).slice().forEach(function (fn) {
-        try { fn(); } catch (e) { /* the game's view draws on */ }
+        try { fn(view); } catch (e) { /* the game's view draws on */ }
       });
     }
 
@@ -26,13 +26,15 @@ var ProLeakRedraw = (function () {
         var own = View.prototype[hook];
         View.prototype[hook] = function () {
           var result = own ? own.apply(this, arguments) : undefined;
-          if (hook === 'componentWillUnmount') { (win.setTimeout || setTimeout)(function () { run(name); }, 0); } else { run(name); }
+          var view = this;
+          if (hook === 'componentWillUnmount') { (win.setTimeout || setTimeout)(function () { run(name, null); }, 0); } else { run(name, view); }
           return result;
         };
       });
     }
 
-    // fn runs after each draw of the named views; the function returned stops it.
+    // fn runs after each draw of the named views, with the view drawn (null once one is taken
+    // away, and on a resize); the function returned stops it.
     function after(names, fn) {
       names.forEach(function (name) {
         (subscribers[name] = subscribers[name] || []).push(fn);

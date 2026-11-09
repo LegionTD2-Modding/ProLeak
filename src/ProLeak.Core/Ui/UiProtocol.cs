@@ -107,6 +107,7 @@ public static class UiProtocol
         ["hud.hide"] = new[] { "id" },
         ["hud.screen"] = new[] { "id" },
         ["hud.left"] = new[] { "id" },
+        ["menu.go"] = new[] { "id" },
     };
 
     /// <summary>The ops the game's page may send ProLeak.</summary>

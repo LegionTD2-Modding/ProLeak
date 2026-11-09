@@ -70,3 +70,15 @@ test('a view taken away runs the functions once it has left the page', () => {
   p.later.forEach((fn) => fn());
   assert.strictEqual(runs, 1);
 });
+
+test('a function learns the view drawn, and none once a view is taken away', () => {
+  const p = page();
+  const r = ProLeakRedraw.create(p.win);
+  const seen = [];
+  r.after(['Kings'], (view) => seen.push(view));
+  const kings = new p.Kings();
+  kings.componentDidMount();
+  kings.componentWillUnmount();
+  p.later.forEach((fn) => fn());
+  assert.deepStrictEqual(seen, [kings, null]);
+});

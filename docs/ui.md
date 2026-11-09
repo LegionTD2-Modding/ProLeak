@@ -221,6 +221,27 @@ menu over the game keeps them); a screen's button stays.
   the look of the screen's main button (the weekly challenge's Start Challenge):
   `"weekly_challenge"`, the weekly challenge's. `label=None` takes it away.
 
+## Going to a menu
+
+`ui.open_menu(view, tab=None, unit=None)` goes straight to a place in the game's menus, as the
+player's clicks would. `view` is one of `ui.MENUS` (the game's own view names: `"codex"`,
+`"options"`, `"store"`, `"leaderboards"`...). `tab` picks a tab by its number from the left or by
+the name the game gives it in its menu items (`"Units"` in the Codex), once the game has drawn
+the view. In the Codex, `unit` shows that unit type's page. During a game only the menus the
+Escape menu reaches open (`ui.IN_GAME_MENUS`).
+
+```python
+from proleak import input, ui, world
+
+
+@input.key("C", alt=True)
+def codex(ev):
+    you = world.player()
+    picked = you.selected() if you else []
+    if picked:
+        ui.open_menu("codex", tab="Units", unit=picked[0].type)
+```
+
 ## Panels and scripts
 
 !!! warning "Reviewed by the approved list"
