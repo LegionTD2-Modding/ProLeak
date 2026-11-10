@@ -328,6 +328,22 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void OnUnloadLearnsADisableAndAReload()
+    {
+        var id = PluginKit.UniqueId("why");
+        PluginKit.Write(Plugins, id, "from proleak import log\ndef on_unload(reason):\n    log.info('unloaded ' + reason)\n");
+        Load(id);
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Reload, id));
+        Frame();
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Disable, id));
+        Frame();
+        Assert.Equal(new[] { "unloaded reload", "unloaded disabled" },
+            _f.Ring.Snapshot(id).Select(r => r.Message).Where(m => m.StartsWith("unloaded", StringComparison.Ordinal)));
+        _f.Main.Run(() => _f.Runtime.Plugins.Request(PluginRequestKind.Enable, id));
+        Frame();
+    }
+
+    [Fact]
     public void TheThirdTimeoutWithinTenSecondsFaultsThePlugin()
     {
         var id = PluginKit.UniqueId("spin3");
@@ -407,8 +423,8 @@ public class PluginManagerTests : System.IDisposable
     {
         var a = PluginKit.UniqueId("base");
         var b = PluginKit.UniqueId("user");
-        PluginKit.Write(Plugins, a, "from proleak import log\ndef on_unload():\n    log.info('unload')\ndef on_load(ctx):\n    log.info('load')\n");
-        PluginKit.Write(Plugins, b, "from proleak import log\ndef on_unload():\n    log.info('unload')\ndef on_load(ctx):\n    log.info('load')\n",
+        PluginKit.Write(Plugins, a, "from proleak import log\ndef on_unload(reason):\n    log.info('unload ' + reason)\ndef on_load(ctx):\n    log.info('load')\n");
+        PluginKit.Write(Plugins, b, "from proleak import log\ndef on_unload(reason):\n    log.info('unload ' + reason)\ndef on_load(ctx):\n    log.info('load')\n",
             $"depends:\n  - {a} >=1.0\n");
         Load(b);
         var mark = _f.Ring.Snapshot().Count;
@@ -416,7 +432,7 @@ public class PluginManagerTests : System.IDisposable
         Frame();
         var seq = _f.Ring.Snapshot().Skip(mark).Where(r => r.Source == a || r.Source == b)
             .Select(r => $"{(r.Source == a ? "a" : "b")}:{r.Message}").ToList();
-        Assert.Equal(new[] { "b:unload", "a:unload", "a:load", "b:load" }, seq);
+        Assert.Equal(new[] { "b:unload dependency", "a:unload reload", "a:load", "b:load" }, seq);
     }
 
     // Stages a version beside plugins/ the way the distributor does, then replaces through the manager.

@@ -315,19 +315,31 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         });
     }
 
-    private void Unload(PluginInfo p, PluginState after, string reason)
+    /// <summary>What <c>on_unload(reason)</c> is told: why the plugin unloads.</summary>
+    public static class Why
+    {
+        public const string Disabled = "disabled";
+        public const string Reload = "reload";
+        public const string Update = "update";
+        public const string Uninstall = "uninstall";
+        public const string Dependency = "dependency";
+        public const string Fault = "fault";
+        public const string Quit = "quit";
+    }
+
+    private void Unload(PluginInfo p, PluginState after, string reason, string why)
     {
         if (p.State != PluginState.Loaded) { Set(p, after, reason); return; }
         foreach (var dep in DependentsLoaded(p.Id))
         {
-            Unload(_plugins[dep], PluginState.Disabled, $"{p.Id} was unloaded");
+            Unload(_plugins[dep], PluginState.Disabled, $"{p.Id} was unloaded", Why.Dependency);
         }
         p.Active = false;
         var budget = _config.BudgetFor(p.Id).LoadMs;
         _host.Run(() =>
         {
             using var caller = _host.Caller.Enter(p.Id);
-            try { _host.Runtime.InvokeMethod("unload_plugin", p.Id.ToPython(), budget.ToPython()).Dispose(); }
+            try { _host.Runtime.InvokeMethod("unload_plugin", p.Id.ToPython(), budget.ToPython(), why.ToPython()).Dispose(); }
             catch (Exception e) { _log.Log(p.Id, LogLevel.Error, "on_unload: " + Detail(PythonHandler.Translate(p.Id, e))); }
         });
         Cleanup(p);
@@ -383,7 +395,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
             switch (r.Kind)
             {
                 case PluginRequestKind.Fault:
-                    Unload(p, PluginState.Faulted, r.Reason);
+                    Unload(p, PluginState.Faulted, r.Reason, Why.Fault);
                     break;
                 case PluginRequestKind.Resume:
                     if (p.State == PluginState.Loaded)
@@ -393,12 +405,12 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                     }
                     break;
                 case PluginRequestKind.Unload:
-                    Unload(p, PluginState.Disabled, r.Reason.Length > 0 ? r.Reason : "unloaded");
+                    Unload(p, PluginState.Disabled, r.Reason.Length > 0 ? r.Reason : "unloaded", Why.Disabled);
                     break;
                 case PluginRequestKind.Disable:
                     _config.Disabled.Add(p.Id);
                     _config.Save(_paths.CoreConfigPath);
-                    Unload(p, PluginState.Disabled, "disabled");
+                    Unload(p, PluginState.Disabled, "disabled", Why.Disabled);
                     break;
                 case PluginRequestKind.Enable:
                     _config.Disabled.Remove(p.Id);
@@ -408,7 +420,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                     break;
                 case PluginRequestKind.Reload:
                     var dependents = DependentsLoaded(p.Id);
-                    Unload(p, PluginState.Discovered, "");
+                    Unload(p, PluginState.Discovered, "", Why.Reload);
                     ReadManifest(p);
                     foreach (var d in dependents) { ReadManifest(_plugins[d]); }
                     LoadSet(new[] { p.Id }.Concat(dependents).ToList());
@@ -447,7 +459,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
         var existed = _plugins.TryGetValue(id, out var found);
         var p = found ?? new PluginInfo(id, Path.Combine(_paths.Plugins, id));
         var dependents = existed ? DependentsLoaded(id) : Array.Empty<string>();
-        if (existed) { Unload(p, PluginState.Discovered, ""); }
+        if (existed) { Unload(p, PluginState.Discovered, "", Why.Update); }
         else
         {
             _plugins[id] = p;
@@ -477,8 +489,8 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
                 return null;
             }
             reason = p.Reason;
-            foreach (var d in DependentsLoaded(id)) { Unload(_plugins[d], PluginState.Discovered, ""); }
-            Unload(p, PluginState.Discovered, "");
+            foreach (var d in DependentsLoaded(id)) { Unload(_plugins[d], PluginState.Discovered, "", Why.Dependency); }
+            Unload(p, PluginState.Discovered, "", Why.Update);
         }
         try
         {
@@ -506,8 +518,8 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     private string? ApplyRemoval(string id, Action delete)
     {
         var dependents = _plugins.ContainsKey(id) ? DependentsLoaded(id) : Array.Empty<string>();
-        foreach (var d in dependents) { Unload(_plugins[d], PluginState.Disabled, $"{id} was uninstalled"); }
-        if (_plugins.TryGetValue(id, out var p)) { Unload(p, PluginState.Discovered, ""); }
+        foreach (var d in dependents) { Unload(_plugins[d], PluginState.Disabled, $"{id} was uninstalled", Why.Dependency); }
+        if (_plugins.TryGetValue(id, out var p)) { Unload(p, PluginState.Discovered, "", Why.Uninstall); }
         try
         {
             delete();
@@ -536,7 +548,7 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     {
         foreach (var p in Plugins.Where(p => p.State == PluginState.Loaded).Reverse().ToList())
         {
-            Unload(p, PluginState.Disabled, "game closing");
+            Unload(p, PluginState.Disabled, "game closing", Why.Quit);
         }
     }
 

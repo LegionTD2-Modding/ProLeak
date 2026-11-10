@@ -255,11 +255,12 @@ def timed_out(plugin_id, budget_ms, where):
         invoke(plugin_id, budget_ms, hook, str(where))
 
 
-def unload_plugin(plugin_id, budget_ms):
+def unload_plugin(plugin_id, budget_ms, reason):
+    """The entry module's `on_unload(reason)` learns why the plugin unloads."""
     mod = _entries.pop(plugin_id, None)
     hook = getattr(mod, "on_unload", None) if mod is not None else None
     if callable(hook):
-        invoke(plugin_id, budget_ms, hook)
+        invoke(plugin_id, budget_ms, hook, str(reason))
 
 
 def purge_plugin(plugin_id):

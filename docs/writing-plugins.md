@@ -73,18 +73,22 @@ flowchart TD
   M --> L["entry file imported,<br/>on_load(ctx)"]
   L -->|raises or runs past 2 s| F([faulted])
   L --> OK([loaded])
-  OK -->|reload, disable, quit| U["on_unload(), then everything<br/>the plugin registered is removed"]
+  OK -->|disable, reload, update, quit...| U["on_unload(reason), then everything<br/>the plugin registered is removed"]
 ```
 
 Two optional functions in the entry file run as the plugin loads and unloads:
 
 ```python
+from proleak import log
+
+
 def on_load(ctx):
     ctx.log.info(f"loaded from {ctx.dir}")
 
 
-def on_unload():
-    pass
+def on_unload(reason):
+    if reason == "update":
+        log.info("a new version takes over")
 ```
 
 Only the entry file's functions run. A plugin split into modules calls the others' from its entry
@@ -102,10 +106,20 @@ warning for each other module's `on_load`, which would never run.
 A plugin registers the game's sounds, models and effects it uses, and loads its own sound and
 bundle files, while it loads (see [Game assets](assets.md#registering-the-games-assets)).
 
-On unload ProLeak calls `on_unload()`, then removes everything the plugin registered, newest
-first: handlers, chat commands, timers, threads, UI and patches, so `on_unload` only has to
-close what the plugin opened itself, such as files. Unloading a plugin unloads its dependents
-first.
+On unload ProLeak calls `on_unload(reason)`, then removes everything the plugin registered,
+newest first: handlers, chat commands, timers, threads, UI, unit views and patches, so
+`on_unload` only has to close what the plugin opened itself, such as files. Unloading a plugin
+unloads its dependents first. `reason` says why:
+
+| `reason` | The plugin |
+|---|---|
+| `disabled` | was disabled in the Mods menu |
+| `reload` | reloads: a reload from the Mods menu or `plugins.reload()`, or a file changed in dev mode |
+| `update` | is replaced by another version, then loads again |
+| `uninstall` | is uninstalled |
+| `dependency` | depends on a plugin that unloads |
+| `fault` | failed too often (see [Time budgets and faults](#time-budgets-and-faults)) and stays off |
+| `quit` | the game closes |
 
 The Mods menu reloads, enables and disables plugins. `proleak.plugins.reload()` reloads the
 calling plugin at the next frame boundary; the handler that called it finishes first. In dev
