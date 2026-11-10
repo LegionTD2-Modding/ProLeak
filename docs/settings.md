@@ -66,9 +66,11 @@ rest of the file still applies. An unknown key is ignored with a warning.
 
 ## Plugin time limits
 
-A plugin that takes too long in a handler or while loading is unloaded (see [Plugin
-basics](writing-plugins.md#time-budgets-and-faults)). `budgets` raises those limits for one
-plugin, by its id:
+A plugin that takes too long in a handler or while loading is stopped, and unloaded when it
+keeps doing so (see [Plugin basics](writing-plugins.md#time-budgets-and-faults)).
+`plugin_handler_ms` sets every plugin's handler limit, from 10 to 500 ms (50 by default):
+**Plugin time limit** under **Special settings** in `Mods > Advanced` sets it. A plugin's entry
+in `budgets`, by its id, sets its own limits and takes precedence over `plugin_handler_ms`:
 
 ```yaml
 budgets:
@@ -77,7 +79,7 @@ budgets:
 
 | Field | Default | Limit on |
 |---|---|---|
-| `handler_ms` | 50 | Each event handler, UI callback and timer, in milliseconds. |
+| `handler_ms` | `plugin_handler_ms` | Each event handler, UI callback and timer, in milliseconds. |
 | `load_ms` | 2000 | Loading and unloading the plugin, in milliseconds. |
 
 ProLeak's own code (the id `core`) has 1000 ms and 10000 ms unless set here.

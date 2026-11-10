@@ -68,6 +68,8 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     /// <summary>Sets the game menu background's opacity in percent and saves it (the runtime's).</summary>
     public Action<int> SetGameMenuOpacity { get; set; } = _ => { };
+    /// <summary>Sets how long a plugin's handler may run and saves it (the runtime's).</summary>
+    public Action<int> SetPluginHandlerMs { get; set; } = _ => { };
     /// <summary>Keeps the Legion TD 2 card's choice in the config and saves it (the runtime's).</summary>
     public Action<LocalChoice> SetLocalChoice { get; set; } = _ => { };
     /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
@@ -636,6 +638,12 @@ public sealed partial class Bridge
     }
 
     /// <summary>Sets the game menu background's opacity (<c>game_menu_opacity:</c>), 0 to 100, and saves it.</summary>
+    public void SetPluginHandlerMs(int ms)
+    {
+        RequireModsMenu("SetPluginHandlerMs");
+        _s.SetPluginHandlerMs(ms);
+    }
+
     public void SetGameMenuOpacity(int percent)
     {
         RequireModsMenu("SetGameMenuOpacity");

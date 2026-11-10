@@ -1163,10 +1163,22 @@ def test_the_game_menu_background_is_a_percent_slider_that_saves_whole_numbers(b
     pg = open_mods(bridge)
     sliders = [n for n in walk(group_of(pg, "Special settings")) if n["type"] == "slider"]
     assert [(n["props"]["label"], n["props"]["min"], n["props"]["max"], n["props"]["step"], n["props"]["value"])
-            for n in sliders] == [("Game menu background", 0, 100, 5, 60)]
+            for n in sliders][0] == ("Game menu background", 0, 100, 5, 60)
     assert sliders[0]["props"].get("help")
     change(pg, sliders[0], 35.0)
     assert bridge.menu_opacity_sets == [35]
+
+
+def test_the_plugins_time_limit_follows_the_game_menu_background_and_saves_whole_milliseconds(bridge):
+    bridge.handler_limit = 80
+    pg = open_mods(bridge)
+    sliders = [n for n in walk(group_of(pg, "Special settings")) if n["type"] == "slider"]
+    assert [n["props"]["label"] for n in sliders] == ["Game menu background", "Plugin time limit"]
+    limit = sliders[1]
+    assert (limit["props"]["min"], limit["props"]["max"], limit["props"]["value"]) == (10, 500, 80)
+    assert limit["props"].get("help")
+    change(pg, limit, 120.0)
+    assert bridge.handler_limit_sets == [120]
 
 
 def test_keys_can_act_as_shift_ctrl_and_alt_and_a_modifier_key_is_refused(bridge):

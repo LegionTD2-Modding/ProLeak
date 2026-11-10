@@ -34,7 +34,8 @@ public readonly struct Budget : IEquatable<Budget>
 
 public sealed class CoreConfig
 {
-    private readonly Dictionary<string, Budget> _budgets = new(StringComparer.Ordinal);
+    // A plugin's own limits from budgets:, each unset one following the plugins' (null).
+    private readonly Dictionary<string, (int? Handler, int? Load)> _budgets = new(StringComparer.Ordinal);
     private readonly List<string> _warnings = new();
 
     public bool Dev { get; set; }
@@ -224,8 +225,21 @@ public sealed class CoreConfig
     /// <summary>A PEM public key trusted for ProLeak updates besides the built-in ones (dev mode only).</summary>
     public string? ReleaseKeyOverride => Dev ? ReleaseKey : null;
 
-    public Budget BudgetFor(string id) =>
-        _budgets.TryGetValue(id, out var b) ? b : id == Drift.FeatureMap.Core ? Budget.Core : Budget.Default;
+    public const int LeastHandlerMs = 10;
+    public const int MostHandlerMs = 500;
+
+    /// <summary>
+    /// How long a plugin's handler, UI callback or timer may run, in milliseconds
+    /// (<c>plugin_handler_ms:</c>, 10 to 500); a plugin's own <c>budgets:</c> entry comes first.
+    /// </summary>
+    public int PluginHandlerMs { get; set; } = Budget.Default.HandlerMs;
+
+    public Budget BudgetFor(string id)
+    {
+        if (id == Drift.FeatureMap.Core && !_budgets.ContainsKey(id)) { return Budget.Core; }
+        var own = _budgets.TryGetValue(id, out var b) ? b : (null, null);
+        return new Budget(own.Handler ?? PluginHandlerMs, own.Load ?? Budget.Default.LoadMs);
+    }
 
     public static CoreConfig Load(string path)
     {
@@ -285,6 +299,13 @@ public sealed class CoreConfig
                 case "count_cave_sends":
                     if (scalar == "true" || scalar == "false") { c.CountCaveSends = scalar == "true"; }
                     else { c._warnings.Add("count_cave_sends: expected true or false"); }
+                    break;
+                case "plugin_handler_ms":
+                    if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var limit) && limit >= LeastHandlerMs && limit <= MostHandlerMs)
+                    {
+                        c.PluginHandlerMs = limit;
+                    }
+                    else { c._warnings.Add($"plugin_handler_ms: expected a whole number from {LeastHandlerMs} to {MostHandlerMs}"); }
                     break;
                 case "game_menu_opacity":
                     if (int.TryParse(scalar, NumberStyles.None, CultureInfo.InvariantCulture, out var opacity) && opacity <= 100) { c.GameMenuOpacity = opacity; }
@@ -474,7 +495,7 @@ public sealed class CoreConfig
             _warnings.Add($"budgets.{id}: expected handler_ms and/or load_ms as positive integers");
             return;
         }
-        _budgets[id] = new Budget(handler ?? Budget.Default.HandlerMs, load ?? Budget.Default.LoadMs);
+        _budgets[id] = (handler, load);
     }
 
     public void Save(string path)
@@ -490,11 +511,10 @@ public sealed class CoreConfig
             var bm = new YamlMappingNode();
             foreach (var kv in _budgets.OrderBy(k => k.Key, StringComparer.Ordinal))
             {
-                bm.Add(kv.Key, new YamlMappingNode
-                {
-                    { "handler_ms", kv.Value.HandlerMs.ToString(CultureInfo.InvariantCulture) },
-                    { "load_ms", kv.Value.LoadMs.ToString(CultureInfo.InvariantCulture) },
-                });
+                var limits = new YamlMappingNode();
+                if (kv.Value.Handler is { } handler) { limits.Add("handler_ms", handler.ToString(CultureInfo.InvariantCulture)); }
+                if (kv.Value.Load is { } load) { limits.Add("load_ms", load.ToString(CultureInfo.InvariantCulture)); }
+                bm.Add(kv.Key, limits);
             }
             root.Add("budgets", bm);
         }
@@ -503,6 +523,7 @@ public sealed class CoreConfig
         if (!Record) { root.Add("record", "false"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
+        if (PluginHandlerMs != Budget.Default.HandlerMs) { root.Add("plugin_handler_ms", PluginHandlerMs.ToString(CultureInfo.InvariantCulture)); }
         if (GameMenuOpacity != DefaultGameMenuOpacity) { root.Add("game_menu_opacity", GameMenuOpacity.ToString(CultureInfo.InvariantCulture)); }
         foreach (var modifier in ModifierBinds.Modifiers.Where(ModifierKeys.ContainsKey)) { root.Add(modifier + "_key", ModifierKeys[modifier]); }
         if (!ReplayKeepUnits) { root.Add("replay_keep_units", "false"); }

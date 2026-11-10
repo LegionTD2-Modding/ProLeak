@@ -142,6 +142,21 @@ public class WatchBridgeTests
         finally { AsCore(() => { _f.Runtime.Bridge.SetGameMenuOpacity(CoreConfig.DefaultGameMenuOpacity); return null; }); }
     }
 
+    // The Mods menu's slider sets every plugin's time limit and saves it; a plugin cannot.
+    [Fact]
+    public void OnlyTheModsMenuSetsThePluginsTimeLimit()
+    {
+        Assert.Throws<ArgumentException>(() => _f.Runtime.Bridge.SetPluginHandlerMs(80));
+        Assert.Throws<ArgumentOutOfRangeException>(() => AsCore(() => { _f.Runtime.Bridge.SetPluginHandlerMs(5); return null; }));
+        try
+        {
+            AsCore(() => { _f.Runtime.Bridge.SetPluginHandlerMs(80); return null; });
+            Assert.Equal(80, CoreConfig.Load(_f.Runtime.Paths.CoreConfigPath).PluginHandlerMs);
+            Assert.Equal(80, _f.Runtime.Bridge.HandlerBudgetMs("some.plugin"));
+        }
+        finally { AsCore(() => { _f.Runtime.Bridge.SetPluginHandlerMs(Budget.Default.HandlerMs); return null; }); }
+    }
+
     [Fact]
     public void OnlyTheModsMenuBindsAKeyToAModifierAndOnlyAKeyThatIsNoModifier()
     {

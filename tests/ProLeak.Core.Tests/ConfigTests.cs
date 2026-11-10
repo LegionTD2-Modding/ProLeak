@@ -44,6 +44,28 @@ public class ConfigTests : IDisposable
     }
 
     [Fact]
+    public void ThePluginsTimeLimitIsEveryPluginsUnlessItsOwnBudgetSetsOne()
+    {
+        var c = CoreConfig.Load(Write("limit.yml", "plugin_handler_ms: 120\nbudgets:\n  slow.plugin: {load_ms: 5000}\n  quick.plugin: {handler_ms: 20}\n"));
+        Assert.Equal(new Budget(120, Budget.Default.LoadMs), c.BudgetFor("other"));
+        Assert.Equal(new Budget(120, 5000), c.BudgetFor("slow.plugin"));
+        Assert.Equal(new Budget(20, Budget.Default.LoadMs), c.BudgetFor("quick.plugin"));
+        Assert.Equal(Budget.Core, c.BudgetFor("core"));
+        foreach (var bad in new[] { "9", "501", "50.5", "slow" })
+        {
+            var refused = CoreConfig.Load(Write("bad-limit.yml", "plugin_handler_ms: " + bad + "\n"));
+            Assert.Equal(Budget.Default.HandlerMs, refused.PluginHandlerMs);
+            Assert.Contains("plugin_handler_ms: expected a whole number from 10 to 500", refused.Warnings);
+        }
+        var path = Path.Combine(_dir, "saved-limit.yml");
+        c.Save(path);
+        var saved = CoreConfig.Load(path);
+        Assert.Equal((120, new Budget(120, 5000)), (saved.PluginHandlerMs, saved.BudgetFor("slow.plugin")));
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("plugin_handler_ms", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void CoreConfigReadsAllKeys()
     {
         var c = CoreConfig.Load(Write("proleak.yml", @"
