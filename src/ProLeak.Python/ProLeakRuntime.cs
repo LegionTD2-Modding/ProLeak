@@ -141,10 +141,14 @@ public sealed class ProLeakRuntime
         return runtime;
     }
 
+    // Developer mode measures how long each plugin's code runs (the Mods menu shows it); off, nothing is measured.
+    private void MeasurePlugins(bool on) => Host.Run(() => Host.Runtime.InvokeMethod("set_timing", on.ToPython()).Dispose());
+
     public void LoadPlugins()
     {
         // With developer mode off, the plugins imported in it stay disabled.
         if (ProLeak.Core.Distribution.DevPlugins.DisableWhenOff(Config, Paths.Plugins)) { Config.Save(Paths.CoreConfigPath); }
+        MeasurePlugins(Config.Dev);
         Plugins.DiscoverAndLoad();
         // The Mods menu is ProLeak's own: without it ProLeak cannot be run, so its failure stops ProLeak.
         Exception? failed = null;
@@ -177,6 +181,7 @@ public sealed class ProLeakRuntime
         if (Config.Dev == on) { return null; }
         Config.Dev = on;
         Config.Save(Paths.CoreConfigPath);
+        MeasurePlugins(on);
         if (on)
         {
             WatchPlugins();

@@ -1519,3 +1519,25 @@ def test_the_lane_results_are_ticked_parts_and_nothing_ticked_is_off(bridge):
     assert bridge.replay_sets[-1] == ("replay_lane_marks", "off")
     pg = open_mods(bridge)
     assert next(n for n in walk(group_of(pg, "Replay settings")) if n["type"] == "multi")["props"]["value"] == []
+
+
+def test_developer_mode_shows_each_plugins_time_the_slowest_first_and_measures_again(bridge):
+    from proleak import _runtime
+    _runtime.set_timing(False)
+    bridge.dev = False
+    pg = open_mods(bridge)
+    assert not any(n["type"] == "heading" and n["props"].get("text") == "Plugin time" for n in walk(pg["tree"]))
+    _runtime.set_timing(True)
+    _runtime.invoke("p.fast", 50, lambda: None)
+    _runtime.invoke("p.slow", 50, lambda: sum(range(200000)))
+    _runtime.invoke("p.slow", 50, lambda: None)
+    bridge.dev = True
+    pg = open_mods(bridge)
+    lines = [t for t in texts_in(group_of(pg, "Plugin time")) if t.startswith("p.")]
+    assert [line.split(":")[0] for line in lines] == ["p.slow", "p.fast"]
+    assert lines[0].endswith("2 calls") and lines[1].endswith("1 call")
+    click(pg, "Measure again")
+    # Only the click since: ProLeak's own code, listed as ProLeak.
+    assert set(_runtime.timing()[0]) == {"core"}
+    _runtime.set_timing(False)
+    assert _runtime.timing() is None

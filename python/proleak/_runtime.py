@@ -35,6 +35,36 @@ _fired = []             # per level: True once the watchdog interrupted that cal
 _NEVER = float("inf")
 _REFIRE = 0.01          # a call that swallowed the interrupt is hit again after this
 
+# Developer mode's measure of each plugin's main-thread code: plugin id -> [calls, seconds, longest
+# call in seconds], since `since` (monotonic). None while developer mode is off: nothing is measured.
+_timing = None
+_timing_since = 0.0
+
+
+def set_timing(on):
+    """The core turns the measure on with developer mode, and off with it."""
+    global _timing, _timing_since
+    _timing = {} if on else None
+    _timing_since = time.monotonic()
+
+
+def timing():
+    """Each plugin's measure, with the seconds it covers: ({id: (calls, seconds, longest)}, seconds), or None."""
+    if _timing is None:
+        return None
+    return {k: tuple(v) for k, v in _timing.items()}, time.monotonic() - _timing_since
+
+
+def _timed(owner, seconds):
+    entry = _timing.get(owner)
+    if entry is None:
+        _timing[owner] = [1, seconds, seconds]
+    else:
+        entry[0] += 1
+        entry[1] += seconds
+        if seconds > entry[2]:
+            entry[2] = seconds
+
 
 def bridge():
     return _bridge
@@ -86,7 +116,9 @@ def invoke(owner, budget_ms, fn, *args):
         # A function the core runs for a plugin calls C# as that plugin.
         scope = _bridge.EnterPlugin(owner)
         depth = _active_invokes()
-        deadline = time.perf_counter() + budget_ms / 1000.0
+        start = time.perf_counter()
+        measured = _timing is not None and depth == 0
+        deadline = start + budget_ms / 1000.0
         with _cv:
             # A PluginTimeout can land in a cleanup block and skip its disarm; the stack is
             # rebuilt from the real nesting depth on every entry, so such entries never stay.
@@ -107,6 +139,9 @@ def invoke(owner, budget_ms, fn, *args):
                 del _deadlines[depth:]
                 del _fired[depth:]
                 _cv.notify()
+            # Timed-out and failed calls are measured too: they cost the frame as much.
+            if measured and _timing is not None:
+                _timed(owner, time.perf_counter() - start)
             if fired:
                 # The call caught the interrupt and carried on; it still ran past its budget.
                 raise PluginTimeout()

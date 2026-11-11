@@ -99,6 +99,9 @@ Advanced**, which saves the key. While developer mode is on:
   `local_*` keys set them up;
 - **Add a plugin** in **Mods > Advanced** adds a plugin from a folder on the computer;
 - the **Logs** tab of **Mods** shows the last lines of the log;
+- **Plugin time** in **Mods > Advanced** lists how long each plugin's handlers, buttons and timers
+  took on the game's main thread, on average each second and at the longest, since developer mode
+  came on or **Measure again** was pressed. Outside developer mode nothing is measured;
 - **Record debug games** captures every game in full detail (see
   [Debug games](developer.md#debug-games));
 - `-cameras` in a replay's chat shows the 4v4 overview's [camera

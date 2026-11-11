@@ -248,8 +248,8 @@ def _imported(pid, dist):
 
 
 def _developer(status):
-    """Developer mode: a switch, and while on, what it brings: adding a plugin from a folder, and
-    Record debug games with what is done with them."""
+    """Developer mode: a switch, and while on, what it brings: adding a plugin from a folder, Record
+    debug games with what is done with them, and how long each plugin's code runs."""
     on = bool(status.get("dev"))
     head = (ui.heading("Developer mode"),
             ui._help(ui.toggle("Enabled", bind=ui.state(on), on_change=_set_dev),
@@ -260,7 +260,34 @@ def _developer(status):
         return [ui.group(*head)]
     return [ui.group(*head,
                      ui.row(ui.button("Add a plugin", on_click=_add_plugin, style="small", tone="quiet")),
-                     *_debug_games())]
+                     *_debug_games()),
+            ui.group(ui.heading("Plugin time"), *_plugin_times())]
+
+
+def _plugin_times():
+    """How long each plugin's code ran on the game's main thread (where the game waits for it) since
+    developer mode came on or the measure started again, the slowest first."""
+    measure = _runtime.timing()
+    if measure is None:
+        return []
+    times, seconds = measure
+    rows = [ui.text(f"{'ProLeak' if pid == 'core' else pid}: {total * 1000 / max(seconds, 1.0):.2f} ms a second, longest {longest * 1000:.1f} ms, "
+                    f"{calls} call{'' if calls == 1 else 's'}")
+            for pid, (calls, total, longest) in sorted(times.items(), key=lambda kv: (-kv[1][1], kv[0]))]
+    about = (f"Over the last {_duration(seconds)}: the time each plugin's handlers, buttons and timers took, on average "
+             "each second, and the longest one. The game waits for them. Open this tab again to see the latest.")
+    return [ui.text(about), *(rows or [ui.text("No plugin code has run yet.")]),
+            ui.row(ui.button("Measure again", on_click=_measure_again, style="small", tone="quiet"))]
+
+
+def _duration(seconds):
+    minutes = int(seconds // 60)
+    return f"{minutes} min {int(seconds % 60)} s" if minutes else f"{int(seconds)} s"
+
+
+def _measure_again():
+    _runtime.set_timing(True)
+    ui.refresh("mods")
 
 
 def _debug_games():
