@@ -47,6 +47,9 @@ public sealed class LogHub
     /// <summary>The least level for developer mode on or off: every line, or errors only.</summary>
     public static LogLevel LeastFor(bool dev) => dev ? LogLevel.Debug : LogLevel.Error;
 
+    /// <summary>The least level while the game loads, before the config says whether developer mode is on.</summary>
+    public const LogLevel BeforeConfig = LogLevel.Warning;
+
     public void AddSink(ILogSink sink)
     {
         lock (_lock)

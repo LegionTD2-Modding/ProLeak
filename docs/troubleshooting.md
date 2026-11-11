@@ -14,8 +14,9 @@ icon: material/lifebuoy
 | `Mods > Logs` | The last 200 lines, in the game. The tab shows in developer mode (`Mods > Advanced`). |
 
 Outside developer mode, ProLeak and the plugins write their errors only, so the game writes as
-little as it can. To follow a problem, turn developer mode on (**Enabled** under **Developer
-mode** in `Mods > Advanced`): every line is then written, from that moment.
+little as it can. While the game starts, until ProLeak has read its settings, warnings are written
+too. To follow a problem, turn developer mode on (**Enabled** under **Developer mode** in
+`Mods > Advanced`): every line is then written, from that moment.
 
 ## At the game's start
 

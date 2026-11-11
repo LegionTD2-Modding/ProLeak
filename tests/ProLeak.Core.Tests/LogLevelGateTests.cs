@@ -27,6 +27,16 @@ public class LogLevelGateTests
     }
 
     [Fact]
+    public void BeforeTheConfigIsReadWarningsAreWrittenWithTheErrors()
+    {
+        var hub = new LogHub { Least = LogHub.BeforeConfig };
+        var sink = new Lines();
+        hub.AddSink(sink);
+        foreach (var level in new[] { LogLevel.Debug, LogLevel.Info, LogLevel.Warning, LogLevel.Error }) { hub.Log("core", level, "x"); }
+        Assert.Equal(new[] { LogLevel.Warning, LogLevel.Error }, sink.Seen);
+    }
+
+    [Fact]
     public void AHubOfItsOwnWritesEveryLine()
     {
         Assert.Equal(LogLevel.Debug, new LogHub().Least);

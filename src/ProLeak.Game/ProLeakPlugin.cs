@@ -47,8 +47,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     private void Awake()
     {
-        // Errors only until the config is read: developer mode then writes every line.
-        _log.Least = LogHub.LeastFor(dev: false);
+        // Warnings and errors until the config is read; then errors only, or every line in developer mode.
+        _log.Least = LogHub.BeforeConfig;
         _log.AddSink(new BepInExLogSink());
         _log.AddSink(Ring);
         var paths = new GamePaths(Paths.GameRootPath);
