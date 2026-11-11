@@ -32,6 +32,20 @@ public sealed class LogHub
 
     private readonly object _lock = new();
     private ILogSink[] _sinks = Array.Empty<ILogSink>();
+    private volatile LogLevel _least = LogLevel.Debug;
+
+    /// <summary>
+    /// The least level written: lines below it reach no sink. The game writes errors only unless
+    /// developer mode is on, so a player's game writes as little as it can.
+    /// </summary>
+    public LogLevel Least
+    {
+        get => _least;
+        set => _least = value;
+    }
+
+    /// <summary>The least level for developer mode on or off: every line, or errors only.</summary>
+    public static LogLevel LeastFor(bool dev) => dev ? LogLevel.Debug : LogLevel.Error;
 
     public void AddSink(ILogSink sink)
     {
@@ -44,6 +58,7 @@ public sealed class LogHub
 
     public void Log(string source, LogLevel level, string message)
     {
+        if (level < _least) { return; }
         var r = new LogRecord(DateTime.UtcNow, source, level, message);
         foreach (var s in _sinks)
         {

@@ -13,6 +13,10 @@ icon: material/lifebuoy
 | `ProLeak/logs/<id>.log` | One plugin. Files rotate at 5 MB, and three old files are kept. |
 | `Mods > Logs` | The last 200 lines, in the game. The tab shows in developer mode (`Mods > Advanced`). |
 
+Outside developer mode, ProLeak and the plugins write their errors only, so the game writes as
+little as it can. To follow a problem, turn developer mode on (**Enabled** under **Developer
+mode** in `Mods > Advanced`): every line is then written, from that moment.
+
 ## At the game's start
 
 While the game's popup reads "Loading ProLeak", the game's login waits for ProLeak's start. Each

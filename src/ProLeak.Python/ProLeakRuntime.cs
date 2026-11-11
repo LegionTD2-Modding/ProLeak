@@ -86,6 +86,7 @@ public sealed class ProLeakRuntime
         var paths = new PluginPaths(o.Root);
         paths.EnsureCreated();
         var config = CoreConfig.Load(paths.CoreConfigPath);
+        o.Log.Least = LogHub.LeastFor(config.Dev);
         foreach (var w in config.Warnings) { o.Log.Log(LogHub.CoreSource, LogLevel.Warning, "proleak.yml: " + w); }
         var registry = new EventRegistry();
         o.RegisterEvents?.Invoke(registry);
@@ -182,6 +183,7 @@ public sealed class ProLeakRuntime
         Config.Dev = on;
         Config.Save(Paths.CoreConfigPath);
         MeasurePlugins(on);
+        Log.Least = LogHub.LeastFor(on);
         if (on)
         {
             WatchPlugins();

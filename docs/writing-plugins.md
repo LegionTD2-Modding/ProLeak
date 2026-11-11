@@ -176,7 +176,8 @@ handler had done nothing. Five exceptions from one plugin within 10 s unload it 
 `log.debug`, `log.info`, `log.warning` and `log.error` write as the calling plugin to the BepInEx
 console, `ProLeak/logs/<id>.log` and the **Logs** tab of `Mods` in developer mode (warnings in
 orange, errors in red; the dropdown beside the title picks the levels). `print` and the `logging`
-module inside a plugin go to the same place.
+module inside a plugin go to the same place. Outside developer mode only `log.error` lines (and
+the tracebacks of a plugin's failures) are written.
 
 ```python
 from proleak import log

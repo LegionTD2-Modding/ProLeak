@@ -461,6 +461,8 @@ public sealed class PythonFixture : IDisposable
                     new[] { new FieldSpec("n", FieldType.Integer, typeof(int), editable: true) }, cancellable: true));
             },
         }));
+        // The tests read the plugins' info lines, which the game writes only in developer mode.
+        Log.Least = LogLevel.Debug;
         Runtime.Plugins.HandlerFaulted += (owner, where, e) => Faults.Add((owner, where, e));
         Runtime.Plugins.ErrorReported += (owner, where, tb, timeout) => Errors.Add((owner, where, tb, timeout));
         Main.Run(() => Runtime.LoadPlugins());   // nothing installed yet: the product's first start
