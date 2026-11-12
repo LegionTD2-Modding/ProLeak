@@ -15,7 +15,7 @@ public static class ManifestParser
 {
     private static readonly HashSet<string> Known = new()
     {
-        "id", "name", "version", "author", "description", "proleak", "entry", "depends", "update", "settings", "icon",
+        "id", "name", "version", "author", "description", "proleak", "entry", "depends", "update", "settings", "icon", "card",
     };
 
     private static readonly Regex EntryPattern = new("^[A-Za-z0-9_]+\\.py$", RegexOptions.CultureInvariant);
@@ -177,9 +177,15 @@ public static class ManifestParser
         }
 
         var icon = Scalar("icon", false);
-        if (icon != null && !PluginManifest.IconPattern.IsMatch(icon))
+        if (icon != null && !PluginManifest.PicturePattern.IsMatch(icon))
         {
             errors.Add(new ManifestError("icon", "must be the path of a .png or .jpg file inside the plugin folder"));
+        }
+
+        var card = Scalar("card", false);
+        if (card != null && !PluginManifest.PicturePattern.IsMatch(card))
+        {
+            errors.Add(new ManifestError("card", "must be the path of a .png or .jpg file inside the plugin folder"));
         }
 
         var settings = new List<SettingSpec>();
@@ -206,7 +212,7 @@ public static class ManifestParser
             return new ManifestResult(null, errors);
         }
         return new ManifestResult(
-            new PluginManifest(id!, name!, version, author!, description, coreRange!, entry, depends, github, settings, icon),
+            new PluginManifest(id!, name!, version, author!, description, coreRange!, entry, depends, github, settings, icon, card),
             errors);
     }
 

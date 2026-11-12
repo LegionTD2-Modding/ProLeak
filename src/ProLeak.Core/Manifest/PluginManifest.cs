@@ -38,9 +38,10 @@ public sealed class PluginManifest
 
     public PluginManifest(string id, string name, SemVer version, string author, string description,
         SemVerRange coreRange, string entry, IReadOnlyList<Dependency> depends, string? updateGithub,
-        IReadOnlyList<SettingSpec> settings, string? icon = null)
+        IReadOnlyList<SettingSpec> settings, string? icon = null, string? card = null)
     {
         Icon = icon;
+        Card = card;
         Id = id;
         Name = name;
         Version = version;
@@ -65,12 +66,14 @@ public sealed class PluginManifest
     public IReadOnlyList<SettingSpec> Settings { get; }
     /// <summary>The plugin's picture: a PNG or JPG in its folder, by its path there; null without one.</summary>
     public string? Icon { get; }
+    /// <summary>The picture of its modes' cards: a PNG or JPG in its folder, by its path there; null without one.</summary>
+    public string? Card { get; }
 
     /// <summary>
-    /// <c>icon</c>: a path inside the plugin folder (folders split by <c>/</c>, no <c>..</c>) to a
-    /// PNG or JPG.
+    /// <c>icon</c> and <c>card</c>: a path inside the plugin folder (folders split by <c>/</c>, no
+    /// <c>..</c>) to a PNG or JPG.
     /// </summary>
-    public static readonly Regex IconPattern = new(@"^(?!.*(^|/)\.\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*\.(png|jpg|jpeg)$",
+    public static readonly Regex PicturePattern = new(@"^(?!.*(^|/)\.\.?(/|$))[A-Za-z0-9_][A-Za-z0-9_./-]*\.(png|jpg|jpeg)$",
         RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
 
     /// <summary>An icon may be this large.</summary>

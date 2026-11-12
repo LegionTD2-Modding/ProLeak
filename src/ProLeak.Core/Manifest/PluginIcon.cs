@@ -17,7 +17,7 @@ public static class PluginIcon
     /// <summary>The icon's file in <paramref name="folder"/>, or null when it is outside the folder, missing, too large or no picture.</summary>
     public static string? File(string folder, string? icon)
     {
-        if (icon == null || !PluginManifest.IconPattern.IsMatch(icon)) { return null; }
+        if (icon == null || !PluginManifest.PicturePattern.IsMatch(icon)) { return null; }
         var root = Path.GetFullPath(folder).TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar;
         var path = Path.GetFullPath(Path.Combine(root, icon));
         if (!path.StartsWith(root, StringComparison.Ordinal) || !System.IO.File.Exists(path)) { return null; }

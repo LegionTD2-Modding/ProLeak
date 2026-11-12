@@ -431,12 +431,13 @@ def setup(game):
     }
 
     // A plugin registering one mode with this subtitle and image; the error it got, or "ok".
-    private string Register(string subtitle, string image, Action<string>? files = null)
+    // `manifest` adds lines to its plugin.yml.
+    private string Register(string subtitle, string image, Action<string>? files = null, string? manifest = null)
     {
         var id = PluginKit.UniqueId("card");
         var dir = PluginKit.Write(_f.Runtime.Paths.Plugins, id, "import proleak._runtime as r\nb = r.bridge()\ntry:\n" +
             $"    b.ModeRegister('m', 'Card', {Quoted(subtitle)}, 'legiontd2', 0, {Quoted(image)}, '', float('nan'), '', '', None)\n    r._mode_seen.append('ok')\n" +
-            "except Exception as e:\n    r._mode_seen.append(str(e))\n");
+            "except Exception as e:\n    r._mode_seen.append(str(e))\n", manifest);
         files?.Invoke(dir);
         Exec("import proleak._runtime as r\nr._mode_seen = []");
         _f.Main.Run(() => _f.Runtime.Plugins.DiscoverAndLoad());
@@ -480,6 +481,29 @@ def setup(game):
         Assert.Equal("ok", Register("Plain.", ""));
         Assert.Contains("\"subtitle\":\"Plain.\",\"image\":\"../../proleak/mode-card.gif\"", AsCore(() => _f.Runtime.Bridge.ModesJson())!);
         Assert.Contains("\"id\":\"proleak:classic\",\"owner\":\"proleak\",\"name\":\"classic\",\"title\":\"Legion TD 2\"", json);
+    }
+
+    [Fact]
+    public void AModeWithoutAnImageShowsTheCardItsPluginGives()
+    {
+        static void Pictures(string dir)
+        {
+            File.WriteAllBytes(Path.Combine(dir, "card.png"), new byte[] { 137, 80, 78, 71 });
+            File.WriteAllBytes(Path.Combine(dir, "own.png"), new byte[] { 137, 80, 78, 71 });
+        }
+        Assert.Equal("ok", Register("From the manifest.", "", Pictures, "card: card.png\n"));
+        var (owner, path) = _f.Game.SharedImages.Last();
+        Assert.EndsWith(Path.DirectorySeparatorChar + "card.png", path);
+        Assert.Contains($"\"subtitle\":\"From the manifest.\",\"image\":\"../../proleak/modes/{owner}/card.png\"", AsCore(() => _f.Runtime.Bridge.ModesJson())!);
+        // The mode's own image wins over the plugin's card.
+        Assert.Equal("ok", Register("Its own.", "own.png", Pictures, "card: card.png\n"));
+        Assert.EndsWith(Path.DirectorySeparatorChar + "own.png", _f.Game.SharedImages.Last().Path);
+    }
+
+    [Fact]
+    public void APluginCardThatIsMissingRefusesItsModes()
+    {
+        Assert.Contains("there is no file card.png", Register("No file.", "", null, "card: card.png\n"));
     }
 
     [Fact]

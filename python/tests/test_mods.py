@@ -803,7 +803,7 @@ def test_the_main_menu_has_no_modes_entry_and_the_cards_need_developer_mode(brid
 
 
 def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
-    bridge.modes_json[0].update(subtitle="The game as the official server plays it, on this computer.", image="../../proleak/mode-card.gif")
+    bridge.modes_json[0].update(subtitle="Play on a local ProLeak server", image="../../proleak/mode-card.gif")
     bridge.modes_json.append(REVERSE)
     shown = _open_modes(bridge)
     assert shown["id"] == "core/modes"

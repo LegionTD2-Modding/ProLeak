@@ -109,7 +109,7 @@ public sealed class ModeCatalog
     /// <summary>The picture of a card that has none: ProLeak's helmet, lit part by part.</summary>
     public const string DefaultImage = "../../proleak/mode-card.gif";
 
-    /// <summary>The Legion TD 2 card's picture: the helmet lit part by part, laid on the game's lava card back (proleak.css).</summary>
+    /// <summary>The Legion TD 2 card's picture: the helmet lit part by part on its dark card art.</summary>
     public const string ClassicImage = "../../proleak/classic-card.gif";
 
     public ModeEntry Register(string owner, string name, ModeCard card, string map, int players, PyObject? setup)

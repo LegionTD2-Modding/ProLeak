@@ -195,4 +195,22 @@ settings:
     {
         Assert.Null(Parse(Good).Manifest!.Icon);
     }
+
+    [Fact]
+    public void ACardIsAPictureInsideThePluginFolder()
+    {
+        Assert.Equal("art/card.png", Parse(Good + "card: art/card.png\n").Manifest!.Card);
+        Assert.Null(Parse(Good).Manifest!.Card);
+    }
+
+    [Theory]
+    [InlineData("../card.png")]
+    [InlineData("card.gif")]
+    [InlineData("https://example.com/card.png")]
+    public void ACardOutsideTheFolderOrOfAnotherKindIsRefused(string card)
+    {
+        var r = Parse(Good + "card: '" + card + "'\n");
+        Assert.Null(r.Manifest);
+        Assert.Contains(r.Errors, e => e.Field == "card");
+    }
 }

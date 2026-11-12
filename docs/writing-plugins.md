@@ -44,6 +44,7 @@ settings:
 | `description` | no | One line for the Mods menu. |
 | `proleak` | yes | Range of ProLeak versions the plugin works with. Outside it the plugin is `unavailable`. |
 | `icon` | no | A PNG or JPG in the plugin's folder, such as `art/icon.png`, at most 512 KB. The Mods menu shows it on the plugin's left and the [plugin list](plugins.md) beside its name (both show ProLeak's helmet for a plugin without one); a file that is missing, larger or not a picture is left out. |
+| `card` | no | A PNG or JPG in the plugin's folder, such as `card.png`, at most 2 MB, in the game's 300 by 422 card shape. Each [game mode](modes.md) the plugin registers shows it on its card, unless the mode gives an `image` of its own. A mode whose card file is missing fails to register. |
 | `entry` | no | Python file to import, `main.py` by default. |
 | `depends` | no | List of `<id> <range>`. Dependencies load first. |
 | `update` | no | `github: owner/repo`, the plugin's repository. A registry install checks it against the registry entry (see [Publishing plugins](publishing.md)). |

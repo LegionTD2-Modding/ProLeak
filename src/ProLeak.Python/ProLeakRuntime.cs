@@ -104,6 +104,7 @@ public sealed class ProLeakRuntime
             plugins.ReportError, plugins.IsActive, o.CoreVersion.ToString());
         services.PluginList = plugins.PluginList;
         services.PluginDir = id => plugins.Find(id)?.Dir;
+        services.PluginCard = id => plugins.Find(id)?.Manifest?.Card;
         services.IsLoading = plugins.IsLoading;
         services.DefineSetting = plugins.DefineSetting;
         services.RequestPlugin = (kind, id) =>

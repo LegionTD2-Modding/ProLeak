@@ -57,7 +57,8 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
         name: The mode's name within the plugin: letters, digits, `_` and `-`.
         title: The card's title, the mode's name as players see it.
         subtitle: The line under the title.
-        image: A PNG or JPG in the plugin's folder, at most 2 MB. None: ProLeak's helmet.
+        image: A PNG or JPG in the plugin's folder, at most 2 MB. None: the `card` its plugin.yml
+            gives, else ProLeak's helmet.
         tooltip: Shown below the subtitle while the pointer is on the card.
         hue: The colour of the glow round the card under the pointer, in degrees on the colour wheel
             (0 red, 120 green, 240 blue). None: purple, 275.

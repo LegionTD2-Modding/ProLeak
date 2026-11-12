@@ -51,6 +51,8 @@ public sealed class CoreServices
     // Mods menu support, filled by the runtime after construction.
     /// <summary>A plugin's folder, or null when no such plugin is installed.</summary>
     public Func<string, string?> PluginDir { get; set; } = _ => null;
+    /// <summary>The picture a plugin's plugin.yml gives its modes' cards (<c>card</c>), or null.</summary>
+    public Func<string, string?> PluginCard { get; set; } = _ => null;
     /// <summary>Whether a plugin is loading (its module and <c>on_load</c> run); none is, unless told.</summary>
     public Func<string, bool> IsLoading { get; set; } = _ => false;
     public Func<IReadOnlyList<IDictionary<string, object?>>> PluginList { get; set; } =
@@ -767,8 +769,9 @@ public sealed partial class Bridge
     /// <summary>
     /// Registers a game mode of the calling plugin; its id is <c>plugin:name</c>. Its card on the
     /// Solo &amp; Co-op screen shows the title, the subtitle and the image (a PNG or JPG in the
-    /// plugin's folder, or ProLeak's helmet), the tooltip over it, its hover glow in the hue given
-    /// (NaN for the default purple), and the info link under it that opens the info popup's text.
+    /// plugin's folder, else the plugin's <c>card</c>, else ProLeak's helmet), the tooltip over
+    /// it, its hover glow in the hue given (NaN for the default purple), and the info link under
+    /// it that opens the info popup's text.
     /// </summary>
     public string ModeRegister(string name, string title, string subtitle, string map, int players, string image, string tooltip, double hue,
         string info, string infoPopup, PyObject? setup, string assets = "[]", bool record = false)
@@ -778,7 +781,9 @@ public sealed partial class Bridge
         var used = Registrable(assets, "modes.mode");
         var card = new Modes.ModeCard(title, subtitle, "", tooltip ?? "", double.IsNaN(hue) ? null : hue, info ?? "", infoPopup ?? "");
         if (card.Problem() is { } problem) { throw new ArgumentException(problem); }
-        var picture = string.IsNullOrEmpty(image) ? "" : ShareModeImage(owner, image);
+        // The mode's own image, else the card its plugin.yml gives, else ProLeak's helmet.
+        var file = string.IsNullOrEmpty(image) ? _s.PluginCard(owner) ?? "" : image;
+        var picture = string.IsNullOrEmpty(file) ? "" : ShareModeImage(owner, file);
         card = new Modes.ModeCard(card.Title, card.Subtitle, picture, card.Tooltip, card.Hue, card.Info, card.InfoPopup);
         var entry = GameModes.Catalog.Register(owner, name, card, map ?? "", players,
             setup == null || setup.IsNone() ? null : setup);
@@ -829,13 +834,13 @@ public sealed partial class Bridge
         ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup, ["playing"] = GameModes.Running?.Id == m.Id,
     })).ToList());
 
-    // The Legion TD 2 card glows the orange of its lava back.
+    // The Legion TD 2 card glows the orange of its helmet.
     private const int ClassicHue = 25;
 
     private Dictionary<string, object?> Classic() => new()
     {
         ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "", ["players"] = 0,
-        ["subtitle"] = "The game as the official server plays it, on this computer.", ["image"] = ProLeak.Python.Modes.ModeCatalog.ClassicImage,
+        ["subtitle"] = "Play on a local ProLeak server", ["image"] = ProLeak.Python.Modes.ModeCatalog.ClassicImage,
         ["tooltip"] = "", ["hue"] = ClassicHue, ["info"] = "", ["info_popup"] = "", ["playing"] = false, ["setup"] = LocalChoice.Of(_s.Config).ToCard(),
     };
 
