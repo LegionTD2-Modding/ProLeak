@@ -248,8 +248,8 @@ def _imported(pid, dist):
 
 
 def _developer(status):
-    """Developer mode: a switch, and while on, what it brings: adding a plugin from a folder, Record
-    debug games with what is done with them, and how long each plugin's code runs."""
+    """Developer mode: a switch, and while on, what it brings: Record debug games with what is done
+    with them, then Plugins: adding a plugin from a folder and how long each plugin's code runs."""
     on = bool(status.get("dev"))
     head = (ui.heading("Developer mode"),
             ui._help(ui.toggle("Enabled", bind=ui.state(on), on_change=_set_dev),
@@ -258,10 +258,11 @@ def _developer(status):
                      "plugins added that way are disabled and hidden; their files stay."))
     if not on:
         return [ui.group(*head)]
-    return [ui.group(*head,
-                     ui.row(ui.button("Add a plugin", on_click=_add_plugin, style="small", tone="quiet")),
-                     *_debug_games()),
-            ui.group(ui.heading("Plugin time"), *_plugin_times())]
+    return [ui.group(*head, *_debug_games(),
+                     ui._subheading("Plugins"),
+                     ui.row(ui.button("Add a plugin", on_click=_add_plugin, style="small", tone="quiet"),
+                            ui.button("Measure again", on_click=_measure_again, style="small", tone="quiet")),
+                     *_plugin_times())]
 
 
 def _plugin_times():
@@ -274,15 +275,7 @@ def _plugin_times():
     rows = [ui.text(f"{'ProLeak' if pid == 'core' else pid}: {total * 1000 / max(seconds, 1.0):.2f} ms a second, longest {longest * 1000:.1f} ms, "
                     f"{calls} call{'' if calls == 1 else 's'}")
             for pid, (calls, total, longest) in sorted(times.items(), key=lambda kv: (-kv[1][1], kv[0]))]
-    about = (f"Over the last {_duration(seconds)}: the time each plugin's handlers, buttons and timers took, on average "
-             "each second, and the longest one. The game waits for them. Open this tab again to see the latest.")
-    return [ui.text(about), *(rows or [ui.text("No plugin code has run yet.")]),
-            ui.row(ui.button("Measure again", on_click=_measure_again, style="small", tone="quiet"))]
-
-
-def _duration(seconds):
-    minutes = int(seconds // 60)
-    return f"{minutes} min {int(seconds % 60)} s" if minutes else f"{int(seconds)} s"
+    return rows or [ui.text("No plugin code has run yet.")]
 
 
 def _measure_again():
@@ -633,9 +626,10 @@ def _core_update(dist):
 
 
 def _stream():
+    """The Advanced tab's Stream, in one box: turning it on and off, its token, and what it shares."""
     status = json.loads(str(_runtime.bridge().StreamStatusJson()))
     if status is None:
-        return [ui.text("The stream is not available.")]
+        return [ui.group(ui.heading("Stream"), ui.text("The stream is not available."))]
     running = status.get("running")
     lines = ["Sends what happens in the game to programs on this computer, such as an OBS overlay or a bot."]
     if running:
@@ -667,7 +661,9 @@ def _stream():
                                          on_change=lambda value: _set_share("rate", int(round(float(value))))),
                                "How often the world goes out. More is smoother for the programs, and costs the "
                                "game a little more."))
-    return [ui.entry("Stream", *lines, buttons=buttons, badge=badge, tone=tone), *shares]
+    box = ui.entry("Stream", *lines, buttons=buttons, badge=badge, tone=tone)
+    box.children.extend(shares)
+    return [box]
 
 
 def _set_share(key, value):

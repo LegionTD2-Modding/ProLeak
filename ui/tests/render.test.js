@@ -999,3 +999,11 @@ test('a list no longer drawn is not measured again', () => {
   pg.refit();
   assert.deepStrictEqual(sent, []);
 });
+
+test('a sub-heading shows as a heading of its own class, a heading without the class', () => {
+  const tree = { type: 'group', wid: 'p/0', props: {}, children: [
+    { type: 'heading', wid: 'p/1', props: { text: 'Developer mode' } }, { type: 'heading', wid: 'p/2', props: { text: 'Plugins', sub: true } }] };
+  const el = page({ id: 'core/mods', title: 'T', tree }, () => {}, React, {});
+  assert.strictEqual(find(el, (e) => e.children && e.children.includes('Plugins')).props.className, 'proleak-heading proleak-subheading');
+  assert.strictEqual(find(el, (e) => e.children && e.children.includes('Developer mode')).props.className, 'proleak-heading');
+});

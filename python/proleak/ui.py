@@ -450,6 +450,11 @@ def _help(widget, text):
     return widget
 
 
+def _subheading(s):
+    """A heading inside a section's box, over a part of that section."""
+    return Widget("heading", {"text": str(s), "sub": True})
+
+
 def _hint(text):
     """The game's "?" icon alone (beside a button), `text` its tooltip."""
     return Widget("hint", {"text": str(text)})

@@ -37,7 +37,7 @@ new token from `stream.json`.
 
 ## What it shares
 
-The settings under the stream's entry in `Mods > Advanced` decide what every client receives.
+The settings in the stream's box in `Mods > Advanced` decide what every client receives.
 Clients cannot ask for anything else.
 
 | Setting | Key | Default | Sends |

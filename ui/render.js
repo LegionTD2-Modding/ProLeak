@@ -363,7 +363,7 @@ var ProLeakRender = (function () {
       for (var next = el.nextSibling; next; next = next.nextSibling) {
         if (next.getBoundingClientRect) { after += next.getBoundingClientRect().height; }
       }
-      var room = body.getBoundingClientRect().bottom - el.getBoundingClientRect().top - after - FitSpare;
+      var room = box.bottom - el.getBoundingClientRect().top - after - FitSpare;
       var fit = Math.max(1, Math.floor((room + gap) / (tallest + gap)));
       var listed = Number(p.rows) || 0;
       if (pg.fits[p.name] === fit || fit === listed || (!p.guess && !p.even && fit > listed)) { return; }
@@ -635,7 +635,8 @@ var ProLeakRender = (function () {
             p.version ? ' ' : null,
             p.version ? h('span', { className: 'proleak-byline-version' }, '(v' + String(p.version) + ')') : null);
         case 'heading':
-          return h('h1', { key: node.wid, className: 'proleak-heading' + (p.tag ? ' proleak-heading-tagged' : '') },
+          return h('h1', { key: node.wid, className: 'proleak-heading' + (p.tag ? ' proleak-heading-tagged' : '') +
+            (p.sub ? ' proleak-subheading' : '') },
             p.icon ? h('img', { className: 'proleak-heading-icon', src: String(p.icon), alt: '' }) : null, String(p.text),
             p.badge ? h('span', { className: 'proleak-badge proleak-badge-' + (p.tone || 'neutral') }, String(p.badge)) : null,
             // A second, plain tag at the heading's right end (a plugin not from the registry).

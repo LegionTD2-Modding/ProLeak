@@ -463,8 +463,11 @@ def test_the_stream_entry_sets_what_it_shares(bridge):
     pg = open_mods(bridge)
     adv = tab(pg, "Advanced")
     toggles = {n["props"]["label"]: n for n in walk(adv) if n["type"] == "toggle"}
-    assert {"Share events", "Share log lines", "Share the world"} <= set(toggles)
-    assert any(n["props"]["label"] == "World updates a second" for n in walk(adv) if n["type"] == "slider")
+    # The stream's settings sit in its own box, with its heading and button.
+    box = group_of(pg, "Stream")
+    assert [n["props"]["label"] for n in walk(box) if n["type"] == "toggle"] == ["Share events", "Share log lines", "Share the world"]
+    assert [n["props"]["label"] for n in walk(box) if n["type"] == "slider"] == ["World updates a second"]
+    assert [n["props"]["label"] for n in walk(box) if n["type"] == "button"] == ["Turn on the stream"]
     pg = changed(pg, toggles["Share log lines"], True)
     assert bridge.stream["log"] is True
     slider = next(n for n in walk(tab(pg, "Advanced")) if n["type"] == "slider" and n["props"]["label"] == "World updates a second")
@@ -1247,7 +1250,7 @@ def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_cleari
     # What they take is in the switch's "?" tooltip.
     assert "3 games (2 on the official servers), 5.0 MB." in toggle_in(pg, "Record debug games")["props"]["help"]
     labels = [n["props"]["label"] for n in walk(dev) if n["type"] == "button"]
-    assert labels[-3:] == ["Share report", "Share debug games", "Clear"]
+    assert labels[:3] == ["Share report", "Share debug games", "Clear"]
     click(pg, "Share debug games")
     assert bridge.debug_shared == 1
     # Clearing asks first; Cancel keeps them.
@@ -1502,7 +1505,7 @@ def test_developer_mode_says_what_it_brings_in_tooltips_only(bridge):
     pg = open_mods(bridge)
     assert "local games show in Solo & Co-op" in toggle_in(pg, "Enabled")["props"]["help"]
     assert "captured in full detail" in toggle_in(pg, "Record debug games")["props"]["help"]
-    assert texts_in(group_of(pg, "Developer mode")) == ["Developer mode"]
+    assert texts_in(group_of(pg, "Developer mode")) == ["Developer mode", "Plugins"]
 
 
 def test_the_lane_results_are_ticked_parts_and_nothing_ticked_is_off(bridge):
@@ -1526,14 +1529,22 @@ def test_developer_mode_shows_each_plugins_time_the_slowest_first_and_measures_a
     _runtime.set_timing(False)
     bridge.dev = False
     pg = open_mods(bridge)
-    assert not any(n["type"] == "heading" and n["props"].get("text") == "Plugin time" for n in walk(pg["tree"]))
+    assert not any(n["type"] == "heading" and n["props"].get("text") == "Plugins" for n in walk(pg["tree"]))
     _runtime.set_timing(True)
     _runtime.invoke("p.fast", 50, lambda: None)
     _runtime.invoke("p.slow", 50, lambda: sum(range(200000)))
     _runtime.invoke("p.slow", 50, lambda: None)
     bridge.dev = True
     pg = open_mods(bridge)
-    lines = [t for t in texts_in(group_of(pg, "Plugin time")) if t.startswith("p.")]
+    # Plugins: a part of Developer mode's box, its buttons side by side, then the times alone.
+    dev = group_of(pg, "Developer mode")
+    sub = next(n for n in walk(dev) if n["type"] == "heading" and n["props"]["text"] == "Plugins")
+    assert sub["props"].get("sub") is True
+    assert ["Add a plugin", "Measure again"] in [[c["props"]["label"] for c in n["children"]] for n in walk(dev) if n["type"] == "row"]
+    texts = texts_in(dev)
+    after = texts[texts.index("Plugins") + 1:]
+    assert after and all(" ms a second, longest " in line for line in after)
+    lines = [line for line in after if line.startswith("p.")]
     assert [line.split(":")[0] for line in lines] == ["p.slow", "p.fast"]
     assert lines[0].endswith("2 calls") and lines[1].endswith("1 call")
     click(pg, "Measure again")
