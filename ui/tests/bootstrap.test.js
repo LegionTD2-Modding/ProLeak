@@ -150,9 +150,11 @@ test('a page set again keeps what it measured: how many rows fit and the tallest
   b.toPage({ op: 'page.set', id: 'core/mods', title: 'Mods', tree: { type: 'tabs', children: [] } });
   window.ProLeak.pages['core/mods'].fits = { recordings: 6 };
   window.ProLeak.pages['core/mods'].tallest = { recordings: 148 };
+  window.ProLeak.pages['core/mods'].fitAt = { recordings: '1200x700' };
   b.toPage({ op: 'page.set', id: 'core/mods', title: 'Mods', tree: { type: 'tabs', children: [] } });
   assert.deepStrictEqual(window.ProLeak.pages['core/mods'].fits, { recordings: 6 });
   assert.deepStrictEqual(window.ProLeak.pages['core/mods'].tallest, { recordings: 148 });
+  assert.deepStrictEqual(window.ProLeak.pages['core/mods'].fitAt, { recordings: '1200x700' });
 });
 
 test('a toast uses the launcher notification outside a game and the game feed inside one', () => {
@@ -515,11 +517,12 @@ test('a change of the window size has the open page measure its lists again and 
   const closed = window.ProLeak.pages['a.b/other'];
   closed.fits = { list: 4 };
   closed.tallest = { list: 90 };
+  closed.fitAt = { list: '1200x700' };
   let refits = 0;
   open.refit = () => { refits++; };
   b.windowEvents.resize.forEach((fn) => fn());
   b.windowEvents.resize.forEach((fn) => fn());
-  assert.deepStrictEqual([closed.fits, closed.tallest], [{}, {}]);
+  assert.deepStrictEqual([closed.fits, closed.tallest, closed.fitAt], [{}, {}, {}]);
   assert.strictEqual(refits, 0);
   await new Promise((r) => setTimeout(r, 250));
   // Once the size settled, once.

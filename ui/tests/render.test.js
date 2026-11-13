@@ -714,11 +714,12 @@ function fitDom(rowHeights, bodyBottom, top, under) {
   return el;
 }
 
-function fitRef(props) {
+// `measured`: what the page measured before, as { fits, tallest, fitAt }.
+function fitRef(props, measured) {
   const sent = [];
-  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'fit', wid: 'core/mods/1', props, children: [] } };
+  const pg = { id: 'core/mods', title: 'Mods', tree: { type: 'fit', wid: 'core/mods/1', props, children: [] }, ...measured };
   const el = find(page(pg, (m) => sent.push(m), React, {}), field('proleak-fit'));
-  return { ref: el.props.ref, sent };
+  return { ref: el.props.ref, sent, pg };
 }
 
 test('a fit list says how many rows fit its tab, from its tallest row, less what stands under it', () => {
@@ -731,12 +732,32 @@ test('a fit list says how many rows fit its tab, from its tallest row, less what
 });
 
 test('once measured, a fit list only ever asks for fewer rows', () => {
-  const more = fitRef({ name: 'mods', rows: 2, guess: false });
+  // The tab of fitDom's lists is 800 high.
+  const more = fitRef({ name: 'mods', rows: 2, guess: false }, { fitAt: { mods: '0x800' } });
   more.ref(fitDom([100], 800, 100, 40));
   assert.deepStrictEqual(more.sent, []);
-  const fewer = fitRef({ name: 'mods', rows: 9, guess: false });
+  const fewer = fitRef({ name: 'mods', rows: 9, guess: false }, { fitAt: { mods: '0x800' } });
   fewer.ref(fitDom([100], 800, 100, 40));
   assert.deepStrictEqual(fewer.sent, [{ op: 'fit', page: 'core/mods', name: 'mods', rows: 6 }]);
+});
+
+test('a list drawn in a tab of another size than it measured in measures from nothing, and may hold more rows', () => {
+  // Measured at a lower resolution: 3 rows, the tallest 200 high, in a tab 600 high. The page
+  // opens again in a tab 800 high (the resolution changed while it was closed).
+  const measured = { fits: { recordings: 3 }, tallest: { recordings: 200 }, fitAt: { recordings: '0x600' } };
+  const { ref, sent, pg } = fitRef({ name: 'recordings', rows: 3, guess: false }, measured);
+  ref(fitDom([100, 100], 800, 100, 40));
+  // Room: 800 - 100 - 40 - 12 = 648 for rows of 100 with gaps of 10: 5.
+  assert.deepStrictEqual(sent, [{ op: 'fit', page: 'core/mods', name: 'recordings', rows: 5 }]);
+  assert.strictEqual(pg.fitAt.recordings, '0x800');
+  // An even list drops the tallest row of the old size, and the height it gave its rows.
+  const even = fitRef({ name: 'mods', rows: 3, guess: false, even: true },
+    { fits: { mods: 3 }, tallest: { mods: 200 }, fitAt: { mods: '0x600' } });
+  const dom = fitDom([100, 90], 800, 100, 0);
+  dom.children.forEach((r) => { r.style = { minHeight: '200px' }; });
+  even.ref(dom);
+  assert.deepStrictEqual(dom.children.map((r) => r.style.minHeight), ['100px', '100px']);
+  assert.deepStrictEqual(even.sent, [{ op: 'fit', page: 'core/mods', name: 'mods', rows: 6 }]);
 });
 
 test('a line in a tone shows in its colour class, a plain line without one', () => {

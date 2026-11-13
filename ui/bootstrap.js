@@ -241,6 +241,7 @@
       if (Object.prototype.hasOwnProperty.call(P.pages, id) && id !== P.open) {
         P.pages[id].fits = {};
         P.pages[id].tallest = {};
+        P.pages[id].fitAt = {};
       }
     }
     if (refitDue) { clearTimeout(refitDue); }
@@ -321,9 +322,10 @@
     },
     'page.set': function (m) {
       var old = P.pages[m.id];
-      // What the page measured (how many rows fit, the tallest row) stays with it, as its tabs and scroll.
+      // What the page measured (how many rows fit, the tallest row, the tab's size then) stays with
+      // it, as its tabs and scroll.
       P.pages[m.id] = { id: m.id, title: m.title, tree: m.tree, tabs: old ? old.tabs : {}, scroll: old ? old.scroll : {},
-        fits: old ? old.fits : {}, tallest: old ? old.tallest : {} };
+        fits: old ? old.fits : {}, tallest: old ? old.tallest : {}, fitAt: old ? old.fitAt : {} };
       if (P.open === m.id) { draw(); }
     },
     // With a tab, the page opens on its first tab bar's tab of that label.

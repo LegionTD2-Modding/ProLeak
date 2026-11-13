@@ -316,10 +316,14 @@ var ProLeakRender = (function () {
     }
 
     // How many rows of a fit list fit its tab: told once for each count, and only fewer than
-    // listed (more once, while Python still guesses), so lists of uneven rows settle. An even list
+    // listed (more once, while Python still guesses or in a tab of a new size), so lists of uneven
+    // rows settle. An even list
     // makes every row as tall as the tallest it has shown, so its count can grow too.
     pg.fits = pg.fits || {};
     pg.tallest = pg.tallest || {};
+    // The size of the tab each list measured in, by name: a list drawn in a tab of another size
+    // (the game's resolution changed, even while the page was closed) measures from nothing.
+    pg.fitAt = pg.fitAt || {};
     // Each fit list drawn now, by name, to measure again after the window changes size.
     pg.fitted = pg.fitted || {};
     function rowsOf(el, p) {
@@ -333,10 +337,22 @@ var ProLeakRender = (function () {
       while (body && !(body.className && String(body.className).split(' ').indexOf('proleak-tabbody') >= 0)) { body = body.parentNode; }
       var rows = rowsOf(el, p);
       if (!body || !rows.length || !body.getBoundingClientRect) { return; }
+      var box = body.getBoundingClientRect();
+      var size = Math.round(box.width || 0) + 'x' + Math.round(box.height || 0);
+      if (pg.fitAt[p.name] !== size) {
+        delete pg.fits[p.name];
+        delete pg.tallest[p.name];
+        rows.forEach(function (r) { if (r.style) { r.style.minHeight = ''; } });
+        var fresh = {};
+        for (var k in p) { if (Object.prototype.hasOwnProperty.call(p, k)) { fresh[k] = p[k]; } }
+        fresh.guess = true;
+        p = fresh;
+      }
       var rects = rows.map(function (r) { return r.getBoundingClientRect(); });
       var gap = rects.length > 1 ? Math.max(0, rects[1].top - rects[0].bottom) : 0;
       var tallest = Math.max.apply(null, rects.map(function (r) { return r.height; }));
       if (!(tallest > 0)) { return; }
+      pg.fitAt[p.name] = size;
       if (p.even) {
         tallest = pg.tallest[p.name] = Math.max(tallest, pg.tallest[p.name] || 0);
         rows.forEach(function (r) {
@@ -360,13 +376,8 @@ var ProLeakRender = (function () {
     pg.refit = function () {
       Object.keys(pg.fitted).forEach(function (name) {
         var drawn = pg.fitted[name];
-        delete pg.fits[name];
-        delete pg.tallest[name];
-        rowsOf(drawn.el, drawn.p).forEach(function (r) { if (r.style) { r.style.minHeight = ''; } });
-        var again = {};
-        for (var k in drawn.p) { if (Object.prototype.hasOwnProperty.call(drawn.p, k)) { again[k] = drawn.p[k]; } }
-        again.guess = true;
-        fitted(drawn.el, again);
+        delete pg.fitAt[name];
+        fitted(drawn.el, drawn.p);
       });
     };
 
