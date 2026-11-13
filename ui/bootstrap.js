@@ -153,7 +153,7 @@
   // The game modes' cards follow the game's own on its Solo & Co-op screen (the training view).
   P.modeCards = [];
 
-  // The Legion TD 2 card opens its setup window, and Play there starts the game with the choice.
+  // The ProLeak Local card opens its setup window, and Play there starts the game with the choice.
   var Setup = null;
   function setupWindow(c) {
     if (typeof window.showFullScreenPopup !== 'function') { return; }

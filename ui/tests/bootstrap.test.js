@@ -371,7 +371,7 @@ test('the Solo and Co-op screen asks for the modes and shows them after the game
   assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.want', id: 'core/modes' });
   const shown = b.seen.length;
   b.toPage({ op: 'modes.cards', id: 'core/modes', cards: [
-    { id: 'proleak:classic', title: 'Legion TD 2', subtitle: 'Local.', image: '../../proleak/mode-card.gif' },
+    { id: 'proleak:classic', title: 'ProLeak Local', subtitle: 'Local.', image: '../../proleak/mode-card.gif' },
     { id: 'a.b:rev', title: 'Reverse', subtitle: 'Attack.', image: '../../proleak/modes/a.b/card.png', hue: 120 },
   ] });
   // New cards draw the screen again, under the game's own title, their hues styled.
@@ -380,7 +380,7 @@ test('the Solo and Co-op screen asks for the modes and shows them after the game
   assert.strictEqual(getLocalizedMenuTitle('training'), 'game:training');
   const cards = getTrainingPlayMenu();
   assert.deepStrictEqual(cards.map((c) => [c.displayName, c.description, c.image]), [['Tutorial', undefined, undefined],
-    ['Legion TD 2', '<span class="proleak-card-subtitle">Local.</span>', '../../proleak/mode-card.gif'],
+    ['ProLeak Local', '<span class="proleak-card-subtitle">Local.</span>', '../../proleak/mode-card.gif'],
     ['Reverse', '<span class="proleak-card-subtitle">Attack.</span>', '../../proleak/modes/a.b/card.png']]);
   cards[2].behavior();
   assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'a.b:rev' });
@@ -388,7 +388,7 @@ test('the Solo and Co-op screen asks for the modes and shows them after the game
   delete global.document;
 });
 
-test('the Legion TD 2 card opens its setup window, and Play there starts the game with the choice', () => {
+test('the ProLeak Local card opens its setup window, and Play there starts the game with the choice', () => {
   global.ProLeakCards = require('../cards.js');
   const b = loadBootstrap();
   const popups = [];
@@ -400,7 +400,7 @@ test('the Legion TD 2 card opens its setup window, and Play there starts the gam
     special_modes: ['giga_mercs'], arcade_mode_names: ['fog'] };
   engine.trigger('loadView', 'training');
   b.toPage({ op: 'modes.cards', id: 'core/modes', cards: [
-    { id: 'proleak:classic', title: 'Legion TD 2', subtitle: 'Local.', image: '../../proleak/classic-card.gif', setup }] });
+    { id: 'proleak:classic', title: 'ProLeak Local', subtitle: 'Local.', image: '../../proleak/classic-card.gif', setup }] });
   const [card] = getTrainingPlayMenu();
   assert.ok(card.extraClasses.split(' ').includes('proleak-card-classic'));
   const before = b.sent.length;
@@ -430,7 +430,7 @@ test('the same cards again leave the screen as it is, and reopening asks once mo
   global.ProLeakCards = require('../cards.js');
   const b = loadBootstrap();
   global.getTrainingPlayMenu = () => [];
-  const cards = [{ id: 'proleak:classic', title: 'Legion TD 2', subtitle: 'Local.', image: '../../proleak/mode-card.gif' }];
+  const cards = [{ id: 'proleak:classic', title: 'ProLeak Local', subtitle: 'Local.', image: '../../proleak/mode-card.gif' }];
   engine.trigger('loadView', 'training');
   b.toPage({ op: 'modes.cards', id: 'core/modes', cards });
   const shown = b.seen.length;

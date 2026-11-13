@@ -480,7 +480,7 @@ def setup(game):
         Assert.Contains($"\"subtitle\":\"A card.\",\"image\":\"../../proleak/modes/{owner}/card.png\"", json);
         Assert.Equal("ok", Register("Plain.", ""));
         Assert.Contains("\"subtitle\":\"Plain.\",\"image\":\"../../proleak/mode-card.gif\"", AsCore(() => _f.Runtime.Bridge.ModesJson())!);
-        Assert.Contains("\"id\":\"proleak:classic\",\"owner\":\"proleak\",\"name\":\"classic\",\"title\":\"Legion TD 2\"", json);
+        Assert.Contains("\"id\":\"proleak:classic\",\"owner\":\"proleak\",\"name\":\"classic\",\"title\":\"ProLeak Local\"", json);
     }
 
     [Fact]

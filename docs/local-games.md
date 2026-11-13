@@ -17,9 +17,9 @@ game.
 ## Starting a game
 
 1. In the main menu, open **Solo & Co-op**.
-2. Pick a card after the game's own: **Legion TD 2** plays the game as the official server does;
+2. Pick a card after the game's own: **ProLeak Local** plays the game as the official server does;
    each other card is a [game mode](modes.md) from a plugin.
-3. The Legion TD 2 card opens its setup window. Pick the players (**Solo**, **2v2** or **4v4**,
+3. The ProLeak Local card opens its setup window. Pick the players (**Solo**, **2v2** or **4v4**,
    see [Teams and bots](#teams-and-bots)), turn **Cheats** on for the [sandbox](#sandbox), and
    turn **Game modes** on to pick a [special mode, arcade modes](#special-modes), Gold Rush or
    Income and Chill. Press **Play**.

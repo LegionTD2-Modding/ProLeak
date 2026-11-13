@@ -167,7 +167,7 @@ var ProLeakCards = (function () {
     });
   }
 
-  // The Legion TD 2 card's setup: the players a side, the sandbox's cheats, and the game's own
+  // The ProLeak Local card's setup: the players a side, the sandbox's cheats, and the game's own
   // modes. Each name shows as the game's queues and lobbies call it.
   var Teams = [[null, 'Solo'], [2, '2v2'], [4, '4v4']];
   var SpecialNames = {
@@ -262,7 +262,7 @@ var ProLeakCards = (function () {
           rows.push(row('Income and Chill', null, toggle(s.incomeAndChill, s.incomeAndChill ? 'On' : 'Off', flip('incomeAndChill'))));
         }
         return h('div', { id: 'ProLeakLocalSetup', className: 'proleak-setup' },
-          h('div', { className: 'proleak-setup-title' }, 'Legion TD 2'),
+          h('div', { className: 'proleak-setup-title' }, 'ProLeak Local'),
           h('div', { className: 'proleak-setup-rows' }, rows),
           h('div', { className: 'proleak-setup-buttons' },
             button('StandardMenuButton', 'Back', close),

@@ -803,12 +803,12 @@ def test_the_main_menu_has_no_modes_entry_and_the_cards_need_developer_mode(brid
 
 
 def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
-    bridge.modes_json[0].update(subtitle="Play on a local ProLeak server", image="../../proleak/mode-card.gif")
+    bridge.modes_json[0].update(subtitle="Play on a local ProLeak server any mode you want.", image="../../proleak/mode-card.gif")
     bridge.modes_json.append(REVERSE)
     shown = _open_modes(bridge)
     assert shown["id"] == "core/modes"
     assert [(c["id"], c["title"], c["image"]) for c in shown["cards"]] == [
-        ("proleak:classic", "Legion TD 2", "../../proleak/mode-card.gif"), ("kidev.rev:rev", "Reverse weekly", "../../proleak/modes/kidev.rev/card.png")]
+        ("proleak:classic", "ProLeak Local", "../../proleak/mode-card.gif"), ("kidev.rev:rev", "Reverse weekly", "../../proleak/modes/kidev.rev/card.png")]
     card = shown["cards"][1]
     assert (card["subtitle"], card["tooltip"], card["hue"], card["info"], card["info_popup"]) == (
         "Attack the weekly build.", "Two lanes.", 120.0, "Rules", "Attack it.\n\n- One\n- Two")

@@ -72,7 +72,7 @@ public sealed class CoreServices
     public Action<int> SetGameMenuOpacity { get; set; } = _ => { };
     /// <summary>Sets how long a plugin's handler may run and saves it (the runtime's).</summary>
     public Action<int> SetPluginHandlerMs { get; set; } = _ => { };
-    /// <summary>Keeps the Legion TD 2 card's choice in the config and saves it (the runtime's).</summary>
+    /// <summary>Keeps the ProLeak Local card's choice in the config and saves it (the runtime's).</summary>
     public Action<LocalChoice> SetLocalChoice { get; set; } = _ => { };
     /// <summary>Sets how hard a replay jump catches up and saves it (the runtime's).</summary>
     public Action<ProLeak.Core.Recording.CatchUp> SetReplayCatchUp { get; set; } = _ => { };
@@ -728,7 +728,7 @@ public sealed partial class Bridge
     }
 
     /// <summary>
-    /// Starts the plain local game with the Legion TD 2 card's choice (<see cref="LocalChoice"/>
+    /// Starts the plain local game with the ProLeak Local card's choice (<see cref="LocalChoice"/>
     /// JSON), which the config keeps for the next one: null, or why not.
     /// </summary>
     public string? PlayClassic(string json)
@@ -834,13 +834,13 @@ public sealed partial class Bridge
         ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup, ["playing"] = GameModes.Running?.Id == m.Id,
     })).ToList());
 
-    // The Legion TD 2 card glows the orange of its helmet.
+    // The ProLeak Local card glows the orange of its helmet.
     private const int ClassicHue = 25;
 
     private Dictionary<string, object?> Classic() => new()
     {
-        ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "Legion TD 2", ["map"] = "", ["players"] = 0,
-        ["subtitle"] = "Play on a local ProLeak server", ["image"] = ProLeak.Python.Modes.ModeCatalog.ClassicImage,
+        ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "ProLeak Local", ["map"] = "", ["players"] = 0,
+        ["subtitle"] = "Play on a local ProLeak server any mode you want.", ["image"] = ProLeak.Python.Modes.ModeCatalog.ClassicImage,
         ["tooltip"] = "", ["hue"] = ClassicHue, ["info"] = "", ["info_popup"] = "", ["playing"] = false, ["setup"] = LocalChoice.Of(_s.Config).ToCard(),
     };
 

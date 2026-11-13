@@ -47,7 +47,7 @@ def _send_cards():
 
 
 def _play_card(mode_id, setup=None):
-    """A mode's card on the Solo & Co-op screen was clicked; the Legion TD 2 card's comes with its
+    """A mode's card on the Solo & Co-op screen was clicked; the ProLeak Local card's comes with its
     setup window's choice."""
     mode = next((m for m in json.loads(str(_runtime.bridge().ModesJson())) if m["id"] == mode_id), None)
     if mode is None:

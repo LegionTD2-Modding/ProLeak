@@ -447,7 +447,7 @@
 .proleak-field-bare .dropdown-button .proleak-dropdown-arrow { position: absolute; right: 0.6em; top: 50%; width: auto; float: none;
   transform: translateY(-50%); line-height: 0; }
 
-/* The Legion TD 2 card's setup window, in the look of the game's options. */
+/* The ProLeak Local card's setup window, in the look of the game's options. */
 .proleak-setup { width: 900px; margin: auto; padding: 24px 32px; text-align: left; color: #ddd;
   background: rgba(14, 22, 27, 0.95); border: 1px solid rgba(255, 255, 255, 0.5); }
 .proleak-setup-title { font-size: 3vh; line-height: 6vh; text-align: center; color: white; margin-bottom: 12px; }

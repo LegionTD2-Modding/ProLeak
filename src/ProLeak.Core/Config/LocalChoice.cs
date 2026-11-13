@@ -6,7 +6,7 @@ using ProLeak.Core.Text;
 namespace ProLeak.Core.Config;
 
 /// <summary>
-/// What the player sets on the Legion TD 2 card before a local game: the players a side, the
+/// What the player sets on the ProLeak Local card before a local game: the players a side, the
 /// sandbox's cheats, and the game's own special mode, arcade modes, Gold Rush and Income and
 /// Chill. It is the <c>local_*</c> keys of the same names, so the card opens on the last choice.
 /// </summary>
