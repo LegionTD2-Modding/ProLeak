@@ -372,7 +372,7 @@ test('the Solo and Co-op screen asks for the modes and shows them after the game
   const shown = b.seen.length;
   b.toPage({ op: 'modes.cards', id: 'core/modes', cards: [
     { id: 'proleak:classic', title: 'ProLeak Local', subtitle: 'Local.', image: '../../proleak/mode-card.gif' },
-    { id: 'a.b:rev', title: 'Reverse', subtitle: 'Attack.', image: '../../proleak/modes/a.b/card.png', hue: 120 },
+    { id: 'a.b:rev', title: 'Weekly Revenge', subtitle: 'Attack.', image: '../../proleak/modes/a.b/card.png', hue: 120 },
   ] });
   // New cards draw the screen again, under the game's own title, their hues styled.
   assert.deepStrictEqual(b.seen.slice(shown).map((s) => s[0]), ['training']);
@@ -381,7 +381,7 @@ test('the Solo and Co-op screen asks for the modes and shows them after the game
   const cards = getTrainingPlayMenu();
   assert.deepStrictEqual(cards.map((c) => [c.displayName, c.description, c.image]), [['Tutorial', undefined, undefined],
     ['ProLeak Local', '<span class="proleak-card-subtitle">Local.</span>', '../../proleak/mode-card.gif'],
-    ['Reverse', '<span class="proleak-card-subtitle">Attack.</span>', '../../proleak/modes/a.b/card.png']]);
+    ['Weekly Revenge', '<span class="proleak-card-subtitle">Attack.</span>', '../../proleak/modes/a.b/card.png']]);
   cards[2].behavior();
   assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'modes.play', id: 'core/modes', mode: 'a.b:rev' });
   delete global.ProLeakCards;

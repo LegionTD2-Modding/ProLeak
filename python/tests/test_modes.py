@@ -9,13 +9,13 @@ def as_plugin(fn):
 
 
 def test_a_mode_registers_its_setup_and_its_card_with_the_bridge(bridge):
-    @modes.mode("reverse", title="Reverse weekly", subtitle="Attack the weekly build.", image="card.png", tooltip="Two lanes.", hue=120,
+    @modes.mode("revenge", title="Weekly Revenge", subtitle="Attack the weekly build.", image="card.png", tooltip="Two lanes.", hue=120,
                 info="Rules", info_popup="Attack it.", players=4)
     def setup(game):
         game.lanes[1].human()
 
     *card, wrapped = bridge.modes[0]
-    assert tuple(card) == ("reverse", "Reverse weekly", "Attack the weekly build.", "", 4, "card.png", "Two lanes.", 120.0, "Rules",
+    assert tuple(card) == ("revenge", "Weekly Revenge", "Attack the weekly build.", "", 4, "card.png", "Two lanes.", 120.0, "Rules",
                            "Attack it.")
     wrapped(bridge.server_game)
     assert bridge.server_game.lanes == {1: "Human"}
@@ -243,11 +243,11 @@ def test_server_handlers_subscribe_with_the_bridge(bridge):
 
 
 def test_play_says_why_it_cannot(bridge):
-    assert modes.play("reverse") is None
-    bridge.mode_answer = "there is no mode reverse"
-    with pytest.raises(ModeError, match="there is no mode reverse"):
-        modes.play("reverse")
-    assert bridge.mode_plays == ["reverse", "reverse"]
+    assert modes.play("revenge") is None
+    bridge.mode_answer = "there is no mode revenge"
+    with pytest.raises(ModeError, match="there is no mode revenge"):
+        modes.play("revenge")
+    assert bridge.mode_plays == ["revenge", "revenge"]
 
 
 def test_server_scope_refusals_are_not_allowed_here(bridge):

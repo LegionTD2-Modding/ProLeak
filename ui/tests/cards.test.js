@@ -8,12 +8,12 @@ const React = {
   createClass: (spec) => spec,
 };
 
-const CARD = { id: 'a.b:rev', title: 'Reverse <weekly>', subtitle: 'Attack & defend.', image: 'x.png', tooltip: 'Two lanes.\nNo kings.',
+const CARD = { id: 'a.b:rev', title: 'Weekly <Revenge>', subtitle: 'Attack & defend.', image: 'x.png', tooltip: 'Two lanes.\nNo kings.',
   hue: 120, info: 'Rules', info_popup: 'Attack the build.\n\n- One\n- Two' };
 
 test('a card shows as the game card with its text escaped and its tooltip below its description as the PvE card', () => {
   const [item] = Cards.items([CARD], () => {}, () => {});
-  assert.strictEqual(item.displayName, 'Reverse &lt;weekly&gt;');
+  assert.strictEqual(item.displayName, 'Weekly &lt;Revenge&gt;');
   assert.strictEqual(item.description, '<span class="simple-tooltip tab-tooltip-below" style="cursor: help;">'
     + '<span class="proleak-card-subtitle">Attack &amp; defend.</span><span class="tooltiptext wider">Two lanes.<br>No kings.</span></span>');
   assert.strictEqual(item.disabledTooltip, '');

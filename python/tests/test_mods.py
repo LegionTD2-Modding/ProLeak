@@ -792,7 +792,7 @@ def _open_modes(bridge):
     return sent(bridge, "modes.cards")[-1]
 
 
-REVERSE = {"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": "Reverse weekly", "map": "legiontd2", "players": 0,
+REVERSE = {"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": "Weekly Revenge", "map": "legiontd2", "players": 0,
            "subtitle": "Attack the weekly build.", "image": "../../proleak/modes/kidev.rev/card.png", "tooltip": "Two lanes.",
            "hue": 120.0, "info": "Rules", "info_popup": "Attack it.\n\n- One\n- Two"}
 
@@ -811,7 +811,7 @@ def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
     shown = _open_modes(bridge)
     assert shown["id"] == "core/modes"
     assert [(c["id"], c["title"], c["image"]) for c in shown["cards"]] == [
-        ("proleak:classic", "ProLeak Local", "../../proleak/mode-card.gif"), ("kidev.rev:rev", "Reverse weekly", "../../proleak/modes/kidev.rev/card.png")]
+        ("proleak:classic", "ProLeak Local", "../../proleak/mode-card.gif"), ("kidev.rev:rev", "Weekly Revenge", "../../proleak/modes/kidev.rev/card.png")]
     card = shown["cards"][1]
     assert (card["subtitle"], card["tooltip"], card["hue"], card["info"], card["info_popup"]) == (
         "Attack the weekly build.", "Two lanes.", 120.0, "Rules", "Attack it.\n\n- One\n- Two")

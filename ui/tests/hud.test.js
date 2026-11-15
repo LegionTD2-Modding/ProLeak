@@ -105,7 +105,7 @@ test('a screen button is drawn by the screen and a click goes back to its plugin
   WeeklyChallengeView.prototype.render = function () { return React.createElement('div', {}, ['board']); };
   function EmphasizedMenuButton() {}
   const t = hud({ React, WeeklyChallengeView, EmphasizedMenuButton });
-  t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: 'Reverse' });
+  t.h.screen({ id: 'a.b/screen/weekly_challenge', screen: 'weekly_challenge', label: 'Weekly Revenge' });
   const shown = new WeeklyChallengeView().render();
   // The game's own emphasized button, as the screen's Start Challenge, at the bottom middle.
   const holder = shown.props.children[1];
@@ -113,7 +113,7 @@ test('a screen button is drawn by the screen and a click goes back to its plugin
   assert.strictEqual(holder.props.style.position, 'absolute');
   const button = holder.props.children;
   assert.strictEqual(button.type, EmphasizedMenuButton);
-  assert.strictEqual(button.props.displayName, 'Reverse');
+  assert.strictEqual(button.props.displayName, 'Weekly Revenge');
   button.props.behavior();
   assert.deepStrictEqual(t.sent, [{ op: 'hud.click', id: 'a.b/screen/weekly_challenge', key: 'screen' }]);
   // The game's button writes its displayName as HTML: a label shows as the text it is.
