@@ -528,6 +528,13 @@
     P.back = {};
   });
 
+  // The game's frame mounts a page in a hidden tab, then shows the tab (TabbedView selects its
+  // first tab once mounted) and keeps the same content, which React does not draw again: the
+  // page's lists measured a hidden tab. Once the tab shows, the page draws again and measures.
+  engine.on('activateSubmenu', function (menuId, active) {
+    if (active && (P.open || P.opening)) { setTimeout(draw, 0); }
+  });
+
   var gameTitle = window.getLocalizedMenuTitle;
   if (typeof gameTitle === 'function') {
     window.getLocalizedMenuTitle = function (view) {

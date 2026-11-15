@@ -51,7 +51,7 @@ function loadBootstrap(opts) {
     toPage({ op: 'page.set', id, title, tree: { type: 'column', children: [] } });
     toPage({ op: 'page.open', id });
   };
-  return { triggered, sent, seen, classes, toPage, openPage, logoCalls, windowEvents };
+  return { triggered, sent, seen, classes, toPage, openPage, logoCalls, windowEvents, listeners };
 }
 
 test('the page reports ready once loaded', () => {
@@ -133,6 +133,32 @@ test('widget updates redraw the mounted page', () => {
   host.componentDidMount.call(instance);
   b.toPage({ op: 'widget.update', page: 'a.b/p', wid: 'x', props: { value: 1 } });
   b.toPage({ op: 'page.set', id: 'a.b/p', title: 'P', tree: { type: 'column', wid: 'x', props: {}, children: [] } });
+  assert.strictEqual(draws, 1);
+  host.componentWillUnmount.call(instance);
+});
+
+test('a page draws again once the game\'s frame shows the tab it was mounted in', async () => {
+  const b = loadBootstrap();
+  let host = null;
+  let draws = 0;
+  const instance = { props: { id: 'core/mods' }, forceUpdate: () => { draws++; } };
+  // As in the game: the frame mounts the page in a hidden tab, then shows that tab, before ProLeak
+  // hears the view load.
+  b.listeners.loadView.unshift((v) => {
+    if (v !== 'credits') { return; }
+    host = b.classes[b.classes.length - 1];
+    host.componentDidMount.call(instance);
+    engine.trigger('activateSubmenu', 1, true);
+  });
+  b.openPage('core/mods', 'Mods');
+  assert.strictEqual(draws, 0);
+  await new Promise((r) => setTimeout(r, 0));
+  assert.strictEqual(draws, 1);
+  // A tab hidden, or one shown while no page is open, draws nothing.
+  engine.trigger('activateSubmenu', 1, false);
+  bindings.goBack();
+  engine.trigger('activateSubmenu', 1, true);
+  await new Promise((r) => setTimeout(r, 0));
   assert.strictEqual(draws, 1);
   host.componentWillUnmount.call(instance);
 });
