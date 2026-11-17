@@ -185,17 +185,26 @@ test('the setup window opens on the last choice, the game modes off when none is
   assert.ok(kept.byText('Special mode'));
 });
 
+// The window's controls of one kind (a class of theirs), in the order they show.
+function controls(t, kind) {
+  return t.nodes().filter((n) => n.props && new RegExp('(^| )' + kind + '( |$)').test(n.props.className || ''));
+}
+
+// A dropdown's item by its text.
+function item(t, text) { return controls(t, 'dropdown-item').find((n) => n.children.indexOf(text) >= 0); }
+
 test('the players, the cheats and each mode are picked in the window, and Play sends them', () => {
   const t = setupWindow(SETUP);
   t.byText('2v2').props.onMouseDown();
-  t.byText('Off').props.onMouseDown();           // the cheats' toggle, first of the two
+  controls(t, 'toggle-button')[0].props.onMouseDown();   // the cheats
   assert.strictEqual(t.w.state.cheats, true);
-  const toggles = t.nodes().filter((n) => n.props && /toggle-button/.test(n.props.className));
-  toggles[1].props.onMouseDown();                 // the game modes
-  t.byText('None').props.onMouseDown();            // opens the special modes' list
-  assert.strictEqual(t.w.state.open, true);
-  t.byText('Leak 2 Win').props.onMouseDown();
-  t.byText('Fog').props.onMouseDown();
+  controls(t, 'toggle-button')[1].props.onMouseDown();   // the game modes
+  controls(t, 'dropdown-button')[0].props.onMouseDown(); // opens the special modes' list
+  assert.strictEqual(t.w.state.open, 'special');
+  item(t, 'Leak 2 Win').props.onMouseDown();
+  assert.strictEqual(t.w.state.open, null);
+  controls(t, 'dropdown-button')[1].props.onMouseDown(); // the arcade modes' list
+  item(t, 'Fog').props.onMouseDown();
   t.byText('Play').props.onMouseDown();
   assert.deepStrictEqual(t.played, [[{ teams: 2, cheats: true, special_mode: 'leak_2_win', arcade_modes: ['fog'], gold_rush: false,
     income_and_chill: false }, 'proleak:classic']]);
@@ -206,13 +215,60 @@ test('the players, the cheats and each mode are picked in the window, and Play s
   assert.strictEqual(t.closed(), 1);
 });
 
-test('Gold Rush waits for a side of more than two players, the classic map', () => {
-  const t = setupWindow(Object.assign({}, SETUP, { income_and_chill: true }));
-  const rush = () => t.nodes().filter((n) => n.props && /toggle-button/.test(n.props.className))[2];
-  assert.ok(/disabled/.test(rush().props.className));
-  assert.strictEqual(rush().props.onMouseDown, null);
-  t.w.setState({ teams: 4 });
-  assert.ok(!/disabled/.test(rush().props.className));
+test('the players offer Solo, 1v1, 2v2 and 4v4, and 1v1 is sent as one a side', () => {
+  const t = setupWindow(SETUP);
+  assert.deepStrictEqual(controls(t, 'proleak-setup-pick').map((n) => n.children[0]), ['Solo', '1v1', '2v2', '4v4']);
+  t.byText('1v1').props.onMouseDown();
+  t.byText('Play').props.onMouseDown();
+  assert.strictEqual(t.played[0][0].teams, 1);
+  assert.strictEqual(setupWindow(Object.assign({}, SETUP, { teams: 1 })).w.state.teams, 1);
+  // A count the window does not offer (3v3, from the config) opens on Solo.
+  assert.strictEqual(setupWindow(Object.assign({}, SETUP, { teams: 3 })).w.state.teams, null);
+});
+
+test('each row has the game\'s "?" beside its label, its text in the tooltip', () => {
+  const t = setupWindow(Object.assign({}, SETUP, { gold_rush: true }));
+  const rows = controls(t, 'proleak-setup-row');
+  assert.strictEqual(rows.length, 7);
+  rows.forEach((row) => {
+    const label = row.children[0];
+    const help = label.children[1];
+    assert.ok(/simple-tooltip proleak-help/.test(help.props.className));
+    assert.strictEqual(help.children[0].props.src, 'hud/img/small-icons/help.png');
+    assert.ok(help.children[1].children[0].length > 40);
+  });
+  assert.match(rows[1].children[0].children[1].children[1].children[0], /^The sandbox: 10000 gold and mythium/);
+  assert.strictEqual(controls(t, 'proleak-setup-hint').length, 0);
+});
+
+test('the arcade modes tick in and out of a dropdown that stays open, in the order they are listed', () => {
+  const t = setupWindow(Object.assign({}, SETUP, { arcade_modes: ['fog'] }));
+  const arcade = () => controls(t, 'dropdown-button')[1];
+  assert.strictEqual(arcade().children[0].children[0], 'Fog');
+  arcade().props.onMouseDown();
+  item(t, 'X2').props.onMouseDown();
+  assert.strictEqual(t.w.state.open, 'arcade');
+  assert.deepStrictEqual(t.w.state.arcade, ['x2', 'fog']);
+  assert.strictEqual(arcade().children[0].children[0], 'X2, Fog');
+  assert.deepStrictEqual(controls(t, 'proleak-tick').map((n) => n.children[0]), ['\u2713', '\u2713']);
+  item(t, 'Fog').props.onMouseDown();
+  item(t, 'X2').props.onMouseDown();
+  assert.deepStrictEqual(t.w.state.arcade, []);
+  assert.strictEqual(arcade().children[0].children[0], 'None');
+  // Clicking beside the panel closes it.
+  controls(t, 'hide-popup-backer')[1].props.onMouseDown();
+  assert.strictEqual(t.w.state.open, null);
+});
+
+test('Gold Rush turns on whatever the players, the 2v2 map included', () => {
+  for (const teams of [null, 1, 2, 4]) {
+    const t = setupWindow(Object.assign({}, SETUP, { teams, income_and_chill: true }));
+    const rush = controls(t, 'toggle-button')[2];
+    assert.ok(!/disabled/.test(rush.props.className));
+    rush.props.onMouseDown();
+    t.byText('Play').props.onMouseDown();
+    assert.strictEqual(t.played[0][0].gold_rush, true);
+  }
 });
 
 test('the window\'s Play and Back are the game\'s own buttons when it has them', () => {

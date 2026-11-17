@@ -19,10 +19,10 @@ game.
 1. In the main menu, open **Solo & Co-op**.
 2. Pick a card after the game's own: **ProLeak Local** plays the game as the official server does;
    each other card is a [game mode](modes.md) from a plugin.
-3. The ProLeak Local card opens its setup window. Pick the players (**Solo**, **2v2** or **4v4**,
-   see [Teams and bots](#teams-and-bots)), turn **Cheats** on for the [sandbox](#sandbox), and
-   turn **Game modes** on to pick a [special mode, arcade modes](#special-modes), Gold Rush or
-   Income and Chill. Press **Play**.
+3. The ProLeak Local card opens its setup window. Pick the players (**Solo**, **1v1**, **2v2** or
+   **4v4**, see [Teams and bots](#teams-and-bots)), turn **Cheats** on for the [sandbox](#sandbox),
+   and turn **Game modes** on to pick a [special mode, arcade modes](#special-modes), Gold Rush or
+   Income and Chill. The "?" beside each row describes it. Press **Play**.
 4. The game is prepared, and the loading screen opens with ProLeak's logo.
 
 The setup window writes its choice to the `local_teams`, `local_sandbox`, `local_special_mode`,
@@ -51,9 +51,10 @@ local_sandbox: true  # (4)!
 local_teams: 2v2
 ```
 
-`local_teams:` seats players on both sides: `2v2` puts you in slot 1 and bots named ProLeak BOT in
-slots 2, 5 and 6. Unset, you play alone. A [game mode](modes.md#lanes) seats its own lanes and
-ignores it. The lanes pick the map (see [Map and Elo](#map-and-elo)).
+`local_teams:` seats players on both sides, `1v1` to `4v4`: `2v2` puts you in slot 1 and bots named
+ProLeak BOT in slots 2, 5 and 6, and `1v1` puts one bot in slot 5. Unset, you play alone. A
+[game mode](modes.md#lanes) seats its own lanes and ignores it. The lanes pick the map (see
+[Map and Elo](#map-and-elo)).
 
 Each bot builds toward the wave's recommended value, buys workers, sends mercenaries and heals
 its king (see [Game modes](modes.md#lanes)). Waves, leaks, mercenaries and leak gold work as
@@ -171,7 +172,7 @@ game lets every player build there from the start.
 |---|---|
 | `local_special_mode: giga_mercs` | a classic special mode, by its name below |
 | `local_arcade_modes: [all_visible, duel]` | the arcade modes, by their names below |
-| `local_gold_rush: true` | Gold Rush (any map but the 2v2 one) |
+| `local_gold_rush: true` | Gold Rush, on either map |
 | `local_income_and_chill: true` | Income and Chill |
 
 Income and Chill and any special mode are announced a few seconds after the legion is picked;
@@ -217,10 +218,11 @@ sets the same modes from its `setup`.
 
 ??? info "Gold Rush"
 
-    Mythium gathers at 0.94, each cleared wave pays every player its number squared in gold
-    before the income, a king upgrade adds 5 income, and a mercenary adds a quarter of its
-    mythium cost (a fifth for the stronger ones, such as the Kraken). The client shows these
-    incomes in its tooltips for the length of the game.
+    Each cleared wave pays every player its number squared in gold before the income, a king
+    upgrade adds 5 income, and a mercenary adds a quarter of its mythium cost (a fifth for the
+    stronger ones, such as the Kraken). The client shows these incomes in its tooltips for the
+    length of the game. Mythium gathers at 0.94 on the classic map; the 2v2 map keeps its rate
+    of 1.
 
 ??? info "Income and Chill"
 
@@ -230,7 +232,8 @@ sets the same modes from its `setup`.
 
 ## Beyond the game's rules
 
-Two keys change what the game itself does. Both are off unless set.
+Two keys change what the game itself does. Both are off unless set. Gold Rush also plays on the
+2v2 map; the game plays it on the classic map only.
 
 | Key | Does |
 |---|---|

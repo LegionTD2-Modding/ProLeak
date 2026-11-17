@@ -150,6 +150,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method ReaderApi::GetDataTable
+  .method public hidebysig static class [mscorlib]System.Collections.Generic.IList`1<string>
+          GetModuleEntities(string moduleName) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ReaderApi::GetModuleEntities
   .property callconv(8) bool Loaded()
   {
     .get bool aag.GameData.Reader.ReaderApi::get_Loaded()

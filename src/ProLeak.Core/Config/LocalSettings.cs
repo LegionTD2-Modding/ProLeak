@@ -44,7 +44,7 @@ public sealed class LocalSettings
     public string? SpecialMode { get; }
     /// <summary>The arcade modes it plays (<c>x2</c>, <c>fog</c>...); none by default.</summary>
     public IReadOnlyList<string> ArcadeModes { get; }
-    /// <summary>The game's Gold Rush event plays (not on the 2v2 map).</summary>
+    /// <summary>The game's Gold Rush event plays, on either map.</summary>
     public bool GoldRush { get; }
     /// <summary>The classic rotation's Income and Chill mode plays.</summary>
     public bool IncomeAndChill { get; }

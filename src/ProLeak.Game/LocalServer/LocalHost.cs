@@ -13,6 +13,7 @@ using ProLeak.Core.Logging;
 using ProLeak.Core.Runtime;
 using ProLeak.Server;
 using ProLeak.Server.Data;
+using aag.GameData.Reader;
 using aag.Natives;
 using aag.Natives.Lib.Primitives;
 using aag.Natives.Api;
@@ -206,6 +207,53 @@ internal sealed partial class LocalHost
     // as a map loads (HudGoldRush): a local game's own while it runs.
     private readonly ClientFlag _goldRush = new(() => ConfigApi.GoldRushEnabled, v => ConfigApi.GoldRushEnabled = v);
 
+    // HudGoldRush shows the Gold Rush incomes in the tooltips on the classic map only. A local game
+    // plays Gold Rush on the 2v2 map too, and sets the same incomes once that map has loaded.
+    private bool _rushTooltipsDue;
+    private bool _sceneHooked;
+
+    private void RushTooltips(string map, bool goldRush)
+    {
+        _rushTooltipsDue = goldRush && map == MatchOptions.TwoVersusTwoMap;
+        if (!_rushTooltipsDue || _sceneHooked) { return; }
+        _sceneHooked = true;
+        // Added after HudGoldRush's own handler, so it runs after it.
+        Assets.Features.Core.MapData.OnPostSceneLoaded += SceneLoaded;
+    }
+
+    private void SceneLoaded()
+    {
+        if (!_rushTooltipsDue || _match == null) { return; }
+        _rushTooltipsDue = false;
+        try
+        {
+            ConfigApi.GoldRushEnabledAnd4v4 = true;
+            foreach (var unit in ReaderApi.GetModuleEntities("units"))
+            {
+                string legion = MapApi.Get("units", unit, "legion");
+                if (legion == MercenaryLegion)
+                {
+                    MapApi.SetPlayerOverrideInt(0, "units", unit, "incomebonus", aag.Natives.Extensions.GetGoldRushAdjustedIncome(unit));
+                }
+            }
+            foreach (var research in new[] { "king_attack_research_id", "king_regen_research_id", "king_spell_research_id" })
+            {
+                MapApi.SetPlayerOverrideInt(0, "researches", research, "incomebonus", GoldRushKingIncome);
+            }
+            HudApi.ForceRefreshFullUnitTooltipCache();
+            HudApi.RefreshHudSource(HudSection.Windshield);
+            HudApi.RefreshHudSource(HudSection.Leftbox);
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL Gold Rush tooltips: " + e.Message);
+        }
+    }
+
+    // The mercenaries' legion, and a king upgrade's income in a Gold Rush (ArcadeInitialization).
+    private const string MercenaryLegion = "nether_legion_id";
+    private const int GoldRushKingIncome = 5;
+
     // The Mastermind draw's tables, read from the game's code once for the session; a table
     // that cannot be read is left even, with a warning in warnings.
     private RollTables RollTables(List<string> warnings) => _rollTables ??= ReadRollTables(warnings);
@@ -343,6 +391,7 @@ internal sealed partial class LocalHost
         Seed = o.RandomSeed;
         _map = map;
         _goldRush.Apply(o.GoldRush);
+        RushTooltips(o.Map, o.GoldRush);
         _match = new LocalMatch(o);
         _match.WaveSettled += (wave, state) => WaveSettled?.Invoke(wave, state);
         _clock = Stopwatch.StartNew();
@@ -448,6 +497,7 @@ internal sealed partial class LocalHost
         Seed = null;
         Active = null;
         _goldRush.Restore();
+        _rushTooltipsDue = false;
         // The server stays open for the next local game; the game's client is let go.
         try
         {

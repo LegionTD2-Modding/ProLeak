@@ -848,6 +848,33 @@
   .field public static class [mscorlib]System.Collections.Generic.Dictionary`2<string,int32>[] AlliedResearchQueueCounts
   .field public static class [mscorlib]System.Collections.Generic.Dictionary`2<string,int32>[] AlliedWorkerQueueCounts
 } // end of class Assets.Features.Gameplay.UnitPurchasingQueues
+.class public abstract auto ansi sealed Assets.Features.Core.MapData
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig specialname static
+          void  add_OnPostSceneLoaded(class [Natives]aag.Natives.SimpleEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapData::add_OnPostSceneLoaded
+  .method public hidebysig specialname static
+          void  remove_OnPostSceneLoaded(class [Natives]aag.Natives.SimpleEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapData::remove_OnPostSceneLoaded
+  .event [Natives]aag.Natives.SimpleEvent OnPostSceneLoaded
+  {
+    .addon void Assets.Features.Core.MapData::add_OnPostSceneLoaded(class [Natives]aag.Natives.SimpleEvent)
+    .removeon void Assets.Features.Core.MapData::remove_OnPostSceneLoaded(class [Natives]aag.Natives.SimpleEvent)
+  } // end of event MapData::OnPostSceneLoaded
+} // end of class Assets.Features.Core.MapData
 .class public abstract auto ansi sealed Assets.Features.Core.Rendering
        extends [mscorlib]System.Object
 {
@@ -994,6 +1021,24 @@
     IL_0001:  throw
   } // end of method ConfigApi::set_GoldRushEnabled
   .method public hidebysig specialname static
+          bool  get_GoldRushEnabledAnd4v4() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::get_GoldRushEnabledAnd4v4
+  .method public hidebysig specialname static
+          void  set_GoldRushEnabledAnd4v4(bool 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::set_GoldRushEnabledAnd4v4
+  .method public hidebysig specialname static
           class [Natives]aag.Natives.Lib.Misc.WeeklyChallengeBuild
           get_LastWeekWinner() cil managed
   {
@@ -1058,6 +1103,11 @@
     .get bool Assets.Api.ConfigApi::get_GoldRushEnabled()
     .set void Assets.Api.ConfigApi::set_GoldRushEnabled(bool)
   } // end of property ConfigApi::GoldRushEnabled
+  .property callconv(8) bool GoldRushEnabledAnd4v4()
+  {
+    .get bool Assets.Api.ConfigApi::get_GoldRushEnabledAnd4v4()
+    .set void Assets.Api.ConfigApi::set_GoldRushEnabledAnd4v4(bool)
+  } // end of property ConfigApi::GoldRushEnabledAnd4v4
   .property callconv(8) class [Natives]aag.Natives.Lib.Misc.WeeklyChallengeBuild
           LastWeekWinner()
   {
@@ -1276,6 +1326,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::SendInGameChatMessage
+  .method public hidebysig static void  RefreshHudSource(valuetype [Natives]aag.Natives.HudSection section) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::RefreshHudSource
   .method public hidebysig static int16  GetHudSourceUnit(valuetype [Natives]aag.Natives.HudSection section) cil managed
   {
     .maxstack  8
@@ -1353,6 +1409,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::TriggerHudEvent
+  .method public hidebysig static void  ForceRefreshFullUnitTooltipCache() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::ForceRefreshFullUnitTooltipCache
   .event [Natives]aag.Natives.IntEvent OnSetWaveNumber
   {
     .addon void Assets.Api.HudApi::add_OnSetWaveNumber(class [Natives]aag.Natives.IntEvent)

@@ -342,6 +342,14 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Extensions::IsPowerfulMercenary
+  .method public hidebysig static int32  GetGoldRushAdjustedIncome(string unitType,
+                                                                   [opt] bool gigaMercs) cil managed
+  {
+    .param [2] = bool(false)
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Extensions::GetGoldRushAdjustedIncome
   .method public hidebysig static class [UnityEngine]UnityEngine.GameObject
           LoadObject(string path) cil managed
   {
@@ -5452,6 +5460,16 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method MapApi::DeserializeResearchType
+  .method public hidebysig static void  SetPlayerOverrideInt(uint16 player,
+                                                             string module,
+                                                             string entity,
+                                                             string 'field',
+                                                             int32 'value') cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapApi::SetPlayerOverrideInt
   .method public hidebysig static class [mscorlib]System.Collections.Generic.List`1<string>
           GetBuildableTypesCombined(bool returnClone) cil managed
   {

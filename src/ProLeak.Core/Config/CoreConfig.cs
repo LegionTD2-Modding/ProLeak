@@ -186,7 +186,7 @@ public sealed class CoreConfig
     public string? LocalSpecialMode { get; set; }
     /// <summary>The arcade modes local games play (<c>local_arcade_modes: [x2, fog]</c>); none by default.</summary>
     public IList<string> LocalArcadeModes { get; } = new List<string>();
-    /// <summary>Local games play the game's Gold Rush event (<c>local_gold_rush:</c>), except on the 2v2 map.</summary>
+    /// <summary>Local games play the game's Gold Rush event (<c>local_gold_rush:</c>), on either map.</summary>
     public bool LocalGoldRush { get; set; }
     /// <summary>Local games play the classic rotation's Income and Chill mode (<c>local_income_and_chill:</c>).</summary>
     public bool LocalIncomeAndChill { get; set; }

@@ -169,7 +169,7 @@ var ProLeakCards = (function () {
 
   // The ProLeak Local card's setup: the players a side, the sandbox's cheats, and the game's own
   // modes. Each name shows as the game's queues and lobbies call it.
-  var Teams = [[null, 'Solo'], [2, '2v2'], [4, '4v4']];
+  var Teams = [[null, 'Solo'], [1, '1v1'], [2, '2v2'], [4, '4v4']];
   var SpecialNames = {
     super_fiesta: 'Super Fiesta', ordered_chaos: 'Ordered Chaos', double_lock_in: 'Double Lock-In', lizard_invasion: 'Lizard Invasion',
     blitz: 'Blitz', dual_build_duel: 'Dual Build Duel', giga_mercs: 'Giga Mercs', leak_2_win: 'Leak 2 Win', superhero: 'Superhero',
@@ -179,8 +179,21 @@ var ProLeakCards = (function () {
     x2: 'X2', no_t1s: 'No T1s', duel: 'Duel', chaos: 'Chaos', all_visible: 'All Visible', hybrid: 'Hybrid', prophet: 'Prophet',
     team_mercenaries: 'Team Mercenaries', fog: 'Fog', no_saving: 'No Saving', extra_gold: 'Extra Gold', mastermind: 'Mastermind',
   };
-  // Gold Rush plays on the classic map, which a side of more than two players takes.
-  var GoldRushTeams = 3;
+  // Each row's text in its "?" tooltip.
+  var Help = {
+    players: 'In Solo you play alone. 1v1 seats one ProLeak bot against you; 2v2 and 4v4 fill every other seat '
+      + 'with ProLeak bots. Two players a side or fewer play on the 2v2 map, four on the classic map.',
+    cheats: 'The sandbox: 10000 gold and mythium, an hour to build before wave 1, and its chat commands '
+      + '(greedisgood, -wave N, -builder N and more).',
+    modes: 'The special and arcade modes of the game\'s own queues, Gold Rush and Income and Chill. Off, the game plays its '
+      + 'plain rules.',
+    special: 'One special mode of the classic rotation, such as Giga Mercs or Leak 2 Win. None plays the plain rules.',
+    arcade: 'Any number of arcade modes play together. Click a mode to tick or untick it.',
+    goldRush: 'The game\'s Gold Rush event: each cleared wave pays every player its number squared in gold, a king upgrade '
+      + 'gives 5 income and a mercenary a quarter of its mythium cost. It plays on either map.',
+    incomeAndChill: 'Each wave\'s spawn sets the send choice back to Auto Income. In a Gold Rush, a player who keeps 20 '
+      + 'mythium or more with the auto send off at a wave\'s rewards misses that wave\'s gold.',
+  };
 
   function nameOf(names, key) { return names[key] || String(key).replace(/_/g, ' '); }
 
@@ -197,12 +210,13 @@ var ProLeakCards = (function () {
   // and close() closes the window. Its props: the card's setup and mode.
   function setupClass(React, game, play, close) {
     var h = React.createElement;
+    // The Mods pages' tooltip placement, when loaded: a tooltip the screen's top would cut opens below.
+    var placeTip = typeof ProLeakRender !== 'undefined' && ProLeakRender.placeTip ? ProLeakRender.placeTip : null;
 
     // The game's options toggle: lit when on, grey and outlined when off.
-    function toggle(on, text, act, disabled) {
+    function toggle(on, act) {
       var style = on ? {} : { background: '#909090', outline: '1px solid white' };
-      return h('div', { className: 'toggle-button button' + (disabled ? ' disabled' : ''), style: style,
-        onMouseDown: disabled ? null : act }, text);
+      return h('div', { className: 'toggle-button button', style: style, onMouseDown: act }, on ? 'On' : 'Off');
     }
 
     function button(kind, label, act) {
@@ -211,9 +225,14 @@ var ProLeakCards = (function () {
       return h('div', { className: 'button big' + (kind === 'EmphasizedMenuButton' ? ' em' : ''), onMouseDown: act }, label);
     }
 
-    function row(label, hint, controls) {
+    // A row as the game's options lay one out: the label with the game's "?" beside it, its text
+    // the tooltip, and the controls.
+    function row(label, help, controls) {
       return h('div', { className: 'proleak-setup-row' },
-        h('div', { className: 'proleak-setup-label' }, label, hint ? h('div', { className: 'proleak-setup-hint' }, hint) : null),
+        h('div', { className: 'proleak-setup-label' }, label,
+          h('div', { className: 'simple-tooltip proleak-help', onMouseEnter: placeTip },
+            h('img', { src: 'hud/img/small-icons/help.png', style: { width: '16px', marginLeft: '8px' } }),
+            h('span', { className: 'tooltiptext' }, help))),
         h('div', { className: 'proleak-setup-controls' }, controls));
     }
 
@@ -221,9 +240,10 @@ var ProLeakCards = (function () {
       getInitialState: function () {
         var c = this.props.setup || {};
         var arcade = (c.arcade_modes || []).slice();
+        var teams = Teams.some(function (t) { return t[0] === c.teams; }) ? c.teams : null;
         return {
-          teams: c.teams === 2 || c.teams === 4 ? c.teams : null, cheats: !!c.cheats, special: c.special_mode || null, arcade: arcade,
-          goldRush: !!c.gold_rush, incomeAndChill: !!c.income_and_chill, open: false,
+          teams: teams, cheats: !!c.cheats, special: c.special_mode || null, arcade: arcade,
+          goldRush: !!c.gold_rush, incomeAndChill: !!c.income_and_chill, open: null,
           modes: !!(c.special_mode || arcade.length || c.gold_rush || c.income_and_chill),
         };
       },
@@ -233,33 +253,47 @@ var ProLeakCards = (function () {
         var c = this.props.setup || {};
         var set = function (change) { return function () { self.setState(change); }; };
         var flip = function (key) { return function () { var change = {}; change[key] = !self.state[key]; self.setState(change); }; };
+
+        // The game's dropdown: its button shows `label`, its panel `items` ([key, text, on]), and
+        // pick(key) answers a click. A dropdown that ticks keeps its panel open.
+        function dropdown(name, label, items, pick, ticks) {
+          var open = s.open === name;
+          return h('div', { className: 'proleak-setup-dropdown' },
+            h('div', { className: 'hide-popup-backer fixed' + (open ? '' : ' hidden'), onMouseDown: set({ open: null }) }),
+            h('div', { className: 'dropdown-button button', onMouseDown: set({ open: name }) },
+              h('span', null, label),
+              h('span', { className: 'proleak-dropdown-arrow' }, h('img', { src: 'hud/img/small-icons/sort-triangle.png' }))),
+            h('div', { className: 'dropdown-panel' + (open ? '' : ' hidden') }, items.map(function (item) {
+              return h('div', { key: String(item[0]), className: 'dropdown-item' + (item[2] ? ' selected' : ''),
+                onMouseDown: function () { pick(item[0]); } },
+                ticks ? h('span', { className: 'proleak-tick' }, item[2] ? '\u2713' : '') : null, item[1]);
+            })));
+        }
+
         var rows = [
-          row('Players', 'You and ProLeak bots in the other seats.', Teams.map(function (t) {
+          row('Players', Help.players, Teams.map(function (t) {
             return h('div', { key: String(t[1]), className: 'button proleak-setup-pick' + (s.teams === t[0] ? ' picked' : ''),
               onMouseDown: set({ teams: t[0] }) }, t[1]);
           })),
-          row('Cheats', 'The sandbox: 10000 gold and mythium, an hour to build, and its chat commands.',
-            toggle(s.cheats, s.cheats ? 'On' : 'Off', flip('cheats'))),
-          row('Game modes', 'The special and arcade modes of the game\'s own queues.', toggle(s.modes, s.modes ? 'On' : 'Off', flip('modes'))),
+          row('Cheats', Help.cheats, toggle(s.cheats, flip('cheats'))),
+          row('Game modes', Help.modes, toggle(s.modes, flip('modes'))),
         ];
         if (s.modes) {
-          var specials = [null].concat(c.special_modes || []);
-          rows.push(row('Special mode', null, h('div', { className: 'proleak-setup-dropdown' },
-            h('div', { className: 'hide-popup-backer fixed' + (s.open ? '' : ' hidden'), onMouseDown: set({ open: false }) }),
-            h('div', { className: 'dropdown-button button', onMouseDown: set({ open: true }) }, s.special ? nameOf(SpecialNames, s.special) : 'None'),
-            h('div', { className: 'dropdown-panel' + (s.open ? '' : ' hidden') }, specials.map(function (m) {
-              return h('div', { key: String(m), className: 'dropdown-item' + (m === s.special ? ' selected' : ''),
-                onMouseDown: set({ special: m, open: false }) }, m ? nameOf(SpecialNames, m) : 'None');
-            })))));
-          rows.push(row('Arcade modes', null, (c.arcade_mode_names || []).map(function (m) {
-            var on = s.arcade.indexOf(m) >= 0;
-            return h('div', { key: m, className: 'button proleak-setup-pick' + (on ? ' picked' : ''), onMouseDown: function () {
-              self.setState({ arcade: on ? self.state.arcade.filter(function (x) { return x !== m; }) : self.state.arcade.concat([m]) });
-            } }, nameOf(ArcadeNames, m));
-          })));
-          var rush = s.teams !== null && s.teams >= GoldRushTeams;
-          rows.push(row('Gold Rush', rush ? null : 'Plays on the 4v4 map.', toggle(s.goldRush && rush, s.goldRush && rush ? 'On' : 'Off', flip('goldRush'), !rush)));
-          rows.push(row('Income and Chill', null, toggle(s.incomeAndChill, s.incomeAndChill ? 'On' : 'Off', flip('incomeAndChill'))));
+          var specials = [null].concat(c.special_modes || []).map(function (m) {
+            return [m, m ? nameOf(SpecialNames, m) : 'None', m === s.special];
+          });
+          rows.push(row('Special mode', Help.special, dropdown('special', s.special ? nameOf(SpecialNames, s.special) : 'None', specials,
+            function (m) { self.setState({ special: m, open: null }); }, false)));
+          // Ticked in the order the modes are listed.
+          var names = c.arcade_mode_names || [];
+          var arcade = names.map(function (m) { return [m, nameOf(ArcadeNames, m), s.arcade.indexOf(m) >= 0]; });
+          var ticked = arcade.filter(function (a) { return a[2]; }).map(function (a) { return a[1]; });
+          rows.push(row('Arcade modes', Help.arcade, dropdown('arcade', ticked.length ? ticked.join(', ') : 'None', arcade, function (m) {
+            var on = self.state.arcade.indexOf(m) < 0;
+            self.setState({ arcade: names.filter(function (n) { return n === m ? on : self.state.arcade.indexOf(n) >= 0; }) });
+          }, true)));
+          rows.push(row('Gold Rush', Help.goldRush, toggle(s.goldRush, flip('goldRush'))));
+          rows.push(row('Income and Chill', Help.incomeAndChill, toggle(s.incomeAndChill, flip('incomeAndChill'))));
         }
         return h('div', { id: 'ProLeakLocalSetup', className: 'proleak-setup' },
           h('div', { className: 'proleak-setup-title' }, 'ProLeak Local'),
