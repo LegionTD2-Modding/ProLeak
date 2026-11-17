@@ -13,7 +13,8 @@ from __future__ import annotations
 import json
 from collections.abc import Callable
 
-from . import _runtime
+from . import _api, _runtime
+from ._api import Handler
 from ._events import Event
 from .errors import ModeError, mapped
 
@@ -168,30 +169,95 @@ def list_modes() -> list[dict]:
 
 def tell(name: str, data: object = None) -> None:
     """From the mode's client-scope code (the rest of its plugin), sends its server-scope code a
-    message: the mode's handlers of `mode.message` get `ev.message`, `ev.data` (the data as JSON
-    text) and `ev.slot`, on the next server tick. Only the running mode's own plugin can tell. At a
-    friend's computer the message goes to the host's server over Steam, with the friend's slot.
+    message: the mode's handlers of `mode.message` (and [heard][proleak.modes.heard]) get
+    `ev.message`, `ev.data` (the data, decoded) and `ev.slot`, on the next server tick. Only the
+    running mode's own plugin can tell. At a friend's computer the message goes to the host's server
+    over Steam, with the friend's slot.
 
     Args:
         name: The message's name, 1 to 64 characters.
         data: Anything `json.dumps` writes, at most 16 KB of it.
 
     Example:
-        import json
         from proleak import chat, modes
 
         @chat.command("boost")
         def boost(cmd):
             modes.tell("boost", {"gold": 50})
 
-        @modes.on("mode.message")
-        def heard(ev):
-            if ev.message == "boost":
-                ev.game.players[0].gold += json.loads(ev.data)["gold"]
+        @modes.heard("boost")
+        def boosted(ev):
+            ev.game.player(ev.slot).gold += ev.data["gold"]
     """
     _runtime.require_main("modes.tell")
     with mapped():
         _runtime.bridge().ModeTell(_runtime.owner_of(), str(name), json.dumps(data))
+
+
+def told(name: str) -> Callable[[Handler], Handler]:
+    """Decorator (client scope): call the function with each `mode.told` event whose message is
+    `name`, which the running mode's server-scope code sent this player with
+    [Game.tell][proleak.modes.Game.tell]. `ev.data` is the data, decoded.
+
+    Args:
+        name: The message's name.
+
+    Example:
+        from proleak import modes, ui
+
+        @modes.told("score")
+        def score(ev):
+            ui.toast(f"{ev.data['points']} points", header="Score")
+    """
+    def register(fn):
+        def handler(ev):
+            if ev.message == name:
+                fn(ev)
+        handler.__module__ = getattr(fn, "__module__", handler.__module__)
+        _api.on("mode.told")(handler)
+        return fn
+    return register
+
+
+def heard(name: str) -> Callable[[ServerHandler], ServerHandler]:
+    """Decorator (server scope): call the function with each `mode.message` event whose message is
+    `name`, which the mode's client-scope code sent with [tell][proleak.modes.tell]. `ev.data` is
+    the data, decoded, and `ev.slot` the sender's slot.
+
+    Args:
+        name: The message's name.
+
+    Example:
+        from proleak import modes
+
+        @modes.heard("gold")
+        def gold(ev):
+            ev.game.player(ev.slot).gold += ev.data["amount"]
+    """
+    def register(fn):
+        def handler(ev):
+            if ev.message == name:
+                fn(ev)
+        on("mode.message")(handler)
+        return fn
+    return register
+
+
+def playing(name: str) -> bool:
+    """True while the local server plays this plugin's mode `name`.
+
+    Args:
+        name: The mode's name, as [mode][proleak.modes.mode] registered it.
+
+    Example:
+        from proleak import modes, on, ui
+
+        @on("game.started")
+        def started(ev):
+            ui.right_click_pings(not modes.playing("half"))
+    """
+    owner = _runtime.owner_of()
+    return any(m["name"] == name and m["owner"] == owner and m["playing"] for m in list_modes())
 
 
 def game() -> Game:
@@ -731,14 +797,14 @@ class Unit:
             velocity_z: How fast it goes on along z.
 
         Example:
-            import json
             from proleak import modes
 
-            @modes.on("mode.message")
+            @modes.heard("at")
             def walked(ev):
-                if ev.message == "at":
-                    at = json.loads(ev.data)
-                    ev.game.unit(at["unit"]).steer(at["x"], at["z"], at["vx"], at["vz"])
+                at = ev.data
+                unit = ev.game.unit(at["unit"])
+                if unit is not None:
+                    unit.steer(at["x"], at["z"], at["vx"], at["vz"])
         """
         with mapped():
             reason = self._raw.Steer(float(x), float(z), float(velocity_x), float(velocity_z))
@@ -840,8 +906,8 @@ class Unit:
 
 # How each policy's arguments and answer cross between the server's ids and the mode's objects.
 def _adapt(game, name, fn):
-    unit = game.unit
-    player = game._player
+    unit = game._handle
+    player = game.player
     if name in ("income", "mythium_rate", "delivery"):
         return lambda slot, default: fn(player(slot), default)
     if name == "bounty":
@@ -1195,7 +1261,12 @@ class Game:
         with mapped():
             return [Player(p) for p in self._raw.Players]
 
-    def _player(self, slot):
+    def player(self, slot: int) -> Player | None:
+        """The player in `slot`, or None when no player sits there.
+
+        Args:
+            slot: The player's slot.
+        """
         return next((p for p in self.players if p.slot == slot), None)
 
     def units(self, owner: int | None = None, lane: int | None = None, type: str | None = None) -> list[Unit]: # noqa: A002
@@ -1274,14 +1345,23 @@ class Game:
         with mapped():
             return Gate(self._raw.Gate(side == "west"))
 
-    def unit(self, id: int) -> Unit: # noqa: A002
-        """The unit with this id.
+    def unit(self, id: int) -> Unit | None: # noqa: A002
+        """The living unit with this id, or None once it died or the game removed it (a fighter
+        after its wave, a summon gone), as for an id no unit had.
 
         Args:
             id: The unit's id.
         """
+        try:
+            found = self._handle(id)
+        except ValueError:
+            return None
+        return found if found.alive else None
+
+    def _handle(self, unit_id):
+        """The unit with this id, dead or alive; ValueError when no unit had it."""
         with mapped():
-            return Unit(self._raw.Unit(int(id)))
+            return Unit(self._raw.Unit(int(unit_id)))
 
     @property
     def wave(self) -> int:
@@ -1358,9 +1438,9 @@ class Game:
 
     def tell(self, slot: int, name: str, data: object = None) -> None:
         """Tells the mode's client-scope code at the player in `slot`, on this computer or at a
-        friend's: their plugin gets a `mode.told` event with `ev.message` and `ev.data` (the data as
-        JSON text). A slot without a player at a client (a bot's lane, a friend who left) hears
-        nothing.
+        friend's: their plugin gets a `mode.told` event (and [told][proleak.modes.told]) with
+        `ev.message` and `ev.data` (the data, decoded). A slot without a player at a client (a bot's
+        lane, a friend who left) hears nothing.
 
         Args:
             slot: The player's slot.
@@ -1368,16 +1448,15 @@ class Game:
             data: Anything `json.dumps` writes, at most 16 KB of it.
 
         Example:
-            from proleak import modes, on
+            from proleak import modes
 
             @modes.on("wave.started")
             def your_turn(ev):
                 ev.game.tell(1, "king", {"unit": ev.game.king("west").id})
 
-            @on("mode.told")
-            def told(ev):
-                if ev.message == "king":
-                    print("I hold the king", ev.data)
+            @modes.told("king")
+            def king(ev):
+                print("I hold the king", ev.data["unit"])
         """
         text = json.dumps(data)
         if not 1 <= len(str(name)) <= 64:
@@ -1527,13 +1606,11 @@ class Game:
             build: The build, as a dict or its JSON text.
 
         Example:
-            import json
             from proleak import modes
 
-            @modes.on("mode.message")
+            @modes.heard("build")
             def winner(ev):
-                if ev.message == "build":
-                    ev.game.load_build(json.loads(ev.data))
+                ev.game.load_build(ev.data)
         """
         with mapped():
             self._raw.LoadBuild(build if isinstance(build, str) else json.dumps(build))
@@ -1607,9 +1684,11 @@ class ServerEvent(Event):
             value = self._ctx.Get(field)
         refers = str(getattr(spec, "Refers", "") or "")
         if refers == "unit":
-            return None if value is None or int(value) < 0 else self.game.unit(int(value))
+            return None if value is None or int(value) < 0 else self.game._handle(int(value))
         if refers == "player":
-            return None if value is None else self.game._player(int(value))
+            return None if value is None else self.game.player(int(value))
+        if refers == "json":
+            return json.loads(str(value)) if value else None
         if value is None or isinstance(value, (bool, int, float, str)):
             return value
         return str(value)

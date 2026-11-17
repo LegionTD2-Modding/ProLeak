@@ -31,6 +31,7 @@ public class CuratedRefersTests
     [InlineData("mercenary.buying", "builder", "unit")]
     [InlineData("ping.received", "player", "player")]
     [InlineData("king.upgraded", "team", "team")]
+    [InlineData("mode.told", "data", "json")]
     public void CuratedFieldsNameWhatTheyReferTo(string ev, string field, string refers) =>
         Assert.Equal(refers, RefersOf(ev, field));
 

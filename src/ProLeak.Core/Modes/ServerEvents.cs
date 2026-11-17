@@ -16,6 +16,9 @@ public static class ServerEvents
 
     private static FieldSpec Text(string name, string doc) => new(name, FieldType.String, typeof(string), doc: doc);
 
+    // JSON text, which a handler gets decoded.
+    private static FieldSpec Json(string name, string doc) => new(name, FieldType.String, typeof(string), doc: doc, refers: "json");
+
     private static FieldSpec Share(string name, string doc) => new(name, FieldType.Float, typeof(double), doc: doc);
 
     private static EventSpec Post(string name, string doc, params FieldSpec[] fields) =>
@@ -61,7 +64,7 @@ public static class ServerEvents
             Int("lane", "Lane slot."), Int("wave", "Wave number."), Int("unit", "Unit id of the first one past.", "unit"),
             Share("percent", "The share of the wave's bounty still walking, 0 to 100, as the game counts a leak."));
         yield return Post("mode.message", "The mode's own client-scope code sent its server a message (modes.tell).",
-            Text("message", "The message's name."), Text("data", "Its data, as JSON text."), Int("slot", "The sender's slot."));
+            Text("message", "The message's name."), Json("data", "Its data, sent as JSON text."), Int("slot", "The sender's slot."));
         yield return Post("unit.order_done", "A unit finished the mode's last order: a move reached its point, or an attack's target is gone.",
             Int("unit", "Unit id.", "unit"), Text("order", "\"move\" or \"attack\"."));
         yield return Post("lane.cleared", "A lane's fighters killed the last of its wave without a leak: once a wave.", Int("lane", "Lane slot."), Int("wave", "Wave number."));

@@ -16,6 +16,7 @@ public static class CuratedFields
         ["mastermind"] = "mastermind",
         ["type"] = "unit_type", ["old_type"] = "unit_type", ["new_type"] = "unit_type",
         ["wave"] = "wave",
+        ["data"] = "json",
     };
 
     public static string RefersOf(string field) => RefersByName.TryGetValue(field, out var r) ? r : "";

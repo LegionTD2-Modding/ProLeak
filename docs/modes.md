@@ -118,6 +118,29 @@ Only the server scope of the mode the server is playing reaches the server. A ca
 scope, from another plugin, or with no mode playing raises `NotAllowedHere`. Server handlers
 receive server units and players, never the client's `world` objects.
 
+The two scopes talk in named messages. `modes.tell(name, data)` sends one from client scope to
+the server, and `game.tell(slot, name, data)` one from the server to the player in a slot. The
+data is anything `json.dumps` writes, and the handler gets it back decoded as `ev.data`.
+`modes.heard(name)` decorates the server's handler of one message (`ev.slot` is the sender's
+slot), and `modes.told(name)` the client's:
+
+```python
+from proleak import modes, ui
+
+
+@modes.heard("shield")
+def shield(ev):
+    ev.game.player(ev.slot).gold -= ev.data["cost"]
+    ev.game.tell(ev.slot, "shielded", {"seconds": 10})
+
+
+@modes.told("shielded")
+def shielded(ev):
+    ui.toast(f"Shielded for {ev.data['seconds']} s")
+```
+
+`modes.playing(name)` is True while the local server plays the plugin's mode `name`.
+
 ## Lanes
 
 In `setup`, `game.lanes[slot]` (slots 1 to 8; 1 to 4 are the west team) takes one of:
@@ -271,7 +294,7 @@ Pre handlers may change the editable fields or cancel.
 | `lane.leaked` | `lane`, `wave`, `percent`; once a wave, when the lane's fighters have all fallen | |
 | `wave.leaked` | `lane`, `wave`, `unit`, `percent`; once a wave, when the first of the lane's wave walks past the end of the lane, its fighters standing or not | |
 | `lane.cleared` | `lane`, `wave`; once a wave, when the lane's fighters killed its last wave unit without a leak | |
-| `mode.message` | `message`, `data` (JSON text), `slot`; what the mode's own client-scope code sent with `modes.tell(name, data)`, on the next tick | |
+| `mode.message` | `message`, `data` (decoded), `slot`; what the mode's own client-scope code sent with `modes.tell(name, data)`, on the next tick; `modes.heard(name)` handles one message | |
 | `gate.opened` | `side`, `reason` (`wave`, `mode` or `broken`) | |
 | `gate.damaged` | `side`, `life`; each hit on a gate a mode gave a life, with the life left after it | |
 | `unit.order_done` | `unit`, `order` (`move` or `attack`); a move order (`order_move`, `order_route`) reached its last point, or the target of an `order_attack` is gone. A new order, or `controlled = False`, drops the last one without the event | |
@@ -290,8 +313,9 @@ target, and the event is not raised for that pair while the ignore holds. The
 |---|---|
 | `game.lanes[slot]` | the lanes, set in `setup` |
 | `game.players` | each lane's player: `slot`, `gold`, `mythium`, `income`, `workers` (settable, shown at once), `value` |
+| `game.player(slot)` | the player in that slot, or None |
 | `game.units(owner=, lane=, type=)` | the units alive, filtered |
-| `game.unit(id)` | one unit |
+| `game.unit(id)` | the unit with that id while it lives, else None |
 | `game.wave`, `game.tick` | the wave, the server clock in milliseconds |
 | `game.random(n)`, `game.random_float()` | the game's own seeded stream |
 | `game.after(ms, fn)`, `game.every(ms, fn)`, `game.cancel(timer)` | timers on the server clock; none runs after the game ends |
@@ -302,7 +326,7 @@ target, and the event is not raised for that pair while the ignore holds. The
 | `game.spawn(type, owner, x, z)` | a new unit, which stands until ordered and fights what comes in range |
 | `game.send(type, lane, x=None, z=None, fight=True)` | a new unit that walks `lane` as its waves do (from its spawn, or from a point on its route), on the side that attacks that lane |
 | `game.gate(side)` | a corridor gate, `west` or `east` (see below) |
-| `game.tell(slot, name, data)` | tells the mode's client-scope code at the player in that slot, here or at a friend's computer: their plugin gets `mode.told` with `ev.message` and `ev.data`; `modes.tell` answers back, and the server's `mode.message` has the sender's `ev.slot` |
+| `game.tell(slot, name, data)` | tells the mode's client-scope code at the player in that slot, here or at a friend's computer: their plugin gets `mode.told` with `ev.message` and `ev.data` (decoded); `modes.tell` answers back, and the server's `mode.message` has the sender's `ev.slot` |
 | `game.king(side)` | the `west` or `east` king as a unit: it `learn`s any of `modes.KING_SPELLS`, `cast`s them (mana and cooldowns as the auto king; `spell_ready_in(spell)` gives the wait in ms; a cast turns the king to its target and plays the spell's caster effect; `area` sets the spell's reach in map units; a spell cast on an enemy given a point and no target misses there: its missile flies to the point and nothing is hit; Judgment's missile goes to its point's centre too), and stands where it is, `controlled` or not; a `controlled` king casts Giant Slayer instead of carrying it on each hit, once per attack interval |
 | `game.king_facing(side, degrees)` | in `setup`: the `west` or `east` king starts facing that way (90 looks up a 2v2 king's corridor; the map places kings at 270, looking down it). A mode's game keeps both kings, even one whose team has no players, as the game's end screen plays the losing king's death |
 | `game.effect(effect, x, z)` | plays one of the map's effects (an id such as `teleport_effect_id`) at a map point, for every player |

@@ -24,7 +24,7 @@ _TYPES = {"integer": "int", "string": "str", "list": "list", "bool": "bool", "en
 # A field that names something arrives as that object (a list of them for a list field).
 _HANDED = {"player": "[`Player`][proleak.world.Player]", "unit": "[`Unit`][proleak.world.Unit]",
            "team": "[`Team`][proleak.world.Team]", "spell": "[`SpellInfo`][proleak.data.SpellInfo]",
-           "mastermind": "[`MastermindInfo`][proleak.data.MastermindInfo]"}
+           "mastermind": "[`MastermindInfo`][proleak.data.MastermindInfo]", "json": "decoded JSON"}
 # A game name in the catalog's prose: a message class, a .NET type before "field of", a snake_case id.
 _GAME_NAME = re.compile(r"\b(?:[A-Z]\w*Messages?\b|[A-Z][\w.]*(?:\[\])?(?= field of )|[a-z]+(?:_[a-z0-9]+)+\b)")
 

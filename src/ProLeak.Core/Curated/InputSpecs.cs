@@ -32,7 +32,7 @@ public static class InputSpecs
     public static readonly EventSpec ModeTold = new("mode.told", EventOrigin.Curated, new[]
     {
         CuratedFields.Field("message", FieldType.String, typeof(string), doc: "The message's name."),
-        CuratedFields.Field("data", FieldType.String, typeof(string), doc: "Its data, as JSON text."),
+        CuratedFields.Field("data", FieldType.String, typeof(string), doc: "Its data, sent as JSON text."),
     }, cancellable: false, postOnly: true, doc: "The running mode's server-scope code sent this player's client a message with game.tell, from this computer or from a friend's host.");
 
     public static readonly EventSpec ModelHovered = new("model.hovered", EventOrigin.Curated, new[]

@@ -18,6 +18,8 @@ def _wrap(refers, value):
     """A curated field's value as the object it names (see FieldSpec.Refers)."""
     if not refers or value is None:
         return value
+    if refers == "json":
+        return json.loads(value) if value else None
     if isinstance(value, list):
         return [_wrap(refers, v) for v in value]
     from . import data, world

@@ -375,3 +375,67 @@ def test_a_kings_spell_says_how_long_it_waits(bridge):
     king.mana = 8
     king.cast("judgment_ability_id", x=1.0, z=2.0)
     assert king.spell_ready_in("judgment_ability_id") == 10000
+
+
+def _message(name, data, slot=None):
+    from tests.fakes import FakeCtx
+    values = {"message": name, "data": data} if slot is None else {"message": name, "data": data, "slot": slot}
+    return FakeCtx(name="mode.message" if slot is not None else "mode.told", values=values, phase="Post",
+                   refers={"data": "json"}, types={"slot": "Integer"})
+
+
+def test_heard_calls_only_for_its_message_with_the_data_decoded(bridge):
+    got = []
+
+    @modes.heard("gold")
+    def gold(ev):
+        got.append((ev.slot, ev.data))
+
+    event, _, _, handler = bridge.mode_handlers[-1]
+    assert event == "mode.message"
+    handler(modes._server_event(_message("score", '{"amount": 1}', slot=1)))
+    handler(modes._server_event(_message("gold", '{"amount": 5}', slot=1)))
+    handler(modes._server_event(_message("gold", "null", slot=1)))
+    assert got == [(1, {"amount": 5}), (1, None)]
+
+
+def test_told_calls_only_for_its_message_with_the_data_decoded(bridge):
+    from proleak._events import Event
+    got = []
+    as_plugin(lambda: modes.told("score")(lambda ev: got.append(ev.data)))
+    handler = [s[4] for s in bridge.subscriptions.values() if s[0] == "p.test" and s[1] == "mode.told"][0]
+    handler(Event(_message("ready", "{}")))
+    handler(Event(_message("score", '{"points": [1, 2]}')))
+    assert got == [{"points": [1, 2]}]
+    bridge.release_owner("p.test")
+
+
+def test_playing_names_only_the_plugins_own_mode_while_it_plays(bridge):
+    bridge.modes_json.append({"id": "p.test:half", "owner": "p.test", "name": "half", "playing": False})
+    assert as_plugin(lambda: modes.playing("half")) is False
+    bridge.modes_json[-1]["playing"] = True
+    assert as_plugin(lambda: modes.playing("half")) is True
+    assert _runtime.invoke("p.other", 2000, lambda: modes.playing("half")) is False
+
+
+def test_a_player_is_found_by_slot(bridge):
+    game = modes.Game(bridge.server_game)
+    assert game.player(1).slot == 1
+    assert game.player(4) is None
+
+
+def test_unit_gives_a_living_unit_only(bridge):
+    game = modes.Game(bridge.server_game)
+    assert game.unit(7).id == 7
+    assert game.unit(99) is None
+    bridge.server_game.units[7].Alive = False
+    assert game.unit(7) is None
+
+
+def test_a_policy_still_gets_a_unit_that_died(bridge):
+    game = modes.Game(bridge.server_game)
+    bridge.server_game.units[7].Alive = False
+    seen = []
+    game.economy.bounty = lambda dead, killer, default: seen.append((dead.id, killer.id)) or default
+    bridge.policies["bounty"](7, 8, 3)
+    assert seen == [(7, 8)]

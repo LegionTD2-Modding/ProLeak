@@ -229,7 +229,10 @@ class FakeServerGame:
     def Units(self, owner, lane, type_):
         return [u for u in self.units.values() if (owner is None or u.Owner == owner) and (lane is None or u.Lane == lane)
                 and (type_ is None or u.Type == type_)]
-    def Unit(self, id_): return self.units[id_]
+    def Unit(self, id_):
+        if id_ not in self.units:
+            raise ArgumentException(f"there is no unit {id_}")
+        return self.units[id_]
     def Region(self, name): return [18.0, 38.0, 27.0, 46.0] if name == "LKing" else None
     def Gate(self, west):
         gate = self.gates.setdefault(west, FakeServerGate())
