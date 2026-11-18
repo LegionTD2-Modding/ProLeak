@@ -118,14 +118,8 @@ class Setting(SettingBinding):
             def changed(value):
                 log.info(f"volume is now {value}")
         """
-        key = self.key
-
-        def listener(changed_key, value):
-            if changed_key == key:
-                fn(value)
-
         _runtime.require_main("Setting.on_change")
-        _listen(self._owner, listener)
+        _follow(self._owner, self.key, fn)
         return fn
 
     def __repr__(self):
@@ -272,6 +266,15 @@ def on_change(fn: Callable[[str, object], None]) -> Callable[[str, object], None
     _runtime.require_main("settings.on_change")
     _listen(_runtime.owner_of(fn), fn)
     return fn
+
+
+def _follow(owner, key, fn):
+    """Call `fn(value)` after setting `key` of `owner` changes."""
+    def listener(changed_key, value):
+        if changed_key == key:
+            fn(value)
+
+    _listen(owner, listener)
 
 
 def _listen(owner, fn):

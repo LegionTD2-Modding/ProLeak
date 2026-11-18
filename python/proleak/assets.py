@@ -198,7 +198,8 @@ class LaneShader:
 
 
 def lane_shader(lane: int, material: str, *, display: str | None = None, feedback: bool = False,
-                surface: bool = False, size: tuple[int, int] = (512, 1024), lift: float = 0.0) -> LaneShader:
+                surface: bool = False, size: tuple[int, int] = (512, 1024), lift: float = 0.0,
+                values: Mapping[str, float | tuple[float, ...]] | None = None) -> LaneShader:
     """Draws over a lane's skin with a shader: each frame `material` draws into a texture shown on a
     layer over the lane, above its skin (the game's, or the player's own lane skin) and below the
     build grid. The skin shows through wherever the texture is transparent.
@@ -208,6 +209,7 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     | Property | |
     |---|---|
     | `_LaneTime` | seconds, a float |
+    | `_Lane` | the lane, 1 to 8 (a seed that tells the lanes apart) |
     | `_Phase` | 0 in a build phase, 1 in a fight |
     | `_Floor` | the lane's own skin |
     | `_UnitCount` | how many units stand on the lane (at most 64) |
@@ -219,9 +221,10 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     | `_Grid` | where the lane's build grid lies on the texture: `(u_min, v_min, u_max, v_max)` |
     | `_Block` | one block's (map unit's) size on the texture: `(u, v)` |
     | `_MainTex` | with `feedback`, what it drew the frame before (transparent black on the first frame); else the lane's skin |
+    | `_MainTex_TexelSize` | Unity's: `(1 / width, 1 / height, width, height)` of `_MainTex`, the texture's size with `feedback` |
 
-    and every value given to [LaneShader.set][proleak.assets.LaneShader.set]. A `display` reads the
-    same, with what `material` drew as `_MainTex`.
+    and every value given in `values` or to [LaneShader.set][proleak.assets.LaneShader.set]. A
+    `display` reads the same, with what `material` drew as `_MainTex`.
 
     With `surface`, the last material (`display`, else `material`) draws on the lane's layer in the
     scene, as any model of the map does, instead of into a texture. It sees the scene's camera, so
@@ -236,7 +239,8 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     as if it stood in water that high. Such a layer covers the lane with whatever it draws, so it
     is mostly transparent: a second shader over a lane whose skin another one draws. It is a grid
     of points across the lane (64 by 32 quads), so the material's vertex function may move them
-    and shape the surface, lower in one place than another.
+    and shape the surface, lower in one place than another. Its material reads the lift as
+    `_Lift`.
 
     Args:
         lane: The lane, 1 to 8.
@@ -250,6 +254,21 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
         surface: True draws the last material on the lane in the scene, with the camera.
         size: The texture's width and height in pixels, 16 to 2048 each.
         lift: With `surface`, how far over the lane the layer stands, in map units (0 to 2).
+        values: Values the materials start with, as [LaneShader.set][proleak.assets.LaneShader.set]
+            takes them: `{"_Leak": 0.5}`.
+
+    Example:
+        from proleak import assets, game
+
+        lanes = assets.load_bundle("plugin.bundle")
+        heat = lanes.model("assets/lanes/heat.mat")
+        show = lanes.model("assets/lanes/show.mat")
+
+        @game.on_start
+        def draw():
+            for lane in (1, 2):
+                assets.lane_shader(lane, heat, display=show, feedback=True,
+                                   size=(128, 256), values={"_Decay": 0.02})
     """
     _runtime.require_main("assets.lane_shader")
     width, height = size
@@ -259,7 +278,13 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     with mapped():
         handle = _runtime.bridge().AssetLaneShader(int(lane), str(material), None if display is None else str(display), bool(feedback),
                                                   bool(surface), int(width), int(height), float(lift))
-    return LaneShader(handle, int(lane))
+    shader = LaneShader(handle, int(lane))
+    shader.set("_Lane", int(lane))
+    if lift > 0.0:
+        shader.set("_Lift", lift)
+    for name, value in (values or {}).items():
+        shader.set(name, value)
+    return shader
 
 
 def _path(source):

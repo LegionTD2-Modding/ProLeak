@@ -264,6 +264,25 @@ class Unit:
         return player(self._state()["owner"])
 
     @property
+    def is_mine(self) -> bool:
+        """True for a unit of the player this client controls."""
+        return self._state()["owner"] == int(_runtime.bridge().LocalPlayer())
+
+    @property
+    def is_ally(self) -> bool:
+        """True when the unit's owner is on your team, you included. No player owns the waves'
+        units or the kings, so they read False."""
+        owner = self.owner
+        return owner is not None and owner.is_ally
+
+    @property
+    def is_enemy(self) -> bool:
+        """True when the unit's owner is on another team. No player owns the waves' units or the
+        kings, so they read False."""
+        owner = self.owner
+        return owner is not None and owner.is_enemy
+
+    @property
     def hp(self) -> float:
         """Health now."""
         return self._state()["hp"]
@@ -400,6 +419,18 @@ class Player:
         """The player's [Team][proleak.world.Team]."""
         tid = self._state()["team"]
         return next((t for t in teams() if t.id == tid), None)
+
+    @property
+    def is_ally(self) -> bool:
+        """True for a player of your team, you included."""
+        you = player()
+        return you is not None and you._state()["team"] == self._state()["team"]
+
+    @property
+    def is_enemy(self) -> bool:
+        """True for a player of another team than yours."""
+        you = player()
+        return you is not None and you._state()["team"] != self._state()["team"]
 
     @property
     def teammates(self) -> list[Player]:
@@ -596,12 +627,10 @@ class Player:
 
             @on("phase.changed")
             def their_build(ev):
-                you = world.player()
-                if ev.phase == "build" and you is not None:
-                    for p in world.players():
-                        if p.team != you.team:
-                            types = [f.unit_type for f in p.tab_build()]
-                            log.info(f"{p.name}: {types}")
+                if ev.phase == "build":
+                    for p in world.enemies():
+                        types = [f.unit_type for f in p.tab_build()]
+                        log.info(f"{p.name}: {types}")
         """
         _runtime.require_main("world.Player.tab_build")
         with mapped():
@@ -616,8 +645,7 @@ class Player:
 
             @input.key("I", ctrl=True)
             def inspect(ev):
-                you = world.player()
-                for u in you.selected() if you else []:
+                for u in world.selected():
                     log.info(f"{u.name}: {u.hp:.0f} hp, buffs {u.buffs}")
         """
         if not self.is_local:
@@ -738,6 +766,61 @@ def player(slot: int | None = _LOCAL) -> Player | None:
     return Player(int(slot)) if _player_state(int(slot)) is not None else None
 
 
+def in_game() -> bool:
+    """True while a game is on: one the player plays, watches or replays.
+
+    Example:
+        from proleak import chat, world
+
+        @chat.command("where")
+        def where(cmd):
+            cmd.reply(f"wave {world.wave}" if world.in_game() else "in the menus")
+    """
+    return _header() is not None
+
+
+def allies() -> list[Player]:
+    """The players of your team, you included; empty outside a game.
+
+    Example:
+        from proleak import chat, world
+
+        @chat.command("team")
+        def team(cmd):
+            cmd.reply(", ".join(f"{p.name} {p.value}" for p in world.allies()))
+    """
+    return [p for p in players() if p.is_ally]
+
+
+def enemies() -> list[Player]:
+    """The players of the other teams; empty outside a game.
+
+    Example:
+        from proleak import chat, world
+
+        @chat.command("them")
+        def them(cmd):
+            gold = [f"{p.name}: {p.gold}" for p in world.enemies()]
+            cmd.reply(", ".join(gold))
+    """
+    return [p for p in players() if p.is_enemy]
+
+
+def selected() -> list[Unit]:
+    """The units you have selected; empty outside a game.
+
+    Example:
+        from proleak import input, ui, world
+
+        @input.key("H")
+        def health(ev):
+            for u in world.selected():
+                ui.nameplate(u, f"{u.hp:.0f} / {u.max_hp:.0f}")
+    """
+    you = player()
+    return you.selected() if you is not None else []
+
+
 def teams() -> list[Team]:
     """Every team.
 
@@ -806,7 +889,7 @@ def _match(value, wanted):
 def units(kind: str | None = None, type: str | None = None, name: str | None = None, legion: str | None = None,  # noqa: A002
           tier: int | None = None, role: str | None = None, spell: str | None = None, buff: str | None = None,
           attack_type: str | None = None, armor_type: str | None = None, owner: Player | int | None = None,
-          wave: bool | None = None, near: tuple[float, float, float] | None = None,
+          mine: bool | None = None, wave: bool | None = None, near: tuple[float, float, float] | None = None,
           where: Callable[[Unit], bool] | None = None) -> list[Unit]:
     """Every unit matching each filter given; a filter left None matches every unit.
 
@@ -823,6 +906,7 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
         attack_type: Its attack type, such as `atk_pierce`, ignoring case.
         armor_type: Its armor type, such as `arm_fortified`, ignoring case.
         owner: The owner, as a [Player][proleak.world.Player] or a slot.
+        mine: True keeps your units, False the others.
         wave: True keeps the wave's creatures only, as `kind="wave"` does.
         near: `(x, z, radius)`: keeps the units within `radius` of map point `(x, z)`.
         where: Called with each unit the other filters kept; keeps those it returns True for.
@@ -835,14 +919,14 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
             def hurt(u):
                 return u.hp < u.max_hp / 2
 
-            you = world.player()
-            weak = world.units(kind="wave_fighter", owner=you, where=hurt)
+            weak = world.units(kind="wave_fighter", mine=True, where=hurt)
             cmd.reply(", ".join(u.name for u in weak) or "nobody below half")
     """
     w = _world()
     if not w:
         return []
     owner_slot = owner.slot if isinstance(owner, Player) else owner
+    you = int(_runtime.bridge().LocalPlayer()) if mine is not None else None
     legion_ids = None
     if legion is not None:
         found = data.legion(legion)
@@ -852,6 +936,8 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
     for s in w["units"]:
         u = Unit(s["id"], s["generation"])
         if owner_slot is not None and s["owner"] != owner_slot:
+            continue
+        if mine is not None and (s["owner"] == you) != mine:
             continue
         if kind is not None and u.kind != kind:
             continue
@@ -905,10 +991,8 @@ def select(*units: Unit | int, add: bool = False) -> list[Unit]:
         from proleak import input, world
 
         @input.key("F2")
-        def my_king(ev):
-            you = world.player()
-            if you is not None:
-                world.select(*world.units(kind="king", owner=you))
+        def my_fighters(ev):
+            world.select(*world.units(kind="fighter", mine=True))
     """
     _runtime.require_main("world.select")
     with mapped():

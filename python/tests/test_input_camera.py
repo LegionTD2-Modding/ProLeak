@@ -212,3 +212,47 @@ def test_end_view_ends_the_view_the_plugin_holds_even_without_its_handle(bridge)
     assert bridge.pov is not None
     assert as_plugin("p.v", camera.end_view) is True
     assert bridge.pov is None
+
+
+def _key_event(key):
+    from tests.fakes import FakeCtx
+    from proleak._events import Event
+    return Event(FakeCtx(name="input.key", values={"key": key, "ctrl": False, "shift": False, "alt": False}))
+
+
+def test_a_key_setting_is_watched_and_followed_as_it_changes(bridge):
+    from proleak import settings
+    got = []
+    key = as_plugin("p.ks", lambda: settings.add("toggle_key", "F7", type="key"))
+    as_plugin("p.ks", lambda: pl_input.key(key, lambda ev: got.append(ev.key)))
+    sub = [s for s in bridge.subscriptions.values() if s[0] == "p.ks" and s[1] == "input.key"][0]
+    assert ("p.ks", "F7") in bridge.keys
+    as_plugin("p.ks", lambda: setattr(key, "value", "F8"))
+    assert ("p.ks", "F8") in bridge.keys and ("p.ks", "F7") not in bridge.keys
+    sub[4](_key_event("F7"))
+    sub[4](_key_event("F8"))
+    assert got == ["F8"]
+    as_plugin("p.ks", lambda: setattr(key, "value", "F8"))
+    assert ("p.ks", "F8") in bridge.keys
+    bridge.release_owner("p.ks")
+    assert ("p.ks", "F8") not in bridge.keys
+
+
+def test_view_is_the_unit_view_the_plugin_holds_until_it_ends(bridge):
+    bridge.kind = "local"
+    assert as_plugin("p.vw", camera.view) is None
+    pov = as_plugin("p.vw", lambda: camera.pov(7))
+    assert as_plugin("p.vw", camera.view) is pov
+    assert as_plugin("p.other", camera.view) is None
+    as_plugin("p.vw", pov.end)
+    assert as_plugin("p.vw", camera.view) is None
+
+
+def test_is_split_follows_the_plugins_own_split(bridge):
+    bridge.kind = "local"
+    assert as_plugin("p.sp", camera.is_split) is False
+    as_plugin("p.sp", lambda: camera.split(2))
+    assert as_plugin("p.sp", camera.is_split) is True
+    assert as_plugin("p.other", camera.is_split) is False
+    as_plugin("p.sp", camera.unsplit)
+    assert as_plugin("p.sp", camera.is_split) is False

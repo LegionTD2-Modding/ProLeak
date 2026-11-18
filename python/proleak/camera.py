@@ -183,11 +183,16 @@ def _third_view(distance, yaw, pitch, show_unit, orbit, mouse_look=False, game_k
     return view
 
 
+_views = {}             # plugin id -> the last unit view it started
+
+
 def _start(unit, view):
     _runtime.require_main("camera.pov")
+    owner = _runtime.owner_of()
     with mapped():
-        token = _runtime.bridge().Pov(_runtime.owner_of(), int(getattr(unit, "id", unit)), json.dumps(view))
-    return Pov(token, view)
+        token = _runtime.bridge().Pov(owner, int(getattr(unit, "id", unit)), json.dumps(view))
+    started = _views[owner] = Pov(token, view)
+    return started
 
 
 def pov(unit: Unit | int, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), pitch: float = 0.0,
@@ -218,20 +223,14 @@ def pov(unit: Unit | int, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), 
     Example:
         from proleak import camera, input, world
 
-        view = None
-
         @input.key("F8")
         def ride(ev):
-            global view
-            if view is not None and view.alive:
+            view = camera.view()
+            if view is not None:
                 view.end()
-                return
-            you = world.player()
-            picked = you.selected() if you else []
-            if picked:
-                view = camera.pov(
-                    picked[0], offset=(0, 0.5, 0), pitch=10, look=(90, 60)
-                )
+            elif world.selected():
+                camera.pov(world.selected()[0], offset=(0, 0.5, 0), pitch=10,
+                           look=(90, 60))
     """
     return _start(unit, _first_view(offset, pitch, show_unit, look))
 
@@ -434,6 +433,24 @@ class Pov:
 
 
 
+def view() -> Pov | None:
+    """The unit view this plugin holds now ([pov][proleak.camera.pov] or
+    [third_person][proleak.camera.third_person]); None once it has ended, or when it holds none.
+
+    Example:
+        from proleak import camera, input
+
+        @input.key("Escape")
+        def leave(ev):
+            held = camera.view()
+            if held is not None:
+                held.end()
+    """
+    _runtime.require_main("camera.view")
+    held = _views.get(_runtime.owner_of())
+    return held if held is not None and held.alive else None
+
+
 def end_view() -> bool:
     """End the unit view this plugin holds and put the camera back; False when it holds none.
 
@@ -622,6 +639,24 @@ def mouse() -> MouseDict:
     if state.get("map") is not None:
         state["map"] = tuple(state["map"])
     return state
+
+
+def is_split() -> bool:
+    """Whether this plugin holds a split screen ([split][proleak.camera.split]) now.
+
+    Example:
+        from proleak import camera, input
+
+        @input.key("F7")
+        def toggle(ev):
+            if camera.is_split():
+                camera.unsplit()
+            else:
+                camera.split(2)
+    """
+    _runtime.require_main("camera.is_split")
+    token = _held.get(_runtime.owner_of())
+    return token is not None and bool(_runtime.bridge().SplitAlive(token))
 
 
 def unsplit() -> None:

@@ -27,6 +27,9 @@ def report(ev):
 | `world.player()` | the [`Player`](#players-and-teams) this client controls, or None outside a game |
 | `world.player(slot)` | the player in `slot` (1 to 8), or None |
 | `world.players()` | every playing player (spectators left out) |
+| `world.allies()` | the players of your team, you included |
+| `world.enemies()` | the players of the other teams |
+| `world.selected()` | the units you have selected |
 | `world.teams()` | every [`Team`](#players-and-teams) |
 | `world.units(**filters)` | every [`Unit`](#units) matching the [filters](#filters) |
 | `world.unit(unit_id)` | the unit with this id now, or None |
@@ -34,6 +37,7 @@ def report(ev):
 | `world.wave_info` | the [`WaveInfo`](#game-data) of the current wave, or None before wave 1 |
 | `world.phase` | `"build"`, `"fight"` or `"none"` |
 | `world.region(name)` | one of the map's named regions (`"Lane1"`, `"Spawn1"` and the others the map names) with its `centre` and `contains(x, z)`, or None |
+| `world.in_game()` | True while a game is on: one you play, watch or replay |
 
 Outside a game the lists are empty and the lookups return None. Like the other game APIs, these work
 on the main thread only. Reading many members in one handler is cheap: ProLeak reads what is asked
@@ -50,6 +54,7 @@ a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a un
 | Member | Meaning |
 |---|---|
 | `slot`, `name`, `is_local` | slot number, display name, True for the player this client controls |
+| `is_ally`, `is_enemy` | True for a player of your team (you included), True for a player of another team |
 | `team`, `teammates` | the player's `Team`, the other players of that team |
 | `attacking`, `defending` | the player this one sends mercenaries to, the player sending to this one |
 | `gold`, `mythium`, `income`, `workers`, `food`, `food_cap`, `value` | economy now |
@@ -94,6 +99,7 @@ mercenaries count too, so it can pass 100.
 | `info` | the `UnitInfo` of the unit's type |
 | `name`, `legion`, `tier`, `role`, `attack_type`, `armor_type`, `evolves_to` | read from `info` |
 | `owner` | the owning `Player`, or None |
+| `is_mine`, `is_ally`, `is_enemy` | whether its owner is you, a player of your team (you included) or a player of another team; False for the wave's units and the kings, which no player owns |
 | `hp`, `max_hp`, `mana`, `max_mana`, `x`, `z`, `alive` | state now |
 | `upgrades` | the unit's upgrade ids |
 | `researches` | the game's ids (research ids) of the upgrades that apply to the unit, such as the king upgrades |
@@ -143,6 +149,7 @@ optional and combined with "and":
 | `spell` | units carrying that legion spell, by id or name |
 | `buff` | units carrying that buff type |
 | `owner` | units of that `Player` or slot |
+| `mine=True` | your units (`mine=False`: the others) |
 | `wave=True` | wave units, the same as `kind="wave"` (mercenaries have their own kind) |
 | `near=(x, z, radius)` | units within `radius` of the point |
 | `where` | units for which the callable returns True |
@@ -167,10 +174,8 @@ from proleak import input, world
 
 
 @input.key("F2")
-def my_king(ev):
-    you = world.player()
-    if you is not None:
-        world.select(*world.units(kind="king", owner=you))
+def my_fighters(ev):
+    world.select(*world.units(kind="fighter", where=lambda u: u.is_mine))
 ```
 
 ## Game data
@@ -252,9 +257,8 @@ lane going out of view, so enemy fighters are left out. `fighter.died` (`unit`, 
 Your Element fighters, and your Peewees:
 
 ```python
-you = world.player()
-element = you.fighters(legion="Element")
-peewees = you.fighters(name="Peewee")
+element = world.units(kind="fighter", mine=True, legion="Element")
+peewees = world.units(kind="fighter", mine=True, name="Peewee")
 ```
 
 The fighter carrying your legion spell:
@@ -279,7 +283,7 @@ def leak(ev):
 Wounded fighters in the current fight:
 
 ```python
-hurt = world.units(kind="wave_fighter", owner=world.player(),
+hurt = world.units(kind="wave_fighter", mine=True,
                    where=lambda u: u.hp < u.max_hp / 2)
 ```
 

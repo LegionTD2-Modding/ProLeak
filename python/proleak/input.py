@@ -3,9 +3,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import _runtime
+from . import _runtime, settings
 from ._api import Handler, on
 from .errors import mapped
+from .ui import SettingBinding
 
 
 def click(fn: Handler | None = None, button: int = 0) -> Callable:
@@ -56,32 +57,55 @@ def hover(fn: Handler) -> Handler:
     return fn
 
 
-def key(name: str, fn: Handler | None = None, shift: bool = False, ctrl: bool = False, alt: bool = False) -> Callable:
+def key(name: str | SettingBinding, fn: Handler | None = None, shift: bool = False, ctrl: bool = False,
+        alt: bool = False) -> Callable:
     """Call `fn(ev)` when key `name` is pressed with exactly these modifiers.
 
     Args:
         name: A Unity KeyCode name, such as `"F"`, `"F5"` or `"Alpha1"`; mouse buttons are
-            `"Mouse0"` (left), `"Mouse1"` (right) and `"Mouse2"` (middle).
+            `"Mouse0"` (left), `"Mouse1"` (right) and `"Mouse2"` (middle). Or a `"key"`
+            [setting][proleak.settings.add]: the key it holds, and the new one each time the player
+            changes it.
         fn: Called with the key's event. None: `key` returns a decorator.
         shift: Whether Shift must be held.
         ctrl: Whether Ctrl must be held.
         alt: Whether Alt must be held.
 
     Example:
-        from proleak import input, ui
+        from proleak import input, settings, ui
 
         @input.key("F5", shift=True)
         def overview(ev):
             ui.open("overview")
+
+        board_key = settings.add("board_key", "F6", type="key", label="Board key")
+
+        @input.key(board_key)
+        def board(ev):
+            ui.open("board")
     """
     def register(f):
         _runtime.require_main("input.key")
         owner = _runtime.owner_of(f)
-        with mapped():
-            _runtime.bridge().KeyWatch(owner, str(name))
+        watched = {"key": None, "token": None}
+
+        def watch(new):
+            if str(new) == watched["key"]:
+                return
+            with mapped():
+                token = _runtime.bridge().KeyWatch(owner, str(new))
+            if watched["token"] is not None:
+                _runtime.bridge().Release(watched["token"])
+            watched.update(key=str(new), token=token)
+
+        if isinstance(name, SettingBinding):
+            watch(name._get(owner))
+            settings._follow(owner, name.key, watch)
+        else:
+            watch(name)
 
         def handler(ev):
-            if ev.key == name and bool(ev.shift) == shift and bool(ev.ctrl) == ctrl and bool(ev.alt) == alt:
+            if ev.key == watched["key"] and bool(ev.shift) == shift and bool(ev.ctrl) == ctrl and bool(ev.alt) == alt:
                 f(ev)
         handler.__module__ = getattr(f, "__module__", handler.__module__)
         on("input.key")(handler)

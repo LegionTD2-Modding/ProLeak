@@ -89,3 +89,14 @@ def test_an_alt_entry_shows_only_on_alt_and_can_switch(world):
     assert (world.unit_menu_wanted, world.unit_menu_plain) == (True, False)
     as_plugin("p.b", lambda: setattr(alt, "alt", False))
     assert world.unit_menu_plain
+
+
+def test_an_entry_follows_an_alt_setting(world):
+    from proleak import settings
+    on_alt = as_plugin("p.a", lambda: settings.add("on_alt", False))
+    item = as_plugin("p.a", lambda: ui.unit_menu.add("Look", lambda unit: None, alt=on_alt))
+    assert item.alt is False and world.unit_menu_plain
+    as_plugin("p.a", lambda: setattr(on_alt, "value", True))
+    assert item.alt is True and not world.unit_menu_plain
+    as_plugin("p.a", lambda: setattr(on_alt, "value", False))
+    assert item.alt is False and world.unit_menu_plain

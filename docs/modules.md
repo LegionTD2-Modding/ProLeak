@@ -88,6 +88,20 @@ tasks.run_in_thread(fetch)
 
 ## game
 
+`@game.on_start` decorates a function the plugin runs for each game: as the game starts, and once
+at the next frame when the plugin loads while a game is already on (turned on or reloaded in the
+middle of it).
+
+```python
+from proleak import game, ui, world
+
+
+@game.on_start
+def name_fighters():
+    for unit in world.player().fighters():
+        ui.nameplate(unit, unit.name)
+```
+
 | Call | Returns |
 |---|---|
 | `game.local_player()` | Your player slot (1 to 8). [`world.player()`](world.md) gives the `Player` object. |
@@ -169,18 +183,14 @@ within those angles in degrees.
 ```python
 from proleak import camera, input, world
 
-view = None
-
 
 @input.key("V")
 def toggle(ev):
-    global view
-    if view is not None and view.alive:
+    view = camera.view()
+    if view is not None:
         view.end()
-        return
-    selected = world.player().selected()
-    if selected:
-        view = camera.pov(selected[0], offset=(0, 0.2, 0.1))
+    elif world.selected():
+        camera.pov(world.selected()[0], offset=(0, 0.2, 0.1))
 ```
 
 ### Third person
@@ -220,8 +230,9 @@ Both return a `Pov`:
 
 One plugin holds the view at a time. It ends with `view.end()`, when its unit leaves the game,
 when the plugin unloads, or when the player moves the camera with the minimap or a camera key.
-The camera then goes back to where it was. `camera.end_view()` ends the view the plugin holds
-without its `Pov`, and returns False when it holds none.
+The camera then goes back to where it was. `camera.view()` gives the `Pov` the plugin holds, or
+None once it has ended. `camera.end_view()` ends the view the plugin holds without its `Pov`, and
+returns False when it holds none.
 
 ### A split screen
 
@@ -234,7 +245,8 @@ camera.unsplit()
 them in reading order: left to right, then top to bottom. The first pane is the game camera's,
 and the player keeps moving it. Pass `areas` in place of a grid to shape the panes yourself, each
 as `(left, top, width, height)` in fractions of the screen from its top-left corner. `unsplit`
-gives the whole screen back to the game camera.
+gives the whole screen back to the game camera, and `camera.is_split()` tells whether the plugin
+holds a split now.
 
 Every pane looks the way the game camera looks. Life bars, effects and units show in each pane
 as they do in the game's own view, and units move in detail everywhere while the screen is
@@ -319,7 +331,7 @@ def right_click(ev):
 
 | Decorator | Fires |
 |---|---|
-| `input.key(name, shift=False, ctrl=False, alt=False)` | For a Unity KeyCode name with exactly the given modifiers, also while the chat box has focus. Mouse buttons are `Mouse0` (left), `Mouse1` (right) and `Mouse2` (middle). |
+| `input.key(name, shift=False, ctrl=False, alt=False)` | For a Unity KeyCode name with exactly the given modifiers, also while the chat box has focus. Mouse buttons are `Mouse0` (left), `Mouse1` (right) and `Mouse2` (middle). `name` may be a `"key"` [setting](plugin-settings.md): the key it holds, and the new one once the player changes it. |
 | `input.click(button=0)` | For a click of that mouse button (0 left, 1 right) on the game's world; `ev` has the screen and map positions (`ev.world_x`, `ev.world_z`). |
 | `input.hover(fn)` | When the cursor moves onto a unit. |
 

@@ -940,7 +940,7 @@ class UnitMenu:
     """The menu a right-click on a unit opens ([unit_menu][proleak.ui.unit_menu])."""
 
     def add(self, label: str, on_click: Callable[[Unit], None], when: Callable[[Unit], bool] | None = None,
-            alt: bool = False) -> UnitMenuItem:
+            alt: bool | SettingBinding = False) -> UnitMenuItem:
         """Add an entry to the menu a right-click on a unit opens, and return it as a
         [UnitMenuItem][proleak.ui.UnitMenuItem].
 
@@ -952,25 +952,31 @@ class UnitMenu:
             label: The entry's text.
             on_click: Called with the [Unit][proleak.world.Unit] the menu was opened on.
             when: Called with the unit; the entry shows when it returns True. None: always.
-            alt: True shows the entry only on Alt + right-click.
+            alt: True shows the entry only on Alt + right-click. Or a boolean
+                [setting][proleak.settings.add], which the entry follows.
 
         Example:
-            from proleak import camera, ui
+            from proleak import camera, settings, ui
 
             ui.unit_menu.add("First person", lambda unit: camera.pov(unit))
-            def mine(unit):
-                return unit.owner is not None and unit.owner.is_local
 
+            def mine(unit):
+                return unit.is_mine
 
             follow = ui.unit_menu.add(
                 "Follow", lambda unit: camera.third_person(unit), when=mine
             )
             # Alt + right-click only.
             follow.alt = True
+
+            on_alt = settings.add("on_alt", False, label="Menu on Alt + right-click")
+            ui.unit_menu.add("Watch", camera.focus_unit, alt=on_alt)
         """
         _runtime.require_main("ui.unit_menu.add")
         owner = _runtime.owner_of(on_click)
-        item = UnitMenuItem(owner, f"{owner}/unitmenu/{next(_seq)}", str(label), on_click, when, alt)
+        follows = isinstance(alt, SettingBinding)
+        item = UnitMenuItem(owner, f"{owner}/unitmenu/{next(_seq)}", str(label), on_click, when,
+                            alt._get(owner) if follows else alt)
 
         def release():
             if _unit_items.pop(item.id, None) is not None:
@@ -978,6 +984,9 @@ class UnitMenu:
 
         item._token = _runtime.own(owner, "ui_unit_menu", release)
         _unit_items[item.id] = item
+        if follows:
+            from .settings import _follow
+            _follow(owner, alt.key, lambda value: setattr(item, "alt", value))
         _menu_wanted()
         return item
 
@@ -2151,8 +2160,7 @@ def open_menu(view: str, tab: int | str | None = None, unit: str | None = None) 
 
         @input.key("C", alt=True)
         def codex(ev):
-            you = world.player()
-            picked = you.selected() if you else []
+            picked = world.selected()
             if picked:
                 ui.open_menu("codex", tab="Units", unit=picked[0].type)
     """

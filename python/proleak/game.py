@@ -1,10 +1,12 @@
-"""Read-only view of the game: players and units. Main thread only."""
+"""The game: when one starts, and a read-only view of its players and units. Main thread only."""
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from typing import Literal, TypedDict
 
-from . import _runtime
+from . import _runtime, timers, world
+from ._api import on
 from .errors import mapped
 
 
@@ -27,6 +29,36 @@ class UnitDict(TypedDict):
     """For a wave fighter, the id of the placed fighter it fights for; else -1."""
     wave_fighter: int
     """For a placed fighter, the id of the unit that fights for it during a wave; else -1."""
+
+
+def on_start(fn: Callable[[], None]) -> Callable[[], None]:
+    """Decorator: call `fn()` as each game starts. When the plugin loads while a game is on
+    (turned on or reloaded in the middle of it), `fn()` also runs once at the next frame, after the
+    plugin's modules and `on_load` have run. A plugin loaded in the menus waits for the next game.
+
+    Args:
+        fn: The function to call, without arguments.
+
+    Example:
+        from proleak import game, ui, world
+
+        @game.on_start
+        def name_fighters():
+            you = world.player()
+            for unit in you.fighters():
+                ui.nameplate(unit, unit.name)
+    """
+    def started(ev):
+        fn()
+
+    def joined():
+        if world.in_game():
+            fn()
+
+    started.__module__ = joined.__module__ = getattr(fn, "__module__", started.__module__)
+    on("game.started")(started)
+    timers.after(0, joined)
+    return fn
 
 
 def local_player() -> int:

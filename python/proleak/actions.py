@@ -32,8 +32,7 @@ def build(builder_unit: int, unit_type: str, x: float, z: float) -> bool:
         # In the chat: !peewee x z
         @chat.command("peewee")
         def peewee(cmd):
-            you = world.player()
-            selected = you.selected() if you else []
+            selected = world.selected()
             x, z = float(cmd.args[0]), float(cmd.args[1])
             built = selected and actions.build(selected[0], "peewee_unit_id", x, z)
             if not built:
@@ -54,8 +53,7 @@ def train(unit: int, unit_type: str) -> bool:
 
         @input.key("W", ctrl=True)
         def train_worker(ev):
-            you = world.player()
-            for unit in you.selected() if you else []:
+            for unit in world.selected():
                 if actions.train(unit, "worker_unit_id"):
                     break
     """

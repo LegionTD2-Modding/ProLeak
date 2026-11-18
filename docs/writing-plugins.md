@@ -96,6 +96,11 @@ Only the entry file's functions run. A plugin split into modules calls the other
 file (`def on_load(ctx): client.on_load(ctx)`); with no `on_load` in the entry file, ProLeak logs a
 warning for each other module's `on_load`, which would never run.
 
+A plugin loads when the game starts, and again whenever the player turns it on or reloads it, in
+the menus or in the middle of a game. Setup that belongs to a game goes in a function decorated
+with [`@game.on_start`](modules.md#game): it runs as each game starts, and once at the next frame
+when the plugin loads while a game is already on.
+
 | `ctx` member | Meaning |
 |---|---|
 | `id` | The plugin id. |

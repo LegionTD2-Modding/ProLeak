@@ -33,3 +33,36 @@ def test_the_game_version_and_what_runs_on_it(bridge):
     assert game.available("unit.died") is True
     bridge.unavailable["unit.died"] = "`UnitApi::KillUnit` changed (its code or signature changed)"
     assert game.available("unit.died") == "`UnitApi::KillUnit` changed (its code or signature changed)"
+
+
+def _start_handlers(bridge, owner):
+    return [s[4] for s in bridge.subscriptions.values() if s[0] == owner and s[1] == "game.started"]
+
+
+def test_on_start_runs_as_each_game_starts(bridge):
+    from proleak import timers
+    from tests.fakes import FakeCtx
+    from proleak._events import Event
+    bridge.world = None
+    runs = []
+    as_plugin("p.s", lambda: game.on_start(lambda: runs.append("start")))
+    timers._run_due()
+    assert runs == []
+    for handler in _start_handlers(bridge, "p.s"):
+        handler(Event(FakeCtx(name="game.started", values={"tick": 0}, phase="Post")))
+    assert runs == ["start"]
+    bridge.release_owner("p.s")
+
+
+def test_on_start_catches_up_with_a_game_already_on_at_the_next_frame(bridge):
+    import json
+    from proleak import timers
+    from tests import worlddata
+    bridge.world = json.dumps(worlddata.frame())
+    runs = []
+    as_plugin("p.s", lambda: game.on_start(lambda: runs.append("start")))
+    assert runs == []
+    timers._run_due()
+    timers._run_due()
+    assert runs == ["start"]
+    bridge.release_owner("p.s")

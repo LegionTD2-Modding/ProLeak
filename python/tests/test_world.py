@@ -218,3 +218,41 @@ def test_select_replaces_the_selection_or_adds_to_it_and_leaves_out_what_the_gam
     assert game.selection == [6, 40]
     as_plugin(world.deselect)
     assert game.selection == []
+
+
+def test_the_players_split_into_your_team_and_the_others(game):
+    assert [p.slot for p in as_plugin(world.allies)] == [1]
+    assert [p.slot for p in as_plugin(world.enemies)] == [5]
+    me, them = as_plugin(world.player), as_plugin(lambda: world.player(5))
+    assert (me.is_ally, me.is_enemy) == (True, False)
+    assert (them.is_ally, them.is_enemy) == (False, True)
+
+
+def test_a_unit_is_yours_an_allys_or_an_enemys_by_its_owner(game):
+    def relation(unit_id):
+        u = world.unit(unit_id)
+        return u.is_mine, u.is_ally, u.is_enemy
+
+    assert as_plugin(lambda: relation(6)) == (True, True, False)
+    assert as_plugin(lambda: relation(9)) == (False, False, True)
+    # The wave's units and the kings belong to no player.
+    assert as_plugin(lambda: relation(40)) == (False, False, False)
+    assert as_plugin(lambda: relation(2)) == (False, False, False)
+
+
+def test_your_selection_and_the_game_itself(game):
+    assert as_plugin(world.in_game) is True
+    assert [u.id for u in as_plugin(world.selected)] == [6]
+
+
+def test_outside_a_game_nobody_is_an_ally_an_enemy_or_selected(bridge):
+    bridge.world = None
+    assert as_plugin(world.in_game) is False
+    assert as_plugin(world.allies) == [] and as_plugin(world.enemies) == []
+    assert as_plugin(world.selected) == []
+
+
+def test_mine_keeps_your_units_or_the_others(game):
+    assert sorted(u.id for u in as_plugin(lambda: world.units(kind="fighter", mine=True))) == [6, 7]
+    assert sorted(u.id for u in as_plugin(lambda: world.units(kind="fighter", mine=False))) == [9]
+    assert as_plugin(lambda: world.units(kind="worker", mine=False)) == []

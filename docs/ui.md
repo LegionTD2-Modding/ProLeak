@@ -34,7 +34,7 @@ ui.unit_menu.add("First person", lambda unit: camera.pov(unit))
 
 
 def mine(unit):
-    return unit.owner is not None and unit.owner.is_local
+    return unit.is_mine
 
 
 def follow(unit):
@@ -47,7 +47,8 @@ ui.unit_menu.add("Follow", follow, when=mine)
 `ui.unit_menu.add(label, on_click, when=None, alt=False)` adds an entry to a menu that opens on
 ++right-button++ on a unit. `on_click(unit)` gets the [world](world.md) `Unit` clicked, and
 `when(unit)` decides whether the entry shows for it. With `alt=True` the entry shows on
-++alt+right-button++ only. The call returns an item with `remove()`.
+++alt+right-button++ only; a boolean [setting](plugin-settings.md) as `alt` lets the player choose,
+and the entry follows its changes. The call returns an item with `remove()`.
 
 When at least one entry shows, the menu replaces the game's ping wheel for that click. A
 right-click on the ground still opens the wheel.
@@ -255,8 +256,7 @@ from proleak import input, ui, world
 
 @input.key("C", alt=True)
 def codex(ev):
-    you = world.player()
-    picked = you.selected() if you else []
+    picked = world.selected()
     if picked:
         ui.open_menu("codex", tab="Units", unit=picked[0].type)
 ```

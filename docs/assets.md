@@ -222,8 +222,10 @@ The game's effects are paths such as `Particles/VFX/Effects/GoldCoins.pkfx`.
 every frame. What it draws lies on a layer above the lane's skin and below the build grid; the skin
 shows through wherever the material's output is transparent (its alpha). The material reads the
 time, the phase, the lane's own skin (`_Floor`) and the units the game draws on the lane: where each
-is on the texture and how fast it moves there, its footprint and its side. `set(name, value)` hands
-it any other value, such as how much of the last wave leaked. With `feedback=True` the material also
+is on the texture and how fast it moves there, its footprint and its side, and the lane's number
+(`_Lane`, a seed that tells the lanes apart). `values={...}` gives it values to start with, and
+`set(name, value)` hands it any other value later, such as how much of the last wave leaked. Unity
+gives it the size of `_MainTex` as `_MainTex_TexelSize`. With `feedback=True` the material also
 reads what it drew the frame before, which lets it keep a state (a heat that builds up, a ripple
 that spreads), and a `display` material colours that state for the lane. The display reads the same
 values as the material, the units included, so it can draw the state and react to the units in one
@@ -233,7 +235,9 @@ With `surface=True` the last material draws on the lane in the scene, seen by ea
 its own place, which gives it a depth: a hole the lane's walls go down into, a relief. It reads
 `_LaneFromWorld`, a matrix from a world point to its place on the texture and its height over the
 lane, and the scene's camera position. The skin shows through wherever it is transparent, and the
-build grid stays over it.
+build grid stays over it. A `lift` raises that layer over the lane and draws it after the units, so
+the part of each unit below it is hidden, as in water that deep; the material reads the lift as
+`_Lift`.
 
 The bundle is built from the plugin's `bundle` folder for Windows, the shader as a ShaderLab
 `CGPROGRAM` pass drawn with `Graphics.Blit` (`vert_img`, `v2f_img`). A surface material is a
