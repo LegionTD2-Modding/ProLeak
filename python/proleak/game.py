@@ -61,6 +61,65 @@ def on_start(fn: Callable[[], None]) -> Callable[[], None]:
     return fn
 
 
+def _call(event, fn, phase=None):
+    """Subscribe `fn()` to `event`, for one phase only when `phase` is given."""
+    def handler(ev):
+        if phase is None or ev.phase == phase:
+            fn()
+
+    handler.__module__ = getattr(fn, "__module__", handler.__module__)
+    on(event)(handler)
+    return fn
+
+
+def on_end(fn: Callable[[], None]) -> Callable[[], None]:
+    """Decorator: call `fn()` as each game ends, once its result is known.
+
+    Args:
+        fn: The function to call, without arguments.
+
+    Example:
+        from proleak import game, ui
+
+        @game.on_end
+        def bye():
+            ui.toast("Good game")
+    """
+    return _call("game.ended", fn)
+
+
+def on_build_phase(fn: Callable[[], None]) -> Callable[[], None]:
+    """Decorator: call `fn()` as each build phase begins. `world.wave` is the wave it builds for.
+
+    Args:
+        fn: The function to call, without arguments.
+
+    Example:
+        from proleak import game, ui, world
+
+        @game.on_build_phase
+        def remind():
+            ui.toast(f"Build for wave {world.wave}")
+    """
+    return _call("phase.changed", fn, "build")
+
+
+def on_fight_phase(fn: Callable[[], None]) -> Callable[[], None]:
+    """Decorator: call `fn()` as each fight begins. `world.wave` is the wave fought.
+
+    Args:
+        fn: The function to call, without arguments.
+
+    Example:
+        from proleak import game, log, world
+
+        @game.on_fight_phase
+        def fight():
+            log.info(f"wave {world.wave}: {len(world.units(kind='wave'))} units")
+    """
+    return _call("phase.changed", fn, "fight")
+
+
 def local_player() -> int:
     """The player slot you control (1 to 8).
 

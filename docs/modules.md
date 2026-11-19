@@ -102,6 +102,10 @@ def name_fighters():
         ui.nameplate(unit, unit.name)
 ```
 
+`@game.on_end` runs a function as each game ends, `@game.on_build_phase` as each build phase
+begins and `@game.on_fight_phase` as each fight begins (`world.wave` is that phase's wave). Each
+calls it without arguments.
+
 | Call | Returns |
 |---|---|
 | `game.local_player()` | Your player slot (1 to 8). [`world.player()`](world.md) gives the `Player` object. |

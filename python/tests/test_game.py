@@ -66,3 +66,30 @@ def test_on_start_catches_up_with_a_game_already_on_at_the_next_frame(bridge):
     timers._run_due()
     assert runs == ["start"]
     bridge.release_owner("p.s")
+
+
+def _fire(bridge, owner, event, values):
+    from tests.fakes import FakeCtx
+    from proleak._events import Event
+    for sub in [v for v in bridge.subscriptions.values() if v[0] == owner and v[1] == event]:
+        sub[4](Event(FakeCtx(name=event, values=values, phase="Post", types={"wave": "Integer"})))
+
+
+def test_phase_helpers_run_only_for_their_phase(bridge):
+    runs = []
+    as_plugin("p.ph", lambda: game.on_build_phase(lambda: runs.append("build")))
+    as_plugin("p.ph", lambda: game.on_fight_phase(lambda: runs.append("fight")))
+    _fire(bridge, "p.ph", "phase.changed", {"phase": "fight", "wave": 1})
+    _fire(bridge, "p.ph", "phase.changed", {"phase": "build", "wave": 2})
+    assert runs == ["fight", "build"]
+    bridge.release_owner("p.ph")
+
+
+def test_on_end_runs_as_the_game_ends(bridge):
+    runs = []
+    as_plugin("p.end", lambda: game.on_end(lambda: runs.append("end")))
+    _fire(bridge, "p.end", "game.started", {"tick": 0})
+    assert runs == []
+    _fire(bridge, "p.end", "game.ended", {"result": "won", "wave": 3})
+    assert runs == ["end"]
+    bridge.release_owner("p.end")
