@@ -7,7 +7,8 @@ using ProLeak.Core.Curated;
 using ProLeak.Core.Events;
 using ProLeak.Core.Net;
 
-// Writes the event catalog from refs/ (stripped assemblies plus messages.tsv); no game needed.
+// Writes the event catalog from refs/ (stripped assemblies plus messages.tsv), and the game modes'
+// server events beside it as server-events.json; no game needed.
 if (args.Length != 2)
 {
     Console.Error.WriteLine("usage: CatalogDump <refs dir> <out.json>");
@@ -25,5 +26,7 @@ var messages = File.ReadAllLines(Path.Combine(refs, "messages.tsv"))
 var specs = MessageSchema.Events(messages, CosmeticTable.Default).Concat(CuratedEvents.Specs);
 Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(args[1]))!);
 File.WriteAllText(args[1], CatalogWriter.Write(specs));
-Console.WriteLine($"CatalogDump: {specs.Count()} events");
+var server = ProLeak.Core.Modes.ServerEvents.Registry().All;
+File.WriteAllText(Path.Combine(Path.GetDirectoryName(Path.GetFullPath(args[1]))!, "server-events.json"), CatalogWriter.Write(server));
+Console.WriteLine($"CatalogDump: {specs.Count()} events, {server.Count} server events");
 return 0;

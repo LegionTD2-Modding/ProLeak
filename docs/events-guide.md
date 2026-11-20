@@ -54,6 +54,24 @@ sequenceDiagram
 Higher `priority` runs first; ties go by plugin load order. `proleak.off(fn)` removes the
 subscriptions of `fn`.
 
+## Only some dispatches
+
+Field values given to `@on` keep the dispatches whose fields hold them, and leave the others out:
+
+```python
+from proleak import on, ui
+
+
+@on("phase.changed", phase="build")
+def build(ev):
+    ui.toast(f"Build for wave {ev.wave}")
+```
+
+A field that names a player or a unit takes the object, or its slot or id. A field the event does
+not have, or a value it never holds (`phase=3`), raises `ValueError` as the handler registers, so
+the mistake shows when the plugin loads. `modes.on` takes server event fields the same way
+(`@modes.on("lane.cleared", lane=1)`).
+
 Some events have no pre phase, because the game has already acted when ProLeak sees them:
 
 - the `unit.*` events other than `unit.selling`, `unit.downgrading` and `unit.trained`;

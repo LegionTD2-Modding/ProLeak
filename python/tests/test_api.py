@@ -223,3 +223,31 @@ def test_say_and_reply_color_the_line(bridge):
 def test_bad_colors_are_refused(bridge, color):
     with pytest.raises(ValueError):
         as_plugin("p.a", lambda: chat.say("x", color=color))
+
+
+def _handler_for(bridge, owner, event):
+    return [s[4] for s in bridge.subscriptions.values() if s[0] == owner and s[1] == event][-1]
+
+
+def test_field_filters_call_the_handler_only_for_matching_dispatches(bridge):
+    from proleak import _runtime, on
+    from proleak._events import Event
+    from tests.fakes import FakeCtx
+    got = []
+    _runtime.invoke("p.flt", 2000, lambda: on("phase.changed", phase="build")(lambda ev: got.append(ev.wave)))
+    handler = _handler_for(bridge, "p.flt", "phase.changed")
+    handler(Event(FakeCtx(name="phase.changed", values={"phase": "fight", "wave": 3}, phase="Post", types={"wave": "Integer"})))
+    handler(Event(FakeCtx(name="phase.changed", values={"phase": "build", "wave": 4}, phase="Post", types={"wave": "Integer"})))
+    assert got == [4]
+    bridge.release_owner("p.flt")
+
+
+def test_a_filter_the_event_can_never_match_is_refused_as_it_registers(bridge):
+    import pytest
+    from proleak import _runtime, on
+    for event, fields, said in (("unit.built", {"plaer": 1}, "has no field 'plaer'"),
+                                ("phase.changed", {"phase": 3}, "never 3"),
+                                ("unit.built", {"player": "one"}, "never 'one'")):
+        with pytest.raises(ValueError, match=said):
+            _runtime.invoke("p.flt", 2000, lambda: on(event, **fields)(lambda ev: None))
+    assert not [s for s in bridge.subscriptions.values() if s[0] == "p.flt"]

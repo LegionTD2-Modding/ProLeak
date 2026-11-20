@@ -177,6 +177,21 @@ handler had done nothing. Five exceptions from one plugin within 10 s unload it 
     `BaseException` swallows `PluginTimeout`, and a call blocked inside native code sees the
     timeout only when it returns.
 
+## Checking a plugin
+
+`proleak.check` reads a plugin's source and reports, with the file and line, what the API would
+refuse or never call: an event that does not exist, a filter on a field the event lacks, `pre=True`
+on an event raised after the game acts, a mode message one scope handles and the other never
+sends, a click target other than `"unit"` or `"ground"`, a function `@game.on_start` would call
+with an argument it does not take, and a setting key declared twice. It needs no game:
+
+```bash
+python -m proleak.check path/to/my-plugin
+```
+
+It prints one line per problem and exits with 1 when it found any. ProLeak runs the same check as
+each plugin loads and logs what it finds as warnings (shown in developer mode).
+
 ## Logging
 
 `log.debug`, `log.info`, `log.warning` and `log.error` write as the calling plugin to the BepInEx

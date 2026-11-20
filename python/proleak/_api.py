@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Callable
 
-from . import _runtime
+from . import _catalog, _runtime
 from ._events import Event
 from .errors import mapped
 
@@ -10,8 +10,26 @@ Handler = Callable[[Event], None]
 """A function that handles one dispatch of an event."""
 
 
-def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[Handler], Handler]:
-    """Decorator: call the function for each dispatch of `event`.
+def _filtered(fn, event, fields, server=False):
+    """`fn`, or a handler calling it only for dispatches whose fields hold the values in
+    `fields`. A field the event lacks, or a value it never holds, raises `ValueError`."""
+    if not fields:
+        return fn
+    reason = _catalog.refused(event, fields, server)
+    if reason is not None:
+        raise ValueError(reason)
+
+    def handler(ev):
+        if all(getattr(ev, name) == value for name, value in fields.items()):
+            fn(ev)
+
+    handler.__module__ = getattr(fn, "__module__", handler.__module__)
+    return handler
+
+
+def on(event: str, pre: bool = False, priority: int = 0, **fields: object) -> Callable[[Handler], Handler]:
+    """Decorator: call the function for each dispatch of `event`, or only for those whose fields
+    hold the values given.
 
     `pre=True` runs before the game acts; the handler may edit fields or `ev.cancel()`.
     Post handlers (the default) run after, see final values, and never run for a cancelled
@@ -22,6 +40,9 @@ def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[Handler], 
         pre: True runs the handler before the game acts, where it may edit fields or call
             `ev.cancel()`.
         priority: Higher runs first; ties go by plugin load order.
+        fields: Field values a dispatch must hold, such as `phase="build"`; a field that names a
+            player or a unit takes the object or its slot or id. A field the event lacks, or a
+            value it never holds, raises `ValueError` here.
 
     Example:
         from proleak import on, ui
@@ -34,12 +55,17 @@ def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[Handler], 
         @on("wave.started")
         def announce(ev):
             ui.toast(f"{ev.info.name} is coming", header=f"Wave {ev.wave}")
+
+        @on("phase.changed", phase="build")
+        def build(ev):
+            ui.toast("Build phase")
     """
     def deco(fn):
         _runtime.require_main("proleak.on")
         owner = _runtime.owner_of(fn)
+        handler = _filtered(fn, str(event), fields)
         with mapped():
-            token = _runtime.bridge().Subscribe(owner, str(event), bool(pre), int(priority), fn)
+            token = _runtime.bridge().Subscribe(owner, str(event), bool(pre), int(priority), handler)
         try:
             fn._proleak_tokens = getattr(fn, "_proleak_tokens", ()) + (token,)
         except AttributeError:

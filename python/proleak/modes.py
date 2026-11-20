@@ -99,8 +99,9 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
     return register
 
 
-def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[ServerHandler], ServerHandler]:
-    """Subscribes a server-scope handler, called while this plugin's mode runs.
+def on(event: str, pre: bool = False, priority: int = 0, **fields: object) -> Callable[[ServerHandler], ServerHandler]:
+    """Subscribes a server-scope handler, called while this plugin's mode runs, for each dispatch
+    of `event` or only for those whose fields hold the values given.
 
     `ev` is a server event: its units are server units (`Unit`), its players `Player`, and
     `ev.game` is the game.
@@ -110,6 +111,8 @@ def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[ServerHand
         pre: True runs the handler before the server acts, where it may change editable fields or
             cancel.
         priority: Higher runs first; ties go by plugin load order.
+        fields: Field values a dispatch must hold, such as `lane=1`. A field the event lacks, or a
+            value it never holds, raises `ValueError` here.
 
     Example:
         from proleak import modes
@@ -122,10 +125,15 @@ def on(event: str, pre: bool = False, priority: int = 0) -> Callable[[ServerHand
         def bonus(ev):
             for player in ev.game.players:
                 player.gold += 10
+
+        @modes.on("lane.cleared", lane=1)
+        def held(ev):
+            ev.game.player(1).gold += 20
     """
     def register(fn):
+        handler = _api._filtered(fn, str(event), fields, server=True)
         with mapped():
-            _runtime.bridge().ModeOn(str(event), bool(pre), int(priority), fn)
+            _runtime.bridge().ModeOn(str(event), bool(pre), int(priority), handler)
         return fn
     return register
 
@@ -209,14 +217,7 @@ def told(name: str) -> Callable[[Handler], Handler]:
         def score(ev):
             ui.toast(f"{ev.data['points']} points", header="Score")
     """
-    def register(fn):
-        def handler(ev):
-            if ev.message == name:
-                fn(ev)
-        handler.__module__ = getattr(fn, "__module__", handler.__module__)
-        _api.on("mode.told")(handler)
-        return fn
-    return register
+    return _api.on("mode.told", message=str(name))
 
 
 def heard(name: str) -> Callable[[ServerHandler], ServerHandler]:
@@ -234,13 +235,7 @@ def heard(name: str) -> Callable[[ServerHandler], ServerHandler]:
         def gold(ev):
             ev.game.player(ev.slot).gold += ev.data["amount"]
     """
-    def register(fn):
-        def handler(ev):
-            if ev.message == name:
-                fn(ev)
-        on("mode.message")(handler)
-        return fn
-    return register
+    return on("mode.message", message=str(name))
 
 
 def playing(name: str) -> bool:
@@ -471,6 +466,17 @@ class Player:
         """
         with mapped():
             self._raw.Unlock(str(control))
+
+    def __eq__(self, other):
+        if isinstance(other, int) and not isinstance(other, bool):
+            return self.slot == other               # ev.player == 1 compares the slot
+        return isinstance(other, Player) and other.slot == self.slot
+
+    def __hash__(self):
+        return hash(self.slot)
+
+    def __index__(self):
+        return self.slot
 
     def __repr__(self):
         return f"<Player {self.slot}>"

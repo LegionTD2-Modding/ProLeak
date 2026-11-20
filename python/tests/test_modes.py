@@ -439,3 +439,21 @@ def test_a_policy_still_gets_a_unit_that_died(bridge):
     game.economy.bounty = lambda dead, killer, default: seen.append((dead.id, killer.id)) or default
     bridge.policies["bounty"](7, 8, 3)
     assert seen == [(7, 8)]
+
+
+def test_a_server_filter_calls_only_for_its_lane_and_refuses_a_field_it_lacks(bridge):
+    from tests.fakes import FakeCtx
+    got = []
+    modes.on("lane.cleared", lane=1)(lambda ev: got.append(ev.lane))
+    handler = bridge.mode_handlers[-1][3]
+    for lane in (2, 1):
+        handler(modes._server_event(FakeCtx(name="lane.cleared", values={"lane": lane, "wave": 3}, phase="Post",
+                                            types={"lane": "Integer", "wave": "Integer"})))
+    assert got == [1]
+    with pytest.raises(ValueError, match="has no field 'side'"):
+        modes.on("lane.cleared", side="west")(lambda ev: None)
+
+
+def test_a_server_player_equals_its_slot(bridge):
+    player = modes.Game(bridge.server_game).player(1)
+    assert player == 1 and player == modes.Game(bridge.server_game).players[0] and player != 2

@@ -13,6 +13,6 @@
   </ItemGroup>
   <ItemGroup>
     <Content Include="xunit.runner.json" CopyToOutputDirectory="PreserveNewest" />
-    <Content Include="../../python/proleak/**/*.py" LinkBase="python/proleak" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="../../python/proleak/**/*.py;../../python/proleak/_catalog.json" LinkBase="python/proleak" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

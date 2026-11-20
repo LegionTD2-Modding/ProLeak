@@ -276,8 +276,10 @@ A wave number or lane a policy names that the game does not have stops the mode.
 
 ## Server events
 
-`modes.on(event, pre=False, priority=0)` subscribes a server handler. `ev.game` is the game.
-Pre handlers may change the editable fields or cancel.
+`modes.on(event, pre=False, priority=0, **fields)` subscribes a server handler. `ev.game` is the
+game. Pre handlers may change the editable fields or cancel. Field values keep the dispatches
+that hold them, as with [`@on`](events-guide.md#only-some-dispatches): `@modes.on("lane.cleared",
+lane=1)` runs for lane 1 only.
 
 | Event | Fields | Pre |
 |---|---|---|

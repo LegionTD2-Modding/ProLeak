@@ -258,6 +258,7 @@ def load_plugin(plugin_id, module_name, directory, entry, budget_ms):
         _vendor[plugin_id] = vendor
 
     def run():
+        _check_plugin(plugin_id, directory)
         mod = importlib.import_module(module_name + "." + entry[:-3])
         _entries[plugin_id] = mod
         hook = getattr(mod, "on_load", None)
@@ -266,6 +267,18 @@ def load_plugin(plugin_id, module_name, directory, entry, budget_ms):
             hook(PluginContext(plugin_id, directory))
 
     invoke(plugin_id, budget_ms, run)
+
+
+def _check_plugin(plugin_id, directory):
+    """What proleak.check finds in the plugin's source, as warnings in its log."""
+    from . import check
+    try:
+        problems = check.check(directory)
+    except Exception as e:  # noqa: BLE001
+        _bridge.Log(plugin_id, "warning", f"proleak.check could not read the plugin: {e}")
+        return
+    for problem in problems:
+        _bridge.Log(plugin_id, "warning", f"proleak.check: {problem}")
 
 
 def _warn_stray_on_load(plugin_id, module_name, entry_module, hook):
