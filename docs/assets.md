@@ -185,23 +185,26 @@ yellow); `ring(None)` takes it away.
 `place_unit(..., pickable=True)` gives the model the hitbox the game gives a unit of its type.
 The game then reports the cursor on it as on a unit: the plugin hears `model.hovered` and
 `model.unhovered` as the cursor comes and goes, and `model.clicked` (with `button`) on a click,
-each with `ev.model`, the model's `path`. A click on it gives no ground order.
+each with `ev.model`, the model itself (models compare by their `path`). A click on it gives no
+ground order. `on_click`, `on_hover` and `on_unhover` hand one model's events to a function of
+its own, until the model is reset; any of them makes it pickable.
 
 ```python
-from proleak import assets, on
+from proleak import assets
 
-echo = assets.place_unit("peewee_unit_id", 60, 40, pickable=True)
 
-@on("model.hovered")
-def hovered(ev):
-    if ev.model == echo.path:
-        echo.ring("hover")
+def lit(ev):
+    ev.model.ring("hover")
 
-@on("model.unhovered")
-def left(ev):
-    if ev.model == echo.path:
-        echo.ring(None)
-``` The game loads and makes models, and starts effects,
+
+def unlit(ev):
+    ev.model.ring(None)
+
+
+assets.place_unit("peewee_unit_id", 60, 40, on_hover=lit, on_unhover=unlit)
+```
+
+The game loads and makes models, and starts effects,
 over the next frames (a few milliseconds of each), so these calls return at once and their result
 shows a frame or more later.
 

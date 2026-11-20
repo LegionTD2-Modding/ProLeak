@@ -200,3 +200,34 @@ def test_a_lane_shader_on_the_surface_can_stand_over_the_lane(bridge):
     for bad in ({"lift": 0.12}, {"lift": -0.1, "surface": True}, {"lift": 2.5, "surface": True}, {"lift": float("nan"), "surface": True}):
         with pytest.raises(ValueError):
             assets.lane_shader(4, lanes.model("assets/line.mat"), **bad)
+
+
+def test_a_placed_models_callbacks_get_its_own_events_with_the_model(bridge):
+    from proleak import _runtime
+    from proleak._events import Event
+    from tests.fakes import FakeCtx
+    bridge.tables = TABLES
+    got = []
+
+    def place():
+        a = assets.place_unit("peewee_unit_id", 1, 1, on_click=lambda ev: got.append(("a", ev.model, ev.button)))
+        b = assets.place_unit("peewee_unit_id", 2, 2, on_hover=lambda ev: got.append(("b", ev.model)))
+        return a, b
+
+    a, b = _runtime.invoke("p.mdl", 2000, place)
+    assert bridge.asset_calls[-1][-1]["pickable"] is True
+
+    def fire(event, model):
+        for sub in [s for s in bridge.subscriptions.values() if s[0] == "p.mdl" and s[1] == event]:
+            sub[4](Event(FakeCtx(name=event, values={"model": model.path, "button": 0}, phase="Post",
+                                 refers={"model": "model"}, types={"button": "Integer"})))
+
+    fire("model.clicked", a)
+    fire("model.clicked", b)
+    fire("model.hovered", b)
+    assert got == [("a", a, 0), ("b", b)] and got[0][1] is a
+    _runtime.invoke("p.mdl", 2000, a.reset)
+    fire("model.clicked", a)
+    assert len(got) == 2
+    bridge.release_owner("p.mdl")
+    assert "p.mdl" not in assets._model_calls

@@ -514,7 +514,7 @@ class FakeBridge:
     def AssetDoodadReset(self, path): self._asset("reset", path)
     def AssetPlace(self, model, look):
         self._asset("place", model, json.loads(look))
-        return "placed:p.test:1"
+        return f"placed:p.test:{sum(1 for c in self.asset_calls if c[0] == 'place')}"
     def AssetMapReplace(self, model): self._asset("replace_map", model)
     def AssetMapRestore(self): self._asset("restore_map")
     def AssetLighting(self, look): self._asset("lighting", json.loads(look))

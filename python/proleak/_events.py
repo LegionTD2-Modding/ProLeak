@@ -20,6 +20,9 @@ def _wrap(refers, value):
         return value
     if refers == "json":
         return json.loads(value) if value else None
+    if refers == "model":
+        from . import assets
+        return assets._model(str(value))
     if isinstance(value, list):
         return [_wrap(refers, v) for v in value]
     from . import data, world

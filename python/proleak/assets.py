@@ -17,11 +17,15 @@ from __future__ import annotations
 import json
 import math
 import re
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
+from typing import TYPE_CHECKING
 
 from . import _runtime, data
 from .errors import mapped
 from .world import Unit
+
+if TYPE_CHECKING:
+    from ._events import Event
 
 
 class Sound:
@@ -648,6 +652,12 @@ class Doodad:
     def __repr__(self):
         return f"Doodad({self.path!r}, x={self.x:g}, z={self.z:g})"
 
+    def __eq__(self, other):
+        return isinstance(other, Doodad) and other.path == self.path
+
+    def __hash__(self):
+        return hash(self.path)
+
     def _set(self, **look):
         with mapped():
             _runtime.bridge().AssetDoodadSet(self.path, json.dumps(look))
@@ -723,9 +733,43 @@ class Doodad:
         self._set(ring=state or "", ring_side=side)
 
     def reset(self) -> None:
-        """It looks as the game made it again; a placed model goes."""
+        """It looks as the game made it again; a placed model goes, and with it its
+        [place_unit][proleak.assets.place_unit] callbacks."""
         with mapped():
             _runtime.bridge().AssetDoodadReset(self.path)
+        _placed.pop(self.path, None)
+        for calls in _model_calls.values():
+            calls.pop(self.path, None)
+
+
+_placed = {}            # path -> the Doodad place or place_unit handed back
+_model_calls = {}       # plugin id -> {path: {event: callback}}
+_MODEL_EVENTS = {"on_click": "model.clicked", "on_hover": "model.hovered", "on_unhover": "model.unhovered"}
+
+
+def _model(path):
+    """The model a `model.*` event names: the plugin's own object while it stands, else a handle
+    with its path (equal to the plugin's object, as models compare by path)."""
+    placed = _placed.get(path)
+    if placed is not None:
+        return placed
+    return Doodad({"path": path, "x": 0.0, "y": 0.0, "z": 0.0, "turn": 0.0, "scale": 1.0, "visible": False})
+
+
+def _call_model(owner, path, callbacks):
+    """Route the model events of `path` to `callbacks` ({event: fn(ev)}), as plugin `owner`."""
+    from ._api import on
+    calls = _model_calls.get(owner)
+    if calls is None:
+        calls = _model_calls[owner] = {}
+        _runtime.own(owner, "model callbacks", lambda: _model_calls.pop(owner, None))
+        for event in _MODEL_EVENTS.values():
+            def route(ev, event=event):
+                fn = _model_calls.get(owner, {}).get(ev.model.path, {}).get(event)
+                if fn is not None:
+                    fn(ev)
+            on(event)(route)
+    calls[path] = callbacks
 
 
 def doodads(*, near: tuple[float, float] | None = None, radius: float | None = None) -> list[Doodad]:
@@ -819,7 +863,9 @@ def place(model: str, x: float, z: float, *, y: float | None = None, turn: float
 
 
 def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None, scale: float = 1.0,
-               pickable: bool = False) -> Doodad:
+               pickable: bool = False, on_click: Callable[[Event], None] | None = None,
+               on_hover: Callable[[Event], None] | None = None,
+               on_unhover: Callable[[Event], None] | None = None) -> Doodad:
     """Places a unit type's own model at map point `(x, z)`, as the game previews one (the build
     aimer and the Codex show it so), and returns it. No unit stands behind it: the game selects
     and targets nothing there. [ring][proleak.assets.Doodad.ring] shows the game's own selection
@@ -827,7 +873,8 @@ def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None,
 
     A pickable model takes the cursor as the game's units do, with the hitbox the game gives a
     unit of its type: the plugin hears `model.hovered`, `model.unhovered` and `model.clicked`
-    with the model's `path`, and a click on it gives no ground order.
+    with the model as `ev.model`, and a click on it gives no ground order. `on_click`,
+    `on_hover` and `on_unhover` get those events for this model alone, until it is reset.
 
     Args:
         unit_type: The unit type, such as `"peewee_unit_id"`. One the game does not have raises
@@ -838,21 +885,24 @@ def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None,
             shows a fighter being placed.
         scale: Its size against its own, above 0 and at most 10.
         pickable: True: hovered and clicked as a unit is.
+        on_click: Called with each `model.clicked` event of this model (`ev.button` the
+            button). Giving any callback makes the model pickable.
+        on_hover: Called with each `model.hovered` event of this model.
+        on_unhover: Called with each `model.unhovered` event of this model.
 
     Example:
-        from proleak import assets, on
+        from proleak import assets, game
 
-        statue = {}
+        def lit(ev):
+            ev.model.ring("hover")
 
-        @on("game.started")
-        def place(ev):
-            peewee = assets.place_unit("peewee_unit_id", 42, 61, pickable=True)
-            statue["model"] = peewee
+        def unlit(ev):
+            ev.model.ring(None)
 
-        @on("model.hovered")
-        def hovered(ev):
-            if "model" in statue and ev.model == statue["model"].path:
-                statue["model"].ring("hover")
+        @game.on_start
+        def place():
+            assets.place_unit("peewee_unit_id", 42, 61,
+                              on_hover=lit, on_unhover=unlit)
     """
     _runtime.require_main("assets.place_unit")
     if data.unit(unit_type) is None:
@@ -860,12 +910,17 @@ def place_unit(unit_type: str, x: float, z: float, *, turn: float | None = None,
     look = {"x": float(x), "z": float(z), "scale": float(scale)}
     if turn is not None:
         look["turn"] = float(turn)
-    if pickable:
+    callbacks = {event: fn for name, event in _MODEL_EVENTS.items()
+                 if (fn := {"on_click": on_click, "on_hover": on_hover, "on_unhover": on_unhover}[name]) is not None}
+    if pickable or callbacks:
         look["pickable"] = True
     with mapped():
         path = str(_runtime.bridge().AssetPlace("unit:" + str(unit_type), json.dumps(look)))
-    return Doodad({"path": path, "x": x, "y": 0.0, "z": z, "turn": turn or 0.0, "scale": scale, "visible": True, "effect": "",
-                   "like": "unit:" + str(unit_type)})
+    model = _placed[path] = Doodad({"path": path, "x": x, "y": 0.0, "z": z, "turn": turn or 0.0, "scale": scale,
+                                    "visible": True, "effect": "", "like": "unit:" + str(unit_type)})
+    if callbacks:
+        _call_model(_runtime.owner_of(), path, callbacks)
+    return model
 
 
 def swap_effect(path: str, to: str) -> None:
