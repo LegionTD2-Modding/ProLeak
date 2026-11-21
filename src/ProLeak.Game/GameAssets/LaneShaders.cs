@@ -27,8 +27,13 @@ internal sealed class LaneShaders
     private const float UnitRadius = 0.5f;
     // The build grid's planes, drawn over the shader's layer.
     private static readonly System.Reflection.FieldInfo? GridOverlays = GameSurface.Field("lanes.grid-overlays");
+    private static readonly System.Reflection.FieldInfo? BuildCursor = GameSurface.Field("lanes.build-cursor");
+    private static readonly System.Reflection.FieldInfo? BuildCursorCells = GameSurface.Field("lanes.build-cursor-cells");
     // How far over the lane's decal its layer lies, in map units.
     private const float Lift = 0.005f;
+    // How far over the ground the build cursor's squares stand while a layer is drawn: above the
+    // layer, which may write its depth where the squares' tops are.
+    private const float CursorLift = 0.02f;
 
     private sealed class Entry
     {
@@ -304,14 +309,30 @@ internal sealed class LaneShaders
         return renderer;
     }
 
-    // The build grid drawn after the shader's layer (its planes, and the effect each holds).
+    // The build grid drawn after the shader's layer (its planes, and the effect each holds), and
+    // the build cursor's squares (the cells a fighter being placed takes) after it too, which
+    // otherwise flicker in and out of the layer at the same height.
     private static void GridOver(int queue)
     {
-        if (GridOverlays?.GetValue(null) is not List<GameObject> grids) { return; }
-        foreach (var grid in grids)
+        if (GridOverlays?.GetValue(null) is List<GameObject> grids) { DrawAfter(grids, queue); }
+        if (BuildCursor?.GetValue(null) is { } aimer && BuildCursorCells?.GetValue(aimer) is List<GameObject> cells)
         {
-            if (grid == null) { continue; }
-            foreach (var r in grid.GetComponentsInChildren<Renderer>(includeInactive: true))
+            DrawAfter(cells, queue);
+            foreach (var cell in cells)
+            {
+                if (cell == null) { continue; }
+                var at = cell.transform.localPosition;
+                if (at.y != CursorLift) { cell.transform.localPosition = new Vector3(at.x, CursorLift, at.z); }
+            }
+        }
+    }
+
+    private static void DrawAfter(List<GameObject> objects, int queue)
+    {
+        foreach (var o in objects)
+        {
+            if (o == null) { continue; }
+            foreach (var r in o.GetComponentsInChildren<Renderer>(includeInactive: true))
             {
                 if (r.sharedMaterial != null) { r.sharedMaterial.renderQueue = LaneUnits.GridQueue(r.sharedMaterial.renderQueue, queue); }
             }

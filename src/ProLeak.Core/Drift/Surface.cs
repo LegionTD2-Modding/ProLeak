@@ -231,6 +231,8 @@ public static class Surface
         E("watch.loading-stickers", SurfaceKind.Field, Game, "Assets.Features.Hud.HudLoadingScreen", "lastLoadingStickerProperties", "camera"),
         E("watch.enemy-lane-glows", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GridOverlay", "enemyLaneGlows", "camera"),
         E("lanes.grid-overlays", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GridOverlay", "gridOverlays", "assets.lanes"),
+        E("lanes.build-cursor", SurfaceKind.Field, Game, "Assets.States.Objects.GridAimer", "SavedGridAimer", "assets.lanes"),
+        E("lanes.build-cursor-cells", SurfaceKind.Field, Game, "Assets.States.Objects.GridAimer", "Cells", "assets.lanes"),
         E("watch.merc-icon-player", SurfaceKind.Field, Game, "Assets.States.Components.MercenaryIconHandler", "player", "camera"),
         E("watch.guild-emblems", SurfaceKind.Field, Game, "Assets.Features.Gameplay.GuildEmblems", "guildEmblemContainers", "camera"),
         E("watch.upgrade-arrows", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUpgradeAvailable", "savedUpgradeAvailableVfx", "camera"),
