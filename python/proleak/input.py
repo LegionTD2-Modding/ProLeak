@@ -1,21 +1,32 @@
 """Mouse and keyboard hooks. Handlers observe; they cannot block the game's own input."""
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 
-from . import _runtime, settings
-from ._api import Handler, on
+from . import _api, _runtime, settings
+from ._api import Handler
 from .errors import mapped
 from .ui import SettingBinding
 
 
-def click(fn: Handler | None = None, button: int = 0) -> Callable:
+_TARGETS = {
+    None: lambda ev: True,
+    "unit": lambda ev: ev.unit is not None,
+    "ground": lambda ev: ev.unit is None and not math.isnan(ev.world_x),
+}
+
+
+def click(fn: Handler | None = None, button: int = 0, on: str | None = None) -> Callable:
     """Call `fn(ev)` on clicks of `button`. `ev` has screen and world positions and `ev.unit`, a
     [Unit][proleak.world.Unit] (None when no unit is under the cursor).
 
     Args:
         fn: Called with the click's event. None: `click` returns a decorator.
         button: The mouse button: 0 left, 1 right.
+        on: `"unit"`: only clicks on a unit. `"ground"`: only clicks on the map with no unit
+            under the cursor (`ev.world_x` and `ev.world_z` the point). None: every click,
+            off the map included.
 
     The game reports these clicks, so none come while a
     [mouse-look view][proleak.camera.third_person] has the cursor; watch `"Mouse0"` and
@@ -28,13 +39,21 @@ def click(fn: Handler | None = None, button: int = 0) -> Callable:
         def right_click(ev):
             if ev.unit is not None:
                 log.info(f"{ev.unit.name} at {ev.world_x:.0f}, {ev.world_z:.0f}")
+
+        @input.click(button=1, on="ground")
+        def walk(ev):
+            log.info(f"ground at {ev.world_x:.0f}, {ev.world_z:.0f}")
     """
+    if on not in _TARGETS:
+        raise ValueError(f"input.click: on is 'unit', 'ground' or None, not {on!r}")
+    wanted = _TARGETS[on]
+
     def register(f):
         def handler(ev):
-            if ev.button == button:
+            if wanted(ev):
                 f(ev)
         handler.__module__ = getattr(f, "__module__", handler.__module__)
-        on("input.click")(handler)
+        _api.on("input.click", button=int(button))(handler)
         return f
     return register(fn) if fn is not None else register
 
@@ -53,7 +72,7 @@ def hover(fn: Handler) -> Handler:
             if ev.unit is not None:
                 ui.nameplate(ev.unit, f"{ev.unit.hp:.0f} hp")
     """
-    on("input.hover")(fn)
+    _api.on("input.hover")(fn)
     return fn
 
 
@@ -108,7 +127,7 @@ def key(name: str | SettingBinding, fn: Handler | None = None, shift: bool = Fal
             if ev.key == watched["key"] and bool(ev.shift) == shift and bool(ev.ctrl) == ctrl and bool(ev.alt) == alt:
                 f(ev)
         handler.__module__ = getattr(f, "__module__", handler.__module__)
-        on("input.key")(handler)
+        _api.on("input.key")(handler)
         return f
     return register(fn) if fn is not None else register
 

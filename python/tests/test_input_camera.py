@@ -256,3 +256,26 @@ def test_is_split_follows_the_plugins_own_split(bridge):
     assert as_plugin("p.other", camera.is_split) is False
     as_plugin("p.sp", camera.unsplit)
     assert as_plugin("p.sp", camera.is_split) is False
+
+
+def test_a_click_can_be_only_on_a_unit_or_only_on_the_ground(bridge):
+    import math
+    from tests.fakes import FakeCtx
+    from proleak._events import Event
+    got = []
+    as_plugin("p.cl", lambda: pl_input.click(lambda ev: got.append("unit"), button=1, on="unit"))
+    as_plugin("p.cl", lambda: pl_input.click(lambda ev: got.append("ground"), button=1, on="ground"))
+    handlers = [s[4] for s in bridge.subscriptions.values() if s[0] == "p.cl" and s[1] == "input.click"]
+
+    def click(unit, x):
+        for h in handlers:
+            h(Event(FakeCtx(name="input.click", values={"button": 1, "unit": unit, "world_x": x, "world_z": 2.0},
+                            phase="Post", refers={"unit": "unit"}, types={"button": "Integer", "unit": "Integer",
+                                                                          "world_x": "Float", "world_z": "Float"})))
+
+    click(-1, 5.0)
+    click(-1, math.nan)
+    assert got == ["ground"]
+    with pytest.raises(ValueError):
+        pl_input.click(lambda ev: None, on="sky")
+    bridge.release_owner("p.cl")

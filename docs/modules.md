@@ -336,7 +336,7 @@ def right_click(ev):
 | Decorator | Fires |
 |---|---|
 | `input.key(name, shift=False, ctrl=False, alt=False)` | For a Unity KeyCode name with exactly the given modifiers, also while the chat box has focus. Mouse buttons are `Mouse0` (left), `Mouse1` (right) and `Mouse2` (middle). `name` may be a `"key"` [setting](plugin-settings.md): the key it holds, and the new one once the player changes it. |
-| `input.click(button=0)` | For a click of that mouse button (0 left, 1 right) on the game's world; `ev` has the screen and map positions (`ev.world_x`, `ev.world_z`). |
+| `input.click(button=0, on=None)` | For a click of that mouse button (0 left, 1 right) on the game's world; `ev` has the screen and map positions (`ev.world_x`, `ev.world_z`). `on="unit"` keeps the clicks on a unit, `on="ground"` those on the map with no unit under the cursor. |
 | `input.hover(fn)` | When the cursor moves onto a unit. |
 
 `ev.unit` is a [world](world.md) `Unit`, or None when the cursor is over no unit. Handlers
