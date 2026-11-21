@@ -15,8 +15,8 @@ from proleak import log, on, world
 
 @on("wave.ended")
 def report(ev):
-    you = world.player()
-    fighters, king = len(you.fighters()), you.team.king.hp
+    me = world.me()
+    fighters, king = len(me.fighters()), me.team.king.hp
     log.info(f"wave {ev.wave}: {fighters} fighters, king at {king:.0f}")
 ```
 
@@ -24,7 +24,7 @@ def report(ev):
 
 | Call | Returns |
 |---|---|
-| `world.player()` | the [`Player`](#players-and-teams) this client controls, or None outside a game |
+| `world.me()` | the [`Player`](#players-and-teams) this client controls, or None outside a game |
 | `world.player(slot)` | the player in `slot` (1 to 8), or None |
 | `world.players()` | every playing player (spectators left out) |
 | `world.allies()` | the players of your team, you included |
@@ -41,7 +41,7 @@ def report(ev):
 
 Outside a game the lists are empty and the lookups return None. Like the other game APIs, these work
 on the main thread only. Reading many members in one handler is cheap: ProLeak reads what is asked
-once per frame. `world.unit(unit_id)` reads that unit alone; `world.player()`, `world.players()`,
+once per frame. `world.unit(unit_id)` reads that unit alone; `world.me()`, `world.players()`,
 `world.teams()`, `world.wave` and `world.phase` read the players and teams without the units. Only
 `world.units()` (and what lists units) reads every unit, which in a large fight takes a good part of
 a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a unit's id and use
@@ -53,7 +53,7 @@ a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a un
 
 | Member | Meaning |
 |---|---|
-| `slot`, `name`, `is_local` | slot number, display name, True for the player this client controls |
+| `slot`, `name`, `is_me` | slot number, display name, True for the player this client controls |
 | `is_ally`, `is_enemy` | True for a player of your team (you included), True for a player of another team |
 | `team`, `teammates` | the player's `Team`, the other players of that team |
 | `attacking`, `defending` | the player this one sends mercenaries to, the player sending to this one |
@@ -99,7 +99,7 @@ mercenaries count too, so it can pass 100.
 | `info` | the `UnitInfo` of the unit's type |
 | `name`, `legion`, `tier`, `role`, `attack_type`, `armor_type`, `evolves_to` | read from `info` |
 | `owner` | the owning `Player`, or None |
-| `is_mine`, `is_ally`, `is_enemy` | whether its owner is you, a player of your team (you included) or a player of another team; False for the wave's units and the kings, which no player owns |
+| `is_mine`, `is_ally`, `is_enemy` | whether its owner is you (`world.me()`), a player of your team (you included) or a player of another team; False for the wave's units and the kings, which no player owns |
 | `hp`, `max_hp`, `mana`, `max_mana`, `x`, `z`, `alive` | state now |
 | `upgrades` | the unit's upgrade ids |
 | `researches` | the game's ids (research ids) of the upgrades that apply to the unit, such as the king upgrades |
@@ -213,8 +213,10 @@ None or empty lists.
 ## Events with objects
 
 Event fields that name a player, unit, team, legion spell or playstyle arrive as objects:
-`ev.player` is a `Player`, `ev.unit`, `ev.placed` and `ev.king` are `Unit`s, `ev.team` is a
-`Team`, `ev.spell` is a `SpellInfo` and `ev.mastermind` a `MastermindInfo`. The
+`ev.player`, `ev.sender` and `ev.target` are `Player`s, `ev.unit`, `ev.placed` and `ev.king` are
+`Unit`s, `ev.team` is a `Team`, `ev.spell` is a `SpellInfo` and `ev.mastermind` a
+`MastermindInfo`. A received chat message, ping or mercenary names the player who sent it
+`sender`. The
 [events reference](events/index.md) notes each such field; other fields stay plain values. `ev.info`
 is the data record of the event's first unit type or wave field (for `unit.upgraded`, the old
 type). A unit that has already left the world is still a handle with its `id`, with `valid`
@@ -266,7 +268,7 @@ The fighter carrying your legion spell:
 ```python
 @on("spell.placed")
 def placed(ev):
-    if ev.player.is_local:
+    if ev.player.is_me:
         log.info(f"{ev.spell.name} is on {ev.unit.name}")
 ```
 
@@ -275,7 +277,7 @@ A warning when your team leaks:
 ```python
 @on("team.leaked")
 def leak(ev):
-    if ev.team == world.player().team:
+    if ev.team == world.me().team:
         text = f"Leaked {ev.percent:.0f}% on wave {ev.wave}"
         ui.toast(text, header="Leak")
 ```

@@ -115,9 +115,9 @@ class Area:
 
         @chat.command("left")
         def left(cmd):
-            you = world.player()
-            if you is not None:
-                count = len(you.lane.units(kind="wave"))
+            me = world.me()
+            if me is not None:
+                count = len(me.lane.units(kind="wave"))
                 cmd.reply(f"{count} wave units on your lane")
     """
 
@@ -140,9 +140,9 @@ class Area:
 
             @on("ping.received")
             def pinged(ev):
-                you = world.player()
-                if you is not None and you.lane.contains(ev.x, ev.z):
-                    ui.toast(f"{ev.player.name} pinged your lane")
+                me = world.me()
+                if me is not None and me.lane.contains(ev.x, ev.z):
+                    ui.toast(f"{ev.sender.name} pinged your lane")
         """
         if len(self._rect) != 4:
             return False
@@ -410,8 +410,8 @@ class Player:
         return self._state()["name"]
 
     @property
-    def is_local(self) -> bool:
-        """True for the player this client controls."""
+    def is_me(self) -> bool:
+        """True for the player this client controls ([me][proleak.world.me])."""
         return self.slot == int(_runtime.bridge().LocalPlayer())
 
     @property
@@ -423,14 +423,14 @@ class Player:
     @property
     def is_ally(self) -> bool:
         """True for a player of your team, you included."""
-        you = player()
-        return you is not None and you._state()["team"] == self._state()["team"]
+        mine = me()
+        return mine is not None and mine._state()["team"] == self._state()["team"]
 
     @property
     def is_enemy(self) -> bool:
         """True for a player of another team than yours."""
-        you = player()
-        return you is not None and you._state()["team"] != self._state()["team"]
+        mine = me()
+        return mine is not None and mine._state()["team"] != self._state()["team"]
 
     @property
     def teammates(self) -> list[Player]:
@@ -545,10 +545,10 @@ class Player:
 
             @chat.command("peewees")
             def peewees(cmd):
-                you = world.player()
-                if you is not None:
-                    peewees = len(you.fighters(name="Peewee"))
-                    top = len(you.fighters(tier=6))
+                me = world.me()
+                if me is not None:
+                    peewees = len(me.fighters(name="Peewee"))
+                    top = len(me.fighters(tier=6))
                     cmd.reply(f"{peewees} Peewees, {top} tier 6")
         """
         return units(owner=self.slot, kind="fighter", **filters)
@@ -573,9 +573,9 @@ class Player:
 
             @on("wave.ended")
             def sent(ev):
-                you = world.player()
-                if you is not None:
-                    log.info(", ".join(m.name for m in you.mercenaries_sent(ev.wave)))
+                me = world.me()
+                if me is not None:
+                    log.info(", ".join(m.name for m in me.mercenaries_sent(ev.wave)))
         """
         return self._mercs("mercs_sent", wave)
 
@@ -590,8 +590,8 @@ class Player:
 
             @on("wave.started")
             def incoming(ev):
-                you = world.player()
-                mercs = you.mercenaries_received(ev.wave) if you else []
+                me = world.me()
+                mercs = me.mercenaries_received(ev.wave) if me else []
                 if mercs:
                     ui.toast(", ".join(m.name for m in mercs), header="Incoming")
         """
@@ -608,9 +608,9 @@ class Player:
 
             @on("wave.ended")
             def leak(ev):
-                you = world.player()
-                if you is not None and you.leaked(ev.wave) > 0:
-                    chat.say(f"leaked {you.leaked(ev.wave):.0f}% of wave {ev.wave}")
+                me = world.me()
+                if me is not None and me.leaked(ev.wave) > 0:
+                    chat.say(f"leaked {me.leaked(ev.wave):.0f}% of wave {ev.wave}")
         """
         w = wave if wave is not None else (_header() or {}).get("wave", 0)
         return float(self._state()["leaked"].get(str(w), 0.0))
@@ -648,13 +648,13 @@ class Player:
                 for u in world.selected():
                     log.info(f"{u.name}: {u.hp:.0f} hp, buffs {u.buffs}")
         """
-        if not self.is_local:
+        if not self.is_me:
             return []
         return [u for u in (unit(i) for i in self._state()["selected"]) if u is not None]
 
     def __eq__(self, other):
         if isinstance(other, int) and not isinstance(other, bool):
-            return self.slot == other               # ev.player == game.local_player() compares slots
+            return self.slot == other               # ev.player == game.my_slot() compares slots
         return isinstance(other, Player) and other.slot == self.slot
 
     def __hash__(self):
@@ -701,9 +701,9 @@ class Team:
 
             @on("wave.ended")
             def team_leak(ev):
-                you = world.player()
-                if you is not None and you.team is not None:
-                    log.info(f"your team leaked {you.team.leaked(ev.wave):.0f}%")
+                me = world.me()
+                if me is not None and me.team is not None:
+                    log.info(f"your team leaked {me.team.leaked(ev.wave):.0f}%")
         """
         return sum(p.leaked(wave) for p in self.players)
 
@@ -733,34 +733,39 @@ def players() -> list[Player]:
     return [Player(p["slot"]) for p in w["players"]] if w else []
 
 
-_LOCAL = object()  # player() called without a slot; a slot of None stays "no player"
-
-
-def player(slot: int | None = _LOCAL) -> Player | None:
-    """The [Player][proleak.world.Player] in `slot`, or None.
-
-    Called with no slot, it gives the player this client controls (None outside a game).
-
-    Args:
-        slot: The player's slot, 1 to 8. Left out: the player this client controls.
+def me() -> Player | None:
+    """The [Player][proleak.world.Player] this client controls: me. None outside a game, and
+    while watching as no player (a spectator).
 
     Example:
         from proleak import log, on, world
 
         @on("wave.ended")
         def report(ev):
-            # The player this client controls.
-            you = world.player()
-            if you is not None:
-                fighters, king = len(you.fighters()), you.team.king.hp
+            me = world.me()
+            if me is not None:
+                fighters, king = len(me.fighters()), me.team.king.hp
                 log.info(f"wave {ev.wave}: {fighters} fighters, king at {king:.0f}")
-            # None while nobody plays slot 2.
+    """
+    return player(int(_runtime.bridge().LocalPlayer())) if _header() else None
+
+
+def player(slot: int | None) -> Player | None:
+    """The [Player][proleak.world.Player] in `slot`, or None while nobody plays there. A slot
+    of None (a unit no player owns) is no player.
+
+    Args:
+        slot: The player's slot, 1 to 8.
+
+    Example:
+        from proleak import log, on, world
+
+        @on("wave.ended")
+        def second(ev):
             second = world.player(2)
             if second is not None:
                 log.info(f"{second.name}: value {second.value}")
     """
-    if slot is _LOCAL:
-        return player(int(_runtime.bridge().LocalPlayer())) if _header() else None
     if slot is None or (isinstance(slot, int) and slot < 0):
         return None
     return Player(int(slot)) if _player_state(int(slot)) is not None else None
@@ -817,8 +822,8 @@ def selected() -> list[Unit]:
             for u in world.selected():
                 ui.nameplate(u, f"{u.hp:.0f} / {u.max_hp:.0f}")
     """
-    you = player()
-    return you.selected() if you is not None else []
+    mine = me()
+    return mine.selected() if mine is not None else []
 
 
 def teams() -> list[Team]:
@@ -906,7 +911,8 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
         attack_type: Its attack type, such as `atk_pierce`, ignoring case.
         armor_type: Its armor type, such as `arm_fortified`, ignoring case.
         owner: The owner, as a [Player][proleak.world.Player] or a slot.
-        mine: True keeps your units, False the others.
+        mine: True keeps the units of [me][proleak.world.me], the player this client controls;
+            False the others.
         wave: True keeps the wave's creatures only, as `kind="wave"` does.
         near: `(x, z, radius)`: keeps the units within `radius` of map point `(x, z)`.
         where: Called with each unit the other filters kept; keeps those it returns True for.
@@ -926,7 +932,7 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
     if not w:
         return []
     owner_slot = owner.slot if isinstance(owner, Player) else owner
-    you = int(_runtime.bridge().LocalPlayer()) if mine is not None else None
+    my_slot = int(_runtime.bridge().LocalPlayer()) if mine is not None else None
     legion_ids = None
     if legion is not None:
         found = data.legion(legion)
@@ -937,7 +943,7 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
         u = Unit(s["id"], s["generation"])
         if owner_slot is not None and s["owner"] != owner_slot:
             continue
-        if mine is not None and (s["owner"] == you) != mine:
+        if mine is not None and (s["owner"] == my_slot) != mine:
             continue
         if kind is not None and u.kind != kind:
             continue

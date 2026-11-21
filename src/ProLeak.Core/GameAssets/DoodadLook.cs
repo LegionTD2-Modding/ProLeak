@@ -34,7 +34,7 @@ public sealed class DoodadLook
     /// <summary>The states a ring takes, empty for none.</summary>
     public static readonly IReadOnlyList<string> Rings = new[] { "", "hover", "selected" };
     /// <summary>Whose unit a ring marks.</summary>
-    public static readonly IReadOnlyList<string> RingSides = new[] { "own", "ally", "enemy" };
+    public static readonly IReadOnlyList<string> RingSides = new[] { "mine", "ally", "enemy" };
 
     private static readonly string[] Fields = { "visible", "x", "y", "z", "turn", "scale", "effect", "ring", "ring_side", "pickable" };
 

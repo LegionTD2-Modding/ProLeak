@@ -108,10 +108,10 @@ def test_a_doodad_is_read_from_the_map_and_each_change_names_its_fields(bridge):
 def test_a_models_ring_is_the_games_hover_or_selection_ring_for_one_side(bridge):
     pine = assets.doodad("Trees/Pine")
     pine.ring("hover")
-    pine.ring("selected", side="own")
+    pine.ring("selected", side="mine")
     pine.ring(None)
     assert bridge.asset_calls == [("doodad", "Trees/Pine", {"ring": "hover", "ring_side": "enemy"}),
-                                  ("doodad", "Trees/Pine", {"ring": "selected", "ring_side": "own"}),
+                                  ("doodad", "Trees/Pine", {"ring": "selected", "ring_side": "mine"}),
                                   ("doodad", "Trees/Pine", {"ring": "", "ring_side": "enemy"})]
     with pytest.raises(ValueError):
         pine.ring("glow")

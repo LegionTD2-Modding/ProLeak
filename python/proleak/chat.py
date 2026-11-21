@@ -93,11 +93,11 @@ def command(name: str, fn: Callable[[Command], None] | None = None, send: bool =
 
         @chat.command("value")
         def value(cmd):
-            you = world.player()
-            if you is None:
+            me = world.me()
+            if me is None:
                 cmd.reply("not in a game")
                 return
-            cmd.reply(f"value {you.value}, {len(you.fighters())} fighters")
+            cmd.reply(f"value {me.value}, {len(me.fighters())} fighters")
 
         # Teammates see "!gl" too.
         @chat.command("gl", send=True)
@@ -169,7 +169,7 @@ def say(text: str, color: str | None = None) -> None:
 
         @on("player.leaked")
         def leaked(ev):
-            if ev.player.is_local and ev.percent > 0:
+            if ev.player.is_me and ev.percent > 0:
                 line = f"You leaked {ev.percent:.0f}% of wave {ev.wave}"
                 chat.say(line, color="#ff5555")
     """

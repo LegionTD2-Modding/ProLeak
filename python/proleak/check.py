@@ -122,6 +122,9 @@ class _Plugin:
                 continue
             if kw.arg == "priority":
                 continue
+            if kw.arg == "mine":
+                filters["mine"] = True if value is _NOT_LITERAL else value
+                continue
             if kw.arg not in spec["fields"]:
                 known = ", ".join(spec["fields"]) or "none"
                 self.add(file, call, f"{what}: {name} has no field {kw.arg!r} (its fields: {known})")

@@ -9,7 +9,7 @@ public static class CuratedFields
 {
     private static readonly Dictionary<string, string> RefersByName = new(StringComparer.Ordinal)
     {
-        ["player"] = "player", ["target"] = "player", ["owner"] = "player", ["bounty_receiver"] = "player", ["players"] = "player",
+        ["player"] = "player", ["sender"] = "player", ["target"] = "player", ["owner"] = "player", ["bounty_receiver"] = "player", ["players"] = "player",
         ["unit"] = "unit", ["units"] = "unit", ["builder"] = "unit", ["killer"] = "unit", ["placed"] = "unit", ["king"] = "unit",
         ["team"] = "team",
         ["spell"] = "spell",

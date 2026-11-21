@@ -17,8 +17,8 @@ public static class ChatSpecs
     public static readonly EventSpec Received = new("chat.received", EventOrigin.Curated, new[]
     {
         new FieldSpec("text", FieldType.String, typeof(string), editable: true, doc: "Message text as it will be shown."),
-        new FieldSpec("sender", FieldType.String, typeof(string), doc: "Sender display name (empty for in-game chat; use player)."),
-        CuratedFields.Field("player", FieldType.Integer, typeof(int), doc: "Sender in game, None in lobby rooms."),
+        CuratedFields.Field("sender", FieldType.Integer, typeof(int), doc: "The player who sent it in a game, None in lobby rooms."),
+        new FieldSpec("sender_name", FieldType.String, typeof(string), doc: "The sender's display name in lobby rooms, empty in a game (sender names the player)."),
         new FieldSpec("all_chat", FieldType.Bool, typeof(bool), doc: "True for all chat."),
         new FieldSpec("channel", FieldType.String, typeof(string), doc: "\"game\" or \"room\"."),
         new FieldSpec("timestamp", FieldType.Integer, typeof(long), doc: "Server timestamp of the message."),
@@ -33,10 +33,10 @@ public static class ChatSpecs
             new Dictionary<string, string> { ["text"] = "message" },
             new Dictionary<string, object?> { ["all_chat"] = false, ["channel"] = "room" }),
         new CuratedMapping("chat.received", "UpdateChatTimelineMessage",
-            new Dictionary<string, string> { ["text"] = "message", ["player"] = "player", ["all_chat"] = "allChat", ["timestamp"] = "timestamp" },
-            new Dictionary<string, object?> { ["sender"] = "", ["channel"] = "game" }, when: m => !Signal.IsSignal(m.Get("message"))),
+            new Dictionary<string, string> { ["text"] = "message", ["sender"] = "player", ["all_chat"] = "allChat", ["timestamp"] = "timestamp" },
+            new Dictionary<string, object?> { ["sender_name"] = "", ["channel"] = "game" }, when: m => !Signal.IsSignal(m.Get("message"))),
         new CuratedMapping("chat.received", "ChatRoomChatMessage",
-            new Dictionary<string, string> { ["text"] = "message", ["sender"] = "displayName", ["timestamp"] = "timestamp" },
-            new Dictionary<string, object?> { ["player"] = -1, ["all_chat"] = false, ["channel"] = "room" }),
+            new Dictionary<string, string> { ["text"] = "message", ["sender_name"] = "displayName", ["timestamp"] = "timestamp" },
+            new Dictionary<string, object?> { ["sender"] = -1, ["all_chat"] = false, ["channel"] = "room" }),
     };
 }

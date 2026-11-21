@@ -460,7 +460,7 @@ internal sealed class SceneAssets
         }
         circle.SetActive(true);
         var hover = ring == "hover";
-        var colour = side switch { "own" => new Color(0f, 1f, 0f), "ally" => new Color(1f, 1f, 0f), _ => new Color(1f, 0f, 0f) };
+        var colour = side switch { "mine" => new Color(0f, 1f, 0f), "ally" => new Color(1f, 1f, 0f), _ => new Color(1f, 0f, 0f) };
         colour.a = hover ? 0.5f : 1f;
         if (circle.GetComponentInChildren<SpriteRenderer>(includeInactive: true) is { } sprite) { sprite.material.color = colour; }
         if (hover) { Hover(path); }

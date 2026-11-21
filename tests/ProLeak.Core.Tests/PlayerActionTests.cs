@@ -113,6 +113,7 @@ public class PlayerActionTests : IDisposable
         var point = new Dictionary<string, object?> { ["x"] = 12.5f, ["z"] = 80f };
         var p = Raised("MapPingMessage", new() { ["player"] = Convert.ToUInt16(2), ["pingType"] = "OnMyWay", ["point"] = point })["ping.received"];
         Assert.Equal(("on_my_way", 12.5f, 80f), (Assert.IsType<string>(p.Get("kind")), Assert.IsType<float>(p.Get("x")), Assert.IsType<float>(p.Get("z"))));
+        Assert.Equal(2, Convert.ToInt32(p.Get("sender")));
     }
 
     private const string Wants = "{\"apexId\":\"wants_to_hire_need_mythium\",\"customStringDynamicOverrides\":[\"icons/snail.png\",\"|proper(snail_description)\",\"20\"]}";
@@ -124,6 +125,15 @@ public class PlayerActionTests : IDisposable
         Assert.Equal(new[] { "signal.sending" }, signal.Keys);
         var chat = Raised("SendGameChatMessage", new() { ["message"] = "{ hello }", ["allChat"] = false });
         Assert.Equal(new[] { "chat.send" }, chat.Keys);
+    }
+
+    [Fact]
+    public void AChatMessageNamesItsSenderInAGameAndItsSendersNameInARoom()
+    {
+        var game = Raised("UpdateChatTimelineMessage", new() { ["message"] = "gl hf", ["player"] = 3, ["allChat"] = true, ["timestamp"] = 1L })["chat.received"];
+        Assert.Equal((3, ""), (Assert.IsType<int>(game.Get("sender")), Assert.IsType<string>(game.Get("sender_name"))));
+        var room = Raised("ChatRoomChatMessage", new() { ["message"] = "hi", ["displayName"] = "Kidev", ["timestamp"] = 1L })["chat.received"];
+        Assert.Equal((-1, "Kidev"), (Assert.IsType<int>(room.Get("sender")), Assert.IsType<string>(room.Get("sender_name"))));
     }
 
     [Fact]

@@ -19,7 +19,7 @@ def test_event_fields_become_objects(bridge):
         ev = _ev("unit.built", {"player": 1, "unit": 6, "type": "peewee_unit_id", "x": 5.0},
                  {"player": "player", "unit": "unit", "type": "unit_type"},
                  {"player": "Integer", "unit": "Integer", "x": "Float"})
-        assert ev.player.name == "Kidev" and ev.player.is_local and ev.player == 1
+        assert ev.player.name == "Kidev" and ev.player.is_me and ev.player == 1
         assert ev.unit.name == "Peewee" and int(ev.unit) == 6
         assert ev.type == "peewee_unit_id" and ev.info.name == "Peewee"
         assert ev.x == 5.0

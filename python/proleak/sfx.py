@@ -87,10 +87,9 @@ def play_global(path: str) -> None:
     Example:
         from proleak import on, sfx
 
-        @on("mercenary.sent")
+        @on("mercenary.sent", mine=True)
         def coins(ev):
-            if ev.player.is_local:
-                sfx.play_global("Sounds/Effects/GoldCoins")
+            sfx.play_global("Sounds/Effects/GoldCoins")
     """
     _runtime.require_main("sfx.play_global")
     with mapped():
@@ -129,7 +128,7 @@ def play_from(path: str, unit: Unit | int) -> None:
 
         @on("unit.upgraded")
         def upgraded(ev):
-            if ev.player.is_local:
+            if ev.player.is_me:
                 sfx.play_from("Sounds/Effects/GoldCoins", ev.unit)
     """
     _runtime.require_main("sfx.play_from")

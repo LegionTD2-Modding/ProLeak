@@ -35,6 +35,15 @@ def names(server=False):
     return sorted(_load()["server" if server else "client"])
 
 
+# The field `mine=True` reads: who sent it, else whose it is.
+_MINE = ("sender", "player", "owner")
+
+
+def mine_field(spec):
+    """The field an event's `mine` filter reads, or None when it names no player."""
+    return next((f for f in _MINE if f in spec["fields"] and spec["fields"][f][1] == "player"), None)
+
+
 def _fits(kind, refers, enum, value):
     """Whether a filter value can ever equal the field's value as a handler gets it."""
     if refers in ("player", "unit", "team"):
@@ -59,6 +68,14 @@ def refused(name, filters, server=False):
     if spec is None:
         return f"there is no {'server ' if server else ''}event {name!r}"
     for field, value in filters.items():
+        if field == "mine":
+            if server:
+                return "mine: a server event has no me; filter on a slot (player=1)"
+            if mine_field(spec) is None:
+                return f"mine: {name} names no player (mine reads sender, player or owner)"
+            if not isinstance(value, bool):
+                return f"mine is True or False, never {value!r}"
+            continue
         if field not in spec["fields"]:
             known = ", ".join(spec["fields"]) or "none"
             return f"{name} has no field {field!r} (its fields: {known})"

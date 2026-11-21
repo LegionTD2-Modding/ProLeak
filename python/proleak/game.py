@@ -44,8 +44,8 @@ def on_start(fn: Callable[[], None]) -> Callable[[], None]:
 
         @game.on_start
         def name_fighters():
-            you = world.player()
-            for unit in you.fighters():
+            me = world.me()
+            for unit in me.fighters():
                 ui.nameplate(unit, unit.name)
     """
     def started(ev):
@@ -120,18 +120,19 @@ def on_fight_phase(fn: Callable[[], None]) -> Callable[[], None]:
     return _call("phase.changed", fn, "fight")
 
 
-def local_player() -> int:
-    """The player slot you control (1 to 8).
+def my_slot() -> int:
+    """The slot of the player this client controls (1 to 8); [world.me][proleak.world.me] gives
+    the player.
 
     Example:
         from proleak import game, log, on
 
         @on("unit.built")
         def mine(ev):
-            if ev.player == game.local_player():
-                log.info(f"you placed {ev.info.name}")
+            if ev.player == game.my_slot():
+                log.info(f"I placed {ev.info.name}")
     """
-    _runtime.require_main("game.local_player")
+    _runtime.require_main("game.my_slot")
     return int(_runtime.bridge().LocalPlayer())
 
 
@@ -166,7 +167,7 @@ def units() -> list[UnitDict]:
     Example:
         from proleak import game
 
-        me = game.local_player()
+        me = game.my_slot()
         mine = [u for u in game.units() if u["owner"] == me and u["alive"]]
     """
     _runtime.require_main("game.units")

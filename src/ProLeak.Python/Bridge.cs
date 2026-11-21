@@ -131,7 +131,7 @@ public sealed partial class Bridge
 
     public int LocalPlayer()
     {
-        RequireMain("game.local_player");
+        RequireMain("game.my_slot");
         Require();
         return _s.Game.LocalPlayer();
     }

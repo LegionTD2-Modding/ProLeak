@@ -20,9 +20,9 @@ def game(bridge):
     return bridge
 
 
-def test_local_player_players_teams(game):
-    me = as_plugin(world.player)
-    assert (me.slot, me.name, me.is_local) == (1, "Kidev", True)
+def test_me_players_teams(game):
+    me = as_plugin(world.me)
+    assert (me.slot, me.name, me.is_me) == (1, "Kidev", True)
     assert [p.slot for p in as_plugin(world.players)] == [1, 5]
     west, east = as_plugin(world.teams)
     assert [p.slot for p in west.players] == [1] and west.king.id == 2
@@ -32,11 +32,13 @@ def test_local_player_players_teams(game):
     assert as_plugin(lambda: world.player(9)) is None
     # A slot of None (a unit no one owns) is no player, never the local one.
     assert as_plugin(lambda: world.player(None)) is None
-    assert not hasattr(world, "me")
+    # world.player needs a slot: the client's own player is world.me().
+    with pytest.raises(TypeError):
+        as_plugin(world.player)
 
 
 def test_player_members(game):
-    me = as_plugin(world.player)
+    me = as_plugin(world.me)
     assert (me.gold, me.mythium, me.income, me.workers, me.food, me.food_cap, me.value) == (120, 40, 22, 3.0, 5, 15, 300)
     assert me.legion.name == "Element"
     assert me.spell.name == "Divine Blessing"
@@ -63,7 +65,7 @@ def test_unit_members_and_info_shortcuts(game):
 
 
 def test_filters(game):
-    me = as_plugin(world.player)
+    me = as_plugin(world.me)
     ids = lambda units: sorted(u.id for u in units)
     assert ids(me.fighters()) == [6, 7]
     assert ids(me.fighters(legion="element")) == [6]
@@ -111,7 +113,7 @@ def test_world_reads_once_per_frame(game):
 def test_a_player_or_the_phase_reads_the_header_alone_once_a_frame(game):
     game.frame = 5
     before = (game.world_calls, game.header_calls)
-    as_plugin(lambda: [world.player(), world.phase, world.wave, world.players(), world.teams()])
+    as_plugin(lambda: [world.me(), world.phase, world.wave, world.players(), world.teams()])
     assert (game.world_calls - before[0], game.header_calls - before[1]) == (0, 1)
 
 
@@ -176,18 +178,18 @@ def test_hidden_fighter(game):
 
 
 def test_selected_only_for_me(game):
-    assert [u.id for u in as_plugin(world.player).selected()] == [6]
+    assert [u.id for u in as_plugin(world.me).selected()] == [6]
     assert as_plugin(lambda: world.player(5)).selected() == []
 
 
 def test_area_contains_and_units(game):
-    lane = as_plugin(world.player).lane
+    lane = as_plugin(world.me).lane
     assert sorted(u.id for u in lane.units(kind="fighter")) == [6, 7]
 
 
 def test_no_game_means_no_world(bridge):
     bridge.world = None
-    assert as_plugin(world.player) is None
+    assert as_plugin(world.me) is None
     assert as_plugin(world.players) == [] and as_plugin(world.units) == []
 
 
@@ -223,7 +225,7 @@ def test_select_replaces_the_selection_or_adds_to_it_and_leaves_out_what_the_gam
 def test_the_players_split_into_your_team_and_the_others(game):
     assert [p.slot for p in as_plugin(world.allies)] == [1]
     assert [p.slot for p in as_plugin(world.enemies)] == [5]
-    me, them = as_plugin(world.player), as_plugin(lambda: world.player(5))
+    me, them = as_plugin(world.me), as_plugin(lambda: world.player(5))
     assert (me.is_ally, me.is_enemy) == (True, False)
     assert (them.is_ally, them.is_enemy) == (False, True)
 

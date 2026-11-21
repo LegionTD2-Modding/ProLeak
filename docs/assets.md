@@ -179,7 +179,7 @@ assets.place_unit("peewee_unit_id", 60, 40)  # (8)!
 `place` and `place_unit` return a `Doodad` that moves, turns, resizes and hides like the map's;
 `reset()` removes it. No unit stands behind a unit's model: the game selects and targets nothing
 there. `ring("hover")` and `ring("selected")` show the game's own selection ring under it, half
-seen with the game's hover cursor or whole, red for an enemy's unit (`side="own"` green, `"ally"`
+seen with the game's hover cursor or whole, red for an enemy's unit (`side="mine"` green, `"ally"`
 yellow); `ring(None)` takes it away.
 
 `place_unit(..., pickable=True)` gives the model the hitbox the game gives a unit of its type.

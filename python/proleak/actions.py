@@ -72,8 +72,8 @@ def hire(unit: int, unit_type: str) -> bool:
 
         @chat.command("snail")
         def snail(cmd):
-            you = world.player()
-            king = you.team.king if you else None
+            me = world.me()
+            king = me.team.king if me else None
             if king is None or not actions.hire(king, "snail_unit_id"):
                 cmd.reply("no snail hired")
     """
@@ -93,9 +93,9 @@ def upgrade(upgrade_id: str, level: int) -> bool:
 
         @chat.command("regen")
         def regen(cmd):
-            you = world.player()
-            if you is not None:
-                level = you.king_upgrades["regen"] + 1
+            me = world.me()
+            if me is not None:
+                level = me.king_upgrades["regen"] + 1
                 actions.upgrade("king_regen_research_id", level)
     """
     return _do("upgrade", type=str(upgrade_id), level=int(level))

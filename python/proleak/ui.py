@@ -379,8 +379,8 @@ def row(*widgets: Widget, align: str = "start") -> Widget:
 
         @ui.page("stats")
         def stats(p):
-            you = world.player()
-            gold = you.gold if you else 0
+            me = world.me()
+            gold = me.gold if me else 0
             refresh = lambda: ui.refresh("stats")
             p.add(
                 ui.row(
@@ -739,9 +739,9 @@ def page(name: str, title: str | None = None) -> Callable[[Builder], Builder]:
 
         @ui.page("overview", title="Overview")
         def overview(p):
-            you = world.player()
+            me = world.me()
             p.add(ui.heading("Your lane"),
-                  ui.text(f"{you.value} value" if you else "Not in a game"),
+                  ui.text(f"{me.value} value" if me else "Not in a game"),
                   ui.button("Refresh", on_click=lambda: ui.refresh("overview")))
 
         ui.main_menu.add("Overview", page="overview")
@@ -1345,7 +1345,7 @@ class Nameplate:
 
         @on("unit.built")
         def tag(ev):
-            if ev.player.is_local:
+            if ev.player.is_me:
                 plate = ui.nameplate(ev.unit, "new", color="#33ff33")
                 plate.set_style(size=1.5)
 
@@ -1437,7 +1437,7 @@ def nameplate(unit_id: int, text: str, color: str | SettingBinding | None = None
 
         @on("unit.built")
         def tier(ev):
-            if ev.player.is_local:
+            if ev.player.is_me:
                 tier = f"T{ev.info.tier}"
                 ui.nameplate(ev.unit, tier, color="#ffd700", name_suffix=True)
     """
@@ -1518,7 +1518,7 @@ def world_text(x: float, z: float, text: str, color: str | None = None, size: fl
 
         @on("ping.received")
         def label(ev):
-            ui.world_text(ev.x, ev.z, ev.player.name, color="#ffd700")
+            ui.world_text(ev.x, ev.z, ev.sender.name, color="#ffd700")
     """
     _runtime.require_main("ui.world_text")
     owner = _runtime.owner_of()
@@ -1621,8 +1621,8 @@ def ground_text(name: str, x: float, z: float, text: str, *, width: float = 4.0,
 
         @on("ping.received")
         def label(ev):
-            mark = f"ping-{ev.player.slot}"
-            ui.ground_text(mark, ev.x, ev.z, ev.player.name, color="#ffd700")
+            mark = f"ping-{ev.sender.slot}"
+            ui.ground_text(mark, ev.x, ev.z, ev.sender.name, color="#ffd700")
     """
     return _ground_mark("ui.ground_text", name, "text", x, z, width, depth, opacity,
                         {"text": str(text), "color": color, "size": float(size)})

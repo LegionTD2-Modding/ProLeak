@@ -78,7 +78,7 @@ public static class WorldDiff
                 var seen = oldList?.Count ?? 0;
                 foreach (var type in kv.Value.Skip(seen))
                 {
-                    Add("mercenary.sent", new() { ["player"] = Convert.ToInt32(p.Slot), ["target"] = Convert.ToInt32(p.Attacking), ["type"] = type, ["wave"] = kv.Key });
+                    Add("mercenary.sent", new() { ["sender"] = Convert.ToInt32(p.Slot), ["target"] = Convert.ToInt32(p.Attacking), ["type"] = type, ["wave"] = kv.Key });
                 }
             }
             if (p.Spell != o.Spell && p.Spell.Length > 0)

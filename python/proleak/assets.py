@@ -388,7 +388,7 @@ def play_sound(sound: Sound | str, *, at: tuple[float, float] | None = None, uni
 
         @on("unit.died")
         def coins(ev):
-            if ev.bounty_receiver is not None and ev.bounty_receiver.is_local:
+            if ev.bounty_receiver is not None and ev.bounty_receiver.is_me:
                 assets.play_sound("Sounds/Effects/GoldCoins", unit=ev.killer)
     """
     _runtime.require_main("assets.play_sound")
@@ -429,7 +429,7 @@ def play_effect(path: str, x: float | None = None, z: float | None = None, *, un
 
         @on("unit.built")
         def sparkle(ev):
-            if ev.player.is_local:
+            if ev.player.is_me:
                 assets.play_effect(SNOW, unit=ev.unit, seconds=3)
     """
     _runtime.require_main("assets.play_effect")
@@ -715,7 +715,7 @@ class Doodad:
 
         Args:
             state: `"hover"`, `"selected"` or None.
-            side: Whose unit it shows, coloured as the game does: `"own"` (green), `"ally"`
+            side: Whose unit it shows, coloured as the game does: `"mine"` (green), `"ally"`
                 (yellow) or `"enemy"` (red).
 
         Example:
@@ -724,12 +724,12 @@ class Doodad:
             @on("game.started")
             def marked(ev):
                 statue = assets.place_unit("peewee_unit_id", 42, 61)
-                statue.ring("selected", side="own")
+                statue.ring("selected", side="mine")
         """
         if state not in (None, "hover", "selected"):
             raise ValueError(f"a ring is 'hover', 'selected' or None, not {state!r}")
-        if side not in ("own", "ally", "enemy"):
-            raise ValueError(f"a ring's side is 'own', 'ally' or 'enemy', not {side!r}")
+        if side not in ("mine", "ally", "enemy"):
+            raise ValueError(f"a ring's side is 'mine', 'ally' or 'enemy', not {side!r}")
         self._set(ring=state or "", ring_side=side)
 
     def reset(self) -> None:

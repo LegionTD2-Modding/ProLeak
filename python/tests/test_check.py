@@ -27,6 +27,7 @@ GOOD = {
         "from . import server\n"
         "SIZE = settings.add('size', 1)\n"
         "@on('phase.changed', phase='build')\n"
+        "@on('unit.built', mine=True)\n"
         "def build(ev):\n"
         "    modes.tell('start', {})\n"
         "@modes.told('ready')\n"
@@ -89,6 +90,9 @@ def test_each_mistake_is_found_with_its_line(tmp_path):
         "settings.add('Size', 1)\n"
         "settings.add('size', 1)\n"
         "settings.add('size', 2)\n"
+        "@on('unit.died', mine=True)\n"
+        "def died(ev):\n"
+        "    pass\n"
     )})
     found = [(p.line, p.message) for p in check.check(str(folder))]
     assert (3, "on('unit.built'): unit.built has no field 'plaer' (its fields: player, unit, type, x, z)") in found
@@ -102,6 +106,7 @@ def test_each_mistake_is_found_with_its_line(tmp_path):
     assert (28, "wave: its handler is called with the event; take it as an argument (ev)") in found
     assert (30, "settings.add('Size'): a key is lowercase letters, digits and _, starting with a letter") in found
     assert (32, "settings.add('size'): the key is declared twice (first at line 31)") in found
+    assert (33, "on('unit.died'): mine: unit.died names no player (mine reads sender, player or owner)") in found
 
 
 def test_a_message_named_in_code_is_trusted_to_reach_its_handler(tmp_path):

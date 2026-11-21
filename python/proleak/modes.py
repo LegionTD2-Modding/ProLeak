@@ -178,9 +178,9 @@ def list_modes() -> list[dict]:
 def tell(name: str, data: object = None) -> None:
     """From the mode's client-scope code (the rest of its plugin), sends its server-scope code a
     message: the mode's handlers of `mode.message` (and [heard][proleak.modes.heard]) get
-    `ev.message`, `ev.data` (the data, decoded) and `ev.slot`, on the next server tick. Only the
-    running mode's own plugin can tell. At a friend's computer the message goes to the host's server
-    over Steam, with the friend's slot.
+    `ev.message`, `ev.data` (the data, decoded) and `ev.sender` (the player who sent it), on the
+    next server tick. Only the running mode's own plugin can tell. At a friend's computer the
+    message goes to the host's server over Steam, as the friend's.
 
     Args:
         name: The message's name, 1 to 64 characters.
@@ -195,7 +195,7 @@ def tell(name: str, data: object = None) -> None:
 
         @modes.heard("boost")
         def boosted(ev):
-            ev.game.player(ev.slot).gold += ev.data["gold"]
+            ev.sender.gold += ev.data["gold"]
     """
     _runtime.require_main("modes.tell")
     with mapped():
@@ -223,7 +223,7 @@ def told(name: str) -> Callable[[Handler], Handler]:
 def heard(name: str) -> Callable[[ServerHandler], ServerHandler]:
     """Decorator (server scope): call the function with each `mode.message` event whose message is
     `name`, which the mode's client-scope code sent with [tell][proleak.modes.tell]. `ev.data` is
-    the data, decoded, and `ev.slot` the sender's slot.
+    the data, decoded, and `ev.sender` the player who sent it.
 
     Args:
         name: The message's name.
@@ -233,7 +233,7 @@ def heard(name: str) -> Callable[[ServerHandler], ServerHandler]:
 
         @modes.heard("gold")
         def gold(ev):
-            ev.game.player(ev.slot).gold += ev.data["amount"]
+            ev.sender.gold += ev.data["amount"]
     """
     return on("mode.message", message=str(name))
 
@@ -782,7 +782,7 @@ class Unit:
                 king = ev.game.king("west")
                 if king.cast("judgment_ability_id", x=40, z=60) is None:
                     wait = king.spell_ready_in("judgment_ability_id")
-                    ev.game.tell(ev.slot, "cooldown", {"ms": wait})
+                    ev.game.tell(ev.sender.slot, "cooldown", {"ms": wait})
         """
         with mapped():
             return int(self._raw.SpellReadyIn(str(spell)))

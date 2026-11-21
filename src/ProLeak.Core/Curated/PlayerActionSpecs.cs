@@ -139,17 +139,17 @@ public static class PlayerActionSpecs
     public static readonly EventSpec SignalReceived = In("signal.received",
         "A signal arrives: a teammate's, or this player's own as the server echoes it back.", SignalFields("The player who signalled."));
 
-    private static FieldSpec[] PingFields(string player) => new[]
+    private static FieldSpec[] PingFields(string who, string doc) => new[]
     {
-        F("player", FieldType.Integer, typeof(int), player),
+        F(who, FieldType.Integer, typeof(int), doc),
         F("kind", FieldType.String, typeof(string),
             "\"regular\", \"on_my_way\", \"target\", \"warning\", \"question\", \"help\", \"regular_ground\", \"checkmark\", \"reached_king\" or \"leaked_them\"."),
         F("x", FieldType.Float, typeof(float), "Map x."),
         F("z", FieldType.Float, typeof(float), "Map z."),
     };
 
-    public static readonly EventSpec PingSending = Out("ping.sending", "This player pings the map.", PingFields("This player."));
-    public static readonly EventSpec PingReceived = In("ping.received", "A player's map ping arrives.", PingFields("The player who pinged."));
+    public static readonly EventSpec PingSending = Out("ping.sending", "This player pings the map.", PingFields("player", "This player."));
+    public static readonly EventSpec PingReceived = In("ping.received", "A player's map ping arrives.", PingFields("sender", "The player who pinged."));
 
     public static readonly EventSpec EmoteSending = Out("emote.sending", "This player plays an emote.",
         Me(), F("emote", FieldType.Integer, typeof(int), "Emote slot."));
@@ -328,7 +328,7 @@ public static class PlayerActionSpecs
             m => Signal.IsSignal(m.Get("message"))),
         new CuratedMapping("ping.sending", "SendMapPingMessage", M(), NoConstants,
             D(("player", LocalPlayer), ("kind", PingDerived["kind"]), ("x", PingDerived["x"]), ("z", PingDerived["z"]))),
-        new CuratedMapping("ping.received", "MapPingMessage", M(("player", "player")), NoConstants, PingDerived, FromOther),
+        new CuratedMapping("ping.received", "MapPingMessage", M(("sender", "player")), NoConstants, PingDerived, FromOther),
         new CuratedMapping("emote.sending", "SendEmoteMessage", M(("emote", "emoteIndex")), NoConstants, D(("player", LocalPlayer))),
         new CuratedMapping("emote.received", "ReceiveEmoteMessage", M(("player", "player"), ("emote", "emoteIndex")), NoConstants),
     };

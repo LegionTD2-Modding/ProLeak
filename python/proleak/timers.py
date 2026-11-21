@@ -89,9 +89,9 @@ def every(seconds: float, fn: Callable[[], None] | None = None) -> Timer | Calla
 
         @timers.every(5)
         def unspent():
-            you = world.player()
-            if you is not None and you.gold >= 500:
-                ui.toast(f"{you.gold} gold unspent")
+            me = world.me()
+            if me is not None and me.gold >= 500:
+                ui.toast(f"{me.gold} gold unspent")
     """
     def register(f):
         return _start(_runtime.owner_of(f), f, float(seconds), float(seconds))
@@ -136,8 +136,8 @@ def on_frame(fn: Callable[[], None]) -> Timer:
         from proleak import timers, ui, world
 
         def king_health():
-            you = world.player()
-            king = you.team.king if you and you.team else None
+            me = world.me()
+            king = me.team.king if me and me.team else None
             if king is not None:
                 ui.nameplate(king, f"{king.hp:.0f} / {king.max_hp:.0f}")
 

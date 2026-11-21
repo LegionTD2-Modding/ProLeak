@@ -85,7 +85,7 @@ class Setting(SettingBinding):
 
         @on("unit.built")
         def tag(ev):
-            if ev.player.is_local:
+            if ev.player.is_me:
                 # Follows the setting.
                 ui.nameplate(ev.unit, ev.info.name, color=tint)
     """

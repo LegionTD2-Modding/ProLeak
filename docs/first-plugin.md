@@ -45,18 +45,18 @@ from proleak import on, ui, world
 
 @on("wave.started")  # (1)!
 def announce(ev):
-    you = world.player()  # (2)!
-    if you is None:
+    me = world.me()  # (2)!
+    if me is None:
         return
     wave = ev.info  # (3)!
-    values = f"recommended {wave.recommended_value}, yours {you.value}"
+    values = f"recommended {wave.recommended_value}, yours {me.value}"
     ui.toast(f"{wave.name}: {values}", header=f"Wave {ev.wave}")
 ```
 
 1. `@on("wave.started")` calls `announce` each time a new wave number shows. [Handling
     events](events-guide.md) explains handlers, and [Events](events/index.md) lists every
     event.
-2. `world.player()` is you: a [`Player`][proleak.world.Player] with your gold, value, fighters
+2. `world.me()` is your own player: a [`Player`][proleak.world.Player] with your gold, value, fighters
     and more. It is None outside a game.
 3. `ev.info` is the wave's data record ([`data.WaveInfo`][proleak.data.WaveInfo]): its name,
     unit, count and recommended value.
@@ -88,12 +88,12 @@ from proleak import chat
 
 @chat.command("value")
 def value(cmd):
-    you = world.player()
-    if you is None:
+    me = world.me()
+    if me is None:
         cmd.reply("not in a game")
         return
-    fighters = len(you.fighters())
-    cmd.reply(f"value {you.value}, {fighters} fighters", color="#33ff33")
+    fighters = len(me.fighters())
+    cmd.reply(f"value {me.value}, {fighters} fighters", color="#33ff33")
 ```
 
 Type `!value` in the game chat and press ++enter++. The reply shows in your chat only.
@@ -132,22 +132,22 @@ covers numbers, choices, colors and keys.
     def announce(ev):
         if not show_toast.value:
             return
-        you = world.player()
-        if you is None:
+        me = world.me()
+        if me is None:
             return
         wave = ev.info
-        values = f"recommended {wave.recommended_value}, yours {you.value}"
+        values = f"recommended {wave.recommended_value}, yours {me.value}"
         ui.toast(f"{wave.name}: {values}", header=f"Wave {ev.wave}")
 
 
     @chat.command("value")
     def value(cmd):
-        you = world.player()
-        if you is None:
+        me = world.me()
+        if me is None:
             cmd.reply("not in a game")
             return
-        fighters = len(you.fighters())
-        cmd.reply(f"value {you.value}, {fighters} fighters", color="#33ff33")
+        fighters = len(me.fighters())
+        cmd.reply(f"value {me.value}, {fighters} fighters", color="#33ff33")
     ```
 
 ## A bigger example
@@ -167,7 +167,7 @@ def reset(ev):
 
 @on("player.leaked")
 def record(ev):
-    if not ev.player.is_local or ev.percent == 0: # (3)!
+    if not ev.player.is_me or ev.percent == 0: # (3)!
         return
     leaked[ev.wave] = ev.percent
     ui.toast(f"You leaked {ev.percent:.0f}% of wave {ev.wave}")
@@ -185,7 +185,7 @@ def leaks(cmd):
 1. The percent leaked of each wave, by wave. Module-level state such as `leaked` lasts until
     the plugin reloads.
 2. `game.started` empties the log, so each game starts with a new one.
-3. `player.leaked` fires for every player once a wave's leaks are known; `ev.player.is_local`
+3. `player.leaked` fires for every player once a wave's leaks are known; `ev.player.is_me`
     keeps yours.
 
 ## Where to go next

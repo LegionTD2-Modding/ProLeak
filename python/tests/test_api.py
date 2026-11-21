@@ -251,3 +251,35 @@ def test_a_filter_the_event_can_never_match_is_refused_as_it_registers(bridge):
         with pytest.raises(ValueError, match=said):
             _runtime.invoke("p.flt", 2000, lambda: on(event, **fields)(lambda ev: None))
     assert not [s for s in bridge.subscriptions.values() if s[0] == "p.flt"]
+
+
+def test_mine_keeps_what_i_sent_and_mine_false_the_others(bridge):
+    import json
+    from proleak import _runtime, on
+    from proleak._events import Event
+    from tests import worlddata
+    from tests.fakes import FakeCtx
+    bridge.world = json.dumps(worlddata.frame())
+    bridge.local = 1
+    got = []
+    _runtime.invoke("p.mn", 2000, lambda: on("mercenary.sent", mine=True)(lambda ev: got.append(("mine", int(ev.target)))))
+    _runtime.invoke("p.mn", 2000, lambda: on("mercenary.sent", mine=False)(lambda ev: got.append(("theirs", int(ev.target)))))
+    handlers = [s[4] for s in bridge.subscriptions.values() if s[0] == "p.mn"]
+    for sender, target in ((1, 5), (5, 1)):
+        for h in handlers:
+            h(Event(FakeCtx(name="mercenary.sent", values={"sender": sender, "target": target, "type": "snail_unit_id", "wave": 3},
+                            phase="Post", refers={"sender": "player", "target": "player"},
+                            types={"sender": "Integer", "target": "Integer", "wave": "Integer"})))
+    assert got == [("mine", 5), ("theirs", 1)]
+    bridge.release_owner("p.mn")
+
+
+def test_mine_is_refused_where_no_player_is_named_and_on_the_server(bridge):
+    import pytest
+    from proleak import _runtime, modes, on
+    with pytest.raises(ValueError, match="unit.died names no player"):
+        _runtime.invoke("p.mn", 2000, lambda: on("unit.died", mine=True)(lambda ev: None))
+    with pytest.raises(ValueError, match="mine is True or False"):
+        _runtime.invoke("p.mn", 2000, lambda: on("unit.built", mine=1)(lambda ev: None))
+    with pytest.raises(ValueError, match="a server event has no me"):
+        modes.on("unit.spawned", mine=True)(lambda ev: None)

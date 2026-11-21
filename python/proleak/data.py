@@ -409,10 +409,10 @@ def mercenaries() -> list[UnitInfo]:
 
         @chat.command("mercs")
         def mercs(cmd):
-            you = world.player()
-            if you is not None:
+            me = world.me()
+            if me is not None:
                 mercs = data.mercenaries()
-                cheap = [m.name for m in mercs if m.mythium_cost <= you.mythium]
+                cheap = [m.name for m in mercs if m.mythium_cost <= me.mythium]
                 cmd.reply(", ".join(cheap))
     """
     return sorted((u for u in units(kind="mercenary") if u.mythium_cost > 0), key=lambda u: (u.mythium_cost, u.name))

@@ -98,7 +98,7 @@ from proleak import game, ui, world
 
 @game.on_start
 def name_fighters():
-    for unit in world.player().fighters():
+    for unit in world.me().fighters():
         ui.nameplate(unit, unit.name)
 ```
 
@@ -108,7 +108,7 @@ calls it without arguments.
 
 | Call | Returns |
 |---|---|
-| `game.local_player()` | Your player slot (1 to 8). [`world.player()`](world.md) gives the `Player` object. |
+| `game.my_slot()` | Your player slot (1 to 8). [`world.me()`](world.md) gives the `Player` object. |
 | `game.unit(unit_id)` | `{id, type, owner, x, z, alive, placed, wave_fighter}`, or `None`. |
 | `game.units()` | Every unit, as those records. |
 | `game.version()` | The running game's version. |

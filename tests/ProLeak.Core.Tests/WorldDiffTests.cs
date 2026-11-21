@@ -149,6 +149,7 @@ public class WorldDiffTests
             .Where(e => e.Event == "mercenary.sent").ToList();
         Assert.Equal(new[] { "snail_unit_id", "robo_unit_id" }, events.Select(e => Assert.IsType<string>(e.Fields["type"])));
         Assert.All(events, e => Assert.Equal(5, e.Fields["target"]));
+        Assert.All(events, e => Assert.Equal(1, e.Fields["sender"]));
     }
 
     [Fact]

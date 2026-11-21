@@ -44,8 +44,8 @@ public static class WorldSpecs
         F("team", FieldType.Integer, typeof(int), "Team id."));
 
     public static readonly EventSpec MercenarySent = E("mercenary.sent", "A mercenary a player sent reaches its target at the start of a wave.",
-        Player("Sender slot."),
-        F("target", FieldType.Integer, typeof(int), "Slot of the player it attacks."),
+        F("sender", FieldType.Integer, typeof(int), "The player who sent it."),
+        F("target", FieldType.Integer, typeof(int), "The player it attacks."),
         F("type", FieldType.String, typeof(string), "Mercenary unit type."),
         F("wave", FieldType.Integer, typeof(int), "Wave it attacks in."));
 

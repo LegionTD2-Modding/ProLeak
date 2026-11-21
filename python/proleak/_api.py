@@ -18,9 +18,16 @@ def _filtered(fn, event, fields, server=False):
     reason = _catalog.refused(event, fields, server)
     if reason is not None:
         raise ValueError(reason)
+    wanted = {name: value for name, value in fields.items() if name != "mine"}
+    mine = fields.get("mine")
+    whose = _catalog.mine_field(_catalog.event(event, server)) if mine is not None else None
 
     def handler(ev):
-        if all(getattr(ev, name) == value for name, value in fields.items()):
+        if mine is not None:
+            player = getattr(ev, whose)
+            if (player is not None and player.is_me) != mine:
+                return
+        if all(getattr(ev, name) == value for name, value in wanted.items()):
             fn(ev)
 
     handler.__module__ = getattr(fn, "__module__", handler.__module__)
@@ -41,7 +48,9 @@ def on(event: str, pre: bool = False, priority: int = 0, **fields: object) -> Ca
             `ev.cancel()`.
         priority: Higher runs first; ties go by plugin load order.
         fields: Field values a dispatch must hold, such as `phase="build"`; a field that names a
-            player or a unit takes the object or its slot or id. A field the event lacks, or a
+            player or a unit takes the object or its slot or id. `mine=True` keeps the dispatches
+            whose `sender`, else `player`, else `owner` is [me][proleak.world.me], the player
+            this client controls (`mine=False`: another player). A field the event lacks, or a
             value it never holds, raises `ValueError` here.
 
     Example:
