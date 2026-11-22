@@ -238,7 +238,9 @@ With `surface=True` the last material draws on the lane in the scene, seen by ea
 its own place, which gives it a depth: a hole the lane's walls go down into, a relief. It reads
 `_LaneFromWorld`, a matrix from a world point to its place on the texture and its height over the
 lane, and the scene's camera position. The skin shows through wherever it is transparent, and the
-build grid stays over it. A `lift` raises that layer over the lane and draws it after the units, so
+build grid stays over it. A material that declares `_LaneLook` also reads what the game draws on
+the lane, from straight above and without the units, with `_LaneLookFromLane` placing a lane point
+on it: a surface can carry the lane's own look down into a hole. A `lift` raises that layer over the lane and draws it after the units, so
 the part of each unit below it is hidden, as in water that deep; the material reads the lift as
 `_Lift`.
 

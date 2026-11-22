@@ -226,6 +226,8 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     | `_Block` | one block's (map unit's) size on the texture: `(u, v)` |
     | `_MainTex` | with `feedback`, what it drew the frame before (transparent black on the first frame); else the lane's skin |
     | `_MainTex_TexelSize` | Unity's: `(1 / width, 1 / height, width, height)` of `_MainTex`, the texture's size with `feedback` |
+    | `_LaneLook` | what the game draws on the lane under the layer, from straight above and lit as the scene is, without the units, the shaders' layers, the build grid or the build cursor; drawn again every 15 frames, and only for a material that declares it |
+    | `_LaneLookFromLane` | a matrix from a point of the lane `(u, v, height, 1)` to its place on `_LaneLook` |
 
     and every value given in `values` or to [LaneShader.set][proleak.assets.LaneShader.set]. A
     `display` reads the same, with what `material` drew as `_MainTex`.

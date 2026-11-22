@@ -128,6 +128,14 @@
   {
   } // end of method Camera::set_fieldOfView
   .method public hidebysig specialname instance bool
+          get_allowHDR() cil managed internalcall
+  {
+  } // end of method Camera::get_allowHDR
+  .method public hidebysig specialname instance void
+          set_allowHDR(bool 'value') cil managed internalcall
+  {
+  } // end of method Camera::set_allowHDR
+  .method public hidebysig specialname instance bool
           get_allowMSAA() cil managed internalcall
   {
   } // end of method Camera::get_allowMSAA
@@ -183,6 +191,14 @@
           set_eventMask(int32 'value') cil managed internalcall
   {
   } // end of method Camera::set_eventMask
+  .method public hidebysig specialname instance bool
+          get_useOcclusionCulling() cil managed internalcall
+  {
+  } // end of method Camera::get_useOcclusionCulling
+  .method public hidebysig specialname instance void
+          set_useOcclusionCulling(bool 'value') cil managed internalcall
+  {
+  } // end of method Camera::set_useOcclusionCulling
   .method public hidebysig specialname instance valuetype UnityEngine.Color
           get_backgroundColor() cil managed
   {
@@ -303,6 +319,10 @@
     IL_0001:  throw
   } // end of method Camera::get_allCameras
   .method public hidebysig instance void
+          Render() cil managed internalcall
+  {
+  } // end of method Camera::Render
+  .method public hidebysig instance void
           CopyFrom(class UnityEngine.Camera other) cil managed internalcall
   {
   } // end of method Camera::CopyFrom
@@ -321,6 +341,11 @@
     .get instance float32 UnityEngine.Camera::get_fieldOfView()
     .set instance void UnityEngine.Camera::set_fieldOfView(float32)
   } // end of property Camera::fieldOfView
+  .property instance callconv(8) bool allowHDR()
+  {
+    .get instance bool UnityEngine.Camera::get_allowHDR()
+    .set instance void UnityEngine.Camera::set_allowHDR(bool)
+  } // end of property Camera::allowHDR
   .property instance callconv(8) bool allowMSAA()
   {
     .get instance bool UnityEngine.Camera::get_allowMSAA()
@@ -356,6 +381,11 @@
     .get instance int32 UnityEngine.Camera::get_eventMask()
     .set instance void UnityEngine.Camera::set_eventMask(int32)
   } // end of property Camera::eventMask
+  .property instance callconv(8) bool useOcclusionCulling()
+  {
+    .get instance bool UnityEngine.Camera::get_useOcclusionCulling()
+    .set instance void UnityEngine.Camera::set_useOcclusionCulling(bool)
+  } // end of property Camera::useOcclusionCulling
   .property instance callconv(8) valuetype UnityEngine.Color
           backgroundColor()
   {
@@ -2266,6 +2296,13 @@
     IL_0001:  throw
   } // end of method Vector3::get_up
   .method public hidebysig specialname static
+          valuetype UnityEngine.Vector3  get_down() cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Vector3::get_down
+  .method public hidebysig specialname static
           valuetype UnityEngine.Vector3  get_right() cil managed aggressiveinlining
   {
     .maxstack  8
@@ -2343,6 +2380,11 @@
     .get valuetype UnityEngine.Vector3 UnityEngine.Vector3::get_up()
   } // end of property Vector3::up
   .property callconv(8) valuetype UnityEngine.Vector3
+          down()
+  {
+    .get valuetype UnityEngine.Vector3 UnityEngine.Vector3::get_down()
+  } // end of property Vector3::down
+  .property callconv(8) valuetype UnityEngine.Vector3
           right()
   {
     .get valuetype UnityEngine.Vector3 UnityEngine.Vector3::get_right()
@@ -2375,6 +2417,14 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Quaternion::AngleAxis
+  .method public hidebysig static valuetype UnityEngine.Quaternion
+          LookRotation(valuetype UnityEngine.Vector3 forward,
+                       valuetype UnityEngine.Vector3 upwards) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Quaternion::LookRotation
   .method public hidebysig specialname static
           valuetype UnityEngine.Quaternion
           get_identity() cil managed aggressiveinlining
@@ -2519,6 +2569,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Mathf::Max
+  .method public hidebysig static int32  RoundToInt(float32 f) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Mathf::RoundToInt
   .method public hidebysig static float32
           Sign(float32 f) cil managed aggressiveinlining
   {
@@ -2530,6 +2586,14 @@
           Clamp(float32 'value',
                 float32 min,
                 float32 max) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Mathf::Clamp
+  .method public hidebysig static int32  Clamp(int32 'value',
+                                               int32 min,
+                                               int32 max) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull

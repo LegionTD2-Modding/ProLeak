@@ -34,6 +34,10 @@ internal sealed class LaneShaders
     // How far over the ground the build cursor's squares stand while a layer is drawn: above the
     // layer, which may write its depth where the squares' tops are.
     private const float CursorLift = 0.02f;
+    // How often a lane's look (_LaneLook) is drawn again, in frames, so it follows the lighting.
+    private const int LookEvery = 15;
+    // The lane's look's pixels a map unit.
+    private const float LookTexels = 32f;
 
     private sealed class Entry
     {
@@ -68,6 +72,12 @@ internal sealed class LaneShaders
         // A value for each unit type the plugin named (LaneUnits.ValueOf).
         public IReadOnlyDictionary<string, float> UnitValues = new Dictionary<string, float>();
         public readonly LaneFallen Fallen = new();
+        // What the game draws on the lane, seen from above without the units (_LaneLook), the
+        // camera that draws it, where a lane point lies on it, and the frames to its next drawing.
+        public RenderTexture? Look;
+        public Camera? LookCamera;
+        public Matrix4x4 LookFromLane = Matrix4x4.identity;
+        public int LookIn;
     }
 
     private readonly Dictionary<long, Entry> _entries = new();
@@ -116,7 +126,8 @@ internal sealed class LaneShaders
         if (!_entries.TryGetValue(id, out var e)) { return; }
         _entries.Remove(id);
         Restore(e);
-        foreach (var rt in new[] { e.Front, e.Back, e.Shown }) { if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); } }
+        foreach (var rt in new[] { e.Front, e.Back, e.Shown, e.Look }) { if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); } }
+        if (e.LookCamera != null) { UnityEngine.Object.Destroy(e.LookCamera.gameObject); }
         if (e.Material != null) { UnityEngine.Object.Destroy(e.Material); }
         if (e.Display != null) { UnityEngine.Object.Destroy(e.Display); }
     }
@@ -171,7 +182,7 @@ internal sealed class LaneShaders
         e.Own = made ? mesh : null;
         if (e.Surface && e.Raised > 0f) { e.Shaped = Shaped(e, mesh); }
         e.Layer = Layer(decal, e.Shaped ?? mesh, e.Lane, e.Surface ? e.Display ?? e.Material : null, e.Raised);
-        if (e.Surface) { e.FromWorld = FromWorld(e, decal, e.Layer.transform.position); }
+        e.FromWorld = FromWorld(e, decal, e.Layer.transform.position);
         return true;
     }
 
@@ -344,6 +355,7 @@ internal sealed class LaneShaders
         var m = e.Material!;
         var floor = LaneUnits.Floor(e.Originals);
         var count = Units(e);
+        Look(e);
         Feed(m, e, floor, count);
         if (e.Surface)
         {
@@ -399,11 +411,80 @@ internal sealed class LaneShaders
         m.SetVectorArray("_FallenInfo", _fallenInfo);
         m.SetVector("_Grid", e.Grid);
         m.SetVector("_Block", e.Block);
+        if (e.Look != null)
+        {
+            m.SetTexture("_LaneLook", e.Look);
+            m.SetMatrix("_LaneLookFromLane", e.LookFromLane);
+        }
         foreach (var kv in e.Values)
         {
             if (float.IsNaN(kv.Value.y)) { m.SetFloat(kv.Key, kv.Value.x); }
             else { m.SetVector(kv.Key, kv.Value); }
         }
+    }
+
+    // What the game draws on the lane under the shader's layer, from straight above and lit as the
+    // scene is: the decal and the ground under it, without the units, the shaders' layers, the
+    // build grid or the build cursor. Drawn for the materials that read _LaneLook, every LookEvery
+    // frames.
+    private void Look(Entry e)
+    {
+        var reads = (e.Material?.HasProperty("_LaneLook") ?? false) || (e.Display?.HasProperty("_LaneLook") ?? false);
+        if (!reads || e.Decal == null) { return; }
+        if (e.Look != null && --e.LookIn > 0) { return; }
+        e.LookIn = LookEvery;
+        var bounds = e.Decal.bounds;
+        if (e.Look == null || e.LookCamera == null)
+        {
+            var width = Mathf.Clamp(Mathf.RoundToInt(bounds.size.x * LookTexels), 64, 2048);
+            var height = Mathf.Clamp(Mathf.RoundToInt(bounds.size.z * LookTexels), 64, 2048);
+            e.Look = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32) { wrapMode = TextureWrapMode.Clamp };
+            e.Look.Create();
+            var camera = new GameObject("ProLeak lane look " + e.Lane.ToString(System.Globalization.CultureInfo.InvariantCulture)).AddComponent<Camera>();
+            camera.enabled = false;
+            camera.orthographic = true;
+            camera.clearFlags = CameraClearFlags.SolidColor;
+            camera.backgroundColor = Color.black;
+            camera.allowHDR = false;
+            camera.allowMSAA = false;
+            camera.useOcclusionCulling = false;
+            camera.targetTexture = e.Look;
+            var layers = 1 << e.Decal.gameObject.layer;
+            foreach (var ground in Terrain.activeTerrains) { if (ground != null) { layers |= 1 << ground.gameObject.layer; } }
+            camera.cullingMask = layers;
+            e.LookCamera = camera;
+        }
+        var cam = e.LookCamera;
+        cam.transform.SetPositionAndRotation(new Vector3(bounds.center.x, bounds.max.y + 5f, bounds.center.z),
+            Quaternion.LookRotation(Vector3.down, Vector3.forward));
+        cam.orthographicSize = bounds.extents.z;
+        cam.aspect = bounds.size.x / Mathf.Max(bounds.size.z, 1e-3f);
+        cam.nearClipPlane = 0.1f;
+        cam.farClipPlane = bounds.size.y + 35f;
+        var hidden = new List<Renderer>();
+        void Hide(GameObject? o)
+        {
+            if (o == null) { return; }
+            foreach (var r in o.GetComponentsInChildren<Renderer>(includeInactive: false))
+            {
+                if (!r.forceRenderingOff) { r.forceRenderingOff = true; hidden.Add(r); }
+            }
+        }
+        try
+        {
+            foreach (var other in _entries.Values) { Hide(other.Layer?.gameObject); }
+            foreach (var id in World.GameWorld.LiveUnits()) { Hide(World.GameWorld.UnitObject(id)?.Container); }
+            if (GridOverlays?.GetValue(null) is List<GameObject> grids) { foreach (var g in grids) { Hide(g); } }
+            if (BuildCursor?.GetValue(null) is { } aimer && BuildCursorCells?.GetValue(aimer) is List<GameObject> cells) { foreach (var c in cells) { Hide(c); } }
+            cam.Render();
+        }
+        finally
+        {
+            foreach (var r in hidden) { if (r != null) { r.forceRenderingOff = false; } }
+        }
+        // A lane point (u, v, height) to the world, through the camera, to its place on the look.
+        var toTexture = Matrix4x4.TRS(new Vector3(0.5f, 0.5f, 0f), Quaternion.identity, new Vector3(0.5f, 0.5f, 1f));
+        e.LookFromLane = toTexture * cam.projectionMatrix * cam.worldToCameraMatrix * e.FromWorld.inverse;
     }
 
     // The units the game draws over the lane's decal (LaneUnits): where each stands on its texture,

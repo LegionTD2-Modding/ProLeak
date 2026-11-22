@@ -68,6 +68,10 @@
           class UnityEngine.Terrain  get_activeTerrain() cil managed internalcall
   {
   } // end of method Terrain::get_activeTerrain
+  .method public hidebysig specialname static
+          class UnityEngine.Terrain[]  get_activeTerrains() cil managed internalcall
+  {
+  } // end of method Terrain::get_activeTerrains
   .property instance callconv(8) class UnityEngine.TerrainData
           terrainData()
   {
@@ -89,6 +93,11 @@
   {
     .get class UnityEngine.Terrain UnityEngine.Terrain::get_activeTerrain()
   } // end of property Terrain::activeTerrain
+  .property callconv(8) class UnityEngine.Terrain[]
+          activeTerrains()
+  {
+    .get class UnityEngine.Terrain[] UnityEngine.Terrain::get_activeTerrains()
+  } // end of property Terrain::activeTerrains
 } // end of class UnityEngine.Terrain
 .class public sequential ansi sealed beforefieldinit UnityEngine.TreePrototype
        extends [netstandard]System.Object
