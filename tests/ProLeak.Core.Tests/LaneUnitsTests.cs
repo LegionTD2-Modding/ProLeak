@@ -84,6 +84,29 @@ public class LaneUnitsTests
     }
 
     [Fact]
+    public void AUnitMovesAsFarAsItWentSinceTheFrameBefore()
+    {
+        var moves = new LaneMoves();
+        Assert.Equal((0f, 0f), moves.Seen(7, 0.5f, 0.5f, 0.1f));
+        var (u, v) = moves.Seen(7, 0.52f, 0.49f, 0.1f);
+        Assert.Equal(0.2f, u, 4);
+        Assert.Equal(-0.1f, v, 4);
+    }
+
+    // The game hands a fallen unit's id to the next one, which appears somewhere else.
+    [Fact]
+    public void TheNextUnitWithAFallenUnitsIdStartsStill()
+    {
+        var moves = new LaneMoves();
+        moves.Seen(7, 0.1f, 0.1f, 0.02f);
+        moves.Fell(7);
+        Assert.Equal((0f, 0f), moves.Seen(7, 0.9f, 0.8f, 0.02f));
+        moves.Seen(8, 0.3f, 0.3f, 0.02f);
+        moves.Keep(new HashSet<short> { 7 });
+        Assert.Equal((0f, 0f), moves.Seen(8, 0.5f, 0.5f, 0.02f));
+    }
+
+    [Fact]
     public void TheGridCoversItsCornersOnTheTexture()
     {
         Assert.Equal((0.1f, 0.2f, 0.9f, 0.8f), LaneUnits.Grid(new[] { (0.9f, 0.2f), (0.1f, 0.8f), (0.5f, 0.5f) }));

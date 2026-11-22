@@ -136,3 +136,33 @@ public static class LaneSpace
         return u.Concat(v).Concat(h).Concat(new[] { 0f, 0f, 0f, 1f }).ToArray();
     }
 }
+
+/// <summary>
+/// How fast each unit on a lane moves on its texture, from where it stood the frame before. A unit
+/// seen dead forgets where it stood, so the next unit the game gives its id starts still rather
+/// than seeming to jump across the lane from the place the other one fell.
+/// </summary>
+public sealed class LaneMoves
+{
+    private readonly Dictionary<short, (float U, float V)> _last = new();
+
+    /// <summary>A live unit at (u, v) this frame, <paramref name="seconds"/> after the last: its speed (du/dt, dv/dt).</summary>
+    public (float U, float V) Seen(short unit, float u, float v, float seconds)
+    {
+        var speed = _last.TryGetValue(unit, out var before) ? ((u - before.U) / seconds, (v - before.V) / seconds) : (0f, 0f);
+        _last[unit] = (u, v);
+        return speed;
+    }
+
+    /// <summary>A unit seen dead this frame.</summary>
+    public void Fell(short unit) => _last.Remove(unit);
+
+    /// <summary>Forgets the units not seen this frame.</summary>
+    public void Keep(ICollection<short> seen)
+    {
+        foreach (var gone in _last.Keys.Where(k => !seen.Contains(k)).ToList()) { _last.Remove(gone); }
+    }
+
+    /// <summary>Forgets every unit.</summary>
+    public void Clear() => _last.Clear();
+}

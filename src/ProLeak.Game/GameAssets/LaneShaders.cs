@@ -63,7 +63,7 @@ internal sealed class LaneShaders
         public Vector4 Block;
         public int AxisA, AxisB;
         public readonly Dictionary<string, Texture?> Originals = new();
-        public readonly Dictionary<short, Vector2> Last = new();
+        public readonly LaneMoves Moves = new();
         public readonly Dictionary<string, Vector4> Values = new();
         // A value for each unit type the plugin named (LaneUnits.ValueOf).
         public IReadOnlyDictionary<string, float> UnitValues = new Dictionary<string, float>();
@@ -165,7 +165,7 @@ internal sealed class LaneShaders
         e.Decal = decal;
         e.Originals.Clear();
         foreach (var p in LaneUnits.SkinProperties.Where(decal.material.HasProperty)) { e.Originals[p] = decal.material.GetTexture(p); }
-        e.Last.Clear();
+        e.Moves.Clear();
         GridOf(e, decal);
         Restore(e);
         e.Own = made ? mesh : null;
@@ -444,15 +444,17 @@ internal sealed class LaneShaders
                 _fallen[_fallenCount] = new Vector4(u, v, since, info.Value);
                 _fallenInfo[_fallenCount++] = row;
             }
-            if (dead) { continue; }
-            var now = new Vector2(u, v);
-            var velocity = e.Last.TryGetValue(id, out var before) ? (now - before) / dt : Vector2.zero;
-            e.Last[id] = now;
-            _units[count] = new Vector4(u, v, velocity.x, velocity.y);
+            if (dead)
+            {
+                e.Moves.Fell(id);
+                continue;
+            }
+            var (du, dv) = e.Moves.Seen(id, u, v, dt);
+            _units[count] = new Vector4(u, v, du, dv);
             _info[count] = row;
             count++;
         }
-        foreach (var gone in e.Last.Keys.Where(k => !seen.Contains(k)).ToList()) { e.Last.Remove(gone); }
+        e.Moves.Keep(seen);
         e.Fallen.Keep(seen);
         for (var i = count; i < MostUnits; i++)
         {
