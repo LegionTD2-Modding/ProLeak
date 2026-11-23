@@ -172,6 +172,7 @@ nav:
           - Background tasks: api/tasks.md
           - Camera: api/camera.md
           - Chat: api/chat.md
+          - Checking plugins: api/check.md
           - Errors: api/errors.md
           - Game assets: api/assets.md
           - Game data: api/data.md

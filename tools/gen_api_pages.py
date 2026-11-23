@@ -8,10 +8,11 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "python"))
 OUT = ROOT / "docs" / "api"
 # Modules imported by name only: the package does not import them itself.
-BY_NAME = ("modes", "stream")
+BY_NAME = ("check", "modes", "stream")
 # Each module's page title, as the navigation in mkdocs.yml also names it.
 TITLES = {
     "actions": "Player actions", "advanced": "Raw game access", "assets": "Game assets", "camera": "Camera", "chat": "Chat",
+    "check": "Checking plugins",
     "data": "Game data", "errors": "Errors", "game": "Game state", "input": "Mouse and keyboard",
     "log": "Logging", "modes": "Game modes", "plugins": "Plugin lifecycle", "server": "Server kinds",
     "settings": "Plugin settings", "sfx": "Sounds", "store": "Stored values", "stream": "Leak stream",
@@ -22,6 +23,7 @@ TITLES = {
 ICONS = {
     "index": "material/api", "actions": "material/cursor-default-click", "advanced": "material/console",
     "assets": "material/image-multiple", "camera": "material/video", "chat": "material/chat",
+    "check": "material/clipboard-check",
     "data": "material/database", "errors": "material/alert-circle", "game": "material/gamepad-square",
     "input": "material/keyboard", "log": "material/text-box-outline", "modes": "material/gamepad-variant",
     "plugins": "material/puzzle", "server": "material/server-network", "settings": "material/tune",

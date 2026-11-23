@@ -56,8 +56,8 @@ def announce(ev):
 1. `@on("wave.started")` calls `announce` each time a new wave number shows. [Handling
     events](events-guide.md) explains handlers, and [Events](events/index.md) lists every
     event.
-2. `world.me()` is your own player: a [`Player`][proleak.world.Player] with your gold, value, fighters
-    and more. It is None outside a game.
+2. `world.me()` is your own player: a [`Player`][proleak.world.Player] with your gold, value,
+    fighters and more. It is None outside a game.
 3. `ev.info` is the wave's data record ([`data.WaveInfo`][proleak.data.WaveInfo]): its name,
     unit, count and recommended value.
 

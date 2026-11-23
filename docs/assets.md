@@ -240,9 +240,9 @@ its own place, which gives it a depth: a hole the lane's walls go down into, a r
 lane, and the scene's camera position. The skin shows through wherever it is transparent, and the
 build grid stays over it. A material that declares `_LaneLook` also reads what the game draws on
 the lane, from straight above and without the units, with `_LaneLookFromLane` placing a lane point
-on it: a surface can carry the lane's own look down into a hole. A `lift` raises that layer over the lane and draws it after the units, so
-the part of each unit below it is hidden, as in water that deep; the material reads the lift as
-`_Lift`.
+on it: a surface can carry the lane's own look down into a hole. A `lift` raises that layer over
+the lane and draws it after the units, so the part of each unit below it is hidden, as in water
+that deep; the material reads the lift as `_Lift`.
 
 The bundle is built from the plugin's `bundle` folder for Windows, the shader as a ShaderLab
 `CGPROGRAM` pass drawn with `Graphics.Blit` (`vert_img`, `v2f_img`). A surface material is a

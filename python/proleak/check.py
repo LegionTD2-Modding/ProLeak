@@ -242,7 +242,12 @@ def check(directory: str) -> list[Problem]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Checks each plugin folder given and prints what it finds; returns 1 when anything is wrong."""
+    """Checks each plugin folder given and prints what it finds; returns 1 when anything is wrong,
+    and 2 when no folder is given.
+
+    Args:
+        argv: The plugin folders. None: the command line's arguments.
+    """
     folders = sys.argv[1:] if argv is None else argv
     if not folders:
         print("usage: python -m proleak.check PLUGIN_DIR [PLUGIN_DIR ...]", file=sys.stderr)

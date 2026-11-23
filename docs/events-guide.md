@@ -72,8 +72,8 @@ dispatches of the player this client controls ([`world.me()`](world.md)): those 
 else `player`, else `owner` is that player, so `@on("mercenary.sent", mine=True)` hears the
 mercenaries you send and `@on("mercenary.sent", target=world.me())` those sent at you. A field the
 event does not have, or a value it never holds (`phase=3`), raises `ValueError` as the handler
-registers, so the mistake shows when the plugin loads. `modes.on` takes server event fields the same way
-(`@modes.on("lane.cleared", lane=1)`).
+registers, so the mistake shows when the plugin loads. `modes.on` takes server event fields the
+same way (`@modes.on("lane.cleared", lane=1)`).
 
 Some events have no pre phase, because the game has already acted when ProLeak sees them:
 

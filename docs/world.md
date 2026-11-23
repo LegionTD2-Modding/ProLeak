@@ -54,7 +54,7 @@ a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a un
 | Member | Meaning |
 |---|---|
 | `slot`, `name`, `is_me` | slot number, display name, True for the player this client controls |
-| `is_ally`, `is_enemy` | True for a player of your team (you included), True for a player of another team |
+| `is_ally`, `is_enemy` | whether the player is on your team (you included), or on another team |
 | `team`, `teammates` | the player's `Team`, the other players of that team |
 | `attacking`, `defending` | the player this one sends mercenaries to, the player sending to this one |
 | `gold`, `mythium`, `income`, `workers`, `food`, `food_cap`, `value` | economy now |
