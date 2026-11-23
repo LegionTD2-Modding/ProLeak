@@ -9,8 +9,7 @@ lane, switches whole systems of the game off, replaces single rules (policies), 
 happens on the server, and drives the game through a server-side `game` object. Everything
 it does not change plays as the official game.
 
-Modes run on the [local server](local-games.md) only, which for now needs developer mode
-(`dev: true` in [Settings](settings.md#developer-mode)).
+Modes run on the [local server](local-games.md) only.
 
 ## A first mode
 

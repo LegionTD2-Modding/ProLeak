@@ -8,9 +8,9 @@ using Xunit;
 
 namespace ProLeak.Python.Tests;
 
-// Modes registered by plugins, started from the bridge, their server scope guarded.
+// Modes registered by plugins, started from the bridge (developer mode off), their server scope guarded.
 [Collection("python")]
-public class ModeHostTests : IDisposable
+public class ModeHostTests
 {
     private readonly PythonFixture _f;
 
@@ -18,11 +18,8 @@ public class ModeHostTests : IDisposable
     {
         _f = f;
         _f.Game.ModePlayed = null;
-        _f.Runtime.Config.Dev = true;
         Exec("import proleak._runtime as r\nr._mode_seen = []");
     }
-
-    public void Dispose() => _f.Runtime.Config.Dev = false;
 
     private void Exec(string code) => _f.Main.Run(() =>
     {

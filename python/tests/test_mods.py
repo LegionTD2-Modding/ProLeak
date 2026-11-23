@@ -786,7 +786,6 @@ def main_items(bridge):
 
 def _open_modes(bridge):
     """The game's Solo & Co-op screen opens and asks for the modes' cards."""
-    bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)
     _runtime.ui_event("core", json.dumps({"op": "modes.want", "id": "core/modes"}))
     return sent(bridge, "modes.cards")[-1]
@@ -797,12 +796,13 @@ REVERSE = {"id": "kidev.rev:rev", "owner": "kidev.rev", "name": "rev", "title": 
            "hue": 120.0, "info": "Rules", "info_popup": "Attack it.\n\n- One\n- Two"}
 
 
-def test_the_main_menu_has_no_modes_entry_and_the_cards_need_developer_mode(bridge):
+def test_the_main_menu_has_no_modes_entry_and_the_cards_show_outside_developer_mode(bridge):
     bridge.modes_json.append(REVERSE)
+    bridge.dev = False
     _runtime.invoke("core", 2000, _mods.install)
     assert [i["label"] for i in main_items(bridge)] == ["Mods"]
     _runtime.ui_event("core", json.dumps({"op": "modes.want", "id": "core/modes"}))
-    assert sent(bridge, "modes.cards")[-1]["cards"] == []
+    assert [c["id"] for c in sent(bridge, "modes.cards")[-1]["cards"]] == ["proleak:classic", "kidev.rev:rev"]
 
 
 def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):

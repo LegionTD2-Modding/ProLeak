@@ -39,10 +39,8 @@ _CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "i
 
 def _send_cards():
     """The Solo & Co-op screen opened: a card per mode after the game's own, the default game first,
-    then each active plugin's (none without developer mode, which the local server needs)."""
-    dev = json.loads(str(_runtime.bridge().StatusJson())).get("dev")
-    modes = json.loads(str(_runtime.bridge().ModesJson())) if dev else []
-    cards = [{k: m.get(k) for k in _CARD_FIELDS} for m in modes]
+    then each active plugin's."""
+    cards = [{k: m.get(k) for k in _CARD_FIELDS} for m in json.loads(str(_runtime.bridge().ModesJson()))]
     ui._send("core", {"op": "modes.cards", "id": "core/modes", "cards": cards})
 
 

@@ -9,11 +9,6 @@ game plays the official rules against bots, alone or in teams, with the sandbox,
 modes and the [game modes](modes.md) plugins add. The official servers never learn of a local
 game.
 
-!!! note "Developer mode"
-
-    Local games are part of developer mode for now: set `dev: true` in
-    `ProLeak/config/proleak.yml` (see [Settings](settings.md#developer-mode)).
-
 ## Starting a game
 
 1. In the main menu, open **Solo & Co-op**.
@@ -32,7 +27,6 @@ set up the rest. ProLeak reads the file as the game starts, so a change made the
 restart. A 2v2 sandbox against bots:
 
 ```yaml
-dev: true
 local_teams: 2v2  # (1)!
 local_autopick: mastermind  # (2)!
 local_bot_autopick: random  # (3)!

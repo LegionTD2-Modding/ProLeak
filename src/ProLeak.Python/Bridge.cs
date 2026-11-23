@@ -542,7 +542,7 @@ public sealed partial class Bridge
     {
         RequireMain("friends");
         if (_host.Caller.Current != LogHub.CoreSource) { throw new ArgumentException("friends: only the Mods menu opens a lobby"); }
-        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
+        if (!_s.Config.Dev) { return "multiplayer is still being built: set dev: true in proleak.yml to try it"; }
         Require();
         return _s.Game.Friends(action);
     }
@@ -718,11 +718,10 @@ public sealed partial class Bridge
 
     private const string NoDistribution = "installing and updating is not available";
 
-    /// <summary>Starts a solo game on ProLeak's local server (dev mode while it is being built).</summary>
+    /// <summary>Starts a solo game on ProLeak's local server: null, or why not.</summary>
     public string? PlayLocally()
     {
         RequireModsMenu("PlayLocally");
-        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
         Require();
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
@@ -734,7 +733,6 @@ public sealed partial class Bridge
     public string? PlayClassic(string json)
     {
         RequireModsMenu("PlayClassic");
-        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
         Require();
         var (choice, error) = LocalChoice.Parse(json);
         if (choice == null) { return error; }
@@ -851,7 +849,6 @@ public sealed partial class Bridge
     public string? ModePlay(string name)
     {
         var caller = _host.Caller.Current ?? throw new ArgumentException("modes.play: only a plugin's own code or the Mods menu can call it");
-        if (!_s.Config.Dev) { return "the local server is still being built: set dev: true in proleak.yml to try it"; }
         Require();
         if (name == ProLeak.Python.Modes.ModeCatalog.ClassicId) { return _s.Game.PlayLocally(_s.Config.LocalSettings); }
         var entry = GameModes.Catalog.Find(name, caller == LogHub.CoreSource ? null : caller);

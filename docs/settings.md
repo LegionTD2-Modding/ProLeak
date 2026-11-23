@@ -95,8 +95,6 @@ ProLeak's own code (the id `core`) has 1000 ms and 10000 ms unless set here.
 Advanced**, which saves the key. While developer mode is on:
 
 - a plugin reloads when a file in its folder changes;
-- the **Solo & Co-op** screen shows the cards that start [local games](local-games.md), and the
-  `local_*` keys set them up;
 - **Plugins**, under **Developer mode** in **Mods > Advanced**, holds **Add a plugin**, which adds
   a plugin from a folder on the computer, and lists how long each plugin's handlers, buttons and
   timers took on the game's main thread, on average each second and at the longest, since
