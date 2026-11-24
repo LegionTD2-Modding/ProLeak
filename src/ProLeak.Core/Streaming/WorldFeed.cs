@@ -190,7 +190,7 @@ public sealed class WorldFeed
     public static string Kind(UnitState u)
     {
         var kind = Kinds.TryGetValue(u.Class, out var k) ? k : "other";
-        return kind == "fighter" && u.Tower >= 0 ? "wave_fighter" : kind;
+        return kind == "fighter" && u.Fights ? "wave_fighter" : kind;
     }
 
     private static object? Box<T>(T value) => value;

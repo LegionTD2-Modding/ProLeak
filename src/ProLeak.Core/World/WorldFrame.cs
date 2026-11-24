@@ -36,6 +36,10 @@ public sealed class UnitState
     public long Generation { get; set; }
 
     public short Tower { get; set; } = -1;
+
+    /// <summary>True for a wave fighter, also when this client does not hold its placed fighter (<see cref="Tower"/> is then -1).</summary>
+    public bool Fights { get; set; }
+
     public short Fighter { get; set; } = -1;
     public short Target { get; set; } = -1;
     public IReadOnlyList<short> TargetedBy { get; set; } = Array.Empty<short>();
@@ -49,7 +53,7 @@ public sealed class UnitState
         ["id"] = Id, ["type"] = Type, ["owner"] = Owner, ["class"] = Class,
         ["hp"] = Finite(Hp), ["max_hp"] = Finite(MaxHp), ["mana"] = Finite(Mana), ["max_mana"] = Finite(MaxMana),
         ["x"] = Finite(X), ["z"] = Finite(Z), ["alive"] = Alive, ["hidden"] = Hidden, ["spell"] = Spell, ["generation"] = Generation,
-        ["placed"] = Tower, ["wave_fighter"] = Fighter, ["target"] = Target, ["targeted_by"] = TargetedBy,
+        ["placed"] = Tower, ["fights"] = Fights, ["wave_fighter"] = Fighter, ["target"] = Target, ["targeted_by"] = TargetedBy,
         ["upgrades"] = Upgrades, ["researches"] = Researches, ["abilities"] = Abilities, ["buffs"] = Buffs,
     };
 

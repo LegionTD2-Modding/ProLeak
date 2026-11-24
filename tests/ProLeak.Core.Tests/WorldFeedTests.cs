@@ -304,8 +304,10 @@ public class WorldFeedTests
     public void AFighterFightingForAPlacedOneIsAWaveFighter()
     {
         var wave = Mudman();
-        wave.Tower = 700;
+        wave.Fights = true;
         Assert.Equal("wave_fighter", WorldFeed.Kind(wave));
+        // Its placed fighter is in the fog: the client holds no unit for it.
+        Assert.Equal(-1, wave.Tower);
         Assert.Equal("mercenary", WorldFeed.Kind(new UnitState { Class = "ai_attacker" }));
         Assert.Equal("wave", WorldFeed.Kind(new UnitState { Class = "ai_creature" }));
         Assert.Equal("other", WorldFeed.Kind(new UnitState { Class = "ai_dummy" }));

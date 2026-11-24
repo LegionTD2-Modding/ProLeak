@@ -78,11 +78,16 @@ internal static class GameWorld
     /// <summary>The tower a wave fighter belongs to, or -1.</summary>
     public static short TowerOf(short fighter) => FighterLink.TowerOf(fighter, LinkSlot);
 
+    /// <summary>Whether the unit fights for a placed fighter, which this client may not hold (an enemy's in the fog).</summary>
+    public static bool Fights(short fighter) => FighterLink.Fights(fighter, LinkSlot);
+
     private static LinkEnd? LinkSlot(short id)
     {
         var props = Snapshot.UnitProperties;
         if (id < 0 || id >= props.Length || props[id] is not { } p) { return null; }
-        return new LinkEnd(p.TowerUnit, p.FighterUnit, (p.Flags.Get() & TargetFilter.Building) != 0, p.Owner.Get(), p.UnitClass ?? "");
+        var flags = p.Flags.Get();
+        var held = (p.UnitType.Get() ?? "").Length > 0 && (flags & TargetFilter.Dead) == 0;
+        return new LinkEnd(p.TowerUnit, p.FighterUnit, (flags & TargetFilter.Building) != 0, p.Owner.Get(), p.UnitClass ?? "", held);
     }
 
     /// <summary>The game's object for unit <paramref name="id"/> while its model is shown, else null.</summary>

@@ -19,6 +19,12 @@ public class FighterLinkTests
     private static short TowerOf(short id, Dictionary<short, LinkEnd> table) =>
         FighterLink.TowerOf(id, s => table.TryGetValue(s, out var e) ? e : null);
 
+    private static bool Fights(short id, Dictionary<short, LinkEnd> table) =>
+        FighterLink.Fights(id, s => table.TryGetValue(s, out var e) ? e : null);
+
+    // A slot the client has seen no unit on, or whose unit died.
+    private static LinkEnd Unheld() => new(-1, -1, false, 0, "", held: false);
+
     [Fact]
     public void ATowerAndTheFighterTheServerMadeForItAreLinked()
     {
@@ -65,5 +71,36 @@ public class FighterLinkTests
         Assert.Equal(FighterLink.NoUnit, TowerOf(7, table));
         Assert.Equal(FighterLink.NoUnit, TowerOf(3, table));
         Assert.Equal(FighterLink.NoUnit, FighterOf(-1, table));
+    }
+
+    [Fact]
+    public void AFighterLinkedToItsPlacedFighterFights()
+    {
+        var table = new Dictionary<short, LinkEnd> { [4] = Tower(fighter: 9), [9] = Fighter(tower: 4) };
+        Assert.True(Fights(9, table));
+        Assert.False(Fights(4, table));
+    }
+
+    // An enemy's placed fighters stay in the fog: the client gets the wave fighter alone, which
+    // names its placed fighter on a slot where the client holds no unit.
+    [Fact]
+    public void AFighterWhosePlacedFighterTheClientNeverHeldFights()
+    {
+        Assert.True(Fights(19, new Dictionary<short, LinkEnd> { [19] = Fighter(tower: 7, owner: 5) }));
+        Assert.True(Fights(19, new Dictionary<short, LinkEnd> { [7] = Unheld(), [19] = Fighter(tower: 7, owner: 5) }));
+        Assert.Equal(FighterLink.NoUnit, TowerOf(19, new Dictionary<short, LinkEnd> { [19] = Fighter(tower: 7, owner: 5) }));
+    }
+
+    [Fact]
+    public void ANameOnAStaleSlotOrAHeldUnitThatDisownsItIsNoFight()
+    {
+        // The placed fighter is on the client and names another fighter.
+        Assert.False(Fights(9, new Dictionary<short, LinkEnd> { [4] = Tower(fighter: 12), [9] = Fighter(tower: 4), [12] = Fighter(tower: 4) }));
+        // A tower, a worker, a self link or a dead unit on a slot that once held a wave fighter.
+        Assert.False(Fights(6, new Dictionary<short, LinkEnd> { [6] = Tower(tower: 2) }));
+        Assert.False(Fights(9, new Dictionary<short, LinkEnd> { [9] = Fighter(tower: 4, cls: "ai_worker") }));
+        Assert.False(Fights(7, new Dictionary<short, LinkEnd> { [7] = Fighter(tower: 7) }));
+        Assert.False(Fights(9, new Dictionary<short, LinkEnd> { [9] = new(4, -1, false, Me, "ai_fighter", held: false) }));
+        Assert.False(Fights(3, new Dictionary<short, LinkEnd>()));
     }
 }

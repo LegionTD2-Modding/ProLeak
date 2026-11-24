@@ -159,7 +159,7 @@ def test_unit_lookup_takes_a_unit(game):
 def test_a_placed_fighter_and_its_wave_fighter_link_each_other(game):
     frame = worlddata.frame()
     frame["units"][3]["wave_fighter"] = 41
-    frame["units"].append(worlddata._u(id=41, type="mudman_unit_id", owner=1, placed=7, **{"class": "ai_fighter"}))
+    frame["units"].append(worlddata._u(id=41, type="mudman_unit_id", owner=1, placed=7, fights=True, **{"class": "ai_fighter"}))
     game.world = json.dumps(frame)
     game.world_epoch += 1
     placed = as_plugin(lambda: world.unit(7))
@@ -167,6 +167,15 @@ def test_a_placed_fighter_and_its_wave_fighter_link_each_other(game):
     assert (placed.kind, copy.kind) == ("fighter", "wave_fighter")
     assert as_plugin(lambda: (placed.wave_fighter.id, copy.placed.id)) == (41, 7)
     assert as_plugin(lambda: (placed.placed, copy.wave_fighter)) == (None, None)
+
+
+def test_a_wave_fighter_whose_placed_fighter_is_in_the_fog_is_still_one(game):
+    frame = worlddata.frame()
+    frame["units"].append(worlddata._u(id=19, type="pulsebot_unit_id", owner=5, fights=True, **{"class": "ai_fighter"}))
+    game.world = json.dumps(frame)
+    game.world_epoch += 1
+    fighter = as_plugin(lambda: world.unit(19))
+    assert (fighter.kind, fighter.placed) == ("wave_fighter", None)
 
 
 def test_hidden_fighter(game):

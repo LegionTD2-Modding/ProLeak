@@ -217,6 +217,7 @@ internal sealed class SnapshotReader
             Hidden = !Snapshot.CachedActive[id] || Hidden(p) || GameWorld.FighterOf(id) >= 0,
             Generation = _generations!.Of(id),
             Tower = GameWorld.TowerOf(id),
+            Fights = GameWorld.Fights(id),
             Fighter = GameWorld.FighterOf(id),
             Target = p.AttackTarget.Get(),
             TargetedBy = p.AttackTargetedBy.Get()?.ToList() ?? new List<short>(),

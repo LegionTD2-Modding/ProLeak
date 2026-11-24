@@ -210,7 +210,7 @@ class Unit:
         """`fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`."""
         s = self._state()
         kind = _KINDS.get(s["class"], "other")
-        return "wave_fighter" if kind == "fighter" and s["placed"] >= 0 else kind
+        return "wave_fighter" if kind == "fighter" and s["fights"] else kind
 
     @property
     def info(self) -> UnitInfo | None:
@@ -360,7 +360,8 @@ class Unit:
 
     @property
     def placed(self) -> Unit | None:
-        """For a wave fighter, the placed fighter it fights for; else None."""
+        """For a wave fighter, the placed fighter it fights for; else None. None as well while the
+        game has not shown this client that placed fighter (an enemy's in the fog of war)."""
         return unit(self._state()["placed"])
 
     @property
