@@ -217,6 +217,16 @@ public interface IGameServices
     /// <summary>Forgets a kept unit panel.</summary>
     void UnitPanelDrop(long handle);
 
+    /// <summary>
+    /// Main thread. Stands on this client, for <paramref name="owner"/>, the placed fighter the
+    /// other team's wave fighter <paramref name="fighter"/> fought for in the last fight: its id,
+    /// or -1 when there is none to stand.
+    /// </summary>
+    short StandIn(short fighter, string owner);
+
+    /// <summary>Main thread. <paramref name="owner"/> lets go of the stand-in <paramref name="placed"/>.</summary>
+    void StandInRelease(short placed, string owner);
+
     /// <summary>Main thread. Whether the game's right click pings (as the player's option says), or never.</summary>
     void RightClickPings(bool on);
 
@@ -404,6 +414,8 @@ public sealed class NullGameServices : IGameServices
     public void UnitPanelShow(long handle) { }
     public void UnitPanelHide() { }
     public void UnitPanelDrop(long handle) { }
+    public short StandIn(short fighter, string owner) => -1;
+    public void StandInRelease(short placed, string owner) { }
     public void RightClickPings(bool on) { }
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }

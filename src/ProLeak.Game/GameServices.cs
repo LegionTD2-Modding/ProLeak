@@ -269,6 +269,10 @@ internal sealed class GameServices : IGameServices
 
     public void UnitPanelDrop(long handle) => Panels.Drop(handle);
 
+    public short StandIn(short fighter, string owner) => Started ? World.StandIns.Stand(fighter, owner) : World.GameWorld.NoUnit;
+
+    public void StandInRelease(short placed, string owner) => World.StandIns.Release(placed, owner);
+
     /// <summary>The unit dies or the game hides it: the panels that follow it are taken one last time.</summary>
     public void UnitLeaving(short unit) => _panels?.Leaving(unit);
 

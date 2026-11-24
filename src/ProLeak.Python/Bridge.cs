@@ -928,6 +928,22 @@ public sealed partial class Bridge
         return token;
     }
 
+    /// <summary>
+    /// Main thread. Stands the placed fighter that the other team's wave fighter
+    /// <paramref name="fighter"/> fought for in the last fight, for <paramref name="owner"/>: a
+    /// token whose release lets go of it, with the placed fighter's id; (0, -1) when there is none.
+    /// </summary>
+    public long[] StandIn(string owner, int fighter)
+    {
+        RequireMain("world.stand_in");
+        Require();
+        if (fighter < 0 || fighter > short.MaxValue) { throw new ArgumentException($"there is no unit {fighter}"); }
+        var placed = _s.Game.StandIn(Convert.ToInt16(fighter), owner);
+        if (placed < 0) { return new long[] { 0, -1 }; }
+        var token = _s.Owners.Add(owner, new OwnedAction("stand-in", () => _s.Game.StandInRelease(placed, owner)));
+        return new long[] { token, placed };
+    }
+
     /// <summary>Main thread. Shows a kept unit panel in the game's own.</summary>
     public void UnitPanelShow(long token)
     {
@@ -1622,6 +1638,7 @@ public sealed partial class Bridge
         ["UnitPanelTake"] = "ui",
         ["UnitPanelShow"] = "ui",
         ["UnitPanelHide"] = "ui",
+        ["StandIn"] = "world",
         ["PingsHold"] = "ui",
         ["PaneLook"] = "camera",
         ["PaneFit"] = "camera",

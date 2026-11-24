@@ -107,6 +107,26 @@ class TabFighter:
         return f"TabFighter({self.unit_type!r}, x={self.x:g}, z={self.z:g})"
 
 
+class StandIn:
+    """A placed fighter of the other team standing on this client, from
+    [stand_in][proleak.world.stand_in]."""
+
+    def __init__(self, token, unit_id):
+        self._token = token
+        self.unit_id: int = unit_id
+        """The placed fighter's id; [unit][proleak.world.unit] gives it while it stands."""
+
+    def remove(self) -> None:
+        """Takes it away; it goes anyway as the next fight begins or the plugin unloads. Another
+        plugin's stand-in of the same placed fighter keeps it on the board."""
+        if self._token is not None:
+            token, self._token = self._token, None
+            _runtime.bridge().Release(token)
+
+    def __repr__(self):
+        return f"StandIn({self.unit_id})"
+
+
 class Area:
     """A rectangle of the map, such as a player's lane.
 
@@ -1005,6 +1025,41 @@ def select(*units: Unit | int, add: bool = False) -> list[Unit]:
     with mapped():
         picked = json.loads(str(_runtime.bridge().SelectJson(_ids(units), bool(add))))
     return [u for u in (unit(i) for i in picked) if u is not None]
+
+
+def stand_in(fighter: TabFighter | int) -> StandIn | None:
+    """Stands on this client the placed fighter that a fighter of the other team fought for in the
+    last fight, until the next fight begins. The fog keeps the other team's placed fighters from
+    the client through the build phase; the stand-in is the placed fighter as the server sent its
+    fighter when that fight began (its type, values and abilities), on its build spot. The game
+    holds it as one of its units: hovering it, selecting it, its unit panel and its tooltips act as
+    for a unit of the other team seen in a fight. Only this computer sees it, and the client sends
+    the server nothing that names it (selecting it, ordering an attack on it). A stand-in takes no
+    orders.
+
+    Args:
+        fighter: A [TabFighter][proleak.world.TabFighter] of a player of the other team, or the id
+            of the fighter.
+
+    Returns:
+        The [StandIn][proleak.world.StandIn], or None in a fight, in a replay, for a fighter that
+        did not fight for the other team in the last fight, or when the client shows the placed
+        fighter itself.
+
+    Example:
+        from proleak import game, world
+
+        @game.on_build_phase
+        def last_build():
+            for p in world.enemies():
+                for f in p.tab_build():
+                    world.stand_in(f)
+    """
+    _runtime.require_main("world.stand_in")
+    fighter_id = fighter.unit_id if isinstance(fighter, TabFighter) else int(fighter)
+    with mapped():
+        token, placed = (int(v) for v in _runtime.bridge().StandIn(_runtime.owner_of(), fighter_id))
+    return None if token == 0 else StandIn(token, placed)
 
 
 def deselect(*units: Unit | int) -> None:

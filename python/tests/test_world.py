@@ -178,6 +178,18 @@ def test_a_wave_fighter_whose_placed_fighter_is_in_the_fog_is_still_one(game):
     assert (fighter.kind, fighter.placed) == ("wave_fighter", None)
 
 
+def test_a_fighter_of_the_other_team_stands_in_as_its_placed_fighter_until_removed(game):
+    build = as_plugin(lambda: world.player(5).tab_build())
+    tab = world.TabFighter({"type": "antler_unit_id", "unit": 10, "x": 72.5, "z": 91.0, "placed_at": 29800})
+    stood = as_plugin(lambda: world.stand_in(tab))
+    assert stood.unit_id == 9 and game.stand_ins == [("p.w", 9)]
+    assert as_plugin(lambda: world.stand_in(11)).unit_id == 8
+    stood.remove()
+    stood.remove()
+    assert game.stand_ins == [("p.w", 8)]
+    assert as_plugin(lambda: world.stand_in(build[0].unit_id)) is None
+
+
 def test_hidden_fighter(game):
     hidden = worlddata.frame()
     hidden["units"][2]["hidden"] = True

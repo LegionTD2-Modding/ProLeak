@@ -262,6 +262,7 @@ public static class Surface
         E("ui.panel.last-targeted-unit", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUnits", "lastUnitForAttackTargetedBy", "ui"),
         E("ui.panel.last-buffs-unit", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUnits", "lastTargetBuffsUnit", "ui"),
         E("world.game.z", SurfaceKind.Property, Game, GameService, "Z", "world"),
+        E("world.stand-ins.processors", SurfaceKind.Field, Game, Multiplayer, "MessageProcessor", "world"),
         E("world.game.units", SurfaceKind.Field, Game, GameService, "Units", "world"),
         E("world.game.selected", SurfaceKind.Field, Game, GameService, "SelectedUnits", "world"),
         M("world.select-unit", Game, "Assets.Api.SelectionApi", "SelectUnit", new[] { "System.Int16" }, "world"),

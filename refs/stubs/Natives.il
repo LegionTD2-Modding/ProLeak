@@ -2559,6 +2559,7 @@
 {
   .field public valuetype [GameData]aag.GameData.Actions.OrderStrings orderString
   .field public int16[] units
+  .field public int16 target
   .field public valuetype aag.Natives.Lib.Primitives.Point point
   .field public string abilityType
   .method public hidebysig specialname rtspecialname
@@ -2657,6 +2658,11 @@
     IL_0001:  throw
   } // end of method BuildMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.BuildMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.CancelTrainMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public int16 unit
+} // end of class aag.Natives.Lib.Networking.Messages.CancelTrainMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.ChooseExtraGoldVariantMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {
@@ -3512,6 +3518,11 @@
     IL_0001:  throw
   } // end of method RefreshSuddenDeathCountMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.RefreshSuddenDeathCountMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.RequestSyncUnitMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public int16 unit
+} // end of class aag.Natives.Lib.Networking.Messages.RequestSyncUnitMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.ResearchMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {

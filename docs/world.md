@@ -83,6 +83,17 @@ team it holds the build as it stands. Each `TabFighter` has `unit_type`, `unit_i
 it was then), the build spot `x` and `z` on the player's lane, and `placed_at` (game time, in
 milliseconds).
 
+`world.stand_in(fighter)` puts on your client the placed fighter that a fighter of the other
+team fought for in the last fight (`fighter` is a `TabFighter` from `tab_build()`, or the
+fighter's id). The fog hides the other team's placed fighters through the build phase. A
+stand-in is that placed fighter on its build spot, as the server sent its fighter when the fight
+began, and the game holds it as one of its units: hovering it, selecting it, its unit panel and
+its tooltips work as for a unit of the other team during a fight. Only your computer sees it. It
+takes no orders, and your client sends the server nothing that names it. It goes when the next
+fight begins, when you call `remove()` on the returned `StandIn`, or when the plugin unloads.
+`stand_in` returns None during a fight, in a replay, and when your client already shows that
+placed fighter.
+
 `Team` has `id`, `players`, `king` (a `Unit`) and `leaked(wave=None)`, the sum of its players'
 leak percent.
 

@@ -455,7 +455,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "WorldHeaderJson": "world", "WorldUnitJson": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "SelectJson": "world", "Deselect": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "PingsHold": "ui", "PaneLook": "camera",
+             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "SelectJson": "world", "Deselect": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "StandIn": "world", "PingsHold": "ui", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -759,6 +759,15 @@ class FakeBridge:
         return 0 if unit == 99 else 700 + unit
 
     def UnitPanelShow(self, token): self.panels_shown.append(token)
+
+    def StandIn(self, owner, fighter):
+        """Fighters 10 and 11 fought for placed fighters 9 and 8; any other id has no stand-in."""
+        placed = {10: 9, 11: 8}.get(fighter)
+        if placed is None:
+            return [0, -1]
+        stand_ins = self.__dict__.setdefault("stand_ins", [])
+        stand_ins.append((owner, placed))
+        return [self.Own(owner, "stand-in", lambda: stand_ins.remove((owner, placed))), placed]
 
     def UnitPanelHide(self): self.panels_hidden += 1
 

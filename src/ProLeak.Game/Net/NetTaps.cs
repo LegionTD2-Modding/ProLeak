@@ -279,6 +279,7 @@ internal static class NetTaps
         }
         r.Dispatched = true;
         _tracker.OnMessage(__instance);
+        World.StandIns.Received(__instance);
         Capture?.Invoke(__instance, CaptureSide.Server);
         Record?.Invoke(__instance, CaptureSide.Server, r.Raw);
         CuratedIn.TryGetValue(type, out var maps);
@@ -351,7 +352,11 @@ internal static class NetTaps
     {
         __state = null;
         if (!PatchGuard.Active(__originalMethod)) { return true; }
-        try { ServerViewTap.Rewrite(m); }
+        try
+        {
+            ServerViewTap.Rewrite(m);
+            if (!World.StandIns.Sends(m)) { return false; }
+        }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
         bool send;
         try { send = SendCore(m, out __state); }

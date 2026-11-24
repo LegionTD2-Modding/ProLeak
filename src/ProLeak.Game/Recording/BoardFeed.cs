@@ -249,7 +249,7 @@ internal static class BoardFeed
 
     // The tower a fighter fights for, standing where the fighter was made: the fighter's keyframe
     // as the tower's (it neither moves nor fights). New, or a full sync of a tower the client has.
-    private static byte[] TowerOf(ForceSyncUnitMessage kf, short tower, long tick, IReadOnlyList<ushort> abilities, IReadOnlyList<ushort> buffs, bool isNew) =>
+    internal static byte[] TowerOf(ForceSyncUnitMessage kf, short tower, long tick, IReadOnlyList<ushort> abilities, IReadOnlyList<ushort> buffs, bool isNew) =>
         Batch(tick, w => WriteUnit(w, kf, new UnitWrite
         {
             Tick = tick, Unit = tower, IsNew = isNew, Position = kf.creationPosition, Velocity = new Velocity(0f, 0f), AttackTarget = NoUnit,

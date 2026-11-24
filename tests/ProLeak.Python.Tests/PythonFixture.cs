@@ -235,6 +235,15 @@ public sealed class FakeGame : IGameServices
     public void UnitPanelShow(long handle) => PanelsShown.Add(handle);
     public void UnitPanelHide() => PanelsHidden++;
     public void UnitPanelDrop(long handle) => Panels.Remove(handle);
+    /// <summary>Fighter 10 fought for placed fighter 9; no other fighter has a stand-in.</summary>
+    public List<(short Placed, string Owner)> StandIns { get; } = new();
+    public short StandIn(short fighter, string owner)
+    {
+        if (fighter != 10) { return -1; }
+        StandIns.Add((9, owner));
+        return 9;
+    }
+    public void StandInRelease(short placed, string owner) => StandIns.Remove((placed, owner));
     public List<bool> RightClickPingsSet { get; } = new();
     public void RightClickPings(bool on) => RightClickPingsSet.Add(on);
     /// <summary>Units 3 and 7 can be selected; the selection as the game holds it.</summary>

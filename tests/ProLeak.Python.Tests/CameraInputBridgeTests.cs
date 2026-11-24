@@ -207,6 +207,22 @@ public class CameraInputBridgeTests
     }
 
     [Fact]
+    public void AStandInIsHeldForItsPluginAndLetGoWithItOrItsToken()
+    {
+        Kind("Normal");
+        Assert.Equal(new long[] { 0, -1 }, _f.Main.Run(() => _f.Runtime.Bridge.StandIn("t.p", 11)));
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.StandIn("t.p", -1)));
+        var stood = _f.Main.Run(() => _f.Runtime.Bridge.StandIn("t.p", 10));
+        Assert.Equal(9L, stood[1]);
+        _f.Main.Run(() => _f.Runtime.Bridge.StandIn("t.q", 10));
+        Assert.Equal(new[] { "t.p", "t.q" }, _f.Game.StandIns.Where(s => s.Placed == 9).Select(s => s.Owner));
+        _f.Main.Run(() => _f.Runtime.Bridge.Release(stood[0]));
+        _f.Runtime.Owners.ReleaseAll("t.q");
+        Assert.Empty(_f.Game.StandIns);
+        _f.Conn.Current = ConnectionSnapshot.Menu;
+    }
+
+    [Fact]
     public void RightClickPingsStayOffWhileAnyPluginHoldsThemAndComeBackAfterTheLast()
     {
         Kind("Normal");
