@@ -126,7 +126,7 @@ fight under way. The next build phase brings back the wide view.
 
 The game's stream client knows only the 2v2 map. In a 4v4 game the overview splits the screen in
 four the same way: the AB and CD lanes on the left, EF and GH on the right. Each quarter shows its
-pair's two lanes, or only the lane it builds on when the pair builds together, and cuts to its
+pair's two lanes, or the middle it builds in when the pair builds together, and cuts to its
 side's king once both of its players have finished the wave. When both quarters of a side show the
 king, they become one half. Turned on again in a fight (from the standard view), the overview shows
 at once the king of each pair that has already finished. Each quarter looks a little past the foot
@@ -278,7 +278,9 @@ The mouse on a line shows, for that player:
 only the mercenaries and king upgrades each player sends beside the board, on the left (no name, no
 arrow; a click still takes the mouse to the line of the player they go to). It also lays under each
 lane the mercenaries its player sends and the king upgrades they bought for the wave, faded while
-queued, and hides the game's bars over each fighter whose icon lies on the ground.
+queued, and hides the game's bars over each fighter whose icon lies on the ground. A pair building
+together counts as one player: one row under the middle they build in holds what both send, and a
+row past their name cards holds the mercenaries both receive.
 
 ++ctrl++ held shows each fighter on the ground (with ++tab++, autotab or a name under the mouse)
 as its types in place of its icon: its attack type over the top-left half and its armor type over
@@ -325,7 +327,8 @@ on the ground** under **Replay settings** picks what the mark shows: the result 
 time into the fight it came, and on a clear the share of the lane's fighters still standing (such
 as `75%  0:42`, the percent as a leak's is); with nothing ticked there is no mark. A name card lies
 on the floor past the top of the lane, under the units, without the flag, as far from the lane as
-the sends under its foot; a pair building together shows both cards side by side. The guild emblem
+the sends under its foot; a pair building together shows both cards side by side past the middle
+they build in. The guild emblem
 the game stands under each lane is hidden while a game is watched, and so is the yellow arrow it
 raises over the recorded player's towers that gold can upgrade, the orange arrow a targeted legion
 spell raises over each tower its player may pick, and the line the game floats over the flag at a

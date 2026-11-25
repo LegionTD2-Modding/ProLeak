@@ -73,19 +73,19 @@ internal static class GroundCards
     {
         var stickers = Stickers?.GetValue(null) as LoadingStickerProperties[];
         Laid.Clear();
-        foreach (var kv in LaneCards.Of(PlayerApi.GetPlayingPlayers(), Partner, BuiltOn).OrderBy(kv => kv.Key))
+        foreach (var (region, players) in LaneCards.Of(PlayerApi.GetPlayingPlayers(), WatchLanes.Partner))
         {
-            var lane = SquareApi.GetRegion("Lane" + kv.Key).Area;
+            var lane = SquareApi.GetRegion(region).Area;
             if (lane.Width <= 0f) { continue; }
-            var width = kv.Value.Count > 1 ? LaneRows.PairCardWidth : LaneRows.CardWidth;
-            var left = lane.Center.x - width * kv.Value.Count / 2f;
+            var width = players.Count > 1 ? LaneRows.PairCardWidth : LaneRows.CardWidth;
+            var left = lane.Center.x - width * players.Count / 2f;
             var (near, far) = LaneRows.Cards(lane.TopRight.z);
-            for (var i = 0; i < kv.Value.Count; i++)
+            for (var i = 0; i < players.Count; i++)
             {
                 var x = left + i * width;
                 var box = new GroundBox(x, near, x + width, far);
-                var card = Card(kv.Value[i], stickers);
-                Laid.Add((kv.Value[i], Looked(card, box, picked: false), Looked(card, box, picked: true), box));
+                var card = Card(players[i], stickers);
+                Laid.Add((players[i], Looked(card, box, picked: false), Looked(card, box, picked: true), box));
             }
         }
     }
@@ -100,11 +100,6 @@ internal static class GroundCards
     /// <summary>The card the loading screen showed of a player, or null when it never drew one.</summary>
     internal static LoadingStickerProperties? Sticker(ushort player) =>
         Stickers?.GetValue(null) is LoadingStickerProperties[] stickers && player < stickers.Length ? stickers[player] : null;
-
-    private static ushort? Partner(ushort player) =>
-        Snapshot.PlayerProperties[player].IsDualBuilding.Get() && player < PlayerProperties.CrossPartner.Length ? PlayerProperties.CrossPartner[player] : null;
-
-    private static bool BuiltOn(ushort lane, ushort a, ushort b) => SpectatorOverview.BuiltOn(SquareApi.GetRegion("Lane" + lane).Area, a, b);
 
     // A player's card as the loading screen had it; the name without the game's markup, the player's own colour.
     private static Dictionary<string, object?> Card(ushort player, LoadingStickerProperties[]? stickers)

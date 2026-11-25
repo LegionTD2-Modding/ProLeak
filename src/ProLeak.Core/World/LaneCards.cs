@@ -1,41 +1,35 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 
 namespace ProLeak.Core.World;
 
 /// <summary>
-/// Whose card stands at the foot of each lane: each player's at their own lane; a pair building
-/// together side by side at the lane they build on (the lower-numbered player's while they have
-/// built on both or neither), in slot order.
+/// Where each player builds, and so where their card, their sends and their camera stand: their
+/// own lane (region <c>Lane1</c> to <c>Lane8</c>), or, for a pair building together, the middle
+/// the pair shares (<c>Mid12</c>, <c>Mid34</c>, <c>Mid56</c>, <c>Mid78</c>). The game files a
+/// tower in the middle as a dual build and the pair builds there alone from then on.
 /// </summary>
 public static class LaneCards
 {
+    /// <summary>The region <paramref name="player"/> builds in.</summary>
+    /// <param name="partner">A player's dual-build partner while they build together, else null.</param>
+    public static string RegionOf(ushort player, Func<ushort, ushort?> partner)
+    {
+        if (partner(player) is not { } other || other == player) { return "Lane" + player.ToString(CultureInfo.InvariantCulture); }
+        var (a, b) = player < other ? (player, other) : (other, player);
+        return "Mid" + a.ToString(CultureInfo.InvariantCulture) + b.ToString(CultureInfo.InvariantCulture);
+    }
+
+    /// <summary>Each region the playing players build in, west to east by slot, with its players in slot order.</summary>
     /// <param name="playing">The playing players.</param>
     /// <param name="partner">A player's dual-build partner while they build together, else null.</param>
-    /// <param name="builtOn">Whether a pair has a tower in a player's lane.</param>
-    public static IReadOnlyDictionary<ushort, IReadOnlyList<ushort>> Of(IEnumerable<ushort> playing, Func<ushort, ushort?> partner,
-        Func<ushort, ushort, ushort, bool> builtOn)
-    {
-        var players = playing.OrderBy(p => p).ToList();
-        var lanes = new Dictionary<ushort, IReadOnlyList<ushort>>();
-        var placed = new HashSet<ushort>();
-        foreach (var p in players)
-        {
-            if (placed.Contains(p)) { continue; }
-            if (partner(p) is { } q && q != p && players.Contains(q) && !placed.Contains(q))
-            {
-                var (a, b) = p < q ? (p, q) : (q, p);
-                var onA = builtOn(a, a, b);
-                var onB = builtOn(b, a, b);
-                lanes[onB && !onA ? b : a] = new[] { a, b };
-                placed.Add(a);
-                placed.Add(b);
-                continue;
-            }
-            lanes[p] = new[] { p };
-            placed.Add(p);
-        }
-        return lanes;
-    }
+    public static IReadOnlyList<(string Region, IReadOnlyList<ushort> Players)> Of(IEnumerable<ushort> playing, Func<ushort, ushort?> partner) =>
+        playing.OrderBy(p => p)
+            .GroupBy(p => RegionOf(p, partner))
+            .Select(g => (g.Key, InSlotOrder(g)))
+            .ToList();
+
+    private static IReadOnlyList<ushort> InSlotOrder(IEnumerable<ushort> players) => players.OrderBy(p => p).ToList();
 }

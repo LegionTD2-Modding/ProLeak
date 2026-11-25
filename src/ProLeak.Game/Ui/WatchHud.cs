@@ -699,7 +699,7 @@ internal static class WatchHud
         var placed = _hoverAuto ? IconsSetting() : ProLeak.Core.Recording.AutotabIcons.Over;
         var ground = placed == ProLeak.Core.Recording.AutotabIcons.Ground;
         GroundOverlay.Set(Fighters, players.SelectMany(p => OverviewHover.Fighters(p, bars: _hoverAll, _types, grown: _hoverLegion && p == _hover, ground: ground)).ToList());
-        GroundOverlay.Set(Sends, _hoverAll ? players.Select(SendsUnder).Where(i => i != null).ToList() : new List<object?>());
+        GroundOverlay.Set(Sends, _hoverAll ? SendRows(players) : new List<object?>());
         FighterBodies.Hide(placed == ProLeak.Core.Recording.AutotabIcons.Alone ? players.SelectMany(OverviewHover.Units) : Enumerable.Empty<short>());
         _hoverShown = players.Count > 0;
     }
@@ -711,18 +711,43 @@ internal static class WatchHud
         Guard(SendHover);
     }
 
-    // Under a lane: what its player sends to their target and the king upgrades they bought, for the wave.
-    private static object? SendsUnder(ushort player)
+    // Under the lane each asked player builds in (WatchLanes): what its players send to their
+    // targets and the king upgrades they bought, for the wave, as one row. Past the cards of a pair
+    // building together: what the pair receives, as one row.
+    private static List<object?> SendRows(IReadOnlyList<ushort> players)
     {
-        var lane = SquareApi.GetRegion("Lane" + player).Area;
-        if (lane.Width <= 0f) { return null; }
         var wave = HudApi.GetWaveNumber();
         var fight = WatchPhase.Fight;
-        var defender = Defender(player);
-        var icons = Mercenaries(player, defender, wave, fight).Concat(KingUpgrades(player, defender, wave, fight)).ToList();
-        if (icons.Count == 0) { return null; }
-        var (near, far) = LaneRows.Sends(lane.BottomLeft.z);
-        return GroundOverlay.Item("sends", lane.BottomLeft.x, near, lane.TopRight.x, far, new Dictionary<string, object?> { ["icons"] = icons });
+        var rows = new List<object?>();
+        foreach (var lane in players.Select(WatchLanes.RegionOf).Distinct())
+        {
+            var area = SquareApi.GetRegion(lane).Area;
+            if (area.Width <= 0f) { continue; }
+            var members = PlayerApi.GetPlayingPlayers().Where(p => WatchLanes.RegionOf(p) == lane).ToList();
+            var sent = LaneRows.Merge(members.SelectMany(p => Mercenaries(p, Defender(p), wave, fight).Concat(KingUpgrades(p, Defender(p), wave, fight))));
+            if (sent.Count > 0)
+            {
+                var (near, far) = LaneRows.Sends(area.BottomLeft.z);
+                rows.Add(GroundOverlay.Item("sends", area.BottomLeft.x, near, area.TopRight.x, far, new Dictionary<string, object?> { ["icons"] = sent }));
+            }
+            var received = members.Count > 1 || members.Any(p => WatchLanes.Partner(p) != null)
+                ? LaneRows.Merge(members.SelectMany(p => Received(p, wave, fight)))
+                : new List<object?>();
+            if (received.Count > 0)
+            {
+                var (near, far) = LaneRows.Received(area.TopRight.z);
+                rows.Add(GroundOverlay.Item("sends", area.BottomLeft.x, near, area.TopRight.x, far, new Dictionary<string, object?> { ["icons"] = received }));
+            }
+        }
+        return rows;
+    }
+
+    // What a player receives for the wave: as the game files it once known, else what their
+    // attackers show sent and queued.
+    private static IEnumerable<object?> Received(ushort player, int wave, bool fight)
+    {
+        if (Snapshot.PlayerProperties[player].MercenariesReceivedPerWave.ContainsKey(wave)) { return Mercenaries(player, player, wave, fight); }
+        return PlayerApi.GetPlayingPlayers().Where(s => s != player && Defender(s) == player).SelectMany(s => Mercenaries(s, player, wave, fight));
     }
 
     // Space, Tab, Q and Ctrl, through the game's own input, which leaves out its keys while a menu,

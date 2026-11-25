@@ -344,23 +344,10 @@ internal static class SpectatorOverview
         if (GameObject.Find("SplitCamera")?.GetComponent<Camera>() is { } split) { split.farClipPlane = FarClip; }
     }
 
-    /// <summary>Whether either player has a tower standing in the lane.</summary>
-    internal static bool BuiltOn(Rectangle lane, ushort a, ushort b)
-    {
-        for (short unit = 0; unit < Snapshot.UnitProperties.Length; unit++)
-        {
-            var p = Snapshot.UnitProperties[unit];
-            if (p == null || !Snapshot.CachedActive[unit] || (p.Flags.Get() & TargetFilter.Building) == 0) { continue; }
-            var owner = p.Owner.Get();
-            if ((owner == a || owner == b) && lane.ContainsPoint(Snapshot.CachedPosition[unit])) { return true; }
-        }
-        return false;
-    }
-
     /// <summary>
     /// The 4v4 overview: four panes, one per pair of lanes, laid out as the stream camera lays out
     /// its two halves. A pair's pane shows its two lanes from the build area to where the wave
-    /// spawns, or only the lane it builds on when its players build together; once both players
+    /// spawns, or the middle it builds in when its players build together; once both players
     /// have finished the wave it cuts to its side's king (three seconds later when the last of them
     /// leaked), and back at the next build phase. When both pairs of a side show their king, the
     /// side's two panes become one. At the end, each side's king shows in its half, with the game's
@@ -527,17 +514,12 @@ internal static class SpectatorOverview
             ScreenPanes.Shared.LookFrom(pane, new Vector3(at.x, 0f, at.z) + FromKing * ZoomNow);
         }
 
-        // The pair's lanes, or the one it builds on together.
+        // The pair's lanes, or the middle it builds in together.
         private static void Show(int pane, int pair)
         {
             var (a, b) = Pairs[pair];
-            var lanes = new[] { SquareApi.GetRegion("Lane" + a).Area, SquareApi.GetRegion("Lane" + b).Area }.Where(r => r.Width > 0f).ToArray();
+            var lanes = new[] { a, b }.Select(WatchLanes.RegionOf).Distinct().Select(r => SquareApi.GetRegion(r).Area).Where(r => r.Width > 0f).ToArray();
             if (lanes.Length == 0) { return; }
-            if (lanes.Length == 2 && (Snapshot.PlayerProperties[a].IsDualBuilding.Get() || Snapshot.PlayerProperties[b].IsDualBuilding.Get()))
-            {
-                var built = lanes.Where(r => BuiltOn(r, a, b)).ToArray();
-                if (built.Length == 1) { lanes = built; }
-            }
             var tool = PaneTuning.Shared.Of(TopDown.On);
             var toward = Convert.ToSingle(tool.TowardKing);
             ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot - toward,

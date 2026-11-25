@@ -7,23 +7,37 @@ namespace ProLeak.Core.Tests;
 
 public class LaneCardsTests
 {
-    private static string Shown(IReadOnlyDictionary<ushort, IReadOnlyList<ushort>> lanes) =>
-        string.Join(" ", lanes.OrderBy(kv => kv.Key).Select(kv => kv.Key + ":" + string.Join(",", kv.Value)));
+    private static string Shown(IReadOnlyList<(string Region, IReadOnlyList<ushort> Players)> lanes) =>
+        string.Join(" ", lanes.Select(l => l.Region + ":" + string.Join(",", l.Players)));
+
+    // Players 3 and 4 build together.
+    private static ushort? Partner(ushort p) => p is 3 or 4 ? System.Convert.ToUInt16(p == 3 ? 4 : 3) : null;
 
     [Fact]
     public void EachPlayerStandsAtTheirOwnLane()
     {
-        Assert.Equal("1:1 2:2 5:5", Shown(LaneCards.Of(new ushort[] { 5, 1, 2 }, _ => null, (_, _, _) => false)));
+        Assert.Equal("Lane1:1 Lane2:2 Lane5:5", Shown(LaneCards.Of(new ushort[] { 5, 1, 2 }, _ => null)));
     }
 
     [Fact]
-    public void APairBuildingTogetherStandsSideBySideAtTheLaneTheyBuildOn()
+    public void APairBuildingTogetherStandsSideBySideAtTheirMiddle()
     {
-        ushort? Partner(ushort p) => p is 3 or 4 ? System.Convert.ToUInt16(p == 3 ? 4 : 3) : null;
-        // They build on lane 4.
-        Assert.Equal("1:1 4:3,4", Shown(LaneCards.Of(new ushort[] { 1, 3, 4 }, Partner, (lane, _, _) => lane == 4)));
-        // Not built yet, or on both: the lower-numbered player's lane.
-        Assert.Equal("1:1 3:3,4", Shown(LaneCards.Of(new ushort[] { 1, 3, 4 }, Partner, (_, _, _) => false)));
-        Assert.Equal("1:1 3:3,4", Shown(LaneCards.Of(new ushort[] { 1, 3, 4 }, Partner, (_, _, _) => true)));
+        Assert.Equal("Lane1:1 Mid34:3,4 Lane5:5", Shown(LaneCards.Of(new ushort[] { 5, 4, 1, 3 }, Partner)));
+        Assert.Equal("Mid34", LaneCards.RegionOf(4, Partner));
+        Assert.Equal("Mid34", LaneCards.RegionOf(3, Partner));
+        Assert.Equal("Lane5", LaneCards.RegionOf(5, Partner));
+    }
+
+    [Fact]
+    public void APlayerWhosePartnerLeftStillBuildsInTheMiddle()
+    {
+        Assert.Equal("Lane1:1 Mid34:4", Shown(LaneCards.Of(new ushort[] { 4, 1 }, Partner)));
+    }
+
+    [Fact]
+    public void APartnerOfItselfBuildsOnItsOwnLane()
+    {
+        Assert.Equal("Lane7:7", Shown(LaneCards.Of(new ushort[] { 7 }, p => p)));
+        Assert.Equal("Lane7", LaneCards.RegionOf(7, p => p));
     }
 }
