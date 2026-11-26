@@ -77,7 +77,7 @@ internal static class GroundSwords
         if (marked != _marked)
         {
             Drop();
-            if (glow is { } lane && WatchLanes.AreaOf(System.Convert.ToUInt16(lane)) is var area && area.Width > 0f)
+            if (glow is { } lane && World.BuildRegions.AreaOf(System.Convert.ToUInt16(lane)) is var area && area.Width > 0f)
             {
                 Glows.Add(Emitter(new Vector3(area.TopLeft.x, 0f, area.Center.z)));
                 Glows.Add(Emitter(new Vector3(area.TopRight.x, 0f, area.Center.z)));

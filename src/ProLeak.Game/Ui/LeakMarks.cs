@@ -17,7 +17,8 @@ namespace ProLeak.Game.Ui;
 /// CLEARED in green, with how long into the fight it came and, on a clear, the share of the lane's
 /// fighters still standing; over the units' life bars, until the fight ends (gone before the
 /// fighters go back to their lanes). The marks make no sound; the game's own leak pings sound as
-/// they always do. What a jump passes over is not marked. Main thread.
+/// they always do. What a jump passes over is not marked. A pair building together gets one mark,
+/// in the middle they share, once both have their result. Main thread.
 /// </summary>
 internal static class LeakMarks
 {
@@ -54,7 +55,7 @@ internal static class LeakMarks
         if (Recording.PlaybackAudio.Muted) { Leaks.Skip(leaked); }
         else
         {
-            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked))
+            foreach (var leak in Leaks.Fresh(HudApi.GetWaveNumber(), leaked, BuildRegions.Lead))
             {
                 var seconds = (Snapshot.CurrentTime - WatchHud.FightFrom) / 1000f;
                 Shown[leak.Player] = (leak, seconds, leak.Cleared ? Survivors(leak.Player) : null);
@@ -65,7 +66,7 @@ internal static class LeakMarks
         var marks = Marks();
         foreach (var kv in Shown.OrderBy(kv => kv.Key))
         {
-            var lane = SquareApi.GetRegion("Lane" + kv.Key).Area;
+            var lane = BuildRegions.AreaOf(kv.Key);
             if (lane.Width <= 0f) { continue; }
             var (leak, seconds, survivors) = kv.Value;
             if (LaneMarkText.Mark(leak, marks, seconds, survivors) is not { } read) { continue; }
@@ -78,10 +79,12 @@ internal static class LeakMarks
         GroundOverlay.Set(Owner, items);
     }
 
-    // The share of a player's fighters still standing: each tower's fighter alive, of every tower on the lane.
+    // The share of the fighters still standing on a player's lane (both partners' for a pair
+    // building together): each tower's fighter alive, of every tower there.
     private static int? Survivors(ushort player)
     {
-        var towers = Scoreboard.GetGridData(player).Values.Select(g => g.UnitId).Where(GameWorld.UnitSlot).ToList();
+        var towers = BuildRegions.With(player).DefaultIfEmpty(player).SelectMany(p => Scoreboard.GetGridData(p).Values)
+            .Select(g => g.UnitId).Where(GameWorld.UnitSlot).ToList();
         return LaneMarkText.Survivors(towers.Count(t => GameWorld.FighterOf(t) is var f and >= 0 && GameWorld.IsAlive(f)), towers.Count);
     }
 

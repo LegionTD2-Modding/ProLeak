@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -42,15 +43,24 @@ public sealed class LaneLeaks
     /// <summary>
     /// The leaks and clears not told yet: <paramref name="leaked"/> holds each player's leaked
     /// percent per wave as the game has it (0 for a clear); only <paramref name="wave"/>'s count.
+    /// Players sharing a lane (<paramref name="lead"/> gives each the lowest slot building there)
+    /// count as one, told once all of them have their result, with the average of their percents
+    /// (each fights a wave of the same bounty) under the lead's slot.
     /// </summary>
-    public IReadOnlyList<LaneLeak> Fresh(int wave, IReadOnlyDictionary<ushort, IReadOnlyDictionary<int, float>> leaked)
+    public IReadOnlyList<LaneLeak> Fresh(int wave, IReadOnlyDictionary<ushort, IReadOnlyDictionary<int, float>> leaked, Func<ushort, ushort>? lead = null)
     {
+        lead ??= p => p;
         _told.RemoveWhere(k => !leaked.TryGetValue(k.Player, out var waves) || !waves.ContainsKey(k.Wave));
         var fresh = new List<LaneLeak>();
-        foreach (var kv in leaked.OrderBy(kv => kv.Key))
+        foreach (var lane in leaked.Keys.GroupBy(lead).OrderBy(g => g.Key))
         {
-            if (!kv.Value.TryGetValue(wave, out var percent) || !_told.Add((kv.Key, wave))) { continue; }
-            fresh.Add(new LaneLeak(kv.Key, wave, percent));
+            var percents = new List<float>();
+            foreach (var p in lane)
+            {
+                if (leaked[p].TryGetValue(wave, out var percent)) { percents.Add(percent); }
+            }
+            if (percents.Count < lane.Count() || percents.Count == 0 || !_told.Add((lane.Key, wave))) { continue; }
+            fresh.Add(new LaneLeak(lane.Key, wave, percents.Average()));
         }
         return fresh;
     }

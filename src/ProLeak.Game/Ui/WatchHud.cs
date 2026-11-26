@@ -309,7 +309,7 @@ internal static class WatchHud
         var fight = WatchPhase.Fight;
         if (!fight)
         {
-            var lane = SquareApi.GetRegion("Lane" + owner).Area;
+            var lane = World.BuildRegions.AreaOf(owner);
             var places = PlannedBuilds.For(owner, HudApi.GetWaveNumber()) is { } plan
                 ? plan.Select(f => (f.X, f.Y))
                 : Scoreboard.GetGridData(owner).Keys.Select(c => LaneFocus.Cell(c.x, c.y));
@@ -323,7 +323,7 @@ internal static class WatchHud
             return MapApi.Get("units", p.UnitType.Get(), "unitclass") == "ai_fighter";
         }).ToList();
         if (fighters.Count > 0) { return Extensions.GetCenterOfMass(fighters); }
-        if (Snapshot.CurrentTime - _fightFrom <= FightersOut) { return SquareApi.GetRegion("Lane" + owner).Area.Center; }
+        if (Snapshot.CurrentTime - _fightFrom <= FightersOut) { return World.BuildRegions.AreaOf(owner).Center; }
         return SquareApi.GetRegion(PlayerApi.IsPlayerAlly(owner, 1) ? "LCorridorTop" : "RCorridorTop").Area.Center;
     }
 
@@ -711,7 +711,7 @@ internal static class WatchHud
         Guard(SendHover);
     }
 
-    // Under the lane each asked player builds in (WatchLanes): what its players send to their
+    // Under the lane each asked player builds in (BuildRegions): what its players send to their
     // targets and the king upgrades they bought, for the wave, as one row. Past the cards of a pair
     // building together: what the pair receives, as one row.
     private static List<object?> SendRows(IReadOnlyList<ushort> players)
@@ -719,18 +719,18 @@ internal static class WatchHud
         var wave = HudApi.GetWaveNumber();
         var fight = WatchPhase.Fight;
         var rows = new List<object?>();
-        foreach (var lane in players.Select(WatchLanes.RegionOf).Distinct())
+        foreach (var lane in players.Select(World.BuildRegions.RegionOf).Distinct())
         {
             var area = SquareApi.GetRegion(lane).Area;
             if (area.Width <= 0f) { continue; }
-            var members = PlayerApi.GetPlayingPlayers().Where(p => WatchLanes.RegionOf(p) == lane).ToList();
+            var members = PlayerApi.GetPlayingPlayers().Where(p => World.BuildRegions.RegionOf(p) == lane).ToList();
             var sent = LaneRows.Merge(members.SelectMany(p => Mercenaries(p, Defender(p), wave, fight).Concat(KingUpgrades(p, Defender(p), wave, fight))));
             if (sent.Count > 0)
             {
                 var (near, far) = LaneRows.Sends(area.BottomLeft.z);
                 rows.Add(GroundOverlay.Item("sends", area.BottomLeft.x, near, area.TopRight.x, far, new Dictionary<string, object?> { ["icons"] = sent }));
             }
-            var received = members.Count > 1 || members.Any(p => WatchLanes.Partner(p) != null)
+            var received = members.Count > 1 || members.Any(p => World.BuildRegions.Partner(p) != null)
                 ? LaneRows.Merge(members.SelectMany(p => Received(p, wave, fight)))
                 : new List<object?>();
             if (received.Count > 0)

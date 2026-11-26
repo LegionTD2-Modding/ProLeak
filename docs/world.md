@@ -80,8 +80,8 @@ A `Player` compares equal to its slot number and converts with `int()`, so
 fighters their last fight started with, those that fell in it included; the game clears it as a
 fight starts and fills it in the first seconds, as the towers turn into fighters. For your own
 team it holds the build as it stands. Each `TabFighter` has `unit_type`, `unit_id` (the unit
-it was then), the build spot `x` and `z` on the player's lane, and `placed_at` (game time, in
-milliseconds).
+it was then), the build spot `x` and `z` on the player's lane (in the middle they share, for a
+pair building together), and `placed_at` (game time, in milliseconds).
 
 `world.stand_in(fighter)` puts on your client the placed fighter that a fighter of the other
 team fought for in the last fight (`fighter` is a `TabFighter` from `tab_build()`, or the

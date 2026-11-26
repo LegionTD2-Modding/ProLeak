@@ -518,7 +518,7 @@ internal static class SpectatorOverview
         private static void Show(int pane, int pair)
         {
             var (a, b) = Pairs[pair];
-            var lanes = new[] { a, b }.Select(WatchLanes.RegionOf).Distinct().Select(r => SquareApi.GetRegion(r).Area).Where(r => r.Width > 0f).ToArray();
+            var lanes = new[] { a, b }.Select(World.BuildRegions.RegionOf).Distinct().Select(r => SquareApi.GetRegion(r).Area).Where(r => r.Width > 0f).ToArray();
             if (lanes.Length == 0) { return; }
             var tool = PaneTuning.Shared.Of(TopDown.On);
             var toward = Convert.ToSingle(tool.TowardKing);

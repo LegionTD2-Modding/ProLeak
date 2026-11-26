@@ -6,14 +6,14 @@ using aag.Natives.Api;
 using aag.Natives.Lib.Primitives;
 using aag.Natives.Lib.Properties;
 
-namespace ProLeak.Game.Ui;
+namespace ProLeak.Game.World;
 
 /// <summary>
-/// Where each player builds while a game is watched (<see cref="LaneCards"/>): their own lane, or
-/// the middle a pair building together shares. The overview's camera, the name cards and the rows
-/// of sends follow it, so a pair building together shows as one player. Main thread.
+/// Where each player builds (<see cref="LaneCards"/>): their own lane, or the middle a pair building
+/// together shares. The game files a pair's fighters on the scoreboard from that middle, and the
+/// watched game's camera, cards, rows and marks show the pair there as one player. Main thread.
 /// </summary>
-internal static class WatchLanes
+internal static class BuildRegions
 {
     /// <summary>The player <paramref name="player"/> builds with, while the game says they build together.</summary>
     public static ushort? Partner(ushort player) =>
@@ -33,4 +33,7 @@ internal static class WatchLanes
         var region = RegionOf(player);
         return PlayerApi.GetPlayingPlayers().Where(p => RegionOf(p) == region).OrderBy(p => p).ToList();
     }
+
+    /// <summary>The lowest slot building in <paramref name="player"/>'s region: the one the region's marks go under.</summary>
+    public static ushort Lead(ushort player) => With(player).DefaultIfEmpty(player).Min();
 }

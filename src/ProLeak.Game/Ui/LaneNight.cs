@@ -118,10 +118,10 @@ internal static class LaneNight
 
     private static IReadOnlyCollection<int> Numbers(IEnumerable<ushort> players) => players.Select(p => System.Convert.ToInt32(p)).ToList();
 
-    // A lane's own ground, or null where the map has none.
+    // The ground a player builds on (their lane, or the middle a pair building together shares), or null where the map has none.
     private static GroundBox? Lane(int player)
     {
-        var lane = SquareApi.GetRegion("Lane" + player).Area;
+        var lane = World.BuildRegions.AreaOf(System.Convert.ToUInt16(player));
         return lane.Width > 0f ? new GroundBox(lane.BottomLeft.x, lane.BottomLeft.z, lane.TopRight.x, lane.TopRight.z) : null;
     }
 }

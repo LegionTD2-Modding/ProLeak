@@ -59,7 +59,7 @@ internal static class OverviewHover
 
     private static IEnumerable<object?> Placed(ushort player, bool bars, bool types, bool grown)
     {
-        var lane = SquareApi.GetRegion("Lane" + player).Area;
+        var lane = BuildRegions.AreaOf(player);
         if (lane.Width <= 0f) { yield break; }
         if (!WatchPhase.Fight && PlannedBuilds.For(player, HudApi.GetWaveNumber()) is { } plan)
         {

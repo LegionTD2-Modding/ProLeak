@@ -23,7 +23,7 @@ internal static class TabBuild
     public static string Json(ushort player, bool started)
     {
         if (!started) { return "[]"; }
-        var lane = SquareApi.GetRegion("Lane" + player.ToString(System.Globalization.CultureInfo.InvariantCulture)).Area;
+        var lane = BuildRegions.AreaOf(player);
         var rows = new List<object?>();
         if (lane.Width <= 0f) { return ProLeak.Core.Text.Json.Write(rows); }
         foreach (var kv in Scoreboard.GetGridData(player))
@@ -46,7 +46,7 @@ internal static class TabBuild
     {
         var spots = new List<BuildSpot>();
         if (!started) { return spots; }
-        var lane = SquareApi.GetRegion("Lane" + player.ToString(System.Globalization.CultureInfo.InvariantCulture)).Area;
+        var lane = BuildRegions.AreaOf(player);
         if (lane.Width <= 0f) { return spots; }
         foreach (var kv in Scoreboard.GetGridData(player))
         {

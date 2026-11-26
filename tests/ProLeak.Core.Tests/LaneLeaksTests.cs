@@ -65,4 +65,28 @@ public class LaneLeaksTests
     }
 
     private static int Number(ushort player) => player;
+
+    // Players 3 and 4 build together in their middle.
+    private static ushort Lead(ushort p) => p == 4 ? System.Convert.ToUInt16(3) : p;
+
+    [Fact]
+    public void APairBuildingTogetherIsToldOnceBothHaveTheirResultAsTheirAverage()
+    {
+        var leaks = new LaneLeaks();
+        // Player 4 has no result for wave 5 yet.
+        Assert.Equal(new[] { 1 }, leaks.Fresh(5, Leaked((1, 5, 10f), (3, 5, 30f), (4, 4, 0f)), Lead).Select(l => Number(l.Player)));
+        var pair = Assert.Single(leaks.Fresh(5, Leaked((1, 5, 10f), (3, 5, 30f), (4, 5, 10f)), Lead));
+        Assert.Equal((3, 5, 20f), (Number(pair.Player), pair.Wave, pair.Percent));
+        Assert.Empty(leaks.Fresh(5, Leaked((1, 5, 10f), (3, 5, 30f), (4, 5, 10f)), Lead));
+    }
+
+    [Fact]
+    public void APairClearsOnlyWhenBothPartnersClear()
+    {
+        var leaks = new LaneLeaks();
+        Assert.True(Assert.Single(leaks.Fresh(2, Leaked((3, 2, 0f), (4, 2, 0f)), Lead)).Cleared);
+        var mixed = Assert.Single(new LaneLeaks().Fresh(2, Leaked((3, 2, 0f), (4, 2, 12f)), Lead));
+        Assert.False(mixed.Cleared);
+        Assert.True(mixed.Pro);
+    }
 }

@@ -73,7 +73,7 @@ internal static class GroundCards
     {
         var stickers = Stickers?.GetValue(null) as LoadingStickerProperties[];
         Laid.Clear();
-        foreach (var (region, players) in LaneCards.Of(PlayerApi.GetPlayingPlayers(), WatchLanes.Partner))
+        foreach (var (region, players) in LaneCards.Of(PlayerApi.GetPlayingPlayers(), World.BuildRegions.Partner))
         {
             var lane = SquareApi.GetRegion(region).Area;
             if (lane.Width <= 0f) { continue; }

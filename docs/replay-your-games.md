@@ -268,7 +268,8 @@ The mouse on a line shows, for that player:
   colours, under the red glow; the player's own lane is framed and tinted in their colour, and
   slowly fades down and back up every 2.4 seconds while the mouse stays. Every unit stays visible,
   and the life bars keep their light. A pane showing the player's king in place of their lane
-  (their pair has finished the wave) stays out of the night;
+  (their pair has finished the wave) stays out of the night. For a pair building together, their
+  lane is the middle they share;
 - every wave of the game on the top bar in place of the usual five, a green tick on each wave they
   cleared, the percent in red on each they leaked, and at the top of each wave reached the
   mythium sent to them, all inside the wave's icon.
@@ -322,7 +323,9 @@ grid), or on the ground under the units.
 When a lane leaks, the middle of the lane reads LEAK in red over the percent, over the units and
 their life bars, until the fight ends (before the fighters go back to their lanes); a pro leak (17%
 or less, as the game's coach calls it) shows the proleak emote over the percent in white instead,
-and a lane that kills the whole wave before any of it leaks reads CLEARED in green. **Lane results
+and a lane that kills the whole wave before any of it leaks reads CLEARED in green. A pair building
+together gets one mark in the middle they share, once both have finished the wave, with the
+average of their two percents. **Lane results
 on the ground** under **Replay settings** picks what the mark shows: the result (as above), the
 time into the fight it came, and on a clear the share of the lane's fighters still standing (such
 as `75%  0:42`, the percent as a leak's is); with nothing ticked there is no mark. A name card lies
