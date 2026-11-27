@@ -6,8 +6,9 @@ using UnityEngine;
 namespace ProLeak.Game.Ui;
 
 /// <summary>
-/// A split screen's panes render without shadows or anti-aliasing (<c>render_savings:</c>, on by
-/// default): about nine shadow casters in ten fewer while the overview shows. A pane's camera
+/// A screen split in two or more panes renders them without shadows or anti-aliasing
+/// (<c>render_savings:</c>, on by default): about nine shadow casters in ten fewer while the
+/// overview shows. A pane's camera
 /// renders with no shadow distance, which is put back once it has rendered; a camera's
 /// anti-aliasing comes back once it no longer draws a pane. Main thread.
 /// </summary>
@@ -41,7 +42,7 @@ internal static class PaneSavings
     {
         if (SavedMsaa.Count == 0) { return; }
         var on = On;
-        GiveBack(c => !on || !ScreenPanes.Shared.Draws(c));
+        GiveBack(c => !on || ScreenPanes.Shared.Count < 2 || !ScreenPanes.Shared.Draws(c));
     }
 
     private static void GiveBack(Func<Camera, bool> which)
@@ -56,7 +57,7 @@ internal static class PaneSavings
 
     private static void PaneBegins(Camera camera)
     {
-        if (_shadowless != null || !ScreenPanes.Shared.Split || !On || !ScreenPanes.Shared.Draws(camera)) { return; }
+        if (_shadowless != null || ScreenPanes.Shared.Count < 2 || !On || !ScreenPanes.Shared.Draws(camera)) { return; }
         if (!SavedMsaa.ContainsKey(camera)) { SavedMsaa[camera] = camera.allowMSAA; }
         camera.allowMSAA = false;
         _savedDistance = QualitySettings.shadowDistance;

@@ -471,14 +471,29 @@ public class PinsTests
         Assert.Contains("view.TriggerEvent(\"refreshKingUpgrades\", Researches.LastLeftKingStacks, Researches.LastRightKingStacks);", rebuild);
     }
 
-    // 26.11's stream layout raises the shadows' reach while its main camera shows, and only the
-    // game's own stream stop puts it back: leaving the 2v2 overview puts it back itself.
+    // The 2v2 overview raises the shadows' reach while the stream camera's high view shows, as the
+    // stream camera does: leaving the overview puts it back.
     [Fact]
     public void LeavingTheOverviewPutsTheShadowsBack()
     {
         var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
         var end = overview.Substring(overview.IndexOf("public static void End()", System.StringComparison.Ordinal));
-        Assert.Contains("RestoreShadows?.Invoke(null, null);", end.Substring(0, end.IndexOf("WatchHud.Changed();", System.StringComparison.Ordinal)));
+        Assert.Contains("Reach(false);", end.Substring(0, end.IndexOf("WatchHud.Changed();", System.StringComparison.Ordinal)));
+        Assert.Contains("Reach(_two && slots.Any(s => !s.King));", overview);
+    }
+
+    // Both maps' overviews draw through ProLeak's panes, the 2v2 one from the stream camera's own
+    // places, each half of its high view as the game crops it; every cut changes the panes under
+    // the stream camera's fader and holds the motion blur off.
+    [Fact]
+    public void TheOverviewCutsThroughThePanesUnderTheFader()
+    {
+        var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
+        Assert.DoesNotContain("SplitCamera", overview);
+        Assert.Contains("ScreenPanes.Shared.Whole(pane, !slot.King);", overview);
+        Assert.Contains("CrossFade!.Invoke(TheFader(), new object[] { new Rect(x, y, w, h), new Action(() => Guard(Faded)) });", overview);
+        var faded = Block(overview, "        private static void Faded()", "        private static void StopFade()");
+        Assert.Contains("Place(slots);\n            ScreenPanes.Shared.Cut();", faded.Replace("\r\n", "\n"));
     }
 
     // The icons on the ground never carry a mana bar.
@@ -700,7 +715,7 @@ public class PinsTests
         Assert.Contains("SpectatorOverview.Zoom(Mathf.Sign(Input.mouseScrollDelta.y));\n            Guard(State);", hud.Replace("\r\n", "\n"));
     }
 
-    // The overview turned on again in a fight shows each pair already finished on its king at
+    // The overview turned on again in a fight shows each side already finished on its king at
     // once, from the leak results it finds.
     [Fact]
     public void TheOverviewStartedAgainShowsTheKingsOfThePairsFinished()
@@ -709,7 +724,7 @@ public class PinsTests
         var begin = Block(overview, "        public static void Begin()", "        public static void End()");
         Assert.Contains("_starting = true;", begin);
         Assert.Contains("try { Layout(); }", begin);
-        Assert.Contains("KingAt[pair] ??= Time.unscaledTime + OverviewPhase.CutAfter(leaked > 0f, _starting);", overview);
+        Assert.Contains("_cuts[g].Shows(Leaks(g, wave), now, _starting)", overview);
     }
 
     // The spells a special mode gives show on the boards with those picked, and each fighter's

@@ -46,6 +46,8 @@ internal sealed class ScreenPanes
     public static ScreenPanes Shared { get; } = new();
 
     private readonly List<(ScreenArea Area, Camera? Camera)> _panes = new();
+    // Whether each pane shows its part of one view across the whole screen (Whole).
+    private readonly List<bool> _whole = new();
     private readonly List<(Camera Overlay, Camera Source)> _overlays = new();
     // The game's fog of war camera, kept to the game camera's pane, and a copy of it over each
     // other pane: it draws the fog from its own camera's view, never across the whole screen.
@@ -160,6 +162,7 @@ internal sealed class ScreenPanes
         if (_mainOverlay != null) { _overlays.Add((_mainOverlay, main)); }
         Show(main, areas[0]);
         _panes.Add((areas[0], null));
+        _whole.Add(false);
         var template = GameObject.Find("SplitCamera");
         for (var i = 1; i < areas.Count; i++)
         {
@@ -186,6 +189,7 @@ internal sealed class ScreenPanes
             Show(camera, areas[i]);
             if (Lifebars(camera, i) is { } overlay) { _overlays.Add((overlay, camera)); }
             _panes.Add((areas[i], camera));
+            _whole.Add(false);
             if (Fog() is { } fog)
             {
                 var own = new GameObject("ProLeakPaneFog" + i.ToString(CultureInfo.InvariantCulture)).AddComponent<Camera>();
@@ -274,34 +278,38 @@ internal sealed class ScreenPanes
     }
 
     /// <summary>
-    /// At the frame's very end, once the top-down view is laid: each pane's camera sees the shares of
-    /// its view the camera tool keeps, its picture lifted as the tool has it (<see cref="NarrowView"/>,
-    /// <see cref="PaneTuning"/>), and seen from where the tool moves and turns it (its view
-    /// matrix: the game and ProLeak go on placing the camera itself). Its life bars and fog see as
-    /// it does, so what the mouse picks goes through the same view. A camera no longer narrowed or
-    /// moved gets its own projection and view back.
+    /// At the frame's very end, once the top-down view is laid: each pane's camera sees its part of
+    /// the whole screen's view when it shows one (<see cref="Whole"/>), and in a split narrowed for
+    /// the camera tool, the shares of its view the tool keeps, its picture lifted as the tool has it
+    /// (<see cref="NarrowView"/>, <see cref="PaneTuning"/>), and seen from where the tool moves and
+    /// turns it (its view matrix: the game and ProLeak go on placing the camera itself). Its life
+    /// bars and fog see as it does, so what the mouse picks goes through the same view. A camera no
+    /// longer cropped, narrowed or moved gets its own projection and view back.
     /// </summary>
     public void Narrow()
     {
         var narrowed = new HashSet<Camera>();
         var posed = new HashSet<Camera>();
         var tool = PaneTuning.Shared.Of(TopDown.On);
-        if (_panes.Count > 0 && _narrow && GameCamera.DebugMainCameraComponent is { } main)
+        if (_panes.Count > 0 && (_narrow || _whole.Contains(true)) && GameCamera.DebugMainCameraComponent is { } main)
         {
-            void Narrowed(Camera camera)
+            void Narrowed(Camera camera, bool whole)
             {
                 camera.ResetProjectionMatrix();
-                var m = camera.projectionMatrix;
+                var m = whole ? Cropped(camera) : camera.projectionMatrix;
                 _plain[camera] = m;
-                var wide = Convert.ToSingle(NarrowView.Scale(m[0, 0], camera.orthographic, tool.Width));
-                var tall = Convert.ToSingle(NarrowView.Scale(m[1, 1], camera.orthographic, tool.Height));
-                for (var c = 0; c < 4; c++)
+                if (_narrow)
                 {
-                    m[0, c] *= wide;
-                    m[1, c] *= tall;
+                    var wide = Convert.ToSingle(NarrowView.Scale(m[0, 0], camera.orthographic, tool.Width));
+                    var tall = Convert.ToSingle(NarrowView.Scale(m[1, 1], camera.orthographic, tool.Height));
+                    for (var c = 0; c < 4; c++)
+                    {
+                        m[0, c] *= wide;
+                        m[1, c] *= tall;
+                    }
+                    var (column, add) = NarrowView.Lift(camera.orthographic, tool.Lift);
+                    m[1, column] += Convert.ToSingle(add);
                 }
-                var (column, add) = NarrowView.Lift(camera.orthographic, tool.Lift);
-                m[1, column] += Convert.ToSingle(add);
                 camera.projectionMatrix = m;
                 narrowed.Add(camera);
             }
@@ -320,17 +328,21 @@ internal sealed class ScreenPanes
                 posed.Add(camera);
                 _moved.Add(camera);
             }
-            foreach (var (_, pane) in _panes)
+            var mainWhole = false;
+            for (var i = 0; i < _panes.Count; i++)
             {
+                var pane = _panes[i].Camera;
+                if (pane == null) { mainWhole = _whole[i]; }
+                if (!_narrow && !_whole[i]) { continue; }
                 var camera = pane != null ? pane : main;
-                Narrowed(camera);
-                if (tool.Posed) { Posed(camera, null); }
+                Narrowed(camera, _whole[i]);
+                if (_narrow && tool.Posed) { Posed(camera, null); }
             }
             // The game's own fog camera draws over the game camera's pane.
-            if (Fog() is { } fog)
+            if (Fog() is { } fog && (_narrow || mainWhole))
             {
-                Narrowed(fog);
-                if (tool.Posed) { Posed(fog, main.worldToCameraMatrix); }
+                Narrowed(fog, mainWhole);
+                if (_narrow && tool.Posed) { Posed(fog, main.worldToCameraMatrix); }
             }
             foreach (var (overlay, source) in _overlays.Concat(_fogs))
             {
@@ -351,6 +363,27 @@ internal sealed class ScreenPanes
         }
     }
 
+    /// <summary>
+    /// Has pane <paramref name="pane"/> show its part of one view across the whole screen, as a camera
+    /// filling the screen from where the pane's camera stands would show it there (<see cref="ViewShare"/>),
+    /// or (<paramref name="whole"/> false) its own view of the scene, fitted to the pane.
+    /// </summary>
+    public void Whole(int pane, bool whole)
+    {
+        if (pane >= 0 && pane < _whole.Count) { _whole[pane] = whole; }
+    }
+
+    // The camera's projection for its part of the whole screen's view, its viewport where the pane has it.
+    private static Matrix4x4 Cropped(Camera camera)
+    {
+        var r = camera.rect;
+        var e = ViewShare.Projection(camera.orthographic, camera.fieldOfView, camera.orthographicSize, camera.nearClipPlane, camera.farClipPlane,
+            Convert.ToDouble(Screen.width) / Math.Max(Screen.height, 1), r.xMin, r.yMin, r.xMax, r.yMax);
+        var m = new Matrix4x4();
+        for (var i = 0; i < 16; i++) { m[i / 4, i % 4] = Convert.ToSingle(e[i]); }
+        return m;
+    }
+
     /// <summary>A narrowed camera's projection as it was before (<see cref="Narrow"/>), or null.</summary>
     public Matrix4x4? Plain(Camera camera) => _plain.TryGetValue(camera, out var m) ? m : null;
 
@@ -364,6 +397,7 @@ internal sealed class ScreenPanes
             if (camera != null) { UnityEngine.Object.Destroy(camera.gameObject); }
         }
         _panes.Clear();
+        _whole.Clear();
         _overlays.Clear();
         _parted = false;
         if (_backdrop != null) { UnityEngine.Object.Destroy(_backdrop.gameObject); }
@@ -505,6 +539,7 @@ internal sealed class ScreenPanes
             if (camera == null) { continue; }
             TopDown.Move(camera, null, TopDown.Perspective(main).Rotation);
             camera.fieldOfView = main.fieldOfView;
+            camera.farClipPlane = main.farClipPlane;
         }
         // A menu over the game (Escape, the options) keeps the split as it is, the mouse in the menu.
         if (_follow && HudApi.CurrentView == "game") { FollowMouse(main); }
@@ -544,6 +579,7 @@ internal sealed class ScreenPanes
             Trace(main);
         }
         (_panes[0], _panes[under]) = ((_panes[under].Area, null), (_panes[0].Area, copy));
+        (_whole[0], _whole[under]) = (_whole[under], _whole[0]);
         Show(main, _panes[0].Area);
         Show(copy, _panes[under].Area);
     }

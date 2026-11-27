@@ -674,6 +674,62 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Rect::set_height
+  .method public hidebysig specialname instance float32
+          get_xMin() cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::get_xMin
+  .method public hidebysig specialname instance void
+          set_xMin(float32 'value') cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::set_xMin
+  .method public hidebysig specialname instance float32
+          get_yMin() cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::get_yMin
+  .method public hidebysig specialname instance void
+          set_yMin(float32 'value') cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::set_yMin
+  .method public hidebysig specialname instance float32
+          get_xMax() cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::get_xMax
+  .method public hidebysig specialname instance void
+          set_xMax(float32 'value') cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::set_xMax
+  .method public hidebysig specialname instance float32
+          get_yMax() cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::get_yMax
+  .method public hidebysig specialname instance void
+          set_yMax(float32 'value') cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Rect::set_yMax
   .method public hidebysig instance bool
           Contains(valuetype UnityEngine.Vector3 point) cil managed aggressiveinlining
   {
@@ -717,6 +773,26 @@
     .get instance float32 UnityEngine.Rect::get_height()
     .set instance void UnityEngine.Rect::set_height(float32)
   } // end of property Rect::height
+  .property instance callconv(8) float32 xMin()
+  {
+    .get instance float32 UnityEngine.Rect::get_xMin()
+    .set instance void UnityEngine.Rect::set_xMin(float32)
+  } // end of property Rect::xMin
+  .property instance callconv(8) float32 yMin()
+  {
+    .get instance float32 UnityEngine.Rect::get_yMin()
+    .set instance void UnityEngine.Rect::set_yMin(float32)
+  } // end of property Rect::yMin
+  .property instance callconv(8) float32 xMax()
+  {
+    .get instance float32 UnityEngine.Rect::get_xMax()
+    .set instance void UnityEngine.Rect::set_xMax(float32)
+  } // end of property Rect::xMax
+  .property instance callconv(8) float32 yMax()
+  {
+    .get instance float32 UnityEngine.Rect::get_yMax()
+    .set instance void UnityEngine.Rect::set_yMax(float32)
+  } // end of property Rect::yMax
 } // end of class UnityEngine.Rect
 .class public auto ansi sealed beforefieldinit UnityEngine.Screen
        extends [netstandard]System.Object
