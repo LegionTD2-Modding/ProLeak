@@ -866,6 +866,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             }
         }
         _local.ModeTold += Told;
+        _local.Stopped += runtime.Bridge.LocalGameEnded;
         try
         {
             _friends = new Net.Friends(CoreVersion.ToString(), () => ConfigApi.PlayFabId ?? "", ProLeak.Core.Net.MessageTable.Embedded(),

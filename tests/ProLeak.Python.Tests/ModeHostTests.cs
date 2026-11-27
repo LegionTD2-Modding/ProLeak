@@ -211,6 +211,26 @@ b.ModeOn('mode.message', False, 0, heard)
         Assert.Equal("boost:5", Seen());
     }
 
+    private string[] PlayingIds()
+    {
+        using var modes = System.Text.Json.JsonDocument.Parse(AsCore(() => _f.Runtime.Bridge.ModesJson())!);
+        return modes.RootElement.EnumerateArray().Where(e => e.GetProperty("playing").GetBoolean()).Select(e => e.GetProperty("id").GetString()!).ToArray();
+    }
+
+    // A mode game left, the next game (an official one, or the plain local game) plays no mode:
+    // the mode's client code reads modes.playing as False there.
+    [Fact]
+    public void AModeStopsPlayingWhenItsLocalGameEnds()
+    {
+        var a = Plugin("modeend", @"
+b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
+");
+        Play($"{a}:rev");
+        Assert.Equal(new[] { $"{a}:rev" }, PlayingIds());
+        _f.Main.Run(() => _f.Runtime.Bridge.LocalGameEnded());
+        Assert.Empty(PlayingIds());
+    }
+
     [Fact]
     public void ClientScopeCodeCannotReachTheServer()
     {

@@ -740,6 +740,13 @@ public sealed partial class Bridge
         return _s.Game.PlayLocally(_s.Config.LocalSettings);
     }
 
+    /// <summary>Main thread. The local server's game ended (left, or over): the mode it played plays no more.</summary>
+    public void LocalGameEnded()
+    {
+        RequireMain("local game end");
+        GameModes.Ended();
+    }
+
     /// <summary>The game modes plugins registered.</summary>
     public Modes.ModeHost GameModes { get; }
 

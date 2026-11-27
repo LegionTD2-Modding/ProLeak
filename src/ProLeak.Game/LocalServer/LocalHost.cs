@@ -127,6 +127,9 @@ internal sealed partial class LocalHost
     /// <summary>Main thread. The mode's server told the player at this computer's client (raised as mode.told).</summary>
     public event Action<string, string>? ModeTold;
 
+    /// <summary>Main thread. The local game ended: the server let its client go.</summary>
+    public event Action? Stopped;
+
     /// <summary>Main thread. A friend's mode client told the mode's server.</summary>
     public void TellFromFriend(int slot, string message, string data) => _match?.TellFromClient(slot, message, data);
 
@@ -508,6 +511,7 @@ internal sealed partial class LocalHost
             _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL stop: " + e.Message);
         }
         Loading?.Invoke(false);
+        Stopped?.Invoke();
         Info("LOCAL stopped");
     }
 

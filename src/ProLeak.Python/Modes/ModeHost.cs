@@ -58,6 +58,13 @@ public sealed class ModeHost
         _runningOwner = null;
     }
 
+    /// <summary>The local server's game ended: no mode plays until the next one is set up.</summary>
+    public void Ended()
+    {
+        _running = null;
+        _runningOwner = null;
+    }
+
     /// <summary>Sets up <paramref name="options"/> to play the mode: null, or why it cannot start.</summary>
     public string? Prepare(ModeEntry entry, MatchOptions options)
     {

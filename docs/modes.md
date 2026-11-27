@@ -138,7 +138,9 @@ def shielded(ev):
     ui.toast(f"Shielded for {ev.data['seconds']} s")
 ```
 
-`modes.playing(name)` is True while the local server plays the plugin's mode `name`.
+`modes.playing(name)` is True while the local server plays the plugin's mode `name`, from its
+setup until its game ends; in any later game (another mode's, the plain local game or an
+official one) it is False.
 
 ## Lanes
 
