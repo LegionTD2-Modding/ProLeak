@@ -123,19 +123,29 @@ internal static class WatchHud
     {
         if (ReplayAt() is { } replay)
         {
-            if (AutoView.Tick(replay.At, replay.First, replay.Loading) is { } wanted) { Show(wanted); }
+            if (AutoView.Tick(replay.At, replay.First, replay.Loading) is { } wanted) { Show(wanted, fade: true); }
             return;
         }
         if (Phase.Battle == _phaseSeen) { return; }
         _phaseSeen = Phase.Battle;
         var (_, build, fight) = PhaseViews();
-        if (ProLeak.Core.Recording.ReplayViews.Camera(_phaseSeen ? fight : build) is { } view) { Show(view); }
+        if (ProLeak.Core.Recording.ReplayViews.Camera(_phaseSeen ? fight : build) is { } view) { Show(view, fade: true); }
     }
 
-    // The overview (straight down or not) or the standard view, unless it shows already.
-    private static void Show((bool Overview, bool TopDown) view)
+    // The overview (straight down or not) or the standard view, unless it shows already; with
+    // <paramref name="fade"/> (a phase switching it), under a fade across the screen (CameraFade).
+    private static void Show((bool Overview, bool TopDown) view, bool fade = false)
     {
         if (SpectatorOverview.On == view.Overview && TopDown.On == view.TopDown) { return; }
+        if (fade)
+        {
+            CameraFade.Run(ScreenArea.Full, () => Guard(() =>
+            {
+                Show(view);
+                ScreenPanes.Shared.Cut();
+            }));
+            return;
+        }
         if (SpectatorOverview.Set(view.Overview) is { } refused)
         {
             Problem?.Invoke("the overview: " + refused);

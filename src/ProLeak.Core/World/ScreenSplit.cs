@@ -24,6 +24,14 @@ public readonly struct ScreenArea
 
     public static ScreenArea Full => new(0f, 0f, 1f, 1f);
 
+    /// <summary>The smallest area holding both <paramref name="a"/> and <paramref name="b"/>.</summary>
+    public static ScreenArea Around(ScreenArea a, ScreenArea b)
+    {
+        var left = Math.Min(a.Left, b.Left);
+        var top = Math.Min(a.Top, b.Top);
+        return new ScreenArea(left, top, Math.Max(a.Left + a.Width, b.Left + b.Width) - left, Math.Max(a.Top + a.Height, b.Top + b.Height) - top);
+    }
+
     /// <summary>The area as a camera's viewport takes it: from the bottom-left corner.</summary>
     public (float X, float Y, float Width, float Height) Viewport => (Left, 1f - Top - Height, Width, Height);
 

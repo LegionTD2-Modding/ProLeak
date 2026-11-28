@@ -483,17 +483,23 @@ public class PinsTests
     }
 
     // Both maps' overviews draw through ProLeak's panes, the 2v2 one from the stream camera's own
-    // places, each half of its high view as the game crops it; every cut changes the panes under
-    // the stream camera's fader and holds the motion blur off.
+    // places, each half of its high view as the game crops it. Every automatic camera change runs
+    // under the stream camera's fader: a pane cutting to its king or back, a pane moving to the
+    // middle its pair builds in, and a phase switching the view. A cut holds the motion blur off.
     [Fact]
     public void TheOverviewCutsThroughThePanesUnderTheFader()
     {
         var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
         Assert.DoesNotContain("SplitCamera", overview);
         Assert.Contains("ScreenPanes.Shared.Whole(pane, !slot.King);", overview);
-        Assert.Contains("CrossFade!.Invoke(TheFader(), new object[] { new Rect(x, y, w, h), new Action(() => Guard(Faded)) });", overview);
-        var faded = Block(overview, "        private static void Faded()", "        private static void StopFade()");
-        Assert.Contains("Place(slots);\n            ScreenPanes.Shared.Cut();", faded.Replace("\r\n", "\n"));
+        Assert.Contains("king ? \"king\" : _two ? \"\" : string.Join(\",\", Groups[group].Select(World.BuildRegions.RegionOf).Distinct());", overview);
+        Assert.Contains("if (changed is { } area) { CameraFade.Run(area, () => Guard(Faded)); }", overview);
+        var faded = Block(overview, "        private static void Faded()", "        private static void Lay(");
+        Assert.Contains("Lay(slots, king, look);\n            ScreenPanes.Shared.Cut();", faded.Replace("\r\n", "\n"));
+        var hud = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "WatchHud.cs"));
+        Assert.Contains("is { } wanted) { Show(wanted, fade: true); }", hud);
+        Assert.Contains("is { } view) { Show(view, fade: true); }", hud);
+        Assert.Contains("CameraFade.Run(ScreenArea.Full, () => Guard(() =>\n            {\n                Show(view);\n                ScreenPanes.Shared.Cut();", hud.Replace("\r\n", "\n"));
     }
 
     // The icons on the ground never carry a mana bar.

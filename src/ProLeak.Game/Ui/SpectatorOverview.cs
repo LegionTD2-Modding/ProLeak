@@ -24,8 +24,8 @@ namespace ProLeak.Game.Ui;
 /// place for that king, while the other half keeps its half of the high view. The stream camera
 /// knows only that map; on the 4v4 map the overview splits the screen in four the same way, one pane
 /// per pair of lanes (AB and CD on the left, EF and GH on the right), each cutting to its side's king
-/// once its pair has finished. Each cut fades over the side that changed, with the stream camera's
-/// fader. At the end both sides show their king with the result. The game hides its HUD in its
+/// once its pair has finished. Each change of a pane's picture fades over the panes that change,
+/// with the stream camera's fader (<see cref="CameraFade"/>). At the end both sides show their king with the result. The game hides its HUD in its
 /// stream view, which also lets the camera rise above the highest zoom; the overview keeps the HUD
 /// (a replay's bar is in it) and lets the camera rise as the game's cinematic mode does, without
 /// that mode's HUD. Leaving it puts the camera back where it was. Main thread.
@@ -43,10 +43,8 @@ internal static class SpectatorOverview
     // Set, the camera goes where it is put, above the highest zoom and past the map's edges.
     private static readonly FieldInfo? Cinematic = GameSurface.Field("overview.camera-cinematic");
     private static readonly Type? FaderType = GameSurface.Type("overview.fader-type");
-    private static readonly MethodInfo? Cancel = FaderType == null ? null : Surface.Method(FaderType, "overview.fader-cancel");
     private static readonly MethodInfo? Banners = FaderType == null ? null : Surface.Method(FaderType, "overview.fader-banners");
     private static readonly MethodInfo? Results = FaderType == null ? null : Surface.Method(FaderType, "overview.fader-results");
-    private static readonly MethodInfo? CrossFade = FaderType == null ? null : Surface.Method(FaderType, "overview.fader-crossfade");
     // Without its HUD the game draws further: the high camera sees the far end of the lanes.
     private const float FarClip = 280f;
     // The only map the game's stream camera knows.
@@ -72,8 +70,8 @@ internal static class SpectatorOverview
 
     /// <summary>What of the stream camera this game version lacks, or null when it has it all.</summary>
     public static string? Missing() =>
-        Fader == null || MainView == null || WestKing == null || EastKing == null || Locked == null || Cinematic == null || FaderType == null
-        || Cancel == null || Banners == null || Results == null || CrossFade == null || ScreenPanes.Missing() != null
+        MainView == null || WestKing == null || EastKing == null || Locked == null || Cinematic == null || Banners == null || Results == null
+        || CameraFade.Missing() != null || ScreenPanes.Missing() != null
             ? "the stream camera"
             : null;
 
@@ -98,11 +96,10 @@ internal static class SpectatorOverview
     {
         if (!On || HudApi.CurrentView != "game" || !ClientApi.IsSpectator() || Missing() != null || ConfigApi.EnableStreamControlApi) { return; }
         Hook();
-        var fader = TheFader();
         if (!_shown) { _cameraWas = GameCamera.CameraPosition; }
         GameCamera.StreamKeepLocked = true;
-        Cancel!.Invoke(fader, null);
-        Banners!.Invoke(fader, null);
+        // A fade under way goes on: the overview may come on under one.
+        Banners!.Invoke(CameraFade.Fader(), null);
         _two = Snapshot.CurrentMap == StreamMap;
         // Before the panes copy the game camera's reach.
         SeeFar();
@@ -117,11 +114,7 @@ internal static class SpectatorOverview
     {
         if (!_shown) { return; }
         _shown = false;
-        if (Fader?.GetValue(null) is { } fader)
-        {
-            Cancel?.Invoke(fader, null);
-            Banners?.Invoke(fader, null);
-        }
+        if (Fader?.GetValue(null) is { } fader) { Banners?.Invoke(fader, null); }
         Lanes.End();
         GameCamera.StreamKeepLocked = false;
         Cinematic?.SetValue(null, false);
@@ -182,17 +175,6 @@ internal static class SpectatorOverview
     /// On the 2v2 map, a half per side, the high view across both halves counting as two.
     /// </summary>
     public static List<(ScreenArea Area, List<ushort> Players, bool King)> PaneList() => Lanes.Panes();
-
-    private static object TheFader()
-    {
-        var fader = Fader!.GetValue(null);
-        if (fader != null) { return fader; }
-        var holder = new GameObject("StreamCameraFader");
-        UnityEngine.Object.DontDestroyOnLoad(holder);
-        fader = holder.AddComponent(FaderType!);
-        Fader.SetValue(null, fader);
-        return fader;
-    }
 
     /// <summary>The game's sound player and versus screen, stepped in front of once the game has started.</summary>
     public static void Patch(GameAssets.LatePatches late)
@@ -299,8 +281,9 @@ internal static class SpectatorOverview
     /// phase. When both pairs of a side show their king, the side's two panes become one. On the 2v2
     /// map, the high view fills the screen; once a team has finished, its half cuts to its king
     /// while the other half keeps its half of the high view. A cut waits as the stream camera waits
-    /// (<see cref="KingCut"/>) and fades over the side that changed. At the end, each side's king
-    /// shows in its half, with the game's victory and defeat banners.
+    /// (<see cref="KingCut"/>) and fades over its side; a pane moving to its pair's middle fades
+    /// over itself (<see cref="CutFade"/>). At the end, each side's king shows in its half, with the
+    /// game's victory and defeat banners.
     /// </summary>
     private static class Lanes
     {
@@ -338,10 +321,13 @@ internal static class SpectatorOverview
         private static float _nextFollow;
         private static string _split = "";
         private static List<Slot> _slots = new();
-        // Which groups show their king on screen, and those a fade under way leads to (with its panes).
+        // What each group's pane shows on screen (Look), whether it shows its king, and the panes a
+        // fade under way leads to, with theirs.
+        private static string[]? _shownLook;
         private static bool[]? _shownKing;
-        private static bool[]? _pending;
         private static List<Slot>? _pendingSlots;
+        private static string[]? _pendingLook;
+        private static bool[]? _pendingKing;
 
         private static ushort[][] Groups => _two ? TwoGroups : FourGroups;
 
@@ -354,8 +340,8 @@ internal static class SpectatorOverview
             _wave = -1;
             _split = "";
             _cuts = Groups.Select(_ => new KingCut()).ToArray();
+            _shownLook = null;
             _shownKing = null;
-            _pending = null;
             _pendingSlots = null;
             _starting = true;
             try { Layout(); }
@@ -365,7 +351,7 @@ internal static class SpectatorOverview
 
         public static void End()
         {
-            StopFade();
+            _pendingSlots = null;
             _split = "";
             if (ScreenPanes.Shared.Holder == "overview") { ScreenPanes.Shared.End(); }
         }
@@ -472,51 +458,46 @@ internal static class SpectatorOverview
             };
         }
 
-        // The panes as laid out: at once when no group's king changes (or the overview starts), else
-        // once the stream camera's fader has caught the side that changes.
+        // What a group's pane shows: its king, or the regions its players build in (on the 2v2 map
+        // the high view, whichever they build in).
+        private static string Look(int group, bool king) =>
+            king ? "king" : _two ? "" : string.Join(",", Groups[group].Select(World.BuildRegions.RegionOf).Distinct());
+
+        // The panes as laid out: at once when no group's pane shows anything else (or the overview
+        // starts), else under a fade over the panes that change. Panes changing again before the
+        // fader has caught the screen join that fade.
         private static void Apply(List<Slot> slots, bool[] king)
         {
-            if (_pending != null)
+            var look = Enumerable.Range(0, Groups.Length).Select(g => Look(g, king[g])).ToArray();
+            var shown = _shownLook;
+            var changed = _starting || shown == null ? null : CutFade.Area(Enumerable.Range(0, look.Length).Where(g => look[g] != shown[g])
+                .Select(g => (West(g), king[g] != (shown[g] == "king"), slots.First(s => s.Groups.Contains(g)).Area)));
+            if (changed == null && _pendingSlots == null)
             {
-                if (king.SequenceEqual(_pending))
-                {
-                    _pendingSlots = slots;
-                    return;
-                }
-                StopFade();
-            }
-            var shown = _shownKing;
-            var west = shown != null && Enumerable.Range(0, king.Length).Any(g => West(g) && king[g] != shown[g]);
-            var east = shown != null && Enumerable.Range(0, king.Length).Any(g => !West(g) && king[g] != shown[g]);
-            if (_starting || KingCut.FadeArea(west, east) is not { } area)
-            {
-                _shownKing = king;
-                Place(slots);
+                Lay(slots, king, look);
                 return;
             }
-            _pending = king;
+            // A fade that already waits lays these panes in place of those it was asked for.
             _pendingSlots = slots;
-            var (x, y, w, h) = area.Viewport;
-            CrossFade!.Invoke(TheFader(), new object[] { new Rect(x, y, w, h), new Action(() => Guard(Faded)) });
+            _pendingLook = look;
+            _pendingKing = king;
+            if (changed is { } area) { CameraFade.Run(area, () => Guard(Faded)); }
         }
 
-        // The fader caught the screen as it was: the panes change under it as it fades.
+        // The fader caught the screen: the panes change under it as it fades.
         private static void Faded()
         {
-            if (_pending == null || _pendingSlots == null || !_shown) { return; }
-            _shownKing = _pending;
-            var slots = _pendingSlots;
-            _pending = null;
+            if (_pendingSlots is not { } slots || _pendingKing is not { } king || _pendingLook is not { } look || !_shown || _decided) { return; }
             _pendingSlots = null;
-            Place(slots);
+            Lay(slots, king, look);
             ScreenPanes.Shared.Cut();
         }
 
-        private static void StopFade()
+        private static void Lay(List<Slot> slots, bool[] king, string[] look)
         {
-            if (_pending != null && Fader?.GetValue(null) is { } fader) { Cancel?.Invoke(fader, null); }
-            _pending = null;
-            _pendingSlots = null;
+            _shownKing = king;
+            _shownLook = look;
+            Place(slots);
         }
 
         // Splits the screen again when the panes change, then points each.
@@ -569,8 +550,9 @@ internal static class SpectatorOverview
         private static void Decide(aag.Natives.Lib.Networking.Messages.PostGameStatsMessage m)
         {
             _decided = true;
-            StopFade();
+            _pendingSlots = null;
             _shownKing = Groups.Select(_ => true).ToArray();
+            _shownLook = Groups.Select(_ => "king").ToArray();
             var half = Groups.Length / 2;
             Place(new List<Slot>
             {
@@ -580,7 +562,7 @@ internal static class SpectatorOverview
             ScreenPanes.Shared.Cut();
             if (m.postGameResult == PostGameResult.LeftTeamWon || m.postGameResult == PostGameResult.RightTeamWon)
             {
-                Results!.Invoke(TheFader(), new object[] { m.postGameResult == PostGameResult.LeftTeamWon });
+                Results!.Invoke(CameraFade.Fader(), new object[] { m.postGameResult == PostGameResult.LeftTeamWon });
             }
         }
     }

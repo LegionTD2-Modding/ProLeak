@@ -183,7 +183,6 @@ public static class Surface
         E("overview.east-king", SurfaceKind.Field, Game, StreamCamera, "EastTeamKingCamera", "camera"),
         E("overview.shadow-reach", SurfaceKind.Field, Game, StreamCamera, "StreamMainCameraShadowDistance", "camera"),
         E("overview.fader-type", SurfaceKind.Type, Game, "Assets.Features.Dev.StreamCameraFader", "", "camera"),
-        E("overview.fader-cancel", SurfaceKind.Method, Game, "Assets.Features.Dev.StreamCameraFader", "Cancel", "camera"),
         E("overview.fader-banners", SurfaceKind.Method, Game, "Assets.Features.Dev.StreamCameraFader", "ClearGameEndBanners", "camera"),
         E("overview.fader-results", SurfaceKind.Method, Game, "Assets.Features.Dev.StreamCameraFader", "SetGameEndResults", "camera"),
         E("overview.fader-crossfade", SurfaceKind.Method, Game, "Assets.Features.Dev.StreamCameraFader", "CrossFade", "camera"),
