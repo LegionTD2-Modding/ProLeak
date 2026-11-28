@@ -10,7 +10,10 @@ var ProLeakCameras = (function () {
   'use strict';
   var Id = 'proleak-cameras';
   // The views that keep settings of their own, as the panel names them.
-  var Views = { perspective: 'Overview', orthographic: 'Overview, straight down' };
+  var Views = {
+    perspective: 'Overview', orthographic: 'Overview, straight down',
+    'perspective-2v2': '2v2 overview', 'orthographic-2v2': '2v2 overview, straight down',
+  };
 
   function create(doc, send) {
     var open = false;

@@ -985,6 +985,13 @@
   .field public static initonly bool EnableDirectConnection
   .field public static initonly bool EnableStreamControlApi
   .method public hidebysig specialname static
+          int32  get_MaxZoom() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::get_MaxZoom
+  .method public hidebysig specialname static
           string  get_PlayFabId() cil managed
   {
     .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
@@ -1093,6 +1100,10 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method ConfigApi::set_GameId
+  .property callconv(8) int32 MaxZoom()
+  {
+    .get int32 Assets.Api.ConfigApi::get_MaxZoom()
+  } // end of property ConfigApi::MaxZoom
   .property callconv(8) string PlayFabId()
   {
     .get string Assets.Api.ConfigApi::get_PlayFabId()

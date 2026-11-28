@@ -21,8 +21,9 @@ namespace ProLeak.Game.Ui;
 /// out its view, drawn through ProLeak's split screen (<see cref="ScreenPanes"/>). On the 2v2 map it
 /// shows all four lanes from the stream camera's own place, high above; once every player of a side
 /// has finished the wave, that side's half of the screen cuts to its king, from the stream camera's
-/// place for that king, while the other half keeps its half of the high view. The stream camera
-/// knows only that map; on the 4v4 map the overview splits the screen in four the same way, one pane
+/// place for that king, while the other half keeps its half of the high view; or, with two cameras
+/// (<see cref="TwoCameras2v2"/>), a pane per team on its lanes, as the 4v4 panes show a pair. The
+/// stream camera knows only that map; on the 4v4 map the overview splits the screen in four the same way, one pane
 /// per pair of lanes (AB and CD on the left, EF and GH on the right), each cutting to its side's king
 /// once its pair has finished. Each change of a pane's picture fades over the panes that change,
 /// with the stream camera's fader (<see cref="CameraFade"/>). At the end both sides show their king with the result. The game hides its HUD in its
@@ -52,9 +53,16 @@ internal static class SpectatorOverview
 
     private static bool _hooked;
     private static bool _shown;
+    // The 2v2 map, and on it the stream camera's own view (one camera) in place of a pane per team.
     private static bool _two;
-    private static Vector3 _cameraWas;
+    private static bool _stream;
+    // Where the camera was when the overview began, once the standard view has shown in this game.
+    private static Vector3? _cameraWas;
+    private static bool _placed;
     private static float? _shadowWas;
+
+    /// <summary>Whether the 2v2 overview shows a pane per team (<c>replay_2v2_overview: two_cameras</c>), read each frame.</summary>
+    public static Func<bool> TwoCameras2v2 { get; set; } = () => false;
 
     /// <summary>The overview lays out the game camera now.</summary>
     public static bool Shown => _shown;
@@ -96,11 +104,12 @@ internal static class SpectatorOverview
     {
         if (!On || HudApi.CurrentView != "game" || !ClientApi.IsSpectator() || Missing() != null || ConfigApi.EnableStreamControlApi) { return; }
         Hook();
-        if (!_shown) { _cameraWas = GameCamera.CameraPosition; }
+        if (!_shown) { _cameraWas = _placed ? GameCamera.CameraPosition : null; }
         GameCamera.StreamKeepLocked = true;
         // A fade under way goes on: the overview may come on under one.
         Banners!.Invoke(CameraFade.Fader(), null);
         _two = Snapshot.CurrentMap == StreamMap;
+        _stream = _two && !TwoCameras2v2();
         // Before the panes copy the game camera's reach.
         SeeFar();
         Lanes.Begin();
@@ -109,7 +118,11 @@ internal static class SpectatorOverview
         WatchHud.Changed();
     }
 
-    /// <summary>The overview was turned off or the game left: the camera is the player's again, where it was.</summary>
+    /// <summary>
+    /// The overview was turned off or the game left: the camera is the player's again, where it was
+    /// when the overview began; the first time in a game, over the middle of the map from as high as
+    /// the player's zoom goes (<see cref="StandardCamera"/>).
+    /// </summary>
     public static void End()
     {
         if (!_shown) { return; }
@@ -118,9 +131,10 @@ internal static class SpectatorOverview
         Lanes.End();
         GameCamera.StreamKeepLocked = false;
         Cinematic?.SetValue(null, false);
-        // Within the player's zoom again, where the camera was when the overview began.
-        GameCamera.SetLockedCameraLayout(_cameraWas, splitEnabled: false, _cameraWas, secondaryOnLeft: false, preservePrimaryFullScreen: false,
-            animateTransition: false);
+        // Within the player's zoom again.
+        var at = _cameraWas ?? Middle();
+        _placed = true;
+        GameCamera.SetLockedCameraLayout(at, splitEnabled: false, at, secondaryOnLeft: false, preservePrimaryFullScreen: false, animateTransition: false);
         Locked?.SetValue(null, false);
         Reach(false);
         WatchHud.Changed();
@@ -132,17 +146,42 @@ internal static class SpectatorOverview
     /// </summary>
     public static void Tick()
     {
-        if (!_shown) { return; }
+        if (!_shown)
+        {
+            // A game watched in the standard view: the camera is where the player put it.
+            if (!On && HudApi.CurrentView == "game" && ClientApi.IsSpectator()) { _placed = true; }
+            return;
+        }
         if (HudApi.CurrentView != "game")
         {
             End();
             return;
         }
+        // The 2v2 overview's choice of cameras changed: laid out again at once.
+        if (_two && _stream == TwoCameras2v2())
+        {
+            Guard(Begin);
+            return;
+        }
         Guard(Lanes.Tick);
     }
 
-    /// <summary>Whether the camera tool turns the panes now: the 4v4 overview shows (the 2v2 one stands where the stream camera stands).</summary>
-    public static bool Tunable => _shown && !_two;
+    // The middle of the map, from as high as the player's zoom goes.
+    private static Vector3 Middle()
+    {
+        var centre = MapApi.GetPlayableMapArea().Center;
+        var (x, y, z) = StandardCamera.Middle(centre.x, centre.z, ConfigApi.MaxZoom, GameCamera.IsInverted);
+        return new Vector3(Convert.ToSingle(x), Convert.ToSingle(y), Convert.ToSingle(z));
+    }
+
+    /// <summary>
+    /// Whether the camera tool turns the panes now: the overview shows its lane panes (the 4v4
+    /// quarters, or the 2v2 panes per team; the stream camera's own view stands where it stands).
+    /// </summary>
+    public static bool Tunable => _shown && !_stream;
+
+    /// <summary>The camera tool's view the panes take (<see cref="PaneTuning.View"/>): straight down or not, 2v2 or 4v4.</summary>
+    public static string TuningView => PaneTuning.View(TopDown.On, _two);
 
     /// <summary>A setting of the camera tool turned (developer mode, the view's settings on one line).</summary>
     public static event Action<string>? Tuned;
@@ -151,16 +190,16 @@ internal static class SpectatorOverview
     /// Developer mode's camera tool: turns setting <paramref name="key"/> of the view shown (the
     /// overview, or looking straight down) by <paramref name="steps"/> (<see cref="PaneTuning.Turn"/>)
     /// and places the panes again at once. Nothing outside developer mode (<paramref name="dev"/>),
-    /// before <c>-cameras</c>, or outside the 4v4 overview.
+    /// before <c>-cameras</c>, or while the overview shows no lane panes.
     /// </summary>
     public static void Tune(bool dev, string key, int steps)
     {
-        if (!Tunable || !PaneTuning.Shared.Turn(dev, TopDown.On, key, steps)) { return; }
+        if (!Tunable || !PaneTuning.Shared.Turn(dev, TuningView, key, steps)) { return; }
         Guard(Lanes.Again);
-        Tuned?.Invoke(PaneTuning.Shared.Line(TopDown.On));
+        Tuned?.Invoke(PaneTuning.Shared.Line(TuningView));
     }
 
-    /// <summary>The wheel turned over the 4v4 overview: its panes zoom together.</summary>
+    /// <summary>The wheel turned over the overview's lane panes: they zoom together.</summary>
     public static void Zoom(float notches)
     {
         if (Tunable && notches != 0f) { Guard(() => Lanes.Zoom(notches)); }
@@ -226,7 +265,13 @@ internal static class SpectatorOverview
         HudApi.OnRefreshSpectatorLeaks += () => Each(null);
         PostGameStats.OnGameDecidedInGame += m => Each(m);
         LevelData.OnGameBegun += _ => Guard(Begin);
-        Snapshot.OnReset += End;
+        Snapshot.OnReset += () =>
+        {
+            End();
+            // Another game: the standard view starts over the middle again.
+            _placed = false;
+            _cameraWas = null;
+        };
     }
 
     // A game event the stream camera follows: a theme, a wave number, new leak results or the end.
@@ -279,7 +324,8 @@ internal static class SpectatorOverview
     /// to where the wave spawns, or the middle it builds in when its players build together; once
     /// both players have finished the wave it cuts to its side's king, and back at the next build
     /// phase. When both pairs of a side show their king, the side's two panes become one. On the 2v2
-    /// map, the high view fills the screen; once a team has finished, its half cuts to its king
+    /// map with two cameras, a pane per team does the same over a half of the screen. On the 2v2 map
+    /// with one camera, the high view fills the screen; once a team has finished, its half cuts to its king
     /// while the other half keeps its half of the high view. A cut waits as the stream camera waits
     /// (<see cref="KingCut"/>) and fades over its side; a pane moving to its pair's middle fades
     /// over itself (<see cref="CutFade"/>). At the end, each side's king shows in its half, with the
@@ -423,7 +469,7 @@ internal static class SpectatorOverview
             }
             var now = Time.unscaledTime;
             var king = Enumerable.Range(0, Groups.Length).Select(g => battle && _cuts[g].Shows(Leaks(g, wave), now, _starting)).ToArray();
-            Apply(_two ? TwoSlots(king) : FourSlots(king), king);
+            Apply(_stream ? TwoSlots(king) : _two ? HalfSlots(king) : FourSlots(king), king);
         }
 
         // Each playing player of the group with its leak for the wave, in the game's player order.
@@ -447,6 +493,13 @@ internal static class SpectatorOverview
             return slots;
         }
 
+        // A pane per team, each a half of the screen.
+        private static List<Slot> HalfSlots(bool[] king) => new()
+        {
+            new() { Area = new ScreenArea(0f, 0f, 0.5f, 1f), Groups = new[] { 0 }, King = king[0], West = true },
+            new() { Area = new ScreenArea(0.5f, 0f, 0.5f, 1f), Groups = new[] { 1 }, King = king[1], West = false },
+        };
+
         // The high view across the whole screen until a team has finished; then a half per team.
         private static List<Slot> TwoSlots(bool[] king)
         {
@@ -461,7 +514,11 @@ internal static class SpectatorOverview
         // What a group's pane shows: its king, or the regions its players build in (on the 2v2 map
         // the high view, whichever they build in).
         private static string Look(int group, bool king) =>
-            king ? "king" : _two ? "" : string.Join(",", Groups[group].Select(World.BuildRegions.RegionOf).Distinct());
+            king ? "king" : _stream ? "" : string.Join(",", Members(group).Select(World.BuildRegions.RegionOf).Distinct());
+
+        // The group's players whose lanes its pane shows: on the 2v2 map, those playing.
+        private static IEnumerable<ushort> Members(int group) =>
+            _two ? Groups[group].Where(PlayerApi.GetPlayingPlayers().Contains) : Groups[group];
 
         // The panes as laid out: at once when no group's pane shows anything else (or the overview
         // starts), else under a fade over the panes that change. Panes changing again before the
@@ -507,15 +564,15 @@ internal static class SpectatorOverview
             if (split != _split || !ScreenPanes.Shared.Split)
             {
                 _split = split;
-                ScreenPanes.Shared.Begin(slots.Select(s => s.Area).ToList(), "overview", narrow: !_two);
+                ScreenPanes.Shared.Begin(slots.Select(s => s.Area).ToList(), "overview", narrow: !_stream);
             }
             _slots = slots;
             // The stream camera's places hold for the camera turned as it turns it at each layout.
-            if (_two) { CameraApi.SetCameraRotation(Quaternion.identity); }
+            if (_stream) { CameraApi.SetCameraRotation(Quaternion.identity); }
             for (var pane = 0; pane < slots.Count; pane++)
             {
                 var slot = slots[pane];
-                if (_two)
+                if (_stream)
                 {
                     ScreenPanes.Shared.Whole(pane, !slot.King);
                     var place = !slot.King ? MainView : slot.West ? WestKing : EastKing;
@@ -524,7 +581,7 @@ internal static class SpectatorOverview
                 else if (slot.King) { Look(pane, slot.West ? HudSection.LeftKing : HudSection.RightKing); }
                 else { Show(pane, slot.Groups[0]); }
             }
-            Reach(_two && slots.Any(s => !s.King));
+            Reach(_stream && slots.Any(s => !s.King));
         }
 
         private static void Look(int pane, HudSection side)
@@ -538,9 +595,9 @@ internal static class SpectatorOverview
         // The pair's lanes, or the middle it builds in together.
         private static void Show(int pane, int group)
         {
-            var lanes = Groups[group].Select(World.BuildRegions.RegionOf).Distinct().Select(r => SquareApi.GetRegion(r).Area).Where(r => r.Width > 0f).ToArray();
+            var lanes = Members(group).Select(World.BuildRegions.RegionOf).Distinct().Select(r => SquareApi.GetRegion(r).Area).Where(r => r.Width > 0f).ToArray();
             if (lanes.Length == 0) { return; }
-            var tool = PaneTuning.Shared.Of(TopDown.On);
+            var tool = PaneTuning.Shared.Of(TuningView);
             var toward = Convert.ToSingle(tool.TowardKing);
             ScreenPanes.Shared.Fit(pane, lanes.Min(r => r.BottomLeft.x), lanes.Min(r => r.BottomLeft.z) - LaneFoot - toward,
                 lanes.Max(r => r.TopRight.x), lanes.Max(r => r.TopRight.z) + SpawnTop - toward, ZoomNow * Convert.ToSingle(tool.Distance));

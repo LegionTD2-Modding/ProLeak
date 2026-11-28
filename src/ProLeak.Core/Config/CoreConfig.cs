@@ -146,6 +146,12 @@ public sealed class CoreConfig
     public ProLeak.Core.Recording.PhaseView ReplayFightView { get; set; } = ProLeak.Core.Recording.PhaseView.Overview;
 
     /// <summary>
+    /// How the overview shows a 2v2 game (<c>replay_2v2_overview:</c> <c>one_camera</c> or
+    /// <c>two_cameras</c>; <c>one_camera</c> unless set).
+    /// </summary>
+    public ProLeak.Core.Recording.Overview2v2 ReplayOverview2v2 { get; set; } = ProLeak.Core.Recording.Overview2v2.OneCamera;
+
+    /// <summary>
     /// What a lane's mark on the ground shows while a game is watched (<c>replay_lane_marks:</c>,
     /// <c>off</c> or any of <c>result</c>, <c>time</c>, <c>survivors</c>; all three unless set).
     /// </summary>
@@ -333,6 +339,7 @@ public sealed class CoreConfig
                 case ProLeak.Core.Recording.ReplayViews.StartTimeline:
                 case ProLeak.Core.Recording.ReplayViews.BuildView:
                 case ProLeak.Core.Recording.ReplayViews.FightView:
+                case ProLeak.Core.Recording.ReplayViews.Overview2v2Key:
                 case ProLeak.Core.Recording.ReplayViews.LaneMarksKey:
                     if (ProLeak.Core.Recording.ReplayViews.Set(c, key, scalar) is { } wrong) { c._warnings.Add(wrong); }
                     break;

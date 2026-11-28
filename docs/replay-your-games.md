@@ -143,11 +143,18 @@ sounds play half as loud as in the 2v2 overview. A click picks a unit in whichev
 and a box selection picks within the quarter it starts in. A selected unit's range circles show in
 every quarter.
 
+**2v2 overview** under **Replay settings** in `Mods > Advanced` can show a 2v2 game with two cameras
+instead (`replay_2v2_overview: two_cameras`): the left half shows the left team's two lanes and the
+right half the right team's, each framed as a 4v4 quarter frames its pair, cutting to its team's
+king in the same way. The mouse wheel and the camera tool turn these two panes as they turn the 4v4
+quarters. The change applies at once, in the game being watched.
+
 In [developer mode](settings.md#developer-mode), `-cameras` shows the camera tool for the game
-watched: a **Cameras** tab on the left edge of the 4v4 overview, which opens it. It names the view
-whose settings it turns: the overview and the overview looking straight down keep settings of their
-own. Its minus and plus buttons turn a setting one step, its outer double ones ten, and the
-quarters follow at once:
+watched: a **Cameras** tab on the left edge of the overview's lane panes (the 4v4 quarters, or the
+2v2 panes with two cameras), which opens it. It names the view whose settings it turns: the overview
+and the overview looking straight down keep settings of their own, apart for 4v4 and for 2v2. Its
+minus and plus buttons turn a setting one step, its outer double ones ten, and the panes follow at
+once:
 
 | Setting | Starts at | Turns |
 |---|---|---|
@@ -169,8 +176,10 @@ zoom, which lasts until the game is closed and stays out of the file.
 When the game is decided in the overview, each half shows its side's king with the victory or defeat
 banner, and the victory music plays whichever side the recorded player was on. Decided in the
 standard view, the game ends as recorded: the recorded player's result, its music, and the camera on
-the king that falls. While the overview shows, the camera does not follow the mouse or the keys;
-leaving it puts the camera back where it was.
+the king that falls. While the overview shows, the camera does not follow the mouse or the keys. The
+first time the overview gives the camera back in a game, the standard view looks at the middle of
+the map from as high as the zoom goes; after that, leaving the overview puts the camera back where
+it was.
 
 While the overview shows, the players' emotes float over the map as on the game's stream, each drawn
 in the one pane nearest to it, and the minimap and the one-team scoreboard go. The sends a lane

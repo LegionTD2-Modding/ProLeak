@@ -423,6 +423,23 @@ budgets:
         Assert.DoesNotContain("replay_", File.ReadAllText(path));
     }
 
+    [Fact]
+    public void The2v2OverviewKeepsOneCameraUnlessSetToTwo()
+    {
+        Assert.Equal(ProLeak.Core.Recording.Overview2v2.OneCamera, CoreConfig.Load(Path.Combine(_dir, "none-2v2.yml")).ReplayOverview2v2);
+        var set = CoreConfig.Load(Write("two.yml", "replay_2v2_overview: two_cameras\n"));
+        Assert.Empty(set.Warnings);
+        Assert.Equal(ProLeak.Core.Recording.Overview2v2.TwoCameras, set.ReplayOverview2v2);
+        var bad = CoreConfig.Load(Write("bad-2v2.yml", "replay_2v2_overview: three\n"));
+        Assert.Equal(ProLeak.Core.Recording.Overview2v2.OneCamera, bad.ReplayOverview2v2);
+        Assert.Contains("replay_2v2_overview: expected one_camera or two_cameras", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-2v2.yml");
+        new CoreConfig { ReplayOverview2v2 = ProLeak.Core.Recording.Overview2v2.TwoCameras }.Save(path);
+        Assert.Contains("replay_2v2_overview: two_cameras", File.ReadAllText(path));
+        Assert.Equal(ProLeak.Core.Recording.Overview2v2.TwoCameras, CoreConfig.Load(path).ReplayOverview2v2);
+        Assert.Contains("replay_2v2_overview", ProLeak.Core.Recording.ReplayViews.Keys);
+    }
+
     [Theory]
     [InlineData("overview", true, false)]
     [InlineData("top_down", true, true)]

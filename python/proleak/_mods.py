@@ -409,6 +409,11 @@ def _settings(status):
                                     "chat stops these switches for the replay."),
                      _replay_choice("View when a fight starts", "replay_fight_view", _PHASE_VIEWS, replay,
                                     "The view a replay switches to as each fight starts."),
+                     _replay_choice("2v2 overview", "replay_2v2_overview", _OVERVIEW_2V2, replay,
+                                    "How the overview shows a 2v2 game. One camera: all four lanes from high above, "
+                                    "each side's half cutting to its king, as the game's own stream view shows it. Two "
+                                    "cameras: a view per team on its two lanes, as the 4v4 overview shows each pair, which "
+                                    "the mouse wheel zooms and -cameras tunes."),
                      _replay_toggle("Every lane's fighters in build phases", "replay_autotab", replay,
                                     "In the overview, every lane shows its fighters through each build phase, as Tab "
                                     "shows one lane's."),
@@ -430,6 +435,8 @@ _VIEWS = {"Overview": "overview", "Overview from above": "top_down", "Standard":
 _LANE_MARKS = {"Result": "result", "Time": "time", "Survivors": "survivors"}
 # The view each build phase or fight switches to as it starts.
 _PHASE_VIEWS = {"Keep the current view": "keep", "Overview": "overview", "Overview from above": "top_down"}
+# How the overview shows a 2v2 game.
+_OVERVIEW_2V2 = {"One camera, as the game": "one_camera", "Two cameras, as 4v4": "two_cameras"}
 
 
 def _label(choices, value, default):

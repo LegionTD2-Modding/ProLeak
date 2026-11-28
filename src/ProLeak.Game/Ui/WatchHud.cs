@@ -470,12 +470,12 @@ internal static class WatchHud
         {
             ["op"] = "overview.shown", ["id"] = "core/overview", ["shown"] = SpectatorOverview.Shown, ["watching"] = true,
             ["build"] = Building, ["autotab"] = AutoTab,
-            // Developer mode's camera tool, once -cameras asked for it this game, while the 4v4 overview shows.
+            // Developer mode's camera tool, once -cameras asked for it this game, while the overview's lane panes show.
             ["cameras"] = PaneTuning.Shared.Shown(DevMode(), SpectatorOverview.Tunable)
                 ? new Dictionary<string, object?>
                 {
-                    ["view"] = TopDown.On ? PaneTuning.Orthographic : PaneTuning.Perspective, ["knobs"] = PaneTuning.Shared.Listed(TopDown.On),
-                    ["stretch"] = PaneTuning.Shared.Of(TopDown.On).Stretch.ToString("0.00", CultureInfo.InvariantCulture),
+                    ["view"] = SpectatorOverview.TuningView, ["knobs"] = PaneTuning.Shared.Listed(SpectatorOverview.TuningView),
+                    ["stretch"] = PaneTuning.Shared.Of(SpectatorOverview.TuningView).Stretch.ToString("0.00", CultureInfo.InvariantCulture),
                 }
                 : null,
         });

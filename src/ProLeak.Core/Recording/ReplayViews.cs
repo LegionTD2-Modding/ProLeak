@@ -21,6 +21,13 @@ public enum AutotabIcons { Over, Alone, Ground }
 public enum PhaseView { Keep, Overview, TopDown }
 
 /// <summary>
+/// How the overview shows a 2v2 game (<c>replay_2v2_overview:</c>): with one camera over all four
+/// lanes, its halves cutting to each side's king, as the game's stream camera shows it; or with two
+/// cameras, one pane per team fitted to its lanes, as the 4v4 overview shows each pair.
+/// </summary>
+public enum Overview2v2 { OneCamera, TwoCameras }
+
+/// <summary>
 /// What a lane's mark on the ground shows while a game is watched (<c>replay_lane_marks:</c>): the
 /// result (LEAK, the pro leak or CLEARED, with the percent leaked), the time into the fight, and on
 /// a clear the share of the lane's fighters still standing. None: no mark.
@@ -34,7 +41,8 @@ public enum LaneMarks { None = 0, Result = 1, Time = 2, Survivors = 4 }
 /// starts with: its view (<c>replay_start_view:</c>), the interface hidden
 /// (<c>replay_start_hide_interface:</c>) and the timeline (<c>replay_start_timeline:</c>), and the
 /// view each build phase and each fight switches to (<c>replay_build_view:</c>, <c>replay_fight_view:</c>),
-/// and what the lanes' marks show (<c>replay_lane_marks:</c>).
+/// how the overview shows a 2v2 game (<c>replay_2v2_overview:</c>), and what the lanes' marks show
+/// (<c>replay_lane_marks:</c>).
 /// </summary>
 public static class ReplayViews
 {
@@ -46,12 +54,13 @@ public static class ReplayViews
     public const string BuildView = "replay_build_view";
     public const string FightView = "replay_fight_view";
     public const string LaneMarksKey = "replay_lane_marks";
+    public const string Overview2v2Key = "replay_2v2_overview";
 
     // Each lane mark part by its name in proleak.yml, in the order it writes them.
     private static readonly (string Name, LaneMarks Mark)[] MarkNames = { ("result", LaneMarks.Result), ("time", LaneMarks.Time), ("survivors", LaneMarks.Survivors) };
 
     /// <summary>Every key, in the order the menu lists them.</summary>
-    public static IReadOnlyList<string> Keys { get; } = new[] { Autotab, Icons, StartView, StartHideInterface, StartTimeline, BuildView, FightView, LaneMarksKey };
+    public static IReadOnlyList<string> Keys { get; } = new[] { Autotab, Icons, StartView, StartHideInterface, StartTimeline, BuildView, FightView, Overview2v2Key, LaneMarksKey };
 
     /// <summary>The lane mark parts of a comma-separated list of their names (<c>result, time</c>), <c>off</c> for none, or null.</summary>
     public static LaneMarks? ParseMarks(string? value)
@@ -105,6 +114,16 @@ public static class ReplayViews
         "top_down" => PhaseView.TopDown,
         _ => null,
     };
+
+    /// <summary>The 2v2 overview of its name (<c>one_camera</c>, <c>two_cameras</c>), or null.</summary>
+    public static Overview2v2? ParseOverview2v2(string? name) => name switch
+    {
+        "one_camera" => Overview2v2.OneCamera,
+        "two_cameras" => Overview2v2.TwoCameras,
+        _ => null,
+    };
+
+    public static string Name(Overview2v2 overview) => overview == Overview2v2.TwoCameras ? "two_cameras" : "one_camera";
 
     public static string Name(PhaseView view) => view switch
     {
@@ -177,6 +196,10 @@ public static class ReplayViews
                 if (key == BuildView) { config.ReplayBuildView = phase; }
                 else { config.ReplayFightView = phase; }
                 return null;
+            case Overview2v2Key:
+                if (ParseOverview2v2(value) is not { } overview) { return $"{key}: expected one_camera or two_cameras"; }
+                config.ReplayOverview2v2 = overview;
+                return null;
             case LaneMarksKey:
                 if (ParseMarks(value) is not { } marks) { return $"{key}: expected off, or any of result, time and survivors, separated by commas"; }
                 config.ReplayLaneMarks = marks;
@@ -196,6 +219,7 @@ public static class ReplayViews
         StartTimeline => Bool(config.ReplayStartTimeline),
         BuildView => Name(config.ReplayBuildView),
         FightView => Name(config.ReplayFightView),
+        Overview2v2Key => Name(config.ReplayOverview2v2),
         LaneMarksKey => Name(config.ReplayLaneMarks),
         _ => throw new ArgumentException($"{key} is not a replay setting", nameof(key)),
     };

@@ -479,7 +479,7 @@ public class PinsTests
         var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
         var end = overview.Substring(overview.IndexOf("public static void End()", System.StringComparison.Ordinal));
         Assert.Contains("Reach(false);", end.Substring(0, end.IndexOf("WatchHud.Changed();", System.StringComparison.Ordinal)));
-        Assert.Contains("Reach(_two && slots.Any(s => !s.King));", overview);
+        Assert.Contains("Reach(_stream && slots.Any(s => !s.King));", overview);
     }
 
     // Both maps' overviews draw through ProLeak's panes, the 2v2 one from the stream camera's own
@@ -492,7 +492,7 @@ public class PinsTests
         var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
         Assert.DoesNotContain("SplitCamera", overview);
         Assert.Contains("ScreenPanes.Shared.Whole(pane, !slot.King);", overview);
-        Assert.Contains("king ? \"king\" : _two ? \"\" : string.Join(\",\", Groups[group].Select(World.BuildRegions.RegionOf).Distinct());", overview);
+        Assert.Contains("king ? \"king\" : _stream ? \"\" : string.Join(\",\", Members(group).Select(World.BuildRegions.RegionOf).Distinct());", overview);
         Assert.Contains("if (changed is { } area) { CameraFade.Run(area, () => Guard(Faded)); }", overview);
         var faded = Block(overview, "        private static void Faded()", "        private static void Lay(");
         Assert.Contains("Lay(slots, king, look);\n            ScreenPanes.Shared.Cut();", faded.Replace("\r\n", "\n"));
@@ -500,6 +500,35 @@ public class PinsTests
         Assert.Contains("is { } wanted) { Show(wanted, fade: true); }", hud);
         Assert.Contains("is { } view) { Show(view, fade: true); }", hud);
         Assert.Contains("CameraFade.Run(ScreenArea.Full, () => Guard(() =>\n            {\n                Show(view);\n                ScreenPanes.Shared.Cut();", hud.Replace("\r\n", "\n"));
+    }
+
+    // The 2v2 overview takes its cameras from the replay setting, read each frame, and lays out
+    // again when it changes; the camera tool keeps the 2v2 panes' settings apart.
+    [Fact]
+    public void The2v2OverviewFollowsItsSetting()
+    {
+        var plugin = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "ProLeakPlugin.cs"));
+        Assert.Contains("Ui.SpectatorOverview.TwoCameras2v2 = () => runtime.Config.ReplayOverview2v2 == ProLeak.Core.Recording.Overview2v2.TwoCameras;", plugin);
+        var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
+        Assert.Contains("_stream = _two && !TwoCameras2v2();", overview);
+        Assert.Contains("if (_two && _stream == TwoCameras2v2())", overview);
+        Assert.Contains("Apply(_stream ? TwoSlots(king) : _two ? HalfSlots(king) : FourSlots(king), king);", overview);
+        Assert.Contains("public static string TuningView => PaneTuning.View(TopDown.On, _two);", overview);
+        Assert.Contains("PaneTuning.Shared.Of(SpectatorOverview.TuningView)", File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "ScreenPanes.cs")));
+    }
+
+    // The overview gives the camera back over the middle of the map the first time in a game
+    // (the standard view not shown yet), and where it was after that; another game starts over.
+    [Fact]
+    public void TheStandardViewFirstShowsTheMiddleOfTheMap()
+    {
+        var overview = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Ui", "SpectatorOverview.cs"));
+        Assert.Contains("if (!_shown) { _cameraWas = _placed ? GameCamera.CameraPosition : null; }", overview);
+        Assert.Contains("var at = _cameraWas ?? Middle();", overview);
+        Assert.Contains("if (!On && HudApi.CurrentView == \"game\" && ClientApi.IsSpectator()) { _placed = true; }", overview);
+        Assert.Contains("StandardCamera.Middle(centre.x, centre.z, ConfigApi.MaxZoom, GameCamera.IsInverted)", overview);
+        var reset = Block(overview, "        Snapshot.OnReset += () =>", "        };");
+        Assert.Contains("_placed = false;", reset);
     }
 
     // The icons on the ground never carry a mana bar.

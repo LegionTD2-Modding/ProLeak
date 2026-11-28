@@ -16,6 +16,36 @@ public class PaneTuningTests
         return t;
     }
 
+    // The 2v2 overview's two panes (a team's lanes each, a half of the screen) keep settings of
+    // their own, apart from the 4v4 quarters, in each view, and the file keeps them.
+    [Fact]
+    public void The2v2PanesKeepSettingsOfTheirOwn()
+    {
+        var t = Asked();
+        var two = PaneTuning.View(orthographic: false, twoVsTwo: true);
+        Assert.True(t.Turn(dev: true, two, "width", 1));
+        Assert.Equal(NarrowView.Share + 0.02, t.Of(two).Width, 6);
+        Assert.Equal(NarrowView.Share, t.Of(false).Width);
+        Assert.Equal(NarrowView.Share, t.Of(PaneTuning.View(orthographic: true, twoVsTwo: true)).Width);
+        Assert.StartsWith(two + " width 0.82 ", t.Line(two));
+        Assert.Equal(PaneTuning.Perspective, PaneTuning.View(orthographic: false, twoVsTwo: false));
+        var dir = Path.Combine(Path.GetTempPath(), "proleak-tuning-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var path = Path.Combine(dir, "cameras.json");
+            t.Load(path);
+            t.Turn(dev: true, two, "distance", 1);
+            var again = new PaneTuning();
+            again.Load(path);
+            Assert.Equal(1.02, again.Of(two).Distance, 6);
+            Assert.Equal(1.0, again.Of(false).Distance, 6);
+        }
+        finally
+        {
+            if (Directory.Exists(dir)) { Directory.Delete(dir, true); }
+        }
+    }
+
     [Fact]
     public void OutsideDeveloperModeNothingTurns()
     {

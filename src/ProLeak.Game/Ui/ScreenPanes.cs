@@ -290,7 +290,7 @@ internal sealed class ScreenPanes
     {
         var narrowed = new HashSet<Camera>();
         var posed = new HashSet<Camera>();
-        var tool = PaneTuning.Shared.Of(TopDown.On);
+        var tool = PaneTuning.Shared.Of(SpectatorOverview.TuningView);
         if (_panes.Count > 0 && (_narrow || _whole.Contains(true)) && GameCamera.DebugMainCameraComponent is { } main)
         {
             void Narrowed(Camera camera, bool whole)

@@ -263,7 +263,7 @@ public sealed class ProLeakRuntime
 
     /// <summary>
     /// Main thread. Sets a replay setting (<see cref="ProLeak.Core.Recording.ReplayViews"/>) and saves
-    /// it; autotab and its icons change at once, the others at the next replay. Null, or why not.
+    /// it; autotab, its icons and the 2v2 overview change at once, the others at the next replay. Null, or why not.
     /// </summary>
     public string? SetReplayView(string key, string value)
     {

@@ -16,7 +16,8 @@ namespace ProLeak.Core.Ui;
 /// camera stands from its lane, Toward king moves what each pane looks at that far toward its king,
 /// Move x, y and z move every pane camera along the map's axes (map units), and Pitch, Yaw and
 /// Roll turn it about its own axes (degrees). The overview looking straight down keeps settings of
-/// its own. Both views' settings are kept in a file (<see cref="Load"/>) across starts. Outside
+/// its own, and the 2v2 overview's two panes keep their own in each view (<see cref="View"/>). Every
+/// view's settings are kept in a file (<see cref="Load"/>) across starts. Outside
 /// developer mode, or before <c>-cameras</c>, nothing turns. The mouse wheel's zoom
 /// (<see cref="Zoom"/>) turns in every game, and the tool lists and turns it too.
 /// </summary>
@@ -64,9 +65,14 @@ public sealed class PaneTuning
         new Knob("roll", "Roll", 0.0, -180.0, 180.0, 1.0, Degrees),
     };
 
-    /// <summary>The views that keep settings of their own: the overview, and the overview looking straight down.</summary>
+    /// <summary>
+    /// The views that keep settings of their own: the overview, and the overview looking straight
+    /// down, each for the 4v4 quarters and for the 2v2 overview's two panes.
+    /// </summary>
     public const string Perspective = "perspective";
     public const string Orthographic = "orthographic";
+    public const string Perspective2v2 = "perspective-2v2";
+    public const string Orthographic2v2 = "orthographic-2v2";
 
     /// <summary>The steps one press turns: one, or ten (the tool's outer buttons).</summary>
     public static readonly IReadOnlyList<int> Presses = new[] { -10, -1, 1, 10 };
@@ -89,16 +95,28 @@ public sealed class PaneTuning
 
     private readonly Dictionary<string, Dictionary<string, double>> _views = new(StringComparer.Ordinal)
     {
-        [Perspective] = Starts(), [Orthographic] = Starts(),
+        [Perspective] = Starts(), [Orthographic] = Starts(), [Perspective2v2] = Starts(), [Orthographic2v2] = Starts(),
     };
     private string? _path;
 
     private static Dictionary<string, double> Starts() => Knobs.ToDictionary(k => k.Key, k => k.Start, StringComparer.Ordinal);
 
-    private static string Name(bool orthographic) => orthographic ? Orthographic : Perspective;
+    private static string Name(bool orthographic) => View(orthographic, twoVsTwo: false);
 
-    /// <summary>The settings of the overview (<paramref name="orthographic"/>: looking straight down).</summary>
-    public Settings Of(bool orthographic) => new(_views[Name(orthographic)]);
+    /// <summary>The view whose settings the panes take: looking straight down or not, the 2v2 overview's two panes or the 4v4 quarters.</summary>
+    public static string View(bool orthographic, bool twoVsTwo) => (orthographic, twoVsTwo) switch
+    {
+        (false, false) => Perspective,
+        (true, false) => Orthographic,
+        (false, true) => Perspective2v2,
+        _ => Orthographic2v2,
+    };
+
+    /// <summary>The settings of the 4v4 overview (<paramref name="orthographic"/>: looking straight down).</summary>
+    public Settings Of(bool orthographic) => Of(Name(orthographic));
+
+    /// <summary>The settings of <paramref name="view"/> (<see cref="View"/>).</summary>
+    public Settings Of(string view) => new(_views[view]);
 
     /// <summary>
     /// How far the panes stand, multiplied, as the wheel has it: both views share it, and it lasts
@@ -137,10 +155,12 @@ public sealed class PaneTuning
     /// farther). False, and nothing turns, outside developer mode (<paramref name="dev"/>), before
     /// <c>-cameras</c>, or for a key or step it does not know.
     /// </summary>
-    public bool Turn(bool dev, bool orthographic, string key, int steps)
+    public bool Turn(bool dev, bool orthographic, string key, int steps) => Turn(dev, Name(orthographic), key, steps);
+
+    /// <summary>As <see cref="Turn(bool, bool, string, int)"/>, for <paramref name="view"/> (<see cref="View"/>).</summary>
+    public bool Turn(bool dev, string view, string key, int steps)
     {
-        if (!dev || !Asked) { return false; }
-        var values = _views[Name(orthographic)];
+        if (!dev || !Asked || !_views.TryGetValue(view, out var values)) { return false; }
         if (key == "reset")
         {
             foreach (var k in Knobs) { values[k.Key] = k.Start; }
@@ -163,20 +183,26 @@ public sealed class PaneTuning
     private static double Bound(Knob knob, double value) => Math.Max(knob.Least, Math.Min(knob.Most, value));
 
     /// <summary>The view's settings as the tool lists them, the wheel's zoom after Distance: key, name, value as written.</summary>
-    public List<object?> Listed(bool orthographic) => Read(orthographic).Select<(string Key, string Label, string Value), object?>(r => new Dictionary<string, object?>
+    public List<object?> Listed(bool orthographic) => Listed(Name(orthographic));
+
+    /// <summary>As <see cref="Listed(bool)"/>, for <paramref name="view"/> (<see cref="View"/>).</summary>
+    public List<object?> Listed(string view) => Read(view).Select<(string Key, string Label, string Value), object?>(r => new Dictionary<string, object?>
     {
         ["key"] = r.Key, ["label"] = r.Label, ["value"] = r.Value,
     }).ToList();
 
     /// <summary>The view's settings on one line, for the log: <c>perspective width 0.80 height 1.00 ...</c>.</summary>
-    public string Line(bool orthographic) =>
-        Name(orthographic) + " " + string.Join(" ", Read(orthographic).Select(r => r.Key + " " + r.Value))
-        + " stretch " + Of(orthographic).Stretch.ToString("0.00", CultureInfo.InvariantCulture);
+    public string Line(bool orthographic) => Line(Name(orthographic));
+
+    /// <summary>As <see cref="Line(bool)"/>, for <paramref name="view"/> (<see cref="View"/>).</summary>
+    public string Line(string view) =>
+        view + " " + string.Join(" ", Read(view).Select(r => r.Key + " " + r.Value))
+        + " stretch " + Of(view).Stretch.ToString("0.00", CultureInfo.InvariantCulture);
 
     // Each setting of the view as written, the wheel's zoom after Distance.
-    private IEnumerable<(string Key, string Label, string Value)> Read(bool orthographic)
+    private IEnumerable<(string Key, string Label, string Value)> Read(string view)
     {
-        var values = _views[Name(orthographic)];
+        var values = _views[view];
         foreach (var k in Knobs)
         {
             yield return (k.Key, k.Label, Written(k, values[k.Key]));

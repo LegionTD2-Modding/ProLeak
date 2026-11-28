@@ -1149,7 +1149,7 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     assert [(n["props"]["label"], n["props"]["value"]) for n in controls[2:]] == [("View at the start", "Overview"),
         ("Hide the interface at the start", True), ("Show the timeline at the start", True),
         ("View when a build phase starts", "Keep the current view"), ("View when a fight starts", "Keep the current view"),
-        ("Every lane's fighters in build phases", True), ("Fighter icons in build phases", "Over the units"),
+        ("2v2 overview", "One camera, as the game"), ("Every lane's fighters in build phases", True), ("Fighter icons in build phases", "Over the units"),
         ("Catching up after a jump", "Smooth")]
     # What each does is in its "?" tooltip: no text outside the lines.
     assert all(n["props"].get("help") for n in controls)
@@ -1240,6 +1240,11 @@ def test_the_replay_settings_set_autotab_its_icons_and_what_a_replay_starts_with
     pg = open_mods(bridge)
     change(pg, choice(pg, "View when a fight starts"), "Overview")
     assert bridge.replay_sets[-2:] == [("replay_build_view", "top_down"), ("replay_fight_view", "overview")]
+    pg = open_mods(bridge)
+    assert choice(pg, "2v2 overview")["props"]["options"] == ["One camera, as the game", "Two cameras, as 4v4"]
+    assert choice(pg, "2v2 overview")["props"]["value"] == "One camera, as the game"
+    change(pg, choice(pg, "2v2 overview"), "Two cameras, as 4v4")
+    assert bridge.replay_sets[-1] == ("replay_2v2_overview", "two_cameras")
 
 
 def test_debug_games_show_what_they_take_and_offer_the_report_the_zip_and_clearing(bridge):

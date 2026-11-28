@@ -43,6 +43,15 @@ test('the tool shows as a tab while ProLeak sends its settings, and goes without
   assert.strictEqual(doc.getElementById('proleak-cameras'), null);
 });
 
+test('the 2v2 panes name their own views', () => {
+  const { doc, cameras } = tool();
+  cameras.set(Object.assign({}, TOOL, { view: 'perspective-2v2' }));
+  press(byClass(doc.getElementById('proleak-cameras'), 'proleak-cameras-tab')[0]);
+  assert.deepStrictEqual(byClass(doc.getElementById('proleak-cameras'), 'proleak-cameras-view').map((v) => v.textContent), ['2v2 overview']);
+  cameras.set(Object.assign({}, TOOL, { view: 'orthographic-2v2' }));
+  assert.deepStrictEqual(byClass(doc.getElementById('proleak-cameras'), 'proleak-cameras-view').map((v) => v.textContent), ['2v2 overview, straight down']);
+});
+
 test('the tab opens the view named, its settings each between minuses and pluses that turn it one step or ten, then the stretch and Reset', () => {
   const { doc, sent, cameras } = tool();
   cameras.set(TOOL);

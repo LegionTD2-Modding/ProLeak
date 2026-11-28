@@ -279,6 +279,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.WatchHud.AutotabSetting = () => runtime.Config.ReplayAutotab;
         Ui.WatchHud.IconsSetting = () => runtime.Config.ReplayAutotabIcons;
         Ui.WatchHud.PhaseViews = () => (runtime.Config.ReplayStartView, runtime.Config.ReplayBuildView, runtime.Config.ReplayFightView);
+        Ui.SpectatorOverview.TwoCameras2v2 = () => runtime.Config.ReplayOverview2v2 == ProLeak.Core.Recording.Overview2v2.TwoCameras;
         Ui.WatchHud.ReplayAt = _local.ReplayAt;
         Ui.LeakMarks.Marks = () => runtime.Config.ReplayLaneMarks;
         Recording.ClientBoard.KeepUnchanged = () => runtime.Config.ReplayKeepUnits;
