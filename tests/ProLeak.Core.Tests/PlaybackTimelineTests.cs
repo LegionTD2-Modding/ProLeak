@@ -57,6 +57,18 @@ public class PlaybackTimelineTests
         Assert.Equal(2, PlaybackTimeline.At(Repeated, 2140000, First, RepeatedLast)!.Round);
     }
 
+    // The game's header counts on through the sudden deaths (wave 22, 23), as the timeline names them.
+    [Fact]
+    public void ARoundOfWave21AfterTheFirstIsNamedAsTheHeaderCountsIt()
+    {
+        var waves = Repeated.Concat(new[] { new BoardWave(21, 2200000, 2230000) }).ToArray();
+        Assert.Equal(new[] { 20, 20, 21, 21, 22, 22, 23, 23 }, PlaybackTimeline.Marks(waves, First, 2240000).Select(m => m.Named));
+        Assert.Equal(new[] { 20, 20, 21, 21, 21, 21, 21, 21 }, PlaybackTimeline.Marks(waves, First, 2240000).Select(m => m.Wave));
+        // Another wave played again (a local game's -wave) keeps its number.
+        var local = new[] { new BoardWave(5, 1000, 2000), new BoardWave(5, 3000, 4000) };
+        Assert.Equal(new[] { 5, 5, 5, 5 }, PlaybackTimeline.Marks(local, 0, 5000).Select(m => m.Named));
+    }
+
     [Fact]
     public void TheTimelineMarksEachBuildPhaseAndFight()
     {

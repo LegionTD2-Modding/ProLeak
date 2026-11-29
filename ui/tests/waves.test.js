@@ -34,9 +34,11 @@ function page(wave) {
   masthead.id = 'Masthead';
   const bar = masthead.appendChild(node('div', 'waves-bar '));
   const drawn = [];
+  const tips = [];
   const holder = {};
   holder.refreshMastheadWavesBar = function (waves) {
     drawn.push(waves.map((w) => w.waveNumber));
+    tips.push(waves.map((w) => w.tooltipText));
     bar.children = [];
     waves.forEach((w, i) => {
       const c = bar.appendChild(node('span', 'waves-bar-icon-container'));
@@ -55,7 +57,7 @@ function page(wave) {
   };
   const seeks = [];
   const w = ProLeakWaves.create(doc, holder, (to) => { seeks.push(to); return to !== 21; }, { after: () => {} }, wave);
-  return { doc, holder, bar, drawn, listeners, seeks, w };
+  return { doc, holder, bar, drawn, tips, listeners, seeks, w };
 }
 
 const WAVES = { waves: Array.from({ length: 21 }, (_, i) => ({ waveNumber: i + 1, icon: 'icons/W' + (i + 1) + '.png', tooltipText: 'Wave ' + (i + 1) })) };
@@ -248,6 +250,21 @@ test('a replay shows every sudden death as a wave 21 from the start; the one pla
   // A sudden death's wave goes nowhere on a click.
   p.listeners.mousedown({ target: p.bar.children[22], which: 1, stopPropagation() {} });
   assert.deepStrictEqual(p.seeks, []);
+});
+
+// The game's header counts on through the sudden deaths (wave 22, 23): each one's tooltip names
+// it so, the rest of it wave 21's, whose units it sends.
+test('each sudden death\'s tooltip names it as the header counts on: wave 22, 23, 24', () => {
+  const p = page(() => 21);
+  p.w.watching(true);
+  const styled = { waveNumber: 21, icon: 'icons/W21.png', tooltipText: '<span style="color:#ff2121">Wave 21</span><br>21 per spawn' };
+  p.w.waves({ waves: WAVES.waves.slice(0, 20).concat([styled]) });
+  p.w.suddenDeath(1, 3);
+  p.holder.refreshMastheadWavesBar(gameFive(21));
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.deepStrictEqual(p.tips.pop().slice(19), ['Wave 20', styled.tooltipText,
+    '<span style="color:#ff2121">Wave 22</span><br>21 per spawn', '<span style="color:#ff2121">Wave 23</span><br>21 per spawn',
+    '<span style="color:#ff2121">Wave 24</span><br>21 per spawn']);
 });
 
 test('a game watched live adds a wave 21 as each sudden death comes', () => {

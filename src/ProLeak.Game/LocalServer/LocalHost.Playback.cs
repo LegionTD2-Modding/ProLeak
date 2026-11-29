@@ -1594,8 +1594,8 @@ internal sealed partial class LocalHost
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true, ["refused"] = refused,
             ["paused"] = w.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Rate, ["timeline"] = w.Timeline,
-            // The page names the looped fight by its wave.
-            ["loop"] = w.LoopRound is { } looping ? PlaybackTimeline.Marks(w.Waves, w.First, w.Last).FirstOrDefault(m => m.Round == looping)?.Wave : null, ["loading"] = w.Loading, ["over"] = w.Over,
+            // The page names the looped fight by its wave, as the game's header names it.
+            ["loop"] = w.LoopRound is { } looping ? PlaybackTimeline.Marks(w.Waves, w.First, w.Last).FirstOrDefault(m => m.Round == looping)?.Named : null, ["loading"] = w.Loading, ["over"] = w.Over,
             // Once for each replay started, by its game id: the interface hidden or shown.
             ["game"] = w.GameId, ["hide_interface"] = w.HideInterface,
             // It reached its end screen, which has the game's own Continue.
@@ -1604,7 +1604,8 @@ internal sealed partial class LocalHost
             ["seconds"] = seconds, ["length"] = Math.Max(0, w.Last - w.First) / 1000,
             ["marks"] = PlaybackTimeline.Marks(w.Waves, w.First, w.Last).Select<TimelineMark, object?>(m => new Dictionary<string, object?>
             {
-                ["seconds"] = Math.Max(0, m.Tick - w.First) / 1000.0, ["wave"] = m.Wave, ["fight"] = m.Fight,
+                // The wave as the game's header names it (a sudden death counts on from 21), with the icon of the wave it plays.
+                ["seconds"] = Math.Max(0, m.Tick - w.First) / 1000.0, ["wave"] = m.Named, ["fight"] = m.Fight,
                 ["icon"] = w.WaveIcons.TryGetValue(m.Wave, out var icon) ? icon : null,
             }).ToList(),
             // The boards' widest entries over the whole recording, once it has been read for them.

@@ -90,7 +90,7 @@ var ProLeakWaves = (function () {
       if (!last) { return out; }
       var repeats = Math.max(suddenNow, suddenAll || 0);
       for (var k = 1; k <= repeats; k++) {
-        out.push({ icon: last.icon, waveNumber: LastWave, tooltipText: last.tooltipText, mythiumReceived: -1, wave: LastWave, repeat: k });
+        out.push({ icon: last.icon, waveNumber: LastWave, tooltipText: renamed(last.tooltipText, LastWave + k), mythiumReceived: -1, wave: LastWave, repeat: k });
       }
       // In sudden death the game is at wave 21 for every round: only the one playing is current.
       if (repeats > 0) {
@@ -100,6 +100,13 @@ var ProLeakWaves = (function () {
         });
       }
       return out;
+    }
+
+    // Wave 21's tooltip for a sudden death: the game's header counts on through them (wave 22, 23),
+    // so its title takes that number; the rest is wave 21's, whose units it sends. The title's
+    // number is the first 21 standing alone (never part of a colour or of another number).
+    function renamed(text, number) {
+      return String(text || '').replace(/(^|[^0-9a-fA-F#])21(?![0-9])/, function (all, before) { return before + number; });
     }
 
     // The round the game is at: its place among rounds(), or -1 when not known.

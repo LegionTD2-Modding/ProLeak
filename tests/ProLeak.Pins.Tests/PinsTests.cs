@@ -531,6 +531,17 @@ public class PinsTests
         Assert.Contains("_placed = false;", reset);
     }
 
+    // The timeline names each round's wave as the game's header does (a sudden death counts on
+    // from 21), with the icon of the wave it plays; the loop names its fight the same way.
+    [Fact]
+    public void TheTimelineNamesSuddenDeathsAsTheHeaderCountsThem()
+    {
+        var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
+        Assert.Contains("[\"wave\"] = m.Named, [\"fight\"] = m.Fight,", host);
+        Assert.Contains("[\"icon\"] = w.WaveIcons.TryGetValue(m.Wave, out var icon) ? icon : null,", host);
+        Assert.Contains("FirstOrDefault(m => m.Round == looping)?.Named : null,", host);
+    }
+
     // The icons on the ground never carry a mana bar.
     [Fact]
     public void TheIconsOnTheGroundCarryNoManaBar()

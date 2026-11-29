@@ -9,8 +9,8 @@ public class ReplayAutoViewTests
     private static readonly (bool, bool) FromAbove = (true, true);
     private static readonly (bool, bool) Standard = (false, false);
 
-    private static TimelineMark Build(int wave, int? round = null) => new(0, wave, fight: false, round ?? wave);
-    private static TimelineMark Fight(int wave, int? round = null) => new(0, wave, fight: true, round ?? wave);
+    private static TimelineMark Build(int wave, int? round = null) => new(0, wave, fight: false, round ?? wave, wave);
+    private static TimelineMark Fight(int wave, int? round = null) => new(0, wave, fight: true, round ?? wave, wave);
 
     private static ReplayAutoView Views(ReplayStartView start, PhaseView build, PhaseView fight) => new(() => (start, build, fight));
 

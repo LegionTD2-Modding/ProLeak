@@ -7,12 +7,13 @@ namespace ProLeak.Core.Recording;
 /// <summary>A point of a recording's timeline: a round's build phase or fight starting.</summary>
 public sealed class TimelineMark
 {
-    public TimelineMark(long tick, int wave, bool fight, int round)
+    public TimelineMark(long tick, int wave, bool fight, int round, int named)
     {
         Tick = tick;
         Wave = wave;
         Fight = fight;
         Round = round;
+        Named = named;
     }
 
     public long Tick { get; }
@@ -20,6 +21,8 @@ public sealed class TimelineMark
     public int Wave { get; }
     /// <summary>Which round of the recording, from 0: one build phase and its fight.</summary>
     public int Round { get; }
+    /// <summary>The wave as the game's header names it: wave 21's later rounds count on (22, 23).</summary>
+    public int Named { get; }
     /// <summary>The wave's fight starts here; otherwise its build phase.</summary>
     public bool Fight { get; }
 }
@@ -32,12 +35,24 @@ public sealed class TimelineMark
 public static class PlaybackTimeline
 {
     /// <summary>Every build phase and fight start within <paramref name="first"/> to <paramref name="last"/>, in time order.</summary>
-    public static IReadOnlyList<TimelineMark> Marks(IReadOnlyList<BoardWave> waves, long first, long last) =>
-        OpenBoard.Fought(waves).SelectMany((w, round) => new[]
-            {
-                new TimelineMark(w.BuildStart, w.Number, false, round), new TimelineMark(w.WaveStart, w.Number, true, round),
-            })
-            .Where(m => m.Tick <= last).Select(m => m.Tick < first ? new TimelineMark(first, m.Wave, m.Fight, m.Round) : m).ToList();
+    public static IReadOnlyList<TimelineMark> Marks(IReadOnlyList<BoardWave> waves, long first, long last)
+    {
+        var fought = OpenBoard.Fought(waves);
+        var marks = new List<TimelineMark>();
+        var sudden = 0;
+        for (var round = 0; round < fought.Count; round++)
+        {
+            var w = fought[round];
+            // The header adds the sudden deaths so far to wave 21 (HudMasthead, HudApi.GetWaveNumber).
+            var named = w.Number == SuddenDeathWave ? w.Number + sudden++ : w.Number;
+            marks.Add(new TimelineMark(w.BuildStart, w.Number, false, round, named));
+            marks.Add(new TimelineMark(w.WaveStart, w.Number, true, round, named));
+        }
+        return marks.Where(m => m.Tick <= last).Select(m => m.Tick < first ? new TimelineMark(first, m.Wave, m.Fight, m.Round, m.Named) : m).ToList();
+    }
+
+    /// <summary>The wave the game plays again in each sudden death, until a king falls.</summary>
+    public const int SuddenDeathWave = 21;
 
     /// <summary>Where playback has a keyframe, in time order: each phase's start.</summary>
     public static IReadOnlyList<long> Keyframes(IReadOnlyList<BoardWave> waves, long first, long last) =>
