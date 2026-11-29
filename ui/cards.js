@@ -144,10 +144,12 @@ var ProLeakCards = (function () {
               React.createElement('ul', { className: 'regular-billboards' + (rows ? ' proleak-card-rows' : '') + (scroll ? ' proleak-card-scroll' : ''),
                 style: style },
               all.filter(function (item) { return item; }).map(function (item, at) {
-                // In rows, a card in the right half of its row opens its tooltip leftwards: the
-                // tooltip is wider than a card, and a scrolling list cuts what passes its right edge.
+                // A card in the right half of its row (or of the one row) opens its tooltip
+                // leftwards: the tooltip is wider than a card, so opened rightwards near the
+                // screen's right edge it leaves the screen, and a scrolling list cuts it.
                 var extra = item.extraClasses || '';
-                if (rows && at % rows.perRow >= rows.perRow / 2) { extra += ' proleak-tip-left'; }
+                var perRow = rows ? rows.perRow : count;
+                if (at % perRow >= perRow / 2) { extra += ' proleak-tip-left'; }
                 return React.createElement(buttons.BillboardMenuButton, {
                   key: item.menuId, name: item.name, displayName: item.displayName != null ? item.displayName : item.name,
                   description: item.description, behavior: item.behavior, disabled: item.disabled, highlighted: item.highlighted,

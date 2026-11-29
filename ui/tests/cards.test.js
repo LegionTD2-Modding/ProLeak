@@ -139,8 +139,9 @@ test('nothing around a smaller card\'s tooltip cuts it, its title and subtitle c
   assert.ok(item.description.indexOf('</span><span class="tooltiptext') > 0);
 });
 
-// A scrolling list cuts what passes its right edge, and the tooltip is wider than a card.
-test('in rows, the cards in the right half of each row open their tooltip leftwards', () => {
+// The tooltip is wider than a card: opened rightwards from a card near the screen's right edge,
+// or in a scrolling list that cuts what passes its right edge, it would be cut.
+test('the cards in the right half of each row, or of the one row, open their tooltip leftwards', () => {
   const { spec } = menu();
   const own = [1, 2, 3, 4].map((i) => ({ menuId: i, name: 'g' + i }));
   const left = (list) => list.children.map((b, i) => (/ proleak-tip-left$/.test(b.props.extraClasses) ? i : -1)).filter((i) => i >= 0);
@@ -149,7 +150,9 @@ test('in rows, the cards in the right half of each row open their tooltip leftwa
   assert.match(thirteen.props.className, /proleak-card-scroll/);
   assert.deepStrictEqual(left(thirteen), [3, 4, 8, 9]);
   assert.ok(thirteen.children[5].props.extraClasses.indexOf('proleak-card proleak-card-1 ') === 0);
-  assert.deepStrictEqual(left(listOf(spec, own.concat(cards(2)), [1920, 1080])), []);
+  // One row of 6 at the game's size: the last three open leftwards, as at 1920 by 1080.
+  assert.deepStrictEqual(left(listOf(spec, own.concat(cards(2)), [1920, 1080])), [3, 4, 5]);
+  assert.deepStrictEqual(left(listOf(spec, own.concat(cards(1)), [1920, 1080])), [3, 4]);
   const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
   assert.match(css, /\.billboard\.proleak-tip-left \.tab-tooltip-below \.tooltiptext \{ left: auto; right: 0; \}/);
 });
