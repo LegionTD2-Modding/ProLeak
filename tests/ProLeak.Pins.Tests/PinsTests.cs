@@ -648,7 +648,7 @@ public class PinsTests
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.Playback.cs"));
         Assert.Contains("if (w.Over && Moves(op)) { return \"the game is over\"; }", host);
         Assert.Contains("if (PlaybackEnd.IsEndScreen(name)) { w.Over = true; }", host);
-        Assert.Contains("&& !PlaybackEnd.Holds(w.LoopWave, w.LastFight, r.Tick, w.End);", host);
+        Assert.Contains("&& !PlaybackEnd.Holds(w.LoopRound, w.LastFightRound, r.Tick, w.End);", host);
         var loop = Block(host, "private void Loop(Watching w)", "private void Heard(");
         Assert.Contains("|| w.Over) { return; }", loop);
         Assert.Contains("if (now < Math.Min(fight.End, w.End) && !w.Player.Finished) { return; }", loop);

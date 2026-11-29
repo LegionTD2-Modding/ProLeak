@@ -3,7 +3,11 @@ using System.Linq;
 
 namespace ProLeak.Core.Recording;
 
-/// <summary>A wave of a recording: when its build phase began and when the wave itself started (record ticks).</summary>
+/// <summary>
+/// A round of a recording: a build phase and the wave it leads to, when the build phase began and
+/// when the wave itself started (record ticks). Its number is the game's: from wave 21 the game
+/// plays wave 21 again, round after round, until a king falls.
+/// </summary>
 public sealed class BoardWave
 {
     public BoardWave(int number, long buildStart, long waveStart)
@@ -119,7 +123,7 @@ public static class OpenBoard
     {
         var steps = new List<BoardStep>();
         var standing = new Dictionary<short, BoardFighter>();
-        var ordered = waves.OrderBy(w => w.Number).ToList();
+        var ordered = Fought(waves).ToList();
         for (var i = 0; i < ordered.Count; i++)
         {
             var wave = ordered[i];
@@ -178,14 +182,56 @@ public static class OpenBoard
         hides.Concat(plan).OrderBy(s => s.Tick).ToList();
 
     /// <summary>
-    /// The waves that were fought: a wave whose timer was set but whose start the next build phase
-    /// came before is left out (Mini &amp; Wumbo sets wave 1, then starts at wave 3).
+    /// The rounds that were fought, in time order: a round whose timer was set but whose start the
+    /// next build phase came before is left out (Mini &amp; Wumbo sets wave 1, then starts at wave 3).
     /// </summary>
     public static IReadOnlyList<BoardWave> Fought(IEnumerable<BoardWave> waves)
     {
-        var ordered = waves.OrderBy(w => w.Number).ToList();
+        var ordered = waves.OrderBy(w => w.BuildStart).ThenBy(w => w.Number).ToList();
         return ordered.Where((w, i) => i + 1 >= ordered.Count || w.WaveStart <= ordered[i + 1].BuildStart).ToList();
     }
+
+    /// <summary>
+    /// The rounds a recording saw start, in time order, from its wave number and wave timer messages
+    /// (<c>Timer</c> false: <c>Value</c> is the wave number set; true: the tick the wave's timer
+    /// ends on). A round's build phase begins where its number is last set before its timer, and its
+    /// wave starts where its timer is last set to. The same number set again once its wave has
+    /// started begins another round (wave 21, played again until a king falls); set again after the
+    /// timer but before the wave starts, it changes nothing. Numbers below wave 1 begin no round, and
+    /// a timer set outside a round is left out.
+    /// </summary>
+    public static IReadOnlyList<BoardWave> Rounds(IEnumerable<(long Tick, bool Timer, long Value)> messages)
+    {
+        var rounds = new List<(int Number, long Build, long? Start)>();
+        var open = false;
+        foreach (var (tick, timer, value) in messages)
+        {
+            var last = rounds.Count - 1;
+            if (timer)
+            {
+                if (open) { rounds[last] = (rounds[last].Number, rounds[last].Build, value); }
+                continue;
+            }
+            var number = System.Convert.ToInt32(value);
+            open = number >= FirstWave;
+            if (!open) { continue; }
+            var same = last >= 0 && rounds[last].Number == number && (rounds[last].Start is not { } started || tick < started);
+            if (!same) { rounds.Add((number, tick, null)); }
+            else if (rounds[last].Start == null) { rounds[last] = (number, tick, null); }
+        }
+        return Fought(rounds.Where(r => r.Start is { } s && s > r.Build).Select(r => new BoardWave(r.Number, r.Build, r.Start!.Value)));
+    }
+
+    // The game's first wave.
+    private const int FirstWave = 1;
+
+    /// <summary>
+    /// The rounds by wave number, as the end screen keys its waves: a number played over several
+    /// rounds spans them, from its first build phase to its last fight's start.
+    /// </summary>
+    public static IReadOnlyList<BoardWave> ByNumber(IEnumerable<BoardWave> rounds) =>
+        rounds.GroupBy(r => r.Number).OrderBy(g => g.Key)
+            .Select(g => new BoardWave(g.Key, g.Min(r => r.BuildStart), g.OrderBy(r => r.BuildStart).Last().WaveStart)).ToList();
 
     /// <summary>
     /// Each player's opening, which only a spectator is sent (SaveOpeningFighters): every fighter

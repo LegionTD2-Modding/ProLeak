@@ -9,8 +9,8 @@ public class ReplayAutoViewTests
     private static readonly (bool, bool) FromAbove = (true, true);
     private static readonly (bool, bool) Standard = (false, false);
 
-    private static TimelineMark Build(int wave) => new(0, wave, fight: false);
-    private static TimelineMark Fight(int wave) => new(0, wave, fight: true);
+    private static TimelineMark Build(int wave, int? round = null) => new(0, wave, fight: false, round ?? wave);
+    private static TimelineMark Fight(int wave, int? round = null) => new(0, wave, fight: true, round ?? wave);
 
     private static ReplayAutoView Views(ReplayStartView start, PhaseView build, PhaseView fight) => new(() => (start, build, fight));
 
@@ -35,6 +35,18 @@ public class ReplayAutoViewTests
         Assert.Equal(Overview, v.Tick(Build(1), first: true, loading: false));
         Assert.Equal(FromAbove, v.Tick(Fight(1), first: false, loading: false));
         Assert.Equal(Overview, v.Tick(Build(2), first: false, loading: false));
+    }
+
+    // From wave 21 the game plays wave 21 again, round after round: a jump from one round's fight
+    // to the next's lands in a phase of its own, whose view applies.
+    [Fact]
+    public void EachRoundOfARepeatedWaveIsAPhaseOfItsOwn()
+    {
+        var v = Views(ReplayStartView.Standard, PhaseView.TopDown, PhaseView.Overview);
+        v.Tick(Build(1), first: true, loading: false);
+        Assert.Equal(Overview, v.Tick(Fight(21, round: 20), first: false, loading: false));
+        Assert.Null(v.Tick(Fight(21, round: 21), first: false, loading: true));
+        Assert.Equal(Overview, v.Tick(Fight(21, round: 21), first: false, loading: false));
     }
 
     // A jump switches nothing on its way: once landed, the view the phases it went through would

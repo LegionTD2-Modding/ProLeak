@@ -4,32 +4,40 @@ using System.Linq;
 
 namespace ProLeak.Core.Recording;
 
-/// <summary>A point of a recording's timeline: a wave's build phase or fight starting.</summary>
+/// <summary>A point of a recording's timeline: a round's build phase or fight starting.</summary>
 public sealed class TimelineMark
 {
-    public TimelineMark(long tick, int wave, bool fight)
+    public TimelineMark(long tick, int wave, bool fight, int round)
     {
         Tick = tick;
         Wave = wave;
         Fight = fight;
+        Round = round;
     }
 
     public long Tick { get; }
+    /// <summary>The game's wave number, which repeats from wave 21 on.</summary>
     public int Wave { get; }
+    /// <summary>Which round of the recording, from 0: one build phase and its fight.</summary>
+    public int Round { get; }
     /// <summary>The wave's fight starts here; otherwise its build phase.</summary>
     public bool Fight { get; }
 }
 
 /// <summary>
-/// Where playback can go in a recording: each wave's build phase and fight, from the first wave
-/// the game played (wave 3 in Mini &amp; Wumbo) to the last the recording reached.
+/// Where playback can go in a recording: each round's build phase and fight, from the first wave
+/// the game played (wave 3 in Mini &amp; Wumbo) to the last the recording reached. A round is one
+/// build phase and its fight; from wave 21 the game plays wave 21 again, round after round.
 /// </summary>
 public static class PlaybackTimeline
 {
     /// <summary>Every build phase and fight start within <paramref name="first"/> to <paramref name="last"/>, in time order.</summary>
     public static IReadOnlyList<TimelineMark> Marks(IReadOnlyList<BoardWave> waves, long first, long last) =>
-        OpenBoard.Fought(waves).SelectMany(w => new[] { new TimelineMark(w.BuildStart, w.Number, false), new TimelineMark(w.WaveStart, w.Number, true) })
-            .Where(m => m.Tick <= last).Select(m => m.Tick < first ? new TimelineMark(first, m.Wave, m.Fight) : m).ToList();
+        OpenBoard.Fought(waves).SelectMany((w, round) => new[]
+            {
+                new TimelineMark(w.BuildStart, w.Number, false, round), new TimelineMark(w.WaveStart, w.Number, true, round),
+            })
+            .Where(m => m.Tick <= last).Select(m => m.Tick < first ? new TimelineMark(first, m.Wave, m.Fight, m.Round) : m).ToList();
 
     /// <summary>Where playback has a keyframe, in time order: each phase's start.</summary>
     public static IReadOnlyList<long> Keyframes(IReadOnlyList<BoardWave> waves, long first, long last) =>
@@ -42,15 +50,15 @@ public static class PlaybackTimeline
     public static long? KeyframeBefore(IReadOnlyList<BoardWave> waves, long target, long first, long last) =>
         At(waves, target, first, last)?.Tick;
 
-    /// <summary>The wave whose fight is the recording's last, or null when it reached none.</summary>
-    public static int? LastFight(IReadOnlyList<BoardWave> waves, long first, long last) =>
-        Marks(waves, first, last).LastOrDefault(m => m.Fight)?.Wave;
+    /// <summary>The round whose fight is the recording's last, or null when it reached none.</summary>
+    public static int? LastFightRound(IReadOnlyList<BoardWave> waves, long first, long last) =>
+        Marks(waves, first, last).LastOrDefault(m => m.Fight)?.Round;
 
-    /// <summary>The build phase of the wave after the one playing at <paramref name="now"/>, or null after the last the recording reached.</summary>
+    /// <summary>The build phase of the round after the one playing at <paramref name="now"/>, or null after the last the recording reached.</summary>
     public static long? Next(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         Step(waves, now, first, last, +1);
 
-    /// <summary>The build phase of the wave before the one playing, or null in the first wave.</summary>
+    /// <summary>The build phase of the round before the one playing, or null in the first.</summary>
     public static long? Previous(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         Step(waves, now, first, last, -1);
 
@@ -62,22 +70,22 @@ public static class PlaybackTimeline
     }
 
     /// <summary>
-    /// The other phase of the wave playing: its fight in its build phase, its build phase in its
+    /// The other phase of the round playing: its fight in its build phase, its build phase in its
     /// fight; null when the recording never reached it.
     /// </summary>
     public static long? OtherPhase(IReadOnlyList<BoardWave> waves, long now, long first, long last) =>
         At(waves, now, first, last) is { } at
-            ? Marks(waves, first, last).FirstOrDefault(m => m.Wave == at.Wave && m.Fight != at.Fight)?.Tick
+            ? Marks(waves, first, last).FirstOrDefault(m => m.Round == at.Round && m.Fight != at.Fight)?.Tick
             : null;
 
     /// <summary>
-    /// A wave's fight, from its start to the next build phase (or the recording's end); null when
+    /// A round's fight, from its start to the next build phase (or the recording's end); null when
     /// the recording never reached it.
     /// </summary>
-    public static (long Start, long End)? Fight(IReadOnlyList<BoardWave> waves, int wave, long first, long last)
+    public static (long Start, long End)? Fight(IReadOnlyList<BoardWave> waves, int round, long first, long last)
     {
         var marks = Marks(waves, first, last);
-        if (marks.FirstOrDefault(m => m.Fight && m.Wave == wave) is not { } fight) { return null; }
+        if (marks.FirstOrDefault(m => m.Fight && m.Round == round) is not { } fight) { return null; }
         var end = marks.FirstOrDefault(m => !m.Fight && m.Tick > fight.Tick)?.Tick ?? last;
         return (fight.Tick, end);
     }
@@ -86,14 +94,7 @@ public static class PlaybackTimeline
     {
         var marks = Marks(waves, first, last);
         if (At(waves, now, first, last) is not { } at) { return null; }
-        return marks.FirstOrDefault(m => m.Wave == WaveAfter(marks, at.Wave, direction) && !m.Fight)?.Tick;
-    }
-
-    private static int WaveAfter(IReadOnlyList<TimelineMark> marks, int wave, int direction)
-    {
-        var numbers = marks.Select(m => m.Wave).Distinct().OrderBy(n => n).ToList();
-        var i = numbers.IndexOf(wave) + direction;
-        return i >= 0 && i < numbers.Count ? numbers[i] : int.MinValue;
+        return marks.FirstOrDefault(m => m.Round == at.Round + direction && !m.Fight)?.Tick;
     }
 }
 

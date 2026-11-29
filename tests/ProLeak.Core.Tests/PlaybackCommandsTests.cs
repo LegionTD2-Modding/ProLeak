@@ -79,10 +79,10 @@ public class PlaybackEndTests
     [Fact]
     public void OnlyTheLastFightLoopingHoldsWhatComesFromTheGamesEndOn()
     {
-        Assert.True(PlaybackEnd.Holds(loopWave: 21, lastFight: 21, recordTick: 2104000, end: 2104000));
-        Assert.False(PlaybackEnd.Holds(loopWave: 21, lastFight: 21, recordTick: 2103900, end: 2104000));
-        Assert.False(PlaybackEnd.Holds(loopWave: 20, lastFight: 21, recordTick: 2104000, end: 2104000));
-        Assert.False(PlaybackEnd.Holds(loopWave: null, lastFight: 21, recordTick: 2104000, end: 2104000));
+        Assert.True(PlaybackEnd.Holds(loopRound: 21, lastFightRound: 21, recordTick: 2104000, end: 2104000));
+        Assert.False(PlaybackEnd.Holds(loopRound: 21, lastFightRound: 21, recordTick: 2103900, end: 2104000));
+        Assert.False(PlaybackEnd.Holds(loopRound: 20, lastFightRound: 21, recordTick: 2104000, end: 2104000));
+        Assert.False(PlaybackEnd.Holds(loopRound: null, lastFightRound: 21, recordTick: 2104000, end: 2104000));
     }
 
 }

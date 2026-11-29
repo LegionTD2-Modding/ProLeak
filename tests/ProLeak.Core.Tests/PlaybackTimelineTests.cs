@@ -25,10 +25,36 @@ public class PlaybackTimelineTests
     [Fact]
     public void TheLastFightIsTheLastOneTheRecordingReached()
     {
-        Assert.Equal(3, PlaybackTimeline.LastFight(Waves, First, Last));
-        // Ended in wave 3's build phase: the last fight is wave 2's.
-        Assert.Equal(2, PlaybackTimeline.LastFight(Waves, First, 280000));
-        Assert.Null(PlaybackTimeline.LastFight(Waves, First, 100000));
+        Assert.Equal(2, PlaybackTimeline.LastFightRound(Waves, First, Last));
+        // Ended in wave 3's build phase: the last fight is wave 2's, the second round.
+        Assert.Equal(1, PlaybackTimeline.LastFightRound(Waves, First, 280000));
+        Assert.Null(PlaybackTimeline.LastFightRound(Waves, First, 100000));
+    }
+
+    // From wave 21 the game plays wave 21 again until a king falls, each round with a build phase
+    // and a fight of its own (an official 4v4 game, record ticks).
+    private static readonly BoardWave[] Repeated = { new(20, 1908500, 1951300), new(21, 1986400, 2030300), new(21, 2108000, 2132700) };
+    private const long RepeatedLast = 2150000;
+
+    [Fact]
+    public void Wave21sRoundsAreEachAPhasePairOfTheirOwn()
+    {
+        Assert.Equal(new[] { "20b1908500", "20f1951300", "21b1986400", "21f2030300", "21b2108000", "21f2132700" },
+            PlaybackTimeline.Marks(Repeated, First, RepeatedLast).Select(m => $"{m.Wave}{(m.Fight ? "f" : "b")}{m.Tick}"));
+        // The middle of the first round's build phase jumps from its start, short of its fight.
+        Assert.Equal(1986400, PlaybackTimeline.KeyframeBefore(Repeated, 2010000, First, RepeatedLast));
+        Assert.False(PlaybackTimeline.At(Repeated, 2010000, First, RepeatedLast)!.Fight);
+        Assert.True(PlaybackTimeline.At(Repeated, 2060000, First, RepeatedLast)!.Fight);
+        // The second round's build phase, and its fight.
+        Assert.Equal(2108000, PlaybackTimeline.KeyframeBefore(Repeated, 2120000, First, RepeatedLast));
+        Assert.Equal(2108000, PlaybackTimeline.Next(Repeated, 2060000, First, RepeatedLast));
+        Assert.Equal(1986400, PlaybackTimeline.Previous(Repeated, 2120000, First, RepeatedLast));
+        Assert.Equal(2132700, PlaybackTimeline.OtherPhase(Repeated, 2120000, First, RepeatedLast));
+        Assert.Equal(2108000, PlaybackTimeline.OtherPhase(Repeated, 2140000, First, RepeatedLast));
+        Assert.Equal((2030300L, 2108000L), PlaybackTimeline.Fight(Repeated, 1, First, RepeatedLast));
+        Assert.Equal((2132700L, RepeatedLast), PlaybackTimeline.Fight(Repeated, 2, First, RepeatedLast));
+        Assert.Equal(2, PlaybackTimeline.LastFightRound(Repeated, First, RepeatedLast));
+        Assert.Equal(2, PlaybackTimeline.At(Repeated, 2140000, First, RepeatedLast)!.Round);
     }
 
     [Fact]
@@ -79,9 +105,9 @@ public class PlaybackTimelineTests
     [Fact]
     public void AWavesFightRunsToTheNextBuildPhaseOrTheRecordingsEnd()
     {
-        Assert.Equal((127800L, 178900L), PlaybackTimeline.Fight(Waves, 1, First, Last));
-        Assert.Equal((295400L, Last), PlaybackTimeline.Fight(Waves, 3, First, Last));
-        Assert.Null(PlaybackTimeline.Fight(Waves, 3, First, 290000));
+        Assert.Equal((127800L, 178900L), PlaybackTimeline.Fight(Waves, 0, First, Last));
+        Assert.Equal((295400L, Last), PlaybackTimeline.Fight(Waves, 2, First, Last));
+        Assert.Null(PlaybackTimeline.Fight(Waves, 2, First, 290000));
     }
 }
 

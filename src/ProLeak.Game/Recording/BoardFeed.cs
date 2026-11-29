@@ -34,36 +34,24 @@ internal sealed class BoardMessage
 /// </summary>
 internal static class BoardFeed
 {
-    private const int FirstWave = 1;
     // A placed tower, as the recorded team's own towers show it: a building and a ghost.
     private const TargetFilter Placed = TargetFilter.Building | TargetFilter.Ghost;
 
     /// <summary>
-    /// When each wave's build phase began and when the wave started (record ticks), for the waves
-    /// the recording saw start: a wave's number is last set as its build phase begins, and its
-    /// timer is last set to when it starts.
+    /// When each round's build phase began and when its wave started (record ticks), for the rounds
+    /// the recording saw start, from its wave number and wave timer messages (<see cref="OpenBoard.Rounds"/>).
     /// </summary>
     public static IReadOnlyList<BoardWave> Waves(IReadOnlyList<DemoRecord> records, Func<DemoRecord, string> name)
     {
-        var buildStarts = new Dictionary<int, long>();
-        var waveStarts = new Dictionary<int, long>();
-        var wave = 0;
+        var messages = new List<(long Tick, bool Timer, long Value)>();
         foreach (var r in records)
         {
             if (r.Kind != DemoKind.Server || r.Payload == null) { continue; }
             var n = name(r);
-            if (n == nameof(SetWaveNumberMessage))
-            {
-                wave = Decode<SetWaveNumberMessage>(r.Payload).waveNumber;
-                if (wave >= FirstWave && !waveStarts.ContainsKey(wave)) { buildStarts[wave] = r.Tick; }
-            }
-            else if (n == nameof(SetWaveTimeMessage) && wave >= FirstWave)
-            {
-                waveStarts[wave] = Decode<SetWaveTimeMessage>(r.Payload).endTick;
-            }
+            if (n == nameof(SetWaveNumberMessage)) { messages.Add((r.Tick, false, Decode<SetWaveNumberMessage>(r.Payload).waveNumber)); }
+            else if (n == nameof(SetWaveTimeMessage)) { messages.Add((r.Tick, true, Decode<SetWaveTimeMessage>(r.Payload).endTick)); }
         }
-        return OpenBoard.Fought(buildStarts.Where(b => waveStarts.TryGetValue(b.Key, out var s) && s > b.Value)
-            .Select(b => new BoardWave(b.Key, b.Value, waveStarts[b.Key])));
+        return OpenBoard.Rounds(messages);
     }
 
     /// <summary>Each fighter the recording shows as it appears (any team), in order.</summary>

@@ -177,4 +177,38 @@ public class OpenBoardTests
         Assert.Equal(new[] { BoardStepKind.HideTower, BoardStepKind.ShowTower, BoardStepKind.LockTower, BoardStepKind.HideTower },
             OpenBoard.Steps(plan, hides).Select(s => s.Kind));
     }
+
+    // The wave number and wave timer messages of an official 4v4 game from wave 20 (record ticks):
+    // wave 21 comes back for a second round once its first fight is over.
+    private static readonly (long, bool, long)[] Messages =
+    {
+        (1908500, false, 20), (1908500, true, 1951300), (1986400, false, 21), (1986400, true, 2030300),
+        (2108000, false, 21), (2108000, true, 2132700),
+    };
+
+    [Fact]
+    public void EachBuildPhaseIsARoundEvenWhenItsWaveNumberRepeats() =>
+        Assert.Equal(new[] { "20:1908500-1951300", "21:1986400-2030300", "21:2108000-2132700" },
+            OpenBoard.Rounds(Messages).Select(w => $"{w.Number}:{w.BuildStart}-{w.WaveStart}"));
+
+    // The game may send a wave's number again within its build phase, and set its timer again
+    // before the wave starts: the round keeps its build phase, its last number set before the
+    // timer, and its last timer.
+    [Fact]
+    public void ANumberOrTimerSetAgainBeforeTheWaveStartsStaysInItsRound() =>
+        Assert.Equal(new[] { "5:900-9000" }, OpenBoard.Rounds(new (long, bool, long)[]
+        {
+            (800, false, 5), (900, false, 5), (1000, true, 8000), (1200, false, 5), (3000, true, 9000), (4000, false, 5),
+        }).Select(w => $"{w.Number}:{w.BuildStart}-{w.WaveStart}"));
+
+    [Fact]
+    public void NumbersBelowTheFirstWaveAndTimersBeforeAnyWaveMakeNoRound() =>
+        Assert.Empty(OpenBoard.Rounds(new (long, bool, long)[] { (100, true, 5000), (200, false, 0), (300, true, 6000) }));
+
+    // The end screen keys its waves by number: a repeated wave spans its rounds, from the first
+    // build phase to the last fight's start.
+    [Fact]
+    public void ByNumberARepeatedWaveSpansItsRounds() =>
+        Assert.Equal(new[] { "20:1908500-1951300", "21:1986400-2132700" },
+            OpenBoard.ByNumber(OpenBoard.Rounds(Messages)).Select(w => $"{w.Number}:{w.BuildStart}-{w.WaveStart}"));
 }

@@ -188,12 +188,12 @@ public static class PlaybackEnd
         records.FirstOrDefault(r => r.Kind == DemoKind.Server && name(r) == EndScreen)?.Tick ?? (records.Count > 0 ? records[records.Count - 1].Tick : 0);
 
     /// <summary>
-    /// Whether a record waits while the last fight (<paramref name="lastFight"/>) loops
-    /// (<paramref name="loopWave"/>): what comes from the game's end on (<paramref name="end"/>)
+    /// Whether a record waits while the round with the last fight (<paramref name="lastFightRound"/>)
+    /// loops (<paramref name="loopRound"/>): what comes from the game's end on (<paramref name="end"/>)
     /// never goes out, so the fight plays again in place of the end screen.
     /// </summary>
-    public static bool Holds(int? loopWave, int? lastFight, long recordTick, long end) =>
-        loopWave != null && loopWave == lastFight && recordTick >= end;
+    public static bool Holds(int? loopRound, int? lastFightRound, long recordTick, long end) =>
+        loopRound != null && loopRound == lastFightRound && recordTick >= end;
 }
 
 /// <summary>

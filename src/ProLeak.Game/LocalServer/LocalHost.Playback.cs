@@ -49,8 +49,8 @@ internal sealed partial class LocalHost
         public IReadOnlyDictionary<int, string> WaveIcons { get; set; } = new Dictionary<int, string>();
         // Records before this tick were skipped over: their passing effects, sounds and texts are left out.
         public long SeekFloor { get; set; } = long.MinValue;
-        // The wave whose fight plays again and again (the bar's loop), or null.
-        public int? LoopWave { get; set; }
+        // The round whose fight plays again and again (the bar's loop), or null.
+        public int? LoopRound { get; set; }
         // The seek under way: a jump waiting for its frame, and a paused seek playing on to settle.
         public PlaybackSeek Seek { get; } = new();
         // Paused, or a paused seek still settling: as the watcher sees it.
@@ -66,10 +66,10 @@ internal sealed partial class LocalHost
         // what was sent before it).
         public long? JumpTo { get; set; }
         public bool JumpMade { get; set; }
-        // Where the game ends (its end screen, or the recording's last record), and the wave whose
+        // Where the game ends (its end screen, or the recording's last record), and the round whose
         // fight is the last: looping it holds what comes from the end on.
         public long End { get; set; }
-        public int? LastFight { get; set; }
+        public int? LastFightRound { get; set; }
         // A Continue shows (the game's end screen, or ProLeak's where the recording stops): no
         // jump goes back into the game from there.
         public bool Over { get; set; }
@@ -462,12 +462,12 @@ internal sealed partial class LocalHost
                 // Once the clock runs, it stands until the game has read what came before and the
                 // board is planned.
                 FreezeWhenTimed = true,
-                LoopWave = loop,
+                LoopRound = loop,
                 Timeline = timeline,
                 HideInterface = hideInterface,
                 End = PlaybackEnd.EndOf(records, RecordName),
             };
-            w.LastFight = PlaybackTimeline.LastFight(w.Waves, w.First, w.Last);
+            w.LastFightRound = PlaybackTimeline.LastFightRound(w.Waves, w.First, w.Last);
             if (paused) { w.Seek.Hold((from > long.MinValue ? from : w.First) + PlaybackSeek.SettleMillis, w.Last, rate, pause: true); }
             if (paused) { Recording.PlaybackAudio.Mute(); }
             if (!_settleTold)
@@ -537,15 +537,15 @@ internal sealed partial class LocalHost
             case "seek":
                 if (!w.Player.Timed) { return "the recording is still loading"; }
                 var point = Math.Min(w.Last, w.First + Convert.ToInt64(Math.Round(value * 1000.0)));
-                // Elsewhere than the looped wave, the loop ends.
-                if (PlaybackTimeline.At(w.Waves, point, w.First, w.Last)?.Wave != w.LoopWave) { w.LoopWave = null; }
+                // Elsewhere than the looped round, the loop ends.
+                if (PlaybackTimeline.At(w.Waves, point, w.First, w.Last)?.Round != w.LoopRound) { w.LoopRound = null; }
                 return SeekTo(w, point);
             case "previous":
             case "next":
                 if (!w.Player.Timed) { return "the recording is still loading"; }
                 var recorded = w.Player.RecordedNow(now);
                 var target = op == "next" ? PlaybackTimeline.Next(w.Waves, recorded, w.First, w.Last) : PlaybackTimeline.Previous(w.Waves, recorded, w.First, w.Last);
-                w.LoopWave = null;
+                w.LoopRound = null;
                 return target is { } to ? SeekTo(w, to) : $"there is no {op} wave in the recording";
             case "phase":
                 if (!w.Player.Timed) { return "the recording is still loading"; }
@@ -553,12 +553,12 @@ internal sealed partial class LocalHost
                     ? SeekTo(w, phase) : "the recording does not reach this wave's other phase";
             case "loop":
                 if (!w.Player.Timed) { return "the recording is still loading"; }
-                if (w.LoopWave != null) { w.LoopWave = null; }
+                if (w.LoopRound != null) { w.LoopRound = null; }
                 else
                 {
-                    var wave = PlaybackTimeline.At(w.Waves, w.Player.RecordedNow(now), w.First, w.Last)?.Wave;
-                    if (wave is not { } looped || PlaybackTimeline.Fight(w.Waves, looped, w.First, w.Last) == null) { return "the recording does not reach this wave's fight"; }
-                    w.LoopWave = looped;
+                    var round = PlaybackTimeline.At(w.Waves, w.Player.RecordedNow(now), w.First, w.Last)?.Round;
+                    if (round is not { } looped || PlaybackTimeline.Fight(w.Waves, looped, w.First, w.Last) == null) { return "the recording does not reach this wave's fight"; }
+                    w.LoopRound = looped;
                 }
                 ShowBar(w);
                 return null;
@@ -748,7 +748,7 @@ internal sealed partial class LocalHost
 
     private void Restart(Watching w, long target)
     {
-        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target), w.Paused, w.Rate, w.LoopWave, w.Timeline);
+        _restart = (w.Path, w.GameVersion, w.Accept, Math.Max(w.First, target), w.Paused, w.Rate, w.LoopRound, w.Timeline);
         _restartClock = Stopwatch.StartNew();
         Stop();
     }
@@ -913,7 +913,7 @@ internal sealed partial class LocalHost
         var since = NowMillis;
         w.Player.Admits = (r, name) =>
             (name != nameof(GameStartedMessage) || w.Board is not { IsCompleted: false } || NowMillis - since >= BoardWaitMillis)
-            && !PlaybackEnd.Holds(w.LoopWave, w.LastFight, r.Tick, w.End);
+            && !PlaybackEnd.Holds(w.LoopRound, w.LastFightRound, r.Tick, w.End);
         w.Player.Start(NowMillis);
     }
 
@@ -932,7 +932,8 @@ internal sealed partial class LocalHost
             fighters = FightersUsed(records, map);
             var unseenWest = !(recordedSlot >= 1 && recordedSlot <= 4);
             plans = Plans(records, slot => slot >= 1 && slot <= 8 && (slot <= 4) == unseenWest);
-            var waves = Recording.BoardFeed.Waves(records, RecordName);
+            // The end screen keys its waves by number: a wave played over several rounds spans them.
+            var waves = OpenBoard.ByNumber(Recording.BoardFeed.Waves(records, RecordName));
             var spending = Recording.BoardFeed.Spending(records, RecordName, waves,
                 research => map != null && map.Researches.TryGetValue(research, out var r) ? r.MythiumCost : null);
             // The other team of the recorded player is filled in; the recorded player's team was sent.
@@ -1464,17 +1465,17 @@ internal sealed partial class LocalHost
     // seek is under way, nor once the game is over.
     private void Loop(Watching w)
     {
-        if (w.LoopWave is not { } wave || !w.Player.Timed || w.Loading || w.Over) { return; }
-        if (PlaybackTimeline.Fight(w.Waves, wave, w.First, w.Last) is not { } fight)
+        if (w.LoopRound is not { } round || !w.Player.Timed || w.Loading || w.Over) { return; }
+        if (PlaybackTimeline.Fight(w.Waves, round, w.First, w.Last) is not { } fight)
         {
-            w.LoopWave = null;
+            w.LoopRound = null;
             return;
         }
         var now = w.Player.RecordedNow(NowMillis);
         if (now < Math.Min(fight.End, w.End) && !w.Player.Finished) { return; }
         if (SeekTo(w, fight.Start) is not { } refused) { return; }
         Info($"LOCAL loop: {refused}");
-        w.LoopWave = null;
+        w.LoopRound = null;
         ShowBar(w);
     }
 
@@ -1593,7 +1594,8 @@ internal sealed partial class LocalHost
         {
             ["op"] = "playback.bar", ["id"] = "core/playback", ["show"] = true, ["refused"] = refused,
             ["paused"] = w.Paused, ["finished"] = w.Player.Finished, ["rate"] = w.Rate, ["timeline"] = w.Timeline,
-            ["loop"] = w.LoopWave, ["loading"] = w.Loading, ["over"] = w.Over,
+            // The page names the looped fight by its wave.
+            ["loop"] = w.LoopRound is { } looping ? PlaybackTimeline.Marks(w.Waves, w.First, w.Last).FirstOrDefault(m => m.Round == looping)?.Wave : null, ["loading"] = w.Loading, ["over"] = w.Over,
             // Once for each replay started, by its game id: the interface hidden or shown.
             ["game"] = w.GameId, ["hide_interface"] = w.HideInterface,
             // It reached its end screen, which has the game's own Continue.

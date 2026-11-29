@@ -14,7 +14,8 @@ namespace ProLeak.Core.Recording;
 public sealed class ReplayAutoView
 {
     private readonly Func<(ReplayStartView Start, PhaseView Build, PhaseView Fight)> _settings;
-    private (int Wave, bool Fight)? _seen;
+    // The phase last seen: its round (a wave number repeats from wave 21 on) and whether it is the fight.
+    private (int Round, bool Fight)? _seen;
     private (bool Overview, bool TopDown)? _pending;
 
     /// <param name="settings">The views, read at each phase.</param>
@@ -37,7 +38,7 @@ public sealed class ReplayAutoView
     /// </summary>
     public (bool Overview, bool TopDown)? Tick(TimelineMark at, bool first, bool loading)
     {
-        var key = (at.Wave, at.Fight);
+        var key = (at.Round, at.Fight);
         if (_seen != key)
         {
             _seen = key;
