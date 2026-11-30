@@ -808,8 +808,8 @@ internal sealed partial class LocalHost
 
     // After a jump, when the board is looked over for units the game has fighting and does not draw.
     private static readonly long[] UnseenAfterMillis = { 2000, 10000 };
-    // The most such units one look names.
-    private const int UnseenNamed = 8;
+    // The most such units one look names: a team's towers.
+    private const int UnseenNamed = 40;
 
     private void LookForUnseen(Watching w, long now)
     {

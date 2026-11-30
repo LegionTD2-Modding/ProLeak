@@ -242,8 +242,8 @@ internal static class ClientBoard
     /// <summary>
     /// Up to <paramref name="most"/> units the game has fighting, or towers it holds in a build
     /// phase, and does not draw (<see cref="UnseenUnits"/>), each described: its number, type and
-    /// owner, whether its container shows and it has a model, and its latest board keys (tick and
-    /// whether on it).
+    /// owner, whether its container shows and it has a model, its latest board keys (tick and
+    /// whether on it) and its latest flags keys (tick and flags, Hidden written out).
     /// </summary>
     public static List<string> Unseen(int most)
     {
@@ -264,7 +264,10 @@ internal static class ClientBoard
             if (!UnseenUnits.Is(fighting, hidden, dead, drawn, modelled, active) && !UnseenUnits.Tower(tower, hidden, dead, drawn, modelled, active)) { continue; }
             var keys = p.Active.Keys;
             var tail = string.Join(" ", Enumerable.Range(Math.Max(0, keys.Count - 3), Math.Min(3, keys.Count)).Select(i => keys[i] + ":" + (p.Active.Values[i] ? "on" : "off")));
-            found.Add($"{unit} {p.UnitType.GetMostRecentValue()} P{p.Owner.GetMostRecentValue()}: shown {drawn}, model {modelled}, on the board {active} ({tail})");
+            var flagKeys = p.Flags.Keys;
+            var flagTail = string.Join(" ", Enumerable.Range(Math.Max(0, flagKeys.Count - 4), Math.Min(4, flagKeys.Count))
+                .Select(i => flagKeys[i] + ":" + ((p.Flags.Values[i] & TargetFilter.Hidden) != 0 ? "hidden" : "shown")));
+            found.Add($"{unit} {p.UnitType.GetMostRecentValue()} P{p.Owner.GetMostRecentValue()}: shown {drawn}, model {modelled}, on the board {active} ({tail}), flags {flagTail}");
         }
         return found;
     }
