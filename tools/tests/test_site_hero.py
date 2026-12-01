@@ -34,11 +34,40 @@ def test_the_feature_tiles_hold_still_for_reduced_motion():
     assert still and "transform: none;" in still[0]
 
 
-def test_each_feature_tile_names_its_screenshot():
-    home = (pathlib.Path(__file__).parents[2] / "docs" / "README.md").read_text()
+DOCS = pathlib.Path(__file__).parents[2] / "docs"
+
+
+def test_each_feature_tile_shows_its_screenshot():
+    home = (DOCS / "README.md").read_text()
     for tile, shot in (("mods", "mods.webp"), ("replays", "replays.webp")):
         assert f'class="pl-feature pl-feature--{tile}"' in home
         assert f'url("../images/home/{shot}")' in rule(f".md-typeset .pl-feature--{tile}")
+        assert (DOCS / "images" / "home" / shot).is_file()
+
+
+def test_the_replays_tile_cross_fades_to_a_4v4_game_under_the_dark_fade():
+    home = (DOCS / "README.md").read_text()
+    tile = home.split('class="pl-feature pl-feature--replays"', 1)[1].split("\n## ", 1)[0]
+    assert '<div class="pl-feature-shot" aria-hidden="true"></div>' in tile
+    assert 'url("../images/home/replays-4v4.webp")' in rule(".md-typeset .pl-feature--replays")
+    assert (DOCS / "images" / "home" / "replays-4v4.webp").is_file()
+    shot = rule(".md-typeset .pl-feature-shot")
+    assert "var(--pl-shot-next)" in shot and "z-index: -1;" in shot
+    assert "animation: pl-shot-fade" in shot
+    fade = re.search(r"@keyframes pl-shot-fade \{(.*?)\n\}", CSS, re.S).group(1)
+    assert "opacity: 0;" in fade and "opacity: 1;" in fade
+    # The dark fade (::after) comes after the shot in the tile, so it paints over it.
+    assert CSS.index(".md-typeset .pl-feature::before,") < CSS.index(".md-typeset .pl-feature-shot {")
+
+
+def test_the_cross_fade_holds_still_for_reduced_motion():
+    assert "scale(1.04)" in rule(".md-typeset .pl-feature:hover::before,")
+    assert ".md-typeset .pl-feature:hover .pl-feature-shot" in CSS
+    blocks = re.findall(r"@media \(prefers-reduced-motion: reduce\) \{(.*?)\n\}", CSS, re.S)
+    still = [b for b in blocks if ".md-typeset .pl-feature-shot" in b]
+    assert still
+    assert re.search(r"\.md-typeset \.pl-feature-shot \{\s*animation: none;", still[0])
+    assert ".md-typeset .pl-feature:hover .pl-feature-shot {" in still[0]
 
 
 MKDOCS = (pathlib.Path(__file__).parents[2] / "mkdocs.yml").read_text()

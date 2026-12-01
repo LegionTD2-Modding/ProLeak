@@ -319,7 +319,8 @@
 
 /* The home page's two feature tiles: a screenshot of the feature, its title and text at the top
    over a dark fade, so they show as the page opens and the picture shows under them. Without the
-   screenshot the tile keeps the steel gradient. */
+   screenshot the tile keeps the steel gradient. A tile with a .pl-feature-shot child cross-fades
+   between its two screenshots. */
 .md-typeset .pl-features {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
@@ -329,6 +330,7 @@
 
 .md-typeset .pl-feature {
   --pl-shot: none;
+  --pl-shot-at: center;
   position: relative;
   isolation: isolate;
   display: flex;
@@ -347,10 +349,12 @@
 
 .md-typeset .pl-feature--mods {
   --pl-shot: url("../images/home/mods.webp");
+  --pl-shot-at: left center;
 }
 
 .md-typeset .pl-feature--replays {
   --pl-shot: url("../images/home/replays.webp");
+  --pl-shot-next: url("../images/home/replays-4v4.webp");
 }
 
 .md-typeset .pl-feature::before,
@@ -362,9 +366,26 @@
 }
 
 .md-typeset .pl-feature::before {
-  background: var(--pl-shot) center / cover no-repeat,
+  background: var(--pl-shot) var(--pl-shot-at) / cover no-repeat,
     linear-gradient(135deg, var(--md-primary-fg-color--light) 0%, var(--md-primary-fg-color--dark) 100%);
   transition: transform 0.4s ease;
+}
+
+/* Painted between ::before and ::after, so the dark fade stays over both screenshots. */
+.md-typeset .pl-feature-shot {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--pl-shot-next) center / cover no-repeat;
+  opacity: 0;
+  animation: pl-shot-fade 14s ease-in-out infinite;
+  transition: transform 0.4s ease;
+}
+
+@keyframes pl-shot-fade {
+  0%, 40% { opacity: 0; }
+  50%, 90% { opacity: 1; }
+  100% { opacity: 0; }
 }
 
 .md-typeset .pl-feature::after {
@@ -376,7 +397,8 @@
   box-shadow: var(--md-shadow-z2);
 }
 
-.md-typeset .pl-feature:hover::before {
+.md-typeset .pl-feature:hover::before,
+.md-typeset .pl-feature:hover .pl-feature-shot {
   transform: scale(1.04);
 }
 
@@ -428,11 +450,16 @@
 
 @media (prefers-reduced-motion: reduce) {
   .md-typeset .pl-feature,
-  .md-typeset .pl-feature::before {
+  .md-typeset .pl-feature::before,
+  .md-typeset .pl-feature-shot {
     transition: none;
   }
+  .md-typeset .pl-feature-shot {
+    animation: none;
+  }
   .md-typeset .pl-feature:hover,
-  .md-typeset .pl-feature:hover::before {
+  .md-typeset .pl-feature:hover::before,
+  .md-typeset .pl-feature:hover .pl-feature-shot {
     transform: none;
   }
 }

@@ -32,6 +32,8 @@ plugin](first-plugin.md).
 
 <div class="pl-feature pl-feature--replays" markdown>
 
+<div class="pl-feature-shot" aria-hidden="true"></div>
+
 ## [:material-replay: Replay your games](replay-your-games.md){ .pl-card-link }
 
 ProLeak can save every game you play, official or local, to a single file you can keep and
