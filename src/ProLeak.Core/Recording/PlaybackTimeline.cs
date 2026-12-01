@@ -54,16 +54,57 @@ public static class PlaybackTimeline
     /// <summary>The wave the game plays again in each sudden death, until a king falls.</summary>
     public const int SuddenDeathWave = 21;
 
-    /// <summary>Where playback has a keyframe, in time order: each phase's start.</summary>
-    public static IReadOnlyList<long> Keyframes(IReadOnlyList<BoardWave> waves, long first, long last) =>
-        Marks(waves, first, last).Select(m => m.Tick).Distinct().OrderBy(t => t).ToList();
+    /// <summary>
+    /// How long a build phase's start takes to settle: the server sends the towers' flags for it
+    /// (hidden, then shown) up to a record late and syncs each tower again a few hundred
+    /// milliseconds in. A board made at the build start itself gets the late flags after it, and
+    /// the game then hides the towers again once their sync has shown them.
+    /// </summary>
+    public const long BuildSettleMillis = 1000;
 
     /// <summary>
-    /// The keyframe a jump to <paramref name="target"/> starts from: the start of the phase
-    /// holding it (the first phase's before any), or null in a recording without phases.
+    /// Where playback has a keyframe, in time order: each fight's start, and each build phase's
+    /// once it has settled (<see cref="BuildSettleMillis"/> in, never past its fight or the
+    /// recording's end).
     /// </summary>
-    public static long? KeyframeBefore(IReadOnlyList<BoardWave> waves, long target, long first, long last) =>
-        At(waves, target, first, last)?.Tick;
+    public static IReadOnlyList<long> Keyframes(IReadOnlyList<BoardWave> waves, long first, long last)
+    {
+        var marks = Marks(waves, first, last);
+        return marks.Select(m => KeyframeOf(m, marks, last)).Distinct().OrderBy(t => t).ToList();
+    }
+
+    /// <summary>
+    /// The keyframe a jump to <paramref name="target"/> starts from: the last one at or before it
+    /// (the first before any), or null in a recording without phases. A target in a build phase's
+    /// first second lies before its keyframe: playback lands there (<see cref="Landing"/>).
+    /// </summary>
+    public static long? KeyframeBefore(IReadOnlyList<BoardWave> waves, long target, long first, long last)
+    {
+        var keyframes = Keyframes(waves, first, last);
+        if (keyframes.Count == 0) { return null; }
+        var before = keyframes.Where(k => k <= target).ToList();
+        return before.Count > 0 ? before[before.Count - 1] : keyframes[0];
+    }
+
+    /// <summary>
+    /// Where playback lands when sent to <paramref name="target"/>: a point before the keyframe of
+    /// the phase holding it (a build phase's first second, or before the first phase) lands at
+    /// that keyframe; any other point stays.
+    /// </summary>
+    public static long Landing(IReadOnlyList<BoardWave> waves, long target, long first, long last)
+    {
+        var marks = Marks(waves, first, last);
+        if (At(waves, target, first, last) is not { } phase) { return target; }
+        return Math.Max(target, KeyframeOf(phase, marks, last));
+    }
+
+    // A phase's keyframe: a fight's start, a build phase's once settled (before its fight and the recording's end).
+    private static long KeyframeOf(TimelineMark m, IReadOnlyList<TimelineMark> marks, long last)
+    {
+        if (m.Fight) { return m.Tick; }
+        var fight = marks.FirstOrDefault(f => f.Fight && f.Round == m.Round)?.Tick ?? long.MaxValue;
+        return Math.Min(m.Tick + BuildSettleMillis, Math.Min(fight, last));
+    }
 
     /// <summary>The round whose fight is the recording's last, or null when it reached none.</summary>
     public static int? LastFightRound(IReadOnlyList<BoardWave> waves, long first, long last) =>

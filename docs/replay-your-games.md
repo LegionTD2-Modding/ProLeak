@@ -80,19 +80,20 @@ with what it did and the command that undoes it:
 | **Continue** | `-leave` | Leaves the replay. A recording that runs out before its end screen (a player left, the recording stopped) shows it in the middle of the screen, as the game shows its own at the end of a match, without a victory or defeat; one that reaches its end screen shows the game's own. The playback bar is part of the match's interface: it is gone while the game shows its menu, its end screen or a loading screen, and back as it was with the match. |
 
 Going to another point jumps there, forward or back, without leaving the replay. While the recording
-loads, the replay plans a keyframe for the start of each wave's build phase and fight (the loading
-screen lasts until they are planned): each unit there as it was made, last synced and last changed
-in each of its kinds of state, and the latest of each kind of game state (the wave, its timer, the
-scoreboard's sources, sends, ranks and the rest). A jump goes to the keyframe at or before the
-point: it cuts the game's history back to the start of the game and sends that keyframe, and what
-was sent just before it, which carries keyframes past it, goes out again as recorded, without its
-effects and sounds. Once the game has read it all, the board is made again from the game's own state
-there. A unit that is the same unit before and after the jump (same type and colour, alive and not
-hidden on both sides) keeps its model: it moves to its place, and only its buffs, abilities and
-flags change. Every other unit is made as the game makes a unit it has just been sent (its model,
-its place, whether it is hidden, its buffs), and shown at once without its fade.
-`replay_keep_units: false` in [`proleak.yml`](settings.md) makes every unit again instead. A jump
-sends the same small state whichever way it goes and however far. From the keyframe, the replay
+loads, the replay plans a keyframe for the start of each fight and a second into each build phase,
+once the build phase's start has settled (the loading screen lasts until they are planned): each
+unit there as it was made, last synced and last changed in each of its kinds of state, and the
+latest of each kind of game state (the wave, its timer, the scoreboard's sources, sends, ranks and
+the rest). A jump goes to the keyframe at or before the point (a point in a build phase's first
+second lands at its keyframe): it cuts the game's history back to the start of the game and sends
+that keyframe, and what was sent just before it, which carries keyframes past it, goes out again as
+recorded, without its effects and sounds. Once the game has read it all, the board is made again
+from the game's own state there. A unit that is the same unit before and after the jump (same type
+and colour, alive and not hidden on both sides) keeps its model: it moves to its place, and only its
+buffs, abilities and flags change. Every other unit is made as the game makes a unit it has just
+been sent (its model, its place, whether it is hidden, its buffs), and shown at once without its
+fade. `replay_keep_units: false` in [`proleak.yml`](settings.md) makes every unit again instead. A
+jump sends the same small state whichever way it goes and however far. From the keyframe, the replay
 plays on, without a sound, up to the point at 8x; the speed slider shows the speed the replay goes
 on at afterwards. **Catching up after a jump** under **Replay settings** in `Mods > Advanced` can
 slow it while the game's frames run long (a crowded fight): Smooth, Balanced and Fast halve the rate

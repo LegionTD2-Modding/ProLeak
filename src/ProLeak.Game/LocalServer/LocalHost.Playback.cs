@@ -602,8 +602,9 @@ internal sealed partial class LocalHost
     // The controls that move playback or its clock: none while a jump loads.
     private static bool Moves(string op) => op is "pause" or "resume" or "rate" or "seek" or "previous" or "next" or "phase" or "loop";
 
-    // A jump goes to the keyframe at or before the point (the start of its phase), either way
-    // (KeyframeJump): once the game has read what was sent before it, the game is cut back to the
+    // A jump goes to the keyframe at or before the point (the start of its phase, a second into a
+    // build phase), either way (KeyframeJump); a point in a build phase's first second lands at its
+    // keyframe (PlaybackTimeline.Landing): once the game has read what was sent before it, the game is cut back to the
     // clock sync and sent the state at the keyframe, and once it has read that, its board is made
     // again from its own state there (ClientBoard). The recorded clock stands meanwhile, and the
     // game's with it; then the game plays on, muted and at the fastest rate, up to the point
@@ -615,6 +616,7 @@ internal sealed partial class LocalHost
         var now = NowMillis;
         var at = w.Player.RecordedNow(now);
         target = Math.Max(w.First, Math.Min(w.Last, target));
+        if (w.Rewind != null) { target = PlaybackTimeline.Landing(w.Waves, target, w.First, w.Last); }
         if (Math.Abs(target - at) < SeekSlack) { return null; }
         var paused = w.Paused;
         Recording.JumpQuiet.Set(true);

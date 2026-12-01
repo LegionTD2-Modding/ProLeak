@@ -11,15 +11,33 @@ public class PlaybackTimelineTests
     private const long First = 42300;
     private const long Last = 300000;
 
+    // A build phase's keyframe stands a second into it, once its start has settled: the server
+    // sends the towers' flags for the build start (hidden, then shown) up to a record late, and a
+    // board made at the build start itself gets them after it, which hides the towers again.
     [Fact]
-    public void EachPhasesStartIsAKeyframeAndAJumpStartsFromTheOneBeforeIt()
+    public void EachPhasesKeyframeIsItsStartOrASecondIntoABuildPhaseAndAJumpStartsFromTheOneBeforeIt()
     {
-        Assert.Equal(new long[] { 49800, 127800, 178900, 203800, 269500, 295400 }, PlaybackTimeline.Keyframes(Waves, First, Last));
-        Assert.Equal(178900, PlaybackTimeline.KeyframeBefore(Waves, 190000, First, Last));
+        Assert.Equal(new long[] { 50800, 127800, 179900, 203800, 270500, 295400 }, PlaybackTimeline.Keyframes(Waves, First, Last));
+        Assert.Equal(179900, PlaybackTimeline.KeyframeBefore(Waves, 190000, First, Last));
         Assert.Equal(203800, PlaybackTimeline.KeyframeBefore(Waves, 203800, First, Last));
         // Before the first phase, from the first.
-        Assert.Equal(49800, PlaybackTimeline.KeyframeBefore(Waves, 1000, First, Last));
+        Assert.Equal(50800, PlaybackTimeline.KeyframeBefore(Waves, 1000, First, Last));
         Assert.Null(PlaybackTimeline.KeyframeBefore(System.Array.Empty<BoardWave>(), 1000, First, Last));
+    }
+
+    // A point in a build phase's first second lands at its keyframe; any other point stays.
+    [Fact]
+    public void APointInABuildPhasesFirstSecondLandsAtItsKeyframe()
+    {
+        Assert.Equal(179900, PlaybackTimeline.Landing(Waves, 178900, First, Last));
+        Assert.Equal(179900, PlaybackTimeline.Landing(Waves, 179500, First, Last));
+        Assert.Equal(190000, PlaybackTimeline.Landing(Waves, 190000, First, Last));
+        Assert.Equal(203800, PlaybackTimeline.Landing(Waves, 203800, First, Last));
+        // Before the first phase: its keyframe.
+        Assert.Equal(50800, PlaybackTimeline.Landing(Waves, 1000, First, Last));
+        // A recording ending within the second lands at its end.
+        Assert.Equal(270000, PlaybackTimeline.Landing(Waves, 269600, First, 270000));
+        Assert.Equal(1000, PlaybackTimeline.Landing(System.Array.Empty<BoardWave>(), 1000, First, Last));
     }
 
     [Fact]
@@ -41,12 +59,12 @@ public class PlaybackTimelineTests
     {
         Assert.Equal(new[] { "20b1908500", "20f1951300", "21b1986400", "21f2030300", "21b2108000", "21f2132700" },
             PlaybackTimeline.Marks(Repeated, First, RepeatedLast).Select(m => $"{m.Wave}{(m.Fight ? "f" : "b")}{m.Tick}"));
-        // The middle of the first round's build phase jumps from its start, short of its fight.
-        Assert.Equal(1986400, PlaybackTimeline.KeyframeBefore(Repeated, 2010000, First, RepeatedLast));
+        // The middle of the first round's build phase jumps from its keyframe, short of its fight.
+        Assert.Equal(1987400, PlaybackTimeline.KeyframeBefore(Repeated, 2010000, First, RepeatedLast));
         Assert.False(PlaybackTimeline.At(Repeated, 2010000, First, RepeatedLast)!.Fight);
         Assert.True(PlaybackTimeline.At(Repeated, 2060000, First, RepeatedLast)!.Fight);
         // The second round's build phase, and its fight.
-        Assert.Equal(2108000, PlaybackTimeline.KeyframeBefore(Repeated, 2120000, First, RepeatedLast));
+        Assert.Equal(2109000, PlaybackTimeline.KeyframeBefore(Repeated, 2120000, First, RepeatedLast));
         Assert.Equal(2108000, PlaybackTimeline.Next(Repeated, 2060000, First, RepeatedLast));
         Assert.Equal(1986400, PlaybackTimeline.Previous(Repeated, 2120000, First, RepeatedLast));
         Assert.Equal(2132700, PlaybackTimeline.OtherPhase(Repeated, 2120000, First, RepeatedLast));
