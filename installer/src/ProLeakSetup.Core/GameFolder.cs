@@ -11,11 +11,11 @@ public static class GameFolder
     private static readonly Regex LibraryPath = new("\"path\"\\s+\"([^\"]+)\"", RegexOptions.CultureInvariant);
 
     /// <summary>Where Steam keeps its libraries list on Linux, under the home folder <paramref name="home"/> (native, the older link, Flatpak).</summary>
-    public static string[] LinuxSteamRoots(string home) => new[]
+    public static string[] LinuxSteamRoots(string home)
     {
-        Path.Combine(home, ".steam", "steam"), Path.Combine(home, ".local", "share", "Steam"),
-        Path.Combine(home, ".var", "app", "com.valvesoftware.Steam", ".local", "share", "Steam"),
-    };
+        var h = home.TrimEnd('/');
+        return new[] { $"{h}/.steam/steam", $"{h}/.local/share/Steam", $"{h}/.var/app/com.valvesoftware.Steam/.local/share/Steam" };
+    }
 
     /// <summary>Whether <paramref name="dir"/> is the game's folder.</summary>
     public static bool IsGame(string? dir) => !string.IsNullOrEmpty(dir) && File.Exists(Path.Combine(dir, Exe));

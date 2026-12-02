@@ -51,7 +51,7 @@ public class PinsTests
         Assert.Contains("cp \"$out/exe/ProLeakSetup.exe\" \"$out/ProLeakSetup.exe\"", build);
         Assert.Contains("\"$out/ProLeakSetup-x86_64.AppImage\" >/dev/null 2>&1", build);
         Assert.DoesNotContain("ProLeakSetup-$package", build);
-        var release = File.ReadAllText(Path.Combine(Root(), ".github", "workflows", "release.yml"));
+        var release = File.ReadAllText(Path.Combine(Root(), ".github", "workflows", "release.yml")).Replace("\r\n", "\n");
         var create = release.Split('\n').Single(line => line.Contains("gh release create"));
         Assert.Contains(" dist/ProLeakSetup.exe ", create);
         Assert.Contains(" dist/ProLeakSetup-x86_64.AppImage ", create);

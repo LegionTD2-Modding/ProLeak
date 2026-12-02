@@ -15,7 +15,7 @@ trap 'rm -rf "$stage"' EXIT
 mkdir -p "$out" "$cache"
 out=$(cd "$out" && pwd)
 
-dotnet build -c Release -p:Version="$version" "$root/src/ProLeak.Game/ProLeak.Game.csproj" >/dev/null
+dotnet build -c Release -v quiet -nologo -p:Version="$version" "$root/src/ProLeak.Game/ProLeak.Game.csproj"
 bin="$root/src/ProLeak.Game/bin/Release/netstandard2.1"
 mkdir -p "$stage/BepInEx/plugins/ProLeak" "$stage/ProLeak/lib" "$stage/ProLeak/plugins" "$stage/ProLeak/python"
 for dll in ProLeak.Core ProLeak.Game ProLeak.Python ProLeak.Rules ProLeak.Server Python.Runtime YamlDotNet Microsoft.CSharp; do
