@@ -557,6 +557,37 @@ public class StreamServerTests : IDisposable
         }
     }
 
+    // The server reads a handshake a byte at a time; a stop closes the connection between two of
+    // those reads. A server thread that threw there would end the whole process (the game's too).
+    [Fact]
+    public void StoppingWhileAHandshakeIsReadEndsItQuietly()
+    {
+        var partial = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\nX: " + new string('x', 8000));
+        for (var i = 0; i < 50; i++)
+        {
+            var server = Extra("racing.json", new StreamOptions { HandshakeTimeout = TimeSpan.FromMinutes(10) });
+            Assert.Null(server.Start());
+            using var tcp = new TcpClient("127.0.0.1", server.Port);
+            tcp.GetStream().Write(partial, 0, partial.Length);
+            Assert.True(SpinWait.SpinUntil(() => server.Handshaking == 1, Patience));
+            server.Stop();
+        }
+    }
+
+    // A new token closes the clients it cuts, possibly while their server threads still finish
+    // admitting them.
+    [Fact]
+    public void CuttingClientsAsTheyAreAdmittedEndsThemQuietly()
+    {
+        var (port, token) = Discover();
+        for (var i = 0; i < 500; i++)
+        {
+            Assert.Equal("HTTP/1.1 101 Switching Protocols", RawHandshake(port, "/?token=" + token));
+            token = StreamServer.NewToken();
+            Assert.Null(_server.SetToken(token));
+        }
+    }
+
     [Fact]
     public void AFailedTokenFileWriteLeavesNoTemporaryFile()
     {

@@ -327,6 +327,10 @@ public sealed class StreamServer
     private void Serve(TcpClient tcp)
     {
         Client? client = null;
+        // Stop, or a new token, can close the connection from another thread at any point below.
+        // Closing a TcpClient drops its socket, so the options go on the socket itself, whose
+        // members then throw ObjectDisposedException.
+        Socket socket;
         lock (_lock)
         {
             if (!_running)
@@ -335,12 +339,13 @@ public sealed class StreamServer
                 Interlocked.Decrement(ref _pending);
                 return;
             }
+            socket = tcp.Client;
             _handshaking.Add(tcp);
         }
         try
         {
             var stream = tcp.GetStream();
-            var request = ReadRequest(tcp, stream);
+            var request = ReadRequest(socket, stream);
             var refusal = request == null ? Handshake.Refuse(400, "Bad Request") : Admit(request);
             if (refusal != null)
             {
@@ -360,8 +365,8 @@ public sealed class StreamServer
                 _clients.Add(client);
             }
             Write(stream, Encoding.ASCII.GetBytes(Handshake.Accept(request!.Key)));
-            tcp.ReceiveTimeout = 0;
-            tcp.SendTimeout = Convert.ToInt32(_opt.Stall.TotalMilliseconds);
+            socket.ReceiveTimeout = 0;
+            socket.SendTimeout = Convert.ToInt32(_opt.Stall.TotalMilliseconds);
             var shares = _shares;
             client.Queue.Add(Json.Write(new Dictionary<string, object?>
             {
@@ -389,7 +394,7 @@ public sealed class StreamServer
 
     // The whole request must arrive within the handshake deadline, however slowly it trickles.
     // It is read a byte at a time, so a frame sent right behind it stays in the stream.
-    private HandshakeRequest? ReadRequest(TcpClient tcp, NetworkStream stream)
+    private HandshakeRequest? ReadRequest(Socket socket, NetworkStream stream)
     {
         var watch = Stopwatch.StartNew();
         var buffer = new byte[Handshake.MaxRequestBytes];
@@ -398,7 +403,7 @@ public sealed class StreamServer
         {
             var left = _opt.HandshakeTimeout - watch.Elapsed;
             if (left <= TimeSpan.Zero) { return null; }
-            tcp.ReceiveTimeout = Math.Max(1, Convert.ToInt32(left.TotalMilliseconds));
+            socket.ReceiveTimeout = Math.Max(1, Convert.ToInt32(left.TotalMilliseconds));
             int n;
             try
             {
