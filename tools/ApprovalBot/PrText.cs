@@ -1,6 +1,5 @@
 using System.Text;
 using ProLeak.Core.Distribution;
-using ProLeak.Core.Manifest;
 
 namespace ProLeak.ApprovalBot;
 
@@ -11,7 +10,7 @@ namespace ProLeak.ApprovalBot;
 internal static class PrText
 {
     /// <summary>The issue's title, after the plugin: <c>Plugin: Unit view (kidev.unit-pov)</c>.</summary>
-    public static string IssueTitle(PluginManifest m, string id) => $"Plugin: {Quote.Name(m.Name, id)} ({id})";
+    public static string IssueTitle(string? name, string id) => $"Plugin: {Quote.Name(name, id)} ({id})";
 
     public static string Title(Checked c, Request r) => c.Kind switch
     {

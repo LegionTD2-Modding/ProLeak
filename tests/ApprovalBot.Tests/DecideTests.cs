@@ -78,6 +78,18 @@ public class DecideTests
     }
 
     [Fact]
+    public void TheTitleComesBackOnlyOnceTheRequestPassedAndWhileItLasts()
+    {
+        const string Named = "Plugin: Unit view (kidev.unit-pov)";
+        Assert.Null(Decide.Retitle(new BotState(), "My plugin"));
+        Assert.Null(Decide.Retitle(Decide.Next(Edit(Req(), null, "Commit: missing"), new BotState()).Next, "My plugin"));
+        Assert.Equal(Named, Decide.Retitle(Pending(), "My plugin"));
+        Assert.Null(Decide.Retitle(Pending(), Named));
+        var withdrawn = Decide.Next(new IssueClosed("kidev", ByAuthor: true, ByBot: false), Pending()).Next;
+        Assert.Null(Decide.Retitle(withdrawn, "My plugin"));
+    }
+
+    [Fact]
     public void AFailedRequestOpensNoPrAndSaysSo()
     {
         var (s, actions) = Decide.Next(Edit(Req(), null, "Commit: missing"), new BotState());

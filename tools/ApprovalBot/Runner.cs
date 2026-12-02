@@ -52,7 +52,13 @@ internal sealed class Runner
         {
             case ("issues", "opened" or "edited" or "reopened"):
                 var force = e.Action != "edited";
-                if ((!force && Key(RequestForm.Parse(e.Body).Request, e.Body) == state.Key) || (state.Final && e.Action != "reopened")) { return; }
+                if (state.Final && e.Action != "reopened") { return; }
+                if (!force && Key(RequestForm.Parse(e.Body).Request, e.Body) == state.Key)
+                {
+                    // The request is unchanged: only the title may need the bot's name back.
+                    await Retitle(e.Issue, state, e.Title);
+                    return;
+                }
                 var read = await Check(e.Issue, e.Author, e.Body, state);
                 (request, ok) = (read.Request, read.Ok);
                 ev = e.Action == "reopened"
@@ -111,7 +117,13 @@ internal sealed class Runner
             await Execute(actions, next, e.Issue, statusId, next.OpenPr ?? e.Pr ?? state.OpenPr, request, ok);
             await _gh.EditComment(statusId, StatusComment.Render(next, RegistryUrl));
         }
+        if (e.Event == "issues" && !actions.OfType<SetIssueTitle>().Any()) { await Retitle(e.Issue, next, e.Title); }
         if (mainMoved) { await RebuildBehind(e.Issue); }
+    }
+
+    private async Task Retitle(int issue, BotState state, string title)
+    {
+        if (Decide.Retitle(state, title) is { } named) { await _gh.SetIssueTitle(issue, named); }
     }
 
     private static string BranchOf(int issue, BotState s) => $"approval/{issue}-{s.PrCount}";

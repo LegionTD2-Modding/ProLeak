@@ -25,12 +25,13 @@ public class IncomingTests
     public void APrFromAnotherBranchOrAForkIsIgnored(string head, string repo) => Assert.Null(Incoming.Read("pull_request", Pr(head, repo), Registry));
 
     [Fact]
-    public void AnIssueEventGivesItsAuthorAndBody()
+    public void AnIssueEventGivesItsAuthorBodyAndTitle()
     {
-        var json = "{\"action\": \"edited\", \"sender\": {\"login\": \"kidev\"}, \"issue\": {\"number\": 3, \"body\": \"### Repository\", \"user\": {\"login\": \"kidev\"}}}";
+        var json = "{\"action\": \"edited\", \"sender\": {\"login\": \"kidev\"}, \"issue\": {\"number\": 3, \"body\": \"### Repository\", " +
+            "\"title\": \"Plugin approval request\", \"user\": {\"login\": \"kidev\"}}}";
         var i = Incoming.Read("issues", json, Registry)!;
         Assert.Null(i.Pr);
-        Assert.Equal((3, "edited", "kidev", "kidev", "### Repository"), (i.Issue, i.Action, i.Sender, i.Author, i.Body));
+        Assert.Equal((3, "edited", "kidev", "kidev", "### Repository", "Plugin approval request"), (i.Issue, i.Action, i.Sender, i.Author, i.Body, i.Title));
     }
 
     [Fact]

@@ -11,7 +11,7 @@ namespace ProLeak.ApprovalBot;
 /// registry repository itself.
 /// </summary>
 internal sealed record Incoming(string Event, string Action, int Issue, int? Pr, string Sender, string Author, string Body, bool Merged,
-    string? MergedBy, bool Draft, string? ReviewKind, long ReviewId, string? ReviewUrl, string? ReviewCommit)
+    string? MergedBy, bool Draft, string? ReviewKind, long ReviewId, string? ReviewUrl, string? ReviewCommit, string Title = "")
 {
     /// <summary>A request's branch: <c>approval/&lt;issue&gt;-&lt;n&gt;</c>.</summary>
     public static readonly Regex Branch = new(@"^approval/(?<issue>[1-9][0-9]*)-[1-9][0-9]*$", RegexOptions.CultureInvariant);
@@ -27,7 +27,7 @@ internal sealed record Incoming(string Event, string Action, int Issue, int? Pr,
             var issue = Obj(p, "issue");
             if (issue == null || issue.ContainsKey("pull_request")) { return null; }
             return new Incoming(eventName, action, Int(JsonTree.Str(issue, "number")), null, sender, Login(Obj(issue, "user")),
-                JsonTree.Str(issue, "body") ?? "", false, null, false, null, 0, null, null);
+                JsonTree.Str(issue, "body") ?? "", false, null, false, null, 0, null, null, JsonTree.Str(issue, "title") ?? "");
         }
         if (eventName is not ("pull_request" or "pull_request_review")) { return null; }
         var pr = Obj(p, "pull_request");

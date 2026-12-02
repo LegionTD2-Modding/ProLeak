@@ -89,16 +89,53 @@ public class RunnerTests : IDisposable
     private void IssueTitled(string title) => _h.Json($"GET {Api}/repos/{Reg}/issues/3",
         "{\"user\": {\"login\": \"kidev\"}, \"body\": \"\", \"title\": \"" + title + "\"}");
 
-    private static string Opened(string body, string by = "kidev") =>
+    private static string Opened(string body, string by = "kidev", string action = "opened", string title = "Plugin approval request") =>
         ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
         {
-            ["action"] = "opened",
+            ["action"] = action,
             ["sender"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = by },
             ["issue"] = new System.Collections.Generic.Dictionary<string, object?>
             {
-                ["number"] = 3, ["body"] = body, ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = by },
+                ["number"] = 3, ["body"] = body, ["title"] = title, ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = by },
             },
         });
+
+    // Issue 3's status comment, holding this state.
+    private void StatusOnGitHub(BotState state) =>
+        _h.Json($"GET {Api}/repos/{Reg}/issues/3/comments?per_page=100&page=1", "[" + ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
+        {
+            ["id"] = 501, ["body"] = StatusComment.Render(state, "https://github.com/" + Reg), ["html_url"] = "https://c/501",
+            ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = Bot },
+        }) + "]");
+
+    [Fact]
+    public async Task ATitleEditOfAPassedRequestIsUndone()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        var body = RequestFormTests.Body(repo: Plugin);
+        StatusOnGitHub(new BotState
+        {
+            Phase = Phase.Pending, OpenPr = 4, PrCount = 1, Key = Runner.Key(RequestForm.Parse(body).Request, body), Id = "kidev.unit-pov",
+            Name = "Unit view", Repo = Plugin, PendingVersion = "0.3.0",
+        });
+        await Runner_(work).Run("issues", Opened(body, action: "edited", title: "My plugin"));
+
+        Assert.Equal("{\"title\":\"Plugin: Unit view (kidev.unit-pov)\"}", _h.Sent.Single(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/3").Body);
+        Assert.DoesNotContain(_h.Sent, s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/comments/501");
+    }
+
+    [Fact]
+    public async Task ATitleEditOfARequestThatNeverPassedIsKept()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        var body = RequestFormTests.Body(repo: Plugin);
+        StatusOnGitHub(new BotState { Phase = Phase.Changes, Key = Runner.Key(RequestForm.Parse(body).Request, body) });
+        await Runner_(work).Run("issues", Opened(body, action: "edited", title: "My plugin"));
+
+        Assert.DoesNotContain(_h.Sent, s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/3");
+    }
 
     [Fact]
     public async Task AValidRequestGetsItsStatusThenItsPrAndItsHistory()

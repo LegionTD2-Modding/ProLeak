@@ -104,6 +104,17 @@ internal static class Decide
 
     private static (BotState, IReadOnlyList<BotAction>) None(BotState s) => (s, Array.Empty<BotAction>());
 
+    /// <summary>
+    /// The title the issue takes back when it reads <paramref name="title"/>: the bot's name for it, once
+    /// the request passed and while it lasts; null when the title stays.
+    /// </summary>
+    public static string? Retitle(BotState s, string title)
+    {
+        if (s.Final || s.Id is not { } id) { return null; }
+        var named = PrText.IssueTitle(s.Name, id);
+        return named == title ? null : named;
+    }
+
     private static IReadOnlyList<string> With(bool listed, string label) => listed ? new[] { BotLabels.Approved, label } : new[] { label };
 
     private static string Short(string sha) => sha.Substring(0, 7);
@@ -188,7 +199,7 @@ internal static class Decide
             _ => BotLabels.NewPlugin,
         }));
         actions.Add(new SetIssueLabels(n.Listed ? new[] { BotLabels.Approved, BotLabels.UpdatePending } : new[] { BotLabels.Pending }));
-        actions.Add(new SetIssueTitle(PrText.IssueTitle(ok.Manifest, ok.Id)));
+        actions.Add(new SetIssueTitle(PrText.IssueTitle(ok.Manifest.Name, ok.Id)));
         var name = Quote.Name(ok.Manifest.Name, ok.Id);
         var history = ok.Kind switch
         {
