@@ -16,23 +16,47 @@ still loads; the Mods menu marks it "Not from the registry".
 
 ## Preparing a version
 
+The examples on this page publish version 1.2.0 of one plugin. Replace `username` with your
+GitHub account and `repo-name` with the repository's name. The plugin's `plugin.yml`:
+
+```yaml
+id: username.repo-name
+name: My plugin
+version: 1.2.0
+author: username
+description: See the game through the eyes of any unit.
+proleak: ">=0.1"
+icon: icon.png
+update:
+  github: username/repo-name
+```
+
 Check each of these for every version:
 
-- [ ] Keep `plugin.yml` at the root of the repository. The repository must be public and belong
-      to your own GitHub account: only its owner can request it (or a member of the Reviewers
-      team, or a maintainer of ProLeakApprovedPlugins, who may request any repository).
-- [ ] Set `id` to your `author` and the repository's name, lowercased, with each run of characters
-      other than letters and digits turned into one `-`: author `kidev` and repository
-      `Unit-POV` give `kidev.unit-pov`.
-- [ ] Set `update: github: owner/repo` to the repository, or leave it out.
-- [ ] Give it an `icon` (a PNG or JPG of at most 512 KB in the repository), or leave it out:
+- [ ] The repository is public and belongs to your own GitHub account
+      (`username/repo-name`). Only its owner can request it (or a member of the Reviewers team,
+      or a maintainer of ProLeakApprovedPlugins, who may request any repository).
+- [ ] `plugin.yml` sits at the root of the repository.
+- [ ] `id` is your `author` and the repository's name, lowercased, with each run of characters
+      other than letters and digits turned into one `-`: `username` and `repo-name` give
+      `username.repo-name`, and so does a repository named `Repo_Name`.
+- [ ] `update: github:` names the repository (`username/repo-name`), or is left out.
+- [ ] `icon` is a PNG or JPG of at most 512 KB in the repository (`icon.png`), or is left out:
       the Mods tab and the plugin list then show ProLeak's helmet.
-- [ ] Set the `proleak:` range to the ProLeak versions the plugin works with. ProLeak refuses to
-      install or update a plugin whose range excludes the running version, and the Mods tab
-      shows the range.
-- [ ] Tag the commit `v` followed by the `version` in `plugin.yml`: `v1.2.0` for `version:
-      1.2.0`. A GitHub release is not needed. Never move or delete a tag once its version is
-      approved: an update is refused until every approved tag points at its approved commit again.
+- [ ] `proleak:` is the range of ProLeak versions the plugin works with (`">=0.1"`). ProLeak
+      refuses to install or update a plugin whose range excludes the running version, and the
+      Mods tab shows the range.
+- [ ] The commit carries the tag `v` followed by `version`: `v1.2.0` for `version: 1.2.0`. A
+      GitHub release is not needed. Never move or delete a tag once its version is approved: an
+      update is refused until every approved tag points at its approved commit again.
+
+Tag the commit, push the tag and print the hash the request asks for:
+
+```sh
+git tag v1.2.0
+git push origin v1.2.0
+git rev-parse v1.2.0^{commit}
+```
 
 ProLeak downloads the repository's source archive at the approved commit and extracts only
 these files, anywhere in the tree but the `bundle` folder:
@@ -62,22 +86,47 @@ the Unity editor the registry uses, for a plugin imported in developer mode.
 ## Requesting approval
 
 Open a [plugin approval request](https://github.com/LegionTD2-Modding/ProLeakApprovedPlugins/issues/new?template=plugin-approval.yml)
-and fill in the form: the repository, the full commit hash, the version, a one-line
-description, and what the version changes (players see it when the version installs; the
-first version may leave it empty). That issue is the plugin's request for good: the first
-version and every update after it go through it.
+and fill in the form:
 
-Each repository has one request, opened by its owner (or by a reviewer or a maintainer). The bot
-closes a second request for a repository that already has one, labels it Duplicate and points to the
-first; continue there (if you withdrew it, reopen it).
+| Field | What to write | Example |
+|---|---|---|
+| Repository | The repository, as `owner/name` or its URL | `username/repo-name` |
+| Commit | The full 40-character hash of the tagged commit | `3f9c2e7a1b8d4c6e0f5a9b2d7c1e8f4a6b3d0c92` |
+| Version | The `version` in `plugin.yml` at that commit | `1.2.0` |
+| Description | One line for the plugin list, at most 200 characters | `See the game through the eyes of any unit.` |
+| What this version changes | What players see when the version installs; the first version may leave it empty | `- Add a key that switches to the next unit.` |
+| Checklist | Tick both boxes | |
 
 The description is plain text: each run of characters other than letters, digits, spaces and
 `. , : ; ' " ! ? ( ) / % + -` becomes one space. The bot writes the plugin's name the same way
 in the issue and the pull request.
 
-The bot answers at once with a status comment, which it keeps up to date: where the request
-stands, the plugin, and the history of everything that happened to it, each line linked to
-the comment and the pull request it concerns. It checks the request first:
+Keep the issue for the plugin's whole life: its first version and every later update go
+through it. Each repository has one request. The bot closes a second request for the same
+repository, labels it Duplicate and points to the first; continue there (if you withdrew it,
+reopen it). Closing the issue yourself withdraws the request; reopening it takes it up again.
+
+### What the bot does
+
+1. It answers at once with a status comment and keeps it up to date: where the request stands,
+   the plugin, and the history of the request, each line linked to the comment and the pull
+   request it concerns.
+2. It checks the request (see the list below). When a check fails, it lists the problems; edit
+   the first post to fix them.
+3. When every check passes, it opens a pull request in ProLeakApprovedPlugins that adds the
+   plugin's submodule at the commit and its entry in `approved.json`, and asks the Reviewers
+   team to review it. Only the bot touches git.
+4. A maintainer decides in the pull request:
+    - An approving review merges it once the registry check passes. The plugin is listed, and
+      the bot says so in the issue.
+    - A review that requests changes leaves the pull request open. The bot copies the review
+      and its comments on lines of code into the issue, so you never have to open the pull
+      request.
+    - Closing the pull request, or the issue, rejects the request for good: the bot closes the
+      other one and locks the issue. A plugin that was already listed stays at its last
+      approved version.
+
+The bot checks that:
 
 - the repository exists, is public and belongs to the account that opened the request (unless
   that account is a reviewer or a maintainer), and the commit is in it;
@@ -86,17 +135,12 @@ the comment and the pull request it concerns. It checks the request first:
   rule above;
 - the icon, when there is one, is a PNG or JPG of at most 512 KB;
 - the source archive passes the limits ProLeak installs with;
-- the id and the repository are not listed for another request;
+- no other request lists the same id or repository;
 - the repository is the one the request first passed with (a renamed repository still counts
   as the same one);
 - for an update: the repository is the listed one, the commit is new, the version is higher
   than the last approved one, the request says what it changes, and every approved version's
   tag still points at its approved commit.
-
-When a check fails, the bot lists the problems and opens no pull request until the request
-passes. When every check passes, it opens a pull request in ProLeakApprovedPlugins that adds
-the plugin's submodule at the commit and its entry in `approved.json`, and asks the Reviewers
-team to review it. Only the bot touches git.
 
 | Issue label | Meaning |
 |---|---|
@@ -108,18 +152,35 @@ team to review it. Only the bot touches git.
 | Withdrawn | the author closed the request |
 | Duplicate | the repository already has a request: the bot closed this one |
 
-The pull request carries New plugin, Plugin update or Description change.
+### Updating a plugin
 
-A maintainer decides in the pull request:
+Prepare the new version as above, then edit the first post of the issue: set the new commit,
+the higher version and what it changes.
 
-- An approving review merges it once the registry check passes. The plugin is listed, and the
-  bot says so in the issue.
-- A review that requests changes leaves the pull request open; the bot copies the review and
-  its comments on lines of code into the issue, so the author never has to open the pull
-  request.
-- Closing the pull request, or the issue, rejects the request for good: the bot closes the
-  other one and locks the issue. A plugin that was already listed stays at its last approved
-  version.
+| Field | Approved version | Update |
+|---|---|---|
+| Commit | `3f9c2e7a1b8d4c6e0f5a9b2d7c1e8f4a6b3d0c92` | `8b2e4d6f0a1c3e5b7d9f2a4c6e8b0d1f3a5c7e94` |
+| Version | `1.2.0` | `1.3.0` |
+| What this version changes | (empty) | `- Follow the unit's head when it turns.` |
+
+The bot opens a new pull request, and the maintainer reviews the difference between the two
+commits.
+
+To change only the line in the plugin list, keep the approved commit and version and edit the
+description. Its pull request, labelled Description change, changes only the listed
+description.
+
+The bot reads every edit of the first post as the new request:
+
+- While a pull request is open, the bot rebuilds it from the edit, and makes it a draft while
+  the edit fails a check.
+- An edit back to exactly what is listed drops a pending change and closes its pull request.
+- The repository stays the one the request first passed with. A plugin that moves to another
+  repository needs a new request.
+
+### Reviewing a request
+
+The bot labels each pull request New plugin, Plugin update or Description change.
 
 An approval given while the author owes changes, on a draft, or on a commit older than the
 pull request's head merges nothing; the bot says so in the pull request.
@@ -128,22 +189,6 @@ Each pull request is built on the registry as it stands. When another plugin mer
 bot rebuilds every pull request still waiting for review on the updated registry (and checks
 its request again). An approval covers the commit it saw: one given before a rebuild, or of a
 pull request the registry has moved past, merges nothing, and the bot asks for a new review.
-
-Closing the issue yourself withdraws the request; reopening it takes it up again.
-
-### Changing a request, and updating a plugin
-
-Edit the first post of the issue; the bot reads every edit as the new request. While a pull
-request is open, the bot rebuilds it from the edit (and makes it a draft while the edit fails a
-check). The repository stays the one the request first passed with; a plugin that moves to
-another repository needs a new request.
-
-Once a version is approved, the next edit with a new commit, a higher version and what it
-changes is an update request: the bot opens a new pull request, and the maintainer reviews the
-difference between the two commits. An edit that keeps the approved commit and version but
-changes the description is a description change: its pull request, labelled Description
-change, changes only the listed description. An edit back to exactly what is listed drops a
-pending change and closes its pull request.
 
 ## Updates
 
