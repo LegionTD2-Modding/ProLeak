@@ -28,6 +28,8 @@ data to its menus, sounds and hotkeys. The Mods menu installs them and keeps the
 and a plugin of your own needs only a few lines of Python: see [Your first
 plugin](first-plugin.md).
 
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Mods tour](https://youtu.be/aeXEHI3K0GA) [:fontawesome-brands-youtube: Gate breaker mode](https://youtu.be/6Zb24INS2HI)</p>
+
 </div>
 
 <div class="pl-feature pl-feature--replays" markdown>
@@ -40,6 +42,8 @@ ProLeak can save every game you play, official or local, to a single file you ca
 share. Watch it again as a spectator or from your own seat with your HUD, from the **Watch**
 button in your match history.
 
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: 4v4 replay](https://youtu.be/KSjOvbaCy_k) [:fontawesome-brands-youtube: 2v2 replay](https://youtu.be/I8v5h-Vilj8)</p>
+
 </div>
 
 <div class="pl-feature pl-feature--local" markdown>
@@ -50,6 +54,8 @@ ProLeak's own game server plays the official rules on your computer, against bot
 friends over Steam, with the sandbox and the special modes. A plugin can turn it into a [new
 game mode](modes.md) with rules of its own.
 
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Local server](https://youtu.be/IMC7o1Dvhz4)</p>
+
 </div>
 
 <div class="pl-feature pl-feature--stream" markdown>
@@ -58,6 +64,8 @@ game mode](modes.md) with rules of its own.
 
 Waves, leaks, chat and every other game event, sent live from the game to OBS overlays, Twitch
 bots and scripts, over a local connection that a slow client never holds back.
+
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Stream events](https://youtu.be/aExk1dnwN30)</p>
 
 </div>
 

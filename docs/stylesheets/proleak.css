@@ -506,6 +506,46 @@
   color: #ffffff;
 }
 
+/* A tile's videos: a row of small buttons under its text. */
+.md-typeset .pl-feature .pl-videos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.9rem;
+}
+
+.md-typeset .pl-feature .pl-videos a {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid #eef1f44d;
+  border-radius: 999px;
+  background-color: #16191dcc;
+  color: #ffffff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 1.2;
+  text-shadow: none;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+}
+
+.md-typeset .pl-feature .pl-videos a:hover,
+.md-typeset .pl-feature .pl-videos a:focus-visible {
+  border-color: var(--pl-orange);
+  background-color: var(--pl-orange);
+}
+
+.md-typeset .pl-feature .pl-videos .twemoji {
+  color: #ff3d3d;
+  transition: color 0.2s ease;
+}
+
+.md-typeset .pl-feature .pl-videos a:hover .twemoji,
+.md-typeset .pl-feature .pl-videos a:focus-visible .twemoji {
+  color: #ffffff;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .md-typeset .pl-feature,
   .md-typeset .pl-feature::before,
