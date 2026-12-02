@@ -105,13 +105,14 @@ internal static class Decide
     private static (BotState, IReadOnlyList<BotAction>) None(BotState s) => (s, Array.Empty<BotAction>());
 
     /// <summary>
-    /// The title the issue takes back when it reads <paramref name="title"/>: the bot's name for it, once
-    /// the request passed and while it lasts; null when the title stays.
+    /// The title the issue takes when it reads <paramref name="title"/>, while the request lasts: after the
+    /// plugin once the request passed, until then after <paramref name="repo"/>, the repository the
+    /// request names. Null when the title stays.
     /// </summary>
-    public static string? Retitle(BotState s, string title)
+    public static string? Retitle(BotState s, string title, string? repo)
     {
-        if (s.Final || s.Id is not { } id) { return null; }
-        var named = PrText.IssueTitle(s.Name, id);
+        if (s.Final) { return null; }
+        var named = s.Id is { } id ? PrText.IssueTitle(s.Name, id) : repo is { } r ? PrText.TemporaryIssueTitle(r) : null;
         return named == title ? null : named;
     }
 

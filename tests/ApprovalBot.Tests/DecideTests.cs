@@ -78,15 +78,20 @@ public class DecideTests
     }
 
     [Fact]
-    public void TheTitleComesBackOnlyOnceTheRequestPassedAndWhileItLasts()
+    public void TheIssueIsNamedAfterItsRepositoryUntilItPassesThenAfterItsPlugin()
     {
         const string Named = "Plugin: Unit view (kidev.unit-pov)";
-        Assert.Null(Decide.Retitle(new BotState(), "My plugin"));
-        Assert.Null(Decide.Retitle(Decide.Next(Edit(Req(), null, "Commit: missing"), new BotState()).Next, "My plugin"));
-        Assert.Equal(Named, Decide.Retitle(Pending(), "My plugin"));
-        Assert.Null(Decide.Retitle(Pending(), Named));
+        const string Temporary = "Plugin: " + Repo + " (temporary title)";
+        var failed = Decide.Next(Edit(Req(), null, "Commit: missing"), new BotState()).Next;
+        Assert.Equal(Temporary, Decide.Retitle(new BotState(), "My plugin", Repo));
+        Assert.Equal(Temporary, Decide.Retitle(failed, "My plugin", Repo));
+        Assert.Null(Decide.Retitle(failed, Temporary, Repo));
+        Assert.Null(Decide.Retitle(failed, "My plugin", null));
+        Assert.Equal(Named, Decide.Retitle(Pending(), "My plugin", Repo));
+        Assert.Equal(Named, Decide.Retitle(Pending(), "My plugin", null));
+        Assert.Null(Decide.Retitle(Pending(), Named, Repo));
         var withdrawn = Decide.Next(new IssueClosed("kidev", ByAuthor: true, ByBot: false), Pending()).Next;
-        Assert.Null(Decide.Retitle(withdrawn, "My plugin"));
+        Assert.Null(Decide.Retitle(withdrawn, "My plugin", Repo));
     }
 
     [Fact]

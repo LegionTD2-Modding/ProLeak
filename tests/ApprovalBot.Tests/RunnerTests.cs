@@ -126,11 +126,23 @@ public class RunnerTests : IDisposable
     }
 
     [Fact]
-    public async Task ATitleEditOfARequestThatNeverPassedIsKept()
+    public async Task ARequestThatNeverPassedIsNamedAfterItsRepositoryForNow()
     {
         var work = Registry_();
         RegistryOnGitHub();
         var body = RequestFormTests.Body(repo: Plugin);
+        StatusOnGitHub(new BotState { Phase = Phase.Changes, Key = Runner.Key(RequestForm.Parse(body).Request, body) });
+        await Runner_(work).Run("issues", Opened(body, action: "edited", title: "My plugin"));
+
+        Assert.Equal("{\"title\":\"Plugin: " + Plugin + " (temporary title)\"}", _h.Sent.Single(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/3").Body);
+    }
+
+    [Fact]
+    public async Task ARequestWithNoReadableRepositoryKeepsItsTitle()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        var body = RequestFormTests.Body(repo: "not a repository");
         StatusOnGitHub(new BotState { Phase = Phase.Changes, Key = Runner.Key(RequestForm.Parse(body).Request, body) });
         await Runner_(work).Run("issues", Opened(body, action: "edited", title: "My plugin"));
 

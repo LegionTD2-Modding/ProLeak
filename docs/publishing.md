@@ -97,9 +97,11 @@ and fill in the form:
 | What this version changes | What players see when the version installs; the first version may leave it empty | `- Add a key that switches to the next unit.` |
 | Checklist | Tick both boxes | |
 
-Leave the issue's title as GitHub fills it in. Once the request passes, the bot names the issue
-after the `name` and `id` in `plugin.yml`, such as `Plugin: My plugin (username.repo-name)`, and
-puts that title back whenever someone changes it.
+Leave the issue's title as GitHub fills it in. The bot names the issue and puts its title back
+whenever someone changes it:
+
+- until the request passes, after the repository: `Plugin: username/repo-name (temporary title)`;
+- once it passes, after the `name` and `id` in `plugin.yml`: `Plugin: My plugin (username.repo-name)`.
 
 The Mods menu shows the plugin's name, author and icon from `plugin.yml` at the approved commit,
 and the description from the request. The description is plain text: each run of characters

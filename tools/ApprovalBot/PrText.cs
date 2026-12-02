@@ -12,6 +12,9 @@ internal static class PrText
     /// <summary>The issue's title, after the plugin: <c>Plugin: Unit view (kidev.unit-pov)</c>.</summary>
     public static string IssueTitle(string? name, string id) => $"Plugin: {Quote.Name(name, id)} ({id})";
 
+    /// <summary>The issue's title until the request passes, after the repository it names.</summary>
+    public static string TemporaryIssueTitle(string repo) => $"Plugin: {repo} (temporary title)";
+
     public static string Title(Checked c, Request r) => c.Kind switch
     {
         Change.Update => $"Update {Quote.Name(c.Manifest.Name, c.Id)} to v{r.Version} ({c.Id})",
