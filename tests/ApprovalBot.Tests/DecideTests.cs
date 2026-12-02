@@ -50,6 +50,7 @@ public class DecideTests
         Assert.True(note.LinkPr);
         Assert.Equal(Phase.Pending, s.Phase);
         Assert.Equal(1, s.PrCount);
+        Assert.Equal("Plugin: Unit view (kidev.unit-pov)", One<SetIssueTitle>(actions).Title);
     }
 
     [Fact]
@@ -86,6 +87,7 @@ public class DecideTests
         Assert.Contains("Commit: missing", comment);
         Assert.Contains("No pull request is opened until the request passes", comment);
         Assert.Equal(Phase.Changes, s.Phase);
+        Assert.Empty(actions.OfType<SetIssueTitle>());
     }
 
     [Fact]

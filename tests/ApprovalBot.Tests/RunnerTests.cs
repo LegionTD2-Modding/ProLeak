@@ -77,12 +77,17 @@ public class RunnerTests : IDisposable
         _h.Json($"PATCH {Api}/repos/{Reg}/issues/comments/501", "{}");
         _h.Json($"POST {Api}/repos/{Reg}/pulls", "{\"number\": 4, \"html_url\": \"https://github.com/" + Reg + "/pull/4\"}", HttpStatusCode.Created);
         _h.Json($"POST {Api}/repos/{Reg}/pulls/4/requested_reviewers", "{}", HttpStatusCode.Created);
+        IssueTitled("Plugin approval request");
+        _h.Json($"PATCH {Api}/repos/{Reg}/issues/3", "{}");
         foreach (var n in new[] { 3, 4 })
         {
             _h.Json($"GET {Api}/repos/{Reg}/issues/{n}/labels?per_page=100", "[]");
             _h.Json($"PUT {Api}/repos/{Reg}/issues/{n}/labels", "[]");
         }
     }
+
+    private void IssueTitled(string title) => _h.Json($"GET {Api}/repos/{Reg}/issues/3",
+        "{\"user\": {\"login\": \"kidev\"}, \"body\": \"\", \"title\": \"" + title + "\"}");
 
     private static string Opened(string body, string by = "kidev") =>
         ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
@@ -118,6 +123,20 @@ public class RunnerTests : IDisposable
         Assert.Contains("\\\"open_pr\\\":4", status.Replace("\\u0022", "\\\""));
         var labels = _h.Sent.Where(s => s.Key == $"PUT {Api}/repos/{Reg}/issues/3/labels").Select(s => s.Body).Last();
         Assert.Equal("{\"labels\":[\"Pending review\"]}", labels);
+        Assert.Equal("{\"title\":\"Plugin: Unit view (kidev.unit-pov)\"}", _h.Sent.Single(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/3").Body);
+    }
+
+    [Fact]
+    public async Task AnIssueAlreadyNamedAfterThePluginKeepsItsTitle()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        IssueTitled("Plugin: Unit view (kidev.unit-pov)");
+        await Runner_(work).Run("issues", Opened(RequestFormTests.Body(repo: Plugin)));
+
+        Assert.Contains($"POST {Api}/repos/{Reg}/pulls", _h.Sent.Select(s => s.Key));
+        Assert.DoesNotContain(_h.Sent, s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/3");
     }
 
     [Fact]

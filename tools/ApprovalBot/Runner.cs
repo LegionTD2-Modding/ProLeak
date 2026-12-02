@@ -148,7 +148,7 @@ internal sealed class Runner
     // Main moved past an issue's open pull request: its request, as the issue reads now, checked again.
     private async Task<(BotEvent Event, Request? Request, Checked? Ok)> Moved(int issue, BotState state, bool approvalLost)
     {
-        var (author, body) = await _gh.Issue(issue);
+        var (author, body, _) = await _gh.Issue(issue);
         var read = await Check(issue, author, body, state);
         return (new MainMoved(author, read.Request, read.Ok, read.Problems, read.Key, approvalLost), read.Request, read.Ok);
     }
@@ -231,6 +231,9 @@ internal sealed class Runner
                     break;
                 case SetIssueLabels labels:
                     await _gh.SetBotLabels(issue, labels.Labels, BotLabels.Issue);
+                    break;
+                case SetIssueTitle title:
+                    if ((await _gh.Issue(issue)).Title != title.Title) { await _gh.SetIssueTitle(issue, title.Title); }
                     break;
                 case SetPrLabel label when pr is { } labelled:
                     await _gh.SetBotLabels(labelled, new[] { label.Label }, BotLabels.Pr);

@@ -74,6 +74,9 @@ internal sealed record UnlockIssue : BotAction;
 /// <summary>The issue's bot labels become exactly these.</summary>
 internal sealed record SetIssueLabels(IReadOnlyList<string> Labels) : BotAction;
 
+/// <summary>The issue's title becomes this.</summary>
+internal sealed record SetIssueTitle(string Title) : BotAction;
+
 /// <summary>The open pull request's bot label.</summary>
 internal sealed record SetPrLabel(string Label) : BotAction;
 
@@ -185,6 +188,7 @@ internal static class Decide
             _ => BotLabels.NewPlugin,
         }));
         actions.Add(new SetIssueLabels(n.Listed ? new[] { BotLabels.Approved, BotLabels.UpdatePending } : new[] { BotLabels.Pending }));
+        actions.Add(new SetIssueTitle(PrText.IssueTitle(ok.Manifest, ok.Id)));
         var name = Quote.Plain(ok.Manifest.Name);
         var history = ok.Kind switch
         {

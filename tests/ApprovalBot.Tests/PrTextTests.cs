@@ -22,6 +22,14 @@ public class PrTextTests
         new("kidev.unit-pov", Repo, "See the game.", 7, new[] { new RegistryVersion(SemVer.Parse(version), commit, "First approved version.") });
 
     [Fact]
+    public void TheIssueIsNamedAfterThePluginInPlainText()
+    {
+        Assert.Equal("Plugin: Unit view (kidev.unit-pov)", PrText.IssueTitle(Ok(false, "").Manifest, "kidev.unit-pov"));
+        var yml = RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: \"Unit <b>view</b> #1\"");
+        Assert.Equal("Plugin: Unit b view /b 1 (kidev.unit-pov)", PrText.IssueTitle(Ok(false, "", yml).Manifest, "kidev.unit-pov"));
+    }
+
+    [Fact]
     public void ThePrBodyLinksItsIssueAndComparesAnUpdate()
     {
         var body = PrText.Body(Ok(true, "Adds a free camera."), Req(), 7, Listed(C030, "0.3.0"));

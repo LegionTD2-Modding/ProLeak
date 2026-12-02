@@ -173,12 +173,15 @@ internal sealed class GitHub : IGitHubReader
         }
     }
 
-    /// <summary>An issue's author and first post.</summary>
-    public async Task<(string Author, string Body)> Issue(int issue)
+    /// <summary>An issue's author, first post and title.</summary>
+    public async Task<(string Author, string Body, string Title)> Issue(int issue)
     {
         var o = Obj(await Must(HttpMethod.Get, Repo($"/issues/{issue}")));
-        return (Sub(o, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(o, "body") ?? "");
+        return (Sub(o, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(o, "body") ?? "", JsonTree.Str(o, "title") ?? "");
     }
+
+    public Task SetIssueTitle(int issue, string title) =>
+        Must(HttpMethod.Patch, Repo($"/issues/{issue}"), new Dictionary<string, object?> { ["title"] = title });
 
     /// <summary>The open pull requests of requests: each one's number, its request's issue and its branch.</summary>
     public async Task<IReadOnlyList<(int Pr, int Issue, string Branch)>> OpenApprovalPrs()

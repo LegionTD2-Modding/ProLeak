@@ -123,10 +123,19 @@ public class GitHubTests
     }
 
     [Fact]
-    public async Task AnIssueIsReadWithItsAuthor()
+    public async Task AnIssueIsReadWithItsAuthorAndTitle()
     {
-        _h.Json($"GET {Api}/repos/{Registry_}/issues/5", "{\"user\": {\"login\": \"kidev\"}, \"body\": \"b\"}");
-        Assert.Equal(("kidev", "b"), await Gh().Issue(5));
+        _h.Json($"GET {Api}/repos/{Registry_}/issues/5", "{\"user\": {\"login\": \"kidev\"}, \"body\": \"b\", \"title\": \"t\"}");
+        Assert.Equal(("kidev", "b", "t"), await Gh().Issue(5));
+    }
+
+    [Fact]
+    public async Task AnIssueTitleIsSetAlone()
+    {
+        _h.Json($"PATCH {Api}/repos/{Registry_}/issues/5", "{}");
+        await Gh().SetIssueTitle(5, "Plugin: Unit view (kidev.unit-pov)");
+        var sent = Assert.Single(_h.Sent);
+        Assert.Equal("{\"title\":\"Plugin: Unit view (kidev.unit-pov)\"}", sent.Body);
     }
 
     [Fact]

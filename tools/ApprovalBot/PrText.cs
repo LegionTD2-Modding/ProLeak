@@ -1,11 +1,18 @@
 using System.Text;
 using ProLeak.Core.Distribution;
+using ProLeak.Core.Manifest;
 
 namespace ProLeak.ApprovalBot;
 
-/// <summary>The title and description of a request's pull request, for the maintainer who reviews it.</summary>
+/// <summary>
+/// The title and description of a request's pull request, for the maintainer who reviews it, and the
+/// title of the request's issue.
+/// </summary>
 internal static class PrText
 {
+    /// <summary>The issue's title, after the plugin: <c>Plugin: Unit view (kidev.unit-pov)</c>.</summary>
+    public static string IssueTitle(PluginManifest m, string id) => $"Plugin: {Quote.Plain(m.Name)} ({id})";
+
     public static string Title(Checked c, Request r) => c.Kind switch
     {
         Change.Update => $"Update {Quote.Plain(c.Manifest.Name)} to v{r.Version} ({c.Id})",
