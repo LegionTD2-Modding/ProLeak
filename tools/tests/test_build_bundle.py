@@ -68,6 +68,17 @@ def test_a_prepared_project_holds_the_assets_and_the_builder_and_no_bundle(tmp_p
     assert not (root / "plugin.bundle").exists()
 
 
+def test_a_prepared_project_names_the_pinned_editor(tmp_path):
+    """The registry's builder finds the engine and its version in ProjectSettings/ProjectVersion.txt."""
+    root = plugin(tmp_path, {"Lanes/Water.shader": "Shader {}"})
+    project = tmp_path / "project"
+    done = subprocess.run(["bash", str(SCRIPT), "--prepare", str(root), str(project)], capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    pin = subprocess.run(["python3", str(SCRIPT.parent / "pin.py"), "bundle_unity"], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    assert (project / "ProjectSettings" / "ProjectVersion.txt").read_text() == f"m_EditorVersion: {pin}\n"
+
+
 def test_preparing_checks_the_folder_too(tmp_path):
     root = plugin(tmp_path, {"Lanes/Water.shader": "Shader {}", "csc.rsp": "-r:evil.dll"})
     done = subprocess.run(["bash", str(SCRIPT), "--prepare", str(root), str(tmp_path / "project")], capture_output=True, text=True)

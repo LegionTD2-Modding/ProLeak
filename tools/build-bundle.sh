@@ -21,10 +21,12 @@ kinds='png|jpg|jpeg|tga|psd|tif|tiff|exr|hdr|bmp|gif|fbx|obj|dae|mat|shader|cgin
 kinds="$kinds|overridecontroller|mask|physicmaterial|rendertexture|cubemap|flare|spriteatlas|terrainlayer|wav|ogg|mp3|aif|aiff|ttf|otf|meta"
 refused=$(find "$plugin/bundle" -type f | grep -viE "\.($kinds)\$" | head -n 5 || true)
 [ -z "$refused" ] || { echo "build-bundle: the bundle folder holds files that are no assets: $refused" >&2; exit 1; }
+pin=$(python3 "$root/tools/pin.py" bundle_unity)
 lay_out() {
-  mkdir -p "$1/Assets"
+  mkdir -p "$1/Assets" "$1/ProjectSettings"
   cp -rP "$plugin/bundle/." "$1/Assets/"
   cp -r "$root/tools/bundle/Editor" "$1/Assets/"
+  echo "m_EditorVersion: $pin" > "$1/ProjectSettings/ProjectVersion.txt"
 }
 if [ -n "$prepare" ]; then
   [ ! -e "$out" ] || { echo "build-bundle: $out already exists" >&2; exit 1; }
@@ -32,7 +34,6 @@ if [ -n "$prepare" ]; then
   echo "build-bundle: project in $out"
   exit 0
 fi
-pin=$(python3 "$root/tools/pin.py" bundle_unity)
 unity=${UNITY:-$HOME/Unity/Hub/Editor/$pin/Editor/Unity}
 [ -x "$unity" ] || { echo "build-bundle: no Unity editor at $unity (set UNITY, pinned $pin)" >&2; exit 1; }
 work=$(mktemp -d)
