@@ -22,6 +22,10 @@ public class StreamServerTests : IDisposable
     private readonly List<string> _log = new();
     private static readonly string Token0 = StreamServer.NewToken();
 
+    // How long a test waits for what it expects before it fails. A passing test never waits this
+    // long, so it can be generous enough for a loaded machine.
+    private static readonly TimeSpan Patience = TimeSpan.FromSeconds(30);
+
     public StreamServerTests()
     {
         Directory.CreateDirectory(_dir);
@@ -34,8 +38,6 @@ public class StreamServerTests : IDisposable
             Version = "0.1.0",
             Token = Token0,
             MaxClients = 2,
-            HandshakeTimeout = TimeSpan.FromMilliseconds(300),
-            Stall = TimeSpan.FromMilliseconds(500),
             Log = m => { lock (_log) { _log.Add(m); } },
         }, _ring);
         Assert.Null(_server.Start());
@@ -62,7 +64,7 @@ public class StreamServerTests : IDisposable
         var bytes = Encoding.ASCII.GetBytes(req);
         s.Write(bytes, 0, bytes.Length);
         var buffer = new byte[1024];
-        s.ReadTimeout = 2000;
+        s.ReadTimeout = Convert.ToInt32(Patience.TotalMilliseconds);
         var n = s.Read(buffer, 0, buffer.Length);
         return Encoding.ASCII.GetString(buffer, 0, n).Split('\r')[0];
     }
@@ -76,9 +78,9 @@ public class StreamServerTests : IDisposable
         return ws;
     }
 
-    private static async Task<string> Receive(ClientWebSocket ws, int timeoutMs = 3000)
+    private static async Task<string> Receive(ClientWebSocket ws)
     {
-        using var cts = new CancellationTokenSource(timeoutMs);
+        using var cts = new CancellationTokenSource(Patience);
         var buffer = new byte[1 << 20];
         var r = await ws.ReceiveAsync(buffer, cts.Token);
         return Encoding.UTF8.GetString(buffer, 0, r.Count);
@@ -330,17 +332,25 @@ public class StreamServerTests : IDisposable
     [Fact]
     public void AHalfHandshakeIsDroppedAfterTheDeadline()
     {
-        var (port, _) = Discover();
-        using var tcp = new TcpClient("127.0.0.1", port);
-        var s = tcp.GetStream();
-        var bytes = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\n");
-        s.Write(bytes, 0, bytes.Length);
-        s.ReadTimeout = 3000;
-        var reply = new StringBuilder();
-        var buffer = new byte[256];
-        int n;
-        while ((n = s.Read(buffer, 0, buffer.Length)) > 0) { reply.Append(Encoding.ASCII.GetString(buffer, 0, n)); }
-        Assert.StartsWith("HTTP/1.1 400", reply.ToString());           // refused, then the server hung up
+        var server = Extra("half.json", new StreamOptions { HandshakeTimeout = TimeSpan.FromMilliseconds(300) });
+        Assert.Null(server.Start());
+        try
+        {
+            using var tcp = new TcpClient("127.0.0.1", server.Port);
+            var s = tcp.GetStream();
+            var bytes = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\n");
+            s.Write(bytes, 0, bytes.Length);
+            s.ReadTimeout = Convert.ToInt32(Patience.TotalMilliseconds);
+            var reply = new StringBuilder();
+            var buffer = new byte[256];
+            int n;
+            while ((n = s.Read(buffer, 0, buffer.Length)) > 0) { reply.Append(Encoding.ASCII.GetString(buffer, 0, n)); }
+            Assert.StartsWith("HTTP/1.1 400", reply.ToString());       // refused, then the server hung up
+        }
+        finally
+        {
+            server.Stop();
+        }
     }
 
     [Fact]
@@ -352,7 +362,7 @@ public class StreamServerTests : IDisposable
         var bytes = Encoding.ASCII.GetBytes($"GET /?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a2V5a2V5a2V5a2V5a2V5aw==\r\nSec-WebSocket-Version: 13\r\n\r\n")
             .Concat(MaskedText("{\"type\": \"subscribe\"}")).ToArray();
         s.Write(bytes, 0, bytes.Length);                                    // one write: both arrive together
-        s.ReadTimeout = 3000;
+        s.ReadTimeout = Convert.ToInt32(Patience.TotalMilliseconds);
         var seen = new StringBuilder();
         var buffer = new byte[4096];
         while (!seen.ToString().Contains("takes no requests"))
@@ -366,22 +376,36 @@ public class StreamServerTests : IDisposable
     [Fact]
     public async Task AClientThatStopsReadingIsCutOff()
     {
-        var (port, token) = Discover();
-        using var tcp = new TcpClient { ReceiveBufferSize = 4096 };
-        tcp.Connect("127.0.0.1", port);
-        var s = tcp.GetStream();
-        var req = Encoding.ASCII.GetBytes($"GET /?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a2V5a2V5a2V5a2V5a2V5aw==\r\nSec-WebSocket-Version: 13\r\n\r\n");
-        s.Write(req, 0, req.Length);
-        await WaitFor(() => _server.Wants("unit.built"));
-        var big = new string('x', 60_000);
-        var deadline = DateTime.UtcNow.AddSeconds(20);
-        while (_server.Clients > 0 && DateTime.UtcNow < deadline)
+        var ring = new LeakRing(4096);
+        var server = Extra("stall.json", new StreamOptions
         {
-            _ring.Write(new LeakRecord("event", "unit.built", "post", false, new Dictionary<string, object?> { ["pad"] = big }, DateTime.UtcNow.Ticks, 1, 0));
-            await Task.Delay(1);
+            Stall = TimeSpan.FromMilliseconds(500),
+            Log = m => { lock (_log) { _log.Add(m); } },
+        }, ring);
+        Assert.Null(server.Start());
+        try
+        {
+            var token = Token(Path.Combine(_dir, "stall.json"));
+            using var tcp = new TcpClient { ReceiveBufferSize = 4096 };
+            tcp.Connect("127.0.0.1", server.Port);
+            var s = tcp.GetStream();
+            var req = Encoding.ASCII.GetBytes($"GET /?token={token} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: a2V5a2V5a2V5a2V5a2V5aw==\r\nSec-WebSocket-Version: 13\r\n\r\n");
+            s.Write(req, 0, req.Length);
+            await WaitFor(() => server.Wants("unit.built"));
+            var big = new string('x', 60_000);
+            var deadline = DateTime.UtcNow + Patience;
+            while (server.Clients > 0 && DateTime.UtcNow < deadline)
+            {
+                ring.Write(new LeakRecord("event", "unit.built", "post", false, new Dictionary<string, object?> { ["pad"] = big }, DateTime.UtcNow.Ticks, 1, 0));
+                await Task.Delay(1);
+            }
+            Assert.Equal(0, server.Clients);
+            lock (_log) { Assert.Contains(_log, l => l.Contains("stopped reading")); }
         }
-        Assert.Equal(0, _server.Clients);
-        lock (_log) { Assert.Contains(_log, l => l.Contains("stopped reading")); }
+        finally
+        {
+            server.Stop();
+        }
     }
 
     [Fact]
@@ -393,7 +417,7 @@ public class StreamServerTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_dir, "stream.json")));
         Assert.Equal(0, _server.Clients);
         var buffer = new byte[64];
-        using var cts = new CancellationTokenSource(3000);
+        using var cts = new CancellationTokenSource(Patience);
         try
         {
             var r = await ws.ReceiveAsync(buffer, cts.Token);
@@ -485,22 +509,22 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public void HandshakesBeyondThePendingLimitAreDroppedAtOnce()
+    public async Task HandshakesBeyondThePendingLimitAreDroppedAtOnce()
     {
-        var server = Extra("pending.json", new StreamOptions { MaxPending = 1, HandshakeTimeout = TimeSpan.FromSeconds(2) });
+        // The handshake deadline is far beyond the read timeout: a second handshake that waited for
+        // the first one's slot would time out the read instead of reading the server's hang-up.
+        var server = Extra("pending.json", new StreamOptions { MaxPending = 1, HandshakeTimeout = TimeSpan.FromMinutes(10) });
         Assert.Null(server.Start());
         try
         {
             using var first = new TcpClient("127.0.0.1", server.Port);         // holds the only pending slot
-            Thread.Sleep(100);
+            await WaitFor(() => server.Handshaking == 1);
             using var second = new TcpClient("127.0.0.1", server.Port);
             var s = second.GetStream();
-            s.ReadTimeout = 1000;
-            var watch = System.Diagnostics.Stopwatch.StartNew();
+            s.ReadTimeout = Convert.ToInt32(Patience.TotalMilliseconds);
             Assert.Equal(0, s.Read(new byte[8], 0, 8));
-            Assert.True(watch.ElapsedMilliseconds < 900, "the second handshake should be refused at once");
-            first.Close();
-            Thread.Sleep(2500);                                                 // the first one's deadline passes
+            first.Close();                                                      // frees the slot
+            await WaitFor(() => server.Handshaking == 0);
             Assert.Equal("HTTP/1.1 101 Switching Protocols", RawHandshake(server.Port, "/?token=" + Token(Path.Combine(_dir, "pending.json"))));
         }
         finally
@@ -510,27 +534,27 @@ public class StreamServerTests : IDisposable
     }
 
     [Fact]
-    public void StoppingEndsHandshakesInProgress()
+    public async Task StoppingEndsHandshakesInProgress()
     {
-        var server = Extra("slow.json", new StreamOptions { HandshakeTimeout = TimeSpan.FromSeconds(20) });
+        // The handshake deadline is far beyond the read timeout: a stop that waited for it would time
+        // out the read instead of ending the connection.
+        var server = Extra("slow.json", new StreamOptions { HandshakeTimeout = TimeSpan.FromMinutes(10) });
         Assert.Null(server.Start());
         using var tcp = new TcpClient("127.0.0.1", server.Port);
         var s = tcp.GetStream();
         var bytes = Encoding.ASCII.GetBytes("GET / HTTP/1.1\r\n");
         s.Write(bytes, 0, bytes.Length);
-        Thread.Sleep(100);
-        var watch = System.Diagnostics.Stopwatch.StartNew();
+        await WaitFor(() => server.Handshaking == 1);
         server.Stop();
-        s.ReadTimeout = 5000;
+        s.ReadTimeout = Convert.ToInt32(Patience.TotalMilliseconds);
         try
         {
             while (s.Read(new byte[64], 0, 64) > 0) { }
         }
-        catch (IOException)
+        catch (IOException e) when (e.InnerException is not SocketException { SocketErrorCode: SocketError.TimedOut or SocketError.WouldBlock })
         {
             // reset by the server: also ended
         }
-        Assert.True(watch.ElapsedMilliseconds < 3000, "a stop should not wait for the handshake deadline");
     }
 
     [Fact]
@@ -591,7 +615,7 @@ public class StreamServerTests : IDisposable
 
     private static async Task WaitFor(Func<bool> condition)
     {
-        var deadline = DateTime.UtcNow.AddSeconds(5);
+        var deadline = DateTime.UtcNow + Patience;
         while (!condition())
         {
             Assert.True(DateTime.UtcNow < deadline, "timed out");

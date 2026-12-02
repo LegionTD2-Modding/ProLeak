@@ -124,6 +124,15 @@ public sealed class StreamServer
 
     public bool Running => _running;
 
+    /// <summary>Accepted connections whose handshake has not finished.</summary>
+    internal int Handshaking
+    {
+        get
+        {
+            lock (_lock) { return _handshaking.Count; }
+        }
+    }
+
     /// <summary>What the stream shares now.</summary>
     public StreamShares Shares => _shares;
 

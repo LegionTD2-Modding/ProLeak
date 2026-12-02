@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using ProLeak.Core.Distribution;
@@ -9,32 +11,60 @@ namespace ProLeak.Core.Tests;
 
 public class DownloadsTests
 {
-    // Hands out `chunks` chunks of `size` bytes, each after `delay`; then stalls forever if `stall`.
+    // Hands out `chunks` chunks of `size` bytes, each `gap` after it is asked for; then stalls forever
+    // if `stall`. Time is simulated: it moves only when the reader arms its idle timer (through
+    // Delay), and then runs to whichever comes first, the pending chunk or the reader's timer.
     private sealed class Trickle : Stream
     {
         private readonly int _size;
-        private readonly TimeSpan _delay;
+        private readonly long _gap;
         private readonly bool _stall;
+        private readonly List<(long Due, TaskCompletionSource<bool> Timer)> _timers = new();
         private int _left;
+        private long _now;
+        private long _due;
+        private TaskCompletionSource<int>? _read;
 
-        public Trickle(int chunks, int size, TimeSpan delay, bool stall)
+        public Trickle(int chunks, int size, TimeSpan gap, bool stall)
         {
             _left = chunks;
             _size = size;
-            _delay = delay;
+            _gap = gap.Ticks;
             _stall = stall;
         }
 
-        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token)
+        public Task Delay(TimeSpan wait)
         {
-            if (_left == 0)
+            var timer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _timers.Add((_now + wait.Ticks, timer));
+            while (_read != null && !timer.Task.IsCompleted)
             {
-                if (_stall) { await new TaskCompletionSource<int>().Task; }
-                return 0;
+                var next = _timers.Count == 0 ? long.MaxValue : _timers.Min(t => t.Due);
+                if (_due <= next)
+                {
+                    _now = _due;
+                    _left--;
+                    var read = _read;
+                    _read = null;
+                    read.SetResult(_size);
+                    break;
+                }
+                _now = next;
+                foreach (var due in _timers.Where(t => t.Due <= _now).ToList())
+                {
+                    _timers.Remove(due);
+                    due.Timer.SetResult(true);
+                }
             }
-            await Task.Delay(_delay, token);
-            _left--;
-            return Math.Min(count, _size);
+            return timer.Task;
+        }
+
+        public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken token)
+        {
+            if (_left == 0 && !_stall) { return Task.FromResult(0); }
+            _read = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            _due = _left == 0 ? long.MaxValue : _now + _gap;
+            return _read.Task;
         }
 
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
@@ -49,11 +79,19 @@ public class DownloadsTests
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
     }
 
+    // Reads `stream` in simulated time, where the whole read is over by the time the call returns.
+    private static Task<byte[]> ReadAll(Trickle stream, long maxBytes, TimeSpan idle)
+    {
+        var reading = Downloads.ReadAllAsync(stream, maxBytes, idle, stream.Delay);
+        Assert.True(reading.IsCompleted, "the reader waits without an idle timer on its read");
+        return reading;
+    }
+
     [Fact]
     public async Task AStalledDownloadEnds()
     {
         var stream = new Trickle(2, 10, TimeSpan.Zero, stall: true);
-        var e = await Assert.ThrowsAsync<TimeoutException>(() => Downloads.ReadAllAsync(stream, 1000, TimeSpan.FromMilliseconds(200)));
+        var e = await Assert.ThrowsAsync<TimeoutException>(() => ReadAll(stream, 1000, TimeSpan.FromMilliseconds(200)));
         Assert.Contains("no data", e.Message);
     }
 
@@ -61,7 +99,7 @@ public class DownloadsTests
     public async Task ASlowButSteadyDownloadFinishes()
     {
         var stream = new Trickle(10, 10, TimeSpan.FromMilliseconds(50), stall: false);
-        var data = await Downloads.ReadAllAsync(stream, 1000, TimeSpan.FromMilliseconds(300));
+        var data = await ReadAll(stream, 1000, TimeSpan.FromMilliseconds(300));
         Assert.Equal(100, data.Length);
     }
 
@@ -69,6 +107,6 @@ public class DownloadsTests
     public async Task AnOversizedDownloadIsRefused()
     {
         var stream = new Trickle(10, 10, TimeSpan.Zero, stall: false);
-        await Assert.ThrowsAsync<InvalidDataException>(() => Downloads.ReadAllAsync(stream, 50, TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAsync<InvalidDataException>(() => ReadAll(stream, 50, TimeSpan.FromSeconds(5)));
     }
 }

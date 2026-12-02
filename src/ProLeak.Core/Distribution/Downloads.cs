@@ -12,14 +12,18 @@ public static class Downloads
     /// data arrives for <paramref name="idle"/> (a slow peer that keeps sending is fine) and
     /// <see cref="InvalidDataException"/> past <paramref name="maxBytes"/>.
     /// </summary>
-    public static async Task<byte[]> ReadAllAsync(Stream input, long maxBytes, TimeSpan idle)
+    public static Task<byte[]> ReadAllAsync(Stream input, long maxBytes, TimeSpan idle) =>
+        ReadAllAsync(input, maxBytes, idle, wait => Task.Delay(wait));
+
+    /// <summary>As above, with each read's idle timer made by <paramref name="delay"/>.</summary>
+    internal static async Task<byte[]> ReadAllAsync(Stream input, long maxBytes, TimeSpan idle, Func<TimeSpan, Task> delay)
     {
         using var output = new MemoryStream();
         var buffer = new byte[81920];
         while (true)
         {
             var read = input.ReadAsync(buffer, 0, buffer.Length);
-            if (await Task.WhenAny(read, Task.Delay(idle)).ConfigureAwait(false) != read)
+            if (await Task.WhenAny(read, delay(idle)).ConfigureAwait(false) != read)
             {
                 throw new TimeoutException($"no data for {idle.TotalSeconds} s");
             }
