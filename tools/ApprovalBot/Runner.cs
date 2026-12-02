@@ -37,9 +37,15 @@ internal sealed class Runner
     internal static string Key(Request? r, string body) =>
         r == null ? "body:" + body.Trim() : string.Join("\n", r.Repo, r.Commit, r.Version, r.Description, r.Notes);
 
+    /// <summary>Answers the event (none for a manual run), then every event of any request whose run GitHub dropped.</summary>
     public async Task Run(string eventName, string payload)
     {
-        if (Incoming.Read(eventName, payload, _registryRepo) is not { } e || e.Issue <= 0) { return; }
+        if (Incoming.Read(eventName, payload, _registryRepo) is { Issue: > 0 } e) { await Handle(e); }
+        await CatchUp();
+    }
+
+    private async Task Handle(Incoming e)
+    {
         var status = await _gh.StatusComment(e.Issue, _botLogin);
         var state = status is { } found ? StatusComment.Read(found.Body) : null;
         if (state == null && (e.Event != "issues" || !e.Body.Contains("### " + RequestForm.RepositoryField))) { return; }
@@ -51,7 +57,8 @@ internal sealed class Runner
         switch (e.Event, e.Action)
         {
             case ("issues", "opened" or "edited" or "reopened"):
-                var force = e.Action != "edited";
+                // An issue opens once: an "opened" after the bot already read it (a dropped run replayed first) changes nothing.
+                var force = e.Action == "reopened";
                 if (state.Final && e.Action != "reopened") { return; }
                 if (!force && Key(RequestForm.Parse(e.Body).Request, e.Body) == state.Key)
                 {
@@ -160,10 +167,80 @@ internal sealed class Runner
     // Main moved past an issue's open pull request: its request, as the issue reads now, checked again.
     private async Task<(BotEvent Event, Request? Request, Checked? Ok)> Moved(int issue, BotState state, bool approvalLost)
     {
-        var (author, body, _) = await _gh.Issue(issue);
+        var (author, body, _, _) = await _gh.Issue(issue);
         var read = await Check(issue, author, body, state);
         return (new MainMoved(author, read.Request, read.Ok, read.Problems, read.Key, approvalLost), read.Request, read.Ok);
     }
+
+    // How many dropped events of one request a run replays.
+    private const int MostReplays = 4;
+
+    // GitHub keeps one waiting run per concurrency group, the newest, and cancels the one it
+    // replaces, so events that come close together are dropped. Each run then compares every
+    // request with what GitHub shows and replays what its status comment never saw: the last run
+    // of a burst catches up on the whole burst.
+    private async Task CatchUp()
+    {
+        IReadOnlyList<(int Pr, int Issue, string Branch)>? open = null;
+        foreach (var issue in await _gh.Issues())
+        {
+            if (!issue.Body.Contains("### " + RequestForm.RepositoryField)) { continue; }
+            if (!issue.Open && issue.Labels.Any(l => BotLabels.Final.Contains(l, StringComparer.OrdinalIgnoreCase))) { continue; }
+            Incoming? last = null;
+            for (var pass = 0; pass < MostReplays; pass++)
+            {
+                open ??= await _gh.OpenApprovalPrs();
+                // The same event again means the last replay changed nothing: the request saw it after all.
+                if (await Dropped(issue, open) is not { } missed || missed == last) { break; }
+                await Handle(missed);
+                last = missed;
+                open = null;
+            }
+        }
+    }
+
+    // The event of the issue's request that its status comment never saw, or null when it saw them all.
+    private async Task<Incoming?> Dropped(IssueSummary issue, IReadOnlyList<(int Pr, int Issue, string Branch)> open)
+    {
+        if (await _gh.StatusComment(issue.Number, _botLogin) is not { } status) { return issue.Open ? IssueEvent(issue, "opened", issue.Author) : null; }
+        if (StatusComment.Read(status.Body) is not { } state || state.Final) { return null; }
+        if (!issue.Open) { return IssueEvent(issue, "closed", (await _gh.Issue(issue.Number)).ClosedBy ?? ""); }
+        if (state.OpenPr is { } pr && !open.Any(o => o.Pr == pr))
+        {
+            var (_, merged, mergedBy) = await _gh.PrStatus(pr);
+            return new Incoming("pull_request", "closed", issue.Number, pr, mergedBy ?? "a maintainer", "", "", merged, mergedBy, false, null, 0, null, null);
+        }
+        if (Key(RequestForm.Parse(issue.Body).Request, issue.Body) != state.Key) { return IssueEvent(issue, "edited", issue.Author); }
+        if (state.Phase == Phase.Pending && state.ApprovedBy == null && state.OpenPr is { } waiting
+            && open.Any(o => o.Pr == waiting && o.Branch == BranchOf(issue.Number, state)))
+        {
+            return await DroppedReview(issue.Number, waiting);
+        }
+        return null;
+    }
+
+    // A reviewer's decision on the pull request's current commit: each reviewer's latest approval,
+    // change request or dismissal counts, and a change request goes before an approval.
+    private async Task<Incoming?> DroppedReview(int issue, int pr)
+    {
+        var (head, draft) = await _gh.PrHead(pr);
+        var latest = (await _gh.Reviews(pr))
+            .Where(r => r.Kind is "approved" or "changes_requested" or "dismissed" && r.By != _botLogin)
+            .GroupBy(r => r.By, StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.Last())
+            .Where(r => r.Commit == head && r.Kind != "dismissed");
+        var decisions = new List<PrReview>();
+        foreach (var r in latest)
+        {
+            if (await _gh.IsReviewer(r.By, _team)) { decisions.Add(r); }
+        }
+        var pick = decisions.LastOrDefault(r => r.Kind == "changes_requested") ?? decisions.LastOrDefault();
+        return pick == null ? null
+            : new Incoming("pull_request_review", "submitted", issue, pr, pick.By, "", pick.Body, false, null, draft, pick.Kind, pick.Id, pick.Url, pick.Commit);
+    }
+
+    private static Incoming IssueEvent(IssueSummary issue, string action, string sender) =>
+        new("issues", action, issue.Number, null, sender, issue.Author, issue.Body, false, null, false, null, 0, null, null, issue.Title);
 
     // After a merge: every other request waiting for review whose branch main left behind is rebuilt
     // on main, so its review sees, and its approval merges, what main would get.

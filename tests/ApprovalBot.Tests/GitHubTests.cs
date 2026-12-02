@@ -126,7 +126,25 @@ public class GitHubTests
     public async Task AnIssueIsReadWithItsAuthorAndTitle()
     {
         _h.Json($"GET {Api}/repos/{Registry_}/issues/5", "{\"user\": {\"login\": \"kidev\"}, \"body\": \"b\", \"title\": \"t\"}");
-        Assert.Equal(("kidev", "b", "t"), await Gh().Issue(5));
+        Assert.Equal(("kidev", "b", "t", (string?)null), await Gh().Issue(5));
+    }
+
+    [Fact]
+    public async Task AClosedIssueSaysWhoClosedIt()
+    {
+        _h.Json($"GET {Api}/repos/{Registry_}/issues/5", "{\"user\": {\"login\": \"kidev\"}, \"body\": \"b\", \"title\": \"t\", \"closed_by\": {\"login\": \"rev\"}}");
+        Assert.Equal("rev", (await Gh().Issue(5)).ClosedBy);
+    }
+
+    [Fact]
+    public async Task ReviewsAreReadAcrossPagesWithTheirKindInLowerCase()
+    {
+        var url = $"GET {Api}/repos/{Registry_}/pulls/4/reviews?per_page=100&page=";
+        _h.Json(url + "1", "[{\"id\": 1, \"user\": {\"login\": \"rev\"}, \"state\": \"CHANGES_REQUESTED\", \"commit_id\": \"a\", \"body\": \"no\", \"html_url\": \"u1\"}]");
+        _h.Json(url + "2", "[{\"id\": 2, \"user\": {\"login\": \"rev\"}, \"state\": \"APPROVED\", \"commit_id\": \"b\", \"body\": \"\", \"html_url\": \"u2\"}]");
+        _h.Json(url + "3", "[]");
+        Assert.Equal(new[] { new PrReview(1, "rev", "changes_requested", "a", "no", "u1"), new PrReview(2, "rev", "approved", "b", "", "u2") },
+            await Gh().Reviews(4));
     }
 
     [Fact]

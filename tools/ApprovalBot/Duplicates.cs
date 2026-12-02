@@ -5,8 +5,8 @@ using ProLeak.Core.Distribution;
 
 namespace ProLeak.ApprovalBot;
 
-/// <summary>An issue of the registry repository: its number, who opened it, its first post and its labels.</summary>
-internal sealed record IssueSummary(int Number, string Author, string Body, IReadOnlyList<string> Labels);
+/// <summary>An issue of the registry repository: its number, who opened it, its first post, its labels, whether it is open and its title.</summary>
+internal sealed record IssueSummary(int Number, string Author, string Body, IReadOnlyList<string> Labels, bool Open = true, string Title = "");
 
 /// <summary>Finds the request that already holds a plugin's repository: each repository has one request.</summary>
 internal static class Duplicates

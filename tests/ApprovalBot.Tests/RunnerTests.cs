@@ -237,7 +237,8 @@ public class RunnerTests : IDisposable
         RegistryOnGitHub();
         _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=1", "[" + ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
         {
-            ["number"] = 2, ["body"] = RequestFormTests.Body(repo: Plugin), ["labels"] = new System.Collections.Generic.List<object?>(),
+            ["number"] = 2, ["state"] = "closed", ["body"] = RequestFormTests.Body(repo: Plugin),
+            ["labels"] = new System.Collections.Generic.List<object?> { new System.Collections.Generic.Dictionary<string, object?> { ["name"] = "Withdrawn" } },
             ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
         }) + "]");
         _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=2", "[]");
@@ -416,5 +417,161 @@ public class RunnerTests : IDisposable
         Assert.True(PrBranch.IsOnMain(work, "approval/5-1"));
         Assert.Contains("rebuilt on the registry", _h.Sent.Last(s => s.Key == $"PATCH {Api}/repos/{Reg}/issues/comments/502").Body);
         Assert.DoesNotContain(_h.Sent, s => s.Key == $"POST {Api}/repos/{Reg}/issues/6/comments");
+    }
+
+    // The registry's issues as GitHub lists them: number, state, first post and labels, all opened by kidev.
+    private void IssuesOnGitHub(params (int Number, string State, string Body, string[] Labels)[] issues)
+    {
+        _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=1", ProLeak.Core.Text.Json.Write(issues.Select(i =>
+            (object?)new System.Collections.Generic.Dictionary<string, object?>
+            {
+                ["number"] = i.Number, ["state"] = i.State, ["title"] = "Plugin approval request", ["body"] = i.Body,
+                ["labels"] = i.Labels.Select(l => (object?)new System.Collections.Generic.Dictionary<string, object?> { ["name"] = l }).ToList(),
+                ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
+            }).ToList()));
+        _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=2", "[]");
+    }
+
+    private void OpenPrOnGitHub(int pr, int issue)
+    {
+        var url = $"GET {Api}/repos/{Reg}/pulls?state=open&per_page=100&page=";
+        _h.Json(url + "1", "[{\"number\": " + pr + ", \"head\": {\"ref\": \"approval/" + issue + "-1\", \"repo\": {\"full_name\": \"" + Reg + "\"}}}]");
+        _h.Json(url + "2", "[]");
+    }
+
+    // Pull request pr at its head commit, with one review by rev of the given kind at the given commit.
+    private void ReviewedOnGitHub(int pr, string head, string state, string reviewed)
+    {
+        _h.Json($"GET {Api}/repos/{Reg}/pulls/{pr}", "{\"state\": \"open\", \"merged\": false, \"node_id\": \"n" + pr + "\", \"draft\": false, " +
+            "\"head\": {\"sha\": \"" + head + "\"}}");
+        _h.Json($"GET {Api}/repos/{Reg}/pulls/{pr}/reviews?per_page=100&page=1", "[{\"id\": 11, \"user\": {\"login\": \"rev\"}, \"state\": \"" + state +
+            "\", \"commit_id\": \"" + reviewed + "\", \"body\": \"ok\", \"html_url\": \"https://r/11\"}]");
+        _h.Json($"GET {Api}/repos/{Reg}/pulls/{pr}/reviews?per_page=100&page=2", "[]");
+        _h.Json($"GET {Api}/orgs/LegionTD2-Modding/teams/reviewers/memberships/rev", "{\"state\": \"active\"}");
+        _h.Json($"PUT {Api}/repos/{Reg}/pulls/{pr}/merge", "{\"merged\": true}");
+    }
+
+    private string HeadOf(string work, string branch)
+    {
+        var psi = new ProcessStartInfo("git") { WorkingDirectory = work, RedirectStandardOutput = true };
+        foreach (var a in new[] { "rev-parse", "origin/" + branch }) { psi.ArgumentList.Add(a); }
+        using var p = Process.Start(psi)!;
+        var sha = p.StandardOutput.ReadToEnd().Trim();
+        p.WaitForExit();
+        return sha;
+    }
+
+    [Fact]
+    public async Task ARequestWhoseOpeningRunWasDroppedIsAnsweredByTheNextRun()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        IssuesOnGitHub((3, "open", RequestFormTests.Body(repo: Plugin), Array.Empty<string>()));
+        await Runner_(work).Run("workflow_dispatch", "{}");
+
+        Assert.Contains("\"head\":\"approval/3-1\"", _h.Sent.Single(s => s.Key == $"POST {Api}/repos/{Reg}/pulls").Body);
+        Assert.StartsWith("{\"body\":\"" + StatusComment.Marker, _h.Sent.First(s => s.Key == $"POST {Api}/repos/{Reg}/issues/3/comments").Body);
+    }
+
+    [Fact]
+    public async Task ARequestTheBotAlreadyReadIsLeftAlone()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        var body = RequestFormTests.Body(repo: Plugin);
+        StatusOnGitHub(new BotState
+        {
+            Phase = Phase.Approved, Listed = true, ListedVersion = "0.3.0", Key = Runner.Key(RequestForm.Parse(body).Request, body), Id = "kidev.unit-pov",
+            Name = "Unit view", Repo = Plugin, PendingVersion = "0.3.0",
+        });
+        IssuesOnGitHub((3, "open", body, new[] { "Approved" }));
+        await Runner_(work).Run("workflow_dispatch", "{}");
+
+        Assert.DoesNotContain(_h.Sent, s => !s.Key.StartsWith("GET", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AnEditWhoseRunWasDroppedIsReadByTheNextRun()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        StatusOnGitHub(new BotState { Phase = Phase.Changes, Key = "an older request" });
+        IssuesOnGitHub((3, "open", RequestFormTests.Body(repo: Plugin), new[] { "Changes required" }));
+        await Runner_(work).Run("workflow_dispatch", "{}");
+
+        Assert.Contains("\"head\":\"approval/3-1\"", _h.Sent.Single(s => s.Key == $"POST {Api}/repos/{Reg}/pulls").Body);
+    }
+
+    [Fact]
+    public async Task AnApprovalWhoseRunWasDroppedMergesOnTheNextRun()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        PendingRequest(work, 3, 4, 501);
+        IssuesOnGitHub((3, "open", RequestFormTests.Body(repo: Plugin), new[] { "Pending review" }));
+        OpenPrOnGitHub(4, 3);
+        var head = HeadOf(work, "approval/3-1");
+        ReviewedOnGitHub(4, head, "APPROVED", head);
+        await Runner_(work).Run("workflow_dispatch", "{}");
+
+        var merge = Assert.Single(_h.Sent, s => s.Key == $"PUT {Api}/repos/{Reg}/pulls/4/merge");
+        Assert.Contains("\"sha\":\"" + head + "\"", merge.Body);
+    }
+
+    [Fact]
+    public async Task AnApprovalOfAnOlderCommitIsNotReplayed()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        PendingRequest(work, 3, 4, 501);
+        IssuesOnGitHub((3, "open", RequestFormTests.Body(repo: Plugin), new[] { "Pending review" }));
+        OpenPrOnGitHub(4, 3);
+        ReviewedOnGitHub(4, HeadOf(work, "approval/3-1"), "APPROVED", new string('e', 40));
+        await Runner_(work).Run("workflow_dispatch", "{}");
+
+        Assert.DoesNotContain(_h.Sent, s => !s.Key.StartsWith("GET", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AWithdrawalWhoseRunWasDroppedClosesThePullRequest()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        PendingRequest(work, 3, 4, 501);
+        _h.Json($"GET {Api}/repos/{Reg}/issues/3", "{\"user\": {\"login\": \"kidev\"}, \"body\": \"\", \"title\": \"t\", \"closed_by\": {\"login\": \"kidev\"}}");
+        IssuesOnGitHub((3, "closed", RequestFormTests.Body(repo: Plugin), new[] { "Pending review" }));
+        OpenPrOnGitHub(4, 3);
+        await Runner_(work).Run("workflow_dispatch", "{}");
+
+        Assert.Equal("{\"state\":\"closed\"}", _h.Sent.Single(s => s.Key == $"PATCH {Api}/repos/{Reg}/pulls/4").Body);
+        Assert.Equal("{\"labels\":[\"Withdrawn\"]}", _h.Sent.Last(s => s.Key == $"PUT {Api}/repos/{Reg}/issues/3/labels").Body);
+    }
+
+    [Fact]
+    public async Task AnOpeningRunAfterItsReplayChangesNothing()
+    {
+        var work = Registry_();
+        PluginOnGitHub();
+        RegistryOnGitHub();
+        PendingRequest(work, 3, 4, 501);
+        await Runner_(work).Run("issues", Opened(RequestFormTests.Body(repo: Plugin), title: "Plugin: Unit view (kidev.unit-pov)"));
+
+        Assert.DoesNotContain(_h.Sent, s => !s.Key.StartsWith("GET", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task AClosedRequestWithAFinalLabelIsNotRead()
+    {
+        var work = Registry_();
+        RegistryOnGitHub();
+        IssuesOnGitHub((3, "closed", RequestFormTests.Body(repo: Plugin), new[] { "Withdrawn" }));
+        await Runner_(work).Run("workflow_dispatch", "{}");
+
+        Assert.DoesNotContain(_h.Sent, s => s.Key.Contains("/issues/3/comments", StringComparison.Ordinal));
     }
 }

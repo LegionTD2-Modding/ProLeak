@@ -13,6 +13,9 @@ using ProLeak.Core.Text;
 
 namespace ProLeak.ApprovalBot;
 
+/// <summary>A review submitted on a pull request: who left it, its kind, the commit it covers, its text and link.</summary>
+internal sealed record PrReview(long Id, string By, string Kind, string Commit, string Body, string Url);
+
 /// <summary>What an approval did: merged now, merges once the checks pass, or nothing (the head moved since the review).</summary>
 internal enum MergeResult
 {
@@ -173,11 +176,12 @@ internal sealed class GitHub : IGitHubReader
         }
     }
 
-    /// <summary>An issue's author, first post and title.</summary>
-    public async Task<(string Author, string Body, string Title)> Issue(int issue)
+    /// <summary>An issue's author, first post, title, and who closed it (null when nobody did).</summary>
+    public async Task<(string Author, string Body, string Title, string? ClosedBy)> Issue(int issue)
     {
         var o = Obj(await Must(HttpMethod.Get, Repo($"/issues/{issue}")));
-        return (Sub(o, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(o, "body") ?? "", JsonTree.Str(o, "title") ?? "");
+        return (Sub(o, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(o, "body") ?? "", JsonTree.Str(o, "title") ?? "",
+            Sub(o, "closed_by") is { } c ? JsonTree.Str(c, "login") : null);
     }
 
     public Task SetIssueTitle(int issue, string title) =>
@@ -217,7 +221,8 @@ internal sealed class GitHub : IGitHubReader
                     ? l.OfType<IReadOnlyDictionary<string, object?>>().Select(x => JsonTree.Str(x, "name") ?? "").ToList()
                     : new List<string>();
                 all.Add(new IssueSummary(int.Parse(JsonTree.Str(i, "number") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
-                    Sub(i, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(i, "body") ?? "", labels));
+                    Sub(i, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", JsonTree.Str(i, "body") ?? "", labels,
+                    JsonTree.Str(i, "state") == "open", JsonTree.Str(i, "title") ?? ""));
             }
         }
     }
@@ -281,6 +286,30 @@ internal sealed class GitHub : IGitHubReader
     {
         var o = Obj(await Must(HttpMethod.Get, Repo($"/pulls/{pr}")));
         return (JsonTree.Str(o, "node_id") ?? "", JsonTree.Str(o, "draft") == "true", Sub(o, "auto_merge") != null);
+    }
+
+    /// <summary>A pull request's head commit, and whether it is a draft.</summary>
+    public async Task<(string Head, bool Draft)> PrHead(int pr)
+    {
+        var o = Obj(await Must(HttpMethod.Get, Repo($"/pulls/{pr}")));
+        return (Sub(o, "head") is { } h ? JsonTree.Str(h, "sha") ?? "" : "", JsonTree.Str(o, "draft") == "true");
+    }
+
+    /// <summary>A pull request's submitted reviews, oldest first; <c>Kind</c> is GitHub's state in lower case (approved, changes_requested, ...).</summary>
+    public async Task<IReadOnlyList<PrReview>> Reviews(int pr)
+    {
+        var all = new List<PrReview>();
+        for (var page = 1; ; page++)
+        {
+            var list = List(await Must(HttpMethod.Get, Repo($"/pulls/{pr}/reviews?per_page=100&page={page}")));
+            if (list.Count == 0) { return all; }
+            foreach (var r in list.OfType<IReadOnlyDictionary<string, object?>>())
+            {
+                all.Add(new PrReview(long.Parse(JsonTree.Str(r, "id") ?? "0", System.Globalization.CultureInfo.InvariantCulture),
+                    Sub(r, "user") is { } u ? JsonTree.Str(u, "login") ?? "" : "", (JsonTree.Str(r, "state") ?? "").ToLowerInvariant(),
+                    JsonTree.Str(r, "commit_id") ?? "", JsonTree.Str(r, "body") ?? "", JsonTree.Str(r, "html_url") ?? ""));
+            }
+        }
     }
 
     public Task RequestTeamReview(int pr, string team) =>

@@ -68,5 +68,8 @@ internal static class BotLabels
     public const string Duplicate = "Duplicate";
 
     public static readonly string[] Issue = { Pending, Approved, UpdatePending, Changes, Unapproved, Withdrawn, Duplicate };
+
+    /// <summary>The labels of a request that ended: nothing it receives changes it.</summary>
+    public static readonly string[] Final = { Unapproved, Withdrawn, Duplicate };
     public static readonly string[] Pr = { NewPlugin, PluginUpdate, DescriptionChange };
 }
