@@ -110,36 +110,112 @@ var ProLeakPluginList = (function () {
     return e;
   }
 
+  // Whether a card stays in the list: every word of `query` is in its name, id or description
+  // (case ignored), and `author` is empty or its author.
+  function matches(c, query, author) {
+    if (author && c.author !== author) { return false; }
+    var haystack = (c.name + "\n" + c.id + "\n" + c.description).toLowerCase();
+    return String(query || "").toLowerCase().split(/\s+/).every(function (word) {
+      return haystack.indexOf(word) >= 0;
+    });
+  }
+
+  function byText(a, b) {
+    var x = a.toLowerCase();
+    var y = b.toLowerCase();
+    return x < y ? -1 : (x > y ? 1 : (a < b ? -1 : (a > b ? 1 : 0)));
+  }
+
+  // The authors of `cards`, each once, in alphabetical order.
+  function authors(cards) {
+    var seen = {};
+    return cards.map(function (c) { return c.author; }).filter(function (a) {
+      if (Object.prototype.hasOwnProperty.call(seen, a)) { return false; }
+      seen[a] = true;
+      return true;
+    }).sort(byText);
+  }
+
+  function counted(shown, total) {
+    var plugins = total === 1 ? " plugin" : " plugins";
+    return shown === total ? total + plugins : shown + " of " + total + plugins;
+  }
+
+  function filterBar(doc, cards) {
+    var bar = element(doc, "div", "pl-plugin-filter");
+    var search = element(doc, "input", "pl-plugin-search");
+    search.setAttribute("type", "search");
+    search.setAttribute("placeholder", "Search by name, id or description");
+    search.setAttribute("aria-label", "Search the plugins");
+    bar.appendChild(search);
+    var author = element(doc, "select", "pl-plugin-author");
+    author.setAttribute("aria-label", "Author");
+    var all = element(doc, "option", "", "All authors");
+    all.setAttribute("value", "");
+    author.appendChild(all);
+    authors(cards).forEach(function (a) {
+      var option = element(doc, "option", "", a);
+      option.setAttribute("value", a);
+      author.appendChild(option);
+    });
+    bar.appendChild(author);
+    var count = element(doc, "span", "pl-plugin-count");
+    bar.appendChild(count);
+    return { bar: bar, search: search, author: author, count: count };
+  }
+
+  function item(doc, c) {
+    var li = element(doc, "li", "pl-plugin");
+    var icon = element(doc, "img", "pl-plugin-icon");
+    icon.setAttribute("src", c.icon);
+    icon.setAttribute("alt", "");
+    icon.setAttribute("loading", "lazy");
+    li.appendChild(icon);
+    var title = element(doc, "p", "pl-plugin-title");
+    title.appendChild(element(doc, "strong", "", c.name));
+    title.appendChild(doc.createTextNode(" by " + c.author));
+    li.appendChild(title);
+    li.appendChild(element(doc, "p", "pl-plugin-id", c.id));
+    if (c.description) { li.appendChild(element(doc, "p", "", c.description)); }
+    var link = element(doc, "a", "", c.repo);
+    link.setAttribute("href", c.source);
+    var source = element(doc, "p", "pl-plugin-source", "Source: ");
+    source.appendChild(link);
+    li.appendChild(source);
+    return li;
+  }
+
+  // The cards in alphabetical order under a search box and an author list, which hide the cards
+  // that do not match as the reader types or picks.
   function render(doc, box, cards) {
     box.textContent = "";
     if (cards.length === 0) {
       box.appendChild(element(doc, "p", "", "The registry lists no plugins yet."));
       return;
     }
+    cards = cards.slice().sort(function (a, b) { return byText(a.name, b.name) || byText(a.id, b.id); });
+    var filter = filterBar(doc, cards);
+    box.appendChild(filter.bar);
     var grid = element(doc, "div", "grid cards");
     var list = element(doc, "ul");
-    cards.forEach(function (c) {
-      var item = element(doc, "li", "pl-plugin");
-      var icon = element(doc, "img", "pl-plugin-icon");
-      icon.setAttribute("src", c.icon);
-      icon.setAttribute("alt", "");
-      icon.setAttribute("loading", "lazy");
-      item.appendChild(icon);
-      var title = element(doc, "p", "pl-plugin-title");
-      title.appendChild(element(doc, "strong", "", c.name));
-      title.appendChild(doc.createTextNode(" by " + c.author));
-      item.appendChild(title);
-      item.appendChild(element(doc, "p", "pl-plugin-id", c.id));
-      if (c.description) { item.appendChild(element(doc, "p", "", c.description)); }
-      var link = element(doc, "a", "", c.repo);
-      link.setAttribute("href", c.source);
-      var source = element(doc, "p", "pl-plugin-source", "Source: ");
-      source.appendChild(link);
-      item.appendChild(source);
-      list.appendChild(item);
-    });
+    var items = cards.map(function (c) { return list.appendChild(item(doc, c)); });
     grid.appendChild(list);
     box.appendChild(grid);
+    var none = element(doc, "p", "pl-plugin-none", "No plugin matches.");
+    box.appendChild(none);
+    function apply() {
+      var shown = 0;
+      cards.forEach(function (c, i) {
+        var keep = matches(c, filter.search.value, filter.author.value);
+        items[i].hidden = !keep;
+        if (keep) { shown += 1; }
+      });
+      filter.count.textContent = counted(shown, cards.length);
+      none.hidden = shown !== 0;
+    }
+    filter.search.addEventListener("input", apply);
+    filter.author.addEventListener("change", apply);
+    apply();
   }
 
   function fail(doc, box, error) {
@@ -171,7 +247,8 @@ var ProLeakPluginList = (function () {
     }));
   }
 
-  return { registryUrl: registryUrl, entries: entries, manifest: manifest, card: card, load: load };
+  return { registryUrl: registryUrl, entries: entries, manifest: manifest, card: card, matches: matches, authors: authors,
+    load: load };
 }());
 
 if (typeof module !== "undefined") {

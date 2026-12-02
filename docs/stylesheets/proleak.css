@@ -937,3 +937,51 @@ html .md-footer-meta .md-copyright a {
   color: var(--md-default-fg-color--light);
   font-size: 0.85em;
 }
+
+/* The search box, author list and count over the plugin list. */
+.md-typeset .pl-plugin-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 1em 0;
+}
+
+.md-typeset .pl-plugin-filter input,
+.md-typeset .pl-plugin-filter select {
+  height: 1.9rem;
+  padding: 0 0.6rem;
+  border: 1px solid var(--md-default-fg-color--lighter);
+  border-radius: var(--pl-block-radius);
+  background: var(--md-default-bg-color);
+  color: var(--md-default-fg-color);
+  font: inherit;
+  font-size: 0.75rem;
+}
+
+.md-typeset .pl-plugin-filter input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+.md-typeset .pl-plugin-filter select {
+  flex: 0 1 12rem;
+  min-width: 0;
+}
+
+.md-typeset .pl-plugin-filter input:focus,
+.md-typeset .pl-plugin-filter select:focus {
+  border-color: var(--md-accent-fg-color);
+  outline: none;
+}
+
+.md-typeset .pl-plugin-count {
+  color: var(--md-default-fg-color--light);
+  font-size: 0.75rem;
+}
+
+/* The theme gives grid cards a display of their own, which would show a hidden card. */
+.md-typeset .pl-plugins [hidden],
+.md-typeset .pl-plugins .grid.cards > ul > li[hidden] {
+  display: none;
+}

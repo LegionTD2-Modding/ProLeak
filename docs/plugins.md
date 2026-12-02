@@ -7,7 +7,9 @@ icon: material/puzzle-outline
 These are the plugins the Mods menu offers: the ProLeak registry, read from
 [approved.json](https://github.com/LegionTD2-Modding/ProLeakApprovedPlugins/blob/main/approved.json)
 when this page opens. Each name, author and picture comes from the plugin's `plugin.yml`
-(its `icon`); a plugin without one shows ProLeak's helmet.
+(its `icon`); a plugin without one shows ProLeak's helmet. The search box over the list keeps the
+plugins whose name, id or description holds every word you type, and the author list keeps one
+author's plugins.
 
 <!-- plugin-list -->
 

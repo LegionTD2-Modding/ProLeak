@@ -53,9 +53,10 @@ test('a card falls back to the id, the owner and the helmet, and links only to t
 
 // A page reduced to what the script touches.
 function page() {
-  const make = (tag) => ({ tag, className: '', attrs: {}, children: [], textContent: '',
+  const make = (tag) => ({ tag, className: '', attrs: {}, children: [], textContent: '', value: '', hidden: false, listeners: {},
     setAttribute(k, v) { this.attrs[k] = v; }, getAttribute(k) { return this.attrs[k]; },
-    appendChild(c) { this.children.push(c); return c; } });
+    appendChild(c) { this.children.push(c); return c; },
+    addEventListener(name, f) { this.listeners[name] = f; } });
   const box = make('div');
   box.setAttribute('data-authority', AUTHORITY);
   box.setAttribute('data-helmet', HELMET);
@@ -117,4 +118,54 @@ test('the card reads plugin.yml and the icon at the approved commit', async () =
   await List.load(doc, (url, opts) => { asked.push(url); return fetcher(files)(url, opts); });
   assert.ok(asked.includes('https://raw.githubusercontent.com/me/ab/' + B + '/plugin.yml'));
   assert.deepStrictEqual(all(box, 'img').map((i) => i.attrs.src), ['https://raw.githubusercontent.com/me/ab/' + B + '/icon.png']);
+});
+
+test('a card matches when every word is in its name, id or description, and its author is the one picked', () => {
+  const c = { id: 'kidev.unit-tags', name: 'Unit tags', author: 'kidev', description: 'Names above fighters.' };
+  for (const query of ['', '  ', 'unit', 'TAGS unit', 'kidev.unit', 'above fight']) {
+    assert.ok(List.matches(c, query, ''), query);
+  }
+  assert.ok(List.matches(c, 'tags', 'kidev'));
+  assert.ok(!List.matches(c, 'tags', 'someone'));
+  assert.ok(!List.matches(c, 'unit pov', ''));
+  assert.ok(!List.matches(Object.assign({}, c, { author: 'Someone' }), 'someone', ''), 'the author is matched by the list, not the search');
+});
+
+test('the author list holds each author once, in alphabetical order', () => {
+  assert.deepStrictEqual(List.authors([{ author: 'zed' }, { author: 'Amy' }, { author: 'bob' }, { author: 'zed' }]), ['Amy', 'bob', 'zed']);
+});
+
+test('the list is in alphabetical order, and the search and the author list hide the cards that do not match', async () => {
+  const { doc, box } = page();
+  await List.load(doc, fetcher({
+    [AUTHORITY]: JSON.stringify({ schema: 1, registry: REGISTRY }),
+    [REGISTRY]: registry([{ id: 'c.zoom', repo: 'you/zoom', description: 'Zooms the camera.' },
+      { id: 'a.tags', repo: 'me/tags', description: 'Names above fighters.' }, { id: 'b.pov', repo: 'me/pov' }]),
+  }));
+  const [search] = all(box, 'input');
+  const [author] = all(box, 'select');
+  const [count] = all(box, 'span');
+  const none = all(box, 'p').find((p) => p.className === 'pl-plugin-none');
+  const shown = () => all(box, 'li').filter((li) => !li.hidden).map((li) => all(li, 'p')[1].textContent);
+  assert.deepStrictEqual(all(box, 'li').map((li) => all(li, 'p')[1].textContent), ['a.tags', 'b.pov', 'c.zoom']);
+  assert.deepStrictEqual(all(author, 'option').map((o) => [o.attrs.value, o.textContent]), [['', 'All authors'], ['me', 'me'], ['you', 'you']]);
+  assert.strictEqual(count.textContent, '3 plugins');
+  assert.ok(none.hidden);
+
+  search.value = 'camera';
+  search.listeners.input();
+  assert.deepStrictEqual(shown(), ['c.zoom']);
+  assert.strictEqual(count.textContent, '1 of 3 plugins');
+
+  search.value = '';
+  author.value = 'me';
+  author.listeners.change();
+  assert.deepStrictEqual(shown(), ['a.tags', 'b.pov']);
+  assert.strictEqual(count.textContent, '2 of 3 plugins');
+
+  search.value = 'camera';
+  search.listeners.input();
+  assert.deepStrictEqual(shown(), []);
+  assert.ok(!none.hidden);
+  assert.strictEqual(count.textContent, '0 of 3 plugins');
 });
