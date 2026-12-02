@@ -30,6 +30,19 @@ internal static class Quote
     /// </summary>
     public static string Plain(string text) => Regex.Replace(Special.Replace(text, " "), @"\s+", " ").Trim();
 
+    public const int MostNameChars = 100;
+
+    /// <summary>
+    /// A plugin's name as the bot writes it in titles, comments and history: plain, cut to
+    /// <see cref="MostNameChars"/> characters, and the plugin's <paramref name="id"/> when nothing is left.
+    /// </summary>
+    public static string Name(string? name, string id)
+    {
+        var plain = Plain(name ?? "");
+        if (plain.Length == 0) { return id; }
+        return plain.Length <= MostNameChars ? plain : plain.Substring(0, MostNameChars).TrimEnd() + "...";
+    }
+
     private static string Inert(string text)
     {
         var s = text.Replace("&", "&amp;").Replace("<", "&lt;").Replace(">", "&gt;").Replace("`", "'");

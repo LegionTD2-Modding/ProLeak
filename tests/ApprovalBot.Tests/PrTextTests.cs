@@ -30,6 +30,18 @@ public class PrTextTests
     }
 
     [Fact]
+    public void ALongNameIsCutAndANameWithNothingLeftGivesTheId()
+    {
+        Assert.Equal("Unit view", Quote.Name("Unit view", "kidev.unit-pov"));
+        Assert.Equal(new string('a', Quote.MostNameChars) + "...", Quote.Name(new string('a', 300), "kidev.unit-pov"));
+        Assert.Equal("kidev.unit-pov", Quote.Name("@@ ## <>", "kidev.unit-pov"));
+        Assert.Equal("kidev.unit-pov", Quote.Name(null, "kidev.unit-pov"));
+        var ok = Ok(true, "x", RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: " + new string('a', 300)));
+        Assert.Equal("Plugin: " + new string('a', Quote.MostNameChars) + "... (kidev.unit-pov)", PrText.IssueTitle(ok.Manifest, ok.Id));
+        Assert.StartsWith("Update " + new string('a', Quote.MostNameChars) + "... to", PrText.Title(ok, Req()));
+    }
+
+    [Fact]
     public void ThePrBodyLinksItsIssueAndComparesAnUpdate()
     {
         var body = PrText.Body(Ok(true, "Adds a free camera."), Req(), 7, Listed(C030, "0.3.0"));

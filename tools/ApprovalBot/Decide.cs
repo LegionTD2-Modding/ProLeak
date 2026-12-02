@@ -189,7 +189,7 @@ internal static class Decide
         }));
         actions.Add(new SetIssueLabels(n.Listed ? new[] { BotLabels.Approved, BotLabels.UpdatePending } : new[] { BotLabels.Pending }));
         actions.Add(new SetIssueTitle(PrText.IssueTitle(ok.Manifest, ok.Id)));
-        var name = Quote.Plain(ok.Manifest.Name);
+        var name = Quote.Name(ok.Manifest.Name, ok.Id);
         var history = ok.Kind switch
         {
             Change.Update => $"{e.Author} requests approval for updating {name} to v{r.Version} ({Short(r.Commit)}): {Brief(ok.Notes)}",
@@ -315,7 +315,7 @@ internal static class Decide
         var n = s.Copy();
         if (c.Merged)
         {
-            var name = Quote.Plain(n.Name ?? n.Id ?? "");
+            var name = Quote.Name(n.Name, n.Id ?? "");
             var described = n.PendingChange == Change.Description;
             n.Listed = true;
             n.ListedVersion = n.PendingVersion;

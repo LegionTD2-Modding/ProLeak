@@ -39,7 +39,7 @@ internal static class StatusComment
         if (s.Id != null)
         {
             sb.Append("| | |\n|---|---|\n");
-            sb.Append("| Plugin | ").Append(Quote.Plain(s.Name ?? s.Id)).Append(" (`").Append(s.Id).Append("`) |\n");
+            sb.Append("| Plugin | ").Append(Quote.Name(s.Name, s.Id)).Append(" (`").Append(s.Id).Append("`) |\n");
             if (s.Repo != null) { sb.Append("| Repository | https://github.com/").Append(s.Repo).Append(" |\n"); }
             if (s.ListedVersion != null) { sb.Append("| Listed version | ").Append(s.ListedVersion).Append(" |\n"); }
             if (s.Phase is Phase.Pending or Phase.Changes && s.PendingVersion != null && s.PendingVersion != s.ListedVersion)

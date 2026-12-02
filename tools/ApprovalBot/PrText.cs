@@ -11,13 +11,13 @@ namespace ProLeak.ApprovalBot;
 internal static class PrText
 {
     /// <summary>The issue's title, after the plugin: <c>Plugin: Unit view (kidev.unit-pov)</c>.</summary>
-    public static string IssueTitle(PluginManifest m, string id) => $"Plugin: {Quote.Plain(m.Name)} ({id})";
+    public static string IssueTitle(PluginManifest m, string id) => $"Plugin: {Quote.Name(m.Name, id)} ({id})";
 
     public static string Title(Checked c, Request r) => c.Kind switch
     {
-        Change.Update => $"Update {Quote.Plain(c.Manifest.Name)} to v{r.Version} ({c.Id})",
-        Change.Description => $"Change the description of {Quote.Plain(c.Manifest.Name)} ({c.Id})",
-        _ => $"Approve {Quote.Plain(c.Manifest.Name)} v{r.Version} ({c.Id})",
+        Change.Update => $"Update {Quote.Name(c.Manifest.Name, c.Id)} to v{r.Version} ({c.Id})",
+        Change.Description => $"Change the description of {Quote.Name(c.Manifest.Name, c.Id)} ({c.Id})",
+        _ => $"Approve {Quote.Name(c.Manifest.Name, c.Id)} v{r.Version} ({c.Id})",
     };
 
     /// <summary>The description; <paramref name="listed"/> is the plugin as the registry lists it, if it does.</summary>
@@ -31,7 +31,7 @@ internal static class PrText
             sb.Append("This pull request changes only the description the registry lists; the code stays at the approved version.\n\n");
         }
         sb.Append("| | |\n|---|---|\n");
-        sb.Append("| Plugin | ").Append(Quote.Plain(c.Manifest.Name)).Append(" (`").Append(c.Id).Append("`) |\n");
+        sb.Append("| Plugin | ").Append(Quote.Name(c.Manifest.Name, c.Id)).Append(" (`").Append(c.Id).Append("`) |\n");
         sb.Append("| Author | ").Append(Quote.Plain(c.Manifest.Author)).Append(" |\n");
         if (c.Kind == Change.Description && listed is { } before)
         {
