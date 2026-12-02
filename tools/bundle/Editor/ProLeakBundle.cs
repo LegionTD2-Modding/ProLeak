@@ -25,5 +25,7 @@ public static class ProLeakBundle
             new[] { new AssetBundleBuild { assetBundleName = "plugin.bundle", assetNames = assets } },
             BuildAssetBundleOptions.ChunkBasedCompression, BuildTarget.StandaloneWindows64);
         if (built == null) { throw new Exception("Unity built no bundle"); }
+        // The registry builds bundles with game-ci, which takes this line in the log as the build's result.
+        Console.WriteLine("Build succeeded!");
     }
 }

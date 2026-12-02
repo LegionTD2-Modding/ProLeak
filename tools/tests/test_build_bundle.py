@@ -84,3 +84,25 @@ def test_preparing_checks_the_folder_too(tmp_path):
     done = subprocess.run(["bash", str(SCRIPT), "--prepare", str(root), str(tmp_path / "project")], capture_output=True, text=True)
     assert done.returncode != 0
     assert not (tmp_path / "project").exists()
+
+
+def pinned_editor():
+    pin = subprocess.run(["python3", str(SCRIPT.parent / "pin.py"), "bundle_unity"], capture_output=True, text=True,
+                         check=True).stdout.strip()
+    return pathlib.Path(os.environ.get("UNITY", pathlib.Path.home() / "Unity" / "Hub" / "Editor" / pin / "Editor" / "Unity"))
+
+
+@pytest.mark.skipif(not pinned_editor().exists(), reason="needs the pinned Unity editor")
+def test_the_registry_builder_reads_a_success_from_the_editor_log(tmp_path):
+    """game-ci, which builds the registry's bundles, takes "Build succeeded!" in the editor's log as the result."""
+    root = plugin(tmp_path, {"Lanes/Water.shader": 'Shader "Test/Water" { SubShader { Pass { } } }'})
+    project = tmp_path / "project"
+    subprocess.run(["bash", str(SCRIPT), "--prepare", str(root), str(project)], capture_output=True, check=True)
+    # A log file: the editor's compile server outlives it and would hold an output pipe open.
+    log = tmp_path / "unity.log"
+    done = subprocess.run([str(pinned_editor()), "-batchmode", "-nographics", "-quit", "-projectPath", str(project),
+                           "-buildTarget", "Win64", "-executeMethod", "ProLeakBundle.Build", "-logFile", str(log)],
+                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=600)
+    assert done.returncode == 0, log.read_text()[-3000:]
+    assert (project / "out" / "plugin.bundle").exists()
+    assert "Build succeeded!" in log.read_text()
