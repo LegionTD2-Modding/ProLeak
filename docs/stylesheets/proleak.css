@@ -317,27 +317,29 @@
   }
 }
 
-/* The home page's two feature tiles: a screenshot of the feature, its title and text at the top
-   over a dark fade, so they show as the page opens and the picture shows under them. Without the
-   screenshot the tile keeps the steel gradient. A tile with a .pl-feature-shot child cross-fades
-   between its two screenshots. */
+/* The home page's feature tiles, one to a row: a screenshot of the feature with its title and text
+   on a dark fade. On a narrow screen the text sits above the picture; on a wide one it takes one
+   side and the picture the other, the sides swapping from one tile to the next. Without
+   the screenshot the tile keeps the steel gradient. A tile with a .pl-feature-shot child
+   cross-fades between its two screenshots. */
 .md-typeset .pl-features {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 26rem), 1fr));
+  grid-template-columns: 1fr;
   gap: var(--pl-block-gap);
   margin: 0 0 var(--pl-block-gap);
+  container-type: inline-size;
 }
 
 .md-typeset .pl-feature {
   --pl-shot: none;
   --pl-shot-at: center;
+  --pl-shot-height: 56cqi;
   position: relative;
   isolation: isolate;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  min-height: clamp(22rem, 32vw, 28rem);
-  padding: 1.2rem 1.5rem 1.4rem;
+  padding: 1.2rem 1.5rem calc(var(--pl-shot-height) + 1rem);
   overflow: hidden;
   border-radius: var(--pl-block-radius);
   border-bottom: var(--pl-block-edge);
@@ -349,12 +351,22 @@
 
 .md-typeset .pl-feature--mods {
   --pl-shot: url("../images/home/mods.webp");
-  --pl-shot-at: left center;
+  --pl-shot-at: center top;
 }
 
 .md-typeset .pl-feature--replays {
   --pl-shot: url("../images/home/replays.webp");
   --pl-shot-next: url("../images/home/replays-4v4.webp");
+}
+
+.md-typeset .pl-feature--local {
+  --pl-shot: url("../images/home/local.webp");
+  --pl-shot-at: center 40%;
+}
+
+.md-typeset .pl-feature--stream {
+  --pl-shot: url("../images/home/stream.webp");
+  --pl-shot-at: left center;
 }
 
 .md-typeset .pl-feature::before,
@@ -363,6 +375,12 @@
   position: absolute;
   inset: 0;
   z-index: -1;
+}
+
+.md-typeset .pl-feature::before,
+.md-typeset .pl-feature-shot {
+  top: auto;
+  height: var(--pl-shot-height);
 }
 
 .md-typeset .pl-feature::before {
@@ -374,9 +392,11 @@
 /* Painted between ::before and ::after, so the dark fade stays over both screenshots. */
 .md-typeset .pl-feature-shot {
   position: absolute;
-  inset: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   z-index: -1;
-  background: var(--pl-shot-next) center / cover no-repeat;
+  background: var(--pl-shot-next) var(--pl-shot-at) / cover no-repeat;
   opacity: 0;
   animation: pl-shot-fade 14s ease-in-out infinite;
   transition: transform 0.4s ease;
@@ -389,7 +409,45 @@
 }
 
 .md-typeset .pl-feature::after {
-  background: linear-gradient(180deg, #16191df2 0%, #16191dcc 40%, #16191d00 75%);
+  background: linear-gradient(180deg, #16191d calc(100% - var(--pl-shot-height)),
+    #16191d00 calc(100% - var(--pl-shot-height) + 3rem));
+}
+
+@media screen and (min-width: 60em) {
+  .md-typeset .pl-feature {
+    justify-content: center;
+    min-height: clamp(22rem, 30vw, 28rem);
+    padding: 1.5rem 2rem;
+  }
+
+  .md-typeset .pl-feature > :not(.pl-feature-shot) {
+    max-width: 33%;
+  }
+
+  .md-typeset .pl-feature::before,
+  .md-typeset .pl-feature-shot {
+    top: 0;
+    left: 36%;
+    height: auto;
+  }
+
+  .md-typeset .pl-feature::after {
+    background: linear-gradient(90deg, #16191d 0%, #16191d 36%, #16191d00 50%);
+  }
+
+  .md-typeset .pl-feature:nth-child(even) {
+    align-items: flex-end;
+  }
+
+  .md-typeset .pl-feature:nth-child(even)::before,
+  .md-typeset .pl-feature:nth-child(even) .pl-feature-shot {
+    right: 36%;
+    left: 0;
+  }
+
+  .md-typeset .pl-feature:nth-child(even)::after {
+    background: linear-gradient(270deg, #16191d 0%, #16191d 36%, #16191d00 50%);
+  }
 }
 
 .md-typeset .pl-feature:hover {

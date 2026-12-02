@@ -10,6 +10,13 @@ def rule(selector):
     return match.group(1)
 
 
+def block(selectors):
+    """The top-level rule whose selector list is exactly `selectors`."""
+    match = re.search(r"(?<!,\n)^" + re.escape(selectors) + r" \{([^}]*)\}", CSS, re.M)
+    assert match, selectors
+    return match.group(1)
+
+
 def test_a_hero_buttons_icon_rises_with_it_and_hops_once():
     # The button rises; its icon rides with it, never pushed back down to where it was.
     assert "translateY(-0.15rem)" in rule(".md-typeset .pl-hero .md-button:hover,")
@@ -37,12 +44,40 @@ def test_the_feature_tiles_hold_still_for_reduced_motion():
 DOCS = pathlib.Path(__file__).parents[2] / "docs"
 
 
-def test_each_feature_tile_shows_its_screenshot():
+TILES = (("mods", "plugins.md"), ("replays", "replay-your-games.md"), ("local", "local-games.md"),
+         ("stream", "stream-events.md"))
+
+
+def test_the_four_feature_tiles_come_in_order_each_with_its_screenshot():
     home = (DOCS / "README.md").read_text()
-    for tile, shot in (("mods", "mods.webp"), ("replays", "replays.webp")):
-        assert f'class="pl-feature pl-feature--{tile}"' in home
+    starts = [home.index(f'class="pl-feature pl-feature--{tile}"') for tile, _ in TILES]
+    assert starts == sorted(starts)
+    for (tile, page), start in zip(TILES, starts):
+        assert f"]({page}){{ .pl-card-link }}" in home[start:].split("\n</div>", 1)[0]
+        shot = f"{tile}.webp"
         assert f'url("../images/home/{shot}")' in rule(f".md-typeset .pl-feature--{tile}")
         assert (DOCS / "images" / "home" / shot).is_file()
+
+
+def test_each_tile_takes_a_whole_row_and_wide_screens_swap_its_sides():
+    assert "grid-template-columns: 1fr;" in rule(".md-typeset .pl-features")
+    wide = re.search(r"@media screen and \(min-width: 60em\) \{(.*?)\n\}", CSS, re.S).group(1)
+    text = re.search(r"\.md-typeset \.pl-feature > :not\(\.pl-feature-shot\) \{([^}]*)\}", wide).group(1)
+    picture = re.search(r"\.md-typeset \.pl-feature-shot \{([^}]*)\}", wide).group(1)
+    # The text column ends before the picture starts, so it stays on the solid side of the fade.
+    column = float(re.search(r"max-width: (\d+)%", text).group(1))
+    edge = float(re.search(r"left: (\d+)%", picture).group(1))
+    assert column < edge
+    assert "linear-gradient(90deg, #16191d 0%, #16191d 36%" in wide
+    assert ".md-typeset .pl-feature:nth-child(even) {\n    align-items: flex-end;" in wide
+    assert "linear-gradient(270deg, #16191d 0%, #16191d 36%" in wide
+
+
+def test_narrow_screens_put_the_text_above_the_picture():
+    assert "padding: 1.2rem 1.5rem calc(var(--pl-shot-height) + 1rem);" in block(".md-typeset .pl-feature")
+    assert "container-type: inline-size;" in rule(".md-typeset .pl-features")
+    below = block(".md-typeset .pl-feature::before,\n.md-typeset .pl-feature-shot")
+    assert "top: auto;" in below and "height: var(--pl-shot-height);" in below
 
 
 def test_the_replays_tile_cross_fades_to_a_4v4_game_under_the_dark_fade():
@@ -51,7 +86,7 @@ def test_the_replays_tile_cross_fades_to_a_4v4_game_under_the_dark_fade():
     assert '<div class="pl-feature-shot" aria-hidden="true"></div>' in tile
     assert 'url("../images/home/replays-4v4.webp")' in rule(".md-typeset .pl-feature--replays")
     assert (DOCS / "images" / "home" / "replays-4v4.webp").is_file()
-    shot = rule(".md-typeset .pl-feature-shot")
+    shot = block(".md-typeset .pl-feature-shot")
     assert "var(--pl-shot-next)" in shot and "z-index: -1;" in shot
     assert "animation: pl-shot-fade" in shot
     fade = re.search(r"@keyframes pl-shot-fade \{(.*?)\n\}", CSS, re.S).group(1)

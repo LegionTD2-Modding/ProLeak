@@ -42,24 +42,24 @@ button in your match history.
 
 </div>
 
+<div class="pl-feature pl-feature--local" markdown>
+
+## [:material-server: Local games](local-games.md){ .pl-card-link }
+
+ProLeak's own game server plays the official rules on your computer, against bots or with
+friends over Steam, with the sandbox and the special modes. A plugin can turn it into a [new
+game mode](modes.md) with rules of its own.
+
 </div>
 
-<div class="grid cards" markdown>
+<div class="pl-feature pl-feature--stream" markdown>
 
--   :material-server:{ .lg .middle } **[Local games](local-games.md){ .pl-card-link }**
+## [:material-broadcast: Stream events](stream-events.md){ .pl-card-link }
 
-    ---
+Waves, leaks, chat and every other game event, sent live from the game to OBS overlays, Twitch
+bots and scripts, over a local connection that a slow client never holds back.
 
-    ProLeak's own game server plays the official rules on your computer, against bots or with
-    friends over Steam, with the sandbox and the special modes. A plugin can turn it into a
-    [new game mode](modes.md) with rules of its own.
-
--   :material-broadcast:{ .lg .middle } **[Stream events](stream-events.md){ .pl-card-link }**
-
-    ---
-
-    Waves, leaks, chat and every other game event, sent live from the game to OBS overlays,
-    Twitch bots and scripts, over a local connection that a slow client never holds back.
+</div>
 
 </div>
 
