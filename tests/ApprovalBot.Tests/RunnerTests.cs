@@ -423,12 +423,12 @@ public class RunnerTests : IDisposable
     private void IssuesOnGitHub(params (int Number, string State, string Body, string[] Labels)[] issues)
     {
         _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=1", ProLeak.Core.Text.Json.Write(issues.Select(i =>
-            (object?)new System.Collections.Generic.Dictionary<string, object?>
+            new System.Collections.Generic.Dictionary<string, object?>
             {
                 ["number"] = i.Number, ["state"] = i.State, ["title"] = "Plugin approval request", ["body"] = i.Body,
-                ["labels"] = i.Labels.Select(l => (object?)new System.Collections.Generic.Dictionary<string, object?> { ["name"] = l }).ToList(),
+                ["labels"] = i.Labels.Select(l => new System.Collections.Generic.Dictionary<string, object?> { ["name"] = l }).Cast<object?>().ToList(),
                 ["user"] = new System.Collections.Generic.Dictionary<string, object?> { ["login"] = "kidev" },
-            }).ToList()));
+            }).Cast<object?>().ToList()));
         _h.Json($"GET {Api}/repos/{Reg}/issues?state=all&per_page=100&page=2", "[]");
     }
 

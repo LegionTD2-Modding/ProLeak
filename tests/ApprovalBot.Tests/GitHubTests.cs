@@ -126,7 +126,9 @@ public class GitHubTests
     public async Task AnIssueIsReadWithItsAuthorAndTitle()
     {
         _h.Json($"GET {Api}/repos/{Registry_}/issues/5", "{\"user\": {\"login\": \"kidev\"}, \"body\": \"b\", \"title\": \"t\"}");
-        Assert.Equal(("kidev", "b", "t", (string?)null), await Gh().Issue(5));
+        var (author, body, title, closedBy) = await Gh().Issue(5);
+        Assert.Equal(("kidev", "b", "t"), (author, body, title));
+        Assert.Null(closedBy);
     }
 
     [Fact]
