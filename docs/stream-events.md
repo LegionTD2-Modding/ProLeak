@@ -50,6 +50,53 @@ Clients cannot ask for anything else.
 A change applies at once: connected clients get a `shares` message. The game sends events, log
 lines and the world only while a client is connected, and reads the world only then.
 
+## Game Viewer
+
+[Game Viewer](https://github.com/LegionTD2-Modding/Game-Viewer) is a program built on the stream.
+It draws each game the client shows (one you play, watch or replay) from above in a browser tab,
+live: every lane with its fighters and the units walking down it, the kings and their upgrades,
+and beside the map each player's gold, income, sends and leaks. Hovering a unit shows its card.
+
+![Game Viewer drawing a game from the stream](images/home/stream.webp)
+
+To run it:
+
+1. In the game, open **Mods**, the **Advanced** tab, press **Turn on the stream**, and leave
+    **Share the world** on.
+2. Install [uv](https://docs.astral.sh/uv/getting-started/installation/) and
+    [git](https://git-scm.com/downloads), then start Game Viewer in a terminal:
+
+    ```sh
+    uvx --from git+https://github.com/LegionTD2-Modding/Game-Viewer game-viewer
+    ```
+
+    The first start downloads Game Viewer, the [proleak](https://pypi.org/project/proleak/)
+    package and, when your computer has no Python 3.12 or later, Python itself. With pip instead:
+    `pip install git+https://github.com/LegionTD2-Modding/Game-Viewer`, then `game-viewer`.
+
+3. Play, watch or replay a game. Game Viewer opens a tab at each game the client shows, at
+    `http://127.0.0.1:47610/game/<id>`; a tab already open moves on to the next game by itself.
+    `http://127.0.0.1:47610/` lists the games it has seen.
+4. Stop it with ++ctrl+c++ in its terminal.
+
+The terminal says what Game Viewer waits for: the stream, or **Share the world** when it is off.
+Game Viewer can start before the game or after it, and connects again when the game restarts.
+
+Game Viewer reads the stream's port and token from `stream.json` itself and sends no `Origin`,
+so `stream_origins` needs no change. It finds the game in Steam's default library
+(`~/.local/share/Steam/steamapps/common/Legion TD 2` on Linux,
+`C:\Program Files (x86)\Steam\steamapps\common\Legion TD 2` on Windows). A game installed in
+another library needs `--game` or the `PROLEAK_GAME` environment variable.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--port` | `47610` | The page's port on `127.0.0.1`. |
+| `--game` | `PROLEAK_GAME`, else Steam's default library | The game folder, for `stream.json` and the unit icons. |
+| `--no-browser` | off | Print each game's address instead of opening a tab. |
+
+While Game Viewer receives the world, ProLeak asks the server for the whole map, so every lane
+stays up to date (see `view` in [The world](#the-world)).
+
 ## Access
 
 - Every client sends the token in the address: `ws://127.0.0.1:47600/?token=<token>`. A
