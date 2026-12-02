@@ -18,7 +18,8 @@ namespace ProLeakSetup;
 /// The installer's one window: ProLeak's animated logo, the game's folder (found through Steam, or
 /// chosen), and what can be done there. Without ProLeak it installs ProLeak's latest release with
 /// the BepInEx that release pins, both downloaded and checked; with ProLeak it updates it when a
-/// newer release is out, or removes it. The Store package also carries a release, installed when
+/// newer release is out, or removes it. A successful install or update ends on a line saying so and
+/// a Close button. The Store package also carries a release, installed when
 /// GitHub cannot be reached. On Linux it installs and removes only while Steam is closed, since it
 /// also puts the launch option Proton needs in the game's Steam settings and takes it out again.
 /// </summary>
@@ -46,11 +47,20 @@ internal sealed class SetupWindow : Window
     private readonly Button _remove = new() { Content = "Remove ProLeak" };
     private readonly Button _change = new() { Content = "Change..." };
     private readonly StackPanel _removing = new() { Orientation = Orientation.Horizontal, Spacing = 8, IsVisible = false };
+    private readonly StackPanel _buttons = new() { Orientation = Orientation.Horizontal, Spacing = 8 };
+    private readonly TextBlock _success = new()
+    {
+        TextWrapping = TextWrapping.Wrap, FontSize = 16, FontWeight = FontWeight.Bold, Foreground = new SolidColorBrush(Color.Parse("#5FD38D")),
+    };
+    private readonly Button _close = new() { Content = "Close", IsDefault = true };
+    private readonly StackPanel _finished = new() { Spacing = 8, IsVisible = false };
     private string? _game;
     private string? _latest;
     // Why ProLeak's latest release could not be looked up, once it was tried.
     private string? _lookUpFailed;
     private bool _busy;
+    // ProLeak was installed or updated in the game folder shown: the window offers to close.
+    private bool _done;
     private bool _steamOpen;
 
     public SetupWindow()
@@ -72,19 +82,21 @@ internal sealed class SetupWindow : Window
         DockPanel.SetDock(_change, Dock.Right);
         folderRow.Children.Add(_change);
         folderRow.Children.Add(_folder);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, Spacing = 8 };
-        buttons.Children.Add(_main);
-        buttons.Children.Add(_remove);
+        _buttons.Children.Add(_main);
+        _buttons.Children.Add(_remove);
+        _finished.Children.Add(_success);
+        _finished.Children.Add(_close);
         Content = new StackPanel
         {
             Margin = new Thickness(20), Spacing = 12,
             Children =
             {
-                _logo, new TextBlock { Text = "Mods and replays for Legion TD 2.", HorizontalAlignment = HorizontalAlignment.Center },
-                folderRow, _state, _closeSteam, buttons, _removing, _status, _linux,
+                _logo, new TextBlock { Text = "The modding platform for Legion TD 2", HorizontalAlignment = HorizontalAlignment.Center },
+                folderRow, _state, _closeSteam, _buttons, _removing, _finished, _status, _linux,
             },
         };
         _main.Click += async (_, _) => await Install();
+        _close.Click += (_, _) => Close();
         _remove.Click += (_, _) => _removing.IsVisible = true;
         cancel.Click += (_, _) => _removing.IsVisible = false;
         keep.Click += async (_, _) => await Remove(purge: false);
@@ -249,7 +261,14 @@ internal sealed class SetupWindow : Window
         _change.IsEnabled = !_busy;
         _closeSteam.IsVisible = Linux && _steamOpen && found && !_busy;
         _linux.IsVisible = installed != null && Linux;
+        // After an install or update, the window says so and offers Close in place of its buttons.
+        var finished = _done && installed != null && !_busy;
+        _state.IsVisible = !finished;
+        _buttons.IsVisible = !finished;
+        _finished.IsVisible = finished;
+        if (finished) { _removing.IsVisible = false; }
         if (said != null) { _status.Text = said; }
+        if (finished) { _close.Focus(); }
     }
 
     private async Task Choose()
@@ -263,6 +282,7 @@ internal sealed class SetupWindow : Window
             return;
         }
         _game = path;
+        _done = false;
         Show("");
     }
 
@@ -277,6 +297,7 @@ internal sealed class SetupWindow : Window
             return;
         }
         if (Linux && !SteamClosedNow()) { return; }
+        var updating = Installed();
         Busy(true, "Downloading ProLeak...");
         var dir = Path.Combine(Path.GetTempPath(), "ProLeakSetup-" + Guid.NewGuid().ToString("N"));
         string said;
@@ -295,7 +316,9 @@ internal sealed class SetupWindow : Window
             _status.Text = $"Installing ProLeak {payload.Version}...";
             var game = _game!;
             await Task.Run(() => Setup.Install(game, payload));
-            said = $"ProLeak {payload.Version} is installed. Start the game: a Mods entry appears in its main menu.";
+            _success.Text = updating ? $"ProLeak was updated to {payload.Version} successfully." : $"ProLeak {payload.Version} was installed successfully.";
+            _done = true;
+            said = "Start the game: a Mods entry appears in its main menu.";
             if (Linux) { SetLaunchOption(); }
         }
         catch (Exception e) when (e is HttpRequestException || e is TaskCanceledException || e is InvalidOperationException || e is IOException

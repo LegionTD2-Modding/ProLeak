@@ -13,6 +13,9 @@ folder, then:
   pinned sum;
 - with ProLeak, updates it when a newer release is out, or removes it.
 
+A successful install or update ends with a line saying so and a Close button that exits the
+installer.
+
 Installing puts BepInEx in the game folder when it has no `winhttp.dll` yet, sets
 `HideManagerGameObject = true` in `BepInEx/config/BepInEx.cfg`, replaces `BepInEx/plugins/ProLeak`,
 `ProLeak/lib` and `ProLeak/python` with the release's, and lists every file it put in place in
