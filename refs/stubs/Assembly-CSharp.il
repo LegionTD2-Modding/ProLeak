@@ -972,6 +972,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method ClientApi::IsSpectator
+  .method public hidebysig static void  QuitApplication() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ClientApi::QuitApplication
   .method public hidebysig static bool  Is2v2Map() cil managed
   {
     .maxstack  8
