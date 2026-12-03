@@ -242,6 +242,23 @@ public class RequestCheckTests
     }
 
     [Fact]
+    public async Task AListedPluginKeepsItsIdWhenItsRepositoryOrAuthorIsRenamed()
+    {
+        // Listed as kidev.old-pov, from the repository's name before it became Unit-POV.
+        _gh.Repos["kidev/old-pov"] = Repo;
+        var listed = new RegistryEntry("kidev.old-pov", "kidev/old-pov", "See the game.", 7,
+            new[] { new RegistryVersion(SemVer.Parse("0.3.0"), C030, "First approved version.") });
+        Publish("0.3.0", C030, Yml("0.3.0", id: "kidev.old-pov"));
+        Publish("0.4.0", C040, Yml("0.4.0", id: "kidev.old-pov").Replace("author: kidev", "author: Kidev Team"));
+        var (ok, problems) = await Run(Req("0.4.0", C040, "Renames the repository."), 7, listed);
+        Assert.Empty(problems);
+        Assert.Equal((Repo, "kidev.old-pov", Change.Update), (ok!.Repo, ok.Id, ok.Kind));
+
+        Publish("0.4.0", C040, Yml("0.4.0"));
+        Assert.Contains((await Run(Req("0.4.0", C040, "x"), 7, listed)).Problems, p => p.Contains("plugin.yml id must stay kidev.old-pov"));
+    }
+
+    [Fact]
     public async Task ARequestStaysOnItsFirstRepository()
     {
         Publish("0.3.0", C030);

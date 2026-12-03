@@ -39,7 +39,9 @@ Check each of these for every version:
 - [ ] `plugin.yml` sits at the root of the repository.
 - [ ] `id` is your `author` and the repository's name, lowercased, with each run of characters
       other than letters and digits turned into one `-`: `username` and `repo-name` give
-      `username.repo-name`, and so does a repository named `Repo_Name`.
+      `username.repo-name`, and so does a repository named `Repo_Name`. The first approved
+      version fixes the id: later versions keep it, even after you rename the repository or
+      change `author`. The `name` may change in any version.
 - [ ] `update: github:` names the repository (`username/repo-name`), or is left out.
 - [ ] `icon` is a PNG or JPG of at most 512 KB in the repository (`icon.png`), or is left out:
       the Mods tab and the plugin list then show ProLeak's helmet.
@@ -144,7 +146,7 @@ The bot checks that:
   that account is a reviewer or a maintainer), and the commit is in it;
 - the tag `v<version>` points at the commit;
 - `plugin.yml` at the commit is valid, its version is the requested one and its id follows the
-  rule above;
+  rule above (for an update, the id is the listed one);
 - the icon, when there is one, is a PNG or JPG of at most 512 KB;
 - the source archive passes the limits ProLeak installs with;
 - no other request lists the same id or repository;

@@ -65,7 +65,9 @@ internal static class RequestCheck
         if (tagged == null) { problems.Add($"{RequestForm.VersionField}: {repo} has no tag {tag}; tag the commit {Short(r.Commit)} as {tag}"); }
         else if (tagged != r.Commit) { problems.Add($"{RequestForm.VersionField}: tag {tag} points at {Short(tagged)}, not at {Short(r.Commit)}"); }
 
-        var manifest = await Manifest(gh, repo, r, problems);
+        // The plugin this request already listed keeps its id, whatever its repository or author is called now.
+        var own = all.FirstOrDefault(e => e.Issue == issue || (e.Issue == null && Same(e.Repo, repo)));
+        var manifest = await Manifest(gh, repo, r, own.Id, problems);
         if (manifest != null && manifest.Icon != null)
         {
             var icon = await gh.FileAt(repo, r.Commit, manifest.Icon);
@@ -77,7 +79,7 @@ internal static class RequestCheck
         if (await ArchiveProblem(gh, repo, r.Commit) is { } archive) { problems.Add("Archive: " + archive); }
         if (manifest == null) { return (null, problems); }
 
-        var id = PluginId.From(manifest.Author, repo.Split('/')[1]);
+        var id = own.Id ?? PluginId.From(manifest.Author, repo.Split('/')[1]);
         RegistryEntry? listed = all.Any(e => e.Id == id) ? all.First(e => e.Id == id) : null;
         var sameRepo = all.FirstOrDefault(e => Same(e.Repo, repo));
         if (sameRepo.Id != null && sameRepo.Id != id) { problems.Add($"{RequestForm.RepositoryField}: {repo} is already listed as {sameRepo.Id}"); }
@@ -100,7 +102,7 @@ internal static class RequestCheck
             else
             {
                 kind = Change.Update;
-                await UpdateProblems(gh, entry, r, problems);
+                await UpdateProblems(gh, entry, repo, r, problems);
             }
         }
         if (problems.Count > 0) { return (null, problems); }
@@ -112,8 +114,9 @@ internal static class RequestCheck
 
     private static bool Same(string a, string b) => string.Equals(a, b, StringComparison.OrdinalIgnoreCase);
 
-    // plugin.yml at the commit, read by ProLeak's own parser; its version and id must be the request's.
-    private static async Task<PluginManifest?> Manifest(IGitHubReader gh, string repo, Request r, List<string> problems)
+    // plugin.yml at the commit, read by ProLeak's own parser; its version must be the request's, and its
+    // id the one the plugin is listed under (listedId), or for a new plugin its author and repository.
+    private static async Task<PluginManifest?> Manifest(IGitHubReader gh, string repo, Request r, string? listedId, List<string> problems)
     {
         var bytes = await gh.FileAt(repo, r.Commit, "plugin.yml");
         if (bytes == null) { problems.Add($"plugin.yml: the commit {Short(r.Commit)} has no plugin.yml at the repository's root"); return null; }
@@ -125,6 +128,11 @@ internal static class RequestCheck
             return null;
         }
         if (!m.Version.Equals(r.Version)) { problems.Add($"{RequestForm.VersionField}: plugin.yml says version {m.Version}, the request {r.Version}"); }
+        if (listedId != null)
+        {
+            if (m.Id != listedId) { problems.Add($"plugin.yml id must stay {listedId}, the id the plugin is listed under, not {m.Id}"); }
+            return m;
+        }
         var id = PluginId.From(m.Author, repo.Split('/')[1]);
         if (m.Id != id) { problems.Add($"plugin.yml id must be {id} (its author, then the repository's name), not {m.Id}"); }
         return m;
@@ -161,8 +169,9 @@ internal static class RequestCheck
         }
     }
 
-    // An update: a higher version at a new commit, notes, and every approved (commit, version) pair still as approved.
-    private static async Task UpdateProblems(IGitHubReader gh, RegistryEntry entry, Request r, List<string> problems)
+    // An update: a higher version at a new commit, notes, and every approved (commit, version) pair still as
+    // approved in repo, the listed repository under its current name.
+    private static async Task UpdateProblems(IGitHubReader gh, RegistryEntry entry, string repo, Request r, List<string> problems)
     {
         foreach (var used in entry.Versions.Where(v => v.Commit == r.Commit))
         {
@@ -174,7 +183,7 @@ internal static class RequestCheck
         foreach (var v in entry.Versions)
         {
             var tag = "v" + v.Version;
-            if (!await gh.CommitExists(entry.Repo, v.Commit) || await gh.TagCommit(entry.Repo, tag) != v.Commit)
+            if (!await gh.CommitExists(repo, v.Commit) || await gh.TagCommit(repo, tag) != v.Commit)
             {
                 problems.Add($"{tag} must still point at {Short(v.Commit)}, the commit approved for {v.Version}; restore it first");
             }
