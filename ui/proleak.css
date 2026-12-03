@@ -91,6 +91,9 @@
   box-shadow: 1px 1px 0 rgba(0, 0, 0, 0.2); }
 .proleak-small.proleak-kofi:hover { background: #ff6433; border-color: white; color: white; opacity: 0.85; }
 .proleak-row-end { text-align: right; }
+/* The buttons on a notification card, under its text. */
+.proleak-card-actions { margin-top: 10px; text-align: right; }
+.proleak-card-actions .proleak-small { margin: 0; font-size: 1.15em; }
 .proleak-playback-bar { position: fixed; z-index: 40; top: 1vh; left: 50%; transform: translateX(-50%); white-space: nowrap; text-align: center; }
 /* Right under the top bar's pause button. */
 #Masthead > .proleak-playback-bar { position: absolute; top: 100%; left: 50%; right: auto; margin-top: 2px; }

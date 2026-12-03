@@ -35,6 +35,9 @@ internal sealed class UiHost
     /// <summary>The player pressed the game's button for the last end screen.</summary>
     public event Action? EndScreenAsked;
 
+    /// <summary>The player pressed the restart button on the card of an installed ProLeak update.</summary>
+    public event Action? RestartAsked;
+
     /// <summary>A control of the playback bar was used (pause, play, rate, seek, previous, next, quit), with its value.</summary>
     public event Action<string, float>? PlaybackButton;
 
@@ -284,6 +287,11 @@ internal sealed class UiHost
             if (m.Op == "postgame.reopen")
             {
                 EndScreenAsked?.Invoke();
+                return;
+            }
+            if (m.Op == "core.restart")
+            {
+                if (m.Owner == "core") { RestartAsked?.Invoke(); }
                 return;
             }
             if (m.Op == "overview.hover")

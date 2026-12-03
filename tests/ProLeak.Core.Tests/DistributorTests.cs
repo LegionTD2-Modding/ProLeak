@@ -752,8 +752,10 @@ public class DistributorTests : IDisposable
         PublishCore("0.4.0");
         var d = Make();
         d.Start();
+        Assert.False(d.RestartPending);
         Assert.Null(d.UpdateCore());
         Assert.Equal("restart", Core(d)["state"]);
+        Assert.True(d.RestartPending);
         Assert.Equal("core-0.4.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
         Assert.False(File.Exists(Path.Combine(Game, "BepInEx", "core", "BepInEx.dll")));
         Assert.Contains("restart", d.UpdateCore());
@@ -768,6 +770,7 @@ public class DistributorTests : IDisposable
         d.Start();
         Assert.Null(d.UpdateCore());
         Assert.Equal("failed", Core(d)["state"]);
+        Assert.False(d.RestartPending);
         Assert.Contains("checksum", Core(d)["error"] as string);
         Assert.Equal("core-0.3.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
         Assert.False(Directory.Exists(Path.Combine(Game, "ProLeak", "update")));
@@ -1073,7 +1076,8 @@ public class DistributorTests : IDisposable
         Assert.Empty(_host.Replaced);
         var notice = Assert.Single(notices);
         Assert.Equal("ProLeak updated to 0.4.0", notice.Header);
-        Assert.Equal("notes Restart the game to use it.", notice.Text);
+        Assert.Equal("Restart the game to use it.", notice.Text);
+        Assert.Equal("Restart the game", notice.Restart);
     }
 
     [Fact]

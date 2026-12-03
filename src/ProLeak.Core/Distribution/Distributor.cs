@@ -149,6 +149,12 @@ public sealed class Distributor
         _cachePath = Path.Combine(options.GameRoot, "ProLeak", "cache", "registry.json");
     }
 
+    /// <summary>
+    /// Main thread. True once a ProLeak update is installed: it runs after the game restarts,
+    /// which only then may be asked for.
+    /// </summary>
+    public bool RestartPending => _coreState == "restart";
+
     /// <summary>Raised on the main thread when an update was applied (a plugin, or ProLeak for the next launch).</summary>
     public event Action<UpdateNotice>? Updated;
 
@@ -541,7 +547,7 @@ public sealed class Distributor
                     _coreState = "restart";
                     _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
                     Raise();
-                    Updated?.Invoke(UpdateNotice.ForCore(release));
+                    Updated?.Invoke(UpdateNotice.ForCore(release.Version));
                     UpdateAtStartWhenReady();
                 });
         });

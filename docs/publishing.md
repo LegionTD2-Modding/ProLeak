@@ -206,8 +206,9 @@ version is newer and fits the running ProLeak updates: ProLeak unloads it, swaps
 of the approved commit and loads them. A plugin whose new version needs a newer ProLeak keeps
 its current version, and the Mods menu says which ProLeak it needs.
 
-Each applied update shows one card in the main menu, in green, with the notes approved for that
-version (for ProLeak, the first paragraph of its release notes). If a new version fails to load
+Each applied update shows one card in the main menu, in green. A plugin's card carries the notes
+approved for that version. ProLeak's card says to restart the game and has a button that quits
+the game and starts it again. If a new version fails to load
 (its `plugin.yml` is refused or `on_load` raises), ProLeak puts the previous files back, loads
 them again and shows the reason; the plugin's entry in the Mods menu then offers
 "Update to x.y.z" to try again.

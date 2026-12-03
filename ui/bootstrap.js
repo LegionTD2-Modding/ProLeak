@@ -6,9 +6,11 @@
   // The game's own red for a notification that reports an error (its friend request failures).
   var ErrorCard = { backgroundColor: 'rgba(144, 0, 0, 0.75)', border: '1px solid #ffbfbf' };
   var ErrorHeader = { backgroundColor: 'rgba(210, 85, 85, 0.75)', color: 'white' };
-  // An update card: a calm green, so it reads as news rather than a fault.
-  var UpdateCard = { backgroundColor: 'rgba(24, 96, 52, 0.75)', border: '1px solid #b6f2c8' };
-  var UpdateHeader = { backgroundColor: 'rgba(46, 160, 67, 0.75)', color: 'white' };
+  // An update card: a bright green that reads as news rather than a fault, half again as wide
+  // as the game's cards and growing to the left, so its text and button fit.
+  var UpdateCard = { backgroundColor: 'rgba(22, 110, 56, 0.95)', border: '2px solid #7dffa8',
+    boxShadow: '0 0 16px rgba(60, 220, 110, 0.85)', width: '600px', marginLeft: '-200px' };
+  var UpdateHeader = { backgroundColor: 'rgba(46, 160, 67, 0.95)', color: 'white', fontSize: '1.3em' };
   // `back`: by page id, the page it was opened from, which Back goes to before the game's menu.
   var P = window.ProLeak = { menus: { main: [], game: [] }, pages: {}, open: null, opening: null, host: null, view: '',
     panels: {}, scripts: {}, back: {} };
@@ -47,6 +49,12 @@
   // The HUD actions' tooltips, reported to plugins, which may open their extended text.
   var Tooltips = window.ProLeakTooltips ? ProLeakTooltips.create(engine, Redraw, function (m) { send(m); }) : null;
   if (Boards) { window.addEventListener('resize', function () { Boards.resized(); }); }
+  // The restart button on the card of an installed ProLeak update. The game's card has no
+  // buttons, so the click is caught on its way down; the card then closes on the same click.
+  window.addEventListener('mousedown', function (ev) {
+    var t = ev.target;
+    if (ev.button === 0 && t && (' ' + t.className + ' ').indexOf(' proleak-restart ') >= 0) { send({ op: 'core.restart', id: 'core/restart' }); }
+  }, true);
   // A watched game's chat switch, over the menu buttons.
   // The game's own in-game chat empties when the switch hides it.
   function clearGameChat() {
@@ -364,12 +372,17 @@
     },
     // The launcher shows client notifications; in a match only the game feed is on screen. A card
     // kept until closed stays a day (a click closes it; the game's timer cannot wait much longer),
-    // an error card wears the game's own red and an update card a calm green.
+    // an error card wears the game's own red and an update card a bright green (a ProLeak update's
+    // card carries a button that restarts the game).
     'toast': function (m) {
       var seconds = m.until_closed ? CardDay : m.seconds;
       if (window.globalState && globalState.isInGame) { engine.trigger('displayGameText', m.header, m.text, seconds * 1000); }
       else if (m.tone === 'error') { engine.trigger('displayClientNotificationWithStyle', m.header, m.text, seconds, ErrorCard, ErrorHeader); }
-      else if (m.tone === 'update') { engine.trigger('displayClientNotificationWithStyle', m.header, m.text, seconds, UpdateCard, UpdateHeader); }
+      else if (m.tone === 'update') {
+        var content = m.restart ? m.text + '<div class="proleak-card-actions"><div class="button proleak-small proleak-good proleak-restart">'
+          + escapeHtml(m.restart) + '</div></div>' : m.text;
+        engine.trigger('displayClientNotificationWithStyle', m.header, content, seconds, UpdateCard, UpdateHeader);
+      }
       else { engine.trigger('displayClientNotification', m.header, m.text, seconds); }
     },
     // The game's own right-click menu, where the click was: x and y are fractions of the screen

@@ -68,6 +68,7 @@ public static class UiProtocol
         ["cameras.tune"] = new[] { "id" },
         ["gamemenu.through"] = new[] { "id" },
         ["hud.click"] = new[] { "id" },
+        ["core.restart"] = new[] { "id" },
     };
 
     // Outgoing op -> id fields (dotted paths) that must start with the sender.

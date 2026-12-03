@@ -197,8 +197,25 @@ test('an update card wears a calm green, not the error red', () => {
   b.toPage({ op: 'toast', header: 'Unit view updated to 0.4.0', text: 'Adds a free camera.', seconds: 15, until_closed: true, tone: 'update' });
   const [name, header, text, seconds, card, title] = b.triggered[b.triggered.length - 1];
   assert.deepStrictEqual([name, header, text, seconds], ['displayClientNotificationWithStyle', 'Unit view updated to 0.4.0', 'Adds a free camera.', 86400]);
-  assert.deepStrictEqual(card, { backgroundColor: 'rgba(24, 96, 52, 0.75)', border: '1px solid #b6f2c8' });
-  assert.deepStrictEqual(title, { backgroundColor: 'rgba(46, 160, 67, 0.75)', color: 'white' });
+  assert.strictEqual(card.backgroundColor, 'rgba(22, 110, 56, 0.95)');
+  assert.strictEqual(card.width, '600px');
+  assert.strictEqual(title.color, 'white');
+  assert.ok(!text.includes('proleak-restart'));
+});
+
+test('a ProLeak update card carries a restart button that asks C# to restart', () => {
+  const b = loadBootstrap();
+  b.toPage({ op: 'toast', header: 'ProLeak updated to 0.4.0', text: 'Restart the game to use it.', seconds: 15, until_closed: true,
+    tone: 'update', restart: 'Restart <now>' });
+  const text = b.triggered[b.triggered.length - 1][2];
+  assert.ok(text.startsWith('Restart the game to use it.<div class="proleak-card-actions">'));
+  assert.ok(text.includes('class="button proleak-small proleak-good proleak-restart">Restart &lt;now&gt;</div>'));
+  const press = (className, button) => b.windowEvents.mousedown.forEach((fn) => fn({ target: { className }, button }));
+  press('content', 0);
+  press('button proleak-small proleak-good proleak-restart', 2);
+  assert.ok(!b.sent.some((m) => m.op === 'core.restart'));
+  press('button proleak-small proleak-good proleak-restart', 0);
+  assert.deepStrictEqual(b.sent[b.sent.length - 1], { op: 'core.restart', id: 'core/restart' });
 });
 
 test('a card kept until closed stays a day, and an error card is red', () => {

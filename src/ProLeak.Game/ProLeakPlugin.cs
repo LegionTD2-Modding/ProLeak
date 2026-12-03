@@ -20,10 +20,12 @@ using CoreLevel = ProLeak.Core.Logging.LogLevel;
 
 namespace ProLeak.Game;
 
-[BepInProcess("Legion TD 2.exe")]
+[BepInProcess(GameExe)]
 [BepInPlugin(Guid, Name, Version)]
 public sealed class ProLeakPlugin : BaseUnityPlugin
 {
+    /// <summary>The game's executable, in the game folder.</summary>
+    public const string GameExe = "Legion TD 2.exe";
     public const string Guid = "ltd2.proleak";
     public const string Name = "ProLeak";
     public const string Version = "0.1.0";
@@ -127,6 +129,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ui.GroundArt.Root = UiHost.Aeon;
             Ui.SolidPixels.Cache = new ProLeak.Core.Ui.SolidCache(Path.Combine(paths.Root, "cache", "solid"), Ui.SolidPixels.Png);
             UiHost.EndScreenAsked += ReopenEndScreen;
+            UiHost.RestartAsked += () => RestartGame(paths);
             UiHost.PlaybackButton += (button, value) => _local?.PressPlaybackButton(button, value);
             UiHost.Install();
         }
@@ -480,6 +483,42 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     // Hooks not to patch: missing in this game version, or changed and not run anyway.
     private IReadOnlyCollection<HookTarget> Skipped(IReadOnlyCollection<HookTarget> unresolved) =>
         unresolved.Concat(HookTable.All.Where(t => !Features.Allowed("hook." + t.Id))).Distinct().ToList();
+
+    // The restart button on the card of an installed ProLeak update. ProLeak's Python waits for
+    // this process to end, then starts the game again with its arguments; the game quits its own way.
+    private void RestartGame(GamePaths paths)
+    {
+        if (_distributor?.RestartPending != true)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "restart refused: no ProLeak update waits for it");
+            return;
+        }
+        try
+        {
+            var helper = Path.Combine(new[] { paths.Lib }.Concat(GameRestart.Helper).ToArray());
+            var args = Environment.GetCommandLineArgs().Skip(1);
+            var pid = System.Diagnostics.Process.GetCurrentProcess().Id;
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(Path.Combine(paths.PythonDir, "pythonw.exe"),
+                GameRestart.Arguments(helper, pid, Path.Combine(paths.GameRoot, GameExe), args))
+            {
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                WorkingDirectory = paths.GameRoot,
+            });
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, "restart: " + e);
+            UiHost?.Send(ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
+            {
+                ["op"] = "toast", ["header"] = "The game could not restart", ["text"] = Reason(e) + ". Quit and start it again.",
+                ["seconds"] = 15, ["until_closed"] = true, ["tone"] = "error",
+            }));
+            return;
+        }
+        _log.Log(LogHub.CoreSource, CoreLevel.Info, "restarting the game for the ProLeak update");
+        ClientApi.QuitApplication();
+    }
 
     // The game opens the last end screen only with a saved game id; after a ProLeak game it is
     // blank, so ProLeak opens the end screen the client still holds.

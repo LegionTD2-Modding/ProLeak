@@ -8,15 +8,6 @@ namespace ProLeak.Core.Tests;
 
 public class UpdateNoticeTests
 {
-    private static Release Rel(string body) => Release.Parse(Json.Write(new Dictionary<string, object?>
-    {
-        ["tag_name"] = "v0.4.0",
-        ["zipball_url"] = "https://api.github.com/repos/a/b/zipball/v0.4.0",
-        ["html_url"] = "https://github.com/a/b/releases/tag/v0.4.0",
-        ["body"] = body,
-        ["assets"] = new List<object?>(),
-    }), allowFile: false).Release!;
-
     [Fact]
     public void APluginNoticeIsItsNameVersionAndNotes()
     {
@@ -25,24 +16,21 @@ public class UpdateNoticeTests
     }
 
     [Fact]
-    public void AProLeakNoticeIsTheFirstParagraphAsPlainText()
+    public void AProLeakNoticeSaysOnlyToRestart()
     {
-        var n = UpdateNotice.ForCore(Rel("## What's new\r\n\r\nFaster **replays** and [a new site](https://x.example) for `plugins`.\n\nSecond paragraph."));
-        Assert.Equal("ProLeak updated to 0.4.0", n.Header);
-        Assert.Equal("Faster replays and a new site for plugins. Restart the game to use it.", n.Text);
+        var n = UpdateNotice.ForCore(SemVer.Parse("0.4.0"));
+        Assert.Equal(("ProLeak updated to 0.4.0", "Restart the game to use it.", "Restart the game"), (n.Header, n.Text, n.Restart));
     }
 
     [Fact]
-    public void ALongProLeakNoticeIsCutOnAWord()
+    public void OnlyAProLeakCardCarriesTheRestartButton()
     {
-        var n = UpdateNotice.ForCore(Rel(string.Join(" ", System.Linq.Enumerable.Repeat("word", 100))));
-        Assert.EndsWith("word... Restart the game to use it.", n.Text);
-        Assert.True(n.Text.Length <= 300 + "... Restart the game to use it.".Length);
+        var core = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(JsonTree.Parse(UpdateNotice.ForCore(SemVer.Parse("0.4.0")).ToastJson()));
+        Assert.Equal("Restart the game", core["restart"]);
+        var plugin = Assert.IsAssignableFrom<IReadOnlyDictionary<string, object?>>(JsonTree.Parse(
+            UpdateNotice.ForPlugin("Unit view", new RegistryVersion(SemVer.Parse("0.4.0"), new string('a', 40), "Adds a free camera.")).ToastJson()));
+        Assert.False(plugin.ContainsKey("restart"));
     }
-
-    [Fact]
-    public void AProLeakReleaseWithoutNotesSaysOnlyToRestart() =>
-        Assert.Equal("Restart the game to use it.", UpdateNotice.ForCore(Rel("")).Text);
 
     [Fact]
     public void TheCardStaysUntilClosedInTheUpdateTone()
