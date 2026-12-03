@@ -32,12 +32,22 @@ def wait_for_exit(pid):
         kernel32.CloseHandle(handle)
 
 
-def main(argv, wait=wait_for_exit, start=subprocess.Popen):
+def game_environment(environ):
+    """`environ` without Doorstop's variables.
+
+    The game hands its environment down to this script, and Doorstop marks the game it loaded
+    into with DOORSTOP_INITIALIZED. A game started with that mark skips Doorstop, and with it
+    BepInEx and ProLeak.
+    """
+    return {key: value for key, value in environ.items() if not key.upper().startswith("DOORSTOP_")}
+
+
+def main(argv, wait=wait_for_exit, start=subprocess.Popen, environ=os.environ):
     """Wait for the process `argv[0]`, then start `argv[1:]` from the game's folder."""
     if len(argv) < 2 or not argv[0].isdigit():
         return 2
     wait(int(argv[0]))
-    start(argv[1:], cwd=os.path.dirname(argv[1]) or None)
+    start(argv[1:], cwd=os.path.dirname(argv[1]) or None, env=game_environment(environ))
     return 0
 
 
