@@ -27,6 +27,7 @@ public class PrTextTests
         Assert.Equal("Plugin: Unit view (kidev.unit-pov)", PrText.IssueTitle(Ok(false, "").Manifest.Name, "kidev.unit-pov"));
         var yml = RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: \"Unit <b>view</b> #1\"");
         Assert.Equal("Plugin: Unit b view /b 1 (kidev.unit-pov)", PrText.IssueTitle(Ok(false, "", yml).Manifest.Name, "kidev.unit-pov"));
+        Assert.Equal("Plugin: Unit view v0.3.0 (kidev.unit-pov)", PrText.IssueTitle("Unit view", "kidev.unit-pov", "0.3.0"));
     }
 
     [Fact]

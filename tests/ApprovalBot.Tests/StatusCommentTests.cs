@@ -14,7 +14,7 @@ public class StatusCommentTests
         var s = new BotState
         {
             Phase = Phase.Pending, Listed = true, ListedVersion = "0.3.0", OpenPr = 7, PrCount = 2, Key = "k --> <x>",
-            Id = "kidev.unit-pov", Name = "Unit view", Repo = "LegionTD2-Modding/Unit-POV", PendingVersion = "0.4.0", ApprovedBy = "reviewer",
+            Id = "kidev.unit-pov", Name = "Unit view", PendingName = "Unit View", Repo = "LegionTD2-Modding/Unit-POV", PendingVersion = "0.4.0", ApprovedBy = "reviewer",
             PendingChange = Change.Description, DuplicateOf = 2,
         };
         s.History.Add(new HistoryLine("2026-10-27", "kidev requests approval for Unit view v0.3.0 (8b96e20): See the game.", "https://c/1", 4, "https://p/4", null));
@@ -32,7 +32,7 @@ public class StatusCommentTests
         Assert.Equal((s.Phase, s.Listed, s.ListedVersion, s.OpenPr, s.PrCount, s.Key, s.Id, s.Name, s.Repo, s.PendingVersion, s.ApprovedBy),
             (back.Phase, back.Listed, back.ListedVersion, back.OpenPr, back.PrCount, back.Key, back.Id, back.Name, back.Repo, back.PendingVersion, back.ApprovedBy));
         Assert.Equal(s.History, back.History);
-        Assert.Equal((s.PendingChange, s.DuplicateOf), (back.PendingChange, back.DuplicateOf));
+        Assert.Equal((s.PendingChange, s.DuplicateOf, s.PendingName), (back.PendingChange, back.DuplicateOf, back.PendingName));
     }
 
     [Fact]

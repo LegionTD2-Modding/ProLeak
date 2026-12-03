@@ -35,7 +35,10 @@ internal sealed class BotState
     // The request fields last read; an edit that leaves them as they were changes nothing.
     public string? Key;
     public string? Id;
+    // The name the issue shows: the approved one once listed, the requested one until then.
     public string? Name;
+    // The name in plugin.yml at the requested commit.
+    public string? PendingName;
     public string? Repo;
     public string? PendingVersion;
     public Change? PendingChange;
@@ -46,7 +49,7 @@ internal sealed class BotState
     public BotState Copy() => new()
     {
         Phase = Phase, Listed = Listed, ListedVersion = ListedVersion, OpenPr = OpenPr, PrCount = PrCount, Key = Key, Id = Id,
-        Name = Name, Repo = Repo, PendingVersion = PendingVersion, PendingChange = PendingChange, ApprovedBy = ApprovedBy, DuplicateOf = DuplicateOf,
+        Name = Name, PendingName = PendingName, Repo = Repo, PendingVersion = PendingVersion, PendingChange = PendingChange, ApprovedBy = ApprovedBy, DuplicateOf = DuplicateOf,
         History = new List<HistoryLine>(History),
     };
 

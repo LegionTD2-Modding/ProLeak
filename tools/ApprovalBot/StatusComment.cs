@@ -89,7 +89,7 @@ internal static class StatusComment
     private static string State(BotState s) => Json.Write(new Dictionary<string, object?>
     {
         ["phase"] = s.Phase.ToString(), ["listed"] = s.Listed, ["listed_version"] = s.ListedVersion, ["open_pr"] = s.OpenPr,
-        ["pr_count"] = s.PrCount, ["key"] = s.Key, ["id"] = s.Id, ["name"] = s.Name, ["repo"] = s.Repo,
+        ["pr_count"] = s.PrCount, ["key"] = s.Key, ["id"] = s.Id, ["name"] = s.Name, ["pending_name"] = s.PendingName, ["repo"] = s.Repo,
         ["pending_version"] = s.PendingVersion, ["pending_change"] = s.PendingChange?.ToString(), ["approved_by"] = s.ApprovedBy,
         ["duplicate_of"] = s.DuplicateOf,
         ["history"] = s.History.Select(h => new Dictionary<string, object?>
@@ -110,6 +110,7 @@ internal static class StatusComment
             Key = JsonTree.Str(o, "key"),
             Id = JsonTree.Str(o, "id"),
             Name = JsonTree.Str(o, "name"),
+            PendingName = JsonTree.Str(o, "pending_name"),
             Repo = JsonTree.Str(o, "repo"),
             PendingVersion = JsonTree.Str(o, "pending_version"),
             PendingChange = Enum.TryParse<Change>(JsonTree.Str(o, "pending_change"), out var c) ? c : null,

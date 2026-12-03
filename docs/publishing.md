@@ -101,7 +101,11 @@ Leave the issue's title as GitHub fills it in. The bot names the issue and puts 
 whenever someone changes it:
 
 - until the request passes, after the repository: `Plugin: username/repo-name (temporary title)`;
-- once it passes, after the `name` and `id` in `plugin.yml`: `Plugin: My plugin (username.repo-name)`.
+- once it passes, after the `name` and `id` in `plugin.yml`: `Plugin: My plugin (username.repo-name)`;
+- once a maintainer approves it, after the approved version too: `Plugin: My plugin v1.0.0 (username.repo-name)`.
+
+An update changes the title only when a maintainer approves it. A new `name` in `plugin.yml`,
+even one that only changes case, shows in the title from then on.
 
 The Mods menu shows the plugin's name, author and icon from `plugin.yml` at the approved commit,
 and the description from the request. The description is plain text: each run of characters
@@ -119,7 +123,8 @@ reopen it). Closing the issue yourself withdraws the request; reopening it takes
    the plugin, and the history of the request, each line linked to the comment and the pull
    request it concerns.
 2. It checks the request (see the list below). When a check fails, it lists the problems; edit
-   the first post to fix them.
+   the first post to fix them. The bot reads only the first post: comments on the issue are for
+   people and change nothing.
 3. When every check passes, it opens a pull request in ProLeakApprovedPlugins that adds the
    plugin's submodule at the commit and its entry in `approved.json`, and asks the Reviewers
    team to review it. Only the bot touches git.

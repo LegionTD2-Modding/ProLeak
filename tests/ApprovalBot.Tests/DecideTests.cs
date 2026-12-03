@@ -92,6 +92,29 @@ public class DecideTests
         Assert.Null(Decide.Retitle(Pending(), Named, Repo));
         var withdrawn = Decide.Next(new IssueClosed("kidev", ByAuthor: true, ByBot: false), Pending()).Next;
         Assert.Null(Decide.Retitle(withdrawn, "My plugin", Repo));
+        Assert.Equal("Plugin: Unit view v0.3.0 (kidev.unit-pov)", Decide.Retitle(Listed(), Named, Repo));
+    }
+
+    [Fact]
+    public void TheIssueTitleTakesTheVersionAndNameOfEachApprovedUpdateWhenItMerges()
+    {
+        var (listed, merged) = Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), Pending());
+        Assert.Equal("Plugin: Unit view v0.3.0 (kidev.unit-pov)", One<SetIssueTitle>(merged).Title);
+
+        // The update renames the plugin by case only; the title keeps the approved name and version meanwhile.
+        var yml = RequestCheckTests.Yml("0.4.0").Replace("name: Unit view", "name: Unit View");
+        var renamed = new Checked(Repo, "kidev.unit-pov", ManifestParser.Parse(yml, "kidev.unit-pov").Manifest!, Change.Update, "Renames it.");
+        var (pending, edited) = Decide.Next(Edit(Req("0.4.0", C040, "Renames it."), renamed), listed);
+        Assert.Equal("Plugin: Unit view v0.3.0 (kidev.unit-pov)", One<SetIssueTitle>(edited).Title);
+        Assert.Null(Decide.Retitle(pending, "Plugin: Unit view v0.3.0 (kidev.unit-pov)", Repo));
+        pending.OpenPr = 5;
+        var (changes, _) = Decide.Next(Review("changes_requested", pr: 5), pending);
+        Assert.Equal("Plugin: Unit view v0.3.0 (kidev.unit-pov)", Decide.Retitle(changes, "x", Repo));
+
+        var (updated, done) = Decide.Next(new PrClosed(5, Merged: true, ByBot: false, By: "reviewer"), pending);
+        Assert.Equal("Plugin: Unit View v0.4.0 (kidev.unit-pov)", One<SetIssueTitle>(done).Title);
+        Assert.Equal("Plugin Unit View (v0.4.0) approved by reviewer and added", One<Note>(done).History);
+        Assert.Null(Decide.Retitle(updated, "Plugin: Unit View v0.4.0 (kidev.unit-pov)", Repo));
     }
 
     [Fact]
@@ -317,7 +340,7 @@ public class DecideTests
     public void TheApprovedCommentShowsThePluginsNameAsPlainText()
     {
         var s = Pending();
-        s.Name = "@org/reviewers <b>";
+        s.PendingName = "@org/reviewers <b>";
         var comment = One<Note>(Decide.Next(new PrClosed(4, Merged: true, ByBot: false, By: "reviewer"), s).Actions).Comment!;
         Assert.Contains("Approved: org/reviewers b v0.3.0", comment);
     }

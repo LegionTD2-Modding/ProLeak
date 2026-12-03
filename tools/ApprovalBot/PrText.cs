@@ -9,8 +9,12 @@ namespace ProLeak.ApprovalBot;
 /// </summary>
 internal static class PrText
 {
-    /// <summary>The issue's title, after the plugin: <c>Plugin: Unit view (kidev.unit-pov)</c>.</summary>
-    public static string IssueTitle(string? name, string id) => $"Plugin: {Quote.Name(name, id)} ({id})";
+    /// <summary>
+    /// The issue's title, after the plugin and its approved <paramref name="version"/> once it has one:
+    /// <c>Plugin: Unit view (kidev.unit-pov)</c>, then <c>Plugin: Unit view v0.3.0 (kidev.unit-pov)</c>.
+    /// </summary>
+    public static string IssueTitle(string? name, string id, string? version = null) =>
+        version == null ? $"Plugin: {Quote.Name(name, id)} ({id})" : $"Plugin: {Quote.Name(name, id)} v{version} ({id})";
 
     /// <summary>The issue's title until the request passes, after the repository it names.</summary>
     public static string TemporaryIssueTitle(string repo) => $"Plugin: {repo} (temporary title)";

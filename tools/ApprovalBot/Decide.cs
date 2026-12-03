@@ -106,15 +106,18 @@ internal static class Decide
 
     /// <summary>
     /// The title the issue takes when it reads <paramref name="title"/>, while the request lasts: after the
-    /// plugin once the request passed, until then after <paramref name="repo"/>, the repository the
-    /// request names. Null when the title stays.
+    /// plugin and its approved version once listed, after the plugin alone once the request passed, until
+    /// then after <paramref name="repo"/>, the repository the request names. Null when the title stays.
     /// </summary>
     public static string? Retitle(BotState s, string title, string? repo)
     {
         if (s.Final) { return null; }
-        var named = s.Id is { } id ? PrText.IssueTitle(s.Name, id) : repo is { } r ? PrText.TemporaryIssueTitle(r) : null;
+        var named = Title(s) ?? (repo is { } r ? PrText.TemporaryIssueTitle(r) : null);
         return named == title ? null : named;
     }
+
+    // The issue's title after the plugin, or null until the request passed.
+    private static string? Title(BotState s) => s.Id is { } id ? PrText.IssueTitle(s.Name, id, s.Listed ? s.ListedVersion : null) : null;
 
     private static IReadOnlyList<string> With(bool listed, string label) => listed ? new[] { BotLabels.Approved, label } : new[] { label };
 
@@ -176,7 +179,9 @@ internal static class Decide
         n.Phase = Phase.Pending;
         n.PendingChange = ok.Kind;
         n.Id = ok.Id;
-        n.Name = ok.Manifest.Name;
+        n.PendingName = ok.Manifest.Name;
+        // A listed plugin keeps its approved name until the change merges.
+        if (!n.Listed || n.Name == null) { n.Name = ok.Manifest.Name; }
         n.Repo = ok.Repo;
         n.PendingVersion = r.Version.ToString();
         n.ApprovedBy = null;
@@ -200,7 +205,7 @@ internal static class Decide
             _ => BotLabels.NewPlugin,
         }));
         actions.Add(new SetIssueLabels(n.Listed ? new[] { BotLabels.Approved, BotLabels.UpdatePending } : new[] { BotLabels.Pending }));
-        actions.Add(new SetIssueTitle(PrText.IssueTitle(ok.Manifest.Name, ok.Id)));
+        actions.Add(new SetIssueTitle(Title(n)!));
         var name = Quote.Name(ok.Manifest.Name, ok.Id);
         var history = ok.Kind switch
         {
@@ -224,6 +229,7 @@ internal static class Decide
         var wasChanging = n.Phase is Phase.Pending or Phase.Changes;
         n.Phase = Phase.Approved;
         n.PendingVersion = n.ListedVersion;
+        n.PendingName = n.Name;
         n.PendingChange = null;
         n.ApprovedBy = null;
         if (!wasChanging) { return (n, actions); }
@@ -327,16 +333,18 @@ internal static class Decide
         var n = s.Copy();
         if (c.Merged)
         {
-            var name = Quote.Name(n.Name, n.Id ?? "");
             var described = n.PendingChange == Change.Description;
             n.Listed = true;
             n.ListedVersion = n.PendingVersion;
+            n.Name = n.PendingName ?? n.Name;
+            var name = Quote.Name(n.Name, n.Id ?? "");
             n.Phase = Phase.Approved;
             n.OpenPr = null;
             n.PendingChange = null;
             return (n, new BotAction[]
             {
                 new SetIssueLabels(new[] { BotLabels.Approved }),
+                new SetIssueTitle(PrText.IssueTitle(n.Name, n.Id ?? "", n.ListedVersion)),
                 described
                     ? new Note($"Approved: the new description of {name} is in the registry.",
                         $"Description of {name} approved by {n.ApprovedBy ?? c.By} and changed", true)
