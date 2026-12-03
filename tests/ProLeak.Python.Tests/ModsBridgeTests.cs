@@ -130,6 +130,11 @@ public class ModsBridgeTests
     private sealed class Offline : ProLeak.Core.Distribution.IFetch
     {
         public void Fetch(string url, long maxBytes, System.Action<byte[]?, string?> done) => done(null, "offline");
+
+        public void FetchIfChanged(string url, long maxBytes, string? etag, System.Action<ProLeak.Core.Distribution.Fetched> done) =>
+            done(new ProLeak.Core.Distribution.Fetched(null, null, false, "offline"));
+
+        public void Locate(string url, System.Action<string?, string?> done) => done(null, "offline");
     }
 
     [Fact]

@@ -10,10 +10,50 @@ using ProLeak.Core.Versioning;
 
 namespace ProLeak.Core.Distribution;
 
-/// <summary>Downloads a URL. <paramref name="done"/> runs on the main thread with the bytes or an error.</summary>
+/// <summary>Downloads URLs. Each <c>done</c> runs on the main thread.</summary>
 public interface IFetch
 {
+    /// <summary>Downloads <paramref name="url"/>: <paramref name="done"/> gets the bytes or an error.</summary>
     void Fetch(string url, long maxBytes, Action<byte[]?, string?> done);
+
+    /// <summary>
+    /// Downloads <paramref name="url"/>, sending <paramref name="etag"/> (the ETag of a copy held,
+    /// or null) as <c>If-None-Match</c>. A server that finds the copy current answers 304 without
+    /// a body. With an ETag the wait is shorter than <see cref="Fetch"/>'s, since the held copy
+    /// stands in on a failure.
+    /// </summary>
+    void FetchIfChanged(string url, long maxBytes, string? etag, Action<Fetched> done);
+
+    /// <summary>
+    /// Asks for <paramref name="url"/> without following its redirect: <paramref name="done"/>
+    /// gets the absolute address it redirects to, or an error (an HTTP error status, or an answer
+    /// that does not redirect). The wait is as short as <see cref="FetchIfChanged"/>'s.
+    /// </summary>
+    void Locate(string url, Action<string?, string?> done);
+}
+
+/// <summary>The answer to <see cref="IFetch.FetchIfChanged"/>.</summary>
+public sealed class Fetched
+{
+    public Fetched(byte[]? data, string? etag, bool unchanged, string? error)
+    {
+        Data = data;
+        ETag = etag;
+        Unchanged = unchanged;
+        Error = error;
+    }
+
+    /// <summary>The body of a 200 answer, else null.</summary>
+    public byte[]? Data { get; }
+
+    /// <summary>The ETag of a 200 answer, when the server sent one.</summary>
+    public string? ETag { get; }
+
+    /// <summary>True for a 304 answer: the held copy is current.</summary>
+    public bool Unchanged { get; }
+
+    /// <summary>Why the download failed, else null.</summary>
+    public string? Error { get; }
 }
 
 /// <summary>
@@ -60,10 +100,11 @@ public sealed class DistributorOptions
     public Action<string> Log { get; set; } = _ => { };
 
     /// <summary>
-    /// Whether <see cref="Distributor.Start"/> applies updates itself: ProLeak first, then each
-    /// installed registry plugin whose approved update fits the running ProLeak.
+    /// Whether each check for updates (<see cref="Distributor.Start"/>, <see cref="Distributor.Recheck"/>)
+    /// applies them itself: ProLeak first, then each installed registry plugin whose approved
+    /// update fits the running ProLeak.
     /// </summary>
-    public bool UpdateAtStart { get; set; } = true;
+    public bool ApplyUpdates { get; set; } = true;
 
     /// <summary>
     /// Whether developer mode is on, read each time: it lets a plugin folder be imported
@@ -81,8 +122,11 @@ public sealed class Distributor
 {
     public const long MaxCoreBytes = 64L * 1024 * 1024;
     private const long MaxTextBytes = 1024 * 1024;
-    private static readonly TimeSpan CacheFor = TimeSpan.FromHours(1);
     private static readonly TimeSpan RetryFailedAfter = TimeSpan.FromMinutes(1);
+    // The shortest time between two checks for updates.
+    private static readonly TimeSpan RecheckAfter = TimeSpan.FromMinutes(1);
+    // A saved answer that no check used for this long leaves the cache.
+    private static readonly TimeSpan KeepUnused = TimeSpan.FromDays(30);
 
     private sealed class Lookup
     {
@@ -95,8 +139,8 @@ public sealed class Distributor
         public string? IconPath;
     }
 
-    // A lookup holds for the hour the cache does; one that never read a plugin.yml, for a minute.
-    private bool Current(Lookup look) => _opt.Clock() - look.At < (look.Version != null ? CacheFor : RetryFailedAfter);
+    // A lookup that read its plugin.yml holds until the next check looks again; one that did not, for a minute.
+    private bool Current(Lookup look) => look.Version != null || _opt.Clock() - look.At < RetryFailedAfter;
 
     private sealed class Installed
     {
@@ -113,8 +157,20 @@ public sealed class Distributor
     private readonly IPluginHost _host;
     private readonly IWorker _worker;
     private readonly PluginFolders _folders;
+    // A saved answer: when a check last used it, its body and its ETag.
+    private sealed class Saved
+    {
+        public DateTime At;
+        public string Body = "";
+        public string? ETag;
+    }
+
     private readonly string _cachePath;
-    private Dictionary<string, (DateTime At, string Body)>? _cache;
+    private Dictionary<string, Saved>? _cache;
+    // The 200 answers not yet parsed, with their ETags: Remember saves an answer once its caller accepts it.
+    private readonly Dictionary<string, (string Body, string? ETag)> _fetched = new(StringComparer.Ordinal);
+    private bool _started;
+    private DateTime _checkedAt;
 
     private IReadOnlyList<RegistryEntry>? _entries;
     private string? _registryError;
@@ -128,14 +184,15 @@ public sealed class Distributor
     // Developer-mode imports: the newer GitHub release each offers, or why its lookup failed.
     private readonly Dictionary<string, Release> _devReleases = new(StringComparer.Ordinal);
     private readonly Dictionary<string, string> _devCheckErrors = new(StringComparer.Ordinal);
-    // When each import was last looked up, and whether that answered: an answer holds for the hour
-    // the cache does, a failure for a minute. The Mods menu asks on every redraw.
+    // When each import was last looked up, and whether that answered: an answer holds until the
+    // next check, a failure for a minute. The Mods menu asks on every redraw.
     private readonly Dictionary<string, (DateTime At, bool Answered)> _devLooked = new(StringComparer.Ordinal);
     private readonly HashSet<string> _devLooking = new(StringComparer.Ordinal);
     private Dictionary<string, Installed> _installed = new(StringComparer.Ordinal);
 
     private Release? _coreRelease;
-    private bool _startUpdatesDone;
+    // Whether this check applied its updates.
+    private bool _updatesDone;
     private string _coreState = "idle";
     private string? _coreError;
 
@@ -169,6 +226,13 @@ public sealed class Distributor
 
     public static string ReleaseUrl(string repo, string? releasesOverride = null) =>
         releasesOverride == null ? $"https://api.github.com/repos/{repo}/releases/latest" : FileUrl(releasesOverride, repo, "release.json");
+
+    /// <summary>
+    /// The web page of a repo's latest release. It redirects to the release's tag outside the
+    /// API's rate limit: to <c>.../releases/tag/&lt;tag&gt;</c>, or to <c>.../releases</c> when
+    /// the repo has no release.
+    /// </summary>
+    public static string LatestPageUrl(string repo) => $"https://github.com/{repo}/releases/latest";
 
     /// <summary>A registry plugin's plugin.yml at an approved commit.</summary>
     public static string ManifestUrl(string repo, string commit, string? releasesOverride = null) =>
@@ -221,6 +285,27 @@ public sealed class Distributor
     /// <summary>Reads the registry and checks installed registry plugins and ProLeak for newer releases.</summary>
     public void Start()
     {
+        _started = true;
+        Check();
+    }
+
+    /// <summary>
+    /// Main thread. Checks again, as <see cref="Start"/> does (the game asks when its main menu
+    /// opens). Skipped before <see cref="Start"/>, while a check runs, and within a minute of the
+    /// last check. A check asks GitHub whether each saved answer changed; only a release tag that
+    /// no saved answer has costs a request against GitHub's API rate limit.
+    /// </summary>
+    public void Recheck()
+    {
+        if (!_started || Checking || _opt.Clock() - _checkedAt < RecheckAfter) { return; }
+        Check();
+    }
+
+    private void Check()
+    {
+        _checkedAt = _opt.Clock();
+        _updatesDone = false;
+        _devLooked.Clear();
         LookDev();
         Rescan();
         _checking = true;
@@ -243,10 +328,12 @@ public sealed class Distributor
                 _entries = entries;
                 _registryError = null;
                 _opt.Log($"plugin registry: {entries.Count} plugins");
-                _checking = false;
+                // The check runs until every lookup has begun: one answered from the cache at
+                // once must not apply the updates before the others are known.
                 foreach (var e in entries.Where(e => FromRegistry(e.Id))) { Look(e); }
+                _checking = false;
                 Raise();
-                UpdateAtStartWhenReady();
+                UpdateWhenReady();
             });
         });
         CheckCore();
@@ -453,11 +540,11 @@ public sealed class Distributor
         {
             var id = kv.Key;
             if (_devLooking.Contains(id)) { continue; }
-            if (_devLooked.TryGetValue(id, out var last) && now - last.At < (last.Answered ? CacheFor : RetryFailedAfter)) { continue; }
+            if (_devLooked.TryGetValue(id, out var last) && (last.Answered || now - last.At < RetryFailedAfter)) { continue; }
             _devLooking.Add(id);
             var installed = kv.Value.Version;
             var url = ReleaseUrl(kv.Value.Github!, _opt.ReleasesOverride);
-            Get(url, true, MaxTextBytes, (text, error) =>
+            GetRelease(kv.Value.Github!, (text, error) =>
             {
                 _devLooking.Remove(id);
                 var (release, bad) = text == null ? (null, $"release lookup failed ({error})") : Release.Parse(text, _opt.AllowFile);
@@ -548,7 +635,7 @@ public sealed class Distributor
                     _opt.Log($"ProLeak {release.Tag} installed; it takes effect at the next launch");
                     Raise();
                     Updated?.Invoke(UpdateNotice.ForCore(release.Version));
-                    UpdateAtStartWhenReady();
+                    UpdateWhenReady();
                 });
         });
     }
@@ -633,7 +720,7 @@ public sealed class Distributor
         var installed = inst?.Version;
         var version = entry.Latest;
         if (installed != null && version.Version <= installed.Value) { return $"{id} {installed} is already installed"; }
-        if (_lookups.TryGetValue(id, out var look) && look.Version != null && Current(look) && look.Reason != null) { return look.Reason; }
+        if (_lookups.TryGetValue(id, out var look) && look.Version is { } looked && looked.Equals(version) && look.Reason != null) { return look.Reason; }
         _busy.Add(id);
         _errors.Remove(id);
         Raise();
@@ -776,12 +863,55 @@ public sealed class Distributor
     private void CheckCore()
     {
         _coreChecking = true;
-        Get(ReleaseUrl(_opt.CoreRepo, _opt.ReleasesOverride), true, MaxTextBytes, (text, error) =>
+        GetRelease(_opt.CoreRepo, (text, error) =>
         {
             _coreChecking = false;
             try { CoreLooked(text, error); }
-            finally { UpdateAtStartWhenReady(); }
+            finally { UpdateWhenReady(); }
         });
+    }
+
+    // A repo's latest release, as the API answers releases/latest. Every API request counts
+    // against GitHub's rate limit (a 304 too, without a token), and the answer changes with each
+    // download count. The release page's redirect, outside the API, names the latest tag, and this
+    // asks the API only for a tag the saved answer lacks.
+    private void GetRelease(string repo, Action<string?, string?> done)
+    {
+        var url = ReleaseUrl(repo, _opt.ReleasesOverride);
+        if (_opt.ReleasesOverride != null)
+        {
+            Get(url, true, MaxTextBytes, done);
+            return;
+        }
+        _fetch.Locate(LatestPageUrl(repo), (location, error) =>
+        {
+            var saved = Cache().TryGetValue(url, out var hit) ? hit : null;
+            if (location == null && saved != null)
+            {
+                _opt.Log($"kept the saved answer of {url}: the release page could not be read ({error})");
+                Use(saved, done);
+                return;
+            }
+            if (location != null && location.EndsWith("/releases", StringComparison.Ordinal))
+            {
+                done(null, "the repository has no release");
+                return;
+            }
+            if (saved != null && location != null && TagOf(location) is { } tag && Release.TagOf(saved.Body) == tag)
+            {
+                Use(saved, done);
+                return;
+            }
+            Get(url, true, MaxTextBytes, done);
+        });
+    }
+
+    // The tag a release page redirects to, or null for another address.
+    private static string? TagOf(string location)
+    {
+        const string Marker = "/releases/tag/";
+        var at = location.LastIndexOf(Marker, StringComparison.Ordinal);
+        return at < 0 ? null : Uri.UnescapeDataString(location.Substring(at + Marker.Length));
     }
 
     private void CoreLooked(string? text, string? error)
@@ -799,22 +929,24 @@ public sealed class Distributor
         }
         _coreRelease = release;
         Raise();
-        if (_opt.UpdateAtStart && _opt.TrustedKeys.Count > 0 && UpdateCore() is { } why) { _opt.Log($"ProLeak update at start: {why}"); }
+        // An update already running or installed is not started again by a later check.
+        if (_coreState is "updating" or "restart") { return; }
+        if (_opt.ApplyUpdates && _opt.TrustedKeys.Count > 0 && UpdateCore() is { } why) { _opt.Log($"ProLeak update: {why}"); }
     }
 
-    // Once the registry, ProLeak's release and every installed registry plugin's lookup are in,
-    // and a ProLeak update started at start has finished: each installed registry plugin with an
+    // Once a check has the registry, ProLeak's release and every installed registry plugin's
+    // lookup, and a ProLeak update it started has finished: each installed registry plugin with an
     // approved update that fits the running ProLeak updates. After a ProLeak update they wait for
     // the restart.
-    private void UpdateAtStartWhenReady()
+    private void UpdateWhenReady()
     {
-        if (!_opt.UpdateAtStart || _startUpdatesDone || _entries == null || _coreChecking || _looking.Count > 0 || _coreState == "updating") { return; }
-        _startUpdatesDone = true;
+        if (!_opt.ApplyUpdates || _updatesDone || _checking || _entries == null || _coreChecking || _looking.Count > 0 || _coreState == "updating") { return; }
+        _updatesDone = true;
         if (_coreState == "restart") { return; }
         // A developer-mode import updates only when asked.
-        foreach (var id in _installed.Keys.Where(id => !IsDev(id) && UpdateFor(id) != null).ToList())
+        foreach (var id in _installed.Keys.Where(id => !IsDev(id) && !_busy.Contains(id) && UpdateFor(id) != null).ToList())
         {
-            if (Update(id) is { } why) { _opt.Log($"{id}: update at start: {why}"); }
+            if (Update(id) is { } why) { _opt.Log($"{id}: update: {why}"); }
         }
     }
 
@@ -825,7 +957,7 @@ public sealed class Distributor
         if (!_looking.Add(entry.Id)) { return; }
         var version = entry.Latest;
         var manifestUrl = ManifestUrl(entry.Repo, version.Commit, _opt.ReleasesOverride);
-        Get(manifestUrl, true, ManifestParser.MaxBytes, (yml, ymlError) =>
+        Get(manifestUrl, false, ManifestParser.MaxBytes, (yml, ymlError) =>
         {
             if (yml == null) { Looked(entry, null, $"plugin.yml lookup failed ({ymlError})"); return; }
             var manifest = ManifestParser.Parse(yml, entry.Id).Manifest;
@@ -857,7 +989,7 @@ public sealed class Distributor
         _looking.Remove(entry.Id);
         _lookups[entry.Id] = new Lookup { Version = version, Reason = reason, At = _opt.Clock(), Manifest = manifest, IconPath = iconPath };
         Raise();
-        UpdateAtStartWhenReady();
+        UpdateWhenReady();
     }
 
     // A plugin's downloaded icon, by its id and approved version (a new version brings its own).
@@ -942,37 +1074,71 @@ public sealed class Distributor
         _coreError = message;
         _opt.Log($"ProLeak update failed: {message}");
         Raise();
-        UpdateAtStartWhenReady();
+        UpdateWhenReady();
     }
 
     private void Raise() => Changed?.Invoke();
 
-    private void Get(string url, bool cacheable, long maxBytes, Action<string?, string?> done)
+    // Reads a URL through the cache. A URL whose answer <paramref name="changes"/> is fetched again
+    // at each check with the saved copy's ETag: a 304 or a failure serves the copy. A URL that
+    // never changes (a file at a commit) comes from its saved copy alone.
+    private void Get(string url, bool changes, long maxBytes, Action<string?, string?> done)
     {
         // Local files (the dev override) are read every time, so an edited fixture shows at once.
-        cacheable = cacheable && !url.StartsWith("file://", StringComparison.Ordinal);
-        var now = _opt.Clock();
-        if (cacheable && Cache().TryGetValue(url, out var hit) && now - hit.At < CacheFor && now >= hit.At)
+        if (url.StartsWith("file://", StringComparison.Ordinal))
         {
-            done(hit.Body, null);
+            _fetch.Fetch(url, maxBytes, (data, error) => done(data == null ? null : Encoding.UTF8.GetString(data), error));
             return;
         }
-        _fetch.Fetch(url, maxBytes, (data, error) => done(data == null ? null : Encoding.UTF8.GetString(data), error));
+        var saved = Cache().TryGetValue(url, out var hit) ? hit : null;
+        if (saved != null && !changes)
+        {
+            Use(saved, done);
+            return;
+        }
+        _fetch.FetchIfChanged(url, maxBytes, saved?.ETag, answer =>
+        {
+            if (answer.Data != null)
+            {
+                var text = Encoding.UTF8.GetString(answer.Data);
+                _fetched[url] = (text, answer.ETag);
+                done(text, null);
+            }
+            else if (saved != null && answer.Unchanged) { Use(saved, done); }
+            else if (saved != null)
+            {
+                _opt.Log($"kept the saved answer of {url} ({answer.Error})");
+                Use(saved, done);
+            }
+            else { done(null, answer.Error ?? "the server answered 304 for an answer not saved"); }
+        });
     }
 
-    // Caches an answer once its caller has parsed it, so a bad answer is fetched again next time.
+    private void Use(Saved saved, Action<string?, string?> done)
+    {
+        saved.At = _opt.Clock();
+        done(saved.Body, null);
+    }
+
+    // Saves an answer once its caller has parsed it, so a bad answer is fetched again next time.
     private void Remember(string url, string text)
     {
         if (url.StartsWith("file://", StringComparison.Ordinal)) { return; }
-        if (Cache().TryGetValue(url, out var hit) && hit.Body == text && _opt.Clock() - hit.At < CacheFor) { return; }
-        Cache()[url] = (_opt.Clock(), text);
+        var etag = _fetched.TryGetValue(url, out var fresh) && fresh.Body == text ? fresh.ETag : null;
+        _fetched.Remove(url);
+        if (Cache().TryGetValue(url, out var hit) && hit.Body == text)
+        {
+            hit.At = _opt.Clock();
+            hit.ETag = etag ?? hit.ETag;
+        }
+        else { Cache()[url] = new Saved { At = _opt.Clock(), Body = text, ETag = etag }; }
         SaveCache();
     }
 
-    private Dictionary<string, (DateTime At, string Body)> Cache()
+    private Dictionary<string, Saved> Cache()
     {
         if (_cache != null) { return _cache; }
-        _cache = new Dictionary<string, (DateTime, string)>(StringComparer.Ordinal);
+        _cache = new Dictionary<string, Saved>(StringComparer.Ordinal);
         try
         {
             if (File.Exists(_cachePath) && JsonTree.Parse(File.ReadAllText(_cachePath)) is IReadOnlyDictionary<string, object?> root)
@@ -983,7 +1149,7 @@ public sealed class Distributor
                         DateTime.TryParse(JsonTree.Str(e, "at"), CultureInfo.InvariantCulture,
                             DateTimeStyles.AdjustToUniversal | DateTimeStyles.AssumeUniversal, out var at))
                     {
-                        _cache[kv.Key] = (at, body);
+                        _cache[kv.Key] = new Saved { At = at, Body = body, ETag = JsonTree.Str(e, "etag") };
                     }
                 }
             }
@@ -999,12 +1165,15 @@ public sealed class Distributor
     {
         var data = new Dictionary<string, object?>();
         var now = _opt.Clock();
-        foreach (var kv in _cache!.Where(kv => now - kv.Value.At < CacheFor))
+        var cache = Cache();
+        foreach (var kv in cache.Where(kv => now - kv.Value.At > KeepUnused).ToList()) { cache.Remove(kv.Key); }
+        foreach (var kv in cache)
         {
             data[kv.Key] = new Dictionary<string, object?>
             {
                 ["at"] = kv.Value.At.ToString("o", CultureInfo.InvariantCulture),
                 ["body"] = kv.Value.Body,
+                ["etag"] = kv.Value.ETag,
             };
         }
         try

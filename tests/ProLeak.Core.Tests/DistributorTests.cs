@@ -14,24 +14,79 @@ namespace ProLeak.Core.Tests;
 
 public class DistributorTests : IDisposable
 {
+    // Serves each URL from Responses, with an ETag made from the body as GitHub's raw files do. A
+    // release page redirects to the tag of the releases/latest answer served for its repo.
     private sealed class FakeFetch : IFetch
     {
         public readonly Dictionary<string, byte[]> Responses = new();
         public readonly List<string> Calls = new();
+        // The URLs answered 304, and the release pages asked for.
+        public readonly List<string> Unchanged = new();
+        public readonly List<string> Located = new();
+        // URLs that time out, as when GitHub is down.
+        public readonly HashSet<string> Down = new();
         public readonly List<Action> Pending = new();
         public bool Defer;
 
         public void Fetch(string url, long maxBytes, Action<byte[]?, string?> done)
         {
             Calls.Add(url);
-            void Answer()
+            Later(() =>
             {
-                if (!Responses.TryGetValue(url, out var data)) { done(null, "404 " + url); }
+                if (Down.Contains(url)) { done(null, "timed out"); }
+                else if (!Responses.TryGetValue(url, out var data)) { done(null, "404 " + url); }
                 else if (data.Length > maxBytes) { done(null, "too large"); }
                 else { done(data, null); }
-            }
-            if (Defer) { Pending.Add(Answer); }
-            else { Answer(); }
+            });
+        }
+
+        public void FetchIfChanged(string url, long maxBytes, string? etag, Action<Fetched> done)
+        {
+            Calls.Add(url);
+            Later(() =>
+            {
+                if (Down.Contains(url)) { done(new Fetched(null, null, false, "timed out")); }
+                else if (!Responses.TryGetValue(url, out var data)) { done(new Fetched(null, null, false, "404 " + url)); }
+                else if (etag != null && etag == ETag(data))
+                {
+                    Unchanged.Add(url);
+                    done(new Fetched(null, null, true, null));
+                }
+                else if (data.Length > maxBytes) { done(new Fetched(null, null, false, "too large")); }
+                else { done(new Fetched(data, ETag(data), false, null)); }
+            });
+        }
+
+        public void Locate(string url, Action<string?, string?> done)
+        {
+            Located.Add(url);
+            Later(() =>
+            {
+                const string Prefix = "https://github.com/";
+                var repo = url.Substring(Prefix.Length, url.Length - Prefix.Length - "/releases/latest".Length);
+                if (Down.Contains(url)) { done(null, "timed out"); }
+                else if (Responses.TryGetValue(Distributor.ReleaseUrl(repo), out var data) && Release.TagOf(Encoding.UTF8.GetString(data)) is { } tag)
+                {
+                    done($"{Prefix}{repo}/releases/tag/{tag}", null);
+                }
+                else if (NoRelease.Contains(repo)) { done($"{Prefix}{repo}/releases", null); }
+                else { done(null, "HTTP 404 Not Found"); }
+            });
+        }
+
+        // Repos whose release page redirects to their empty list of releases.
+        public readonly HashSet<string> NoRelease = new();
+
+        private void Later(Action answer)
+        {
+            if (Defer) { Pending.Add(answer); }
+            else { answer(); }
+        }
+
+        private static string ETag(byte[] data)
+        {
+            using var sha = SHA256.Create();
+            return "\"" + string.Concat(sha.ComputeHash(data).Select(b => b.ToString("x2"))) + "\"";
         }
 
         public void Set(string url, string text) => Responses[url] = Encoding.UTF8.GetBytes(text);
@@ -123,8 +178,8 @@ public class DistributorTests : IDisposable
 
     public void Dispose() => Directory.Delete(_dir, true);
 
-    // Updates at start are off unless a test turns them on, so the rest can watch each step.
-    private Distributor Make(bool updateAtStart = false, bool dev = false) => new(new DistributorOptions
+    // Applied updates are off unless a test turns them on, so the rest can watch each step.
+    private Distributor Make(bool applyUpdates = false, bool dev = false) => new(new DistributorOptions
     {
         Dev = () => dev,
         GameRoot = Game,
@@ -134,7 +189,7 @@ public class DistributorTests : IDisposable
         TrustedKeys = _keys,
         Clock = () => _now,
         Log = _log.Add,
-        UpdateAtStart = updateAtStart,
+        ApplyUpdates = applyUpdates,
     }, _fetch, _host, _worker);
 
     private static string Yml(string id, string version, string range = ">=0.3") =>
@@ -815,20 +870,230 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
-    public void ManifestChecksUseTheCacheForAnHour()
+    public void AFileAtACommitIsReadOnce()
     {
         InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         Make().Start();
         var url = Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0"));
-        Assert.Single(_fetch.Calls, url);
-        _now = _now.AddMinutes(30);
+        _now = _now.AddDays(20);
         var d = Make();
         d.Start();
         Assert.Single(_fetch.Calls, url);
         Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
-        _now = _now.AddHours(1);
+    }
+
+    [Fact]
+    public void EachStartAsksWhetherTheRegistryChanged()
+    {
         Make().Start();
-        Assert.Equal(2, _fetch.Calls.Count(c => c == url));
+        Approve("kidev.names", "1.3.0");
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
+        var d = Make();
+        d.Start();
+        d.Browse();
+        Assert.Equal("1.3.0", Entry(d, "kidev.names")["latest"]);
+        Assert.Equal(2, _fetch.Calls.Count(c => c == RegUrl));
+        Assert.Contains(AuthUrl, _fetch.Unchanged);
+        Assert.DoesNotContain(RegUrl, _fetch.Unchanged);
+    }
+
+    [Fact]
+    public void AnUnchangedRegistryIsServedFromTheSavedCopy()
+    {
+        Make().Start();
+        var d = Make();
+        d.Start();
+        d.Browse();
+        Assert.Contains(RegUrl, _fetch.Unchanged);
+        Assert.Equal("1.2.0", Entry(d, "kidev.names")["latest"]);
+        Assert.Null(Status(d)["error"]);
+    }
+
+    [Fact]
+    public void AnUnchangedReleaseCostsNoApiRequest()
+    {
+        var api = Distributor.ReleaseUrl(CoreRepo);
+        Make().Start();
+        var d = Make();
+        d.Start();
+        Assert.Equal(2, _fetch.Located.Count(c => c == Distributor.LatestPageUrl(CoreRepo)));
+        Assert.Single(_fetch.Calls, api);
+        Assert.Null(Core(d)["check_error"]);
+    }
+
+    [Fact]
+    public void ANewReleaseTagAsksTheApi()
+    {
+        var api = Distributor.ReleaseUrl(CoreRepo);
+        Make().Start();
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        Assert.Equal(2, _fetch.Calls.Count(c => c == api));
+        Assert.Equal("0.4.0", Core(d)["latest"]);
+    }
+
+    [Fact]
+    public void WhenGitHubIsDownTheSavedAnswersStandIn()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        PublishCore("0.4.0");
+        Make().Start();
+        _fetch.Down.UnionWith(new[] { AuthUrl, RegUrl, Distributor.LatestPageUrl(CoreRepo), Distributor.ReleaseUrl(CoreRepo) });
+        var d = Make();
+        d.Start();
+        Assert.False(d.Checking);
+        Assert.Empty(d.CheckFailures);
+        Assert.Equal("1.2.0", Plugin(d, "kidev.names")["update"]);
+        Assert.Equal("0.4.0", Core(d)["latest"]);
+        Assert.Contains(_log, l => l.StartsWith("kept the saved answer of " + RegUrl, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void WhenGitHubIsDownWithoutSavedAnswersTheChecksFail()
+    {
+        _fetch.Down.UnionWith(new[] { AuthUrl, RegUrl, Distributor.LatestPageUrl(CoreRepo), Distributor.ReleaseUrl(CoreRepo) });
+        var d = Make();
+        d.Start();
+        Assert.False(d.Checking);
+        Assert.Contains(d.CheckFailures, f => f.StartsWith("the plugin registry could not be reached (timed out)", StringComparison.Ordinal));
+        Assert.Contains(d.CheckFailures, f => f.StartsWith("ProLeak's latest release could not be looked up (timed out)", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void AnUnreadableReleasePageServesTheSavedRelease()
+    {
+        Make().Start();
+        _fetch.Down.Add(Distributor.LatestPageUrl(CoreRepo));
+        var d = Make();
+        d.Start();
+        Assert.Single(_fetch.Calls, Distributor.ReleaseUrl(CoreRepo));
+        Assert.Null(Core(d)["check_error"]);
+    }
+
+    [Fact]
+    public void AnUnreadableReleasePageWithoutASavedReleaseAsksTheApi()
+    {
+        _fetch.Down.Add(Distributor.LatestPageUrl(CoreRepo));
+        PublishCore("0.4.0");
+        var d = Make();
+        d.Start();
+        Assert.Single(_fetch.Calls, Distributor.ReleaseUrl(CoreRepo));
+        Assert.Equal("0.4.0", Core(d)["latest"]);
+    }
+
+    [Fact]
+    public void ARepoWithoutAReleaseIsToldWithoutTheApi()
+    {
+        Make(dev: true).Import(DevFolder("dev.thing", "1.0.0", "me/thing"));
+        _fetch.NoRelease.Add("me/thing");
+        var d = Make(dev: true);
+        d.Start();
+        Assert.DoesNotContain(Distributor.ReleaseUrl("me/thing"), _fetch.Calls);
+        Assert.Contains("no release", Plugin(d, "dev.thing")["check_error"] as string);
+    }
+
+    [Fact]
+    public void TheMainMenuChecksAgain()
+    {
+        InstallByHand("kidev.names", "1.2.0", "kidev/names", C("kidev/names", "1.2.0"));
+        var d = Make(applyUpdates: true);
+        var notices = new List<UpdateNotice>();
+        d.Updated += notices.Add;
+        d.Start();
+        Assert.Empty(_host.Replaced);
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
+        PublishCore("0.4.0");
+        _now = _now.AddMinutes(2);
+        d.Recheck();
+        Assert.Equal("1.3.0", Entry(d, "kidev.names")["latest"]);
+        Assert.Equal("0.4.0", Core(d)["latest"]);
+        Assert.Equal("restart", Core(d)["state"]);
+        Assert.Equal(new[] { "ProLeak updated to 0.4.0" }, notices.Select(n => n.Header));
+    }
+
+    [Fact]
+    public void TheMainMenuAppliesAPluginUpdate()
+    {
+        InstallByHand("kidev.names", "1.2.0", "kidev/names", C("kidev/names", "1.2.0"));
+        var d = Make(applyUpdates: true);
+        var notices = new List<UpdateNotice>();
+        d.Updated += notices.Add;
+        d.Start();
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
+        _now = _now.AddMinutes(2);
+        d.Recheck();
+        Assert.Equal("v = '1.3.0'", LiveCode("kidev.names"));
+        Assert.Equal(new[] { "kidev.names updated to 1.3.0" }, notices.Select(n => n.Header));
+    }
+
+    [Fact]
+    public void ARecheckWithinAMinuteOfTheLastCheckIsSkipped()
+    {
+        var d = Make();
+        d.Start();
+        var calls = _fetch.Calls.Count + _fetch.Located.Count;
+        _now = _now.AddSeconds(50);
+        d.Recheck();
+        Assert.Equal(calls, _fetch.Calls.Count + _fetch.Located.Count);
+    }
+
+    [Fact]
+    public void ARecheckWaitsForTheRunningCheck()
+    {
+        var d = Make();
+        _fetch.Defer = true;
+        d.Start();
+        var calls = _fetch.Calls.Count + _fetch.Located.Count;
+        _now = _now.AddMinutes(2);
+        d.Recheck();
+        Assert.Equal(calls, _fetch.Calls.Count + _fetch.Located.Count);
+    }
+
+    [Fact]
+    public void ARecheckBeforeTheStartDoesNothing()
+    {
+        Make().Recheck();
+        Assert.Empty(_fetch.Calls);
+        Assert.Empty(_fetch.Located);
+    }
+
+    [Fact]
+    public void ARecheckDoesNotUpdateProLeakAgain()
+    {
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make(applyUpdates: true);
+        d.Start();
+        Assert.Equal("restart", Core(d)["state"]);
+        _now = _now.AddMinutes(2);
+        d.Recheck();
+        Assert.Single(_fetch.Calls, c => c.EndsWith("/ProLeak_0.4.0.zip", StringComparison.Ordinal));
+        Assert.DoesNotContain(_log, l => l.StartsWith("ProLeak update:", StringComparison.Ordinal));
+    }
+
+    // A plugin.yml from the cache answers at once; the updates wait until every installed
+    // plugin's lookup is in, even when ProLeak's own check answered first.
+    [Fact]
+    public void LookupsFromTheCacheWaitForEachOtherBeforeUpdating()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        PublishPlugin("someone/mine", "mine", "1.0.0");
+        InstallByHand("mine", "0.9.0", "someone/mine", C("someone/mine", "0.9.0"));
+        Make().Start();
+        var d = Make(applyUpdates: true);
+        _fetch.Defer = true;
+        d.Start();
+        var core = _fetch.Pending[_fetch.Pending.Count - 1];
+        _fetch.Pending.Remove(core);
+        core();
+        while (_fetch.Pending.Count > 0)
+        {
+            var next = _fetch.Pending[0];
+            _fetch.Pending.RemoveAt(0);
+            next();
+        }
+        Assert.Equal(new[] { "kidev.names", "mine" }, _host.Replaced.OrderBy(id => id, StringComparer.Ordinal));
     }
 
     [Fact]
@@ -860,16 +1125,20 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
-    public void ExpiredCacheEntriesAreDropped()
+    public void CacheEntriesUnusedForAMonthAreDropped()
     {
-        _fetch.Set("https://raw.githubusercontent.com/kidev/names/v0.9.0/plugin.yml", "old");
+        var old = Distributor.ManifestUrl("kidev/names", C("kidev/names", "1.2.0"));
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         Make().Start();
         var cache = Path.Combine(Game, "ProLeak", "cache", "registry.json");
-        Assert.Contains(AuthUrl, File.ReadAllText(cache));
-        _now = _now.AddHours(2);
-        _fetch.Responses.Remove(AuthUrl);
+        PublishPlugin("kidev/names", "kidev.names", "1.3.0");
+        _now = _now.AddDays(29);
         Make().Start();
-        Assert.DoesNotContain(AuthUrl, File.ReadAllText(cache));
+        Assert.Contains(old, File.ReadAllText(cache));
+        _now = _now.AddDays(2);
+        Make().Start();
+        Assert.DoesNotContain(old, File.ReadAllText(cache));
+        Assert.Contains(AuthUrl, File.ReadAllText(cache));
     }
 
     [Fact]
@@ -1038,7 +1307,7 @@ public class DistributorTests : IDisposable
         InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         PublishPlugin("someone/mine", "mine", "1.0.0");
         InstallByHand("mine", "1.0.0", "someone/mine", C("someone/mine", "1.0.0"));
-        var d = Make(updateAtStart: true);
+        var d = Make(applyUpdates: true);
         var notices = new List<UpdateNotice>();
         d.Updated += notices.Add;
         d.Start();
@@ -1053,7 +1322,7 @@ public class DistributorTests : IDisposable
     {
         PublishPlugin("kidev/names", "kidev.names", "1.3.0", range: ">=0.9");
         InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
-        var d = Make(updateAtStart: true);
+        var d = Make(applyUpdates: true);
         var notices = new List<UpdateNotice>();
         d.Updated += notices.Add;
         d.Start();
@@ -1068,7 +1337,7 @@ public class DistributorTests : IDisposable
         InstallCore();
         PublishCore("0.4.0");
         InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
-        var d = Make(updateAtStart: true);
+        var d = Make(applyUpdates: true);
         var notices = new List<UpdateNotice>();
         d.Updated += notices.Add;
         d.Start();
@@ -1097,7 +1366,7 @@ public class DistributorTests : IDisposable
     {
         InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
         _host.Failing.Add("kidev.names");
-        var d = Make(updateAtStart: true);
+        var d = Make(applyUpdates: true);
         var notices = new List<UpdateNotice>();
         d.Updated += notices.Add;
         d.Start();
@@ -1169,7 +1438,7 @@ public class DistributorTests : IDisposable
         _fetch.Set(Distributor.ReleaseUrl("me/thing"), ReleaseJson("me/thing", "v1.1.0"));
         _fetch.Responses["https://api.github.com/repos/me/thing/zipball/v1.1.0"] = Zip(
             ("me-thing-abc/plugin.yml", Yml("dev.thing", "1.1.0") + "update:\n  github: me/thing\n"), ("me-thing-abc/main.py", "v = '1.1.0'"));
-        var d = Make(updateAtStart: true, dev: true);
+        var d = Make(applyUpdates: true, dev: true);
         d.Start();
         Assert.Equal("1.1.0", Plugin(d, "dev.thing")["update"]);
         Assert.Equal("v = '1.0.0'", LiveCode("dev.thing"));

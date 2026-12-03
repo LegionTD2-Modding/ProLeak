@@ -65,8 +65,8 @@ The Mods menu shows each plugin's state, with a reason for every state except `l
 
 | Message | Meaning |
 |---|---|
-| `the plugin registry could not be reached` | GitHub did not answer. Installed plugins keep running; the Mods tab lists no others until the next start. |
-| `the donors file could not be read` | GitHub did not answer, or the file is invalid. Everything runs; no loading card wears a donor's animation until the next start. |
+| `the plugin registry could not be reached` | GitHub did not answer, and no earlier answer is saved. Installed plugins keep running; the Mods tab lists no others until a later check (the next start, or a return to the main menu). |
+| `the donors file could not be read` | GitHub did not answer and no earlier answer is saved, or the file is invalid. Everything runs; no loading card wears a donor's animation until a later check. |
 | `needs ProLeak >=x.y` | The release's `proleak:` range excludes this ProLeak version. Update ProLeak first. |
 | `tag vX does not match plugin.yml Y` | The plugin's author tagged the release wrongly. ProLeak installed nothing. |
 | `a plugin with the id X is already installed by hand` | Remove `ProLeak/plugins/<id>` to install the registry version. |

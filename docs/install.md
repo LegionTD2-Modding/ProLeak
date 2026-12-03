@@ -105,8 +105,10 @@ to the downloaded script.
 ## Updates
 
 Each start of the game checks GitHub for a newer ProLeak release and for newer releases of the
-plugins installed from the registry, and applies them before the main menu. A ProLeak update runs
-from the next start: until then the Mods menu title reads "Mods (restart to finish the update)".
+plugins installed from the registry, and applies them before the main menu. Each return to the
+main menu checks again (at most once a minute) and applies what it finds there. When GitHub does
+not answer, ProLeak uses the answers it saved at the last check. A ProLeak update runs from the
+next start: until then the Mods menu title reads "Mods (restart to finish the update)".
 When an update fails, the title reads "Mods (ProLeak x.y.z available)", and the menu's last tab
 (the ProLeak logo, at the right end of the tabs) shows the address of the release notes, the
 error and an **Update ProLeak** button to try again.
@@ -141,7 +143,7 @@ Legion TD 2/  the game folder
       old-logs-asked.txt  when the game last asked to delete its old logs
     recordings/  the games ProLeak saved, to watch again
     logs/  `core.log` and `<id>.log`
-    cache/registry.json  registry and release lookups, kept for an hour
+    cache/registry.json  the last registry and release answers, used when GitHub does not answer
     cache/plugin-needs.json  what each plugin uses, from its source
     cache/solid/  the game's swords, shield and arrows made solid, once
     cache/friends-lobby.txt  the friend's lobby, joined again at start

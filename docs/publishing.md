@@ -206,12 +206,13 @@ pull request the registry has moved past, merges nothing, and the bot asks for a
 
 ## Updates
 
-Each start of the game applies updates before the main menu. ProLeak updates itself first
-when a newer signed release exists; that update takes effect at the next launch, so plugin
-updates wait for it. Then every plugin installed from the registry whose latest approved
-version is newer and fits the running ProLeak updates: ProLeak unloads it, swaps in the files
-of the approved commit and loads them. A plugin whose new version needs a newer ProLeak keeps
-its current version, and the Mods menu says which ProLeak it needs.
+Each start of the game applies updates before the main menu, and each return to the main menu
+applies the updates approved since. ProLeak updates itself first when a newer signed release exists;
+that update takes effect at the next launch, so plugin updates wait for it. Then every plugin
+installed from the registry whose latest approved version is newer and fits the running ProLeak
+updates: ProLeak unloads it, swaps in the files of the approved commit and loads them. A plugin
+whose new version needs a newer ProLeak keeps its current version, and the Mods menu says which
+ProLeak it needs.
 
 Each applied update shows one card in the main menu, in green. A plugin's card carries the notes
 approved for that version. ProLeak's card says to restart the game and has a button that quits
@@ -223,8 +224,10 @@ them again and shows the reason; the plugin's entry in the Mods menu then offers
 Installs and updates leave the plugin's settings (`ProLeak/config/<id>.yml`) and its files in
 `ProLeak/data/<id>/` alone.
 
-ProLeak keeps the registry and each plugin's `plugin.yml` for an hour in
-`ProLeak/cache/registry.json`.
+ProLeak saves the registry and each plugin's `plugin.yml` in `ProLeak/cache/registry.json`. Each
+check asks GitHub whether the registry changed, so an approved version reaches a player at their
+next start or return to the main menu. GitHub serves `approved.json` from a cache that can lag up
+to five minutes behind the approval.
 
 ## Testing an install locally
 

@@ -31,6 +31,19 @@ public sealed class Release
     /// <summary>The download URL of the asset named <paramref name="name"/>, or null.</summary>
     public string? Asset(string name) => _assets.TryGetValue(name, out var url) ? url : null;
 
+    /// <summary>The <c>tag_name</c> of a <c>releases/latest</c> answer, or null when it has none.</summary>
+    public static string? TagOf(string json)
+    {
+        try
+        {
+            return JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> obj ? JsonTree.Str(obj, "tag_name") : null;
+        }
+        catch (ArgumentException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>
     /// The release, or the reason it is refused: a tag other than <c>v</c> and a version, or a
     /// download URL that is not https (<c>file://</c> is accepted when <paramref name="allowFile"/>).

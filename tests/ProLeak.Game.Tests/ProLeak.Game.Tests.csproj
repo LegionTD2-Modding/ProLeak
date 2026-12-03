@@ -35,6 +35,7 @@
     <Compile Include="../../src/ProLeak.Game/LocalServer/ShippedTuning.cs" Link="ShippedTuning.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/NativeChecks.cs" Link="NativeChecks.cs" />
     <Compile Include="../../src/ProLeak.Game/World/UnitPoints.cs" Link="UnitPoints.cs" />
+    <Compile Include="../../src/ProLeak.Game/Distribution/HttpFetch.cs" Link="HttpFetch.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />

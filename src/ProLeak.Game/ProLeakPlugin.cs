@@ -875,6 +875,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Hooks.InputHooks.Poll();
             _services?.Store?.Tick();
             TickLoading();
+            TickUpdateChecks();
             _services?.Scene?.Tick();
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
@@ -950,6 +951,18 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
 
     private bool _pumpSeen;
     private Distributor? _distributor;
+    private string? _checkedView;
+
+    // Each opening of the main menu (the game's "launcher" view) checks again for updates. The
+    // distributor skips the check while one runs (as at startup) or within a minute of the last.
+    private void TickUpdateChecks()
+    {
+        if (!_uiBound || _distributor == null) { return; }
+        var view = HudApi.CurrentView;
+        if (view == _checkedView) { return; }
+        _checkedView = view;
+        if (view == "launcher") { _distributor.Recheck(); }
+    }
     private readonly ProLeak.Core.GameAssets.LoadingPhase _phase = new();
     private bool _compiling;
     private (bool Shown, int Done, int Total) _screen;
