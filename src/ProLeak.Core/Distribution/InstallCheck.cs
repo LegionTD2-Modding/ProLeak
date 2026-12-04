@@ -32,7 +32,7 @@ public static class InstallCheck
         {
             return (null, $"plugin.yml update.github {m.UpdateGithub} is not the registry's {entry.Repo}");
         }
-        if (!m.CoreRange.Includes(core)) { return (null, $"needs ProLeak {m.CoreRange}"); }
+        if (!m.RunsOn(core)) { return (null, $"needs ProLeak {m.CoreRange}"); }
         return (m, null);
     }
 }

@@ -60,6 +60,13 @@ public sealed class PluginManifest
     public string Author { get; }
     public string Description { get; }
     public SemVerRange CoreRange { get; }
+
+    /// <summary>
+    /// Whether the plugin runs on ProLeak <paramref name="core"/>: its <see cref="CoreRange"/>
+    /// includes the release <paramref name="core"/> leads to, so a build such as 0.3.2-dev runs
+    /// the plugins that need 0.3.2.
+    /// </summary>
+    public bool RunsOn(SemVer core) => CoreRange.Includes(core.Release);
     public string Entry { get; }
     public IReadOnlyList<Dependency> Depends { get; }
     public string? UpdateGithub { get; }

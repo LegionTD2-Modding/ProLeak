@@ -401,7 +401,7 @@ public sealed class Distributor
         var id = ManifestParser.DeclaredId(yml) ?? "";
         var parsed = ManifestParser.Parse(yml, id);
         if (parsed.Manifest is not { } manifest) { return "plugin.yml: " + string.Join("; ", parsed.Errors.Select(e => e.ToString())); }
-        if (!manifest.CoreRange.Includes(_opt.CoreVersion)) { return $"{id} needs ProLeak {manifest.CoreRange}"; }
+        if (!manifest.RunsOn(_opt.CoreVersion)) { return $"{id} needs ProLeak {manifest.CoreRange}"; }
         Rescan();
         if (_installed.TryGetValue(id, out var inst) && inst.Source?.Dev != true)
         {
@@ -488,7 +488,7 @@ public sealed class Distributor
         string? reason = null;
         if (parsed?.Manifest is not { } m) { reason = parsed == null ? "the release has no plugin.yml" : "plugin.yml: " + string.Join("; ", parsed.Errors.Select(e => e.ToString())); }
         else if (!m.Version.Equals(release.Version)) { reason = $"plugin.yml {m.Version} is not the release's {release.Version}"; }
-        else if (!m.CoreRange.Includes(core)) { reason = $"needs ProLeak {m.CoreRange}"; }
+        else if (!m.RunsOn(core)) { reason = $"needs ProLeak {m.CoreRange}"; }
         if (reason != null)
         {
             PluginFolders.DeleteDir(staging);

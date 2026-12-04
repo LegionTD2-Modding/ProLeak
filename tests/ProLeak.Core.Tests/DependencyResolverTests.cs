@@ -39,6 +39,15 @@ public class DependencyResolverTests
     }
 
     [Fact]
+    public void ADevBuildRunsThePluginsOfTheReleaseItLeadsTo()
+    {
+        var dev = SemVer.Parse("0.3.2-dev");
+        Assert.Empty(DependencyResolver.Resolve(new[] { M("a", core: ">=0.3.2") }, dev).Refused);
+        Assert.Equal(RefusalKind.CoreVersion, DependencyResolver.Resolve(new[] { M("a", core: ">=0.3.3") }, dev).Refused["a"].Kind);
+        Assert.Equal(RefusalKind.CoreVersion, DependencyResolver.Resolve(new[] { M("a", core: "<0.3.2") }, dev).Refused["a"].Kind);
+    }
+
+    [Fact]
     public void RefusesMissingDependencyAndItsDependents()
     {
         var r = DependencyResolver.Resolve(new[] { M("a", deps: "x"), M("b", deps: "a"), M("c") }, Core);

@@ -19,6 +19,8 @@ public readonly struct SemVer : IComparable<SemVer>, IEquatable<SemVer>
     public int Minor { get; }
     public int Patch { get; }
     public string Prerelease { get; }
+    /// <summary>The release this version is or leads to: itself without its pre-release tag.</summary>
+    public SemVer Release => new(Major, Minor, Patch);
 
     public static SemVer Parse(string text) =>
         TryParse(text, out var v) ? v : throw new FormatException($"not a version: '{text}'");

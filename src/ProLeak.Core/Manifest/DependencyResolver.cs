@@ -41,7 +41,7 @@ public static class DependencyResolver
 
         foreach (var m in byId.Values)
         {
-            if (!m.CoreRange.Includes(coreVersion))
+            if (!m.RunsOn(coreVersion))
             {
                 refused[m.Id] = new Refusal(RefusalKind.CoreVersion,
                     $"needs ProLeak {m.CoreRange}, this is {coreVersion}");
