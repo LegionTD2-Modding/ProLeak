@@ -113,6 +113,12 @@ class UnitInfo:
         """Its armor type, such as `arm_fortified`."""
         self.skin_type: str = raw.get("skintype", "")
         """What the game says its body is made of, such as `skin_flesh` or `skin_metal`; empty for none."""
+        self.move_type: str = raw.get("movetype", "")
+        """How it moves: `move_foot`, `move_hover` (floats just over the ground, though its flags still
+        make it a ground unit), `move_fly` or `move_none`; empty for none."""
+        self.selection_scale: str = raw.get("selectionscale", "")
+        """The size of its selection circle: `size_tiny`, `size_small`, `size_medium`, `size_large` or
+        `size_building`; empty for none."""
         self.abilities: list[str] = _strs(raw.get("abilities"))
         """The ids of its abilities."""
         self._to = _strs(raw.get("upgradesto"))

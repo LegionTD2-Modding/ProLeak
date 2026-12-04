@@ -8,6 +8,8 @@ def test_unit_info_fields_and_evolutions(bridge):
     assert (p.name, p.legion, p.tier, p.role, p.unit_class) == ("Peewee", "element_legion_id", 2, "dps", "fighter")
     assert (p.gold_cost, p.value, p.attack_type, p.armor_type, p.skin_type) == (50, 50, "Magic", "Swift", "skin_flesh")
     assert data.unit("veteran_unit_id").skin_type == ""
+    assert (p.move_type, data.unit("veteran_unit_id").move_type) == ("move_fly", "")
+    assert (p.selection_scale, data.unit("veteran_unit_id").selection_scale) == ("size_small", "")
     assert [u.name for u in p.evolves_to] == ["Veteran"]
     assert [u.name for u in data.unit("veteran_unit_id").evolves_from] == ["Peewee"]
     assert data.unit("nope_unit_id") is None
