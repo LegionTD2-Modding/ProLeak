@@ -38,7 +38,7 @@ public sealed class ModeCommands
     };
 
     /// <summary>Every command the server answers, the cheats and the hidden ones among them.</summary>
-    public static readonly IReadOnlyList<string> Names = new[] { "debug", "ready", "ff", "abandon", "keep", "kills", "dps", "lifetime", "save", "saveplayer", "load", "reload", "loadbest" }.Concat(Hidden).Concat(Cheats).ToList();
+    public static readonly IReadOnlyList<string> Names = new[] { "debug", "ready", "ff", "abandon", "keep", "kills", "dps", "lifetime", "save", "saveplayer", "load", "reload", "loadbest", "skip" }.Concat(Hidden).Concat(Cheats).ToList();
 
     private readonly HashSet<string> _off = new(StringComparer.Ordinal);
 

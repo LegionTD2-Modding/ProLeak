@@ -703,7 +703,7 @@ def _game_version():
         if u.get("detail", "").startswith("the game left"):
             lines.append(f"{u['name']}: {u['detail']}; recordings that hold it do not play back.")
         else:
-            lines.append(f"The server sent {u['name']} ({u['tag']}, {u['subject']}) {u['count']} times; ProLeak does not know it.")
+            lines.append(f"The server sent {u['name']} ({u['tag']}, {u['subject']}) {u['count']} times. ProLeak does not know this message.")
     if buttons:
         lines.append("A part run anyway keeps running anyway at each start until the game no longer changes it; "
                      "it may misbehave. If the game then does not close cleanly, it is turned off again.")

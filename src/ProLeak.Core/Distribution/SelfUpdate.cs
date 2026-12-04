@@ -93,7 +93,7 @@ public static class SelfUpdate
             {
                 Restore(gameRoot, lines[0], lines.Skip(1).Where(l => l.Length > 0 && Managed(l) && !l.Split('/').Contains("..")).ToList());
             }
-            note = "a ProLeak update was interrupted; the previous version was restored";
+            note = "a ProLeak update was interrupted, so the previous version was restored";
         }
         foreach (var dir in ManagedPrefixes.Select(p => Full(gameRoot, p)).Where(Directory.Exists))
         {

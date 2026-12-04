@@ -148,7 +148,7 @@ In `setup`, `game.lanes[slot]` (slots 1 to 8; 1 to 4 are the west team) takes on
 
 | Call | The lane |
 |---|---|
-| `human()` | the player at this computer (slot 1) |
+| `human()` | the human player (slot 1) |
 | `bot(modes.bots.basic())` | ProLeak's bot (see below) |
 | `idle()` | plays: its waves come and nobody builds. The lane's player never readies, so wave 1 waits for its timer |
 | `closed()` | is no lane at all |
@@ -179,8 +179,9 @@ writes it, the `leakPercent` to beat, its player's `displayName` and `rating`, a
 `mercenariesReceived`). The player in slot 1 then plays it as the game's Challenge: the towers to
 deploy, ten minutes on the challenge's wave, the wave cleared 2 s after any leak, each try scored
 against the challenge and the build reset for the next one. The barracks, King upgrades, town and
-rerolls are closed, and the HUD greys them out. `-loadbest` shows the best try of the game; scores
-stay in the game that made them.
+rerolls are closed, and the HUD greys them out. `-loadbest` shows the best try of the game, and
+`-skip` (the **Reset wave** button) ends a try in progress without a score. Scores stay in the
+game that made them.
 
 ```python
 @modes.mode(
@@ -432,6 +433,7 @@ and the type and wave kind commands; the server answers them all the same.
 | `-keep 1 2 3 4 5 6` | | keeps those of a Mastermind roll |
 | `-kills`, `-dps`, `-lifetime` | | in the build phase, shows over each fighter its kills this game, its damage per second in the last fight, or how long it lasted; once each 8 s |
 | `-loadbest` | | in a weekly challenge, shows the best try of the game |
+| `-skip` | | in a weekly challenge, once the wave is in progress, clears it without a score |
 | `-save`, `-saveplayer X` | | copies the player's build (or player X's, an opponent's only out of the build phase) to the clipboard: towers with their stacks, rolls, legion spell, champion, gold, mythium and wave |
 | `-load`, `-reload` | while debug mode is on | in the build phase, replaces the player's fighters with the build on the clipboard (or the last one copied), its stacks, rolls, wave, gold, mythium, legion spell and champion |
 | `-ratings` | | answers that the command is disabled, as the game always does |

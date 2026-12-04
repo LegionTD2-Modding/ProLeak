@@ -21,7 +21,7 @@ stream_origins: ["null"]  # (3)!
 
 1. Listen when the game starts.
 2. On `127.0.0.1`.
-3. The browser pages allowed to connect; `"null"` lets in a page loaded from a local file,
+3. The browser pages allowed to connect. `"null"` lets in a page loaded from a local file,
     such as an OBS overlay. See [Access](#access).
 
 While the stream listens, ProLeak keeps `ProLeak/data/stream.json`:
@@ -30,10 +30,10 @@ While the stream listens, ProLeak keeps `ProLeak/data/stream.json`:
 {"port": 47600, "token": "3f9a0c..."}
 ```
 
-The file is removed when the stream stops. The token is made the first time the stream starts
-and kept, as `stream_token` in `proleak.yml`, until you press **New token** in `Mods > Advanced`.
-A new token disconnects every client that used the old one; clients connect again with the
-new token from `stream.json`.
+ProLeak deletes the file when the stream stops. It makes the token the first time the stream
+starts, and keeps it as `stream_token` in `proleak.yml` until you press **New token** in
+`Mods > Advanced`. A new token disconnects every client that used the old one. Clients then
+connect again with the new token from `stream.json`.
 
 ## What it shares
 
@@ -42,18 +42,18 @@ Clients cannot ask for anything else.
 
 | Setting | Key | Default | Sends |
 |---|---|---|---|
-| **Share events** | `stream_events` | on | The [game events](events/curated.md); raw network events (`net.*`) never. |
+| **Share events** | `stream_events` | on | The [game events](events/curated.md). Raw network events (`net.*`) never go out. |
 | **Share log lines** | `stream_log` | off | ProLeak's and the plugins' log lines. They may name folders on your computer. |
 | **Share the world** | `stream_world` | on | Every player and every unit of the game shown. See [The world](#the-world). |
 | **World updates a second** | `stream_world_rate` | 5 | How often the world goes out, 1 to 30. |
 
-A change applies at once: connected clients get a `shares` message. The game sends events, log
-lines and the world only while a client is connected, and reads the world only then.
+A change applies at once, and connected clients get a `shares` message. ProLeak sends events,
+log lines and the world only while a client is connected, and reads the world only then.
 
 ## Game Viewer
 
 [Game Viewer](https://github.com/LegionTD2-Modding/Game-Viewer) is a program built on the stream.
-It draws each game the client shows (one you play, watch or replay) from above in a browser tab,
+It draws each game on your screen (one you play, watch or replay) from above in a browser tab,
 live: every lane with its fighters and the units walking down it, the kings and their upgrades,
 and beside the map each player's gold, income, sends and leaks. Hovering a unit shows its card.
 
@@ -74,8 +74,8 @@ To run it:
     package and, when your computer has no Python 3.12 or later, Python itself. With pip instead:
     `pip install git+https://github.com/LegionTD2-Modding/Game-Viewer`, then `game-viewer`.
 
-3. Play, watch or replay a game. Game Viewer opens a tab at each game the client shows, at
-    `http://127.0.0.1:47610/game/<id>`; a tab already open moves on to the next game by itself.
+3. Play, watch or replay a game. Game Viewer opens a tab for each game on your screen, at
+    `http://127.0.0.1:47610/game/<id>`. A tab already open moves on to the next game by itself.
     `http://127.0.0.1:47610/` lists the games it has seen.
 4. Stop it with ++ctrl+c++ in its terminal.
 
@@ -102,16 +102,16 @@ stays up to date (see `view` in [The world](#the-world)).
 - Every client sends the token in the address: `ws://127.0.0.1:47600/?token=<token>`. A
   missing or wrong token is refused with HTTP 403.
 - A browser adds an `Origin` header naming the page that connects. Only the origins listed in
-  `stream_origins` get in; a page loaded from a local file (an OBS browser source pointing at a
+  `stream_origins` get in. A page loaded from a local file (an OBS browser source pointing at a
   file) has the origin `null`. Programs that send no `Origin`, such as the Python client, need
   only the token.
 - At most 8 clients connect at once.
-- Anyone who can read the game folder can read `stream.json`, and with it the stream.
+- `stream.json` holds the token, so keep your game folder private.
 
 !!! warning "Listing `null`"
 
-    Every local file and every sandboxed frame on any website has the origin `null` too, so
-    once `null` is listed only the token keeps other pages out. Keep the token out of pages you
+    Every local file and every sandboxed frame on any website also has the origin `null`. Once
+    you list `null`, the token is what keeps other pages out, so keep it out of pages you
     publish.
 
 ## Messages
@@ -135,18 +135,18 @@ empty when events are not shared.
 | `type` | Fields |
 |---|---|
 | `shares` | `shares`, as in `hello`: the settings changed |
-| `event` | `name`, `phase` (`pre` or `post`), `cancelled`, `frame`, `time` (UTC), `fields` (as the events reference lists them; units and players by id) |
+| `event` | `name`, `phase` (`pre` or `post`), `cancelled`, `frame`, `time` (UTC), `fields` (as the events reference lists them, with units and players by id) |
 | `log` | `time`, `level`, `source` (a plugin id, or `core`), `message` |
 | `world`, `world.update`, `world.end` | See [The world](#the-world) |
 | `dropped` | `count`: messages this client missed since the last report |
-| `error` | `message`: why a frame was refused. A text frame gets `the stream takes no requests` and the connection stays open; a malformed frame (binary, fragmented, or larger than 64 KB) closes it |
+| `error` | `message`: why a frame was refused. A text frame gets `the stream takes no requests` and the connection stays open. A malformed frame (binary, fragmented, or larger than 64 KB) closes it |
 
 Each event arrives once for its post phase, and also for its pre phase when a plugin handles
 that phase.
 
-A client that reads slowly loses messages rather than holding the game back, and gets a
-`dropped` message before the next one it receives. A client that accepts no data for 10 s is
-disconnected.
+A client that reads slowly loses messages instead of holding the game back. It gets a `dropped`
+message before the next one it receives. ProLeak disconnects a client that accepts no data for
+10 s.
 
 ## The world
 
@@ -196,33 +196,33 @@ or the world is no longer shared. A new client, and a client that lost messages,
   game's top bar counts them.
 - `view`: the area the game last asked the server for, `[left, bottom, right, top]`. The server
   keeps the units inside it up to date. A unit outside it stops changing and turns `hidden`, and
-  a unit that appears outside it reaches the client only once the area covers it. The game asks
-  for the area its camera shows, larger as the camera zooms out; while a client is sent the
-  world, ProLeak makes it ask for the whole map instead, so every lane stays up to date, and
-  gives the camera's area back once no client is sent the world. Fog of war still hides what the
-  server hides.
-- `rating`: the player's rating as the game's loading screen showed it (0 when it showed none);
-  `rank` the game's own icon, division and colour for it. `avatar` and `image` (the legion's or
+  a unit that appears outside it reaches your game only once the area covers it. The game asks
+  for the area its camera shows, larger as the camera zooms out. While a client receives the
+  world, ProLeak makes the game ask for the whole map instead, so every lane stays up to date. It
+  gives the camera's area back once no client receives the world. Fog of war still hides what
+  the server hides.
+- `rating`: the player's rating as the game's loading screen showed it (0 when it showed none).
+  `rank`: the game's own icon, division and colour for it. `avatar` and `image` (the legion's or
   playstyle's icon) are paths under the game's HUD images (`uiresources/AeonGT/hud/img`).
-- `mastermind`: the mastermind the player plays (`greed_mastermind_id`), "" for another legion;
-  `rolls`, the fighters their roll offers now (unit type ids); `spell`, the legion spell they
-  chose (a powerup id), "" before they choose. `rerolls`: how often their roll changed to bring
+- `mastermind`: the mastermind the player plays (`greed_mastermind_id`), or "" for another
+  legion. `rolls`: the fighters their roll offers now (unit type ids). `spell`: the legion spell
+  they chose (a powerup id), or "" before they choose. `rerolls`: how often their roll changed to bring
   in a fighter it lacked (a Mastermind's first pick from the fighters offered is no reroll).
 - An enemy's `gold`, `mythium`, `income`, `workers`, `food`, `food_cap`, `value` and `rerolls`
-  are `null` unless the game is watched: the game keeps them from its players. `build` holds an enemy's
-  fighters as the game's scoreboard (Tab) last showed them, `[{"type", "x", "z"}]` at the start
-  of their last fight; it is empty for the others.
+  are `null` unless you watch the game as a spectator, because the game keeps them from its
+  players. `build` holds an enemy's fighters as the game's scoreboard (Tab) last showed them,
+  `[{"type", "x", "z"}]` at the start of their last fight. It is empty for the others.
 - `kind`: `fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other`. A placed
   fighter stays `hidden` during a wave while a `wave_fighter` fights for it: `fighter` names the
-  wave fighter of a placed one, `placed` the placed fighter of a wave fighter, -1 for none.
+  wave fighter of a placed one, and `placed` the placed fighter of a wave fighter (-1 for none).
 - `color`: the player whose colour the unit wears. A mercenary belongs to an `owner` the game
-  keeps for all of them; `color` is the player who sent it.
+  keeps for all of them, and `color` is the player who sent it.
 - `target`: the unit this one attacks, -1 for none.
-- `mana` and `max_mana`; `spell`, the legion spell placed on the fighter (a powerup id, "" for
-  none); `buffs`, the effects on the unit and their stacks.
+- `mana` and `max_mana`. `spell`: the legion spell placed on the fighter (a powerup id, or ""
+  for none). `buffs`: the effects on the unit and their stacks.
 - `leaked`, `sent` and `received` are by wave: the leaked percent, the mercenaries sent and
   received. `king_sent` and `king_received` are the king upgrades bought by wave, as the game
-  shows them with the sends; `king_upgrades` the levels bought.
+  shows them with the sends. `king_upgrades`: the levels bought.
 - Positions are rounded to 0.01, health and mana to 0.1.
 
 `world.update` holds only what changed:
@@ -237,14 +237,14 @@ or the world is no longer shared. A new client, and a client that lost messages,
 }
 ```
 
-A unit in `units` is merged into the one of the same id, except when its `gen` differs or the id
-is new: then it arrives whole and replaces it (the game gives the id of a dead unit to a new
-one). `teams`, when present, is the whole list, and so is `map` when the map's regions loaded after
-the game was first sent. `world.end` has `type` and `time` only.
+A unit in `units` merges into the unit with the same id. When its `gen` differs or the id is new,
+the unit arrives whole and replaces the old one (the game gives a dead unit's id to a new one).
+`teams`, when present, is the whole list. So is `map`, when the map's regions loaded after the game
+was first sent. `world.end` has `type` and `time` only.
 
 ## Clients
 
-Programs built on the stream run outside the game: you start and stop them yourself, and the
+Programs built on the stream run outside the game. You start and stop them yourself, and the
 Mods menu does not list them.
 
 === ":material-monitor: OBS overlay"

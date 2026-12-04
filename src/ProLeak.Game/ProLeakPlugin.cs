@@ -79,7 +79,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     // Only its UI patches stay, to show the card that says why once the page is up.
     private void FailToLoad(Exception e)
     {
-        _log.Log(LogHub.CoreSource, CoreLevel.Error, "ProLeak failed to start; the game runs unmodified. " + e);
+        _log.Log(LogHub.CoreSource, CoreLevel.Error, "ProLeak failed to start. The game runs unmodified. " + e);
         try { Runtime?.Shutdown(); }
         catch (Exception shutdown) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "shutdown: " + shutdown); }
         Harmony.UnpatchID(Advanced.AdvancedApi.HarmonyId);

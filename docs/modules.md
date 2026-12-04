@@ -165,7 +165,7 @@ sfx.play_global(path)  # (6)!
 
 ## camera
 
-The camera only changes what this computer shows, so every call works on every server.
+The camera only changes what the player sees, so every call works on every server.
 
 `camera.get()` returns `{x, y, z, yaw, pitch, fov}`, or None while the game has no camera.
 `camera.set(...)`, `camera.focus_unit(unit_id)` and `camera.reset()` move it.

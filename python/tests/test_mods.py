@@ -906,7 +906,7 @@ def test_messages_proleak_does_not_know_are_listed(bridge):
         {"name": "SetWaveNumberMessage", "tag": 0, "subject": 0, "count": 1, "detail": "the game left 4 bytes of it unread"},
     ]}
     lines = texts_in(tab(open_mods(bridge), "About"))
-    assert "The server sent NewThingMessage (2, 371) 14 times; ProLeak does not know it." in lines
+    assert "The server sent NewThingMessage (2, 371) 14 times. ProLeak does not know this message." in lines
     assert "SetWaveNumberMessage: the game left 4 bytes of it unread; recordings that hold it do not play back." in lines
 
 

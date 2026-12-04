@@ -32,7 +32,7 @@ public static class StartupCleanup
         try
         {
             var restored = SelfUpdate.CleanupAtStartup(gameRoot);
-            if (restored != null) { note = restored + "; restart the game to run it"; }
+            if (restored != null) { note = restored + ". Restart the game to run it."; }
         }
         catch (Exception e) when (e is IOException || e is UnauthorizedAccessException)
         {

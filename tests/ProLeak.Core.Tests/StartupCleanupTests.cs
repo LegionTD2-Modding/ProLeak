@@ -45,7 +45,7 @@ public class StartupCleanupTests : IDisposable
         Put(SelfUpdate.ApplyingMarker, Path.Combine(_game, "ProLeak", "update", "0.2.0") + "\nBepInEx/plugins/ProLeak/ProLeak.Core.dll");
         var r = StartupCleanup.Run(_game);
         Assert.False(r.MayStart);
-        Assert.Contains("restart", r.Note);
+        Assert.Contains("Restart the game", r.Note);
         Assert.Equal("old", File.ReadAllText(Path.Combine(_game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
     }
 

@@ -168,7 +168,7 @@ def test_a_long_call_in_a_table_breaks_between_its_arguments():
 
 
 def test_long_text_in_a_table_breaks_between_words_only():
-    message = "a ProLeak update was interrupted; the previous version was restored"
+    message = "a ProLeak update was interrupted, so the previous version was restored"
     assert hooks.table_code(table(f"<code>{message}</code>")) == table(f'<code class="pl-words">{message}</code>')
 
 

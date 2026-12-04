@@ -129,12 +129,12 @@ public sealed class DriftReport
         string head;
         if (Same)
         {
-            head = Built == Running ? $"running game {Running}, as built for" : $"built for game {Built}, running {Running}; the game files are the same";
+            head = Built == Running ? $"running game {Running}, as built for" : $"built for game {Built}, running {Running}, with the same game files";
         }
         else
         {
             var versions = Built == Running ? $"built for game {Built}, running {Running}, but the game files differ" : $"built for game {Built}, running {Running}";
-            head = $"{versions}; {changed} changed, {missing} missing";
+            head = $"{versions}: {changed} changed, {missing} missing";
         }
         var lines = new List<string> { head };
         lines.AddRange(Items.Select(i => $"{(i.Status == ItemStatus.Missing ? "missing" : "changed")}: {i.Kind} {i.Name} ({string.Join(", ", i.Features)}): {i.Detail}"));
