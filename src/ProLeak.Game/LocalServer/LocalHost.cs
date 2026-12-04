@@ -1039,7 +1039,7 @@ internal sealed partial class LocalHost
                     Send(new GameStartedMessage
                     {
                         tick = st.Tick, showPregame = st.ShowPregame, missionId = "",
-                        settings = new aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties(),
+                        settings = new aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties { customGameModes = GameModes(st.ArcadeModes) },
                     }, st.Connection);
                     break;
                 case EffectOut ef:
@@ -1243,6 +1243,11 @@ internal sealed partial class LocalHost
         var own = _map?.Unit(f.UnitType).Flags ?? Array.Empty<string>();
         return WithUnnamed(MapApi.GetTargetFilter(own.Concat(f.Flags).Except(f.Without).Distinct().ToArray()), f.Hidden, f.Uncontrollable);
     }
+
+    // The arcade modes as the game's settings hold them: the client skips the legion choice for
+    // the modes that roll for everyone, and No Saving holds the send choice, by these.
+    private static CustomGameModes GameModes(ArcadeModes modes) =>
+        Enum.ToObject(typeof(CustomGameModes), Convert.ToInt32(modes)) is CustomGameModes game ? game : CustomGameModes.unset;
 
     private static TargetFilter Created(TargetFilter named) =>
         Enum.ToObject(typeof(TargetFilter), CreatedFlags.Of(Convert.ToInt64(named))) is TargetFilter created ? created : named;
