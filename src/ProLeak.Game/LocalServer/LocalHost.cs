@@ -757,6 +757,7 @@ internal sealed partial class LocalHost
                 keyframes.Add(keyframe.Value.Keyframe);
                 keyframesTo = keyframe.Value.Connection;
                 if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted)); }
+                if (o is UnitValueOut { Value: UnitValue.Scale } scaled) { _syncedScales.Keyframed(scaled.Unit); }
                 continue;
             }
             SendKeyframes(keyframes, keyframesTo);
@@ -807,6 +808,12 @@ internal sealed partial class LocalHost
                     break;
                 case UnitOut u:
                     SendUnit(u);
+                    // The client reads no scale from a sync: the unit's follows as a keyframe.
+                    if (_syncedScales.After(u.Unit, u.IsNew, u.ModelScale) is { } scale)
+                    {
+                        keyframes.Add(new UnitKeyframeMessage(u.Unit, ModelScaleKeyframe, u.Tick, scale));
+                        keyframesTo = u.Connection;
+                    }
                     break;
                 case DefenderOut df:
                     Send(new UpdatePlayerDefenderPlayerTimelineMessage { tick = df.Tick, player = Convert.ToUInt16(df.Slot), value = Convert.ToUInt16(df.Defender) }, df.Connection);
@@ -1225,6 +1232,7 @@ internal sealed partial class LocalHost
 
     // A counted buff is listed once, its stacks in a keyframe of their own.
     private readonly CountedStacks _counted = new();
+    private readonly SyncedScales _syncedScales = new();
 
     private IEnumerable<UnitKeyframeMessage> StackCounts(UnitBuffsOut bu) =>
         _counted.Next(bu.Unit, bu.Buffs).Select(c => new UnitKeyframeMessage(bu.Unit, BuffStacksKeyframe, bu.Tick,
