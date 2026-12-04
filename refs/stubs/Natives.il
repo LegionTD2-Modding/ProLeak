@@ -1078,6 +1078,29 @@
   .field public static literal valuetype aag.Natives.FloatingTextStyle NonCombatText = int32(0x0000000B)
   .field public static literal valuetype aag.Natives.FloatingTextStyle SpecialMythiumText = int32(0x0000000C)
 } // end of class aag.Natives.FloatingTextStyle
+.class public auto ansi sealed aag.Natives.CustomGameModes
+       extends [mscorlib]System.Enum
+{
+  .custom instance void [mscorlib]System.FlagsAttribute::.ctor() = {}
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype aag.Natives.CustomGameModes unset = int32(0x00000000)
+  .field public static literal valuetype aag.Natives.CustomGameModes none = int32(0x00000001)
+  .field public static literal valuetype aag.Natives.CustomGameModes chaos = int32(0x00000002)
+  .field public static literal valuetype aag.Natives.CustomGameModes x2 = int32(0x00000004)
+  .field public static literal valuetype aag.Natives.CustomGameModes hybrid = int32(0x00000008)
+  .field public static literal valuetype aag.Natives.CustomGameModes noT1s = int32(0x00000010)
+  .field public static literal valuetype aag.Natives.CustomGameModes allVisible = int32(0x00000020)
+  .field public static literal valuetype aag.Natives.CustomGameModes noSaving = int32(0x00000040)
+  .field public static literal valuetype aag.Natives.CustomGameModes prophet = int32(0x00000080)
+  .field public static literal valuetype aag.Natives.CustomGameModes teammercs = int32(0x00000100)
+  .field public static literal valuetype aag.Natives.CustomGameModes fog = int32(0x00000200)
+  .field public static literal valuetype aag.Natives.CustomGameModes extraGold = int32(0x00000400)
+  .field public static literal valuetype aag.Natives.CustomGameModes mastermind = int32(0x00000800)
+  .field public static literal valuetype aag.Natives.CustomGameModes guildBattle = int32(0x00001000)
+  .field public static literal valuetype aag.Natives.CustomGameModes autoHandicap = int32(0x00002000)
+  .field public static literal valuetype aag.Natives.CustomGameModes duel = int32(0x00004000)
+  .field public static literal valuetype aag.Natives.CustomGameModes disableIncomeAndChill = int32(0x00008000)
+} // end of class aag.Natives.CustomGameModes
 .class public auto ansi sealed aag.Natives.MastermindVariant
        extends [mscorlib]System.Enum
 {
@@ -1225,6 +1248,24 @@
 .class public auto ansi aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties
        extends [mscorlib]System.Object
 {
+  .method public hidebysig specialname instance valuetype aag.Natives.CustomGameModes
+          get_customGameModes() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method CustomGameSettingsProperties::get_customGameModes
+  .method public hidebysig specialname instance void
+          set_customGameModes(valuetype aag.Natives.CustomGameModes 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method CustomGameSettingsProperties::set_customGameModes
   .method public hidebysig specialname rtspecialname
           instance void  .ctor() cil managed
   {
@@ -1232,6 +1273,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method CustomGameSettingsProperties::.ctor
+  .property instance callconv(8) valuetype aag.Natives.CustomGameModes
+          customGameModes()
+  {
+    .get instance valuetype aag.Natives.CustomGameModes aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties::get_customGameModes()
+    .set instance void aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties::set_customGameModes(valuetype aag.Natives.CustomGameModes)
+  } // end of property CustomGameSettingsProperties::customGameModes
 } // end of class aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties
 .class public auto ansi beforefieldinit aag.Natives.Lib.ViewObjects.LoadingStickerProperties
        extends [mscorlib]System.Object
