@@ -27,7 +27,7 @@ Mods made with ProLeak are called plugins. A plugin can read and change the game
 menus, sounds and hotkeys. The Mods menu installs plugins and keeps them up to date. Your own
 plugin takes only a few lines of Python: see [Your first plugin](first-plugin.md).
 
-<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Mods tour](https://youtu.be/aeXEHI3K0GA) [:fontawesome-brands-youtube: Gate breaker mode](https://youtu.be/6Zb24INS2HI)</p>
+<p class="pl-videos" markdown>[:fontawesome-brands-youtube: Mods tour](https://youtu.be/aeXEHI3K0GA) [:fontawesome-brands-youtube: Gate breaker mode](https://youtu.be/6Zb24INS2HI) [:fontawesome-brands-youtube: Shaders](https://youtu.be/RZ468ZmSh7A)</p>
 
 </div>
 
