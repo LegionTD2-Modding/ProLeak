@@ -494,15 +494,13 @@ def python_env():
 def tests(run, extra):
     """Runs ProLeak's suites, then each extra suite (`NAME=COMMAND`, run by the shell here)."""
     r = run.findings
-    with open(os.path.join(ROOT, "versions.yml")) as f:
-        versions = f.read()
-    # The Python suites run on the pinned Python with the pinned pytest, as the README runs them.
-    pytest = ["uv", "run", "--no-project", "--python", pin("python", versions), "--with", "pytest==" + pin("pytest", versions), "pytest", "-q"]
+    # The suites run as CI runs them, through the Makefile.
+    make = ["make", "--no-print-directory"]
     suites = [
-        ("ProLeak", ["dotnet", "test"], ROOT, dotnet_failures),
-        ("python", pytest, os.path.join(ROOT, "python"), pytest_failures),
-        ("tools", pytest + ["tools"], ROOT, pytest_failures),
-        ("ui", ["sh", "-c", "node --test ui/tests/*.test.js"], ROOT, node_failures),
+        ("ProLeak", make + ["test-cs"], ROOT, dotnet_failures),
+        ("python", make + ["test-python"], ROOT, pytest_failures),
+        ("tools", make + ["test-tools"], ROOT, pytest_failures),
+        ("ui", make + ["test-ui"], ROOT, node_failures),
     ]
     for entry in extra:
         name, _, command = entry.partition("=")
