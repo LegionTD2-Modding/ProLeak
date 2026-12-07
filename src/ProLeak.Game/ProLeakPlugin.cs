@@ -69,15 +69,16 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         catch (Exception e)
         {
-            FailToLoad(e);
+            FailToLoad(paths, e);
         }
     }
 
     private bool _failed;
 
     // ProLeak could not start: none of it runs, and nothing it queued for the game page shows.
-    // Only its UI patches stay, to show the card that says why once the page is up.
-    private void FailToLoad(Exception e)
+    // Only its UI patches stay, to show the card that says why once the page is up. Its check for
+    // a newer ProLeak runs too: that release may run on this game.
+    private void FailToLoad(GamePaths paths, Exception e)
     {
         _log.Log(LogHub.CoreSource, CoreLevel.Error, "ProLeak failed to start. The game runs unmodified. " + e);
         try { Runtime?.Shutdown(); }
@@ -86,11 +87,52 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _harmony.UnpatchSelf();
         Runtime = null;
         _failed = true;
-        if (UiHost is not { } host) { return; }
-        host.Discard();
-        var failure = new StartupFailure("core", "ProLeak", StartupSeverity.Core, Reason(e));
-        host.Bound += () => host.Send(CardJson(failure));
+        if (UiHost is { } host)
+        {
+            host.Discard();
+            var failure = new StartupFailure("core", "ProLeak", StartupSeverity.Core, Reason(e));
+            host.Bound += () => host.Send(CardJson(failure));
+        }
+        StartRescue(paths);
         StartPump();
+    }
+
+    // The rescue check's downloads, which the frame pump drains once ProLeak failed to start.
+    private ProLeak.Core.Runtime.MainThreadQueue? _rescueQueue;
+
+    // After a failed start, a newer ProLeak release still installs and runs at the next launch.
+    // It waits for FinishPendingUpdates, since both write the same files.
+    private void StartRescue(GamePaths paths)
+    {
+        if (!_cleanupDone || _distributor != null) { return; }
+        try
+        {
+            var config = ProLeak.Core.Config.CoreConfig.Load(new PluginPaths(paths.Root).CoreConfigPath);
+            var options = DistributionOptions(paths, config);
+            // A failed start logs warnings whatever the config says, and the check's lines are warnings.
+            options.Log = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
+            if (_log.Least > CoreLevel.Warning) { _log.Least = CoreLevel.Warning; }
+            var queue = new ProLeak.Core.Runtime.MainThreadQueue();
+            var distributor = new Distributor(options, new Distribution.HttpFetch(queue, $"ProLeak/{CoreVersion}"),
+                new NoPlugins(), new Distribution.ThreadPoolWorker(queue));
+            distributor.Updated += notice => UiHost?.Send(notice.ToastJson());
+            _rescueQueue = queue;
+            _distributor = distributor;
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "looking for a newer ProLeak release");
+            distributor.StartCoreOnly();
+        }
+        catch (Exception e)
+        {
+            _log.Log(LogHub.CoreSource, CoreLevel.Error, "looking for a newer ProLeak release: " + e);
+        }
+    }
+
+    // The rescue check only updates ProLeak itself: no plugin is loaded to swap.
+    private sealed class NoPlugins : IPluginHost
+    {
+        public void Replace(string id, Action swap, Action rollback, Action<string?> done) => done("ProLeak failed to start");
+
+        public void Remove(string id, Action delete, Action<string?> done) => done("ProLeak failed to start");
     }
 
     // An exception's message as the reason a card gives: its first line, without its last stop.
@@ -382,7 +424,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         var cleanup = StartupCleanup.Run(paths.GameRoot);
         foreach (var w in cleanup.Warnings) { _log.Log(LogHub.CoreSource, CoreLevel.Warning, w); }
         if (!cleanup.MayStart) { throw new InvalidOperationException(cleanup.Note); }
+        _cleanupDone = true;
     }
+
+    private bool _cleanupDone;
 
     // While the game loads, ProLeak's own code that touches no game state (the local server and
     // the core) is compiled on a low-priority thread: the game's runtime would otherwise compile it
@@ -428,19 +473,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     private void StartDistribution(GamePaths paths)
     {
         var runtime = Runtime!;
-        var config = runtime.Config;
-        var distributor = new Distributor(new DistributorOptions
-        {
-            GameRoot = paths.GameRoot,
-            CoreVersion = CoreVersion,
-            CoreRepo = Repo,
-            AuthorityUrl = config.AuthorityOverride ?? Authority.RawUrl(AuthorityRepo, Authority.Path),
-            AllowFile = config.Dev,
-            Dev = () => config.Dev,
-            ReleasesOverride = config.ReleasesOverride,
-            TrustedKeys = ReleaseKeys.Trusted(config.ReleaseKeyOverride, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)),
-            Log = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
-        }, new Distribution.HttpFetch(runtime.MainQueue, $"ProLeak/{CoreVersion}"), runtime.Plugins,
+        var distributor = new Distributor(DistributionOptions(paths, runtime.Config),
+            new Distribution.HttpFetch(runtime.MainQueue, $"ProLeak/{CoreVersion}"), runtime.Plugins,
             new Distribution.ThreadPoolWorker(runtime.MainQueue));
         runtime.AttachDistribution(distributor);
         _distributor = distributor;
@@ -454,6 +488,19 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }));
         distributor.Start();
     }
+
+    private DistributorOptions DistributionOptions(GamePaths paths, ProLeak.Core.Config.CoreConfig config) => new()
+    {
+        GameRoot = paths.GameRoot,
+        CoreVersion = CoreVersion,
+        CoreRepo = Repo,
+        AuthorityUrl = config.AuthorityOverride ?? Authority.RawUrl(AuthorityRepo, Authority.Path),
+        AllowFile = config.Dev,
+        Dev = () => config.Dev,
+        ReleasesOverride = config.ReleasesOverride,
+        TrustedKeys = ReleaseKeys.Trusted(config.ReleaseKeyOverride, w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w)),
+        Log = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
+    };
 
     /// <summary>What may run on the running game; everything when it is the game ProLeak was built for.</summary>
     internal static ProLeak.Core.Drift.FeatureStates Features { get; private set; } =
@@ -857,7 +904,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
     {
         if (Runtime == null)
         {
-            if (_failed) { UiHost?.Flush(); }
+            if (_failed)
+            {
+                _rescueQueue?.Drain(e => _log.Log(LogHub.CoreSource, CoreLevel.Error, "update check: " + e));
+                UiHost?.Flush();
+            }
             return;
         }
         try

@@ -49,6 +49,10 @@ ProLeak hit an error while starting and turned itself off. The game runs without
 its plugins. The rest of the line is the error. If it names `ProLeak/python` or a missing
 Python file, run the installer again.
 
+ProLeak still installs a newer release of itself when one exists. After a game update, that
+release is usually the fix. Once it is installed, a card in the main menu says "ProLeak updated
+to x.y.z". Restart the game to run it.
+
 ## Plugin states
 
 The Mods menu shows each plugin's state, with a reason for every state except `loaded`.

@@ -870,6 +870,39 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
+    public void ACoreOnlyCheckInstallsANewerProLeakAndLeavesThePluginsAlone()
+    {
+        InstallCore();
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        PublishCore("0.4.0");
+        var notices = new List<UpdateNotice>();
+        var d = Make(applyUpdates: true);
+        d.Updated += notices.Add;
+        d.StartCoreOnly();
+        Assert.True(d.RestartPending);
+        Assert.Equal("core-0.4.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
+        Assert.Equal("ProLeak updated to 0.4.0", Assert.Single(notices).Header);
+        _now = _now.AddMinutes(5);
+        d.Recheck();
+        Assert.DoesNotContain(AuthUrl, _fetch.Calls);
+        Assert.DoesNotContain(RegUrl, _fetch.Calls);
+        Assert.Empty(_host.Replaced);
+    }
+
+    [Fact]
+    public void ACoreOnlyCheckWithoutReleaseKeysInstallsNothing()
+    {
+        _keys = Array.Empty<ReleaseKey>();
+        InstallCore();
+        PublishCore("0.4.0");
+        var d = Make(applyUpdates: true);
+        d.StartCoreOnly();
+        Assert.False(d.RestartPending);
+        Assert.Equal("core-0.3.0", File.ReadAllText(Path.Combine(Game, "BepInEx", "plugins", "ProLeak", "ProLeak.Core.dll")));
+        Assert.DoesNotContain(_fetch.Calls, c => c.Contains("/releases/download/"));
+    }
+
+    [Fact]
     public void AFileAtACommitIsReadOnce()
     {
         InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));

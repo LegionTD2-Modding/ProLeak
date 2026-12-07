@@ -301,6 +301,18 @@ public sealed class Distributor
         Check();
     }
 
+    /// <summary>
+    /// Main thread. Checks only ProLeak's own latest release and installs a newer one, as
+    /// <see cref="Start"/> does, for a ProLeak that failed to start: a game update that broke it
+    /// usually comes with a ProLeak release that runs on the new game. It leaves the registry, the
+    /// plugins and the donors alone, and <see cref="Recheck"/> does nothing.
+    /// </summary>
+    public void StartCoreOnly()
+    {
+        _checkedAt = _opt.Clock();
+        CheckCore();
+    }
+
     private void Check()
     {
         _checkedAt = _opt.Clock();
