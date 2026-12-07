@@ -2732,6 +2732,7 @@
 {
   .field public valuetype aag.Natives.MastermindVariant 'variant'
   .field public string[] unitTypes
+  .field public int32[] excludedVariants
   .method public hidebysig specialname rtspecialname
           instance void  .ctor() cil managed
   {
