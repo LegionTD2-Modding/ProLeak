@@ -638,8 +638,9 @@ internal sealed partial class LocalHost
         {
             var m = new ChooseMastermindVariantMessage();
             m.DeserializePayload(ref reader);
-            var (variant, lockedIn) = (m.variant.ToString(), (m.unitTypes ?? Array.Empty<string>()).ToList());
-            _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant, lockedIn)));
+            var (variant, lockedIn, excluded) = (m.variant.ToString(), (m.unitTypes ?? Array.Empty<string>()).ToList(),
+                (m.excludedVariants ?? Array.Empty<int>()).ToList());
+            _main.Enqueue(() => Apply(_match?.ChooseVariant(sender, variant, lockedIn, excluded)));
         }
         else if (Is(tag, subject, LendRequest))
         {

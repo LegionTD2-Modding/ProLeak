@@ -155,6 +155,9 @@
   .field public static literal int32 Mastery_Base_MP_Gain = int32(0x00000032)
   .field public static literal int32 Double_Down_Games_Duration = int32(0x00000003)
   .field public static literal int32 Double_Down_X5_Pack_Size = int32(0x00000005)
+  .field public static literal int32 Megamind_Max_Exclusions = int32(0x00000002)
+  .field public static literal string Double_Down_Tracking_SS_Spent = "ES"
+  .field public static literal string Double_Down_Tracking_PE_Spent = "EP"
   .field public static literal float32 Toxicity_Show_R = float32(0.69999999)
   .field public static literal float32 Leaver_Show_R = float32(0.25000000)
   .field public static literal float32 Griefer_Show_R = float32(0.30000001)
@@ -190,6 +193,8 @@
   .field public static literal int32 Guild_Bonus_Level_Premium_Essence = int32(0x00000064)
   .field public static literal int32 Guild_Level_6_Essence = int32(0x00000BB8)
   .field public static literal float32 Guild_Donate_Card_First_Card_Type_Multiplier = float32(3.0000000)
+  .field public static literal int32 Guild_Donate_Card_Max_Card_Types = int32(0x0000000A)
+  .field public static literal int32 Guild_Donate_Card_Max_Total_Stacks = int32(0x000003E8)
   .field public static literal int32 Extra_Gold_Variant_Gold = int32(0x00000032)
   .field public static literal int32 Extra_Gold_Variant_Mythium = int32(0x0000000A)
   .field public static literal int32 Extra_Gold_Variant_Income = int32(0x00000014)
@@ -5076,6 +5081,7 @@
 .class public auto ansi beforefieldinit aag.Natives.Lib.Misc.MatchHistory
        extends [mscorlib]System.Object
 {
+  .field public static literal int32 MaxMatches = int32(0x00000014)
   .field public static literal string EnvelopePrefix = "MH2:"
   .field public static literal string SummaryKey = "mhSummary"
   .field public static literal string FullKeyPrefix = "mhFull"

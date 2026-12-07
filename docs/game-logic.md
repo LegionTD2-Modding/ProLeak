@@ -62,7 +62,7 @@ PowerScore = (
   | Playstyle | At `BiasWave` 2 | At `BiasWave` 11 |
   |---|---|---|
   | Castle | +11 | +108 |
-  | Cartel | -9 | -88 |
+  | Cartel | -10 | -96 |
   | Champion | -3 | -34 |
 
 - `ClassicIncomeBias` takes off the matchmaking income bonus, only while `IncomeMultiplier` is

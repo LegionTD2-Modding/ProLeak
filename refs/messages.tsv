@@ -24,8 +24,19 @@ aag.Natives.Lib.Networking.Messages.CardTraderRerollResultMessage	2	214
 aag.Natives.Lib.Networking.Messages.CastInboxVoteMessage	1	102
 aag.Natives.Lib.Networking.Messages.CastInboxVoteResultMessage	2	209
 aag.Natives.Lib.Networking.Messages.ChangeChannelMessage	2	151
+aag.Natives.Lib.Networking.Messages.ChatBackendChangedMessage	2	245
+aag.Natives.Lib.Networking.Messages.ChatErrorMessage	2	246
+aag.Natives.Lib.Networking.Messages.ChatJoinRoomMessage	1	128
+aag.Natives.Lib.Networking.Messages.ChatLeaveRoomMessage	1	129
 aag.Natives.Lib.Networking.Messages.ChatRoomChatMessage	2	92
 aag.Natives.Lib.Networking.Messages.ChatRoomCommandMessage	1	36
+aag.Natives.Lib.Networking.Messages.ChatRoomJoinedMessage	2	240
+aag.Natives.Lib.Networking.Messages.ChatRoomLeftMessage	2	241
+aag.Natives.Lib.Networking.Messages.ChatRoomMemberMessage	2	243
+aag.Natives.Lib.Networking.Messages.ChatRoomMessagesMessage	2	242
+aag.Natives.Lib.Networking.Messages.ChatSendRoomMessage	1	130
+aag.Natives.Lib.Networking.Messages.ChatSendWhisperMessage	1	131
+aag.Natives.Lib.Networking.Messages.ChatWhisperMessage	2	244
 aag.Natives.Lib.Networking.Messages.ChooseExtraGoldVariantMessage	1	89
 aag.Natives.Lib.Networking.Messages.ChooseInitialExperienceLevelMessage	1	81
 aag.Natives.Lib.Networking.Messages.ChooseMastermindVariantMessage	1	74
@@ -238,6 +249,7 @@ aag.Natives.Lib.Networking.Messages.RerollQuestMessage	1	110
 aag.Natives.Lib.Networking.Messages.RerollQuestResultMessage	2	219
 aag.Natives.Lib.Networking.Messages.ResearchMessage	1	6
 aag.Natives.Lib.Networking.Messages.SavedTowerBuildMessage	2	145
+aag.Natives.Lib.Networking.Messages.ScoutingOverlayMessage	2	239
 aag.Natives.Lib.Networking.Messages.SelectMessage	1	5
 aag.Natives.Lib.Networking.Messages.SelfMatchFoundActionMessage	1	112
 aag.Natives.Lib.Networking.Messages.SendBotCommandMessage	1	54

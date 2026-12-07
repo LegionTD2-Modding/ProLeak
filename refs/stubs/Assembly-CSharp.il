@@ -51,18 +51,6 @@
 {
   .ver 4:1:2:14
 }
-.assembly extern Unity.TextMeshPro
-{
-  .ver 0:0:0:0
-}
-.assembly extern UnityEngine.Physics2DModule
-{
-  .ver 0:0:0:0
-}
-.assembly extern UnityEngine.XRModule
-{
-  .ver 0:0:0:0
-}
 .assembly extern Natives
 {
   .ver 1:0:0:0
@@ -106,6 +94,10 @@
   .ver 0:0:0:0
 }
 .assembly extern UnityEngine.VideoModule
+{
+  .ver 0:0:0:0
+}
+.assembly extern Unity.TextMeshPro
 {
   .ver 0:0:0:0
 }
