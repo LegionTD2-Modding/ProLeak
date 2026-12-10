@@ -63,7 +63,9 @@ Every pinned version lives in [versions.yml](versions.yml).
 every build output. `make deploy` builds ProLeak against the game Steam has installed and installs
 it there ([tools/deploy.sh](tools/deploy.sh)): `GAME=folder` picks another install,
 `PLUGINS='["path", ...]'` installs plugin folders with it, and `CONFIG=path` puts a settings file or
-folder in `ProLeak/config`, which it otherwise leaves as it is.
+folder in `ProLeak/config`, which it otherwise leaves as it is. The build's version is one patch
+past the newest `v*` tag, with `-dev` (v0.3.4 gives 0.3.5-dev), and `TAGS=folder` reads the tags of
+another git checkout.
 
 After a game update, `make update-report` regenerates ProLeak's game files from the installed game
 and writes a report of what changed and what ProLeak needs for it

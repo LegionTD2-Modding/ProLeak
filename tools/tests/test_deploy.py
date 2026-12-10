@@ -73,6 +73,34 @@ def test_print_finds_the_game_in_steams_libraries_and_versions_past_the_newest_t
     assert "no v* tag and no <Version>" in run.stderr
 
 
+def test_a_copy_without_git_takes_its_version_from_the_tags_it_is_given(tmp_path):
+    tagged = checkout(tmp_path / "tagged", ["v0.3.3", "v0.3.4"])
+    copy = tmp_path / "copy"
+    shutil.copytree(tagged, copy, ignore=shutil.ignore_patterns(".git"))
+    home = tmp_path / "home"
+    home.mkdir()
+    folder = str(game(tmp_path / "g"))
+    run = deploy(copy, home, folder)
+    assert run.returncode == 0, run.stderr
+    assert "version: 0.1.1-dev" in run.stdout.splitlines()
+    run = deploy(copy, home, "--tags", str(tagged), folder)
+    assert run.returncode == 0, run.stderr
+    assert "version: 0.3.5-dev" in run.stdout.splitlines()
+
+
+def test_tags_from_a_folder_that_has_none_are_refused(tmp_path):
+    copy = checkout(tmp_path / "copy", ["v0.3.4"])
+    home = tmp_path / "home"
+    home.mkdir()
+    folder = str(game(tmp_path / "g"))
+    for where in (tmp_path / "no-git", checkout(tmp_path / "untagged", [])):
+        where.mkdir(exist_ok=True)
+        run = deploy(copy, home, "--tags", str(where), folder)
+        assert run.returncode != 0
+        assert f"no v* tag in {where}" in run.stderr
+        assert "version:" not in run.stdout
+
+
 def test_a_game_it_cannot_find_or_cannot_build_against_is_refused(tmp_path):
     repo = checkout(tmp_path, ["v0.1.0"])
     home = tmp_path / "home"
@@ -200,4 +228,12 @@ def test_a_tracked_plugins_bundle_folder_deploys_as_its_built_bundle(tmp_path):
     assert unbuilt.stdout.splitlines() == ["+ /plugin.yml"]
     assert "tools/build-bundle.sh" in unbuilt.stderr
     (folder / "plugin.bundle").write_text("UnityFS")
-    assert rules().stdout.splitlines() == ["+ /plugin.bundle", "+ /plugin.yml"]
+    built = rules()
+    assert built.stdout.splitlines() == ["+ /plugin.bundle", "+ /plugin.yml"]
+    assert built.stderr == ""
+    # A source changed since the build: the old bundle still goes in, and deploy says so.
+    later = (folder / "plugin.bundle").stat().st_mtime + 10
+    os.utime(folder / "bundle" / "Lanes" / "Water.shader", (later, later))
+    stale = rules()
+    assert stale.stdout.splitlines() == ["+ /plugin.bundle", "+ /plugin.yml"]
+    assert "older than bundle/Lanes/Water.shader" in stale.stderr and "tools/build-bundle.sh" in stale.stderr

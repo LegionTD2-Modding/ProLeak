@@ -2,7 +2,7 @@
 # Builds ProLeak against a Legion TD 2 install's own game assemblies and installs that build into
 # it, as install.sh installs a release (BepInEx too when the game has none). It leaves the
 # player's settings (ProLeak/config) as they are unless --config gives new ones.
-# Usage: tools/deploy.sh [--print] [--plugins LIST] [--config PATH] [GAME_DIR]
+# Usage: tools/deploy.sh [--print] [--plugins LIST] [--config PATH] [--tags DIR] [GAME_DIR]
 #   GAME_DIR        the game folder; without it, the one Steam's libraries hold
 #                   (tools/find-game.sh)
 #   --plugins LIST  plugin folders to install with it, as a JSON list of paths (["a", "/b"]) or
@@ -10,6 +10,8 @@
 #                   plugin git tracks (as they are on disk), else its files but hidden ones
 #   --config PATH   a settings file, or a folder of them, put in ProLeak/config in place of the
 #                   files of the same name
+#   --tags DIR      the git checkout whose v* tags give the version in place of this tree's
+#                   (it must hold one)
 #   --print         prints what it would build and install, and builds nothing
 # Relative paths start from the folder it runs in. The build's version is one patch past the
 # newest v* tag, with -dev (v0.1.0 gives 0.1.1-dev): ProLeak's update at start replaces it only
@@ -18,12 +20,13 @@
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 
-print=0 plugins_list="" config="" game=""
+print=0 plugins_list="" config="" tags="" game=""
 while [ $# -gt 0 ]; do
   case $1 in
     --print) print=1; shift ;;
     --plugins) plugins_list=${2?--plugins LIST}; shift 2 ;;
     --config) config=${2:?--config PATH}; shift 2 ;;
+    --tags) tags=${2:?--tags DIR}; shift 2 ;;
     -*) echo "deploy: unknown option $1" >&2; exit 2 ;;
     *) [ -z "$game" ] || { echo "deploy: one game folder at most" >&2; exit 2; }; game=$1; shift ;;
   esac
@@ -80,7 +83,8 @@ if [ -n "$config" ]; then
   fi
 fi
 
-latest=$(git -C "$root" tag --list 'v[0-9]*' --sort=-version:refname 2>/dev/null | head -n1 || true)
+latest=$(git -C "${tags:-$root}" tag --list 'v[0-9]*' --sort=-version:refname 2>/dev/null | head -n1 || true)
+[ -n "$latest" ] || [ -z "$tags" ] || { echo "deploy: no v* tag in $tags" >&2; exit 1; }
 if [ -n "$latest" ]; then
   core=$(printf '%s\n' "${latest#v}" | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' || true)
 else
@@ -100,8 +104,13 @@ if "plugin.yml" not in files:
     sys.exit(0)
 sources = [f for f in files if f.startswith("bundle/")]
 files = [f for f in files if not f.startswith("bundle/")]
-if sources and os.path.isfile(os.path.join(sys.argv[1], "plugin.bundle")):
+built = os.path.join(sys.argv[1], "plugin.bundle")
+if sources and os.path.isfile(built):
     files.append("plugin.bundle")
+    newer = [f for f in sources if os.path.isfile(os.path.join(sys.argv[1], f))
+             and os.path.getmtime(os.path.join(sys.argv[1], f)) > os.path.getmtime(built)]
+    if newer:
+        print("deploy: " + built + " is older than " + newer[0] + ": run tools/build-bundle.sh " + sys.argv[1], file=sys.stderr)
 elif sources:
     print("deploy: " + sys.argv[1] + " has a bundle folder but no plugin.bundle: run tools/build-bundle.sh " + sys.argv[1], file=sys.stderr)
 escape = lambda s: "".join("\\" + c if c in "[]*?\\" else c for c in s)

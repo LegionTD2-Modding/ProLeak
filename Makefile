@@ -33,7 +33,8 @@ help:
 	@echo "    deploy             build against the game's own assemblies and install into it"
 	@echo "                       (GAME=folder, else the one Steam's libraries hold;"
 	@echo "                       PLUGINS='[\"path\", ...]' installs plugins with it;"
-	@echo "                       CONFIG=file or folder replaces those settings files)"
+	@echo "                       CONFIG=file or folder replaces those settings files;"
+	@echo "                       TAGS=checkout whose v* tags give the version)"
 	@echo "    deploy-print       the game folder, assemblies and version deploy would use"
 	@echo "    package            dist/ProLeak_\$$VERSION.zip and its SHA256SUMS"
 	@echo "    installers         installer-exe + installer-appimage"
@@ -67,7 +68,7 @@ stubs:
 	tools/game-stubs.sh
 
 .PHONY: deploy
-DEPLOY_ARGS = $(if $(PLUGINS),--plugins '$(PLUGINS)') $(if $(CONFIG),--config "$(CONFIG)") $(if $(GAME),"$(GAME)")
+DEPLOY_ARGS = $(if $(PLUGINS),--plugins '$(PLUGINS)') $(if $(CONFIG),--config "$(CONFIG)") $(if $(TAGS),--tags "$(TAGS)") $(if $(GAME),"$(GAME)")
 
 deploy:
 	tools/deploy.sh $(DEPLOY_ARGS)
