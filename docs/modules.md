@@ -43,7 +43,10 @@ A command stays on this client: teammates never see `!hello`. `cmd.name`, `cmd.a
 - `chat.say(text, color=None)` shows a line in your own chat.
 - `chat.send(text)` sends a message as the player and needs `actions`.
 
-Colors are `"#rrggbb"`. The prefix (`!` by default) is `chat_prefix` in [Settings](settings.md).
+Colors are `"#rrggbb"`. `chat.colored(text, color)` marks a stretch of a line in its own colour,
+in the game's markup (`|c(rrggbb):text|r`). The `color` of `chat.say` covers only the parts
+that `chat.colored` leaves unmarked, and `ui.toast` shows the marked parts in their colour too.
+The prefix (`!` by default) is `chat_prefix` in [Settings](settings.md).
 
 ## timers
 
@@ -114,10 +117,10 @@ calls it without arguments.
 | `game.version()` | The running game's version. |
 | `game.built_for()` | The game version this ProLeak was built for. |
 | `game.weekly_winner()` | Last week's weekly challenge winner as the client holds it (name, rating, value, leak, the mercenaries sent to them and their tower build), or `None` until the client has it. |
-| `game.available(name)` | `True` when an event, an action (`actions.hire`) or a feature (`world`) runs on this game; otherwise the reason, as a string. |
+| `game.available(name)` | `True` when an event, an action (`actions.hire`) or a feature (`world`) runs on this game, otherwise the reason, as a string. |
 
 `wave_fighter` and `placed` link a placed fighter and the unit that fights for it in a wave
-(see [Units](world.md#units)); both are -1 for other units.
+(see [Units](world.md#units)). Both are -1 for other units.
 
 ## actions
 
@@ -129,10 +132,11 @@ calls it without arguments.
 | `actions.train(unit, unit_type)` | Trains a worker. |
 | `actions.hire(unit, unit_type)` | Hires a mercenary from your king or barracks. |
 | `actions.upgrade(upgrade_id, level)` | Buys a king upgrade or Upgrade Supply. |
+| `actions.toggle_pause()` | Pauses or resumes the game, as the pause key does. |
 
 They need `actions`, so they work in local games only (see [Plugin
 permissions](plugin-permissions.md)), and return whether the game accepted the
-request; the server may still refuse it.
+request. The server may still refuse it.
 
 !!! note
 
@@ -154,7 +158,7 @@ sfx.play_at(path, x, z)  # (5)!
 sfx.play_global(path)  # (6)!
 ```
 
-1. A UI sound by name; `sfx.names()` lists them.
+1. A UI sound by name. `sfx.names()` lists them.
 2. The same sounds, on the announcer's channel.
 3. The line a unit says when selected.
 4. A sound bank path, coming from a unit.
@@ -206,7 +210,7 @@ camera.third_person(
 )
 ```
 
-Follows a unit from `distance` world units away, looking at its head `pitch` degrees down;
+Follows a unit from `distance` world units away, looking at its head `pitch` degrees down.
 `yaw=None` starts behind the unit. With `orbit=True` a middle-button drag turns the camera
 around the unit and ++wheel++ moves it closer or further.
 
@@ -214,7 +218,7 @@ With `mouse_look=True` the view takes the mouse and keys from the game: the mous
 camera with no button held, the cursor waits hidden under a crosshair at the screen's centre
 (where `camera.mouse()` then points), and the game's own hotkeys and clicks on the world pause.
 A menu, the chat or a popup gives the cursor back while it is open. `input.click` stays silent
-during the view; `input.key` and `input.held` keep working, mouse buttons included.
+during the view, while `input.key` and `input.held` keep working, mouse buttons included.
 
 With `game_keys=False` only the game's own hotkeys pause (while no menu, chat or popup is open):
 the cursor and the game's clicks on the world stay, so the player still selects units, and
@@ -227,7 +231,7 @@ Both return a `Pov`:
 | Member | Meaning |
 |---|---|
 | `mode` | `"first"` or `"third"`. |
-| `offset`, `pitch`, `show_unit`, `look` | First person; can change while the view lasts. |
+| `offset`, `pitch`, `show_unit`, `look` | First person. They can change while the view lasts. |
 | `yaw`, `pitch`, `distance` | Third person: as the player left them, and can be set. |
 | `alive` | False once the view has ended. |
 | `end()` | Ends the view. |
@@ -258,7 +262,7 @@ split.
 
 | Pane member | Meaning |
 |---|---|
-| `look_at(x, z, zoom=None)` | Centres the pane on a map point; `zoom` is the camera's height, as the scroll wheel sets it. |
+| `look_at(x, z, zoom=None)` | Centres the pane on a map point. `zoom` is the camera's height, as the scroll wheel sets it. |
 | `show(min_x, min_z, max_x, max_z)` | Fits a part of the map in the pane, as close as it can come. |
 | `x`, `z`, `zoom` | Where the pane looks now. |
 | `area` | The part of the screen the pane shows on. |
@@ -336,11 +340,11 @@ def right_click(ev):
 | Decorator | Fires |
 |---|---|
 | `input.key(name, shift=False, ctrl=False, alt=False)` | For a Unity KeyCode name with exactly the given modifiers, also while the chat box has focus. Mouse buttons are `Mouse0` (left), `Mouse1` (right) and `Mouse2` (middle). `name` may be a `"key"` [setting](plugin-settings.md): the key it holds, and the new one once the player changes it. |
-| `input.click(button=0, on=None)` | For a click of that mouse button (0 left, 1 right) on the game's world; `ev` has the screen and map positions (`ev.world_x`, `ev.world_z`). `on="unit"` keeps the clicks on a unit, `on="ground"` those on the map with no unit under the cursor. |
+| `input.click(button=0, on=None)` | For a click of that mouse button (0 left, 1 right) on the game's world. `ev` has the screen and map positions (`ev.world_x`, `ev.world_z`). `on="unit"` keeps the clicks on a unit, `on="ground"` those on the map with no unit under the cursor. |
 | `input.hover(fn)` | When the cursor moves onto a unit. |
 
 `ev.unit` is a [world](world.md) `Unit`, or None when the cursor is over no unit. Handlers
-observe; the game still handles the input. `input.held(name)` tells whether a key or mouse
+observe, and the game still handles the input. `input.held(name)` tells whether a key or mouse
 button is down now, for movement keys read every frame.
 
 A [mouse-look view](#third-person) takes the mouse and keys from the game while it lasts.

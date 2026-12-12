@@ -99,3 +99,16 @@ def upgrade(upgrade_id: str, level: int) -> bool:
                 actions.upgrade("king_regen_research_id", level)
     """
     return _do("upgrade", type=str(upgrade_id), level=int(level))
+
+
+def toggle_pause() -> bool:
+    """Pause the game, or resume it, as the player's pause key does.
+
+    Example:
+        from proleak import actions, input
+
+        @input.key("P", ctrl=True)
+        def pause(ev):
+            actions.toggle_pause()
+    """
+    return _do("toggle_pause")

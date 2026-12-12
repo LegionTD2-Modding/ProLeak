@@ -352,6 +352,14 @@ def test_a_mode_picks_a_players_legion(bridge):
         player.pick_legion("nobody")
 
 
+def test_a_mode_hires_a_mercenary_for_a_player(bridge):
+    player = modes.Game(bridge.server_game).players[0]
+    player.hire("brute_unit_id")
+    assert bridge.server_game.Players[0].hired == ["brute_unit_id"]
+    with pytest.raises(ValueError):
+        player.hire("nobody")
+
+
 def test_a_mode_sets_the_games_speed_and_gives_it_back(bridge):
     game = modes.Game(bridge.server_game)
     game.speed = 0.25

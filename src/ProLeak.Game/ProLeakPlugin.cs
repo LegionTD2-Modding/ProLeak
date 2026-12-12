@@ -928,6 +928,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             TickLoading();
             TickUpdateChecks();
             _services?.Scene?.Tick();
+            _services?.TickChat();
             Ui.ScreenPanes.Shared.Tick();
             Ui.SpectatorOverview.Tick();
             Ui.PluginCamera.Tick(_uiBound);

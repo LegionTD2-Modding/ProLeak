@@ -12,7 +12,7 @@ public static class ChatSpecs
         new FieldSpec("all_chat", FieldType.Bool, typeof(bool), editable: true,
             doc: "True for all chat, false for team chat. Fixed to false in lobby chat rooms."),
         new FieldSpec("channel", FieldType.String, typeof(string), doc: "\"game\" for in-game chat, \"room\" for lobby chat rooms."),
-    }, cancellable: true, doc: "The player sends a chat message. Cancel to keep it from being sent; edit text to change it.");
+    }, cancellable: true, doc: "The player sends a chat message. Cancel to keep it from being sent, or edit text to change it.");
 
     public static readonly EventSpec Received = new("chat.received", EventOrigin.Curated, new[]
     {
@@ -22,7 +22,7 @@ public static class ChatSpecs
         new FieldSpec("all_chat", FieldType.Bool, typeof(bool), doc: "True for all chat."),
         new FieldSpec("channel", FieldType.String, typeof(string), doc: "\"game\" or \"room\"."),
         new FieldSpec("timestamp", FieldType.Integer, typeof(long), doc: "Server timestamp of the message."),
-    }, cancellable: true, doc: "A chat message arrives. Cancel to hide it; edit text to change what you see.");
+    }, cancellable: true, doc: "A chat message arrives. Cancel to hide it, or edit text to change what you see.");
 
     public static readonly IReadOnlyList<CuratedMapping> Mappings = new[]
     {

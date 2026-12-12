@@ -26,7 +26,7 @@ def short(ev):
 1. The hire is never sent. Cancelling needs the `actions` capability, so this works in local
     games only.
 
-## Requests this player sends
+## Player requests
 
 The game checks a purchase (gold, mythium, food, cooldown, stock) before it sends anything, so
 each click raises either the request event below, as the request leaves for the server, or
@@ -45,7 +45,7 @@ each click raises either the request event below, as the request leaves for the 
 | `spell.placing` | `player`, `spell`, `unit` | The chosen legion spell is put on a fighter |
 | `spell.undoing` | `player`, `spell`, `unit` | The legion spell is taken back off its fighter (only in the build phase it was placed in) |
 | `mastermind.choosing` | `player`, `mastermind` | A Mastermind playstyle is chosen |
-| `ability.using` | `player`, `order`, `ability`, `units` | Units are ordered to use any other ability; `order` is the game's order name in snake case |
+| `ability.using` | `player`, `order`, `ability`, `units` | Units are ordered to use any other ability. `order` is the game's order name in snake case |
 | `purchase.cancelled` | `player`, `kind`, `type`, `research`, `builder` | A queued purchase is taken back out of the queue, or a worker in training is cancelled |
 | `send_mode.changing` | `player`, `mode` | The player switches the send mode: `save`, `income` (auto mercs) or `power` (auto power) |
 | `signal.sending` | `player`, `key`, `type`, `research`, `amount`, `args` | The player signals teammates (see below) |
@@ -69,7 +69,7 @@ from reaching the server.
     `NotAllowedHere` in official games (see [Plugin permissions](plugin-permissions.md)).
     Watching works everywhere.
 
-## What the game refused
+## Refused purchases
 
 `purchase.failed` fires when the game refuses a purchase the player clicked, before anything is
 sent. It has no pre phase.
@@ -82,13 +82,13 @@ sent. It has no pre phase.
 | `research` | The upgrade's id, or `""` for a unit |
 | `reason` | `gold`, `mythium`, `food`, `cooldown`, `out_of_stock`, `queue_full`, `max_level`, `already_researched`, `already_built`, `unit_type`, `hp`, `mana` or `invalid` |
 
-## What arrives from the server
+## Server events
 
 | Event | Fields | Raised when |
 |---|---|---|
-| `send_mode.changed` | `player`, `mode`, `preview` | The server confirms a player's send mode; `preview` lists the mercenaries it will send |
+| `send_mode.changed` | `player`, `mode`, `preview` | The server confirms a player's send mode. `preview` lists the mercenaries it will send |
 | `signal.received` | `player`, `key`, `type`, `research`, `amount`, `args` | A signal arrives: a teammate's, or this player's own as the server echoes it back |
-| `ping.received` | `player`, `kind`, `x`, `z` | Another player's map ping arrives; `player` is None for the game's own pings, such as the `warning` it sends a team that leaks |
+| `ping.received` | `player`, `kind`, `x`, `z` | Another player's map ping arrives. `player` is None for the game's own pings, such as the `warning` it sends a team that leaks |
 | `emote.received` | `player`, `emote` | An emote arrives |
 
 Cancelling a signal, ping or emote hides it on this client only, on every server kind.
@@ -117,4 +117,4 @@ def plan(ev):
 ## Pings
 
 `kind` is `regular`, `on_my_way`, `target`, `warning`, `question`, `help`, `regular_ground`,
-`checkmark`, `reached_king` or `leaked_them`; `x` and `z` are the map position.
+`checkmark`, `reached_king` or `leaked_them`. `x` and `z` are the map position.

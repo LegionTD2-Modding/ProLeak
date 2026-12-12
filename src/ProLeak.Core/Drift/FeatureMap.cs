@@ -22,6 +22,7 @@ public static class FeatureMap
         ("ProLeak.Game.GameServices::Train", new[] { "actions.train" }),
         ("ProLeak.Game.GameServices::Hire", new[] { "actions.hire" }),
         ("ProLeak.Game.GameServices::Upgrade", new[] { "actions.upgrade" }),
+        ("ProLeak.Game.GameServices::Pause", new[] { "actions.toggle_pause" }),
         ("ProLeak.Game.GameServices::Chat", new[] { "chat" }),
         ("ProLeak.Game.GameServices::Camera", new[] { "camera" }),
         ("ProLeak.Game.GameServices::Sound", new[] { "sounds" }),
@@ -52,6 +53,7 @@ public static class FeatureMap
         ("ProLeak.Game.Ui.GroundCards", new[] { "camera" }),
         ("ProLeak.Game.Ui.GroundMarks", new[] { "camera" }),
         ("ProLeak.Game.Ui.GroundSwords", new[] { "camera" }),
+        ("ProLeak.Game.Ui.GroundLines", new[] { "camera" }),
         ("ProLeak.Game.Ui.LaneNight", new[] { "camera" }),
         ("ProLeak.Game.Ui.GroundArt", new[] { "camera" }),
         ("ProLeak.Game.Ui.SendIcons", new[] { "camera" }),
@@ -74,7 +76,7 @@ public static class FeatureMap
     }
 
     /// <summary>The player actions' feature ids.</summary>
-    public static readonly IReadOnlyList<string> Actions = new[] { "actions.build", "actions.train", "actions.hire", "actions.upgrade" };
+    public static readonly IReadOnlyList<string> Actions = new[] { "actions.build", "actions.train", "actions.hire", "actions.upgrade", "actions.toggle_pause" };
 
     /// <summary>Every feature id a rule or the game surface names.</summary>
     public static IReadOnlyCollection<string> AllFeatures =>

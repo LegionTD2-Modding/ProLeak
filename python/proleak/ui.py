@@ -39,7 +39,7 @@ class State:
 
     @property
     def value(self) -> object:
-        """The value; setting it redraws the widgets bound to it."""
+        """The value. Setting it redraws the widgets bound to it."""
         return self._value
 
     @value.setter
@@ -273,7 +273,7 @@ def choice(label: str, options: list[str], bind: State | SettingBinding | None =
 
 def multi(label: str, options: list[str], bind: State | SettingBinding | None = None,
           on_change: Callable[[list[str]], None] | None = None) -> Widget:
-    """A drop-down where any number of `options` can be ticked; its value is the list of ticked
+    """A drop-down where any number of `options` can be ticked. Its value is the list of ticked
     options.
 
     Args:
@@ -298,7 +298,7 @@ def multi(label: str, options: list[str], bind: State | SettingBinding | None = 
 
 def key(label: str, bind: State | SettingBinding | None = None,
         on_change: Callable[[str], None] | None = None) -> Widget:
-    """A key binding: click it, then press a key; its value is the key's Unity name (`"V"`,
+    """A key binding: click it, then press a key. Its value is the key's Unity name (`"V"`,
     `"F12"`). Escape cancels.
 
     Args:
@@ -319,7 +319,7 @@ def key(label: str, bind: State | SettingBinding | None = None,
 
 def color(label: str, bind: State | SettingBinding | None = None,
           on_change: Callable[[str], None] | None = None) -> Widget:
-    """A color field showing its `#rrggbb` code; clicking the code opens a color picker.
+    """A color field showing its `#rrggbb` code. Clicking the code opens a color picker.
 
     Args:
         label: The text shown beside the control.
@@ -339,7 +339,7 @@ def color(label: str, bind: State | SettingBinding | None = None,
 
 def input(label: str, bind: State | SettingBinding | None = None,  # noqa: A001
           on_change: Callable[[str], None] | None = None) -> Widget:
-    """A one-line text field; reports on Enter or when it loses focus.
+    """A one-line text field that reports on Enter or when it loses focus.
 
     Args:
         label: The text shown beside the control.
@@ -515,15 +515,15 @@ def entry(title: str, *lines: str, buttons: list[tuple] = (), badge: str | None 
 
     Args:
         title: The entry's heading.
-        lines: Lines of text under the heading; empty lines are left out.
+        lines: Lines of text under the heading, empty lines left out.
         buttons: Small buttons, as `(label, on_click)` or `(label, on_click, tone)` with `tone`
             `primary` or `quiet`, as for [button][proleak.ui.button].
         badge: A short status shown small beside the title. None: no badge.
         tone: The badge's colour: `neutral`, `good` (green), `bad` (red) or `busy` (amber).
-        author: Closes the entry as "By author"; None leaves it out.
+        author: Closes the entry as "By author". None leaves it out.
         version: Added as "(vversion)" after the author.
-        icon: An image on the entry's left, framed; `""` keeps the empty frame (so entries with
-            and without an image line up), None leaves the entry without one.
+        icon: An image on the entry's left, framed. `""` keeps the empty frame (so entries with
+            and without an image line up), and None leaves the entry without one.
         corner: A short label in the entry's top right corner. None: no label.
 
     Example:
@@ -731,7 +731,7 @@ def page(name: str, title: str | None = None) -> Callable[[Builder], Builder]:
     """Decorator: `fn(p)` builds the page `name`. Open it with [open][proleak.ui.open] or a menu item.
 
     Args:
-        name: The page's name within the plugin; registering it again replaces its builder.
+        name: The page's name within the plugin. Registering it again replaces its builder.
         title: The title the page shows. None: `name`.
 
     Example:
@@ -863,7 +863,7 @@ class Menu:
 
         Args:
             label: The entry's text.
-            page: A page of the plugin to open when clicked; give it or `on_click`.
+            page: A page of the plugin to open when clicked. Give it or `on_click`.
             on_click: Called without arguments when clicked.
             after: Places the entry after the game's entry of that name (at the end when there is
                 none).
@@ -944,14 +944,14 @@ class UnitMenu:
         """Add an entry to the menu a right-click on a unit opens, and return it as a
         [UnitMenuItem][proleak.ui.UnitMenuItem].
 
-        An entry whose `when` raises is left out; set `item.alt` to change `alt` later. A
+        An entry whose `when` raises is left out. Set `item.alt` to change `alt` later. A
         right-click on a unit opens the menu, in place of the game's ping wheel, when at least one
         entry shows for that click.
 
         Args:
             label: The entry's text.
             on_click: Called with the [Unit][proleak.world.Unit] the menu was opened on.
-            when: Called with the unit; the entry shows when it returns True. None: always.
+            when: Called with the unit. The entry shows when it returns True. None: always.
             alt: True shows the entry only on Alt + right-click. Or a boolean
                 [setting][proleak.settings.add], which the entry follows.
 
@@ -1064,13 +1064,16 @@ def popup(title: str, text: str, buttons: tuple[str, ...] = ("OK",), on_result: 
     _send(owner, {"op": "popup", "id": pid, "title": str(title), "text": str(text), "buttons": labels})
 
 
-def toast(text: str, header: str = "", seconds: float = 4) -> None:
+def toast(text: str, header: str = "", seconds: float = 4, image: str | None = None) -> None:
     """A short notification in the corner of the screen.
 
     Args:
-        text: The notification's text.
-        header: A title above the text; empty shows none.
+        text: The notification's text. Stretches marked with
+            [chat.colored][proleak.chat.colored] show in their colour.
+        header: A title above the text, none when empty.
         seconds: How long it shows.
+        image: In a game, one of the game's HUD images beside the text, as a path under
+            `hud/img/`, such as `"icons/Leaked.png"`. Outside a game the notification shows none.
 
     Example:
         from proleak import on, ui
@@ -1080,7 +1083,10 @@ def toast(text: str, header: str = "", seconds: float = 4) -> None:
             ui.toast(ev.info.name, header=f"Wave {ev.wave}", seconds=6)
     """
     owner = _runtime.owner_of()
-    _send(owner, {"op": "toast", "header": str(header), "text": str(text), "seconds": seconds})
+    msg = {"op": "toast", "header": str(header), "text": str(text), "seconds": seconds}
+    if image is not None:
+        msg["image"] = str(image)
+    _send(owner, msg)
 
 
 def _sentence(text):
@@ -1225,7 +1231,7 @@ def panel(name: str, html: str, css: str = "", anchor: str = "top-right") -> Pan
     """Raw HTML in a corner of the screen. Elements with `data-proleak-evt` call [on_js][proleak.ui.on_js] handlers.
 
     Args:
-        name: The panel's name within the plugin; the same name again updates that panel.
+        name: The panel's name within the plugin. The same name again updates that panel.
         html: The panel's HTML.
         css: CSS for the panel's HTML.
         anchor: Where it sits: `top-left`, `top-right`, `bottom-left`, `bottom-right` or `center`.
@@ -1338,7 +1344,7 @@ def script(path: str) -> ScriptHandle:
 
 class Nameplate:
     """A label floating above a unit. Removed when the unit dies or is sold, or the plugin
-    unloads; `alive` tells whether the game still shows it.
+    unloads. `alive` tells whether the game still shows it.
 
     Example:
         from proleak import on, ui
@@ -1381,7 +1387,7 @@ class Nameplate:
         self.text = str(text)
 
     def set_style(self, color: str | None = None, size: float | None = None, spacing: float | None = None) -> None:
-        """Change the color, size or spacing of the label; `None` keeps the current one.
+        """Change the color, size or spacing of the label. `None` keeps the current one.
 
         Args:
             color: The colour as `"#rrggbb"`.
@@ -1414,7 +1420,7 @@ def _style_value(owner, value, name, bound):
 
 def nameplate(unit_id: int, text: str, color: str | SettingBinding | None = None, size: float | SettingBinding = 1.0,
               name_suffix: bool = False, spacing: float | SettingBinding = 16) -> Nameplate:
-    """A text label above `unit_id`; one per unit for each plugin.
+    """A text label above `unit_id`, one per unit for each plugin.
 
     Calling it again for the same unit updates that label's text and style and returns it. The
     label scales with the unit's health bar as the camera zooms. With `name_suffix`, the unit
@@ -1537,7 +1543,7 @@ class GroundMark:
 
     It keeps its place and size on the ground as the camera moves or zooms, in every view and in
     every pane of the overview, over the units. It goes when the plugin removes it, when the player
-    leaves the game, or when the plugin unloads; `alive` tells whether it still lies there.
+    leaves the game, or when the plugin unloads. `alive` tells whether it still lies there.
 
     Example:
         from proleak import on, ui
@@ -1555,7 +1561,7 @@ class GroundMark:
         self.name: str = name
         """Its name within the plugin."""
         self.kind: str = kind
-        """`"text"`, `"image"` or `"board"`."""
+        """`"text"`, `"image"`, `"board"` or `"line"`."""
 
     @property
     def alive(self) -> bool:
@@ -1563,12 +1569,15 @@ class GroundMark:
         return self._token is not None and bool(_runtime.bridge().GroundMarkAlive(self._token))
 
     def move(self, x: float, z: float) -> None:
-        """Move the mark's centre to another map point.
+        """Move the mark's centre to another map point. A line follows its ends: lay it again with
+        [ground_line][proleak.ui.ground_line] to change them.
 
         Args:
             x: The map point's x.
             z: The map point's z.
         """
+        if self.kind == "line":
+            raise ValueError("a ground line follows its ends: lay it again to change them")
         with mapped():
             _runtime.bridge().GroundMarkMove(self._token, float(x), float(z))
 
@@ -1600,8 +1609,8 @@ def ground_text(name: str, x: float, z: float, text: str, *, width: float = 4.0,
                 color: str | None = None, size: float = 1.0, opacity: float = 1.0) -> GroundMark:
     """Write `text` on the map's ground, centred on `(x, z)`. Returns a [GroundMark][proleak.ui.GroundMark].
 
-    The text lies in a `width` by `depth` rectangle of the ground (map units; a cell of the build
-    grid is 1), its top toward the far side of the map, and keeps that size as the camera zooms.
+    The text lies in a `width` by `depth` rectangle of the ground (in map units, a cell of the build
+    grid being 1), its top toward the far side of the map, and keeps that size as the camera zooms.
     Calling it again with the same name replaces that mark.
 
     Args:
@@ -1610,7 +1619,7 @@ def ground_text(name: str, x: float, z: float, text: str, *, width: float = 4.0,
         z: The centre's z on the map.
         text: The text, at most 200 characters, shown as text (never as markup).
         width: The rectangle's width in map units, above 0 and at most 64.
-        depth: The rectangle's depth in map units, above 0 and at most 64; the text's height is
+        depth: The rectangle's depth in map units, above 0 and at most 64. The text's height is
             two thirds of it at size 1.
         color: The colour as `"#rrggbb"`. None: white.
         size: The text's height against the default, above 0 and at most 4.
@@ -1664,7 +1673,7 @@ def ground_board(name: str, x: float, z: float, columns: list[str], rows: list[l
                  row_depth: float = 0.5, opacity: float = 1.0) -> GroundMark:
     """Lay a black board on the map's ground, centred on `(x, z)`. Returns a [GroundMark][proleak.ui.GroundMark].
 
-    The board has a row of column titles, then `rows`; each row takes `row_depth` map units of
+    The board has a row of column titles, then `rows`. Each row takes `row_depth` map units of
     the ground. Calling it again with the same name replaces that mark.
 
     Args:
@@ -1691,6 +1700,49 @@ def ground_board(name: str, x: float, z: float, columns: list[str], rows: list[l
     return _ground_mark("ui.ground_board", name, "board", x, z, width, (len(rows) + 1) * float(row_depth), opacity, data)
 
 
+def ground_line(name: str, start: Unit | int | tuple[float, float], end: Unit | int | tuple[float, float] | str, *,
+                color: str = "#ffcc00", width: float = 0.08, opacity: float = 1.0) -> GroundMark:
+    """Lay a line on the map's ground from `start` to `end`. Returns a [GroundMark][proleak.ui.GroundMark].
+
+    Each end is a unit (a [Unit][proleak.world.Unit] or its id) or a map point `(x, z)`. `end`
+    may also be `"target"`: the unit that `start` attacks. The line follows its units as they walk,
+    and its far end follows the target as it changes. It lies under the units, as the game's name
+    cards do. It hides while an end is missing (a unit dead or not shown, no target) and shows again
+    once the end is back. Calling it again with the same name replaces that line.
+
+    Args:
+        name: The line's name within the plugin.
+        start: Where it starts: a unit or a map point.
+        end: Where it ends: a unit, a map point, or `"target"` when `start` is a unit.
+        color: The colour as `"#rrggbb"`.
+        width: How wide it is in map units, above 0 and at most 64.
+        opacity: From 0 (unseen) to 1 (solid).
+
+    Example:
+        from proleak import timers, ui, world
+
+        @timers.every(0.2)
+        def aim():
+            chosen = world.selected()
+            if chosen:
+                ui.ground_line("aim", chosen[0], "target", color="#ff4040")
+    """
+    def side(value, key, target):
+        if target and value == "target":
+            return {"target": True}
+        if isinstance(value, tuple) and len(value) == 2:
+            return {"x": float(value[0]), "z": float(value[1])}
+        if isinstance(value, int) and not isinstance(value, bool):
+            return {"unit": int(value)}
+        if hasattr(value, "id") and isinstance(value.id, int):
+            return {"unit": int(value.id)}
+        kinds = 'a unit, a map point (x, z) or "target"' if target else "a unit or a map point (x, z)"
+        raise ValueError(f"a ground line's {key} is {kinds}")
+
+    data = {"from": side(start, "start", False), "to": side(end, "end", True), "color": color}
+    return _ground_mark("ui.ground_line", name, "line", 0.0, 0.0, width, width, opacity, data)
+
+
 def _cell(value):
     if isinstance(value, dict):
         return {"text": "" if value.get("text") is None else str(value.get("text")), "color": value.get("color")}
@@ -1713,7 +1765,7 @@ class UnitPanel:
             _runtime.bridge().UnitPanelShow(self._token)
 
     def release(self) -> None:
-        """Forgets it; it is forgotten anyway when the plugin unloads."""
+        """Forgets it, as unloading the plugin does too."""
         if self._token is not None:
             token, self._token = self._token, None
             _runtime.bridge().Release(token)
@@ -1751,7 +1803,7 @@ def unit_panel(unit: Unit | int, *, follow: bool = False) -> UnitPanel | None:
 def right_click_pings(on: bool) -> None:
     """Whether the game's right click pings the map, as the player's option says (True), or never
     (False), for a plugin whose right click does something else. False holds until the plugin
-    calls again with True or unloads; the player's option is left as it is.
+    calls again with True or unloads, and the player's option is left as it is.
 
     Args:
         on: False: a right click never pings. True: the player's option again.
@@ -1840,7 +1892,7 @@ class Board:
         _send(self.owner, dict(self._state, op="board.set", id=self.id))
 
     def set(self, columns: list[object] | None = None, rows: list[list[object]] | None = None) -> None:
-        """Change the columns or rows; None keeps the current ones.
+        """Change the columns or rows. None keeps the current ones.
 
         Args:
             columns: The new columns (see [board][proleak.ui.board]).
@@ -1853,7 +1905,7 @@ class Board:
         self._send()
 
     def move(self, x: float | None = None, y: float | None = None, anchor: str | None = None, pane: int | None = None) -> None:
-        """Place the board elsewhere; None keeps the current value.
+        """Place the board elsewhere. None keeps the current value.
 
         Args:
             x: The point's x, from 0 (left) to 1 (right) of the screen or pane.
@@ -1899,8 +1951,8 @@ def board(name: str, columns: list[object], rows: list[list[object]], *, x: floa
     """A black board on the screen: a row of column titles over `rows`. Returns a [Board][proleak.ui.Board].
 
     `x` and `y` place the board as fractions of the screen, or of one pane of the overview while a
-    game is watched. The panes count from 0: a 2v2 overview has its left half then its right half;
-    a 4v4 one has its top-left, bottom-left, top-right and bottom-right quarters, a side showing
+    game is watched. The panes count from 0: a 2v2 overview has its left half then its right half,
+    and a 4v4 one its top-left, bottom-left, top-right and bottom-right quarters, a side showing
     its king taking one half in place of its two quarters. A pane that is not shown means the
     whole screen. `anchor` says which point of the board sits there. Every cell is shown as text.
     Calling it again with the same name replaces that board.
@@ -1947,7 +1999,7 @@ _waves = {}             # owner -> release token
 def waves_bar(expanded: bool = False, labels: dict[int, object] | None = None, color: str | None = None) -> None:
     """Show every wave of the game on the top bar, and put a short text on some waves.
 
-    It works in every game. The plugin's wish holds until it calls again or the game is left;
+    It works in every game. The plugin's wish holds until it calls again or the game is left.
     `waves_bar()` with no argument gives the bar back to the game. Each plugin's texts take their
     own line on the wave.
 
@@ -2002,7 +2054,7 @@ def _hud_set(owner, msg, clear):
 
 def king_bar(side: str, value: float | None, *, image: str | None = None) -> None:
     """A thin bar under one side's king life bar at the top of the HUD, filled to `value`, emptying
-    toward the middle as the kings' bars do. Each plugin has one bar a side; a second plugin's
+    toward the middle as the kings' bars do. Each plugin has one bar a side, and a second plugin's
     goes under the first. Whatever covers the top bar (the pause menu, the legion window) covers
     it too.
 
@@ -2030,8 +2082,8 @@ def king_bar(side: str, value: float | None, *, image: str | None = None) -> Non
 
 def top_buttons(buttons: list[tuple[str, Callable[[], None]]]) -> None:
     """Buttons under the top bar's pause button, in the game's small yellow-framed look (the replay's
-    wave buttons). They stand in a game's HUD only. A call replaces the plugin's buttons; an empty
-    list takes them away.
+    wave buttons). They stand in a game's HUD only. A call replaces the plugin's buttons, and an
+    empty list takes them away.
 
     Args:
         buttons: `(label, on_click)` pairs, in order.
@@ -2051,14 +2103,72 @@ def top_buttons(buttons: list[tuple[str, Callable[[], None]]]) -> None:
     _hud_set(owner, {"op": "hud.buttons", "id": hud_id, "buttons": shown}, {"op": "hud.buttons", "buttons": []})
 
 
+def objectives(items: list[str | tuple[str, Callable[[], None]]]) -> None:
+    """Lines and buttons in the game's Objectives panel at the right of the HUD, the panel the
+    weekly challenge fills with its scores and its Reset wave button. A string is a line in the
+    panel's dark box, and a `(label, on_click)` pair is one of its yellow buttons. A call replaces
+    the plugin's items, after the game's own objectives and those of plugins whose id sorts first.
+    An empty list takes them away. They stand in a game's HUD only.
+
+    Args:
+        items: Strings and `(label, on_click)` pairs, in order. A string is plain text.
+
+    Example:
+        from proleak import on, ui
+
+        @on("game.started")
+        def panel(ev):
+            ui.objectives(["Hold wave 5.", ("Skip", lambda: ui.toast("Skipped"))])
+    """
+    _runtime.require_main("ui.objectives")
+    owner = _runtime.owner_of()
+    hud_id = f"{owner}/objectives"
+    shown, clicks = [], {}
+    for i, item in enumerate(items):
+        if isinstance(item, str):
+            shown.append({"key": str(i), "text": item})
+        elif isinstance(item, tuple) and len(item) == 2 and isinstance(item[0], str) and callable(item[1]):
+            shown.append({"key": str(i), "text": item[0], "button": True})
+            clicks[str(i)] = item[1]
+        else:
+            raise ValueError(f"ui.objectives: an item is a string or a (label, on_click) pair, got {item!r}")
+    _hud_clicks[hud_id] = clicks
+    _hud_set(owner, {"op": "hud.objectives", "id": hud_id, "items": shown}, {"op": "hud.objectives", "items": []})
+
+
+def ready_button(on_press: Callable[[], None] | None, *, text: str = "") -> None:
+    """The game's own Ready button in a game's HUD, for the plugin: it stands while the plugin holds
+    it, the game's hiding it included, and a press calls `on_press` and never reaches the game.
+    The plugin whose id sorts first holds it.
+
+    Args:
+        on_press: Called on each press. None takes the button away and gives it back to the game.
+        text: Plain text over the button.
+
+    Example:
+        from proleak import on, ui
+
+        @on("game.started")
+        def ready(ev):
+            ui.ready_button(lambda: ui.toast("Go"), text="Press Ready to start.")
+    """
+    _runtime.require_main("ui.ready_button")
+    owner = _runtime.owner_of()
+    hud_id = f"{owner}/ready"
+    _hud_clicks[hud_id] = {} if on_press is None else {"ready": on_press}
+    _hud_set(owner, {"op": "hud.ready", "id": hud_id, "text": None if on_press is None else str(text)},
+             {"op": "hud.ready", "text": None})
+
+
 HUD_PARTS = ("ready_button", "fighter_buttons")
 """The HUD parts [hide_hud][proleak.ui.hide_hud] hides."""
 
 
 def hide_hud(*parts: str) -> None:
     """Hides parts of the game's HUD while the plugin asks, however often the game draws them:
-    `"ready_button"` (the Ready button), `"fighter_buttons"` (the bottom bar's fighter buttons;
-    the bar stays). A call replaces the plugin's hidden parts; `hide_hud()` shows them all again.
+    `"ready_button"` (the Ready button), `"fighter_buttons"` (the bottom bar's fighter buttons,
+    the bar itself staying). A call replaces the plugin's hidden parts, and `hide_hud()` shows them
+    all again.
     A part stays hidden while any plugin hides it.
 
     Args:
@@ -2110,7 +2220,7 @@ def screen_button(screen: str, label: str | None, on_click: Callable[[], None] |
 
 
 def extend_tooltip(action: int, on: bool = True) -> None:
-    """Show the extended text of a HUD action's tooltip, as holding Ctrl does; `on=False` shows its
+    """Show the extended text of a HUD action's tooltip, as holding Ctrl does. `on=False` shows its
     short text again.
 
     The tooltip keeps it while it shows (letting go of Ctrl shows the short text again). A

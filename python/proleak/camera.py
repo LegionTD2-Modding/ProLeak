@@ -29,7 +29,7 @@ class CameraDict(TypedDict):
 
 
 def get() -> CameraDict | None:
-    """Where the game camera is and where it looks; None while the game has no camera (for a
+    """Where the game camera is and where it looks, or None while the game has no camera (for a
     moment between screens, as a game loads or ends).
 
     Example:
@@ -49,7 +49,7 @@ def get() -> CameraDict | None:
 
 def set(x: float | None = None, y: float | None = None, z: float | None = None, yaw: float | None = None,  # noqa: A001
         pitch: float | None = None, fov: float | None = None) -> None:
-    """Move or turn the camera; omitted values stay as they are. A turn lasts until the game
+    """Move or turn the camera. Omitted values stay as they are. A turn lasts until the game
     ends. To see the map from its other end, [invert][proleak.camera.invert] turns the game's
     panning with the camera.
 
@@ -97,9 +97,9 @@ def overview(on: bool = True) -> None:
     back in the standard view with `on=False`.
 
     The overview is the view of the game's own stream client. In a 2v2 game one camera shows all
-    four lanes from high above; in a 4v4 game the screen splits in four, one quarter per pair of
+    four lanes from high above. In a 4v4 game the screen splits in four, one quarter per pair of
     lanes. Once the players of a side (or of a pair) have finished the wave, their part of the
-    screen cuts to their king corridor; at the end each half shows its king with the result. The
+    screen cuts to their king corridor. At the end each half shows its king with the result. The
     camera does not follow the mouse or the keys while it shows, and goes back where it was when
     the overview ends.
 
@@ -133,7 +133,7 @@ def invert(on: bool = True) -> None:
     key does. A plugin's inversion ends with the game.
 
     Args:
-        on: True turns the camera round; False turns it back.
+        on: True turns the camera round, False turns it back.
 
     Example:
         from proleak import camera, on
@@ -197,7 +197,7 @@ def _start(unit, view):
 
 def pov(unit: Unit | int, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), pitch: float = 0.0,
         show_unit: bool = False, look: tuple[float, float] | None = None) -> Pov:
-    """Ride `unit` in first person; returns a [Pov][proleak.camera.Pov].
+    """Ride `unit` in first person and return a [Pov][proleak.camera.Pov].
 
     The camera sits at the unit's head (or the top of its model when it has no head point),
     moved by `offset`, and looks where the unit faces, `pitch` degrees down. The unit's health
@@ -237,7 +237,7 @@ def pov(unit: Unit | int, offset: tuple[float, float, float] = (0.0, 0.0, 0.0), 
 
 def third_person(unit: Unit | int, distance: float = 6.0, yaw: float | None = None, pitch: float = 25.0,
                  show_unit: bool = True, orbit: bool = True, mouse_look: bool = False, game_keys: bool = True) -> Pov:
-    """Follow `unit` from behind and above; returns a [Pov][proleak.camera.Pov].
+    """Follow `unit` from behind and above, and return a [Pov][proleak.camera.Pov].
 
     The camera looks at the unit's head (or the top of its model). With `orbit`, read the view's
     `yaw`, `pitch` and `distance` to keep where the player left it. The view is held and ends as
@@ -260,7 +260,7 @@ def third_person(unit: Unit | int, distance: float = 6.0, yaw: float | None = No
             it is open.
         game_keys: Whether the game's own hotkeys work during the view. False: they wait while
             no menu, chat or popup is open, and [input.key][proleak.input.key] is the plugin's
-            control; the cursor and the game's clicks on the world stay, so the player still
+            control. The cursor and the game's clicks on the world stay, so the player still
             selects units.
 
     Example:
@@ -426,7 +426,7 @@ class Pov:
         return self._state()["anchor"]
 
     def end(self) -> None:
-        """End the view and put the camera back; does nothing once it has ended."""
+        """End the view and put the camera back. It does nothing once the view has ended."""
         _runtime.require_main("camera.pov")
         with mapped():
             _runtime.bridge().PovEnd(self._token)
@@ -435,7 +435,7 @@ class Pov:
 
 def view() -> Pov | None:
     """The unit view this plugin holds now ([pov][proleak.camera.pov] or
-    [third_person][proleak.camera.third_person]); None once it has ended, or when it holds none.
+    [third_person][proleak.camera.third_person]), or None once it has ended or when it holds none.
 
     Example:
         from proleak import camera, input
@@ -452,7 +452,7 @@ def view() -> Pov | None:
 
 
 def end_view() -> bool:
-    """End the unit view this plugin holds and put the camera back; False when it holds none.
+    """End the unit view this plugin holds and put the camera back. It returns False when it holds none.
 
     It ends the view whether or not the plugin still has its [Pov][proleak.camera.Pov]: a handler
     that ran past its budget right after [pov][proleak.camera.pov] returned never kept it.
@@ -475,7 +475,7 @@ _held = {}              # plugin id -> its split's token
 
 class Pane:
     """One pane of a split screen, from [split][proleak.camera.split]. The first pane is the
-    game camera's; every pane looks the game camera's way, from its own place.
+    game camera's. Every pane looks the game camera's way, from its own place.
 
     Example:
         from proleak import camera
@@ -531,7 +531,7 @@ class Pane:
         Args:
             x: The map x to centre on.
             z: The map z to centre on.
-            zoom: The camera's height, as the game camera's zoom; None keeps the pane's.
+            zoom: The camera's height, as the game camera's zoom. None keeps the pane's.
         """
         _runtime.require_main("camera.pane")
         values = {"x": x, "z": z}
@@ -568,7 +568,7 @@ def split(columns: int = 2, rows: int = 1, areas: list[Area] | None = None, foll
     view.
 
     Up to four panes show at once (each draws the whole scene again, which costs frame time).
-    One plugin holds the split at a time; it ends with [unsplit][proleak.camera.unsplit], when
+    One plugin holds the split at a time. It ends with [unsplit][proleak.camera.unsplit], when
     the plugin unloads, when the game ends, or when the [overview][proleak.camera.overview] takes
     the screen.
 

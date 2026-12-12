@@ -123,7 +123,7 @@ address of the release notes, the error and an **Update ProLeak** button to try 
 
 Plugin updates are covered in [Publishing plugins](publishing.md#updates).
 
-## What goes where
+## File layout
 
 ```tree
 Legion TD 2/  the game folder

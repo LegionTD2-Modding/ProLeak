@@ -12,7 +12,7 @@ matching the ProLeak that runs the stream.
 
 ## Writing plugins
 
-ProLeak carries this package inside the game and runs plugins against it; the copy on PyPI gives
+ProLeak carries this package inside the game and runs plugins against it. The copy on PyPI gives
 an editor the same modules, signatures and docstrings, for completion and type checks while
 writing a plugin. Outside the game every call that reaches the game raises an error.
 
@@ -27,7 +27,7 @@ overlays, bots, scripts and programs that draw the game. It runs outside the gam
 Turn the stream on in the game first: Mods > Advanced > Turn on the stream. ProLeak then writes
 the port and the token to `ProLeak/data/stream.json` in the game folder, and `proleak.stream`
 reads them from there. What the stream sends (events, log lines, the world and how often) is set
-under the stream in the same tab; a program cannot ask for more.
+under the stream in the same tab, and a program cannot ask for more.
 
 ```python
 import asyncio
@@ -53,7 +53,7 @@ asyncio.run(main())
   program keeps them or not: `game`, `map`, `players` by slot, `teams` and `units` by id. None
   when no game is shown or the world is not shared.
 
-`stream.connect()` finds the game in Steam's default library; pass the game folder
+`stream.connect()` finds the game in Steam's default library. Pass the game folder
 (`stream.connect("/path/to/Legion TD 2")`) or set `PROLEAK_GAME` when it is elsewhere, or give
 `port=` and `token=` directly. [Stream events](https://proleak.org/stream-events/) in the ProLeak
 documentation describes the messages.

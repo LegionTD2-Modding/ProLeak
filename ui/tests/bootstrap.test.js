@@ -190,6 +190,18 @@ test('a toast uses the launcher notification outside a game and the game feed in
   const game = loadBootstrap({ inGame: true });
   game.toPage({ op: 'toast', header: 'H', text: 'T', seconds: 2 });
   assert.deepStrictEqual(game.triggered[game.triggered.length - 1], ['displayGameText', 'H', 'T', 2000]);
+  game.toPage({ op: 'toast', header: '', text: 'T', seconds: 2, image: 'icons/Leaked.png' });
+  assert.deepStrictEqual(game.triggered[game.triggered.length - 1], ['displayGameTextWithImage', '', 'T', 2000, 'icons/Leaked.png']);
+});
+
+test('a toast shows the game colour markup in colour, as the game feed shows it', () => {
+  const game = loadBootstrap({ inGame: true });
+  game.toPage({ op: 'toast', header: '|c(60cbdd):Weekly|r', text: 'Your score of |c(FFFF00):55|r did not beat |c(ffe991):Tommy|r.', seconds: 2 });
+  assert.deepStrictEqual(game.triggered[game.triggered.length - 1], ['displayGameText', "<span style='color: #60cbdd'>Weekly</span>",
+    "Your score of <span style='color: #FFFF00'>55</span> did not beat <span style='color: #ffe991'>Tommy</span>.", 2000]);
+  const menu = loadBootstrap();
+  menu.toPage({ op: 'toast', header: 'H', text: 'a |c(8ff110):b|r', seconds: 2 });
+  assert.deepStrictEqual(menu.triggered[menu.triggered.length - 1], ['displayClientNotification', 'H', "a <span style='color: #8ff110'>b</span>", 2]);
 });
 
 test('an update card wears a calm green, not the error red', () => {

@@ -421,6 +421,9 @@ internal static class GroundArt
         return mesh;
     }
 
+    /// <summary>The plain material of a layer's flat parts, coloured by each renderer's own _Color.</summary>
+    public static Material FlatMaterial(GroundLayer mode) => Flat(mode);
+
     private static Material Flat(GroundLayer mode)
     {
         if (Flats.TryGetValue(mode, out var known) && known != null) { return known; }

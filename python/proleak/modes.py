@@ -3,7 +3,7 @@
 A mode runs in two places. Its client-scope code is the rest of your plugin (`proleak.on`,
 `ui`, ...). Its server scope is the code this module calls: the `setup` given to `mode`, the
 handlers given to `on`, and the policies and timers they set. Only server-scope code of the mode
-the server runs reaches the server; anything else raises `NotAllowedHere`.
+the server runs reaches the server. Anything else raises `NotAllowedHere`.
 
 Server scope must be deterministic: use `game.random` and the server clock (`game.tick`,
 `game.after`, `game.every`), never `random` or `time`, so a game replays the same.
@@ -40,7 +40,7 @@ _SYSTEMS = {
 def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tooltip: str | None = None,
          hue: float | None = None, info: str | None = None, info_popup: str | None = None,
          map: str | None = None, players: int | None = None, assets: list[str] | None = None, record: bool = False) -> Callable[[Setup], Setup]: # noqa: A002
-    """Registers a game mode of this plugin; decorates its `setup(game)`.
+    """Registers a game mode of this plugin, as the decorator of its `setup(game)`.
 
     `setup` runs on the server once, before the first client connects: it sets the lanes, switches
     systems off and replaces policies. The mode gets a card on the game's Solo & Co-op screen, after
@@ -63,7 +63,7 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
         tooltip: Shown below the subtitle while the pointer is on the card.
         hue: The colour of the glow round the card under the pointer, in degrees on the colour wheel
             (0 red, 120 green, 240 blue). None: purple, 275.
-        info: The text of a link under the card, as the game's Ranked FAQ; give it with
+        info: The text of a link under the card, as the game's Ranked FAQ. Give it with
             `info_popup`.
         info_popup: The text the link opens in a popup. A blank line starts a paragraph, and a
             paragraph whose lines all start with `- ` is a list.
@@ -110,7 +110,7 @@ def on(event: str, pre: bool = False, priority: int = 0, **fields: object) -> Ca
         event: A server event's name, such as `"wave.started"`.
         pre: True runs the handler before the server acts, where it may change editable fields or
             cancel.
-        priority: Higher runs first; ties go by plugin load order.
+        priority: Higher runs first, and ties go by plugin load order.
         fields: Field values a dispatch must hold, such as `lane=1`. A field the event lacks, or a
             value it never holds, raises `ValueError` here.
 
@@ -139,7 +139,7 @@ def on(event: str, pre: bool = False, priority: int = 0, **fields: object) -> Ca
 
 
 def play(name: str) -> None:
-    """Starts a local game with this plugin's mode `name`; raises `ModeError` with the reason.
+    """Starts a local game with this plugin's mode `name`, or raises `ModeError` with the reason.
 
     Args:
         name: The mode's name, as [mode][proleak.modes.mode] registered it.
@@ -274,7 +274,7 @@ def game() -> Game:
 
 
 class Bot:
-    """A bot to seat on a lane with [Lane.bot][proleak.modes.Lane.bot]; [bots][proleak.modes.bots] makes them."""
+    """A bot to seat on a lane with [Lane.bot][proleak.modes.Lane.bot], made by [bots][proleak.modes.bots]."""
 
     def __init__(self, kind, king_heal):
         self.kind = kind
@@ -292,7 +292,7 @@ class bots: # noqa: N801
 
         Args:
             king_heal: The share of its king's life, 0 to 1, a wave may take before the bot buys
-                King Regen; 0 heals after any loss.
+                King Regen. 0 heals after any loss.
 
         Example:
             from proleak import modes
@@ -431,6 +431,25 @@ class Player:
         with mapped():
             self._raw.PickLegion(str(builder))
 
+    def hire(self, unit_type: str) -> None:
+        """Hire a mercenary for the player at their barracks, free and without income, as the
+        weekly challenge hires the mercenaries its build received. It goes with the next wave as
+        their own send: down their own lane when they play alone.
+
+        Args:
+            unit_type: The mercenary's unit type, such as `"brute_unit_id"`. One the map does not
+                have raises `ValueError`.
+
+        Example:
+            from proleak import modes
+
+            @modes.on("wave.ended")
+            def gift(ev):
+                ev.game.player(1).hire("brute_unit_id")
+        """
+        with mapped():
+            self._raw.Hire(str(unit_type))
+
     def lock(self, control: str, reason: str = "") -> None:
         """Closes a control to the player: the server refuses it and their HUD greys it out.
 
@@ -438,7 +457,7 @@ class Player:
             control: `"mercenaries"`, `"king_upgrades"`, `"town"` (workers and every research),
                 `"rerolls"`, `"selling"` (selling and undoing an upgrade) or `"building"` (placing
                 and upgrading fighters). Another name raises `ValueError`.
-            reason: The text the HUD shows on the greyed-out control; empty for the mode's default.
+            reason: The text the HUD shows on the greyed-out control, empty for the mode's default.
                 The build bar shows the game's own text.
 
         Example:
@@ -519,7 +538,7 @@ class Unit:
 
     @property
     def life(self) -> float:
-        """Its life now; setting it shows the change at once."""
+        """Its life now. Setting it shows the change at once."""
         return float(self._get("Life"))
 
     @life.setter
@@ -531,8 +550,8 @@ class Unit:
     """Its most life now."""
     @property
     def max_mana(self) -> float:
-        """Its most mana now; 0 for a unit without mana. Setting it (0 or more) shows at once, and its
-        mana stays within it; a king's attacks then fill its mana up to it.
+        """Its most mana now, 0 for a unit without mana. Setting it (0 or more) shows at once, and its
+        mana stays within it. A king's attacks then fill its mana up to it.
         """
         return float(self._get("MaxMana"))
 
@@ -578,7 +597,7 @@ class Unit:
             return bool(self._raw.IsEnemyOf(other._raw))
 
     def teleport(self, x: float, z: float) -> None:
-        """Puts it at map point `(x, z)` at once; it goes on from there (a unit that cannot walk,
+        """Puts it at map point `(x, z)` at once, and it goes on from there (a unit that cannot walk,
         such as a king, stands there). A point off the map (not a number, infinite) raises
         `ValueError`.
 
@@ -634,7 +653,7 @@ class Unit:
 
     @property
     def mana(self) -> float:
-        """Its mana; setting it shows at once."""
+        """Its mana. Setting it shows at once."""
         with mapped():
             return float(self._raw.Mana)
 
@@ -670,7 +689,7 @@ class Unit:
             z: The point's z.
             area: The spell's reach in map units, in place of the map's: Judgment's and
                 Immolation's radius, the bounces of Chain Frost and of the hammer's bolts. Above
-                0; a bad one raises `ValueError`. None: the map's.
+                0, and a bad one raises `ValueError`. None: the map's.
 
         Example:
             from proleak import modes
@@ -753,7 +772,7 @@ class Unit:
         sides are done), or take it away.
 
         Args:
-            on: True sprints; False walks again.
+            on: True sprints, False walks again.
 
         Example:
             from proleak import modes
@@ -768,7 +787,7 @@ class Unit:
             self._raw.Sprint(bool(on))
 
     def spell_ready_in(self, spell: str) -> int:
-        """How long a king's spell waits before it can be cast again, in game milliseconds; 0 when
+        """How long a king's spell waits before it can be cast again, in game milliseconds, or 0 when
         it is ready.
 
         Args:
@@ -817,7 +836,7 @@ class Unit:
         return None if reason is None else str(reason)
 
     def face(self, x: float, z: float) -> None:
-        """Turns it to face map point `(x, z)`, as it turns to a target; the turn shows at once.
+        """Turns it to face map point `(x, z)`, as it turns to a target. The turn shows at once.
         A point off the map (not a number, infinite) raises `ValueError`.
 
         Args:
@@ -887,7 +906,7 @@ class Unit:
             self._raw.Unignore(target._raw)
 
     def kill(self) -> None:
-        """It dies at once; nobody earns its bounty.
+        """It dies at once, and nobody earns its bounty.
 
         Example:
             from proleak import modes
@@ -972,7 +991,7 @@ class System:
 
     @property
     def enabled(self) -> bool:
-        """Whether the system runs; assign False to switch it off."""
+        """Whether the system runs. Assign False to switch it off."""
         with mapped():
             return bool(_runtime.bridge().ModeSystem(self._name))
 
@@ -1023,7 +1042,7 @@ class Commands:
         """Decides who may cheat and type `-debug`.
 
         Args:
-            fn: Called with each [Player][proleak.modes.Player]; True or None allows the player,
+            fn: Called with each [Player][proleak.modes.Player]. True or None allows the player,
                 False refuses. None: every player may.
 
         Example:
@@ -1251,7 +1270,7 @@ class Game:
     def challenge(self) -> str | None:
         """A weekly challenge for the player in slot 1, as the game's JSON (its `towerBuild`, the
         `leakPercent` to beat, its player's `displayName` and `rating`, the `mercenariesReceived`),
-        or None. Set it in `setup`; text that is no challenge raises `ValueError`.
+        or None. Set it in `setup`. Text that is no challenge raises `ValueError`.
         """
         with mapped():
             return self._raw.Challenge
@@ -1276,7 +1295,7 @@ class Game:
         return next((p for p in self.players if p.slot == slot), None)
 
     def units(self, owner: int | None = None, lane: int | None = None, type: str | None = None) -> list[Unit]: # noqa: A002
-        """The units alive; given `owner` (a slot), `lane` (a slot) or `type`, only those that match.
+        """The units alive, or with `owner` (a slot), `lane` (a slot) or `type` only those that match.
 
         Args:
             owner: Keeps the units this slot owns. None: any owner.
@@ -1309,7 +1328,7 @@ class Game:
     def king_facing(self, side: str, degrees: float) -> None:
         """Makes the `"west"` or `"east"` king face `degrees` from the start: 0 looks toward the
         map's east (higher x), 90 toward higher z (up a 2v2 king's corridor), 270 as the map places
-        it. Call it in `setup`; later raises `RuntimeError`.
+        it. Call it in `setup`. A later call raises `RuntimeError`.
 
         Args:
             side: `"west"` or `"east"`.
@@ -1330,7 +1349,7 @@ class Game:
 
     def region(self, name: str) -> Region | None:
         """A named region of the map, such as `"LKing"` (the west king's area), `"LCorridorVisibility"`
-        (the west king's area and corridor on the 2v2 map) or `"Spawn1"`; None when the map has
+        (the west king's area and corridor on the 2v2 map) or `"Spawn1"`. None when the map has
         none of that name.
 
         Args:
@@ -1385,7 +1404,7 @@ class Game:
         """A number from 0 to n - 1 from the game's own seeded stream.
 
         Args:
-            n: How many numbers to draw from; above 0.
+            n: How many numbers to draw from, above 0.
 
         Example:
             from proleak import modes
@@ -1404,7 +1423,7 @@ class Game:
             return float(self._raw.RandomFloat())
 
     def after(self, ms: int, fn: Callable[[], None]) -> int:
-        """Runs fn() once, ms from now on the server clock; returns the timer.
+        """Runs fn() once, ms from now on the server clock, and returns the timer.
 
         Args:
             ms: How long from now, in milliseconds of the server clock.
@@ -1423,8 +1442,8 @@ class Game:
 
     def effect(self, effect: str, x: float, z: float) -> None:
         """Plays one of the map's effects at a map point, for every player: an effect id such as
-        `"teleport_effect_id"`. Text that is no effect id raises `ValueError`; an id the map does
-        not have shows nothing.
+        `"teleport_effect_id"`. Text that is no effect id raises `ValueError`, and an id missing from
+        the map shows nothing.
 
         Args:
             effect: The effect's id.
@@ -1473,7 +1492,7 @@ class Game:
             self._raw.Tell(int(slot), str(name), text)
 
     def every(self, ms: int, fn: Callable[[], None]) -> int:
-        """Runs fn() every ms until cancelled or the game ends; returns the timer.
+        """Runs fn() every ms until cancelled or the game ends, and returns the timer.
 
         Args:
             ms: The time between two calls, in milliseconds of the server clock.
@@ -1528,7 +1547,7 @@ class Game:
         players. Once the game is over it does nothing.
 
         Args:
-            won: True: the players won; False: they lost.
+            won: True when the players won, False when they lost.
 
         Example:
             from proleak import modes
@@ -1543,7 +1562,7 @@ class Game:
     @property
     def speed(self) -> float:
         """How many seconds of the game pass in a second (the game's own: 1, faster in battles).
-        Set it for slow motion or fast forward, above 0 and at most 8; the mode's speed holds over
+        Set it for slow motion or fast forward, above 0 and at most 8. The mode's speed holds over
         the game's own until set back to None. A mode's wave 1 keeps its battle speed to the end
         (the game's own doubles it after 65 s). Timers and `game.tick` follow the game's time."""
         with mapped():
@@ -1555,7 +1574,7 @@ class Game:
             self._raw.Speed = None if value is None else float(value)
 
     def pause(self) -> None:
-        """Pauses the game as its own pause does; the player's pause key or button resumes it. A
+        """Pauses the game as its own pause does, and the player's pause key or button resumes it. A
         paused game runs no mode handler or timer.
 
         Example:
@@ -1584,7 +1603,7 @@ class Game:
             self._raw.StartWave()
 
     def spawn(self, type: str, owner: int, x: float, z: float) -> Unit: # noqa: A002
-        """A new unit of `type` for the `owner` slot at (x, z); it stands until ordered.
+        """A new unit of `type` for the `owner` slot at (x, z). It stands until ordered.
 
         Args:
             type: The unit type id, such as `peewee_unit_id`.
@@ -1605,7 +1624,7 @@ class Game:
 
     def load_build(self, build: dict | str) -> None:
         """Loads a saved build onto the player's lane: the game's `-save` text, or a weekly
-        challenge winner's `towerBuild`. The player's fighters go; the saved ones stand with
+        challenge winner's `towerBuild`. The player's fighters go, and the saved ones stand with
         their stacks, and the rolls, legion spell and champion follow.
 
         Args:
@@ -1623,13 +1642,13 @@ class Game:
 
     def monument(self, slot: int, flag: int, unit_type: str | None, pedestal: str = "") -> None:
         """Shows a monument of `unit_type` on a lane's flag, in place of what the player's cards
-        put there; set in `setup` or at any time in the game.
+        put there. Set it in `setup` or at any time in the game.
 
         Args:
             slot: The lane, 1 to 8.
             flag: The flag, 1 to 10, in the order the player's monument slots fill them.
-            unit_type: The unit type id the monument shows, such as `proton_unit_id`; `""` a bare
-                flag; None gives the flag back to the player's cards.
+            unit_type: The unit type id the monument shows, such as `proton_unit_id`. `""` shows a
+                bare flag, and None gives the flag back to the player's cards.
             pedestal: `""` (plain), `"silver"`, `"gold"`, `"platinum"` or `"ruby"`.
 
         Example:
@@ -1650,11 +1669,11 @@ class Game:
         Args:
             type: The unit type id, such as `crab_unit_id`.
             lane: The open lane it walks, 1 to 8.
-            x: Where it starts on the lane's route; None: the lane's spawn. Give `x` and `z`
+            x: Where it starts on the lane's route. None: the lane's spawn. Give `x` and `z`
                 together.
             z: The start's z.
-            fight: False walks it to the end of the lane without taking a target of its own; see
-                [Unit.fights][proleak.modes.Unit.fights].
+            fight: False walks it to the end of the lane without taking a target of its own (see
+                [Unit.fights][proleak.modes.Unit.fights]).
 
         Example:
             from proleak import modes

@@ -85,7 +85,7 @@ With `on_change` a plugin applies a change at once, during a game too.
     Where the UI takes a value, such as a widget's `bind=`, pass the setting rather than
     `setting.value`. The UI then follows every change.
 
-## Where values are saved
+## Setting storage
 
 ProLeak saves the values to `ProLeak/config/<id>.yml`, and keeps a saved value when the plugin
 declares the setting again in a later session. A hand-edited value of the wrong type or out of
@@ -108,11 +108,11 @@ settings:
 A multi-select default there is a YAML list. `settings.get`, `settings.set`,
 `settings.as_dict()` and `ctx.settings` work for settings declared either way.
 
-## Values that are not settings
+## Plugin store
 
 What a plugin learns or the player chooses while playing, rather than in the Mods menu, goes in
 the plugin's store ([Stored values](api/store.md)). A store holds named tables of keys and JSON
-values; ProLeak keeps them in `ProLeak/data/<id>/store.sqlite` and writes each change as it is
+values. ProLeak keeps them in `ProLeak/data/<id>/store.sqlite` and writes each change as it is
 made, so the plugin needs no file of its own.
 
 ```python title="main.py"
@@ -142,7 +142,7 @@ def forget(unit_type):
 |---|---|
 | `table.get(key, default)` | The value under `key`, or `default`. |
 | `table.set(key, value)` | Saves `value` (numbers, strings, booleans, None, lists and dicts of them). |
-| `table.delete(key)` | Forgets `key`; True when something was there. |
+| `table.delete(key)` | Forgets `key`. True when something was there. |
 | `table.keys()`, `table.items()` | Every key, or every key and value, sorted by key. |
 | `table.clear()` | Forgets every key. |
 | `key in table`, `len(table)` | Whether `key` is saved, and how many keys are. |

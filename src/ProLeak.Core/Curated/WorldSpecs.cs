@@ -51,7 +51,7 @@ public static class WorldSpecs
 
     public static readonly EventSpec SpellChosen = E("spell.chosen", "A player chose a legion spell.",
         Player(),
-        F("spell", FieldType.String, typeof(string), "Legion spell id; spell.placed follows when it goes on a fighter."));
+        F("spell", FieldType.String, typeof(string), "Legion spell id. A spell.placed event follows when it goes on a fighter."));
 
     public static readonly EventSpec MastermindChosen = E("mastermind.chosen", "A player chose a Mastermind playstyle.",
         Player(),

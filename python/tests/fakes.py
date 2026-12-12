@@ -181,6 +181,11 @@ class FakeServerPlayer:
             raise ArgumentException(f"there is no legion '{builder}'")
         self.legion = builder
 
+    def Hire(self, unit_type):
+        if not unit_type.endswith("_unit_id"):
+            raise ArgumentException(f"there is no unit '{unit_type}' to hire")
+        self.__dict__.setdefault("hired", []).append(unit_type)
+
     def Lock(self, control, reason=""):
         if control not in self.CONTROLS:
             raise ArgumentException(f"there is no control '{control}' to lock")

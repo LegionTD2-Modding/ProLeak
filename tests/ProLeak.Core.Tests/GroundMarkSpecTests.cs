@@ -63,4 +63,28 @@ public class GroundMarkSpecTests
         var many = "[" + string.Join(",", System.Linq.Enumerable.Repeat("[\"x\"]", 25)) + "]";
         Assert.NotNull(GroundMarkSpec.Data("board", "{\"columns\":[\"a\"],\"rows\":" + many + "}", Share).Error);
     }
+
+    [Fact]
+    public void ALineRunsFromAUnitOrAPointToAnotherOrToTheTarget()
+    {
+        var (data, error) = GroundMarkSpec.Data("line", "{\"from\":{\"unit\":12},\"to\":{\"target\":true},\"color\":\"#FFCC00\"}", Share);
+        Assert.Null(error);
+        Assert.Equal(Convert.ToInt16(12), Assert.IsType<Dictionary<string, object?>>(data!["from"])["unit"]);
+        Assert.Equal(true, Assert.IsType<Dictionary<string, object?>>(data["to"])["target"]);
+        Assert.Equal("#ffcc00", data["color"]);
+        var (point, _) = GroundMarkSpec.Data("line", "{\"from\":{\"x\":1.5,\"z\":-2},\"to\":{\"unit\":3}}", Share);
+        Assert.Equal(1.5, Assert.IsType<Dictionary<string, object?>>(point!["from"])["x"]);
+        Assert.Equal(Convert.ToInt16(3), Assert.IsType<Dictionary<string, object?>>(point["to"])["unit"]);
+    }
+
+    [Fact]
+    public void ALineWithoutTwoEndsOrWithTheTargetFirstIsRefused()
+    {
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"unit\":1}}", Share).Error);
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"target\":true},\"to\":{\"unit\":1}}", Share).Error);
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"unit\":-1},\"to\":{\"unit\":1}}", Share).Error);
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"x\":1},\"to\":{\"unit\":1}}", Share).Error);
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"unit\":1},\"to\":{\"x\":\"a\",\"z\":1}}", Share).Error);
+        Assert.NotNull(GroundMarkSpec.Data("line", "{\"from\":{\"unit\":1},\"to\":{\"unit\":2},\"color\":\"red\"}", Share).Error);
+    }
 }

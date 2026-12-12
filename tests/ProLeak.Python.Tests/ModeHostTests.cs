@@ -292,26 +292,50 @@ b.ModeOn('game.tick', False, 0, tick)
         Assert.Contains(_f.Ring.Snapshot(a), r => r.Message.StartsWith($"the mode {a}:rev stopped: ") && r.Message.Contains("deep_inside"));
     }
 
-    [Fact]
-    public void ASlowTickWarnsInTheLogAndTheModeGoesOn()
+    // Runs the test with every plugin's handler budget at `ms`, as plugin_handler_ms sets it.
+    private void WithHandlerBudget(int ms, Action test)
     {
-        var a = Plugin("modehitch", @"
+        var was = _f.Runtime.Config.PluginHandlerMs;
+        _f.Runtime.Config.PluginHandlerMs = ms;
+        try { test(); }
+        finally { _f.Runtime.Config.PluginHandlerMs = was; }
+    }
+
+    // A mode whose game.tick handlers each run `ms` once, in the first tick they hear.
+    private string Busy(string stem, int handlers, int ms) => Plugin(stem, $@"
 import time
 b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', None)
-def tick(ev):
-    if 'slow' not in seen:
-        seen.append('slow')
+def busy(ev):
+    if len(seen) < {handlers}:
+        seen.append('busy')
         began = time.perf_counter()
-        while time.perf_counter() - began < 0.03:
+        while time.perf_counter() - began < {ms / 1000.0}:
             pass
-b.ModeOn('game.tick', False, 0, tick)
+for _ in range({handlers}):
+    b.ModeOn('game.tick', False, 0, busy)
 ");
+
+    [Fact]
+    public void ASlowTickWarnsInTheLogAndTheModeGoesOn() => WithHandlerBudget(100, () =>
+    {
+        var a = Busy("modehitch", 3, 40);
         var (o, m) = Play($"{a}:rev");
         Ticks(m, 6100, 6300);
         Assert.Null(o.Mode!.Fault);
         Assert.Contains(_f.Ring.Snapshot(a), r => r.Level == ProLeak.Core.Logging.LogLevel.Warning && r.Message.StartsWith($"the mode {a}:rev ran ")
-            && r.Message.Contains("(its game.tick handler ran last)"));
-    }
+            && r.Message.Contains("past its 100 ms (its game.tick handler ran last)"));
+    });
+
+    [Fact]
+    public void ATickWithinThePluginsHandlerBudgetIsNotSlow() => WithHandlerBudget(100, () =>
+    {
+        var a = Busy("modesteady", 1, 40);
+        var (o, m) = Play($"{a}:rev");
+        Ticks(m, 6100, 6300);
+        Assert.Null(o.Mode!.Fault);
+        Assert.Equal(100, o.Mode.TickBudgetMs);
+        Assert.DoesNotContain(_f.Ring.Snapshot(a), r => r.Message.StartsWith($"the mode {a}:rev ran "));
+    });
 
     [Fact]
     public void AHandlerPastItsBudgetStopsTheMode()

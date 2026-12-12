@@ -168,6 +168,8 @@ def test_events_for_unknown_widgets_are_ignored(bridge):
 def test_toast(bridge):
     as_plugin("p.ui8", lambda: ui.toast("Connected", header="ProLeak", seconds=2))
     assert sent(bridge, "toast")[-1] == {"op": "toast", "header": "ProLeak", "text": "Connected", "seconds": 2}
+    as_plugin("p.ui8", lambda: ui.toast("Leaked", image="icons/Leaked.png"))
+    assert sent(bridge, "toast")[-1] == {"op": "toast", "header": "", "text": "Leaked", "seconds": 4, "image": "icons/Leaked.png"}
 
 
 def test_panel_and_script_messages_and_js_events(bridge, tmp_path):
@@ -352,6 +354,25 @@ def test_ground_marks_go_to_the_game_with_their_data_and_the_same_name_replaces_
     assert bridge.ground == {}
 
 
+def test_a_ground_line_runs_from_a_unit_or_a_point_to_another_or_to_the_target(bridge):
+    class Walker:
+        id = 7
+    line = as_plugin("p.gl", lambda: ui.ground_line("aim", Walker(), "target", color="#ff4040", width=0.1))
+    mark = bridge.ground[line._token]
+    assert (mark["kind"], mark["width"], mark["depth"]) == ("line", 0.1, 0.1)
+    assert mark["data"] == {"from": {"unit": 7}, "to": {"target": True}, "color": "#ff4040"}
+    path = as_plugin("p.gl", lambda: ui.ground_line("aim", (1, 2), 9))
+    assert not line.alive and bridge.ground[path._token]["data"]["from"] == {"x": 1.0, "z": 2.0}
+    assert bridge.ground[path._token]["data"]["to"] == {"unit": 9}
+    with pytest.raises(ValueError):
+        as_plugin("p.gl", lambda: path.move(0, 0))
+    for start, end in (("target", 1), (1, "there"), (True, 1), (1, (1, 2, 3))):
+        with pytest.raises(ValueError):
+            as_plugin("p.gl", lambda s=start, e=end: ui.ground_line("bad", s, e))
+    bridge.release_owner("p.gl")
+    assert bridge.ground == {}
+
+
 def test_a_board_is_placed_by_fractions_and_anchor_and_goes_with_the_plugin(bridge):
     brd = as_plugin("p.brd", lambda: ui.board("tally", ["Wave", {"title": "Leaked", "align": "right"}], [[1, "0%"]],
                                               x=0.5, y=0, anchor="top", pane=2))
@@ -402,6 +423,23 @@ def test_a_top_button_click_calls_its_plugin_only(bridge):
     assert pressed == ["reset"]
 
 
+def test_objectives_hold_lines_and_buttons_that_call_their_plugin_only(bridge):
+    pressed = []
+    as_plugin("p.ob", lambda: ui.objectives(["Your best: 3", ("Reset wave", lambda: pressed.append("reset"))]))
+    assert sent(bridge, "hud.objectives")[-1] == {"op": "hud.objectives", "id": "p.ob/objectives", "items": [
+        {"key": "0", "text": "Your best: 3"}, {"key": "1", "text": "Reset wave", "button": True}]}
+    ui._dispatch("p.ob", {"op": "hud.click", "id": "p.ob/objectives", "key": "1"})
+    ui._dispatch("p.ob", {"op": "hud.click", "id": "p.ob/objectives", "key": "0"})
+    ui._dispatch("p.other", {"op": "hud.click", "id": "p.ob/objectives", "key": "1"})
+    assert pressed == ["reset"]
+    with pytest.raises(ValueError, match="string or a"):
+        as_plugin("p.ob", lambda: ui.objectives([("Reset wave", "not callable")]))
+    bridge.release_owner("p.ob")
+    assert sent(bridge, "hud.objectives")[-1] == {"op": "hud.objectives", "id": "p.ob/objectives", "items": []}
+    ui._dispatch("p.ob", {"op": "hud.click", "id": "p.ob/objectives", "key": "1"})
+    assert pressed == ["reset"]
+
+
 def test_hiding_hud_parts_names_known_parts_only(bridge):
     as_plugin("p.hh", lambda: ui.hide_hud("ready_button", "fighter_buttons"))
     assert sent(bridge, "hud.hide")[-1] == {"op": "hud.hide", "id": "p.hh/hide", "parts": ["ready_button", "fighter_buttons"]}
@@ -421,6 +459,23 @@ def test_a_screen_button_calls_its_plugin_until_taken_away(bridge):
     assert pressed == [1]
     with pytest.raises(ValueError, match="no screen"):
         as_plugin("p.sb", lambda: ui.screen_button("shop", "Go"))
+
+
+def test_the_ready_button_calls_its_plugin_until_taken_away(bridge):
+    pressed = []
+    as_plugin("p.rb", lambda: ui.ready_button(lambda: pressed.append(1), text="Start the wave"))
+    assert sent(bridge, "hud.ready")[-1] == {"op": "hud.ready", "id": "p.rb/ready", "text": "Start the wave"}
+    ui._dispatch("p.rb", {"op": "hud.click", "id": "p.rb/ready", "key": "ready"})
+    ui._dispatch("p.other", {"op": "hud.click", "id": "p.rb/ready", "key": "ready"})
+    assert pressed == [1]
+    as_plugin("p.rb", lambda: ui.ready_button(None))
+    assert sent(bridge, "hud.ready")[-1] == {"op": "hud.ready", "id": "p.rb/ready", "text": None}
+    ui._dispatch("p.rb", {"op": "hud.click", "id": "p.rb/ready", "key": "ready"})
+    assert pressed == [1]
+    as_plugin("p.rb", lambda: ui.ready_button(lambda: pressed.append(2)))
+    assert sent(bridge, "hud.ready")[-1]["text"] == ""
+    bridge.release_owner("p.rb")
+    assert sent(bridge, "hud.ready")[-1] == {"op": "hud.ready", "id": "p.rb/ready", "text": None}
 
 
 def test_open_menu_goes_to_a_menu_tab_and_codex_unit_and_only_where_a_click_could(bridge):

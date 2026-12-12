@@ -91,7 +91,7 @@ class Bundle:
 
     def names(self) -> list[str]:
         """The assets and scenes the bundle holds, such as `"assets/models/tower.prefab"` and
-        `"assets/scenes/arena.unity"`; empty while it loads."""
+        `"assets/scenes/arena.unity"`, or empty while it loads."""
         with mapped():
             return json.loads(str(_runtime.bridge().AssetBundleNames(self._handle)))
 
@@ -177,7 +177,7 @@ class LaneShader:
 
     def unit_values(self, values: Mapping[str, float]) -> None:
         """Gives each unit of these types a number the shader reads with it (`_UnitsInfo`'s w, and
-        a fallen unit's in `_Fallen`); a unit of any other type reads 0. Each call replaces the
+        a fallen unit's in `_Fallen`). A unit of any other type reads 0. Each call replaces the
         last.
 
         Args:
@@ -224,9 +224,9 @@ def lane_shader(lane: int, material: str, *, display: str | None = None, feedbac
     | `_FallenInfo[16]` | what each fallen unit was as it stood, as `_UnitsInfo` gives it: `(radius, side, flies, value)` |
     | `_Grid` | where the lane's build grid lies on the texture: `(u_min, v_min, u_max, v_max)` |
     | `_Block` | one block's (map unit's) size on the texture: `(u, v)` |
-    | `_MainTex` | with `feedback`, what it drew the frame before (transparent black on the first frame); else the lane's skin |
+    | `_MainTex` | with `feedback`, what it drew the frame before (transparent black on the first frame), else the lane's skin |
     | `_MainTex_TexelSize` | Unity's: `(1 / width, 1 / height, width, height)` of `_MainTex`, the texture's size with `feedback` |
-    | `_LaneLook` | what the game draws on the lane under the layer, from straight above and lit as the scene is, without the units, the shaders' layers, the build grid or the build cursor; drawn again every 15 frames, and only for a material that declares it |
+    | `_LaneLook` | what the game draws on the lane under the layer, from straight above and lit as the scene is, without the units, the shaders' layers, the build grid or the build cursor, drawn again every 15 frames, and only for a material that declares it |
     | `_LaneLookFromLane` | a matrix from a point of the lane `(u, v, height, 1)` to its place on `_LaneLook` |
 
     and every value given in `values` or to [LaneShader.set][proleak.assets.LaneShader.set]. A
@@ -310,7 +310,7 @@ def register(*paths: str) -> None:
     asset ahead under a popup that reads "Loading ProLeak": at the game's start before its login,
     and when the plugin is turned on or reloaded from the Mods page. A game's
     loading screen also waits until they have all loaded, so their first use costs nothing. A call
-    naming a game path the plugin did not register raises `ValueError`; the map's doodads, the
+    naming a game path the plugin did not register raises `ValueError`. The map's doodads, the
     plugin's own sounds and bundle models need no registering. A mode registers the assets only it
     uses with [modes.mode][proleak.modes.mode]'s `assets`.
 
@@ -335,7 +335,7 @@ def load_sound(file: str) -> Sound:
     """Loads a WAV or OGG file of the plugin's folder (at most 32 MB), such as `"music/theme.ogg"`,
     while the plugin loads (in its module or `on_load`).
 
-    The sound loads in the background; whatever it is given to do waits for it.
+    The sound loads in the background, and whatever it is given to do waits for it.
 
     Args:
         file: The file's path in the plugin's folder, such as `"music/theme.ogg"`.
@@ -409,17 +409,17 @@ def play_effect(path: str, x: float | None = None, z: float | None = None, *, un
     """Plays one of the game's effects at a map point, or on a unit, following it and ending with it.
 
     An effect is laid out from its own origin as the game made it. Unit effects (`Equips/`,
-    `Buffs/`) stand around that point; the map-wide ones under `Environment/` (the seasonal
+    `Buffs/`) stand around that point, and the map-wide ones under `Environment/` (the seasonal
     `FallingSnow.pkfx`) spread from it over the whole map, as the game plays them at `(0, 0)`.
 
     Args:
         path: A path of the game's effects, such as `"Particles/VFX/Equips/GentleSnow.pkfx"`.
-        x: The map point's x; give `x` and `z`, or `unit`.
+        x: The map point's x. Give `x` and `z`, or `unit`.
         z: The map point's z.
         unit: A unit to play it on, as a [Unit][proleak.world.Unit] or its id.
         y: The height: above the ground at a map point, above the unit's feet on a unit. None: on
             the ground.
-        seconds: How long it plays; 0 plays it until [Effect.stop][proleak.assets.Effect.stop] or
+        seconds: How long it plays. 0 plays it until [Effect.stop][proleak.assets.Effect.stop] or
             the end of the game.
         scale: Its size against its own, above 0 and at most 10.
 
@@ -482,7 +482,7 @@ def replace_ui_sound(name: str, sound: Sound | str) -> None:
 
 
 def restore(path: str) -> None:
-    """Gives the game its own asset at `path` back; a path the plugin did not replace is ignored.
+    """Gives the game its own asset at `path` back. A path the plugin did not replace is ignored.
 
     Args:
         path: The path given to [replace][proleak.assets.replace].
@@ -568,7 +568,7 @@ def remove_music(sound: Sound) -> None:
 
 
 def play_music(sound: Sound) -> None:
-    """Plays `sound` as the music now, until the game changes its music; it must be ready.
+    """Plays `sound` as the music now, until the game changes its music. It must be ready.
 
     Args:
         sound: A [Sound][proleak.assets.Sound] from [load_sound][proleak.assets.load_sound]. Its
@@ -621,7 +621,7 @@ class Doodad:
         @on("game.started")
         def garden(ev):
             pine = assets.doodad("Trees/Pine_03")
-            # On the ground; move(42, 61, y=3) puts it at a height.
+            # On the ground (move(42, 61, y=3) puts it at a height).
             pine.move(42, 61)
             pine.turn_to(90)
             pine.resize(1.5)
@@ -735,7 +735,7 @@ class Doodad:
         self._set(ring=state or "", ring_side=side)
 
     def reset(self) -> None:
-        """It looks as the game made it again; a placed model goes, and with it its
+        """It looks as the game made it again. A placed model goes, and with it its
         [place_unit][proleak.assets.place_unit] callbacks."""
         with mapped():
             _runtime.bridge().AssetDoodadReset(self.path)
@@ -775,7 +775,7 @@ def _call_model(owner, path, callbacks):
 
 
 def doodads(*, near: tuple[float, float] | None = None, radius: float | None = None) -> list[Doodad]:
-    """The map's decorations now, the placed models among them; empty while no map is loaded.
+    """The map's decorations now, the placed models among them. The list is empty while no map is loaded.
 
     Without `near`, every group and model under the map's doodads is listed (some 2500 on the
     Legion TD 2 map), which costs a good part of a handler's time budget: ask for the area
@@ -783,7 +783,7 @@ def doodads(*, near: tuple[float, float] | None = None, radius: float | None = N
     for one whose path is known.
 
     Args:
-        near: A map point `(x, z)`; give it with `radius`. None: the whole map.
+        near: A map point `(x, z)`. Give it with `radius`. None: the whole map.
         radius: How far from `near` a doodad may stand, on the ground plane.
 
     Example:
@@ -807,7 +807,7 @@ def doodads(*, near: tuple[float, float] | None = None, radius: float | None = N
 
 
 def doodad(path: str) -> Doodad:
-    """The map's doodad at `path`; `KeyError` when the map has none there.
+    """The map's doodad at `path`. It raises `KeyError` when the map has none there.
 
     Args:
         path: The doodad's path under the map's doodads, such as `"Trees/Pine_03"` (siblings of one

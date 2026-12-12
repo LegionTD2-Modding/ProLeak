@@ -35,7 +35,7 @@ public static class GroundLayers
     public static GroundLayer Of(string kind, bool ground = false) => kind switch
     {
         "fighter" when ground => GroundLayer.OverNight,
-        "card" or "chevrons" or "swords" => GroundLayer.OverNight,
+        "card" or "chevrons" or "swords" or "line" => GroundLayer.OverNight,
         "tint" or "lit" => GroundLayer.Ground,
         "fighter" or "sends" => GroundLayer.Floating,
         "leak" => GroundLayer.OverBars,

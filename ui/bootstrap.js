@@ -322,6 +322,11 @@
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
+  // The game's colour markup, |c(rrggbb):text|r, as the game's StyledText turns it into HTML.
+  function styled(text) {
+    return String(text == null ? '' : text).replace(/\|c\(([a-zA-Z0-9]{6})\):([\s\S]*?)\|r/g, "<span style='color: #$1'>$2</span>");
+  }
+
   var ops = {
     'menu.add': function (m) { P.menus[m.menu].push(m.item); refreshMenu(m.menu); },
     'menu.remove': function (m) {
@@ -370,20 +375,24 @@
       P.popup = null;
       engine.trigger('hidePopup');
     },
-    // The launcher shows client notifications; in a match only the game feed is on screen. A card
-    // kept until closed stays a day (a click closes it; the game's timer cannot wait much longer),
-    // an error card wears the game's own red and an update card a bright green (a ProLeak update's
-    // card carries a button that restarts the game).
+    // The launcher shows client notifications; in a match only the game feed is on screen, with
+    // the HUD image given beside the text. A card kept until closed stays a day (a click closes it;
+    // the game's timer cannot wait much longer), an error card wears the game's own red and an
+    // update card a bright green (a ProLeak update's card carries a button that restarts the game).
     'toast': function (m) {
+      var header = styled(m.header), text = styled(m.text);
       var seconds = m.until_closed ? CardDay : m.seconds;
-      if (window.globalState && globalState.isInGame) { engine.trigger('displayGameText', m.header, m.text, seconds * 1000); }
-      else if (m.tone === 'error') { engine.trigger('displayClientNotificationWithStyle', m.header, m.text, seconds, ErrorCard, ErrorHeader); }
-      else if (m.tone === 'update') {
-        var content = m.restart ? m.text + '<div class="proleak-card-actions"><div class="button proleak-small proleak-good proleak-restart">'
-          + escapeHtml(m.restart) + '</div></div>' : m.text;
-        engine.trigger('displayClientNotificationWithStyle', m.header, content, seconds, UpdateCard, UpdateHeader);
+      if (window.globalState && globalState.isInGame) {
+        if (m.image) { engine.trigger('displayGameTextWithImage', header, text, seconds * 1000, m.image); }
+        else { engine.trigger('displayGameText', header, text, seconds * 1000); }
       }
-      else { engine.trigger('displayClientNotification', m.header, m.text, seconds); }
+      else if (m.tone === 'error') { engine.trigger('displayClientNotificationWithStyle', header, text, seconds, ErrorCard, ErrorHeader); }
+      else if (m.tone === 'update') {
+        var content = m.restart ? text + '<div class="proleak-card-actions"><div class="button proleak-small proleak-good proleak-restart">'
+          + escapeHtml(m.restart) + '</div></div>' : text;
+        engine.trigger('displayClientNotificationWithStyle', header, content, seconds, UpdateCard, UpdateHeader);
+      }
+      else { engine.trigger('displayClientNotification', header, text, seconds); }
     },
     // The game's own right-click menu, where the click was: x and y are fractions of the screen
     // from its bottom left. Labels are plain text; the game's menu reads HTML.
@@ -461,8 +470,10 @@
     'waves.set': function (m) { if (Waves) { Waves.set(m); } },
     'hud.king_bar': function (m) { if (Hud) { Hud.kingBar(m); } },
     'hud.buttons': function (m) { if (Hud) { Hud.buttons(m); } },
+    'hud.objectives': function (m) { if (Hud) { Hud.objectives(m); } },
     'hud.hide': function (m) { if (Hud) { Hud.hide(m); } },
     'hud.screen': function (m) { if (Hud) { Hud.screen(m); } },
+    'hud.ready': function (m) { if (Hud) { Hud.ready(m); } },
     'hud.left': function () { if (Hud) { Hud.left(); } },
     'menu.go': function (m) { if (Navigate) { Navigate.go(m); } },
     'tooltip.extend': function (m) { if (Tooltips) { Tooltips.extend(m); } },

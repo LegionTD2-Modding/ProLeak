@@ -15,7 +15,7 @@ from .world import Unit
 
 
 def names() -> list[str]:
-    """The UI sound names of the player's sound set, sorted; empty until the game has loaded them.
+    """The UI sound names of the player's sound set, sorted, or empty until the game has loaded them.
 
     Example:
         from proleak import chat, sfx

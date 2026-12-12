@@ -5,7 +5,7 @@ icon: material/folder-cog
 # Plugin basics
 
 A plugin is a folder in `ProLeak/plugins/` holding a `plugin.yml` and Python files. The folder
-name is the plugin id. [Your first plugin](first-plugin.md) makes one step by step; this page
+name is the plugin id. [Your first plugin](first-plugin.md) makes one step by step, and this page
 describes each part.
 
 ```tree
@@ -37,13 +37,13 @@ settings:
 
 | Key | Required | Meaning |
 |---|---|---|
-| `id` | yes | Lowercase letters and digits, with single `.` or `-` between them; at most 64 characters. A plugin in the registry uses its author and its repository's name (see [Preparing a version](publishing.md#preparing-a-version)). |
+| `id` | yes | Lowercase letters and digits, with single `.` or `-` between them, at most 64 characters. A plugin in the registry uses its author and its repository's name (see [Preparing a version](publishing.md#preparing-a-version)). |
 | `name` | yes | Display name. |
 | `version` | yes | Semantic version of the plugin. |
 | `author` | yes | Author name. |
 | `description` | no | One line for the Mods menu. |
 | `proleak` | yes | Range of ProLeak versions the plugin works with. Outside it the plugin is `unavailable`. |
-| `icon` | no | A PNG or JPG in the plugin's folder, such as `art/icon.png`, at most 512 KB. The Mods menu shows it on the plugin's left and the [plugin list](plugins.md) beside its name (both show ProLeak's helmet for a plugin without one); a file that is missing, larger or not a picture is left out. |
+| `icon` | no | A PNG or JPG in the plugin's folder, such as `art/icon.png`, at most 512 KB. The Mods menu shows it on the plugin's left and the [plugin list](plugins.md) beside its name (both show ProLeak's helmet for a plugin without one). ProLeak leaves out a file that is missing, larger or not a picture. |
 | `card` | no | A PNG or JPG in the plugin's folder, such as `card.png`, at most 2 MB, in the game's 300 by 422 card shape. Each [game mode](modes.md) the plugin registers shows it on its card, unless the mode gives an `image` of its own. A mode whose card file is missing fails to register. |
 | `entry` | no | Python file to import, `main.py` by default. |
 | `depends` | no | List of `<id> <range>`. Dependencies load first. |
@@ -66,7 +66,7 @@ the id turned into `_`), so files in the plugin folder import each other with re
 (`from .waves import describe`). A `vendor/` folder inside the plugin goes on `sys.path` for
 pure-Python dependencies.
 
-A plugin goes through these steps; the Mods menu shows the state it ends in:
+A plugin goes through these steps, and the Mods menu shows the state it ends in:
 
 ```mermaid
 flowchart TD
@@ -93,7 +93,7 @@ def on_unload(reason):
 ```
 
 Only the entry file's functions run. A plugin split into modules calls the others' from its entry
-file (`def on_load(ctx): client.on_load(ctx)`); with no `on_load` in the entry file, ProLeak logs a
+file (`def on_load(ctx): client.on_load(ctx)`). With no `on_load` in the entry file, ProLeak logs a
 warning for each other module's `on_load`, which would never run.
 
 A plugin loads when the game starts, and again whenever the player turns it on or reloads it, in
@@ -107,7 +107,7 @@ when the plugin loads while a game is already on.
 | `dir` | The plugin folder. |
 | `settings` | The plugin's settings, read as attributes (`ctx.settings.show_toast`) or with `get`, `set` and `as_dict`. |
 | `log` | The plugin's logger. |
-| `data_dir` | A folder the plugin may write to: `ProLeak/data/<id>`. For values to keep between sessions, the [store](plugin-settings.md#values-that-are-not-settings) needs no file of the plugin's own. |
+| `data_dir` | A folder the plugin may write to: `ProLeak/data/<id>`. For values to keep between sessions, the [store](plugin-settings.md#plugin-store) needs no file of the plugin's own. |
 
 A plugin registers the game's sounds, models and effects it uses, and loads its own sound and
 bundle files, while it loads (see [Game assets](assets.md#registering-the-games-assets)).
@@ -128,7 +128,7 @@ unloads its dependents first. `reason` says why:
 | `quit` | the game closes |
 
 The Mods menu reloads, enables and disables plugins. `proleak.plugins.reload()` reloads the
-calling plugin at the next frame boundary; the handler that called it finishes first. In dev
+calling plugin at the next frame boundary, after the handler that called it finishes. In dev
 mode (`dev: true` in [Settings](settings.md)) a plugin also reloads when a file in its folder
 changes.
 
@@ -196,7 +196,7 @@ each plugin loads and logs what it finds as warnings (shown in developer mode).
 
 `log.debug`, `log.info`, `log.warning` and `log.error` write as the calling plugin to the BepInEx
 console, `ProLeak/logs/<id>.log` and the **Logs** tab of `Mods` in developer mode (warnings in
-orange, errors in red; the dropdown beside the title picks the levels). `print` and the `logging`
+orange, errors in red, the levels picked in the dropdown beside the title). `print` and the `logging`
 module inside a plugin go to the same place. Outside developer mode only `log.error` lines (and
 the tracebacks of a plugin's failures) are written.
 

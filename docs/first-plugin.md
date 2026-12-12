@@ -185,10 +185,10 @@ def leaks(cmd):
 1. The percent leaked of each wave, by wave. Module-level state such as `leaked` lasts until
     the plugin reloads.
 2. `game.started` empties the log, so each game starts with a new one.
-3. `player.leaked` fires for every player once a wave's leaks are known; `ev.player.is_me`
+3. `player.leaked` fires for every player once a wave's leaks are known, and `ev.player.is_me`
     keeps yours.
 
-## Where to go next
+## Next steps
 
 | To | Read |
 |---|---|

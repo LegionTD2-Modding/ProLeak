@@ -1,7 +1,7 @@
 """What kind of server the game is connected to, and what that allows.
 
 `server.kind` is one of `menu`, `official_ranked`, `official_casual`, `local`,
-`unknown`. Capabilities: `observe` (always); `actions`, `cosmetics.modify` and
+`unknown`. Capabilities: `observe` (always), then `actions`, `cosmetics.modify` and
 `raw.access` (local only).
 """
 from __future__ import annotations

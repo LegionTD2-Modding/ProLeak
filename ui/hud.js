@@ -1,10 +1,11 @@
 // Plugins' additions to the game's own HUD, in the game's own looks: a thin bar under a king's
 // life bar (each side's, one per plugin), buttons under the top bar's pause button (the look of
 // the replay's wave buttons), parts of the HUD hidden while a plugin asks (the Ready button, the
-// bottom bar's fighter buttons), and a button on a game screen (the weekly challenge's). A click
-// on a button goes back to its plugin as hud.click. Each time the game draws its top bar again,
-// the bars and buttons are put back where they belong. Leaving the game takes the bars, the
-// buttons and the hidden parts away; the screens' buttons stay.
+// bottom bar's fighter buttons), a button on a game screen (the weekly challenge's), lines and
+// buttons in the game's Objectives panel after its own, and the game's own Ready button. A click on
+// a button goes back to its plugin as hud.click. Each time the game draws its top bar or its Objectives panel again, the
+// bars, buttons and objectives are put back where they belong. Leaving the game takes the bars,
+// the buttons, the objectives and the hidden parts away; the screens' buttons stay.
 var ProLeakHud = (function () {
   'use strict';
   var ButtonsId = 'proleak-hud-buttons';
@@ -16,6 +17,11 @@ var ProLeakHud = (function () {
   };
   // The game screens a plugin may add a button to, by the game's view class.
   var Screens = { weekly_challenge: 'WeeklyChallengeView' };
+  // A plugin's objective button runs this action, followed by its id and key as JSON; the
+  // panel's line and button are told apart by their total (-1 a line, -2 a button).
+  var Action = 'proleak:';
+  var Line = -1;
+  var Button = -2;
 
   function escapeHtml(text) {
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -30,6 +36,10 @@ var ProLeakHud = (function () {
     var box = null;
     var rule = null;
     var patched = {};   // screen -> the view's own render
+    var objectives = {};      // id -> [{ key, text, button }]
+    var gameObjectives = [];  // the game's own list, as it last sent it
+    var objectivesHooked = false;
+    var ready = {};           // id -> the text over the Ready button
 
     function kingBar(side) {
       var cover = doc.getElementById(side === 'west' ? 'LeftKingGlowCover' : 'RightKingGlowCover');
@@ -151,12 +161,98 @@ var ProLeakHud = (function () {
       };
     }
 
+    function objectiveList() {
+      var list = gameObjectives.slice();
+      Object.keys(objectives).sort().forEach(function (id) {
+        objectives[id].forEach(function (o) {
+          list.push({ key: 'proleak/' + id + '/' + o.key, name: escapeHtml(o.text), current: 0, total: o.button ? Button : Line,
+            actionString: o.button ? Action + JSON.stringify([id, o.key]) : '' });
+        });
+      });
+      return list;
+    }
+
+    function showObjectives() {
+      var b = win.bindings;
+      if (b && typeof b.refreshObjectives === 'function') { b.refreshObjectives(objectiveList()); }
+    }
+
+    // The game's list comes first: each time it sends one, the plugins' items follow it again. A
+    // click on a plugin's button goes to the plugin, never to the game. The panel takes its buttons
+    // away on a click; a plugin's stay until the plugin changes them.
+    function hookObjectives() {
+      var engine = win.engine;
+      if (objectivesHooked || !engine) { return; }
+      objectivesHooked = true;
+      if (typeof engine.on === 'function') {
+        engine.on('refreshObjectives', function (list) {
+          gameObjectives = Array.isArray(list) ? list.filter(function (o) {
+            return !(o && typeof o.key === 'string' && o.key.indexOf('proleak/') === 0);
+          }) : [];
+          if (Object.keys(objectives).length > 0) { showObjectives(); }
+        });
+      }
+      var call = engine.call;
+      if (typeof call !== 'function') { return; }
+      engine.call = function (name, action) {
+        // A press of a plugin's Ready button goes to the plugin, which decides what it starts.
+        if ((name === 'OnReady' || name === 'OnReadyCancel') && readyHolder() !== null) {
+          send({ op: 'hud.click', id: readyHolder(), key: 'ready' });
+          (win.setTimeout || setTimeout)(showReady, 0);
+          return undefined;
+        }
+        if (name !== 'OnClickObjectivesButton' || typeof action !== 'string' || action.indexOf(Action) !== 0) {
+          return call.apply(engine, arguments);
+        }
+        var at = null;
+        try { at = JSON.parse(action.slice(Action.length)); } catch (e) { at = null; }
+        if (Array.isArray(at) && objectives[at[0]]) { send({ op: 'hud.click', id: String(at[0]), key: String(at[1]) }); }
+        (win.setTimeout || setTimeout)(showObjectives, 0);
+        return undefined;
+      };
+    }
+
+    // The panel drawn without the plugins' items (it has just come into the game's HUD) gets them.
+    function lookObjectives(view) {
+      if (!view || !view.state || !Array.isArray(view.state.objectives) || Object.keys(objectives).length === 0) { return; }
+      var shown = view.state.objectives.map(function (o) { return o && o.key; });
+      var missing = objectiveList().some(function (o) { return shown.indexOf(o.key) < 0; });
+      if (missing) { showObjectives(); }
+    }
+
+    // The plugin whose id sorts first holds the Ready button.
+    function readyHolder() {
+      var ids = Object.keys(ready).sort();
+      return ids.length > 0 ? ids[0] : null;
+    }
+
+    // The game's Ready button, standing and unpressed, with the holder's text over it and a count
+    // of one player.
+    function showReady() {
+      var b = win.bindings;
+      var id = readyHolder();
+      if (!b || id === null) { return; }
+      if (typeof b.showReadyButton === 'function') { b.showReadyButton(escapeHtml(ready[id])); }
+      if (typeof b.updateReadyPlayers === 'function') { b.updateReadyPlayers({ message: '', active: false, readyPlayers: 0, totalPlayers: 1 }); }
+    }
+
+    // The button the game took away, or drew before it could take the plugin's text, stands again.
+    function lookReady(view) {
+      if (readyHolder() === null || !view || !view.state || (view.state.enabled && !view.state.active)) { return; }
+      (win.setTimeout || setTimeout)(showReady, 0);
+    }
+
     function look() {
       placeBars();
       placeButtons();
     }
 
-    if (redraw) { redraw.after(['Masthead', 'Kings', 'Wave'], look); }
+    if (redraw) {
+      redraw.after(['Masthead', 'Kings', 'Wave'], look);
+      redraw.after(['Objectives'], lookObjectives);
+      redraw.after(['ReadyButton'], lookReady);
+    }
+    hookObjectives();
 
     function kingBarSet(m) {
       var old = bars[m.id];
@@ -194,7 +290,28 @@ var ProLeakHud = (function () {
       patchScreen(m.screen);
     }
 
+    function objectivesSet(m) {
+      var list = Array.isArray(m.items) ? m.items.filter(function (o) { return o && typeof o.key === 'string' && typeof o.text === 'string'; })
+        .map(function (o) { return { key: o.key, text: o.text, button: o.button === true }; }) : [];
+      var had = Object.prototype.hasOwnProperty.call(objectives, m.id);
+      if (list.length === 0) { delete objectives[m.id]; } else { objectives[m.id] = list; }
+      if (list.length > 0 || had) { showObjectives(); }
+    }
+
+    function readySet(m) {
+      var had = readyHolder() !== null;
+      if (typeof m.text === 'string') { ready[m.id] = m.text; } else { delete ready[m.id]; }
+      if (readyHolder() !== null) {
+        showReady();
+      } else if (had && win.bindings && typeof win.bindings.hideReadyButton === 'function') {
+        win.bindings.hideReadyButton();
+      }
+    }
+
     function left() {
+      var hadObjectives = Object.keys(objectives).length > 0;
+      objectives = {};
+      if (hadObjectives) { showObjectives(); }
       Object.keys(bars).forEach(function (id) {
         var b = bars[id];
         if (b.outer && b.outer.parentNode) { b.outer.parentNode.removeChild(b.outer); }
@@ -202,11 +319,15 @@ var ProLeakHud = (function () {
       bars = {};
       buttons = {};
       hidden = {};
+      var hadReady = readyHolder() !== null;
+      ready = {};
+      if (hadReady && win.bindings && typeof win.bindings.hideReadyButton === 'function') { win.bindings.hideReadyButton(); }
       drawButtons();
       drawHidden();
     }
 
-    return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, look: look, left: left };
+    return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, objectives: objectivesSet, ready: readySet,
+      look: look, left: left };
   }
 
   return { create: create, Parts: Object.keys(Parts), Screens: Object.keys(Screens) };

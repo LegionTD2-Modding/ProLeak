@@ -73,7 +73,7 @@ class AdvancedUnavailable(FeatureUnavailable):
 
 
 class PostOnlyEvent(ProLeakError, ValueError):
-    """The event is raised after the game acts only; it has no `pre=True` phase."""
+    """The event is raised after the game acts only. It has no `pre=True` phase."""
 
 
 class WrongThread(ProLeakError, RuntimeError):
@@ -92,7 +92,7 @@ class PluginTimeout(BaseException):
 
 
 class ModeError(ProLeakError):
-    """A game mode cannot start; the message says why."""
+    """A game mode cannot start. The message says why."""
 
 
 class UnitGone(ProLeakError):

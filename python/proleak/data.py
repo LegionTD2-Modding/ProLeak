@@ -306,7 +306,7 @@ def unit(unit_type: str) -> UnitInfo | None:
 def units(kind: str | None = None, name: str | None = None, legion: str | None = None, tier: int | None = None,
           role: str | None = None, attack_type: str | None = None, armor_type: str | None = None,
           where: Callable[[UnitInfo], bool] | None = None) -> list[UnitInfo]:
-    """Every unit type that matches each filter given; a filter left None matches every unit type.
+    """Every unit type that matches each filter given. A filter left None matches every unit type.
 
     Args:
         kind: Its `unit_class`: `"fighter"`, `"mercenary"`, `"wave"`, `"worker"`, `"king"` or `"other"`.
@@ -316,7 +316,7 @@ def units(kind: str | None = None, name: str | None = None, legion: str | None =
         role: The game's `inforole`, ignoring case.
         attack_type: The attack type, such as `atk_pierce`, ignoring case.
         armor_type: The armor type, such as `arm_fortified`, ignoring case.
-        where: Called with each unit type the other filters kept; keeps those it returns True for.
+        where: Called with each unit type the other filters kept. Only the types it returns True for stay.
 
     Example:
         from proleak import data

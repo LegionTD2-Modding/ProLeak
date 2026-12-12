@@ -121,7 +121,7 @@ def on_fight_phase(fn: Callable[[], None]) -> Callable[[], None]:
 
 
 def my_slot() -> int:
-    """The slot of the player this client controls (1 to 8); [world.me][proleak.world.me] gives
+    """The slot of the player this client controls (1 to 8). [world.me][proleak.world.me] gives
     the player.
 
     Example:
@@ -140,7 +140,7 @@ def unit(unit_id: int) -> UnitDict | None:
     """The unit with this id, or None.
 
     In a wave a placed fighter sends a separate unit to fight: `wave_fighter` is that unit for a
-    placed fighter and `placed` is the placed fighter for a wave fighter; both are -1 otherwise.
+    placed fighter and `placed` is the placed fighter for a wave fighter. Both are -1 otherwise.
 
     Args:
         unit_id: The unit's id, as events and [units][proleak.game.units] give it.

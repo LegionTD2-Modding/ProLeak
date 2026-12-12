@@ -10,8 +10,8 @@ folder, then:
 
 - without ProLeak, installs ProLeak's latest release, downloaded from GitHub and checked against
   its `SHA256SUMS`, with the BepInEx 5 that release pins in its `install.ps1`, checked against the
-  pinned sum;
-- with ProLeak, updates it when a newer release is out, or removes it.
+  pinned sum
+- with ProLeak, updates it when a newer release is out, or removes it
 
 A successful install or update ends with a line saying so and a Close button that exits the
 installer.

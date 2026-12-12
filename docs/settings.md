@@ -60,7 +60,7 @@ The rest of the file still applies. ProLeak ignores an unknown key and writes a 
 | `stream_port` | `47600` | The stream's port on `127.0.0.1`, from 1024 to 65535. |
 | `stream_origins` | `[]` | Browser pages allowed to connect to the stream. |
 | `stream_token` | made at first start | The stream's token. `Mods > Advanced > New token` replaces it. |
-| `stream_events` | `true` | Share the game events. **Share events** under the stream in `Mods > Advanced` sets it. See [What it shares](stream-events.md#what-it-shares). |
+| `stream_events` | `true` | Share the game events. **Share events** under the stream in `Mods > Advanced` sets it. See [Shared data](stream-events.md#shared-data). |
 | `stream_log` | `false` | Share ProLeak's and the plugins' log lines. **Share log lines** sets it. |
 | `stream_world` | `true` | Share every player and every unit of the game shown. **Share the world** sets it. While a client receives the world, the game asks the server for the whole map instead of the area the camera shows. See [The world](stream-events.md#the-world). |
 | `stream_world_rate` | `5` | World updates a second, from 1 to 30. **World updates a second** sets it. |
@@ -80,7 +80,7 @@ budgets:
 
 | Field | Default | Limit on |
 |---|---|---|
-| `handler_ms` | `plugin_handler_ms` | Each event handler, UI callback and timer, in milliseconds. |
+| `handler_ms` | `plugin_handler_ms` | Each event handler, UI callback and timer, and a mode's server code in one server tick, in milliseconds. |
 | `load_ms` | 2000 | Loading and unloading the plugin, in milliseconds. |
 
 ProLeak's own code (the id `core`) gets 1000 ms and 10000 ms unless you set them here.

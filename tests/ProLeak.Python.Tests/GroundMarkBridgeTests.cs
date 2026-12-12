@@ -52,4 +52,18 @@ public class GroundMarkBridgeTests
         Assert.True(_f.Runtime.Bridge.GroundMarkAlive(ok));
         _f.Runtime.Owners.ReleaseAll("t.gm3");
     }
+
+    [Fact]
+    public void ALineGoesToTheGameWithItsEndsAndABadEndIsRefused()
+    {
+        var token = _f.Main.Run(() => _f.Runtime.Bridge.GroundMark("t.gm4", "line", 0, 0, 0.1, 0.1, 1,
+            "{\"from\":{\"unit\":5},\"to\":{\"target\":true},\"color\":\"#FF4040\"}"));
+        var line = Assert.Single(_f.Game.GroundMarks, m => m.Value.Owner == "t.gm4").Value;
+        Assert.Equal("line", line.Kind);
+        Assert.Equal(Convert.ToInt16(5), Assert.IsType<System.Collections.Generic.Dictionary<string, object?>>(line.Data["from"])["unit"]);
+        Assert.Throws<ArgumentException>(() => _f.Main.Run(() => _f.Runtime.Bridge.GroundMark("t.gm4", "line", 0, 0, 0.1, 0.1, 1,
+            "{\"from\":{\"target\":true},\"to\":{\"unit\":5}}")));
+        _f.Runtime.Owners.ReleaseAll("t.gm4");
+        Assert.False(_f.Runtime.Bridge.GroundMarkAlive(token));
+    }
 }

@@ -81,7 +81,7 @@ def every(seconds: float, fn: Callable[[], None] | None = None) -> Timer | Calla
     (`@timers.every(5)`), it starts the timer and leaves the function as it is.
 
     Args:
-        seconds: The time between two calls, in seconds; the first call comes `seconds` from now.
+        seconds: The time between two calls, in seconds. The first call comes `seconds` from now.
         fn: The function to call, without arguments. None: `every` returns a decorator.
 
     Example:
@@ -104,7 +104,7 @@ def every(seconds: float, fn: Callable[[], None] | None = None) -> Timer | Calla
 def after(seconds: float, fn: Callable[[], None] | None = None) -> Timer | Callable:
     """Calls `fn` once, `seconds` from now.
 
-    Called with `fn`, it returns the [Timer][proleak.timers.Timer]; used as a decorator, it
+    Called with `fn`, it returns the [Timer][proleak.timers.Timer]. Used as a decorator, it
     starts the timer and leaves the function as it is.
 
     Args:

@@ -1,4 +1,4 @@
-"""Mouse and keyboard hooks. Handlers observe; they cannot block the game's own input."""
+"""Mouse and keyboard hooks. Handlers observe the input, and the game still handles it."""
 from __future__ import annotations
 
 import math
@@ -29,7 +29,7 @@ def click(fn: Handler | None = None, button: int = 0, on: str | None = None) -> 
             off the map included.
 
     The game reports these clicks, so none come while a
-    [mouse-look view][proleak.camera.third_person] has the cursor; watch `"Mouse0"` and
+    [mouse-look view][proleak.camera.third_person] has the cursor. Watch `"Mouse0"` and
     `"Mouse1"` with [key][proleak.input.key] instead.
 
     Example:
@@ -62,7 +62,7 @@ def hover(fn: Handler) -> Handler:
     """Call `fn(ev)` when the cursor moves onto a unit (`ev.unit`).
 
     Args:
-        fn: Called with the event; `ev.unit` is the unit under the cursor.
+        fn: Called with the event. `ev.unit` is the unit under the cursor.
 
     Example:
         from proleak import input, ui
@@ -81,7 +81,7 @@ def key(name: str | SettingBinding, fn: Handler | None = None, shift: bool = Fal
     """Call `fn(ev)` when key `name` is pressed with exactly these modifiers.
 
     Args:
-        name: A Unity KeyCode name, such as `"F"`, `"F5"` or `"Alpha1"`; mouse buttons are
+        name: A Unity KeyCode name, such as `"F"`, `"F5"` or `"Alpha1"`. Mouse buttons are
             `"Mouse0"` (left), `"Mouse1"` (right) and `"Mouse2"` (middle). Or a `"key"`
             [setting][proleak.settings.add]: the key it holds, and the new one each time the player
             changes it.

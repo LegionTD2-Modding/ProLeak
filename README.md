@@ -9,13 +9,13 @@ server they are on, add menus and pages to the game's UI, and log to one place.
 
 Installing and writing plugins: [docs](docs/README.md), published at https://proleak.org/ with
 each release. The [site workflow](.github/workflows/site.yml), run by hand, publishes it from the
-latest commit of `main`; its download links and the version it names still come from the latest
+latest commit of `main`. Its download links and the version it names still come from the latest
 release.
 
 ## Layout
 
-- [src/ProLeak.Core](src/ProLeak.Core): event bus, gate, manifests, logging; it references no game
-  assembly.
+- [src/ProLeak.Core](src/ProLeak.Core): event bus, gate, manifests, logging. It references no
+  game assembly.
 - [src/ProLeak.Python](src/ProLeak.Python): CPython host, plugin manager, and the bridge Python
   calls.
 - [src/ProLeak.Game](src/ProLeak.Game): the BepInEx plugin and its Harmony hooks.
@@ -35,7 +35,7 @@ release.
 
 ## Building and testing
 
-The [Makefile](Makefile) builds and tests ProLeak, as CI does; `make help` lists its targets.
+The [Makefile](Makefile) builds and tests ProLeak, as CI does, and `make help` lists its targets.
 ProLeak.Game compiles against the game's assemblies, which `make stubs` builds into [refs](refs)
 from the declarations in [refs/stubs](refs/stubs). ProLeakServer's sources are read from
 `SERVER_DIR`, `../ProLeakServer` by default.
@@ -51,10 +51,10 @@ it, strict, into `site/`, and `make docs-serve` previews it live.
 [tools/docs.sh](tools/docs.sh) writes the event pages from
 [catalog/events.json](catalog/events.json) and the API pages from the docstrings of
 [python/proleak](python/proleak) before each build. Each public function describes every
-argument in an `Args:` section, one `name: description` line per argument; a missing or unknown
-one, or a second `Args:` section, fails the build. An `Example:` section
-holds indented code, shown at the end of the entry's details; the tests compile each example and
-check the API names and events it uses.
+argument in an `Args:` section, one `name: description` line per argument. A missing or unknown
+one, or a second `Args:` section, fails the build. An `Example:` section holds indented code, shown
+at the end of the entry's details. The tests compile each example and check the API names and
+events it uses.
 
 [tools/py-env.sh](tools/py-env.sh) installs the pinned CPython with uv when it is missing.
 Every pinned version lives in [versions.yml](versions.yml).
@@ -74,4 +74,4 @@ dotnet tool, and keeps each build's game assemblies so the next update compares 
 
 ## License
 
-GNU Affero General Public License v3.0; see [LICENSE](LICENSE).
+GNU Affero General Public License v3.0 (see [LICENSE](LICENSE)).

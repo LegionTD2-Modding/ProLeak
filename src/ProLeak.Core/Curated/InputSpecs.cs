@@ -57,7 +57,7 @@ public static class InputSpecs
         CuratedFields.Field("header", FieldType.String, typeof(string), doc: "Its title, as plain text."),
         CuratedFields.Field("subheader", FieldType.String, typeof(string), doc: "Its second line, as plain text."),
         CuratedFields.Field("text", FieldType.String, typeof(string), doc: "Its text, as plain text."),
-        CuratedFields.Field("long_text", FieldType.String, typeof(string), doc: "Its extended text (what Ctrl shows), as plain text; empty when it has none."),
+        CuratedFields.Field("long_text", FieldType.String, typeof(string), doc: "Its extended text (what Ctrl shows), as plain text, empty when it has none."),
     }, cancellable: false, postOnly: true, doc: "The tooltip of a HUD action shows (the cursor moves onto its button). ui.extend_tooltip shows its extended text.");
 
     public static readonly EventSpec TooltipHidden = new("tooltip.hidden", EventOrigin.Curated, new[]

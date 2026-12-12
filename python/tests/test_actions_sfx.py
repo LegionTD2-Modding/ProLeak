@@ -13,6 +13,7 @@ def as_plugin(owner, fn):
     lambda: actions.train(3, "gargoyle_unit_id"),
     lambda: actions.hire(4, "snail_unit_id"),
     lambda: actions.upgrade("king_attack_research_id", 1),
+    actions.toggle_pause,
 ])
 def test_actions_refused_in_official_games_and_allowed_in_local_ones(bridge, call):
     for kind in ("official_ranked", "official_casual"):

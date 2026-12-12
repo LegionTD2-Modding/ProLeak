@@ -48,10 +48,10 @@ _loop_lock = threading.Lock()
 
 
 def run_in_thread(fn: Callable, *args, **kwargs) -> concurrent.futures.Future:
-    """Run `fn(*args, **kwargs)` on a worker thread; returns a `concurrent.futures.Future`.
+    """Run `fn(*args, **kwargs)` on a worker thread and return a `concurrent.futures.Future`.
 
     Pending work is cancelled when the plugin unloads, and running work receives
-    `PluginUnloaded`. Game objects are not safe here; hand results back with
+    `PluginUnloaded`. Game objects are not safe here. Hand results back with
     [call_soon_main][proleak.tasks.call_soon_main].
 
     Args:
@@ -161,7 +161,7 @@ async def _owned(owner, coro):
 
 
 def spawn(coro: Coroutine) -> concurrent.futures.Future:
-    """Run a coroutine on ProLeak's shared asyncio loop; returns a `concurrent.futures.Future`.
+    """Run a coroutine on ProLeak's shared asyncio loop and return a `concurrent.futures.Future`.
 
     The task is cancelled when the plugin unloads.
 

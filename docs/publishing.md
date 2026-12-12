@@ -8,11 +8,11 @@ Players install plugins from the Mods tab of the Mods menu. The tab lists the pl
 the ProLeak registry,
 [approved.json](https://github.com/LegionTD2-Modding/ProLeakApprovedPlugins/blob/main/approved.json)
 in the organization's [ProLeakApprovedPlugins](https://github.com/LegionTD2-Modding/ProLeakApprovedPlugins)
-repository, and installs the latest approved version of each one at its approved commit;
+repository, and installs the latest approved version of each one at its approved commit.
 [Plugins](plugins.md) lists them. The registry keeps every version a plugin has gone through
 (its commit, its version and what it changes), and each plugin sits in `plugins/<id>` as a
 submodule pinned to its latest approved commit. A plugin copied into `ProLeak/plugins/` by hand
-still loads; the Mods menu marks it "Not from the registry".
+still loads, and the Mods menu marks it "Not from the registry".
 
 ## Preparing a version
 
@@ -96,15 +96,15 @@ and fill in the form:
 | Commit | The full 40-character hash of the tagged commit | `3f9c2e7a1b8d4c6e0f5a9b2d7c1e8f4a6b3d0c92` |
 | Version | The `version` in `plugin.yml` at that commit | `1.2.0` |
 | Description | One line for the plugin list, at most 200 characters | `See the game through the eyes of any unit.` |
-| What this version changes | What players see when the version installs; the first version may leave it empty | `- Add a key that switches to the next unit.` |
+| What this version changes | What players see when the version installs. The first version may leave it empty | `- Add a key that switches to the next unit.` |
 | Checklist | Tick both boxes | |
 
 Leave the issue's title as GitHub fills it in. The bot names the issue and puts its title back
 whenever someone changes it:
 
-- until the request passes, after the repository: `Plugin: username/repo-name (temporary title)`;
-- once it passes, after the `name` and `id` in `plugin.yml`: `Plugin: My plugin (username.repo-name)`;
-- once a maintainer approves it, after the approved version too: `Plugin: My plugin v1.0.0 (username.repo-name)`.
+- until the request passes, after the repository: `Plugin: username/repo-name (temporary title)`
+- once it passes, after the `name` and `id` in `plugin.yml`: `Plugin: My plugin (username.repo-name)`
+- once a maintainer approves it, after the approved version too: `Plugin: My plugin v1.0.0 (username.repo-name)`
 
 An update changes the title only when a maintainer approves it. A new `name` in `plugin.yml`,
 even one that only changes case, shows in the title from then on.
@@ -116,15 +116,15 @@ writes the plugin's name the same way in the issue and the pull request.
 
 Keep the issue for the plugin's whole life: its first version and every later update go
 through it. Each repository has one request. The bot closes a second request for the same
-repository, labels it Duplicate and points to the first; continue there (if you withdrew it,
-reopen it). Closing the issue yourself withdraws the request; reopening it takes it up again.
+repository, labels it Duplicate and points to the first. Continue there (if you withdrew it,
+reopen it). Closing the issue yourself withdraws the request, and reopening it takes it up again.
 
-### What the bot does
+### Request handling
 
 1. It answers at once with a status comment and keeps it up to date: where the request stands,
    the plugin, and the history of the request, each line linked to the comment and the pull
    request it concerns.
-2. It checks the request (see the list below). When a check fails, it lists the problems; edit
+2. It checks the request (see the list below). When a check fails, it lists the problems. Edit
    the first post to fix them. The bot reads only the first post: comments on the issue are for
    people and change nothing.
 3. When every check passes, it opens a pull request in ProLeakApprovedPlugins that adds the
@@ -143,18 +143,18 @@ reopen it). Closing the issue yourself withdraws the request; reopening it takes
 The bot checks that:
 
 - the repository exists, is public and belongs to the account that opened the request (unless
-  that account is a reviewer or a maintainer), and the commit is in it;
-- the tag `v<version>` points at the commit;
+  that account is a reviewer or a maintainer), and the commit is in it
+- the tag `v<version>` points at the commit
 - `plugin.yml` at the commit is valid, its version is the requested one and its id follows the
-  rule above (for an update, the id is the listed one);
-- the icon, when there is one, is a PNG or JPG of at most 512 KB;
-- the source archive passes the limits ProLeak installs with;
-- no other request lists the same id or repository;
+  rule above (for an update, the id is the listed one)
+- the icon, when there is one, is a PNG or JPG of at most 512 KB
+- the source archive passes the limits ProLeak installs with
+- no other request lists the same id or repository
 - the repository is the one the request first passed with (a renamed repository still counts
-  as the same one);
+  as the same one)
 - for an update: the repository is the listed one, the commit is new, the version is higher
   than the last approved one, the request says what it changes, and every approved version's
-  tag still points at its approved commit.
+  tag still points at its approved commit
 
 | Issue label | Meaning |
 |---|---|
@@ -197,7 +197,7 @@ The bot reads every edit of the first post as the new request:
 The bot labels each pull request New plugin, Plugin update or Description change.
 
 An approval given while the author owes changes, on a draft, or on a commit older than the
-pull request's head merges nothing; the bot says so in the pull request.
+pull request's head merges nothing, and the bot says so in the pull request.
 
 Each pull request is built on the registry as it stands. When another plugin merges first, the
 bot rebuilds every pull request still waiting for review on the updated registry (and checks
@@ -207,8 +207,8 @@ pull request the registry has moved past, merges nothing, and the bot asks for a
 ## Updates
 
 Each start of the game applies updates before the main menu, and each return to the main menu
-applies the updates approved since. ProLeak updates itself first when a newer signed release exists;
-that update takes effect at the next launch, so plugin updates wait for it. Then every plugin
+applies the updates approved since. ProLeak updates itself first when a newer signed release
+exists. That update takes effect at the next launch, so plugin updates wait for it. Then every plugin
 installed from the registry whose latest approved version is newer and fits the running ProLeak
 updates: ProLeak unloads it, swaps in the files of the approved commit and loads them. A plugin
 whose new version needs a newer ProLeak keeps its current version, and the Mods menu says which
@@ -218,7 +218,7 @@ Each applied update shows one card in the main menu, in green. A plugin's card c
 approved for that version. ProLeak's card says to restart the game and has a button that quits
 the game and starts it again. If a new version fails to load
 (its `plugin.yml` is refused or `on_load` raises), ProLeak puts the previous files back, loads
-them again and shows the reason; the plugin's entry in the Mods menu then offers
+them again and shows the reason. The plugin's entry in the Mods menu then offers
 "Update to x.y.z" to try again.
 
 Installs and updates leave the plugin's settings (`ProLeak/config/<id>.yml`) and its files in
@@ -242,8 +242,8 @@ release_key: /home/me/test-release.pem
 ```
 
 `authority` names the file that holds the registry's URL, in the same format as
-[authority/authority.json](https://github.com/LegionTD2-Modding/.github/blob/main/authority/authority.json);
-in dev mode that URL may also be `file://`. Its `donors` key links to the donors file
+[authority/authority.json](https://github.com/LegionTD2-Modding/.github/blob/main/authority/authority.json).
+In dev mode that URL may also be `file://`. Its `donors` key links to the donors file
 ([authority/donors.json](https://github.com/LegionTD2-Modding/.github/blob/main/authority/donors.json)):
 each entry names a player and one of the game's animations (a `.webm` file name of the game's
 `hud/videos/animations/` folder, and nothing else), which their name card wears on loading screens.

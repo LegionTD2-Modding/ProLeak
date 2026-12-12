@@ -1,6 +1,6 @@
 from proleak import _needs
 
-ACTIONS = {"actions.build", "actions.train", "actions.hire", "actions.upgrade"}
+ACTIONS = {"actions.build", "actions.train", "actions.hire", "actions.upgrade", "actions.toggle_pause"}
 
 
 def plugin(tmp_path, code, vendor=None):

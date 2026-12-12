@@ -20,7 +20,7 @@ public static class UnitSpecs
         CuratedFields.Field("killer", FieldType.Integer, typeof(int), doc: "Killing unit id."),
         CuratedFields.Field("bounty", FieldType.Integer, typeof(int), doc: "Gold bounty paid."),
         CuratedFields.Field("bounty_receiver", FieldType.Integer, typeof(int), doc: "Player slot that got the bounty."),
-        CuratedFields.Field("placed", FieldType.Integer, typeof(int), doc: "For a wave fighter, the placed fighter it fights for (the unit unit.built named); else -1."),
+        CuratedFields.Field("placed", FieldType.Integer, typeof(int), doc: "For a wave fighter, the placed fighter it fights for (the unit unit.built named), else -1."),
     }, cancellable: false, postOnly: true, doc: "A unit dies.");
 
     public static readonly EventSpec TowerBuilt = new("unit.built", EventOrigin.Curated, new[]

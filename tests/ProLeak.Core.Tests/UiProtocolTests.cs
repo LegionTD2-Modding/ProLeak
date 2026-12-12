@@ -79,7 +79,7 @@ public class UiProtocolTests
             Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
             Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));
         }
-        foreach (var op in new[] { "board.set", "board.remove", "waves.set", "hud.king_bar", "hud.buttons", "hud.hide", "hud.screen" })
+        foreach (var op in new[] { "board.set", "board.remove", "waves.set", "hud.king_bar", "hud.buttons", "hud.objectives", "hud.hide", "hud.screen", "hud.ready" })
         {
             Assert.Null(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"a.b/x\"}"));
             Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"" + op + "\",\"id\":\"c.d/x\"}"));

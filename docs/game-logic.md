@@ -6,8 +6,8 @@ icon: material/function-variant
 
 How Legion TD 2 computes the numbers it shows or pays and the choices it makes for players, as of
 game version <!-- game-table game -->. The power score and the MVP score come from `MvpScore` in
-`Natives.dll`; the other rules come from the map's rules in `server_triggers.dll` and the map's data
-files. ProLeak's [local server](local-games.md) plays each of them as described here. The leak
+`Natives.dll`. The other rules come from the map's rules in `server_triggers.dll` and the map's
+data files. ProLeak's [local server](local-games.md) plays each of them as described here. The leak
 shares, the hourglass weights, the bosses' fixed bounty, the powerful mercenaries and the Mastermind
 draw's tables are read from that version's files.
 
@@ -109,8 +109,8 @@ flowchart TD
 ```
 
 1. Average the power scores of the playing players of each team (seats 1 to 4, 5 to 8). The
-   team whose average is higher (left on a tie) is ahead; the other team's players have no
-   bounty. When a team has nobody playing, in co-op games and on wave 1, nobody has a bounty.
+   team whose average is higher (left on a tie) is ahead, and the other team's players have no
+   bounty. Nobody has a bounty on wave 1 or in a co-op game (one team empty).
 2. The ahead team's pot is `abs(AverageLeft - AverageRight) / 5.75` times its number of playing
    players.
 3. Each player of the ahead team weighs `max(0, PowerScore - AverageBehind)`, where
@@ -171,7 +171,7 @@ wave's row in the map data sets the shares:
 <!-- game-table leak_shares -->
 
 The fields are `goldbountyleakleakerpercent`, `leakpercent1v1`, `goldbountyleakkillpercent`
-and `goldbountyleakhgpercent`, and every wave has its own values; the table shows some. A
+and `goldbountyleakhgpercent`. Every wave has its own values, and the table shows some. A
 leaked unit killed by its own lane's player pays none of these: that player gets the unit's whole
 `goldbounty`, and the kill counts as no catch.
 
@@ -245,7 +245,7 @@ if not InRange:
 ```
 
 `Attack` holds the king's upgrades. With Giant Slayer each hit counts
-`Attack + 0.24 * LifeLeft`. `Threat` is the target's `effectivethreat`; a merged
+`Attack + 0.24 * LifeLeft`. `Threat` is the target's `effectivethreat`. A merged
 mercenary of Giga Mercs counts once for each mercenary it stands for.
 
 Any other unit adds these terms:
@@ -254,7 +254,7 @@ Any other unit adds these terms:
 |---|---|
 | Dead target | 100000 |
 | Out of range | `10000 + 10 * Distance` |
-| Health | 10000 for a target out of range or unhurt (a target the game treats as injured counts as missing 0.01 life). Otherwise, for a wave unit or a mercenary, `10000 - 2 * MissingLife / TypeLife`; for a fighter, `9000 - 5000 * MissingLife / TypeLife`. |
+| Health | 10000 for a target out of range or unhurt (a target the game treats as injured counts as missing 0.01 life). Otherwise `10000 - 2 * MissingLife / TypeLife` for a wave unit or a mercenary, and `9000 - 5000 * MissingLife / TypeLife` for a fighter. |
 | Distance to the cave | Wave units and mercenaries only, for a target in range: how far the target's fighter (or the fighter that summoned it) stands from the top of its lane, up to 20. A Great Boar or Red Eyes counts 14 further, a Sea Serpent or Deepcoiler 6.5 nearer. |
 | Back of the send | For a mercenary target in range whose `spawnbias` is 0.75 or more: 5 up to wave 3, falling to 0 at wave 8. |
 | Tie break | For a target in range: `0.01 * Distance` when the two units touch (less than 1.05 apart beyond both radii), otherwise `10 * Distance`. A Sea Serpent or Deepcoiler target counts at least 60. |
@@ -305,7 +305,7 @@ ExtraRecommendedValue = (
   rate (1 by default).
 - Around waves 11 to 13 the legion spells' extra values are added, and from wave 20 the growth
   of sudden death, `round(RecommendedValue * (1.1 ** SuddenDeathSteps - 1))`. `RecommendedValue`
-  is the wave's own; `SuddenDeathSteps` is the number of sudden deaths on the 2v2 map, or twice
+  is the wave's own. `SuddenDeathSteps` is the number of sudden deaths on the 2v2 map, or twice
   that plus 2 on the classic map.
 - After wave 10 a bot's extra is at most `25 * Wave`.
 
@@ -336,7 +336,7 @@ MvpScore = int(
 )
 ```
 
-`Attacker` is the player who sends mercenaries to this one; `Defender` is the player this one
+`Attacker` is the player who sends mercenaries to this one, and `Defender` the player this one
 sends to.
 
 The code also lists the end value, total mythium, leak values and the power score, each weighed
@@ -356,7 +356,7 @@ the Wealth term.
 
 - `LeakPercentValue` adds, for each wave a player's lane leaked, the share of the wave's bounty
   still alive when the lane fell, as a percentage. An enemy counts its bounty less the part its
-  lost life already paid. The wave's bounty leaves out mercenaries; a wave with no bounty uses
+  lost life already paid. The wave's bounty leaves out mercenaries. A wave with no bounty uses
   its hit points instead.
 - `LeakCaughtPercentValue` adds, for each leaked enemy a player kills, the bounty that kill
   catches as a percentage of the leaking player's wave bounty.
@@ -376,7 +376,7 @@ It spends in steps of the Snail's cost. Each step picks the mercenary with the b
 those the player can buy, with at most 8 of one type for the wave:
 
 - 10, less 0.02 for each place the mercenary takes in the wave's preference list (`mercpref`
-  in its row); 8 for a mercenary not in the list.
+  in its row), or 8 for a mercenary not in the list.
 - Plus `(MythiumCost / 20 - min(20, Mythium / 20)) / 4`, so a dearer mercenary scores higher.
 - Less 0.4 for each of the same type already sent, from wave 10.
 - Less 0.5 (20 from wave 10) when the send would leave 20 to 39 mythium.
@@ -388,7 +388,7 @@ those the player can buy, with at most 8 of one type for the wave:
     - From wave 8, melee and ranged mercenaries gain against a build with little damage, tanks
       against one with much. Tanks gain 1.5 on the ranged waves (8, 11, 15, 19).
     - Area damage over 15% of the build favors Safety Mole, Honey Bear and Hermit (less on waves
-      6, 10, 13, 18 and 20) and ranged mercenaries; below it Honey Bear and Hermit lose 1.5.
+      6, 10, 13, 18 and 20) and ranged mercenaries. Below it Honey Bear and Hermit lose 1.5.
     - Scaling over 30% favors melee and ranged mercenaries, and Pack Leader by 2.
 - Plus the game's own preferences for single mercenaries:
 
@@ -418,7 +418,7 @@ The powerful mercenaries are <!-- game-table powerful_mercenaries -->.
 
 <!-- game-sources rules: EndWaveRegulation, NoSavingMode -->
 The **Auto Income** choice of the send menu spends the player's mythium (a Snail's cost or more)
-just before each wave's rewards; its mercenaries go with the next wave. Wave 1 gets none, since
+just before each wave's rewards, and its mercenaries go with the next wave. Wave 1 gets none, since
 the first send comes at its rewards. The choice stays on.
 
 It spends in steps of the Snail's cost. Each step picks the mercenary with the most income
@@ -520,7 +520,7 @@ the rest of the game.
 
 <!-- game-sources rules: BeginSuddenDeath, EndWaveSuddenDeath -->
 Sudden death begins as wave 20 ends. From then on each wave ends as a sudden death and the
-game plays wave 21 again; the HUD shows wave 21 plus the number of sudden deaths. Players earn
+game plays wave 21 again. The HUD shows wave 21 plus the number of sudden deaths. Players earn
 no income at a sudden death's end. Legion Lords and the Legion King wear Indomitable (more
 attack speed and less damage taken), each stack showing them 5% larger:
 
@@ -534,7 +534,7 @@ The stacks are the plain buff after the first sudden death and the red one other
 sets `n` from the wave number (`-wave 23` sets 2) without beginning sudden death: the wave it
 sets ends as a regular wave, and sudden death begins as it ends.
 
-The recommended value grows as described in [Recommended value](#recommended-value); as a sudden
+The recommended value grows as described in [Recommended value](#recommended-value). As a sudden
 death wave ends, the mythium sent for it stops counting toward it.
 
 At the end of the fourteenth sudden death, 30 Dire Toads appear at the west king's waypoint,

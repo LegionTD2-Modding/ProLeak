@@ -1,7 +1,7 @@
 """Plugin settings: declared with [add][proleak.settings.add] (or in plugin.yml), saved between
 sessions and editable from the plugin's Settings form in the Mods menu.
 
-`settings.<key>` reads the calling plugin's value; `settings.set(key, value)`
+`settings.<key>` reads the calling plugin's value. `settings.set(key, value)`
 validates and saves it.
 """
 from __future__ import annotations
@@ -56,7 +56,7 @@ class Settings:
 
         Args:
             key: The setting's key, as [add][proleak.settings.add] declared it.
-            value: The new value; it must fit the setting's type and bounds.
+            value: The new value. It must fit the setting's type and bounds.
         """
         _runtime.require_main("settings.set")
         with mapped():
@@ -96,7 +96,7 @@ class Setting(SettingBinding):
 
     @property
     def value(self) -> object:
-        """The saved value; assigning one validates and saves it."""
+        """The saved value. Assigning one validates and saves it."""
         return Settings(self._owner).get(self.key)
 
     @value.setter
@@ -155,7 +155,7 @@ def add(key: str, default: bool | int | float | str | list[str], *, type: str | 
     - `"color"`: a color as `"#rrggbb"`.
     - `"choice"`: one of `choices`.
     - `"multi"`: a list of any of `choices` (a list default with `choices` implies it). The value
-      lists the chosen items in the order of `choices`; a choice cannot contain a comma.
+      lists the chosen items in the order of `choices`. A choice cannot contain a comma.
     - `"key"`: a key name as Unity spells it (`"V"`, `"F12"`, `"PageUp"`), set in the form by
       pressing the key.
 
@@ -165,7 +165,7 @@ def add(key: str, default: bool | int | float | str | list[str], *, type: str | 
 
     Args:
         key: The setting's key: lowercase letters, digits and `_`, starting with a letter.
-        default: The value until the player changes it; its type sets the setting's type unless
+        default: The value until the player changes it. Its type sets the setting's type unless
             `type` names one.
         type: `"color"`, `"choice"`, `"multi"` or `"key"`. None: the type of `default`.
         label: The name the settings form shows. None: the key.
@@ -222,7 +222,7 @@ def set(key: str, value: object) -> None: # noqa: A001
 
     Args:
         key: The setting's key, as [add][proleak.settings.add] declared it.
-        value: The new value; it must fit the setting's type and bounds.
+        value: The new value. It must fit the setting's type and bounds.
 
     Example:
         from proleak import chat, settings

@@ -213,7 +213,7 @@ A player's line holds, from left to right:
   (as the loading screen showed it, with their rating under the mouse unless they hide it), then a
   flame when they are worth a shutdown bounty, as the game's power scores show it. A green tick
   means they send for income, a red one that they send for power, and the save ping's icon that
-  they save. Nothing shows when the game has not said. The server tells a player only their own
+  they save. Each sign shows once the game has said it. The server tells a player only their own
   team's choices, so a recording shows them for the recorded player's team only.
 - Their legion's icon. With the mouse on it, it lists every legion spell they have: those they
   chose, then those a special mode gave them (Superhero after waves 6 and 16, Mini & Wumbo's four
@@ -396,7 +396,7 @@ The scoreboard also gets what only a spectator receives:
   because the end screen does not keep a mercenary's stacks or shutdown bounties. The team's gain
   adds up to what the recording says.
 
-### What playback cannot show
+### Playback limits
 
 A recording holds what the server sent you during the game. It does not hold:
 
@@ -416,7 +416,7 @@ checks the recording first:
   behave differently on the new version, so the replay may not match the original game.
 - Otherwise, it says why the recording cannot play.
 
-## What a recording holds
+## Recording contents
 
 - Every message the game server sent during the game and every message your client sent, chat
   included.

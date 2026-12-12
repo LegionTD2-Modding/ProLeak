@@ -219,6 +219,17 @@ def test_say_and_reply_color_the_line(bridge):
     assert bridge.said[-1] == ("p.a", "|c(ffcc00):ok|r")
 
 
+def test_a_colored_line_keeps_its_marked_stretches_in_their_own_colour(bridge):
+    gold = chat.colored("Tommy", "#FFE991")
+    assert gold == "|c(ffe991):Tommy|r"
+    as_plugin("p.a", lambda: chat.say(f"Beaten by {gold}, score {chat.colored(73, '8ff110')}.", color="#60cbdd"))
+    assert bridge.said[-1] == ("p.a", "|c(60cbdd):Beaten by |r|c(ffe991):Tommy|r|c(60cbdd):, score |r|c(8ff110):73|r|c(60cbdd):.|r")
+    as_plugin("p.a", lambda: chat.say(gold, color="#60cbdd"))
+    assert bridge.said[-1] == ("p.a", "|c(ffe991):Tommy|r")
+    with pytest.raises(ValueError):
+        chat.colored("x", "gold")
+
+
 @pytest.mark.parametrize("color", ["red", "#12345", "zzzzzz", "#1234567"])
 def test_bad_colors_are_refused(bridge, color):
     with pytest.raises(ValueError):

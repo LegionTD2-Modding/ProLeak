@@ -34,7 +34,7 @@ def spawned(ev):
 | Phase | Subscribe with | The handler may |
 |---|---|---|
 | pre | `@on(name, pre=True)` | change editable fields, cancel the event |
-| post (default) | `@on(name)` | read the final values; it never sees a cancelled event |
+| post (default) | `@on(name)` | read the final values. It never sees a cancelled event |
 
 ```mermaid
 sequenceDiagram
@@ -51,7 +51,7 @@ sequenceDiagram
   end
 ```
 
-Higher `priority` runs first; ties go by plugin load order. `proleak.off(fn)` removes the
+Higher `priority` runs first, and ties go by plugin load order. `proleak.off(fn)` removes the
 subscriptions of `fn`.
 
 ## Only some dispatches
@@ -77,10 +77,10 @@ same way (`@modes.on("lane.cleared", lane=1)`).
 
 Some events have no pre phase, because the game has already acted when ProLeak sees them:
 
-- the `unit.*` events other than `unit.selling`, `unit.downgrading` and `unit.trained`;
-- the `input.*` events;
+- the `unit.*` events other than `unit.selling`, `unit.downgrading` and `unit.trained`
+- the `input.*` events
 - `fighter.died`, `purchase.failed`, `mode.told` and the [world](world.md#events-with-objects)
-  events.
+  events
 
 Subscribing to one of these with `pre=True` raises `PostOnlyEvent`.
 
@@ -94,7 +94,7 @@ Subscribing to one of these with `pre=True` raises `PostOnlyEvent`.
 
 | Member | Meaning |
 |---|---|
-| `ev.<field>` | Each field of the event, as listed in [Events](events/index.md); editable fields can be assigned in a pre handler. |
+| `ev.<field>` | Each field of the event, as listed in [Events](events/index.md). A pre handler can assign the editable fields. |
 | `ev.name` | The event name, such as `unit.spawned`. |
 | `ev.pre` | True in the pre phase. |
 | `ev.cancelled` | True once a pre handler cancelled it. |
@@ -108,7 +108,7 @@ A curated field that names a player, unit, team, legion spell or playstyle arriv
 
 !!! warning "Keep values, never the event"
 
-    `ev` is valid only during the call. Using it later raises `EventExpired`; copy the values
+    `ev` is valid only during the call. Using it later raises `EventExpired`, so copy the values
     you need instead.
 
 ## Kinds of events

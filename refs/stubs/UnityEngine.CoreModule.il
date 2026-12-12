@@ -2616,6 +2616,21 @@
     IL_0001:  throw
   } // end of method Mathf::Atan
   .method public hidebysig static float32
+          Atan2(float32 y,
+                float32 x) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Mathf::Atan2
+  .method public hidebysig static float32
+          Sqrt(float32 f) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Mathf::Sqrt
+  .method public hidebysig static float32
           Abs(float32 f) cil managed
   {
     .maxstack  8
@@ -2702,6 +2717,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Vector2::.ctor
+  .method public hidebysig specialname instance float32
+          get_sqrMagnitude() cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Vector2::get_sqrMagnitude
   .method public hidebysig specialname static
           valuetype UnityEngine.Vector2  op_Subtraction(valuetype UnityEngine.Vector2 a,
                                                         valuetype UnityEngine.Vector2 b) cil managed aggressiveinlining
@@ -2725,6 +2747,10 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Vector2::get_zero
+  .property instance callconv(8) float32 sqrMagnitude()
+  {
+    .get instance float32 UnityEngine.Vector2::get_sqrMagnitude()
+  } // end of property Vector2::sqrMagnitude
   .property callconv(8) valuetype UnityEngine.Vector2
           zero()
   {

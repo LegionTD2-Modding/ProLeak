@@ -2,7 +2,7 @@
 
 A plugin gets the same events through [on][proleak._api.on]. Turn the stream on in the game
 first: Mods > Advanced > Turn on the stream. What the stream sends (events, log lines, the world)
-is set there too; a client's `shares` says what it shares. The messages
+is set there too. A client's `shares` says what it shares. The messages
 are described in [Stream events](../stream-events.md).
 """
 import json
@@ -121,7 +121,7 @@ class StreamClient:
         self._world = True
 
     def keep(self, events=True, log=True, world=True):
-        """Keeps only these messages when iterating; the rest are dropped here, and the stream still
+        """Keeps only these messages when iterating. The rest are dropped here, and the stream still
         sends them. `world` stays up to date either way. Replaces the previous call.
 
         Args:
@@ -175,7 +175,7 @@ class StreamClient:
                 return message
 
     async def close(self):
-        """Closes the connection; `async with` closes it on leaving."""
+        """Closes the connection. `async with` closes it on leaving."""
         await self._ws.close()
 
 
@@ -187,7 +187,7 @@ class connect: # noqa: N801  (used as `async with connect() as client`)
     Args:
         game_dir: The game folder whose `stream.json` names the port and the token (see
             [find][proleak.stream.find]).
-        port: The stream's port, in place of reading `stream.json`; `token` comes with it.
+        port: The stream's port, in place of reading `stream.json`. `token` comes with it.
         token: The stream's token, with `port`.
 
     Example:

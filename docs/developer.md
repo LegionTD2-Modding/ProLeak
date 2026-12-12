@@ -10,7 +10,7 @@ server.
 
 | Key | Meaning |
 |---|---|
-| `capture` | Capture every game in full detail (below); on unless `false`. **Record debug games** in `Mods > Advanced` sets it. |
+| `capture` | Capture every game in full detail (below), on unless `false`. **Record debug games** in `Mods > Advanced` sets it. |
 | `drift_dump` | Write the game members that differ from the build at each start (below). |
 | `authority`, `releases`, `release_key` | Point installs and updates at local files. See [Testing an install locally](publishing.md#testing-an-install-locally). |
 
@@ -31,7 +31,7 @@ opens), with three buttons:
 :   Replays each official game captured on the running game version against ProLeak's local
     server (the player's commands, at the times the official server ran them) and saves a report
     of where the two differ, as a JSON file where the player chooses. The menu shows which game it
-    is replaying; a large 4v4 game takes several seconds. The report names no player and holds no
+    is replaying. A large 4v4 game takes several seconds. The report names no player and holds no
     account id. For each game it holds the map, queue, game and ProLeak versions, the recorder's
     slot, result and waves, then the replay harness's comparison: spawns, unit ids, hides,
     movement, waves, timers and the recorder's resources, each with its counts, first divergence

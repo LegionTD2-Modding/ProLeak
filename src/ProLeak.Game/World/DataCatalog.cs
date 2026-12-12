@@ -156,7 +156,8 @@ internal sealed class DataCatalog
 
     /// <summary>
     /// The abilities legion spell <paramref name="spell"/> puts on the fighter it is placed on: the
-    /// linked abilities of the spell's fighter ability. Empty for a spell that goes on no fighter.
+    /// linked abilities of the spell's fighter ability, with their ranged forms
+    /// (<see cref="ProLeak.Core.Ui.LegionSpells.Marks"/>). Empty for a spell that goes on no fighter.
     /// </summary>
     public IReadOnlyCollection<string> SpellMarks(string spell)
     {
@@ -165,7 +166,7 @@ internal sealed class DataCatalog
         if (table == null) { return Array.Empty<string>(); }
         var ability = Field("powerups", spell, "powerupfighterability") ?? "";
         var marks = ability.Length > 0 && table.ContainsKey("abilities", ability, "linkedabilities")
-            ? new HashSet<string>(ListOf(table.Get("abilities", ability, "linkedabilities")), StringComparer.Ordinal)
+            ? new HashSet<string>(ProLeak.Core.Ui.LegionSpells.Marks(ListOf(table.Get("abilities", ability, "linkedabilities"))), StringComparer.Ordinal)
             : new HashSet<string>(StringComparer.Ordinal);
         _spellMarks[spell] = marks;
         return marks;

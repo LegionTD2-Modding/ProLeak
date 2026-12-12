@@ -45,7 +45,15 @@ internal sealed class GameServices : IGameServices
         return result;
     }
 
-    public void ChatSay(string text) => HudApi.WriteGameChatOutput(text);
+    private readonly ProLeak.Core.Ui.ChatHold _chat = new(HudApi.WriteGameChatOutput);
+
+    public void ChatSay(string text) => _chat.Say(text, HudApi.CurrentView);
+
+    /// <summary>Each frame: the chat lines said while the game started go out once its view loads.</summary>
+    public void TickChat()
+    {
+        if (_chat.Held > 0) { _chat.Tick(HudApi.CurrentView); }
+    }
 
     public void ChatSend(string text) => HudApi.SendInGameChatMessage(text);
 
@@ -649,6 +657,7 @@ internal sealed class GameServices : IGameServices
         "train" => Train(a),
         "hire" => Hire(a),
         "upgrade" => Upgrade(a),
+        "toggle_pause" => Pause(),
         _ => throw new ArgumentException("unknown action " + name),
     };
 
@@ -662,6 +671,13 @@ internal sealed class GameServices : IGameServices
     private static bool Hire(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryHireUnit(short.Parse(a["unit"], Inv), a["type"]);
 
     private static bool Upgrade(System.Collections.Generic.IDictionary<string, string> a) => HudApi.TryLearnResearch(a["type"], int.Parse(a["level"], Inv));
+
+    // The pause key's request (HudPause's OnTogglePauseGame): the server pauses or resumes.
+    private static bool Pause()
+    {
+        Assets.Api.NetworkApi.SendMessage(new aag.Natives.Lib.Networking.Messages.TryPauseGameMessage());
+        return true;
+    }
 
     private static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
 

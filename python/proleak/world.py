@@ -117,7 +117,7 @@ class StandIn:
         """The placed fighter's id; [unit][proleak.world.unit] gives it while it stands."""
 
     def remove(self) -> None:
-        """Takes it away; it goes anyway as the next fight begins or the plugin unloads. Another
+        """Takes it away. It goes anyway as the next fight begins or the plugin unloads. Another
         plugin's stand-in of the same placed fighter keeps it on the board."""
         if self._token is not None:
             token, self._token = self._token, None
@@ -171,7 +171,7 @@ class Area:
 
     @property
     def centre(self) -> tuple[float, float] | None:
-        """The map point `(x, z)` at its middle; None for an area of no size."""
+        """The map point `(x, z)` at its middle, or None for an area of no size."""
         if len(self._rect) != 4:
             return None
         x0, z0, x1, z1 = self._rect
@@ -255,12 +255,12 @@ class Unit:
 
     @property
     def tier(self) -> int:
-        """Fighter tier, 1 to 6; 0 for a unit with none."""
+        """Fighter tier, 1 to 6, or 0 for a unit with none."""
         return self._info("tier", 0)
 
     @property
     def role(self) -> str:
-        """The game's `inforole` field of its type; empty when the game sets none."""
+        """The game's `inforole` field of its type, empty when the game sets none."""
         return self._info("role", "")
 
     @property
@@ -380,13 +380,13 @@ class Unit:
 
     @property
     def placed(self) -> Unit | None:
-        """For a wave fighter, the placed fighter it fights for; else None. None as well while the
+        """For a wave fighter, the placed fighter it fights for, else None. None as well while the
         game has not shown this client that placed fighter (an enemy's in the fog of war)."""
         return unit(self._state()["placed"])
 
     @property
     def wave_fighter(self) -> Unit | None:
-        """For a placed fighter, the unit that fights for it during a wave; else None."""
+        """For a placed fighter, the unit that fights for it during a wave, else None."""
         return unit(self._state()["wave_fighter"])
 
     @property
@@ -659,7 +659,7 @@ class Player:
         return [TabFighter(r) for r in rows]
 
     def selected(self) -> list[Unit]:
-        """The units this player has selected; empty for other players (the game keeps only yours).
+        """The units this player has selected, empty for other players (the game keeps only yours).
 
         Example:
             from proleak import input, log, world
@@ -806,7 +806,7 @@ def in_game() -> bool:
 
 
 def allies() -> list[Player]:
-    """The players of your team, you included; empty outside a game.
+    """The players of your team, you included. The list is empty outside a game.
 
     Example:
         from proleak import chat, world
@@ -819,7 +819,7 @@ def allies() -> list[Player]:
 
 
 def enemies() -> list[Player]:
-    """The players of the other teams; empty outside a game.
+    """The players of the other teams. The list is empty outside a game.
 
     Example:
         from proleak import chat, world
@@ -833,7 +833,7 @@ def enemies() -> list[Player]:
 
 
 def selected() -> list[Unit]:
-    """The units you have selected; empty outside a game.
+    """The units you have selected. The list is empty outside a game.
 
     Example:
         from proleak import input, ui, world
@@ -917,7 +917,7 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
           attack_type: str | None = None, armor_type: str | None = None, owner: Player | int | None = None,
           mine: bool | None = None, wave: bool | None = None, near: tuple[float, float, float] | None = None,
           where: Callable[[Unit], bool] | None = None) -> list[Unit]:
-    """Every unit matching each filter given; a filter left None matches every unit.
+    """Every unit matching each filter given. A filter left None matches every unit.
 
     Args:
         kind: The unit's [kind][proleak.world.Unit.kind]: `fighter`, `wave_fighter`, `worker`,
@@ -932,11 +932,11 @@ def units(kind: str | None = None, type: str | None = None, name: str | None = N
         attack_type: Its attack type, such as `atk_pierce`, ignoring case.
         armor_type: Its armor type, such as `arm_fortified`, ignoring case.
         owner: The owner, as a [Player][proleak.world.Player] or a slot.
-        mine: True keeps the units of [me][proleak.world.me], the player this client controls;
+        mine: True keeps the units of [me][proleak.world.me], the player this client controls,
             False the others.
         wave: True keeps the wave's creatures only, as `kind="wave"` does.
         near: `(x, z, radius)`: keeps the units within `radius` of map point `(x, z)`.
-        where: Called with each unit the other filters kept; keeps those it returns True for.
+        where: Called with each unit the other filters kept. Only the units it returns True for stay.
 
     Example:
         from proleak import chat, world
@@ -1008,7 +1008,7 @@ def select(*units: Unit | int, add: bool = False) -> list[Unit]:
     (a hidden or dead one, or one it marks unselectable) is left out, and with none left the
     selection stays as it is. Fighters, workers, kings, mercenaries and the wave's creatures can all
     be selected, the other players' too. Selecting changes only what this computer shows, so it
-    works on every server; the game tells its server which unit the panel shows, as for a click.
+    works on every server. The game tells its server which unit the panel shows, as for a click.
 
     Args:
         *units: The units, as [Unit][proleak.world.Unit] objects or ids.
@@ -1030,7 +1030,7 @@ def select(*units: Unit | int, add: bool = False) -> list[Unit]:
 def stand_in(fighter: TabFighter | int) -> StandIn | None:
     """Stands on this client the placed fighter that a fighter of the other team fought for in the
     last fight, until the next fight begins. The fog keeps the other team's placed fighters from
-    the client through the build phase; the stand-in is the placed fighter as the server sent its
+    the client through the build phase. The stand-in is the placed fighter as the server sent its
     fighter when that fight began (its type, values and abilities), on its build spot. The game
     holds it as one of its units: hovering it, selecting it, its unit panel and its tooltips act as
     for a unit of the other team seen in a fight. Only this computer sees it, and the client sends
@@ -1063,7 +1063,7 @@ def stand_in(fighter: TabFighter | int) -> StandIn | None:
 
 
 def deselect(*units: Unit | int) -> None:
-    """Take units out of the player's selection; with none given, clear the selection.
+    """Take units out of the player's selection, or with none given clear the selection.
 
     Args:
         *units: The units, as [Unit][proleak.world.Unit] objects or ids.

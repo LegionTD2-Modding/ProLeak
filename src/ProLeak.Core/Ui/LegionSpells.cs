@@ -33,6 +33,27 @@ public sealed class FighterSpell
 /// </summary>
 public static class LegionSpells
 {
+    // The game gives a ranged fighter these abilities' ranged forms in place of the melee ones the
+    // map links to the spell.
+    private static readonly IReadOnlyDictionary<string, string> RangedForms = new Dictionary<string, string>(StringComparer.Ordinal)
+    {
+        ["villainy_ability_id"] = "villainy_ranged_ability_id",
+        ["villain_melee_boss_ability_id"] = "villainy_ranged_boss_ability_id",
+        ["pulverize_melee_ability_id"] = "pulverize_ranged_ability_id",
+        ["executioner_melee_ability_id"] = "executioner_ranged_ability_id",
+    };
+
+    /// <summary>
+    /// The abilities a spell leaves on its fighter, from its fighter ability's linked abilities
+    /// (<paramref name="linked"/>): each of them, then the ranged form of each that has one.
+    /// </summary>
+    public static IReadOnlyList<string> Marks(IEnumerable<string> linked)
+    {
+        var marks = linked.ToList();
+        marks.AddRange(marks.Where(RangedForms.ContainsKey).Select(a => RangedForms[a]).Where(r => !marks.Contains(r)).ToList());
+        return marks;
+    }
+
     /// <summary>
     /// The spells placed on a unit with <paramref name="abilities"/> and <paramref name="buffs"/>,
     /// in the order of <paramref name="spells"/>. The ability that places a spell does not count:

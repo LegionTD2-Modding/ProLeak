@@ -16,7 +16,7 @@ it was built for. Anything that changed is off, and the rest runs as usual.
 Each names what changed. The player can run a changed item anyway from
 `Mods > About > Game version` (see [Troubleshooting](troubleshooting.md#another-game-version)).
 
-## What a plugin needs
+## Plugin requirements
 
 ProLeak reads each plugin's source (outside `vendor/`) as the game starts, for what it uses from
 `proleak` and for the event names it writes out, as in `on("unit.died")`.
@@ -30,7 +30,7 @@ proleak.actions.hire needs actions.hire, which changed in game 26.10b
 
 After the player runs the changed part anyway, reloading the plugin loads it.
 
-A use counts for what it reaches; an import that is never used needs nothing:
+A use counts for what it reaches. An unused import needs nothing:
 
 | Code | Needs |
 |---|---|

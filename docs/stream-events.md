@@ -35,7 +35,7 @@ starts, and keeps it as `stream_token` in `proleak.yml` until you press **New to
 `Mods > Advanced`. A new token disconnects every client that used the old one. Clients then
 connect again with the new token from `stream.json`.
 
-## What it shares
+## Shared data
 
 The settings in the stream's box in `Mods > Advanced` decide what every client receives.
 Clients cannot ask for anything else.

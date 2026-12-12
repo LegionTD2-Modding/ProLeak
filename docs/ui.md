@@ -47,8 +47,8 @@ ui.unit_menu.add("Follow", follow, when=mine)
 `ui.unit_menu.add(label, on_click, when=None, alt=False)` adds an entry to a menu that opens on
 ++right-button++ on a unit. `on_click(unit)` gets the [world](world.md) `Unit` clicked, and
 `when(unit)` decides whether the entry shows for it. With `alt=True` the entry shows on
-++alt+right-button++ only; a boolean [setting](plugin-settings.md) as `alt` lets the player choose,
-and the entry follows its changes. The call returns an item with `remove()`.
+++alt+right-button++ only. A boolean [setting](plugin-settings.md) as `alt` lets the player
+choose, and the entry follows its changes. The call returns an item with `remove()`.
 
 When at least one entry shows, the menu replaces the game's ping wheel for that click. A
 right-click on the ground still opens the wheel.
@@ -69,7 +69,7 @@ def build(p): # (2)!
     )
 ```
 
-1. A value kept in memory; the widgets bound to it redraw when it changes.
+1. A value kept in memory. The widgets bound to it redraw when it changes.
 2. The builder runs each time the page opens.
 3. Bound to the plugin's `enabled` setting: a change is validated and saved.
 
@@ -84,20 +84,20 @@ builder again.
 |---|---|---|
 | `text(s)` | | |
 | `heading(s)` | | |
-| `button(label, on_click=None, style="standard", tone=None)` | `style`: `standard`, `emphasized` or `text` (menu buttons), `small` (for lists); a small button's `tone` is `primary` (gold, the main action), `quiet` (dimmed) or `danger` (red, removes something) | `on_click()` |
+| `button(label, on_click=None, style="standard", tone=None)` | `style`: `standard`, `emphasized` or `text` (menu buttons), `small` (for lists). A small button's `tone` is `primary` (gold, the main action), `quiet` (dimmed) or `danger` (red, removes something) | `on_click()` |
 | `toggle(label, bind=None, on_change=None)` | an On/Off button like the game options | `on_change(value)` |
-| `slider(label, min, max, step=1, bind=None, on_change=None)` | the game's slider; the value is sent on release | `on_change(value)` |
+| `slider(label, min, max, step=1, bind=None, on_change=None)` | the game's slider, which sends its value on release | `on_change(value)` |
 | `choice(label, options, bind=None, on_change=None)` | `options`: list of strings, in the game's drop-down | `on_change(value)` |
-| `multi(label, options, bind=None, on_change=None)` | a drop-down where any number of `options` are ticked; the value is the ticked list, in option order | `on_change(value)` |
-| `key(label, bind=None, on_change=None)` | a hotkey button: click it, then press a key or a mouse button (Escape cancels); the value is the Unity key name (`Mouse0` for the left button) | `on_change(value)` |
+| `multi(label, options, bind=None, on_change=None)` | a drop-down where any number of `options` can be ticked. Its value is the ticked list, in option order | `on_change(value)` |
+| `key(label, bind=None, on_change=None)` | a hotkey button: click it, then press a key or a mouse button (Escape cancels). Its value is the Unity key name (`Mouse0` for the left button) | `on_change(value)` |
 | `color(label, bind=None, on_change=None)` | a `#rrggbb` color with a color picker | `on_change(value)` |
 | `input(label, bind=None, on_change=None)` | reports on Enter or on losing focus | `on_change(value)` |
 | `image(src)` | a path in the game's UI files, such as `hud/img/icons/Gold.png` | |
 | `row(*widgets, align="start")`, `column(*widgets)` | side by side (`align="end"` against the right, `align="split"` with the last one against the right), stacked | |
 | `group(*widgets)` | stacked in a framed box, one entry of a list | |
-| `entry(title, *lines, buttons=(), badge=None, tone="neutral", author=None, version=None)` | a `group` with a heading, lines of text and small buttons, as the Mods menu lists plugins; `buttons` holds `(label, on_click)` pairs; `badge` is a short status beside the title, colored by `tone` (`neutral`, `good`, `bad` or `busy`) | |
+| `entry(title, *lines, buttons=(), badge=None, tone="neutral", author=None, version=None)` | a `group` with a heading, lines of text and small buttons, as the Mods menu lists plugins. `buttons` holds `(label, on_click)` pairs, and `badge` is a short status beside the title, colored by `tone` (`neutral`, `good`, `bad` or `busy`) | |
 | `table(headers, rows)` | lists of strings | |
-| `tab(label, *widgets, unavailable="")` | one tab for `p.tabs`; with `unavailable` set, the tab shows greyed out with that text as its tooltip and cannot be opened | |
+| `tab(label, *widgets, unavailable="")` | one tab for `p.tabs`. With `unavailable` set, the tab shows greyed out with that text as its tooltip and cannot be opened | |
 
 `ui.settings_form()` returns the widgets for every setting the plugin declares (with
 `settings.add` or in `plugin.yml`), the same form the Mods menu shows, ready to add to a page.
@@ -108,10 +108,10 @@ A plugin needs no page for its settings: the Mods menu gives every plugin with s
 
 - `ui.state(value)` holds a value in memory. Setting `state.value` redraws the widgets bound to
   it.
-- A `Setting` from `settings.add`, or `ui.setting(key)`, binds to one of the plugin's settings;
-  changes are validated and saved like `settings.set`.
+- A `Setting` from `settings.add`, or `ui.setting(key)`, binds to one of the plugin's settings.
+  ProLeak checks and saves each change as `settings.set` does.
 
-A callback that raises counts against the plugin like a failing handler; the page keeps
+A callback that raises counts against the plugin like a failing handler, and the page keeps
 working.
 
 ## Popups and toasts
@@ -123,7 +123,9 @@ ui.toast("Names loaded", header="Overlay", seconds=4)
 ```
 
 `on_result` receives the label of the clicked button. A toast appears with the launcher's
-notifications in the menus and in the game's message feed during a match.
+notifications in the menus and in the game's message feed during a match. In a match,
+`image="icons/Leaked.png"` shows one of the game's HUD images (a path under `hud/img/`) beside
+the text, as the game's own leak and challenge messages do.
 
 ## Labels on units
 
@@ -141,8 +143,8 @@ reference](api/ui.md) lists their options.
 `ui.unit_panel(unit)` keeps the game's unit panel (top left) for a unit as it is now: its
 portrait, name, life, mana, attack, defence, abilities and buffs. It returns None for a unit the
 game does not hold. `panel.show()` puts it back in the game's panel later, the unit gone or not,
-until the player selects a unit; `ui.hide_unit_panel()` closes it. A kept panel is forgotten with
-`panel.release()` or when the plugin unloads.
+until the player selects a unit, and `ui.hide_unit_panel()` closes it. `panel.release()` forgets
+a kept panel, and so does unloading the plugin.
 
 `ui.unit_panel(unit, follow=True)` keeps a panel that follows its unit: ProLeak takes it again as
 the unit dies or the game hides it for good (sold, removed, gone at the end of a fight), so it
@@ -168,15 +170,20 @@ minimap, the ping wheel) still work.
 ui.ground_text("rally", x, z, "rally here", width=6, color="#ffd700")
 ui.ground_image("crab", x, z, image="icons/Crab.png")
 ui.ground_board("tally", x, z, ["Wave", "Leaked"], [[3, "12%"]])
+ui.ground_line("aim", unit, "target", color="#ff4040")
 ```
 
 A ground mark lies flat on the map: a text, a picture (one of the game's HUD images, or a PNG or
 JPG from the plugin's folder with `file=`) or a black board. It fills a rectangle centred on
 `(x, z)`, its width and depth in map units (a cell of the build grid is 1). It keeps its place
 and size on the ground as the camera moves or zooms, in the game's view, its split view and each
-pane of the spectator overview, and draws over the units. The same name again replaces a mark;
+pane of the spectator overview, and draws over the units. The same name again replaces a mark.
 `mark.move(x, z)` moves it and `mark.remove()` takes it away. Every mark goes when the player
 leaves the game.
+
+A ground line runs from a unit or a map point to another unit or point, or to the unit the first
+one attacks (`"target"`). It follows its units as they walk, lies under them, and hides while an
+end is missing: a unit dead or out of sight, or no target.
 
 ## Boards and the waves bar
 
@@ -192,7 +199,7 @@ places it in one pane of the spectator overview in place of the whole screen. Ev
 as text.
 
 `ui.waves_bar(expanded=True)` shows every wave of the game on the top bar in place of the five
-the game shows, and `labels` puts a short text (12 characters at most) on some waves; each
+the game shows, and `labels` puts a short text (12 characters at most) on some waves. Each
 plugin's texts get their own line. `ui.waves_bar()` gives the bar back to the game, and so does
 leaving the game.
 
@@ -203,24 +210,35 @@ ui.king_bar("west", 0.6)
 ui.top_buttons([("Start", start), ("Reset", reset)])
 ui.hide_hud("ready_button", "fighter_buttons")
 ui.screen_button("weekly_challenge", "Play the reverse", play)
+ui.objectives(["Your best: 12", ("Reset wave", reset)])
+ui.ready_button(start, text="Press Ready to start the wave.")
 ```
 
 These add to the game's own HUD in its own looks, and hold until the plugin calls again or
-unloads. Leaving the game takes the king bars, the top bar buttons and the hidden parts away (a
-menu over the game keeps them); a screen's button stays.
+unloads. Leaving the game takes the king bars, the top bar buttons, the objectives, the Ready
+button and the hidden parts away (a menu over the game keeps them). A screen's button stays.
 
 - `ui.king_bar(side, value)` draws a thin bar under a king's life bar (`"west"` or `"east"`),
   filled from 0 to 1 and emptying toward the middle as the kings' bars do. Each plugin has one bar
-  a side; `value=None` takes it away. `image=` picks another of the game's HUD images for the
+  a side, and `value=None` takes it away. `image=` picks another of the game's HUD images for the
   fill (gold by default).
 - `ui.top_buttons([(label, on_click), ...])` puts buttons under the top bar's pause button, in the
   look of the replay's wave buttons. An empty list takes them away.
 - `ui.hide_hud(*parts)` hides `"ready_button"` or `"fighter_buttons"` (the bottom bar's fighter
-  buttons; the bar stays) however often the game draws them, while any plugin hides them.
+  buttons, the bar itself staying) however often the game draws them, while any plugin hides them.
   `ui.hide_hud()` shows the plugin's parts again.
 - `ui.screen_button(screen, label, on_click)` adds a button at the bottom of a game screen, in
   the look of the screen's main button (the weekly challenge's Start Challenge):
   `"weekly_challenge"`, the weekly challenge's. `label=None` takes it away.
+- `ui.objectives(items)` fills the game's Objectives panel at the right of the HUD, where the
+  weekly challenge shows its scores and its Reset wave button. A string is a line in the
+  panel's dark box, a `(label, on_click)` pair one of its yellow buttons. The game's own
+  objectives come first, then each plugin's. A button stays after a click until the plugin
+  changes its items. An empty list takes them away.
+- `ui.ready_button(on_press, text=...)` takes the game's own Ready button for the plugin. It
+  stands while the plugin holds it, even where the game would hide it, with `text` over it. A
+  press calls `on_press` and never reaches the game. The plugin whose id sorts first holds it,
+  and `ui.ready_button(None)` gives it back to the game.
 
 ## Tooltips
 
@@ -229,7 +247,7 @@ fighter, a mercenary, an upgrade, a king upgrade), plugins get a `tooltip.shown`
 action's number and its texts as plain text: `header`, `subheader`, `text` and `long_text`, the
 extended text Ctrl shows. `tooltip.hidden` follows when it goes. `ui.extend_tooltip(action)` shows
 the extended text as holding Ctrl does, and `ui.extend_tooltip(action, on=False)` the short one
-again; letting go of Ctrl also shows the short one.
+again. Letting go of Ctrl also shows the short one.
 
 ```python
 from proleak import on, ui
@@ -241,7 +259,7 @@ def always_extended(ev):
         ui.extend_tooltip(ev.action)
 ```
 
-## Going to a menu
+## Menu navigation
 
 `ui.open_menu(view, tab=None, unit=None)` goes straight to a place in the game's menus, as the
 player's clicks would. `view` is one of `ui.MENUS` (the game's own view names: `"codex"`,

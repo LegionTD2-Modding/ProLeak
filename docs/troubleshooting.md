@@ -62,7 +62,7 @@ The Mods menu shows each plugin's state, with a reason for every state except `l
 | `loaded` | Running. | |
 | `disabled` | Switched off in the Mods menu (saved in `config/proleak.yml`). | Enable it in the Mods menu. |
 | `refused` | `plugin.yml` is missing or invalid, the entry file is missing, a dependency did not load, or the module name collides with another plugin. | Fix what the reason names. |
-| `unavailable` | The plugin's `proleak:` range excludes this version of ProLeak, or the plugin uses a part of the game that changed (see [Game updates](game-updates.md#what-a-plugin-needs)). | Update the plugin or ProLeak, or [run the changed part anyway](#another-game-version). |
+| `unavailable` | The plugin's `proleak:` range excludes this version of ProLeak, or the plugin uses a part of the game that changed (see [Game updates](game-updates.md#plugin-requirements)). | Update the plugin or ProLeak, or [run the changed part anyway](#another-game-version). |
 | `faulted` | `on_load` failed, handlers ran past their budget three times within 10 s, or the plugin raised five errors within 10 s. | Read the traceback in the plugin's log, then reload it. |
 
 ## Installs and updates

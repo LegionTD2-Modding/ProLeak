@@ -196,6 +196,7 @@ internal static class WatchHud
         // and the plugins' king bars, top bar buttons and hidden HUD parts with them.
         var gameGoesOn = ProLeak.Core.Ui.GameViews.GameGoesOn(HudApi.CurrentView);
         Guard(() => GroundMarks.Tick(gameGoesOn));
+        Guard(GroundLines.Tick);
         if (gameGoesOn != _gameGoesOn)
         {
             _gameGoesOn = gameGoesOn;

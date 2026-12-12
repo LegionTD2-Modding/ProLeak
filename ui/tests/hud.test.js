@@ -145,3 +145,143 @@ test('leaving the game takes the bars, the buttons and the hidden parts away, an
   assert.strictEqual(all(t.body).filter((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0).length, 0);
   assert.strictEqual(new WeeklyChallengeView().render().props.children.length, 2);
 });
+
+// The game's Objectives panel: its bindings, the engine it hears and calls through, and the view
+// the panel draws (its state holds the list shown).
+function objectivesGame() {
+  const handlers = {};
+  const called = [];
+  const timers = [];
+  const panel = { state: { objectives: [] } };
+  const win = {
+    bindings: { refreshObjectives: (list) => { panel.state = { objectives: list }; } },
+    engine: {
+      on: (name, fn) => { (handlers[name] = handlers[name] || []).push(fn); },
+      call: (...args) => { called.push(args); return 'game'; },
+    },
+    setTimeout: (fn) => { timers.push(fn); },
+  };
+  // The game's own handler comes first, as the game registers it at load.
+  win.engine.on('refreshObjectives', (list) => win.bindings.refreshObjectives(list));
+  const trigger = (name, ...args) => (handlers[name] || []).forEach((fn) => fn(...args));
+  const flush = () => { while (timers.length) { timers.shift()(); } };
+  return { win, panel, called, trigger, flush };
+}
+
+test('objectives follow the game\'s own, as lines and buttons in the panel\'s own looks', () => {
+  const g = objectivesGame();
+  const t = hud(g.win);
+  g.trigger('refreshObjectives', [{ key: 0, name: 'Score hint', current: 0, total: -1, actionString: '' }]);
+  t.h.objectives({ id: 'a.b/objectives', items: [{ key: '0', text: 'Best: <3>' }, { key: '1', text: 'Reset wave', button: true }] });
+  const shown = g.panel.state.objectives;
+  assert.deepStrictEqual(shown.map((o) => [o.name, o.total]), [['Score hint', -1], ['Best: &lt;3&gt;', -1], ['Reset wave', -2]]);
+  assert.strictEqual(shown[2].actionString, 'proleak:["a.b/objectives","1"]');
+  // The game sends its list again: the plugin's items follow it.
+  g.trigger('refreshObjectives', [{ key: 0, name: 'New hint', current: 0, total: -1, actionString: '' }]);
+  assert.deepStrictEqual(g.panel.state.objectives.map((o) => o.name), ['New hint', 'Best: &lt;3&gt;', 'Reset wave']);
+  t.h.objectives({ id: 'a.b/objectives', items: [] });
+  assert.deepStrictEqual(g.panel.state.objectives.map((o) => o.name), ['New hint']);
+});
+
+test('a plugin\'s objective button goes to the plugin and stays; the game\'s go to the game', () => {
+  const g = objectivesGame();
+  const t = hud(g.win);
+  t.h.objectives({ id: 'a.b/objectives', items: [{ key: '1', text: 'Reset wave', button: true }] });
+  const button = g.panel.state.objectives[0];
+  assert.strictEqual(g.win.engine.call('OnClickObjectivesButton', button.actionString), undefined);
+  assert.deepStrictEqual(t.sent, [{ op: 'hud.click', id: 'a.b/objectives', key: '1' }]);
+  assert.deepStrictEqual(g.called, []);
+  // The panel takes its buttons away on a click (Objectives.removeButton); the plugin's comes back.
+  g.panel.state = { objectives: [] };
+  g.flush();
+  assert.deepStrictEqual(g.panel.state.objectives.map((o) => o.name), ['Reset wave']);
+  assert.strictEqual(g.win.engine.call('OnClickObjectivesButton', 'skip'), 'game');
+  assert.strictEqual(g.win.engine.call('OnTryShowPostGameStats'), 'game');
+  assert.deepStrictEqual(g.called, [['OnClickObjectivesButton', 'skip'], ['OnTryShowPostGameStats']]);
+  // A button left over from a plugin that took its items away does nothing.
+  t.h.objectives({ id: 'a.b/objectives', items: [] });
+  g.win.engine.call('OnClickObjectivesButton', button.actionString);
+  assert.strictEqual(t.sent.length, 1);
+});
+
+test('the panel drawn without the plugin\'s objectives gets them; leaving the game takes them away', () => {
+  const g = objectivesGame();
+  const t = hud(g.win);
+  t.h.objectives({ id: 'a.b/objectives', items: [{ key: '0', text: 'Best: 3' }] });
+  const follow = t.followed.find((f) => f.names.indexOf('Objectives') >= 0);
+  assert.ok(follow);
+  const fresh = { state: { objectives: [] } };
+  follow.fn(fresh);
+  assert.deepStrictEqual(g.panel.state.objectives.map((o) => o.name), ['Best: 3']);
+  t.h.left();
+  assert.deepStrictEqual(g.panel.state.objectives, []);
+});
+
+// The game's Ready button (ReadyButton): its bindings set the view's state, and a press calls the game.
+function readyGame() {
+  const called = [];
+  const timers = [];
+  const view = { state: { enabled: false, active: false, text: '', totalPlayers: 0 } };
+  const set = (s) => { view.state = Object.assign({}, view.state, s); };
+  const win = {
+    bindings: {
+      showReadyButton: (text) => set({ enabled: true, active: false, text }),
+      hideReadyButton: () => set({ enabled: false, active: false }),
+      updateReadyPlayers: (m) => set({ active: m.active, readyPlayers: m.readyPlayers, totalPlayers: m.totalPlayers }),
+    },
+    engine: { on: () => {}, call: (...args) => { called.push(args); return 'game'; } },
+    setTimeout: (fn) => { timers.push(fn); },
+  };
+  // The button's own press, as its onMouseDown does it.
+  const press = () => {
+    const name = view.state.active ? 'OnReadyCancel' : 'OnReady';
+    set({ active: !view.state.active });
+    return win.engine.call(name);
+  };
+  const flush = () => { while (timers.length) { timers.shift()(); } };
+  return { win, view, called, press, flush, set };
+}
+
+test('a plugin\'s Ready button is the game\'s, and a press goes to the plugin, never to the game', () => {
+  const g = readyGame();
+  const t = hud(g.win);
+  t.h.ready({ id: 'a.b/ready', text: 'Start <the> wave' });
+  assert.deepStrictEqual([g.view.state.enabled, g.view.state.text, g.view.state.totalPlayers], [true, 'Start &lt;the&gt; wave', 1]);
+  assert.strictEqual(g.press(), undefined);
+  assert.deepStrictEqual(t.sent, [{ op: 'hud.click', id: 'a.b/ready', key: 'ready' }]);
+  assert.deepStrictEqual(g.called, []);
+  // It stands up again for the next press.
+  g.flush();
+  assert.deepStrictEqual([g.view.state.enabled, g.view.state.active], [true, false]);
+  g.press();
+  assert.strictEqual(t.sent.length, 2);
+});
+
+test('the game taking a plugin\'s Ready button away brings it back; a plugin taking it away gives it to the game', () => {
+  const g = readyGame();
+  const t = hud(g.win);
+  t.h.ready({ id: 'a.b/ready', text: 'Go' });
+  const follow = t.followed.find((f) => f.names.indexOf('ReadyButton') >= 0);
+  assert.ok(follow);
+  g.win.bindings.hideReadyButton();
+  follow.fn(g.view);
+  g.flush();
+  assert.strictEqual(g.view.state.enabled, true);
+  t.h.ready({ id: 'a.b/ready', text: null });
+  assert.strictEqual(g.view.state.enabled, false);
+  follow.fn(g.view);
+  g.flush();
+  assert.strictEqual(g.view.state.enabled, false);
+  assert.strictEqual(g.press(), 'game');
+  assert.deepStrictEqual(g.called, [['OnReady']]);
+  assert.deepStrictEqual(t.sent, []);
+});
+
+test('leaving the game takes a plugin\'s Ready button away', () => {
+  const g = readyGame();
+  const t = hud(g.win);
+  t.h.ready({ id: 'a.b/ready', text: 'Go' });
+  t.h.left();
+  assert.strictEqual(g.view.state.enabled, false);
+  assert.strictEqual(g.press(), 'game');
+});

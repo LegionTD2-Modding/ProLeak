@@ -2,11 +2,11 @@
 chose while playing, such as a camera position per unit type.
 
 A plugin opens named tables with [table][proleak.store.table]. Each holds keys (strings) and
-JSON values (numbers, strings, booleans, None, lists and dicts of them); a tuple comes back as a
+JSON values (numbers, strings, booleans, None, lists and dicts of them). A tuple comes back as a
 list. ProLeak keeps the tables in one SQLite file per plugin, `ProLeak/data/<id>/store.sqlite`,
 and writes each change as it is made, so nothing is lost when the game closes.
 
-Settings are for what the player sets in the Mods menu; the store is for everything else.
+Settings are for what the player sets in the Mods menu, and the store is for everything else.
 """
 from __future__ import annotations
 

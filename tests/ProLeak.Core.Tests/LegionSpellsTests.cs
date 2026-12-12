@@ -23,6 +23,26 @@ public class LegionSpellsTests
         Assert.Empty(LegionSpells.On(new[] { "sell_ability_id" }, new[] { "slow_buff_id" }, Table));
     }
 
+    // The map links Villain only to its melee abilities. A ranged fighter gets the ranged forms
+    // (a Lumerian loaded with Villain carried villainy_ranged_ability_id).
+    [Fact]
+    public void ASpellOnARangedFighterIsFoundByItsRangedForms()
+    {
+        var villain = new[]
+        {
+            new FighterSpell("villain_powerup_id", "villain_ability_id",
+                LegionSpells.Marks(new[] { "villainy_ability_id", "villain_melee_boss_ability_id" }), "villain_buff_id"),
+        };
+        Assert.Equal(new[] { "villain_powerup_id" }, LegionSpells.On(new[] { "villainy_ranged_ability_id" }, new string[0], villain));
+        Assert.Equal(new[] { "villain_powerup_id" }, LegionSpells.On(new[] { "villainy_ranged_boss_ability_id" }, new string[0], villain));
+        Assert.Equal(new[] { "villain_powerup_id" }, LegionSpells.On(new[] { "villainy_ability_id" }, new string[0], villain));
+    }
+
+    [Fact]
+    public void OnlyAbilitiesWithARangedFormGainOne() =>
+        Assert.Equal(new[] { "heroism_aura_ability_id", "pulverize_melee_ability_id", "pulverize_ranged_ability_id" },
+            LegionSpells.Marks(new[] { "heroism_aura_ability_id", "pulverize_melee_ability_id" }));
+
     // Superhero and Mini & Wumbo give every tower the ability that places a spell, until one is
     // placed: the tower itself carries no spell yet.
     [Fact]

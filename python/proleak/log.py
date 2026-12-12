@@ -29,7 +29,7 @@ def debug(message: object) -> None:
     """Log at debug level as the calling plugin.
 
     Args:
-        message: What to log; a value other than a string is logged as `str(message)`.
+        message: What to log. A value other than a string is logged as `str(message)`.
     """
     _emit("debug", message)
 
@@ -38,7 +38,7 @@ def info(message: object) -> None:
     """Log at info level as the calling plugin.
 
     Args:
-        message: What to log; a value other than a string is logged as `str(message)`.
+        message: What to log. A value other than a string is logged as `str(message)`.
     """
     _emit("info", message)
 
@@ -47,7 +47,7 @@ def warning(message: object) -> None:
     """Log at warning level as the calling plugin.
 
     Args:
-        message: What to log; a value other than a string is logged as `str(message)`.
+        message: What to log. A value other than a string is logged as `str(message)`.
     """
     _emit("warning", message)
 
@@ -56,7 +56,7 @@ def error(message: object) -> None:
     """Log at error level as the calling plugin.
 
     Args:
-        message: What to log; a value other than a string is logged as `str(message)`.
+        message: What to log. A value other than a string is logged as `str(message)`.
     """
     _emit("error", message)
 
@@ -76,7 +76,7 @@ class Logger:
         """Log at debug level as this logger's plugin.
 
         Args:
-            message: What to log; a value other than a string is logged as `str(message)`.
+            message: What to log. A value other than a string is logged as `str(message)`.
         """
         _emit("debug", message, self._owner)
 
@@ -84,7 +84,7 @@ class Logger:
         """Log at info level as this logger's plugin.
 
         Args:
-            message: What to log; a value other than a string is logged as `str(message)`.
+            message: What to log. A value other than a string is logged as `str(message)`.
         """
         _emit("info", message, self._owner)
 
@@ -92,7 +92,7 @@ class Logger:
         """Log at warning level as this logger's plugin.
 
         Args:
-            message: What to log; a value other than a string is logged as `str(message)`.
+            message: What to log. A value other than a string is logged as `str(message)`.
         """
         _emit("warning", message, self._owner)
 
@@ -100,7 +100,7 @@ class Logger:
         """Log at error level as this logger's plugin.
 
         Args:
-            message: What to log; a value other than a string is logged as `str(message)`.
+            message: What to log. A value other than a string is logged as `str(message)`.
         """
         _emit("error", message, self._owner)
 

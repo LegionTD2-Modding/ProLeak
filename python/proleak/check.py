@@ -200,7 +200,7 @@ class _Plugin:
 
 def check(directory: str) -> list[Problem]:
     """What is wrong in a plugin folder's source, each with its file and line. Code under
-    `vendor/` is the plugin's dependencies and is left out; a file that does not parse is one
+    `vendor/` is the plugin's dependencies and is left out. A file that does not parse is one
     problem.
 
     Args:
@@ -242,7 +242,7 @@ def check(directory: str) -> list[Problem]:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Checks each plugin folder given and prints what it finds; returns 1 when anything is wrong,
+    """Checks each plugin folder given and prints what it finds. It returns 1 when anything is wrong,
     and 2 when no folder is given.
 
     Args:

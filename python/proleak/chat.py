@@ -9,6 +9,8 @@ from .errors import mapped
 
 _NAME = re.compile(r"^[a-z0-9_-]{1,32}$")
 _COLOR = re.compile(r"^#?([0-9A-Fa-f]{6})$")
+# A stretch already in the colour markup.
+_MARKED = re.compile(r"(\|c\([0-9A-Fa-f]{6}\):.*?\|r)", re.S)
 _commands = {}          # name -> [(owner, fn, send), ...] in registration order
 _hook_token = None
 
@@ -47,7 +49,8 @@ class Command:
 
         Args:
             text: The line to show.
-            color: The line's colour as `"#rrggbb"`. None: the chat's normal colour.
+            color: The line's colour as `"#rrggbb"`, past the stretches marked with
+                [colored][proleak.chat.colored]. None: the chat's normal colour.
 
         Example:
             from proleak import chat
@@ -61,14 +64,38 @@ class Command:
             _runtime.bridge().ChatSay(self.owner, _colored(text, color))
 
 
-def _colored(text, color):
-    """Wrap text in the game's chat colour markup: `|c(rrggbb):text|r`."""
-    if color is None:
-        return str(text)
+def colored(text: str, color: str) -> str:
+    """`text` in the game's colour markup, `|c(rrggbb):text|r`, for a stretch of a line in its own
+    colour. Chat lines ([say][proleak.chat.say], [Command.reply][proleak.chat.Command.reply]) and
+    [ui.toast][proleak.ui.toast] show it in that colour. The markup does not nest: join stretches
+    side by side.
+
+    Args:
+        text: The stretch of text.
+        color: Its colour as `"#rrggbb"`.
+
+    Example:
+        from proleak import chat
+
+        chat.say(f"Your score is {chat.colored(73, '#8ff110')}.", color="#60cbdd")
+    """
+    return f"|c({_hex(color)}):{text}|r"
+
+
+def _hex(color):
     m = _COLOR.match(str(color))
     if not m:
         raise ValueError(f"color must be '#rrggbb', got {color!r}")
-    return f"|c({m.group(1).lower()}):{text}|r"
+    return m.group(1).lower()
+
+
+def _colored(text, color):
+    """A line in `color`, the stretches already marked keeping their own colour."""
+    if color is None:
+        return str(text)
+    hex_color = _hex(color)
+    parts = _MARKED.split(str(text))
+    return "".join(part if i % 2 else (f"|c({hex_color}):{part}|r" if part else "") for i, part in enumerate(parts))
 
 
 def command(name: str, fn: Callable[[Command], None] | None = None, send: bool = False) -> Callable:
@@ -86,7 +113,7 @@ def command(name: str, fn: Callable[[Command], None] | None = None, send: bool =
             characters.
         fn: Called with a [Command][proleak.chat.Command] each time the player types it. None:
             `command` returns a decorator.
-        send: True sends the message on to the server as typed; False keeps it on this client.
+        send: True sends the message on to the server as typed, False keeps it on this client.
 
     Example:
         from proleak import chat, world
@@ -158,11 +185,13 @@ def _on_send(ev):
 
 
 def say(text: str, color: str | None = None) -> None:
-    """Show a line in your own chat only.
+    """Show a line in your own chat only. A line said while a game starts shows once its game view
+    loads.
 
     Args:
         text: The line to show.
-        color: The line's colour as `"#rrggbb"`. None: the chat's normal colour.
+        color: The line's colour as `"#rrggbb"`, past the stretches marked with
+            [colored][proleak.chat.colored]. None: the chat's normal colour.
 
     Example:
         from proleak import chat, on

@@ -68,11 +68,11 @@ public sealed class ModeHost
     /// <summary>Sets up <paramref name="options"/> to play the mode: null, or why it cannot start.</summary>
     public string? Prepare(ModeEntry entry, MatchOptions options)
     {
-        var mode = new ModeRuntime(entry.Id, Guard, _gate);
+        var mode = new ModeRuntime(entry.Id, Guard, _gate, _handlerMs(entry.Owner));
         mode.Stopped += reason => _log.Log(entry.Owner, LogLevel.Warning,
             $"the mode {entry.Id} stopped: {reason}" + (mode.FaultDetail is { } detail ? "\n" + detail : ""));
         mode.Overran += (what, ms) => _log.Log(entry.Owner, LogLevel.Warning,
-            $"the mode {entry.Id} ran {ms:0} ms in one tick, past its {ModeRuntime.TickBudgetMs} ms ({what} ran last); it stops after {ModeRuntime.Overruns} within {ModeRuntime.OverrunWindowMs / 1000} s");
+            $"the mode {entry.Id} ran {ms:0} ms in one tick, past its {mode.TickBudgetMs} ms ({what} ran last); it stops after {ModeRuntime.Overruns} within {ModeRuntime.OverrunWindowMs / 1000} s");
         var game = new ServerGame(mode, options);
         var previous = (_running, _runningOwner);
         _running = mode;

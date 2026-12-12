@@ -9,8 +9,8 @@ namespace ProLeak.Core.Ui;
 
 /// <summary>
 /// What a plugin may lay on the map's ground: a text, a picture or a black board, centred on a map
-/// point, a size in map units. Each is checked here and given in the form the page draws it
-/// (ui/groundart.js); every text stays text there.
+/// point, a size in map units, or a line from a unit or a point to another, or to the unit's
+/// target. Each is checked here and given in the form it is drawn in; every text stays text.
 /// </summary>
 public static class GroundMarkSpec
 {
@@ -20,7 +20,7 @@ public static class GroundMarkSpec
     public const int MostRows = 24;
     public const int MostCell = 40;
 
-    public static readonly IReadOnlyList<string> Kinds = new[] { "text", "image", "board" };
+    public static readonly IReadOnlyList<string> Kinds = new[] { "text", "image", "board", "line" };
 
     private static readonly Regex Color = new("^#[0-9a-fA-F]{6}$", RegexOptions.CultureInvariant);
     private static readonly Regex GamePath = new(@"^(?!.*\.\.)[A-Za-z0-9_ ./-]+\.(png|jpg)$", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
@@ -41,7 +41,9 @@ public static class GroundMarkSpec
     /// The data of a mark of <paramref name="kind"/> as the page draws it, from the plugin's JSON:
     /// text {text, color, size}; image {image (a game HUD image)} or {file (in the plugin's
     /// folder)}, given to the page as {src}, <paramref name="share"/> handing a plugin file to the
-    /// page; board {columns: [title], rows: [[text or {text, color}]]}. Or why it is refused.
+    /// page; board {columns: [title], rows: [[text or {text, color}]]}; line {from, to, color},
+    /// each end {unit} or {x, z}, and the line's far end {target} for the first end's target. Or
+    /// why it is refused.
     /// </summary>
     public static (Dictionary<string, object?>? Data, string? Error) Data(string kind, string json, Func<string, string> share)
     {
@@ -59,6 +61,7 @@ public static class GroundMarkSpec
             {
                 "text" => (Text(d), null),
                 "image" => (Image(d, share), null),
+                "line" => (Line(d), null),
                 _ => (Board(d), null),
             };
         }
@@ -88,6 +91,36 @@ public static class GroundMarkSpec
         if (d.TryGetValue("file", out var f) && f is string file) { return new Dictionary<string, object?> { ["src"] = share(file) }; }
         throw new ArgumentException("a ground image names a game image or a file of the plugin");
     }
+
+    private static Dictionary<string, object?> Line(IReadOnlyDictionary<string, object?> d) => new()
+    {
+        ["from"] = End(d, "from", target: false), ["to"] = End(d, "to", target: true), ["color"] = ColorOf(d),
+    };
+
+    // A line's end: a unit {unit: id}, a map point {x, z}, or for its far end the first end's
+    // target {target: true}.
+    private static Dictionary<string, object?> End(IReadOnlyDictionary<string, object?> d, string key, bool target)
+    {
+        if (!d.TryGetValue(key, out var e) || e is not IReadOnlyDictionary<string, object?> end)
+        {
+            throw new ArgumentException($"a ground line's {key} is a unit, a map point{(target ? " or the target" : "")}");
+        }
+        if (end.TryGetValue("unit", out var u) && u is string unit)
+        {
+            return short.TryParse(unit, NumberStyles.Integer, CultureInfo.InvariantCulture, out var id) && id >= 0
+                ? new Dictionary<string, object?> { ["unit"] = id }
+                : throw new ArgumentException($"a ground line's {key} unit is a unit id");
+        }
+        if (target && end.TryGetValue("target", out var t) && t is "true") { return new Dictionary<string, object?> { ["target"] = true }; }
+        if (end.TryGetValue("x", out var x) && end.TryGetValue("z", out var z) && Finite(x, out var px) && Finite(z, out var pz))
+        {
+            return new Dictionary<string, object?> { ["x"] = px, ["z"] = pz };
+        }
+        throw new ArgumentException($"a ground line's {key} is a unit, a map point{(target ? " or the target" : "")}");
+    }
+
+    private static bool Finite(object? value, out double number) =>
+        double.TryParse(value as string, NumberStyles.Float, CultureInfo.InvariantCulture, out number) && !double.IsNaN(number) && !double.IsInfinity(number);
 
     private static Dictionary<string, object?> Board(IReadOnlyDictionary<string, object?> d)
     {

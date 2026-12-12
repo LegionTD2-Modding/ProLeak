@@ -32,12 +32,12 @@ class Patch:
 def patch(target: str, pre: Callable | None = None, post: Callable | None = None) -> Patch:
     """Patch `"Namespace.Type:Method"` with a Python prefix and/or postfix.
 
-    `pre(instance, args)` may return False to skip the original; `post(instance, args,
+    `pre(instance, args)` may return False to skip the original. `post(instance, args,
     result)` sees the return value.
 
     Args:
         target: The game method, as `"Namespace.Type:Method"`.
-        pre: Runs before the method as `pre(instance, args)`; returning False skips the method.
+        pre: Runs before the method as `pre(instance, args)`. Returning False skips the method.
             None: no prefix.
         post: Runs after the method as `post(instance, args, result)`. None: no postfix.
 
@@ -61,7 +61,7 @@ def patch(target: str, pre: Callable | None = None, post: Callable | None = None
 def type(name: str) -> object: # noqa: A001
     """The .NET class `name` (for example `"Assets.Api.UnitApi"`), to call game APIs directly.
 
-    Local servers only; raises `NotAllowedHere` elsewhere.
+    It works on local servers only and raises `NotAllowedHere` elsewhere.
 
     Args:
         name: The class's full .NET name, such as `"Assets.Api.UnitApi"`.
