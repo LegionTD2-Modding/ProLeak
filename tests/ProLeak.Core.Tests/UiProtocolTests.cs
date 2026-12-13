@@ -74,6 +74,9 @@ public class UiProtocolTests
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"exec\",\"id\":\"a.b/x\"}"));
         Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"playback.bar\",\"id\":\"core/playback\",\"show\":true}"));
         Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"playback.bar\",\"id\":\"core/playback\",\"show\":true}"));
+        Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"waves.debug\",\"id\":\"core/waves\",\"on\":true}"));
+        Assert.NotNull(UiProtocol.CheckOutgoing("a.b", "{\"op\":\"waves.debug\",\"id\":\"core/waves\",\"on\":true}"));
+        Assert.Equal("core", UiProtocol.Incoming("{\"op\":\"waves.cheat\",\"id\":\"core/waves\",\"wave\":7}")!.Owner);
         foreach (var op in new[] { "overview.shown", "overview.layout", "overview.hover", "overview.players", "overview.waves", "overview.key" })
         {
             Assert.Null(UiProtocol.CheckOutgoing("core", "{\"op\":\"" + op + "\",\"id\":\"core/overview\"}"));

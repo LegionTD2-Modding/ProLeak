@@ -2123,6 +2123,28 @@
     IL_0001:  throw
   } // end of method AngleValue::GetRotation
 } // end of class aag.Natives.Lib.Primitives.AngleValue
+.class public sequential ansi sealed beforefieldinit aag.Natives.Lib.Primitives.Arrow
+       extends [mscorlib]System.ValueType
+{
+  .field public initonly valuetype aag.Natives.Lib.Primitives.Point Point
+  .field public initonly valuetype aag.Natives.Lib.Primitives.AngleValue Facing
+  .field public static valuetype aag.Natives.Lib.Primitives.Arrow Zero
+  .method public hidebysig instance valuetype aag.Natives.Lib.Primitives.Point
+          GetEndpoint(float32 length) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Arrow::GetEndpoint
+  .method public hidebysig specialname static
+          bool  op_Inequality(valuetype aag.Natives.Lib.Primitives.Arrow a,
+                              valuetype aag.Natives.Lib.Primitives.Arrow b) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Arrow::op_Inequality
+} // end of class aag.Natives.Lib.Primitives.Arrow
 .class public sequential ansi sealed beforefieldinit aag.Natives.Lib.Primitives.AttackRange
        extends [mscorlib]System.ValueType
 {
@@ -2157,6 +2179,21 @@
   .field public int32 x
   .field public int32 y
 } // end of class aag.Natives.Lib.Primitives.IntVector2
+.class public sequential ansi sealed beforefieldinit aag.Natives.Lib.Primitives.Line
+       extends [mscorlib]System.ValueType
+{
+  .field public initonly valuetype aag.Natives.Lib.Primitives.Point Start
+  .field public initonly valuetype aag.Natives.Lib.Primitives.Point End
+  .field public static valuetype aag.Natives.Lib.Primitives.Line Zero
+  .method public hidebysig specialname static
+          bool  op_Inequality(valuetype aag.Natives.Lib.Primitives.Line a,
+                              valuetype aag.Natives.Lib.Primitives.Line b) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Line::op_Inequality
+} // end of class aag.Natives.Lib.Primitives.Line
 .class public auto ansi beforefieldinit aag.Natives.Lib.Primitives.MonumentInfo
        extends [mscorlib]System.Object
 {
@@ -3841,6 +3878,18 @@
     IL_0001:  throw
   } // end of method ShowExtraGoldVariantMenuMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.ShowExtraGoldVariantMenuMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.ShowInspectorMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public bool enabled
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ShowInspectorMessage::.ctor
+} // end of class aag.Natives.Lib.Networking.Messages.ShowInspectorMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.ShowMastermindVariantWindowMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {
@@ -3908,6 +3957,46 @@
     IL_0001:  throw
   } // end of method SpecialEffectBatchMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.SpecialEffectBatchMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.SyncInspectorMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public int64 tick
+  .field public int16 unit
+  .field public string unitType
+  .field public valuetype aag.Natives.Lib.Primitives.Point currentPosition
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity currentVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Point goal
+  .field public valuetype aag.Natives.Lib.Primitives.Point waypoint
+  .field public int32 unitFlags
+  .field public string currentOrderString
+  .field public valuetype aag.Natives.Lib.Primitives.AngleValue facing
+  .field public string[] orderNames
+  .field public valuetype aag.Natives.Lib.Primitives.Point[] orderGoals
+  .field public int32 customValue
+  .field public valuetype aag.Natives.Lib.Primitives.Point customPoint
+  .field public int16 currentlyAcquiredTarget
+  .field public int64 patience
+  .field public int16[] nearbyTargets
+  .field public int16[] nearbyUnits
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity sumVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity seekVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity avoidWallsVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity separationVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity spreadVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity cohesionVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity alignVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity avoidVelocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity shadow1Velocity
+  .field public valuetype aag.Natives.Lib.Primitives.Velocity shadow2Velocity
+  .field public valuetype aag.Natives.Lib.Primitives.Point attackMoveDestination
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SyncInspectorMessage::.ctor
+} // end of class aag.Natives.Lib.Networking.Messages.SyncInspectorMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.SyncMoneyLendMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {

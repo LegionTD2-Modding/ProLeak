@@ -151,6 +151,27 @@ the Mastermind) and the debug bar. Its chat commands work as they do there:
 | `-mob` | twenty crabs of the west waves appear at random by your king |
 | `-disablecoop N` | ends coop mode for the rest of the game (see [Recommended value](game-logic.md#recommended-value)) |
 
+While debug mode is on, the top bar's waves work as they do in a replay: the mouse on them shows
+every wave. A left click on a wave sets the game to it (`-wave N`), and a click on the current wave
+starts it (`-start`). During a fight, a click clears the lanes first (`-clear`, then `-wave N`). A
+right click locks the wave or unlocks it (`-lockwave`), and a padlock shows on the current wave
+while it is locked. Debug mode is on in a sandbox, and once `-debug` turns it on in a custom game
+or in a [game mode](modes.md#chat-commands) that allows it. The official sandbox works the same way.
+
+## Steering inspector
+
+`-inspector` shows the game's own steering inspector for the unit you select, and hides it again. It
+works in every local game and mode, and it changes nothing in the game. It shows the units your side
+sees, and every unit once `-maphack` reveals the map. Coloured pins follow the unit: where the
+server holds it (green), where your game draws it, and its waypoint and destination. Lines on the
+ground join it to its waypoint, its goals and its attack target, and two short arrows show its
+facing. Two panels open with it: the Legend names each pin and line in its colour, and the Property
+Inspector lists the unit's state (solid or ghost, chasing or walking), its patience, its target, the
+units its last steer looked at, and the terms of that steer: Seek (the turn toward its goal),
+Separation (the push off close units), Cohesion and Align (the pull toward the middle and the mean
+heading of the units walking near it) and Velocity (their sum). The backquote key cycles the game's
+debug panels: its network monitor, then none, then these two again.
+
 ## Shared middle lanes
 
 On the classic map each pair of neighbouring lanes shares a middle below their ends, and a local

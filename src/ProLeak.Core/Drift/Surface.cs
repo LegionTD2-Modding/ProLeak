@@ -57,6 +57,8 @@ public static class Surface
     private const string Server = "DarkRift1.DarkRiftServer";
     private const string Welcome = "aag.Natives.Lib.Networking.Messages.GameServerWelcomeMessage";
     private const string Message = "aag.Natives.Lib.Networking.Common.GenericMessage";
+    private const string Inspector = "Assets.Features.Dev.PropertyInspector";
+    private const string Sync = "Assets.Features.Dev.SyncInspector";
     private const string ReaderWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1ReaderWrapper";
     private const string WriterWrapper = "aag.Natives.Lib.Networking.Wrappers.DarkRift1WriterWrapper";
     private const string Received = "Assets.Features.Core.ReceiveServerMessages";
@@ -250,6 +252,24 @@ public static class Surface
         E("ui.panel.last-attack-unit", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUnits", "lastUnitForAttackTarget", "ui"),
         E("ui.panel.last-targeted-unit", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUnits", "lastUnitForAttackTargetedBy", "ui"),
         E("ui.panel.last-buffs-unit", SurfaceKind.Field, Game, "Assets.Features.Hud.HudUnits", "lastTargetBuffsUnit", "ui"),
+        E("local-server.inspector.enabled", SurfaceKind.Property, Game, Sync, "Enabled", "local-server"),
+        E("local-server.inspector.properties", SurfaceKind.Field, Game, Inspector, "properties", "local-server"),
+        E("local-server.inspector.positions", SurfaceKind.Field, Game, Inspector, "positions", "local-server"),
+        E("local-server.inspector.lines", SurfaceKind.Field, Game, Inspector, "lines", "local-server"),
+        E("local-server.inspector.arrows", SurfaceKind.Field, Game, Inspector, "arrows", "local-server"),
+        E("local-server.inspector.property-name", SurfaceKind.Field, Game, Inspector + "+DebugProperty", "Name", "local-server"),
+        E("local-server.inspector.property-value", SurfaceKind.Field, Game, Inspector + "+DebugProperty", "PropertyValue", "local-server"),
+        M("local-server.inspector.position-render", Game, Inspector + "+DebugPosition", "Render", Array.Empty<string>(), "local-server"),
+        E("local-server.inspector.position-get", SurfaceKind.Field, Game, Inspector + "+DebugPosition", "GetPosition", "local-server"),
+        E("local-server.inspector.position-color", SurfaceKind.Field, Game, Inspector + "+DebugPosition", "GetColor", "local-server"),
+        E("local-server.inspector.position-pin", SurfaceKind.Field, Game, Inspector + "+DebugPosition", "pin", "local-server"),
+        E("local-server.inspector.line-get", SurfaceKind.Field, Game, Inspector + "+DebugLine", "getLine", "local-server"),
+        E("local-server.inspector.line-color", SurfaceKind.Field, Game, Inspector + "+DebugLine", "color", "local-server"),
+        E("local-server.inspector.arrow-ray", SurfaceKind.Field, Game, Inspector + "+DebugArrow", "GetRay", "local-server"),
+        E("local-server.inspector.arrow-color", SurfaceKind.Field, Game, Inspector + "+DebugArrow", "Color", "local-server"),
+        E("local-server.inspector.arrow-length", SurfaceKind.Field, Game, Inspector + "+DebugArrow", "length", "local-server"),
+        E("local-server.inspector.views", SurfaceKind.Field, Game, "Assets.Api.ClientApi", "onDebugViewEnabled", "local-server"),
+        E("local-server.inspector.frame-title", SurfaceKind.Field, Game, "Assets.States.Components.DebugFrame", "titleText", "local-server"),
         E("world.game.z", SurfaceKind.Property, Game, GameService, "Z", "world"),
         E("world.stand-ins.processors", SurfaceKind.Field, Game, Multiplayer, "MessageProcessor", "world"),
         E("world.game.units", SurfaceKind.Field, Game, GameService, "Units", "world"),

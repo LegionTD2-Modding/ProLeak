@@ -189,6 +189,36 @@
   {
   } // end of method HitboxEvent::EndInvoke
 } // end of class Assets.HitboxEvent
+.class public auto ansi sealed Assets.GameTextMessageEvent
+       extends [mscorlib]System.MulticastDelegate
+{
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor(object 'object',
+                               native int 'method') runtime managed
+  {
+  } // end of method GameTextMessageEvent::.ctor
+  .method public hidebysig newslot virtual
+          instance void  Invoke(string header,
+                                string content,
+                                float32 duration,
+                                string image) runtime managed
+  {
+  } // end of method GameTextMessageEvent::Invoke
+  .method public hidebysig newslot virtual
+          instance class [mscorlib]System.IAsyncResult
+          BeginInvoke(string header,
+                      string content,
+                      float32 duration,
+                      string image,
+                      class [mscorlib]System.AsyncCallback callback,
+                      object 'object') runtime managed
+  {
+  } // end of method GameTextMessageEvent::BeginInvoke
+  .method public hidebysig newslot virtual
+          instance void  EndInvoke(class [mscorlib]System.IAsyncResult result) runtime managed
+  {
+  } // end of method GameTextMessageEvent::EndInvoke
+} // end of class Assets.GameTextMessageEvent
 .class public auto ansi sealed Assets.EmoteEvent
        extends [mscorlib]System.MulticastDelegate
 {
@@ -470,6 +500,31 @@
     .get instance class [UnityEngine.CoreModule]UnityEngine.MeshRenderer[] Assets.States.Objects.Unit::get_MeshRenderers()
   } // end of property Unit::MeshRenderers
 } // end of class Assets.States.Objects.Unit
+.class public auto ansi beforefieldinit Assets.States.Components.DebugFrame
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig instance void
+          SetText(string text) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method DebugFrame::SetText
+  .method public hidebysig instance void
+          SetActive(bool enabled) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method DebugFrame::SetActive
+  .method public hidebysig instance bool
+          IsActive() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method DebugFrame::IsActive
+} // end of class Assets.States.Components.DebugFrame
 .class public auto ansi beforefieldinit Assets.States.Components.EmoteIconHandler
        extends [UnityEngine.CoreModule]UnityEngine.MonoBehaviour
 {
@@ -840,6 +895,23 @@
   .field public static class [mscorlib]System.Collections.Generic.Dictionary`2<string,int32>[] AlliedResearchQueueCounts
   .field public static class [mscorlib]System.Collections.Generic.Dictionary`2<string,int32>[] AlliedWorkerQueueCounts
 } // end of class Assets.Features.Gameplay.UnitPurchasingQueues
+.class public abstract auto ansi sealed Assets.Features.Dev.SyncInspector
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig specialname static
+          bool  get_Enabled() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SyncInspector::get_Enabled
+  .property callconv(8) bool Enabled()
+  {
+    .get bool Assets.Features.Dev.SyncInspector::get_Enabled()
+  } // end of property SyncInspector::Enabled
+} // end of class Assets.Features.Dev.SyncInspector
 .class public abstract auto ansi sealed Assets.Features.Core.MapData
        extends [mscorlib]System.Object
 {
@@ -970,6 +1042,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method ClientApi::QuitApplication
+  .method public hidebysig static void  UninspectAll() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ClientApi::UninspectAll
   .method public hidebysig static bool  Is2v2Map() cil managed
   {
     .maxstack  8
@@ -1317,6 +1395,24 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::remove_OnRefreshSpectatorLeaks
+  .method public hidebysig specialname static
+          void  add_OnDisplayGameText(class Assets.GameTextMessageEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::add_OnDisplayGameText
+  .method public hidebysig specialname static
+          void  remove_OnDisplayGameText(class Assets.GameTextMessageEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::remove_OnDisplayGameText
   .method public hidebysig static int32  GetWaveNumber() cil managed
   {
     .maxstack  8
@@ -1329,6 +1425,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::GetNextWaveNumber
+  .method public hidebysig static void  RenderAndSendInGameChatMessage(string message,
+                                                                       bool allChat) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::RenderAndSendInGameChatMessage
   .method public hidebysig static void  SendInGameChatMessage(string message) cil managed
   {
     .maxstack  8
@@ -1411,8 +1514,22 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::LoadView
+  .method public hidebysig static void  LoadUnclickablePopup(string header,
+                                                             string description) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::LoadUnclickablePopup
   .method public hidebysig static void  TriggerHudEvent(string eventName,
                                                         string arg) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::TriggerHudEvent
+  .method public hidebysig static void  TriggerHudEvent(string eventName,
+                                                        bool arg) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
@@ -1444,6 +1561,11 @@
     .addon void Assets.Api.HudApi::add_OnRefreshSpectatorLeaks(class [Natives]aag.Natives.SimpleEvent)
     .removeon void Assets.Api.HudApi::remove_OnRefreshSpectatorLeaks(class [Natives]aag.Natives.SimpleEvent)
   } // end of event HudApi::OnRefreshSpectatorLeaks
+  .event Assets.GameTextMessageEvent OnDisplayGameText
+  {
+    .addon void Assets.Api.HudApi::add_OnDisplayGameText(class Assets.GameTextMessageEvent)
+    .removeon void Assets.Api.HudApi::remove_OnDisplayGameText(class Assets.GameTextMessageEvent)
+  } // end of event HudApi::OnDisplayGameText
   .property callconv(8) string CurrentView()
   {
     .get string Assets.Api.HudApi::get_CurrentView()

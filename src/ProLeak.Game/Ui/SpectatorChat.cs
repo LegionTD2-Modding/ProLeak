@@ -21,6 +21,9 @@ internal static class SpectatorChat
     /// <summary>The page hides the chat.</summary>
     public static bool Muted { get; set; }
 
+    /// <summary>Main thread. Each line on its way to the chat (HudApi.WriteGameChatOutput), shown or not.</summary>
+    public static event Action<string>? Written;
+
     // ProLeak's own answer is being written.
     private static bool _saying;
 
@@ -49,10 +52,14 @@ internal static class SpectatorChat
 
     // A line on its way to the chat: none while the chat is hidden, but ProLeak's answer.
     [PatchBody]
-    private static bool LinePrefix(MethodBase __originalMethod)
+    private static bool LinePrefix(string output, MethodBase __originalMethod)
     {
         if (!PatchGuard.Active(__originalMethod)) { return true; }
-        try { return ChatGate.Writes(Muted, _saying); }
+        try
+        {
+            if (output != null) { Written?.Invoke(output); }
+            return ChatGate.Writes(Muted, _saying);
+        }
         catch (Exception e)
         {
             PatchGuard.Fail(__originalMethod, e);

@@ -7,14 +7,19 @@
 // name each wave they cleared gets a green tick and each they leaked the percent in red, with the
 // mythium sent to them along the top of the wave; nothing shows of a wave not reached yet. During a
 // replay a click on a wave goes to the build phase before it, or between that build phase and the
-// wave's fight (playbar.js). In any game a plugin can show every wave and put a short text on each,
-// until the game is left.
+// wave's fight (playbar.js). While the game's debug mode is on in a game played (the sandbox, or
+// -debug), every wave shows while the mouse is on them too, a left click on a wave asks ProLeak for
+// it (-wave, or -start on the current one) and a right click locks the wave or unlocks it
+// (-lockwave), in place of the game's ping; the game's padlock sits on the current wave while it is
+// locked. In any game a plugin can show every wave and put a short text on each, until the game is
+// left.
 var ProLeakWaves = (function () {
   'use strict';
   var BadgesId = 'proleak-waves-badges';
   var OpenClass = 'proleak-waves-open';
   var ExtraClass = 'proleak-waves-extra';
   var Cleared = 'hud/img/ui/accept-check.png';
+  var Padlock = 'hud/img/small-icons/lock.png';
   var Color = /^#[0-9a-fA-F]{6}$/;
 
   // The game's last wave, which each sudden death plays again, and how many places its bar has.
@@ -22,13 +27,17 @@ var ProLeakWaves = (function () {
   var Places = 5;
 
   // holder: the object the game keeps its bindings on; seek(wave) goes to the build phase before
-  // the wave, true when it could; redraw a ProLeakRedraw; wave() the wave the game is at.
-  function create(doc, holder, seek, redraw, wave) {
+  // the wave, true when it could; redraw a ProLeakRedraw; wave() the wave the game is at; cheat(wave)
+  // asks for a wave clicked in debug mode, cheat('lock') for a right click.
+  function create(doc, holder, seek, redraw, wave, cheat) {
     var real = null;
     var own = [];
     var all = [];
     var shownList = [];
     var watching = false;
+    // The game's debug mode, in a game played, and its wave locked.
+    var debug = false;
+    var locked = false;
     var mouse = false;
     var advanced = false;
     var player = 0;
@@ -69,7 +78,7 @@ var ProLeakWaves = (function () {
 
     function labelled() { return Object.keys(plugins).some(function (o) { return Object.keys(plugins[o].labels).length > 0; }); }
 
-    function isOpen() { return all.length > 0 && ((watching && (mouse || advanced || player !== 0)) || expanded()); }
+    function isOpen() { return all.length > 0 && ((watching && (mouse || advanced || player !== 0)) || (debug && mouse) || expanded()); }
 
     // Every wave, as the game's own entries, with the mythium the game showed for the waves it
     // had; on a player's name the badges show theirs, above the waves.
@@ -144,7 +153,8 @@ var ProLeakWaves = (function () {
     }
 
     // Over the waves shown: the player's results (a tick, or the percent leaked) and the mythium
-    // sent to them above the wave, and each plugin's text on the wave, one line each.
+    // sent to them above the wave, each plugin's text on the wave, one line each, and the padlock
+    // on the current wave while debug mode locks it.
     function badges() {
       if (isOpen()) {
         hold();
@@ -152,7 +162,8 @@ var ProLeakWaves = (function () {
       }
       remove(BadgesId);
       var shown = isOpen() && player;
-      if (!shown && !labelled()) { return; }
+      var lockAt = debug && locked && !watching && wave ? Number(wave()) : 0;
+      if (!shown && !labelled() && !(lockAt >= 1)) { return; }
       var layer = el('div', 'proleak-waves-badges');
       layer.style.opacity = String(opacity);
       layer.id = BadgesId;
@@ -163,7 +174,8 @@ var ProLeakWaves = (function () {
         var result = shown ? results[wave] : undefined;
         var mythium = shown && received[wave] >= 0 ? received[wave] : -1;
         var texts = Object.keys(plugins).sort().filter(function (o) { return plugins[o].labels[wave] !== undefined; });
-        if ((result === undefined || result < 0) && mythium < 0 && !texts.length) { return; }
+        var padlock = lockAt >= 1 && wave === lockAt;
+        if ((result === undefined || result < 0) && mythium < 0 && !texts.length && !padlock) { return; }
         // On the wave's own icon: its container holds more than the icon (its frame, its margin).
         var pic = c.querySelector ? c.querySelector('img.waves-bar-icon') : null;
         var on = pic && pic.getBoundingClientRect ? pic : c;
@@ -182,6 +194,7 @@ var ProLeakWaves = (function () {
           badge.appendChild(el('span', 'proleak-waves-leak', result + '%'));
         }
         if (mythium >= 0) { badge.appendChild(el('span', 'proleak-waves-mythium', amount(mythium))); }
+        if (padlock) { badge.appendChild(el('img', 'proleak-waves-lock')).setAttribute('src', Padlock); }
         if (texts.length) {
           var lines = badge.appendChild(el('div', 'proleak-waves-labels'));
           texts.forEach(function (o) {
@@ -250,7 +263,7 @@ var ProLeakWaves = (function () {
       if (open) { hold(); }
       markExtras();
       badges();
-      looking = open || labelled();
+      looking = open || labelled() || (debug && locked);
     }
 
     // The game draws its top bar's waves again: the badges go back over them.
@@ -284,17 +297,21 @@ var ProLeakWaves = (function () {
     }
 
     function over(e) {
-      if (!watching) { return; }
+      if (!watching && !debug) { return; }
       var on = !!within(e && e.target, 'waves-bar');
       if (on === mouse) { return; }
       mouse = on;
       show();
     }
 
-    // A left click on a wave: the replay goes to the build phase before it, in place of the game's ping.
+    // A left click on a wave: the replay goes to the build phase before it, or in debug mode the wave
+    // is asked for, in place of the game's ping. In debug mode a right click locks the wave.
     function press(e) {
-      // Left only: the game's page names the button by which (1: left), else by button (0).
-      if (!watching || !e || (e.which !== undefined ? e.which !== 1 : e.button !== undefined && e.button !== 0)) { return; }
+      if ((!watching && !debug) || !e) { return; }
+      // The game's page names the button by which (1: left, 3: right), else by button (0, 2).
+      var button = e.which !== undefined ? e.which - 1 : e.button !== undefined ? e.button : 0;
+      var locks = debug && !watching && button === 2;
+      if (button !== 0 && !locks) { return; }
       var box = within(e.target, 'waves-bar-icon-container');
       if (!box || !within(box, 'waves-bar')) { return; }
       var index = containers().indexOf(box);
@@ -306,6 +323,12 @@ var ProLeakWaves = (function () {
         return;
       }
       var wave = entry ? entry.wave || entry.waveNumber : 0;
+      if (!watching) {
+        if (cheat && locks) { cheat('lock'); } else if (wave && cheat) { cheat(wave); }
+        if (e.stopPropagation) { e.stopPropagation(); }
+        if (e.preventDefault) { e.preventDefault(); }
+        return;
+      }
       if (wave && seek(wave)) {
         if (e.stopPropagation) { e.stopPropagation(); }
         if (e.preventDefault) { e.preventDefault(); }
@@ -349,6 +372,14 @@ var ProLeakWaves = (function () {
           suddenNow = 0;
           suddenAll = null;
         }
+        show();
+      },
+      // The game's debug mode turned on or off, in a game played, and whether its wave is locked.
+      debug: function (on, lock) {
+        if (debug === !!on && locked === !!lock) { return; }
+        debug = !!on;
+        locked = debug && !!lock;
+        if (!debug && !watching) { mouse = false; }
         show();
       },
       // The player on the name (0: none), the waves they cleared (0) or leaked (percent), and the mythium sent to them.

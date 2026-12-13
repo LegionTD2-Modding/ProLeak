@@ -176,6 +176,12 @@ internal static class WatchHud
 
     private static bool _gameGoesOn;
 
+    // The game's debug mode, which the top bar's waves follow, and what the page was last told.
+    private static readonly DebugWaves Debug = new();
+    private static bool _debugHooked;
+    private static bool _debugShown;
+    private static bool _lockShown;
+
     /// <summary>
     /// Each frame: follows the game watched, and the keys the watching HUD takes. Nothing of the
     /// game is read until <paramref name="started"/> (its UI bound): reading its HUD earlier runs
@@ -184,6 +190,7 @@ internal static class WatchHud
     public static void Tick(bool started)
     {
         if (!started) { return; }
+        Guard(FollowDebug);
         var inGame = HudApi.CurrentView == "game";
         if (inGame != _inGame)
         {
@@ -210,6 +217,43 @@ internal static class WatchHud
             else { End(); }
         }
         if (_watching) { Guard(Follow); }
+    }
+
+    // The game's debug mode, from the texts the server sends: the page's waves set and start a wave
+    // while it is on, and show the wave locked.
+    private static void FollowDebug()
+    {
+        if (!_debugHooked)
+        {
+            _debugHooked = true;
+            HudApi.OnDisplayGameText += (header, content, _, _) => Debug.Heard(header, content);
+            SpectatorChat.Written += Debug.Wrote;
+        }
+        Debug.Viewed(HudApi.CurrentView);
+        if (Debug.On == _debugShown && Debug.Locked == _lockShown) { return; }
+        _debugShown = Debug.On;
+        _lockShown = Debug.Locked;
+        Send(new Dictionary<string, object?> { ["op"] = "waves.debug", ["id"] = "core/waves", ["on"] = Debug.On, ["locked"] = Debug.Locked });
+    }
+
+    /// <summary>
+    /// A click on wave <paramref name="wave"/> of the top bar while debug mode is on: the game goes
+    /// to it (<c>-wave</c>), or starts it if it is the current one (<c>-start</c>), as the game's own
+    /// debug buttons send their commands; during a fight the lanes are cleared first (<c>-clear</c>).
+    /// Nothing while debug mode is off.
+    /// </summary>
+    public static void DebugWave(int wave)
+    {
+        foreach (var line in Debug.Commands(wave, HudApi.GetWaveNumber(), WatchPhase.Fight))
+        {
+            Guard(() => HudApi.RenderAndSendInGameChatMessage(line, allChat: false));
+        }
+    }
+
+    /// <summary>A right click on a wave of the top bar while debug mode is on: the wave locks or unlocks (<c>-lockwave</c>).</summary>
+    public static void DebugLock()
+    {
+        if (Debug.Lock() is { } line) { Guard(() => HudApi.RenderAndSendInGameChatMessage(line, allChat: false)); }
     }
 
     // A frame of the game watched: the marks on its ground, the build grid, and the page every so often.

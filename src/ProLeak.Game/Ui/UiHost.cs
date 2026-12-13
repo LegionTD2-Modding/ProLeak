@@ -357,6 +357,15 @@ internal sealed class UiHost
                 }
                 return;
             }
+            if (m.Op == "waves.cheat")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> cheat)
+                {
+                    if (ProLeak.Core.Text.JsonTree.Str(cheat, "lock") == "true") { WatchHud.DebugLock(); }
+                    else if (int.TryParse(ProLeak.Core.Text.JsonTree.Str(cheat, "wave"), out var wave)) { WatchHud.DebugWave(wave); }
+                }
+                return;
+            }
             if (m.Op == "overview.point")
             {
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> point

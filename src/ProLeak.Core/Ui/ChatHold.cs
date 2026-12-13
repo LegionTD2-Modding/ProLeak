@@ -13,11 +13,6 @@ public sealed class ChatHold
 {
     public const int MostLines = 64;
 
-    private static readonly HashSet<string> Starting = new(StringComparer.Ordinal)
-    {
-        "loading", "pregame", "modevoting", "selectguaranteedroll", "mastermindvariants", "extragoldvariants",
-    };
-
     private readonly Queue<string> _lines = new();
     private readonly Action<string> _write;
 
@@ -50,7 +45,7 @@ public sealed class ChatHold
         if (_lines.Count > 0 && !Holds(view)) { Release(); }
     }
 
-    private static bool Holds(string? view) => view != null && Starting.Contains(view);
+    private static bool Holds(string? view) => GameViews.GameStarts(view);
 
     private void Release()
     {

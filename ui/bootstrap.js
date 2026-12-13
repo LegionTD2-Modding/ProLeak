@@ -33,10 +33,13 @@
   var Playbar = null;
   // The game menu in a match, over the match at the opacity the setting gives.
   var GameMenu = window.ProLeakGameMenu ? ProLeakGameMenu.create(window.document, function (m) { send(m); }) : null;
-  // A watched game's top bar: every wave, a player's results on them, a click to go there.
+  // A watched game's top bar: every wave, a player's results on them, a click to go there; in debug
+  // mode a click asks for the wave.
   var Waves = window.ProLeakWaves ? ProLeakWaves.create(window.document, window.bindings, function (wave) {
     return Playbar ? Playbar.seekWave(wave) : false;
-  }, Redraw, function () { return window.globalState ? globalState.waveNumber : 0; }) : null;
+  }, Redraw, function () { return window.globalState ? globalState.waveNumber : 0; }, function (wave) {
+    send(wave === 'lock' ? { op: 'waves.cheat', id: 'core/waves', lock: true } : { op: 'waves.cheat', id: 'core/waves', wave: wave });
+  }) : null;
   // Sudden deaths so far (the game's count), and in a replay how many it has in all.
   var suddenNow = 0;
   var suddenAll = null;
@@ -468,6 +471,7 @@
     'board.set': function (m) { if (Boards) { Boards.set(m); } },
     'board.remove': function (m) { if (Boards) { Boards.remove(m); } },
     'waves.set': function (m) { if (Waves) { Waves.set(m); } },
+    'waves.debug': function (m) { if (Waves && m.id === 'core/waves') { Waves.debug(!!m.on, !!m.locked); } },
     'hud.king_bar': function (m) { if (Hud) { Hud.kingBar(m); } },
     'hud.buttons': function (m) { if (Hud) { Hud.buttons(m); } },
     'hud.objectives': function (m) { if (Hud) { Hud.objectives(m); } },

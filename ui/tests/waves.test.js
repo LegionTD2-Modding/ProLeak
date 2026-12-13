@@ -56,8 +56,9 @@ function page(wave) {
     addEventListener(name, fn) { listeners[name] = fn; },
   };
   const seeks = [];
-  const w = ProLeakWaves.create(doc, holder, (to) => { seeks.push(to); return to !== 21; }, { after: () => {} }, wave);
-  return { doc, holder, bar, drawn, tips, listeners, seeks, w };
+  const cheats = [];
+  const w = ProLeakWaves.create(doc, holder, (to) => { seeks.push(to); return to !== 21; }, { after: () => {} }, wave, (to) => cheats.push(to));
+  return { doc, holder, bar, drawn, tips, listeners, seeks, cheats, w };
 }
 
 const WAVES = { waves: Array.from({ length: 21 }, (_, i) => ({ waveNumber: i + 1, icon: 'icons/W' + (i + 1) + '.png', tooltipText: 'Wave ' + (i + 1) })) };
@@ -154,6 +155,75 @@ test('once the game is no longer watched, the game has its own waves back and cl
   assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
   p.listeners.mousedown({ button: 0, target: p.bar.children[0], stopPropagation() {} });
   assert.deepStrictEqual(p.seeks, []);
+});
+
+test('in debug mode every wave shows under the mouse, and a click on one asks for it in place of the game ping', () => {
+  const p = page(() => 5);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  p.w.debug(true);
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.strictEqual(p.drawn.pop().length, 21);
+  let stopped = 0;
+  const click = (i, button) => p.listeners.mousedown({ button: button || 0, target: p.bar.children[i].children[0], stopPropagation() { stopped++; }, preventDefault() {} });
+  click(8);
+  click(4);
+  assert.deepStrictEqual([p.cheats, p.seeks, stopped], [[9, 5], [], 2]);
+  // A right click locks the wave or unlocks it, in place of the game's ping; a middle click is the game's.
+  click(2, 2);
+  assert.deepStrictEqual([p.cheats, stopped], [[9, 5, 'lock'], 3]);
+  click(2, 1);
+  assert.deepStrictEqual([p.cheats, stopped], [[9, 5, 'lock'], 3]);
+  p.listeners.mouseover({ target: p.doc.body });
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+});
+
+test('in debug mode the game padlock sits on the current wave while it is locked', () => {
+  const p = page(() => 5);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  const locks = () => byClass(p.doc.body, 'proleak-waves-lock').map((n) => [n.attrs.src, n.parentNode.style.left]);
+  p.w.debug(true, false);
+  assert.deepStrictEqual(locks(), []);
+  p.w.debug(true, true);
+  // Wave 5, the third of the game's five.
+  assert.deepStrictEqual(locks(), [['hud/img/small-icons/lock.png', '20px']]);
+  // Open, every wave shows and the padlock stays on wave 5.
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.deepStrictEqual(locks().map((l) => l[0]), ['hud/img/small-icons/lock.png']);
+  assert.strictEqual(byClass(p.doc.body, 'proleak-waves-lock')[0].parentNode.style.left, p.bar.children[4].getBoundingClientRect().left + 'px');
+  p.w.debug(true, false);
+  assert.deepStrictEqual(locks(), []);
+  // Debug mode off takes the lock with it.
+  p.w.debug(true, true);
+  p.w.debug(false, true);
+  assert.deepStrictEqual(locks(), []);
+});
+
+test('out of debug mode, in a game not watched, the game keeps its waves and their clicks', () => {
+  const p = page(() => 5);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  p.w.debug(true);
+  p.w.debug(false);
+  p.listeners.mouseover({ target: p.bar.children[1] });
+  assert.deepStrictEqual(p.drawn.pop(), [3, 4, 5, 6, 7]);
+  let stopped = 0;
+  p.listeners.mousedown({ button: 0, target: p.bar.children[1].children[0], stopPropagation() { stopped++; }, preventDefault() {} });
+  p.listeners.mousedown({ button: 2, target: p.bar.children[1].children[0], stopPropagation() { stopped++; }, preventDefault() {} });
+  assert.deepStrictEqual([p.cheats, stopped], [[], 0]);
+});
+
+test('a watched game in debug mode keeps the watching clicks: a wave is gone to, never asked for', () => {
+  const p = page(() => 5);
+  p.w.watching(true);
+  p.w.debug(true);
+  p.w.waves(WAVES);
+  p.w.advanced(true);
+  p.listeners.mousedown({ button: 0, target: p.bar.children[4].children[0], stopPropagation() {}, preventDefault() {} });
+  assert.deepStrictEqual([p.seeks, p.cheats], [[5], []]);
 });
 
 test('a plugin shows every wave in a game it plays, and puts its texts on waves, each plugin on its own line', () => {

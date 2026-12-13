@@ -2161,6 +2161,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method ColorUtility::TryParseHtmlString
+  .method public hidebysig static string
+          ToHtmlStringRGB(valuetype UnityEngine.Color color) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ColorUtility::ToHtmlStringRGB
 } // end of class UnityEngine.ColorUtility
 .class public sequential ansi sealed beforefieldinit UnityEngine.Matrix4x4
        extends [netstandard]System.ValueType
@@ -2417,6 +2424,14 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Vector3::op_Division
+  .method public hidebysig specialname static
+          bool  op_Equality(valuetype UnityEngine.Vector3 lhs,
+                            valuetype UnityEngine.Vector3 rhs) cil managed aggressiveinlining
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Vector3::op_Equality
   .method public hidebysig specialname static
           bool  op_Inequality(valuetype UnityEngine.Vector3 lhs,
                               valuetype UnityEngine.Vector3 rhs) cil managed aggressiveinlining

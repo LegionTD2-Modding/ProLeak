@@ -157,6 +157,7 @@ internal sealed partial class LocalHost
         var connect = Client.Connect;
         if (connect == null) { return "this game version does not expose the game server connection ProLeak needs"; }
         _starting = true;
+        _main.Enqueue(ShowBand);
         _maphackShowsKing = settings.MaphackShowsKing;
         _kingShown = false;
         _seasonal = settings.Seasonal;
@@ -171,6 +172,29 @@ internal sealed partial class LocalHost
     }
 
     private bool _starting;
+
+    // The band shown while a local game is prepared (StartBand), on its own clock.
+    private readonly ProLeak.Core.Ui.StartBand _band = new();
+    private static readonly Stopwatch BandClock = Stopwatch.StartNew();
+
+    private void ShowBand()
+    {
+        if (!_band.Show(BandClock.Elapsed.TotalSeconds)) { return; }
+        try { HudApi.LoadUnclickablePopup(ProLeak.Core.Ui.StartBand.Text, ""); }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not show the start band: " + e.Message); }
+    }
+
+    private void HideBand()
+    {
+        if (_band.Hide()) { HidePopup(); }
+    }
+
+    private void HidePopup()
+    {
+        try { HudApi.TriggerHudEvent("hidePopup", arg: true); }
+        catch (Exception e) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not hide the start band: " + e.Message); }
+    }
+
     // The ports of game helpers are checked against the game at the session's first local game.
     private bool _nativeChecked;
 
@@ -202,6 +226,7 @@ internal sealed partial class LocalHost
     private void NotStarted(string what, string problem)
     {
         _starting = false;
+        HideBand();
         _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not {what}: {problem}");
         Failed?.Invoke(problem);
     }
@@ -470,14 +495,41 @@ internal sealed partial class LocalHost
     /// <summary>Main thread, each frame: deadlines in the match.</summary>
     public void Tick()
     {
-        if (_match != null) { Apply(_match.Tick(_matchClock.At(_clock.Elapsed, _match.PlaybackRate))); }
+        if (_band.Expired(BandClock.Elapsed.TotalSeconds)) { HidePopup(); }
+        if (_match != null)
+        {
+            Apply(_match.Tick(_matchClock.At(_clock.Elapsed, _match.PlaybackRate)));
+            TickInspector();
+        }
         if (_watching != null) { FeedPlayback(); }
         RestartIfDue();
     }
 
+    // The steering inspector's view, which a failure turns off for the rest of the session.
+    private bool _inspectorFailed;
+    private Action<string>? _warnInspector;
+
+    private Action<string> WarnInspector =>
+        _warnInspector ??= message => _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL steering inspector: " + message);
+
+    private void TickInspector()
+    {
+        if (_inspectorFailed) { return; }
+        try { InspectorView.Tick(WarnInspector); }
+        catch (Exception e)
+        {
+            _inspectorFailed = true;
+            _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not draw the steering inspector: " + e);
+            try { InspectorView.Close(); }
+            catch (Exception closing) { _log.Log(LogHub.CoreSource, LogLevel.Warning, "LOCAL could not clear the steering inspector: " + closing.Message); }
+        }
+    }
+
     public void Stop()
     {
+        HideBand();
         if (_server == null) { return; }
+        InspectorView.Close();
         Friends?.Ended();
         var server = _server;
         _server = null;
@@ -781,6 +833,7 @@ internal sealed partial class LocalHost
                 case MapOut map:
                     Send(new MapMessage { mapName = map.MapName, hash64 = "", player = Convert.ToUInt16(map.Slot) }, map.Connection);
                     // The client opens its loading screen on the map: the logo shows from then on.
+                    HideBand();
                     Loading?.Invoke(true);
                     break;
                 case ProgressOut p:
@@ -896,6 +949,12 @@ internal sealed partial class LocalHost
                         readyPlayers = rp.Ready, totalPlayers = rp.Total,
                     },
                         rp.Connection);
+                    break;
+                case InspectorShownOut ins:
+                    Send(new ShowInspectorMessage { enabled = ins.Shown }, ins.Connection);
+                    break;
+                case InspectorOut io:
+                    Send(Inspector(io), io.Connection, quiet: true);
                     break;
                 case ConsoleOut co:
                     Send(new ConsoleLogMessage { output = co.Text ?? Apex(co.ApexId, co.Args) }, co.Connection);
@@ -1286,6 +1345,31 @@ internal sealed partial class LocalHost
             }
         }
         keyframes.Clear();
+    }
+
+    // The game's steering inspector (SyncInspector) for one unit: its pins, the goal and waypoint
+    // lines, and the steer's terms in the property panel.
+    private SyncInspectorMessage Inspector(InspectorOut o)
+    {
+        static aag.Natives.Lib.Primitives.Point P((float X, float Z)? p) => p is { } v ? new aag.Natives.Lib.Primitives.Point(v.X, v.Z) : aag.Natives.Lib.Primitives.Point.Zero;
+        static Velocity V((float X, float Z) v) => new(v.X, v.Z);
+        return new SyncInspectorMessage
+        {
+            tick = o.Tick, unit = o.Unit, unitType = o.UnitType,
+            currentPosition = new aag.Natives.Lib.Primitives.Point(o.X, o.Z), currentVelocity = new Velocity(o.VelocityX, o.VelocityZ),
+            goal = P(o.Goal), waypoint = P(o.Waypoint),
+            unitFlags = Convert.ToInt32(WithUnnamed(MapApi.GetTargetFilter((_map?.Unit(o.UnitType).Flags ?? Array.Empty<string>()).Concat(o.Flags).Distinct().ToArray()), o.Hidden, o.Uncontrollable)),
+            currentOrderString = o.State, facing = new AngleValue(o.Facing),
+            orderNames = o.Waypoints.Select(_ => "waypoint").ToArray(), orderGoals = o.Waypoints.Select(w => P(w)).ToArray(),
+            customValue = o.Patience, customPoint = aag.Natives.Lib.Primitives.Point.Zero,
+            currentlyAcquiredTarget = o.Target, patience = o.Patience,
+            nearbyTargets = Array.Empty<short>(), nearbyUnits = o.Near.ToArray(),
+            sumVelocity = V(o.Terms.Sum), seekVelocity = V(o.Terms.Seek), separationVelocity = V(o.Terms.Separation),
+            cohesionVelocity = V(o.Terms.Cohesion), alignVelocity = V(o.Terms.Align),
+            avoidWallsVelocity = Velocity.Zero, spreadVelocity = Velocity.Zero, avoidVelocity = Velocity.Zero,
+            shadow1Velocity = Velocity.Zero, shadow2Velocity = Velocity.Zero,
+            attackMoveDestination = aag.Natives.Lib.Primitives.Point.Zero,
+        };
     }
 
     // A power score tab row; the client fills in the name and the avatar (HudPlayerStackrank).

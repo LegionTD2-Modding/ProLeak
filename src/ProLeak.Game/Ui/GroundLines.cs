@@ -41,7 +41,7 @@ internal static class GroundLines
             Width = width,
         };
         var color = data.TryGetValue("color", out var c) && c is string hex && ColorUtility.TryParseHtmlString(hex, out var parsed) ? parsed : Color.white;
-        line.Strip = Draw(color with { a = color.a * Mathf.Clamp01(opacity) });
+        line.Strip = NewStrip(color with { a = color.a * Mathf.Clamp01(opacity) });
         Lines[handle] = line;
         Place(line);
     }
@@ -69,20 +69,30 @@ internal static class GroundLines
         if (line.Strip == null) { return; }
         var from = End(line.From, null);
         var to = from == null ? null : End(line.To, Unit(line.From));
+        Lay(line.Strip, from, to, line.Width);
+    }
+
+    /// <summary>
+    /// Lays <paramref name="strip"/> flat on the ground from <paramref name="from"/> to
+    /// <paramref name="to"/>, <paramref name="width"/> wide, or hides it while an end is missing or
+    /// both ends stand on one spot.
+    /// </summary>
+    internal static void Lay(GameObject strip, Vector3? from, Vector3? to, float width)
+    {
         if (from is not { } a || to is not { } b || (new Vector2(b.x - a.x, b.z - a.z)).sqrMagnitude < 1e-6f)
         {
-            line.Strip.SetActive(false);
+            strip.SetActive(false);
             return;
         }
         var dx = b.x - a.x;
         var dz = b.z - a.z;
         var length = Mathf.Sqrt(dx * dx + dz * dz);
-        var t = line.Strip.transform;
+        var t = strip.transform;
         t.position = new Vector3((a.x + b.x) / 2f, Mathf.Max(a.y, b.y) + Lift, (a.z + b.z) / 2f);
         // The strip lies flat (as GroundArt lays its boxes), its length along the line.
         t.rotation = Quaternion.Euler(0f, Mathf.Atan2(-dz, dx) * Mathf.Rad2Deg, 0f) * Quaternion.Euler(90f, 0f, 0f);
-        t.localScale = new Vector3(length, line.Width, 1f);
-        line.Strip.SetActive(true);
+        t.localScale = new Vector3(length, width, 1f);
+        strip.SetActive(true);
     }
 
     // Where an end stands in the scene now, or null: a unit shown, a map point, or the target of the
@@ -109,7 +119,8 @@ internal static class GroundLines
     private static Vector3? Feet(short id) =>
         id >= 0 && GameWorld.IsAlive(id) && GameWorld.UnitObject(id) is { } unit ? unit.Container.transform.position : null;
 
-    private static GameObject Draw(Color color)
+    /// <summary>A new strip of <paramref name="color"/> on the lines' ground layer, hidden until laid.</summary>
+    internal static GameObject NewStrip(Color color)
     {
         var go = new GameObject("ProLeak.Ground.line");
         go.AddComponent<MeshFilter>().sharedMesh = Strip();

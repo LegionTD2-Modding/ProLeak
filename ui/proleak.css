@@ -370,6 +370,8 @@
    the icon's top, in the game's colour for it; the green tick or the percent leaked in red,
    raised clear of its foot. */
 .proleak-waves-cleared { position: absolute; left: 50%; bottom: 5px; width: 16px; height: 16px; margin-left: -8px; }
+/* The game's padlock on the locked wave, in its corner. */
+.proleak-waves-lock { position: absolute; right: 1px; bottom: 1px; width: 14px; height: 14px; }
 .proleak-waves-leak { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 12px; line-height: 12px; font-weight: bold; color: #ff3333;
   text-align: center; text-shadow: 1px 1px 2px black, -1px -1px 2px black, 0 0 4px black; }
 .proleak-waves-mythium { position: absolute; left: 0; right: 0; top: 0; font-size: 11px; line-height: 11px; color: #33ffff; text-align: center;

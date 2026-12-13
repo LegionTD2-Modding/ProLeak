@@ -153,6 +153,30 @@
 .class interface public abstract auto ansi UnityEngine.UI.IMaterialModifier
 {
 } // end of class UnityEngine.UI.IMaterialModifier
+.class public auto ansi beforefieldinit UnityEngine.UI.Text
+       extends UnityEngine.UI.MaskableGraphic
+       implements UnityEngine.UI.ILayoutElement
+{
+  .method public hidebysig newslot specialname virtual
+          instance string  get_text() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Text::get_text
+  .method public hidebysig newslot specialname virtual
+          instance void  set_text(string 'value') cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Text::set_text
+  .property instance callconv(8) string text()
+  {
+    .get instance string UnityEngine.UI.Text::get_text()
+    .set instance void UnityEngine.UI.Text::set_text(string)
+  } // end of property Text::text
+} // end of class UnityEngine.UI.Text
 .class public abstract auto ansi beforefieldinit UnityEngine.UI.BaseMeshEffect
        extends UnityEngine.EventSystems.UIBehaviour
        implements UnityEngine.UI.IMeshModifier

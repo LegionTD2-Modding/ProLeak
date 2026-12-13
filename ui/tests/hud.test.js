@@ -285,3 +285,26 @@ test('leaving the game takes a plugin\'s Ready button away', () => {
   assert.strictEqual(g.view.state.enabled, false);
   assert.strictEqual(g.press(), 'game');
 });
+
+test('the game\'s debug links stand in a row under the top bar, the plugins\' buttons under them', () => {
+  const t = hud();
+  // The game's row, as its debug mode draws it: left of the top bar.
+  const row = t.masthead.appendChild(node('div'));
+  row.style.left = '-90px';
+  row.rect = { left: 0, top: 0, bottom: 30, width: 300, height: 30 };
+  for (const label of ['Start', 'Clear', 'Lock']) {
+    const link = row.appendChild(node('span'));
+    link.className = 'debug-link ';
+    link.textContent = label;
+  }
+  t.redraw();
+  assert.strictEqual(row.style.left, '50%');
+  assert.strictEqual(row.style.top, '100%');
+  assert.strictEqual(row.children[0].style.display, 'inline-block');
+  t.h.buttons({ id: 'a.b/buttons', buttons: [{ key: 'start', label: 'Start wave' }] });
+  assert.strictEqual(t.doc.getElementById('proleak-hud-buttons').style.marginTop, '34px');
+  // Debug mode off: the game takes its row away, and the buttons go up under the top bar.
+  t.masthead.removeChild(row);
+  t.redraw();
+  assert.strictEqual(t.doc.getElementById('proleak-hud-buttons').style.marginTop, '2px');
+});

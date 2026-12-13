@@ -2,10 +2,12 @@
 // life bar (each side's, one per plugin), buttons under the top bar's pause button (the look of
 // the replay's wave buttons), parts of the HUD hidden while a plugin asks (the Ready button, the
 // bottom bar's fighter buttons), a button on a game screen (the weekly challenge's), lines and
-// buttons in the game's Objectives panel after its own, and the game's own Ready button. A click on
-// a button goes back to its plugin as hud.click. Each time the game draws its top bar or its Objectives panel again, the
-// bars, buttons and objectives are put back where they belong. Leaving the game takes the bars,
-// the buttons, the objectives and the hidden parts away; the screens' buttons stay.
+// buttons in the game's Objectives panel after its own, and the game's own Ready button. The
+// game's debug links stand in a row under the top bar, above the Ready button, and the plugins'
+// buttons under them. A click on a button goes back to its plugin as hud.click. Each time the game
+// draws its top bar or its Objectives panel again, the bars, buttons and objectives are put back
+// where they belong. Leaving the game takes the bars, the buttons, the objectives and the hidden
+// parts away; the screens' buttons stay.
 var ProLeakHud = (function () {
   'use strict';
   var ButtonsId = 'proleak-hud-buttons';
@@ -82,9 +84,36 @@ var ProLeakHud = (function () {
       });
     }
 
+    // The game's debug links (Start, Clear, Lock and the rest), which it draws left of the top bar
+    // while its debug mode is on: the top bar's child whose first child is one of them.
+    function debugRow(masthead) {
+      var kids = masthead.children || [];
+      for (var i = 0; i < kids.length; i++) {
+        var first = kids[i].children && kids[i].children[0];
+        if (kids[i] !== box && first && first.className && String(first.className).indexOf('debug-link') >= 0) { return kids[i]; }
+      }
+      return null;
+    }
+
+    // The debug links go in a row under the top bar, above the Ready button, and the plugins'
+    // buttons under them.
     function placeButtons() {
       var masthead = doc.getElementById('Masthead');
-      if (box && masthead && box.parentNode !== masthead) { masthead.appendChild(box); }
+      if (!masthead) { return; }
+      var row = debugRow(masthead);
+      if (row) {
+        row.style.left = '50%';
+        row.style.top = '100%';
+        row.style.transform = 'translateX(-50%)';
+        row.style.marginTop = '2px';
+        row.style.whiteSpace = 'nowrap';
+        row.style.textAlign = 'center';
+        var links = row.children || [];
+        for (var i = 0; i < links.length; i++) { links[i].style.display = 'inline-block'; }
+      }
+      if (!box) { return; }
+      if (box.parentNode !== masthead) { masthead.appendChild(box); }
+      box.style.marginTop = (row ? row.getBoundingClientRect().height + 4 : 2) + 'px';
     }
 
     function drawButtons() {
