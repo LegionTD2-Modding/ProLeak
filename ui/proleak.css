@@ -115,6 +115,32 @@
   background: linear-gradient(#3a8fb7, #1d5a78); border: 2px solid #9fd7f0; border-radius: 4px; box-shadow: 0 0 12px rgba(0, 0, 0, 0.8); }
 .proleak-playback-continue-button:hover { background: linear-gradient(#4aa6d0, #24708f); }
 /* The speed slider: a notch for each rate, the knob on one of them. */
+/* The Sandbox's buttons in place of the top bar's pause button (hud.js sets the row's top), at its
+   size: each tile lights up while the mouse is on it, and Pause and Lock show toggled. */
+/* The tiles, loaded out of sight as the page opens (hud.js). */
+.proleak-sandbox-tiles { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+.proleak-sandbox-tiles img { width: 20px; height: 19px; }
+#Masthead > .proleak-sandbox-buttons { position: absolute; z-index: 40; left: 50%; transform: translateX(-50%); height: 19px;
+  white-space: nowrap; line-height: 0; }
+.proleak-sandbox-buttons > span { display: inline-block; width: 20px; height: 19px; margin: 0 3px; vertical-align: top; }
+.proleak-sandbox-button { background-size: 20px 19px; background-repeat: no-repeat; }
+.proleak-sandbox-start { background-image: url('debug/sandbox-start.png'); }
+.proleak-sandbox-start:hover { background-image: url('debug/sandbox-start-hover.png'); }
+.proleak-sandbox-clear { background-image: url('debug/sandbox-clear.png'); }
+.proleak-sandbox-clear:hover { background-image: url('debug/sandbox-clear-hover.png'); }
+.proleak-sandbox-pause { background-image: url('debug/sandbox-pause.png'); }
+.proleak-sandbox-pause:hover { background-image: url('debug/sandbox-pause-hover.png'); }
+.proleak-sandbox-pause-on { background-image: url('debug/sandbox-pause-on.png'); }
+.proleak-sandbox-pause-on:hover { background-image: url('debug/sandbox-pause-on-hover.png'); }
+.proleak-sandbox-unlock { background-image: url('debug/sandbox-unlock.png'); }
+.proleak-sandbox-unlock:hover { background-image: url('debug/sandbox-unlock-hover.png'); }
+.proleak-sandbox-lock { background-image: url('debug/sandbox-lock.png'); }
+.proleak-sandbox-lock:hover { background-image: url('debug/sandbox-lock-hover.png'); }
+.proleak-sandbox-help { background-image: url('debug/sandbox-help.png'); }
+.proleak-sandbox-help:hover { background-image: url('debug/sandbox-help-hover.png'); }
+/* The Sandbox's speed slider, right under the pause button as the replay's (hud.js sets its top). */
+#Masthead > .proleak-sandbox-speed { position: absolute; z-index: 40; left: 50%; transform: translateX(-50%); white-space: nowrap;
+  text-align: center; line-height: normal; }
 .proleak-speed { display: inline-block; vertical-align: middle; padding: 2px 14px 14px 14px; }
 .proleak-speed-track { position: relative; display: block; width: 168px; height: 4px; margin-top: 8px; background: rgba(255, 255, 255, 0.45); cursor: pointer; }
 .proleak-speed-notch { position: absolute; top: -4px; width: 2px; height: 12px; margin-left: -1px; background: rgba(255, 255, 255, 0.8); }
@@ -364,6 +390,8 @@
 .proleak-board-strip-name { font-weight: bold; margin: 0 2px; }
 /* The top bar's waves, all of them. */
 .proleak-waves-open #Masthead .waves-bar { width: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
+.proleak-waves-icons { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
+.proleak-waves-icons img { height: 32px; }
 .proleak-waves-badges { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 45; }
 .proleak-waves-badge { position: fixed; text-align: center; }
 /* Over the wave's icon itself (waves.js lays each badge on it): the mythium sent with its top on
@@ -472,3 +500,6 @@
   transform: translateY(-50%); line-height: 0; }
 .proleak-setup-buttons { display: flex; justify-content: center; margin-top: 20px; }
 .proleak-setup-buttons .button { margin: 0 12px; }
+/* The Ready button centred under a text wider than it (a plugin's ui.ready_button text). */
+#ReadyButton { text-align: center; }
+#ReadyButton .button { margin-left: auto; margin-right: auto; }

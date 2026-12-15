@@ -160,6 +160,20 @@ public static class UiProtocol
         return null;
     }
 
+    /// <summary>
+    /// A plugin's hidden HUD parts (op hud.hide, sent after <see cref="CheckOutgoing"/> passed it):
+    /// its id and the parts named, or null for any other message.
+    /// </summary>
+    public static (string Id, IReadOnlyList<string> Parts)? HudHide(string json)
+    {
+        var map = Parse(json, MaxOutgoingBytes, out _);
+        if (map == null || Scalar(map, "op") != "hud.hide" || Scalar(map, "id") is not { } id) { return null; }
+        var parts = map.Children.TryGetValue(new YamlScalarNode("parts"), out var node) && node is YamlSequenceNode list
+            ? list.Children.OfType<YamlScalarNode>().Select(n => n.Value ?? "").ToList()
+            : new List<string>();
+        return (id, parts);
+    }
+
     private static UiIncoming? Refuse(string reason)
     {
         _lastRefusal = reason;

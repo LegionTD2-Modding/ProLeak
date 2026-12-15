@@ -224,8 +224,9 @@ button and the hidden parts away (a menu over the game keeps them). A screen's b
   fill (gold by default).
 - `ui.top_buttons([(label, on_click), ...])` puts buttons under the top bar's pause button, in the
   look of the replay's wave buttons. An empty list takes them away.
-- `ui.hide_hud(*parts)` hides `"ready_button"` or `"fighter_buttons"` (the bottom bar's fighter
-  buttons, the bar itself staying) however often the game draws them, while any plugin hides them.
+- `ui.hide_hud(*parts)` hides `"ready_button"`, `"fighter_buttons"` (the bottom bar's fighter
+  buttons, the bar itself staying) or `"lane_mercenaries"` (the mercenaries each lane received,
+  shown over its cave) however often the game draws them, while any plugin hides them.
   `ui.hide_hud()` shows the plugin's parts again.
 - `ui.screen_button(screen, label, on_click)` adds a button at the bottom of a game screen, in
   the look of the screen's main button (the weekly challenge's Start Challenge):

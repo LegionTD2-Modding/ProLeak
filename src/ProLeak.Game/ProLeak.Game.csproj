@@ -6,7 +6,16 @@
     <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
     <!-- Assembly-CSharp asks for System.Net.Http 4.2.0.0, which neither netstandard2.1 (4.1.2.0) nor the game (4.0.0.0) has; Mono binds it to the game's at run time. -->
     <MSBuildWarningsAsMessages>$(MSBuildWarningsAsMessages);MSB3277</MSBuildWarningsAsMessages>
+    <!-- Shown on the About page: UTC, or local time for a -dev build. -->
+    <BuildTime Condition="'$(BuildTime)' == '' and $(Version.EndsWith('-dev'))">$([System.DateTime]::Now.ToString("yyyyMMddHHmm"))</BuildTime>
+    <BuildTime Condition="'$(BuildTime)' == ''">$([System.DateTime]::UtcNow.ToString("yyyyMMddHHmm"))</BuildTime>
   </PropertyGroup>
+  <ItemGroup>
+    <AssemblyAttribute Include="System.Reflection.AssemblyMetadataAttribute">
+      <_Parameter1>BuildTime</_Parameter1>
+      <_Parameter2>$(BuildTime)</_Parameter2>
+    </AssemblyAttribute>
+  </ItemGroup>
   <ItemGroup>
     <PackageReference Include="BepInEx.Core" PrivateAssets="all" />
   </ItemGroup>
@@ -42,6 +51,7 @@
   </ItemGroup>
   <ItemGroup>
     <EmbeddedResource Include="../../ui/*.js;../../ui/*.css;../../ui/*.svg;../../ui/mode-card.gif;../../ui/classic-card.gif" LogicalName="ProLeak.Game.ui.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="../../ui/icons/sandbox-*.png" LogicalName="ProLeak.Game.ui.debug/%(Filename)%(Extension)" />
   </ItemGroup>
   <Target Name="RequireGameAssemblies" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="'%(Reference.HintPath)' != '' And !Exists('%(Reference.HintPath)')"

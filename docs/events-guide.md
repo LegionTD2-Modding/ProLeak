@@ -27,7 +27,7 @@ def spawned(ev):
 2. The game never shows the message, and post handlers never see it.
 3. A post handler (the default) runs after the game acted, with the final values.
 
-[Events](events/index.md) lists every event with its fields and phases.
+[Events](events/index.md) lists every event with its fields, its phases and an example.
 
 ## Before and after the game acts
 

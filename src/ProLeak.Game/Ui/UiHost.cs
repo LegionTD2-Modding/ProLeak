@@ -25,7 +25,11 @@ internal sealed class UiHost
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
         "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "classic-card.gif", "caveicons.js", "cameras.js", "optionsback.js", "gamemenu.js", "sliders.js",
-        "hud.js", "redraw.js", "navigate.js", "tooltips.js",
+        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "speed.js",
+        "debug/sandbox-start.png", "debug/sandbox-start-hover.png", "debug/sandbox-clear.png", "debug/sandbox-clear-hover.png",
+        "debug/sandbox-pause.png", "debug/sandbox-pause-hover.png", "debug/sandbox-pause-on.png", "debug/sandbox-pause-on-hover.png",
+        "debug/sandbox-unlock.png", "debug/sandbox-unlock-hover.png", "debug/sandbox-lock.png", "debug/sandbox-lock-hover.png",
+        "debug/sandbox-help.png", "debug/sandbox-help-hover.png",
     };
     private static UiHost? _instance;
 
@@ -112,6 +116,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/render.js\"></script>"
                    + "<script src=\"proleak/panels.js\"></script>"
                    + "<script src=\"proleak/logo.js\"></script>"
+                   + "<script src=\"proleak/speed.js\"></script>"
                    + "<script src=\"proleak/playbar.js\"></script>"
                    + "<script src=\"proleak/loading.js\"></script>"
                    + "<script src=\"proleak/history.js\"></script>"
@@ -141,7 +146,9 @@ internal sealed class UiHost
         {
             using var s = typeof(UiHost).Assembly.GetManifestResourceStream("ProLeak.Game.ui." + name)
                 ?? throw new InvalidOperationException(name + " is not embedded");
-            using var file = File.Create(Path.Combine(_aeon, Folder, name));
+            var to = Path.Combine(_aeon, Folder, name);
+            Directory.CreateDirectory(Path.GetDirectoryName(to)!);
+            using var file = File.Create(to);
             s.CopyTo(file);
         }
         WriteSolidPictures();
@@ -362,7 +369,10 @@ internal sealed class UiHost
                 if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> cheat)
                 {
                     if (ProLeak.Core.Text.JsonTree.Str(cheat, "lock") == "true") { WatchHud.DebugLock(); }
+                    else if (ProLeak.Core.Text.JsonTree.Str(cheat, "command") is { } command) { WatchHud.DebugCommand(command); }
                     else if (int.TryParse(ProLeak.Core.Text.JsonTree.Str(cheat, "wave"), out var wave)) { WatchHud.DebugWave(wave); }
+                    else if (float.TryParse(ProLeak.Core.Text.JsonTree.Str(cheat, "rate"), System.Globalization.NumberStyles.Float,
+                        System.Globalization.CultureInfo.InvariantCulture, out var rate)) { WatchHud.DebugRate(rate); }
                 }
                 return;
             }

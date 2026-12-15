@@ -60,6 +60,20 @@ test('a function that throws stops neither the view nor the others', () => {
   assert.strictEqual(kings.updated, 1);
 });
 
+test('the first failure of a function goes to the game\'s log, once', () => {
+  const p = page();
+  const logged = [];
+  p.win.console = { log: (line) => logged.push(line) };
+  const r = ProLeakRedraw.create(p.win);
+  r.after(['Kings'], () => { throw new TypeError('no children'); });
+  const kings = new p.Kings();
+  kings.componentDidUpdate();
+  kings.componentDidUpdate();
+  p.listeners.resize();
+  assert.strictEqual(logged.length, 1);
+  assert.ok(logged[0].startsWith('ProLeak redraw after Kings: TypeError: no children'));
+});
+
 test('a view taken away runs the functions once it has left the page', () => {
   const p = page();
   const r = ProLeakRedraw.create(p.win);

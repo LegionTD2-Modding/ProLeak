@@ -96,8 +96,8 @@ var ProLeakPlaybar = (function () {
     if (minutes === 0) { return rest + 's'; }
     return minutes + 'mn' + (rest ? ('0' + rest).slice(-2) : '');
   }
-  // The speed slider's labels, by rate.
-  var RateLabels = { 0.125: '\u215B', 0.25: '\u00BC', 0.5: '\u00BD', 1: '1', 2: '2', 4: '4', 8: '8' };
+  // The speed slider (speed.js).
+  var Speed = typeof ProLeakSpeed !== 'undefined' ? ProLeakSpeed : require('./speed.js');
 
   // later(fn, ms): runs fn after ms (setTimeout by default).
   function create(doc, send, later) {
@@ -108,7 +108,7 @@ var ProLeakPlaybar = (function () {
     var placed = null;       // where the timeline was dragged to: { left, top, width } in pixels
     var moving = null;       // the timeline being dragged: { dx, dy } from its corner to the mouse
     var movable = false;     // the game lets its HUD be moved (its key held): the timeline moves too
-    var dragging = null;     // the slider being dragged: { track, knob, index }
+    var slider = Speed.create(doc, function (rate) { if (state && rate !== state.rate) { act('rate', rate); } });
     var pointing = false;    // the game's pointing cursor shows, the mouse on the timeline's line
     var peeking = null;      // the second of the recording under the mouse on the line, where a click goes
     var resting = false;     // a jump just landed: no other goes out for SettleMillis
@@ -224,46 +224,7 @@ var ProLeakPlaybar = (function () {
       return span;
     }
 
-    function rateIndex(rates, rate) {
-      var best = 0;
-      for (var i = 1; i < rates.length; i++) {
-        if (Math.abs(Math.log(rates[i]) - Math.log(rate)) < Math.abs(Math.log(rates[best]) - Math.log(rate))) { best = i; }
-      }
-      return best;
-    }
-
-    // The notch under a point of the track, by its left edge and width.
-    function notchAt(track, x, count) {
-      var box = track.getBoundingClientRect();
-      var ratio = box.width > 0 ? (x - box.left) / box.width : 0;
-      return Math.max(0, Math.min(count - 1, Math.round(ratio * (count - 1))));
-    }
-
-    function place(knob, index, count) { knob.style.left = (count > 1 ? index / (count - 1) * 100 : 0) + '%'; }
-
-    function speed(m) {
-      var rates = m.rates || [1];
-      var box = el('span', 'proleak-speed');
-      var track = el('span', 'proleak-speed-track');
-      rates.forEach(function (r, i) {
-        var notch = el('span', 'proleak-speed-notch');
-        place(notch, i, rates.length);
-        track.appendChild(notch);
-        var label = el('span', 'proleak-speed-label', RateLabels[r] || String(r));
-        place(label, i, rates.length);
-        track.appendChild(label);
-      });
-      var knob = el('span', 'proleak-speed-knob');
-      place(knob, rateIndex(rates, m.rate || 1), rates.length);
-      track.appendChild(knob);
-      track.addEventListener('mousedown', function (e) {
-        if (e && e.stopPropagation) { e.stopPropagation(); }
-        dragging = { track: track, knob: knob, index: notchAt(track, e.clientX, rates.length) };
-        place(knob, dragging.index, rates.length);
-      });
-      box.appendChild(track);
-      return box;
-    }
+    function speed(m) { return slider.draw(m.rates || [1], m.rate || 1); }
 
     function moved(e) {
       if (moving) {
@@ -273,18 +234,12 @@ var ProLeakPlaybar = (function () {
         bodyClass(OverWaves, false);
         return;
       }
-      if (!dragging || !state) { return; }
-      var count = (state.rates || [1]).length;
-      dragging.index = notchAt(dragging.track, e.clientX, count);
-      place(dragging.knob, dragging.index, count);
+      slider.move(e);
     }
 
     function released() {
       moving = null;
-      if (!dragging || !state) { return; }
-      var rate = (state.rates || [1])[dragging.index];
-      dragging = null;
-      if (rate !== state.rate) { act('rate', rate); }
+      slider.release();
     }
 
     // Whether a node is in the top bar's wave number (the game's waves shield).
@@ -605,7 +560,7 @@ var ProLeakPlaybar = (function () {
       if (!m.timeline) { placed = null; moving = null; }
       timelineOpen = !!m.timeline;
       var p = pause(m);
-      var keep = dragging ? doc.getElementById(Id) : null;
+      var keep = slider.dragging() ? doc.getElementById(Id) : null;
       if (!keep) {
         remove(Id);
         var box = el('div', 'proleak-playback-bar');

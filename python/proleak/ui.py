@@ -2160,14 +2160,15 @@ def ready_button(on_press: Callable[[], None] | None, *, text: str = "") -> None
              {"op": "hud.ready", "text": None})
 
 
-HUD_PARTS = ("ready_button", "fighter_buttons")
+HUD_PARTS = ("ready_button", "fighter_buttons", "lane_mercenaries")
 """The HUD parts [hide_hud][proleak.ui.hide_hud] hides."""
 
 
 def hide_hud(*parts: str) -> None:
     """Hides parts of the game's HUD while the plugin asks, however often the game draws them:
     `"ready_button"` (the Ready button), `"fighter_buttons"` (the bottom bar's fighter buttons,
-    the bar itself staying). A call replaces the plugin's hidden parts, and `hide_hud()` shows them
+    the bar itself staying), `"lane_mercenaries"` (the mercenaries a lane received, shown over its
+    cave). A call replaces the plugin's hidden parts, and `hide_hud()` shows them
     all again.
     A part stays hidden while any plugin hides it.
 

@@ -360,8 +360,8 @@ def _cleared():
 
 
 def _settings(status):
-    """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens and
-    the grouped cave sends, both on unless turned off, the game menu's background in a match, and how
+    """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens,
+    the grouped cave sends and ProLeak's debug controls, all on unless turned off, the game menu's background in a match, and how
     long a plugin's handler may run.
     Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
@@ -383,6 +383,12 @@ def _settings(status):
                               "The mercenaries and king upgrades sent to a lane show over its cave once for each kind, "
                               "with how many on the icon. Off, one icon for each, as the game shows them. Applies from "
                               "the next game."),
+                     ui._help(ui.toggle("ProLeak's debug controls", bind=ui.state(status.get("debug_controls", True)),
+                                        on_change=_set_debug_controls),
+                              "In a game in debug mode (the Sandbox, or -debug in a custom game), ProLeak's tiles and "
+                              "speed slider stand on the pause button, and the top bar's waves open on the mouse and "
+                              "set, start or lock a wave on a click. Off, the game keeps its own debug links. Replays "
+                              "and plugins' modes keep ProLeak's controls."),
                      ui._help(ui.slider("Game menu background", 0, 100, step=5,
                                         bind=ui.state(status.get("game_menu_opacity", 75)), on_change=_set_game_menu_opacity),
                               "How much the background of the menu Escape opens in a match, and of the menus opened "
@@ -508,6 +514,11 @@ def _set_cave_counts(on):
     ui.refresh("mods")
 
 
+def _set_debug_controls(on):
+    _runtime.bridge().SetDebugControls(bool(on))
+    ui.refresh("mods")
+
+
 def _set_plugin_handler_ms(value):
     _runtime.bridge().SetPluginHandlerMs(int(round(float(value))))
 
@@ -538,7 +549,8 @@ def _about(status, dist):
     """The About tab: the logo, the version and links, the game version and the credits."""
     links = [("GitHub", lambda: _open("github"), "quiet"), ("Website", lambda: _open("website"), "quiet")]
     update = _core_update(dist)
-    about = ui.entry("ProLeak", f"ProLeak {status['version']} by kidev.", "Free software under the GNU AGPL 3.0.", buttons=links)
+    build = f", build {status['build_time']}" if status.get("build_time") else ""
+    about = ui.entry("ProLeak", f"ProLeak v{status['version']}{build}", "Free software under the GNU AGPL 3.0 by kidev", buttons=links)
     about.children[-1].children.append(ui._kofi(lambda: _open("kofi")))
     return [ui._logo(),
             about,

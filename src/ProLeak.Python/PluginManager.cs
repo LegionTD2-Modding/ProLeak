@@ -555,6 +555,13 @@ public sealed class PluginManager : IHandlerFaults, IPluginHost
     public void OnHandlerException(string owner, string eventName, Exception error)
     {
         HandlerFaulted?.Invoke(owner, eventName, error);
+        if (error is PluginTimeoutException { ByCaller: true })
+        {
+            // The caller is charged. The interrupt still cut this code short, so it gets its on_timeout.
+            _log.Log(owner, LogLevel.Info, $"{eventName}: stopped, its caller ran past its time budget");
+            if (_plugins.TryGetValue(owner, out var p) && p.State == PluginState.Loaded) { Request(PluginRequestKind.Resume, owner, eventName); }
+            return;
+        }
         Charge(owner, eventName, Detail(error), error is PluginTimeoutException, Describe(error));
     }
 

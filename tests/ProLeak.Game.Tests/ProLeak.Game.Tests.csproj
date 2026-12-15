@@ -39,6 +39,8 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../../src/ProLeak.Core/ProLeak.Core.csproj" />
+    <!-- Built first, unreferenced: some tests read the built plugin. -->
+    <ProjectReference Include="../../src/ProLeak.Game/ProLeak.Game.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="$(ProLeakServerDir)src/ProLeak.Server/ProLeak.Server.csproj" />
     <ProjectReference Include="../../src/ProLeak.Rules/ProLeak.Rules.csproj" />
     <ProjectReference Include="../Fixtures/RulesA/RulesA.csproj" ReferenceOutputAssembly="false" OutputItemType="Content" CopyToOutputDirectory="PreserveNewest" />

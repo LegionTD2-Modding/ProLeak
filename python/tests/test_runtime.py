@@ -1,5 +1,8 @@
 import concurrent.futures
+import pathlib
 import socket
+import subprocess
+import sys
 import threading
 import time
 
@@ -63,6 +66,92 @@ def test_entries_left_by_a_skipped_disarm_are_dropped(bridge):
     assert _runtime.invoke("p.a", 50, lambda: len(_runtime._deadlines)) == 1
     assert _runtime._deadlines == []
     time.sleep(0.001)   # guards are inactive again outside handlers
+
+
+def test_a_call_cut_short_by_its_callers_budget_gets_a_caller_timeout(bridge):
+    seen = []
+
+    def outer():
+        try:
+            _runtime.invoke("core", 10_000, spin)
+        except PluginTimeout as e:
+            seen.append(type(e))
+
+    with pytest.raises(PluginTimeout) as caught:
+        _runtime.invoke("p.a", 50, outer)
+    assert caught.type is PluginTimeout
+    assert seen == [_runtime.CallerTimeout]
+
+
+def test_a_caller_is_not_charged_for_a_call_that_ran_out_of_its_own_budget(bridge):
+    def outer():
+        try:
+            _runtime.invoke("p.b", 50, spin)
+        except PluginTimeout as e:
+            return type(e)
+
+    assert _runtime.invoke("core", 10_000, outer) is PluginTimeout
+
+
+def test_run_reported_leaves_a_callers_timeout_unreported(bridge):
+    with pytest.raises(PluginTimeout):
+        _runtime.invoke("p.a", 50, lambda: _runtime.run_reported("p.b", "timer", spin))
+    assert [e for e in bridge.errors if e[0] == "p.b"] == []
+
+
+def test_run_reported_reports_a_call_that_ran_out_of_its_own_budget(bridge):
+    bridge.budget = 50
+    _runtime.invoke("core", 10_000, lambda: _runtime.run_reported("p.b", "timer", spin))
+    owner, where, _, timeout = bridge.errors[-1]
+    assert (owner, where, timeout) == ("p.b", "timer", True)
+
+
+def test_interrupts_hold_off_in_the_runtimes_own_code(bridge):
+    assert not _runtime.invoke("p.a", 50, lambda: _runtime._interruptible(sys._getframe(1)))
+
+
+def test_interrupts_land_in_a_plugins_code(bridge):
+    assert _runtime.invoke("p.a", 50, lambda: _runtime._interruptible(sys._getframe()))
+
+
+STORM = """
+import faulthandler, sys, threading, time
+sys.path[:0] = [sys.argv[1]]
+faulthandler.dump_traceback_later(20, exit=True)
+from proleak import _runtime
+from tests.fakes import FakeBridge
+_runtime.install(FakeBridge(), route_stdio=False)
+lock = threading.Lock()
+
+def nested():
+    with lock:
+        sum(range(50))
+
+def retry_forever():
+    end = time.perf_counter() + 0.5
+    while time.perf_counter() < end:
+        try:
+            _runtime.invoke("core", 1000, nested)
+        except BaseException:
+            pass
+
+stop = time.perf_counter() + 2
+while time.perf_counter() < stop:
+    try:
+        _runtime.invoke("p.a", 20, retry_forever)
+    except BaseException:
+        pass
+    assert not _runtime._cv._lock.locked() and not lock.locked()
+print("unwound")
+"""
+
+
+def test_a_plugin_that_swallows_its_interrupts_never_leaves_a_lock_held():
+    # The watchdog hits a call that swallowed its interrupt again every few ms, into whatever the
+    # main thread runs, nested handlers' locks included. A lock left held would freeze the game.
+    root = pathlib.Path(__file__).resolve().parents[1]
+    run = subprocess.run([sys.executable, "-I", "-c", STORM, str(root)], capture_output=True, text=True, timeout=60)
+    assert run.returncode == 0 and run.stdout.strip() == "unwound", run.stderr[-2000:]
 
 
 def test_owner_is_set_during_invoke(bridge):

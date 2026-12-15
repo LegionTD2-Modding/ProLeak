@@ -172,10 +172,20 @@ def test_reload_shows_until_it_lands(bridge):
     assert badges(sent(bridge, "page.set")[-1])["One"] == ("Loaded", "good")
 
 
-def test_about_names_the_author(bridge):
+def test_about_names_the_author_under_the_license(bridge):
     pg = open_mods(bridge)
     texts = [n["props"].get("text", "") for n in walk(pg["tree"]) if n["type"] == "text"]
-    assert any(t.startswith("ProLeak ") and t.endswith(" by kidev.") for t in texts)
+    assert "Free software under the GNU AGPL 3.0 by kidev" in texts
+
+
+def test_about_shows_the_build_time(bridge):
+    bridge.build_time = "202612151830"
+    assert "ProLeak v0.1.0, build 202612151830" in texts_in(tab(open_mods(bridge), "About"))
+
+
+def test_about_leaves_the_build_out_when_unknown(bridge):
+    bridge.build_time = ""
+    assert "ProLeak v0.1.0" in texts_in(tab(open_mods(bridge), "About"))
 
 
 def test_only_a_plugin_with_settings_has_a_settings_button(bridge):
@@ -375,7 +385,7 @@ def test_the_last_tab_is_the_logo_and_holds_the_about_text(bridge):
     assert [t["props"].get("logo", False) for t in tabs] == [False] * 4 + [True]
     about = tabs[-1]
     assert about["children"][0]["type"] == "logo"
-    assert "ProLeak 0.1.0 by kidev." in texts_in(about)
+    assert "ProLeak v0.1.0, build 202612151830" in texts_in(about)
     assert [texts_in(g)[0] for g in about["children"] if g["type"] == "group"] == ["ProLeak", "Game version", "Credits"]
 
 
@@ -1144,9 +1154,9 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
     special, replays = group_of(pg, "Special settings"), group_of(pg, "Replay settings")
     assert [(n["props"]["label"], n["props"]["value"]) for n in walk(special) if n["type"] in ("toggle", "choice")] == [
-        ("Optimize split screens", True), ("Group the sends over each cave", True)]
+        ("Optimize split screens", True), ("Group the sends over each cave", True), ("ProLeak's debug controls", True)]
     controls = [n for g in (special, replays) for n in walk(g) if n["type"] in ("toggle", "choice")]
-    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[2:]] == [("View at the start", "Overview"),
+    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[3:]] == [("View at the start", "Overview"),
         ("Hide the interface at the start", True), ("Show the timeline at the start", True),
         ("View when a build phase starts", "Keep the current view"), ("View when a fight starts", "Keep the current view"),
         ("2v2 overview", "One camera, as the game"), ("Every lane's fighters in build phases", True), ("Fighter icons in build phases", "Over the units"),
@@ -1157,6 +1167,9 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     change(pg, toggle_in(pg, "Group the sends over each cave"), False)
     pg = open_mods(bridge)
     change(pg, toggle_in(pg, "Optimize split screens"), False)
+    pg = open_mods(bridge)
+    change(pg, toggle_in(pg, "ProLeak's debug controls"), False)
+    assert bridge.controls_sets == [False]
     assert bridge.cave_sets == [False]
     assert bridge.savings_sets == [False]
 

@@ -471,7 +471,11 @@
     'board.set': function (m) { if (Boards) { Boards.set(m); } },
     'board.remove': function (m) { if (Boards) { Boards.remove(m); } },
     'waves.set': function (m) { if (Waves) { Waves.set(m); } },
-    'waves.debug': function (m) { if (Waves && m.id === 'core/waves') { Waves.debug(!!m.on, !!m.locked); } },
+    'waves.debug': function (m) {
+      if (m.id !== 'core/waves') { return; }
+      if (Waves) { Waves.debug(!!m.on, !!m.locked); }
+      if (Hud) { Hud.debug(m); }
+    },
     'hud.king_bar': function (m) { if (Hud) { Hud.kingBar(m); } },
     'hud.buttons': function (m) { if (Hud) { Hud.buttons(m); } },
     'hud.objectives': function (m) { if (Hud) { Hud.objectives(m); } },

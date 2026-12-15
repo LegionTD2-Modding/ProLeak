@@ -44,7 +44,12 @@ function page(wave) {
       const c = bar.appendChild(node('span', 'waves-bar-icon-container'));
       c.index = i;
       c.iconDrop = holder.iconDrop || 0;
-      c.appendChild(node('img', 'waves-bar-icon'));
+      const pic = c.appendChild(node('img', 'waves-bar-icon'));
+      // An icon still loading, which says when it has.
+      if (holder.loading) {
+        pic.complete = false;
+        pic.addEventListener = (name, fn) => { if (name === 'load') { holder.loading.push(fn); } };
+      }
     });
   };
   const listeners = {};
@@ -60,6 +65,34 @@ function page(wave) {
   const w = ProLeakWaves.create(doc, holder, (to) => { seeks.push(to); return to !== 21; }, { after: () => {} }, wave, (to) => cheats.push(to));
   return { doc, holder, bar, drawn, tips, listeners, seeks, cheats, w };
 }
+
+// The game's icons take their width once loaded: every wave's icon loads, once, as the waves arrive.
+test("every wave's icon loads out of sight as the waves arrive, once each", () => {
+  const p = page();
+  p.w.waves(WAVES);
+  p.w.waves(WAVES);
+  const box = p.doc.getElementById('proleak-waves-icons');
+  assert.ok(box);
+  assert.deepStrictEqual(box.children.map((i) => i.attrs.src), WAVES.waves.map((w) => 'hud/img/' + w.icon));
+});
+
+// An icon of the open bar still loading: once it loads, the bar is held again where it was.
+test('an icon loaded after the bar opened holds the bar again', () => {
+  const p = page();
+  p.w.watching(true);
+  p.w.waves(WAVES);
+  p.holder.refreshMastheadWavesBar(FIVE);
+  const loads = [];
+  p.holder.loading = loads;
+  p.listeners.mouseover({ target: p.bar.children[0] });
+  assert.strictEqual(loads.length, 21);
+  // The layout moves as an icon loads: the bar moves back to keep the wave it kept in place.
+  const kept = p.bar.children[2];
+  const at = kept.getBoundingClientRect().left;
+  kept.index += 3;
+  loads[5]();
+  assert.strictEqual(kept.getBoundingClientRect().left, at);
+});
 
 const WAVES = { waves: Array.from({ length: 21 }, (_, i) => ({ waveNumber: i + 1, icon: 'icons/W' + (i + 1) + '.png', tooltipText: 'Wave ' + (i + 1) })) };
 const FIVE = [3, 4, 5, 6, 7].map((n) => ({ waveNumber: n, icon: 'icons/W' + n + '.png', mythiumReceived: -1, tooltipText: '' }));

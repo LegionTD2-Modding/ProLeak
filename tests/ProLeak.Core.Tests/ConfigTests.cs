@@ -347,6 +347,21 @@ budgets:
     }
 
     [Fact]
+    public void DebugControlsAreOnUnlessTurnedOffAndSavedOnlyWhenOff()
+    {
+        Assert.True(CoreConfig.Load(Path.Combine(_dir, "none.yml")).DebugControls);
+        Assert.False(CoreConfig.Load(Write("controls.yml", "debug_controls: false\n")).DebugControls);
+        var bad = CoreConfig.Load(Write("bad-controls.yml", "debug_controls: maybe\n"));
+        Assert.True(bad.DebugControls);
+        Assert.Contains("debug_controls: expected true or false", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-controls.yml");
+        new CoreConfig { DebugControls = false }.Save(path);
+        Assert.False(CoreConfig.Load(path).DebugControls);
+        new CoreConfig().Save(path);
+        Assert.DoesNotContain("debug_controls", File.ReadAllText(path));
+    }
+
+    [Fact]
     public void AReplayJumpCatchesUpFastestUnlessSetAndIsSavedOnlyWhenSet()
     {
         Assert.Equal(ProLeak.Core.Recording.CatchUp.Fastest, CoreConfig.Load(Path.Combine(_dir, "none.yml")).ReplayCatchUp);

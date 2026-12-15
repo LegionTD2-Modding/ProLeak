@@ -435,8 +435,17 @@ public sealed class WrongThreadException : InvalidOperationException
 
 public sealed class PluginTimeoutException : Exception
 {
-    public PluginTimeoutException(string owner) : base($"{owner} ran past its time budget") => Owner = owner;
+    public PluginTimeoutException(string owner, bool byCaller = false)
+        : base(byCaller ? $"{owner} stopped: its caller ran past its time budget" : $"{owner} ran past its time budget")
+    {
+        Owner = owner;
+        ByCaller = byCaller;
+    }
+
     public string Owner { get; }
+
+    /// <summary>True when a caller's budget ran out while the owner's code ran. Only the caller is charged.</summary>
+    public bool ByCaller { get; }
 }
 
 public sealed class PluginErrorException : Exception

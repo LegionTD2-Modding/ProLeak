@@ -85,7 +85,11 @@ internal sealed class GameServices : IGameServices
         catch (Exception e) when (e is System.IO.IOException || e is UnauthorizedAccessException) { return null; }
     }
 
-    public void UiSend(string json) => _uiSink?.Invoke(json);
+    public void UiSend(string json)
+    {
+        Ui.SendIcons.Hidden.Heard(json);
+        _uiSink?.Invoke(json);
+    }
 
     /// <summary>Set by the plugin at startup.</summary>
     private Ui.Nameplates? _plates;

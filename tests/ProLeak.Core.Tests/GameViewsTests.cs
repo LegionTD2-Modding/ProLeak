@@ -33,4 +33,30 @@ public class GameViewsTests
         Assert.False(GameViews.GameGoesOn("launcher"));
         Assert.False(GameViews.GameGoesOn(null));
     }
+
+    [Fact]
+    public void TheLegionPickOpenedAgainDuringAGameLeavesItGoingOn()
+    {
+        var span = new GameViews.Span();
+        Assert.False(span.Frame("loading"));
+        Assert.False(span.Frame("pregame"));
+        Assert.True(span.Frame("game"));
+        // Shift+B in the Sandbox: the legion pick again, then back to the game.
+        Assert.True(span.Frame("pregame"));
+        Assert.True(span.Frame("mastermindvariants"));
+        Assert.True(span.Frame("game"));
+    }
+
+    [Fact]
+    public void TheEndScreenOrANewLoadingEndsTheGameTheLegionPickReopens()
+    {
+        var span = new GameViews.Span();
+        span.Frame("game");
+        Assert.False(span.Frame("postgame"));
+        Assert.False(span.Frame("pregame"));
+        span.Frame("game");
+        Assert.False(span.Frame("loading"));
+        Assert.False(span.Frame("pregame"));
+        Assert.False(span.Frame("launcher"));
+    }
 }

@@ -7,6 +7,7 @@ using Assets;
 using Assets.Api;
 using Assets.Features.Gameplay;
 using Assets.Features.Hud;
+using Assets.Features.Matchmaking;
 using Assets.States.Objects;
 using ProLeak.Core.Ui;
 using ProLeak.Core.World;
@@ -15,6 +16,7 @@ using aag.Natives;
 using aag.Natives.Api;
 using aag.Natives.Lib.Misc;
 using aag.Natives.Lib.Primitives;
+using ProLeak.Game.LocalServer;
 using ProLeak.Game.World;
 
 namespace ProLeak.Game.Ui;
@@ -46,7 +48,7 @@ internal static class WatchHud
     private static bool _hooked;
     private static bool _wavesSent;
     private static bool _inGame;
-    private static bool _failedOnce;
+    private static readonly HashSet<MethodInfo> Failed = new();
     private static float _next;
     private static string _state = "";
     private static string _layout = "";
@@ -175,12 +177,19 @@ internal static class WatchHud
     public static bool Watching => _watching;
 
     private static bool _gameGoesOn;
+    private static readonly ProLeak.Core.Ui.GameViews.Span GameSpan = new();
 
     // The game's debug mode, which the top bar's waves follow, and what the page was last told.
     private static readonly DebugWaves Debug = new();
     private static bool _debugHooked;
     private static bool _debugShown;
     private static bool _lockShown;
+    private static float _rateShown;
+    private static bool _debugSent;
+    private static bool _controlsShown;
+    // The -wave of a wave clicked during a fight, asked for as the next build phase begins and sent
+    // on the next frame.
+    private static string? _waveAsked;
 
     /// <summary>
     /// Each frame: follows the game watched, and the keys the watching HUD takes. Nothing of the
@@ -201,13 +210,21 @@ internal static class WatchHud
         }
         // A menu over the game (Escape, the options) keeps the marks; leaving the game takes them,
         // and the plugins' king bars, top bar buttons and hidden HUD parts with them.
-        var gameGoesOn = ProLeak.Core.Ui.GameViews.GameGoesOn(HudApi.CurrentView);
+        var gameGoesOn = GameSpan.Frame(HudApi.CurrentView);
         Guard(() => GroundMarks.Tick(gameGoesOn));
         Guard(GroundLines.Tick);
+        Guard(SendIcons.TickHidden);
         if (gameGoesOn != _gameGoesOn)
         {
             _gameGoesOn = gameGoesOn;
-            if (!gameGoesOn) { Send(new Dictionary<string, object?> { ["op"] = "hud.left", ["id"] = "core/hud" }); }
+            if (!gameGoesOn)
+            {
+                Send(new Dictionary<string, object?> { ["op"] = "hud.left", ["id"] = "core/hud" });
+                // The page forgot debug mode and the hidden parts with the game: it hears debug mode
+                // again on the next frame.
+                _debugSent = false;
+                SendIcons.Hidden.Clear();
+            }
         }
         if (inGame) { Guard(Waves); }
         var watching = inGame && ClientApi.IsSpectator();
@@ -220,7 +237,10 @@ internal static class WatchHud
     }
 
     // The game's debug mode, from the texts the server sends: the page's waves set and start a wave
-    // while it is on, and show the wave locked.
+    // while it is on, and show the wave locked. Its buttons show the lock, and its slider the game's
+    // speed (Snapshot.RefreshRate, which the game's own debug plus and minus step from). The first
+    // frame tells the page too, so
+    // the game's log shows the page heard from ProLeak even while debug mode stays off.
     private static void FollowDebug()
     {
         if (!_debugHooked)
@@ -228,32 +248,80 @@ internal static class WatchHud
             _debugHooked = true;
             HudApi.OnDisplayGameText += (header, content, _, _) => Debug.Heard(header, content);
             SpectatorChat.Written += Debug.Wrote;
+            HudApi.OnSetWaveTimerEndTick += (_, _) => _waveAsked ??= Debug.BuildTimer(WatchPhase.Fight);
         }
         Debug.Viewed(HudApi.CurrentView);
-        if (Debug.On == _debugShown && Debug.Locked == _lockShown) { return; }
-        _debugShown = Debug.On;
+        Debug.Fight(WatchPhase.Fight);
+        if (_waveAsked is { } asked)
+        {
+            _waveAsked = null;
+            Guard(() => HudApi.SendInGameChatMessage(asked));
+        }
+        var controls = Controls;
+        var on = Debug.On && controls;
+        var rate = on ? Snapshot.RefreshRate : 0f;
+        if (_debugSent && on == _debugShown && Debug.Locked == _lockShown && rate == _rateShown && controls == _controlsShown) { return; }
+        _debugSent = true;
+        _debugShown = on;
         _lockShown = Debug.Locked;
-        Send(new Dictionary<string, object?> { ["op"] = "waves.debug", ["id"] = "core/waves", ["on"] = Debug.On, ["locked"] = Debug.Locked });
+        _rateShown = rate;
+        _controlsShown = controls;
+        Send(new Dictionary<string, object?>
+        {
+            ["op"] = "waves.debug", ["id"] = "core/waves", ["on"] = on, ["locked"] = Debug.Locked, ["rate"] = rate,
+            ["rates"] = DebugWaves.Rates.Cast<object?>().ToList(), ["controls"] = controls,
+        });
     }
+
+    /// <summary>The debug_controls setting: off, the game played keeps the game's own debug links.</summary>
+    public static Func<bool> DebugControls { get; set; } = () => true;
+
+    // ProLeak's debug controls show in debug mode unless the setting turns them off. A plugin's mode
+    // keeps them whatever the setting.
+    private static bool Controls => DebugControls() || LocalHost.PluginMode;
 
     /// <summary>
     /// A click on wave <paramref name="wave"/> of the top bar while debug mode is on: the game goes
     /// to it (<c>-wave</c>), or starts it if it is the current one (<c>-start</c>), as the game's own
-    /// debug buttons send their commands; during a fight the lanes are cleared first (<c>-clear</c>).
-    /// Nothing while debug mode is off.
+    /// debug buttons send their commands. During a fight the lanes are cleared (<c>-clear</c>) and
+    /// the wave is asked for as the next build phase begins, the game showing it from the click on
+    /// (<see cref="WaveNumberPrefix"/>). Nothing while debug mode is off.
     /// </summary>
     public static void DebugWave(int wave)
     {
+        if (!Controls) { return; }
         foreach (var line in Debug.Commands(wave, HudApi.GetWaveNumber(), WatchPhase.Fight))
         {
-            Guard(() => HudApi.RenderAndSendInGameChatMessage(line, allChat: false));
+            Guard(() => HudApi.SendInGameChatMessage(line));
         }
+        if (Debug.Pending is { } pending && pending != HudApi.GetWaveNumber()) { Guard(() => HudApi.SetWaveNumber(pending)); }
+    }
+
+    // HudApi.SetWaveNumber: a wave clicked during a fight shows until the server sets it.
+    [PatchBody]
+    private static void WaveNumberPrefix(System.Reflection.MethodBase __originalMethod, ref int n)
+    {
+        if (!PatchGuard.Active(__originalMethod)) { return; }
+        try { n = Debug.Shown(n); }
+        catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }
 
     /// <summary>A right click on a wave of the top bar while debug mode is on: the wave locks or unlocks (<c>-lockwave</c>).</summary>
     public static void DebugLock()
     {
-        if (Debug.Lock() is { } line) { Guard(() => HudApi.RenderAndSendInGameChatMessage(line, allChat: false)); }
+        if (Controls && Debug.Lock() is { } line) { Guard(() => HudApi.SendInGameChatMessage(line)); }
+    }
+
+    /// <summary>The Sandbox's button <paramref name="name"/> pressed while debug mode is on: its command goes to the server.</summary>
+    public static void DebugCommand(string? name)
+    {
+        if (Controls && Debug.Command(name) is { } line) { Guard(() => HudApi.SendInGameChatMessage(line)); }
+    }
+
+    /// <summary>The Sandbox's speed slider let go on <paramref name="rate"/> while debug mode is on: the game goes at that speed (<c>-playback</c>).</summary>
+    public static void DebugRate(float rate)
+    {
+        if (Controls && Debug.Rate(rate) is { } line) { Guard(() => HudApi.SendInGameChatMessage(line)); }
     }
 
     // A frame of the game watched: the marks on its ground, the build grid, and the page every so often.
@@ -871,26 +939,26 @@ internal static class WatchHud
         }
     }
 
-    /// <summary>The game's methods the watching HUD steps in front of, installed once the game has started.</summary>
+    /// <summary>The game's methods the watching HUD and debug mode step in front of, installed once the game has started.</summary>
     public static void Patch(GameAssets.LatePatches late)
     {
         late.Prefix("watch.scoreboard", "camera", typeof(WatchHud), nameof(ScoreboardPrefix));
         late.Prefix("watch.focus", "camera", typeof(WatchHud), nameof(FocusPrefix));
+        late.Prefix("debug.wave-number", "ui", typeof(WatchHud), nameof(WaveNumberPrefix));
     }
 
     private static void Send(Dictionary<string, object?> message) => ToUi?.Invoke(Json(message));
 
     private static string Json(Dictionary<string, object?> message) => ProLeak.Core.Text.Json.Write(message);
 
-    // A failure is told once; the game and the rest of the HUD go on.
+    // Each step's first failure is told, naming the step; the game and the rest of the HUD go on.
     private static void Guard(Action step)
     {
         try { step(); }
         catch (Exception e) when (!(e is OutOfMemoryException))
         {
-            if (_failedOnce) { return; }
-            _failedOnce = true;
-            Problem?.Invoke(e.GetBaseException().Message);
+            if (!Failed.Add(step.Method)) { return; }
+            Problem?.Invoke(step.Method.Name + ": " + e.GetBaseException());
         }
     }
 }

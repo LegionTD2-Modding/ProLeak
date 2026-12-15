@@ -363,6 +363,22 @@ public class PluginManagerTests : System.IDisposable
     }
 
     [Fact]
+    public void AHandlerCutShortByItsCallersBudgetIsNeverCounted()
+    {
+        var id = PluginKit.UniqueId("cut");
+        PluginKit.Write(Plugins, id, "from proleak import log\ndef on_timeout(where):\n    log.info('timed out in ' + where)\n");
+        Load(id);
+        for (var i = 0; i < PluginManager.Overruns; i++)
+        {
+            _f.Main.Run(() => _f.Runtime.Plugins.OnHandlerException(id, "chat.send", new PluginTimeoutException(id, byCaller: true)));
+            Assert.True(_f.Runtime.Plugins.IsRunning(id));
+            Frame();
+        }
+        Assert.Equal(PluginManager.Overruns, _f.Ring.Snapshot(id).Count(r => r.Message == "timed out in chat.send"));
+        Assert.DoesNotContain(_f.Ring.Snapshot(id), r => r.Level == ProLeak.Core.Logging.LogLevel.Error);
+    }
+
+    [Fact]
     public void BlockingCallInAHandlerIsRefusedAndCounted()
     {
         var id = PluginKit.UniqueId("sleep");

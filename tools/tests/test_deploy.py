@@ -61,12 +61,12 @@ def test_print_finds_the_game_in_steams_libraries_and_versions_past_the_newest_t
     run = deploy(repo, home)
     assert run.returncode == 0, run.stderr
     assert run.stdout == f"game: {found}\nassemblies: {found}/Legion TD 2_Data/Managed\nversion: 0.2.11-dev\n"
-    # A folder given wins over the libraries; without tags the version starts from the project's,
-    # so a plugin asking for that version takes the build.
+    # A folder given wins over the libraries; without tags the version is the project's, so a
+    # plugin asking for that version takes the build.
     other = game(tmp_path / "elsewhere")
     run = deploy(checkout(tmp_path / "untagged", []), home, str(other))
     assert run.returncode == 0, run.stderr
-    assert run.stdout.splitlines()[::2] == [f"game: {other}", "version: 0.1.1-dev"]
+    assert run.stdout.splitlines()[::2] == [f"game: {other}", "version: 0.1.0-dev"]
     # Without either, it refuses to guess one.
     run = deploy(checkout(tmp_path / "bare", [], version=None), home, str(other))
     assert run.returncode != 0
@@ -82,10 +82,23 @@ def test_a_copy_without_git_takes_its_version_from_the_tags_it_is_given(tmp_path
     folder = str(game(tmp_path / "g"))
     run = deploy(copy, home, folder)
     assert run.returncode == 0, run.stderr
-    assert "version: 0.1.1-dev" in run.stdout.splitlines()
+    assert "version: 0.1.0-dev" in run.stdout.splitlines()
     run = deploy(copy, home, "--tags", str(tagged), folder)
     assert run.returncode == 0, run.stderr
     assert "version: 0.3.5-dev" in run.stdout.splitlines()
+
+
+def test_the_projects_version_wins_when_it_is_past_the_newest_tag(tmp_path):
+    home = tmp_path / "home"
+    home.mkdir()
+    folder = str(game(tmp_path / "g"))
+    run = deploy(checkout(tmp_path / "planned", ["v0.4.0"], version="0.5.0"), home, folder)
+    assert run.returncode == 0, run.stderr
+    assert "version: 0.5.0-dev" in run.stdout.splitlines()
+    # Once that release is tagged, the next build is past it.
+    run = deploy(checkout(tmp_path / "released", ["v0.4.0", "v0.5.0"], version="0.5.0"), home, folder)
+    assert run.returncode == 0, run.stderr
+    assert "version: 0.5.1-dev" in run.stdout.splitlines()
 
 
 def test_tags_from_a_folder_that_has_none_are_refused(tmp_path):

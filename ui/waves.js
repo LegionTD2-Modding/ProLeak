@@ -16,6 +16,7 @@
 var ProLeakWaves = (function () {
   'use strict';
   var BadgesId = 'proleak-waves-badges';
+  var IconsId = 'proleak-waves-icons';
   var OpenClass = 'proleak-waves-open';
   var ExtraClass = 'proleak-waves-extra';
   var Cleared = 'hud/img/ui/accept-check.png';
@@ -55,6 +56,8 @@ var ProLeakWaves = (function () {
     // Sudden deaths so far, and in a replay how many the game has in all (null: not known).
     var suddenNow = 0;
     var suddenAll = null;
+    // The wave icons loaded out of sight, by source.
+    var preloaded = {};
 
     function el(tag, className, text) {
       var e = doc.createElement(tag);
@@ -214,9 +217,39 @@ var ProLeakWaves = (function () {
       anchor = r && shownList[0] ? { wave: key(shownList[0]), left: r.left } : null;
     }
 
+    // The game's wave icons set only their height: an icon takes its width once loaded. Every wave's
+    // icon loads, out of sight, as the game's waves arrive, so the open bar is laid out at its full
+    // width the first time it shows.
+    function preload(waves) {
+      var box = doc.getElementById(IconsId);
+      if (!box) {
+        box = el('div', IconsId);
+        box.id = IconsId;
+        doc.body.appendChild(box);
+        preloaded = {};
+      }
+      waves.forEach(function (w) {
+        var src = 'hud/img/' + w.icon;
+        if (!w.icon || preloaded[src]) { return; }
+        preloaded[src] = true;
+        box.appendChild(el('img')).setAttribute('src', src);
+      });
+    }
+
+    // An icon in the open bar loaded after the bar was laid out: the bar is held again.
+    function reholdOnLoad(list) {
+      list.forEach(function (c) {
+        var pic = c.querySelector ? c.querySelector('img.waves-bar-icon') : null;
+        if (!pic || pic.complete !== false || !pic.addEventListener || pic.proleakHeld) { return; }
+        pic.proleakHeld = true;
+        pic.addEventListener('load', function () { if (isOpen()) { badges(); } });
+      });
+    }
+
     // The open bar moved so the kept wave is where it was.
     function hold() {
       var list = containers();
+      reholdOnLoad(list);
       var at = anchor ? shownList.map(key).indexOf(anchor.wave) : -1;
       var box = at >= 0 ? list[at] : null;
       if (!box || !box.getBoundingClientRect || !box.parentNode) { return; }
@@ -345,6 +378,7 @@ var ProLeakWaves = (function () {
       // which ends every plugin's wish.
       waves: function (m) {
         all = (m.waves || []).slice();
+        preload(all);
         if (!all.length && Object.keys(plugins).length) {
           plugins = {};
           show();

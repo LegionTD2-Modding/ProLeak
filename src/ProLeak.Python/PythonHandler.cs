@@ -56,6 +56,11 @@ public sealed class PythonHandler : IHandler
     {
         var typeName = e.Type.Name;
         var tb = e.Format();
-        return typeName == "PluginTimeout" ? new PluginTimeoutException(owner) : new PluginErrorException(owner, tb);
+        return typeName switch
+        {
+            "PluginTimeout" => new PluginTimeoutException(owner),
+            "CallerTimeout" => new PluginTimeoutException(owner, byCaller: true),
+            _ => new PluginErrorException(owner, tb),
+        };
     }
 }

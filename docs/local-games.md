@@ -127,7 +127,7 @@ local games do not play.
 
 `local_sandbox: true` plays the game as the official sandbox: 10000 gold and mythium, a supply
 cap of 100, an hour to build before the first wave, sales at full value (until the player picks
-the Mastermind) and the debug bar. Its chat commands work as they do there:
+the Mastermind) and debug mode. Its chat commands work as they do there:
 
 | Command | Does |
 |---|---|
@@ -153,10 +153,20 @@ the Mastermind) and the debug bar. Its chat commands work as they do there:
 
 While debug mode is on, the top bar's waves work as they do in a replay: the mouse on them shows
 every wave. A left click on a wave sets the game to it (`-wave N`), and a click on the current wave
-starts it (`-start`). During a fight, a click clears the lanes first (`-clear`, then `-wave N`). A
+starts it (`-start`). During a fight, a click clears the lanes (`-clear`) and sets the wave as the
+next build phase begins, so the game lands on the wave clicked. The top bar shows that wave from
+the click on. A
 right click locks the wave or unlocks it (`-lockwave`), and a padlock shows on the current wave
 while it is locked. Debug mode is on in a sandbox, and once `-debug` turns it on in a custom game
 or in a [game mode](modes.md#chat-commands) that allows it. The official sandbox works the same way.
+
+While debug mode is on, five buttons take the place of the top bar's pause button: Start, Clear,
+Pause, Lock and Help. Pause shows toggled while the game is paused, and Lock while the wave is
+locked. Their commands reach the server without a line in your chat. Under them, a speed slider
+sets the game's speed (`-playback`) to 1/8, 1/4, 1/2, 1, 2, 4 or 8, and the Ready button stands
+under it. The game's own debug links stay hidden in every game. To use the game's own debug links
+instead, turn off **ProLeak's debug controls** under **Special settings** in `Mods > Advanced`
+([settings](settings.md)).
 
 ## Steering inspector
 

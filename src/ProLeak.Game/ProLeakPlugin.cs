@@ -209,9 +209,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ring = Ring,
             Status = () => ProLeak.Core.Text.Json.Write(new System.Collections.Generic.Dictionary<string, object?>
             {
-                ["version"] = CoreVersion.ToString(), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
+                ["version"] = CoreVersion.ToString(), ["build_time"] = BuildVersion.TimeOf(typeof(ProLeakPlugin).Assembly), ["game_built"] = _gameBuilt, ["game_running"] = _gameRunning,
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
+                ["debug_controls"] = Runtime?.Config.DebugControls != false,
                 ["game_menu_opacity"] = Runtime?.Config.GameMenuOpacity ?? ProLeak.Core.Config.CoreConfig.DefaultGameMenuOpacity,
                 ["plugin_handler_ms"] = Runtime?.Config.PluginHandlerMs ?? ProLeak.Core.Config.Budget.Default.HandlerMs,
                 ["modifier_keys"] = Runtime?.Config.ModifierKeys.ToDictionary<KeyValuePair<string, string>, string, object?>(kv => kv.Key, kv => kv.Value)
@@ -293,8 +294,11 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _local.BarChanged += json => runtime.Ui.Send(LogHub.CoreSource, json);
         // A watched game's HUD: whether the overview shows, where the boards go, the players' sends,
         // the waves, and the lanes under the mouse.
-        Ui.WatchHud.ToUi += json => runtime.Ui.Send(LogHub.CoreSource, json);
-        Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "watching: " + problem);
+        Ui.WatchHud.ToUi += json =>
+        {
+            if (runtime.Ui.Send(LogHub.CoreSource, json) is { } refused) { _log.Log(LogHub.CoreSource, CoreLevel.Error, "HUD message refused: " + refused); }
+        };
+        Ui.WatchHud.Problem += problem => _log.Log(LogHub.CoreSource, CoreLevel.Error, "watching: " + problem);
         Ui.WatchHud.DevMode = () => runtime.Config.Dev;
         Ui.WatchHud.FighterSpells = services.Data.FighterSpells;
         Ui.SpectatorOverview.Tuned += line => _log.Log(LogHub.CoreSource, CoreLevel.Info, "cameras: " + line);
@@ -319,6 +323,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.SpectatorAlarms.Patch(services.Store.Late);
         Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         Ui.UiHost.CountCaveSends = () => runtime.Config.CountCaveSends;
+        Ui.WatchHud.DebugControls = () => runtime.Config.DebugControls;
         _local.ReplayCatchUp = () => runtime.Config.ReplayCatchUp;
         _local.ReplayStart = () => runtime.Config;
         Ui.WatchHud.AutotabSetting = () => runtime.Config.ReplayAutotab;

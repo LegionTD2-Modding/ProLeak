@@ -121,6 +121,7 @@ public sealed class ProLeakRuntime
         services.SetDev = runtime.SetDev;
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
+        services.SetDebugControls = runtime.SetDebugControls;
         services.SetGameMenuOpacity = runtime.SetGameMenuOpacity;
         services.SetLocalChoice = runtime.SetLocalChoice;
         services.SetPluginHandlerMs = runtime.SetPluginHandlerMs;
@@ -203,6 +204,14 @@ public sealed class ProLeakRuntime
     {
         if (Config.CountCaveSends == on) { return; }
         Config.CountCaveSends = on;
+        Config.Save(Paths.CoreConfigPath);
+    }
+
+    /// <summary>Main thread. Turns ProLeak's debug controls on or off and saves it; the game's HUD follows on its next frame.</summary>
+    public void SetDebugControls(bool on)
+    {
+        if (Config.DebugControls == on) { return; }
+        Config.DebugControls = on;
         Config.Save(Paths.CoreConfigPath);
     }
 

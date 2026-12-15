@@ -693,10 +693,37 @@
   {
   } // end of method NetworkClientMessageReceivedEvent::EndInvoke
 } // end of class aag.Natives.NetworkClientMessageReceivedEvent
+.class public auto ansi sealed aag.Natives.SetWaveTimerTickEvent
+       extends [mscorlib]System.MulticastDelegate
+{
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor(object 'object',
+                               native int 'method') runtime managed
+  {
+  } // end of method SetWaveTimerTickEvent::.ctor
+  .method public hidebysig newslot virtual
+          instance void  Invoke(int64 endTick,
+                                bool isPaused) runtime managed
+  {
+  } // end of method SetWaveTimerTickEvent::Invoke
+  .method public hidebysig newslot virtual
+          instance class [mscorlib]System.IAsyncResult
+          BeginInvoke(int64 endTick,
+                      bool isPaused,
+                      class [mscorlib]System.AsyncCallback callback,
+                      object 'object') runtime managed
+  {
+  } // end of method SetWaveTimerTickEvent::BeginInvoke
+  .method public hidebysig newslot virtual
+          instance void  EndInvoke(class [mscorlib]System.IAsyncResult result) runtime managed
+  {
+  } // end of method SetWaveTimerTickEvent::EndInvoke
+} // end of class aag.Natives.SetWaveTimerTickEvent
 .class public abstract auto ansi sealed aag.Natives.Snapshot
        extends [mscorlib]System.Object
 {
   .field public static int64 ExpirationTime
+  .field public static float32 RefreshRate
   .field public static initonly class aag.Natives.Lib.Properties.UnitProperties[] UnitProperties
   .field public static initonly class aag.Natives.Lib.Properties.PlayerProperties[] PlayerProperties
   .field public static initonly class aag.Natives.Lib.Collections.PulseTimeline`1<class aag.Natives.Lib.Primitives.ChatMessage> ChatHistory

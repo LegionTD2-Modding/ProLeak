@@ -1,13 +1,17 @@
-// Plugins' additions to the game's own HUD, in the game's own looks: a thin bar under a king's
-// life bar (each side's, one per plugin), buttons under the top bar's pause button (the look of
-// the replay's wave buttons), parts of the HUD hidden while a plugin asks (the Ready button, the
-// bottom bar's fighter buttons), a button on a game screen (the weekly challenge's), lines and
-// buttons in the game's Objectives panel after its own, and the game's own Ready button. The
-// game's debug links stand in a row under the top bar, above the Ready button, and the plugins'
-// buttons under them. A click on a button goes back to its plugin as hud.click. Each time the game
-// draws its top bar or its Objectives panel again, the bars, buttons and objectives are put back
-// where they belong. Leaving the game takes the bars, the buttons, the objectives and the hidden
-// parts away; the screens' buttons stay.
+// Plugins' additions to the game's own HUD, in the game's own looks: a thin bar under a king's life
+// bar (each side's, one per plugin), buttons under the top bar's pause button (the look of the
+// replay's wave buttons), parts of the HUD hidden while a plugin asks (the Ready button, the bottom
+// bar's fighter buttons), a button on a game screen (the weekly challenge's), lines and buttons in
+// the game's Objectives panel after its own, and the game's own Ready button. The game's debug
+// links stay hidden, unless the debug_controls setting is off: then the game keeps its own debug
+// links and none of the tiles below show. While debug mode is on, five tiles stand on the top
+// bar's pause button in its place: Start, Clear, Pause, Lock and Help (Pause and Lock toggled while the game is paused or the
+// wave locked, each lit while the mouse is on it). Under them the replay's speed slider stands for
+// the game's plus and minus, its knob on the game's speed, and the Ready button and the plugins'
+// buttons go under it. A click on a plugin's button goes
+// back to its plugin as hud.click. Each time the game draws its top bar or its Objectives panel
+// again, the bars, buttons and objectives are put back where they belong. Leaving the game takes
+// the bars, the buttons, the objectives and the hidden parts away. The screens' buttons stay.
 var ProLeakHud = (function () {
   'use strict';
   var ButtonsId = 'proleak-hud-buttons';
@@ -19,6 +23,26 @@ var ProLeakHud = (function () {
   };
   // The game screens a plugin may add a button to, by the game's view class.
   var Screens = { weekly_challenge: 'WeeklyChallengeView' };
+  // The debug tiles, left to right: Pause and Lock show toggled while the game is paused or
+  // its wave locked.
+  var SandboxButtons = ['start', 'clear', 'pause', 'lock', 'help'];
+  var SandboxButtonsId = 'proleak-sandbox-buttons';
+  // Every look of the debug tiles (proleak.css), each with its hover look: loaded out of sight
+  // as the page opens, so the first game draws them at once.
+  var SandboxLooks = ['start', 'clear', 'pause', 'pause-on', 'unlock', 'lock', 'help'];
+  var SandboxTilesId = 'proleak-sandbox-tiles';
+  // Where the game draws its pause button at its smallest UI scale, while it has not drawn it yet:
+  // its height in px, and how far its bottom stands under the Wave view's.
+  var PauseHeight = 19;
+  var PauseBelow = 3;
+  var SandboxSpeedId = 'proleak-sandbox-speed';
+  // The game's debug links stay hidden, whenever the game draws them.
+  var LinksStyle = '#Masthead .debug-link { display: none !important; }';
+  // While debug mode is on the pause button gives way to the tiles. It keeps its place, unseen:
+  // the tiles stand on it.
+  var SandboxStyle = '#Masthead .Wave img.pause { visibility: hidden !important; pointer-events: none !important; }';
+  // The speed slider (speed.js).
+  var Speed = typeof ProLeakSpeed !== 'undefined' ? ProLeakSpeed : require('./speed.js');
   // A plugin's objective button runs this action, followed by its id and key as JSON; the
   // panel's line and button are told apart by their total (-1 a line, -2 a button).
   var Action = 'proleak:';
@@ -31,6 +55,10 @@ var ProLeakHud = (function () {
 
   // send(message) reaches ProLeak; redraw is a ProLeakRedraw.
   function create(doc, win, send, redraw) {
+    // The game's log keeps the page's console.
+    function log(line) {
+      if (win.console && win.console.log) { win.console.log(line); }
+    }
     var bars = {};      // id -> { side, value, image, outer, fill }
     var buttons = {};   // id -> [{ key, label }]
     var hidden = {};    // id -> [part]
@@ -42,6 +70,21 @@ var ProLeakHud = (function () {
     var gameObjectives = [];  // the game's own list, as it last sent it
     var objectivesHooked = false;
     var ready = {};           // id -> the text over the Ready button
+    var sandboxShown = false; // the debug tiles stand on the pause button
+    // The game's debug mode, as ProLeak last told it, and whether ProLeak's debug controls stand in
+    // for the game's own (the debug_controls setting).
+    var debug = { locked: false, paused: false, rate: 1, rates: [], sandbox: false, controls: true };
+    var sandboxButtons = null;
+    var sandboxToggles = {};  // name -> the Pause and Lock buttons, drawn toggled or not
+    var sandboxSpeed = null;
+    var shownNotch = null;    // the rates and notch the slider was drawn with
+    var slider = Speed.create(doc, function (rate) {
+      if (rate !== debug.rates[Speed.nearest(debug.rates, debug.rate)]) { send({ op: 'waves.cheat', id: 'core/waves', rate: rate }); }
+    });
+    if (doc.addEventListener) {
+      doc.addEventListener('mousemove', function (e) { slider.move(e); });
+      doc.addEventListener('mouseup', function () { slider.release(); });
+    }
 
     function kingBar(side) {
       var cover = doc.getElementById(side === 'west' ? 'LeftKingGlowCover' : 'RightKingGlowCover');
@@ -84,36 +127,167 @@ var ProLeakHud = (function () {
       });
     }
 
-    // The game's debug links (Start, Clear, Lock and the rest), which it draws left of the top bar
-    // while its debug mode is on: the top bar's child whose first child is one of them.
-    function debugRow(masthead) {
+    // The game's debug links (Start, Clear, Lock and the rest), which its Wave view draws left of
+    // the top bar while its debug mode is on: the element in the top bar, its views' roots
+    // included, whose first child is one of them.
+    function debugRow(masthead, depth) {
       var kids = masthead.children || [];
       for (var i = 0; i < kids.length; i++) {
+        if (kids[i] === box) { continue; }
         var first = kids[i].children && kids[i].children[0];
-        if (kids[i] !== box && first && first.className && String(first.className).indexOf('debug-link') >= 0) { return kids[i]; }
+        if (first && first.className && String(first.className).indexOf('debug-link') >= 0) { return kids[i]; }
+        var deeper = (depth || 0) < 1 ? debugRow(kids[i], (depth || 0) + 1) : null;
+        if (deeper) { return deeper; }
       }
       return null;
     }
 
-    // The debug links go in a row under the top bar, above the Ready button, and the plugins'
-    // buttons under them.
+    // The plugins' buttons go under the top bar, or under the speed slider while debug mode is on.
+    // The game's debug links stay hidden (the tiles stand on the pause button in their place) unless
+    // ProLeak's debug controls are off, when the game shows them as its own.
     function placeButtons() {
       var masthead = doc.getElementById('Masthead');
       if (!masthead) { return; }
       var row = debugRow(masthead);
-      if (row) {
-        row.style.left = '50%';
-        row.style.top = '100%';
-        row.style.transform = 'translateX(-50%)';
-        row.style.marginTop = '2px';
-        row.style.whiteSpace = 'nowrap';
-        row.style.textAlign = 'center';
-        var links = row.children || [];
-        for (var i = 0; i < links.length; i++) { links[i].style.display = 'inline-block'; }
+      var sandbox = debug.sandbox;
+      if (row) { row.style.display = debug.controls ? 'none' : ''; }
+      var wave = sandbox && doc.querySelector ? doc.querySelector('#Masthead .Wave') : null;
+      if (sandbox !== sandboxShown) {
+        sandboxShown = sandbox;
+        log('ProLeak debug tiles: ' + (sandbox ? (wave ? 'shown' : 'no top bar wave view') : 'hidden'));
       }
+      placeSandbox(wave, masthead);
+      placeReady();
       if (!box) { return; }
       if (box.parentNode !== masthead) { masthead.appendChild(box); }
-      box.style.marginTop = (row ? row.getBoundingClientRect().height + 4 : 2) + 'px';
+      var below = 2;
+      if (sandboxSpeed) {
+        below = Math.max(2, sandboxSpeed.getBoundingClientRect().bottom - masthead.getBoundingClientRect().bottom + 2);
+      }
+      box.style.marginTop = below + 'px';
+    }
+
+    function drop(node) {
+      if (node && node.parentNode) { node.parentNode.removeChild(node); }
+      return null;
+    }
+
+    function sandboxClass(name) {
+      var look = name;
+      if (name === 'lock') { look = debug.locked ? 'lock' : 'unlock'; }
+      if (name === 'pause') { look = debug.paused ? 'pause-on' : 'pause'; }
+      return 'proleak-sandbox-button proleak-sandbox-' + look;
+    }
+
+    // Each tile at the size of the game's pause button, the gaps growing with it.
+    function sizeSandbox(width, height) {
+      var w = Math.round(width) + 'px';
+      var h = Math.round(height) + 'px';
+      var gap = Math.round(3 * width / 20) + 'px';
+      sandboxButtons.style.height = h;
+      var tiles = sandboxButtons.children || [];
+      for (var i = 0; i < tiles.length; i++) {
+        var st = tiles[i].style;
+        if (st.width === w && st.height === h) { continue; }
+        st.width = w;
+        st.height = h;
+        st.backgroundSize = w + ' ' + h;
+        st.marginLeft = gap;
+        st.marginRight = gap;
+      }
+    }
+
+    // A press: Pause is the game's own pause button, the others its debug commands, sent through
+    // ProLeak so the chat stays clear of them.
+    function pressSandbox(name) {
+      if (name === 'pause') {
+        if (win.engine && typeof win.engine.call === 'function') { win.engine.call('OnTogglePauseGame'); }
+      } else if (name === 'lock') {
+        send({ op: 'waves.cheat', id: 'core/waves', lock: true });
+      } else {
+        send({ op: 'waves.cheat', id: 'core/waves', command: name });
+      }
+    }
+
+    // The Sandbox's buttons, centred on the top bar's pause button in place of it. The row stands in
+    // the top bar, outside the game's Wave view, so the mouse on it (gaps included) leaves the wave's
+    // tooltip shut.
+    function drawSandboxButtons() {
+      var row = doc.createElement('div');
+      row.id = SandboxButtonsId;
+      row.className = SandboxButtonsId;
+      sandboxToggles = {};
+      SandboxButtons.forEach(function (name) {
+        var button = doc.createElement('span');
+        button.className = sandboxClass(name);
+        if (name === 'lock' || name === 'pause') { sandboxToggles[name] = button; }
+        button.addEventListener('mousedown', function (e) {
+          if (e && e.stopPropagation) { e.stopPropagation(); }
+          pressSandbox(name);
+        });
+        row.appendChild(button);
+      });
+      return row;
+    }
+
+    // The speed slider, drawn again when the game's speed reaches another notch (unless a drag
+    // goes on): the knob stays put while the game is paused.
+    function drawSandboxSpeed(masthead) {
+      var notch = debug.rates.join(',') + '@' + Speed.nearest(debug.rates, debug.rate);
+      if (sandboxSpeed && (notch === shownNotch || slider.dragging())) { return; }
+      sandboxSpeed = drop(sandboxSpeed);
+      shownNotch = notch;
+      if (debug.rates.length === 0) { return; }
+      sandboxSpeed = doc.createElement('div');
+      sandboxSpeed.id = SandboxSpeedId;
+      sandboxSpeed.className = SandboxSpeedId;
+      sandboxSpeed.appendChild(slider.draw(debug.rates, debug.rate));
+      masthead.appendChild(sandboxSpeed);
+    }
+
+    function placeSandbox(wave, masthead) {
+      if (!wave) {
+        sandboxButtons = drop(sandboxButtons);
+        sandboxSpeed = drop(sandboxSpeed);
+        shownNotch = null;
+        return;
+      }
+      if (!sandboxButtons) { sandboxButtons = drawSandboxButtons(); }
+      Object.keys(sandboxToggles).forEach(function (name) {
+        if (sandboxToggles[name].className !== sandboxClass(name)) { sandboxToggles[name].className = sandboxClass(name); }
+      });
+      if (sandboxButtons.parentNode !== masthead) { masthead.appendChild(sandboxButtons); }
+      drawSandboxSpeed(masthead);
+      if (sandboxSpeed && sandboxSpeed.parentNode !== masthead) { masthead.appendChild(sandboxSpeed); }
+      if (!wave.getBoundingClientRect || !masthead.getBoundingClientRect) { return; }
+      // On the game's pause button, at its size (it grows with the UI scale), and the slider right
+      // under the Wave view.
+      var top = masthead.getBoundingClientRect().top;
+      var bottom = wave.getBoundingClientRect().bottom - top;
+      var pause = wave.querySelector ? wave.querySelector('img.pause') : null;
+      var at = pause && pause.getBoundingClientRect ? pause.getBoundingClientRect() : null;
+      if (at && at.height > 0) {
+        sandboxButtons.style.top = (at.top - top) + 'px';
+        sizeSandbox(at.width, at.height);
+      } else {
+        sandboxButtons.style.top = (bottom + PauseBelow - PauseHeight) + 'px';
+      }
+      if (sandboxSpeed) { sandboxSpeed.style.top = bottom + 'px'; }
+    }
+
+    // The game's Ready button stands under the speed slider while it shows, where the game puts it
+    // otherwise.
+    function placeReady() {
+      var button = doc.getElementById('ReadyButton');
+      if (!button || !button.style) { return; }
+      var margin = 0;
+      if (sandboxSpeed && button.getBoundingClientRect && sandboxSpeed.getBoundingClientRect) {
+        var shifted = parseFloat(button.style.marginTop) || 0;
+        var top = button.getBoundingClientRect().top - shifted;
+        margin = Math.max(0, Math.ceil(sandboxSpeed.getBoundingClientRect().bottom + 2 - top));
+      }
+      var wanted = margin > 0 ? margin + 'px' : '';
+      if (button.style.marginTop !== wanted) { button.style.marginTop = wanted; }
     }
 
     function drawButtons() {
@@ -142,16 +316,12 @@ var ProLeakHud = (function () {
     }
 
     function drawHidden() {
-      var css = [];
+      var css = debug.controls ? [LinksStyle] : [];
       Object.keys(Parts).forEach(function (part) {
         var on = Object.keys(hidden).some(function (id) { return hidden[id].indexOf(part) >= 0; });
         if (on) { css.push(Parts[part]); }
       });
-      if (css.length === 0) {
-        if (rule && rule.parentNode) { rule.parentNode.removeChild(rule); }
-        rule = null;
-        return;
-      }
+      if (debug.sandbox) { css.push(SandboxStyle); }
       if (!rule) {
         rule = doc.createElement('style');
         (doc.head || doc.body).appendChild(rule);
@@ -267,6 +437,7 @@ var ProLeakHud = (function () {
 
     // The button the game took away, or drew before it could take the plugin's text, stands again.
     function lookReady(view) {
+      placeReady();
       if (readyHolder() === null || !view || !view.state || (view.state.enabled && !view.state.active)) { return; }
       (win.setTimeout || setTimeout)(showReady, 0);
     }
@@ -275,6 +446,21 @@ var ProLeakHud = (function () {
       placeBars();
       placeButtons();
     }
+
+    function preloadSandbox() {
+      if (!doc.body || doc.getElementById(SandboxTilesId)) { return; }
+      var box = doc.createElement('div');
+      box.id = SandboxTilesId;
+      box.className = SandboxTilesId;
+      SandboxLooks.forEach(function (name) {
+        ['', '-hover'].forEach(function (hover) {
+          box.appendChild(doc.createElement('img')).setAttribute('src', 'proleak/debug/sandbox-' + name + hover + '.png');
+        });
+      });
+      doc.body.appendChild(box);
+    }
+    preloadSandbox();
+    drawHidden();
 
     if (redraw) {
       redraw.after(['Masthead', 'Kings', 'Wave'], look);
@@ -348,6 +534,11 @@ var ProLeakHud = (function () {
       bars = {};
       buttons = {};
       hidden = {};
+      sandboxShown = false;
+      debug = { locked: false, rate: 1, rates: [], sandbox: false, controls: true };
+      sandboxButtons = drop(sandboxButtons);
+      sandboxSpeed = drop(sandboxSpeed);
+      shownNotch = null;
       var hadReady = readyHolder() !== null;
       ready = {};
       if (hadReady && win.bindings && typeof win.bindings.hideReadyButton === 'function') { win.bindings.hideReadyButton(); }
@@ -355,8 +546,24 @@ var ProLeakHud = (function () {
       drawHidden();
     }
 
+    // The game's debug mode (waves.debug): whether it is on, whether its wave is
+    // locked, its speed and the speeds its plus and minus step through. A speed of 0 (paused)
+    // leaves the knob where it was.
+    function debugSet(m) {
+      var on = !!m.on;
+      debug.controls = m.controls !== false;
+      debug.sandbox = on;
+      debug.locked = on && !!m.locked;
+      debug.paused = on && m.rate === 0;
+      debug.rates = on && Array.isArray(m.rates) ? m.rates.filter(function (r) { return typeof r === 'number' && r > 0; }) : [];
+      if (typeof m.rate === 'number' && m.rate > 0) { debug.rate = m.rate; }
+      log('ProLeak debug mode: ' + (on ? 'on' : 'off') + (debug.locked ? ', wave locked' : '') + (debug.controls ? '' : ', the game\'s own controls'));
+      drawHidden();
+      placeButtons();
+    }
+
     return { kingBar: kingBarSet, buttons: buttonsSet, hide: hideSet, screen: screenSet, objectives: objectivesSet, ready: readySet,
-      look: look, left: left };
+      debug: debugSet, look: look, left: left };
   }
 
   return { create: create, Parts: Object.keys(Parts), Screens: Object.keys(Screens) };

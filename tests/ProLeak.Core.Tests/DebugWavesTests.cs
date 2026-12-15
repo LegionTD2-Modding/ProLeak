@@ -76,14 +76,89 @@ public class DebugWavesTests
         Assert.Equal(new[] { "-start" }, waves.Commands(3, 3, fighting: false));
     }
 
-    // -wave alone during a fight leaves the wave's units on the lanes.
+    // -wave alone during a fight leaves the wave's units on the lanes, and the wave's end moves the
+    // game one wave past a -wave sent before it: the wave is asked for as the next build phase begins.
     [Fact]
-    public void DuringAFightAClickClearsTheLanesThenSetsTheWave()
+    public void DuringAFightAClickClearsTheLanesAndSetsTheWaveAsTheNextBuildPhaseBegins()
     {
         var waves = new DebugWaves();
         waves.Heard("debug", Enabled);
-        Assert.Equal(new[] { "-clear", "-wave 7" }, waves.Commands(7, 3, fighting: true));
-        Assert.Equal(new[] { "-clear", "-wave 3" }, waves.Commands(3, 3, fighting: true));
+        waves.Fight(true);
+        Assert.Equal(new[] { "-clear" }, waves.Commands(7, 3, fighting: true));
+        Assert.Equal(7, waves.Shown(3));
+        // The fight ends: the game's day turns to night, then the server moves the game one wave on.
+        waves.Fight(false);
+        Assert.Equal(7, waves.Shown(4));
+        Assert.Equal("-wave 7", waves.BuildTimer(fighting: false));
+        Assert.Null(waves.BuildTimer(fighting: false));
+        Assert.Equal(7, waves.Shown(7));
+        Assert.Null(waves.Pending);
+        Assert.Equal(5, waves.Shown(5));
+    }
+
+    [Fact]
+    public void TheCurrentWaveClickedDuringItsFightIsPlayedAgain()
+    {
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        waves.Fight(true);
+        Assert.Equal(new[] { "-clear" }, waves.Commands(3, 3, fighting: true));
+        waves.Fight(false);
+        Assert.Equal("-wave 3", waves.BuildTimer(fighting: false));
+    }
+
+    // Between a fight's end and the next build phase the game is no longer fighting, yet the wave's
+    // end is still to come: the click waits for the build phase too.
+    [Fact]
+    public void AClickAfterTheFightEndsAndBeforeTheBuildPhaseWaitsForIt()
+    {
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        waves.Fight(true);
+        waves.Fight(false);
+        Assert.Empty(waves.Commands(9, 3, fighting: false));
+        Assert.Equal(9, waves.Shown(4));
+        Assert.Equal("-wave 9", waves.BuildTimer(fighting: false));
+        // In the build phase a click sets the wave at once.
+        Assert.Equal(9, waves.Shown(9));
+        Assert.Equal(new[] { "-wave 2" }, waves.Commands(2, 9, fighting: false));
+    }
+
+    [Fact]
+    public void ALaterClickDuringTheFightTakesThePlaceOfTheFirst()
+    {
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        waves.Fight(true);
+        waves.Commands(7, 3, fighting: true);
+        Assert.Equal(new[] { "-clear" }, waves.Commands(12, 3, fighting: true));
+        waves.Fight(false);
+        Assert.Equal("-wave 12", waves.BuildTimer(fighting: false));
+    }
+
+    [Fact]
+    public void ABuildTimerDuringAFightOrWithNoWaveWaitingAsksForNothing()
+    {
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        Assert.Null(waves.BuildTimer(fighting: false));
+        waves.Fight(true);
+        waves.Commands(7, 3, fighting: true);
+        Assert.Null(waves.BuildTimer(fighting: true));
+        Assert.Equal(4, new DebugWaves().Shown(4));
+    }
+
+    [Fact]
+    public void LeavingTheGameForgetsTheWaveWaiting()
+    {
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        waves.Fight(true);
+        waves.Commands(7, 3, fighting: true);
+        waves.Left();
+        Assert.Null(waves.Pending);
+        Assert.Equal(4, waves.Shown(4));
+        Assert.Null(waves.BuildTimer(fighting: false));
     }
 
     [Theory]
@@ -151,4 +226,53 @@ public class DebugWavesTests
         waves.Left();
         Assert.False(waves.Locked);
     }
+
+    [Theory]
+    [InlineData(0.125f, "-playback 0.125")]
+    [InlineData(0.25f, "-playback 0.25")]
+    [InlineData(0.5f, "-playback 0.5")]
+    [InlineData(1f, "-playback 1.0")]
+    [InlineData(8f, "-playback 8.0")]
+    public void TheSpeedSliderSetsTheSpeedAsTheGamesPlusAndMinusWriteIt(float rate, string line)
+    {
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        Assert.Equal(line, waves.Rate(rate));
+    }
+
+    [Fact]
+    public void TheSpeedSliderSetsNothingWithoutDebugModeOrOffTheGamesSteps()
+    {
+        Assert.Null(new DebugWaves().Rate(2f));
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        Assert.Null(waves.Rate(3f));
+        Assert.Null(waves.Rate(15f));
+    }
+
+    [Theory]
+    [InlineData("start", "-start")]
+    [InlineData("clear", "-clear")]
+    [InlineData("help", "-help")]
+    public void TheSandboxsButtonsSendTheGamesDebugCommands(string name, string line)
+    {
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        Assert.Equal(line, waves.Command(name));
+    }
+
+    [Fact]
+    public void TheSandboxsButtonsSendNothingWithoutDebugModeOrForAnotherName()
+    {
+        Assert.Null(new DebugWaves().Command("start"));
+        var waves = new DebugWaves();
+        waves.Heard("debug", Enabled);
+        Assert.Null(waves.Command("gold 1000"));
+        Assert.Null(waves.Command(null));
+    }
+
+    [Fact]
+    public void TheSpeedSliderStepsFromAnEighthToEight() =>
+        Assert.Equal(new[] { 0.125f, 0.25f, 0.5f, 1f, 2f, 4f, 8f }, DebugWaves.Rates);
+
 }

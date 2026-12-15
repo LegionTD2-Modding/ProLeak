@@ -91,6 +91,8 @@ internal sealed partial class LocalHost
     /// <summary>The local game running hides the map's seasonal decorations (no <c>local_seasonal</c>).</summary>
     internal static bool SeasonalHidden => Active is { _watching: null, _match: not null, _seasonal: false };
 
+    // Whether the local game played is a sandbox game, or null when no local game runs.
+
     private bool _seasonal;
 
     /// <summary>The names the client gives the lanes no one plays in the local game running; null outside one.</summary>
@@ -114,6 +116,9 @@ internal sealed partial class LocalHost
 
     /// <summary>The game mode the game being served plays (<c>plugin:name</c>), or null for the official game.</summary>
     public string? Mode { get; private set; }
+
+    /// <summary>A plugin's mode is played on this computer.</summary>
+    internal static bool PluginMode => Active is { _watching: null, _match: not null, Mode: not null };
 
     /// <summary>Friends who play at their own clients, over Steam; null where Steam is not running.</summary>
     public Net.Friends? Friends { get; set; }

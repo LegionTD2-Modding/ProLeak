@@ -3,7 +3,8 @@
 // componentDidUpdate and componentWillUnmount wrapped once, and a resize of the window runs every
 // function too. React looks these methods up on the instance at each mount, update and unmount,
 // so wrapping the class's prototype reaches the views already shown as well as the next. A view
-// taken away runs them on the next tick, once it has left the page.
+// taken away runs them on the next tick, once it has left the page. A function that throws leaves
+// the game's view drawn, and its first failure goes to the page's console (the game's log).
 var ProLeakRedraw = (function () {
   'use strict';
   var Hooks = ['componentDidMount', 'componentDidUpdate', 'componentWillUnmount'];
@@ -11,11 +12,20 @@ var ProLeakRedraw = (function () {
   function create(win) {
     var subscribers = {};   // view name -> [fn]
     var wrapped = {};
+    var failed = [];        // the functions whose failure was told
+
+    function guarded(name, fn, view) {
+      try {
+        fn(view);
+      } catch (e) {
+        if (failed.indexOf(fn) >= 0) { return; }
+        failed.push(fn);
+        if (win.console && win.console.log) { win.console.log('ProLeak redraw after ' + name + ': ' + e + (e && e.stack ? ' ' + e.stack : '')); }
+      }
+    }
 
     function run(name, view) {
-      (subscribers[name] || []).slice().forEach(function (fn) {
-        try { fn(view); } catch (e) { /* the game's view draws on */ }
-      });
+      (subscribers[name] || []).slice().forEach(function (fn) { guarded(name, fn, view); });
     }
 
     function wrap(name) {
@@ -53,9 +63,7 @@ var ProLeakRedraw = (function () {
         Object.keys(subscribers).forEach(function (name) {
           subscribers[name].forEach(function (fn) { if (all.indexOf(fn) < 0) { all.push(fn); } });
         });
-        all.forEach(function (fn) {
-          try { fn(); } catch (e) { /* the page goes on */ }
-        });
+        all.forEach(function (fn) { guarded('resize', fn); });
       });
     }
 

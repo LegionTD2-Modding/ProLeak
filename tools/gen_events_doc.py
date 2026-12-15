@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
-"""Writes docs/events/*.md from catalog/events.json and removes pages it no longer writes."""
+"""Writes docs/events/*.md from catalog/events.json and removes pages it no longer writes.
+
+Each event ends with its example, folded: a game event's from catalog/event-examples.md, a network
+message's written from its fields.
+"""
 import json
+import keyword
 import pathlib
 import re
 
@@ -46,7 +51,43 @@ def type_of(field):
     return f"`{_TYPES[field['type']]}`"
 
 
-def event(e):
+# An example in catalog/event-examples.md: the event's heading, then its Python block.
+_EXAMPLE = re.compile(r"^## (\S+)\n\n```python\n(.*?)^```$", re.M | re.S)
+# The widest line of an example, as the API reference's examples keep it.
+EXAMPLE_WIDTH = 76
+
+
+def read_examples(text):
+    """{event name: code} from the examples file's text."""
+    return {m.group(1): m.group(2).rstrip("\n") for m in _EXAMPLE.finditer(text)}
+
+
+def _snake(name):
+    """A message class's name as a handler's name: AckServerTimeMessage gives ack_server_time."""
+    base = name[:-len("Message")] if name.endswith("Message") and name != "Message" else name
+    snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", base).lower()
+    return snake + "_message" if keyword.iskeyword(snake) else snake
+
+
+def net_example(e):
+    """A network message's example: a handler logging its first fields, as many as fit."""
+    head = ["from proleak import log, on", "", "", f'@on("{e["name"]}")',
+            f"def {_snake(e['name'].split('.', 2)[2])}(ev):"]
+    names = [f["name"] for f in e["fields"]]
+    for count in range(min(3, len(names)), 0, -1):
+        line = '    log.info(f"' + " ".join(f"{{ev.{n}=}}" for n in names[:count]) + '")'
+        if len(line) <= EXAMPLE_WIDTH:
+            return "\n".join(head + [line])
+    return "\n".join(head + ["    log.info(ev.fields())" if names else "    log.info(ev.name)"])
+
+
+def folded(code):
+    """An example folded under its event, as the API reference folds one under its entry."""
+    lines = ["```python"] + code.split("\n") + ["```"]
+    return ['??? example "Example"', ""] + ["    " + line if line else "" for line in lines] + [""]
+
+
+def event(e, examples=None):
     if e.get("post_only"):
         flags = ["raised after the game acts only (no `pre=True`)"]
     else:
@@ -73,6 +114,9 @@ def event(e):
                 notes += " " + _REFERS[f["refers"]]
             out.append(f"| `{f['name']}` | {type_of(f)} | {'yes' if f['editable'] else 'no'} | {notes} |")
         out.append("")
+    code = (examples or {}).get(e["name"]) if e["origin"] == "curated" else net_example(e)
+    if code:
+        out += folded(code)
     return out
 
 
@@ -98,17 +142,17 @@ _GROUPS = (
 )
 
 
-def render(events):
+def render(events, examples=None):
     pages = {}
     index = ["# Events", "",
              "Each event lists its phases (before and after the game acts, or after only), whether "
-             "it can be cancelled and what that needs, and its fields.", ""]
+             "it can be cancelled and what that needs, its fields and an example.", ""]
     for name, title, about, keep in _GROUPS:
         group = [e for e in events if keep(e)]
         index.append(f"- [{title}]({name}): {len(group)} events. {about}")
         out = [f"# {title}", "", about, ""]
         for e in group:
-            out += event(e)
+            out += event(e, examples)
         pages[name] = _front(name) + "\n".join(out).rstrip("\n") + "\n"
     pages["index.md"] = _front("index.md") + "\n".join(index) + "\n"
     return pages
@@ -116,7 +160,7 @@ def render(events):
 
 if __name__ == "__main__":
     events = json.loads((ROOT / "catalog" / "events.json").read_text())
-    pages = render(events)
+    pages = render(events, read_examples((ROOT / "catalog" / "event-examples.md").read_text()))
     target = ROOT / "docs" / "events"
     target.mkdir(exist_ok=True)
     for path in target.glob("*.md"):

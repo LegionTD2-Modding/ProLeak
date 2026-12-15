@@ -13,9 +13,10 @@
 #   --tags DIR      the git checkout whose v* tags give the version in place of this tree's
 #                   (it must hold one)
 #   --print         prints what it would build and install, and builds nothing
-# Relative paths start from the folder it runs in. The build's version is one patch past the
-# newest v* tag, with -dev (v0.1.0 gives 0.1.1-dev): ProLeak's update at start replaces it only
-# once a newer release is out. Without a tag it starts from the <Version> of Directory.Build.props.
+# Relative paths start from the folder it runs in. The build's version is the release it leads to,
+# with -dev: one patch past the newest v* tag (v0.1.0 gives 0.1.1-dev), or the <Version> of
+# Directory.Build.props when that is higher (0.5.0 gives 0.5.0-dev). ProLeak's update at start
+# replaces it only once a newer release is out.
 # Git is only read, never written.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -85,13 +86,14 @@ fi
 
 latest=$(git -C "${tags:-$root}" tag --list 'v[0-9]*' --sort=-version:refname 2>/dev/null | head -n1 || true)
 [ -n "$latest" ] || [ -z "$tags" ] || { echo "deploy: no v* tag in $tags" >&2; exit 1; }
+planned=$(sed -n 's|.*<Version>\([0-9]*\.[0-9]*\.[0-9]*\)</Version>.*|\1|p' "$root/Directory.Build.props" 2>/dev/null | head -n1 || true)
+next=""
 if [ -n "$latest" ]; then
   core=$(printf '%s\n' "${latest#v}" | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' || true)
-else
-  core=$(sed -n 's|.*<Version>\([0-9]*\.[0-9]*\.[0-9]*\)</Version>.*|\1|p' "$root/Directory.Build.props" 2>/dev/null | head -n1 || true)
+  [ -z "$core" ] || next="${core%.*}.$(( ${core##*.} + 1 ))"
 fi
-[ -n "$core" ] || { echo "deploy: no v* tag and no <Version> in Directory.Build.props to start the version from" >&2; exit 1; }
-version="${core%.*}.$(( ${core##*.} + 1 ))-dev"
+[ -n "$next$planned" ] || { echo "deploy: no v* tag and no <Version> in Directory.Build.props to start the version from" >&2; exit 1; }
+version="$(printf '%s\n' $next $planned | sort -V | tail -n1)-dev"
 
 # The rsync rules that copy only the files git tracks in a plugin folder (each file and the folders
 # above it), as an install lays them out: the bundle folder's sources stay out and the bundle built

@@ -73,6 +73,25 @@ public class HostTests
     }
 
     [Fact]
+    public void AHandlerCutShortByItsCallersBudgetIsNotTheOneCharged()
+    {
+        var inner = Def("def h(ev):\n    while True:\n        pass\n", "h");
+        using var innerSub = _f.Bus.Subscribe("chat.send", Phase.Pre, new PythonHandler(_f.Host, "t.inner", 0, inner, () => 10_000));
+        Action send = () => _f.Bus.Pre("chat.send", Chat(), 1);
+        var outer = _f.Main.Run(() => _f.Host.Run(() =>
+        {
+            using var scope = Py.CreateScope();
+            scope.Set("send", send.ToPython());
+            scope.Exec("def h(ev):\n    send()\n");
+            return scope.Get("h");
+        }));
+        using var outerSub = _f.Bus.Subscribe("chat.send", Phase.Post, new PythonHandler(_f.Host, "t.outer", 0, outer, () => 50));
+        _f.Main.Run(() => _f.Bus.Post("chat.send", Chat(), 1));
+        Assert.True(Assert.IsType<PluginTimeoutException>(_f.Faults.Single(x => x.Owner == "t.inner").Error).ByCaller);
+        Assert.False(Assert.IsType<PluginTimeoutException>(_f.Faults.Single(x => x.Owner == "t.outer").Error).ByCaller);
+    }
+
+    [Fact]
     public void ReadOnlyEditMapsToProLeakError()
     {
         var fn = Def(

@@ -79,6 +79,14 @@ public sealed class CoreConfig
     /// </summary>
     public bool CountCaveSends { get; set; } = true;
 
+    /// <summary>
+    /// ProLeak's debug controls in a game played in debug mode (<c>debug_controls:</c>, on unless
+    /// set to false): the tiles and speed slider on the pause button, and the top bar's waves that
+    /// show on the mouse, set, start and lock a wave. Off, the game's own debug links stay. A
+    /// plugin's mode and a watched game keep them either way.
+    /// </summary>
+    public bool DebugControls { get; set; } = true;
+
     /// <summary>The game menu background's opacity a new player gets, in percent.</summary>
     public const int DefaultGameMenuOpacity = 75;
 
@@ -301,6 +309,10 @@ public sealed class CoreConfig
                 case "drift_dump":
                     if (scalar == "true" || scalar == "false") { c.DriftDump = scalar == "true"; }
                     else { c._warnings.Add("drift_dump: expected true or false"); }
+                    break;
+                case "debug_controls":
+                    if (scalar == "true" || scalar == "false") { c.DebugControls = scalar == "true"; }
+                    else { c._warnings.Add("debug_controls: expected true or false"); }
                     break;
                 case "count_cave_sends":
                     if (scalar == "true" || scalar == "false") { c.CountCaveSends = scalar == "true"; }
@@ -530,6 +542,7 @@ public sealed class CoreConfig
         if (!Record) { root.Add("record", "false"); }
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
+        if (!DebugControls) { root.Add("debug_controls", "false"); }
         if (PluginHandlerMs != Budget.Default.HandlerMs) { root.Add("plugin_handler_ms", PluginHandlerMs.ToString(CultureInfo.InvariantCulture)); }
         if (GameMenuOpacity != DefaultGameMenuOpacity) { root.Add("game_menu_opacity", GameMenuOpacity.ToString(CultureInfo.InvariantCulture)); }
         foreach (var modifier in ModifierBinds.Modifiers.Where(ModifierKeys.ContainsKey)) { root.Add(modifier + "_key", ModifierKeys[modifier]); }

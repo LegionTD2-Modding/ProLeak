@@ -9,6 +9,8 @@ function node(tag, id) {
     appendChild(c) { if (c.parentNode) { c.parentNode.removeChild(c); } c.parentNode = this; this.children.push(c); return c; },
     removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; },
     addEventListener(name, fn) { this.listeners[name] = fn; },
+    attrs: {},
+    setAttribute(name, value) { this.attrs = Object.assign({}, this.attrs, { [name]: value }); },
     getBoundingClientRect() { return this.rect || { left: 0, top: 0, bottom: 0, width: 0 }; },
     querySelector(sel) { return sel === '.progress-container' ? this.children.find((c) => c.className === 'progress-container') || null : null; },
   };
@@ -28,8 +30,10 @@ function page() {
     bar.className = 'progress-container';
     bar.rect = { left, top: 10, bottom: 30, width: 200 };
   }
+  const listeners = {};
   const doc = {
-    body, head,
+    body, head, listeners,
+    addEventListener: (name, fn) => { listeners[name] = fn; },
     createElement: (tag) => node(tag),
     getElementById: (id) => all(body).concat(all(head)).find((n) => n.id === id) || null,
   };
@@ -92,7 +96,8 @@ test('a hidden part stays hidden while any plugin asks', () => {
   t.h.hide({ id: 'c.d/hide', parts: [] });
   assert.ok(rule.textContent.indexOf('#ReadyButton') >= 0 && rule.textContent.indexOf('#DashboardWindow') < 0);
   t.h.hide({ id: 'a.b/hide', parts: [] });
-  assert.strictEqual(t.head.children.length, 0);
+  // The game's debug links stay hidden by the same rule.
+  assert.ok(rule.textContent.indexOf('#ReadyButton') < 0 && rule.textContent.indexOf('.debug-link') >= 0);
 });
 
 test('a screen button is drawn by the screen and a click goes back to its plugin', () => {
@@ -140,7 +145,7 @@ test('leaving the game takes the bars, the buttons and the hidden parts away, an
   t.h.left();
   assert.strictEqual(all(t.body).filter((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0).length, 0);
   assert.strictEqual(t.doc.getElementById('proleak-hud-buttons'), null);
-  assert.strictEqual(t.head.children.length, 0);
+  assert.ok(t.head.children.every((n) => n.textContent.indexOf('#ReadyButton') < 0));
   t.redraw();
   assert.strictEqual(all(t.body).filter((n) => n.style.cssText && n.style.cssText.indexOf('height: 6px') >= 0).length, 0);
   assert.strictEqual(new WeeklyChallengeView().render().props.children.length, 2);
@@ -286,11 +291,12 @@ test('leaving the game takes a plugin\'s Ready button away', () => {
   assert.strictEqual(g.press(), 'game');
 });
 
-test('the game\'s debug links stand in a row under the top bar, the plugins\' buttons under them', () => {
+test('the game\'s debug links stay hidden and the plugins\' buttons stand under the top bar', () => {
   const t = hud();
-  // The game's row, as its debug mode draws it: left of the top bar.
-  const row = t.masthead.appendChild(node('div'));
-  row.style.left = '-90px';
+  // The game's row, as its debug mode draws it: in the Wave view's root, left of the top bar.
+  const wave = t.masthead.appendChild(node('div'));
+  wave.appendChild(node('div')).className = 'Wave';
+  const row = wave.appendChild(node('div'));
   row.rect = { left: 0, top: 0, bottom: 30, width: 300, height: 30 };
   for (const label of ['Start', 'Clear', 'Lock']) {
     const link = row.appendChild(node('span'));
@@ -298,13 +304,226 @@ test('the game\'s debug links stand in a row under the top bar, the plugins\' bu
     link.textContent = label;
   }
   t.redraw();
-  assert.strictEqual(row.style.left, '50%');
-  assert.strictEqual(row.style.top, '100%');
-  assert.strictEqual(row.children[0].style.display, 'inline-block');
+  assert.strictEqual(row.style.display, 'none');
+  assert.ok(all(t.head).some((n) => n.tagName === 'STYLE' && n.textContent.indexOf('#Masthead .debug-link { display: none') >= 0));
   t.h.buttons({ id: 'a.b/buttons', buttons: [{ key: 'start', label: 'Start wave' }] });
-  assert.strictEqual(t.doc.getElementById('proleak-hud-buttons').style.marginTop, '34px');
-  // Debug mode off: the game takes its row away, and the buttons go up under the top bar.
-  t.masthead.removeChild(row);
-  t.redraw();
   assert.strictEqual(t.doc.getElementById('proleak-hud-buttons').style.marginTop, '2px');
+  assert.ok(!all(t.head).concat(all(t.body)).some((n) => n.tagName === 'STYLE' && n.textContent.indexOf('#ReadyButton') >= 0));
+});
+
+// A game in debug mode: the top bar ends at 200, the Wave view (the pause button at its foot) from
+// 20 to 120, the game's debug links in its root.
+function sandbox() {
+  const calls = [];
+  const t = hud({ engine: { call: (...a) => calls.push(a) } });
+  t.h.debug({ on: true, locked: false, rate: 1, rates: [] });
+  t.masthead.rect = { left: 0, top: 0, bottom: 200, width: 800 };
+  const root = t.masthead.appendChild(node('div'));
+  const waves = root.appendChild(node('div'));
+  waves.className = 'Wave';
+  waves.rect = { left: 300, top: 20, bottom: 120, width: 164 };
+  const row = root.appendChild(node('div'));
+  for (const label of ['Start', 'Clear', 'Lock', '+', '-', '?']) {
+    const link = row.appendChild(node('span'));
+    link.className = 'debug-link ';
+    link.textContent = label;
+  }
+  t.doc.querySelector = (sel) => (sel === '#Masthead .Wave' ? waves : null);
+  return Object.assign(t, { calls, root, waves, row });
+}
+
+const RATES = [0.5, 1, 2, 4, 8, 15];
+const byClass = (n, cls) => all(n).filter((c) => (' ' + c.className + ' ').indexOf(' ' + cls + ' ') >= 0);
+
+test('in debug mode five buttons stand in place of the pause button, outside the game\'s Wave view', () => {
+  const t = sandbox();
+  t.redraw();
+  assert.strictEqual(t.row.style.display, 'none');
+  const bar = t.doc.getElementById('proleak-sandbox-buttons');
+  // In the top bar, not in the Wave view whose hover opens the wave's tooltip, on the pause button's line.
+  assert.strictEqual(bar.parentNode, t.masthead);
+  // The game has not drawn its pause button: where it stands at the smallest UI scale.
+  assert.strictEqual(bar.style.top, (120 + 3 - 19) + 'px');
+  assert.deepStrictEqual(bar.children.map((b) => b.className), ['proleak-sandbox-button proleak-sandbox-start',
+    'proleak-sandbox-button proleak-sandbox-clear', 'proleak-sandbox-button proleak-sandbox-pause',
+    'proleak-sandbox-button proleak-sandbox-unlock', 'proleak-sandbox-button proleak-sandbox-help']);
+  // Start, Clear, Lock and Help go through ProLeak (no line in the chat), Pause is the game's own.
+  const stopped = [];
+  for (const i of [0, 1, 2, 3, 4]) { bar.children[i].listeners.mousedown({ stopPropagation: () => stopped.push(i) }); }
+  assert.deepStrictEqual(t.sent.filter((m) => m.op === 'waves.cheat'), [{ op: 'waves.cheat', id: 'core/waves', command: 'start' },
+    { op: 'waves.cheat', id: 'core/waves', command: 'clear' }, { op: 'waves.cheat', id: 'core/waves', lock: true },
+    { op: 'waves.cheat', id: 'core/waves', command: 'help' }]);
+  assert.deepStrictEqual(t.calls, [['OnTogglePauseGame']]);
+  assert.deepStrictEqual(stopped, [0, 1, 2, 3, 4]);
+  // Lock and Pause show toggled while the wave is locked or the game paused (speed 0).
+  t.h.debug({ on: true, locked: true, rate: 0, rates: RATES });
+  assert.strictEqual(bar.children[2].className, 'proleak-sandbox-button proleak-sandbox-pause-on');
+  assert.strictEqual(bar.children[3].className, 'proleak-sandbox-button proleak-sandbox-lock');
+  t.h.debug({ on: true, locked: false, rate: 1, rates: RATES });
+  assert.strictEqual(bar.children[2].className, 'proleak-sandbox-button proleak-sandbox-pause');
+  assert.strictEqual(bar.children[3].className, 'proleak-sandbox-button proleak-sandbox-unlock');
+  // The game drew its top bar again without them: they are put back.
+  t.masthead.removeChild(bar);
+  t.redraw();
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-buttons').parentNode, t.masthead);
+  // The Ready button stays shown.
+  assert.ok(!all(t.head).concat(all(t.body)).some((n) => n.tagName === 'STYLE' && n.textContent.indexOf('#ReadyButton') >= 0));
+  // Debug mode off: the tiles go, and the game's links stay hidden.
+  t.h.debug({ on: false, locked: false, rate: 1, rates: RATES });
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-buttons'), null);
+  t.redraw();
+  assert.strictEqual(t.row.style.display, 'none');
+});
+
+test('in debug mode the buttons stand on the game\'s pause button, at its size, which grows with the UI scale', () => {
+  const t = sandbox();
+  const pause = t.waves.appendChild(node('img'));
+  pause.className = 'pause';
+  pause.rect = { left: 362, top: 88, bottom: 126, width: 40, height: 38 };
+  t.waves.querySelector = (sel) => (sel === 'img.pause' ? pause : null);
+  t.redraw();
+  const bar = t.doc.getElementById('proleak-sandbox-buttons');
+  assert.strictEqual(bar.style.top, '88px');
+  assert.strictEqual(bar.style.height, '38px');
+  for (const tile of bar.children) {
+    assert.deepStrictEqual([tile.style.width, tile.style.height, tile.style.backgroundSize, tile.style.marginLeft], ['40px', '38px', '40px 38px', '6px']);
+  }
+  // The game's pause button keeps its place, unseen, for the buttons to stand on.
+  assert.ok(all(t.head).concat(all(t.body)).some((n) => n.tagName === 'STYLE' && n.textContent.indexOf('img.pause { visibility: hidden') >= 0));
+});
+
+// The first game would draw the tiles as they load: every tile loads out of sight as the page opens.
+test('every debug tile, hover looks included, loads out of sight as the page opens, once', () => {
+  const t = hud();
+  const box = t.doc.getElementById('proleak-sandbox-tiles');
+  assert.strictEqual(box.parentNode, t.body);
+  const loaded = box.children.map((i) => i.attrs.src);
+  assert.strictEqual(loaded.length, 14);
+  // Each tile the style sheet draws is among them.
+  const css = require('fs').readFileSync(require('path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const drawn = (css.match(/debug\/sandbox-[a-z-]+\.png/g) || []).map((u) => 'proleak/' + u);
+  assert.strictEqual(new Set(drawn).size, 14);
+  assert.deepStrictEqual([...new Set(drawn)].sort(), loaded.slice().sort());
+  // A second HUD on the same page loads none again.
+  ProLeakHud.create(t.doc, {}, () => {}, null);
+  assert.strictEqual(t.body.children.filter((n) => n.id === 'proleak-sandbox-tiles').length, 1);
+});
+
+test('in debug mode the buttons stand by the pause button before the game draws its debug links', () => {
+  const t = sandbox();
+  t.root.removeChild(t.row);
+  t.redraw();
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-buttons').parentNode, t.masthead);
+});
+
+test('in debug mode the Ready button stands under the speed slider', () => {
+  const t = sandbox();
+  const ready = t.body.appendChild(node('div', 'ReadyButton'));
+  // The game puts it at 130, its own margin aside.
+  ready.getBoundingClientRect = () => ({ left: 0, top: 130 + (parseFloat(ready.style.marginTop) || 0), bottom: 170, width: 125 });
+  t.h.debug({ on: true, locked: false, rate: 1, rates: RATES });
+  const speed = t.doc.getElementById('proleak-sandbox-speed');
+  speed.rect = { left: 300, top: 120, bottom: 150, width: 164 };
+  t.redraw();
+  assert.strictEqual(ready.style.marginTop, '22px');
+  // Drawn again, it keeps its place.
+  t.redraw();
+  assert.strictEqual(ready.style.marginTop, '22px');
+  // With debug mode off it goes back where the game puts it.
+  t.h.debug({ on: false, locked: false, rate: 1, rates: RATES });
+  assert.strictEqual(ready.style.marginTop, '');
+});
+
+test('the game\'s log says what debug mode ProLeak told and whether the debug tiles stand', () => {
+  const logged = [];
+  const t = hud({ engine: { call: () => {} }, console: { log: (line) => logged.push(line) } });
+  t.h.debug({ on: false, locked: false, rate: 0, rates: [] });
+  t.h.debug({ on: true, locked: false, rate: 1, rates: [] });
+  t.h.debug({ on: true, locked: true, rate: 1, rates: [] });
+  t.h.debug({ on: false, locked: false, rate: 1, rates: [] });
+  assert.deepStrictEqual(logged, ['ProLeak debug mode: off', 'ProLeak debug mode: on', 'ProLeak debug tiles: no top bar wave view',
+    'ProLeak debug mode: on, wave locked', 'ProLeak debug mode: off', 'ProLeak debug tiles: hidden']);
+});
+
+test('a style keeps the game\'s debug links hidden, and the pause button while debug mode is on, however the game draws them', () => {
+  const t = sandbox();
+  const links = () => all(t.head).some((n) => n.tagName === 'STYLE' && n.textContent.indexOf('.debug-link') >= 0);
+  const pause = () => all(t.head).some((n) => n.tagName === 'STYLE' && n.textContent.indexOf('img.pause') >= 0);
+  assert.ok(links() && pause());
+  t.h.debug({ on: false, locked: false, rate: 1, rates: RATES });
+  assert.ok(links() && !pause());
+  t.h.debug({ on: true, locked: false, rate: 1, rates: RATES });
+  assert.ok(links() && pause());
+});
+
+// The game turns its own debug mode on in any custom game with one player, whatever the server
+// allows: the tiles follow ProLeak's debug mode, and the links never show.
+test('with debug mode off the game\'s links stay hidden and no tiles stand by the pause button', () => {
+  const t = sandbox();
+  t.h.debug({ on: false, locked: false, rate: 1, rates: RATES });
+  t.redraw();
+  assert.strictEqual(t.row.style.display, 'none');
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-buttons'), null);
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-speed'), null);
+});
+
+// The debug_controls setting off: the game played keeps its own debug links, and none of
+// ProLeak's tiles, slider or styles show.
+test('with ProLeak\'s debug controls off the game keeps its own debug links', () => {
+  const t = sandbox();
+  t.h.debug({ on: false, locked: false, rate: 1, rates: RATES, controls: false });
+  t.redraw();
+  assert.strictEqual(t.row.style.display, '');
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-buttons'), null);
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-speed'), null);
+  assert.ok(!all(t.head).some((n) => n.tagName === 'STYLE' && (n.textContent.indexOf('.debug-link') >= 0 || n.textContent.indexOf('img.pause') >= 0)));
+  // Turned on again, the links hide and the tiles come back.
+  t.h.debug({ on: true, locked: false, rate: 1, rates: RATES, controls: true });
+  t.redraw();
+  assert.strictEqual(t.row.style.display, 'none');
+  assert.notStrictEqual(t.doc.getElementById('proleak-sandbox-buttons'), null);
+});
+
+test('in debug mode the speed slider stands under the pause button, its knob on the game\'s speed', () => {
+  const t = sandbox();
+  t.redraw();
+  // No speeds known yet: no slider.
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-speed'), null);
+  // The battle's 1.3 reads as 1.
+  t.h.debug({ on: true, locked: false, rate: 1.3, rates: RATES });
+  const speed = t.doc.getElementById('proleak-sandbox-speed');
+  assert.strictEqual(speed.parentNode, t.masthead);
+  assert.strictEqual(speed.style.top, '120px');
+  assert.deepStrictEqual(byClass(speed, 'proleak-speed-label').map((l) => l.textContent), ['\u00BD', '1', '2', '4', '8', '15']);
+  const knob = () => byClass(t.doc.getElementById('proleak-sandbox-speed'), 'proleak-speed-knob')[0];
+  assert.strictEqual(parseFloat(knob().style.left), 1 / 5 * 100);
+  // Paused (0): the knob stays.
+  t.h.debug({ on: true, locked: false, rate: 0, rates: RATES });
+  assert.strictEqual(parseFloat(knob().style.left), 1 / 5 * 100);
+  // A drag from 1 to 4 asks for 4 once let go.
+  const track = byClass(speed, 'proleak-speed-track')[0];
+  track.rect = { left: 100, top: 130, bottom: 134, width: 500 };
+  track.listeners.mousedown({ clientX: 200, stopPropagation() {} });
+  t.doc.listeners.mousemove({ clientX: 400 });
+  assert.strictEqual(parseFloat(knob().style.left), 3 / 5 * 100);
+  assert.deepStrictEqual(t.sent, []);
+  t.doc.listeners.mouseup({});
+  assert.deepStrictEqual(t.sent, [{ op: 'waves.cheat', id: 'core/waves', rate: 4 }]);
+  // The game goes at 4: the knob is drawn there.
+  t.h.debug({ on: true, locked: false, rate: 4, rates: RATES });
+  assert.strictEqual(parseFloat(knob().style.left), 3 / 5 * 100);
+  // Let go on the speed the game already has: nothing is asked.
+  const again = byClass(t.doc.getElementById('proleak-sandbox-speed'), 'proleak-speed-track')[0];
+  again.rect = track.rect;
+  again.listeners.mousedown({ clientX: 400, stopPropagation() {} });
+  t.doc.listeners.mouseup({});
+  assert.strictEqual(t.sent.length, 1);
+  // The plugins' buttons go under the slider.
+  t.doc.getElementById('proleak-sandbox-speed').rect = { left: 0, top: 120, bottom: 230, width: 200 };
+  t.h.buttons({ id: 'a.b/buttons', buttons: [{ key: 'go', label: 'Go' }] });
+  assert.strictEqual(t.doc.getElementById('proleak-hud-buttons').style.marginTop, '32px');
+  // Leaving the game takes the slider away.
+  t.h.left();
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-speed'), null);
+  assert.strictEqual(t.doc.getElementById('proleak-sandbox-buttons'), null);
 });

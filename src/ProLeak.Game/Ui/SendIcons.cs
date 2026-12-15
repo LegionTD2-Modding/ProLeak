@@ -13,7 +13,8 @@ namespace ProLeak.Game.Ui;
 /// the game places them outside its stream view (its stream view puts them under the lane), larger
 /// than the game's and nearer the lane (the name cards past the lane's top leave the room). In the
 /// overview they are larger still, and float (PaneFloats): the cave's geometry never hides them.
-/// Main thread.
+/// They are hidden while a plugin hides the lane_mercenaries HUD part, watching or playing. Main
+/// thread.
 /// </summary>
 internal static class SendIcons
 {
@@ -33,6 +34,37 @@ internal static class SendIcons
     private static readonly Dictionary<MercenaryIconHandler, (Vector3 Scale, float Tilt, int Layer, Shader? Shader)> Known = new();
     private static float _nextFind;
     private static bool _large;
+    // The renderers turned off for the plugins, and when the game's icons are looked for again.
+    private static readonly HashSet<Renderer> Unseen = new();
+    private static float _nextHide;
+
+    /// <summary>The HUD parts the plugins hide, from the messages sent to the game's page.</summary>
+    public static readonly ProLeak.Core.Ui.HiddenParts Hidden = new();
+
+    /// <summary>
+    /// Each frame: while a plugin hides the lane_mercenaries part, the icons' renderers stay off
+    /// (the game makes its icons as the map loads), and are on again once none hides it.
+    /// </summary>
+    public static void TickHidden()
+    {
+        if (!Hidden.Hides(ProLeak.Core.Ui.HiddenParts.LaneMercenaries))
+        {
+            foreach (var renderer in Unseen.Where(r => r != null)) { renderer.enabled = true; }
+            Unseen.Clear();
+            _nextHide = 0f;
+            return;
+        }
+        if (Time.unscaledTime < _nextHide) { return; }
+        _nextHide = Time.unscaledTime + FindSeconds;
+        foreach (var icon in Object.FindObjectsOfType<MercenaryIconHandler>())
+        {
+            foreach (var renderer in icon.GetComponentsInChildren<Renderer>(true).Where(r => r.enabled))
+            {
+                renderer.enabled = false;
+                Unseen.Add(renderer);
+            }
+        }
+    }
 
     /// <summary>Each frame while watching: every icon over its cave, as large as the view wants.</summary>
     public static void Tick()

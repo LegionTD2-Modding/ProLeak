@@ -234,6 +234,58 @@ def test_the_example_check_finds_a_wrong_name_and_a_wrong_event():
     assert _uses("import websockets\nwebsockets.connect()\n") == (set(), [])
 
 
+
+_gen_spec = importlib.util.spec_from_file_location("gen_events_doc", _root / "tools" / "gen_events_doc.py")
+gen_events = importlib.util.module_from_spec(_gen_spec)
+_gen_spec.loader.exec_module(gen_events)
+
+
+def event_examples():
+    """(event, code) for each event's example on the Events pages."""
+    hand = gen_events.read_examples((_root / "catalog" / "event-examples.md").read_text())
+    for e in json.loads((_root / "catalog" / "events.json").read_text()):
+        yield e["name"], hand.get(e["name"]) if e["origin"] == "curated" else gen_events.net_example(e)
+
+
+def _filters(code):
+    """Each `on(...)` call of an example: its event and the field values it filters on."""
+    found = []
+    for node in ast.walk(ast.parse(code)):
+        if isinstance(node, ast.Call) and getattr(node.func, "id", None) == "on" and node.args:
+            fields = {k.arg: ast.literal_eval(k.value) for k in node.keywords if k.arg not in ("pre", "priority")}
+            found.append((node.args[0].value, fields))
+    return found
+
+
+def test_every_event_example_compiles_and_subscribes_to_its_event_as_on_takes_it():
+    from proleak import _catalog
+    examples = list(event_examples())
+    assert len(examples) > 400
+    wrong = []
+    for event, code in examples:
+        if not code:
+            wrong.append(f"{event}: no example")
+            continue
+        compile(code, event, "exec")
+        paths, subscribed = _uses(code)
+        wrong += [f"{event}: {p}" for p in sorted(paths) if not _exists(p)]
+        if [name for _, name in subscribed] != [event]:
+            wrong.append(f"{event}: subscribes to {subscribed}")
+        wrong += [f"{event}: {reason}" for name, fields in _filters(code)
+                  if (reason := _catalog.refused(name, fields))]
+        wrong += [f"{event}: {line!r}" for line in code.splitlines() if len(line) > gen_events.EXAMPLE_WIDTH]
+    assert wrong == []
+
+
+def test_the_event_example_check_finds_a_filter_on_cannot_take():
+    from proleak import _catalog
+    [(name, fields)] = _filters('from proleak import on\n\n@on("ping.received", pre=True, kinds="help")\ndef f(ev):\n    pass\n')
+    assert (name, fields) == ("ping.received", {"kinds": "help"})
+    assert _catalog.refused(name, fields) is not None
+    assert _catalog.refused("ping.received", {"kind": 3}) is not None
+    assert _catalog.refused("ping.received", {"kind": "question"}) is None
+
+
 _FENCE = re.compile(r"^( *)```python[^\n]*\n(.*?)^\1```", re.M | re.S)
 
 

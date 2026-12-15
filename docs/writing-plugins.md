@@ -168,6 +168,11 @@ def on_timeout(where):
     camera.end_view()
 ```
 
+A call can raise an event that handlers see before the call returns: `chat.send` reaches every
+`chat.send` handler first. Those handlers run inside the caller's budget. When the caller's budget
+runs out while one of them runs, that handler stops and its plugin's `on_timeout` runs, but only
+the caller's plugin counts the timeout.
+
 An exception in a handler is logged with its traceback, and the event goes on as if that
 handler had done nothing. Five exceptions from one plugin within 10 s unload it as `faulted`.
 

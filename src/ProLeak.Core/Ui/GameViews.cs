@@ -9,6 +9,9 @@ namespace ProLeak.Core.Ui;
 /// </summary>
 public static class GameViews
 {
+    /// <summary>The view of the game itself.</summary>
+    public const string Game = "game";
+
     private static readonly HashSet<string> OutOfGame = new(System.StringComparer.Ordinal)
     {
         "launcher", "postgame", "loading", "gateway", "pregame", "loggingin", "modevoting", "custom", "campaign", "tutorial",
@@ -28,4 +31,26 @@ public static class GameViews
 
     /// <summary>Whether <paramref name="view"/> means the game is over or not begun (neither going on nor starting).</summary>
     public static bool GameOver(string? view) => !string.IsNullOrEmpty(view) && !GameGoesOn(view) && !GameStarts(view);
+
+    /// <summary>The loading screen: a new game begins.</summary>
+    public const string Loading = "loading";
+
+    /// <summary>
+    /// Whether a game goes on, followed view by view. A game begun keeps going through the views it
+    /// opens again over itself: the legion pick (Shift+B in the Sandbox shows the pregame view) and
+    /// the Mastermind pickers. The loading screen and the views outside a game end it.
+    /// </summary>
+    public sealed class Span
+    {
+        private bool _begun;
+
+        /// <summary>Whether the game goes on behind <paramref name="view"/>, the game's view this frame.</summary>
+        public bool Frame(string? view)
+        {
+            if (string.IsNullOrEmpty(view)) { return GameGoesOn(view); }
+            if (view == Game) { _begun = true; }
+            else if (view == Loading || GameOver(view)) { _begun = false; }
+            return GameGoesOn(view) || (_begun && GameStarts(view));
+        }
+    }
 }

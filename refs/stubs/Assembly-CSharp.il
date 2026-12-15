@@ -1342,6 +1342,24 @@
     IL_0001:  throw
   } // end of method HudApi::remove_OnSetWaveNumber
   .method public hidebysig specialname static
+          void  add_OnSetWaveTimerEndTick(class [Natives]aag.Natives.SetWaveTimerTickEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::add_OnSetWaveTimerEndTick
+  .method public hidebysig specialname static
+          void  remove_OnSetWaveTimerEndTick(class [Natives]aag.Natives.SetWaveTimerTickEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::remove_OnSetWaveTimerEndTick
+  .method public hidebysig specialname static
           void  add_OnSetHudTheme(class [Natives]aag.Natives.TextEvent 'value') cil managed
   {
     .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
@@ -1413,6 +1431,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::remove_OnDisplayGameText
+  .method public hidebysig static void  SetWaveNumber(int32 n) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::SetWaveNumber
   .method public hidebysig static int32  GetWaveNumber() cil managed
   {
     .maxstack  8
@@ -1425,13 +1449,6 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::GetNextWaveNumber
-  .method public hidebysig static void  RenderAndSendInGameChatMessage(string message,
-                                                                       bool allChat) cil managed
-  {
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method HudApi::RenderAndSendInGameChatMessage
   .method public hidebysig static void  SendInGameChatMessage(string message) cil managed
   {
     .maxstack  8
@@ -1546,6 +1563,11 @@
     .addon void Assets.Api.HudApi::add_OnSetWaveNumber(class [Natives]aag.Natives.IntEvent)
     .removeon void Assets.Api.HudApi::remove_OnSetWaveNumber(class [Natives]aag.Natives.IntEvent)
   } // end of event HudApi::OnSetWaveNumber
+  .event [Natives]aag.Natives.SetWaveTimerTickEvent OnSetWaveTimerEndTick
+  {
+    .addon void Assets.Api.HudApi::add_OnSetWaveTimerEndTick(class [Natives]aag.Natives.SetWaveTimerTickEvent)
+    .removeon void Assets.Api.HudApi::remove_OnSetWaveTimerEndTick(class [Natives]aag.Natives.SetWaveTimerTickEvent)
+  } // end of event HudApi::OnSetWaveTimerEndTick
   .event [Natives]aag.Natives.TextEvent OnSetHudTheme
   {
     .addon void Assets.Api.HudApi::add_OnSetHudTheme(class [Natives]aag.Natives.TextEvent)

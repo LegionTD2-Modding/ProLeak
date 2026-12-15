@@ -14,8 +14,13 @@ import time
 import traceback
 import types
 import queue as _queue
+import _thread
 
 from .errors import BlockingCallOnMainThread, PluginTimeout, WrongThread
+
+
+class CallerTimeout(PluginTimeout):
+    """Raised out of a call that a caller's budget cut short. Only the caller is charged."""
 
 current_owner = contextvars.ContextVar("proleak_owner", default=None)
 MAIN_IDENT = None
@@ -28,12 +33,17 @@ _entries = {}           # plugin id -> entry module
 _vendor = {}            # plugin id -> vendor dir on sys.path
 _plugin_dirs = {}       # plugin id -> plugin folder
 
-# Watchdog state: one deadline (perf_counter seconds) per main-thread invoke on the stack.
-_cv = threading.Condition(threading.Lock())
+# Watchdog state: one deadline (perf_counter seconds) per main-thread invoke on the stack. The main
+# thread takes the raw lock in a plain `with`, which runs no Python code between taking the lock and
+# entering the block that releases it.
+_lock = _thread.allocate_lock()
+_cv = threading.Condition(_lock)
 _deadlines = []
-_fired = []             # per level: True once the watchdog interrupted that call
+_fired = []             # per level: 0, or how the watchdog interrupted that call
 _NEVER = float("inf")
 _REFIRE = 0.01          # a call that swallowed the interrupt is hit again after this
+_OWN = 1                # the call's own budget ran out
+_CALLER = 2             # a caller's budget ran out while this call ran
 
 # Developer mode's measure of each plugin's main-thread code: plugin id -> [calls, seconds, longest
 # call in seconds], since `since` (monotonic). None while developer mode is off: nothing is measured.
@@ -119,32 +129,35 @@ def invoke(owner, budget_ms, fn, *args):
         start = time.perf_counter()
         measured = _timing is not None and depth == 0
         deadline = start + budget_ms / 1000.0
-        with _cv:
-            # A PluginTimeout can land in a cleanup block and skip its disarm; the stack is
-            # rebuilt from the real nesting depth on every entry, so such entries never stay.
+        with _lock:
+            # The stack is rebuilt from the real nesting depth on every entry, so an entry left
+            # behind by a skipped disarm never stays.
             del _deadlines[depth:]
             del _fired[depth:]
             if _deadlines:
                 deadline = min(deadline, _deadlines[-1])
             _deadlines.append(deadline)
-            _fired.append(False)
+            _fired.append(0)
             _cv.notify()
-        fired = False
+        fired = 0
         try:
             return fn(*args)
         finally:
             # Disarm under the lock: after this, the watchdog cannot fire for this call.
-            with _cv:
-                fired = len(_fired) > depth and _fired[depth]
+            with _lock:
+                if len(_fired) > depth:
+                    fired = _fired[depth]
                 del _deadlines[depth:]
                 del _fired[depth:]
                 _cv.notify()
             # Timed-out and failed calls are measured too: they cost the frame as much.
             if measured and _timing is not None:
                 _timed(owner, time.perf_counter() - start)
-            if fired:
-                # The call caught the interrupt and carried on; it still ran past its budget.
+            # Raised even when the call caught the interrupt and carried on.
+            if fired == _OWN:
                 raise PluginTimeout()
+            if fired == _CALLER:
+                raise CallerTimeout()
     finally:
         if scope is not None:
             scope.Dispose()
@@ -176,19 +189,36 @@ def release(owner, budget_ms, fn):
 def _watchdog():
     with _cv:
         while True:
-            if not _deadlines or _deadlines[-1] == _NEVER:
+            first = min(_deadlines, default=_NEVER)
+            if first == _NEVER:
                 _cv.wait()
                 continue
-            remaining = _deadlines[-1] - time.perf_counter()
-            if remaining > 0:
-                _cv.wait(remaining)
+            now = time.perf_counter()
+            if first > now:
+                _cv.wait(first - now)
                 continue
-            # Every level is now over budget; keep interrupting until the stack unwinds.
-            again = time.perf_counter() + _REFIRE
-            for i in range(len(_deadlines)):
+            # The outermost call past its deadline ran out of its own budget, and every call it
+            # made is cut short with it. Keep interrupting until they unwind.
+            over = next(i for i, d in enumerate(_deadlines) if d <= now)
+            again = now + _REFIRE
+            for i in range(over, min(len(_deadlines), len(_fired))):
                 _deadlines[i] = again
-                _fired[i] = True
-            ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(MAIN_IDENT), ctypes.py_object(PluginTimeout))
+                if not _fired[i]:
+                    _fired[i] = _OWN if i == over else _CALLER
+            if _interruptible(sys._current_frames().get(MAIN_IDENT)):
+                ctypes.pythonapi.PyThreadState_SetAsyncExc(ctypes.c_ulong(MAIN_IDENT), ctypes.py_object(PluginTimeout))
+
+
+def _interruptible(frame):
+    """Whether an interrupt may land where the main thread runs now."""
+    return frame is not None and frame.f_code.co_filename not in _SHIELDED
+
+
+# Files an interrupt never lands in: the runtime's own and threading's, which take and release
+# locks in Python code. An interrupt between taking a lock and the block that releases it would
+# leave the lock held. These are the names code objects carry, which differ from __file__ for code
+# compiled elsewhere.
+_SHIELDED = frozenset((_interruptible.__code__.co_filename, threading.Condition.__enter__.__code__.co_filename))
 
 
 def require_main(api):
@@ -209,6 +239,8 @@ def run_reported(owner, where, fn, *args):
     """Run a Python-scheduled callback; failures go to the owner's fault count."""
     try:
         return invoke(owner, _bridge.HandlerBudgetMs(owner), fn, *args)
+    except CallerTimeout:
+        raise
     except (Exception, PluginTimeout) as e: # noqa: BLE001
         report(owner, where, e)
         return None

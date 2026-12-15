@@ -11,4 +11,8 @@ public static class BuildVersion
         var text = assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "";
         return SemVer.Parse(text.Split('+').First());
     }
+
+    /// <summary>When the assembly was built (its BuildTime metadata, UTC yyyyMMddHHmm), or empty.</summary>
+    public static string TimeOf(Assembly assembly) =>
+        assembly.GetCustomAttributes<AssemblyMetadataAttribute>().FirstOrDefault(a => a.Key == "BuildTime")?.Value ?? "";
 }
