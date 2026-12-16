@@ -17,6 +17,13 @@ public class FeatureMapTests
     }
 
     [Fact]
+    public void RequestFactsServeRequestEdits()
+    {
+        Assert.Equal(new[] { "request-edits" }, FeatureMap.FeaturesOf("ProLeak.Game.Requests.ClientRequestFacts::SpellChoices"));
+        Assert.Contains("request-edits", FeatureMap.AllFeatures);
+    }
+
+    [Fact]
     public void AUserNoRuleCoversHasNoFeatures()
     {
         Assert.Null(FeatureMap.FeaturesOf("ProLeak.Game.Elsewhere::Run"));

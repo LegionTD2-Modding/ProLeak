@@ -241,10 +241,10 @@ _gen_spec.loader.exec_module(gen_events)
 
 
 def event_examples():
-    """(event, code) for each event's example on the Events pages."""
+    """(event, code) for each event's example on the Game events page."""
     hand = gen_events.read_examples((_root / "catalog" / "event-examples.md").read_text())
-    for e in json.loads((_root / "catalog" / "events.json").read_text()):
-        yield e["name"], hand.get(e["name"]) if e["origin"] == "curated" else gen_events.net_example(e)
+    for e in gen_events.game_events(json.loads((_root / "catalog" / "events.json").read_text())):
+        yield e["name"], hand.get(e["name"])
 
 
 def _filters(code):
@@ -260,7 +260,7 @@ def _filters(code):
 def test_every_event_example_compiles_and_subscribes_to_its_event_as_on_takes_it():
     from proleak import _catalog
     examples = list(event_examples())
-    assert len(examples) > 400
+    assert len(examples) > 50
     wrong = []
     for event, code in examples:
         if not code:

@@ -73,6 +73,20 @@ public static class GameIds
         return sb.ToString();
     }
 
+    /// <summary>A snake case id back as the game enum name it came from: on_my_way becomes OnMyWay.</summary>
+    public static string Pascal(string snake)
+    {
+        var sb = new StringBuilder();
+        var upper = true;
+        foreach (var c in snake)
+        {
+            if (c == '_') { upper = true; continue; }
+            sb.Append(upper ? char.ToUpperInvariant(c) : c);
+            upper = false;
+        }
+        return sb.ToString();
+    }
+
     /// <summary>
     /// Whether the game hiding a tower is a sale. A snapshot reset hides every unit with tick -1, and
     /// an enemy tower leaves view whenever its lane goes dark; only your team's towers stay in view.

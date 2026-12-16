@@ -23,8 +23,7 @@ def short(ev):
         ui.toast(f"Not enough mythium for {ev.type}", header="Shop")
 ```
 
-1. The hire is never sent. Cancelling needs the `actions` capability, so this works in local
-    games only.
+1. The hire is never sent. Cancelling works in every game.
 
 ## Player requests
 
@@ -61,13 +60,11 @@ each click raises either the request event below, as the request leaves for the 
     as `king_attack_research_id` or `upgrade_supply_research_id`.
 
 Each of these has a pre and a post phase. A pre handler may cancel the request, which keeps it
-from reaching the server.
-
-!!! warning "Local games only"
-
-    Cancelling needs the `actions` capability: it works in local games and raises
-    `NotAllowedHere` in official games (see [Plugin permissions](plugin-permissions.md)).
-    Watching works everywhere.
+from reaching the server. It may also edit the fields that [Game events](api/events.md) leaves
+unlocked, such as the `type` of `mercenary.buying`. ProLeak checks each edit against what the
+game's client could send and raises `EditRefused` when it could not (see [Edited
+requests](events-guide.md#edited-requests)). Cancelling and checked edits work in every game,
+official games included (see [Plugin permissions](plugin-permissions.md)).
 
 ## Refused purchases
 
@@ -91,7 +88,8 @@ sent. It has no pre phase.
 | `ping.received` | `player`, `kind`, `x`, `z` | Another player's map ping arrives. `player` is None for the game's own pings, such as the `warning` it sends a team that leaks |
 | `emote.received` | `player`, `emote` | An emote arrives |
 
-Cancelling a signal, ping or emote hides it on this client only, on every server kind.
+Cancelling a signal, ping or emote hides it on this client only, on every server kind. An edit
+changes what this client shows, and the server never sees it.
 `send_mode.changed` cannot be cancelled.
 
 ## Signals

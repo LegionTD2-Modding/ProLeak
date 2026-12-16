@@ -281,3 +281,88 @@ def test_the_maps_step_extracts_into_the_maps_and_rules_folders(tmp_path, monkey
     monkeypatch.setattr(run, "sh", lambda name, args, **kw: calls.append(args) or (1, ""))
     gu.maps(run, "/game", str(tmp_path / "maps"), str(tmp_path / "rules"), "26.11")
     assert calls == [["tools/extract-map.sh", "/game", str(tmp_path / "maps"), str(tmp_path / "rules")]]
+
+
+CHECK = """
+public static class PurchaseChecks
+{
+    // game-sources client: HudApi, PlayerApi
+    // events: mercenary.buying, worker.buying
+    private sealed class UnitPurchase : RequestCheck
+    {
+    }
+
+    // game-sources client: HudPowerups
+    // game-sources hud: chat-views.js
+    // events: spell.choosing
+    private sealed class SpellChoice : RequestCheck { }
+}
+"""
+
+MAPPINGS = """
+        new CuratedMapping("mercenary.buying", "HireMessage", M(("type", "unitType")),
+        new CuratedMapping("mercenary.buying", "QueueActionMessage", M(("type", "id")),
+        new CuratedMapping("worker.buying", "TrainMessage", M(),
+        new CuratedMapping("spell.choosing", "ChoosePowerupMessage", M(),
+        new CuratedMapping("unit.died", "UnitDiedMessage", M(),
+"""
+
+
+def test_request_checks_read_markers_and_the_mappings_messages():
+    checks = gu.request_checks({"Requests/PurchaseChecks.cs": CHECK, "Curated/PlayerActionSpecs.cs": MAPPINGS})
+    assert checks == [
+        ("mercenary.buying", ["HudApi", "PlayerApi"], ["HireMessage", "QueueActionMessage"]),
+        ("spell.choosing", ["HudPowerups"], ["ChoosePowerupMessage"]),
+        ("worker.buying", ["HudApi", "PlayerApi"], ["TrainMessage"]),
+    ]
+
+
+def test_a_check_without_a_marker_or_events_line_is_refused():
+    with pytest.raises(ValueError, match="Bare has no game-sources marker"):
+        gu.request_checks({"Requests/X.cs": "    private sealed class Bare : RequestCheck\n    {\n    }\n"})
+    with pytest.raises(ValueError, match="no events line"):
+        gu.request_checks({"Requests/X.cs": "    // game-sources client: HudApi\n    private sealed class C : RequestCheck { }\n"})
+    with pytest.raises(ValueError, match="neither client nor hud"):
+        gu.request_checks({"Requests/X.cs": "    // game-sources rules: Foo\n    // events: a.b\n    private sealed class C : RequestCheck { }\n"})
+
+
+def test_checks_to_recheck_follow_changed_classes_and_messages():
+    checks = [("mercenary.buying", ["HudApi", "PlayerApi"], ["HireMessage", "QueueActionMessage"]),
+              ("spell.choosing", ["HudPowerups"], ["ChoosePowerupMessage"])]
+    assert gu.checks_to_recheck(checks, ["PlayerApi", "Other"], ["ChoosePowerupMessage"]) == [
+        ("mercenary.buying", ["PlayerApi"], []),
+        ("spell.choosing", [], ["ChoosePowerupMessage"]),
+    ]
+    assert gu.checks_to_recheck(checks, [], []) == []
+
+
+def test_message_print_changes_name_changed_and_removed_messages():
+    before = json.dumps({"messages": {"a.HireMessage": {"name": "HireMessage", "print": "1"},
+                                      "a.TrainMessage": {"name": "TrainMessage", "print": "2"},
+                                      "a.GoneMessage": {"name": "GoneMessage", "print": "3"}}})
+    after = json.dumps({"messages": {"a.HireMessage": {"name": "HireMessage", "print": "9"},
+                                     "a.TrainMessage": {"name": "TrainMessage", "print": "2"}}})
+    assert gu.message_print_changes(before, after) == ["GoneMessage", "HireMessage"]
+
+
+def test_the_chat_box_cap_is_compared_with_the_check():
+    js = 'maxLength: "280" /* should correspond with what is allowed by server */'
+    source = "    private const int ChatLength = 300;\n"
+    assert gu.hud_value_changes({"chat-views.js": js}, {"MessageChecks.cs": source}) == [("chat-views.js", "MessageChecks.cs", "300", "280")]
+    assert gu.hud_value_changes({"chat-views.js": js.replace("280", "300")}, {"MessageChecks.cs": source}) == []
+    assert gu.hud_value_changes({"chat-views.js": "nothing"}, {"MessageChecks.cs": source}) == [("chat-views.js", "MessageChecks.cs", "300", None)]
+
+
+def test_request_check_items_reach_the_todo_list():
+    items = gu.todo({"request_recheck": [("mercenary.buying", ["PlayerApi"], []), ("spell.choosing", [], ["ChoosePowerupMessage"])],
+                     "hud_values": [("chat-views.js", "MessageChecks.cs", "300", "280")]})
+    assert "Recheck the request check of mercenary.buying: its game sources changed (PlayerApi)." in items
+    assert "Recheck the request check of spell.choosing: its message ChoosePowerupMessage changed." in items
+    assert "The game's chat-views.js now reads 280 where MessageChecks.cs keeps 300: update the check." in items
+
+
+def test_the_real_request_checks_parse_and_the_chat_cap_matches():
+    checks = gu.request_checks(gu.request_sources())
+    events = [event for event, _, _ in checks]
+    assert "mercenary.buying" in events and "chat.send" in events
+    assert all(classes and messages for _, classes, messages in checks)

@@ -468,6 +468,11 @@ public sealed class PythonFixture : IDisposable
                 }, cancellable: true));
                 r.Register(new EventSpec("test.tick", EventOrigin.Curated,
                     new[] { new FieldSpec("n", FieldType.Integer, typeof(int), editable: true) }, cancellable: true));
+                r.Register(new EventSpec("test.lists", EventOrigin.Curated, new[]
+                {
+                    new FieldSpec("units", FieldType.List, typeof(IReadOnlyList<int>), editable: true),
+                    new FieldSpec("types", FieldType.List, typeof(IReadOnlyList<string>), editable: true),
+                }, cancellable: true));
             },
         }));
         // The tests read the plugins' info lines, which the game writes only in developer mode.

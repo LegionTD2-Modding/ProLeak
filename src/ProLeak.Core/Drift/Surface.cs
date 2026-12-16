@@ -296,6 +296,8 @@ public static class Surface
         M("assets.music.play-clips", Game, "Assets.Api.SfxApi", "PlayBackgroundMusic", new[] { "UnityEngine.AudioClip[]" }, "assets.music"),
         M("startup.login.try", Game, "Assets.Features.Lobby.Login", "TryLoginIfReady", Array.Empty<string>(), "startup.login"),
         M("startup.old-logs.hud-event", Game, "Assets.Api.HudApi", "TriggerHudEvent", new[] { "System.String", "System.String" }, "startup.old-logs"),
+        E("request-edits.emote-items", SurfaceKind.Field, Game, "Assets.Features.Hud.PingWheel", "emoteItems", "request-edits"),
+        M("request-edits.emote-animation", Game, "Assets.Features.Hud.HudOptions", "GetEmoteAnimationType", new[] { "System.String" }, "request-edits"),
     };
 
     private static readonly Dictionary<string, SurfaceEntry> ById = Entries.ToDictionary(e => e.Id, StringComparer.Ordinal);

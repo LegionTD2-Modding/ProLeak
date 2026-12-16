@@ -227,10 +227,9 @@ Event fields that name a player, unit, team, legion spell or playstyle arrive as
 `ev.player`, `ev.sender` and `ev.target` are `Player`s, `ev.unit`, `ev.placed` and `ev.king` are
 `Unit`s, `ev.team` is a `Team`, `ev.spell` is a `SpellInfo` and `ev.mastermind` a
 `MastermindInfo`. A received chat message, ping or mercenary names the player who sent it
-`sender`. The
-[events reference](events/index.md) notes each such field, and other fields stay plain values. `ev.info`
-is the data record of the event's first unit type or wave field (for `unit.upgraded`, the old
-type). A unit that has already left the world is still a handle with its `id`, with `valid`
+`sender`. [Game events](api/events.md) gives the type of each such field, and other fields stay
+plain values. `ev.info` is the data record of the event's first unit type or wave field (for
+`unit.upgraded`, the old type). A unit that has already left the world is still a handle with its `id`, with `valid`
 False.
 
 ProLeak raises these events by comparing the world from one frame to the next, after the game

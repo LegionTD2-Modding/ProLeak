@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Text;
 using YamlDotNet.Core;
 using YamlDotNet.RepresentationModel;
 
@@ -57,10 +58,55 @@ public sealed class Signal
 
     public static bool IsSignal(object? text) => Parse(text) != null;
 
+    /// <summary>The signal's chat text, serialized the way the game serializes it (compact JSON).</summary>
+    public static string Render(string key, IReadOnlyList<string> args)
+    {
+        var sb = new StringBuilder("{\"apexId\":");
+        Quote(sb, key);
+        sb.Append(",\"customStringDynamicOverrides\":[");
+        for (var i = 0; i < args.Count; i++)
+        {
+            if (i > 0) { sb.Append(','); }
+            Quote(sb, args[i]);
+        }
+        return sb.Append("]}").ToString();
+    }
+
+    // The game's JSON writer's default escaping: quotes, backslashes, control characters and the
+    // three line separators it treats as unsafe.
+    private static void Quote(StringBuilder sb, string text)
+    {
+        sb.Append('"');
+        foreach (var c in text)
+        {
+            switch (c)
+            {
+                case '"': sb.Append("\\\""); break;
+                case '\\': sb.Append("\\\\"); break;
+                case '\n': sb.Append("\\n"); break;
+                case '\r': sb.Append("\\r"); break;
+                case '\t': sb.Append("\\t"); break;
+                case '\b': sb.Append("\\b"); break;
+                case '\f': sb.Append("\\f"); break;
+                default:
+                    if (c < ' ' || c == '\u0085' || c == '\u2028' || c == '\u2029')
+                    {
+                        sb.Append("\\u").Append(Convert.ToInt32(c).ToString("x4", System.Globalization.CultureInfo.InvariantCulture));
+                    }
+                    else { sb.Append(c); }
+                    break;
+            }
+        }
+        sb.Append('"');
+    }
+
     // A "wants to" signal carries [icon, "|proper(<description key>)", needed amount or ""].
     private string Description =>
         Args.Count > 1 && Args[1].StartsWith("|proper(", StringComparison.Ordinal) && Args[1].EndsWith(")", StringComparison.Ordinal)
             ? Args[1].Substring(8, Args[1].Length - 9) : "";
+
+    /// <summary>True for a "wants to" signal about an item: [icon, "|proper(description)", amount].</summary>
+    public bool NamesItem => Key.StartsWith("wants_to_", StringComparison.Ordinal) && Args.Count > 2;
 
     /// <summary>The unit type the signal is about, or "".</summary>
     public string UnitType => Subject("units");

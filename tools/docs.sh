@@ -9,8 +9,7 @@ case ${1:-build} in
   *) echo "usage: tools/docs.sh build|serve" >&2; exit 2 ;;
 esac
 cd "$root"
-# The generated reference pages: events and the plugin API.
-python3 tools/gen_events_doc.py
+# The generated reference pages: the plugin API and the game events.
 uv run --no-project --python "$(pin python)" --with "websockets==$(pin websockets)" python tools/gen_api_pages.py
 exec uv run --no-project --python "$(pin python)" \
   --with "mkdocs==$(pin mkdocs)" \

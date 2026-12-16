@@ -34,8 +34,8 @@ when it disconnects. A queue type ProLeak does not know counts as `unknown`.
 
 | Capability | Allows | menu | official, unknown | local |
 |---|---|:-:|:-:|:-:|
-| `observe` | Events, editing incoming messages and game events, UI, sounds, the camera (moves, unit views, split-screen panes), selecting units, the game's [assets](assets.md) other than cosmetics, reading the game | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } |
-| `actions` | What reaches the game server: editing or cancelling `net.out.*` and this player's [purchases, send mode, signals, pings and emotes](player-actions.md), `actions.*`, `chat.send(text)`, and `advanced.patch` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
+| `observe` | Events, editing and cancelling game events, including this player's [requests](player-actions.md) (each edit is checked against what the game's client could send), UI, sounds, the camera (moves, unit views, split-screen panes), selecting units, the game's [assets](assets.md) other than cosmetics, reading the game | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } | :material-check:{ .pl-yes title="yes" } |
+| `actions` | Requests a plugin sends on its own, and raw messages: editing or cancelling `net.in.*` and `net.out.*`, `actions.*`, `chat.send(text)`, and `advanced.patch` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 | `cosmetics.modify` | Editing cosmetic fields and messages, and the [assets](assets.md#cosmetics) players buy | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 | `raw.access` | `advanced.type` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 
@@ -49,8 +49,7 @@ Skins, avatars, monuments and other looks that players buy or earn are cosmetics
 buy in local games only. They go back to the game's own when you leave the game. The game's other
 assets work everywhere. [src/ProLeak.Core/Net/cosmetics.yml](../src/ProLeak.Core/Net/cosmetics.yml)
 lists the cosmetic messages, fields and game types. Outside local games, those fields are
-read-only, and plugins cannot edit or cancel those messages. [Events](events/index.md) marks every
-cosmetic event and field.
+read-only, and plugins cannot edit or cancel those messages.
 
 ## Approved plugins
 

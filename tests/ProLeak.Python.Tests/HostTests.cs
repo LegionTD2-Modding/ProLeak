@@ -47,6 +47,20 @@ public class HostTests
     }
 
     [Fact]
+    public void PythonListsReachTheListSetters()
+    {
+        var fn = Def(
+            "from proleak import world\n" +
+            "def h(ev):\n    ev.units = [world.Unit(7, 0), 8]\n    ev.types = ('imp_unit_id',)\n", "h");
+        using var sub = _f.Bus.Subscribe("test.lists", Phase.Pre, new PythonHandler(_f.Host, "t.lists", 0, fn, () => 50));
+        var payload = new DictionaryPayload(new Dictionary<string, object?> { ["units"] = new[] { 1 }, ["types"] = new[] { "a" } });
+        _f.Main.Run(() => _f.Bus.Pre("test.lists", payload, 1));
+        Assert.Empty(_f.Faults);
+        Assert.Equal(new[] { 7, 8 }, payload.Get("units"));
+        Assert.Equal(new[] { "imp_unit_id" }, payload.Get("types"));
+    }
+
+    [Fact]
     public void PythonExceptionBecomesAFaultWithTraceback()
     {
         var fn = Def("def h(ev):\n    raise ValueError('nope')\n", "h");

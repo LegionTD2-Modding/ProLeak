@@ -1,21 +1,74 @@
 import importlib.util
 import json
 import pathlib
+import re
 
 _root = pathlib.Path(__file__).resolve().parents[2]
 _spec = importlib.util.spec_from_file_location("gen_events_doc", _root / "tools" / "gen_events_doc.py")
 gen = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(gen)
 EVENTS = json.loads((_root / "catalog" / "events.json").read_text())
+EXAMPLES = gen.read_examples((_root / "catalog" / "event-examples.md").read_text())
 
 
-def test_the_events_split_into_an_overview_and_three_pages():
-    pages = gen.render(EVENTS)
-    assert sorted(pages) == ["curated.md", "index.md", "net-in.md", "net-out.md"]
-    assert "## unit.built" in pages["curated.md"] and "## unit.built" not in pages["net-in.md"]
-    assert all(e["name"] not in pages["curated.md"] for e in EVENTS if e["name"].startswith("net.out."))
-    for page in ("curated.md", "net-in.md", "net-out.md"):
-        assert f"({page})" in pages["index.md"]
+def _entry(page, name):
+    """An event's entry on the page, from its block's opening to its close."""
+    start = page.rindex('<div class="api-block', 0, page.index(f"### `{name}` "))
+    return page[start:page.index("</div>", start) + len("</div>")]
+
+
+def test_the_page_lists_the_game_events_and_no_network_message():
+    page = gen.render(EVENTS, EXAMPLES)
+    shown = [e["name"] for e in EVENTS if e["origin"] == "curated"]
+    assert re.findall(r"^### `([^`]+)` ", page, re.M) == shown
+    assert "net.in." not in page and "net.out." not in page
+    assert "| <code><a href=\"#unit-built\"><b>unit.built</b></a></code> |" in page
+
+
+def test_each_entry_is_an_api_block_titled_by_the_event_with_its_tags():
+    page = gen.render(EVENTS, EXAMPLES)
+    heading = _entry(page, "chat.received").split("\n")[2]
+    assert heading.startswith("### `chat.received` ")
+    assert re.findall(r'class="api-tag"[^>]*>([^<]+)<', heading) == ["Pre", "Post", "Cancellable"]
+    assert heading.endswith('{ #chat-received .api-entry data-toc-label="chat.received" }')
+    assert "data-kind" not in heading
+
+
+def test_the_tags_follow_the_phases_and_the_capabilities():
+    plain = {"post_only": False, "cancellable": False, "cancel_capability": "observe", "edit_capability": "observe",
+             "cosmetic": False, "fields": []}
+    assert gen.tags(plain) == ["Pre", "Post"]
+    assert gen.tags(dict(plain, post_only=True)) == ["Post"]
+    assert gen.tags(dict(plain, cancellable=True)) == ["Pre", "Post", "Cancellable"]
+    assert gen.tags(dict(plain, cancellable=True, cancel_capability="actions")) == ["Pre", "Post", "Cancellable*"]
+    edited = dict(plain, fields=[{"editable": True}], edit_capability="actions", cosmetic=True)
+    assert gen.tags(edited) == ["Pre", "Post", "Cosmetic"]
+
+
+def test_each_tag_says_what_it_means_on_hover_and_the_page_has_no_tag_table():
+    page = gen.render(EVENTS, EXAMPLES)
+    for tag, meaning in gen.TAGS.items():
+        assert f'<span class="api-tag" title="{meaning}">{tag}</span>' == gen._tag(tag)
+        assert "`" not in meaning and '"' not in meaning
+    assert "| Tag |" not in page
+
+
+def test_cancelling_a_player_request_needs_no_capability():
+    using = next(e for e in EVENTS if e["name"] == "ability.using")
+    assert "Cancellable" in gen.tags(using)
+    assert all(e["cancel_capability"] == "observe" for e in gen.game_events(EVENTS))
+
+
+def test_a_read_only_field_carries_the_api_reference_lock():
+    page = gen.render(EVENTS, EXAMPLES)
+    chat = _entry(page, "chat.send")
+    assert "| <code><b>text</b></code> | `str` |" in chat
+    assert '| <code><b>channel</b></code> :material-lock-outline:{ .pl-read-only title="Read only" } |' in chat
+    base = {"edit_capability": "observe", "cosmetic": False}
+    field = {"editable": True, "cosmetic": False}
+    assert gen.lock(base, field) == ""
+    assert "local games only" in gen.lock(dict(base, edit_capability="actions"), field)
+    assert "local games only" in gen.lock(base, dict(field, cosmetic=True))
 
 
 def test_game_names_in_the_catalogs_prose_are_code():
@@ -33,33 +86,14 @@ def test_a_field_shows_the_type_a_handler_gets():
     assert gen.type_of({"type": "string", "refers": "unit_type"}) == "`str`"
 
 
-EXAMPLES = gen.read_examples((_root / "catalog" / "event-examples.md").read_text())
-
-
 def test_every_event_ends_with_its_example_folded():
-    pages = gen.render(EVENTS, EXAMPLES)
-    for e in EVENTS:
-        page = next(p for p, _, _, keep in gen._GROUPS if keep(e))
-        text = pages[page]
-        entry = text[text.index(f"## {e['name']}\n"):]
-        entry = entry[:entry.find("\n## ", 1) + 1 or len(entry)]
-        assert entry.rstrip().endswith('    ```'), e["name"]
+    page = gen.render(EVENTS, EXAMPLES)
+    for e in gen.game_events(EVENTS):
+        entry = _entry(page, e["name"])
+        assert entry.endswith('    ```\n\n</div>'), e["name"]
         assert '??? example "Example"\n\n    ```python\n' in entry, e["name"]
-    built = pages["curated.md"]
-    assert '    @on("chat.send", pre=True, channel="game")\n' in built
+    assert '    @on("chat.send", pre=True, channel="game")\n' in page
 
 
 def test_every_game_event_has_an_example_and_every_example_a_game_event():
-    curated = {e["name"] for e in EVENTS if e["origin"] == "curated"}
-    assert set(EXAMPLES) == curated
-
-
-def test_a_network_message_example_logs_its_first_fields_as_many_as_fit():
-    e = {"name": "net.in.AckAckServerTimeMessage", "fields": [{"name": n} for n in ("currentTime", "rtt", "isReconnect", "x")]}
-    assert gen.net_example(e).splitlines()[3:] == [
-        '@on("net.in.AckAckServerTimeMessage")', "def ack_ack_server_time(ev):",
-        '    log.info(f"{ev.currentTime=} {ev.rtt=} {ev.isReconnect=}")']
-    wide = {"name": "net.out.LongMessage", "fields": [{"name": "a" * 30}, {"name": "b" * 30}]}
-    assert gen.net_example(wide).splitlines()[-1] == f'    log.info(f"{{ev.{"a" * 30}=}}")'
-    assert gen.net_example({"name": "net.out.PingMessage", "fields": []}).splitlines()[-1] == "    log.info(ev.name)"
-    assert gen._snake("UIStateMessage") == "ui_state" and gen._snake("PassMessage") == "pass_message"
+    assert set(EXAMPLES) == {e["name"] for e in gen.game_events(EVENTS)}

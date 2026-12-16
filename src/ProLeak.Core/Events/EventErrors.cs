@@ -76,3 +76,9 @@ public sealed class AdvancedUnavailableException : FeatureUnavailableException
 {
     public AdvancedUnavailableException(string feature, string reason) : base(feature, reason) { }
 }
+
+/// <summary>An edit of a request this client sends that the client itself could not have sent.</summary>
+public sealed class EditRefusedException : EventException
+{
+    public EditRefusedException(string ev, string field, string reason) : base($"{ev}: {field}: {reason}") { }
+}

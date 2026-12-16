@@ -1,8 +1,10 @@
 import pytest
 
+from proleak import errors, world
 from proleak._events import Event
-from proleak.errors import EventExpired, FieldTypeError, NotCancellable, ReadOnlyField
-from tests.fakes import FakeCtx
+from proleak.data import UnitInfo
+from proleak.errors import EditRefused, EventExpired, FieldTypeError, NotCancellable, ReadOnlyField
+from tests.fakes import EditRefusedException, FakeCtx
 
 
 def test_reads_fields_lazily():
@@ -73,3 +75,43 @@ def test_a_feature_off_on_this_game_version_reaches_python_by_its_kind():
     with pytest.raises(AdvancedUnavailable):
         with mapped():
             raise AdvancedUnavailableException()
+
+
+def _request():
+    return FakeCtx(name="spell.placing", values={"player": 1, "unit": 4, "units": [4], "type": "a", "types": ["a"]},
+                   types={"player": "Integer", "unit": "Integer", "units": "List", "types": "List"})
+
+
+def test_assigning_a_unit_sends_its_id():
+    ctx = _request()
+    ev = Event(ctx)
+    ev.unit = world.Unit(9, 0)
+    ev.player = world.Player(2)
+    ev.unit = world.Team(1)
+    info = UnitInfo.__new__(UnitInfo)
+    info.id = "imp_unit_id"
+    ev.type = info
+    assert ctx.calls == [("Long", "unit", 9), ("Long", "player", 2), ("Long", "unit", 1), ("String", "type", "imp_unit_id")]
+
+
+def test_assigning_a_list_of_units_sends_their_ids():
+    ctx = _request()
+    ev = Event(ctx)
+    ev.units = [world.Unit(7, 0), 8, world.Unit(9, 3)]
+    ev.units = (world.Unit(5, 0),)
+    ev.units = []
+    ev.types = ["snail_unit_id", "imp_unit_id"]
+    assert ctx.calls == [("Longs", "units", [7, 8, 9]), ("Longs", "units", [5]), ("Longs", "units", []),
+                         ("Strings", "types", ["snail_unit_id", "imp_unit_id"])]
+    for bad in ([7, "x"], [True], [1.5], [2 ** 64]):
+        with pytest.raises(FieldTypeError):
+            ev.units = bad
+    assert len(ctx.calls) == 4
+
+
+def test_edit_refused_maps_from_dotnet():
+    with pytest.raises(EditRefused) as e:
+        with errors.mapped():
+            raise EditRefusedException("spell.choosing: spell: x is not offered")
+    assert "x is not offered" in str(e.value)
+    assert issubclass(EditRefused, errors.ProLeakError)

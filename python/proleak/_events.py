@@ -14,6 +14,16 @@ _COMPLEX = frozenset({"Object", "List"})
 _INT64 = (-(2 ** 63), 2 ** 63 - 1)
 
 
+def _scalar(value):
+    """The value an event field holds for a world or data object: a player's slot, else its id."""
+    from . import world
+    if isinstance(value, world.Player):
+        return value.slot
+    if not isinstance(value, (bool, int, float, str, list, tuple)) and value is not None and hasattr(value, "id"):
+        return value.id
+    return value
+
+
 def _wrap(refers, value):
     """A curated field's value as the object it names (see FieldSpec.Refers)."""
     if not refers or value is None:
@@ -153,8 +163,20 @@ class Event:
         return _wrap(str(getattr(spec, "Refers", "") or ""), value)
 
     def __setattr__(self, field, value):
+        value = _scalar(value)
         with mapped():
-            if isinstance(value, bool):
+            if isinstance(value, (list, tuple)):
+                items = [_scalar(v) for v in value]
+                if all(isinstance(v, str) for v in items) and items:
+                    self._ctx.SetStrings(field, items)
+                    return
+                for v in items:
+                    if isinstance(v, bool) or not isinstance(v, int):
+                        raise FieldTypeError(f"{field}: a list holds ids or strings, not a {type(v).__name__}")
+                    if not _INT64[0] <= v <= _INT64[1]:
+                        raise FieldTypeError(f"{field}: {v} does not fit in 64 bits")
+                self._ctx.SetLongs(field, items)
+            elif isinstance(value, bool):
                 self._ctx.SetBool(field, value)
             elif isinstance(value, int):
                 if not _INT64[0] <= value <= _INT64[1]:

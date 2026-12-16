@@ -117,4 +117,4 @@ def test_the_plugin_writing_pages_are_the_guides():
 def test_only_the_home_page_links_to_the_reference_without_a_preview():
     preview = re.search(r"  - material\.extensions\.preview:\n((?:      .*\n)+)", MKDOCS).group(1)
     assert "      sources:\n        exclude:\n          - README.md\n" in preview
-    assert "      targets:\n        include:\n          - api/*\n          - events/*\n" in preview
+    assert "      targets:\n        include:\n          - api/*\n" in preview

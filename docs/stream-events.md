@@ -42,7 +42,7 @@ Clients cannot ask for anything else.
 
 | Setting | Key | Default | Sends |
 |---|---|---|---|
-| **Share events** | `stream_events` | on | The [game events](events/curated.md). Raw network events (`net.*`) never go out. |
+| **Share events** | `stream_events` | on | The [game events](api/events.md). Raw network events (`net.*`) never go out. |
 | **Share log lines** | `stream_log` | off | ProLeak's and the plugins' log lines. They may name folders on your computer. |
 | **Share the world** | `stream_world` | on | Every player and every unit of the game shown. See [The world](#the-world). |
 | **World updates a second** | `stream_world_rate` | 5 | How often the world goes out, 1 to 30. |

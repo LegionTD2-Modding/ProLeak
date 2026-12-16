@@ -35,6 +35,7 @@ public static class FeatureMap
         ("ProLeak.Game.Recording.PlaybackWelcome", new[] { "playback" }),
         ("ProLeak.Game.Recording.", new[] { "recorder", "playback" }),
         ("ProLeak.Game.Net.", new[] { Core }),
+        ("ProLeak.Game.Requests.", new[] { "request-edits" }),
         ("ProLeak.Game.RuntimeMessages", new[] { Core }),
         ("ProLeak.Game.ProLeakPlugin::StartCapture", new[] { "capture" }),
         ("ProLeak.Game.ProLeakPlugin::StartRecording", new[] { "recorder" }),

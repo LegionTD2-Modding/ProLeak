@@ -364,6 +364,9 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         GameLookups.SpellOfAbility = services.Data.SpellOfAbility;
         GameLookups.ChosenSpell = () =>
             aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].PowerupSelected.Get() ?? "";
+        GameLookups.HudItem = Requests.ClientRequestFacts.HudItem;
+        ProLeak.Core.Requests.RequestFacts.Current =
+            new Requests.ClientRequestFacts(() => Features.Allowed("request-edits") ? null : Features.Reason("request-edits"));
         var connection = Tracker;
         var reader = new World.SnapshotReader(() => connection.Machine.Current is { InGameServer: true, Welcomed: true },
             services.Data.UpgradeRelated, services.Data.SpellMarks, () => services.Started);

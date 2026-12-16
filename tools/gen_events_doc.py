@@ -1,15 +1,17 @@
-#!/usr/bin/env python3
-"""Writes docs/events/*.md from catalog/events.json and removes pages it no longer writes.
+"""Renders the Game events page of the API reference from catalog/events.json.
 
-Each event ends with its example, folded: a game event's from catalog/event-examples.md, a network
-message's written from its fields.
+Each game event is an entry in the API reference's format: a block with the event's name as its
+heading and its tags beside it (each says what it means on hover), its text, a table of its fields
+(a lock marks each one a handler only reads) and its example (from catalog/event-examples.md),
+folded. tools/gen_api_pages.py writes the page.
 """
 import json
-import keyword
 import pathlib
 import re
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+
+SUMMARY = "Each game event a plugin can handle with `on`: its phases, its fields and an example."
 
 # What a handler gets for a field that names something (FieldSpec.Refers).
 _REFERS = {
@@ -62,48 +64,77 @@ def read_examples(text):
     return {m.group(1): m.group(2).rstrip("\n") for m in _EXAMPLE.finditer(text)}
 
 
-def _snake(name):
-    """A message class's name as a handler's name: AckServerTimeMessage gives ack_server_time."""
-    base = name[:-len("Message")] if name.endswith("Message") and name != "Message" else name
-    snake = re.sub(r"(?<=[a-z0-9])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])", "_", base).lower()
-    return snake + "_message" if keyword.iskeyword(snake) else snake
-
-
-def net_example(e):
-    """A network message's example: a handler logging its first fields, as many as fit."""
-    head = ["from proleak import log, on", "", "", f'@on("{e["name"]}")',
-            f"def {_snake(e['name'].split('.', 2)[2])}(ev):"]
-    names = [f["name"] for f in e["fields"]]
-    for count in range(min(3, len(names)), 0, -1):
-        line = '    log.info(f"' + " ".join(f"{{ev.{n}=}}" for n in names[:count]) + '")'
-        if len(line) <= EXAMPLE_WIDTH:
-            return "\n".join(head + [line])
-    return "\n".join(head + ["    log.info(ev.fields())" if names else "    log.info(ev.name)"])
-
-
 def folded(code):
     """An example folded under its event, as the API reference folds one under its entry."""
     lines = ["```python"] + code.split("\n") + ["```"]
     return ['??? example "Example"', ""] + ["    " + line if line else "" for line in lines] + [""]
 
 
-def event(e, examples=None):
-    if e.get("post_only"):
-        flags = ["raised after the game acts only (no `pre=True`)"]
-    else:
-        flags = ["before and after the game acts (`pre=True` for before)"]
+# Each tag an event can carry, in the order they show, with what it says on hover. A tag ending
+# in "*" needs a capability the plain tag does not.
+TAGS = {
+    "Pre": "A handler subscribed with pre=True runs before the game acts.",
+    "Post": "A handler subscribed without pre=True runs after the game acts and sees the final values.",
+    "Cancellable": "A pre handler can cancel it, in every game.",
+    "Cancellable*": "Cancelling needs the actions capability: local games only.",
+    "Cosmetic": "Editing or cancelling it needs local games: it changes cosmetics.",
+}
+
+
+def tags(e):
+    """The tags of an event, in the order of TAGS."""
+    found = ["Post"] if e.get("post_only") else ["Pre", "Post"]
     if e["cancellable"]:
-        flags.append("cancellable" if e["cancel_capability"] == "observe" else f"cancelling needs `{e['cancel_capability']}`")
-    else:
-        flags.append("not cancellable")
-    if e["edit_capability"] != "observe" and any(f["editable"] for f in e["fields"]):
-        flags.append(f"edits need `{e['edit_capability']}`")
+        found.append("Cancellable" if e["cancel_capability"] == "observe" else "Cancellable*")
     if e["cosmetic"]:
-        flags.append("cosmetic (local servers only)")
-    line = "; ".join(flags) + "."
-    out = [f"## {e['name']}", "", code_names(e["doc"]), "", line[0].upper() + line[1:], ""]
+        found.append("Cosmetic")
+    return found
+
+
+def anchor(e):
+    """The id of an event's entry: its name with dots as dashes."""
+    return e["name"].replace(".", "-")
+
+
+def _tag(name):
+    return f'<span class="api-tag" title="{TAGS[name]}">{name}</span>'
+
+
+# A sentence ends at a stop before the next sentence or the end, as the API reference reads one.
+_SENTENCE = re.compile(r"^(.+?[.!?])(?=\s+[A-Z`\"(\[]|\s*$)", re.S)
+
+
+def summary(e):
+    """The first sentence of an event's text: what the list of events shows."""
+    found = _SENTENCE.match(e["doc"].strip())
+    return code_names(found.group(1) if found else e["doc"].strip())
+
+
+# A lock after a field a handler only reads, as the API reference marks a read-only value, and
+# after one only local games let it edit.
+_LOCK = ' :material-lock-outline:{ .pl-read-only title="Read only" }'
+_LOCAL_LOCK = ' :material-lock-outline:{ .pl-read-only title="Editable in local games only" }'
+
+
+def lock(e, f):
+    """The lock after a field: none when a pre handler can edit it in every game."""
+    if not f["editable"]:
+        return _LOCK
+    return _LOCAL_LOCK if e["edit_capability"] != "observe" or e["cosmetic"] or f["cosmetic"] else ""
+
+
+def _cell(text):
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def entry(e, examples=None):
+    """One event's entry: its heading and tags, its text, its fields, then its example."""
+    marks = " ".join(_tag(t) for t in tags(e))
+    out = ['<div class="api-block api-event" markdown="1">', "",
+           f'### `{e["name"]}` {marks} {{ #{anchor(e)} .api-entry data-toc-label="{e["name"]}" }}', "",
+           code_names(e["doc"]), ""]
     if e["fields"]:
-        out += ["| Field | Type | Editable | Notes |", "|---|---|---|---|"]
+        out += ["| Field | Type | Description |", "|---|---|---|"]
         for f in e["fields"]:
             notes = code_names(f["doc"])
             if f["cosmetic"]:
@@ -112,59 +143,34 @@ def event(e, examples=None):
                 notes += " One of: " + ", ".join(f"`{v}`" for v in f["enum"]) + "."
             if f.get("refers") and f["refers"] not in _HANDED:
                 notes += " " + _REFERS[f["refers"]]
-            out.append(f"| `{f['name']}` | {type_of(f)} | {'yes' if f['editable'] else 'no'} | {notes} |")
+            out.append(f"| <code><b>{f['name']}</b></code>{lock(e, f)} | {type_of(f)} | {_cell(notes)} |")
         out.append("")
-    code = (examples or {}).get(e["name"]) if e["origin"] == "curated" else net_example(e)
+    code = (examples or {}).get(e["name"])
     if code:
         out += folded(code)
-    return out
+    return out + ["</div>", ""]
 
 
-
-# Each page's icon in the navigation, from the theme's Material Design icons.
-_ICONS = {"index.md": "material/lightning-bolt-outline", "curated.md": "material/lightning-bolt",
-          "net-in.md": "material/download-network", "net-out.md": "material/upload-network"}
-
-
-def _front(name):
-    return f"---\nicon: {_ICONS[name]}\n---\n\n"
-
-
-_GROUPS = (
-    ("curated.md", "Game events", "Game events keep their names and fields across game updates.",
-     lambda e: e["origin"] == "curated"),
-    ("net-in.md", "Incoming network messages",
-     "One event per message the server sends; names follow the game's message classes.",
-     lambda e: e["name"].startswith("net.in.")),
-    ("net-out.md", "Outgoing network messages",
-     "One event per message the client sends; names follow the game's message classes.",
-     lambda e: e["name"].startswith("net.out.")),
-)
+def game_events(events):
+    """The catalog's game events: the ones it keeps across game updates."""
+    return [e for e in events if e["origin"] == "curated"]
 
 
 def render(events, examples=None):
-    pages = {}
-    index = ["# Events", "",
-             "Each event lists its phases (before and after the game acts, or after only), whether "
-             "it can be cancelled and what that needs, its fields and an example.", ""]
-    for name, title, about, keep in _GROUPS:
-        group = [e for e in events if keep(e)]
-        index.append(f"- [{title}]({name}): {len(group)} events. {about}")
-        out = [f"# {title}", "", about, ""]
-        for e in group:
-            out += event(e, examples)
-        pages[name] = _front(name) + "\n".join(out).rstrip("\n") + "\n"
-    pages["index.md"] = _front("index.md") + "\n".join(index) + "\n"
-    return pages
+    """The page's body below its title: what it lists, the list of events, then each event's
+    entry."""
+    shown = game_events(events)
+    out = [SUMMARY.replace("`on`", "[`on`][proleak.on]") + " Game events keep their names and fields "
+           "across game updates.", "",
+           "| Event | Description |", "|---|---|"]
+    out += [f'| <code><a href="#{anchor(e)}"><b>{e["name"]}</b></a></code> | {_cell(summary(e))} |' for e in shown]
+    out += ["", "## Events", ""]
+    for e in shown:
+        out += entry(e, examples)
+    return "\n".join(out).rstrip("\n") + "\n"
 
 
-if __name__ == "__main__":
+def page_body():
+    """The page's body from the catalog and its examples."""
     events = json.loads((ROOT / "catalog" / "events.json").read_text())
-    pages = render(events, read_examples((ROOT / "catalog" / "event-examples.md").read_text()))
-    target = ROOT / "docs" / "events"
-    target.mkdir(exist_ok=True)
-    for path in target.glob("*.md"):
-        if path.name not in pages:
-            path.unlink()
-    for name, text in pages.items():
-        (target / name).write_text(text)
+    return render(events, read_examples((ROOT / "catalog" / "event-examples.md").read_text()))

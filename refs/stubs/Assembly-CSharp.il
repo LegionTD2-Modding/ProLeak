@@ -662,6 +662,18 @@
     IL_0001:  throw
   } // end of method MouseCursor::RefreshCursorLock
 } // end of class Assets.Features.Hud.MouseCursor
+.class public abstract auto ansi sealed Assets.Features.Hud.PingWheel
+       extends [mscorlib]System.Object
+{
+  .class auto ansi nested public beforefieldinit EmoteItem
+         extends [mscorlib]System.Object
+  {
+    .field public string image
+    .field public bool enabled
+    .field public bool 'on'
+  } // end of class EmoteItem
+  .field public static class [mscorlib]System.Collections.Generic.Dictionary`2<string,int32> GameCoachTypeToEmoteIndex
+} // end of class Assets.Features.Hud.PingWheel
 .class public abstract auto ansi sealed Assets.Features.Hud.Scoreboard
        extends [mscorlib]System.Object
 {
@@ -1141,6 +1153,20 @@
     IL_0001:  throw
   } // end of method ConfigApi::set_LastWeekWinner
   .method public hidebysig specialname static
+          string  get_GameCoach() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::get_GameCoach
+  .method public hidebysig specialname static
+          void  set_GameCoach(string 'value') cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::set_GameCoach
+  .method public hidebysig specialname static
           string  get_SavedUsername() cil managed
   {
     .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
@@ -1201,6 +1227,11 @@
     .get class [Natives]aag.Natives.Lib.Misc.WeeklyChallengeBuild Assets.Api.ConfigApi::get_LastWeekWinner()
     .set void Assets.Api.ConfigApi::set_LastWeekWinner(class [Natives]aag.Natives.Lib.Misc.WeeklyChallengeBuild)
   } // end of property ConfigApi::LastWeekWinner
+  .property callconv(8) string GameCoach()
+  {
+    .get string Assets.Api.ConfigApi::get_GameCoach()
+    .set void Assets.Api.ConfigApi::set_GameCoach(string)
+  } // end of property ConfigApi::GameCoach
   .property callconv(8) string SavedUsername()
   {
     .get string Assets.Api.ConfigApi::get_SavedUsername()
@@ -1618,6 +1649,83 @@
     IL_0001:  throw
   } // end of method InputApi::BindHardcodedKey
 } // end of class Assets.Api.InputApi
+.class public abstract auto ansi sealed Assets.Api.LobbyApi
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig specialname static
+          class [Natives]aag.Natives.Lib.Matchmaking.Common.Match
+          get_MatchInfo() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LobbyApi::get_MatchInfo
+  .method public hidebysig specialname static
+          void  set_MatchInfo(class [Natives]aag.Natives.Lib.Matchmaking.Common.Match 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LobbyApi::set_MatchInfo
+  .method public hidebysig specialname static
+          string  get_MissionId() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LobbyApi::get_MissionId
+  .method public hidebysig specialname static
+          void  set_MissionId(string 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LobbyApi::set_MissionId
+  .method public hidebysig specialname static
+          class [Natives]aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties
+          get_CustomGameSettings() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LobbyApi::get_CustomGameSettings
+  .method public hidebysig specialname static
+          void  set_CustomGameSettings(class [Natives]aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LobbyApi::set_CustomGameSettings
+  .property callconv(8) class [Natives]aag.Natives.Lib.Matchmaking.Common.Match
+          MatchInfo()
+  {
+    .get class [Natives]aag.Natives.Lib.Matchmaking.Common.Match Assets.Api.LobbyApi::get_MatchInfo()
+    .set void Assets.Api.LobbyApi::set_MatchInfo(class [Natives]aag.Natives.Lib.Matchmaking.Common.Match)
+  } // end of property LobbyApi::MatchInfo
+  .property callconv(8) string MissionId()
+  {
+    .get string Assets.Api.LobbyApi::get_MissionId()
+    .set void Assets.Api.LobbyApi::set_MissionId(string)
+  } // end of property LobbyApi::MissionId
+  .property callconv(8) class [Natives]aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties
+          CustomGameSettings()
+  {
+    .get class [Natives]aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties Assets.Api.LobbyApi::get_CustomGameSettings()
+    .set void Assets.Api.LobbyApi::set_CustomGameSettings(class [Natives]aag.Natives.Lib.ViewObjects.CustomGameSettingsProperties)
+  } // end of property LobbyApi::CustomGameSettings
+} // end of class Assets.Api.LobbyApi
 .class public abstract auto ansi sealed Assets.Api.NetworkApi
        extends [mscorlib]System.Object
 {

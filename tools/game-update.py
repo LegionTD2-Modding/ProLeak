@@ -216,6 +216,96 @@ def sections_to_recheck(pages, changed_rules, changed_classes):
     return out
 
 
+CHECK_CLASS = re.compile(r"^\s*(?:\w+\s+)*class\s+(\w+)\s*:\s*RequestCheck\b")
+CODE_MARKER = re.compile(r"^\s*// game-sources (.*)$")
+CODE_EVENTS = re.compile(r"^\s*// events: (.*)$")
+MAPPING = re.compile(r'new CuratedMapping\("([a-z_.]+)",\s*"(\w+)"')
+
+
+def _names(text):
+    return [n.strip() for n in text.split(",") if n.strip()]
+
+
+def request_checks(sources):
+    """Each request check's event with the client classes it mirrors and the messages it guards,
+    from the check sources' `// game-sources` and `// events:` comments and the curated mappings:
+    [(event, [class], [message])], by event. A check class without the comments is an error."""
+    classes, messages = {}, {}
+    for path, text in sorted(sources.items()):
+        for event, message in MAPPING.findall(text):
+            messages.setdefault(event, [])
+            if message not in messages[event]:
+                messages[event].append(message)
+        lines = text.splitlines()
+        for i, line in enumerate(lines):
+            if not CODE_MARKER.match(line) or (i > 0 and CODE_MARKER.match(lines[i - 1]) or i > 0 and CODE_EVENTS.match(lines[i - 1])):
+                continue
+            block, client, events, end = [], [], None, i
+            while end < len(lines) and (CODE_MARKER.match(lines[end]) or CODE_EVENTS.match(lines[end])):
+                block.append(lines[end])
+                end += 1
+            for comment in block:
+                marker, listed = CODE_MARKER.match(comment), CODE_EVENTS.match(comment)
+                if listed:
+                    events = _names(listed.group(1))
+                    continue
+                for part in marker.group(1).split(";"):
+                    kind, _, names = part.partition(":")
+                    if kind.strip() not in ("client", "hud"):
+                        raise ValueError(f"{path}: game-sources part {part.strip()!r} is neither client nor hud")
+                    if kind.strip() == "client":
+                        client += _names(names)
+            if events is None:
+                raise ValueError(f"{path}:{i + 1}: a game-sources marker with no events line")
+            for event in events:
+                classes.setdefault(event, [])
+                classes[event] += [c for c in client if c not in classes[event]]
+        for i, line in enumerate(lines):
+            check = CHECK_CLASS.match(line)
+            if check and not (i > 0 and (CODE_MARKER.match(lines[i - 1]) or CODE_EVENTS.match(lines[i - 1]))):
+                raise ValueError(f"{path}: {check.group(1)} has no game-sources marker")
+    return [(event, sorted(classes[event]), messages.get(event, [])) for event in sorted(classes)]
+
+
+def checks_to_recheck(checks, changed_classes, changed_messages):
+    """The request checks whose client classes or messages changed: [(event, [class], [message])]."""
+    classes, msgs = set(changed_classes), set(changed_messages)
+    out = []
+    for event, sources, guarded in checks:
+        hit_classes, hit_messages = sorted(set(sources) & classes), sorted(set(guarded) & msgs)
+        if hit_classes or hit_messages:
+            out.append((event, hit_classes, hit_messages))
+    return out
+
+
+def message_print_changes(before, after):
+    """The messages whose print changed or that went, from two catalog/history files: [name]."""
+    old = json.loads(before).get("messages", {})
+    new = json.loads(after).get("messages", {})
+    return sorted(m["name"] for key, m in old.items() if key not in new or new[key].get("print") != m.get("print"))
+
+
+# A value the client's HUD files fix and a check copies: (HUD file, its pattern, source file, its pattern).
+HUD_VALUES = [
+    ("chat-views.js", re.compile(r'maxLength: "(\d+)" /\* should correspond with what is allowed by server'),
+     "MessageChecks.cs", re.compile(r"ChatLength = (\d+);")),
+]
+
+
+def hud_value_changes(hud, sources):
+    """The HUD values a check copies that the game no longer shows as copied: [(HUD file, source
+    file, kept value, game value or None when the HUD file lost it)]."""
+    out = []
+    for hud_file, hud_pattern, source_file, source_pattern in HUD_VALUES:
+        kept = source_pattern.search(sources.get(source_file, ""))
+        shown = hud_pattern.search(hud.get(hud_file, ""))
+        kept_value = kept.group(1) if kept else None
+        shown_value = shown.group(1) if shown else None
+        if kept_value != shown_value:
+            out.append((hud_file, source_file, kept_value, shown_value))
+    return out
+
+
 def dotnet_failures(output):
     """The failed tests of `dotnet test` output: [(test, message lines)]."""
     failures, current = [], None
@@ -287,6 +377,14 @@ def todo(r):
                      "ability they carry; check their abilities against their tooltips in a local game.")
     for page, heading, sources in r.get("recheck", []):
         items.append(f"Recheck docs/{page}, section {heading}: its game sources changed ({', '.join(sources)}).")
+    for event, classes, messages in r.get("request_recheck", []):
+        if classes:
+            items.append(f"Recheck the request check of {event}: its game sources changed ({', '.join(classes)}).")
+        for message in messages:
+            items.append(f"Recheck the request check of {event}: its message {message} changed.")
+    for hud_file, source_file, kept, shown in r.get("hud_values", []):
+        now = f"now reads {shown}" if shown is not None else "no longer shows the value"
+        items.append(f"The game's {hud_file} {now} where {source_file} keeps {kept}: update the check.")
     if r.get("site") not in (None, 0):
         items.append("The site does not build: read the site log.")
     if r.get("worktree"):
@@ -439,6 +537,11 @@ def refs(run, game):
     r["messages"] = message_changes(before["refs/messages.tsv"], read("refs/messages.tsv"))
     old_events, new_events = event_names(before["catalog/events.json"]), event_names(read("catalog/events.json"))
     r["events"] = (sorted(new_events - old_events), sorted(old_events - new_events))
+    old_history, new_history = f"catalog/history/{r['built_before']}.json", f"catalog/history/{r['version']}.json"
+    if os.path.exists(os.path.join(ROOT, new_history)):
+        old = subprocess.run(["git", "show", "HEAD:" + old_history], cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        if old.returncode == 0:
+            r["message_prints"] = message_print_changes(old.stdout, read(new_history))
 
 
 def maps(run, game, maps_dir, rules_dir, built_before):
@@ -519,6 +622,30 @@ def tests(run, extra):
 def site(run):
     code, _ = run.sh("site", ["tools/docs.sh", "build", "--strict"])
     run.findings["site"] = code
+
+
+def request_sources():
+    """The request checks' sources and the curated specs that map their messages."""
+    out = {}
+    for folder, pattern in (("Requests", ".cs"), ("Curated", "Specs.cs")):
+        path = os.path.join(ROOT, "src", "ProLeak.Core", folder)
+        for name in sorted(os.listdir(path)):
+            if name.endswith(pattern):
+                with open(os.path.join(path, name)) as f:
+                    out[f"{folder}/{name}"] = f.read()
+    return out
+
+
+def hud_files(game):
+    """The game's HUD files a check copies a value from, by name (empty when the game lacks one)."""
+    js = os.path.join(game, "Legion TD 2_Data", "uiresources", "AeonGT", "hud", "js")
+    out = {}
+    for name, _, _, _ in HUD_VALUES:
+        path = os.path.join(js, name)
+        if os.path.exists(path):
+            with open(path, encoding="utf-8", errors="replace") as f:
+                out[name] = f.read()
+    return out
 
 
 def pages():
@@ -685,6 +812,9 @@ def main(argv=None):
 
     changed_rules = rule_names((r.get("rules") or {}).get("ported", []) + (r.get("rules") or {}).get("unported", []))
     r["recheck"] = sections_to_recheck(pages(), changed_rules, r.get("changed_classes", []))
+    sources = request_sources()
+    r["request_recheck"] = checks_to_recheck(request_checks(sources), r.get("changed_classes", []), r.get("message_prints", []))
+    r["hud_values"] = hud_value_changes(hud_files(game), {os.path.basename(p): text for p, text in sources.items()})
     r["worktree"] = [line[3:] for line in git(["status", "--short"]).splitlines() if line.strip()]
     path = os.path.join(out, "report.md")
     with open(path, "w") as f:

@@ -11,9 +11,10 @@ public sealed class FieldSpec
     public FieldSpec(string name, FieldType type, Type clrType, bool editable = false, bool cosmetic = false,
         IReadOnlyList<string>? enumNames = null, string doc = "", string refers = "")
     {
-        if (editable && (type == FieldType.Object || type == FieldType.List))
+        if (editable && (type == FieldType.Object
+            || (type == FieldType.List && clrType != typeof(IReadOnlyList<int>) && clrType != typeof(IReadOnlyList<string>))))
         {
-            throw new ArgumentException($"{name}: object and list fields are read-only");
+            throw new ArgumentException($"{name}: object fields and lists of anything but ids or strings are read-only");
         }
         Name = name;
         Type = type;
@@ -72,9 +73,38 @@ public sealed class FieldSpec
                     if (Enum.IsDefined(ClrType, e)) { return e; }
                 }
                 throw new FieldTypeException(Name, "one of " + string.Join(", ", EnumNames), value);
+            case FieldType.List when Editable:
+                return ClrType == typeof(IReadOnlyList<string>) ? Strings(value) : Ids(value);
             default:
                 throw new FieldTypeException(Name, "nothing (read-only)", value);
         }
+    }
+
+    // An editable list holds ids: each element an int.
+    private int[] Ids(object? value)
+    {
+        if (value is not System.Collections.IEnumerable items || value is string) { throw new FieldTypeException(Name, "a list of int", value); }
+        var ids = new List<int>();
+        foreach (var item in items)
+        {
+            if (item == null || item is bool || !IsIntegral(item)) { throw new FieldTypeException(Name, "a list of int", value); }
+            try { ids.Add(Convert.ToInt32(item, System.Globalization.CultureInfo.InvariantCulture)); }
+            catch (OverflowException) { throw new FieldTypeException(Name, "a list of int in range of Int32", item); }
+        }
+        return ids.ToArray();
+    }
+
+    // An editable list of strings, such as unit types.
+    private string[] Strings(object? value)
+    {
+        if (value is not System.Collections.IEnumerable items || value is string) { throw new FieldTypeException(Name, "a list of str", value); }
+        var strings = new List<string>();
+        foreach (var item in items)
+        {
+            if (item is not string s) { throw new FieldTypeException(Name, "a list of str", value); }
+            strings.Add(s);
+        }
+        return strings.ToArray();
     }
 
     private static bool IsIntegral(object v) =>

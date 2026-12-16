@@ -355,6 +355,14 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Extensions::GetGoldRushAdjustedIncome
+  .method public hidebysig static bool  IsMastermindDisabledForMode(valuetype aag.Natives.MastermindVariant 'variant',
+                                                                    int32 classicSpecialModeIndex,
+                                                                    bool hybridDisabled) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Extensions::IsMastermindDisabledForMode
   .method public hidebysig static class [UnityEngine]UnityEngine.GameObject
           LoadObject(string path) cil managed
   {
@@ -1915,6 +1923,11 @@
     IL_0001:  throw
   } // end of method PostGameStatsRowProperties::.ctor
 } // end of class aag.Natives.Lib.ViewObjects.PostGameStatsRowProperties
+.class public auto ansi beforefieldinit aag.Natives.Lib.Properties.AbilityProperties
+       extends [mscorlib]System.Object
+{
+  .field public initonly string AbilityType
+} // end of class aag.Natives.Lib.Properties.AbilityProperties
 .class public auto ansi aag.Natives.Lib.Properties.PlayerProperties
        extends [mscorlib]System.Object
 {
@@ -1933,6 +1946,7 @@
   .field public initonly class aag.Natives.Lib.Collections.StepTimeline`1<uint16> DefenderPlayer
   .field public initonly class aag.Natives.Lib.Collections.StepTimeline`1<uint16> AttackerPlayer
   .field public initonly class aag.Natives.Lib.Collections.StepTimeline`1<bool> Afk
+  .field public initonly class aag.Natives.Lib.Collections.StringListTimeline PowerupChoices
   .field public initonly class aag.Natives.Lib.Collections.StepTimeline`1<string> PowerupSelected
   .field public initonly class aag.Natives.Lib.Collections.StringListTimeline Rolls
   .field public initonly class aag.Natives.Lib.Collections.StepTimeline`1<bool> IsDualBuilding
@@ -2020,12 +2034,35 @@
 .class public auto ansi beforefieldinit aag.Natives.Lib.Properties.ResearchProperties
        extends [mscorlib]System.Object
 {
+  .field public int32 MythiumCostComputed
+  .method public hidebysig specialname instance string
+          get_IconPath() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ResearchProperties::get_IconPath
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor(uint16 player,
+                               string entityName,
+                               int32 level) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ResearchProperties::.ctor
   .method public hidebysig static int32  GetRedrawRerollGoldCost(int32 waveNumber) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method ResearchProperties::GetRedrawRerollGoldCost
+  .property instance callconv(8) string IconPath()
+  {
+    .get instance string aag.Natives.Lib.Properties.ResearchProperties::get_IconPath()
+  } // end of property ResearchProperties::IconPath
 } // end of class aag.Natives.Lib.Properties.ResearchProperties
 .class public auto ansi aag.Natives.Lib.Properties.UnitProperties
        extends [mscorlib]System.Object
@@ -2045,9 +2082,13 @@
   .field public initonly class aag.Natives.Lib.Collections.StepTimeline`1<valuetype aag.Natives.TargetFilter> Flags
   .field public initonly class aag.Natives.Lib.Collections.StringListTimeline ExtraAbilities
   .field public initonly class aag.Natives.Lib.Collections.StringListTimeline ExtraBuffs
+  .field public initonly class aag.Natives.Lib.Collections.StringListTimeline BuildingsBuilt
+  .field public initonly class aag.Natives.Lib.Collections.StringListTimeline UnitsTrained
+  .field public initonly class aag.Natives.Lib.Collections.StringListTimeline UnitsSold
   .field public initonly class aag.Natives.Lib.Collections.Kit Kit
   .field public initonly class aag.Natives.Lib.Collections.Buffs Buffs
   .field public initonly class aag.Natives.Lib.Collections.CosmeticBuffs CosmeticBuffs
+  .field public initonly class aag.Natives.Lib.Collections.TrainingQueue TrainingQueue
   .field public class [mscorlib]System.Collections.Generic.List`1<string> Upgrades
   .field public initonly class [mscorlib]System.Collections.Generic.List`1<string> Researches
   .method public hidebysig specialname instance int16
@@ -4933,6 +4974,13 @@
 {
   .custom instance void [mscorlib]System.Reflection.DefaultMemberAttribute::.ctor(string)
            = {string('Item')}
+  .method public hidebysig specialname instance class [mscorlib]System.Collections.Generic.IList`1<class aag.Natives.Lib.Properties.AbilityProperties>
+          get_Abilities() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Kit::get_Abilities
   .method public hidebysig instance void
           Clear() cil managed
   {
@@ -4940,6 +4988,11 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method Kit::Clear
+  .property instance callconv(8) class [mscorlib]System.Collections.Generic.IList`1<class aag.Natives.Lib.Properties.AbilityProperties>
+          Abilities()
+  {
+    .get instance class [mscorlib]System.Collections.Generic.IList`1<class aag.Natives.Lib.Properties.AbilityProperties> aag.Natives.Lib.Collections.Kit::get_Abilities()
+  } // end of property Kit::Abilities
 } // end of class aag.Natives.Lib.Collections.Kit
 .class public auto ansi beforefieldinit aag.Natives.Lib.Collections.LifeTimeline
        extends [mscorlib]System.Object
@@ -5106,6 +5159,21 @@
     .get instance class [mscorlib]System.Collections.Generic.IList`1<!T> aag.Natives.Lib.Collections.Timeline`1::get_Values()
   } // end of property Timeline`1::Values
 } // end of class aag.Natives.Lib.Collections.Timeline`1
+.class public auto ansi beforefieldinit aag.Natives.Lib.Collections.TrainingQueue
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig specialname instance bool
+          get_Empty() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method TrainingQueue::get_Empty
+  .property instance callconv(8) bool Empty()
+  {
+    .get instance bool aag.Natives.Lib.Collections.TrainingQueue::get_Empty()
+  } // end of property TrainingQueue::Empty
+} // end of class aag.Natives.Lib.Collections.TrainingQueue
 .class public auto ansi beforefieldinit aag.Natives.Lib.Collections.UserDataCache`1<T>
        extends [mscorlib]System.Object
 {
@@ -5126,6 +5194,17 @@
     IL_0001:  throw
   } // end of method UserDataCache`1::GetLastValue
 } // end of class aag.Natives.Lib.Collections.UserDataCache`1
+.class public abstract auto ansi sealed beforefieldinit aag.Natives.Lib.Misc.BannedWords
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static string
+          GetFilteredString(string message) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method BannedWords::GetFilteredString
+} // end of class aag.Natives.Lib.Misc.BannedWords
 .class public auto ansi beforefieldinit aag.Natives.Lib.Misc.CosmeticInfo
        extends [mscorlib]System.Object
 {
@@ -5585,6 +5664,12 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method MapApi::GetFighterTankiness
+  .method public hidebysig static bool  IsPointOutOfBounds(valuetype aag.Natives.Lib.Primitives.Point point) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MapApi::IsPointOutOfBounds
   .method public hidebysig static valuetype aag.Natives.Lib.Primitives.Rectangle
           GetPlayableMapArea() cil managed
   {
@@ -5719,6 +5804,27 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method PlayerApi::GetResearchLevel
+  .method public hidebysig static valuetype aag.Natives.ActionRequirement
+          CanPlayerAffordUnit(uint16 player,
+                              int16 builder,
+                              string unitType,
+                              bool raiseRequirementFailedEvent) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerApi::CanPlayerAffordUnit
+  .method public hidebysig static valuetype aag.Natives.ActionRequirement
+          CanPlayerAffordResearch(uint16 player,
+                                  string researchType,
+                                  int32 level,
+                                  int32 waveNumber,
+                                  bool raiseRequirementFailedEvent) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerApi::CanPlayerAffordResearch
   .method public hidebysig static class [mscorlib]System.Collections.Generic.IList`1<uint16>
           GetPlayingPlayers() cil managed
   {

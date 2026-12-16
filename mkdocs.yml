@@ -102,7 +102,6 @@ markdown_extensions:
       targets:
         include:
           - api/*
-          - events/*
   - pymdownx.betterem
   - pymdownx.caret
   - pymdownx.emoji:
@@ -176,6 +175,7 @@ nav:
           - Errors: api/errors.md
           - Game assets: api/assets.md
           - Game data: api/data.md
+          - Game events: api/events.md
           - Game modes: api/modes.md
           - Game state: api/game.md
           - Leak stream: api/stream.md
@@ -191,8 +191,3 @@ nav:
           - Timers: api/timers.md
           - User interface: api/ui.md
           - World: api/world.md
-      - Events:
-          - events/index.md
-          - Game events: events/curated.md
-          - Incoming network messages: events/net-in.md
-          - Outgoing network messages: events/net-out.md

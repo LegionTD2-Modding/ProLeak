@@ -1,7 +1,7 @@
 # Game event examples
 
-The Events pages show each game event's example from this file, under its heading. The network
-messages get an example written from their fields (tools/gen_events_doc.py).
+The Game events page of the API reference shows each game event's example from this file, under
+its heading (tools/gen_events_doc.py).
 
 ## ability.using
 
@@ -467,11 +467,15 @@ def asked(ev):
 
 ```python
 from proleak import log, on
+from proleak.errors import EditRefused
 
 
 @on("spell.choosing", pre=True)
 def choosing(ev):
-    log.info(f"Choosing {ev.spell.name}")
+    try:
+        ev.spell = "allowance_powerup_id"
+    except EditRefused as refused:
+        log.info(f"Keeping {ev.spell.name}: {refused}")
 ```
 
 ## spell.chosen

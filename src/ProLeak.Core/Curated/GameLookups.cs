@@ -25,4 +25,10 @@ public static class GameLookups
     /// null. Signals name what they are about by its description key only.
     /// </summary>
     public static Func<string, (string Module, string Id)?> ByDescription { get; set; } = _ => null;
+
+    /// <summary>
+    /// The icon and description key the HUD shows for a unit type ("units") or a research
+    /// ("researches"), or null when the game has none.
+    /// </summary>
+    public static Func<string, string, (string Icon, string Description)?> HudItem { get; set; } = (_, _) => null;
 }

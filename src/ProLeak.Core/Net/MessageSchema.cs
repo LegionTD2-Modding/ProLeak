@@ -101,7 +101,7 @@ public static class MessageSchema
             if (m.Tag == ServerToClientTag || m.Tag == HandshakeTag)
             {
                 specs.Add(new EventSpec(InName(m.Type), EventOrigin.Generated, fields, cancellable: true,
-                    Capability.Observe, Capability.Observe, cosmetic,
+                    Capability.Actions, Capability.Actions, cosmetic,
                     $"Server message {m.Name} (subject {m.Subject}), after decoding and before the game handles it. Cancel to hide it from the client."));
             }
             if (m.Tag == ClientToServerTag || m.Tag == HandshakeTag)

@@ -21,6 +21,21 @@ class FieldTypeError(ProLeakError, TypeError):
     """The value has the wrong type or range for the field."""
 
 
+class EditRefused(ProLeakError):
+    """The edit asks for a request this player's client could not send now. The request stays as clicked.
+
+    Example:
+        from proleak import errors, log, on
+
+        @on("spell.choosing", pre=True)
+        def prefer_titan(ev):
+            try:
+                ev.spell = "titan_powerup_id"
+            except errors.EditRefused as e:
+                log.info(e)
+    """
+
+
 class EventExpired(ProLeakError):
     """The event was used after its dispatch ended. Keep values, not events.
 
@@ -132,6 +147,7 @@ _DOTNET = {
     "ReadOnlyFieldException": ReadOnlyField,
     "NotCancellableException": NotCancellable,
     "FieldTypeException": FieldTypeError,
+    "EditRefusedException": EditRefused,
     "UnknownFieldException": AttributeError,
     "EventExpiredException": EventExpired,
     "NotAllowedHereException": NotAllowedHere,

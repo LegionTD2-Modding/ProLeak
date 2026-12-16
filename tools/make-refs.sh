@@ -46,7 +46,6 @@ printf '%s\n' "$version" > refs/VERSION
 sed -i "s/^game: .*/game: \"$version\"/" versions.yml
 echo "make-refs: wrote ${#assemblies[@]} assemblies for game $version"
 dotnet run --project tools/CatalogDump -- refs catalog/events.json
-python3 tools/gen_events_doc.py
 python3 tools/gen_python_catalog.py
 # The surface ProLeak depends on, from the real assemblies and ProLeak.Game built against the new refs.
 dotnet build src/ProLeak.Game -c Debug -v q >/dev/null

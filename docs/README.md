@@ -93,7 +93,7 @@ and your own scripts. A slow client never holds the game back.
 
 -   :material-book-open-variant: [**API reference**](api/index.md){ .pl-card-link }
 
-    Every module available to a plugin, and the [events](events/index.md).
+    Every module available to a plugin, and the [game events](api/events.md).
 
 -   :material-function-variant: [**Game logic**](game-logic.md){ .pl-card-link }
 

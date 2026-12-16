@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using ProLeak.Core.Events;
 
@@ -44,7 +45,9 @@ public sealed class ObjectPayload : IEventPayload
 
     public void Set(string field, object? value)
     {
-        Field(field).SetValue(_target, value);
+        var info = Field(field);
+        value = InFieldType(info.FieldType, field, value);
+        info.SetValue(_target, value);
         (_edits ??= new Dictionary<string, object?>(StringComparer.Ordinal))[field] = value;
     }
 
@@ -52,6 +55,46 @@ public sealed class ObjectPayload : IEventPayload
     {
         if (_edits == null) { return; }
         foreach (var kv in _edits) { _fields[kv.Key].SetValue(other, kv.Value); }
+    }
+
+    // A value in the message field's own type: a curated event hands int ids where a message keeps
+    // shorts, and an enum by name.
+    private static object? InFieldType(Type type, string field, object? value)
+    {
+        if (value == null || type.IsInstanceOfType(value)) { return value; }
+        if (type.IsArray && value is Array items)
+        {
+            var element = type.GetElementType()!;
+            var array = Array.CreateInstance(element, items.Length);
+            for (var i = 0; i < items.Length; i++) { array.SetValue(InFieldType(element, field, items.GetValue(i)), i); }
+            return array;
+        }
+        if (value is IDictionary<string, object?> fields && !type.IsPrimitive && type != typeof(string))
+        {
+            return FromFields(type, field, fields);
+        }
+        if (type.IsEnum)
+        {
+            if (value is string name && Enum.GetNames(type).Contains(name)) { return Enum.Parse(type, name); }
+            throw new FieldTypeException(field, "one of " + string.Join(", ", Enum.GetNames(type)), value);
+        }
+        try { return Convert.ChangeType(value, type, System.Globalization.CultureInfo.InvariantCulture); }
+        catch (Exception e) when (e is OverflowException or InvalidCastException or FormatException)
+        {
+            throw new FieldTypeException(field, type.Name, value);
+        }
+    }
+
+    // A struct or class built through the constructor whose parameters are exactly the given fields.
+    private static object FromFields(Type type, string field, IDictionary<string, object?> values)
+    {
+        foreach (var ctor in type.GetConstructors())
+        {
+            var parameters = ctor.GetParameters();
+            if (parameters.Length != values.Count || !parameters.All(p => p.Name != null && values.ContainsKey(p.Name))) { continue; }
+            return ctor.Invoke(parameters.Select(p => InFieldType(p.ParameterType, field, values[p.Name!])).ToArray());
+        }
+        throw new FieldTypeException(field, type.Name, values);
     }
 
     private FieldInfo Field(string name) =>

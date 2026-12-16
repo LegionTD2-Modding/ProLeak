@@ -60,6 +60,8 @@ public sealed class EventContext
     public void SetDouble(string field, double value) => Set(field, value);
     public void SetString(string field, string? value) => Set(field, value);
     public void SetNull(string field) => Set(field, null);
+    public void SetLongs(string field, long[] values) => Set(field, values);
+    public void SetStrings(string field, string[] values) => Set(field, values);
 
     public void Cancel()
     {

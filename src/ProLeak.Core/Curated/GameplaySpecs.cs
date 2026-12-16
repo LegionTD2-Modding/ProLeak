@@ -3,10 +3,14 @@ using ProLeak.Core.Events;
 
 namespace ProLeak.Core.Curated;
 
-/// <summary>Gameplay events with stable names, mapped onto the server messages that carry them.</summary>
+/// <summary>
+/// Gameplay events with stable names, mapped onto the server messages that carry them. Every field
+/// is editable in every game: an edit changes what this client sees and never reaches the server.
+/// </summary>
 public static class GameplaySpecs
 {
-    private static FieldSpec F(string name, FieldType type, System.Type clr, string doc) => CuratedFields.Field(name, type, clr, doc);
+    private static FieldSpec F(string name, FieldType type, System.Type clr, string doc) =>
+        new(name, type, clr, editable: true, doc: doc, refers: CuratedFields.RefersOf(name));
 
     private static EventSpec E(string name, string doc, params FieldSpec[] fields) =>
         new(name, EventOrigin.Curated, fields, cancellable: false, doc: doc);

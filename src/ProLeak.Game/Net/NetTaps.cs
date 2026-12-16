@@ -280,6 +280,7 @@ internal static class NetTaps
         r.Dispatched = true;
         _tracker.OnMessage(__instance);
         World.StandIns.Received(__instance);
+        Requests.ClientRequestFacts.Received(__instance);
         Capture?.Invoke(__instance, CaptureSide.Server);
         Record?.Invoke(__instance, CaptureSide.Server, r.Raw);
         CuratedIn.TryGetValue(type, out var maps);

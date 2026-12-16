@@ -591,7 +591,8 @@
 
 /* The API reference. Every entry is a block in the colour of its kind, with that colour on its
    left edge and on the badge beside its heading: classes the logo's orange, functions blue,
-   attributes green, exceptions red, and a class's methods steel, inside the class's block. */
+   attributes green, exceptions red, events violet, and a class's methods steel, inside the
+   class's block. An event shows its tags instead of a badge. */
 .md-typeset .api-block {
   --api-colour: var(--pl-steel);
   margin: 1.2em 0 1.6em;
@@ -623,6 +624,10 @@
   margin: 1em 0;
 }
 
+.md-typeset .api-event {
+  --api-colour: #8e5cd9;
+}
+
 [data-md-color-scheme="slate"] .md-typeset .api-method {
   --api-colour: #8b95a1;
 }
@@ -639,8 +644,8 @@
   background-color: var(--md-code-bg-color);
 }
 
-.md-typeset .api-entry::after {
-  content: attr(data-kind);
+.md-typeset .api-entry::after,
+.md-typeset .api-tag {
   display: inline-block;
   margin-left: 0.6em;
   padding: 0.1em 0.6em;
@@ -652,6 +657,17 @@
   text-transform: uppercase;
   color: #fff;
   background-color: var(--api-colour);
+}
+
+.md-typeset .api-entry[data-kind]::after {
+  content: attr(data-kind);
+}
+
+/* An event's tags beside its heading (tools/gen_events_doc.py); each says what it means on hover. */
+.md-typeset .api-tag {
+  --api-colour: #8e5cd9;
+  margin-left: 0.35em;
+  cursor: help;
 }
 
 .md-typeset .api-class > .api-entry::after {

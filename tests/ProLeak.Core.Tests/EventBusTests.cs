@@ -226,6 +226,28 @@ public class EventBusTests
     }
 
     [Fact]
+    public void PlayerRequestsCancelInRankedWhileTheirMessagesStayLocked()
+    {
+        var registry = new EventRegistry();
+        foreach (var spec in Curated.PlayerActionSpecs.All) { registry.Register(spec); }
+        _registry.TryGet("net.out.Thing", out var outgoing);
+        registry.Register(outgoing);
+        var bus = new EventBus(registry, Gate.From(_conn), _faults, _ => 0);
+        var requests = Curated.PlayerActionSpecs.All.Where(s => s.Cancellable).Select(s => s.Name).ToList();
+        Assert.Contains("ability.using", requests);
+        foreach (var name in requests.Append("net.out.Thing"))
+        {
+            bus.Subscribe(name, Phase.Pre, new FnHandler("a", 0, ev => ev.Cancel()));
+        }
+        var empty = new Dictionary<string, object?>();
+        Ranked();
+        Assert.All(requests, name => Assert.True(bus.Pre(name, new DictionaryPayload(empty), 1)!.Cancelled, name));
+        Assert.Empty(_faults.Items);
+        Assert.False(bus.Pre("net.out.Thing", new DictionaryPayload(empty), 1)!.Cancelled);
+        Assert.IsType<NotAllowedHereException>(_faults.Items.Single().Error);
+    }
+
+    [Fact]
     public void HandlerExceptionIsReportedAndOthersStillRun()
     {
         var ran = false;

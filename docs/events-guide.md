@@ -27,7 +27,7 @@ def spawned(ev):
 2. The game never shows the message, and post handlers never see it.
 3. A post handler (the default) runs after the game acted, with the final values.
 
-[Events](events/index.md) lists every event with its fields, its phases and an example.
+[Game events](api/events.md) lists every game event with its tags, its fields and an example.
 
 ## Before and after the game acts
 
@@ -84,17 +84,46 @@ Some events have no pre phase, because the game has already acted when ProLeak s
 
 Subscribing to one of these with `pre=True` raises `PostOnlyEvent`.
 
-!!! warning "Cancelling needs a capability"
+!!! warning "Raw messages need a capability"
 
-    Cancelling or editing what the player sends (`net.out.*`, purchases, signals, pings) needs
-    the `actions` capability, which only local games allow. See [Plugin
+    Editing or cancelling a raw network message (`net.in.*` or `net.out.*`) needs the `actions`
+    capability, which only local games allow. The game events work in every game: a pre handler
+    can edit or cancel the player's own requests and the events the server sends. See [Plugin
     permissions](plugin-permissions.md).
+
+## Edited requests
+
+A pre handler can edit the requests the player sends, such as a hire, a sale or a chat line, in
+every game. ProLeak checks each edit against what the game's own client could send at that
+moment: the mercenary is in the shop, the units are yours, the spell is on offer. A refused edit
+raises `EditRefused`, and the request leaves as the player clicked it.
+
+```python
+from proleak import on
+from proleak.errors import EditRefused
+
+
+@on("spell.choosing", pre=True)
+def prefer_allowance(ev):
+    try:
+        ev.spell = "allowance_powerup_id"
+    except EditRefused:
+        pass  # not on offer, so the clicked spell goes out
+```
+
+One click sends one request, and an edit changes only its fields. The entry of each field in
+[Game events](api/events.md) says what an edit may hold. Fields marked read-only stay as the game
+filled them.
+
+The events the server sends (`wave.started`, `chat.received`, `ping.received` and the others with
+a pre phase) take edits without that check. An edit there changes what this client shows, and
+the server never sees it.
 
 ## The event object
 
 | Member | Meaning |
 |---|---|
-| `ev.<field>` | Each field of the event, as listed in [Events](events/index.md). A pre handler can assign the editable fields. |
+| `ev.<field>` | Each field of the event, as listed in [Game events](api/events.md). A pre handler can assign the editable fields. |
 | `ev.name` | The event name, such as `unit.spawned`. |
 | `ev.pre` | True in the pre phase. |
 | `ev.cancelled` | True once a pre handler cancelled it. |
@@ -115,9 +144,9 @@ A curated field that names a player, unit, team, legion spell or playstyle arriv
 
 | Kind | Names | Across game updates |
 |---|---|---|
-| [Game events](events/curated.md) | chat, the game and its waves, units, the [world](world.md) events, [purchases, signals and pings](player-actions.md), input | Names and fields stay the same. |
-| [Incoming network messages](events/net-in.md) | `net.in.<Message>`: each message the server sends | Follow the game's message classes and change with them. |
-| [Outgoing network messages](events/net-out.md) | `net.out.<Message>`: each message the client sends | The same. |
+| [Game events](api/events.md) | chat, the game and its waves, units, the [world](world.md) events, [purchases, signals and pings](player-actions.md), input | Names and fields stay the same. |
+| Incoming network messages | `net.in.<Message>`: each message the server sends | Follow the game's message classes and change with them. |
+| Outgoing network messages | `net.out.<Message>`: each message the client sends | The same. |
 
 !!! tip
 
@@ -132,6 +161,7 @@ Each of them is in `proleak.errors`.
 | `ReadOnlyField` | Writing a field that is read-only, or any field in a post handler. |
 | `NotCancellable` | Cancelling an event that cannot be cancelled, or from a post handler. |
 | `FieldTypeError` | Writing a value of the wrong type or out of range. |
+| `EditRefused` | Editing a request into one the game's own client could not send now, or one ProLeak cannot check on this game version. The request leaves unedited. |
 | `EventExpired` | Using `ev` after its dispatch ended. |
 | `NotAllowedHere` | The current server kind does not allow the capability (see [Plugin permissions](plugin-permissions.md)). |
 | `UnknownEvent` | Subscribing to a name that is not an event. |

@@ -95,7 +95,7 @@ namespace ProLeak.Core.Tests
             var outE = ev.Single(x => x.Name == "net.out.TestOutMessage");
             var inE = ev.Single(x => x.Name == "net.in.TestInMessage");
             Assert.Equal((Capability.Actions, Capability.Actions), (outE.EditCapability, outE.CancelCapability));
-            Assert.Equal((Capability.Observe, Capability.Observe), (inE.EditCapability, inE.CancelCapability));
+            Assert.Equal((Capability.Actions, Capability.Actions), (inE.EditCapability, inE.CancelCapability));
             Assert.True(ev.Single(x => x.Name == "net.out.TestEquipMessage").Cosmetic);
             Assert.False(outE.Cosmetic);
         }

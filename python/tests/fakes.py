@@ -18,6 +18,10 @@ class FieldTypeException(Exception):
     pass
 
 
+class EditRefusedException(Exception):
+    pass
+
+
 class UnknownFieldException(Exception):
     pass
 
@@ -101,6 +105,8 @@ class FakeCtx:
             raise ReadOnlyFieldException(f"{field} is read-only")
         if kind == "Long" and f.Type != "Integer":
             raise FieldTypeException(f"{field} expects {f.Type}")
+        if kind in ("Longs", "Strings") and f.Type != "List":
+            raise FieldTypeException(f"{field} expects {f.Type}")
         self.values[field] = value
 
     def SetBool(self, f, v): self._set("Bool", f, v)
@@ -108,6 +114,8 @@ class FakeCtx:
     def SetDouble(self, f, v): self._set("Double", f, v)
     def SetString(self, f, v): self._set("String", f, v)
     def SetNull(self, f): self._set("Null", f, None)
+    def SetLongs(self, f, v): self._set("Longs", f, list(v))
+    def SetStrings(self, f, v): self._set("Strings", f, list(v))
 
     def Cancel(self):
         self._live()

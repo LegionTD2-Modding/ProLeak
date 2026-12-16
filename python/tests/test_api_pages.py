@@ -12,7 +12,7 @@ _spec.loader.exec_module(gen)
 
 def test_every_public_module_has_a_page():
     modules = [n for n in proleak.__all__ if n not in ("on", "off")] + list(gen.BY_NAME)
-    assert sorted(gen.pages()) == sorted(["index.md"] + [f"{n}.md" for n in modules])
+    assert sorted(gen.pages()) == sorted(["index.md", "events.md"] + [f"{n}.md" for n in modules])
     assert "modes" in gen.BY_NAME
 
 
@@ -20,6 +20,13 @@ def test_the_index_lists_each_module_and_documents_on_and_off():
     index = gen.pages()["index.md"]
     assert "| [World](world.md) | `proleak.world` |" in index
     assert "::: proleak._api.on" in index and "::: proleak._api.off" in index
+    assert "| [Game events](events.md) | `proleak.on` |" in index
+
+
+def test_the_game_events_page_sits_among_the_api_pages():
+    page = gen.pages()["events.md"]
+    assert page.startswith("---\nicon: material/lightning-bolt\n---\n\n# Game events\n")
+    assert '<div class="api-block api-event" markdown="1">' in page
 
 
 def test_a_module_summary_is_its_whole_first_paragraph():
