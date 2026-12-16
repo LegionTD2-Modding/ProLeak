@@ -47,8 +47,8 @@ help:
 	@echo "                       \$$UPDATES/<version>-<build>/report.md (GAME, BEFORE, STEPS, ...)"
 	@echo
 	@echo "  Check"
-	@echo "    test               every suite CI runs: test-cs test-python test-tools"
-	@echo "                       test-ui test-install"
+	@echo "    test               every suite CI runs: test-stubs test-cs test-python"
+	@echo "                       test-tools test-ui test-install"
 	@echo "    test-docs          the API reference tests, with the pinned griffelib"
 	@echo "    check-all          test + test-docs + docs"
 	@echo
@@ -114,7 +114,7 @@ docs-serve:
 	tools/docs.sh serve
 
 .PHONY: test
-test: test-cs test-python test-tools test-ui test-install
+test: test-stubs test-cs test-python test-tools test-ui test-install
 
 .PHONY: test-cs
 test-cs:
@@ -124,6 +124,12 @@ test-cs:
 test-python:
 	cd python && uv run --no-project --python "$$(python3 ../tools/pin.py python)" --with "pytest==$$(python3 ../tools/pin.py pytest)" \
 	    --with "websockets==$$(python3 ../tools/pin.py websockets)" pytest -q
+
+.PHONY: test-stubs
+# ProLeak.Game built against the stubs in refs/stubs, as CI builds it, with refs/ left as it is.
+test-stubs:
+	tools/game-stubs.sh obj/game-stubs
+	dotnet build src/ProLeak.Game -c StubsCheck -v q -nologo -p:GameAssembliesDir="$(CURDIR)/obj/game-stubs/"
 
 .PHONY: test-tools
 test-tools:

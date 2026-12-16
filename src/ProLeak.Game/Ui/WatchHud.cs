@@ -7,7 +7,6 @@ using Assets;
 using Assets.Api;
 using Assets.Features.Gameplay;
 using Assets.Features.Hud;
-using Assets.Features.Matchmaking;
 using Assets.States.Objects;
 using ProLeak.Core.Ui;
 using ProLeak.Core.World;
