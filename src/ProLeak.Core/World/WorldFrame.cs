@@ -80,6 +80,8 @@ public sealed class PlayerState
     public string Legion { get; set; } = "";
     public string Mastermind { get; set; } = "";
     public string Spell { get; set; } = "";
+    /// <summary>The legion spells offered to the player, as the game last sent them.</summary>
+    public IReadOnlyList<string> SpellChoices { get; set; } = Array.Empty<string>();
     public IReadOnlyList<string> Rolls { get; set; } = Array.Empty<string>();
     public IReadOnlyDictionary<string, int> KingUpgrades { get; set; } = new Dictionary<string, int>();
     public IReadOnlyDictionary<int, IReadOnlyList<string>> MercsSent { get; set; } = new Dictionary<int, IReadOnlyList<string>>();
@@ -125,7 +127,7 @@ public sealed class PlayerState
         ["slot"] = Slot, ["name"] = Name, ["team"] = Team, ["gold"] = Gold, ["mythium"] = Mythium, ["income"] = Income,
         ["workers"] = UnitState.Finite(Workers), ["food"] = Food, ["food_cap"] = FoodCap, ["value"] = Value,
         ["connected"] = Connected, ["afk"] = Afk, ["attacking"] = Attacking, ["defending"] = Defending,
-        ["legion"] = Legion, ["mastermind"] = Mastermind, ["spell"] = Spell, ["rolls"] = Rolls,
+        ["legion"] = Legion, ["mastermind"] = Mastermind, ["spell"] = Spell, ["spell_choices"] = SpellChoices, ["rolls"] = Rolls,
         ["king_upgrades"] = KingUpgrades,
         ["mercs_sent"] = ByWave(MercsSent), ["mercs_received"] = ByWave(MercsReceived),
         ["leaked"] = Leaked.ToDictionary(kv => kv.Key.ToString(System.Globalization.CultureInfo.InvariantCulture),

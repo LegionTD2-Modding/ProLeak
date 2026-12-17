@@ -188,6 +188,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Tracker = new ConnectionTracker();
         // Leaving a local game or a recording: the client forgets its id, so none reaches the official servers.
         Tracker.Disconnected += () => ConfigApi.GameId = LocalServer.LocalHost.GameIds.Forget(ConfigApi.GameId);
+        Tracker.Disconnected += Requests.ClientRequestFacts.GameLeft;
         var messages = RuntimeMessages.Build(w => _log.Log(LogHub.CoreSource, CoreLevel.Warning, w));
         var unresolved = HookTable.Unresolved(HookTable.All,
             (type, method) => HookTable.Exists(GameSurface.ByName(type), method));
@@ -365,6 +366,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         GameLookups.ChosenSpell = () =>
             aag.Natives.Snapshot.PlayerProperties[Assets.Api.ClientApi.GetLocalPlayer()].PowerupSelected.Get() ?? "";
         GameLookups.HudItem = Requests.ClientRequestFacts.HudItem;
+        GameLookups.Playstyle = Requests.ClientRequestFacts.Playstyle;
+        GameLookups.PlaystyleNumber = Requests.ClientRequestFacts.PlaystyleNumber;
         ProLeak.Core.Requests.RequestFacts.Current =
             new Requests.ClientRequestFacts(() => Features.Allowed("request-edits") ? null : Features.Reason("request-edits"));
         var connection = Tracker;

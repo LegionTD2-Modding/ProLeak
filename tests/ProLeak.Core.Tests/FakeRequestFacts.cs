@@ -24,6 +24,10 @@ internal sealed class FakeRequestFacts : IRequestFacts
     public List<string> Spells { get; } = new();
     public Dictionary<string, List<string>> Subs { get; } = new();
     public List<string> Masterminds { get; } = new();
+    public List<string> Fighters { get; } = new();
+    public List<int> SavedExclusions { get; } = new();
+    public int Picks { get; set; } = 1;
+    public Dictionary<string, int> Statuses { get; } = new();
     public Dictionary<string, (string Key, IReadOnlyList<string> Args)> Signals { get; } = new();
     public (float MinX, float MaxX, float MinZ, float MaxZ) Bounds { get; set; } = (-10f, 10f, -40f, 40f);
     public List<int> Emotes { get; } = new() { 0, 1, 2, 40 };
@@ -49,6 +53,10 @@ internal sealed class FakeRequestFacts : IRequestFacts
     public IReadOnlyList<string> SpellChoices() => Spells;
     public IReadOnlyList<string> SubSpells(string spell) => Subs.TryGetValue(spell, out var l) ? l : new List<string>();
     public IReadOnlyList<string> MastermindChoices() => Masterminds;
+    public int LockInPicks() => Picks;
+    public IReadOnlyList<string> LockInFighters() => Fighters;
+    public IReadOnlyList<int> MegamindExclusions() => SavedExclusions;
+    public IReadOnlyDictionary<string, int> PlaystyleStatuses() => Statuses;
     public (string Key, IReadOnlyList<string> Args)? HudSignal(string module, string id) =>
         Signals.TryGetValue(module + "/" + id, out var s) ? s : null;
     public bool OnMap(float x, float z) => x >= Bounds.MinX && x <= Bounds.MaxX && z >= Bounds.MinZ && z <= Bounds.MaxZ;

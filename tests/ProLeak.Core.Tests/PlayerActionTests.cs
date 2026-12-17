@@ -230,6 +230,26 @@ public class PlayerActionTests : IDisposable
     }
 
     [Fact]
+    public void APlaystyleNamesItsFightersAndExclusions()
+    {
+        GameLookups.Playstyle = ChoiceCheckTests.PlaystyleName;
+        try
+        {
+            var lockIn = Raised("ChooseMastermindVariantMessage",
+                new() { ["variant"] = "LockIn", ["unitTypes"] = new[] { "proton_unit_id" }, ["excludedVariants"] = Array.Empty<int>() })["mastermind.choosing"];
+            Assert.Equal(new[] { "proton_unit_id" }, lockIn.Get("fighters") as IEnumerable<string>);
+            Assert.Empty((lockIn.Get("excluded") as IEnumerable<string>)!);
+            var megamind = Raised("ChooseMastermindVariantMessage",
+                new() { ["variant"] = "Megamind", ["unitTypes"] = Array.Empty<string>(), ["excludedVariants"] = new[] { 2, 8 } })["mastermind.choosing"];
+            Assert.Equal(new[] { "greed_mastermind_id", "cash_out_mastermind_id" }, megamind.Get("excluded") as IEnumerable<string>);
+        }
+        finally
+        {
+            GameLookups.Playstyle = _ => "";
+        }
+    }
+
+    [Fact]
     public void YourOwnPingComingBackIsNotReceived()
     {
         var point = new Dictionary<string, object?> { ["x"] = 1f, ["z"] = 2f };

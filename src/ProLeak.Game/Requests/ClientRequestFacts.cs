@@ -22,7 +22,7 @@ namespace ProLeak.Game.Requests;
 /// A fact whose state the client lacks (no game running, a unit gone) throws, and the check
 /// refuses the edit.
 /// </summary>
-// game-sources client: HudApi, HudActions, PlayerApi, HudPowerups, HudPregame, PingWheel, HudOptions, MapApi, BannedWords
+// game-sources client: HudApi, HudActions, PlayerApi, HudPowerups, HudPregame, HudModeVoting, ConfigApi, MastermindGroupsEvaluator, PingWheel, HudOptions, MapApi, BannedWords
 internal sealed class ClientRequestFacts : IRequestFacts
 {
     // Both are private to the game, read through the surface on first use.
@@ -42,8 +42,8 @@ internal sealed class ClientRequestFacts : IRequestFacts
         return _emoteAnimationType.Invoke(null, new object[] { image }) as string ?? "";
     }
 
-    // The last playstyle window the server opened: each playstyle's status and the special mode.
-    private static (MastermindPlaystyleStatus[] Statuses, int Mode)? _playstyles;
+    // The playstyle window holds each playstyle's status and the special mode.
+    private static readonly MastermindWindows<Tuple<MastermindPlaystyleStatus[], int>> Windows = new();
 
     private readonly Func<string?> _off;
 
@@ -52,11 +52,22 @@ internal sealed class ClientRequestFacts : IRequestFacts
     /// <summary>Keeps what the client needs later from a message the server sent.</summary>
     public static void Received(GenericMessage message)
     {
-        if (message is ShowMastermindVariantWindowMessage window)
+        switch (message)
         {
-            _playstyles = (window.mastermindPlaystyleStatuses.ToArray(), window.classicSpecialModeIndex);
+            case ShowMastermindVariantWindowMessage window:
+                Windows.Opened(Tuple.Create(window.mastermindPlaystyleStatuses.ToArray(), window.classicSpecialModeIndex));
+                break;
+            case PromptLockInMessage prompt:
+                Windows.Prompted(prompt.numChoices);
+                break;
+            case PostGameStatsMessage:
+                Windows.Ended();
+                break;
         }
     }
+
+    /// <summary>The game connection ended: the windows of that game are gone.</summary>
+    public static void GameLeft() => Windows.Ended();
 
     public int LocalPlayer => ClientApi.GetLocalPlayer();
 
@@ -122,28 +133,48 @@ internal sealed class ClientRequestFacts : IRequestFacts
 
     public IReadOnlyList<string> SubSpells(string spell) => MapApi.Get("powerups", spell, "subpowerups").ToStringList();
 
-    // HudPregame enables a playstyle when its status is Selectable and no special mode rules it out.
-    public IReadOnlyList<string> MastermindChoices()
+    public IReadOnlyList<string> MastermindChoices() =>
+        Windows.Offered(window => HudStatuses(window).Where(kv => MastermindStatus.Clickable(kv.Value)).Select(kv => kv.Key).ToList());
+
+    public IReadOnlyDictionary<string, int> PlaystyleStatuses() =>
+        HudStatuses(Windows.Window ?? throw new InvalidOperationException("no playstyle window was opened"));
+
+    // HudPregame's status of each playstyle of the window: the server's, unless the special mode
+    // makes it the mode's own (7) or bans it (5, 6), or the tutorial highlights it (9).
+    private static Dictionary<string, int> HudStatuses(Tuple<MastermindPlaystyleStatus[], int> window)
     {
-        var (statuses, mode) = _playstyles ?? throw new InvalidOperationException("no playstyle window was opened");
+        var (statuses, mode) = (window.Item1, window.Item2);
         var hybrid = LobbyApi.MatchInfo.QueueType == aag.Natives.Lib.Matchmaking.Common.QueueType.Normal
             || (LobbyApi.CustomGameSettings != null && (LobbyApi.CustomGameSettings.customGameModes & CustomGameModes.mastermind) != 0);
-        var offered = new List<string>();
-        foreach (MastermindVariant variant in Enum.GetValues(typeof(MastermindVariant)))
+        var hud = new Dictionary<string, int>(StringComparer.Ordinal);
+        for (var i = 1; i < statuses.Length; i++)
         {
-            var i = Convert.ToInt32(variant);
-            if (i < 1 || i >= statuses.Length) { continue; }
-            if ((mode == 0 && i == 7) || (mode == 2 && i == 1) || (mode == 1 && i == 5)
-                || Extensions.IsMastermindDisabledForMode(variant, mode, hybrid)
-                || (LobbyApi.MissionId == "tutorial_3_mission_id" && i == 1)
-                || statuses[i] != MastermindPlaystyleStatus.Selectable)
-            {
-                continue;
-            }
-            offered.Add(ProLeak.Core.World.GameIds.Mastermind(variant.ToString()));
+            var name = Playstyle(i);
+            if (name.Length == 0 || Enum.ToObject(typeof(MastermindVariant), i) is not MastermindVariant variant) { continue; }
+            int status;
+            if ((mode == 0 && i == 7) || (mode == 2 && i == 1) || (mode == 1 && i == 5)) { status = 7; }
+            else if (Extensions.IsMastermindDisabledForMode(variant, mode, hybrid)) { status = i == 6 ? 5 : 6; }
+            else if (LobbyApi.MissionId == "tutorial_3_mission_id" && i == 1) { status = 9; }
+            else { status = Convert.ToInt32(statuses[i]); }
+            hud[ProLeak.Core.World.GameIds.Mastermind(name)] = status;
         }
-        return offered;
+        return hud;
     }
+
+    // HudPregame: the prompt's count, else two in the double Lock-in special mode and one otherwise.
+    public int LockInPicks() => Windows.LockInPicks(() => HudModeVoting.EnabledClassicSpecialMode == 2 ? 2 : 1);
+
+    public IReadOnlyList<string> LockInFighters() => new MastermindGroupsEvaluator().AllTypes.ToList();
+
+    public IReadOnlyList<int> MegamindExclusions() => ConfigApi.ExcludedMastermindVariants.ToList();
+
+    /// <summary>The game's name of a playstyle number, or "".</summary>
+    public static string Playstyle(int number) =>
+        number > 0 && Enum.IsDefined(typeof(MastermindVariant), number) ? Enum.GetName(typeof(MastermindVariant), number) ?? "" : "";
+
+    /// <summary>The game's number of a playstyle name, or -1.</summary>
+    public static int PlaystyleNumber(string name) =>
+        Enum.GetNames(typeof(MastermindVariant)).Contains(name) ? Convert.ToInt32(Enum.Parse(typeof(MastermindVariant), name)) : -1;
 
     // HudActions: the right-click signal of a deploy, hire, train or research button.
     public (string Key, IReadOnlyList<string> Args)? HudSignal(string module, string id)

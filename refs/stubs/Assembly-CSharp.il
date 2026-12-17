@@ -606,6 +606,11 @@
     IL_0001:  throw
   } // end of method HudMatchHistory::GetCachedSummaryMatchHistory
 } // end of class Assets.Features.Hud.HudMatchHistory
+.class public abstract auto ansi sealed Assets.Features.Hud.HudModeVoting
+       extends [mscorlib]System.Object
+{
+  .field public static int32 EnabledClassicSpecialMode
+} // end of class Assets.Features.Hud.HudModeVoting
 .class public abstract auto ansi sealed Assets.Features.Hud.HudPlayerStackrank
        extends [mscorlib]System.Object
 {
@@ -1167,6 +1172,21 @@
     IL_0001:  throw
   } // end of method ConfigApi::set_GameCoach
   .method public hidebysig specialname static
+          class [mscorlib]System.Collections.Generic.List`1<int32>
+          get_ExcludedMastermindVariants() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::get_ExcludedMastermindVariants
+  .method public hidebysig specialname static
+          void  set_ExcludedMastermindVariants(class [mscorlib]System.Collections.Generic.List`1<int32> 'value') cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::set_ExcludedMastermindVariants
+  .method public hidebysig specialname static
           string  get_SavedUsername() cil managed
   {
     .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
@@ -1232,6 +1252,12 @@
     .get string Assets.Api.ConfigApi::get_GameCoach()
     .set void Assets.Api.ConfigApi::set_GameCoach(string)
   } // end of property ConfigApi::GameCoach
+  .property callconv(8) class [mscorlib]System.Collections.Generic.List`1<int32>
+          ExcludedMastermindVariants()
+  {
+    .get class [mscorlib]System.Collections.Generic.List`1<int32> Assets.Api.ConfigApi::get_ExcludedMastermindVariants()
+    .set void Assets.Api.ConfigApi::set_ExcludedMastermindVariants(class [mscorlib]System.Collections.Generic.List`1<int32>)
+  } // end of property ConfigApi::ExcludedMastermindVariants
   .property callconv(8) string SavedUsername()
   {
     .get string Assets.Api.ConfigApi::get_SavedUsername()

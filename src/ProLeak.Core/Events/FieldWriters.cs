@@ -32,6 +32,9 @@ public sealed class RequestView : IEventPayload
 
     public object? Get(string field) => _pending.TryGetValue(field, out var v) ? v : _message.Get(field);
 
+    /// <summary>A field of the message as it stands before this edit.</summary>
+    public object? Before(string field) => _message.Get(field);
+
     public void Set(string field, object? value)
     {
         if (!_pending.ContainsKey(field)) { _order.Add(field); }

@@ -47,6 +47,18 @@ public interface IRequestFacts
     /// <summary>The Mastermind playstyles offered to this player now, by id.</summary>
     IReadOnlyList<string> MastermindChoices();
 
+    /// <summary>How many fighters a Lock-in pick names now: the count the server's prompt asks for, else the window's.</summary>
+    int LockInPicks();
+
+    /// <summary>The fighters the Lock-in window lists.</summary>
+    IReadOnlyList<string> LockInFighters();
+
+    /// <summary>The playstyles this player's saved settings leave out of a Megamind pick, by the game's numbers.</summary>
+    IReadOnlyList<int> MegamindExclusions();
+
+    /// <summary>The status the HUD gives each playstyle of the open playstyle window, by id (see <see cref="MastermindStatus"/>).</summary>
+    IReadOnlyDictionary<string, int> PlaystyleStatuses();
+
     /// <summary>
     /// The key and arguments of the signal the HUD sends when this player right-clicks the button
     /// of a unit type ("units") or a research ("researches"), or null when the HUD shows no such button.

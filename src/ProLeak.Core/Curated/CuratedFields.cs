@@ -13,7 +13,7 @@ public static class CuratedFields
         ["unit"] = "unit", ["units"] = "unit", ["builder"] = "unit", ["killer"] = "unit", ["placed"] = "unit", ["king"] = "unit",
         ["team"] = "team",
         ["spell"] = "spell",
-        ["mastermind"] = "mastermind",
+        ["mastermind"] = "mastermind", ["excluded"] = "mastermind",
         ["type"] = "unit_type", ["old_type"] = "unit_type", ["new_type"] = "unit_type",
         ["wave"] = "wave",
         ["data"] = "json",

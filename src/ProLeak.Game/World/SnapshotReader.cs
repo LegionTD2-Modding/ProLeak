@@ -302,6 +302,7 @@ internal sealed class SnapshotReader
             Legion = legion,
             Mastermind = GameIds.Mastermind(p.ChosenVariant.ToString()),
             Spell = p.PowerupSelected.Get() ?? "",
+            SpellChoices = p.PowerupChoices.Get()?.ToList() ?? new List<string>(),
             Rolls = p.Rolls.Get()?.ToList() ?? new List<string>(),
             KingUpgrades = Enumerable.Range(0, KingResearches.Length)
                 .ToDictionary(i => KingUpgradeNames[i], i => PlayerApi.GetResearchLevel(slot, KingResearches[i])),

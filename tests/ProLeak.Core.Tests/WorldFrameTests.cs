@@ -18,6 +18,7 @@ public class WorldFrameTests
                 Food = 5, FoodCap = 15, Value = 300, Connected = true, Attacking = 5, Defending = 6,
                 Legion = "element_legion_id", Mastermind = "", Spell = "",
                 Rolls = new[] { "peewee_unit_id" },
+                SpellChoices = new[] { "titan_powerup_id", "hero_powerup_id" },
                 KingUpgrades = new Dictionary<string, int> { ["attack"] = 2 },
                 MercsSent = new Dictionary<int, IReadOnlyList<string>> { [2] = new[] { "snail_unit_id" } },
                 Leaked = new Dictionary<int, float> { [2] = 12.5f },
@@ -43,7 +44,8 @@ public class WorldFrameTests
         Assert.Null(JsonShape.Check(json));
         foreach (var key in new[] { "\"frame\":10", "\"wave\":3", "\"phase\":\"fight\"", "\"food_cap\":15", "\"king_upgrades\":{\"attack\":2}",
                      "\"mercs_sent\":{\"2\":[\"snail_unit_id\"]}", "\"leaked\":{\"2\":12.5}", "\"lane\":[0,1,10,20]",
-                     "\"max_hp\":100", "\"buffs\":{\"hero_aura_buff\":1}", "\"placed\":-1", "\"generation\":4", "\"king\":2", "\"hidden\":true" })
+                     "\"max_hp\":100", "\"buffs\":{\"hero_aura_buff\":1}", "\"placed\":-1", "\"generation\":4", "\"king\":2", "\"hidden\":true",
+                     "\"spell_choices\":[\"titan_powerup_id\",\"hero_powerup_id\"]" })
         {
             Assert.Contains(key, json);
         }

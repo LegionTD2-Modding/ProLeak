@@ -103,8 +103,13 @@ public static class PlayerActionSpecs
         F("sub_spell", FieldType.Bool, typeof(bool), "True for the second choice of a spell that offers one."));
 
     public static readonly EventSpec MastermindChoosing = Out("mastermind.choosing", "This player chooses a Mastermind playstyle.",
-        Me(), Edit("mastermind", FieldType.String, typeof(string),
-            "Playstyle id. An edit names another playstyle on offer, other than Lock-in and Megamind. A Lock-in pick stays as clicked."));
+        Me(),
+        Edit("mastermind", FieldType.String, typeof(string),
+            "Playstyle id. An edit names another playstyle the window offers. Lock-in then picks a random fighter, and Megamind leaves out the saved exclusions its window keeps."),
+        Edit("fighters", FieldType.List, typeof(IReadOnlyList<string>),
+            "The fighters a Lock-in pick names, or [\"random\"]. An edit names as many different fighters as the Lock-in window takes, from its list, and makes the pick Lock-in. The other playstyles leave it empty."),
+        Edit("excluded", FieldType.List, typeof(IReadOnlyList<string>),
+            "The playstyle ids a Megamind pick leaves out. An edit names playstyles the Megamind window lists, at most 2 of them that can roll and never Megamind, and makes the pick Megamind. The other playstyles leave it empty."));
 
     public static readonly EventSpec PurchaseCancelled = Out("purchase.cancelled",
         "This player takes a queued purchase back out of the queue, or cancels a worker in training.",
@@ -378,9 +383,10 @@ public static class PlayerActionSpecs
             D(("player", LocalPlayer), ("order", m => GameIds.Snake(Order(m)))), m => !OwnOrder(m), check: OrderChecks.Ability),
         new CuratedMapping("spell.choosing", "ChoosePowerupMessage", M(("spell", "powerupType"), ("sub_spell", "isSubpowerup")),
             NoConstants, D(("player", LocalPlayer)), check: ChoiceChecks.Spell),
-        new CuratedMapping("mastermind.choosing", "ChooseMastermindVariantMessage", M(), NoConstants,
-            D(("player", LocalPlayer), ("mastermind", m => GameIds.Mastermind(Text(m, "variant")))),
-            inverse: I(("mastermind", (m, v) => m.Set("variant", ChoiceChecks.Variant(Convert.ToString(v, CultureInfo.InvariantCulture) ?? "")))),
+        new CuratedMapping("mastermind.choosing", "ChooseMastermindVariantMessage", M(("fighters", "unitTypes")), NoConstants,
+            D(("player", LocalPlayer), ("mastermind", m => GameIds.Mastermind(Text(m, "variant"))), ("excluded", ChoiceChecks.Excluded)),
+            inverse: I(("mastermind", (m, v) => m.Set("variant", ChoiceChecks.Variant(Convert.ToString(v, CultureInfo.InvariantCulture) ?? ""))),
+                ("excluded", ChoiceChecks.SetExcluded)),
             check: ChoiceChecks.Mastermind),
         new CuratedMapping("purchase.cancelled", "QueueActionMessage", M(("builder", "sourceUnit")), NoConstants,
             D(("player", LocalPlayer),

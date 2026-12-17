@@ -533,6 +533,11 @@ class Player:
         return data.spell(sp) if sp else None
 
     @property
+    def spell_choices(self) -> list[SpellInfo]:
+        """The [SpellInfo][proleak.data.SpellInfo] of each legion spell the game last offered the player."""
+        return [s for s in (data.spell(i) for i in self._state()["spell_choices"]) if s is not None]
+
+    @property
     def rolls(self) -> list[UnitInfo]:
         """The fighters this player can build (a Mastermind roll)."""
         return [u for u in (data.unit(t) for t in self._state()["rolls"]) if u is not None]

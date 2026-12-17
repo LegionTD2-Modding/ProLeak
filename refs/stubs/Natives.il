@@ -3391,6 +3391,11 @@
     IL_0001:  throw
   } // end of method PostGameStatsMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.PostGameStatsMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.PromptLockInMessage
+       extends aag.Natives.Lib.Networking.Common.GenericMessage
+{
+  .field public int32 numChoices
+} // end of class aag.Natives.Lib.Networking.Messages.PromptLockInMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.QueueActionMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {
@@ -5274,6 +5279,18 @@
        extends [mscorlib]System.Object
 {
 } // end of class aag.Natives.Lib.Misc.MastermindBuilderV2
+.class public auto ansi beforefieldinit aag.Natives.Lib.Misc.MastermindGroupsEvaluator
+       extends [mscorlib]System.Object
+{
+  .field public initonly class [mscorlib]System.Collections.Generic.List`1<string> AllTypes
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method MastermindGroupsEvaluator::.ctor
+} // end of class aag.Natives.Lib.Misc.MastermindGroupsEvaluator
 .class public auto ansi beforefieldinit aag.Natives.Lib.Misc.MatchHistory
        extends [mscorlib]System.Object
 {

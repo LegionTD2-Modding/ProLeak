@@ -31,6 +31,10 @@ public static class RequestFacts
         public IReadOnlyList<string> SpellChoices() => throw Gone();
         public IReadOnlyList<string> SubSpells(string spell) => throw Gone();
         public IReadOnlyList<string> MastermindChoices() => throw Gone();
+        public int LockInPicks() => throw Gone();
+        public IReadOnlyList<string> LockInFighters() => throw Gone();
+        public IReadOnlyList<int> MegamindExclusions() => throw Gone();
+        public IReadOnlyDictionary<string, int> PlaystyleStatuses() => throw Gone();
         public (string Key, IReadOnlyList<string> Args)? HudSignal(string module, string id) => throw Gone();
         public bool OnMap(float x, float z) => throw Gone();
         public IReadOnlyList<int> EmotesOffered() => throw Gone();

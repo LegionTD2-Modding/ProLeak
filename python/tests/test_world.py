@@ -42,6 +42,8 @@ def test_player_members(game):
     assert (me.gold, me.mythium, me.income, me.workers, me.food, me.food_cap, me.value) == (120, 40, 22, 3.0, 5, 15, 300)
     assert me.legion.name == "Element"
     assert me.spell.name == "Divine Blessing"
+    assert [s.name for s in me.spell_choices] == ["Divine Blessing"]
+    assert as_plugin(lambda: world.player(5)).spell_choices == []
     assert as_plugin(lambda: world.player(5)).mastermind.name == "Greed"
     assert [u.name for u in me.rolls] == ["Peewee"]
     assert me.king_upgrades == {"attack": 2, "regen": 0, "spell": 1}

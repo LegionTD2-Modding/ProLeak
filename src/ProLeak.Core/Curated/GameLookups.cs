@@ -31,4 +31,10 @@ public static class GameLookups
     /// ("researches"), or null when the game has none.
     /// </summary>
     public static Func<string, string, (string Icon, string Description)?> HudItem { get; set; } = (_, _) => null;
+
+    /// <summary>The game's name of a Mastermind playstyle by its number (2 is Greed), or "" for none.</summary>
+    public static Func<int, string> Playstyle { get; set; } = _ => "";
+
+    /// <summary>The game's number of a Mastermind playstyle by its name (Greed is 2), or -1 for none.</summary>
+    public static Func<string, int> PlaystyleNumber { get; set; } = _ => -1;
 }

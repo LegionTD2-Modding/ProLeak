@@ -193,11 +193,15 @@ def no_spell_upgrades(ev):
 
 ```python
 from proleak import log, on
+from proleak.errors import EditRefused
 
 
 @on("mastermind.choosing", pre=True)
 def choosing(ev):
-    log.info(f"Choosing {ev.mastermind.name}")
+    try:
+        ev.fighters = ["peewee_unit_id"]  # a Lock-in pick of Peewee
+    except EditRefused as refused:
+        log.info(f"{ev.mastermind.name} goes out: {refused}")
 ```
 
 ## mastermind.chosen
