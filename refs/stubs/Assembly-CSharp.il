@@ -674,6 +674,7 @@
          extends [mscorlib]System.Object
   {
     .field public string image
+    .field public string requiredItemType
     .field public bool enabled
     .field public bool 'on'
   } // end of class EmoteItem

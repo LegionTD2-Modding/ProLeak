@@ -35,6 +35,28 @@ internal sealed class ClientRequestFacts : IRequestFacts
         return _emoteItems.GetValue(null) as List<PingWheel.EmoteItem> ?? throw new InvalidOperationException("the emote wheel is not built");
     }
 
+    /// <summary>
+    /// The emote wheel as a data module: each slot with its emote's name (its picture's file name
+    /// without the extension), its picture and the item that unlocks it ("" for none). "{}" until
+    /// the game builds the wheel.
+    /// </summary>
+    public static string EmoteModuleJson()
+    {
+        List<PingWheel.EmoteItem> items;
+        try { items = EmoteItems(); }
+        catch (InvalidOperationException) { return "{}"; }
+        var records = new Dictionary<string, object?>(StringComparer.Ordinal);
+        for (var slot = 0; slot < items.Count; slot++)
+        {
+            var image = items[slot].image ?? "";
+            records[slot.ToString(System.Globalization.CultureInfo.InvariantCulture)] = new Dictionary<string, object?>(StringComparer.Ordinal)
+            {
+                ["name"] = Path.GetFileNameWithoutExtension(image), ["image"] = image, ["item"] = items[slot].requiredItemType ?? "",
+            };
+        }
+        return ProLeak.Core.Text.Json.Write(records);
+    }
+
     private static string EmoteAnimationType(string image)
     {
         _emoteAnimationType ??= GameSurface.Method("request-edits.emote-animation")

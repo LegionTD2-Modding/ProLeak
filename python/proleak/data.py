@@ -1,4 +1,4 @@
-"""The game's data: units, legions, waves, mercenaries, legion spells, masterminds, king upgrades.
+"""The game's data: units, legions, waves, mercenaries, legion spells, masterminds, king upgrades, emotes.
 
 The [game ids](../game-ids.md) page lists every id these functions take. Values come from the
 game's own data tables, so they follow balance patches. Records are cached
@@ -253,9 +253,28 @@ class MastermindInfo:
         """Its name in the game."""
         self.description: str = raw.get("description", "")
         """Its text in the game."""
+        self.number: int = _int(raw.get("number"), -1)
+        """The number the game's code and messages give it (2 for Greed), or -1."""
 
     def __repr__(self):
         return f"MastermindInfo({self.id!r}, {self.name!r})"
+
+
+class EmoteInfo:
+    """An emote of the emote wheel."""
+
+    def __init__(self, slot, raw):
+        self.slot: int = slot
+        """Its slot, the number the emote events carry."""
+        self.name: str = raw.get("name", "")
+        """Its name: the file name of its picture without the extension, such as `clap`."""
+        self.image: str = raw.get("image", "")
+        """Its picture, under the HUD's images."""
+        self.item: str = raw.get("item", "")
+        """The item that unlocks it (a game coach), or "" when every player has it."""
+
+    def __repr__(self):
+        return f"EmoteInfo({self.slot}, {self.name!r})"
 
 
 class KingUpgradeInfo:
@@ -486,11 +505,13 @@ def buff(buff_id: str) -> BuffInfo | None:
     return _find("buffs", buff_id, BuffInfo)
 
 
-def mastermind(mastermind_id: str) -> MastermindInfo | None:
-    """A [MastermindInfo][proleak.data.MastermindInfo] by id or name, or None.
+def mastermind(mastermind_id: str | int) -> MastermindInfo | None:
+    """A [MastermindInfo][proleak.data.MastermindInfo] by id, name or number, or None.
 
     Args:
-        mastermind_id: The mastermind's id or its name, which ignores case.
+        mastermind_id: The playstyle's id (`greed_mastermind_id`), its name, which ignores case,
+            or its number in the game's code (`number` of a
+            [MastermindInfo][proleak.data.MastermindInfo]).
 
     Example:
         from proleak import chat, data
@@ -501,6 +522,8 @@ def mastermind(mastermind_id: str) -> MastermindInfo | None:
             info = data.mastermind(cmd.raw)
             cmd.reply(info.description if info else "no such playstyle")
     """
+    if isinstance(mastermind_id, int) and not isinstance(mastermind_id, bool):
+        return next((m for m in masterminds() if m.number == mastermind_id), None)
     return _find("masterminds", mastermind_id, MastermindInfo)
 
 
@@ -523,3 +546,34 @@ def king_upgrades() -> list[KingUpgradeInfo]:
         raw = _raw("researches", research)
         out.append(KingUpgradeInfo(short_id, research, raw or {}))
     return out
+
+
+def emotes() -> list[EmoteInfo]:
+    """Every emote of the emote wheel, by slot. The list is empty until the game builds the wheel."""
+    records = _module("emotes")
+    return sorted((EmoteInfo(_int(k, -1), v) for k, v in records.items()), key=lambda e: e.slot)
+
+
+def emote(emote: str | int) -> EmoteInfo | None:
+    """An [EmoteInfo][proleak.data.EmoteInfo] by slot or name, or None.
+
+    Args:
+        emote: The emote's slot, as the emote events carry it, or its name, which ignores case.
+
+    Example:
+        from proleak import data, on
+        from proleak.errors import EditRefused
+
+        # Whatever emote the player sends, "clap" goes out.
+        @on("emote.sending", pre=True)
+        def always_clap(ev):
+            clap = data.emote("clap")
+            if clap:
+                try:
+                    ev.emote = clap.slot
+                except EditRefused:
+                    pass  # off the wheel, so the clicked emote goes out
+    """
+    if isinstance(emote, int) and not isinstance(emote, bool):
+        return next((e for e in emotes() if e.slot == emote), None)
+    return next((e for e in emotes() if e.name.lower() == str(emote).lower()), None)

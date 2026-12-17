@@ -58,6 +58,8 @@ def test_legions_spells_masterminds_kings(bridge):
     spell = data.spell("Divine Blessing")
     assert spell.targets_fighter and not data.spell("allowance_powerup_id").targets_fighter
     assert [m.name for m in data.masterminds()] == ["Greed"]
+    assert data.mastermind("greed_mastermind_id").number == 2
+    assert data.mastermind(2).name == "Greed" and data.mastermind(3) is None
     assert [k.id for k in data.king_upgrades()] == ["attack", "regen", "spell"]
 
 
@@ -110,3 +112,14 @@ def test_an_ability_has_its_icon_cooldown_mana_area_and_range(bridge):
     assert (judgment.area, judgment.cast_range) == (7.75, 2.5)
     assert (data.ability("chain_frost_ability_id").area, data.ability("chain_frost_ability_id").cast_range) == (0.0, 0.0)
     assert (data.ability("chain_frost_ability_id").cooldown, data.ability("nope_ability_id")) == (0.0, None)
+
+
+def test_emotes_by_slot_or_name(bridge):
+    bridge.tables = {"emotes": {
+        "0": {"name": "cheer", "image": "emotes/cheer.png", "item": "cheerful_game_coach_item_id"},
+        "2": {"name": "clap", "image": "emotes/clap.png", "item": ""},
+        "10": {"name": "DarthCoach", "image": "icons/Coach/DarthCoach.png", "item": "darth_game_coach_item_id"},
+    }}
+    assert [(e.slot, e.name) for e in data.emotes()] == [(0, "cheer"), (2, "clap"), (10, "DarthCoach")]
+    assert data.emote("Clap").slot == 2 and data.emote(10).item == "darth_game_coach_item_id"
+    assert data.emote("nope") is None and data.emote(5) is None

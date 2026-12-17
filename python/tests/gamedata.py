@@ -33,7 +33,7 @@ TABLES = {
                   "chain_frost_ability_id": {"name": "Chain Frost", "iconpath": "Icons/ChainFrost.png", "spellcooldown": ""}},
     "buffs": {"chain_frost_buff_id": {"name": "Chain Frost", "iconpath": "Icons/ChainFrost.png",
                                       "tooltip": "This unit attacks slower", "bufftype": "buff_negative"}},
-    "masterminds": {"greed_mastermind_id": {"name": "Greed", "description": "+5 Income"}},
+    "masterminds": {"greed_mastermind_id": {"name": "Greed", "description": "+5 Income", "number": "2"}},
     "researches": {"king_attack_research_id": {"name": "Upgrade King Attack"},
                    "king_regen_research_id": {"name": "Upgrade King Regen"},
                    "king_spell_research_id": {"name": "Upgrade King Spell"}},

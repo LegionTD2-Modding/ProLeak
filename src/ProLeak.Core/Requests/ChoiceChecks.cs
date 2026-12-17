@@ -48,6 +48,9 @@ public static class ChoiceChecks
         }
     }
 
+    /// <summary>The game's number of a playstyle id (2 for greed_mastermind_id), as its messages carry it, or -1.</summary>
+    public static int Number(string mastermind) => GameLookups.PlaystyleNumber(Variant(mastermind));
+
     /// <summary>The playstyle ids a Megamind pick leaves out, read from the message's playstyle numbers.</summary>
     public static object? Excluded(IEventPayload m) =>
         OrderChecks.Ids(m.Get("excludedVariants")).Select(GameLookups.Playstyle).Where(name => name.Length > 0).Select(GameIds.Mastermind).ToList();

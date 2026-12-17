@@ -187,10 +187,10 @@ public static class PlayerActionSpecs
         Edit("z", FieldType.Float, typeof(float), "Map z."));
 
     public static readonly EventSpec EmoteSending = Out("emote.sending", "This player plays an emote.",
-        Me(), Edit("emote", FieldType.Integer, typeof(int), "Emote slot. An edit names another slot this player can send, and its animation follows."));
+        Me(), Edit("emote", FieldType.Integer, typeof(int), "Emote slot (data.emote gives the slot of an emote by name). An edit names another slot this player can send, and its animation follows."));
 
     public static readonly EventSpec EmoteReceived = In("emote.received", "A player's emote arrives.",
-        Edit("player", FieldType.Integer, typeof(int), "The player."), Edit("emote", FieldType.Integer, typeof(int), "Emote slot."));
+        Edit("player", FieldType.Integer, typeof(int), "The player."), Edit("emote", FieldType.Integer, typeof(int), "Emote slot (data.emote names the emote of a slot)."));
 
     public static readonly IReadOnlyList<EventSpec> All = new[]
     {

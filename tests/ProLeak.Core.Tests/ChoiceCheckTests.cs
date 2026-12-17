@@ -257,6 +257,13 @@ public class ChoiceCheckTests : IDisposable
         Assert.Equal("Greed", m["variant"]);
     }
 
+    [Theory]
+    [InlineData("greed_mastermind_id", 2)]
+    [InlineData("cash_out_mastermind_id", 8)]
+    [InlineData("megamind_mastermind_id", 14)]
+    [InlineData("nope_mastermind_id", -1)]
+    public void APlaystyleIdHasTheGamesNumber(string id, int number) => Assert.Equal(number, ChoiceChecks.Number(id));
+
     [Fact]
     public void MastermindWriterRoundTrips()
     {

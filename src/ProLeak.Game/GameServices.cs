@@ -143,7 +143,9 @@ internal sealed class GameServices : IGameServices
 
     public World.DataCatalog Data { get; } = new();
 
-    public string DataModuleJson(string module) => Timed($"game data {module}", () => Data.ModuleJson(module));
+    // The emote wheel lives in the HUD, the other modules in the game's data tables.
+    public string DataModuleJson(string module) => Timed($"game data {module}",
+        () => module == "emotes" ? Requests.ClientRequestFacts.EmoteModuleJson() : Data.ModuleJson(module));
 
     // Unit ids are shorts in the game; an id outside that range names no unit.
     private static short UnitId(int id) =>

@@ -86,6 +86,8 @@ internal sealed class DataCatalog
                     if (ListFields.Contains(field)) { record[field] = ListOf(value); }
                     else { record[field] = TextOf(value); }
                 }
+                // A playstyle also carries the number the game's code and messages know it by.
+                if (module == "masterminds") { record["number"] = ProLeak.Core.Requests.ChoiceChecks.Number(kv.Key).ToString(System.Globalization.CultureInfo.InvariantCulture); }
                 records[kv.Key] = record;
             }
         }
