@@ -4,10 +4,10 @@ icon: material/gamepad-variant
 
 # Game modes
 
-A game mode is a plugin's own rules for ProLeak's local server. The mode sets who holds each
-lane, switches whole systems of the game off, replaces single rules (policies), reacts to what
-happens on the server, and drives the game through a server-side `game` object. Everything
-it does not change plays as the official game.
+A game mode defines custom rules for ProLeak's local server. It configures lane occupants,
+disables game systems, replaces individual rules (policies), reacts to server events and
+controls the game through a server-side `game` object. Unchanged rules behave as in the official
+game.
 
 Modes run on the [local server](local-games.md) only.
 
@@ -41,25 +41,25 @@ def bonus(ev):
         player.gold += 10
 ```
 
-1. Who holds each lane: you, a bot, or nobody. See [Lanes](#lanes).
-2. A whole system of the game, switched off. See [Systems](#systems).
-3. A policy: one rule replaced by a function. See [Policies](#policies).
-4. A server event, raised by the server itself. See [Server events](#server-events).
+1. Assign each lane to a player, bot or nobody. See [Lanes](#lanes).
+2. Disable an entire game system. See [Systems](#systems).
+3. Replace an individual rule with a function. See [Policies](#policies).
+4. Handle an event raised by the server. See [Server events](#server-events).
 
 ![A mode's card without an image of its own](../ui/mode-card.svg){ align=right width=150 }
 
-The game's **Solo & Co-op** screen shows each mode as a card after the game's own cards. The card
-takes these from `modes.mode`:
+The **Solo & Co-op** screen lists plugin modes as cards after the built-in game modes. Configure
+each card through `modes.mode`:
 
 | Argument | | The card shows |
 |---|---|---|
 | `title` | required | its name |
-| `subtitle` | required | the line under the name. With many cards on the screen, the card cuts a long one at its foot |
-| `image` | | a PNG or JPG of at most 2 MB in the plugin's folder, such as `"art/card.png"`, in the game's 300 by 422 shape. Without one, the card shows the `card` of the plugin's [plugin.yml](writing-plugins.md#pluginyml), else ProLeak's helmet |
-| `tooltip` | | a text shown below the subtitle while the pointer is on it, as the game's PvE card |
-| `hue` | | the colour of the glow round the card under the pointer, in degrees on the colour wheel (0 red, 120 green, 240 blue), purple (275) by default |
-| `info` | with `info_popup` | a link under the card, as the game's Ranked FAQ |
-| `info_popup` | with `info` | the text the link opens in a popup: a blank line starts a paragraph, and a paragraph whose lines all start with `- ` is a list |
+| `subtitle` | required | text below the name. Long subtitles are truncated when many cards appear |
+| `image` | | a PNG or JPG up to 2 MB in the plugin folder, such as `"art/card.png"`, with the game's 300 by 422 proportions. Defaults to the `card` in the plugin's [plugin.yml](writing-plugins.md#pluginyml), or ProLeak's helmet if none is set |
+| `tooltip` | | text displayed below the subtitle on hover, like the game's PvE card |
+| `hue` | | hover glow color in degrees on the color wheel (0 red, 120 green, 240 blue), purple (275) by default |
+| `info` | with `info_popup` | a link below the card, like the game's Ranked FAQ |
+| `info_popup` | with `info` | popup text opened by the link. Blank lines separate paragraphs. A paragraph with every line starting with `- ` becomes a list |
 
 ```python
 RULES = "Every wave pays double.\n\n- 15 s build phases\n- No mercenaries"
@@ -78,27 +78,27 @@ def setup(game):
     ...
 ```
 
-`modes.mode` also takes `map`, `"legiontd2"` (the classic map) or `"legiontd2_2v2"`. Without it,
-the mode plays on `local_map` when set, otherwise on the map the lanes call for. The other
-arguments are `players` (the players a side the mode is made for), `assets` (the game assets only
-the mode uses: see [Game assets](assets.md#registering-the-games-assets)) and `record=True`, which
-records the mode's games while the player [records games](replay-your-games.md#recording-your-games).
+`modes.mode` also accepts `map`, either `"legiontd2"` (classic) or `"legiontd2_2v2"`. By
+default, it uses `local_map` if set, or selects a map based on the lanes. Other arguments are
+`players` (the intended players per side), `assets` (assets used only by the mode: see
+[Game assets](assets.md#registering-the-games-assets)) and `record=True` to record games in this
+mode while the player has [recording enabled](replay-your-games.md#recording-your-games).
 
-Past one row of cards (six, with the game's own), the cards shrink into even rows of at most six,
-with room under each row for the links. Past two rows, the rows scroll. `modes.play("half")`
-starts a mode from the plugin's own code and raises `ModeError` with the reason when the game
-cannot start.
+With more than six cards (including the game's built-in cards), the cards shrink into even rows
+of up to six, with space for links below each row. More than two rows become scrollable.
+`modes.play("half")` starts the mode from plugin code and raises `ModeError` with the reason if
+it cannot start.
 
 ## Client scope and server scope
 
 A mode plugin runs code in two places of the same game process:
 
-- **Client scope** is the rest of the plugin: `proleak.on`, `ui`, `camera`, `actions` and the
-  others, under the [permissions](plugin-permissions.md) of a local server. It changes what this
-  player sees and sends.
-- **Server scope** is the code ProLeak calls for the mode: the `setup` given to `modes.mode`,
-  the handlers given to `modes.on`, and the policies and timers they set. It changes the game
-  itself.
+- **Client scope** is the rest of the plugin: `proleak.on`, `ui`, `camera`, `actions` and other
+  modules, subject to the [permissions](plugin-permissions.md) of a local server. It controls
+  what the local player sees and sends.
+- **Server scope** is the code ProLeak calls for the mode: the `setup` callback passed to
+  `modes.mode`, handlers registered with `modes.on`, and policies and timers they configure. It
+  changes gameplay itself.
 
 ```mermaid
 flowchart LR
@@ -114,15 +114,15 @@ flowchart LR
   end
 ```
 
-Only the server scope of the mode the server is playing reaches the server. A call from client
-scope, from another plugin, or with no mode playing raises `NotAllowedHere`. Server handlers
-receive server units and players, never the client's `world` objects.
+Only the active mode's server scope can access the server. Calls from client scope, another
+plugin or when no mode is running raise `NotAllowedHere`. Server handlers receive server-side
+units and players, not the client's `world` objects.
 
-The two scopes talk in named messages. `modes.tell(name, data)` sends one from client scope to
-the server, and `game.tell(slot, name, data)` one from the server to the player in a slot. The
-data is anything `json.dumps` writes, and the handler gets it back decoded as `ev.data`.
-`modes.heard(name)` decorates the server's handler of one message (`ev.sender` is the player
-who sent it), and `modes.told(name)` the client's:
+The two scopes communicate through named messages. `modes.tell(name, data)` sends a message from
+the client to the server, and `game.tell(slot, name, data)` sends one from the server to a
+player slot. Any value supported by `json.dumps` is accepted and decoded as `ev.data` in the
+handler. `modes.heard(name)` registers a server handler (`ev.sender` is the sending player), and
+`modes.told(name)` registers a client handler:
 
 ```python
 from proleak import modes, ui
@@ -139,54 +139,55 @@ def shielded(ev):
     ui.toast(f"Shielded for {ev.data['seconds']} s")
 ```
 
-`modes.playing(name)` is True while the local server plays the plugin's mode `name`, from its
-setup until its game ends. In any later game (another mode's, the plain local game or an
-official one) it is False.
+`modes.playing(name)` is True while the local server runs the plugin's mode `name`, from setup
+until the game ends. It is False in any other game, including other modes, standard local games
+and official games.
 
 ## Lanes
 
-In `setup`, `game.lanes[slot]` (slots 1 to 8, the west team's 1 to 4) takes one of:
+In `setup`, configure `game.lanes[slot]` (slots 1 to 8, with 1 to 4 on the west team) using one
+of these methods:
 
 | Call | The lane |
 |---|---|
 | `human()` | the human player (slot 1) |
 | `bot(modes.bots.basic())` | ProLeak's bot (see below) |
-| `idle()` | plays: its waves come and nobody builds. The lane's player never readies, so wave 1 waits for its timer |
-| `closed()` | is no lane at all |
+| `idle()` | has waves but no builder. The idle player never readies, so wave 1 waits for the timer |
+| `closed()` | removes the lane |
 
-A lane left unset in `setup` is closed: `local_teams` seats the plain local game only. Only a
-team with a player has a king. The lanes are fixed once the game starts.
+Lanes not configured in `setup` are closed. `local_teams` applies only to standard local games.
+Only teams with players have kings. Lanes cannot change after the game starts.
 
-A mode where a player builds nothing picks that player's legion as the game starts, with
-`player.pick_legion(builder)` (a builder unit type such as `element_builder_unit_id`). The pick
-comes as the player's own `-builder` line, shown in their team's chat, and the game's legion
-window closes on it.
+If a mode does not require a player to build, it can select their legion at game startup with
+`player.pick_legion(builder)` (a builder unit type such as `element_builder_unit_id`). The
+selection appears as the player's own `-builder` command in team chat and closes the legion
+selection window.
 
-`player.hire(unit_type)` hires a mercenary for the player at their barracks, free and without
-income, as the weekly challenge hires the mercenaries its build received. It goes with the next
-wave as the player's own send, down their own lane when they play alone.
+`player.hire(unit_type)` hires a mercenary at the player's barracks for free, without granting
+income, like the weekly challenge's received mercenaries. It joins the next wave as the player's
+own send, traveling down their own lane in a solo game.
 
-ProLeak's basic bot plays the Mastermind with a random playstyle. Each build phase it builds
-toward the wave's recommended value, upgrades and buys workers, sends mercenaries for income,
-and buys King Regen after a wave that hurt its king. `modes.bots.basic(king_heal=0.2)` makes it
-heal only after a wave that took more than a fifth of the king's life (by default, after any
+ProLeak's basic bot plays Mastermind with a random playstyle. During each build phase, it builds
+toward the recommended value, upgrades fighters, buys workers, sends mercenaries for income and
+buys King Regen after a wave damages its king. `modes.bots.basic(king_heal=0.2)` makes it heal
+only after a wave removes more than one fifth of the king's health (by default, after any
 damage).
 
 ## Official modes
 
-A mode can also play the game's own modes, set in `setup`: `game.special_mode` takes one classic
-special mode and `game.arcade_modes` a list of arcade modes, by the names in
-[Local games](local-games.md#special-modes). Both are fixed once the game starts, and a name the
-game does not have raises `ValueError`.
+Modes can also use built-in game modes. In `setup`, set `game.special_mode` to one classic
+special mode and `game.arcade_modes` to a list of arcade modes, using the names in
+[Local games](local-games.md#special-modes). These settings cannot change once the game starts.
+Invalid names raise `ValueError`.
 
-`game.challenge` takes a weekly challenge as the game's own JSON (its `towerBuild` as `-save`
-writes it, the `leakPercent` to beat, its player's `displayName` and `rating`, and the
-`mercenariesReceived`). The player in slot 1 then plays it as the game's Challenge: the towers to
-deploy, ten minutes on the challenge's wave, the wave cleared 2 s after any leak, each try scored
-against the challenge and the build reset for the next one. The barracks, King upgrades, town and
-rerolls are closed, and the HUD greys them out. `-loadbest` shows the best try of the game, and
-`-skip` (the **Reset wave** button) ends a try in progress without a score. Scores stay in the
-game that made them.
+`game.challenge` accepts a weekly challenge in the game's JSON format (`towerBuild` as written
+by `-save`, the target `leakPercent`, the player's `displayName` and `rating`, and
+`mercenariesReceived`). The player in slot 1 then plays the official Challenge rules: predefined
+towers, ten minutes on the challenge wave, wave clearing 2 s after any leak, attempts scored
+against the challenge and the build reset after each attempt. Barracks, king upgrades, town and
+rerolls are disabled and greyed out on the HUD. `-loadbest` displays the game's best attempt.
+`-skip` (the **Reset wave** button) ends the current attempt without a score. Scores remain
+within the game that produced them.
 
 ```python
 @modes.mode(
@@ -200,34 +201,35 @@ def setup(game):
 
 ## Systems
 
-Each system has a switch, `game.<system>.enabled`, on by default. A switch can change at any
-time from server scope.
+Each system has an `enabled` switch (`game.<system>.enabled`), enabled by default. Change it at
+any time from server scope.
 
-| System | Switched off |
+| System | When disabled |
 |---|---|
 | `economy` | no income, no bounty, no mythium gathered |
-| `building` | placing and upgrading fighters are refused |
-| `waves` | no wave comes, and each build phase ends as if its wave were cleared |
+| `building` | placing and upgrading fighters is blocked |
+| `waves` | no waves spawn, and each build phase ends as if its wave were cleared |
 | `movement` | units stand where they are |
 | `combat` | nobody attacks |
 | `mercenaries` | hiring is refused |
 | `spells` | no legion spell is offered |
 | `notices` | no banners, pings or music |
 | `bots` | bots do nothing |
-| `gates` | no corridor gate is placed (2v2 map): the waves walk straight to their king |
+| `gates` | no corridor gates spawn (2v2 map), so waves move directly to the king |
 
-A switched-off `building` or `mercenaries` system also greys out the build bar or the barracks on
-every player's HUD, and the server still refuses the action. A policy decides one action at a time,
-so the HUD shows nothing for it.
+Disabling `building` or `mercenaries` also greys out the build bar or barracks on every player's
+HUD. The server rejects the corresponding actions. A policy handles each action individually and
+does not change the HUD.
 
 ## Locks
 
-A lock closes one control to one player: the server refuses it and the player's HUD greys it out
-with a reason. `player.lock(control, reason)` sets one, `player.unlock(control)` lifts it, and
-`player.locks` lists every closed control with its reason, whatever closed it (the mode, a
-switched-off system, Embargo, PvE, the weekly challenge). Unlocking lifts only the mode's own lock.
+A lock disables a control for a specific player. The server rejects the action, and the player's
+HUD greys out the control with the reason. `player.lock(control, reason)` applies a lock, and
+`player.unlock(control)` removes it. `player.locks` lists all locked controls and their reasons,
+including mode locks, disabled systems, Embargo, PvE and the weekly challenge. Unlocking removes
+only the mode's own lock.
 
-| Control | Closed |
+| Control | Disables |
 |---|---|
 | `mercenaries` | the barracks |
 | `king_upgrades` | the King's upgrades |
@@ -249,44 +251,44 @@ def refunds(ev):
         player.unlock("selling")
 ```
 
-The HUD changes at the end of the server tick. When a lock refuses an action, the server tells
-the player's HUD every control again, in case it missed one.
+The HUD updates at the end of the server tick. When a lock blocks an action, the server resends
+all control states in case the player's HUD missed an update.
 
 ## Policies
 
-A policy is one decision of the server, replaced by a function: `game.combat.damage = fn`. A policy
-that returns `None` lets the server decide as the official game does, so it can change only the
-cases it cares about. Setting a policy to `None` restores the official rule. Units are server units,
-players `Player`.
+A policy replaces a single server rule with a function, for example `game.combat.damage = fn`.
+Return `None` from the function to use the official rule for that case, or set the policy itself
+to `None` to restore the official rule entirely. Unit arguments are server-side units, and
+player arguments are `Player` objects.
 
 | System | Policy | Arguments | Answer |
 |---|---|---|---|
-| economy | `income` | player, the income it would pay | the gold paid when a wave is cleared |
-| economy | `bounty` | dead unit, killer, the bounty | the gold the kill pays |
-| economy | `mythium_rate` | player, its gather rate | the workers' rate (1 is the game's) |
-| building | `can_build` | player, unit type, x, z | whether it may be placed there (`True` lifts the lane and grid rules) |
-| building | `cost` | player, unit type, its gold cost | what placing it costs |
-| waves | `units` | wave, lane | the unit types that come down the lane, in order |
-| waves | `build_seconds` | wave, its build seconds | the build phase before it |
-| waves | `next_wave` | the wave cleared, the next one | the next wave, or 0 to end the game, won by the player |
-| movement | `route` | unit | the points it walks instead of its lane's route |
-| movement | `warps` | lane | whether a lane that cleared its wave warps its fighters to the catch area (False: they stay where they stand) |
+| economy | `income` | player, default income | gold paid when the wave is cleared |
+| economy | `bounty` | dead unit, killer, default bounty | gold awarded for the kill |
+| economy | `mythium_rate` | player, default gathering rate | worker gathering rate (1 is the default) |
+| building | `can_build` | player, unit type, x, z | whether the unit can be placed there (`True` bypasses lane and grid restrictions) |
+| building | `cost` | player, unit type, default gold cost | placement cost |
+| waves | `units` | wave, lane | unit types that spawn in the lane, in order |
+| waves | `build_seconds` | wave, default build seconds | duration of the preceding build phase |
+| waves | `next_wave` | cleared wave, default next wave | next wave number, or 0 to end the game with a player victory |
+| movement | `route` | unit | waypoints replacing the lane's default route |
+| movement | `warps` | lane | whether fighters warp to the catch area after clearing the wave (False: stay in place) |
 | combat | `damage` | attacker, target, the damage | the damage dealt |
-| combat | `target` | unit, the units it could attack | the one it attacks |
+| combat | `target` | unit, candidate targets | target to attack |
 | mercenaries | `stock` | player, mercenary type, its stock | how many can be hired now |
-| mercenaries | `delivery` | player, the lane it would go to | the lane a mercenary goes to |
-| spells | `offer` | player, the legion spells offered | the ones offered instead |
-| gates | `holds` | unit | whether a gate waits for it and sends it on when it opens (default: every wave unit the mode neither controls nor routes) |
-| gates | `opens` | side (`west`, `east`), the units the gate waits for | whether it opens now (default: once they are all through the corridor top) |
+| mercenaries | `delivery` | player, default destination lane | destination lane for the mercenary |
+| spells | `offer` | player, default legion spell choices | replacement spell choices |
+| gates | `holds` | unit | whether the gate waits for the unit and releases it when opening (default: all wave units not controlled or routed by the mode) |
+| gates | `opens` | side (`west`, `east`), units held by the gate | whether the gate opens now (default: once all those units pass the top of the corridor) |
 
-A wave number or lane a policy names that the game does not have stops the mode.
+A policy that references a nonexistent wave number or lane stops the mode.
 
 ## Server events
 
-`modes.on(event, pre=False, priority=0, **fields)` subscribes a server handler. `ev.game` is the
-game. Pre handlers may change the editable fields or cancel. Field values keep the dispatches
-that hold them, as with [`@on`](events-guide.md#only-some-dispatches): `@modes.on("lane.cleared",
-lane=1)` runs for lane 1 only.
+`modes.on(event, pre=False, priority=0, **fields)` registers a server event handler. `ev.game`
+references the game. Pre handlers can edit editable fields or cancel the event. Field values
+filter matching events just like [`@on`](events-guide.md#only-some-dispatches):
+`@modes.on("lane.cleared", lane=1)` runs only for lane 1.
 
 | Event | Fields | Pre |
 |---|---|---|
@@ -300,101 +302,103 @@ lane=1)` runs for lane 1 only.
 | `unit.damaged` | `unit`, `source`, `damage` (editable) | yes, cancellable |
 | `unit.attacking` | `unit`, `target`: a unit is about to attack a new target | yes, cancellable |
 | `player.income` | `player`, `amount` (editable) | yes |
-| `lane.leaked` | `lane`, `wave`, `percent`: once a wave, when the lane's fighters have all fallen | |
-| `wave.leaked` | `lane`, `wave`, `unit`, `percent`: once a wave, when the first of the lane's wave walks past the end of the lane, its fighters standing or not | |
-| `lane.cleared` | `lane`, `wave`: once a wave, when the lane's fighters killed its last wave unit without a leak | |
-| `mode.message` | `message`, `data` (decoded), `sender` (the player who sent it): what the mode's own client-scope code sent with `modes.tell(name, data)`, on the next tick. `modes.heard(name)` handles one message | |
+| `lane.leaked` | `lane`, `wave`, `percent`: once per wave, when all the lane's fighters die | |
+| `wave.leaked` | `lane`, `wave`, `unit`, `percent`: once per wave, when the first wave unit passes the lane's end, even if fighters are still alive | |
+| `lane.cleared` | `lane`, `wave`: once per wave, when the lane's fighters kill its last wave unit without leaking | |
+| `mode.message` | `message`, `data` (decoded), `sender` (the sending player): a message sent by the mode's client code using `modes.tell(name, data)`, delivered on the next tick. `modes.heard(name)` handles messages with a specific name | |
 | `gate.opened` | `side`, `reason` (`wave`, `mode` or `broken`) | |
-| `gate.damaged` | `side`, `life`: each hit on a gate a mode gave a life, with the life left after it | |
-| `unit.order_done` | `unit`, `order` (`move` or `attack`): a move order (`order_move`, `order_route`) reached its last point, or the target of an `order_attack` is gone. A new order, or `controlled = False`, drops the last one without the event | |
+| `gate.damaged` | `side`, `life`: each hit on a gate given health by the mode, with its remaining health | |
+| `unit.order_done` | `unit`, `order` (`move` or `attack`): a move order (`order_move`, `order_route`) reaches its final point, or the target of an `order_attack` disappears. A new order or `controlled = False` cancels the previous order without raising this event | |
 
 `game.tick` and `unit.damaged` are raised only while a handler is subscribed.
 
-A cancelled `unit.attacking` holds that swing only. The unit keeps the target, so the event is
-raised again on the next server tick (every 100 ms) for as long as the target stays the unit's
-best. To keep a unit off a target, call `unit.ignore(target)`: the unit then picks another
-target, and the event is not raised for that pair while the ignore holds. The
-[`target`](#policies) policy chooses among every candidate instead.
+Cancelling `unit.attacking` prevents only the current attack. The unit keeps its target, so the
+event fires again on the next server tick (every 100 ms) while that target remains its preferred
+target. To prevent a unit from attacking a particular target, call `unit.ignore(target)`. It
+selects another target and does not raise attack events for the ignored pair. The
+[`target`](#policies) policy selects among all candidates instead.
 
 ## The game
 
 | Member | |
 |---|---|
 | `game.lanes[slot]` | the lanes, set in `setup` |
-| `game.players` | each lane's player: `slot`, `gold`, `mythium`, `income`, `workers` (settable, shown at once), `value` |
+| `game.players` | the player in each lane: `slot`, `gold`, `mythium`, `income`, `workers` (settable and immediately visible), `value` |
 | `game.player(slot)` | the player in that slot, or None |
-| `game.units(owner=, lane=, type=)` | the units alive, filtered |
+| `game.units(owner=, lane=, type=)` | living units matching the filters |
 | `game.unit(id)` | the unit with that id while it lives, else None |
 | `game.wave`, `game.tick` | the wave, the server clock in milliseconds |
-| `game.random(n)`, `game.random_float()` | the game's own seeded stream |
-| `game.after(ms, fn)`, `game.every(ms, fn)`, `game.cancel(timer)` | timers on the server clock. None runs after the game ends |
-| `game.start_wave()` | starts the wave in a second, as `-start` does but paying no mythium. Out of a build phase it does nothing |
-| `game.end(won=True)` | ends the game at once, won or lost by the players |
-| `game.pause()` | pauses the game as its own pause does. The player's pause key or button resumes it. A paused game runs no mode handler or timer |
-| `game.speed` | how many seconds of the game pass in a second. Set it (above 0, at most 8) for slow motion or fast forward, over the game's own faster battles, and to None to give the game its own back. A mode's wave 1 keeps its battle speed to the end (the game's own doubles it after 65 s). Timers follow the game's time: `game.speed = 0.25` then `game.after(1000, ...)` waits 4 s |
-| `game.spawn(type, owner, x, z)` | a new unit, which stands until ordered and fights what comes in range |
-| `game.send(type, lane, x=None, z=None, fight=True)` | a new unit that walks `lane` as its waves do (from its spawn, or from a point on its route), on the side that attacks that lane |
+| `game.random(n)`, `game.random_float()` | the game's seeded random number stream |
+| `game.after(ms, fn)`, `game.every(ms, fn)`, `game.cancel(timer)` | timers using the server clock. Timers do not run after the game ends |
+| `game.start_wave()` | starts the wave in one second, like `-start` but without awarding mythium. Does nothing outside the build phase |
+| `game.end(won=True)` | ends the game immediately in victory or defeat for the players |
+| `game.pause()` | pauses the game. The player's pause key or button resumes it. Mode handlers and timers do not run while paused |
+| `game.speed` | game seconds per real second. Set it above 0 and up to 8 to slow down or speed up the game, overriding its battle speed increases. Set it to None to restore the game's speed. A mode keeps its wave 1 battle speed until the end of the fight (the official game doubles it after 65 s). Timers use game time: with `game.speed = 0.25`, `game.after(1000, ...)` waits 4 s |
+| `game.spawn(type, owner, x, z)` | spawns a unit that stays in place until ordered and attacks enemies in range |
+| `game.send(type, lane, x=None, z=None, fight=True)` | spawns a unit on the side attacking `lane`. It follows the lane's wave route from its spawn or a point on that route |
 | `game.gate(side)` | a corridor gate, `west` or `east` (see below) |
-| `game.tell(slot, name, data)` | tells the mode's client-scope code at the player in that slot, here or at a friend's computer: their plugin gets `mode.told` with `ev.message` and `ev.data` (decoded). `modes.tell` answers back, and the server's `mode.message` has the player who sent it as `ev.sender` |
-| `game.king(side)` | the `west` or `east` king as a unit. It `learn`s any of `modes.KING_SPELLS` and `cast`s them, with mana and cooldowns as the auto king, and `spell_ready_in(spell)` gives the wait in ms. A cast turns the king to its target and plays the spell's caster effect. `area` sets the spell's reach in map units. A spell cast on an enemy given a point and no target misses there: its missile flies to the point and hits nothing (Judgment's missile goes to its point's centre too). The king stands where it is, `controlled` or not. A `controlled` king casts Giant Slayer once per attack interval instead of carrying it on each hit |
-| `game.king_facing(side, degrees)` | in `setup`: the `west` or `east` king starts facing that way (90 looks up a 2v2 king's corridor, and the map places kings at 270, looking down it). A mode's game keeps both kings, even one whose team has no players, as the game's end screen plays the losing king's death |
+| `game.tell(slot, name, data)` | sends a message to the mode's client code for the player in that slot (on this computer or a friend's). Their plugin receives `mode.told` with `ev.message` and decoded `ev.data`. `modes.tell` sends messages back, and the server's `mode.message` identifies the sending player in `ev.sender` |
+| `game.king(side)` | the `west` or `east` king as a unit. It can `learn` any of `modes.KING_SPELLS` and `cast` them, using the same mana costs and cooldowns as the automatic king. `spell_ready_in(spell)` returns the wait in ms. Casting turns the king toward its target and plays the caster effect. `area` sets the spell's reach in map units. Casting an enemy-targeted spell at a point without a target misses: the missile travels to that point and hits nothing (Judgment's missile also travels to the center of its point). The king stays in place whether `controlled` or not. A `controlled` king casts Giant Slayer once per attack interval rather than applying it to every hit |
+| `game.king_facing(side, degrees)` | in `setup`: sets the initial facing of the `west` or `east` king (90 faces up the 2v2 corridor, and the map's default of 270 faces down it). Modes retain both kings, even if one team has no players, so the end screen can play the losing king's death |
 | `game.effect(effect, x, z)` | plays one of the map's effects (an id such as `teleport_effect_id`) at a map point, for every player |
 | `game.load_build(build)` | loads a saved build (the game's `-save` text, or a weekly challenge winner's `towerBuild`) onto the player's lane |
-| `game.monument(slot, flag, unit_type, pedestal="")` | the monument on a lane's flag (1 to 10) in place of the player's card: a unit type, `""` for a bare flag, None to give it back to the cards. The pedestal is `""`, `silver`, `gold`, `platinum` or `ruby` |
+| `game.monument(slot, flag, unit_type, pedestal="")` | sets the monument on a lane flag (1 to 10) in place of the player's card. Use a unit type, `""` for a bare flag, or None to restore the player's card. The pedestal is `""`, `silver`, `gold`, `platinum` or `ruby` |
 
-A unit has `id`, `type`, `owner`, `lane`, `x`, `z`, `alive`, `life` (settable), `is_fighter` (a
-fighter a builder placed), and:
+A unit has `id`, `type`, `owner`, `lane`, `x`, `z`, `alive`, `life` (settable) and `is_fighter`
+(whether a builder placed it), plus these members:
 
-- `controlled = True`: the mode drives it. It stops, leaves its route and attacks only what it
-  is ordered to. `controlled = False` gives it back to its AI: it takes its own targets, and a
-  wave unit walks its route again from where it stands.
-- `ai_choice`: what its own AI would do now, controlled or not: `{"target": unit, "x": ...,
-  "z": ...}` with the enemy it would attack and where it stands, or `target` None and the point
-  its route leads to. It is None for a dead unit, or one with neither.
-- `fights = False`: it takes no target of its own, but still walks its route and follows orders.
-  With `controlled`, `spawn` and `send`, a unit can stand still, stand and fight, walk a lane, or
-  walk it and fight.
-- `sprint(on=True)`: the game's sprint (its buff and speed) on or off.
-- `order_move(x, z)`, `order_route(x, z)`, `order_attack(unit)`. `order_move` walks straight, and
-  `order_route` walks the way the waves of the unit's lane go (out at the lane's end, never through
-  a wall). An attack order lifts an ignore on that unit.
-- `ignore(unit)`, `unignore(unit)`: it never takes `unit` as its own target, and drops it at once
-  if it is attacking it. The ignore holds for that unit only: a later unit given the same id is
-  not ignored.
-- `kill()`: it dies at once and nobody earns its bounty.
-- `face(x, z)`: it turns to face the map point, as it turns to a target.
-- `teleport(x, z)`: it stands at the map point at once and goes on from there.
-- `add_buff(buff, seconds)`: one stack of a buff of the map for that long, as an ability gives it
-  (`stunned_buff_id` stuns).
-- `max_life` and `max_mana`. `max_mana` is settable: the unit's mana stays within it, `mana` set
-  past it stops there, and a king's attacks fill its mana up to it.
-- `enemies_in_range()`: the enemies it can hit from where it stands, nearest first.
+- `controlled = True`: the mode controls the unit. It stops, leaves its route and attacks only
+  when ordered. `controlled = False` restores its AI, which selects targets and resumes a wave
+  unit's route from its current position.
+- `ai_choice`: the current decision of the unit's AI, even when controlled. Returns
+  `{"target": unit, "x": ..., "z": ...}` with the enemy it would attack and that enemy's
+  position, or `target` None and the next point on its route. Returns None if the unit is dead
+  or has neither option.
+- `fights = False`: the unit does not acquire targets automatically, but still follows its route
+  and orders. Combine this with `controlled`, `spawn` and `send` to make units stand still,
+  stand and fight, follow a lane or follow a lane and fight.
+- `sprint(on=True)`: enable or disable the game's sprint buff and speed.
+- `order_move(x, z)`, `order_route(x, z)`, `order_attack(unit)`: `order_move` moves in a
+  straight line, `order_route` follows the wave route of the unit's lane (exiting at the lane's
+  end without crossing walls), and `order_attack` attacks a unit. An attack order removes any
+  ignore for that target.
+- `ignore(unit)`, `unignore(unit)`: prevent the unit from automatically targeting another unit,
+  immediately dropping it as a target if necessary, or remove that restriction. The ignore
+  applies to that unit instance only, even if its ID is reused later.
+- `kill()`: kill the unit immediately without awarding its bounty.
+- `face(x, z)`: turn the unit toward a map point, as it would toward a target.
+- `teleport(x, z)`: move the unit instantly to a map point and resume from there.
+- `add_buff(buff, seconds)`: apply one stack of a map buff for the specified duration, like an
+  ability (`stunned_buff_id` stuns).
+- `max_life` and `max_mana`. `max_mana` is settable and caps current mana. Setting `mana` above
+  it clamps the value, and king attacks refill mana up to that limit.
+- `enemies_in_range()`: enemies the unit can hit from its current position, nearest first.
 - `is_enemy_of(other)`.
-- `animate(name)`: plays one of the game's unit animations (`Spell`, `Attack`, `Idle`, `Forward`,
-  `Breathe`, `Burrow`, `Unburrow`), as a cast or a swing plays it.
-- `steer(x, z, velocity_x, velocity_z)`, `speed`: a controlled unit its player walks on their own
-  computer stands where that computer has it. The server refuses a step farther than the unit's
-  `speed` allows since the last one, or into a wall, and shows the unit back where it was.
+- `animate(name)`: play a game animation (`Spell`, `Attack`, `Idle`, `Forward`, `Breathe`,
+  `Burrow`, `Unburrow`) as a cast or attack would.
+- `steer(x, z, velocity_x, velocity_z)`, `speed`: update a controlled unit's position based on
+  movement on the player's client. The server rejects movement that exceeds the unit's `speed`
+  since the previous step or crosses into a wall, restoring the previous position on the client.
 
 ## Regions
 
-`game.region(name)` gives a named rectangle of the map (`left`, `bottom`, `right`, `top`,
-`centre`, `contains(x, z)`), or None: `Spawn1` to `Spawn8`, `Lane1` to `Lane8`, `LKing` and `RKing`
-(the kings' areas) and, on the 2v2 map, `LCorridorVisibility` and `RCorridorVisibility` (a king's
-area with its corridor up to the gate).
+`game.region(name)` returns a named rectangular map region (`left`, `bottom`, `right`, `top`,
+`centre`, `contains(x, z)`), or None. Available names include `Spawn1` to `Spawn8`, `Lane1` to
+`Lane8`, `LKing` and `RKing` (king areas) and, on the 2v2 map, `LCorridorVisibility` and
+`RCorridorVisibility` (the king area and corridor up to its gate).
 
 ## Corridor gates
 
-On the 2v2 map each side's wave waits behind a gate at the bottom of its corridor. By default
-the gate opens once the wave is through the corridor top, and closes again when the next wave
-has come. A mode changes this with the `gates` system and its policies, or drives a gate
-directly:
+On the 2v2 map, each side's wave waits behind a gate at the bottom of its corridor. By default,
+the gate opens after the wave passes the top of the corridor, and closes when the next wave
+arrives. A mode can change this behavior through the `gates` system and its policies, or control
+a gate directly:
 
-- `gate.x`, `gate.z`: where it stands.
+- `gate.x`, `gate.z`: the gate's position.
 - `gate.is_open`, `gate.open()`, `gate.close()`.
-- `gate.life = 500` on a closed gate: the gate becomes a target of the wave waiting behind it
-  (armoured, without an attack) and opens when its life is gone. A gate with a life ignores the
-  default opening, but the `opens` policy and `gate.open()` still open it.
+- `gate.life = 500` on a closed gate: the gate becomes an armored target for the waiting wave,
+  without an attack, and opens when its health reaches zero. A gate with health ignores the
+  default opening rule, but the `opens` policy and `gate.open()` can still open it.
 
 ```python
 @modes.on("wave.started")
@@ -407,86 +411,85 @@ def sturdy_gates(ev):
 
 !!! tip "Use the game's clock and dice"
 
-    Use `game.random`, `game.after`, `game.every` and `game.tick` in a mode rather than
-    Python's `random` and `time` modules. They follow the game's own seed and clock, so the same
-    game played again from its commands gives the same result. A recording replays exactly
-    whatever the mode does.
+    Use `game.random`, `game.after`, `game.every` and `game.tick` instead of Python's `random`
+    and `time` modules. They use the game's seed and clock, so replaying the same commands
+    produces the same result. A recording captures exactly what the mode does.
 
 ## Chat commands
 
-The server answers the game's chat commands: a line that starts with `-`, in any case, such as
-`-gold 500`. The cheats among them work only while the game's debug mode is on, and the mode
-decides when that is with `game.commands.cheats`:
+The server handles the game's chat commands, which start with `-` and are case insensitive (such
+as `-gold 500`). Cheat commands require debug mode. The mode controls it through
+`game.commands.cheats`:
 
 | Value | Debug mode |
 |---|---|
-| `"off"` (the default) | never: `-debug` is refused, and each cheat tells its player that debug mode is off |
+| `"off"` (the default) | always disabled: `-debug` is rejected, and cheat commands tell players that debug mode is off |
 | `"debug"` | once a player types `-debug`, for the rest of the game, as in an official custom game |
 | `"on"` | from the start |
 
-`game.commands.allow(fn)` decides who may cheat and type `-debug`: `fn` gets each `Player` and
-returns True or False. `game.commands.disable(name)` switches a command off (typed, it does
-nothing, as an unknown command) and `enable(name)` brings it back. A game without a mode has its
-cheats on in a sandbox and off otherwise. The game's Codex leaves out `-ratings`, `-next`, `-info`
-and the type and wave kind commands. The server answers them all the same.
+`game.commands.allow(fn)` controls who can cheat and use `-debug`. `fn` receives each `Player`
+and returns True or False. `game.commands.disable(name)` disables a command (it behaves like an
+unknown command), and `enable(name)` restores it. Standard local games enable cheats only in the
+sandbox. The game's Codex omits `-ratings`, `-next`, `-info` and the type and wave kind
+commands, but the server still supports them.
 
 | Command | Cheat | What it does |
 |---|---|---|
-| `-debug` | | turns debug mode on, when the mode lets the player |
+| `-debug` | | enables debug mode if the mode allows that player to use it |
 | `-ready` | | votes to start wave 1 early |
 | `-ff` | | votes to forfeit |
-| `-abandon` | | leaves the game, lost |
-| `-keep 1 2 3 4 5 6` | | keeps those of a Mastermind roll |
-| `-kills`, `-dps`, `-lifetime` | | in the build phase, shows over each fighter its kills this game, its damage per second in the last fight, or how long it lasted, at most once every 8 s |
-| `-loadbest` | | in a weekly challenge, shows the best try of the game |
+| `-abandon` | | leaves the game in defeat |
+| `-keep 1 2 3 4 5 6` | | keeps the specified fighters from a Mastermind roll |
+| `-kills`, `-dps`, `-lifetime` | | during the build phase, displays each fighter's total kills, DPS in the last fight or survival time above it, at most once every 8 s |
+| `-loadbest` | | in a weekly challenge, shows the best attempt of the game |
 | `-skip` | | in a weekly challenge, once the wave is in progress, clears it without a score |
-| `-save`, `-saveplayer X` | | copies the player's build (or player X's, an opponent's only out of the build phase) to the clipboard: towers with their stacks, rolls, legion spell, champion, gold, mythium and wave |
+| `-save`, `-saveplayer X` | | copies the player's build (or player X's, with opponents available only outside the build phase) to the clipboard: towers and stacks, rolls, legion spell, champion, gold, mythium and wave |
 | `-load`, `-reload` | while debug mode is on | in the build phase, replaces the player's fighters with the build on the clipboard (or the last one copied), its stacks, rolls, wave, gold, mythium, legion spell and champion |
-| `-ratings` | | answers that the command is disabled, as the game always does |
-| `-next`, `-info X` | | shows the next wave, or wave X: its units with their life, types and gold, its total gold and its recommended value |
-| `-pierce` (or `-piercing`), `-impact`, `-magic`, `-pure` | | shows what the attack type does to each defense, and the waves that attack with it |
-| `-immaterial`, `-swift`, `-natural`, `-arcane`, `-fortified` | | shows what each attack type does to the defense, and the waves that defend with it |
+| `-ratings` | | reports that the command is disabled, like the official game |
+| `-next`, `-info X` | | displays the next wave or wave X: its units, health, types, gold, total gold and recommended value |
+| `-pierce` (or `-piercing`), `-impact`, `-magic`, `-pure` | | shows damage modifiers against each defense type and waves using the specified attack type |
+| `-immaterial`, `-swift`, `-natural`, `-arcane`, `-fortified` | | shows damage modifiers from each attack type and waves using the specified defense type |
 | `-ranged`, `-air` (or `-flying`), `-boss`, `-miniboss` | | lists the waves of that kind |
 | `-builder X` | yes, once a legion is picked | picks legion X |
-| `-greedisgood` | yes | +10000 gold and mythium, supply cap at the sandbox's |
+| `-greedisgood` | yes | +10000 gold and mythium, supply cap set to the sandbox cap |
 | `-gold X`, `-mythium X`, `-income X` | yes | sets the player's gold, mythium or income to X |
 | `-goldall X`, `-mythiumall X` | yes | sets every player's gold or mythium to X |
-| `-supply X` | yes | sets the supply cap to X, at most the sandbox's |
+| `-supply X` | yes | sets the supply cap to X, up to the sandbox cap |
 | `-workers X` | yes | sets the player's workers to X |
 | `-nodouble` | yes | switches double workers on or off (each town trains a double worker once wave 15 is cleared) |
 | `-wave X` | yes | sets the wave to X |
-| `-start` | yes | starts the wave in a second. Past wave 1, with less than the build time left, each player first gets the mythium their workers would have gathered in the time skipped |
+| `-start` | yes | starts the wave in one second. After wave 1, if the build timer has less than its full duration remaining, each player first receives the mythium their workers would have gathered during the skipped time |
 | `-clear` | yes | clears the wave, once it has finished spawning |
 | `-clearwest`, `-cleareast` | yes | clears one side's wave at any time: its fighters warp to their catch area and its gate opens |
 | `-win`, `-lose` | yes | sends thirty Dire Toads at the east king or the west one |
-| `-heal` | yes | fills both kings' life and mana |
-| `-healwest`, `-healeast` | yes | fills one king's life |
-| `-autoheal` | yes | switches on or off a king about to die being healed whole |
-| `-smite X` | yes | sets the selected unit's life to X percent (0 kills it, paying nothing) |
+| `-heal` | yes | fully restores both kings' health and mana |
+| `-healwest`, `-healeast` | yes | fully restores one king's health |
+| `-autoheal` | yes | toggles automatic full healing when a king is about to die |
+| `-smite X` | yes | sets the selected unit's health to X percent (0 kills it without awarding a bounty) |
 | `-powerup` | yes | offers every legion spell at any time, and the player may pick again |
 | `-maphack` | yes | shows the whole map for the rest of the game |
 | `-mana X` | yes | sets the selected unit's mana to X percent |
-| `-lockwave` | yes | the wave comes again with the same sends and resources until typed again |
-| `-sethp X`, `-setdamage X` | yes | sets the selected unit's max life and life, or its base damage, to X |
+| `-lockwave` | yes | repeats the wave with the same sends and resources until used again |
+| `-sethp X`, `-setdamage X` | yes | sets the selected unit's maximum and current health, or its base damage, to X |
 | `-setaspd X` | yes | sets the selected unit's attack rate multiplier to X |
 | `-stacks X` | yes | sets the selected fighter's stacks to X: a Hydra's, Sakura's or Nekomata's buff stacks, a Kingpin's mana, a Mud Man's or Golem's harden (1 active, -1 recovering) |
-| `-playback X` | yes | sets the game's speed to X (0 stands it still, at most 100). A battle still speeds up in steps to its own rate, and from then on build phases keep the speed they find |
+| `-playback X` | yes | sets game speed to X (0 pauses, up to 100). Battles still increase speed in steps to their own rate, and subsequent build phases keep the resulting speed |
 | `-blitz` | yes | turns Blitz on from the next wave's start or end (wave 1 included) |
 | `-eg` | yes | offers the Extra Gold choice again |
 | `-bigbattle` | yes | each player builds the same 36 fighters on their lane, with 99999 gold |
 | `-mob` | yes | twenty crabs of the west waves appear at random by the player's king |
-| `-disablecoop X` | yes | ends coop mode (a game with one side empty) for the rest of the game, whatever X |
+| `-disablecoop X` | yes | disables coop mode (one team is empty) for the rest of the game, regardless of X |
 
 ## Budgets and faults
 
-Each handler, policy and timer has the plugin's handler budget (50 ms by default, set by
-`plugin_handler_ms` or the plugin's own `budgets` entry in [settings](settings.md)), and all of a
-mode's server code in one server tick shares that same budget. A tick past it logs a warning naming
-the code that ran last. The third such tick within 10 s of game time is a fault, and so is a single
-tick past 1 s.
+Each handler, policy and timer uses the plugin's handler budget (50 ms by default, configurable
+through `plugin_handler_ms` or its `budgets` entry in [settings](settings.md)). All server code
+in a single tick also shares that budget. A tick that exceeds it logs a warning identifying the
+last code executed. Three such ticks within 10 s of game time, or any single tick exceeding 1 s,
+cause a fault.
 
 !!! danger "A fault ends the game"
 
-    A mode that raises, runs past its handler budget, runs past the tick budget as above, or loses
-    its plugin (turned off or reloaded) stops: the game ends at once with the reason across the
-    screen and in the log.
+    If a mode raises an exception, exceeds its handler or tick budget as described above, or its
+    plugin unloads (disabled or reloaded), it stops immediately. The game ends and displays the
+    reason on screen and in the log.

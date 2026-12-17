@@ -4,11 +4,10 @@ icon: material/image-multiple
 
 # Game assets
 
-[`proleak.assets`](api/assets.md) works with the game's assets as this player hears and sees
-them: it plays sounds and effects anywhere, places the game's models or a plugin's own anywhere,
-puts a plugin's sounds and models in place of the game's, moves and hides the map's decorations,
-shows a model in place of the whole map, and sets the lighting. The changes reach this player
-only.
+[`proleak.assets`](api/assets.md) controls how the game looks and sounds on the local client.
+Play sounds and effects, place game or custom models anywhere, replace sounds and models, move
+or hide map decorations, replace the map's visuals and change the lighting. These changes affect
+only the local client.
 
 ```python
 from proleak import assets
@@ -34,79 +33,77 @@ assets.set_lighting("night", lock=True)
 
 ## Cosmetics
 
-What players buy is a cosmetic: skins and monument cards (the `Skins/` models), the effects and
-sounds a skin brings (its own attack, missile, aura and buff effects with their sounds), and the
-monuments' pedestals. ProLeak reads the list from the game's own store data.
+Cosmetics include purchased skins and monument cards (the `Skins/` models), skin-specific
+attack, missile, aura and buff effects and their sounds, and monument pedestals. ProLeak reads
+the list from the game store data.
 
 !!! warning "Cosmetics change in local games only"
 
-    A call that names a cosmetic works on a local ProLeak server only and raises
-    `NotAllowedHere` elsewhere. Everything else works in every game, official ones included.
+    Calls involving cosmetics work only on a local ProLeak server and raise `NotAllowedHere`
+    elsewhere. All other assets work in any game, including official games.
 
 ## Change lifetime
 
-Every change a plugin makes is held by that plugin: another plugin naming the same path, doodad
-or effect gets `ValueError` with the first plugin's name. `changed()` lists what the plugin
-holds.
+Each change belongs to the plugin that made it. If another plugin tries to change the same path,
+doodad or effect, it receives a `ValueError` naming the first plugin. `changed()` lists the
+changes owned by the current plugin.
 
-A change made during a game (a replaced sound or model, a changed doodad, a placed model, a
-played or swapped effect, the map, the lighting) goes back to the game's own as the player
-leaves that game, so each game starts from the game's own assets, whichever plugin's mode it
-plays. A change made outside a game, in the menu, stays until the plugin undoes it. When the
-plugin unloads, everything it changed goes back to the game's own.
+Changes made during a game (sound and model replacements, doodad edits, placed models, played or
+swapped effects, map replacements and lighting) reset when you leave it. Each game starts with
+the default assets, regardless of which plugin mode you play. Changes made in the menu persist
+until the plugin reverses them. Unloading a plugin resets all its changes.
 
 ## Registering the game's assets
 
 !!! tip "Register while loading"
 
-    A plugin registers every sound, model and effect of the game it uses with
-    `register(*paths)` while it loads (in its module or `on_load`). A call naming a path the
-    plugin did not register raises `ValueError`, and so does `register` after the plugin has
-    loaded.
+    Register every game sound, model and effect the plugin uses with `register(*paths)` during
+    plugin loading (in the module or `on_load`). Using an unregistered path or calling
+    `register` after the plugin loads raises `ValueError`.
 
-ProLeak loads each registered asset as the game loads its own on first use, under the game's loading
-popup reading "Loading ProLeak". At the game's start the popup comes before the game's login, which
-waits until the plugins' assets have loaded, so the main menu opens with them ready. The login also
-waits for the rest of ProLeak's start (see
-[Troubleshooting](troubleshooting.md#at-the-games-start)). A registered path the game does not have
-turns the plugin off. A plugin turned on or reloaded from the Mods page later gets the same popup
-for the assets no plugin registered before. A game's loading screen also waits for every registered
-asset, and every sound and bundle still loading, so the plugin's first call with one costs nothing.
+ProLeak loads each registered asset the same way the game loads its assets on first use, with a
+"Loading ProLeak" popup. At startup, the game waits for plugin assets and the rest of ProLeak to
+load before logging in (see [Troubleshooting](troubleshooting.md#at-the-games-start)). A
+nonexistent asset path disables the plugin. Enabling or reloading a plugin from the Mods page
+shows the popup for assets no plugin has registered before. The game loading screen also waits
+for registered assets and any pending sound or bundle loads, so the first call using them has no
+loading cost.
 
-A game mode lists the assets only it uses in `assets=` of [`modes.mode`](api/modes.md#mode): they
-load as the mode's server starts, its loading screen waits for them, and the plugin may use them
-while its mode plays.
+List assets used only by a game mode in the `assets=` argument of
+[`modes.mode`](api/modes.md#mode). They load when the mode's server starts, before the loading
+screen closes. The plugin can use them while that mode runs.
 
-The map's doodads and the plugin's own sounds and bundle models need no registering.
+Map doodads and custom sounds and bundle models do not require registration.
 
 ## Loading a plugin's assets
 
-| Call | Loads | Kept |
+| Call | Loads | Returns |
 |---|---|---|
-| `load_sound(file)` | a WAV or OGG file of the plugin's folder, at most 32 MB | a `Sound`, whose `sound.path` is where the game finds it |
-| `load_bundle(file)` | a Unity asset bundle of the plugin's folder, at most 256 MB | a `Bundle`. `bundle.names()` lists its assets and scenes, and `bundle.model(name)` gives the path of one |
+| `load_sound(file)` | a WAV or OGG file in the plugin folder, up to 32 MB | a `Sound`, with its game asset path in `sound.path` |
+| `load_bundle(file)` | a Unity asset bundle in the plugin folder, up to 256 MB | a `Bundle`. `bundle.names()` lists its assets and scenes, and `bundle.model(name)` returns an asset or scene path |
 
-Both work while the plugin loads (in its module or `on_load`) and load in the background: `state` is
-`loading`, `ready`, or `failed:` and the reason. A sound or model given a place while it loads takes
-it once ready. A plugin's bundle is `plugin.bundle`, built from its `bundle` folder (see
-[The bundle folder](publishing.md#the-bundle-folder)). A game sound needs no loading: every call
-that takes a sound takes its path, such as `"Sounds/Effects/GoldCoins"`.
+Both functions run during plugin loading (in the module or `on_load`) and load files in the
+background. Their `state` is `loading`, `ready`, or `failed:` followed by the reason. A sound or
+model placed while loading appears once ready. The plugin's bundle is `plugin.bundle`, built
+from its `bundle` folder (see [The bundle folder](publishing.md#the-bundle-folder)). Game sounds
+need no separate loading: pass their paths to any function that accepts a sound, such as
+`"Sounds/Effects/GoldCoins"`.
 
 ## Playing
 
-`play_sound(sound)` plays a `Sound` or a game sound path everywhere. `at=(x, z)` plays it at a
-map point and `unit=` from a unit. `play_effect(path, x, z)` plays a game effect at a map point,
-on the ground or at height `y`, and `play_effect(path, unit=unit)` plays it on a unit, following it and
-ending with it. It lasts `seconds` (0 keeps it until `effect.stop()` or the end of the game), at
-`scale`.
+`play_sound(sound)` plays a `Sound` or a game sound path globally. Use `at=(x, z)` to play it at
+a map point or `unit=` to play it from a unit. `play_effect(path, x, z)` plays a game effect at
+a map point, on the ground or at height `y`. `play_effect(path, unit=unit)` attaches the effect
+to a unit, following it until the unit disappears. Set its duration with `seconds` (0 lasts
+until `effect.stop()` or the end of the game) and its size with `scale`.
 
-`loaded()` lists the sound and model paths the game has loaded since it started: play the game,
-then read the list to find a path.
+`loaded()` lists sound and model paths loaded by the game since startup. Play the game and check
+the list to find asset paths.
 
 ## Replacing
 
-`replace(path, source)` puts `source` in place of the game's sound or model at `path`, from the
-next time the game loads it. `source` is a `Sound`, a bundle model, or another game path:
+`replace(path, source)` replaces the game's sound or model at `path` with `source` the next time
+it loads. `source` can be a `Sound`, a bundle model or another game asset path:
 
 ```python
 assets.replace("Sounds/Units/APS_Attack", assets.load_sound("pew.wav"))
@@ -115,9 +112,10 @@ assets.replace("Models/Characters/Mech/APS", robot)
 assets.replace_ui_sound("Click", assets.load_sound("click.wav"))
 ```
 
-A unit's model comes from its row's `prefabpath` (such as `Models/Characters/Mech/APS`). A model
-put in its place shows for every unit of that type and should carry the bones and animations the
-game drives. `restore(path)` and `restore_ui_sound(name)` give the game its own back.
+A unit's model is defined by its data row's `prefabpath` (such as `Models/Characters/Mech/APS`).
+Replacing it changes every unit of that type. The replacement should have the bones and
+animations the game uses. `restore(path)` and `restore_ui_sound(name)` restore the original
+assets.
 
 The game's music tracks are these paths:
 
@@ -131,26 +129,26 @@ The game's music tracks are these paths:
 | `Sounds/Music/CardTraderBackground` | at the card trader |
 | `Sounds/Music/MonumentBackground` | on the profile's monument tab |
 
-`add_music(sound)` plays a sound after the game's eight tracks in each game, and
-`remove_music(sound)` takes it out. `play_music(sound)` plays a sound as the music now, until the
-game changes its music, and `stop_music()` stops it.
+`add_music(sound)` adds a track after the game's eight tracks in each game, and
+`remove_music(sound)` removes it. `play_music(sound)` plays music immediately until the game
+changes the track. `stop_music()` stops it.
 
 ## The map
 
-The map's decorations are its doodads: trees, rocks, buildings, lights, the water's effects.
-`doodads()` lists those of the map loaded now, each with its `path` under the map's doodads
-(siblings of one name are told apart by `#2`, `#3`), its place (`x`, `z`, height `y`), `turn`,
-`scale`, `visible`, the `effect` it shows and its `children`: a group such as `DoodadsV1/_ROCKS`
-holds the doodads under it (hiding it hides them all), a single model holds none.
-`doodads(near=(x, z), radius=r)` lists only those within `r` of a map point. The Legion TD 2 map has
-some 2500, and listing them all costs a good part of a handler's
-[time budget](writing-plugins.md#time-budgets-and-faults): list the area needed, keep a full list
-rather than asking again, and use `doodad(path)` for one whose path is known.
+Doodads are map decorations such as trees, rocks, buildings, lights and water effects.
+`doodads()` lists those on the current map. Each has a `path` (siblings with the same name use
+`#2`, `#3`), position (`x`, `z`, height `y`), `turn`, `scale`, `visible`, `effect` and
+`children`. Groups such as `DoodadsV1/_ROCKS` contain child doodads (hiding a group hides all
+its children). Individual models have no children. `doodads(near=(x, z), radius=r)` lists only
+those within `r` of a map point. The Legion TD 2 map has about 2500 doodads, and listing them
+all uses a significant part of a handler's
+[time budget](writing-plugins.md#time-budgets-and-faults). Limit queries to the area you need,
+reuse full lists and use `doodad(path)` for known paths.
 
-The trees, shrubs, ferns and flowers painted on the terrain are listed too, under
-`Terrain/<kind>/<n>` (such as `Terrain/Fern/216`, `n` being the tree's place in the terrain's
-list). They have no model of their own: `hide()` and `show()` work on them, and any other
-change only logs a warning.
+Trees, shrubs, ferns and flowers painted on the terrain also appear in the list as
+`Terrain/<kind>/<n>` (such as `Terrain/Fern/216`, where `n` is the item's index in the terrain
+list). They have no individual model. Only `hide()` and `show()` work on them. Other changes log
+a warning.
 
 ```python
 pine = assets.doodad("Trees/Pine_03")
@@ -169,25 +167,25 @@ assets.place_unit("peewee_unit_id", 60, 40)  # (8)!
 
 1. `show()` shows it again.
 2. On the ground. `move(42, 61, y=3)` puts it at a height.
-3. Against its own size, at most 10.
-4. As the game made it.
+3. Scale relative to the original size, up to 10.
+4. Restore the original state.
 5. A copy of a doodad.
 6. A game model.
 7. A plugin's model.
-8. A unit type's own model, as the build aimer shows it. `turn=` sets the way it faces.
+8. A unit type's model as shown in the build preview. `turn=` sets its orientation.
 
-`place` and `place_unit` return a `Doodad` that moves, turns, resizes and hides like the map's,
-and `reset()` removes it. No unit stands behind a unit's model: the game selects and targets nothing
-there. `ring("hover")` and `ring("selected")` show the game's own selection ring under it, half
-seen with the game's hover cursor or whole, red for an enemy's unit (`side="mine"` green, `"ally"`
-yellow). `ring(None)` takes it away.
+`place` and `place_unit` return a `Doodad` that you can move, rotate, resize and hide like a map
+doodad. `reset()` removes it. Placed unit models are visual only: there is no actual unit to
+select or target. `ring("hover")` and `ring("selected")` show the game's partial hover ring or
+full selection ring. The ring is red by default for an enemy unit (`side="mine"` is green,
+`"ally"` is yellow). `ring(None)` removes it.
 
-`place_unit(..., pickable=True)` gives the model the hitbox the game gives a unit of its type.
-The game then reports the cursor on it as on a unit: the plugin hears `model.hovered` and
-`model.unhovered` as the cursor comes and goes, and `model.clicked` (with `button`) on a click,
-each with `ev.model`, the model itself (models compare by their `path`). A click on it gives no
-ground order. `on_click`, `on_hover` and `on_unhover` hand one model's events to a function of
-its own, until the model is reset. Any of them makes it pickable.
+`place_unit(..., pickable=True)` gives the model the hitbox of its unit type. The game then
+detects the cursor over it like a unit. It raises `model.hovered`, `model.unhovered` and
+`model.clicked` (with `button`), each with `ev.model` referencing the model itself (models
+compare by `path`). Clicking it does not issue a ground order. `on_click`, `on_hover` and
+`on_unhover` register callbacks for that model until it is reset. Any of them makes the model
+pickable.
 
 ```python
 from proleak import assets
@@ -204,50 +202,51 @@ def unlit(ev):
 assets.place_unit("peewee_unit_id", 60, 40, on_hover=lit, on_unhover=unlit)
 ```
 
-The game loads and makes models, and starts effects,
-over the next frames (a few milliseconds of each), so these calls return at once and their result
-shows a frame or more later.
+The game loads and creates models and starts effects over several frames, spending a few
+milliseconds per frame. These calls return immediately, and their results appear one or more
+frames later.
 
-`replace_map(model)` shows a model of the game or of a bundle, or a bundle's scene (a name ending
-`.unity`, loaded beside the game's scene), in place of the map's ground and decorations, on every
-map load, and `restore_map()` brings the map back. The lanes, the grid and where units walk stay
-the game's: the model only changes what the map looks like.
+`replace_map(model)` replaces the map's ground and decorations whenever the map loads. It
+accepts a game or bundle model, or a bundle scene (a name ending in `.unity`, loaded alongside
+the game scene). `restore_map()` restores the original map. Lanes, the build grid and unit paths
+remain unchanged. Only the visuals change.
 
 ## Effects
 
-The game's effects are paths such as `Particles/VFX/Effects/GoldCoins.pkfx`.
-`swap_effect(path, to)` shows `to` wherever the game starts `path` from then on, and
-`restore_effect(path)` gives the game its own back.
+Game effect paths look like `Particles/VFX/Effects/GoldCoins.pkfx`. `swap_effect(path, to)`
+replaces future instances of `path` with `to`. `restore_effect(path)` restores the original
+effect.
 
 ## Lane skins drawn by a shader
 
-`lane_shader(lane, material)` draws over a lane with a material from one of the plugin's bundles,
-every frame. What it draws lies on a layer above the lane's skin and below the build grid. The
-skin shows through wherever the material's output is transparent (its alpha). The material reads the
-time, the phase, the lane's own skin (`_Floor`) and the units the game draws on the lane: where each
-is on the texture and how fast it moves there, its footprint and its side, and the lane's number
-(`_Lane`, a seed that tells the lanes apart). `values={...}` gives it values to start with, and
-`set(name, value)` hands it any other value later, such as how much of the last wave leaked. Unity
-gives it the size of `_MainTex` as `_MainTex_TexelSize`. With `feedback=True` the material also
-reads what it drew the frame before, which lets it keep a state (a heat that builds up, a ripple
-that spreads), and a `display` material colours that state for the lane. The display reads the same
-values as the material, the units included, so it can draw the state and react to the units in one
-pass. A shader draws on any server, since the game's own lane skins are free.
+`lane_shader(lane, material)` renders a material from a plugin bundle over a lane each frame,
+above the lane skin and below the build grid. The original skin shows through transparent areas
+of the material's output (alpha). The material receives the time, phase, original lane skin
+(`_Floor`), the position and velocity of each visible unit in texture coordinates, its footprint
+and side, and the lane number (`_Lane`, a unique seed for each lane). `values={...}` sets
+initial values, and `set(name, value)` updates values later, such as the percentage leaked last
+wave. Unity provides the size of `_MainTex` in `_MainTex_TexelSize`. With `feedback=True`, the
+material receives its previous frame's output, allowing persistent state such as accumulating
+heat or spreading ripples. A `display` material colors that state on the lane. It receives the
+same values, including unit data, so it can render state and react to units in one pass. The
+material renders on every lane each frame, so its state keeps building out of view. The display
+renders only for lanes a camera sees, once per frame before that camera renders, so a lane out
+of view costs only its material. Lane shaders work on any server because the game's lane skins
+are free.
 
-With `surface=True` the last material draws on the lane in the scene, seen by each camera from
-its own place, which gives it a depth: a hole the lane's walls go down into, a relief. It reads
-`_LaneFromWorld`, a matrix from a world point to its place on the texture and its height over the
-lane, and the scene's camera position. The skin shows through wherever it is transparent, and the
-build grid stays over it. A material that declares `_LaneLook` also reads what the game draws on
-the lane, from straight above and without the units, with `_LaneLookFromLane` placing a lane point
-on it: a surface can carry the lane's own look down into a hole. A `lift` raises that layer over
-the lane and draws it after the units, so the part of each unit below it is hidden, as in water
-that deep. The material reads the lift as `_Lift`.
+With `surface=True`, the final material renders directly on the lane in the scene from each
+camera's perspective. This allows depth effects such as holes or raised surfaces. It receives
+`_LaneFromWorld`, a matrix that converts a world point to its texture position and height above
+the lane, and the scene camera position. Transparent areas show the original skin, and the build
+grid remains on top. A material that declares `_LaneLook` also receives a top-down view of the
+lane without units, with `_LaneLookFromLane` mapping lane coordinates to that texture. This lets
+a surface reproduce the lane's appearance inside a hole. A `lift` raises the layer above the
+lane and renders it after the units, hiding parts of units below it, like deep water. The
+material receives this height as `_Lift`.
 
-The bundle is built from the plugin's `bundle` folder for Windows, the shader as a ShaderLab
-`CGPROGRAM` pass drawn with `Graphics.Blit` (`vert_img`, `v2f_img`). A surface material is a
-transparent pass of its own vertex and fragment programs (`Blend SrcAlpha OneMinusSrcAlpha`,
-`ZWrite Off`).
+Build the bundle for Windows from the plugin's `bundle` folder. Use a ShaderLab `CGPROGRAM` pass
+with `Graphics.Blit` (`vert_img`, `v2f_img`). A surface material uses a transparent pass with
+its own vertex and fragment programs (`Blend SrcAlpha OneMinusSrcAlpha`, `ZWrite Off`).
 
 ## Lighting
 
@@ -256,9 +255,9 @@ transparent pass of its own vertex and fragment programs (`Blend SrcAlpha OneMin
 | Argument | Sets |
 |---|---|
 | `theme` | the game's `day`, `night` or `fade` lighting |
-| `lock=True` | the theme stays whatever theme the game asks for (the game turns day and night with its phases) |
+| `lock=True` | keep the chosen theme even when the game requests another (it changes between day and night with its phases) |
 | `color` | the main light's colour, `(red, green, blue)` from 0 to 1 |
 | `intensity` | the main light's intensity, 0 to 10 |
 | `ambient` | the ambient light's colour, `(red, green, blue)` from 0 to 1 |
 
-What is left out stays the game's. `reset_lighting()` gives the game its own lighting back.
+Unspecified settings keep their default values. `reset_lighting()` restores the original lighting.

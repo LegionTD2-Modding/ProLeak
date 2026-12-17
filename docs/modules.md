@@ -4,8 +4,8 @@ icon: material/view-module
 
 # Chat, camera, input and more
 
-This page covers the smaller modules of the API, one section each. The [API
-reference](api/index.md) lists every function and class.
+This page covers the smaller API modules. The [API reference](api/index.md) lists every function
+and class.
 
 | Module | For |
 |---|---|
@@ -33,20 +33,20 @@ def hello(cmd):
     cmd.reply(f"hi, args={cmd.args}", color="#33ff33")
 ```
 
-A command stays on this client: teammates never see `!hello`. `cmd.name`, `cmd.args` and
-`cmd.raw` describe what was typed, and `cmd.reply(text, color=None)` answers in your own chat.
+Chat commands run locally. Your teammates never see `!hello`. `cmd.name`, `cmd.args` and
+`cmd.raw` describe the command, and `cmd.reply(text, color=None)` responds in your local chat.
 
-- `send=True` (`@chat.command("hello", send=True)`) lets the message reach the server as typed
-  and still runs the handler.
-- When two plugins register the same name, the first keeps `!name`, and both stay reachable as
+- `send=True` (`@chat.command("hello", send=True)`) sends the original message to the server and
+  still runs the handler.
+- If two plugins register the same command, the first owns `!name`. Both remain accessible as
   `!<plugin id>:name`.
 - `chat.say(text, color=None)` shows a line in your own chat.
-- `chat.send(text)` sends a message as the player and needs `actions`.
+- `chat.send(text)` sends a message on the player's behalf and requires `actions`.
 
-Colors are `"#rrggbb"`. `chat.colored(text, color)` marks a stretch of a line in its own colour,
-in the game's markup (`|c(rrggbb):text|r`). The `color` of `chat.say` covers only the parts
-that `chat.colored` leaves unmarked, and `ui.toast` shows the marked parts in their colour too.
-The prefix (`!` by default) is `chat_prefix` in [Settings](settings.md).
+Use colors in `"#rrggbb"` format. `chat.colored(text, color)` colors part of a line using the
+game's markup (`|c(rrggbb):text|r`). The `color` argument of `chat.say` applies to unmarked text
+only. `ui.toast` also renders marked text in its specified color. Set the command prefix (`!` by
+default) with `chat_prefix` in [Settings](settings.md).
 
 ## timers
 
@@ -87,13 +87,12 @@ def fetch():
 tasks.run_in_thread(fetch)
 ```
 
-1. Slow work, off the main thread.
+1. Run slow work outside the main thread.
 
 ## game
 
-`@game.on_start` decorates a function the plugin runs for each game: as the game starts, and once
-at the next frame when the plugin loads while a game is already on (turned on or reloaded in the
-middle of it).
+`@game.on_start` runs a function at the start of each game. If the plugin loads or reloads
+during a game, the function also runs once on the next frame.
 
 ```python
 from proleak import game, ui, world
@@ -105,21 +104,21 @@ def name_fighters():
         ui.nameplate(unit, unit.name)
 ```
 
-`@game.on_end` runs a function as each game ends, `@game.on_build_phase` as each build phase
-begins and `@game.on_fight_phase` as each fight begins (`world.wave` is that phase's wave). Each
-calls it without arguments.
+`@game.on_end` runs at the end of each game, `@game.on_build_phase` at the start of each build
+phase and `@game.on_fight_phase` at the start of each fight (`world.wave` is the current phase's
+wave). Each function receives no arguments.
 
 | Call | Returns |
 |---|---|
 | `game.my_slot()` | Your player slot (1 to 8). [`world.me()`](world.md) gives the `Player` object. |
 | `game.unit(unit_id)` | `{id, type, owner, x, z, alive, placed, wave_fighter}`, or `None`. |
-| `game.units()` | Every unit, as those records. |
+| `game.units()` | All units in the same record format. |
 | `game.version()` | The running game's version. |
 | `game.built_for()` | The game version this ProLeak was built for. |
-| `game.weekly_winner()` | Last week's weekly challenge winner as the client holds it (name, rating, value, leak, the mercenaries sent to them and their tower build), or `None` until the client has it. |
-| `game.available(name)` | `True` when an event, an action (`actions.hire`) or a feature (`world`) runs on this game, otherwise the reason, as a string. |
+| `game.weekly_winner()` | The previous weekly challenge winner's client data (name, rating, value, leak, received mercenaries and tower build), or `None` until the client receives it. |
+| `game.available(name)` | `True` if an event, action (`actions.hire`) or feature (`world`) is available on this game version, or a string explaining why not. |
 
-`wave_fighter` and `placed` link a placed fighter and the unit that fights for it in a wave
+`wave_fighter` and `placed` link a placed fighter to the unit that fights for it during a wave
 (see [Units](world.md#units)). Both are -1 for other units.
 
 ## actions
@@ -134,18 +133,18 @@ calls it without arguments.
 | `actions.upgrade(upgrade_id, level)` | Buys a king upgrade or Upgrade Supply. |
 | `actions.toggle_pause()` | Pauses or resumes the game, as the pause key does. |
 
-They need `actions`, so they work in local games only (see [Plugin
-permissions](plugin-permissions.md)), and return whether the game accepted the
-request. The server may still refuse it.
+These calls require `actions` and work only in local games (see
+[Plugin permissions](plugin-permissions.md)). They return whether the game client accepted the
+request. The server may still reject it.
 
 !!! note
 
-    The game's data calls upgrades *researches*: `upgrade_id` is a research id such as
-    `king_attack_research_id`. `data.king_upgrades()` lists the king's.
+    The game data refers to upgrades as *researches*. `upgrade_id` is a research ID such as
+    `king_attack_research_id`. `data.king_upgrades()` lists the king upgrades.
 
 ## Sounds
 
-Sounds play on this client only, on every server kind.
+Sounds play only on the local client and work on any server type.
 
 ```python
 from proleak import sfx
@@ -161,21 +160,20 @@ sfx.play_global(path)  # (6)!
 1. A UI sound by name. `sfx.names()` lists them.
 2. The same sounds, on the announcer's channel.
 3. The line a unit says when selected.
-4. A sound bank path, coming from a unit.
-5. A sound bank path, at a map point.
-6. A sound bank path, heard everywhere.
+4. Play a sound bank path from a unit.
+5. Play a sound bank path at a map point.
+6. Play a sound bank path globally.
 
-`play_ui` and `announce` refuse a name the game does not have and suggest close ones.
+`play_ui` and `announce` reject unknown sound names and suggest similar ones.
 
 ## camera
 
-The camera only changes what the player sees, so every call works on every server.
+Camera changes affect only the local client's view and work on any server.
 
-`camera.get()` returns `{x, y, z, yaw, pitch, fov}`, or None while the game has no camera.
-`camera.set(...)`, `camera.focus_unit(unit_id)` and `camera.reset()` move it.
-`camera.invert()` turns the game's inverted camera on (the
-map seen from its other end, its panning turned with it) until `camera.invert(False)` or the end
-of the game.
+`camera.get()` returns `{x, y, z, yaw, pitch, fov}`, or None if no camera is available.
+`camera.set(...)`, `camera.focus_unit(unit_id)` and `camera.reset()` control it.
+`camera.invert()` switches to the game's inverted camera (viewing the map from the opposite end
+with reversed panning orientation) until `camera.invert(False)` or the end of the game.
 
 ### First person
 
@@ -183,10 +181,10 @@ of the game.
 camera.pov(unit, offset=(0, 0, 0), pitch=0, show_unit=False, look=None)
 ```
 
-Rides a unit in first person: the camera sits at the unit's head, moved by `offset`
-(`(right, up, forward)` in the unit's own frame), and looks where the unit faces. With
-`look=(horizontal, vertical)` the player can look around by dragging with ++middle-button++,
-within those angles in degrees.
+The camera follows a unit in first person, positioned at its head and looking in its facing
+direction. `offset` moves the camera by `(right, up, forward)` in the unit's local coordinates.
+With `look=(horizontal, vertical)`, the player can look around by dragging with
+++middle-button++, within the specified angles in degrees.
 
 ```python
 from proleak import camera, input, world
@@ -210,19 +208,19 @@ camera.third_person(
 )
 ```
 
-Follows a unit from `distance` world units away, looking at its head `pitch` degrees down.
-`yaw=None` starts behind the unit. With `orbit=True` a middle-button drag turns the camera
-around the unit and ++wheel++ moves it closer or further.
+The camera follows a unit from `distance` world units away, looking down at its head by `pitch`
+degrees. `yaw=None` starts behind the unit. With `orbit=True`, drag with the middle mouse button
+to orbit the unit and use ++wheel++ to zoom in or out.
 
-With `mouse_look=True` the view takes the mouse and keys from the game: the mouse turns the
-camera with no button held, the cursor waits hidden under a crosshair at the screen's centre
-(where `camera.mouse()` then points), and the game's own hotkeys and clicks on the world pause.
-A menu, the chat or a popup gives the cursor back while it is open. `input.click` stays silent
-during the view, while `input.key` and `input.held` keep working, mouse buttons included.
+With `mouse_look=True`, the view takes control of mouse and keyboard input. Moving the mouse
+rotates the camera without holding a button. The cursor is hidden at a crosshair in the center
+of the screen (where `camera.mouse()` points), and the game's hotkeys and world clicks are
+disabled. Menus, chat and popups temporarily restore the cursor. `input.click` does not fire
+during this view, but `input.key` and `input.held` still work, including mouse buttons.
 
-With `game_keys=False` only the game's own hotkeys pause (while no menu, chat or popup is open):
-the cursor and the game's clicks on the world stay, so the player still selects units, and
-`input.key` gives the plugin the keys.
+With `game_keys=False`, only the game's hotkeys are disabled while no menu, chat or popup is
+open. The cursor and world clicks still work, including unit selection, and `input.key` still
+receives key events.
 
 ### The view object
 
@@ -231,16 +229,16 @@ Both return a `Pov`:
 | Member | Meaning |
 |---|---|
 | `mode` | `"first"` or `"third"`. |
-| `offset`, `pitch`, `show_unit`, `look` | First person. They can change while the view lasts. |
-| `yaw`, `pitch`, `distance` | Third person: as the player left them, and can be set. |
+| `offset`, `pitch`, `show_unit`, `look` | First person settings. Can be changed while the view is active. |
+| `yaw`, `pitch`, `distance` | Third person settings. Reflect the player's current adjustments and can be changed. |
 | `alive` | False once the view has ended. |
 | `end()` | Ends the view. |
 
-One plugin holds the view at a time. It ends with `view.end()`, when its unit leaves the game,
-when the plugin unloads, or when the player moves the camera with the minimap or a camera key.
-The camera then goes back to where it was. `camera.view()` gives the `Pov` the plugin holds, or
-None once it has ended. `camera.end_view()` ends the view the plugin holds without its `Pov`, and
-returns False when it holds none.
+Only one plugin can own the view at a time. The view ends with `view.end()`, when its unit
+leaves the game, when the plugin unloads, or when the player moves the camera through the
+minimap or a camera key. The camera returns to its previous position. `camera.view()` returns
+the calling plugin's `Pov`, or None if it has ended. `camera.end_view()` ends the calling
+plugin's view without needing its `Pov` and returns False if it has no view.
 
 ### A split screen
 
@@ -249,28 +247,26 @@ camera.split(columns=2, rows=1, areas=None)
 camera.unsplit()
 ```
 
-`split` cuts the screen into panes, each showing the map through its own camera, and returns
-them in reading order: left to right, then top to bottom. The first pane is the game camera's,
-and the player keeps moving it. Pass `areas` in place of a grid to shape the panes yourself, each
-as `(left, top, width, height)` in fractions of the screen from its top-left corner. `unsplit`
-gives the whole screen back to the game camera, and `camera.is_split()` tells whether the plugin
-holds a split now.
+`split` divides the screen into panes with independent cameras and returns them in reading order
+(left to right, then top to bottom). The first pane uses the game camera, which the player still
+controls. Use `areas` instead of a grid to define custom panes as `(left, top, width, height)`
+in screen fractions measured from the top left. `unsplit` restores the game camera to the full
+screen. `camera.is_split()` reports whether the calling plugin owns an active split.
 
-Every pane looks the way the game camera looks. Life bars, effects and units show in each pane
-as they do in the game's own view, and units move in detail everywhere while the screen is
-split.
+Each pane renders the scene like the game camera, including health bars, effects and units.
+Units move in full detail across all panes.
 
 | Pane member | Meaning |
 |---|---|
-| `look_at(x, z, zoom=None)` | Centres the pane on a map point. `zoom` is the camera's height, as the scroll wheel sets it. |
-| `show(min_x, min_z, max_x, max_z)` | Fits a part of the map in the pane, as close as it can come. |
-| `x`, `z`, `zoom` | Where the pane looks now. |
-| `area` | The part of the screen the pane shows on. |
+| `look_at(x, z, zoom=None)` | Centers the pane on a map point. `zoom` is the camera height, like the scroll wheel setting. |
+| `show(min_x, min_z, max_x, max_z)` | Fits the specified map area in the pane as closely as possible. |
+| `x`, `z`, `zoom` | Current camera position and zoom. |
+| `area` | The pane's screen area. |
 | `alive` | False once the split has ended. |
 
-Up to four panes show at once: each draws the whole scene again, which costs frame time. One
-plugin holds the split at a time. It ends with `unsplit()`, when the plugin unloads, when the game
-ends, or when the [overview](#the-overview) takes the screen.
+Up to four panes can appear at once. Each renders the entire scene, adding frame time. Only one
+plugin can own the split at a time. It ends with `unsplit()`, when the plugin unloads, when the
+game ends or when the [overview](#the-overview) takes over the screen.
 
 The game camera on the left half, and the two kings of a 2v2 game on the right:
 
@@ -305,12 +301,11 @@ camera.overview(on=True)
 camera.is_overview()
 ```
 
-Shows a game watched as a spectator, a replay or a game spectated, the way the game's own stream
-client shows it: all lanes from high above, each side cutting to its king once its players have
-finished the wave (see [The overview](replay-your-games.md#the-overview)).
-`camera.overview(False)` goes back to the standard view. The choice lasts for the session, so a
-plugin can set it before the game starts. It needs no capability: it changes only how the
-watcher's own screen shows the game.
+Displays spectator games and replays like the game's stream client: all lanes viewed from above,
+with each side switching to its king once its players finish the wave (see
+[The overview](replay-your-games.md#the-overview)). `camera.overview(False)` restores the
+standard view. The setting lasts for the session, so plugins can set it before a game starts. It
+requires no special capability because it affects only the spectator's screen.
 
 ```python
 from proleak import camera, chat
@@ -339,15 +334,15 @@ def right_click(ev):
 
 | Decorator | Fires |
 |---|---|
-| `input.key(name, shift=False, ctrl=False, alt=False)` | For a Unity KeyCode name with exactly the given modifiers, also while the chat box has focus. Mouse buttons are `Mouse0` (left), `Mouse1` (right) and `Mouse2` (middle). `name` may be a `"key"` [setting](plugin-settings.md): the key it holds, and the new one once the player changes it. |
-| `input.click(button=0, on=None)` | For a click of that mouse button (0 left, 1 right) on the game's world. `ev` has the screen and map positions (`ev.world_x`, `ev.world_z`). `on="unit"` keeps the clicks on a unit, `on="ground"` those on the map with no unit under the cursor. |
+| `input.key(name, shift=False, ctrl=False, alt=False)` | On a Unity KeyCode with exactly the specified modifiers, even when chat has focus. Mouse buttons use `Mouse0` (left), `Mouse1` (right) and `Mouse2` (middle). `name` can be a `"key"` [setting](plugin-settings.md), which automatically uses the player's current key choice. |
+| `input.click(button=0, on=None)` | On a mouse click in the game world (0 left, 1 right). `ev` contains screen and map coordinates (`ev.world_x`, `ev.world_z`). `on="unit"` filters clicks to units, and `on="ground"` to ground with no unit under the cursor. |
 | `input.hover(fn)` | When the cursor moves onto a unit. |
 
-`ev.unit` is a [world](world.md) `Unit`, or None when the cursor is over no unit. Handlers
-observe, and the game still handles the input. `input.held(name)` tells whether a key or mouse
-button is down now, for movement keys read every frame.
+`ev.unit` is a [world](world.md) `Unit`, or None if no unit is under the cursor. Handlers
+observe input without preventing the game's own handling. `input.held(name)` reports whether a
+key or mouse button is currently held, for example to check movement keys every frame.
 
-A [mouse-look view](#third-person) takes the mouse and keys from the game while it lasts.
+A [mouse-look view](#third-person) takes control of mouse and keyboard input while active.
 
 ## server
 
@@ -361,12 +356,13 @@ permissions](plugin-permissions.md) describes both.
 
 !!! warning
 
-    Names in both calls follow the game's code and change between game versions.
+    Both calls use names from the game code, which may change between versions.
 
 `advanced.patch("Namespace.Type:Method", pre=None, post=None)` installs a Harmony patch with
-Python callbacks: `pre(instance, args)` may return `False` to skip the original, and
-`post(instance, args, result)` sees the return value. It needs `actions`, at install and at every
-call, so it works in local games only, and it refuses the types of ProLeak and its mod loader.
+Python callbacks. `pre(instance, args)` can return `False` to skip the original method, and
+`post(instance, args, result)` receives its return value. It requires `actions` both when
+installing the patch and whenever it runs, so it works only in local games. ProLeak and mod
+loader types cannot be patched.
 
-`advanced.type("Assets.Api.UnitApi")` returns a .NET class to call directly and works on local
-servers only.
+`advanced.type("Assets.Api.UnitApi")` returns a .NET class for direct access. It works only on
+local servers.

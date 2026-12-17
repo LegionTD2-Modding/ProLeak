@@ -4,10 +4,10 @@ icon: material/cursor-default-click
 
 # Purchases, signals and pings
 
-These events cover what the player asks the server for (mercenaries, workers, king upgrades,
-Upgrade Supply, the mercenary send mode), what the game refuses before asking, and the
-signals, pings and emotes players send each other. Fields that name a player or a unit arrive
-as [world](world.md) objects, and `ev.info` gives the data record of a unit type.
+These events cover player requests (mercenaries, workers, king upgrades, Upgrade Supply and
+mercenary send modes), purchases rejected by the client, and signals, pings and emotes. Fields
+representing players or units return [world](world.md) objects. `ev.info` returns the unit
+type's data record.
 
 ```python
 from proleak import log, on, ui
@@ -23,13 +23,13 @@ def short(ev):
         ui.toast(f"Not enough mythium for {ev.type}", header="Shop")
 ```
 
-1. The hire is never sent. Cancelling works in every game.
+1. The hire request is cancelled before it is sent. Cancellation works in every game.
 
 ## Player requests
 
-The game checks a purchase (gold, mythium, food, cooldown, stock) before it sends anything, so
-each click raises either the request event below, as the request leaves for the server, or
-`purchase.failed` when the game refused it.
+The game checks gold, mythium, food, cooldown and stock before sending a purchase request. Each
+click triggers either a request event below when the request is sent, or `purchase.failed` if
+the client rejects it.
 
 | Event | Fields | Raised when |
 |---|---|---|
@@ -42,34 +42,34 @@ each click raises either the request event below, as the request leaves for the 
 | `unit.downgrading` | `player`, `units` | Placed fighters are downgraded, in the build phase of their upgrade |
 | `spell.choosing` | `player`, `spell`, `sub_spell` | A legion spell is chosen |
 | `spell.placing` | `player`, `spell`, `unit` | The chosen legion spell is put on a fighter |
-| `spell.undoing` | `player`, `spell`, `unit` | The legion spell is taken back off its fighter (only in the build phase it was placed in) |
-| `mastermind.choosing` | `player`, `mastermind` | A Mastermind playstyle is chosen |
+| `spell.undoing` | `player`, `spell`, `unit` | A legion spell is removed from its fighter (only during the build phase in which it was placed) |
+| `mastermind.choosing` | `player`, `mastermind`, `fighters`, `excluded` | A Mastermind playstyle is selected, including chosen Lock-in fighters and excluded Megamind playstyles |
 | `ability.using` | `player`, `order`, `ability`, `units` | Units are ordered to use any other ability. `order` is the game's order name in snake case |
-| `purchase.cancelled` | `player`, `kind`, `type`, `research`, `builder` | A queued purchase is taken back out of the queue, or a worker in training is cancelled |
+| `purchase.cancelled` | `player`, `kind`, `type`, `research`, `builder` | A queued purchase or a worker in training is cancelled |
 | `send_mode.changing` | `player`, `mode` | The player switches the send mode: `save`, `income` (auto mercs) or `power` (auto power) |
 | `signal.sending` | `player`, `key`, `type`, `research`, `amount`, `args` | The player signals teammates (see below) |
 | `ping.sending` | `player`, `kind`, `x`, `z` | The player pings the map |
 | `emote.sending` | `player`, `emote` | The player plays an emote |
 
-`queued` is True when the purchase goes into the queue, to be bought once it is affordable.
-`level` is the level the upgrade reaches. `upgrade` is `attack`, `regen` or `spell`.
+`queued` is True when a purchase is queued until it becomes affordable. `level` is the resulting
+upgrade level. `upgrade` is `attack`, `regen` or `spell`.
 
 !!! note
 
-    The game's data calls every upgrade a *research*: the `research` field holds that id, such
+    The game's data refers to upgrades as *research*. The `research` field contains the ID, such
     as `king_attack_research_id` or `upgrade_supply_research_id`.
 
-Each of these has a pre and a post phase. A pre handler may cancel the request, which keeps it
-from reaching the server. It may also edit the fields that [Game events](api/events.md) leaves
-unlocked, such as the `type` of `mercenary.buying`. ProLeak checks each edit against what the
-game's client could send and raises `EditRefused` when it could not (see [Edited
-requests](events-guide.md#edited-requests)). Cancelling and checked edits work in every game,
-official games included (see [Plugin permissions](plugin-permissions.md)).
+All these events have pre and post phases. A pre handler can cancel the request before it
+reaches the server, or edit fields marked editable in [Game events](api/events.md), such as the
+`type` of `mercenary.buying`. ProLeak checks whether the game client could send the edited
+request and raises `EditRefused` otherwise (see
+[Edited requests](events-guide.md#edited-requests)). Cancellation and validated edits work on
+all servers, including official servers (see [Plugin permissions](plugin-permissions.md)).
 
 ## Refused purchases
 
-`purchase.failed` fires when the game refuses a purchase the player clicked, before anything is
-sent. It has no pre phase.
+`purchase.failed` fires when the client rejects a purchase before sending a request. It has no
+pre phase.
 
 | Field | Meaning |
 |---|---|
@@ -84,25 +84,25 @@ sent. It has no pre phase.
 | Event | Fields | Raised when |
 |---|---|---|
 | `send_mode.changed` | `player`, `mode`, `preview` | The server confirms a player's send mode. `preview` lists the mercenaries it will send |
-| `signal.received` | `player`, `key`, `type`, `research`, `amount`, `args` | A signal arrives: a teammate's, or this player's own as the server echoes it back |
-| `ping.received` | `player`, `kind`, `x`, `z` | Another player's map ping arrives. `player` is None for the game's own pings, such as the `warning` it sends a team that leaks |
+| `signal.received` | `player`, `key`, `type`, `research`, `amount`, `args` | A teammate's signal or an echo of your own signal arrives from the server |
+| `ping.received` | `player`, `kind`, `x`, `z` | Another player's map ping arrives. `player` is None for game-generated pings, such as the `warning` sent to a leaking team |
 | `emote.received` | `player`, `emote` | An emote arrives |
 
-Cancelling a signal, ping or emote hides it on this client only, on every server kind. An edit
-changes what this client shows, and the server never sees it.
-`send_mode.changed` cannot be cancelled.
+Cancelling a signal, ping or emote hides it only on the local client, regardless of server type.
+Edits also affect only the local client and are never sent to the server. `send_mode.changed`
+cannot be cancelled.
 
 ## Signals
 
-++right-button++ or ++alt+left-button++ on a HUD element tells teammates about it: a mercenary to
-hire, a worker or a king upgrade to buy, a player's gold on the scoreboard. The game sends the
-signal as a team chat line, so it reaches plugins as `signal.sending` and `signal.received`, never
-as `chat.send` or `chat.received`.
+Use ++right-button++ or ++alt+left-button++ on a HUD element to signal teammates about it (for
+example, a mercenary to hire, a worker or king upgrade to buy, or a player's gold on the
+scoreboard). The game sends these signals as team chat messages. Plugins receive them as
+`signal.sending` and `signal.received`, not as `chat.send` or `chat.received`.
 
-`key` says what the signal means, for example `wants_to_hire`, `wants_to_hire_need_mythium`,
-`wants_to_train`, `wants_to_research` or `ping_player_gold`. For a "wants to" signal, `type`
-or `research` names what it is about and `amount` is the gold or mythium still missing (0 when
-none is). `args` holds the signal's raw arguments.
+`key` identifies the signal, such as `wants_to_hire`, `wants_to_hire_need_mythium`,
+`wants_to_train`, `wants_to_research` or `ping_player_gold`. For a "wants to" signal, `type` or
+`research` identifies the requested item. `amount` is the missing gold or mythium (0 if
+affordable). `args` contains the raw signal arguments.
 
 ```python
 @on("signal.received")

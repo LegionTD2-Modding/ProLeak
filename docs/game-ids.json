@@ -1,0 +1,7973 @@
+{
+  "game": "26.12a",
+  "ids": [
+    {
+      "kind": "fighter",
+      "id": "proton_unit_id",
+      "name": "Proton",
+      "detail": "Element, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "atom_unit_id",
+      "name": "Atom",
+      "detail": "Element, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "aqua_spirit_unit_id",
+      "name": "Aqua Spirit",
+      "detail": "Element, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "rogue_wave_unit_id",
+      "name": "Rogue Wave",
+      "detail": "Element, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "windhawk_unit_id",
+      "name": "Windhawk",
+      "detail": "Element, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "violet_unit_id",
+      "name": "Violet",
+      "detail": "Element, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "mudman_unit_id",
+      "name": "Mudman",
+      "detail": "Element, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "golem_unit_id",
+      "name": "Golem",
+      "detail": "Element, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "disciple_unit_id",
+      "name": "Disciple",
+      "detail": "Element, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "starcaller_unit_id",
+      "name": "Starcaller",
+      "detail": "Element, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "fire_elemental_unit_id",
+      "name": "Fire Elemental",
+      "detail": "Element, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "fenix_unit_id",
+      "name": "Fenix",
+      "detail": "Element, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "peewee_unit_id",
+      "name": "Peewee",
+      "detail": "Mech, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "veteran_unit_id",
+      "name": "Veteran",
+      "detail": "Mech, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "bazooka_unit_id",
+      "name": "Bazooka",
+      "detail": "Mech, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "pyro_unit_id",
+      "name": "Pyro",
+      "detail": "Mech, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "zeus_unit_id",
+      "name": "Zeus",
+      "detail": "Mech, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "aps_unit_id",
+      "name": "APS",
+      "detail": "Mech, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "mps_unit_id",
+      "name": "MPS",
+      "detail": "Mech, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "tempest_unit_id",
+      "name": "Tempest",
+      "detail": "Mech, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "leviathan_unit_id",
+      "name": "Leviathan",
+      "detail": "Mech, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "berserker_unit_id",
+      "name": "Berserker",
+      "detail": "Mech, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "fatalizer_unit_id",
+      "name": "Fatalizer",
+      "detail": "Mech, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "millennium_unit_id",
+      "name": "Millennium",
+      "detail": "Mech, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "doomsday_machine_unit_id",
+      "name": "Doomsday Machine",
+      "detail": "Mech, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "reactor_unit_id",
+      "name": "Reactor",
+      "detail": "Mech, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "buzz_unit_id",
+      "name": "Buzz",
+      "detail": "Grove, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "consort_unit_id",
+      "name": "Consort",
+      "detail": "Grove, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "ranger_unit_id",
+      "name": "Ranger",
+      "detail": "Grove, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "daphne_unit_id",
+      "name": "Daphne",
+      "detail": "Grove, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "wileshroom_unit_id",
+      "name": "Wileshroom",
+      "detail": "Grove, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "canopie_unit_id",
+      "name": "Canopie",
+      "detail": "Grove, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "honeyflower_unit_id",
+      "name": "Honeyflower",
+      "detail": "Grove, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "deathcap_unit_id",
+      "name": "Deathcap",
+      "detail": "Grove, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "antler_unit_id",
+      "name": "Antler",
+      "detail": "Grove, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "whitemane_unit_id",
+      "name": "Whitemane",
+      "detail": "Grove, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "banana_bunk_unit_id",
+      "name": "Banana Bunk",
+      "detail": "Grove, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "banana_haven_unit_id",
+      "name": "Banana Haven",
+      "detail": "Grove, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "bone_warrior_unit_id",
+      "name": "Bone Warrior",
+      "detail": "Forsaken, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "bone_crusher_unit_id",
+      "name": "Bone Crusher",
+      "detail": "Forsaken, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "fire_archer_unit_id",
+      "name": "Fire Archer",
+      "detail": "Forsaken, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "dark_mage_unit_id",
+      "name": "Dark Mage",
+      "detail": "Forsaken, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "gargoyle_unit_id",
+      "name": "Gargoyle",
+      "detail": "Forsaken, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "green_devil_unit_id",
+      "name": "Green Devil",
+      "detail": "Forsaken, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "gateguard_unit_id",
+      "name": "Gateguard",
+      "detail": "Forsaken, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "harbinger_unit_id",
+      "name": "Harbinger",
+      "detail": "Forsaken, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "butcher_unit_id",
+      "name": "Butcher",
+      "detail": "Forsaken, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "head_chef_unit_id",
+      "name": "Head Chef",
+      "detail": "Forsaken, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "nightmare_unit_id",
+      "name": "Nightmare",
+      "detail": "Forsaken, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "doppelganger_unit_id",
+      "name": "Doppelganger",
+      "detail": "Forsaken, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "lord_of_death_unit_id",
+      "name": "Lord Of Death",
+      "detail": "Forsaken, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "hades_unit_id",
+      "name": "Hades",
+      "detail": "Forsaken, tier 6"
+    },
+    {
+      "kind": "other unit",
+      "id": "hound_unit_id",
+      "name": "Old Hound",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "chaos_hound_unit_id",
+      "name": "Chaos Hound",
+      "detail": "Forsaken, tier "
+    },
+    {
+      "kind": "other unit",
+      "id": "diabolic_unit_id",
+      "name": "Diabolic",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "crab_unit_id",
+      "name": "Crab",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "hopper_unit_id",
+      "name": "Hopper",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "scorpion_unit_id",
+      "name": "Scorpion",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "quill_shooter_unit_id",
+      "name": "Quill Shooter",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "flying_chicken_unit_id",
+      "name": "Flying Chicken",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "rocko_unit_id",
+      "name": "Rocko",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "mantis_unit_id",
+      "name": "Mantis",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "dire_toad_unit_id",
+      "name": "Dire Toad",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "wale_unit_id",
+      "name": "Wale",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "granddaddy_unit_id",
+      "name": "Granddaddy",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "carapace_unit_id",
+      "name": "Carapace",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "kobra_unit_id",
+      "name": "Kobra",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "skyfish_unit_id",
+      "name": "Metal Dragon",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "wale_chief_unit_id",
+      "name": "Wale Chief",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "killer_slug_unit_id",
+      "name": "Killer Slug",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "octopus_unit_id",
+      "name": "Quadrapus",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "drill_golem_unit_id",
+      "name": "Drill Golem",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "sludge_unit_id",
+      "name": "Sludge",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "cardinal_unit_id",
+      "name": "Cardinal",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "maccabeus_unit_id",
+      "name": "Maccabeus",
+      "detail": ""
+    },
+    {
+      "kind": "mercenary",
+      "id": "snail_unit_id",
+      "name": "Snail",
+      "detail": "20 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "lizard_unit_id",
+      "name": "Lizard",
+      "detail": "40 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "fiend_unit_id",
+      "name": "Fiend",
+      "detail": "60 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "brute_unit_id",
+      "name": "Brute",
+      "detail": "60 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "dragon_turtle_unit_id",
+      "name": "Dragon Turtle",
+      "detail": "40 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "hermit_unit_id",
+      "name": "Hermit",
+      "detail": "80 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "dino_unit_id",
+      "name": "Dino",
+      "detail": "80 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "safety_mole_unit_id",
+      "name": "Safety Mole",
+      "detail": "120 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "drake_unit_id",
+      "name": "Drake",
+      "detail": "120 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "mimic_unit_id",
+      "name": "Mimic",
+      "detail": "160 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "pack_leader_unit_id",
+      "name": "Pack Leader",
+      "detail": "160 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "centaur_unit_id",
+      "name": "Centaur",
+      "detail": "280 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "four_eyes_unit_id",
+      "name": "Four Eyes",
+      "detail": "240 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "shaman_unit_id",
+      "name": "Shaman",
+      "detail": "320 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "ghost_knight_unit_id",
+      "name": "Ghost Knight",
+      "detail": "240 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "kraken_unit_id",
+      "name": "Kraken",
+      "detail": "400 mythium"
+    },
+    {
+      "kind": "king",
+      "id": "janus_unit_id",
+      "name": "Janus",
+      "detail": ""
+    },
+    {
+      "kind": "worker",
+      "id": "worker_unit_id",
+      "name": "Worker",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "town_unit_id",
+      "name": "Town",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "barracks_unit_id",
+      "name": "Barracks",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "advbarracks_unit_id",
+      "name": "Advanced Barracks",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "king_upgrader_unit_id",
+      "name": "King Upgrader",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "legion_lord_unit_id",
+      "name": "Legion Lord",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "element_builder_unit_id",
+      "name": "Element",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "forsaken_builder_unit_id",
+      "name": "Forsaken",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "grove_builder_unit_id",
+      "name": "Grove",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "mech_builder_unit_id",
+      "name": "Mech",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "punching_bag_unit_id",
+      "name": "Punching Bag",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "mythium_dummy_unit_id",
+      "name": "Mythium Dummy",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "undead_dragon_unit_id",
+      "name": "Undead Dragon",
+      "detail": "Forsaken, tier "
+    },
+    {
+      "kind": "other unit",
+      "id": "wave_in_progress_unit_id",
+      "name": "Wave In Progress",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "fire_lord_unit_id",
+      "name": "Fire Lord",
+      "detail": "Element, tier 6"
+    },
+    {
+      "kind": "wave creature",
+      "id": "scorpion_king_unit_id",
+      "name": "Scorpion King",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "giant_quadrapus_unit_id",
+      "name": "Giant Quadrapus",
+      "detail": ""
+    },
+    {
+      "kind": "mercenary",
+      "id": "test_mercenary_1_unit_id",
+      "name": "Test Mercenary",
+      "detail": "20 mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "test_mercenary_2_unit_id",
+      "name": "Test Mercenary 2",
+      "detail": "60 mythium"
+    },
+    {
+      "kind": "other unit",
+      "id": "test_barracks_unit_id",
+      "name": "Test Barracks",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "test_fighter_unit_id",
+      "name": "Test Fighter",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "other unit",
+      "id": "test_builder_unit_id",
+      "name": "Test Builder",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "test_fighter_upgrade_unit_id",
+      "name": "Test Fighter Upgrade",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "worker",
+      "id": "test_worker_unit_id",
+      "name": "Test Worker",
+      "detail": ""
+    },
+    {
+      "kind": "king",
+      "id": "skyking_unit_id",
+      "name": "Sky King",
+      "detail": ""
+    },
+    {
+      "kind": "mercenary",
+      "id": "test_mercenary_3_unit_id",
+      "name": "Test Mercenary 3",
+      "detail": "60 mythium"
+    },
+    {
+      "kind": "king",
+      "id": "earthking_unit_id",
+      "name": "Earth King",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "mastermind_builder_unit_id",
+      "name": "Mastermind",
+      "detail": ""
+    },
+    {
+      "kind": "wave creature",
+      "id": "legion_king_unit_id",
+      "name": "Legion King",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "chaos_hound_harbinger_unit_id",
+      "name": "Cerberus",
+      "detail": "Forsaken, tier "
+    },
+    {
+      "kind": "worker",
+      "id": "worker_x2_unit_id",
+      "name": "2x Workers",
+      "detail": ""
+    },
+    {
+      "kind": "mercenary",
+      "id": "giant_snail_unit_id",
+      "name": "Giant Snail",
+      "detail": "20 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "sea_serpent_unit_id",
+      "name": "Sea Serpent",
+      "detail": "Atlantean, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "deepcoiler_unit_id",
+      "name": "Deepcoiler",
+      "detail": "Atlantean, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "pollywog_unit_id",
+      "name": "Pollywog",
+      "detail": "Atlantean, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "seraphin_unit_id",
+      "name": "Seraphin",
+      "detail": "Atlantean, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "devilfish_unit_id",
+      "name": "Devilfish",
+      "detail": "Atlantean, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "angler_unit_id",
+      "name": "Angler",
+      "detail": "Atlantean, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "bounty_hunter_unit_id",
+      "name": "Bounty Hunter",
+      "detail": "Atlantean, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "kingpin_unit_id",
+      "name": "Kingpin",
+      "detail": "Atlantean, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "grarl_unit_id",
+      "name": "Grarl",
+      "detail": "Atlantean, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "king_claw_unit_id",
+      "name": "King Claw",
+      "detail": "Atlantean, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "ocean_templar_unit_id",
+      "name": "Ocean Templar",
+      "detail": "Atlantean, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "priestess_of_the_abyss_unit_id",
+      "name": "Priestess Of The Abyss",
+      "detail": "Atlantean, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "azeria_unit_id",
+      "name": "Azeria",
+      "detail": "Atlantean, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "eggsack_unit_id",
+      "name": "Eggsack",
+      "detail": "Atlantean, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "hydra_unit_id",
+      "name": "Hydra",
+      "detail": "Atlantean, tier 6"
+    },
+    {
+      "kind": "other unit",
+      "id": "atlantean_builder_unit_id",
+      "name": "Atlantean",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "cave_flag_unit_id",
+      "name": "Cave Flag",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "lane_flag_unit_id",
+      "name": "Lane Flag",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "corridor_gate_unit_id",
+      "name": "Corridor Gate",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "mercenary_flag_unit_id",
+      "name": "Mercenary Flag",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "mercenary_attack_flag_unit_id",
+      "name": "Mercenary Attack Flag",
+      "detail": ""
+    },
+    {
+      "kind": "mercenary",
+      "id": "siege_ram_unit_id",
+      "name": "Siege Ram",
+      "detail": "320 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "hydraling_unit_id",
+      "name": "Hydraling",
+      "detail": "Atlantean, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "looter_unit_id",
+      "name": "Looter",
+      "detail": "Nomad, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "pack_rat_unit_id",
+      "name": "Pack Rat",
+      "detail": "Nomad, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "pack_rat_nest_unit_id",
+      "name": "Pack Rat (Footprints)",
+      "detail": "Nomad, tier 1"
+    },
+    {
+      "kind": "other unit",
+      "id": "nomad_builder_unit_id",
+      "name": "Nomad",
+      "detail": ""
+    },
+    {
+      "kind": "mercenary",
+      "id": "ogre_unit_id",
+      "name": "Ogre",
+      "detail": "200 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "harpy_unit_id",
+      "name": "Harpy",
+      "detail": "Nomad, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "sky_queen_unit_id",
+      "name": "Sky Queen",
+      "detail": "Nomad, tier 2"
+    },
+    {
+      "kind": "mercenary",
+      "id": "froggo_unit_id",
+      "name": "Froggo",
+      "detail": " mythium"
+    },
+    {
+      "kind": "mercenary",
+      "id": "witch_unit_id",
+      "name": "Witch",
+      "detail": "200 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "warg_unit_id",
+      "name": "Warg",
+      "detail": "Nomad, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "lioness_unit_id",
+      "name": "Lioness",
+      "detail": "Nomad, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "alpha_male_unit_id",
+      "name": "Alpha Male",
+      "detail": "Nomad, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "desert_pilgrim_unit_id",
+      "name": "Desert Pilgrim",
+      "detail": "Nomad, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "lost_chieftain_unit_id",
+      "name": "Lost Chieftain",
+      "detail": "Nomad, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "sand_badger_unit_id",
+      "name": "Sand Badger",
+      "detail": "Nomad, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "iron_scales_unit_id",
+      "name": "Iron Scales",
+      "detail": "Nomad, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "red_eyes_unit_id",
+      "name": "Red Eyes",
+      "detail": "Nomad, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "great_boar_unit_id",
+      "name": "Great Boar",
+      "detail": "Nomad, tier 6"
+    },
+    {
+      "kind": "mercenary",
+      "id": "cannoneer_unit_id",
+      "name": "Cannoneer",
+      "detail": "100 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "hybrid_t1_unit_id",
+      "name": "Hybrid T1",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "hybrid_t2_unit_id",
+      "name": "Hybrid T2",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "hybrid_t3_unit_id",
+      "name": "Hybrid T3",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "hybrid_t4_unit_id",
+      "name": "Hybrid T4",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "hybrid_t5_unit_id",
+      "name": "Hybrid T5",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "hybrid_t6_unit_id",
+      "name": "Hybrid T6",
+      "detail": "Aspect, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "masked_spirit_unit_id",
+      "name": "Masked Spirit",
+      "detail": "Shrine, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "hell_raiser_unit_id",
+      "name": "Hell Raiser",
+      "detail": "Shrine, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "false_maiden_unit_id",
+      "name": "False Maiden",
+      "detail": "Shrine, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "hell_raiser_buffed_unit_id",
+      "name": "Hell Raiser",
+      "detail": "Shrine, tier 1"
+    },
+    {
+      "kind": "other unit",
+      "id": "shrine_builder_unit_id",
+      "name": "Shrine",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "nekomata_unit_id",
+      "name": "Nekomata",
+      "detail": "Shrine, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "infiltrator_unit_id",
+      "name": "Infiltrator",
+      "detail": "Shrine, tier 3"
+    },
+    {
+      "kind": "other unit",
+      "id": "town_prophet_unit_id",
+      "name": "Town (Prophet Reroll)",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "orchid_unit_id",
+      "name": "Orchid",
+      "detail": "Shrine, tier 3"
+    },
+    {
+      "kind": "wave creature",
+      "id": "blob_unit_id",
+      "name": "Blob",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "eternal_wanderer_unit_id",
+      "name": "Eternal Wanderer",
+      "detail": "Shrine, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "samurai_soul_unit_id",
+      "name": "Samurai Soul",
+      "detail": "Shrine, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "yozora_unit_id",
+      "name": "Yozora",
+      "detail": "Shrine, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "arctaire_unit_id",
+      "name": "Arctaire",
+      "detail": "Shrine, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "soul_gate_unit_id",
+      "name": "Soul Gate",
+      "detail": "Shrine, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "hell_gate_unit_id",
+      "name": "Hell Gate",
+      "detail": "Shrine, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "hellion_unit_id",
+      "name": "Hellion",
+      "detail": "Shrine, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "elite_hellion_unit_id",
+      "name": "Elite Hellion",
+      "detail": "Shrine, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "nightcrawler_unit_id",
+      "name": "Nightcrawler",
+      "detail": "Shrine, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "elite_nightcrawler_unit_id",
+      "name": "Elite Nightcrawler",
+      "detail": "Shrine, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "chained_fist_unit_id",
+      "name": "Chained Fist",
+      "detail": "Divine, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "oathbreaker_unit_id",
+      "name": "Oathbreaker",
+      "detail": "Divine, tier 1"
+    },
+    {
+      "kind": "other unit",
+      "id": "divine_builder_unit_id",
+      "name": "Divine",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "golden_buckler_unit_id",
+      "name": "Golden Buckler",
+      "detail": "Divine, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "royal_guard_unit_id",
+      "name": "Royal Guard",
+      "detail": "Divine, tier 2"
+    },
+    {
+      "kind": "other unit",
+      "id": "town_no_reroll_unit_id",
+      "name": "Town",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "sacred_steed_unit_id",
+      "name": "Sacred Steed",
+      "detail": "Divine, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "pegasus_unit_id",
+      "name": "Pegasus",
+      "detail": "Divine, tier 3"
+    },
+    {
+      "kind": "other unit",
+      "id": "hybrid_builder_unit_id",
+      "name": "Hybrid",
+      "detail": ""
+    },
+    {
+      "kind": "other unit",
+      "id": "chaos_builder_unit_id",
+      "name": "Chaos",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "elite_archer_unit_id",
+      "name": "Elite Archer",
+      "detail": "Divine, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "trinity_archer_unit_id",
+      "name": "Trinity Archer",
+      "detail": "Divine, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "thanatos_unit_id",
+      "name": "Thanatos",
+      "detail": "Forsaken, tier "
+    },
+    {
+      "kind": "mercenary",
+      "id": "imp_mercenary_unit_id",
+      "name": "Imp",
+      "detail": "100 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "radiant_halo_unit_id",
+      "name": "Radiant Halo",
+      "detail": "Divine, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "arc_of_justice_unit_id",
+      "name": "Arc Of Justice",
+      "detail": "Divine, tier 5"
+    },
+    {
+      "kind": "other unit",
+      "id": "town_redraw_unit_id",
+      "name": "Town (Redraw)",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "holy_avenger_unit_id",
+      "name": "Holy Avenger",
+      "detail": "Divine, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "sovereign_unit_id",
+      "name": "Sovereign",
+      "detail": "Divine, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "gatling_gun_unit_id",
+      "name": "Gatling Gun",
+      "detail": "Mastermind, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "vulcan_cannon_unit_id",
+      "name": "Vulcan Cannon",
+      "detail": "Mastermind, tier 5"
+    },
+    {
+      "kind": "other unit",
+      "id": "town_yolo_unit_id",
+      "name": "Town",
+      "detail": ""
+    },
+    {
+      "kind": "fighter",
+      "id": "seadragon_unit_id",
+      "name": "Seadragon",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "lifebinder_unit_id",
+      "name": "Lifebinder",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "seedling_unit_id",
+      "name": "Seedling",
+      "detail": "Mastermind, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "chloropixie_unit_id",
+      "name": "Chloropixie",
+      "detail": "Mastermind, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "sakura_unit_id",
+      "name": "Sakura",
+      "detail": "Mastermind, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "cursed_casket_unit_id",
+      "name": "Cursed Casket",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "cage_of_pain_unit_id",
+      "name": "Cage Of Pain",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "iron_maiden_unit_id",
+      "name": "Iron Maiden",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "mercenary",
+      "id": "dancing_snake_unit_id",
+      "name": "Dancing Snake",
+      "detail": " mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "annihilator_unit_id",
+      "name": "Annihilator",
+      "detail": "Mastermind, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "giga_annihilator_unit_id",
+      "name": "Giga Annihilator",
+      "detail": "Mastermind, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "slime_larva_unit_id",
+      "name": "Slime Larva",
+      "detail": "Mastermind, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "slime_siren_unit_id",
+      "name": "Slime Siren",
+      "detail": "Mastermind, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "mini_slime_unit_id",
+      "name": "Mini Slime",
+      "detail": "Mastermind, tier 2"
+    },
+    {
+      "kind": "mercenary",
+      "id": "needler_unit_id",
+      "name": "Needler",
+      "detail": "360 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "shadow_dancer_unit_id",
+      "name": "Shadow Dancer",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "dread_knight_unit_id",
+      "name": "Dread Knight",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "shadow_dancer_clone_unit_id",
+      "name": "Shadow Dancer",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "dread_knight_clone_unit_id",
+      "name": "Dread Knight",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "treant_unit_id",
+      "name": "Treant",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "tree_of_life_unit_id",
+      "name": "Tree Of Life",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "tree_of_knowledge_unit_id",
+      "name": "Tree Of Knowledge",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "howler_unit_id",
+      "name": "Howler",
+      "detail": "Mastermind, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "sunfang_unit_id",
+      "name": "Sunfang",
+      "detail": "Mastermind, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "pulsebot_unit_id",
+      "name": "Pulsebot",
+      "detail": "Mastermind, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "skybot_unit_id",
+      "name": "Skybot",
+      "detail": "Mastermind, tier 5"
+    },
+    {
+      "kind": "fighter",
+      "id": "dwarf_banker_unit_id",
+      "name": "Dwarf Banker",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "big_wig_unit_id",
+      "name": "Big Wig",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "mercenary",
+      "id": "honey_bear_unit_id",
+      "name": "Honey Bear",
+      "detail": "180 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "pirate_skeleton_unit_id",
+      "name": "Pirate Skeleton",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "spectral_scallywag_unit_id",
+      "name": "Spectral Scallywag",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "crab_warlock_unit_id",
+      "name": "Crab Warlock",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "crabomancer_unit_id",
+      "name": "Crabomancer",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "goblin_copter_unit_id",
+      "name": "Goblin Copter",
+      "detail": "Mastermind, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "whirlybird_unit_id",
+      "name": "Whirlybird",
+      "detail": "Mastermind, tier 1"
+    },
+    {
+      "kind": "mercenary",
+      "id": "robo_unit_id",
+      "name": "Robo",
+      "detail": "40 mythium"
+    },
+    {
+      "kind": "fighter",
+      "id": "warp_wing_unit_id",
+      "name": "Warp Wing",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "void_manta_unit_id",
+      "name": "Void Manta",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "crawling_catapult_unit_id",
+      "name": "Crawling Catapult",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "wandering_trebuchet_unit_id",
+      "name": "Wandering Trebuchet",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "crabling_unit_id",
+      "name": "Crabling",
+      "detail": "Mastermind, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "pincer_unit_id",
+      "name": "Pincer",
+      "detail": "Mastermind, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "oathbreaker_final_form_unit_id",
+      "name": "Oathbreaker Final Form",
+      "detail": "Divine, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "nucleus_unit_id",
+      "name": "Nucleus",
+      "detail": "Element, tier 1"
+    },
+    {
+      "kind": "fighter",
+      "id": "pipsqueak_unit_id",
+      "name": "Pipsqueak",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "lumerian_unit_id",
+      "name": "Lumerian",
+      "detail": "Mastermind, tier 4"
+    },
+    {
+      "kind": "fighter",
+      "id": "sheep_unit_id",
+      "name": "Sheep",
+      "detail": "Mastermind, tier "
+    },
+    {
+      "kind": "fighter",
+      "id": "scrappy_unit_id",
+      "name": "Scrappy",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "heroic_scrappy_unit_id",
+      "name": "Super Scrappy",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "mr_brewpot_unit_id",
+      "name": "Mr Brewpot",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "heroic_mr_brewpot_unit_id",
+      "name": "Dr Brewpot",
+      "detail": "Mastermind, tier 6"
+    },
+    {
+      "kind": "fighter",
+      "id": "rift_trader_unit_id",
+      "name": "Rift Trader",
+      "detail": "Mastermind, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "heroic_rift_trader_unit_id",
+      "name": "Rift Baron",
+      "detail": "Mastermind, tier 2"
+    },
+    {
+      "kind": "fighter",
+      "id": "pyra_unit_id",
+      "name": "Pyra",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "fighter",
+      "id": "heroic_pyra_unit_id",
+      "name": "Unleashed Pyra",
+      "detail": "Mastermind, tier 3"
+    },
+    {
+      "kind": "legion",
+      "id": "element_legion_id",
+      "name": "Element",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "forsaken_legion_id",
+      "name": "Forsaken",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "grove_legion_id",
+      "name": "Grove",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "mech_legion_id",
+      "name": "Mech",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "aspect_legion_id",
+      "name": "Aspect",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "nether_legion_id",
+      "name": "Mercenary",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "creature_legion_id",
+      "name": "Creature",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "atlantean_legion_id",
+      "name": "Atlantean",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "mastermind_legion_id",
+      "name": "Mastermind",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "nomad_legion_id",
+      "name": "Nomad",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "shrine_legion_id",
+      "name": "Shrine",
+      "detail": ""
+    },
+    {
+      "kind": "legion",
+      "id": "divine_legion_id",
+      "name": "Divine",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "allowance_powerup_id",
+      "name": "Allowance",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "press_the_attack_powerup_id",
+      "name": "Press the Attack",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "investment_powerup_id",
+      "name": "Investment",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "transmute_powerup_id",
+      "name": "Transmute",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "loan_powerup_id",
+      "name": "Loan",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "market_powerup_id",
+      "name": "Market",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "full_house_powerup_id",
+      "name": "Full House",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "sacrifice_powerup_id",
+      "name": "Sacrifice",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "transmute_into_mythium_powerup_id",
+      "name": "Transmute (into mythium)",
+      "detail": "second choice of Transmute"
+    },
+    {
+      "kind": "legion spell",
+      "id": "transmute_into_gold_powerup_id",
+      "name": "Transmute (into gold)",
+      "detail": "second choice of Transmute"
+    },
+    {
+      "kind": "legion spell",
+      "id": "savior_powerup_id",
+      "name": "Savior",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "militia_powerup_id",
+      "name": "Militia",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "hero_powerup_id",
+      "name": "Hero",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "villain_powerup_id",
+      "name": "Villain",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "reroll_powerup_id",
+      "name": "Reroll",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "assembly_line_powerup_id",
+      "name": "Assembly Line",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "giant_snail_powerup_id",
+      "name": "Giant Snail",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "sorcerer_powerup_id",
+      "name": "Sorcerer",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "venture_powerup_id",
+      "name": "Venture",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "taxed_allowance_powerup_id",
+      "name": "Taxed Allowance",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "dark_ritual_powerup_id",
+      "name": "Dark Ritual",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "overwork_powerup_id",
+      "name": "Overwork",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "vampire_powerup_id",
+      "name": "Vampire",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "magician_powerup_id",
+      "name": "Magician",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "sorcerer_spell_damage_powerup_id",
+      "name": "Sorcerer",
+      "detail": "second choice of Sorcerer"
+    },
+    {
+      "kind": "legion spell",
+      "id": "lizard_army_powerup_id",
+      "name": "Lizard Army",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "all_out_assault_powerup_id",
+      "name": "All Out Assault",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "protector_powerup_id",
+      "name": "Protector",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "creditor_powerup_id",
+      "name": "Creditor",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "guardian_angel_powerup_id",
+      "name": "Guardian Angel",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "embargo_powerup_id",
+      "name": "Embargo",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "pawn_shop_powerup_id",
+      "name": "Pawn Shop",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "titan_powerup_id",
+      "name": "Titan",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "pulverizer_powerup_id",
+      "name": "Pulverizer",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "battle_scars_powerup_id",
+      "name": "Battle Scars",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "hypercarry_powerup_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "divine_blessing_powerup_id",
+      "name": "Divine Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "glacial_touch_powerup_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "counterattack_powerup_id",
+      "name": "Counterattack",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "robo_squad_powerup_id",
+      "name": "Robo Squad",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "spread_the_wealth_powerup_id",
+      "name": "Spread The Wealth",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "smite_powerup_id",
+      "name": "Smite",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "black_market_powerup_id",
+      "name": "Black Market",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "executioner_powerup_id",
+      "name": "Executioner",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "hypercarry_wumbo_powerup_id",
+      "name": "Hypercarry",
+      "detail": "not offered"
+    },
+    {
+      "kind": "legion spell",
+      "id": "magic_lamp_powerup_id",
+      "name": "Magic Lamp",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "prosperity_powerup_id",
+      "name": "Prosperity",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "wolverine_powerup_id",
+      "name": "Wolverine",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "sniper_powerup_id",
+      "name": "Sniper",
+      "detail": ""
+    },
+    {
+      "kind": "legion spell",
+      "id": "buzzinator_powerup_id",
+      "name": "Buzzinator",
+      "detail": ""
+    },
+    {
+      "kind": "playstyle",
+      "id": "greed_mastermind_id",
+      "name": "Greed",
+      "detail": "number 2"
+    },
+    {
+      "kind": "playstyle",
+      "id": "lock_in_mastermind_id",
+      "name": "Lock In",
+      "detail": "number 1"
+    },
+    {
+      "kind": "playstyle",
+      "id": "redraw_mastermind_id",
+      "name": "Redraw",
+      "detail": "number 3"
+    },
+    {
+      "kind": "playstyle",
+      "id": "yolo_mastermind_id",
+      "name": "Yolo",
+      "detail": "number 4"
+    },
+    {
+      "kind": "playstyle",
+      "id": "chaos_mastermind_id",
+      "name": "Chaos",
+      "detail": "number 5"
+    },
+    {
+      "kind": "playstyle",
+      "id": "hybrid_mastermind_id",
+      "name": "Hybrid",
+      "detail": "number 6"
+    },
+    {
+      "kind": "playstyle",
+      "id": "fiesta_mastermind_id",
+      "name": "Fiesta",
+      "detail": "number 7"
+    },
+    {
+      "kind": "playstyle",
+      "id": "cash_out_mastermind_id",
+      "name": "Cash Out",
+      "detail": "number 8"
+    },
+    {
+      "kind": "playstyle",
+      "id": "castle_mastermind_id",
+      "name": "Castle",
+      "detail": "number 9"
+    },
+    {
+      "kind": "playstyle",
+      "id": "cartel_mastermind_id",
+      "name": "Cartel",
+      "detail": "number 10"
+    },
+    {
+      "kind": "playstyle",
+      "id": "champion_mastermind_id",
+      "name": "Champion",
+      "detail": "number 11"
+    },
+    {
+      "kind": "playstyle",
+      "id": "kingsguard_mastermind_id",
+      "name": "Kingsguard",
+      "detail": "number 12"
+    },
+    {
+      "kind": "playstyle",
+      "id": "scrapper_mastermind_id",
+      "name": "Scrapper",
+      "detail": "number 13"
+    },
+    {
+      "kind": "playstyle",
+      "id": "megamind_mastermind_id",
+      "name": "Megamind",
+      "detail": "number 14"
+    },
+    {
+      "kind": "playstyle",
+      "id": "saboteur_mastermind_id",
+      "name": "Saboteur",
+      "detail": "number 15"
+    },
+    {
+      "kind": "playstyle",
+      "id": "stash_mastermind_id",
+      "name": "Stash",
+      "detail": "number 16"
+    },
+    {
+      "kind": "playstyle",
+      "id": "miner_mastermind_id",
+      "name": "Miner",
+      "detail": "number 17"
+    },
+    {
+      "kind": "playstyle",
+      "id": "aristocrat_mastermind_id",
+      "name": "Aristocrat",
+      "detail": "number 18"
+    },
+    {
+      "kind": "playstyle",
+      "id": "moneylender_mastermind_id",
+      "name": "Moneylender",
+      "detail": "number 19"
+    },
+    {
+      "kind": "playstyle",
+      "id": "shepherd_mastermind_id",
+      "name": "Shepherd",
+      "detail": "number 20"
+    },
+    {
+      "kind": "playstyle",
+      "id": "evolution_mastermind_id",
+      "name": "Evolution",
+      "detail": "number 21"
+    },
+    {
+      "kind": "playstyle",
+      "id": "swarm_mastermind_id",
+      "name": "Swarm",
+      "detail": "number 22"
+    },
+    {
+      "kind": "playstyle",
+      "id": "ace_mastermind_id",
+      "name": "Ace",
+      "detail": "number 23"
+    },
+    {
+      "kind": "research",
+      "id": "upgrade_workers_research_id",
+      "name": "Upgrade Workers",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_attack_research_id",
+      "name": "Upgrade King Attack",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_hp_research_id",
+      "name": "Upgrade King Hit Points",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_regen_research_id",
+      "name": "Upgrade King Regen",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "upgrade_supply_research_id",
+      "name": "Upgrade Supply",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_2_research_id",
+      "name": "King Auto Upgrade 02",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_5_research_id",
+      "name": "King Auto Upgrade 05",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_8_research_id",
+      "name": "King Auto Upgrade 08",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_11_research_id",
+      "name": "King Auto Upgrade 11",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_14_research_id",
+      "name": "King Auto Upgrade 14",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_17_research_id",
+      "name": "King Auto Upgrade 17",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_20_research_id",
+      "name": "King Auto Upgrade 20",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_1_research_id",
+      "name": "King Auto Upgrade 01",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_3_research_id",
+      "name": "King Auto Upgrade 03",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_4_research_id",
+      "name": "King Auto Upgrade 04",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_6_research_id",
+      "name": "King Auto Upgrade 06",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_7_research_id",
+      "name": "King Auto Upgrade 07",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_9_research_id",
+      "name": "King Auto Upgrade 09",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_10_research_id",
+      "name": "King Auto Upgrade 10",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_12_research_id",
+      "name": "King Auto Upgrade 12",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_13_research_id",
+      "name": "King Auto Upgrade 13",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_15_research_id",
+      "name": "King Auto Upgrade 15",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_16_research_id",
+      "name": "King Auto Upgrade 16",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_18_research_id",
+      "name": "King Auto Upgrade 18",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_auto_upgrade_19_research_id",
+      "name": "King Auto Upgrade 19",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "king_spell_research_id",
+      "name": "Upgrade King Spell",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "reroll_research_id",
+      "name": "Reroll",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "reroll_prophet_research_id",
+      "name": "Reroll",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "reroll_redraw_research_id",
+      "name": "Redraw",
+      "detail": ""
+    },
+    {
+      "kind": "research",
+      "id": "reroll_yolo_research_id",
+      "name": "Reroll",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "water_bounce_ability_id",
+      "name": "Water Bounce",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "deluge_ability_id",
+      "name": "Delusion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "blue_wind_ability_id",
+      "name": "Lightning Strike",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_burst_ability_id",
+      "name": "Mana Burst",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "amplify_magic_ability_id",
+      "name": "Amplify Magic",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "molten_shield_ability_id",
+      "name": "Molten Shield",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "overheat_ability_id",
+      "name": "Overheat",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "power_surge_ability_id",
+      "name": "Power Surge",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "energize_ability_id",
+      "name": "Energize",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "overcharge_ability_id",
+      "name": "Mythium Core",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "shrapnel_ability_id",
+      "name": "Shrapnel",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "natures_touch_ability_id",
+      "name": "Nature\u0027s Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "fragrance_ability_id",
+      "name": "Fragrance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "noxious_scent_ability_id",
+      "name": "Noxious Scent",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "frenzy_ability_id",
+      "name": "Skeletal Regeneration",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "killing_spree_ability_id",
+      "name": "Killing Spree",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "flaming_arrows_ability_id",
+      "name": "Flaming Arrows",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mindwarp_ability_id",
+      "name": "Mind Warp",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "brawler_ability_id",
+      "name": "Stone Form",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hound_ability_id",
+      "name": "Summon Hound",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cannibalism_ability_id",
+      "name": "Cannibalism",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "skull_stew_ability_id",
+      "name": "Skull Stew",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "shadow_walker_ability_id",
+      "name": "Fatality",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "raise_juggernaut_ability_id",
+      "name": "Conjure Dragon",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "summon_imp_ability_id",
+      "name": "Raise Imp",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "maul_ability_id",
+      "name": "Maul",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "healing_aura_ability_id",
+      "name": "Healing Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "protection_aura_ability_id",
+      "name": "Safety Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "leadership_ability_id",
+      "name": "Leadership Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "death_stare_ability_id",
+      "name": "Death Stare",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "blood_rush_ability_id",
+      "name": "Blood Rush",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "kraken_poison_ability_id",
+      "name": "Paralyzing Grasp",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "attackmove_ability_id",
+      "name": "Attack Move",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sell_ability_id",
+      "name": "Undeploy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "move_ability_id",
+      "name": "Move",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "attack_ability_id",
+      "name": "Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "build_ability_id",
+      "name": "Build",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cancel_ability_id",
+      "name": "Cancel Construction",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cancel_upgrade_ability_id",
+      "name": "Cancel Upgrade",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harvest_ability_id",
+      "name": "Harvest",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "deliver_ability_id",
+      "name": "Deliver",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "holdposition_ability_id",
+      "name": "Hold Position",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "tribal_warfare_ability_id",
+      "name": "Tribal Warfare",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "anaphylaxis_ability_id",
+      "name": "Anaphylaxis",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "council_ability_id",
+      "name": "Council",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "approach_target_ability_id",
+      "name": "Approach Target",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "accept_mythium_ability_id",
+      "name": "Accept Mythium",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "accept_gold_ability_id",
+      "name": "Accept Gold",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sell_full_ability_id",
+      "name": "Recall",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "tower_autoattack_ability_id",
+      "name": "Tower AutoAttack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "kobra_poison_ability_id",
+      "name": "Bufotoxin",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "deflection_ability_id",
+      "name": "Deflection",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "enhanced_mana_burst_ability_id",
+      "name": "Asteroid",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "enhanced_molten_shield_ability_id",
+      "name": "Prismatic Shield",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "combustion_ability_id",
+      "name": "Combustion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mark_target_ability_id",
+      "name": "Mark Target",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "immolate_ability_id",
+      "name": "Immolate",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "impale_ability_id",
+      "name": "Impale",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "315_ability_id",
+      "name": "Hell Fire (old)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "reception_ability_id",
+      "name": "Reception",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "downgrade_ability_id",
+      "name": "Downgrade",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "necromancy_ability_id",
+      "name": "Necromancy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "high_voltage_ability_id",
+      "name": "Magnetic Accelerator",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sour_flower_ability_id",
+      "name": "Sour Flower",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "boss_status_ability_id",
+      "name": "Boss Unit",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "leech_ability_id",
+      "name": "Leech",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "splash_attack_ability_id",
+      "name": "Generic Splash Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "pyro_splash_ability_id",
+      "name": "Pyromancy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "legion_lord_splash_ability_id",
+      "name": "Inferno",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wither_ability_id",
+      "name": "Wither",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "royalty_ability_id",
+      "name": "Indomitable",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harbinger_ability_ability_id",
+      "name": "Crushing Blow",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "giant_slayer_ability_id",
+      "name": "Giant Slayer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "thorns_ability_id",
+      "name": "Thorns",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "noxious_scent_boss_ability_id",
+      "name": "Noxious Scent",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "fragrance_boss_ability_id",
+      "name": "Fragrance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mark_target_boss_ability_id",
+      "name": "Mark Target",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "healing_aura_boss_ability_id",
+      "name": "Healing Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "lacerate_ability_id",
+      "name": "Lacerate",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "lacerate_boss_ability_id",
+      "name": "Lacerate",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "maul_boss_ability_id",
+      "name": "Maul",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "death_stare_boss_ability_id",
+      "name": "Death Stare",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "kraken_poison_boss_ability_id",
+      "name": "Kraken Poison",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "stone_form_new_ability_id",
+      "name": "Stone Skin",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "summon_chaos_hounds_ability_id",
+      "name": "Summon Chaos Hound",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "aerial_command_ability_id",
+      "name": "Aerial Command",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "degeneration_ability_id",
+      "name": "Pet",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "energize_melee_ability_id",
+      "name": "Energize",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mythium_core_melee_ability_id",
+      "name": "Mythium Core",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "barbs_ability_id",
+      "name": "Barbs",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "spell_resistance_ability_id",
+      "name": "Spell Resistance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "inferno_air_ability_id",
+      "name": "Inferno",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "berserker_brawler_ability_id",
+      "name": "Brawler",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "duelist_ability_id",
+      "name": "Duelist",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "brawler_boss_ability_id",
+      "name": "Brawler",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "duelist_boss_ability_id",
+      "name": "Duelist",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "pyromancy_air_ability_id",
+      "name": "Pyromancy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "nature_boss_ability_id",
+      "name": "Nature\u0027s Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "new_natures_touch_ability_id",
+      "name": "Nature\u0027s Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "new_natures_touch_boss_ability_id",
+      "name": "Nature\u0027s Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "maul_stun_ability_id",
+      "name": "Maul",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "enhanced_spell_resistance_ability_id",
+      "name": "Spell Resistance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "granddaddy_ability_id",
+      "name": "Reconstructive Exoskeleton",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "740_ability_id",
+      "name": "Rare Artifact",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cleave_ability_id",
+      "name": "Cleave",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cleave_air_ability_id",
+      "name": "Cleave",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "evasion_ability_id",
+      "name": "Ghost Walker",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "paraphylaxis_ability_id",
+      "name": "Paraphylaxis",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "leadership_boss_ability_id",
+      "name": "Leadership Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "impale_new_ability_id",
+      "name": "Impale",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "impale_boss_ability_id",
+      "name": "Impale",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sacrifice_ability_id",
+      "name": "Sacrifice",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "savior_heal_ability_id",
+      "name": "Savior",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hero_ability_id",
+      "name": "Hero",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "heroism_aura_ability_id",
+      "name": "Heroism",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "villain_ability_id",
+      "name": "Villain",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "villainy_ability_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "villainy_ranged_ability_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcerer_ability_id",
+      "name": "Sorcerer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcery_ability_id",
+      "name": "Sorcery",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "brawler_ramping_ability_id",
+      "name": "Brawler",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "duelist_ramping_ability_id",
+      "name": "Death Stare",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "death_stare_ramping_ability_id",
+      "name": "Duelist",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "king_accelerator_ability_id",
+      "name": "Imbue",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ambush_ability_id",
+      "name": "Ambush",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "energize_oracle_ability_id",
+      "name": "Energize",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harden_ability_id",
+      "name": "Harden",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harden_active_ability_id",
+      "name": "Harden (Active)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harden_recovering_ability_id",
+      "name": "Harden (Recovering)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "stimpack_ability_id",
+      "name": "Stimpack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "stimpack_active_ability_id",
+      "name": "Stimpack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "generator_ability_id",
+      "name": "Generator",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ionic_force_ability_id",
+      "name": "Ionic Force",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cell_regrowth_ability_id",
+      "name": "Cell Regrowth",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "summon_cerberus_ability_id",
+      "name": "Summon Cerberus",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "anti_air_turret_ability_id",
+      "name": "Machine Gunner",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "booster_ability_id",
+      "name": "Booster",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "booster_active_ability_id",
+      "name": "Booster",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mythium_core_oracle_ability_id",
+      "name": "Mythium Core",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "amplify_magic_oracle_ability_id",
+      "name": "Amplify Magic",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "leech_oracle_ability_id",
+      "name": "Leech",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cannibalism_oracle_ability_id",
+      "name": "Cannibalism",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "council_oracle_ability_id",
+      "name": "Council",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "heroism_oracle_ability_id",
+      "name": "Heroism",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcery_oracle_ability_id",
+      "name": "Sorcery",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "aerial_command_oracle_ability_id",
+      "name": "Aerial Command",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_1_ability_id",
+      "name": "Delicacy (90%)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_2_ability_id",
+      "name": "Delicacy (80%)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_3_ability_id",
+      "name": "Delicacy (70%)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_placeholder_ability_id",
+      "name": "Delicacy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "shell_shock_ability_id",
+      "name": "Shell Shock",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "resonance_oracle_ability_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "resonance_ability_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dark_ritual_ability_id",
+      "name": "Dark Ritual",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "explosive_shells_ability_id",
+      "name": "Explosive Shells",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "explosive_shells_air_ability_id",
+      "name": "Explosive Shells",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "detonation_ability_id",
+      "name": "Detonation",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "detonation_flying_ability_id",
+      "name": "Detonation",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "thick_hide_ability_id",
+      "name": "Thick Hide",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "adapt_into_devilfish_ability_id",
+      "name": "Adapt (into Devilfish)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "adapt_into_seraphin_ability_id",
+      "name": "Adapt (into Seraphin)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "maccabeus_ability_ability_id",
+      "name": "Immolate",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "maccabeus_ability_air_ability_id",
+      "name": "Immolate",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "junior_fisherman_ability_id",
+      "name": "Junior Fisherman",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "commercial_fisherman_ability_id",
+      "name": "Commercial Fisherman",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_transfer_on_upgrade_ability_id",
+      "name": "Mana Transfer On Upgrade",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "elite_fisherman_ability_id",
+      "name": "Elite Fisherman",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "big_game_hunter_ability_id",
+      "name": "Big Game Hunter",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "bombardier_ability_id",
+      "name": "Bombardier",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "Vampire_ability_id",
+      "name": "Vampire",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "vampirism_aura_ability_id",
+      "name": "Vampirism",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "vampirism_oracle_ability_id",
+      "name": "Vampirism",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "intellect_ability_id",
+      "name": "Intellect",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcerer_mana_regen_ability_id",
+      "name": "Magician",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcery_mana_regen_ability_id",
+      "name": "Magic Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcery_mana_regen_oracle_ability_id",
+      "name": "Magic Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_placeholder_for_80_ability_id",
+      "name": "Delicacy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_placeholder_for_70_ability_id",
+      "name": "Delicacy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_placeholder_for_60_ability_id",
+      "name": "Delicacy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "incubation_ability_id",
+      "name": "Incubation",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "turn_into_hydra_ability_id",
+      "name": "Turn Into Hydra",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ambernite_shell_ability_id",
+      "name": "Azurite Shell",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hydralings_ability_id",
+      "name": "Hydralings",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "burst_attack_ability_id",
+      "name": "Burst Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "invigorate_ability_id",
+      "name": "Invigorate",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "echostrike_azeria_ability_id",
+      "name": "Echostrike",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_hardcoded_ability_id",
+      "name": "Delicacy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "treasure_hunt_ability_id",
+      "name": "Treasure Hunt",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "treasure_hunt_effect_ability_id",
+      "name": "Treasure Hunt",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "knock_out_ability_id",
+      "name": "Knock Out",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "devour_ability_id",
+      "name": "Devour",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "insatiable_hunger_ability_id",
+      "name": "Insatiable Hunger",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "acrobatics_ability_id",
+      "name": "Acrobatics",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "crimson_claws_ability_id",
+      "name": "Crimson Claws",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "summon_froggo_ability_id",
+      "name": "Summon Froggo",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "booster_undo_ability_id",
+      "name": "Undo Booster",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "undo_harden_ability_id",
+      "name": "Undo Harden",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "undo_treasure_hunt_ability_id",
+      "name": "Undo Treasure Hunt",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "undo_stimpack_ability_id",
+      "name": "Undo Stimpack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dominion_ability_id",
+      "name": "Dominion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "entourage_ability_id",
+      "name": "Entourage",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "chain_heal_ability_id",
+      "name": "Chain Heal",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "gaia_shield_ability_id",
+      "name": "Gaia Shield",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "advanced_necromancy_ability_id",
+      "name": "Witchcraft",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "immolation_ability_id",
+      "name": "Immolation",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "judgment_ability_id",
+      "name": "Judgment",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "decimation_ability_id",
+      "name": "Decimation",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "chain_frost_ability_id",
+      "name": "Chain Frost",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "fury_ability_id",
+      "name": "Fury",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "permanent_immolation_aura_ability_id",
+      "name": "Immolation",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "lightning_hammer_ability_id",
+      "name": "Lightning Hammer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "lightning_hammer_bounce_ability_id",
+      "name": "Lightning Hammer Bounce",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "fury_multiplicative_ability_id",
+      "name": "Fury",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "stampede_ability_id",
+      "name": "Stampede",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "thunderous_charge_ability_id",
+      "name": "Thunderous Charge",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "lightning_hammer_cast_ability_id",
+      "name": "Lightning Hammer Bounce",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "lightning_hammer_activator_ability_id",
+      "name": "Lightning Hammer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "eggsplosion_ability_id",
+      "name": "Eggsplosion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ancient_power_ability_id",
+      "name": "Ancient Power",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "spectral_scream_ability_id",
+      "name": "Spectral Scream",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "tantrum_ability_id",
+      "name": "Tantrum",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "tantrum_effect_ability_id",
+      "name": "Tantrum Effect",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "poison_tipped_pole_active_ability_id",
+      "name": "Poison-Tipped Pole",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_on_attack_ability_id",
+      "name": "Mana On Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "start_with_0_mana_ability_id",
+      "name": "Start With 0 Mana",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "spirit_offering_ability_id",
+      "name": "Spirit Offering",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "devour_nekomata_ability_id",
+      "name": "Devour",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "arm_with_shuriken_ability_id",
+      "name": "Arm With Shuriken",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "throw_shuriken_ability_id",
+      "name": "Throw Shuriken",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_transfer_on_becomes_fighter_ability_id",
+      "name": "Mana Transfer On Becomes Fighter",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "reset_mana_on_becomes_tower_ability_id",
+      "name": "Reset Mana On Becomes Tower",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "granite_skin_ability_id",
+      "name": "Granite Skin",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "protector_ability_id",
+      "name": "Protector",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "protection_aura_spell_ability_id",
+      "name": "Protection Aura",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "guardian_angel_ability_id",
+      "name": "Guardian Angel",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "guardian_angel_revive_ability_id",
+      "name": "Guardian Angel",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sell_pawn_ability_id",
+      "name": "Pawn",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "blobs_ability_id",
+      "name": "Blobs",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "shuriken_cyclone_ability_id",
+      "name": "Shuriken Cyclone",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "throw_shuriken_cyclone_ability_id",
+      "name": "Throw Shuriken Cyclone",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "accuracy_ability_id",
+      "name": "Accuracy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "precision_ability_id",
+      "name": "Precision",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "devour_maccabeus_ability_id",
+      "name": "Devour",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "shallow_grave_ability_id",
+      "name": "Shallow Grave",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "shallow_grave_red_ability_id",
+      "name": "Shallow Grave",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "council_antler_ability_id",
+      "name": "Council",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "council_antler_oracle_ability_id",
+      "name": "Council",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ionic_force_aspd_ability_id",
+      "name": "Ionic Force",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "split_shot_ability_id",
+      "name": "Split Shot",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wintry_touch_ability_id",
+      "name": "Wintry Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "frozen_veil_ability_id",
+      "name": "Frozen Veil",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "frozen_veil_boss_ability_id",
+      "name": "Frozen Veil",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wintry_touch_boss_ability_id",
+      "name": "Wintry Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "nimble_feet_ability_id",
+      "name": "Nimble Feet",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cell_regrowth_canopie_ability_id",
+      "name": "Cell Regrowth",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dimensional_rift_ability_id",
+      "name": "Dimensional Rift",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dimensional_chasm_ability_id",
+      "name": "Dimensional Chasm",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "blood_price_ability_id",
+      "name": "Blood Price",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "delicacy_perma_90_ability_id",
+      "name": "Delicacy (90%)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sell_80_ability_id",
+      "name": "Undeploy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sell_95_ability_id",
+      "name": "Undeploy90",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "knock_out_new_ability_id",
+      "name": "Knock Out",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "resonance_gate_ability_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "resonance_oracle_gate_ability_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unchained_rage_ability_id",
+      "name": "Unchained Rage",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unchained_rage_activation_ability_id",
+      "name": "Unchained Rage",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_on_attack_and_on_kill_ability_id",
+      "name": "Mana On Attack And Kill",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_blessing_ability_id",
+      "name": "Mana Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_miracle_ability_id",
+      "name": "Mana Miracle",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_blessing_self_buff_ability_id",
+      "name": "Mana Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_miracle_self_buff_ability_id",
+      "name": "Mana Miracle",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "acrobatics_harpy_ability_id",
+      "name": "Acrobatics",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "Multishot_ability_id",
+      "name": "Multishot",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "necromancy_head_chef_ability_id",
+      "name": "Necromancy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "pulverizer_ability_id",
+      "name": "Pulverizer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "plunder_ability_id",
+      "name": "Plunder",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hypershot_ability_id",
+      "name": "Hypershot",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "titan_effect_ability_id",
+      "name": "Titan",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "pulverize_melee_ability_id",
+      "name": "Pulverize",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "pulverize_ranged_ability_id",
+      "name": "Pulverize",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "titan_ability_id",
+      "name": "Titan",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ionic_force_proton_ability_id",
+      "name": "Ionic Force",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harden_golem_ability_id",
+      "name": "Crystalize",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harden_active_golem_ability_id",
+      "name": "Crystalize (Active)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harden_recovering_golem_ability_id",
+      "name": "Crystalize (Recovering)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "undo_harden_golem_ability_id",
+      "name": "Undo Harden",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "invigorate_azeria_ability_id",
+      "name": "Invigorate",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcerer_single_target_ability_id",
+      "name": "Sorcerer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sorcerer_single_target_effect_ability_id",
+      "name": "Sorcerer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "conjure_thanatos_ability_id",
+      "name": "Conjure Thanatos",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "solar_flare_ability_id",
+      "name": "Solar Flare",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "solar_flare_arc_of_justice_ability_id",
+      "name": "Solar Flare",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "particle_wave_ability_id",
+      "name": "Particle Wave",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "particle_wave_boss_ability_id",
+      "name": "Particle Wave",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "purification_beam_ability_id",
+      "name": "Purification Beam",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "purification_beam_boss_ability_id",
+      "name": "Purification Beam",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_burn_ability_id",
+      "name": "Mana Burn",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "diabolic_duo_ability_id",
+      "name": "Diabolic Duo",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "disable_mana_regen_ability_id",
+      "name": "Disable Mana Regen",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "disable_mana_regen_tower_only_ability_id",
+      "name": "Disable Mana Regen (Tower Only)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "aegis_ability_id",
+      "name": "Aegis",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "aegis_maxed_ability_id",
+      "name": "Aegis Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "aegis_maxed_air_ability_id",
+      "name": "Aegis Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "final_judgment_ability_id",
+      "name": "Final Judgment",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "final_judgment_maxed_ability_id",
+      "name": "Final Judgment Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "final_judgment_maxed_flying_ability_id",
+      "name": "Final Judgment Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "aegis_hidden_effect_ability_id",
+      "name": "Aegis Mana On Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "final_judgment_hidden_effect_ability_id",
+      "name": "final_judgment_hidden_effect",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "full_throttle_ability_id",
+      "name": "Full Throttle",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "bullet_rain_ability_id",
+      "name": "Bullet Rain",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "fragrance_splash_damage_ability_id",
+      "name": "Fragrance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "fragrance_splash_damage_boss_ability_id",
+      "name": "Fragrance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "noxious_scent_splash_damage_ability_id",
+      "name": "Noxious Scent",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "noxious_scent_splash_damage_boss_ability_id",
+      "name": "Noxious Scent",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "villain_melee_boss_ability_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "villainy_ranged_boss_ability_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "life_exchange_ability_id",
+      "name": "Life Exchange",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "soul_transfer_ability_id",
+      "name": "Soul Transfer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hypercarry_ability_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hypercarry_attack_speed_ability_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "divine_blessing_ability_id",
+      "name": "Divine Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "divine_blessing_stats_ability_id",
+      "name": "Divine Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "divine_blessing_stats_2_ability_id",
+      "name": "Divine Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "razor_leaf_ability_id",
+      "name": "Razor Leaf",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "early_harvest_ability_id",
+      "name": "Early Harvest",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "superbloom_ability_id",
+      "name": "Superbloom",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "glacial_touch_ability_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "glacial_touch_stats_ability_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "spirit_barrage_burst_attack_ability_id",
+      "name": "Burst Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "iron_hail_ability_id",
+      "name": "Iron Hail",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sword_rain_ability_id",
+      "name": "Sword Rain",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "blade_storm_ability_id",
+      "name": "Blade Storm",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "soul_gate_reduced_healing_ability_id",
+      "name": "Soul Gate Reduced Healing",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dragon_breath_ability_id",
+      "name": "Dragon Breath",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "cobra_venom_ability_id",
+      "name": "Cobra Venom",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "annihilator_mythium_on_attack_ability_id",
+      "name": "Annihilator Mythium On Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "plasma_bolts_ability_id",
+      "name": "Plasma Bolts",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "plasma_bolts_upgrade_ability_id",
+      "name": "Plasma Bolts",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "megafauna_bonus_damage_ability_id",
+      "name": "Megafauna",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mini_slime_ability_id",
+      "name": "Mini Slime",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "slime_propagation_ability_id",
+      "name": "Slime Propagation",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "slime_propagation_mana_ability_id",
+      "name": "Slime Propagation Mana On Attacked",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "slime_propagation_mana_on_attack_ability_id",
+      "name": "Slime Propagation Mana On Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dual_shot_ability_id",
+      "name": "Dual Shot",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dual_shot_giant_quadrapus_ability_id",
+      "name": "Dual Shot",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "gigantism_bonus_damage_ability_id",
+      "name": "Gigantism",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "annihilator_mythium_on_attack_normal_ability_id",
+      "name": "Annihilator Mythium On Attack Normal",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "dominion_hidden_ability_id",
+      "name": "Dominion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hydra_hidden_ability_id",
+      "name": "Hydra",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "gatling_hidden_ability_id",
+      "name": "Gatling Gun",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "vulcan_hidden_ability_id",
+      "name": "Vulcan Cannon",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "needle_spray_ability_id",
+      "name": "Needle Spray",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "rapid_fire_ability_id",
+      "name": "Rapid Fire",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "needler_mana_on_kill_ability_id",
+      "name": "Needler Mana On Kill",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "shadowbreeder_ability_id",
+      "name": "Shadowbreeder",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hatebreeder_ability_id",
+      "name": "Hatebreeder",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "tenacity_ability_id",
+      "name": "Tenacity",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "intellect_pet_ability_id",
+      "name": "Intellect",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "intellect_lod_ability_id",
+      "name": "Intellect",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "intellect_hades_ability_id",
+      "name": "Intellect",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "intellect_thanatos_ability_id",
+      "name": "Intellect",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "exuberance_ability_id",
+      "name": "Exuberance",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "devotion_ability_id",
+      "name": "Devotion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "forbidden_fruit_ability_id",
+      "name": "Forbidden Fruit",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "forbidden_fruit_mana_on_attack_ability_id",
+      "name": "Forbidden Fruit Mana On Attack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "forbidden_fruit_mana_on_attacked_ability_id",
+      "name": "Forbidden Fruit Mana On Attacked",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wolf_pack_ability_id",
+      "name": "Wolf Pack",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "impale_villain_ability_id",
+      "name": "Impale",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "emp_ability_id",
+      "name": "EMP",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "summon_crabling_ability_id",
+      "name": "Summon Crabling",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "summon_pincer_ability_id",
+      "name": "Summon Pincer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "compound_interest_ability_id",
+      "name": "Compound Interest",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "aggressive_portfolio_ability_id",
+      "name": "Aggressive Portfolio",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "short_selling_ability_id",
+      "name": "Short Selling",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "short_selling_active_ability_id",
+      "name": "Short Selling",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "short_selling_undo_ability_id",
+      "name": "Undo Short Selling",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "pot_o_honey_ability_id",
+      "name": "Pot O Honey",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "secret_stash_ability_id",
+      "name": "Secret Stash",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "secret_stash_placeholder_ability_id",
+      "name": "Secret Stash",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "giga_boomstick_ability_id",
+      "name": "Giga Boomstick",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "stone_legs_ability_id",
+      "name": "Stone Legs",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "plasma_decay_ability_id",
+      "name": "Plasma Decay",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unyielding_spirit_ability_id",
+      "name": "Unyielding Spirit (Old)",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "plasma_burst_ability_id",
+      "name": "Plasma Overwhelming",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "boss_killer_ability_id",
+      "name": "Boss Killer",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "glacial_touch_boss_ability_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unyielding_spirit_dodge_ability_id",
+      "name": "Unyielding Spirit",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "champion_ability_id",
+      "name": "Champion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "champion_effect_ability_id",
+      "name": "Champion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "undo_spirit_offering_ability_id",
+      "name": "Undo Spirit Offering",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "death_stare_ramping_boss_ability_id",
+      "name": "Death Stare",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "crimson_claws_harpy_ability_id",
+      "name": "Crimson Claws",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unchained_rage_activation_final_form_ability_id",
+      "name": "Unchained Rage Final Form",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unchained_rage_final_form_ability_id",
+      "name": "Unchained Rage Final Form",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "mana_on_attack_kill_whirlybird_ability_id",
+      "name": "Mana On Attack Kill Whirlybird",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "plasma_decay_tooltip_only_ability_id",
+      "name": "Plasma Decay",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "feast_ability_id",
+      "name": "Feast",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "harden_hidden_ability_id",
+      "name": "Harden",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "blood_price_hell_gate_ability_id",
+      "name": "Blood Price",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "smite_ability_id",
+      "name": "Smite",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "artillery_ability_id",
+      "name": "Artillery",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "emp2_ability_id",
+      "name": "EMP",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "executioner_ability_id",
+      "name": "Executioner",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "executioner_melee_ability_id",
+      "name": "Executioner",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "executioner_ranged_ability_id",
+      "name": "Executioner",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "atomic_acceleration_ability_id",
+      "name": "Atomic Acceleration",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "singularity_core_ability_id",
+      "name": "Singularity Core",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ionic_force_nucleus_ability_id",
+      "name": "Ionic Force",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "scrapper_sell_ability_id",
+      "name": "Scrap",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "pulverize_stats_1_ability_id",
+      "name": "Pulverize",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "radiant_shielding_ability_id",
+      "name": "Radiant Shielding",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "combustion_new_ability_id",
+      "name": "Combustion",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "trium_of_power_ability_id",
+      "name": "Trium Of Power",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ogre_rage_ability_id",
+      "name": "Rage",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "start_with_5_mana_ability_id",
+      "name": "Start With 5 Mana",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "world_ender_ability_id",
+      "name": "World Ender",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "reposition_ability_id",
+      "name": "Reposition",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unsellable_ability_id",
+      "name": "Unsellable",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "evolve_ability_id",
+      "name": "Evolve",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "evolve_effect_ability_id",
+      "name": "Evolve",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "evolve_undo_ability_id",
+      "name": "Evolve Undo",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "evolve_health_effect_ability_id",
+      "name": "Evolve",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "undo_legion_spell_ability_id",
+      "name": "Undo Legion Spell",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "ghost_walker_dodge_ability_id",
+      "name": "Ghost Walker",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wind_up_ability_id",
+      "name": "Wind Up",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wind_up_active_ability_id",
+      "name": "Wind Up",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "undo_windup_ability_id",
+      "name": "Wind Up Undo",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sheep_ability_ability_id",
+      "name": "Sheep",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hypercarry_wumbo_ability_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "hypercarry_attack_speed_wumbo_ability_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "rotating_potions_ability_id",
+      "name": "Alchemy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "rotating_potion_heal_ability_id",
+      "name": "Rotating Potion Heal",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "rotating_potion_mana_ability_id",
+      "name": "Rotating Potion Mana",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "rotating_potion_atkspd_ability_id",
+      "name": "Rotating Potion Atkspd",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "grand_alchemy_ability_id",
+      "name": "Grand Alchemy",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "giga_mimic_ability_id",
+      "name": "Giga Mimic",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wolverine_ability_id",
+      "name": "Wolverine",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "wolverine_effect_ability_id",
+      "name": "Wolverine",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sniper_ability_id",
+      "name": "Sniper",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "sniper_effect_ability_id",
+      "name": "Sniper",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "portal_of_trash_ability_id",
+      "name": "Portal of Trash",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "heroic_portal_of_trash_ability_id",
+      "name": "Portal of Trash",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "buzzinator_ability_id",
+      "name": "Buzzinator",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "buzzinator_effect_ability_id",
+      "name": "Buzzinator",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "buzzinator_aspd_ability_id",
+      "name": "Buzzinator",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "eternal_flame_ability_id",
+      "name": "Eternal Flame",
+      "detail": ""
+    },
+    {
+      "kind": "ability",
+      "id": "unleashed_eternal_flame_ability_id",
+      "name": "Eternal Flame",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "amplify_magic_buff_id",
+      "name": "Amplify Magic",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "molten_shield_buff_id",
+      "name": "Molten Shield",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "energize_buff_id",
+      "name": "Energize",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "overcharge_buff_id",
+      "name": "Mythium Core",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mark_target_buff_id",
+      "name": "Mark Target",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "fragrance_buff_id",
+      "name": "Fragrance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "noxious_scent_buff_id",
+      "name": "Noxious Scent",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "frenzy_buff_id",
+      "name": "Skeletal Regeneration",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "killing_spree_buff_id",
+      "name": "Killing Spree",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mindwarp_buff_id",
+      "name": "Mindwarp",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "pet_buff_id",
+      "name": "Pet",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "cannibalism_buff_id",
+      "name": "Cannibalism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "skull_stew_buff_id",
+      "name": "Skull Stew",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "stunned_buff_id",
+      "name": "Stunned",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "healing_aura_buff_id",
+      "name": "Healing Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "protection_aura_buff_id",
+      "name": "Safety Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leadership_aura_buff_id",
+      "name": "Leadership Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "villainy_buff_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "blood_rush_buff_id",
+      "name": "Blood Rush",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "kraken_poison_buff_id",
+      "name": "Kraken Poison",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "build_buff_id",
+      "name": "Build",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "newly_deployed_buff_id",
+      "name": "Newly Deployed",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "delusion_buff_id",
+      "name": "Delusion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "combustion_buff_id",
+      "name": "Combustion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "crushing_blow_buff_id",
+      "name": "Crushing Blow",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "fatality_buff_id",
+      "name": "Fatality",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "stone_form_buff_id",
+      "name": "Stone Form",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "anaphylaxis_buff_id",
+      "name": "Anaphylaxis",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "council_buff_id",
+      "name": "Council",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "natures_touch_buff_id",
+      "name": "Nature\u0027s Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "venomous_spit_buff_id",
+      "name": "Bufotoxin",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "prismatic_shield_buff_id",
+      "name": "Prismatic Shield",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "boss_unit_buff_id",
+      "name": "Boss Unit",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "amplify_magic_caster_buff_id",
+      "name": "Amplify Magic",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "cannibalism_caster_buff_id",
+      "name": "Cannibalism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "council_caster_buff_id",
+      "name": "Council",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "fragrance_caster_buff_id",
+      "name": "Fragrance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "noxious_scent_caster_buff_id",
+      "name": "Noxious Scent",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "energize_caster_buff_id",
+      "name": "Energize",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mythium_core_caster_buff_id",
+      "name": "Mythium Core",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "healing_aura_caster_buff_id",
+      "name": "Healing Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leadership_aura_caster_buff_id",
+      "name": "Leadership Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "safety_aura_caster_buff_id",
+      "name": "Safety Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leech_buff_id",
+      "name": "Leech",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leech_caster_buff_id",
+      "name": "Leech",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leaked_unit_buff_id",
+      "name": "Leaked Unit",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "overheat_buff_id",
+      "name": "Overheat",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "haste_buff_id",
+      "name": "AOE Reduction",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wither_buff_id",
+      "name": "Wither",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "maul_buff_id",
+      "name": "Maul",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "fragrance_boss_buff_id",
+      "name": "Fragrance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "noxious_scent_boss_buff_id",
+      "name": "Noxious Scent",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mark_target_boss_buff_id",
+      "name": "Mark Target",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "healing_aura_boss_buff_id",
+      "name": "Healing Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "lacerate_buff_id",
+      "name": "Lacerate",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "lacerate_boss_buff_id",
+      "name": "Lacerate",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "maul_boss_buff_id",
+      "name": "Maul",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "death_stare_boss_buff_id",
+      "name": "Death Stare",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "kraken_poison_boss_buff_id",
+      "name": "Kraken Poison",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "stone_form_new_buff_id",
+      "name": "Stone Skin",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aerial_command_caster_buff_id",
+      "name": "Aerial Command",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aerial_command_buff_id",
+      "name": "Aerial Command",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mythium_core_melee_buff_id",
+      "name": "Mythium Core",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "energize_melee_buff_id",
+      "name": "Energize",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "indomitable_buff_id",
+      "name": "Indomitable",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "nature_boss_buff_id",
+      "name": "Nature\u0027s Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "granddaddy_ability_buff_id",
+      "name": "Reconstructive Exoskeleton",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "paraphylaxis_buff_id",
+      "name": "Paraphylaxis",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leadership_boss_buff_id",
+      "name": "Leadership Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "impale_new_buff_id",
+      "name": "Impale",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "impale_boss_buff_id",
+      "name": "Impale",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "savior_buff_id",
+      "name": "Savior",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "heroism_aura_buff_id",
+      "name": "Heroism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "heroism_aura_caster_buff_id",
+      "name": "Heroism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "death_stare_buff_id",
+      "name": "Death Stare",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "villainy_ranged_buff_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "villainy_caster_buff_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "hero_buff_id",
+      "name": "Hero",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "villain_buff_id",
+      "name": "Villain",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sacrifice_buff_id",
+      "name": "Sacrifice",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sorcery_caster_buff_id",
+      "name": "Sorcery",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sorcerer_buff_id",
+      "name": "Sorcerer",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sorcery_buff_id",
+      "name": "Sorcery",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ambush_buff_id",
+      "name": "Ambush",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "harden_active_buff_id",
+      "name": "Harden (Active)",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "harden_recovering_buff_id",
+      "name": "Harden (Recovering)",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "stimpack_buff_id",
+      "name": "Stimpack",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "generator_buff_id",
+      "name": "Generator",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ionic_force_buff_id",
+      "name": "Ionic Force",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "cell_regrowth_buff_id",
+      "name": "Cell Regrowth",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "booster_buff_id",
+      "name": "Booster",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sprint_buff_id",
+      "name": "Sprint",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "delusion_boss_buff_id",
+      "name": "Delusion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "resonance_buff_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "resonance_caster_buff_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shell_shock_buff_id",
+      "name": "Shell Shock",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "delicacy_buff_id",
+      "name": "Delicacy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shell_shock_boss_buff_id",
+      "name": "Shell Shock",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "dark_ritual_buff_id",
+      "name": "Dark Ritual",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "resonance_cosmetic_buff_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "thick_hide_buff_id",
+      "name": "Thick Hide",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "elite_fisherman_buff_id",
+      "name": "Elite Fisherman",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "vampire_buff_id",
+      "name": "Vampire",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "vampirism_aura_buff_id",
+      "name": "Vampirism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "vampirism_aura_caster_buff_id",
+      "name": "Vampirism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "vampirism_aura_dummy_buff_id",
+      "name": "Vampirism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "invulnerable_buff_id",
+      "name": "Invulnerable",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "incubation_buff_id",
+      "name": "Incubation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "prematurely_hatched_buff_id",
+      "name": "Prematurely Hatched",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "incubation_phase_2_buff_id",
+      "name": "Incubation (Phase 2)",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "incubation_phase_3_buff_id",
+      "name": "Incubation (Phase 3)",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "invigorate_buff_id",
+      "name": "Invigorate",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "treasure_hunt_buff_id",
+      "name": "Treasure Hunt",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "insatiable_hunger_buff_id",
+      "name": "Insatiable Hunger",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "acrobatics_buff_id",
+      "name": "Acrobatics",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "dominion_buff_id",
+      "name": "Dominion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "entourage_buff_id",
+      "name": "Entourage",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "gaia_shield_buff_id",
+      "name": "Gaia Shield",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "king_upgraded_attack_buff_id",
+      "name": "Upgrade King Attack",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "king_upgraded_regen_buff_id",
+      "name": "Upgrade King Regen",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "king_upgraded_spell_buff_id",
+      "name": "Upgrade King Spell",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "immolation_caster_buff_id",
+      "name": "Immolation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "permanent_immolation_caster_buff_id",
+      "name": "Immolation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "giant_slayer_buff_id",
+      "name": "Giant Slayer",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "fury_buff_id",
+      "name": "Fury",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "immolation_cosmetic_buff_buff_id",
+      "name": "Immolation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "lightning_hammer_caster_buff_id",
+      "name": "Lightning Hammer",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "chain_frost_buff_id",
+      "name": "Chain Frost",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "punching_bag_buff_id",
+      "name": "Punching Bag",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "stampede_buff_id",
+      "name": "Charging",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "stampede_target_buff_id",
+      "name": "Stampede",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "thunderous_charge_buff_id",
+      "name": "Thunderous Charge",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "thunderous_charging_buff_id",
+      "name": "Charging",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ancient_power_buff_id",
+      "name": "Ancient Power",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "tantrum_buff_id",
+      "name": "Tantrum",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "spirit_offering_buff_id",
+      "name": "Spirit Offering",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "spirit_offering_cosmetic_buff_id",
+      "name": "Spirit Offering Cosmetic",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "arm_with_shuriken_buff_id",
+      "name": "Arm With Shuriken",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "granite_skin_buff_id",
+      "name": "Granite Skin",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "protector_buff_id",
+      "name": "Protector",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "protection_aura_spell_buff_id",
+      "name": "Protection Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "protection_aura_spell_caster_buff_id",
+      "name": "Protection Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "guardian_angel_caster_buff_id",
+      "name": "Guardian Angel",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "guardian_angel_buff_id",
+      "name": "Guardian Angel",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "magician_buff_id",
+      "name": "Magician",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "magic_aura_caster_buff_id",
+      "name": "Magic Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "magic_aura_buff_id",
+      "name": "Magic Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shuriken_cyclone_buff_id",
+      "name": "Shuriken Cyclone",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shuriken_glow_buff_id",
+      "name": "Shuriken Glow",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shuriken_used_buff_id",
+      "name": "Arm With Shuriken",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shuriken_cyclone_used_buff_id",
+      "name": "Shuriken Cyclone",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shallow_grave_buff_id",
+      "name": "Shallow Grave",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shallow_grave_ghost_buff_id",
+      "name": "Shallow Grave Ghost",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shallow_grave_ghost_red_buff_id",
+      "name": "Shallow Grave Ghost Red",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "king_x2_haste_buff_id",
+      "name": "King X2 Haste",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "council_antler_buff_id",
+      "name": "Council",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ionic_force_aspd_buff_id",
+      "name": "Ionic Force",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wintry_touch_caster_buff_id",
+      "name": "Wintry Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wintry_touch_buff_id",
+      "name": "Wintry Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wintry_touch_boss_buff_id",
+      "name": "Wintry Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "frozen_veil_caster_buff_id",
+      "name": "Frozen Veil",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "frozen_veil_buff_id",
+      "name": "Frozen Veil",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "frozen_veil_boss_buff_id",
+      "name": "Frozen Veil",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "nimble_feet_buff_id",
+      "name": "Nimble Feet",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "blood_price_buff_id",
+      "name": "Blood Price",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "indomitable_red_buff_id",
+      "name": "Indomitable",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "resonance_soul_gate_buff_id",
+      "name": "Resonance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "unchained_rage_buff_id",
+      "name": "Unchained Rage",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mana_blessing_full_mana_buff_id",
+      "name": "Mana Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mana_miracle_full_mana_buff_id",
+      "name": "Mana Miracle",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "acrobatics_harpy_buff_id",
+      "name": "Acrobatics",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "nekomata_max_stacks_buff_id",
+      "name": "Nekomata Max Stacks",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "titan_buff_id",
+      "name": "Titan",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "pulverize_buff_id",
+      "name": "Pulverize",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "pulverizer_buff_id",
+      "name": "Pulverizer",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "titan_caster_buff_id",
+      "name": "Titan",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "harden_active_golem_buff_id",
+      "name": "Crystalize (Active)",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "harden_recovering_golem_buff_id",
+      "name": "Crystalize (Recovering)",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "eggsack_damage_reduction_buff_id",
+      "name": "Eggsack Damage Reduction",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_a_buff_id",
+      "name": "4v4_wave_17",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_b_buff_id",
+      "name": "4v4_wave_18",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_c_buff_id",
+      "name": "4v4_wave_19",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_d_buff_id",
+      "name": "4v4_wave_20",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sorcerer_single_target_buff_id",
+      "name": "Sorcerer",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sorcerer_single_target_caster_buff_id",
+      "name": "Sorcerer",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "solar_flare_buff_id",
+      "name": "Solar Flare",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "solar_flare_arc_of_justice_buff_id",
+      "name": "Solar Flare",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "bulked_up_buff_id",
+      "name": "Bulked Up",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sea_legs_buff_id",
+      "name": "Sea Legs",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sacred_sanctuary_buff_id",
+      "name": "Sacred Sanctuary",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "monarchy_buff_id",
+      "name": "Monarchy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "eternal_monarchy_buff_id",
+      "name": "Eternal Monarchy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "scallywag_buff_id",
+      "name": "Scallywag",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_e_buff_id",
+      "name": "4v4_wave_21",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_05_buff_id",
+      "name": "4v4_wave_05",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_6_buff_id",
+      "name": "4v4_wave_06",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_7_buff_id",
+      "name": "4v4_wave_07",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_8_buff_id",
+      "name": "4v4_wave_08",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_9_buff_id",
+      "name": "4v4_wave_09",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_10_buff_id",
+      "name": "4v4_wave_10",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_11_buff_id",
+      "name": "4v4_wave_11",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_12_buff_id",
+      "name": "4v4_wave_12",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_13_buff_id",
+      "name": "4v4_wave_13",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_14_buff_id",
+      "name": "4v4_wave_14",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_15_buff_id",
+      "name": "4v4_wave_15",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "4v4_wave_16_buff_id",
+      "name": "4v4_wave_16",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aegis_buff_id",
+      "name": "Aegis",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aegis_maxed_buff_id",
+      "name": "Aegis Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "final_judgment_buff_id",
+      "name": "Final Judgment",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "final_judgment_maxed_buff_id",
+      "name": "Final Judgment Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shuriken_cyclone_glow_buff_id",
+      "name": "Shuriken Cyclone Glow",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "plunder_buff_id",
+      "name": "Plunder",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "full_throttle_buff_id",
+      "name": "Full Throttle",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "bullet_rain_buff_id",
+      "name": "Bullet Rain",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aerial_command_masks_buff_id",
+      "name": "Aerial Command",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aerial_command_hell_raiser_buff_id",
+      "name": "Aerial Command",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "villainy_ranged_boss_buff_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sprint_2v2_buff_id",
+      "name": "Sprint",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "battle_scars_buff_id",
+      "name": "Battle Scars",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "hypercarry_buff_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "hypercarry_caster_buff_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "divine_blessing_buff_id",
+      "name": "Divine Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "divine_blessing_caster_buff_id",
+      "name": "Divine Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "divine_blessing_caster_2_buff_id",
+      "name": "Divine Blessing",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "battle_scars_aspd_buff_id",
+      "name": "Battle Scars",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "protection_aura_spell_caster_revived_buff_id",
+      "name": "Protection Aura",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "dual_build_fighter_buff_id",
+      "name": "Dual Build",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "superbloom_buff_id",
+      "name": "Superbloom",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "glacial_touch_buff_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "glacial_touch_caster_buff_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "glacial_touch_target_buff_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "glacial_touch_caster_extra_vfx_buff_id",
+      "name": "Glacial Touch Caster Extra VFX",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "final_judgment_splash_stacks_buff_id",
+      "name": "Final Judgment Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aegis_splash_stacks_buff_id",
+      "name": "Aegis Maxed",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "hidden_tutorial_hp_buff_id",
+      "name": "Hidden Tutorial HP",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "invigorate_azeria_buff_id",
+      "name": "Invigorate",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "blade_storm_buff_id",
+      "name": "Blade Storm",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "soul_gate_reduced_healing_buff_id",
+      "name": "Reduced Healing",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "dancing_snake_texture_buff_id",
+      "name": "Dancing Snake Texture",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "campaign_2_2_ancient_power_buff_id",
+      "name": "Ancient Power",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "cobra_venom_buff_id",
+      "name": "Cobra Venom",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "campaign_2_4_balance_hotfix_buff_id",
+      "name": "Balance Hotfix",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "testosterone_buff_id",
+      "name": "Testosterone",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "executive_chef_buff_id",
+      "name": "Executive Chef",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "megafauna_buff_id",
+      "name": "Megafauna",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ursa_bow_buff_id",
+      "name": "Ursa Bow",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "annihilator_texture_buff_id",
+      "name": "Annihilator Texture",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "reduced_power_buff_id",
+      "name": "Reduced Power",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "full_power_buff_id",
+      "name": "Full Power",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "giga_annihilator_texture_buff_id",
+      "name": "Giga Annihilator Texture",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "plasma_bolts_buff_id",
+      "name": "Plasma Bolts",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "plasma_bolts_upgrade_buff_id",
+      "name": "Plasma Bolts",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "testosterone_drake_buff_id",
+      "name": "Testosterone",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "insatiable_hunger_aspd_buff_id",
+      "name": "Insatiable Hunger",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "insatiable_hunger_size_only_buff_id",
+      "name": "Insatiable Hunger",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "campaign_2_4_balance_hotfix_hard_buff_id",
+      "name": "Balance Hotfix",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "gigantism_buff_id",
+      "name": "Gigantism",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "dominion_hidden_buff_id",
+      "name": "Dominion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "hydra_hidden_buff_id",
+      "name": "Hydra",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "gatling_hidden_buff_id",
+      "name": "Gatling Gun",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "vulcan_hidden_buff_id",
+      "name": "Vulcan Cannon",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "rapid_fire_buff_id",
+      "name": "Rapid Fire",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shadowbreeder_buff_id",
+      "name": "Shadowbreeder",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "hatebreeder_buff_id",
+      "name": "Hatebreeder",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "tenacity_buff_id",
+      "name": "Tenacity",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "exuberance_buff_id",
+      "name": "Exuberance",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "devotion_buff_id",
+      "name": "Devotion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "original_sin_buff_id",
+      "name": "Original Sin",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "exuberance_stacks_only_buff_id",
+      "name": "Exuberance (Stacks Only)",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "forbidden_fruit_caster_buff_id",
+      "name": "Forbidden Fruit",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "devotion_caster_buff_id",
+      "name": "Devotion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wolf_prey_buff_id",
+      "name": "Wolf Prey",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "short_selling_buff_id",
+      "name": "Short Selling",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "pot_o_honey_buff_id",
+      "name": "Pot O Honey",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "stone_legs_buff_id",
+      "name": "Stone Legs",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "pet_degen_buff_id",
+      "name": "Pet",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "plasma_decay_boss_buff_id",
+      "name": "Plasma Decay",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "plasma_decay_buff_id",
+      "name": "Plasma Decay",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "unyielding_spirit_buff_id",
+      "name": "Unyielding Spirit Old",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "master_conjurer_buff_id",
+      "name": "Master Conjurer",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aviation_buff_id",
+      "name": "Aviation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "air_supremacy_buff_id",
+      "name": "Air Supremacy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "allergy_season_buff_id",
+      "name": "Allergy Season",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "allergy_attack_buff_id",
+      "name": "Allergy Attack",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "damnation_buff_id",
+      "name": "Damnation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "eternal_damnation_buff_id",
+      "name": "Eternal Damnation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "time_dilation_buff_id",
+      "name": "Time Dilation",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "compound_interest_buff_id",
+      "name": "Compound Interest",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "aggressive_portfolio_buff_id",
+      "name": "Aggressive Portfolio",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "shady_supplier_buff_id",
+      "name": "Shady Supplier",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "champion_buff_id",
+      "name": "Champion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "glacial_touch_boss_buff_id",
+      "name": "Glacial Touch",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "unyielding_spirit_dodge_buff_id",
+      "name": "Unyielding Spirit",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "giga_merc_buff_id",
+      "name": "Giga Merc",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leak_2_win_heal_buff_id",
+      "name": "Leak 2 Win",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "leak_2_win_damage_buff_id",
+      "name": "Leak 2 Win",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "champion_click_me_buff_id",
+      "name": "Champion",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "kingsguard_buff_id",
+      "name": "Kingsguard",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "giga_merc_stack_buff_id",
+      "name": "Giga Merc",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "unchained_rage_final_form_buff_id",
+      "name": "Unchained Rage Final Form",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "feast_buff_id",
+      "name": "Feast",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "villainy_melee_boss_buff_id",
+      "name": "Villainy",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "mudman_hidden_buff_buff_id",
+      "name": "Mudman Hidden Buff",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "harden_hidden_buff_id",
+      "name": "Harden",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "smite_buff_id",
+      "name": "Smite",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "artillery_buff_id",
+      "name": "Artillery",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "emp_buff_id",
+      "name": "EMP",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "executioner_buff_id",
+      "name": "Executioner",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "executioner_caster_buff_id",
+      "name": "Executioner",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "executioner_cosmetic_buff_id",
+      "name": "Executioner Gold",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "slime_propagation_cosmetic_buff_id",
+      "name": "Slime Propagation Cosmetic",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "atomic_acceleration_buff_id",
+      "name": "Atomic Acceleration",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "superbloom_hidden_buff_id",
+      "name": "Superbloom",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "pulverize_aspd_buff_id",
+      "name": "Pulverize",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "superbloom_hidden10_buff_id",
+      "name": "Superbloom Hidden10",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "superbloom_hidden20_buff_id",
+      "name": "Superbloom Hidden20",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "superbloom_hidden5_buff_id",
+      "name": "Superbloom Hidden5",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "radiant_shielding_buff_id",
+      "name": "Radiant Shielding",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "superbloom_hidden2_buff_id",
+      "name": "Superbloom Hidden2",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "trium_of_power_buff_id",
+      "name": "Trium Of Power",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ogre_rage_buff_id",
+      "name": "Rage",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "unyielding_spirit_wave_scaling_buff_id",
+      "name": "Unyielding Spirit Wave Scaling",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "evolve_buff_id",
+      "name": "Evolve",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ace_buff_id",
+      "name": "Ace",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "evolve_health_buff_id",
+      "name": "Evolve",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ace_health_buff_id",
+      "name": "Ace",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "ghost_walker_buff_id",
+      "name": "Ghost Walker",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wind_up_buff_buff_id",
+      "name": "Wind Up",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sheep_buff_id",
+      "name": "Sheep",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "hypercarry_caster_wumbo_buff_id",
+      "name": "Hypercarry",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "giga_merc_stack_mimic_buff_id",
+      "name": "Giga Merc",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "rotating_potion_atkspd_buff_id",
+      "name": "Rotating Potions",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "rotating_potion_mana_buff_id",
+      "name": "Rotating Potions",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wolverine_click_me_buff_id",
+      "name": "Wolverine",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wolverine_cosmetic_buff_id",
+      "name": "Wolverine",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "wolverine_buff_buff_id",
+      "name": "Wolverine",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sniper_buff_id",
+      "name": "Sniper",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sniper_atkspd_buff_id",
+      "name": "Sniper",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "sniper_clickme_buff_id",
+      "name": "Sniper",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "buzzinator_clickme_buff_id",
+      "name": "Buzzinator",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "buzzinator_buff_id",
+      "name": "Buzzinator",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "buzzinator_aspd_buff_id",
+      "name": "Buzzinator",
+      "detail": ""
+    },
+    {
+      "kind": "buff",
+      "id": "eternal_flame_buff_id",
+      "name": "Eternal Flame",
+      "detail": ""
+    },
+    {
+      "kind": "wave",
+      "id": "level1_wave_id",
+      "name": "Crabs",
+      "detail": "wave 1"
+    },
+    {
+      "kind": "wave",
+      "id": "level2_wave_id",
+      "name": "Hoppers",
+      "detail": "wave 3"
+    },
+    {
+      "kind": "wave",
+      "id": "level3_wave_id",
+      "name": "Scorpions",
+      "detail": "wave 5"
+    },
+    {
+      "kind": "wave",
+      "id": "level4_wave_id",
+      "name": "Quill Shooters",
+      "detail": "wave 11"
+    },
+    {
+      "kind": "wave",
+      "id": "level5_wave_id",
+      "name": "Flying Chickens",
+      "detail": "wave 4"
+    },
+    {
+      "kind": "wave",
+      "id": "level6_wave_id",
+      "name": "Rockos",
+      "detail": "wave 6"
+    },
+    {
+      "kind": "wave",
+      "id": "level7_wave_id",
+      "name": "Mantises",
+      "detail": "wave 12"
+    },
+    {
+      "kind": "wave",
+      "id": "level8_wave_id",
+      "name": "Dire Toads",
+      "detail": "wave 19"
+    },
+    {
+      "kind": "wave",
+      "id": "level9_wave_id",
+      "name": "Wales",
+      "detail": "wave 2"
+    },
+    {
+      "kind": "wave",
+      "id": "level10_wave_id",
+      "name": "Granddaddy",
+      "detail": "wave 10"
+    },
+    {
+      "kind": "wave",
+      "id": "level11_wave_id",
+      "name": "Carapaces",
+      "detail": "wave 9"
+    },
+    {
+      "kind": "wave",
+      "id": "level12_wave_id",
+      "name": "Kobras",
+      "detail": "wave 8"
+    },
+    {
+      "kind": "wave",
+      "id": "level13_wave_id",
+      "name": "Metal Dragons",
+      "detail": "wave 17"
+    },
+    {
+      "kind": "wave",
+      "id": "level14_wave_id",
+      "name": "Wale Chiefs",
+      "detail": "wave 18"
+    },
+    {
+      "kind": "wave",
+      "id": "level15_wave_id",
+      "name": "Killer Slugs",
+      "detail": "wave 14"
+    },
+    {
+      "kind": "wave",
+      "id": "level16_wave_id",
+      "name": "Quadrapuses",
+      "detail": "wave 15"
+    },
+    {
+      "kind": "wave",
+      "id": "level17_wave_id",
+      "name": "Drill Golems",
+      "detail": "wave 13"
+    },
+    {
+      "kind": "wave",
+      "id": "level18_wave_id",
+      "name": "Sludges",
+      "detail": "wave 7"
+    },
+    {
+      "kind": "wave",
+      "id": "level19_wave_id",
+      "name": "Cardinals",
+      "detail": "wave 16"
+    },
+    {
+      "kind": "wave",
+      "id": "level20_wave_id",
+      "name": "Maccabeus",
+      "detail": "wave 20"
+    },
+    {
+      "kind": "wave",
+      "id": "level21_wave_id",
+      "name": "Legion Lord",
+      "detail": "wave 21"
+    },
+    {
+      "kind": "wave",
+      "id": "level0_wave_id",
+      "name": "Empty",
+      "detail": "wave 0"
+    },
+    {
+      "kind": "emote",
+      "id": "100",
+      "name": "100",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "200iq",
+      "name": "200iq",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "2kxaocSTONKS",
+      "name": "2kxaocSTONKS",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "4fun",
+      "name": "4fun",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "aatrocityLetsGo",
+      "name": "aatrocityLetsGo",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "angry",
+      "name": "angry",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "astonished",
+      "name": "astonished",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "beer",
+      "name": "beer",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "boxboxCheer",
+      "name": "boxboxCheer",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "broken_heart",
+      "name": "broken_heart",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "brolyGiggle",
+      "name": "brolyGiggle",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "calculated",
+      "name": "calculated",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "care",
+      "name": "care",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "cash",
+      "name": "cash",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "cheer",
+      "name": "cheer",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "cheers",
+      "name": "cheers",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "clap",
+      "name": "clap",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "clown",
+      "name": "clown",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "coldface",
+      "name": "coldface",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "coolBrute",
+      "name": "coolBrute",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "cry",
+      "name": "cry",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "dino",
+      "name": "dino",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "doofFiesta",
+      "name": "doofFiesta",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "drachirWHAT",
+      "name": "drachirWHAT",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "eggwon",
+      "name": "eggwon",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "emo",
+      "name": "emo",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "emo_sunglasses",
+      "name": "emo_sunglasses",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "evil_money",
+      "name": "evil_money",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "eyes",
+      "name": "eyes",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "fast",
+      "name": "fast",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "fiesta",
+      "name": "fiesta",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "fine",
+      "name": "fine",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "flame",
+      "name": "flame",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "flex",
+      "name": "flex",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "frowning",
+      "name": "frowning",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "galaxybrain",
+      "name": "galaxybrain",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "gigachad",
+      "name": "gigachad",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "gk",
+      "name": "gk",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "grimacing",
+      "name": "grimacing",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "heart",
+      "name": "heart",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "hearthands",
+      "name": "hearthands",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "heart_eyes",
+      "name": "heart_eyes",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "hehe",
+      "name": "hehe",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "huff",
+      "name": "huff",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "innocent",
+      "name": "innocent",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "joy",
+      "name": "joy",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "JULES",
+      "name": "JULES",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "julianOHNO",
+      "name": "julianOHNO",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "kalm",
+      "name": "kalm",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "kappa",
+      "name": "kappa",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "kingdanzz",
+      "name": "kingdanzz",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "laughing",
+      "name": "laughing",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "lucyDizzy",
+      "name": "lucyDizzy",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "lwonSMAR",
+      "name": "lwonSMAR",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "melting_face",
+      "name": "melting_face",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "metal",
+      "name": "metal",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "mild_panic",
+      "name": "mild_panic",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "money",
+      "name": "money",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "monkey",
+      "name": "monkey",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "monocle",
+      "name": "monocle",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "moon",
+      "name": "moon",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "mrslickinsRespectable",
+      "name": "mrslickinsRespectable",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "nauseated",
+      "name": "nauseated",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "nerd",
+      "name": "nerd",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "niceluck",
+      "name": "niceluck",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "ninja",
+      "name": "ninja",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "notme",
+      "name": "notme",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "o7",
+      "name": "o7",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "ofmaNerdge",
+      "name": "ofmaNerdge",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "ok_hand",
+      "name": "ok_hand",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "open_mouth",
+      "name": "open_mouth",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "ostrich",
+      "name": "ostrich",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "panik",
+      "name": "panik",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pennyLeak",
+      "name": "pennyLeak",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pennyPog",
+      "name": "pennyPog",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pennyShiko",
+      "name": "pennyShiko",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "phew",
+      "name": "phew",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pirateflag",
+      "name": "pirateflag",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pirateship",
+      "name": "pirateship",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pleading",
+      "name": "pleading",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pogchamp",
+      "name": "pogchamp",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "poop",
+      "name": "poop",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "pray",
+      "name": "pray",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "proleak",
+      "name": "proleak",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "raised_hands",
+      "name": "raised_hands",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "relieved",
+      "name": "relieved",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "rip",
+      "name": "rip",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "rocket",
+      "name": "rocket",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "rofl",
+      "name": "rofl",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "sadge",
+      "name": "sadge",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "schn3rd",
+      "name": "schn3rd",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "skovSmug",
+      "name": "skovSmug",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "skull",
+      "name": "skull",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "smile",
+      "name": "smile",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "smiley",
+      "name": "smiley",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "smiling_face_with_tear",
+      "name": "smiling_face_with_tear",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "smirk",
+      "name": "smirk",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "sob",
+      "name": "sob",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "stare",
+      "name": "stare",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "starstruck",
+      "name": "starstruck",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "stuck_out_tongue",
+      "name": "stuck_out_tongue",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "sunglasses",
+      "name": "sunglasses",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "sus",
+      "name": "sus",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "sweat",
+      "name": "sweat",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "sweat_smile",
+      "name": "sweat_smile",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "sweet",
+      "name": "sweet",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "thinking",
+      "name": "thinking",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "thumbs_down",
+      "name": "thumbs_down",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "thumbs_up",
+      "name": "thumbs_up",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "tohoStarve",
+      "name": "tohoStarve",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "tools",
+      "name": "tools",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "toosmart",
+      "name": "toosmart",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "unamused",
+      "name": "unamused",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "waldo",
+      "name": "waldo",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "wave",
+      "name": "wave",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "weary",
+      "name": "weary",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "wink",
+      "name": "wink",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "wirklichZornig",
+      "name": "wirklichZornig",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "woozy",
+      "name": "woozy",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "wp",
+      "name": "wp",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "wpgg",
+      "name": "wpgg",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "yay",
+      "name": "yay",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "yohoho",
+      "name": "yohoho",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "zzz",
+      "name": "zzz",
+      "detail": ""
+    },
+    {
+      "kind": "emote",
+      "id": "CheerfulGameCoach",
+      "name": "CheerfulGameCoach",
+      "detail": "with the Cheerful Game Coach"
+    },
+    {
+      "kind": "emote",
+      "id": "DarthGameCoach",
+      "name": "DarthGameCoach",
+      "detail": "with the Darth Game Coach"
+    },
+    {
+      "kind": "emote",
+      "id": "PirateCoach",
+      "name": "PirateCoach",
+      "detail": "with the Pirate Coach"
+    },
+    {
+      "kind": "emote",
+      "id": "200IQCoach",
+      "name": "200IQCoach",
+      "detail": "with the 200 IQ Coach"
+    },
+    {
+      "kind": "emote",
+      "id": "DudeCoach",
+      "name": "DudeCoach",
+      "detail": "with the Dude Coach"
+    },
+    {
+      "kind": "emote",
+      "id": "GameCat",
+      "name": "GameCat",
+      "detail": "with the Game Cat"
+    },
+    {
+      "kind": "emote",
+      "id": "GameClown",
+      "name": "GameClown",
+      "detail": "with the Game Clown"
+    },
+    {
+      "kind": "emote",
+      "id": "SgtCoach",
+      "name": "SgtCoach",
+      "detail": "with the Sgt Coach"
+    }
+  ]
+}

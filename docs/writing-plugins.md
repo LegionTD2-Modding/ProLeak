@@ -4,9 +4,9 @@ icon: material/folder-cog
 
 # Plugin basics
 
-A plugin is a folder in `ProLeak/plugins/` holding a `plugin.yml` and Python files. The folder
-name is the plugin id. [Your first plugin](first-plugin.md) makes one step by step, and this page
-describes each part.
+A plugin is a folder in `ProLeak/plugins/` containing `plugin.yml` and Python files. Its folder
+name is the plugin ID. [Your first plugin](first-plugin.md) walks through creating one, and this
+page describes each component.
 
 ```tree
 ProLeak/plugins/
@@ -42,31 +42,30 @@ settings:
 | `version` | yes | Semantic version of the plugin. |
 | `author` | yes | Author name. |
 | `description` | no | One line for the Mods menu. |
-| `proleak` | yes | Range of ProLeak versions the plugin works with. Outside it the plugin is `unavailable`. |
-| `icon` | no | A PNG or JPG in the plugin's folder, such as `art/icon.png`, at most 512 KB. The Mods menu shows it on the plugin's left and the [plugin list](plugins.md) beside its name (both show ProLeak's helmet for a plugin without one). ProLeak leaves out a file that is missing, larger or not a picture. |
-| `card` | no | A PNG or JPG in the plugin's folder, such as `card.png`, at most 2 MB, in the game's 300 by 422 card shape. Each [game mode](modes.md) the plugin registers shows it on its card, unless the mode gives an `image` of its own. A mode whose card file is missing fails to register. |
+| `proleak` | yes | Supported ProLeak version range. The plugin is `unavailable` outside this range. |
+| `icon` | no | A PNG or JPG in the plugin folder, such as `art/icon.png`, up to 512 KB. Displayed beside the plugin in the Mods menu and [plugin list](plugins.md). Both use ProLeak's helmet if no valid icon is available. Missing, oversized or non-image files are ignored. |
+| `card` | no | A PNG or JPG in the plugin folder, such as `card.png`, up to 2 MB, with the game's 300 by 422 proportions. Used for each registered [game mode](modes.md) unless it provides its own `image`. A mode with a missing card file fails to register. |
 | `entry` | no | Python file to import, `main.py` by default. |
 | `depends` | no | List of `<id> <range>`. Dependencies load first. |
 | `update` | no | `github: owner/repo`, the plugin's repository. A registry install checks it against the registry entry (see [Publishing plugins](publishing.md)). |
 | `settings` | no | Settings declared in the manifest, as an alternative to `settings.add` (see [Plugin settings](plugin-settings.md#settings-in-pluginyml)). |
 
-ProLeak validates the manifest before running any Python. An unknown key, a missing required
-key or a bad value refuses the plugin, and the Mods menu shows the key and the reason.
+ProLeak validates the manifest before running Python code. Unknown keys, missing required keys
+and invalid values cause the plugin to be rejected. The Mods menu identifies the key and reason.
 
 !!! note "Two ids, one module"
 
-    Two plugin ids can map to the same Python module name (`a.b` and `a-b` both become
-    `proleak_plugins.a_b`). The plugin later in load order is then refused, with a reason naming
-    the other one.
+    Two plugin IDs can map to the same Python module name (`a.b` and `a-b` both become
+    `proleak_plugins.a_b`). The plugin loaded later is rejected, with a reason identifying the
+    conflicting plugin.
 
 ## Loading and unloading
 
-ProLeak imports the entry file inside the package `proleak_plugins.<id>` (with `.` and `-` in
-the id turned into `_`), so files in the plugin folder import each other with relative imports
-(`from .waves import describe`). A `vendor/` folder inside the plugin goes on `sys.path` for
-pure-Python dependencies.
+ProLeak imports the entry file into `proleak_plugins.<id>`, replacing `.` and `-` in the ID with
+`_`. Files in the plugin folder can use relative imports (`from .waves import describe`). If
+present, `vendor/` is added to `sys.path` for pure-Python dependencies.
 
-A plugin goes through these steps, and the Mods menu shows the state it ends in:
+Plugin loading follows these steps. The Mods menu shows the resulting state:
 
 ```mermaid
 flowchart TD
@@ -77,7 +76,7 @@ flowchart TD
   OK -->|disable, reload, update, quit...| U["on_unload(reason), then everything<br/>the plugin registered is removed"]
 ```
 
-Two optional functions in the entry file run as the plugin loads and unloads:
+The entry file can define two optional functions called during loading and unloading:
 
 ```python
 from proleak import log
@@ -92,14 +91,15 @@ def on_unload(reason):
         log.info("a new version takes over")
 ```
 
-Only the entry file's functions run. A plugin split into modules calls the others' from its entry
-file (`def on_load(ctx): client.on_load(ctx)`). With no `on_load` in the entry file, ProLeak logs a
-warning for each other module's `on_load`, which would never run.
+ProLeak calls these functions only in the entry file. If your plugin has multiple modules, call
+their functions from the entry file (`def on_load(ctx): client.on_load(ctx)`). If the entry file
+has no `on_load`, ProLeak logs a warning for each other module with an `on_load` that will never
+run.
 
-A plugin loads when the game starts, and again whenever the player turns it on or reloads it, in
-the menus or in the middle of a game. Setup that belongs to a game goes in a function decorated
-with [`@game.on_start`](modules.md#game): it runs as each game starts, and once at the next frame
-when the plugin loads while a game is already on.
+Plugins load at game startup and whenever the player enables or reloads them, in menus or during
+a match. Put per-game setup in a function decorated with [`@game.on_start`](modules.md#game). It
+runs when each game starts, or on the next frame if the plugin loads while a game is already
+active.
 
 | `ctx` member | Meaning |
 |---|---|
@@ -107,40 +107,39 @@ when the plugin loads while a game is already on.
 | `dir` | The plugin folder. |
 | `settings` | The plugin's settings, read as attributes (`ctx.settings.show_toast`) or with `get`, `set` and `as_dict`. |
 | `log` | The plugin's logger. |
-| `data_dir` | A folder the plugin may write to: `ProLeak/data/<id>`. For values to keep between sessions, the [store](plugin-settings.md#plugin-store) needs no file of the plugin's own. |
+| `data_dir` | Writable plugin data folder: `ProLeak/data/<id>`. Use the [store](plugin-settings.md#plugin-store) to persist values without managing your own files. |
 
-A plugin registers the game's sounds, models and effects it uses, and loads its own sound and
-bundle files, while it loads (see [Game assets](assets.md#registering-the-games-assets)).
+Register game sounds, models and effects, and load custom sounds and bundles, during plugin
+loading (see [Game assets](assets.md#registering-the-games-assets)).
 
-On unload ProLeak calls `on_unload(reason)`, then removes everything the plugin registered,
-newest first: handlers, chat commands, timers, threads, UI, unit views and patches, so
-`on_unload` only has to close what the plugin opened itself, such as files. Unloading a plugin
-unloads its dependents first. `reason` says why:
+On unload, ProLeak calls `on_unload(reason)` and removes everything the plugin registered in
+reverse registration order: handlers, chat commands, timers, threads, UI, unit views and
+patches. `on_unload` only needs to clean up resources the plugin opened itself, such as files.
+Dependent plugins unload first. `reason` identifies why the plugin unloads:
 
 | `reason` | The plugin |
 |---|---|
 | `disabled` | was disabled in the Mods menu |
-| `reload` | reloads: a reload from the Mods menu or `plugins.reload()`, or a file changed in dev mode |
+| `reload` | reloads from the Mods menu or `plugins.reload()`, or after a file changes in developer mode |
 | `update` | is replaced by another version, then loads again |
 | `uninstall` | is uninstalled |
 | `dependency` | depends on a plugin that unloads |
-| `fault` | failed too often (see [Time budgets and faults](#time-budgets-and-faults)) and stays off |
+| `fault` | exceeded the failure limit (see [Time budgets and faults](#time-budgets-and-faults)) and remains disabled |
 | `quit` | the game closes |
 
-The Mods menu reloads, enables and disables plugins. `proleak.plugins.reload()` reloads the
-calling plugin at the next frame boundary, after the handler that called it finishes. In dev
-mode (`dev: true` in [Settings](settings.md)) a plugin also reloads when a file in its folder
-changes.
+Use the Mods menu to reload, enable or disable plugins. `proleak.plugins.reload()` reloads the
+calling plugin at the next frame boundary, after the calling handler finishes. In developer mode
+(`dev: true` in [Settings](settings.md)), file changes in a plugin folder also trigger a reload.
 
 ## Threads
 
-Handlers, UI callbacks and timers run on the game's main thread. Game APIs, `proleak.on`,
-`chat` and `ui` work there only, and raise `WrongThread` elsewhere. `log` and
+Handlers, UI callbacks and timers run on the game's main thread. Game APIs, `proleak.on`, `chat`
+and `ui` work only on that thread and raise `WrongThread` elsewhere. `log` and
 `tasks.call_soon_main` work from any thread.
 
-Long work goes to a worker thread with `tasks.run_in_thread` (see [Chat, camera, input and
-more](modules.md#tasks)). Sleeping, waiting or blocking on a socket in a main-thread handler
-raises `BlockingCallOnMainThread`.
+Run long tasks on a worker thread with `tasks.run_in_thread` (see
+[Chat, camera, input and more](modules.md#tasks)). Sleeping, waiting or blocking on a socket in
+a main-thread handler raises `BlockingCallOnMainThread`.
 
 ## Time budgets and faults
 
@@ -149,16 +148,16 @@ raises `BlockingCallOnMainThread`.
 | Handlers, UI callbacks, timers, `on_timeout` | 50 ms |
 | `on_load`, `on_unload` | 2 s |
 
-Past the budget ProLeak raises `PluginTimeout` inside the handler, lets the game continue with
-the event unchanged, and skips the plugin's code for the rest of that frame. The third time
-within 10 s, it unloads the plugin as `faulted`. A player can raise one plugin's budgets in
-[Settings](settings.md#plugin-time-limits).
+When a handler exceeds its budget, ProLeak raises `PluginTimeout` inside it, lets the game
+handle the original event unchanged and skips the plugin's code for the rest of the frame. Three
+timeouts within 10 s unload the plugin as `faulted`. Players can raise individual plugin budgets
+in [Settings](settings.md#plugin-time-limits).
 
-At the next frame, the entry module's `on_timeout(where)` runs, with `where` naming what ran
-past its budget (an event name such as `input.key`, or a callback such as `ui click`). The
-timeout can land just after a call that started something the plugin then never kept, such as a
-unit view, so `on_timeout` puts such things back. An `on_timeout` that runs past its own budget
-is not called again for it.
+On the next frame, ProLeak calls the entry module's `on_timeout(where)`. `where` identifies the
+event or callback that exceeded its budget (such as `input.key` or `ui click`). A timeout may
+interrupt code immediately after it creates a resource, such as a unit view, before the plugin
+can store it. Use `on_timeout` to clean up such resources. If `on_timeout` itself times out, it
+is not called again for that timeout.
 
 ```python
 from proleak import camera
@@ -168,42 +167,41 @@ def on_timeout(where):
     camera.end_view()
 ```
 
-A call can raise an event that handlers see before the call returns: `chat.send` reaches every
-`chat.send` handler first. Those handlers run inside the caller's budget. When the caller's budget
-runs out while one of them runs, that handler stops and its plugin's `on_timeout` runs, but only
-the caller's plugin counts the timeout.
+Calls can trigger events before returning. For example, `chat.send` runs all `chat.send`
+handlers first. Those handlers share the caller's budget. If that budget expires inside one of
+them, the handler stops and its plugin's `on_timeout` runs, but only the calling plugin is
+charged with the timeout.
 
-An exception in a handler is logged with its traceback, and the event goes on as if that
-handler had done nothing. Five exceptions from one plugin within 10 s unload it as `faulted`.
+Handler exceptions are logged with their traceback, and the event continues as if the handler
+had done nothing. Five exceptions from one plugin within 10 s unload it as `faulted`.
 
 !!! warning "What ProLeak cannot contain"
 
-    A crash inside a C extension takes the game down with it. A loop that catches
-    `BaseException` swallows `PluginTimeout`, and a call blocked inside native code sees the
-    timeout only when it returns.
+    A crash in a C extension crashes the game. A loop catching `BaseException` also catches
+    `PluginTimeout`, and a blocking native call cannot receive the timeout until it returns.
 
 ## Checking a plugin
 
-`proleak.check` reads a plugin's source and reports, with the file and line, what the API would
-refuse or never call: an event that does not exist, a filter on a field the event lacks, `pre=True`
-on an event raised after the game acts, a mode message one scope handles and the other never
-sends, a click target other than `"unit"` or `"ground"`, a function `@game.on_start` would call
-with an argument it does not take, and a setting key declared twice. It needs no game:
+`proleak.check` scans a plugin's source and reports API calls that would be rejected or never
+run, with file and line numbers. It checks unknown events, filters for missing fields,
+`pre=True` on post-only events, mode messages handled but never sent by the other scope, click
+targets other than `"unit"` or `"ground"`, `@game.on_start` functions that cannot accept the
+argument they receive, and duplicate setting keys. It does not require the game:
 
 ```bash
 python -m proleak.check path/to/my-plugin
 ```
 
-It prints one line per problem and exits with 1 when it found any. ProLeak runs the same check as
-each plugin loads and logs what it finds as warnings (shown in developer mode).
+The command prints one line per problem and exits with status 1 if any are found. ProLeak runs
+the same check on plugin loading and logs warnings (visible in developer mode).
 
 ## Logging
 
-`log.debug`, `log.info`, `log.warning` and `log.error` write as the calling plugin to the BepInEx
-console, `ProLeak/logs/<id>.log` and the **Logs** tab of `Mods` in developer mode (warnings in
-orange, errors in red, the levels picked in the dropdown beside the title). `print` and the `logging`
-module inside a plugin go to the same place. Outside developer mode only `log.error` lines (and
-the tracebacks of a plugin's failures) are written.
+`log.debug`, `log.info`, `log.warning` and `log.error` log under the calling plugin's name to
+the BepInEx console, `ProLeak/logs/<id>.log` and the **Logs** tab of `Mods` in developer mode.
+Warnings are orange, errors red, and the dropdown beside the title filters log levels. Plugin
+`print` calls and the `logging` module use the same destinations. Outside developer mode, only
+`log.error` messages and plugin failure tracebacks are logged.
 
 ```python
 from proleak import log

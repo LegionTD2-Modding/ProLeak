@@ -202,6 +202,26 @@ def _repo():
     return _pin("repo")
 
 
+_GAME_IDS = re.compile(r"^<!-- game-ids -->$", re.M)
+_GAME_IDS_VERSION = re.compile(r"<!-- game-ids version -->")
+
+
+def game_ids(markdown, data_file=None):
+    """Fill the game ids page from docs/game-ids.json: the game version, and the table that
+    docs/javascripts/ids.js filters as the reader types or picks a kind."""
+    if "<!-- game-ids" not in markdown:
+        return markdown
+    data = json.loads((data_file or _ROOT / "docs" / "game-ids.json").read_text())
+    cell = html.escape
+    rows = "\n".join(
+        f'<tr data-kind="{cell(i["kind"])}"><td>{cell(i["kind"])}</td><td><code>{cell(i["id"])}</code></td>'
+        f'<td>{cell(i["name"])}</td><td>{cell(i["detail"])}</td></tr>' for i in data["ids"])
+    table = ('<div class="pl-ids">\n<table>\n<thead><tr><th>Kind</th><th>Id</th><th>Name</th><th>Detail</th></tr></thead>\n'
+             f'<tbody>\n{rows}\n</tbody>\n</table>\n</div>')
+    markdown = _GAME_IDS_VERSION.sub(lambda m: cell(data["game"]), markdown)
+    return _GAME_IDS.sub(lambda m: table, markdown)
+
+
 # Authority.Path and Authority.RawUrl in src/ProLeak.Core/Distribution/Registry.cs.
 AUTHORITY_PATH = "authority/authority.json"
 _PLUGIN_LIST = re.compile(r"^<!-- plugin-list -->$", re.M)
@@ -301,12 +321,6 @@ def _setup_release():
         return pathlib.Path(path).read_text() if path else ""
     except OSError:
         return ""
-
-
-def on_config(config, **kwargs):
-    """The game version the site is built for, shown in its announcement bar."""
-    config.extra["game"] = _pin("game")
-    return config
 
 
 _PACKAGE = []
@@ -490,7 +504,7 @@ def on_page_markdown(markdown, page, config, files, **kwargs):
         found = files.get_file_from_path(docs_path)
         return None if found is None else found.url
 
-    markdown = api(mermaid_font(trees(plugin_list(game_tables(game_sources(markdown), path), _pin("authority"), _pin("registry"),
+    markdown = api(mermaid_font(trees(plugin_list(game_ids(game_tables(game_sources(markdown), path)), _pin("authority"), _pin("registry"),
                                                    _relative_url(HELMET, page.url)), path)), path, page.url, url_of)
     ref = os.environ.get("PROLEAK_DOCS_REF", "main")
     release = _setup_release()

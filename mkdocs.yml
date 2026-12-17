@@ -34,7 +34,6 @@ theme:
       tip: material/lightbulb-on-outline
       example: material/code-braces
   features:
-    - announce.dismiss
     - navigation.tabs
     - navigation.tabs.sticky
     - navigation.sections
@@ -70,6 +69,7 @@ extra_css:
 extra_javascript:
   - javascripts/sidebars.js
   - javascripts/plugins.js
+  - javascripts/ids.js
   - javascripts/setup.js
   - https://storage.ko-fi.com/cdn/widget/Widget_2.js
   - javascripts/kofi.js
@@ -165,6 +165,7 @@ nav:
       - Publishing plugins: publishing.md
   - Reference:
       - Game logic: game-logic.md
+      - Game ids: game-ids.md
       - Developer options: developer.md
       - API:
           - api/index.md

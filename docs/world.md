@@ -4,11 +4,11 @@ icon: material/earth
 
 # Players, units and game data
 
-`proleak.world` reads the match as it stands: players, teams, units, the wave and the phase.
-`proleak.data` reads the game's own data tables: unit types, legions, waves, mercenaries,
-legion spells, Mastermind playstyles and king upgrades. Both are read-only and work on every
-server kind. A plugin changes the game only through [`actions`](modules.md#actions),
-as a player can.
+`proleak.world` reads the current match state: players, teams, units, wave and phase.
+`proleak.data` reads the game's data tables: unit types, legions, waves, mercenaries, legion
+spells, Mastermind playstyles and king upgrades. Both are read-only and work on every server
+kind. Plugins can change the game only through [`actions`](modules.md#actions), using the same
+actions as a player.
 
 ```python
 from proleak import log, on, world
@@ -24,28 +24,28 @@ def report(ev):
 
 | Call | Returns |
 |---|---|
-| `world.me()` | the [`Player`](#players-and-teams) this client controls, or None outside a game |
+| `world.me()` | the [`Player`](#players-and-teams) controlled by this client, or None outside a game |
 | `world.player(slot)` | the player in `slot` (1 to 8), or None |
-| `world.players()` | every playing player (spectators left out) |
-| `world.allies()` | the players of your team, you included |
+| `world.players()` | all active players (excluding spectators) |
+| `world.allies()` | all players on your team, including you |
 | `world.enemies()` | the players of the other teams |
 | `world.selected()` | the units you have selected |
 | `world.teams()` | every [`Team`](#players-and-teams) |
 | `world.units(**filters)` | every [`Unit`](#units) matching the [filters](#filters) |
-| `world.unit(unit_id)` | the unit with this id now, or None |
+| `world.unit(unit_id)` | the current unit with this id, or None |
 | `world.wave` | the current wave number (0 before wave 1) |
 | `world.wave_info` | the [`WaveInfo`](#game-data) of the current wave, or None before wave 1 |
 | `world.phase` | `"build"`, `"fight"` or `"none"` |
-| `world.region(name)` | one of the map's named regions (`"Lane1"`, `"Spawn1"` and the others the map names) with its `centre` and `contains(x, z)`, or None |
-| `world.in_game()` | True while a game is on: one you play, watch or replay |
+| `world.region(name)` | a named map region (`"Lane1"`, `"Spawn1"` or another region name) with its `centre` and `contains(x, z)`, or None |
+| `world.in_game()` | True during a game you play, spectate or replay |
 
-Outside a game the lists are empty and the lookups return None. Like the other game APIs, these work
-on the main thread only. Reading many members in one handler is cheap: ProLeak reads what is asked
-once per frame. `world.unit(unit_id)` reads that unit alone. `world.me()`, `world.players()`,
-`world.teams()`, `world.wave` and `world.phase` read the players and teams without the units. Only
-`world.units()` (and what lists units) reads every unit, which in a large fight takes a good part of
-a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a unit's id and use
-`world.unit` when a few units are enough.
+Outside a game, lists are empty and lookups return None. Like other game APIs, these calls work
+only on the main thread. ProLeak reads requested data once per frame, so repeated reads in one
+handler are cheap. `world.unit(unit_id)` reads only that unit. `world.me()`, `world.players()`,
+`world.teams()`, `world.wave` and `world.phase` read players and teams without reading units.
+Only `world.units()` and other calls that list units read every unit. During a large fight, this
+can consume much of a handler's [time budget](writing-plugins.md#time-budgets-and-faults). Store
+unit ids and use `world.unit` when you only need a few units.
 
 ## Players and teams
 
@@ -56,75 +56,74 @@ a handler's [time budget](writing-plugins.md#time-budgets-and-faults): keep a un
 | `slot`, `name`, `is_me` | slot number, display name, True for the player this client controls |
 | `is_ally`, `is_enemy` | whether the player is on your team (you included), or on another team |
 | `team`, `teammates` | the player's `Team`, the other players of that team |
-| `attacking`, `defending` | the player this one sends mercenaries to, the player sending to this one |
-| `gold`, `mythium`, `income`, `workers`, `food`, `food_cap`, `value` | economy now |
+| `attacking`, `defending` | the player receiving this player's mercenaries, and the player sending mercenaries to this player |
+| `gold`, `mythium`, `income`, `workers`, `food`, `food_cap`, `value` | current economy |
 | `connected`, `afk` | connection state |
 | `legion` | `LegionInfo` of the chosen legion |
 | `mastermind` | `MastermindInfo` of the playstyle, or None |
 | `spell` | `SpellInfo` of the chosen legion spell, or None |
-| `rolls` | `[UnitInfo]` the player can build (Mastermind roll) |
+| `rolls` | `[UnitInfo]` of the fighters the player can build (Mastermind roll) |
 | `king_upgrades` | `{"attack": n, "regen": n, "spell": n}`, the levels bought |
 | `lane` | the player's lane as an [`Area`](#units) |
 | `units(**filters)` | the units the player owns |
 | `fighters(**filters)` | the placed fighters, as `units(kind="fighter", ...)` |
 | `workers_units()` | the worker units |
-| `mercenaries_sent(wave=None)`, `mercenaries_received(wave=None)` | `[UnitInfo]` for one wave, or for all |
-| `leaked(wave=None)` | leaked percent for a wave (the current one by default) |
+| `mercenaries_sent(wave=None)`, `mercenaries_received(wave=None)` | `[UnitInfo]` for one wave or all waves |
+| `leaked(wave=None)` | leak percentage for a wave (the current wave by default) |
 | `selected()` | the units you have selected, empty for other players (the client never receives their selection) |
 | `tab_build()` | the player's fighters as the scoreboard (Tab) shows them, each a `TabFighter` (below) |
 
-A `Player` compares equal to its slot number and converts with `int()`, so
-`ev.player == 3` and `world.player(3) == 3` both hold.
+A `Player` compares equal to its slot number and can be converted to that number with `int()`.
+Both `ev.player == 3` and `world.player(3) == 3` are valid comparisons.
 
-`tab_build()` reads the game's own scoreboard grid. For a player of the other team it holds the
-fighters their last fight started with, those that fell in it included. The game clears it as a
-fight starts and fills it in the first seconds, as the towers turn into fighters. For your own
-team it holds the build as it stands. Each `TabFighter` has `unit_type`, `unit_id` (the unit
-it was then), the build spot `x` and `z` on the player's lane (in the middle they share, for a
-pair building together), and `placed_at` (game time, in milliseconds).
+`tab_build()` reads the game's scoreboard grid. For enemies, it contains the fighters present at
+the start of their last fight, including those that died. The game clears the grid when a fight
+starts and fills it during the first few seconds as towers become fighters. For your team, it
+contains the current build. Each `TabFighter` has `unit_type`, `unit_id` (the unit's id at that
+time), the build coordinates `x` and `z` in the player's lane (or the shared middle area for
+players building together), and `placed_at` (game time in milliseconds).
 
-`world.stand_in(fighter)` puts on your client the placed fighter that a fighter of the other
-team fought for in the last fight (`fighter` is a `TabFighter` from `tab_build()`, or the
-fighter's id). The fog hides the other team's placed fighters through the build phase. A
-stand-in is that placed fighter on its build spot, as the server sent its fighter when the fight
-began, and the game holds it as one of its units: hovering it, selecting it, its unit panel and
-its tooltips work as for a unit of the other team during a fight. Only your computer sees it. It
-takes no orders, and your client sends the server nothing that names it. It goes when the next
-fight begins, when you call `remove()` on the returned `StandIn`, or when the plugin unloads.
-`stand_in` returns None during a fight, in a replay, and when your client already shows that
-placed fighter.
+`world.stand_in(fighter)` recreates an enemy's placed fighter on your client using its fighter
+from the last fight. Pass a `TabFighter` from `tab_build()` or the fighter's id as `fighter`.
+Fog hides enemy placed fighters during the build phase. A stand-in appears at its original build
+position using the fighter data the server sent at the start of the fight. The game treats it as
+a unit: hovering, selecting, the unit panel and tooltips work as they do for enemy units during
+a fight. Only your client sees it. It cannot receive orders, and your client sends no messages
+referencing it to the server. It disappears when the next fight starts, when you call `remove()`
+on the returned `StandIn`, or when the plugin unloads. `stand_in` returns None during fights, in
+replays or when the client already shows that placed fighter.
 
-`Team` has `id`, `players`, `king` (a `Unit`) and `leaked(wave=None)`, the sum of its players'
-leak percent.
+`Team` has `id`, `players`, `king` (a `Unit`) and `leaked(wave=None)`, which adds its players'
+leak percentages.
 
-A leak percent is the bounty that reached the king as a share of the wave's bounty. Leaked
-mercenaries count too, so it can pass 100.
+The leak percentage is the bounty of units that reached the king divided by the wave's bounty,
+expressed as a percentage. Leaked mercenaries also count, so it can exceed 100%.
 
 ## Units
 
 | Member | Meaning |
 |---|---|
 | `id`, `type` | game id, unit type id (`peewee_unit_id`) |
-| `hidden` | True for a placed fighter while its wave fighter fights |
+| `hidden` | True for a placed fighter while its wave fighter is fighting |
 | `kind` | `fighter`, `wave_fighter`, `worker`, `king`, `mercenary`, `wave` or `other` |
 | `info` | the `UnitInfo` of the unit's type |
 | `name`, `legion`, `tier`, `role`, `attack_type`, `armor_type`, `evolves_to` | read from `info` |
 | `owner` | the owning `Player`, or None |
 | `is_mine`, `is_ally`, `is_enemy` | whether its owner is you (`world.me()`), a player of your team (you included) or a player of another team. All three are False for the wave's units and the kings, which no player owns |
-| `hp`, `max_hp`, `mana`, `max_mana`, `x`, `z`, `alive` | state now |
+| `hp`, `max_hp`, `mana`, `max_mana`, `x`, `z`, `alive` | current state |
 | `upgrades` | the unit's upgrade ids |
 | `researches` | the game's ids (research ids) of the upgrades that apply to the unit, such as the king upgrades |
 | `buffs` | `{buff_type: stacks}` |
-| `abilities` | abilities added to the unit, legion spells among them |
+| `abilities` | abilities added to the unit, including legion spells |
 | `spell` | the `SpellInfo` of the legion spell placed on this fighter, or None |
 | `target`, `targeted_by` | the unit it attacks (or None), the units attacking it |
-| `placed`, `wave_fighter` | the placed fighter a wave fighter fights for, and the unit that fights in a wave for a placed fighter, else None |
+| `placed`, `wave_fighter` | the corresponding placed fighter or wave fighter, respectively, or None |
 | `area` | the lane the unit stands in, or None |
-| `valid` | False once the unit died or its id went to another unit |
+| `valid` | False after the unit dies or its id is reassigned |
 
-A placed fighter (`kind == "fighter"`) stays on its tile, hidden, during a wave and sends a separate
-unit (`kind == "wave_fighter"`) to fight. `unit.wave_fighter` and `unit.placed` link the two. The
-placed fighter keeps its handle through the wave, and through an upgrade or a downgrade.
+During a wave, a placed fighter (`kind == "fighter"`) stays hidden on its tile while a separate
+unit (`kind == "wave_fighter"`) fights. `unit.wave_fighter` and `unit.placed` link the two. The
+placed fighter's handle remains valid throughout the wave and through upgrades and downgrades.
 
 ```mermaid
 flowchart LR
@@ -136,19 +135,19 @@ flowchart LR
 
 !!! warning "A handle outlives its unit"
 
-    A `Unit` keeps naming the unit it was created for. Once that unit dies, or the game gives
-    its id to a new unit, `valid` is False and every other member raises
-    `proleak.errors.UnitGone`. Check `unit.valid` before reading a handle kept across frames.
+    A `Unit` handle refers to the original unit. When that unit dies or the game reuses its id,
+    `valid` becomes False and every other member raises `proleak.errors.UnitGone`. Check
+    `unit.valid` before using a handle stored across frames.
 
-An upgrade or a downgrade keeps the unit: its `type` changes and the handle stays valid. A
-`Unit` compares equal to its id and hashes by it, so it works as a dictionary key.
+Upgrades and downgrades preserve the unit: its `type` changes, but its handle remains valid. A
+`Unit` compares equal to its id and uses it as its hash, so it works as a dictionary key.
 
 An `Area` has `name`, `owner`, `contains(x, z)` and `units(**filters)`.
 
 ## Filters
 
-`world.units`, `Player.units`, `Player.fighters` and `Area.units` take the same keywords, all
-optional and combined with "and":
+`world.units`, `Player.units`, `Player.fighters` and `Area.units` accept the same optional
+keyword filters. Units must match every supplied filter:
 
 | Filter | Keeps |
 |---|---|
@@ -167,18 +166,18 @@ optional and combined with "and":
 
 Name comparisons ignore case.
 
-To find the units an aura touches, look for its buff: `world.units(buff="<buff type>")`.
+To find units affected by an aura, filter by its buff: `world.units(buff="<buff type>")`.
 
 ## Selecting units
 
-`world.select(*units, add=False)` selects units for you as clicking them does: the selection
-rings, the unit panel and the game's selection keys follow. It replaces the selection unless
-`add=True`, and returns the units now selected. A unit the game would not let you select (hidden,
-dead, or marked unselectable) is left out. With none left, the selection stays as it is.
-`world.deselect(*units)` takes units out of the selection, and with none given clears it.
+`world.select(*units, add=False)` selects units just like clicking them, updating selection
+rings, the unit panel and selection keys. It replaces the current selection unless `add=True`
+and returns the selected units. Hidden, dead or unselectable units are ignored. If no valid
+units remain, the selection is unchanged. `world.deselect(*units)` removes units from the
+selection, or clears it if no units are given.
 
-Selecting works on every server: it changes what your computer shows. As for a click, the game
-tells its server which unit the panel shows.
+Selection works on every server because it changes the local display. As with a click, the game
+tells the server which unit is shown in the panel.
 
 ```python
 from proleak import input, world
@@ -215,28 +214,27 @@ def my_fighters(ev):
 | `KingUpgradeInfo` | `id`, `research`, `name` |
 
 `unit_class` is `fighter`, `mercenary`, `wave`, `worker`, `king` or `other`. A spell with
-`targets_fighter` set goes on one fighter, and the others apply to the player.
+`targets_fighter` set applies to a single fighter. Other spells apply to the player.
 
-The values come from the tables the game ships, so a balance patch changes them without a
-ProLeak release. Early in the main menu, before the game has loaded its tables, lookups return
-None or empty lists.
+Values come from the game's data tables, so balance patches can change them without a ProLeak
+release. Lookups return None or empty lists until the game loads its tables in the main menu.
 
 ## Events with objects
 
-Event fields that name a player, unit, team, legion spell or playstyle arrive as objects:
+Event fields referring to players, units, teams, legion spells or playstyles contain objects:
 `ev.player`, `ev.sender` and `ev.target` are `Player`s, `ev.unit`, `ev.placed` and `ev.king` are
-`Unit`s, `ev.team` is a `Team`, `ev.spell` is a `SpellInfo` and `ev.mastermind` a
-`MastermindInfo`. A received chat message, ping or mercenary names the player who sent it
-`sender`. [Game events](api/events.md) gives the type of each such field, and other fields stay
-plain values. `ev.info` is the data record of the event's first unit type or wave field (for
-`unit.upgraded`, the old type). A unit that has already left the world is still a handle with its `id`, with `valid`
-False.
+`Unit`s, `ev.team` is a `Team`, `ev.spell` is a `SpellInfo` and `ev.mastermind` is a
+`MastermindInfo`. Received chat, ping and mercenary events identify the sending player as
+`sender`. [Game events](api/events.md) lists each field's type. Other fields contain plain
+values. `ev.info` contains the data record for the event's first unit type or wave field (the
+old type for `unit.upgraded`). Removed units still have handles containing their `id`, with
+`valid` set to False.
 
-ProLeak raises these events by comparing the world from one frame to the next, after the game
-has acted, so they have no pre phase. While a plugin listens to any of them, the comparison runs
-every frame on the players, teams and kings. `unit.upgraded`, `unit.downgraded`, `spell.placed`
-and `spell.removed` compare the placed fighters too, so while one of them has a listener every
-unit is read each frame:
+ProLeak raises these events by comparing the world between frames, after the game processes its
+changes. They have no pre phase. When any plugin listens to these events, ProLeak compares
+players, teams and kings every frame. `unit.upgraded`, `unit.downgraded`, `spell.placed` and
+`spell.removed` also compare placed fighters, so listening to any of them requires reading every
+unit each frame:
 
 | Event | Fields |
 |---|---|
@@ -256,13 +254,13 @@ unit is read each frame:
 | `king.upgraded` | `player`, `team`, `upgrade` (`attack`, `regen` or `spell`), `level` |
 | `player.disconnected`, `player.reconnected`, `player.afk` | `player` |
 
-`mercenary.sent` fires when a wave starts, and `mercenary.hired` the moment a player hires
-one.
+`mercenary.sent` fires when a wave starts. `mercenary.hired` fires when a player hires a
+mercenary.
 
-`unit.sold` (`player`, `unit`, `type`) fires when a placed fighter of yours or a teammate's
-leaves the grid, sold or removed by the game. The client cannot tell an enemy's sale from its
-lane going out of view, so enemy fighters are left out. `fighter.died` (`unit`, `placed`,
-`player`, `wave`) fires when a wave fighter dies, with the placed fighter it fought for.
+`unit.sold` (`player`, `unit`, `type`) fires when your or a teammate's placed fighter is sold or
+removed from the grid. The client cannot distinguish an enemy fighter sale from its lane leaving
+view, so enemy fighters are excluded. `fighter.died` (`unit`, `placed`, `player`, `wave`) fires
+when a wave fighter dies and includes its corresponding placed fighter.
 
 ## Examples
 

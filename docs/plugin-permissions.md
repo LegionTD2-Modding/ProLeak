@@ -6,18 +6,18 @@ icon: material/shield-check
 
 What a plugin can do depends on the game you are in:
 
-- In official games (matchmade, against bots, custom lobbies), a plugin can watch the game and
-  change what you see. It can read events and the game state, build UI, play sounds, move the
-  camera, split the screen and answer chat commands.
-- In [local games](local-games.md), a plugin can also act for you (anything that reaches the game
-  server: purchases, orders, chat), change cosmetics and use the game's classes directly.
+- In official games (matchmaking, games against bots and custom lobbies), plugins can observe
+  the game and change what you see. They can read events and game state, build UI, play sounds,
+  move the camera, split the screen and respond to chat commands.
+- In [local games](local-games.md), plugins can also act on your behalf (send purchases, orders
+  and chat to the server), change cosmetics and access game classes directly.
 
-Every call that needs more than watching checks the game first. A refused call raises
-`NotAllowedHere`.
+Calls that require additional permissions check the server type first and raise `NotAllowedHere`
+if they are not allowed.
 
 ## Server kinds
 
-`proleak.server.kind` names the game you are in:
+`proleak.server.kind` identifies the current server type:
 
 | Kind | Decided by |
 |---|---|
@@ -27,8 +27,8 @@ Every call that needs more than watching checks the game first. A refused call r
 | `local` | A direct connection to a host whose welcome carries a build id starting with `proleak-local:`. |
 | `unknown` | Anything else, including the time between connecting and the server's welcome. |
 
-ProLeak checks the kind again each time a game server welcomes it, and goes back to `unknown`
-when it disconnects. A queue type ProLeak does not know counts as `unknown`.
+ProLeak checks the server type on each welcome message and resets it to `unknown` on disconnect.
+Unrecognized queue types also count as `unknown`.
 
 ## Capabilities
 
@@ -39,19 +39,20 @@ when it disconnects. A queue type ProLeak does not know counts as `unknown`.
 | `cosmetics.modify` | Editing cosmetic fields and messages, and the [assets](assets.md#cosmetics) players buy | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 | `raw.access` | `advanced.type` | :material-close:{ .pl-no title="no" } | :material-close:{ .pl-no title="no" } | :material-check:{ .pl-yes title="yes" } |
 
-Plugins can edit and cancel chat commands and the curated chat events in every game, so
-commands work in official games too.
+Plugins can edit and cancel chat commands and curated chat events on any server, including
+official servers.
 
 ## Cosmetics
 
-Skins, avatars, monuments and other looks that players buy or earn are cosmetics. Through
-[`proleak.assets`](assets.md#cosmetics), a plugin can use the models, effects and sounds players
-buy in local games only. They go back to the game's own when you leave the game. The game's other
-assets work everywhere. [src/ProLeak.Core/Net/cosmetics.yml](../src/ProLeak.Core/Net/cosmetics.yml)
-lists the cosmetic messages, fields and game types. Outside local games, those fields are
-read-only, and plugins cannot edit or cancel those messages.
+Cosmetics include skins, avatars, monuments and other visual items players buy or earn. Plugins
+can use purchased models, effects and sounds through [`proleak.assets`](assets.md#cosmetics) in
+local games only. These assets return to their defaults when you leave the game. Other game
+assets work everywhere.
+[src/ProLeak.Core/Net/cosmetics.yml](../src/ProLeak.Core/Net/cosmetics.yml) lists the cosmetic
+messages, fields and game types. Outside local games, these fields are read-only and plugins
+cannot edit or cancel these messages.
 
 ## Approved plugins
 
-ProLeak's API refuses what these permissions forbid. The approved plugin list refuses any plugin
-that tries to work around them.
+The ProLeak API enforces these permissions. Plugins that try to bypass them are rejected from
+the approved list.

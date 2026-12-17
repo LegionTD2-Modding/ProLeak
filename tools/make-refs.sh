@@ -52,4 +52,6 @@ dotnet build src/ProLeak.Game -c Debug -v q >/dev/null
 dotnet run --project tools/Fingerprints -- "$managed" src/ProLeak.Game/bin/Debug/netstandard2.1/ProLeak.Game.dll refs catalog
 # The values the docs show from the game's code (the Mastermind draw's tables, the powerful mercenaries).
 dotnet run --project tools/GameTables -- "$game" docs/game-tables.json
+# The ids the game ids page lists.
+dotnet run --project tools/GameIds -- "$game" docs/game-ids.json
 tools/game-stubs.sh --write "$game"

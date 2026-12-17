@@ -1,6 +1,7 @@
 """The game's data: units, legions, waves, mercenaries, legion spells, masterminds, king upgrades.
 
-Values come from the game's own data tables, so they follow balance patches. Records are cached
+The [game ids](../game-ids.md) page lists every id these functions take. Values come from the
+game's own data tables, so they follow balance patches. Records are cached
 for the session. Before the game has loaded its tables (early in the main menu) lookups return
 None or empty lists.
 """

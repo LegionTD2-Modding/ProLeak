@@ -265,3 +265,26 @@ def test_the_plugin_list_follows_the_authority_file_proleak_follows():
     registry = (pathlib.Path(__file__).resolve().parents[2] / "src/ProLeak.Core/Distribution/Registry.cs").read_text()
     assert f'public const string Path = "{hooks.AUTHORITY_PATH}";' in registry
     assert '$"https://raw.githubusercontent.com/{repo}/main/{path}"' in registry
+
+
+def test_the_game_ids_marker_becomes_a_table_with_a_kind_on_each_row(tmp_path):
+    data = tmp_path / "ids.json"
+    data.write_text(json.dumps({"game": "26.12a", "ids": [
+        {"kind": "fighter", "id": "proton_unit_id", "name": "Proton", "detail": "Element, tier 1"},
+        {"kind": "legion spell", "id": "a_powerup_id", "name": "Nature's <Touch>", "detail": ""},
+    ]}))
+    out = hooks.game_ids("Intro, game <!-- game-ids version -->.\n\n<!-- game-ids -->\n\nAfter.", data)
+    assert out.startswith("Intro, game 26.12a.\n\n") and out.endswith("\n\nAfter.")
+    assert '<div class="pl-ids">' in out
+    assert ('<tr data-kind="fighter"><td>fighter</td><td><code>proton_unit_id</code></td><td>Proton</td>'
+            '<td>Element, tier 1</td></tr>') in out
+    assert '<tr data-kind="legion spell"><td>legion spell</td><td><code>a_powerup_id</code></td><td>Nature&#x27;s &lt;Touch&gt;</td><td></td></tr>' in out
+    assert hooks.game_ids("No ids here.", data) == "No ids here."
+
+
+def test_the_committed_ids_file_lists_every_kind_the_ids_page_names():
+    docs = pathlib.Path(hooks.__file__).resolve().parents[1] / "docs"
+    out = hooks.game_ids((docs / "game-ids.md").read_text())
+    kinds = set(re.findall(r'<tr data-kind="([^"]+)">', out))
+    assert {"fighter", "mercenary", "legion", "legion spell", "playstyle", "wave", "emote", "buff", "ability"} <= kinds
+    assert "<!-- game-ids" not in out

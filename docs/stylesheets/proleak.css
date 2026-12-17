@@ -997,7 +997,77 @@ html .md-footer-meta .md-copyright a {
 }
 
 /* The theme gives grid cards a display of their own, which would show a hidden card. */
+.md-typeset .pl-ids [hidden],
 .md-typeset .pl-plugins [hidden],
 .md-typeset .pl-plugins .grid.cards > ul > li[hidden] {
   display: none;
+}
+
+/* The game ids list fills the content width with fixed columns, so filtering never resizes it,
+   and long ids wrap inside their column rather than scroll. */
+.md-typeset .pl-ids .md-typeset__scrollwrap {
+  overflow: visible;
+  margin: 1em 0;
+}
+
+.md-typeset .pl-ids .md-typeset__table {
+  display: block;
+  padding: 0;
+}
+
+.md-typeset .pl-ids table:not([class]) {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+  overflow: visible;
+}
+
+.md-typeset .pl-ids table:not([class]) th,
+.md-typeset .pl-ids table:not([class]) td {
+  overflow-wrap: break-word;
+}
+
+.md-typeset .pl-ids table:not([class]) code,
+.md-typeset .pl-ids table:not([class]) code.pl-nowrap {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.md-typeset .pl-ids th:nth-child(1) {
+  width: 12%;
+}
+
+.md-typeset .pl-ids th:nth-child(2) {
+  width: 38%;
+}
+
+.md-typeset .pl-ids th:nth-child(3) {
+  width: 28%;
+}
+
+.md-typeset .pl-ids th:nth-child(4) {
+  width: 22%;
+}
+
+@media screen and (max-width: 44.9375em) {
+  .md-typeset .pl-ids table:not([class]) th,
+  .md-typeset .pl-ids table:not([class]) td {
+    padding: 0.6em 0.4em;
+  }
+
+  .md-typeset .pl-ids th:nth-child(1) {
+    width: 21%;
+  }
+
+  .md-typeset .pl-ids th:nth-child(2) {
+    width: 33%;
+  }
+
+  .md-typeset .pl-ids th:nth-child(3) {
+    width: 26%;
+  }
+
+  .md-typeset .pl-ids th:nth-child(4) {
+    width: 20%;
+  }
 }

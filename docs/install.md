@@ -4,13 +4,14 @@ icon: material/download
 
 # Installing
 
-ProLeak runs on BepInEx 5. Both ways below find the game through Steam and install BepInEx and
-the latest ProLeak release in the game folder. Installing again upgrades an existing install.
+ProLeak runs on BepInEx 5. Both installation methods locate the game through Steam and install
+BepInEx and the latest ProLeak release in the game folder. Run the installer again to upgrade an
+existing installation.
 
 ## Automatic install
 
-ProLeak Setup finds the game and installs ProLeak, all in one window. Run it again to update or
-remove ProLeak. Both files are unsigned.
+ProLeak Setup locates the game and installs ProLeak from a single window. Run it again to update
+or uninstall ProLeak. Both installers are unsigned.
 
 === ":fontawesome-brands-windows: Windows"
 
@@ -22,28 +23,28 @@ remove ProLeak. Both files are unsigned.
 
     1. Close Steam.
     2. Download [ProLeakSetup-x86_64.AppImage](https://github.com/LegionTD2-Modding/ProLeak/releases/latest){ data-pl-setup="linux" },
-        make it executable (`chmod +x` on it, or the file's **Properties**) and run it.
-        It installs ProLeak and adds this launch option to the game's launch options in Steam:
+        make it executable (with `chmod +x` or the file's **Properties**) and run it. The
+        installer adds the following Steam launch option:
 
         ```text
         WINEDLLOVERRIDES="winhttp=n,b" %command%
         ```
 
-        The override makes Proton load BepInEx's `winhttp.dll` instead of its own. Steam rewrites
-        its settings as it closes, so the installer waits for Steam to close before it installs,
-        updates or removes ProLeak. Removing ProLeak also removes the option, unless you keep a
-        BepInEx you installed yourself.
+        The override makes Proton load BepInEx's `winhttp.dll` instead of its own. Steam saves
+        its settings when it closes, so the installer waits for Steam to exit before installing,
+        updating or removing ProLeak. Uninstalling ProLeak also removes the option unless you
+        keep your own BepInEx installation.
 
     3. Start the game. A **Mods** entry appears in the main menu.
 
 ## Manual install
 
-The install scripts do the same from a terminal. They check every download against its SHA-256
-sum and need nothing else installed.
+The install scripts perform the same installation from a terminal. They verify every download
+against its SHA-256 checksum and require no additional software.
 
 === ":fontawesome-brands-windows: Windows"
 
-    One line, in PowerShell or the Command Prompt, downloads the latest script and runs it:
+    Run this command in PowerShell or Command Prompt to download and execute the latest script:
 
     ```powershell
     powershell -c "irm https://get.proleak.org/install.ps1 | iex"
@@ -53,8 +54,8 @@ sum and need nothing else installed.
 
     1. Download [install.ps1](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.ps1)
         from the latest release.
-    2. In the folder that holds it, right-click an empty spot and pick **Open in Terminal**
-        (on Windows 10, hold ++shift++ and pick **Open PowerShell window here**). Run:
+    2. In the download folder, right-click an empty area and select **Open in Terminal** (on
+        Windows 10, hold ++shift++ and select **Open PowerShell window here**). Run:
 
         ```powershell
         powershell -ExecutionPolicy Bypass -File install.ps1
@@ -64,7 +65,7 @@ sum and need nothing else installed.
 
 === ":fontawesome-brands-linux: Linux (Proton)"
 
-    One line downloads the latest script and runs it:
+    Run this command to download and execute the latest script:
 
     ```bash
     curl -fsSL https://get.proleak.org/install.sh | bash
@@ -77,8 +78,8 @@ sum and need nothing else installed.
     bash install.sh
     ```
 
-    At the end, it shows the launch option to set, unless Steam already uses it. In Steam, open
-    the game's **Properties**, **General**, and set its launch options to:
+    The script displays the required launch option unless Steam already uses it. In Steam, open
+    the game's **Properties**, then **General**, and set the launch options to:
 
     ```text
     WINEDLLOVERRIDES="winhttp=n,b" %command%
@@ -95,8 +96,8 @@ If the **Mods** entry does not show, see [Troubleshooting](troubleshooting.md).
 |---|---|---|
 | `-Game DIR` | `--game DIR` | Game folder. Without it, the installer reads Steam's `libraryfolders.vdf`. |
 | `-Version vX.Y.Z` | `--version vX.Y.Z` | Release to install. The default is the latest release. |
-| `-Uninstall` | `--uninstall` | Remove the files the installer put in place. |
-| `-Purge` | `--purge` | With uninstall: remove the whole `ProLeak` folder too. |
+| `-Uninstall` | `--uninstall` | Remove the files added by the installer. |
+| `-Purge` | `--purge` | With uninstall: also remove the entire `ProLeak` folder. |
 
 On Linux, pass switches to the one-line install after `bash -s --`
 (`curl -fsSL https://get.proleak.org/install.sh | bash -s -- --version v1.2.0`). On Windows, pass
@@ -104,22 +105,22 @@ them to the downloaded script.
 
 ## Updates
 
-Each time the game starts, ProLeak checks GitHub for a newer release of itself and of the plugins
-you installed from the registry. It installs what it finds before the main menu shows. It checks
-again each time you go back to the main menu (at most once a minute). When GitHub does not answer,
-ProLeak uses the answers from its last check.
+At startup, ProLeak checks GitHub for updates to itself and installed registry plugins. It
+installs available updates before the main menu opens. It checks again whenever you return to
+the main menu, at most once per minute. If GitHub is unavailable, ProLeak uses the cached
+results from its last check.
 
-A ProLeak update takes effect at the next start. Until then, the Mods menu title reads "Mods
-(restart to finish the update)". If an update fails, the title reads "Mods (ProLeak x.y.z
-available)". The menu's last tab (the ProLeak logo, at the right end of the tabs) then shows the
-address of the release notes, the error and an **Update ProLeak** button to try again.
+ProLeak updates take effect on the next startup. Until then, the Mods menu title reads "Mods
+(restart to finish the update)". If an update fails, it reads "Mods (ProLeak x.y.z available)".
+The last tab (the ProLeak logo) shows a link to the release notes, the error and an
+**Update ProLeak** button to retry.
 
 !!! info "What an update checks and keeps"
 
-    ProLeak refuses an update unless the release is signed with a ProLeak release key and every
-    download matches its sum. The update replaces only ProLeak's own files. Your plugins,
-    settings, data and logs stay as they are. If the update fails halfway, it puts every file
-    back.
+    ProLeak accepts only releases signed with a ProLeak release key, and verifies every download
+    against its checksum. Updates replace only ProLeak's own files. Plugins, settings, data and
+    logs remain unchanged. If an update fails during installation, ProLeak restores the original
+    files.
 
 Plugin updates are covered in [Publishing plugins](publishing.md#updates).
 
@@ -151,9 +152,9 @@ Legion TD 2/  the game folder
     .installed  the list of installed files
 ```
 
-The installer adds BepInEx only when `winhttp.dll` is missing. It lists the files it installed in
-`ProLeak/.installed`. Uninstalling removes BepInEx if the installer added it, and leaves a BepInEx
-you installed yourself.
+The installer adds BepInEx only if `winhttp.dll` is missing. `ProLeak/.installed` lists the
+installed files. Uninstalling removes BepInEx only if the ProLeak installer added it, preserving
+your own BepInEx installation.
 
 The installer also sets `HideManagerGameObject = true` in `BepInEx/config/BepInEx.cfg`. ProLeak
 needs this setting to run alongside the game.
@@ -162,7 +163,7 @@ needs this setting to run alongside the game.
 
 === ":fontawesome-brands-windows: Windows"
 
-    In PowerShell, in the folder that holds
+    In PowerShell, from the folder containing
     [install.ps1](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.ps1):
 
     ```powershell
@@ -176,7 +177,7 @@ needs this setting to run alongside the game.
 
 === ":fontawesome-brands-linux: Linux (Proton)"
 
-    In the folder that holds
+    From the folder containing
     [install.sh](https://github.com/LegionTD2-Modding/ProLeak/releases/latest/download/install.sh):
 
     ```bash
@@ -187,8 +188,8 @@ needs this setting to run alongside the game.
     1. Keeps `ProLeak/plugins` and `ProLeak/config`.
     2. Removes `ProLeak/` entirely.
 
-    Then remove `WINEDLLOVERRIDES="winhttp=n,b"` from the game's launch options in Steam, unless
-    you keep a BepInEx you installed yourself. ProLeak Setup removes it for you: close Steam, run
-    it and press **Remove ProLeak**.
+    Remove `WINEDLLOVERRIDES="winhttp=n,b"` from the game's Steam launch options unless you keep
+    your own BepInEx installation. ProLeak Setup removes it automatically: close Steam, run the
+    setup and press **Remove ProLeak**.
 
-Uninstalling puts `BepInEx.cfg` back as the installer found it. BepInEx's logs stay.
+Uninstalling restores the original `BepInEx.cfg` and keeps BepInEx's logs.

@@ -4,33 +4,33 @@ icon: material/update
 
 # Game updates
 
-When the game updates before ProLeak does, ProLeak checks what it uses in the game against what
-it was built for. Anything that changed is off, and the rest runs as usual.
+If the game updates before ProLeak, ProLeak checks the game code it depends on against the
+version it was built for. It disables changed features. Everything else works normally.
 
-| Using something that is off | Raises |
+| Using a disabled feature | Raises |
 |---|---|
 | Subscribing to an event | `EventUnavailable` |
 | Calling an action | `ActionUnavailable` |
 | Calling a feature (`world`, `camera`, `chat`...) | `FeatureUnavailable` |
 
-Each names what changed. The player can run a changed item anyway from
+Each exception describes what changed. You can manually enable a changed feature in
 `Mods > About > Game version` (see [Troubleshooting](troubleshooting.md#another-game-version)).
 
 ## Plugin requirements
 
-ProLeak reads each plugin's source (outside `vendor/`) as the game starts, for what it uses from
-`proleak` and for the event names it writes out, as in `on("unit.died")`.
+At startup, ProLeak scans each plugin's source (excluding `vendor/`) for uses of `proleak` and
+literal event names such as `on("unit.died")`.
 
-On a changed game, a plugin that uses something off is `unavailable`, and the Mods menu names the
-use and what changed:
+After a game update, plugins that use disabled features become `unavailable`. The Mods menu
+identifies the dependency and explains what changed:
 
 ```text
 proleak.actions.hire needs actions.hire, which changed in game 26.10b
 ```
 
-After the player runs the changed part anyway, reloading the plugin loads it.
+Once the player enables the changed feature, reload the plugin to load it.
 
-A use counts for what it reaches. An unused import needs nothing:
+Only features actually used count as requirements. Unused imports add no requirements:
 
 | Code | Needs |
 |---|---|
@@ -38,14 +38,15 @@ A use counts for what it reaches. An unused import needs nothing:
 | `from proleak.actions import hire` and `hire(...)` | `actions.hire` |
 | `from proleak.game import version` and `version()` | nothing |
 | `getattr(actions, name)`, or `actions` passed or stored | every action |
-| `proleak` passed or stored | everything the package reaches |
+| `proleak` passed or stored | all features accessible through the package |
 
-When ProLeak cannot follow a use, it counts the whole module or package it came from.
+If ProLeak cannot determine which feature a call uses, it treats the entire module or package as
+a requirement.
 
 ## Checking at run time
 
-An event name built at run time is not read. Subscribing to it fails on its own when the event is
-off, so a plugin can check first and do without:
+ProLeak cannot detect event names constructed at runtime. Subscribing to a disabled event raises
+an exception, so a plugin can check availability before subscribing:
 
 ```python
 from proleak import game, log, on
@@ -61,5 +62,5 @@ def watch(message):
         on(name)(show)
 ```
 
-`game.available(name)` takes an event, an action (`actions.hire`) or a feature (`world`), and
-returns `True` or the reason it is off.
+`game.available(name)` accepts an event, an action (`actions.hire`) or a feature (`world`). It
+returns `True` if available, or the reason it is disabled.
