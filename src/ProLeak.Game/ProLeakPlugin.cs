@@ -357,6 +357,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
         services.Data.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
         services.Slow = m => _log.Log(LogHub.CoreSource, CoreLevel.Info, "slow: " + m);
+        services.Warn = m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m);
         _services = services;
         GameLookups.LocalPlayer = () => Assets.Api.ClientApi.GetLocalPlayer();
         GameLookups.NextLevel = research =>

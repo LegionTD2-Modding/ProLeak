@@ -14,7 +14,9 @@ namespace ProLeak.Game.GameAssets;
 /// copy of the lane's decal laid over it: above the lane's own skin, which shows through wherever
 /// the texture is transparent, and below the build grid. The material reads the time, the phase,
 /// the units on the lane (where each is on the texture and how fast it moves) and those that just
-/// fell there, and with feedback the texture it drew the frame before. On the surface, the last material (the display,
+/// fell there, and with feedback the texture it drew the frame before. A display drawn into a
+/// texture draws once a frame, just before the first camera that sees the lane culls, so a lane out
+/// of every camera's view costs only its material. On the surface, the last material (the display,
 /// else the material) draws on that copy itself, in the scene, and reads where a world point lies
 /// on the lane: what it draws can have a depth that each camera sees from its own place. Main
 /// thread.
@@ -38,6 +40,8 @@ internal sealed class LaneShaders
     private const int LookEvery = 15;
     // The lane's look's pixels a map unit.
     private const float LookTexels = 32f;
+    // How far past a lane's layer a camera's view still counts as seeing it, in map units.
+    private const float ViewMargin = 1f;
 
     private sealed class Entry
     {
@@ -54,6 +58,9 @@ internal sealed class LaneShaders
         public Matrix4x4 FromWorld = Matrix4x4.identity;
         public int Width, Height;
         public RenderTexture? Front, Back, Shown;
+        // The state the display colours this frame, and whether a camera has yet to draw it.
+        public Texture? ShowFrom;
+        public bool ShowPending;
         public Renderer? Decal;
         // The decal's copy that shows what the shader drew.
         public Renderer? Layer;
@@ -88,9 +95,20 @@ internal sealed class LaneShaders
     private readonly Vector4[] _fallenInfo = new Vector4[LaneFallen.Most];
     private int _fallenCount;
     private long _next;
+    private readonly Action<string> _warn;
+    // The view-projection matrix of the camera about to cull, row by row.
+    private readonly float[] _view = new float[16];
+    // Set once drawing the displays before the cameras cull has failed: they draw in LateTick.
+    private bool _drawEveryDisplay;
 
     /// <param name="resolve">A material by its bundle path; null while its bundle loads.</param>
-    public LaneShaders(Func<string, Material?> resolve) => _resolve = resolve;
+    /// <param name="warn">Told when the displays fall back to drawing every frame.</param>
+    public LaneShaders(Func<string, Material?> resolve, Action<string> warn)
+    {
+        _resolve = resolve;
+        _warn = warn;
+        Camera.onPreCull += BeforeCull;
+    }
 
     /// <summary>
     /// Starts drawing <paramref name="lane"/>'s skin with the material at <paramref name="material"/>
@@ -386,14 +404,54 @@ internal sealed class LaneShaders
                 GridOver(e.Display.renderQueue);
                 return;
             }
+            var first = e.Shown == null;
             e.Shown ??= Target(e.Width, e.Height, false);
-            Graphics.Blit(drawn, e.Shown, e.Display);
+            if (first || _drawEveryDisplay) { Graphics.Blit(drawn, e.Shown, e.Display); }
+            else
+            {
+                e.ShowFrom = drawn;
+                e.ShowPending = true;
+            }
             drawn = e.Shown;
         }
         if (e.Layer == null) { return; }
         var layer = e.Layer.sharedMaterial;
         foreach (var p in e.Originals.Keys) { layer.SetTexture(p, drawn); }
         GridOver(layer.renderQueue);
+    }
+
+    // Before a camera culls: the displays of the lanes it sees that no camera has drawn this frame,
+    // from this frame's state. The lanes' own look cameras see no layer.
+    private void BeforeCull(Camera camera)
+    {
+        if (_entries.Count == 0 || _drawEveryDisplay) { return; }
+        try
+        {
+            var placed = false;
+            foreach (var e in _entries.Values)
+            {
+                if (!e.ShowPending || e.Layer == null || e.Shown == null || e.ShowFrom == null || e.Display == null) { continue; }
+                if (camera == e.LookCamera || (camera.cullingMask & (1 << e.Layer.gameObject.layer)) == 0) { continue; }
+                if (!placed)
+                {
+                    var view = camera.projectionMatrix * camera.worldToCameraMatrix;
+                    for (var i = 0; i < 16; i++) { _view[i] = view[i / 4, i % 4]; }
+                    placed = true;
+                }
+                var bounds = e.Layer.bounds;
+                var (c, x) = (bounds.center, bounds.extents);
+                if (!ViewBox.Seen(_view, (c.x, c.y, c.z), (x.x, x.y, x.z), ViewMargin)) { continue; }
+                var was = RenderTexture.active;
+                Graphics.Blit(e.ShowFrom, e.Shown, e.Display);
+                RenderTexture.active = was;
+                e.ShowPending = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            _drawEveryDisplay = true;
+            _warn("lane shaders: drawing the displays before the cameras cull failed, drawing them every frame: " + ex);
+        }
     }
 
     // What each of a lane's materials reads every frame: the time, the phase, the lane's skin, the

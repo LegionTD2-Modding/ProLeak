@@ -34,6 +34,9 @@ internal sealed class GameServices : IGameServices
     /// <summary>Told about a ProLeak call that took longer than <see cref="SlowMs"/>.</summary>
     public Action<string>? Slow { get; set; }
 
+    /// <summary>Told about a failure that ProLeak works around.</summary>
+    public Action<string>? Warn { get; set; }
+
     private const double SlowMs = 10;
 
     private T Timed<T>(string what, Func<T> call)
@@ -788,7 +791,7 @@ internal sealed class GameServices : IGameServices
     public long EffectPlay(string path, float x, float z, float y, float seconds, float scale, int unit) => TheScene.Play(path, x, z, y, seconds, scale, unit);
 
     /// <summary>The lanes whose skin a plugin's shader draws.</summary>
-    public GameAssets.LaneShaders Lanes => _lanes ??= new(path => Store?.BundleAsset<UnityEngine.Material>(path));
+    public GameAssets.LaneShaders Lanes => _lanes ??= new(path => Store?.BundleAsset<UnityEngine.Material>(path), m => Warn?.Invoke(m));
     private GameAssets.LaneShaders? _lanes;
     public long LaneShaderStart(int lane, string material, string? display, bool feedback, bool surface, int width, int height, float lift) =>
         Lanes.Start(lane, material, display, feedback, surface, width, height, lift);
