@@ -18,7 +18,7 @@ public class RequestSourcesTests
     private static readonly Regex Events = new(@"^\s*// events: (.*)$");
 
     private static HashSet<string> RequestMessages() =>
-        File.ReadAllLines(Path.Combine(RefsLoader.Root, "refs", "messages.tsv"))
+        File.ReadAllLines(Path.Combine(Root(), "refs", "messages.tsv"))
             .Where(l => l.Length > 0 && !l.StartsWith('#'))
             .Select(l => l.Split('\t'))
             .Where(p => p[1] == MessageSchema.ClientToServerTag.ToString(System.Globalization.CultureInfo.InvariantCulture))
@@ -27,14 +27,21 @@ public class RequestSourcesTests
 
     private static HashSet<string> GameClasses()
     {
-        using var types = JsonDocument.Parse(File.ReadAllText(Path.Combine(RefsLoader.Root, "refs", "types.json")));
+        using var types = JsonDocument.Parse(File.ReadAllText(Path.Combine(Root(), "refs", "types.json")));
         return types.RootElement.GetProperty("types").EnumerateObject()
             .Select(t => t.Name.Split('.', '+').Last())
             .ToHashSet();
     }
 
     private static IEnumerable<string> CheckFiles() =>
-        Directory.GetFiles(Path.Combine(RefsLoader.Root, "src", "ProLeak.Core", "Requests"), "*Checks.cs");
+        Directory.GetFiles(Path.Combine(Root(), "src", "ProLeak.Core", "Requests"), "*Checks.cs");
+
+    private static string Root()
+    {
+        var dir = new DirectoryInfo(System.AppContext.BaseDirectory);
+        while (dir != null && !File.Exists(Path.Combine(dir.FullName, "versions.yml"))) { dir = dir.Parent; }
+        return dir?.FullName ?? throw new DirectoryNotFoundException("versions.yml not found");
+    }
 
     private static IEnumerable<string> List(string names) => names.Split(',').Select(n => n.Trim()).Where(n => n.Length > 0);
 
