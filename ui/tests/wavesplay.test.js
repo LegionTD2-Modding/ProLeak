@@ -13,6 +13,7 @@ function node(tag) {
     setAttribute(k, v) { this.attrs[k] = String(v); },
     appendChild(c) { c.parentNode = this; this.children.push(c); return c; },
     removeChild(c) { this.children = this.children.filter((x) => x !== c); c.parentNode = null; return c; },
+    get firstChild() { return this.children[0] || null; },
     getBoundingClientRect() { return { left: 40 * (this.parentNode && this.parentNode.index || this.index || 0), top: 5, width: 32, height: 32 }; },
     querySelector(sel) { return sel === 'img.waves-bar-icon' ? this.children.find((c) => c.className === 'waves-bar-icon') || null : null; },
   };
@@ -86,7 +87,9 @@ function page() {
   return { doc, body, bar, panel, holder, drawn, numbers, listeners, draw, signals, hovers, cheats, timers, click, w };
 }
 
-const mark = (p) => p.doc.getElementById('proleak-wave-vote');
+const mark = (p, signal) => p.doc.getElementById('proleak-wave-vote-mark-' + signal);
+const notices = (p) => byClass(p.body, 'proleak-wave-notice');
+const vote = (wave, signal, votes, announce) => ({ wave, signal, votes: votes || 1, announce: !!announce });
 
 test('a click on a wave to come signals it to the team, in place of the game\'s ping', () => {
   const p = page();
@@ -137,81 +140,106 @@ test('with the signals and the hovered fighter off, the bar stays the game\'s ow
 test('the wave the signals lead to is marked with its signal, over its icon', () => {
   const p = page();
   p.w.looks(LOOKS);
-  p.w.vote({ wave: 6, signal: 'expect', votes: 2, announce: false });
-  assert.match(mark(p).className, /proleak-wave-vote-expect/);
-  assert.strictEqual(mark(p).style.left, '120px');
-  assert.match(byClass(mark(p), 'proleak-wave-signal-icon')[0].style.backgroundImage, /^url\("hud\/img\/ui\/defense_wht\.png"\)/);
-  assert.strictEqual(byClass(mark(p), 'proleak-wave-vote-count')[0].textContent, '2');
-  assert.strictEqual(p.doc.getElementById('proleak-wave-notice'), null);
-  p.w.vote({ wave: 0, signal: '', votes: 0, announce: false });
-  assert.strictEqual(mark(p), null);
+  p.w.vote({ votes: [vote(6, 'expect', 2)] });
+  const m = mark(p, 'expect');
+  assert.match(m.className, /proleak-wave-vote-expect proleak-wave-vote-0of1/);
+  assert.strictEqual(m.style.left, '120px');
+  assert.match(byClass(m, 'proleak-wave-signal-icon')[0].style.backgroundImage, /^url\("hud\/img\/ui\/defense_wht\.png"\)/);
+  assert.strictEqual(byClass(m, 'proleak-wave-vote-count')[0].textContent, '2');
+  assert.strictEqual(notices(p).length, 0);
+  p.w.vote({ votes: [] });
+  assert.strictEqual(mark(p, 'expect'), null);
+});
+
+test('a send, a send to expect and saving are marked at once, each on its wave', () => {
+  const p = page();
+  p.w.looks(LOOKS);
+  p.w.vote({ votes: [vote(5, 'save'), vote(6, 'send'), vote(7, 'expect')] });
+  assert.deepStrictEqual(['save', 'send', 'expect'].map((s) => mark(p, s).style.left), ['80px', '120px', '160px']);
+  // One moving leaves the others as they are.
+  const save = mark(p, 'save');
+  const send = mark(p, 'send');
+  p.w.vote({ votes: [vote(5, 'save'), vote(7, 'send'), vote(7, 'expect')] });
+  assert.strictEqual(mark(p, 'save'), save);
+  assert.notStrictEqual(mark(p, 'send'), send);
+  assert.strictEqual(byClass(p.body, 'proleak-wave-vote').length, 3);
+});
+
+test('signals on one wave share it, the most voted first', () => {
+  const p = page();
+  p.w.looks(LOOKS);
+  p.w.vote({ votes: [vote(6, 'save', 2), vote(6, 'send')] });
+  assert.match(mark(p, 'save').className, /proleak-wave-vote-0of2/);
+  assert.match(mark(p, 'send').className, /proleak-wave-vote-1of2/);
+  p.w.vote({ votes: [vote(6, 'send')] });
+  assert.match(mark(p, 'send').className, /proleak-wave-vote-0of1/);
 });
 
 test('the mark follows its wave without playing its animation again', () => {
   const p = page();
   p.w.looks(LOOKS);
-  p.w.vote({ wave: 6, signal: 'send', votes: 1 });
-  const first = mark(p);
+  p.w.vote({ votes: [vote(6, 'send')] });
+  const first = mark(p, 'send');
   p.holder.refreshMastheadWavesBar(five(4));
   p.draw(20);
-  assert.strictEqual(mark(p), first);
+  assert.strictEqual(mark(p, 'send'), first);
   assert.strictEqual(first.style.left, '80px');
   // A further vote draws it again, so it catches the eye.
-  p.w.vote({ wave: 6, signal: 'send', votes: 2 });
-  assert.notStrictEqual(mark(p), first);
+  p.w.vote({ votes: [vote(6, 'send', 2)] });
+  assert.notStrictEqual(mark(p, 'send'), first);
 });
 
-test('a marked wave past the game\'s five takes a sixth place until the bar reaches it', () => {
+test('the marked waves past the game\'s five take further places until the bar reaches them', () => {
   const p = page();
   p.w.looks(LOOKS);
-  p.w.vote({ wave: 12, signal: 'save', votes: 1 });
-  assert.deepStrictEqual(p.numbers(), [3, 4, 5, 6, 7, 12]);
+  p.w.vote({ votes: [vote(9, 'expect'), vote(12, 'save'), vote(12, 'send')] });
+  assert.deepStrictEqual(p.numbers(), [3, 4, 5, 6, 7, 9, 12]);
   assert.match(p.body.className, /proleak-waves-far/);
-  assert.strictEqual(mark(p).style.left, '200px');
+  assert.deepStrictEqual(['expect', 'save', 'send'].map((s) => mark(p, s).style.left), ['200px', '240px', '240px']);
   p.holder.refreshMastheadWavesBar(five(8));
   assert.deepStrictEqual(p.numbers(), [8, 9, 10, 11, 12]);
   assert.doesNotMatch(p.body.className, /proleak-waves-far/);
-  assert.strictEqual(mark(p).style.left, '160px');
+  assert.strictEqual(mark(p, 'save').style.left, '160px');
 });
 
 test('the signal of the wave being built for shows in full, then leaves', () => {
   const texts = { send: 'Your team wants to send', expect: 'Your team wants to prepare to receive a send', save: 'Your team wants to save' };
   Object.keys(texts).forEach((signal) => {
     const p = page();
-    p.w.vote({ wave: 5, signal, votes: 1, announce: true });
-    const notice = p.doc.getElementById('proleak-wave-notice');
-    assert.strictEqual(byClass(notice, 'proleak-wave-notice-text')[0].textContent, texts[signal]);
-    assert.strictEqual(byClass(notice, 'proleak-wave-signal-icon').length, 1);
+    p.w.vote({ votes: [vote(5, signal, 1, true)] });
+    assert.strictEqual(byClass(notices(p)[0], 'proleak-wave-notice-text')[0].textContent, texts[signal]);
+    assert.strictEqual(byClass(notices(p)[0], 'proleak-wave-signal-icon').length, 1);
     p.timers[0]();
-    assert.strictEqual(p.doc.getElementById('proleak-wave-notice'), null);
+    assert.strictEqual(notices(p).length, 0);
   });
 });
 
-test('a second notice stays its own time when the first one\'s ends', () => {
+test('two signals told at once show one under the other, each for its own time', () => {
   const p = page();
-  p.w.vote({ wave: 5, signal: 'send', votes: 1, announce: true });
-  p.w.vote({ wave: 5, signal: 'save', votes: 1, announce: true });
+  p.w.vote({ votes: [vote(5, 'send', 1, true)] });
+  p.w.vote({ votes: [vote(5, 'save', 1, true), vote(5, 'send')] });
+  assert.strictEqual(notices(p).length, 2);
   p.timers[0]();
-  assert.ok(p.doc.getElementById('proleak-wave-notice'));
+  assert.deepStrictEqual(notices(p).map((n) => /vote-(\w+)/.exec(n.className)[1]), ['save']);
 });
 
 test('a menu over the game hides the mark, which is back with the game', () => {
   const p = page();
-  p.w.vote({ wave: 6, signal: 'send', votes: 1 });
-  const first = mark(p);
+  p.w.vote({ votes: [vote(6, 'send')] });
+  const first = mark(p, 'send');
   p.w.waves({ waves: [] });
   assert.strictEqual(first.style.display, 'none');
   p.w.waves(WAVES);
-  assert.strictEqual(mark(p), first);
+  assert.strictEqual(mark(p, 'send'), first);
   assert.strictEqual(first.style.display, '');
 });
 
-test('no vote left takes the mark and the notice away', () => {
+test('no vote left takes the marks and the notices away', () => {
   const p = page();
-  p.w.vote({ wave: 5, signal: 'send', votes: 1, announce: true });
-  p.w.vote({ wave: 0, signal: '', votes: 0 });
-  assert.strictEqual(mark(p), null);
-  assert.strictEqual(p.doc.getElementById('proleak-wave-notice'), null);
+  p.w.vote({ votes: [vote(5, 'send', 1, true), vote(6, 'save')] });
+  p.w.vote({ votes: [] });
+  assert.strictEqual(byClass(p.body, 'proleak-wave-vote').length, 0);
+  assert.strictEqual(notices(p).length, 0);
 });
 
 test('the coming wave\'s types stand beside the running timer, once, and leave with it', () => {

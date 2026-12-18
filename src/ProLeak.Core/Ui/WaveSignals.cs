@@ -56,6 +56,12 @@ public static class WaveSignals
     } + " on wave " + wave.ToString(CultureInfo.InvariantCulture);
 
     /// <summary>
+    /// The number a wave of the top bar counts as: every sudden death plays the last wave again, so
+    /// the last one stands for the next of them (<paramref name="next"/>, 22 and up).
+    /// </summary>
+    public static int Round(int wave, int next) => wave == LastWave && next > LastWave ? next : wave;
+
+    /// <summary>
     /// The message for <paramref name="signal"/> about <paramref name="wave"/>, or null for a wave
     /// already fought. <paramref name="shown"/> is the wave the top bar is at, <paramref name="next"/>
     /// the next one to fight (22 and up in sudden death). <paramref name="icon"/> and
@@ -63,8 +69,7 @@ public static class WaveSignals
     /// </summary>
     public static Message? For(WaveSignal signal, int wave, int shown, int next, string icon, string description)
     {
-        // Every sudden death plays the last wave again: the top bar's last wave is the next of them.
-        var round = wave == LastWave && next > LastWave ? next : wave;
+        var round = Round(wave, next);
         if (wave < 1 || wave > LastWave || next < 1 || round < next) { return null; }
         var number = round.ToString(CultureInfo.InvariantCulture);
         if (signal == WaveSignal.Send && round == next)

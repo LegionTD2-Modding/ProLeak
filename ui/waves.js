@@ -14,9 +14,9 @@
 // locked. In a game played outside debug mode every wave shows while the mouse is on them as well: a
 // click on a wave not fought yet signals it to the team (left: a send, right: a send to expect,
 // middle: saving), in place of the game's ping, and ProLeak hears which wave the mouse is on. The
-// wave the team's signals lead to is marked (wavevotes.js), and shows after the game's five while it
-// is further on. In any game a plugin can show every wave and put a short text on each, until the
-// game is left.
+// waves the team's signals lead to are marked (wavevotes.js), and show after the game's five while
+// they are further on. In any game a plugin can show every wave and put a short text on each, until
+// the game is left.
 var ProLeakWaves = (function () {
   'use strict';
   var BadgesId = 'proleak-waves-badges';
@@ -187,13 +187,14 @@ var ProLeakWaves = (function () {
     // What the bar shows closed: the five places while watching, else the game's own.
     function base() { return watching && all.length ? closed() : far() || own; }
 
-    // The game's five and the wave the team's signals lead to, when it comes after them; null when
-    // the game's own five have it.
+    // The game's five and the waves the team's signals lead to that come after them; null when the
+    // game's own five have them all.
     function far() {
-      var voted = votes ? votes.wave() : 0;
-      if (!voted || !own.length || voted <= own[own.length - 1].waveNumber) { return null; }
-      var further = rounds().filter(function (w) { return w.wave === voted && !w.repeat; })[0];
-      return further ? own.concat([further]) : null;
+      if (!votes || !own.length) { return null; }
+      var last = own[own.length - 1].waveNumber;
+      var voted = votes.waves().filter(function (w) { return w > last; });
+      var further = voted.length ? rounds().filter(function (w) { return voted.indexOf(w.wave) >= 0 && !w.repeat; }) : [];
+      return further.length ? own.concat(further) : null;
     }
 
     // Mythium as the game writes it on a wave: up to 999, then in thousands.
@@ -486,7 +487,7 @@ var ProLeakWaves = (function () {
         if (!signals && !hovers && !debug && !watching) { mouse = false; }
         if (own.length || watching) { show(); }
       },
-      // The wave the team's signals lead to (ProLeakWaveVotes.set).
+      // The waves the team's signals lead to (ProLeakWaveVotes.set).
       vote: function (m) {
         if (!votes) { return; }
         votes.set(m);

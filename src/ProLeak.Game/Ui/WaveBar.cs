@@ -15,7 +15,7 @@ namespace ProLeak.Game.Ui;
 
 /// <summary>
 /// The top bar's waves in a game played. A click on a wave tells the team about it, the team's
-/// signals are counted as votes (<see cref="WaveVotes"/>) and the page marks the wave they lead to,
+/// signals are counted as votes (<see cref="WaveVotes"/>) and the page marks the waves they lead to,
 /// and while the mouse is on a wave the fighter bar recommends the fighter for that one. Signals
 /// are off in debug mode, where a click sets the wave. Main thread.
 /// </summary>
@@ -40,7 +40,7 @@ internal static class WaveBar
 
     /// <summary>
     /// Each frame: <paramref name="goesOn"/> a game goes on, <paramref name="debug"/> in its debug
-    /// mode. The page hears the settings, the wave the votes lead to and the signal of the wave
+    /// mode. The page hears the settings, the waves the votes lead to and the signals of the wave
     /// being built for.
     /// </summary>
     public static void Tick(bool goesOn, bool debug)
@@ -56,13 +56,13 @@ internal static class WaveBar
         Looks(goesOn && !ClientApi.IsSpectator(), Round.Next);
         if (!Signalling)
         {
-            if (Votes.Leading != null) { Lead(null, announce: false); }
+            if (Votes.Leading.Count > 0) { Lead(Array.Empty<WaveVotes.Lead>(), Array.Empty<WaveSignal>()); }
             Votes.Left();
             return;
         }
         if (Votes.Frame(Round.Next, Round.Fighting) is not { } change) { return; }
-        Lead(change.Now, change.Announce);
-        if (change.Sound is { } sound) { SfxApi.PlayUISound(sound, announcer: true); }
+        Lead(change.Leads, change.Announce);
+        foreach (var sound in change.Sounds) { SfxApi.PlayUISound(sound, announcer: true); }
     }
 
     private static void Looks(bool played, int next)
@@ -81,10 +81,13 @@ internal static class WaveBar
         });
     }
 
-    private static void Lead(WaveVotes.Lead? lead, bool announce) => Send(new Dictionary<string, object?>
+    private static void Lead(IReadOnlyList<WaveVotes.Lead> leads, IReadOnlyList<WaveSignal> announce) => Send(new Dictionary<string, object?>
     {
-        ["op"] = "waves.vote", ["id"] = "core/waves", ["wave"] = lead?.Icon ?? 0, ["votes"] = lead?.Votes ?? 0,
-        ["signal"] = lead is { } l ? Name(l.Signal) : "", ["announce"] = announce,
+        ["op"] = "waves.vote", ["id"] = "core/waves",
+        ["votes"] = leads.Select<WaveVotes.Lead, object?>(l => new Dictionary<string, object?>
+        {
+            ["wave"] = l.Icon, ["signal"] = Name(l.Signal), ["votes"] = l.Votes, ["announce"] = announce.Contains(l.Signal),
+        }).ToList(),
     });
 
     private static string Name(WaveSignal signal) => signal == WaveSignal.Send ? "send" : signal == WaveSignal.Expect ? "expect" : "save";
@@ -107,7 +110,8 @@ internal static class WaveBar
 
     /// <summary>
     /// A click on wave <paramref name="wave"/> of the top bar: the team hears the signal
-    /// (<see cref="WaveSignals.For"/>), throttled as the game's own pings.
+    /// (<see cref="WaveSignals.For"/>), throttled as the game's own pings. The same signal again says
+    /// nothing more, and is not sent.
     /// </summary>
     public static void Signal(string? name, int wave)
     {
@@ -115,7 +119,9 @@ internal static class WaveBar
         var info = WaveInfo.GetWaveInfo(wave);
         var signal = name == "send" ? WaveSignal.Send : name == "expect" ? WaveSignal.Expect : WaveSignal.Save;
         if (WaveSignals.For(signal, wave, HudApi.GetWaveNumber(), Round.Next, info.Icon, info.DescriptionId) is not { } message) { return; }
-        if (Enum.TryParse<ChatMessageType>(message.Type, out var type)) { HudApi.SendThrottledPingMessage(message.Text, type); }
+        if (!Enum.TryParse<ChatMessageType>(message.Type, out var type)) { return; }
+        if (!Votes.Ask(ClientApi.GetLocalPlayer(), signal, wave, Round.Next, TimeSpan.FromSeconds(UnityEngine.Time.realtimeSinceStartup))) { return; }
+        HudApi.SendThrottledPingMessage(message.Text, type);
     }
 
     /// <summary>The mouse on wave <paramref name="wave"/> of the top bar, or off them (0): the fighter bar is filled again.</summary>

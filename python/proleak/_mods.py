@@ -363,8 +363,8 @@ def _cleared():
 _WAVE_BAR = (
     ("wave_signals", "Team signals on the top bar's waves",
      "Left-click a wave on the top bar to tell your team you want to send on it, right-click to expect a send "
-     "on it, middle-click to save for it. The wave with the most signals from your team is marked: green for a "
-     "send, red for a send to expect, blue for saving. Debug mode and replays keep their own clicks."),
+     "on it, middle-click to save for it. For each signal, the wave with the most votes from your team is marked: "
+     "green for a send, red for a send to expect, blue for saving. Debug mode and replays keep their own clicks."),
     ("wave_timer_types", "Wave types beside the timer",
      "The coming wave's attack type shows left of the top bar's timer, and its defense type right of it."),
     ("wave_type_chart", "Damage chart in the wave tooltips",

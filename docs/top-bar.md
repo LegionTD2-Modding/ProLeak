@@ -32,18 +32,22 @@ Each signal from your team counts as a vote for a wave. ProLeak counts its own s
 game's: the ping wheel's waves and save button, a send expected on a wave, and the mercenaries a
 player wants to hire. Signals without a wave count for the next one.
 
-- Each player has one vote per signal type. A new signal of the same type moves the vote.
-- A second signal type on the same wave replaces the first one.
+- Each player has one vote per signal type, so you can signal a send, a send to expect and saving on
+  three different waves. A new signal of the same type moves the vote.
+- A different signal on the same wave replaces your vote there. Your team receives the new signal.
+- Clicking a wave again with the same signal does nothing, and your team receives no second ping.
 - Votes for a wave end when its fight begins.
 - Muted players have no vote.
 
-The wave with the most votes is outlined in the signal's color, with the signal's icon on top and
-the number of votes if there are several. If waves are tied, the nearest one is marked. If the
-marked wave is beyond the usual five, it appears to their right.
+For each signal type, the wave with the most votes is marked, so up to three waves are marked at
+once. If waves are tied, the nearest one is marked. The mark is an outline in the signal's color,
+with the signal's icon on top and the number of votes if there are several. If two types lead to the
+same wave, it displays both icons, in the outline of the type with the most votes. Marked waves
+beyond the usual five appear to their right.
 
-When you build for the marked wave, the signal is also displayed on screen: "Your team wants to
-send", "Your team wants to prepare to receive a send" or "Your team wants to save". The game's
-ping sound plays when the mark appears, moves or changes type, and with the message on screen.
+When you build for a marked wave, its signal is also displayed on screen: "Your team wants to send",
+"Your team wants to prepare to receive a send" or "Your team wants to save". The game's ping sound
+plays when a mark appears or moves, and with the message on screen.
 
 Change it with **Team signals on the top bar's waves**.
 
