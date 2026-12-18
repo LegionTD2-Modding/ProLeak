@@ -69,6 +69,8 @@ own scripts. Slow clients do not affect game performance.
 
 <div class="pl-feature pl-feature--ui" markdown>
 
+<div class="pl-feature-shot" aria-hidden="true"></div>
+
 ## [:material-monitor-dashboard: Improved UI](top-bar.md){ .pl-card-link }
 
 Click a wave in the top bar to tell your team you want to send or save on it, or expect a send. The

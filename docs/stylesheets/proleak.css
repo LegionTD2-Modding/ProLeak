@@ -370,8 +370,10 @@
 }
 
 .md-typeset .pl-feature--ui {
-  --pl-shot: url("../images/home/ui.webp");
+  --pl-shot: url("../images/home/ui1.webp");
+  --pl-shot-next: url("../images/home/ui2.webp");
   --pl-shot-at: center top;
+  --pl-shot-height: 83cqi;
 }
 
 .md-typeset .pl-feature::before,
@@ -423,6 +425,11 @@
     justify-content: center;
     min-height: clamp(22rem, 30vw, 28rem);
     padding: 1.5rem 2rem;
+  }
+
+  /* Its screenshots are nearly square: tall enough to show the message at the bottom of the second. */
+  .md-typeset .pl-feature--ui {
+    min-height: 53cqi;
   }
 
   .md-typeset .pl-feature > :not(.pl-feature-shot) {

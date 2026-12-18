@@ -1,6 +1,8 @@
 import pathlib
 import re
 
+import pytest
+
 CSS = (pathlib.Path(__file__).parents[2] / "docs" / "stylesheets" / "proleak.css").read_text()
 
 
@@ -44,17 +46,18 @@ def test_the_feature_tiles_hold_still_for_reduced_motion():
 DOCS = pathlib.Path(__file__).parents[2] / "docs"
 
 
-TILES = (("mods", "plugins.md"), ("replays", "replay-your-games.md"), ("local", "local-games.md"),
-         ("stream", "stream-events.md"), ("ui", "top-bar.md"))
+TILES = (("mods", "plugins.md", "mods"), ("replays", "replay-your-games.md", "replays"),
+         ("local", "local-games.md", "local"), ("stream", "stream-events.md", "stream"),
+         ("ui", "top-bar.md", "ui1"))
 
 
 def test_the_five_feature_tiles_come_in_order_each_with_its_screenshot():
     home = (DOCS / "README.md").read_text()
-    starts = [home.index(f'class="pl-feature pl-feature--{tile}"') for tile, _ in TILES]
+    starts = [home.index(f'class="pl-feature pl-feature--{tile}"') for tile, _, _ in TILES]
     assert starts == sorted(starts)
-    for (tile, page), start in zip(TILES, starts):
+    for (tile, page, picture), start in zip(TILES, starts):
         assert f"]({page}){{ .pl-card-link }}" in home[start:].split("\n</div>", 1)[0]
-        shot = f"{tile}.webp"
+        shot = f"{picture}.webp"
         assert f'url("../images/home/{shot}")' in rule(f".md-typeset .pl-feature--{tile}")
         assert (DOCS / "images" / "home" / shot).is_file()
 
@@ -80,12 +83,13 @@ def test_narrow_screens_put_the_text_above_the_picture():
     assert "top: auto;" in below and "height: var(--pl-shot-height);" in below
 
 
-def test_the_replays_tile_cross_fades_to_a_4v4_game_under_the_dark_fade():
+@pytest.mark.parametrize("name, second", (("replays", "replays-4v4"), ("ui", "ui2")))
+def test_a_tile_cross_fades_to_its_second_screenshot_under_the_dark_fade(name, second):
     home = (DOCS / "README.md").read_text()
-    tile = home.split('class="pl-feature pl-feature--replays"', 1)[1].split("\n## ", 1)[0]
+    tile = home.split(f'class="pl-feature pl-feature--{name}"', 1)[1].split("\n## ", 1)[0]
     assert '<div class="pl-feature-shot" aria-hidden="true"></div>' in tile
-    assert 'url("../images/home/replays-4v4.webp")' in rule(".md-typeset .pl-feature--replays")
-    assert (DOCS / "images" / "home" / "replays-4v4.webp").is_file()
+    assert f'--pl-shot-next: url("../images/home/{second}.webp")' in rule(f".md-typeset .pl-feature--{name}")
+    assert (DOCS / "images" / "home" / f"{second}.webp").is_file()
     shot = block(".md-typeset .pl-feature-shot")
     assert "var(--pl-shot-next)" in shot and "z-index: -1;" in shot
     assert "animation: pl-shot-fade" in shot
