@@ -331,9 +331,11 @@
     return String(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   }
 
-  // The game's colour markup, |c(rrggbb):text|r, as the game's StyledText turns it into HTML.
+  // The game's colour markup, |c(rrggbb):text|r, as the game's StyledText turns it into HTML, with
+  // line breaks kept and the rest escaped: the game's notifications and feed read HTML.
   function styled(text) {
-    return String(text == null ? '' : text).replace(/\|c\(([a-zA-Z0-9]{6})\):([\s\S]*?)\|r/g, "<span style='color: #$1'>$2</span>");
+    return escapeHtml(text == null ? '' : text).replace(/\|c\(([a-zA-Z0-9]{6})\):([\s\S]*?)\|r/g, "<span style='color: #$1'>$2</span>")
+      .replace(/\r?\n/g, '<br>');
   }
 
   var ops = {

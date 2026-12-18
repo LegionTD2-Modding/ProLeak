@@ -204,6 +204,32 @@ test('a toast shows the game colour markup in colour, as the game feed shows it'
   assert.deepStrictEqual(menu.triggered[menu.triggered.length - 1], ['displayClientNotification', 'H', "a <span style='color: #8ff110'>b</span>", 2]);
 });
 
+test('a toast keeps the line breaks of its text in the menus and in a game', () => {
+  const notes = '- Fixed Mimics\n- Fixed icons\r\n- Fixed |c(8ff110):two\nlines|r';
+  const shown = "- Fixed Mimics<br>- Fixed icons<br>- Fixed <span style='color: #8ff110'>two<br>lines</span>";
+  const menu = loadBootstrap();
+  menu.toPage({ op: 'toast', header: 'Unit view updated to 0.4.0', text: notes, seconds: 15, until_closed: true, tone: 'update' });
+  assert.strictEqual(menu.triggered[menu.triggered.length - 1][2], shown);
+  menu.toPage({ op: 'toast', header: 'H', text: notes, seconds: 2 });
+  assert.strictEqual(menu.triggered[menu.triggered.length - 1][2], shown);
+  const game = loadBootstrap({ inGame: true });
+  game.toPage({ op: 'toast', header: 'H', text: notes, seconds: 2 });
+  assert.strictEqual(game.triggered[game.triggered.length - 1][2], shown);
+});
+
+test('a toast shows HTML in its header and text as plain text', () => {
+  const name = '<img src=x onerror="alert(1)">';
+  const shown = '&lt;img src=x onerror=&quot;alert(1)&quot;&gt;';
+  const menu = loadBootstrap();
+  for (const tone of [undefined, 'error', 'update']) {
+    menu.toPage({ op: 'toast', header: name, text: 'You joined ' + name, seconds: 2, tone });
+    assert.deepStrictEqual(menu.triggered[menu.triggered.length - 1].slice(1, 3), [shown, 'You joined ' + shown]);
+  }
+  const game = loadBootstrap({ inGame: true });
+  game.toPage({ op: 'toast', header: name, text: '|c(8ff110):' + name + '|r', seconds: 2 });
+  assert.deepStrictEqual(game.triggered[game.triggered.length - 1].slice(1, 3), [shown, "<span style='color: #8ff110'>" + shown + '</span>']);
+});
+
 test('an update card wears a calm green, not the error red', () => {
   const b = loadBootstrap();
   b.toPage({ op: 'toast', header: 'Unit view updated to 0.4.0', text: 'Adds a free camera.', seconds: 15, until_closed: true, tone: 'update' });
