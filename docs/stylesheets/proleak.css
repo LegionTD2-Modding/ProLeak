@@ -369,6 +369,11 @@
   --pl-shot-at: left center;
 }
 
+.md-typeset .pl-feature--ui {
+  --pl-shot: url("../images/home/ui.webp");
+  --pl-shot-at: center top;
+}
+
 .md-typeset .pl-feature::before,
 .md-typeset .pl-feature::after {
   content: "";

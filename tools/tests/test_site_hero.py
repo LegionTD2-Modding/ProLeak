@@ -45,10 +45,10 @@ DOCS = pathlib.Path(__file__).parents[2] / "docs"
 
 
 TILES = (("mods", "plugins.md"), ("replays", "replay-your-games.md"), ("local", "local-games.md"),
-         ("stream", "stream-events.md"))
+         ("stream", "stream-events.md"), ("ui", "top-bar.md"))
 
 
-def test_the_four_feature_tiles_come_in_order_each_with_its_screenshot():
+def test_the_five_feature_tiles_come_in_order_each_with_its_screenshot():
     home = (DOCS / "README.md").read_text()
     starts = [home.index(f'class="pl-feature pl-feature--{tile}"') for tile, _ in TILES]
     assert starts == sorted(starts)
