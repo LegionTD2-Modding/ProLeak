@@ -25,7 +25,7 @@ internal sealed class UiHost
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
         "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "classic-card.gif", "caveicons.js", "cameras.js", "optionsback.js", "gamemenu.js", "sliders.js",
-        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "speed.js",
+        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "speed.js", "wavevotes.js", "wavetypes.js",
         "debug/sandbox-start.png", "debug/sandbox-start-hover.png", "debug/sandbox-clear.png", "debug/sandbox-clear-hover.png",
         "debug/sandbox-pause.png", "debug/sandbox-pause-hover.png", "debug/sandbox-pause-on.png", "debug/sandbox-pause-on-hover.png",
         "debug/sandbox-unlock.png", "debug/sandbox-unlock-hover.png", "debug/sandbox-lock.png", "debug/sandbox-lock-hover.png",
@@ -123,6 +123,8 @@ internal sealed class UiHost
                    + "<script src=\"proleak/overview.js\"></script>"
                    + "<script src=\"proleak/cameras.js\"></script>"
                    + "<script src=\"proleak/waves.js\"></script>"
+                   + "<script src=\"proleak/wavevotes.js\"></script>"
+                   + "<script src=\"proleak/wavetypes.js\"></script>"
                    + "<script src=\"proleak/boards.js\"></script>"
                    + "<script src=\"proleak/redraw.js\"></script>"
                    + "<script src=\"proleak/hud.js\"></script>"
@@ -373,6 +375,16 @@ internal sealed class UiHost
                     else if (int.TryParse(ProLeak.Core.Text.JsonTree.Str(cheat, "wave"), out var wave)) { WatchHud.DebugWave(wave); }
                     else if (float.TryParse(ProLeak.Core.Text.JsonTree.Str(cheat, "rate"), System.Globalization.NumberStyles.Float,
                         System.Globalization.CultureInfo.InvariantCulture, out var rate)) { WatchHud.DebugRate(rate); }
+                }
+                return;
+            }
+            if (m.Op == "waves.signal" || m.Op == "waves.hover")
+            {
+                if (m.Owner == "core" && ProLeak.Core.Text.JsonTree.Parse(json) is IReadOnlyDictionary<string, object?> waves
+                    && int.TryParse(ProLeak.Core.Text.JsonTree.Str(waves, "wave"), out var at))
+                {
+                    if (m.Op == "waves.hover") { WaveBar.Hover(at); }
+                    else { WaveBar.Signal(ProLeak.Core.Text.JsonTree.Str(waves, "signal"), at); }
                 }
                 return;
             }

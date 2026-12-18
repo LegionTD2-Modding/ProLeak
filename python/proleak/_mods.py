@@ -359,10 +359,27 @@ def _cleared():
     ui.refresh("mods")
 
 
+# The settings of the top bar's waves: each one's key of proleak.yml, its label and its help.
+_WAVE_BAR = (
+    ("wave_signals", "Team signals on the top bar's waves",
+     "Left-click a wave on the top bar to tell your team you want to send on it, right-click to expect a send "
+     "on it, middle-click to save for it. The wave with the most signals from your team is marked: green for a "
+     "send, red for a send to expect, blue for saving. Debug mode and replays keep their own clicks."),
+    ("wave_timer_types", "Wave types beside the timer",
+     "The coming wave's attack type shows left of the top bar's timer, and its defense type right of it."),
+    ("wave_type_chart", "Damage chart in the wave tooltips",
+     "A wave's tooltip on the top bar shows how each attack type fares against the wave, and how each defense "
+     "type fares under its attack, in percent, the best for you first."),
+    ("wave_hover_fighter", "Recommended fighter for the wave under the mouse",
+     "While the mouse is on a wave of the top bar, the fighter circled in green is the one recommended for "
+     "that wave."),
+)
+
+
 def _settings(status):
     """One line each, its meaning in its "?" tooltip. Special settings: the optimized split screens,
-    the grouped cave sends and ProLeak's debug controls, all on unless turned off, the game menu's background in a match, and how
-    long a plugin's handler may run.
+    the grouped cave sends, ProLeak's debug controls and the top bar's waves, all on unless turned
+    off, the game menu's background in a match, and how long a plugin's handler may run.
     Replay settings: what a replay starts with (its view,
     the interface hidden, the timeline), the view each build phase and each fight switches to, every
     lane shown in build phases and where its fighters' icons show, and how a jump catches up. The
@@ -374,6 +391,7 @@ def _settings(status):
                         "fast up to it. Smooth, Balanced and Fast slow down while the game stutters (Smooth the "
                         "soonest); Fastest never does; Normal speed plays on at the replay's own speed.")
     replay = status.get("replay") or {}
+    waves = status.get("wave_bar") or {}
     return [ui.group(ui.heading("Special settings"),
                      ui._help(ui.toggle("Optimize split screens", bind=ui.state(status.get("render_savings", True)), on_change=_set_savings),
                               "The extra views of a split screen (the replay overview's, or a plugin's) draw without "
@@ -389,6 +407,8 @@ def _settings(status):
                               "speed slider stand on the pause button, and the top bar's waves open on the mouse and "
                               "set, start or lock a wave on a click. Off, the game keeps its own debug links. Replays "
                               "and plugins' modes keep ProLeak's controls."),
+                     *[ui._help(ui.toggle(label, bind=ui.state(waves.get(key, True)), on_change=_wave_bar_setter(key)), text)
+                       for key, label, text in _WAVE_BAR],
                      ui._help(ui.slider("Game menu background", 0, 100, step=5,
                                         bind=ui.state(status.get("game_menu_opacity", 75)), on_change=_set_game_menu_opacity),
                               "How much the background of the menu Escape opens in a match, and of the menus opened "
@@ -517,6 +537,15 @@ def _set_cave_counts(on):
 def _set_debug_controls(on):
     _runtime.bridge().SetDebugControls(bool(on))
     ui.refresh("mods")
+
+
+def _wave_bar_setter(key):
+    def change(on):
+        problem = _runtime.bridge().SetWaveBar(key, bool(on))
+        if problem:
+            ui.toast(ui._sentence(problem), header="Special settings")
+        ui.refresh("mods")
+    return change
 
 
 def _set_plugin_handler_ms(value):

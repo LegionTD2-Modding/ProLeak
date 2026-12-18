@@ -226,6 +226,7 @@ internal static class WatchHud
             }
         }
         if (inGame) { Guard(Waves); }
+        Guard(() => WaveBar.Tick(gameGoesOn, Debug.On));
         var watching = inGame && ClientApi.IsSpectator();
         if (watching != _watching)
         {
@@ -785,7 +786,7 @@ internal static class WatchHud
     private static Dictionary<string, object?> Icon(string image, int amount, bool queued) =>
         new() { ["image"] = image, ["amount"] = amount, ["queued"] = queued };
 
-    // The game's waves, as its top bar shows them, once a game: each one's icon and tooltip. The
+    // The game's waves, as its top bar shows them, once a game: each one's icon, tooltip and types. The
     // game reads them from the map once it has loaded; asked before, it would keep empty ones.
     private static void Waves()
     {
@@ -796,7 +797,10 @@ internal static class WatchHud
             var info = WaveInfo.GetWaveInfo(i);
             if (info == null || string.IsNullOrEmpty(info.Icon)) { continue; }
             var tooltip = WaveTooltip?.Invoke(null, new object[] { i }) is string text ? StyledText.Create(text).ToString() : "";
-            waves.Add(new Dictionary<string, object?> { ["waveNumber"] = info.WaveNumber, ["icon"] = info.Icon, ["tooltipText"] = tooltip });
+            waves.Add(new Dictionary<string, object?>
+            {
+                ["waveNumber"] = info.WaveNumber, ["icon"] = info.Icon, ["tooltipText"] = tooltip, ["types"] = WaveBar.Types(info),
+            });
         }
         if (waves.Count == 0) { return; }
         _wavesSent = true;
@@ -941,6 +945,8 @@ internal static class WatchHud
     /// <summary>The game's methods the watching HUD and debug mode step in front of, installed once the game has started.</summary>
     public static void Patch(GameAssets.LatePatches late)
     {
+        WaveBar.Send = Send;
+        WaveBar.Patch(late);
         late.Prefix("watch.scoreboard", "camera", typeof(WatchHud), nameof(ScoreboardPrefix));
         late.Prefix("watch.focus", "camera", typeof(WatchHud), nameof(FocusPrefix));
         late.Prefix("debug.wave-number", "ui", typeof(WatchHud), nameof(WaveNumberPrefix));

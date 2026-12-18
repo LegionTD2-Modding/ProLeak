@@ -122,6 +122,7 @@ public sealed class ProLeakRuntime
         services.SetRenderSavings = runtime.SetRenderSavings;
         services.SetCountCaveSends = runtime.SetCountCaveSends;
         services.SetDebugControls = runtime.SetDebugControls;
+        services.SetWaveBar = runtime.SetWaveBar;
         services.SetGameMenuOpacity = runtime.SetGameMenuOpacity;
         services.SetLocalChoice = runtime.SetLocalChoice;
         services.SetPluginHandlerMs = runtime.SetPluginHandlerMs;
@@ -213,6 +214,18 @@ public sealed class ProLeakRuntime
         if (Config.DebugControls == on) { return; }
         Config.DebugControls = on;
         Config.Save(Paths.CoreConfigPath);
+    }
+
+    /// <summary>
+    /// Main thread. Turns a setting of the top bar's waves (<see cref="ProLeak.Core.Ui.WaveBarSettings"/>)
+    /// on or off and saves it; the game's HUD follows on its next frame. Null, or why not.
+    /// </summary>
+    public string? SetWaveBar(string key, bool on)
+    {
+        if (ProLeak.Core.Ui.WaveBarSettings.Keys.Contains(key) && ProLeak.Core.Ui.WaveBarSettings.On(Config, key) == on) { return null; }
+        if (ProLeak.Core.Ui.WaveBarSettings.Set(Config, key, on ? "true" : "false") is { } wrong) { return wrong; }
+        Config.Save(Paths.CoreConfigPath);
+        return null;
     }
 
     /// <summary>

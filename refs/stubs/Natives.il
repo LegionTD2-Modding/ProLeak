@@ -565,6 +565,32 @@
   {
   } // end of method IntEvent::EndInvoke
 } // end of class aag.Natives.IntEvent
+.class public auto ansi sealed aag.Natives.PlayerChatMessageEvent
+       extends [mscorlib]System.MulticastDelegate
+{
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor(object 'object',
+                               native int 'method') runtime managed
+  {
+  } // end of method PlayerChatMessageEvent::.ctor
+  .method public hidebysig newslot virtual
+          instance void  Invoke(uint16 player,
+                                class aag.Natives.Lib.Primitives.ChatMessage message) runtime managed
+  {
+  } // end of method PlayerChatMessageEvent::Invoke
+  .method public hidebysig newslot virtual
+          instance class [mscorlib]System.IAsyncResult
+          BeginInvoke(uint16 player,
+                      class aag.Natives.Lib.Primitives.ChatMessage message,
+                      class [mscorlib]System.AsyncCallback callback,
+                      object 'object') runtime managed
+  {
+  } // end of method PlayerChatMessageEvent::BeginInvoke
+  .method public hidebysig newslot virtual
+          instance void  EndInvoke(class [mscorlib]System.IAsyncResult result) runtime managed
+  {
+  } // end of method PlayerChatMessageEvent::EndInvoke
+} // end of class aag.Natives.PlayerChatMessageEvent
 .class public auto ansi sealed aag.Natives.UnitTypeRequirementFailedEvent
        extends [mscorlib]System.MulticastDelegate
 {
@@ -2222,6 +2248,9 @@
 .class public auto ansi beforefieldinit aag.Natives.Lib.Primitives.ChatMessage
        extends [mscorlib]System.Object
 {
+  .field public initonly string Message
+  .field public initonly bool AllChat
+  .field public initonly valuetype aag.Natives.ChatMessageType MessageType
 } // end of class aag.Natives.Lib.Primitives.ChatMessage
 .class public sequential ansi sealed beforefieldinit aag.Natives.Lib.Primitives.ConstructionInfo
        extends [mscorlib]System.ValueType
@@ -5223,6 +5252,24 @@
     IL_0001:  throw
   } // end of method CosmeticInfo::GetCosmeticInfo
 } // end of class aag.Natives.Lib.Misc.CosmeticInfo
+.class public auto ansi aag.Natives.Lib.Misc.Localization
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static string
+          FetchAttackTypeProperName(valuetype aag.Natives.AttackType attackType) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Localization::FetchAttackTypeProperName
+  .method public hidebysig static string
+          FetchArmorTypeProperName(valuetype aag.Natives.ArmorType armorType) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method Localization::FetchArmorTypeProperName
+} // end of class aag.Natives.Lib.Misc.Localization
 .class public auto ansi beforefieldinit aag.Natives.Lib.Misc.MastermindAutoPicker
        extends [mscorlib]System.Object
 {
@@ -5566,6 +5613,7 @@
   .field public initonly int32 WaveNumber
   .field public initonly string UnitType
   .field public initonly string Icon
+  .field public initonly string DescriptionId
   .method public hidebysig static class aag.Natives.Lib.Misc.WaveInfo
           GetWaveInfo(int32 waveNumber) cil managed
   {
@@ -5765,6 +5813,24 @@
        extends [mscorlib]System.Object
 {
   .method public hidebysig specialname static
+          void  add_OnChatMessageReceived(class aag.Natives.PlayerChatMessageEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerApi::add_OnChatMessageReceived
+  .method public hidebysig specialname static
+          void  remove_OnChatMessageReceived(class aag.Natives.PlayerChatMessageEvent 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method PlayerApi::remove_OnChatMessageReceived
+  .method public hidebysig specialname static
           void  add_OnRequirementFailed(class aag.Natives.UnitTypeRequirementFailedEvent 'value') cil managed
   {
     .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
@@ -5849,6 +5915,11 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method PlayerApi::GetPlayingPlayers
+  .event aag.Natives.PlayerChatMessageEvent OnChatMessageReceived
+  {
+    .addon void aag.Natives.Api.PlayerApi::add_OnChatMessageReceived(class aag.Natives.PlayerChatMessageEvent)
+    .removeon void aag.Natives.Api.PlayerApi::remove_OnChatMessageReceived(class aag.Natives.PlayerChatMessageEvent)
+  } // end of event PlayerApi::OnChatMessageReceived
   .event aag.Natives.UnitTypeRequirementFailedEvent OnRequirementFailed
   {
     .addon void aag.Natives.Api.PlayerApi::add_OnRequirementFailed(class aag.Natives.UnitTypeRequirementFailedEvent)

@@ -346,6 +346,36 @@ budgets:
         Assert.DoesNotContain("count_cave_sends", File.ReadAllText(path));
     }
 
+    [Theory]
+    [InlineData("wave_signals")]
+    [InlineData("wave_timer_types")]
+    [InlineData("wave_type_chart")]
+    [InlineData("wave_hover_fighter")]
+    public void EachWaveBarSettingIsOnUnlessTurnedOffAndSavedOnlyWhenOff(string key)
+    {
+        bool On(CoreConfig c) => ProLeak.Core.Ui.WaveBarSettings.On(c, key);
+        Assert.Contains(key, ProLeak.Core.Ui.WaveBarSettings.Keys);
+        Assert.True(On(CoreConfig.Load(Path.Combine(_dir, "none.yml"))));
+        var off = CoreConfig.Load(Write("wave.yml", key + ": false\n"));
+        Assert.Equal(new[] { key }, ProLeak.Core.Ui.WaveBarSettings.Keys.Where(k => !ProLeak.Core.Ui.WaveBarSettings.On(off, k)));
+        var bad = CoreConfig.Load(Write("bad-wave.yml", key + ": maybe\n"));
+        Assert.True(On(bad));
+        Assert.Contains(key + ": expected true or false", bad.Warnings);
+        var path = Path.Combine(_dir, "saved-wave.yml");
+        off.Save(path);
+        Assert.False(On(CoreConfig.Load(path)));
+        Assert.Null(ProLeak.Core.Ui.WaveBarSettings.Set(off, key, "true"));
+        off.Save(path);
+        Assert.DoesNotContain(key, File.ReadAllText(path));
+    }
+
+    [Fact]
+    public void AnUnknownWaveBarSettingIsRefused()
+    {
+        Assert.Contains("is not a setting", ProLeak.Core.Ui.WaveBarSettings.Set(new CoreConfig(), "wave_colors", "false"));
+        Assert.Throws<ArgumentException>(() => ProLeak.Core.Ui.WaveBarSettings.On(new CoreConfig(), "wave_colors"));
+    }
+
     [Fact]
     public void DebugControlsAreOnUnlessTurnedOffAndSavedOnlyWhenOff()
     {

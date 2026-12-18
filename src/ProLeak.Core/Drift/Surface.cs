@@ -196,6 +196,8 @@ public static class Surface
         M("pov.game-clicks", Game, "Assets.Services.PlayerInput", "TriggerOnRaycastedInput", Array.Empty<string>(), "camera"),
         M("ui.right-click-ping", Game, "Assets.Features.Hud.HudOptions", "get_EnableRightClickToPing", Array.Empty<string>(), "ui"),
         M("debug.wave-number", Game, "Assets.Api.HudApi", "SetWaveNumber", new[] { "System.Int32" }, "ui"),
+        M("waves.fighter-bar", Game, "Assets.Api.HudApi", "RefreshHudSource", new[] { "aag.Natives.HudSection" }, "ui"),
+        M("waves.next-wave", Game, "Assets.Api.HudApi", "GetNextWaveNumber", Array.Empty<string>(), "ui"),
         E("pov.menu-open", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsMenuActive", "camera"),
         E("pov.chat-open", SurfaceKind.Property, Game, GameService + "+HudConstraints", "IsChatActive", "camera"),
         E("watch.ping-event", SurfaceKind.Field, Game, "Assets.Features.Hud.MinimapGraphics", "OnPing", "camera"),

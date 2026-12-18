@@ -11,14 +11,19 @@
 // -debug), every wave shows while the mouse is on them too, a left click on a wave asks ProLeak for
 // it (-wave, or -start on the current one) and a right click locks the wave or unlocks it
 // (-lockwave), in place of the game's ping; the game's padlock sits on the current wave while it is
-// locked. In any game a plugin can show every wave and put a short text on each, until the game is
-// left.
+// locked. In a game played outside debug mode every wave shows while the mouse is on them as well: a
+// click on a wave not fought yet signals it to the team (left: a send, right: a send to expect,
+// middle: saving), in place of the game's ping, and ProLeak hears which wave the mouse is on. The
+// wave the team's signals lead to is marked (wavevotes.js), and shows after the game's five while it
+// is further on. In any game a plugin can show every wave and put a short text on each, until the
+// game is left.
 var ProLeakWaves = (function () {
   'use strict';
   var BadgesId = 'proleak-waves-badges';
   var IconsId = 'proleak-waves-icons';
   var OpenClass = 'proleak-waves-open';
   var ExtraClass = 'proleak-waves-extra';
+  var FarClass = 'proleak-waves-far';
   var Cleared = 'hud/img/ui/accept-check.png';
   var Padlock = 'hud/img/small-icons/lock.png';
   var Color = /^#[0-9a-fA-F]{6}$/;
@@ -29,8 +34,11 @@ var ProLeakWaves = (function () {
 
   // holder: the object the game keeps its bindings on; seek(wave) goes to the build phase before
   // the wave, true when it could; redraw a ProLeakRedraw; wave() the wave the game is at; cheat(wave)
-  // asks for a wave clicked in debug mode, cheat('lock') for a right click.
-  function create(doc, holder, seek, redraw, wave, cheat) {
+  // asks for a wave clicked in debug mode, cheat('lock') for a right click. play, for a game played:
+  // signal(name, wave) tells the team, hover(wave) the wave the mouse is on (0: none), types a
+  // ProLeakWaveTypes, votes the ProLeakWaveVotes module, and later(fn, ms) runs fn once the time
+  // has passed.
+  function create(doc, holder, seek, redraw, wave, cheat, play) {
     var real = null;
     var own = [];
     var all = [];
@@ -58,6 +66,13 @@ var ProLeakWaves = (function () {
     var suddenAll = null;
     // The wave icons loaded out of sight, by source.
     var preloaded = {};
+    // In a game played: whether a click signals a wave, the first wave it can signal, and whether
+    // the wave under the mouse is told. hovered is the one last told.
+    var signals = false;
+    var next = 0;
+    var hovers = false;
+    var hovered = 0;
+    var votes = play && play.votes ? play.votes.create(doc, spot, play.later) : null;
 
     function el(tag, className, text) {
       var e = doc.createElement(tag);
@@ -71,17 +86,41 @@ var ProLeakWaves = (function () {
       if (old && old.parentNode) { old.parentNode.removeChild(old); }
     }
 
-    function bodyClass(on) {
+    function bodyClass(name, on) {
       var body = doc.body;
-      var others = (body.className || '').split(' ').filter(function (c) { return c && c !== OpenClass; });
-      body.className = (on ? others.concat([OpenClass]) : others).join(' ');
+      var others = (body.className || '').split(' ').filter(function (c) { return c && c !== name; });
+      body.className = (on ? others.concat([name]) : others).join(' ');
+    }
+
+    // Where the bar draws a wave's icon, or null while it does not show the wave (none while a
+    // menu covers the game, which takes the waves back).
+    function spot(number) {
+      var list = all.length ? containers() : [];
+      for (var i = 0; i < shownList.length; i++) {
+        var w = shownList[i];
+        if ((w.wave || w.waveNumber) !== number || w.repeat || w.empty || !list[i]) { continue; }
+        var pic = list[i].querySelector ? list[i].querySelector('img.waves-bar-icon') : null;
+        return (pic || list[i]).getBoundingClientRect();
+      }
+      return null;
+    }
+
+    // The waves as the game draws them, their tooltips with ProLeak's chart of types.
+    function draw(list) {
+      if (!real) { return; }
+      var types = play && play.types;
+      real.call(holder, !types ? list : list.map(function (w) {
+        var text = types.tooltip(w.wave || w.waveNumber, w.tooltipText);
+        if (text === w.tooltipText) { return w; }
+        return { icon: w.icon, waveNumber: w.waveNumber, mythiumReceived: w.mythiumReceived, tooltipText: text };
+      }));
     }
 
     function expanded() { return Object.keys(plugins).some(function (o) { return plugins[o].expanded; }); }
 
     function labelled() { return Object.keys(plugins).some(function (o) { return Object.keys(plugins[o].labels).length > 0; }); }
 
-    function isOpen() { return all.length > 0 && ((watching && (mouse || advanced || player !== 0)) || (debug && mouse) || expanded()); }
+    function isOpen() { return all.length > 0 && ((watching && (mouse || advanced || player !== 0)) || ((debug || signals || hovers) && mouse) || expanded()); }
 
     // Every wave, as the game's own entries, with the mythium the game showed for the waves it
     // had; on a player's name the badges show theirs, above the waves.
@@ -146,7 +185,16 @@ var ProLeakWaves = (function () {
     }
 
     // What the bar shows closed: the five places while watching, else the game's own.
-    function base() { return watching && all.length ? closed() : own; }
+    function base() { return watching && all.length ? closed() : far() || own; }
+
+    // The game's five and the wave the team's signals lead to, when it comes after them; null when
+    // the game's own five have it.
+    function far() {
+      var voted = votes ? votes.wave() : 0;
+      if (!voted || !own.length || voted <= own[own.length - 1].waveNumber) { return null; }
+      var further = rounds().filter(function (w) { return w.wave === voted && !w.repeat; })[0];
+      return further ? own.concat([further]) : null;
+    }
 
     // Mythium as the game writes it on a wave: up to 999, then in thousands.
     function amount(n) { return n < 1000 ? String(n) : (n / 1000).toFixed(1) + 'k'; }
@@ -290,24 +338,31 @@ var ProLeakWaves = (function () {
         anchor = null;
         release();
       }
-      bodyClass(open);
+      bodyClass(OpenClass, open);
+      bodyClass(FarClass, !open && !watching && !!far());
       shownList = open ? full() : base();
-      if (real) { real.call(holder, shownList); }
+      draw(shownList);
       if (open) { hold(); }
       markExtras();
       badges();
+      if (votes) { votes.place(); }
       looking = open || labelled() || (debug && locked);
     }
 
     // The game draws its top bar's waves again: the badges go back over them.
-    if (redraw) { redraw.after(['Wave'], function () { if (looking) { badges(); } }); }
+    if (redraw) { redraw.after(['Wave'], function () {
+      if (looking) { badges(); }
+      if (votes) { votes.place(); }
+    }); }
 
     // The game assigns its own function each time its top bar mounts: ProLeak hears every call.
     function relay(waves) {
       own = waves || [];
-      if (isOpen() || (watching && all.length)) { show(); } else {
+      if (isOpen() || (watching && all.length) || far()) { show(); } else {
+        bodyClass(FarClass, false);
         shownList = own;
-        if (real) { real.call(holder, own); }
+        draw(own);
+        if (votes) { votes.place(); }
       }
     }
     if (holder) {
@@ -329,20 +384,53 @@ var ProLeakWaves = (function () {
       return null;
     }
 
+    // The wave of the bar a node is in, as the bar's entry, or null.
+    function entryAt(node) {
+      var box = within(node, 'waves-bar-icon-container');
+      var index = box && within(box, 'waves-bar') ? containers().indexOf(box) : -1;
+      return index >= 0 ? shownList[index] || null : null;
+    }
+
+    function tellHover(number) {
+      if (number === hovered) { return; }
+      hovered = number;
+      play.hover(number);
+    }
+
     function over(e) {
-      if (!watching && !debug) { return; }
+      if (!watching && !debug && !signals && !hovers) { return; }
       var on = !!within(e && e.target, 'waves-bar');
+      // Read before the bar opens, which draws other waves in these places. Between two waves the
+      // last one stays.
+      var entry = on ? entryAt(e.target) : null;
+      if (hovers && (!on || entry)) { tellHover(entry && !entry.empty ? entry.wave || entry.waveNumber : 0); }
       if (on === mouse) { return; }
       mouse = on;
       show();
     }
 
+    // A wave already fought keeps the game's ping, which tells the mythium received on it.
+    function signal(e, button) {
+      var entry = entryAt(e.target);
+      var name = ['send', 'save', 'expect'][button];
+      var number = entry && !entry.repeat && !entry.empty ? entry.wave || entry.waveNumber : 0;
+      if (!name || !next || number < next) { return; }
+      play.signal(name, number);
+      if (e.stopPropagation) { e.stopPropagation(); }
+      if (e.preventDefault) { e.preventDefault(); }
+    }
+
     // A left click on a wave: the replay goes to the build phase before it, or in debug mode the wave
-    // is asked for, in place of the game's ping. In debug mode a right click locks the wave.
+    // is asked for, in place of the game's ping. In debug mode a right click locks the wave. In a
+    // game played otherwise, a click signals the wave to the team.
     function press(e) {
-      if ((!watching && !debug) || !e) { return; }
+      if ((!watching && !debug && !signals) || !e) { return; }
       // The game's page names the button by which (1: left, 3: right), else by button (0, 2).
       var button = e.which !== undefined ? e.which - 1 : e.button !== undefined ? e.button : 0;
+      if (!watching && !debug) {
+        signal(e, button);
+        return;
+      }
       var locks = debug && !watching && button === 2;
       if (button !== 0 && !locks) { return; }
       var box = within(e.target, 'waves-bar-icon-container');
@@ -379,12 +467,30 @@ var ProLeakWaves = (function () {
       waves: function (m) {
         all = (m.waves || []).slice();
         preload(all);
+        if (play && play.types) { play.types.waves(all); }
         if (!all.length && Object.keys(plugins).length) {
           plugins = {};
           show();
           return;
         }
-        if (isOpen() || watching) { show(); }
+        if (isOpen() || watching) { show(); } else if (own.length) { relay(own); }
+      },
+      // What ProLeak's settings and the game allow: signals and the first wave they can name,
+      // hover, and the types beside the timer and in the tooltips.
+      looks: function (m) {
+        signals = !!m.signals;
+        next = signals ? Number(m.next) || 0 : 0;
+        hovers = !!m.hover;
+        if (!hovers) { hovered = 0; }
+        if (play && play.types) { play.types.looks(m); }
+        if (!signals && !hovers && !debug && !watching) { mouse = false; }
+        if (own.length || watching) { show(); }
+      },
+      // The wave the team's signals lead to (ProLeakWaveVotes.set).
+      vote: function (m) {
+        if (!votes) { return; }
+        votes.set(m);
+        show();
       },
       // Sudden deaths so far, and in a replay how many the game has in all (null: not known).
       suddenDeath: function (now, total) {

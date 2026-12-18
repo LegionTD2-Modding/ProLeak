@@ -366,6 +366,8 @@ class FakeBridge:
         self.savings = True
         self.cave_counts = True
         self.debug_controls = True
+        self.wave_bar = {"wave_signals": True, "wave_timer_types": True, "wave_type_chart": True, "wave_hover_fighter": True}
+        self.wave_bar_sets = []
         self.game_menu_opacity = 100
         self.handler_limit = 50
         self.modifier_keys = {"alt": "Mouse4"}
@@ -460,7 +462,8 @@ class FakeBridge:
     def LogTail(self, source, count): return json.dumps(["12:00:00 INFO hello"])
     def StatusJson(self): return json.dumps({"version": "0.1.0", "build_time": self.build_time, "game_built": "26.9", "game_running": "26.9", "dev": self.dev,
                                                    "render_savings": self.savings,
-                                                   "count_cave_sends": self.cave_counts, "debug_controls": self.debug_controls, "replay_catch_up": self.catch_up,
+                                                   "count_cave_sends": self.cave_counts, "debug_controls": self.debug_controls, "wave_bar": dict(self.wave_bar),
+                                                   "replay_catch_up": self.catch_up,
                                                    "game_menu_opacity": self.game_menu_opacity, "plugin_handler_ms": self.handler_limit,
                                                    "modifier_keys": dict(self.modifier_keys),
                                                    "replay": dict(self.replay)})
@@ -713,6 +716,13 @@ class FakeBridge:
     def SetDebugControls(self, on):
         self.controls_sets = getattr(self, "controls_sets", []) + [on]
         self.debug_controls = on
+
+    def SetWaveBar(self, key, on):
+        self.wave_bar_sets.append((key, on))
+        if key not in self.wave_bar:
+            return f"{key} is not a setting of the top bar's waves"
+        self.wave_bar[key] = on
+        return None
 
     def SetPluginHandlerMs(self, ms):
         if not 10 <= ms <= 500: raise ValueError("a plugin's time limit is 10 to 500 ms")

@@ -70,6 +70,8 @@ public sealed class CoreServices
     public Action<bool> SetCountCaveSends { get; set; } = _ => { };
     /// <summary>Turns ProLeak's debug controls on or off and saves it (the runtime's).</summary>
     public Action<bool> SetDebugControls { get; set; } = _ => { };
+    /// <summary>Sets a setting of the top bar's waves (a key of WaveBarSettings) and saves it (the runtime's): null, or why not.</summary>
+    public Func<string, bool, string?> SetWaveBar { get; set; } = (_, _) => "the top bar's waves cannot be changed here";
     /// <summary>Sets the game menu background's opacity in percent and saves it (the runtime's).</summary>
     public Action<int> SetGameMenuOpacity { get; set; } = _ => { };
     /// <summary>Sets how long a plugin's handler may run and saves it (the runtime's).</summary>
@@ -646,6 +648,16 @@ public sealed partial class Bridge
     {
         RequireModsMenu("SetDebugControls");
         _s.SetDebugControls(on);
+    }
+
+    /// <summary>
+    /// Turns a setting of the top bar's waves on or off and saves it: <c>wave_signals</c>,
+    /// <c>wave_timer_types</c>, <c>wave_type_chart</c> or <c>wave_hover_fighter</c>. Null, or why not.
+    /// </summary>
+    public string? SetWaveBar(string key, bool on)
+    {
+        RequireModsMenu("SetWaveBar");
+        return _s.SetWaveBar(key, on);
     }
 
     /// <summary>Sets the game menu background's opacity (<c>game_menu_opacity:</c>), 0 to 100, and saves it.</summary>

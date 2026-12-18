@@ -611,6 +611,22 @@
 {
   .field public static int32 EnabledClassicSpecialMode
 } // end of class Assets.Features.Hud.HudModeVoting
+.class public abstract auto ansi sealed Assets.Features.Hud.HudMute
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static bool  IsPlayerMuted(string playerName) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudMute::IsPlayerMuted
+  .method public hidebysig static bool  IsPlayerPingMuted(string playerName) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudMute::IsPlayerPingMuted
+} // end of class Assets.Features.Hud.HudMute
 .class public abstract auto ansi sealed Assets.Features.Hud.HudPlayerStackrank
        extends [mscorlib]System.Object
 {
@@ -1507,6 +1523,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method HudApi::GetNextWaveNumber
+  .method public hidebysig static void  SendThrottledPingMessage(string message,
+                                                                 valuetype [Natives]aag.Natives.ChatMessageType chatMessageType) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method HudApi::SendThrottledPingMessage
   .method public hidebysig static void  SendInGameChatMessage(string message) cil managed
   {
     .maxstack  8

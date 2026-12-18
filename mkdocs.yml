@@ -150,6 +150,7 @@ nav:
       - Replay your games: replay-your-games.md
       - Stream events: stream-events.md
       - Local games: local-games.md
+      - Top bar: top-bar.md
   - Guides:
       - Your first plugin: first-plugin.md
       - Plugin basics: writing-plugins.md

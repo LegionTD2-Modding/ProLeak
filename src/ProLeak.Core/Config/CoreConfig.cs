@@ -87,6 +87,9 @@ public sealed class CoreConfig
     /// </summary>
     public bool DebugControls { get; set; } = true;
 
+    /// <summary>The settings of the top bar's waves set to false (<see cref="ProLeak.Core.Ui.WaveBarSettings"/>, each on unless listed).</summary>
+    public HashSet<string> WaveBarOff { get; } = new(StringComparer.Ordinal);
+
     /// <summary>The game menu background's opacity a new player gets, in percent.</summary>
     public const int DefaultGameMenuOpacity = 75;
 
@@ -355,6 +358,12 @@ public sealed class CoreConfig
                 case ProLeak.Core.Recording.ReplayViews.LaneMarksKey:
                     if (ProLeak.Core.Recording.ReplayViews.Set(c, key, scalar) is { } wrong) { c._warnings.Add(wrong); }
                     break;
+                case ProLeak.Core.Ui.WaveBarSettings.Signals:
+                case ProLeak.Core.Ui.WaveBarSettings.TimerTypes:
+                case ProLeak.Core.Ui.WaveBarSettings.Chart:
+                case ProLeak.Core.Ui.WaveBarSettings.HoverFighter:
+                    if (ProLeak.Core.Ui.WaveBarSettings.Set(c, key, scalar) is { } notSet) { c._warnings.Add(notSet); }
+                    break;
                 case "render_savings":
                     if (scalar == "true" || scalar == "false") { c.RenderSavings = scalar == "true"; }
                     else { c._warnings.Add("render_savings: expected true or false"); }
@@ -543,6 +552,7 @@ public sealed class CoreConfig
         if (!RenderSavings) { root.Add("render_savings", "false"); }
         if (!CountCaveSends) { root.Add("count_cave_sends", "false"); }
         if (!DebugControls) { root.Add("debug_controls", "false"); }
+        foreach (var key in ProLeak.Core.Ui.WaveBarSettings.Keys.Where(WaveBarOff.Contains)) { root.Add(key, "false"); }
         if (PluginHandlerMs != Budget.Default.HandlerMs) { root.Add("plugin_handler_ms", PluginHandlerMs.ToString(CultureInfo.InvariantCulture)); }
         if (GameMenuOpacity != DefaultGameMenuOpacity) { root.Add("game_menu_opacity", GameMenuOpacity.ToString(CultureInfo.InvariantCulture)); }
         foreach (var modifier in ModifierBinds.Modifiers.Where(ModifierKeys.ContainsKey)) { root.Add(modifier + "_key", ModifierKeys[modifier]); }

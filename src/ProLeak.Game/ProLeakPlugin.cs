@@ -214,6 +214,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 ["dev"] = Runtime?.Config.Dev == true, ["render_savings"] = Runtime?.Config.RenderSavings != false,
                 ["count_cave_sends"] = Runtime?.Config.CountCaveSends != false,
                 ["debug_controls"] = Runtime?.Config.DebugControls != false,
+                ["wave_bar"] = ProLeak.Core.Ui.WaveBarSettings.Keys.ToDictionary<string, string, object?>(k => k,
+                    k => Runtime == null || ProLeak.Core.Ui.WaveBarSettings.On(Runtime.Config, k)),
                 ["game_menu_opacity"] = Runtime?.Config.GameMenuOpacity ?? ProLeak.Core.Config.CoreConfig.DefaultGameMenuOpacity,
                 ["plugin_handler_ms"] = Runtime?.Config.PluginHandlerMs ?? ProLeak.Core.Config.Budget.Default.HandlerMs,
                 ["modifier_keys"] = Runtime?.Config.ModifierKeys.ToDictionary<KeyValuePair<string, string>, string, object?>(kv => kv.Key, kv => kv.Value)
@@ -325,6 +327,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         Ui.PaneSavings.Start(() => runtime.Config.RenderSavings);
         Ui.UiHost.CountCaveSends = () => runtime.Config.CountCaveSends;
         Ui.WatchHud.DebugControls = () => runtime.Config.DebugControls;
+        Ui.WaveBar.Setting = key => ProLeak.Core.Ui.WaveBarSettings.On(runtime.Config, key);
         _local.ReplayCatchUp = () => runtime.Config.ReplayCatchUp;
         _local.ReplayStart = () => runtime.Config;
         Ui.WatchHud.AutotabSetting = () => runtime.Config.ReplayAutotab;

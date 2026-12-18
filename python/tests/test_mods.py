@@ -1132,6 +1132,12 @@ def advanced_entry(pg, title):
     return group_of(pg, title)
 
 
+# The settings of the top bar's waves, by their key of proleak.yml.
+WAVE_BAR = {"wave_signals": "Team signals on the top bar's waves", "wave_timer_types": "Wave types beside the timer",
+            "wave_type_chart": "Damage chart in the wave tooltips",
+            "wave_hover_fighter": "Recommended fighter for the wave under the mouse"}
+
+
 def toggle_in(pg, label):
     return next(n for n in walk(tab(pg, "Advanced")) if n["type"] == "toggle" and n["props"]["label"] == label)
 
@@ -1154,9 +1160,10 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     pg = open_mods(bridge)
     special, replays = group_of(pg, "Special settings"), group_of(pg, "Replay settings")
     assert [(n["props"]["label"], n["props"]["value"]) for n in walk(special) if n["type"] in ("toggle", "choice")] == [
-        ("Optimize split screens", True), ("Group the sends over each cave", True), ("ProLeak's debug controls", True)]
+        ("Optimize split screens", True), ("Group the sends over each cave", True), ("ProLeak's debug controls", True),
+        *[(label, True) for label in WAVE_BAR.values()]]
     controls = [n for g in (special, replays) for n in walk(g) if n["type"] in ("toggle", "choice")]
-    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[3:]] == [("View at the start", "Overview"),
+    assert [(n["props"]["label"], n["props"]["value"]) for n in controls[3 + len(WAVE_BAR):]] == [("View at the start", "Overview"),
         ("Hide the interface at the start", True), ("Show the timeline at the start", True),
         ("View when a build phase starts", "Keep the current view"), ("View when a fight starts", "Keep the current view"),
         ("2v2 overview", "One camera, as the game"), ("Every lane's fighters in build phases", True), ("Fighter icons in build phases", "Over the units"),
@@ -1172,6 +1179,17 @@ def test_the_settings_are_one_line_each_and_on_until_turned_off(bridge):
     assert bridge.controls_sets == [False]
     assert bridge.cave_sets == [False]
     assert bridge.savings_sets == [False]
+
+
+@pytest.mark.parametrize("key", WAVE_BAR)
+def test_each_setting_of_the_top_bars_waves_turns_off_and_on_alone(bridge, key):
+    change(open_mods(bridge), toggle_in(open_mods(bridge), WAVE_BAR[key]), False)
+    assert bridge.wave_bar_sets == [(key, False)]
+    pg = open_mods(bridge)
+    assert {label: toggle_in(pg, label)["props"]["value"] for label in WAVE_BAR.values()} == {
+        label: k != key for k, label in WAVE_BAR.items()}
+    change(pg, toggle_in(pg, WAVE_BAR[key]), True)
+    assert bridge.wave_bar_sets[-1] == (key, True)
 
 
 def test_the_game_menu_background_is_a_percent_slider_that_saves_whole_numbers(bridge):
