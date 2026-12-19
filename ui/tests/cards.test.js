@@ -34,6 +34,23 @@ test('a card plays its mode and its link opens its information', () => {
   assert.strictEqual(bare.extraClasses, 'proleak-card proleak-card-0 proleak-hue-' + Cards.DefaultHue);
 });
 
+test('a card the lobby cannot play is greyed with its reason, and one whose plugin members lack asks them to install it', () => {
+  const asked = [];
+  const shown = [];
+  const [off, ask, on] = Cards.items([
+    { id: 'p:a', title: 'A', subtitle: 'S', card: { enabled: false, reason: 'A is for 1 player. The lobby has <2>.', ask_install: [], leader_updates: false } },
+    { id: 'p:b', title: 'B', subtitle: 'S', info: 'Rules', info_popup: 'x',
+      card: { enabled: false, reason: "Ann doesn't have B.", ask_install: ['76561198000000002'], leader_updates: false } },
+    { id: 'p:c', title: 'C', subtitle: 'S', info: 'Rules', info_popup: 'x', card: { enabled: true, reason: '', ask_install: [], leader_updates: false } },
+  ], () => {}, (c) => shown.push(c.id), (c) => asked.push(c.id));
+  assert.deepStrictEqual([off.disabled, off.disabledTooltip, off.attachedLinkText], [true, 'A is for 1 player. The lobby has &lt;2&gt;.', undefined]);
+  assert.deepStrictEqual([ask.disabled, ask.attachedLinkText], [true, 'Ask to install']);
+  ask.attachedLinkAction();
+  assert.deepStrictEqual([on.disabled, on.disabledTooltip, on.attachedLinkText], [false, '', 'Rules']);
+  on.attachedLinkAction();
+  assert.deepStrictEqual([asked, shown], [['p:b'], ['p:c']]);
+});
+
 test('a hue turns the cyan glow and the lit edge once for each hue in use', () => {
   const rules = Cards.hueRules([CARD, { hue: 120 }, {}]).split('\n');
   assert.strictEqual(rules.length, 2);

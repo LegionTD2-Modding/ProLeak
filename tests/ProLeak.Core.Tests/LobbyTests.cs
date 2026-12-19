@@ -60,7 +60,10 @@ public sealed class LobbyTests : IDisposable
     }
 
     private LobbySession NewLobby(FakeSteam steam, string version, SavedLobby saved, IReadOnlyList<string>? args, Func<Player> me) =>
-        new(steam, version, () => me().Account, () => me().Plugins, () => me().State, saved, () => _now, args ?? Array.Empty<string>());
+        new(steam, version, () => me().Account, () => me().Plugins, () => me().State, saved, () => _now, args ?? Array.Empty<string>())
+        {
+            Approved = id => id == "kidev.weekly-revenge",
+        };
 
     private static void Wire(Player p)
     {
@@ -374,6 +377,23 @@ public sealed class LobbyTests : IDisposable
         Settle();
         Assert.Equal(Team.Blue, lea.View.Members.Single(m => m.Steam == ann.Id).Team);
         Assert.Equal("open a lobby first", Add("Bob").Lobby.SetTeam(Team.Red));
+    }
+
+    [Fact]
+    public void AnInstallRequestForAPluginTheRegistryDoesNotApproveIsDropped()
+    {
+        var (lea, ann) = Pair();
+        Assert.Null(lea.Lobby.AskInstall("<b>evil</b>", "1.0.0", "<b>evil</b>:x", new[] { ann.Id }));
+        Settle();
+        Assert.Empty(ann.Asked);
+    }
+
+    [Fact]
+    public void AnAnswerCountsOnlyForTheRequestItWasShownFor()
+    {
+        var request = new InstallRequest("kidev.weekly-revenge", "1.1.0", "kidev.weekly-revenge:revenge", 1);
+        Assert.Equal(new bool?[] { true, false, null, null, null, null },
+            new[] { "yes kidev.weekly-revenge", "no kidev.weekly-revenge", "yes kidev.other", "yes", "", "maybe kidev.weekly-revenge" }.Select(request.Answers));
     }
 
     [Fact]

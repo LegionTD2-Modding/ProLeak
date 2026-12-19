@@ -150,13 +150,37 @@ of these methods:
 
 | Call | The lane |
 |---|---|
-| `human()` | the human player (slot 1) |
+| `human()` | a player's seat. Each `human()` lane needs a player |
+| `open(modes.bots.basic())` | a seat a player can take. The bot plays it when no player does |
 | `bot(modes.bots.basic())` | ProLeak's bot (see below) |
 | `idle()` | has waves but no builder. The idle player never readies, so wave 1 waits for the timer |
 | `closed()` | removes the lane |
 
 Lanes not configured in `setup` are closed. `local_teams` applies only to standard local games.
 Only teams with players have kings. Lanes cannot change after the game starts.
+
+### Players and seats
+
+The `human()` and `open()` lanes decide how many players of a
+[ProLeak lobby](local-games.md#playing-with-friends) the mode takes: at least one per `human()`
+lane, and at most one per `human()` or `open()` lane. A mode with a single `human()` lane and no
+`open()` lane is for one player. Players keep the team they picked in the lobby (Red for slots 1
+to 4, Blue for slots 5 to 8), and the others take the remaining seats at random. A mode card the
+lobby cannot seat is greyed, with the reason in its tooltip.
+
+```python
+@modes.mode("crew", title="Crew", subtitle="Four friends, four bots.")
+def setup(game):
+    game.lanes[1].human()
+    for slot in (2, 3, 4):
+        game.lanes[slot].open()
+    for slot in (5, 6, 7, 8):
+        game.lanes[slot].bot(modes.bots.basic())
+```
+
+To read the seats, ProLeak runs `setup` once on a game that never starts, and keeps the result
+until the plugin reloads. `setup` must set the same lanes on every run and do nothing but set the
+game up.
 
 If a mode does not require a player to build, it can select their legion at game startup with
 `player.pick_legion(builder)` (a builder unit type such as `element_builder_unit_id`). The

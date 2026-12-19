@@ -149,7 +149,7 @@ internal sealed class LobbyHub : IDisposable
             case "leader": return Id(arg) is { } next ? Session.MakeLeader(next) : "no such player";
             case "remove": return Id(arg) is { } member ? Session.Remove(member) : "no such player";
             case "ask_install": return AskInstall(arg);
-            case "answer": return Answer(arg == "yes");
+            case "answer": return Answer(arg);
             case "rejoin": return Relay.Rejoin(Session.View);
             default: return "no such action " + action;
         }
@@ -163,9 +163,11 @@ internal sealed class LobbyHub : IDisposable
         return Session.AskInstall(plugin.Id, version, modeId, card.Card.AskInstall);
     }
 
-    private string? Answer(bool install)
+    // The answer names the plugin it was shown for, so a request that replaced it is never answered by it.
+    private string? Answer(string answer)
     {
         if (Pending is not { } request) { return "nobody asked you to install anything"; }
+        if (request.Answers(answer) is not { } install) { return "the leader asked for another plugin since"; }
         Pending = null;
         if (!install)
         {

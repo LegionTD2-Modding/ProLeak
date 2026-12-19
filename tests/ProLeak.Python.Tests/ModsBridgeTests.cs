@@ -48,7 +48,12 @@ public class ModsBridgeTests
     public void ModsMenuInstallAddsTheMenuEntries()
     {
         _f.Game.UiSent.Clear();
-        _f.Main.Run(() => _f.Host.Run(() => _f.Host.Runtime.InvokeMethod("install_mods_menu").Dispose()));
+        // As the start installs it: as the core.
+        _f.Main.Run(() => _f.Host.Run(() =>
+        {
+            using var caller = _f.Host.Caller.Enter(ProLeak.Core.Logging.LogHub.CoreSource);
+            _f.Host.Runtime.InvokeMethod("install_mods_menu").Dispose();
+        }));
         Assert.Equal(2, _f.Game.UiSent.Count(j => System.Text.RegularExpressions.Regex.IsMatch(j, "\"label\":\\s*\"Mods\"")));
     }
 

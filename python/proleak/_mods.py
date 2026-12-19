@@ -1,6 +1,7 @@
 """The built-in Mods menu: every plugin, installed (its state, settings and logs) or offered by
 the plugin registry, installing and uninstalling them, and updates for plugins and ProLeak
 itself."""
+import html
 import json
 
 from . import _runtime, settings, ui
@@ -24,17 +25,23 @@ def install():
     ui.main_menu.add("Mods", page="mods")
     ui.game_menu.add("Mods", page="mods")
     ui.page("mods", title="Mods")(_build)
+    ui.page("lobby-invite", title="Invite friends")(_invite_page)
+    _send_party()
     if _joined_early[0]:
         _joined_early[0] = False
         friends_joined()
+    if _asked_early[0]:
+        _asked_early[0] = False
+        install_asked()
 
 
 # A friend's lobby joined before the menu was there (an invite that started the game): it opens
-# on Multiplayer once it is.
+# on Multiplayer once it is. A leader's install request asks once it is.
 _joined_early = [False]
+_asked_early = [False]
 
 
-_CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup")
+_CARD_FIELDS = ("id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup", "card")
 
 
 def _send_cards():
@@ -59,6 +66,35 @@ def _play_card(mode_id, setup=None):
     _play_mode(mode)
 
 
+def _ask_install(mode_id):
+    """A card's Ask to install: the lobby's members lacking the mode's plugin are asked to install it."""
+    problem = _runtime.bridge().LobbyAct("ask_install", mode_id)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Multiplayer")
+
+
+def install_asked():
+    """The lobby's leader asked this player to install a plugin: Install (or Update) or Decline,
+    which leaves the lobby."""
+    request = json.loads(str(_runtime.bridge().LobbyInstallJson()))
+    if not request:
+        return
+    held = next((p for p in _plugins() if p.get("id") == request["plugin"]), None)
+    plugin = (held or {}).get("name") or request.get("name") or request["plugin"]
+    mode = next((m["title"] for m in json.loads(str(_runtime.bridge().ModesJson())) if m["id"] == request["mode"]), plugin)
+    accept = "Update" if held else "Install"
+
+    def answered(label):
+        problem = _runtime.bridge().LobbyAct("answer", f"{'yes' if label == accept else 'no'} {request['plugin']}")
+        if problem:
+            ui.toast(ui._sentence(problem), header="Multiplayer")
+        ui.refresh("mods")
+
+    # The game's popup draws its text as HTML.
+    ui.popup("Multiplayer", f"Your lobby leader wants to play {html.escape(mode)}. You need to install the mod {html.escape(plugin)}.",
+             buttons=(accept, "Decline"), on_result=answered)
+
+
 def _play_mode(mode):
     bridge = _runtime.bridge()
     problem = bridge.PlayLocally() if mode is None or mode["owner"] == "proleak" else bridge.ModePlay(mode["id"])
@@ -74,8 +110,7 @@ def _build(p):
         _runtime.bridge().BrowsePlugins()
     p.title = _title(dist)
     tabs = [ui.tab("Mods", *_mods_tab(plugins, status, dist)), ui.tab("Recordings", *(_watching() if status.get("dev") else []), *_recordings())]
-    # Multiplayer is paused: its tab shows greyed out for everyone.
-    tabs.append(ui.tab("Multiplayer", *(_friends() if status.get("dev") else []), unavailable="Coming soon"))
+    tabs.append(ui.tab("Multiplayer", *_friends(dist)))
     tabs.append(ui.tab("Advanced", *_settings(status), *_record(), *_stream(), *_developer(status)))
     # The log: a tab of its own in developer mode.
     if status.get("dev"):
@@ -208,33 +243,135 @@ def _page_keeping(first, shown, total, size):
     return max(candidates, key=lambda p: (min(last, (p + 1) * size) - max(first, p * size), -p))
 
 
-def _friends():
-    """Friends who play a local game together, each at their own computer, over Steam."""
+_TEAMS = (("red", "Red"), ("blue", "Blue"), ("none", "No team"))
+_MEMBER_STATES = {"menu": ("In menu", "neutral"), "game": ("In a game", "busy"), "installing": ("Installing", "busy"),
+           "busy": ("In another game", "busy")}
+
+
+def _friends(dist):
+    """The ProLeak lobby: friends who play a local game together, each at their own computer, over Steam."""
     lobby = json.loads(str(_runtime.bridge().LobbyJson()))
     if not lobby.get("available"):
         return [ui.text("Playing with friends needs Steam.")]
     role = lobby.get("role", "none")
-    members = lobby.get("members") or []
     if role == "none":
         return [ui.entry("Play with friends",
-                         "Open a lobby and invite friends through Steam. Then play a mode from Solo & Co-op: "
-                         "your friends take the mode's other player lanes, then your team's bot lanes.",
+                         "Open a lobby and invite friends through Steam. Each player picks Red, Blue or no team. "
+                         "Then the leader plays a mode from Solo & Co-op, and everyone joins the game.",
                          "Each friend needs the same ProLeak version and the mode's plugin.",
-                         buttons=[("Open a lobby", lambda: _friends_act("open"), "primary")], badge="Closed", tone="neutral")]
-    lines = [f"{m['name']}: " + ("ready" if m.get("same_version") else f"ProLeak {m.get('version') or 'unknown'}, cannot play")
-             for m in members if not m.get("me")] or ["Nobody has joined yet."]
-    if role == "leader":
-        buttons = [("Close the lobby", lambda: _friends_act("leave"), "quiet")]
-        return [ui.entry("Your lobby", *lines, buttons=buttons, badge=f"{len(members)} joined", tone="good")]
-    buttons = [("Leave the lobby", lambda: _friends_act("leave"), "quiet")]
+                         buttons=[("Open a lobby", lambda: _lobby_act("open"), "primary")], badge="Closed", tone="neutral")]
+    members = lobby.get("members") or []
+    me = next((m for m in members if m.get("me")), {})
+    leader = next((m for m in members if m.get("leader")), {})
+    leading = role == "leader"
+    parts = []
+    if lobby.get("update_to") or not me.get("same_version", True):
+        parts.append(ui.group(ui.heading("Update ProLeak to play in this lobby"), *_core_update(dist)))
+    buttons = []
+    if leading or lobby.get("policy") == "all":
+        buttons.append(("Invite", lambda: ui.open("lobby-invite"), "primary"))
+    if leading:
+        everyone = lobby.get("policy") == "all"
+        buttons.append(("Only I can invite", lambda: _lobby_act("policy", "leader"), "quiet") if everyone
+                       else ("Everyone can invite", lambda: _lobby_act("policy", "all"), "quiet"))
+    about = ("Play a mode from Solo & Co-op to start a game for the whole lobby." if leading
+             else "The game starts when the leader plays a mode.")
+    invites = "Everyone can invite friends." if lobby.get("policy") == "all" else "Only the leader can invite friends."
+    title = "Your lobby" if leading else f"{leader.get('name') or 'Your friend'}'s lobby"
+    parts.append(ui.entry(title, about, invites, buttons=buttons, badge=f"{len(members)} of 8", tone="good"))
+    columns = []
+    for team, label in _TEAMS:
+        rows = [_lobby_member(m, me, leading, leader.get("version")) for m in members if (m.get("team") or "none") == team]
+        columns.append(ui.column(ui.heading(label), *(rows or [ui.text("Nobody")])))
+    parts.append(ui.row(*columns))
+    # A leader who leaves others behind hands the lobby to one of them.
+    leave = [ui.button("Close the lobby" if leading and len(members) == 1 else "Leave the lobby", on_click=lambda: _lobby_act("leave"), style="small", tone="quiet")]
     if lobby.get("rejoin"):
-        buttons.insert(0, ("Rejoin the game", lambda: _friends_act("rejoin"), "primary"))
-    return [ui.entry("Your friend's lobby", "The game starts when your friend plays a mode.", *lines,
-                     buttons=buttons, badge="Joined", tone="good")]
+        leave.insert(0, ui.button("Rejoin the game", on_click=lambda: _lobby_act("rejoin"), style="small", tone="primary"))
+    parts.append(ui.row(*leave))
+    return parts
 
 
-def _friends_act(action):
-    problem = _runtime.bridge().LobbyAct(action, "")
+def _lobby_member(m, me, leading, version):
+    """A lobby member: their avatar, name and state, a Leader label, and what this player can do with them."""
+    if m.get("same_version", True):
+        badge, tone = _MEMBER_STATES.get(m.get("state"), _MEMBER_STATES["menu"])
+    else:
+        badge, tone = f"Needs ProLeak {version}", "bad"
+    steam = m.get("steam", "")
+    if m is me:
+        buttons = [(label, lambda t=team: _lobby_act("team", t)) for team, label in _TEAMS if team != (m.get("team") or "none")]
+    elif leading:
+        buttons = [("Make leader", lambda: _lobby_act("leader", steam)), ("Remove", lambda: _lobby_act("remove", steam), "quiet")]
+    else:
+        buttons = []
+    return ui.entry(m.get("name") or steam, buttons=buttons, badge=badge, tone=tone, icon=_avatar(m.get("avatar")),
+                    corner="Leader" if m.get("leader") else None)
+
+
+def _avatar(avatar):
+    """A player's avatar as the game's UI files name it: the game keeps avatars under hud/img, and
+    names most of them from there."""
+    if not avatar:
+        return "hud/img/icons/DefaultAvatar.png"
+    return avatar if avatar.startswith("hud/img/") else "hud/img/" + avatar
+
+
+def lobby_changed():
+    """The lobby changed: the mode cards and the party bar follow it."""
+    _send_cards()
+    _send_party()
+
+
+def _send_party():
+    """The game's party bar: the lobby's members, the leader first, in place of the official party,
+    and official play locked while another player is in the lobby."""
+    lobby = json.loads(str(_runtime.bridge().LobbyJson()))
+    active = bool(lobby.get("available")) and lobby.get("role", "none") != "none"
+    members = sorted(lobby.get("members") or [], key=lambda m: not m.get("leader")) if active else []
+    bar = [{"key": m["steam"], "steam": m["steam"], "playFabId": m.get("playfab") or "", "name": m.get("name") or m["steam"],
+            "image": _avatar(m.get("avatar"))[len("hud/img/"):], "avatarStacks": 0, "guildAbbreviation": "", "tagline": "",
+            "playingAs": "custom" if m.get("state") in ("game", "busy") else ""} for m in members]
+    ui._send("core", {"op": "lobby.party", "id": "core/party", "active": active, "lock": active and len(members) > 1, "members": bar})
+
+
+def _party_act(action, steam):
+    """The party bar's Remove, Leave party and invite, while it shows the lobby."""
+    if action == "invite":
+        lobby = json.loads(str(_runtime.bridge().LobbyJson()))
+        if lobby.get("role") == "leader" or lobby.get("policy") == "all":
+            ui.open("lobby-invite")
+        else:
+            ui.toast("Only the leader can invite friends to this lobby.", header="Multiplayer")
+        return
+    if action in ("remove", "leave"):
+        _lobby_act(action, steam if action == "remove" else "")
+
+
+def _invite_page(p):
+    """The player's online Steam friends to invite to the lobby, ProLeak players first."""
+    friends = json.loads(str(_runtime.bridge().FriendsPickerJson()))
+    if not friends:
+        p.add(ui.text("None of your Steam friends is online."))
+    for f in friends:
+        if f.get("in_lobby"):
+            p.add(ui.entry(f["name"], badge="In the lobby", tone="good"))
+        elif f.get("proleak"):
+            p.add(ui.entry(f["name"], badge="ProLeak", tone="good", buttons=[("Invite", lambda s=f["steam"]: _invite(s), "primary")]))
+        else:
+            p.add(ui.entry(f["name"], "Steam cannot tell whether this friend has ProLeak. Only players with ProLeak can join.",
+                           badge="Needs ProLeak", tone="neutral", buttons=[("Invite", lambda s=f["steam"]: _invite(s))]))
+
+
+def _invite(steam):
+    problem = _runtime.bridge().LobbyAct("invite", steam)
+    if problem:
+        ui.toast(ui._sentence(problem), header="Multiplayer")
+    ui.refresh("lobby-invite")
+
+
+def _lobby_act(action, arg=""):
+    problem = _runtime.bridge().LobbyAct(action, arg)
     if problem:
         ui.toast(ui._sentence(problem), header="Multiplayer")
     ui.refresh("mods")

@@ -16,6 +16,7 @@ def fresh_view(monkeypatch):
     monkeypatch.setattr(_mods, "_totals", {})
     monkeypatch.setattr(_mods, "_log_shown", list(_mods._LEVELS))
     monkeypatch.setattr(_mods, "_log_search", [""])
+    monkeypatch.setattr(_mods, "_asked_early", [False])
 
 
 def sent(bridge, op):
@@ -826,7 +827,71 @@ def test_the_screen_has_a_card_per_mode_the_default_game_first(bridge):
     assert (card["subtitle"], card["tooltip"], card["hue"], card["info"], card["info_popup"]) == (
         "Attack the weekly build.", "Two lanes.", 120.0, "Rules", "Attack it.\n\n- One\n- Two")
     # Only what the card shows goes to the page.
-    assert set(card) == {"id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup"}
+    assert set(card) == {"id", "title", "subtitle", "image", "tooltip", "hue", "info", "info_popup", "setup", "card"}
+
+
+def test_the_cards_follow_the_lobby_as_it_changes(bridge):
+    bridge.modes_json.append(dict(REVERSE, card={"enabled": False, "reason": "Weekly Revenge is for 1 player. The lobby has 2.",
+                                                 "ask_install": [], "leader_updates": False}))
+    shown = _open_modes(bridge)
+    assert shown["cards"][1]["card"]["reason"] == "Weekly Revenge is for 1 player. The lobby has 2."
+    bridge.modes_json[1]["card"] = {"enabled": True, "reason": "", "ask_install": [], "leader_updates": False}
+    _runtime.lobby_changed()
+    assert sent(bridge, "modes.cards")[-1]["cards"][1]["card"]["enabled"] is True
+
+
+def test_a_card_asks_the_members_lacking_its_plugin_to_install_it(bridge):
+    _runtime.invoke("core", 2000, _mods.install)
+    _runtime.ui_event("core", json.dumps({"op": "modes.ask_install", "id": "core/modes", "mode": "kidev.rev:rev"}))
+    assert bridge.friends_actions == ["ask_install kidev.rev:rev"]
+
+
+def _asked(bridge, installed=False):
+    bridge.install = {"plugin": "kidev.rev", "name": "kidev.rev", "version": "1.1.0", "mode": "kidev.rev:rev", "from": "Lea"}
+    bridge.modes_json.append(REVERSE)
+    if installed:
+        bridge.plugins.append({"id": "kidev.rev", "name": "Weekly Revenge", "version": "1.0.0", "author": "kidev", "description": "d",
+                               "state": "Loaded", "reason": "", "settings": [], "values": {}})
+    _runtime.invoke("core", 2000, _mods.install)
+    _runtime.install_asked()
+    return sent(bridge, "popup")[-1]
+
+
+def test_the_leaders_install_request_asks_this_player_and_install_answers_yes(bridge):
+    pop = _asked(bridge)
+    assert pop["text"] == "Your lobby leader wants to play Weekly Revenge. You need to install the mod kidev.rev."
+    assert pop["buttons"] == ["Install", "Decline"]
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 0}))
+    assert bridge.friends_actions == ["answer yes kidev.rev"]
+
+
+def test_declining_the_install_answers_no(bridge):
+    pop = _asked(bridge)
+    _runtime.ui_event("core", json.dumps({"op": "popup.result", "id": pop["id"], "index": 1}))
+    assert bridge.friends_actions == ["answer no kidev.rev"]
+
+
+def test_a_request_before_the_menu_is_there_asks_once_it_is(bridge, monkeypatch):
+    monkeypatch.setattr(_mods, "installed", False)
+    bridge.install = {"plugin": "kidev.rev", "name": "kidev.rev", "version": "1.1.0", "mode": "kidev.rev:rev", "from": "Lea"}
+    _runtime.install_asked()
+    assert sent(bridge, "popup") == []
+    _runtime.invoke("core", 2000, _mods.install)
+    assert sent(bridge, "popup")[-1]["buttons"] == ["Install", "Decline"]
+
+
+def test_the_install_popup_shows_names_as_text(bridge):
+    bridge.install = {"plugin": "kidev.rev", "name": "<b>Rev</b>", "version": "1.1.0", "mode": "kidev.rev:none", "from": "Lea"}
+    _runtime.invoke("core", 2000, _mods.install)
+    _runtime.install_asked()
+    assert sent(bridge, "popup")[-1]["text"] == (
+        "Your lobby leader wants to play &lt;b&gt;Rev&lt;/b&gt;. You need to install the mod &lt;b&gt;Rev&lt;/b&gt;.")
+
+
+def test_an_older_copy_is_offered_an_update(bridge):
+    pop = _asked(bridge, installed=True)
+    assert pop["text"] == "Your lobby leader wants to play Weekly Revenge. You need to install the mod Weekly Revenge."
+    assert pop["buttons"] == ["Update", "Decline"]
 
 
 SETUP = {"teams": 2, "cheats": True, "special_mode": None, "arcade_modes": ["fog"], "gold_rush": False, "income_and_chill": False}
@@ -1377,47 +1442,140 @@ def test_without_developer_mode_a_developer_plugin_is_hidden(bridge):
 
 
 
-def test_the_friends_tab_shows_greyed_out_for_everyone_and_invites_in_developer_mode(bridge):
-    # Multiplayer is paused: its tab shows greyed out and cannot be opened, developer mode or not.
-    assert tab(open_mods(bridge), "Multiplayer")["props"]["unavailable"] == "Coming soon"
-    bridge.dev = True
-    bridge.friends = {"available": True, "role": "none", "members": []}
+LEA = "76561198000000001"
+ANN = "76561198000000002"
+BOB = "76561198000000003"
+
+
+def member(steam, name, team="none", state="menu", leader=False, me=False, same_version=True, version="0.1.0", avatar="icons/Ann.png"):
+    return {"steam": steam, "playfab": name.upper() + "PF", "name": name, "team": team, "state": state, "leader": leader, "same_version": same_version,
+            "version": version, "avatar": avatar, "me": me}
+
+
+def lobby(role, *members, policy="leader", rejoin=False, update_to=None):
+    return {"available": True, "lobby": "1", "role": role, "policy": policy, "mode": "", "running": False, "rejoin": rejoin,
+            "update_to": update_to, "members": list(members)}
+
+
+def multiplayer(bridge):
+    return tab(open_mods(bridge), "Multiplayer")
+
+
+def labels_in(node):
+    return [n["props"]["label"] for n in walk(node) if n["type"] == "button"]
+
+
+def entry_of(node, title):
+    return next(g for g in walk(node) if g["type"] == "group" and any(n["type"] == "heading" and n["props"]["text"] == title for n in walk(g)))
+
+
+def test_the_multiplayer_tab_shows_for_everyone_and_opens_a_lobby(bridge):
+    bridge.friends = lobby("none")
     pg = open_mods(bridge)
-    assert "Multiplayer" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
-    assert tab(pg, "Multiplayer")["props"]["unavailable"] == "Coming soon"
+    assert "unavailable" not in tab(pg, "Multiplayer")["props"]
     click(pg, "Open a lobby")
     assert bridge.friends_actions == ["open"]
-    bridge.friends = {"available": True, "role": "leader",
-                      "members": [{"name": "Ann", "same_version": True, "version": "0.1.0"}, {"name": "Bob", "same_version": False, "version": "0.0.9"}]}
-    pg = open_mods(bridge)
-    friends = tab(pg, "Multiplayer")
-    assert "Ann: ready" in texts_in(friends)
-    assert any("Bob: ProLeak 0.0.9" in t for t in texts_in(friends))
-    click(pg, "Close the lobby")
-    assert bridge.friends_actions == ["open", "leave"]
 
 
 def test_without_steam_the_friends_tab_says_so(bridge):
-    bridge.dev = True
-    assert "Playing with friends needs Steam." in texts_in(tab(open_mods(bridge), "Multiplayer"))
+    assert "Playing with friends needs Steam." in texts_in(multiplayer(bridge))
 
 
-def test_a_friend_out_of_a_running_game_can_rejoin_it(bridge):
-    bridge.dev = True
-    bridge.friends = {"available": True, "role": "member", "rejoin": True, "members": [{"name": "Host", "same_version": True, "version": "0.1.0"}]}
+def test_the_members_show_in_red_blue_and_no_team_columns_with_avatar_leader_and_state(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", team="red", leader=True, me=True),
+                           member(ANN, "Ann", team="blue", state="game"), member(BOB, "Bob", state="installing", avatar=""))
+    mp = multiplayer(bridge)
+    columns = [c for c in walk(mp) if c["type"] == "column"]
+    heads = [[n["props"]["text"] for n in walk(c) if n["type"] == "heading"] for c in columns]
+    assert heads == [["Red", "Lea"], ["Blue", "Ann"], ["No team", "Bob"]]
+    lea, ann, bob = entry_of(mp, "Lea"), entry_of(mp, "Ann"), entry_of(mp, "Bob")
+    head = lambda e: next(n for n in walk(e) if n["type"] == "heading")["props"]
+    assert (head(lea)["badge"], head(ann)["badge"], head(bob)["badge"]) == ("In menu", "In a game", "Installing")
+    assert lea["props"]["corner"] == "Leader" and "corner" not in ann["props"]
+    assert (lea["props"]["icon"], bob["props"]["icon"]) == ("hud/img/icons/Ann.png", "hud/img/icons/DefaultAvatar.png")
+
+
+def test_a_member_on_another_version_shows_the_version_they_need(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann", same_version=False, version="0.0.9"))
+    head = next(n for n in walk(entry_of(multiplayer(bridge), "Ann")) if n["type"] == "heading")["props"]
+    assert (head["badge"], head["tone"]) == ("Needs ProLeak 0.1.0", "bad")
+
+
+def test_the_players_own_row_picks_a_team(bridge):
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", team="red", me=True))
     pg = open_mods(bridge)
-    click(pg, "Rejoin the game")
+    mine = entry_of(tab(pg, "Multiplayer"), "Ann")
+    assert labels_in(mine) == ["Blue", "No team"]
+    assert labels_in(entry_of(tab(pg, "Multiplayer"), "Lea")) == []
+    click_in(pg, mine, "Blue")
+    click_in(pg, entry_of(tab(sent(bridge, "page.set")[-1], "Multiplayer"), "Ann"), "No team")
+    assert bridge.friends_actions == ["team blue", "team none"]
+
+
+def test_the_leader_invites_sets_who_invites_hands_over_the_lead_removes_and_closes(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann"))
+    pg = open_mods(bridge)
+    mp = tab(pg, "Multiplayer")
+    assert labels_in(entry_of(mp, "Ann")) == ["Make leader", "Remove"]
+    pg = click_in(pg, entry_of(mp, "Ann"), "Make leader")
+    pg = click_in(pg, entry_of(tab(pg, "Multiplayer"), "Ann"), "Remove")
+    pg = click(pg, "Everyone can invite")
+    click(pg, "Leave the lobby")
+    assert bridge.friends_actions == [f"leader {ANN}", f"remove {ANN}", "policy all", "leave"]
+    bridge.friends["policy"] = "all"
+    click(open_mods(bridge), "Only I can invite")
+    assert bridge.friends_actions[-1] == "policy leader"
+
+
+def test_a_leader_alone_closes_the_lobby(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
+    click(open_mods(bridge), "Close the lobby")
+    assert bridge.friends_actions == ["leave"]
+
+
+def test_a_member_out_of_the_leaders_running_game_can_rejoin_it(bridge):
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True), rejoin=True)
+    click(open_mods(bridge), "Rejoin the game")
     assert bridge.friends_actions == ["rejoin"]
-    bridge.friends["rejoin"] = False
-    labels = [n["props"]["label"] for n in walk(tab(open_mods(bridge), "Multiplayer")) if n["type"] == "button"]
-    assert labels == ["Leave the lobby"]
+
+
+def test_a_member_sees_no_leader_controls_and_invites_only_when_everyone_may(bridge):
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
+    mp = multiplayer(bridge)
+    assert labels_in(mp) == ["Red", "Blue", "Leave the lobby"]
+    bridge.friends["policy"] = "all"
+    assert labels_in(multiplayer(bridge)) == ["Invite", "Red", "Blue", "Leave the lobby"]
+
+
+def test_invite_opens_the_picker_with_proleak_friends_first(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
+    bridge.picker = [{"steam": ANN, "name": "Ann", "proleak": True, "in_lobby": False},
+                     {"steam": BOB, "name": "Bob", "proleak": False, "in_lobby": False},
+                     {"steam": "76561198000000004", "name": "Cid", "proleak": True, "in_lobby": True}]
+    click(open_mods(bridge), "Invite")
+    picker = sent(bridge, "page.set")[-1]
+    assert picker["id"] == "core/lobby-invite"
+    assert [n["props"]["text"] for n in walk(picker["tree"]) if n["type"] == "heading"] == ["Ann", "Bob", "Cid"]
+    heads = {n["props"]["text"]: n["props"] for n in walk(picker["tree"]) if n["type"] == "heading"}
+    assert (heads["Ann"]["badge"], heads["Bob"]["badge"], heads["Cid"]["badge"]) == ("ProLeak", "Needs ProLeak", "In the lobby")
+    assert labels_in(picker["tree"]) == ["Invite", "Invite"]
+    click(picker, "Invite")
+    assert bridge.friends_actions == [f"invite {ANN}"]
+
+
+def test_a_player_on_another_version_is_offered_the_update(bridge):
+    bridge.distribution = {"core": {"latest": "0.2.0", "state": "available"}, "plugins": {}}
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True, version="0.2.0"),
+                           member(ANN, "Ann", me=True, same_version=False), update_to="0.2.0")
+    mp = multiplayer(bridge)
+    assert "Update ProLeak to play in this lobby" in texts_in(mp)
+    assert "Update ProLeak" in labels_in(mp)
 
 
 def test_a_friends_lobby_joined_before_the_menu_is_there_opens_it_on_multiplayer(bridge, monkeypatch):
     # An invite accepted while the game was closed: the lobby is joined as the game starts.
-    bridge.dev = True
     monkeypatch.setattr(_mods, "installed", False)
-    bridge.friends = {"available": True, "role": "member", "rejoin": False, "members": [{"name": "Host", "same_version": True, "version": "0.1.0"}]}
+    bridge.friends = lobby("member", member(LEA, "Host", leader=True), member(ANN, "Ann", me=True))
     _runtime.friends_joined()
     assert not sent(bridge, "page.open")
     _runtime.invoke("core", 2000, _mods.install)
@@ -1426,13 +1584,12 @@ def test_a_friends_lobby_joined_before_the_menu_is_there_opens_it_on_multiplayer
 
 
 def test_joining_a_friends_lobby_opens_the_mods_menu_on_multiplayer(bridge):
-    bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)
-    bridge.friends = {"available": True, "role": "member", "rejoin": False, "members": [{"name": "Host", "same_version": True, "version": "0.1.0"}]}
+    bridge.friends = lobby("member", member(LEA, "Host", leader=True), member(ANN, "Ann", me=True))
     _runtime.friends_joined()
     opened = sent(bridge, "page.open")[-1]
     assert (opened["id"], opened["tab"]) == ("core/mods", "Multiplayer")
-    assert "Host: ready" in texts_in(tab(sent(bridge, "page.set")[-1], "Multiplayer"))
+    assert "Host" in texts_in(tab(sent(bridge, "page.set")[-1], "Multiplayer"))
 
 
 def mod_titles(pg):
@@ -1588,3 +1745,57 @@ def test_developer_mode_shows_each_plugins_time_the_slowest_first_and_measures_a
     assert set(_runtime.timing()[0]) == {"core"}
     _runtime.set_timing(False)
     assert _runtime.timing() is None
+
+
+def test_lobby_change_redraws_open_tab(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
+    open_mods(bridge)
+    before = len(sent(bridge, "page.set"))
+    bridge.friends["members"].append(member(BOB, "Bob"))
+    _runtime.mods_changed()
+    shown = sent(bridge, "page.set")
+    assert len(shown) == before + 1
+    assert any("Bob" in t for t in texts_in(tab(shown[-1], "Multiplayer")))
+
+
+def test_the_party_bar_shows_the_lobby_leader_first_and_locks_official_play_with_another_player(bridge):
+    bridge.friends = lobby("none")
+    _runtime.invoke("core", 2000, _mods.install)
+    assert sent(bridge, "lobby.party")[-1] == {"op": "lobby.party", "id": "core/party", "active": False, "lock": False, "members": []}
+    bridge.friends = lobby("member", member(ANN, "Ann", me=True, avatar="hud/img/icons/Ann.png"), member(LEA, "Lea", leader=True, state="game", avatar=""))
+    _runtime.lobby_changed()
+    bar = sent(bridge, "lobby.party")[-1]
+    assert (bar["active"], bar["lock"]) == (True, True)
+    assert bar["members"] == [
+        {"key": LEA, "steam": LEA, "playFabId": "LEAPF", "name": "Lea", "image": "icons/DefaultAvatar.png", "avatarStacks": 0,
+         "guildAbbreviation": "", "tagline": "", "playingAs": "custom"},
+        {"key": ANN, "steam": ANN, "playFabId": "ANNPF", "name": "Ann", "image": "icons/Ann.png", "avatarStacks": 0,
+         "guildAbbreviation": "", "tagline": "", "playingAs": ""}]
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
+    _runtime.lobby_changed()
+    assert (sent(bridge, "lobby.party")[-1]["active"], sent(bridge, "lobby.party")[-1]["lock"]) == (True, False)
+
+
+def party_act(**msg):
+    _runtime.ui_event("core", json.dumps(dict(op="lobby.party.act", id="core/party", **msg)))
+
+
+def test_the_party_bar_removes_leaves_and_invites_through_the_lobby(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann"))
+    _runtime.invoke("core", 2000, _mods.install)
+    party_act(action="remove", steam=ANN)
+    party_act(action="leave")
+    party_act(action="invite")
+    assert bridge.friends_actions == [f"remove {ANN}", "leave"]
+    assert sent(bridge, "page.set")[-1]["id"] == "core/lobby-invite"
+    _runtime.ui_event("p.other", json.dumps({"op": "lobby.party.act", "id": "p.other/party", "action": "leave"}))
+    assert bridge.friends_actions == [f"remove {ANN}", "leave"]
+
+
+def test_a_member_who_may_not_invite_is_told_so_from_the_party_bar(bridge):
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
+    _runtime.invoke("core", 2000, _mods.install)
+    before = len(sent(bridge, "page.set"))
+    party_act(action="invite")
+    assert len(sent(bridge, "page.set")) == before
+    assert sent(bridge, "toast")[-1]["text"] == "Only the leader can invite friends to this lobby."

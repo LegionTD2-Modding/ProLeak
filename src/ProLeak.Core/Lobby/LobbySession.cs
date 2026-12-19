@@ -87,6 +87,9 @@ public sealed class LobbySession : IDisposable
     /// <summary>A plugin's name for the player, by id; the id when unknown.</summary>
     public Func<string, string> PluginName { get; set; } = id => id;
 
+    /// <summary>Whether the plugin registry approves a plugin. Install requests for any other are dropped.</summary>
+    public Func<string, bool> Approved { get; set; } = _ => false;
+
     private bool InLobby => _lobby != 0;
     private ulong Owner => _steam.Owner(_lobby);
     private bool IsLeader => InLobby && Owner == _steam.Me;
@@ -371,7 +374,7 @@ public sealed class LobbySession : IDisposable
                     _ => "You were removed from the lobby.",
                 });
                 break;
-            case LobbyLine.Install when fromLeader && from != me && line.For(me):
+            case LobbyLine.Install when fromLeader && from != me && line.For(me) && Approved(line.Args[0]):
                 InstallAsked?.Invoke(new InstallRequest(line.Args[0], line.Args[1], line.Args[2], from));
                 break;
             case LobbyLine.Invited when IsLeader && line.For(me) && Policy == InvitePolicy.All && Build().Members.Any(m => m.Steam == from):

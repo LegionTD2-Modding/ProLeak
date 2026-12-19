@@ -146,6 +146,15 @@ public sealed class ProLeakRuntime
     }
 
     // Developer mode measures how long each plugin's code runs (the Mods menu shows it); off, nothing is measured.
+    // A Mods menu hook in proleak._runtime, called as the core so it may read what only the Mods menu reads.
+    private void CallMods(string hook) => Host.Run(() =>
+    {
+        using var caller = Host.Caller.Enter(LogHub.CoreSource);
+        try { Host.Runtime.InvokeMethod(hook).Dispose(); }
+        catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
+        catch (Exception e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e); }
+    });
+
     private void MeasurePlugins(bool on) => Host.Run(() => Host.Runtime.InvokeMethod("set_timing", on.ToPython()).Dispose());
 
     public void LoadPlugins()
@@ -158,6 +167,8 @@ public sealed class ProLeakRuntime
         Exception? failed = null;
         Host.Run(() =>
         {
+            // The Mods menu reads what only it may read (the lobby, for the party bar) as it installs.
+            using var caller = Host.Caller.Enter(LogHub.CoreSource);
             try { Host.Runtime.InvokeMethod("install_mods_menu").Dispose(); }
             catch (PythonException e) { failed = new InvalidOperationException("the Mods menu could not be installed: " + e.Format()); }
             catch (Exception e) { failed = new InvalidOperationException("the Mods menu could not be installed: " + e.Message, e); }
@@ -333,18 +344,16 @@ public sealed class ProLeakRuntime
         if (Bridge.ImportedNow()) { _pluginsChanged = true; }
         // A debug report moved on or ended: the Advanced tab shows it.
         if (Bridge.DebugChangedNow()) { _pluginsChanged = true; }
-        // The friends lobby changed: the Multiplayer tab shows it.
-        if (Bridge.FriendsChangedNow()) { _pluginsChanged = true; }
-        // This player joined a friend's lobby: the Mods menu opens on the Multiplayer tab.
-        if (Bridge.FriendsJoinedNow())
+        // The lobby changed: the Multiplayer tab shows it, and the mode cards follow it.
+        if (Bridge.FriendsChangedNow())
         {
-            Host.Run(() =>
-            {
-                using var caller = Host.Caller.Enter(LogHub.CoreSource);
-                try { Host.Runtime.InvokeMethod("friends_joined").Dispose(); }
-                catch (PythonException e) { Log.Log(LogHub.CoreSource, LogLevel.Error, "Mods menu: " + e.Format()); }
-            });
+            _pluginsChanged = true;
+            CallMods("lobby_changed");
         }
+        // The lobby's leader asked this player to install a plugin: the Mods menu asks them.
+        if (Bridge.InstallAskedNow()) { CallMods("install_asked"); }
+        // This player joined a friend's lobby: the Mods menu opens on the Multiplayer tab.
+        if (Bridge.FriendsJoinedNow()) { CallMods("friends_joined"); }
         if (_pluginsChanged)
         {
             // Told once per frame, after every request has landed.

@@ -56,36 +56,85 @@ they do online.
 
 ## Playing with friends
 
-The **Multiplayer** tab in the Mods menu is disabled ("Coming soon") while multiplayer is
-paused. When it returns, friends will be able to play together on their own computers using the
-host's ProLeak server. In developer mode, the Multiplayer tab opens a friends-only Steam lobby.
-**Invite** opens the Steam overlay invite dialog. Accepting an invite joins the lobby and opens
-the Multiplayer tab in the friend's Mods menu. Both tabs update as the lobby changes. The host
-sees each friend as ready once their ProLeak joins using the same version as the host.
+Friends play local games together over Steam, each on their own computer. The server runs on the
+lobby leader's computer, and the others connect through Steam with no open port required.
 
-The host then starts a mode from Solo & Co-op as usual. Friends fill the mode's other player
-lanes, then the host team's bot lanes, in join order. If there are too few lanes, the game does
-not start and displays the maximum number of friends it can accommodate. Each friend's game
-connects when the host starts the game.
+### The lobby
 
-- Each friend needs the same version of the mode's plugin as the host.
-- The server runs on the host's computer. Friends connect through Steam, with no open port
-  required.
-- Each friend's session ticket stays on their own computer. ProLeak authenticates their seat
-  instead. The host accepts only invited friends, each in their assigned seat.
+Open **Mods > Multiplayer** and click **Open a lobby**. Opening or joining a ProLeak lobby takes
+you out of your official party.
+
+**Invite** lists your Steam friends who are online, ProLeak players first. Steam cannot tell
+whether every friend has ProLeak, so friends marked **Needs ProLeak** can still be invited, but
+only players running ProLeak join the lobby. A friend who accepts an invite while the game is
+closed joins the lobby when the game starts, and the Mods menu opens on the Multiplayer tab.
+
+A lobby holds up to 8 players. The leader chooses who can invite: **Everyone can invite** or
+**Only I can invite**.
+
+The Multiplayer tab shows each player's avatar, name and state (In menu, In a game, In another
+game, Installing), and marks the leader. A player on another ProLeak version is marked **Needs
+ProLeak** with the lobby's version, and sees **Update ProLeak to play in this lobby** with the
+update button. The tab updates as the lobby changes.
+
+The leader can hand the lead to another player with **Make leader**, and remove a player with
+**Remove**. Any player can leave with **Leave the lobby**. If the leader leaves, another player
+becomes the leader. A leader alone in the lobby closes it with **Close the lobby**.
+
+### Teams
+
+Each player picks **Red**, **Blue** or **No team** on their own row. Red plays the west lanes and
+Blue the east lanes. Players who picked a team play on it, and players without a team take the
+remaining player seats at random.
+
+### The party bar
+
+While you are in a ProLeak lobby, the game's party bar lists the lobby's players, the leader
+first, under the label **ProLeak lobby**. Its right-click menu acts on the lobby: **Kick From
+Party** removes a player (leader only) and **Leave Party** leaves the lobby. The **+** button opens
+the invite list.
+Accepting an official party invite leaves the ProLeak lobby.
+
+While another player is in your lobby, official play is disabled: the ranked, casual and classic
+queues, custom games, the campaign, the tutorial and games against bots. Their buttons show
+"Leave your ProLeak lobby to play this". ProLeak modes stay available.
+
+### Starting a game
+
+Only the leader starts games. The leader plays a mode from **Solo & Co-op**, and every player's
+game joins it. A mode the lobby cannot play has a greyed card, and its tooltip gives the reason:
+
+- The lobby has more or fewer players than the mode takes.
+- The team picks do not fit the mode's seats, or a team the mode needs has nobody to play it.
+- A player is in another game, installing a plugin, or on another ProLeak version.
+- Some players lack the mode's plugin, or hold another version of it.
+
+If some players lack the plugin of an approved mode, the card shows **Ask to install**. Those
+players see "Your lobby leader wants to play (mode). You need to install the mod (plugin)."
+**Install** (or **Update** for an older copy) installs the approved version from the plugin
+registry. **Decline** leaves the lobby. If other players hold a newer version than the leader, the
+card asks the leader to update instead. A developer copy of a plugin cannot be replaced this way.
+
+A player whose game makes no loading progress for 60 seconds is left out of the start, and can
+join the game afterwards with **Rejoin the game**.
+
+### During a game
+
+- Each player's session ticket stays on their own computer. ProLeak authenticates their seat
+  instead. The leader's server accepts only the lobby's players, each in their assigned seat.
 - Each player sees their own team's resources and their own messages, as on the official servers.
 - Each player records the game on their own computer if recording is enabled and the game is the
   standard mode or a plugin mode that enables recording (see
   [Recording your games](replay-your-games.md#recording-your-games)).
 
-If a friend leaves during a game, the game pauses and tells the remaining players who left. It
+If a player leaves during a game, the game pauses and tells the remaining players who left. It
 resumes once every remaining player types `-continue`. The absent player's lane continues
 without anyone building. By default, the game waits for every remaining player to choose.
 
-A friend who left can return to their own seat with **Rejoin the game** in the Multiplayer tab.
+A player who left can return to their own seat with **Rejoin the game** in the Multiplayer tab.
 The current game state loads, and the game resumes if it was waiting for them. Only the original
-player's account can reclaim the seat. If the friend closed the game, they automatically rejoin
-the lobby on startup and can use the same button. **Leave the lobby** clears the saved lobby.
+player's account can reclaim the seat. If the player closed the game, they rejoin the lobby when
+the game starts again and can use the same button. **Leave the lobby** clears the saved lobby.
 
 ## Picking legions
 

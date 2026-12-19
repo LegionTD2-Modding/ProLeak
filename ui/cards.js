@@ -89,16 +89,23 @@ var ProLeakCards = (function () {
       + '<span class="tooltiptext wider">' + lines(c.tooltip) + '</span></span>';
   }
 
-  // The game's card items for the modes' cards.
-  function items(cards, play, showInfo) {
+  // The game's card items for the modes' cards. A card the lobby cannot play is greyed with the
+  // reason as its tooltip; when members lack the mode's plugin, its link asks them to install it.
+  function items(cards, play, showInfo, askInstall) {
     return cards.map(function (c, i) {
+      var lobby = c.card || {};
+      var off = lobby.enabled === false;
       var item = {
         key: 'proleak-mode-' + i, menuId: 'proleak-mode-' + i, name: 'proleak-mode', proleak: true,
-        displayName: escapeHtml(c.title), description: description(c), image: c.image, content: null, disabled: false,
-        disabledTooltip: '', extraClasses: 'proleak-card proleak-card-' + i + ' proleak-hue-' + hueOf(c) + (c.setup ? ' proleak-card-classic' : ''),
+        displayName: escapeHtml(c.title), description: description(c), image: c.image, content: null, disabled: off,
+        disabledTooltip: off ? escapeHtml(lobby.reason || '') : '',
+        extraClasses: 'proleak-card proleak-card-' + i + ' proleak-hue-' + hueOf(c) + (c.setup ? ' proleak-card-classic' : ''),
         behavior: function () { play(c); },
       };
-      if (c.info) {
+      if (askInstall && lobby.ask_install && lobby.ask_install.length > 0) {
+        item.attachedLinkText = 'Ask to install';
+        item.attachedLinkAction = function () { askInstall(c); };
+      } else if (c.info) {
         item.attachedLinkText = String(c.info);
         item.attachedLinkAction = function () { showInfo(c); };
       }

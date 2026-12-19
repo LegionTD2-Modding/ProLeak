@@ -609,3 +609,25 @@ test('a change of the window size has the open page measure its lists again and 
   // Once the size settled, once.
   assert.strictEqual(refits, 1);
 });
+
+test('only the core puts the lobby in the party bar, and then the bar acts on it and official play locks', () => {
+  global.ProLeakParty = require('../party.js');
+  global.getPlayMenu = () => [{ name: 'Ranked', disabled: false, disabledTooltip: '' }];
+  try {
+    const b = loadBootstrap();
+    const lobby = { op: 'lobby.party', active: true, lock: true, members: [{ key: '1', steam: '1', playFabId: 'LEAPF', name: 'Lea' }] };
+    b.toPage(Object.assign({ id: 'p.x/party' }, lobby));
+    engine.call('OnLeaveParty');
+    assert.deepStrictEqual(b.sent.at(-1), ['OnLeaveParty']);
+    assert.strictEqual(getPlayMenu()[0].disabled, false);
+    b.toPage(Object.assign({ id: 'core/party' }, lobby));
+    engine.call('OnLeaveParty');
+    assert.deepStrictEqual(b.sent.at(-1), { op: 'lobby.party.act', id: 'core/party', action: 'leave' });
+    engine.trigger('searchPartyInvite', '');
+    assert.deepStrictEqual(b.sent.at(-1), { op: 'lobby.party.act', id: 'core/party', action: 'invite' });
+    assert.deepStrictEqual([getPlayMenu()[0].disabled, getPlayMenu()[0].disabledTooltip], [true, 'Leave your ProLeak lobby to play this']);
+  } finally {
+    delete global.ProLeakParty;
+    delete global.getPlayMenu;
+  }
+});

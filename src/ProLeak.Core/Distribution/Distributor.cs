@@ -456,6 +456,9 @@ public sealed class Distributor
     /// <summary>The registry's approved version of a plugin, once a check read it; null otherwise.</summary>
     public string? ApprovedVersion(string id) => _lookups.TryGetValue(id, out var look) ? look.Version?.Version.ToString() : null;
 
+    /// <summary>The name of the plugin the registry approves, as its manifest gives it; null when unknown.</summary>
+    public string? ApprovedName(string id) => _lookups.TryGetValue(id, out var look) ? look.Manifest?.Name : null;
+
     /// <summary>The plugin is a developer-mode import, which the registry never replaces.</summary>
     public bool DevCopy(string id) => IsDev(id);
 

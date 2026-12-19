@@ -22,7 +22,7 @@ public static class LobbyJson
         ["update_to"] = view.UpdateTo,
         ["members"] = view.Members.Select<LobbyMember, object?>(m => new Dictionary<string, object?>
         {
-            ["steam"] = Id(m.Steam), ["name"] = m.Name, ["team"] = m.Team.ToString().ToLowerInvariant(),
+            ["steam"] = Id(m.Steam), ["playfab"] = m.PlayFabId, ["name"] = m.Name, ["team"] = m.Team.ToString().ToLowerInvariant(),
             ["state"] = MemberData.WriteState(m.State), ["leader"] = m.Leader, ["same_version"] = m.SameVersion, ["version"] = m.Version,
             ["avatar"] = avatar(m.Steam), ["me"] = m.Steam == view.Me,
         }).ToList(),

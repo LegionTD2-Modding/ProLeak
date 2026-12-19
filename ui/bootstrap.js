@@ -111,6 +111,10 @@
   }) : null;
 
   var call = engine.call;
+  // The ProLeak lobby in the game's party bar, and official play locked while others are in it.
+  var Party = window.ProLeakParty ? ProLeakParty.create(window, engine, function (m) { send(m); }) : null;
+  // The views whose menus hold official play, drawn again when the lock changes.
+  var LockedViews = { play: true, training: true, bots: true, campaign: true };
 
   // A replay plays: the HUD leaves out what only a player needs (proleak.css).
   function replayClass(on) {
@@ -192,6 +196,8 @@
       if (c.setup) { setupWindow(c); } else { send({ op: 'modes.play', id: 'core/modes', mode: c.id }); }
     }, function (c) {
       if (typeof window.showFullScreenPopup === 'function') { window.showFullScreenPopup(ProLeakCards.infoPopup(React, c), true); }
+    }, function (c) {
+      send({ op: 'modes.ask_install', id: 'core/modes', mode: c.id });
     });
   }
 
@@ -199,7 +205,7 @@
     function withCards(original) {
       return function () {
         var items = original.apply(this, arguments);
-        try { return (items || []).concat(cardItems()); } catch (e) { return items; }
+        try { return (Party ? Party.lock(items || []) : items || []).concat(cardItems()); } catch (e) { return items; }
       };
     }
     var current = window[fnName];
@@ -209,6 +215,27 @@
         configurable: true,
         get: function () { return wrapped; },
         set: function (fn) { wrapped = typeof fn === 'function' ? withCards(fn) : fn; },
+      });
+    } catch (e) {
+      window[fnName] = wrapped;
+    }
+  }
+
+  // A menu of official play: its items disabled while the lobby locks it.
+  function wrapLocked(fnName) {
+    function locked(original) {
+      return function () {
+        var items = original.apply(this, arguments);
+        try { return Party ? Party.lock(items) : items; } catch (e) { return items; }
+      };
+    }
+    var current = window[fnName];
+    var wrapped = typeof current === 'function' ? locked(current) : current;
+    try {
+      Object.defineProperty(window, fnName, {
+        configurable: true,
+        get: function () { return wrapped; },
+        set: function (fn) { wrapped = typeof fn === 'function' ? locked(fn) : fn; },
       });
     } catch (e) {
       window[fnName] = wrapped;
@@ -505,6 +532,20 @@
   ops['history.recordings'] = function (m) { if (History) { History.set(m); } };
   ops['stickers.donors'] = function (m) { if (Stickers) { Stickers.donors(m.donors); } };
   ops['gamemenu.backdrop'] = function (m) { if (GameMenu) { GameMenu.opacity(m.opacity); } };
+  // Only the core speaks for the lobby: a plugin's message of the same name is ignored.
+  ops['lobby.party'] = function (m) {
+    if (m.id !== 'core/party') { return; }
+    if (Party && Party.set(m) && LockedViews[P.view]) { engine.trigger('loadView', P.view); }
+  };
+  // React draws the party bar again on its own: the lobby's label follows every redraw.
+  if (Party && window.MutationObserver) {
+    var marking = false;
+    new MutationObserver(function () {
+      if (marking || !Party.active()) { return; }
+      marking = true;
+      setTimeout(function () { marking = false; Party.mark(); }, 50);
+    }).observe(window.document.body, { childList: true, subtree: true });
+  }
 
   // The match history page tells its rows whose history it shows through these two bindings,
   // which it assigns again each time it mounts: ProLeak hears every assignment's calls.
@@ -591,7 +632,14 @@
   var gameCall = engine.call;
   engine.call = function (name) {
     if (name === 'OnTryShowPostGameStats') { send({ op: 'postgame.reopen' }); }
+    // In a ProLeak lobby, the party bar's calls act on the lobby.
+    if (Party && Party.call(name, Array.prototype.slice.call(arguments, 1))) { return undefined; }
     return gameCall.apply(engine, arguments);
+  };
+  var gameTrigger = engine.trigger;
+  engine.trigger = function (name) {
+    if (Party && Party.trigger(name)) { return undefined; }
+    return gameTrigger.apply(engine, arguments);
   };
 
   // The game's options go back without asking when nothing was changed.
@@ -599,6 +647,9 @@
   // The game's settings sliders stop once their page closes.
   if (window.ProLeakSliders) { ProLeakSliders.install(window); }
   wrapCards('getTrainingPlayMenu');
+  wrapLocked('getPlayMenu');
+  wrapLocked('getBotsPlayMenu');
+  wrapLocked('getCampaignsMenu');
   // The card screens' menu keeps the game's regular layout once ProLeak's cards are on it.
   if (window.ProLeakCards && window.BillboardMenu) {
     window.BillboardMenu = ProLeakCards.menuClass(React, window.BillboardMenu, function () {

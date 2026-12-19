@@ -608,16 +608,22 @@ public class PluginManagerTests : System.IDisposable
         }
     }
 
-    // Steam's lobby callbacks come between frames: the next frame rebuilds the Mods menu once, and
-    // a join opens it.
+    // Steam's lobby callbacks come between frames: the next frame rebuilds the Mods menu and resends
+    // the mode cards once, a join opens the menu, and the leader's install request asks the player.
+    // Each hook runs as the core, which alone reads the lobby.
     [Fact]
     public void AFriendsLobbyChangeTellsTheModsMenuOnceAndAJoinOpensIt()
     {
-        int Count(string name) => _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Eval($"__import__('sys').modules['proleak._runtime']._{name}_calls").As<int>()));
+        string Calls() => _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Eval("','.join(__import__('sys').modules['proleak._runtime']._hook_calls)").ToString() ?? ""));
+        const string Hooks = "mods_changed lobby_changed friends_joined install_asked";
         _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
-            "import proleak._runtime as r\nr._mods_calls = 0\nr._joined_calls = 0\nr._mods_real = r.mods_changed\nr._joined_real = r.friends_joined\n" +
-            "def _count():\n    r._mods_calls += 1\nr.mods_changed = _count\n" +
-            "def _joined():\n    r._joined_calls += 1\nr.friends_joined = _joined\n")));
+            "import proleak._runtime as r\nr._hook_calls = []\nr._hook_real = {}\n" +
+            $"for name in '{Hooks}'.split():\n" +
+            "    r._hook_real[name] = getattr(r, name)\n" +
+            "    def hook(name=name):\n" +
+            "        r.bridge().LobbyJson()\n" +
+            "        r._hook_calls.append(name)\n" +
+            "    setattr(r, name, hook)\n")));
         try
         {
             Frame();
@@ -625,15 +631,16 @@ public class PluginManagerTests : System.IDisposable
             _f.Runtime.Bridge.FriendsChanged();
             Frame();
             Frame();
-            Assert.Equal((1, 0), (Count("mods"), Count("joined")));
+            Assert.Equal("lobby_changed,mods_changed", Calls());
             _f.Runtime.Bridge.FriendsJoined();
+            _f.Runtime.Bridge.InstallAsked();
             Frame();
-            Assert.Equal(1, Count("joined"));
+            Assert.Equal("lobby_changed,mods_changed,install_asked,friends_joined", Calls());
         }
         finally
         {
             _f.Main.Run(() => _f.Host.Run(() => PythonEngine.Exec(
-                "import proleak._runtime as r\nr.mods_changed = r._mods_real\nr.friends_joined = r._joined_real\n")));
+                "import proleak._runtime as r\nfor name, fn in r._hook_real.items():\n    setattr(r, name, fn)\n")));
         }
     }
 

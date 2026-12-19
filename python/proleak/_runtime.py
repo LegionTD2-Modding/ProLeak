@@ -411,6 +411,22 @@ def friends_joined():
         _mods._joined_early[0] = True
 
 
+def lobby_changed():
+    """Called by the core when the ProLeak lobby changed: the mode cards and the party bar follow it."""
+    from . import _mods
+    if _mods.installed:
+        invoke("core", 2000, _mods.lobby_changed)
+
+
+def install_asked():
+    """Called by the core when the lobby's leader asked this player to install a plugin."""
+    from . import _mods
+    if _mods.installed:
+        invoke("core", 2000, _mods.install_asked)
+    else:
+        _mods._asked_early[0] = True
+
+
 # ownership by module
 
 def _owner_for_module(name):

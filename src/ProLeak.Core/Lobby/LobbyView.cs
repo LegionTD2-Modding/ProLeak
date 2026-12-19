@@ -119,4 +119,8 @@ public sealed class InstallRequest
     public string Version { get; }
     public string ModeId { get; }
     public ulong From { get; }
+
+    /// <summary>The answer in "yes PLUGIN" or "no PLUGIN" when it names this request's plugin; null otherwise.</summary>
+    public bool? Answers(string answer) =>
+        answer == "yes " + PluginId ? true : answer == "no " + PluginId ? false : null;
 }

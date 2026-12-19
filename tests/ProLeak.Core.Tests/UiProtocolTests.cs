@@ -44,7 +44,7 @@ public class UiProtocolTests
         while (dir != null && !System.IO.File.Exists(System.IO.Path.Combine(dir.FullName, "versions.yml"))) { dir = dir.Parent; }
         Assert.NotNull(dir);
         var sent = System.IO.Directory.GetFiles(System.IO.Path.Combine(dir!.FullName, "ui"), "*.js")
-            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(System.IO.File.ReadAllText(f), "op: '([a-z.]+)'").Select(m => m.Groups[1].Value))
+            .SelectMany(f => System.Text.RegularExpressions.Regex.Matches(System.IO.File.ReadAllText(f), "op: '([a-z._]+)'").Select(m => m.Groups[1].Value))
             .Concat(new[] { "history.watch", "history.share" })
             .Distinct().ToList();
         Assert.Contains("fit", sent);

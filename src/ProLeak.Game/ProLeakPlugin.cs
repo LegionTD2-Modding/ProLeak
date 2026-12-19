@@ -1018,7 +1018,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                     ConfigApi.PartyJoinTime = 0L;
                     Assets.Api.NetworkApi.SendMessage(new aag.Natives.Lib.Networking.Messages.LeavePartyMessage());
                 });
-            lobby.Session.PluginName = id => runtime.Plugins.Find(id)?.Manifest?.Name ?? id;
+            lobby.Session.PluginName = id => runtime.Plugins.Find(id)?.Manifest?.Name ?? _distributor?.ApprovedName(id) ?? id;
+            lobby.Session.Approved = id => _distributor?.ApprovedVersion(id) != null;
             lobby.ModeCard = id => modes.Catalog.Find(id, null) is { } entry ? (modes.Card(entry), modes.PluginOf(entry.Owner)) : null;
             modes.LobbyView = () => lobby.Session.View;
             modes.PluginOf = id => PluginOf(runtime, id);

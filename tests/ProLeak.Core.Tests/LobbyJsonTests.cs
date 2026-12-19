@@ -33,7 +33,7 @@ public class LobbyJsonTests
             (j.GetProperty("role").GetString(), j.GetProperty("policy").GetString(), j.GetProperty("mode").GetString(), j.GetProperty("running").GetBoolean(),
                 j.GetProperty("rejoin").GetBoolean(), j.GetProperty("update_to").GetString()));
         var lea = j.GetProperty("members")[0];
-        Assert.Equal("76561198000000001", lea.GetProperty("steam").GetString());
+        Assert.Equal(("76561198000000001", "AAAAAAAAAAAAAAAA"), (lea.GetProperty("steam").GetString(), lea.GetProperty("playfab").GetString()));
         Assert.Equal(("Lea", "red", "game", true, true, "0.7.0", "https://avatars/lea.png", false),
             (lea.GetProperty("name").GetString(), lea.GetProperty("team").GetString(), lea.GetProperty("state").GetString(), lea.GetProperty("leader").GetBoolean(),
                 lea.GetProperty("same_version").GetBoolean(), lea.GetProperty("version").GetString(), lea.GetProperty("avatar").GetString(), lea.GetProperty("me").GetBoolean()));
