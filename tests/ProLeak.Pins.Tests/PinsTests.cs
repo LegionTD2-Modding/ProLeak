@@ -441,10 +441,10 @@ public class PinsTests
     [Fact]
     public void AFriendJoinsTheInvitesLobbyAndTellsTheirAccountOnceSignedIn()
     {
-        var friends = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "Friends.cs")).Replace("\r\n", "\n");
-        Assert.Contains("LobbyLaunch.InvitedLobby(Environment.GetCommandLineArgs())", friends);
-        Assert.Contains("public void Tick()\n    {\n        TellAccount();", friends);
-        Assert.DoesNotContain("SetLobbyMemberData(_lobby, AccountKey, _account())", friends);
+        var hub = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "LobbyHub.cs"));
+        Assert.Contains("saved, () => Clock.ElapsedMilliseconds, Environment.GetCommandLineArgs());", hub);
+        var session = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Core", "Lobby", "LobbySession.cs"));
+        Assert.Contains("if ((LobbyLaunch.InvitedLobby(args) ?? _saved?.Read()) is { } kept) { JoinLobby(kept); }", session);
     }
 
     // A friend who leaves the host's game says why (their game's connection, or bytes the relay
@@ -452,7 +452,7 @@ public class PinsTests
     [Fact]
     public void AFriendLeavingTheGameTellsTheHostWhy()
     {
-        var friends = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "Friends.cs"));
+        var friends = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "Net", "LobbyRelay.cs"));
         Assert.Contains("Send(proxy.Host, ControlChannel, RelayMessage.SayBye(why).ToBytes());", friends);
         Assert.Contains("Close(peer, m.Reason.Length > 0 ? \"they left: \" + m.Reason : \"they left\")", friends);
     }

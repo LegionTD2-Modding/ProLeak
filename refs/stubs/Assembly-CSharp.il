@@ -1239,6 +1239,43 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method ConfigApi::set_GameId
+  .method public hidebysig specialname static
+          class [mscorlib]System.Collections.Generic.List`1<string>
+          get_PartyMembers() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::get_PartyMembers
+  .method public hidebysig specialname static
+          void  set_PartyMembers(class [mscorlib]System.Collections.Generic.List`1<string> 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::set_PartyMembers
+  .method public hidebysig specialname static
+          int64  get_PartyJoinTime() cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::get_PartyJoinTime
+  .method public hidebysig specialname static
+          void  set_PartyJoinTime(int64 'value') cil managed
+  {
+    .custom instance void [mscorlib]System.Runtime.CompilerServices.CompilerGeneratedAttribute::.ctor()
+             = {}
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method ConfigApi::set_PartyJoinTime
   .property callconv(8) int32 MaxZoom()
   {
     .get int32 Assets.Api.ConfigApi::get_MaxZoom()
@@ -1285,6 +1322,17 @@
     .get string Assets.Api.ConfigApi::get_GameId()
     .set void Assets.Api.ConfigApi::set_GameId(string)
   } // end of property ConfigApi::GameId
+  .property callconv(8) class [mscorlib]System.Collections.Generic.List`1<string>
+          PartyMembers()
+  {
+    .get class [mscorlib]System.Collections.Generic.List`1<string> Assets.Api.ConfigApi::get_PartyMembers()
+    .set void Assets.Api.ConfigApi::set_PartyMembers(class [mscorlib]System.Collections.Generic.List`1<string>)
+  } // end of property ConfigApi::PartyMembers
+  .property callconv(8) int64 PartyJoinTime()
+  {
+    .get int64 Assets.Api.ConfigApi::get_PartyJoinTime()
+    .set void Assets.Api.ConfigApi::set_PartyJoinTime(int64)
+  } // end of property ConfigApi::PartyJoinTime
 } // end of class Assets.Api.ConfigApi
 .class public abstract auto ansi sealed Assets.Api.EnvironmentApi
        extends [mscorlib]System.Object

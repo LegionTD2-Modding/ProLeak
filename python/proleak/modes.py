@@ -51,6 +51,11 @@ def mode(name: str, *, title: str, subtitle: str, image: str | None = None, tool
     map, and the classic map otherwise. To find out, `setup` runs on the classic map first, then
     again on the 2v2 map when the lanes fit there, so it should do nothing but set the game up.
 
+    ProLeak also runs `setup` once on a game that never starts, to read how many players the mode
+    seats (see [Lane.open][proleak.modes.Lane.open]). It keeps the result until the plugin
+    reloads, so `setup` must set the same lanes on every run. It runs before the lobby's players
+    are known, and the server seats them afterwards.
+
     The game loads the mode's `assets` as its server starts, its loading screen waits for them,
     and the plugin may use them while its mode plays. `play(name)` starts the mode from code.
 
@@ -326,7 +331,7 @@ class Lane:
 
     @property
     def kind(self) -> str:
-        """Who holds it: `"human"`, `"bot"`, `"idle"` or `"closed"`."""
+        """Who holds it: `"human"`, `"bot"`, `"idle"`, `"closed"` or `"open"`."""
         with mapped():
             return str(self._raw.Kind).lower()
 
@@ -334,6 +339,34 @@ class Lane:
         """The player takes it."""
         with mapped():
             self._raw.Human()
+
+    def open(self, ai: Bot | None = None) -> None:
+        """A seat a player of the lobby may take. When nobody takes it, the bot plays it.
+
+        The lanes set with `human()` and `open()` decide how many players the mode takes: at least
+        one per `human()` lane, at most one per `human()` or `open()` lane. Players keep the team
+        they picked in the lobby, and the others take free seats at random.
+
+        Args:
+            ai: The bot for the lane when no player takes it. None: `bots.basic()`.
+
+        Example:
+            from proleak import modes
+
+            @modes.mode("crew", title="Crew", subtitle="Four friends, four bots.")
+            def setup(game):
+                game.lanes[1].human()
+                for slot in (2, 3, 4):
+                    game.lanes[slot].open()
+                for slot in (5, 6, 7, 8):
+                    game.lanes[slot].bot(modes.bots.basic())
+        """
+        if ai is None:
+            ai = bots.basic()
+        if not isinstance(ai, Bot):
+            raise TypeError("lane.open takes a bot such as modes.bots.basic()")
+        with mapped():
+            self._raw.Open(ai.king_heal)
 
     def bot(self, ai: Bot) -> None:
         """A bot takes it, such as `bots.basic()`.

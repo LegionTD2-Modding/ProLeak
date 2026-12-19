@@ -3227,6 +3227,17 @@
     IL_0001:  throw
   } // end of method HireMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.HireMessage
+.class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.LeavePartyMessage
+       extends aag.Natives.Lib.Networking.Common.SimpleNetworkMessage
+{
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method LeavePartyMessage::.ctor
+} // end of class aag.Natives.Lib.Networking.Messages.LeavePartyMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.LendMoneyMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {
@@ -5211,6 +5222,15 @@
 .class public auto ansi beforefieldinit aag.Natives.Lib.Collections.UserDataCache`1<T>
        extends [mscorlib]System.Object
 {
+  .method public hidebysig instance void
+          RefreshAndRun(string playFabId,
+                        string 'field',
+                        class [mscorlib]System.Action`1<!T> action) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method UserDataCache`1::RefreshAndRun
   .method public hidebysig instance void
           Set(string playFabId,
               string 'field',

@@ -404,7 +404,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                 _uiBound = true;
                 Ui.CodexLight.Attach(m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
                 if (_services != null) { _services.Started = true; }
-                StartFriends();
+                StartLobby();
                 var n = InstallHooks(late, Skipped(unresolved));
                 _log.Log(LogHub.CoreSource, CoreLevel.Info, $"game started: {n} of {late.Count} late hooks installed");
                 StartupLogin.Install(_harmony, _phase, m => _log.Log(LogHub.CoreSource, CoreLevel.Warning, m));
@@ -784,10 +784,10 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                             // A recording played back is never recorded again.
                             // A local game records only for a mode that asks to (ProLeak's copy of
                             // the game does).
-                            // A friend's game records as its host's does.
-                            var friends = _friends?.InFriendsGame == true;
+                            // A lobby member's game records as its leader's does.
+                            var friends = _lobby?.Relay.InLeadersGame == true;
                             var notRecorded = (LocalServer.LocalHost.ServesTheClient() && Runtime?.Bridge.ModeRecords(LocalServer.LocalHost.Active?.Mode) != true)
-                                || (friends && _friends?.Records != true);
+                                || (friends && _lobby?.Relay.Records != true);
                             if (LocalServer.LocalHost.Active?.IsWatching == true || notRecorded || !control.Arm(id) || !Allowed("recorder"))
                             {
                                 session.End();
@@ -804,8 +804,8 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
                                 BuilderTypes = aag.Natives.Constants.Builder_Types.ToList(),
                                 Seed = local ? LocalServer.LocalHost.Active?.Seed : null,
                                 GameFiles = DriftCheck.RunningFiles,
-                                Mode = friends ? _friends!.Mode : local ? LocalServer.LocalHost.Active?.Mode ?? "" : "",
-                                ModeVersion = friends ? ModeVersion(_friends!.Mode) : local ? ModeVersion(LocalServer.LocalHost.Active?.Mode) : "",
+                                Mode = friends ? _lobby!.Relay.Mode : local ? LocalServer.LocalHost.Active?.Mode ?? "" : "",
+                                ModeVersion = friends ? ModeVersion(_lobby!.Relay.Mode) : local ? ModeVersion(LocalServer.LocalHost.Active?.Mode) : "",
                             });
                             _log.Log(LogHub.CoreSource, CoreLevel.Info, "recording this game to " + file);
                             break;
@@ -950,7 +950,7 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             Ui.PaneSavings.Tick();
             Ui.WatchHud.Tick(_uiBound);
             _local?.Tick();
-            _friends?.Tick();
+            _lobby?.Tick();
         }
         catch (Exception e)
         {
@@ -958,10 +958,34 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         }
     }
 
-    private Net.Friends? _friends;
+    private Net.LobbyHub? _lobby;
 
-    // Friends play local games together over Steam, once the game (and its Steam) runs.
-    private void StartFriends()
+    // What this player is doing, as the lobby shows it: in the lobby's game, in another game, or in the menus.
+    private ProLeak.Core.Lobby.MemberState LobbyState()
+    {
+        var view = _lobby?.Session.View;
+        if (_lobby?.Relay.InLeadersGame == true || (view?.Role == ProLeak.Core.Lobby.LobbyRole.Leader && view.GameRunning && LocalServer.LocalHost.Active != null))
+        {
+            return ProLeak.Core.Lobby.MemberState.Game;
+        }
+        return LocalServer.LocalHost.Active != null || Tracker?.Machine.Current.InGameServer == true
+            ? ProLeak.Core.Lobby.MemberState.Busy
+            : ProLeak.Core.Lobby.MemberState.Menu;
+    }
+
+    // The plugins this player runs, as the lobby compares them: id, version, and whether each is a developer copy.
+    private IReadOnlyList<ProLeak.Core.Lobby.PluginHeld> PluginsHeld(ProLeak.Python.ProLeakRuntime runtime) =>
+        runtime.Plugins.Plugins.Where(p => p.Manifest != null && runtime.Plugins.IsRunning(p.Id))
+            .Select(p => new ProLeak.Core.Lobby.PluginHeld(p.Id, p.Manifest!.Version.ToString(), _distributor?.DevCopy(p.Id) == true)).ToList();
+
+    // The plugin a mode belongs to, as this player holds it, for the mode's card.
+    private ProLeak.Core.Lobby.ModePlugin? PluginOf(ProLeak.Python.ProLeakRuntime runtime, string id) =>
+        runtime.Plugins.Find(id)?.Manifest is { } m
+            ? new ProLeak.Core.Lobby.ModePlugin(id, m.Name, m.Version.ToString(), _distributor?.DevCopy(id) == true, _distributor?.ApprovedVersion(id))
+            : null;
+
+    // Lobby members play local games together over Steam, once the game (and its Steam) runs.
+    private void StartLobby()
     {
         if (_local == null || Runtime == null) { return; }
         var runtime = Runtime;
@@ -977,27 +1001,43 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
         _local.Stopped += runtime.Bridge.LocalGameEnded;
         try
         {
-            _friends = new Net.Friends(CoreVersion.ToString(), () => ConfigApi.PlayFabId ?? "", ProLeak.Core.Net.MessageTable.Embedded(),
+            var modes = runtime.Bridge.GameModes;
+            var lobby = new Net.LobbyHub(CoreVersion.ToString(), () => ConfigApi.PlayFabId ?? "", () => PluginsHeld(runtime), LobbyState,
+                new ProLeak.Core.Net.SavedLobby(Path.Combine(runtime.Paths.Cache, "friends-lobby.txt")), ProLeak.Core.Net.MessageTable.Embedded(),
                 m => _log.Log(LogHub.CoreSource, CoreLevel.Info, m),
                 text => runtime.Ui.Send(LogHub.CoreSource, ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
                 {
                     ["op"] = "toast", ["header"] = "Multiplayer", ["seconds"] = 8, ["text"] = text,
                 })),
-                new ProLeak.Core.Net.SavedLobby(Path.Combine(runtime.Paths.Cache, "friends-lobby.txt")));
-            _friends.Changed += runtime.Bridge.FriendsChanged;
-            _friends.Joined += runtime.Bridge.FriendsJoined;
+                id => _distributor?.Install(id) ?? "the plugin registry is not available",
+                id => (_distributor?.Installing(id) == true, _distributor?.InstallError(id)),
+                () => ConfigApi.PartyMembers?.Count > 1,
+                () =>
+                {
+                    // What the party bar's Leave party sends (HudParty's OnLeaveParty).
+                    ConfigApi.PartyJoinTime = 0L;
+                    Assets.Api.NetworkApi.SendMessage(new aag.Natives.Lib.Networking.Messages.LeavePartyMessage());
+                });
+            lobby.Session.PluginName = id => runtime.Plugins.Find(id)?.Manifest?.Name ?? id;
+            lobby.ModeCard = id => modes.Catalog.Find(id, null) is { } entry ? (modes.Card(entry), modes.PluginOf(entry.Owner)) : null;
+            modes.LobbyView = () => lobby.Session.View;
+            modes.PluginOf = id => PluginOf(runtime, id);
+            lobby.Changed += runtime.Bridge.FriendsChanged;
+            lobby.Joined += runtime.Bridge.FriendsJoined;
+            lobby.InstallAsked += runtime.Bridge.InstallAsked;
             var local = _local;
-            _friends.SignIn = local.SignIn;
+            lobby.Relay.SignIn = local.SignIn;
             local.RecordsMode = mode => runtime.Bridge.ModeRecords(mode);
-            _friends.Heard = local.TellFromFriend;
-            _friends.Told = Told;
-            _friends.Connect = (host, port) => LocalServer.LocalHost.ConnectClient?.Invoke(host, port);
-            local.Friends = _friends;
+            lobby.Relay.Heard = local.TellFromFriend;
+            lobby.Relay.Told = Told;
+            lobby.Relay.Connect = (host, port) => LocalServer.LocalHost.ConnectClient?.Invoke(host, port);
+            local.Lobby = lobby;
+            _lobby = lobby;
         }
         catch (Exception e)
         {
-            _friends = null;
-            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "friends: Steam is not available: " + e.Message);
+            _lobby = null;
+            _log.Log(LogHub.CoreSource, CoreLevel.Warning, "lobby: Steam is not available: " + e.Message);
         }
     }
 

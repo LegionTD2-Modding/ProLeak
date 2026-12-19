@@ -453,6 +453,18 @@ public sealed class Distributor
     /// <summary>Installs (or updates) a registry plugin. Null when started, else why it cannot be.</summary>
     public string? Install(string id) => Begin(id, mustBeInstalled: false);
 
+    /// <summary>The registry's approved version of a plugin, once a check read it; null otherwise.</summary>
+    public string? ApprovedVersion(string id) => _lookups.TryGetValue(id, out var look) ? look.Version?.Version.ToString() : null;
+
+    /// <summary>The plugin is a developer-mode import, which the registry never replaces.</summary>
+    public bool DevCopy(string id) => IsDev(id);
+
+    /// <summary>An install, update or removal of the plugin is under way.</summary>
+    public bool Installing(string id) => _busy.Contains(id);
+
+    /// <summary>Why the plugin's last install, update or removal failed; null when it did not.</summary>
+    public string? InstallError(string id) => _errors.TryGetValue(id, out var error) ? error : null;
+
     /// <summary>
     /// Updates an installed registry plugin, or a developer-mode import to its newer GitHub
     /// release. Null when started, else why it cannot be.

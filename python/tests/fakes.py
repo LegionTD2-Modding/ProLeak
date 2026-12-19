@@ -213,6 +213,9 @@ class FakeServerLane:
     def Bot(self, king_heal=0.0):
         self.game.lanes[self.Slot] = "Bot"
         self.game.heals[self.Slot] = king_heal
+    def Open(self, king_heal=0.0):
+        self.game.lanes[self.Slot] = "Open"
+        self.game.heals[self.Slot] = king_heal
     def Idle(self): self.game.lanes[self.Slot] = "Idle"
     def Closed(self): self.game.lanes[self.Slot] = "Closed"
 
@@ -474,7 +477,7 @@ class FakeBridge:
              "WorldJson": "world", "WorldStamp": "world", "WorldHeaderJson": "world", "WorldUnitJson": "world", "Nameplate": "ui", "WorldText": "ui", "NameplateStyle": "ui",
              "NameplateText": "ui", "CameraJson": "camera", "CameraSet": "camera", "CameraFocus": "camera", "CameraReset": "camera", "CameraInvert": "camera",
              "CameraOverview": "camera", "CameraOverviewOn": "camera", "Split": "camera", "MouseJson": "camera",
-             "KeyHeld": "camera", "FriendsJson": "local-server", "FriendsAct": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "SelectJson": "world", "Deselect": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "StandIn": "world", "PingsHold": "ui", "PaneLook": "camera",
+             "KeyHeld": "camera", "LobbyJson": "local-server", "LobbyAct": "local-server", "FriendsPickerJson": "local-server", "LobbyInstallJson": "local-server", "WeeklyWinnerJson": "world", "TabBuildJson": "world", "SelectJson": "world", "Deselect": "world", "RegionJson": "world", "UnitPanelTake": "ui", "UnitPanelShow": "ui", "UnitPanelHide": "ui", "StandIn": "world", "PingsHold": "ui", "PaneLook": "camera",
              "PaneFit": "camera", "PaneJson": "camera",
              "Pov": "camera", "PovSet": "camera", "PovJson": "camera", "Sound": "sounds", "SoundUnit": "sounds",
              "SoundNames": "sounds", "ModeOn": "local-server", "ModePlay": "local-server", "ModeRegister": "local-server", "GroundMark": "camera",
@@ -852,12 +855,18 @@ class FakeBridge:
         s = json.loads(style)
         self.plate_style = (token, s.get("color"), s.get("size"), s.get("spacing"))
 
-    def FriendsJson(self):
+    def LobbyJson(self):
         return json.dumps(self.friends)
 
-    def FriendsAct(self, action):
-        self.friends_actions.append(action)
+    def LobbyAct(self, action, arg):
+        self.friends_actions.append(action if not arg else f"{action} {arg}")
         return None
+
+    def FriendsPickerJson(self):
+        return json.dumps(getattr(self, "picker", []))
+
+    def LobbyInstallJson(self):
+        return json.dumps(getattr(self, "install", None))
 
     def KeyHeld(self, key):
         if not key[:1].isalpha():

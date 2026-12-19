@@ -65,6 +65,17 @@ def test_the_setup_seats_bots_idle_and_closed_lanes(bridge):
     assert game.lanes[2].kind == "bot"
 
 
+def test_an_open_lane_is_a_seat_its_bot_plays_when_nobody_takes_it(bridge):
+    game = modes.Game(bridge.server_game)
+    game.lanes[2].open()
+    game.lanes[3].open(modes.bots.basic(king_heal=0.5))
+    assert bridge.server_game.lanes == {2: "Open", 3: "Open"}
+    assert bridge.server_game.heals == {2: 0.0, 3: 0.5}
+    assert game.lanes[2].kind == "open"
+    with pytest.raises(TypeError):
+        game.lanes[4].open("basic")
+
+
 def test_a_basic_bot_takes_its_king_heal_threshold(bridge):
     game = modes.Game(bridge.server_game)
     game.lanes[2].bot(modes.bots.basic(king_heal=0.25))

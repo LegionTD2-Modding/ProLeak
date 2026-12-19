@@ -296,14 +296,25 @@ public interface IGameServices
     /// <summary>Main thread. Whether <paramref name="key"/> (a Unity KeyCode name) is held down now; null when it names no key.</summary>
     bool? KeyHeld(string key);
 
-    /// <summary>Main thread. At a friend's computer: tells the host's mode server, for <paramref name="owner"/>'s mode. Null, or why not.</summary>
+    /// <summary>Main thread. At a lobby member's computer: tells the leader's mode server, for <paramref name="owner"/>'s mode. Null, or why not.</summary>
     string? TellHost(string owner, string message, string data);
 
-    /// <summary>The friends lobby as JSON: whether it is available, this player's role and the other members.</summary>
-    string FriendsJson();
+    /// <summary>The ProLeak lobby as JSON: its members, this player's role and its rules; <c>available</c> false without Steam.</summary>
+    string LobbyJson();
 
-    /// <summary>Main thread. Opens a lobby (<c>host</c>), invites through Steam (<c>invite</c>) or leaves it (<c>leave</c>). Null, or why not.</summary>
-    string? Friends(string action);
+    /// <summary>
+    /// Main thread. Acts on the ProLeak lobby: <c>open</c>, <c>leave</c>, <c>team</c> (red, blue
+    /// or none), <c>invite</c>, <c>leader</c> and <c>remove</c> (a Steam id), <c>policy</c>
+    /// (leader or all), <c>ask_install</c> (a mode id), <c>answer</c> (yes or no) and <c>rejoin</c>.
+    /// Null, or why not.
+    /// </summary>
+    string? LobbyAct(string action, string arg);
+
+    /// <summary>The player's online Steam friends to invite, as JSON.</summary>
+    string FriendsPickerJson();
+
+    /// <summary>The install the lobby's leader asked of this player, as JSON; <c>null</c> when none.</summary>
+    string LobbyInstallJson();
 }
 
 public sealed class NullGameServices : IGameServices
@@ -420,9 +431,11 @@ public sealed class NullGameServices : IGameServices
     public bool KeyWatch(string key) => throw new InvalidOperationException("not in game");
     public void KeyUnwatch(string key) { }
     public bool? KeyHeld(string key) => throw new InvalidOperationException("not in game");
-    public string FriendsJson() => "{\"available\": false}";
+    public string LobbyJson() => "{\"available\": false}";
     public string? TellHost(string owner, string message, string data) => "not in game";
-    public string? Friends(string action) => "not in game";
+    public string? LobbyAct(string action, string arg) => "not in game";
+    public string FriendsPickerJson() => "[]";
+    public string LobbyInstallJson() => "null";
 
     public long AdvancedPatch(string owner, string target, PyObject? pre, PyObject? post) =>
         throw new InvalidOperationException("not in game");

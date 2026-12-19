@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using ProLeak.Core.Events;
 using ProLeak.Core.Gating;
+using ProLeak.Core.Lobby;
 using ProLeak.Core.Logging;
 using ProLeak.Core.Modes;
 using ProLeak.Server;
@@ -25,6 +26,7 @@ public sealed class ModeHost
     private readonly Stack<string> _scope = new();
     private ModeRuntime? _running;
     private string? _runningOwner;
+    private readonly Dictionary<ModeEntry, (ModeSeats? Seats, string? Problem)> _seats = new();
 
     public ModeHost(PythonHost host, Gate gate, LogHub log, Func<string, int> handlerMs, Func<string, int> loadMs)
     {
@@ -36,6 +38,12 @@ public sealed class ModeHost
     }
 
     public ModeCatalog Catalog { get; } = new();
+
+    /// <summary>The lobby the mode cards are decided for.</summary>
+    public Func<LobbyView> LobbyView { get; set; } = () => ProLeak.Core.Lobby.LobbyView.None;
+
+    /// <summary>The plugin a mode belongs to as this player holds it, by plugin id; null when the registry has no word on it.</summary>
+    public Func<string, ModePlugin?> PluginOf { get; set; } = _ => null;
 
     /// <summary>The mode the local server plays, or null.</summary>
     public ModeRuntime? Running => _running;
@@ -52,6 +60,7 @@ public sealed class ModeHost
     /// <summary>The mode's plugin is going away: its mode stops.</summary>
     public void Released(string owner)
     {
+        foreach (var gone in _seats.Keys.Where(e => e.Owner == owner).ToList()) { _seats.Remove(gone); }
         if (_runningOwner != owner || _running == null) { return; }
         _running.Fail("the mode's plugin was turned off");
         _running = null;
@@ -95,6 +104,48 @@ public sealed class ModeHost
         }
         options.Mode = mode;
         return null;
+    }
+
+    /// <summary>
+    /// The seats the mode gives players: its setup runs once on a game that never starts, and its
+    /// lanes are read. Null when the setup fails. Setups return the same lanes every run, so the
+    /// result is kept until the plugin goes away.
+    /// </summary>
+    public ModeSeats? Seats(ModeEntry entry) => Seated(entry).Seats;
+
+    /// <summary>Why the mode's setup gives no seats; null when it does.</summary>
+    public string? SeatsProblem(ModeEntry entry) => Seated(entry).Problem;
+
+    private (ModeSeats? Seats, string? Problem) Seated(ModeEntry entry)
+    {
+        if (_seats.TryGetValue(entry, out var known)) { return known; }
+        var o = new MatchOptions();
+        var running = (_running, _runningOwner);
+        (ModeSeats?, string?) seated;
+        try
+        {
+            var problem = Prepare(entry, o);
+            if (problem != null) { _log.Log(entry.Owner, LogLevel.Warning, $"the mode {entry.Id} has no seats: {problem}"); }
+            seated = problem == null ? (SeatsOf(o.Slots), null) : (null, problem);
+        }
+        finally { (_running, _runningOwner) = running; }
+        _seats[entry] = seated;
+        return seated;
+    }
+
+    /// <summary>The seats of a table of lanes: human and open lanes on each side (no lanes: the player alone in slot 1).</summary>
+    public static ModeSeats SeatsOf(IReadOnlyList<SlotOption> slots)
+    {
+        var raw = slots.Count == 0 ? new[] { new SlotOption(SlotOption.FirstSlot, SlotKind.Human) } : slots;
+        int Count(SlotKind kind, bool west) => raw.Count(s => s.Kind == kind && s.West == west);
+        return new ModeSeats(Count(SlotKind.Human, true), Count(SlotKind.Open, true), Count(SlotKind.Human, false), Count(SlotKind.Open, false));
+    }
+
+    /// <summary>The card of a mode for the lobby, or the reason its setup gives no seats.</summary>
+    public CardState Card(ModeEntry entry)
+    {
+        if (Seats(entry) is not { } seats) { return new CardState(false, "This mode could not be prepared.", Array.Empty<ulong>(), false); }
+        return CardStates.For(LobbyView(), entry.Title, seats, PluginOf(entry.Owner));
     }
 
     /// <summary>Calls mode code as the mode's server scope, under its plugin's budget.</summary>

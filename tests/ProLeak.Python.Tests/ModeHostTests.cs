@@ -56,7 +56,10 @@ public class ModeHostTests
     // Plays the mode and runs the prepare step the game would, then the match to its start and a few ticks.
     private (MatchOptions Options, LocalMatch Match) Play(string mode)
     {
+        var before = Seen().Length == 0 ? 0 : Seen().Split(',').Length;
         Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay(mode)));
+        // Its seats were read by running its setup once already: that run is not the game's.
+        Exec($"import proleak._runtime as r\ndel r._mode_seen[{before}:]");
         var (_, prepare) = _f.Game.ModePlayed!.Value;
         var o = new MatchOptions { PlayFabId = "ABCDEF0123456789", DisplayName = "Kidev", GameId = "abc123", RandomSeed = 1 };
         Assert.Null(_f.Main.Run(() => prepare(o)));
@@ -581,11 +584,9 @@ def setup(game):
     raise ValueError('no lanes for you')
 b.ModeRegister('rev', 'Reverse', 'A test mode.', 'legiontd2', 0, '', '', float('nan'), '', '', setup)
 ");
-        Assert.Null(AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:rev")));
-        var (_, prepare) = _f.Game.ModePlayed!.Value;
-        var o = new MatchOptions();
-        Assert.Contains("no lanes for you", _f.Main.Run(() => prepare(o)));
-        Assert.Null(o.Mode);
+        Assert.Contains("no lanes for you", AsCore(() => _f.Runtime.Bridge.ModePlay($"{a}:rev")));
+        Assert.Null(_f.Game.ModePlayed);
+        Assert.Null(_f.Runtime.Bridge.GameModes.Running);
     }
 
     [Fact]

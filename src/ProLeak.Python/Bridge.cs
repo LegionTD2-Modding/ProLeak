@@ -534,21 +534,43 @@ public sealed partial class Bridge
         return _s.Owners.Add(owner, new OwnedAction("key", () => _s.Game.KeyUnwatch(key)));
     }
 
-    /// <summary>The friends lobby, for the Mods menu.</summary>
-    public string FriendsJson()
+    // The lobby's members, the player's Steam friends and the leader's requests are the Mods menu's alone.
+    private void RequireLobbyReader(string what)
     {
-        Require();
-        return _s.Game.FriendsJson();
+        if (_host.Caller.Current != LogHub.CoreSource) { throw new ArgumentException($"{what}: only the Mods menu reads the lobby"); }
     }
 
-    /// <summary>Main thread. The Mods menu opens a friends lobby, invites or leaves it. Null, or why not.</summary>
-    public string? FriendsAct(string action)
+    /// <summary>The ProLeak lobby, for the Mods menu and the party bar.</summary>
+    public string LobbyJson()
     {
-        RequireMain("friends");
-        if (_host.Caller.Current != LogHub.CoreSource) { throw new ArgumentException("friends: only the Mods menu opens a lobby"); }
-        if (!_s.Config.Dev) { return "multiplayer is still being built: set dev: true in proleak.yml to try it"; }
+        RequireLobbyReader("lobby");
         Require();
-        return _s.Game.Friends(action);
+        return _s.Game.LobbyJson();
+    }
+
+    /// <summary>Main thread. The Mods menu and the party bar act on the ProLeak lobby. Null, or why not.</summary>
+    public string? LobbyAct(string action, string arg)
+    {
+        RequireMain("lobby");
+        if (_host.Caller.Current != LogHub.CoreSource) { throw new ArgumentException("lobby: only the Mods menu acts on the lobby"); }
+        Require();
+        return _s.Game.LobbyAct(action, arg ?? "");
+    }
+
+    /// <summary>The player's online Steam friends to invite, for the Mods menu.</summary>
+    public string FriendsPickerJson()
+    {
+        RequireLobbyReader("lobby");
+        Require();
+        return _s.Game.FriendsPickerJson();
+    }
+
+    /// <summary>The install the lobby's leader asked of this player; <c>null</c> when none.</summary>
+    public string LobbyInstallJson()
+    {
+        RequireLobbyReader("lobby");
+        Require();
+        return _s.Game.LobbyInstallJson();
     }
 
     /// <summary>Main thread. Whether a key or mouse button is held now: reading it changes nothing, so it is allowed everywhere.</summary>
@@ -858,7 +880,15 @@ public sealed partial class Bridge
         ["id"] = m.Id, ["owner"] = m.Owner, ["name"] = m.Name, ["title"] = m.Title, ["map"] = m.Map, ["players"] = m.Players,
         ["subtitle"] = m.Card.Subtitle, ["image"] = m.Card.Image, ["tooltip"] = m.Card.Tooltip, ["hue"] = m.Card.Hue,
         ["info"] = m.Card.Info, ["info_popup"] = m.Card.InfoPopup, ["playing"] = GameModes.Running?.Id == m.Id,
+        ["card"] = CardJson(GameModes.Card(m)),
     })).ToList());
+
+    private static Dictionary<string, object?> CardJson(ProLeak.Core.Lobby.CardState card) => new()
+    {
+        ["enabled"] = card.Enabled, ["reason"] = card.Reason,
+        ["ask_install"] = card.AskInstall.Select(id => id.ToString(System.Globalization.CultureInfo.InvariantCulture)).ToList(),
+        ["leader_updates"] = card.LeaderUpdates,
+    };
 
     // The ProLeak Local card glows the orange of its helmet.
     private const int ClassicHue = 25;
@@ -868,7 +898,14 @@ public sealed partial class Bridge
         ["id"] = ProLeak.Python.Modes.ModeCatalog.ClassicId, ["owner"] = "proleak", ["name"] = "classic", ["title"] = "ProLeak Local", ["map"] = "", ["players"] = 0,
         ["subtitle"] = "Play on a local ProLeak server any mode you want.", ["image"] = ProLeak.Python.Modes.ModeCatalog.ClassicImage,
         ["tooltip"] = "", ["hue"] = ClassicHue, ["info"] = "", ["info_popup"] = "", ["playing"] = false, ["setup"] = LocalChoice.Of(_s.Config).ToCard(),
+        ["card"] = CardJson(ClassicCard()),
     };
+
+    private ProLeak.Core.Lobby.CardState ClassicCard() => ProLeak.Core.Lobby.CardStates.For(GameModes.LobbyView(), "ProLeak Local", ClassicSeats(), null);
+
+    // The classic game seats the player in slot 1 and, with local_teams, open seats on both sides.
+    private ProLeak.Core.Lobby.ModeSeats ClassicSeats() => Modes.ModeHost.SeatsOf(
+        _s.Config.LocalSettings.Teams is { } teams ? ProLeak.Server.MatchOptions.Teams(teams) : Array.Empty<ProLeak.Server.SlotOption>());
 
     /// <summary>
     /// Starts a local game with a mode: the Mods menu plays any, a plugin its own by name. The
@@ -878,9 +915,15 @@ public sealed partial class Bridge
     {
         var caller = _host.Caller.Current ?? throw new ArgumentException("modes.play: only a plugin's own code or the Mods menu can call it");
         Require();
-        if (name == ProLeak.Python.Modes.ModeCatalog.ClassicId) { return _s.Game.PlayLocally(_s.Config.LocalSettings); }
+        if (name == ProLeak.Python.Modes.ModeCatalog.ClassicId)
+        {
+            return ClassicCard() is { Enabled: false } classic ? classic.Reason : _s.Game.PlayLocally(_s.Config.LocalSettings);
+        }
         var entry = GameModes.Catalog.Find(name, caller == LogHub.CoreSource ? null : caller);
         if (entry == null || (caller != LogHub.CoreSource && entry.Owner != caller)) { return $"there is no mode {name}"; }
+        // The lobby must be able to play it: its card says why not, and a setup that fails says why.
+        if (GameModes.SeatsProblem(entry) is { } unprepared) { return unprepared; }
+        if (GameModes.Card(entry) is { Enabled: false } card) { return card.Reason; }
         var s = _s.Config.LocalSettings;
         // A mode that names no map plays local_map, or the one its lanes call for. Its setup seats
         // the lanes: local_teams is the plain local game's, and a lane the mode leaves is closed.
@@ -1408,6 +1451,13 @@ public sealed partial class Bridge
 
     internal bool FriendsJoinedNow() => System.Threading.Interlocked.Exchange(ref _friendsJoined, 0) == 1;
 
+    private int _installAsked;
+
+    /// <summary>Any thread. The lobby's leader asked this player to install a plugin: the Mods menu asks them.</summary>
+    public void InstallAsked() => System.Threading.Interlocked.Exchange(ref _installAsked, 1);
+
+    internal bool InstallAskedNow() => System.Threading.Interlocked.Exchange(ref _installAsked, 0) == 1;
+
     /// <summary>Record games' state, as JSON <c>{on, folder, file, error}</c>.</summary>
     public string RecordStatusJson() => _s.Record?.StatusJson() ?? "null";
 
@@ -1658,8 +1708,10 @@ public sealed partial class Bridge
         ["Split"] = "camera",
         ["MouseJson"] = "camera",
         ["KeyHeld"] = "camera",
-        ["FriendsJson"] = "local-server",
-        ["FriendsAct"] = "local-server",
+        ["LobbyJson"] = "local-server",
+        ["LobbyAct"] = "local-server",
+        ["FriendsPickerJson"] = "local-server",
+        ["LobbyInstallJson"] = "local-server",
         ["WeeklyWinnerJson"] = "world",
         ["TabBuildJson"] = "world",
         ["RegionJson"] = "world",

@@ -30,13 +30,27 @@
 .class public abstract auto ansi sealed beforefieldinit Steamworks.SteamFriends
        extends [mscorlib]System.Object
 {
-  .method public hidebysig static string
-          GetPersonaName() cil managed
+  .method public hidebysig static int32  GetFriendCount(valuetype Steamworks.EFriendFlags iFriendFlags) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
     IL_0001:  throw
-  } // end of method SteamFriends::GetPersonaName
+  } // end of method SteamFriends::GetFriendCount
+  .method public hidebysig static valuetype Steamworks.CSteamID
+          GetFriendByIndex(int32 iFriend,
+                           valuetype Steamworks.EFriendFlags iFriendFlags) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamFriends::GetFriendByIndex
+  .method public hidebysig static valuetype Steamworks.EPersonaState
+          GetFriendPersonaState(valuetype Steamworks.CSteamID steamIDFriend) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamFriends::GetFriendPersonaState
   .method public hidebysig static string
           GetFriendPersonaName(valuetype Steamworks.CSteamID steamIDFriend) cil managed
   {
@@ -44,12 +58,21 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method SteamFriends::GetFriendPersonaName
-  .method public hidebysig static void  ActivateGameOverlayInviteDialog(valuetype Steamworks.CSteamID steamIDLobby) cil managed
+  .method public hidebysig static bool  SetRichPresence(string pchKey,
+                                                        string pchValue) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
     IL_0001:  throw
-  } // end of method SteamFriends::ActivateGameOverlayInviteDialog
+  } // end of method SteamFriends::SetRichPresence
+  .method public hidebysig static string
+          GetFriendRichPresence(valuetype Steamworks.CSteamID steamIDFriend,
+                                string pchKey) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamFriends::GetFriendRichPresence
 } // end of class Steamworks.SteamFriends
 .class public abstract auto ansi sealed beforefieldinit Steamworks.SteamMatchmaking
        extends [mscorlib]System.Object
@@ -75,6 +98,13 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method SteamMatchmaking::LeaveLobby
+  .method public hidebysig static bool  InviteUserToLobby(valuetype Steamworks.CSteamID steamIDLobby,
+                                                          valuetype Steamworks.CSteamID steamIDInvitee) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamMatchmaking::InviteUserToLobby
   .method public hidebysig static int32  GetNumLobbyMembers(valuetype Steamworks.CSteamID steamIDLobby) cil managed
   {
     .maxstack  8
@@ -122,6 +152,25 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method SteamMatchmaking::SetLobbyMemberData
+  .method public hidebysig static bool  SendLobbyChatMsg(valuetype Steamworks.CSteamID steamIDLobby,
+                                                         uint8[] pvMsgBody,
+                                                         int32 cubMsgBody) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamMatchmaking::SendLobbyChatMsg
+  .method public hidebysig static int32  GetLobbyChatEntry(valuetype Steamworks.CSteamID steamIDLobby,
+                                                           int32 iChatID,
+                                                           [out] valuetype Steamworks.CSteamID& pSteamIDUser,
+                                                           uint8[] pvData,
+                                                           int32 cubData,
+                                                           [out] valuetype Steamworks.EChatEntryType& peChatEntryType) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamMatchmaking::GetLobbyChatEntry
   .method public hidebysig static valuetype Steamworks.CSteamID
           GetLobbyOwner(valuetype Steamworks.CSteamID steamIDLobby) cil managed
   {
@@ -129,53 +178,59 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method SteamMatchmaking::GetLobbyOwner
+  .method public hidebysig static bool  SetLobbyOwner(valuetype Steamworks.CSteamID steamIDLobby,
+                                                      valuetype Steamworks.CSteamID steamIDNewOwner) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamMatchmaking::SetLobbyOwner
 } // end of class Steamworks.SteamMatchmaking
-.class public abstract auto ansi sealed beforefieldinit Steamworks.SteamNetworking
+.class public abstract auto ansi sealed beforefieldinit Steamworks.SteamNetworkingMessages
        extends [mscorlib]System.Object
 {
-  .method public hidebysig static bool  SendP2PPacket(valuetype Steamworks.CSteamID steamIDRemote,
-                                                      uint8[] pubData,
-                                                      uint32 cubData,
-                                                      valuetype Steamworks.EP2PSend eP2PSendType,
-                                                      [opt] int32 nChannel) cil managed
-  {
-    .param [5] = int32(0x00000000)
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method SteamNetworking::SendP2PPacket
-  .method public hidebysig static bool  IsP2PPacketAvailable([out] uint32& pcubMsgSize,
-                                                             [opt] int32 nChannel) cil managed
-  {
-    .param [2] = int32(0x00000000)
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method SteamNetworking::IsP2PPacketAvailable
-  .method public hidebysig static bool  ReadP2PPacket(uint8[] pubDest,
-                                                      uint32 cubDest,
-                                                      [out] uint32& pcubMsgSize,
-                                                      [out] valuetype Steamworks.CSteamID& psteamIDRemote,
-                                                      [opt] int32 nChannel) cil managed
-  {
-    .param [5] = int32(0x00000000)
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method SteamNetworking::ReadP2PPacket
-  .method public hidebysig static bool  AcceptP2PSessionWithUser(valuetype Steamworks.CSteamID steamIDRemote) cil managed
+  .method public hidebysig static valuetype Steamworks.EResult
+          SendMessageToUser(valuetype Steamworks.SteamNetworkingIdentity& identityRemote,
+                            native int pubData,
+                            uint32 cubData,
+                            int32 nSendFlags,
+                            int32 nRemoteChannel) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
     IL_0001:  throw
-  } // end of method SteamNetworking::AcceptP2PSessionWithUser
-  .method public hidebysig static bool  CloseP2PSessionWithUser(valuetype Steamworks.CSteamID steamIDRemote) cil managed
+  } // end of method SteamNetworkingMessages::SendMessageToUser
+  .method public hidebysig static int32  ReceiveMessagesOnChannel(int32 nLocalChannel,
+                                                                  native int[] ppOutMessages,
+                                                                  int32 nMaxMessages) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
     IL_0001:  throw
-  } // end of method SteamNetworking::CloseP2PSessionWithUser
-} // end of class Steamworks.SteamNetworking
+  } // end of method SteamNetworkingMessages::ReceiveMessagesOnChannel
+  .method public hidebysig static bool  AcceptSessionWithUser(valuetype Steamworks.SteamNetworkingIdentity& identityRemote) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamNetworkingMessages::AcceptSessionWithUser
+  .method public hidebysig static bool  CloseSessionWithUser(valuetype Steamworks.SteamNetworkingIdentity& identityRemote) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamNetworkingMessages::CloseSessionWithUser
+} // end of class Steamworks.SteamNetworkingMessages
+.class public abstract auto ansi sealed beforefieldinit Steamworks.SteamNetworkingUtils
+       extends [mscorlib]System.Object
+{
+  .method public hidebysig static void  InitRelayNetworkAccess() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamNetworkingUtils::InitRelayNetworkAccess
+} // end of class Steamworks.SteamNetworkingUtils
 .class public abstract auto ansi sealed beforefieldinit Steamworks.SteamUser
        extends [mscorlib]System.Object
 {
@@ -187,6 +242,15 @@
     IL_0001:  throw
   } // end of method SteamUser::GetSteamID
 } // end of class Steamworks.SteamUser
+.class public sequential ansi sealed beforefieldinit Steamworks.PersonaStateChange_t
+       extends [mscorlib]System.ValueType
+{
+  .pack 8
+  .size 0
+  .field public static literal int32 k_iCallback = int32(0x00000130)
+  .field public uint64 m_ulSteamID
+  .field public valuetype Steamworks.EPersonaChange m_nChangeFlags
+} // end of class Steamworks.PersonaStateChange_t
 .class public sequential ansi sealed beforefieldinit Steamworks.GameLobbyJoinRequested_t
        extends [mscorlib]System.ValueType
 {
@@ -228,6 +292,17 @@
   .field public uint64 m_ulSteamIDMakingChange
   .field public uint32 m_rgfChatMemberStateChange
 } // end of class Steamworks.LobbyChatUpdate_t
+.class public sequential ansi sealed beforefieldinit Steamworks.LobbyChatMsg_t
+       extends [mscorlib]System.ValueType
+{
+  .pack 8
+  .size 0
+  .field public static literal int32 k_iCallback = int32(0x000001FB)
+  .field public uint64 m_ulSteamIDLobby
+  .field public uint64 m_ulSteamIDUser
+  .field public uint8 m_eChatEntryType
+  .field public uint32 m_iChatID
+} // end of class Steamworks.LobbyChatMsg_t
 .class public sequential ansi sealed beforefieldinit Steamworks.LobbyCreated_t
        extends [mscorlib]System.ValueType
 {
@@ -237,23 +312,75 @@
   .field public valuetype Steamworks.EResult m_eResult
   .field public uint64 m_ulSteamIDLobby
 } // end of class Steamworks.LobbyCreated_t
-.class public sequential ansi sealed beforefieldinit Steamworks.P2PSessionRequest_t
+.class public sequential ansi sealed beforefieldinit Steamworks.SteamNetworkingMessagesSessionRequest_t
        extends [mscorlib]System.ValueType
 {
   .pack 8
   .size 0
-  .field public static literal int32 k_iCallback = int32(0x000004B2)
-  .field public valuetype Steamworks.CSteamID m_steamIDRemote
-} // end of class Steamworks.P2PSessionRequest_t
-.class public sequential ansi sealed beforefieldinit Steamworks.P2PSessionConnectFail_t
+  .field public static literal int32 k_iCallback = int32(0x000004E3)
+  .field public valuetype Steamworks.SteamNetworkingIdentity m_identityRemote
+} // end of class Steamworks.SteamNetworkingMessagesSessionRequest_t
+.class public sequential ansi sealed beforefieldinit Steamworks.SteamNetworkingMessagesSessionFailed_t
        extends [mscorlib]System.ValueType
 {
-  .pack 1
+  .pack 8
   .size 0
-  .field public static literal int32 k_iCallback = int32(0x000004B3)
-  .field public valuetype Steamworks.CSteamID m_steamIDRemote
-  .field public uint8 m_eP2PSessionError
-} // end of class Steamworks.P2PSessionConnectFail_t
+  .field public static literal int32 k_iCallback = int32(0x000004E4)
+  .field public valuetype Steamworks.SteamNetConnectionInfo_t m_info
+} // end of class Steamworks.SteamNetworkingMessagesSessionFailed_t
+.class public auto ansi sealed Steamworks.EPersonaState
+       extends [mscorlib]System.Enum
+{
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateOffline = int32(0x00000000)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateOnline = int32(0x00000001)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateBusy = int32(0x00000002)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateAway = int32(0x00000003)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateSnooze = int32(0x00000004)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateLookingToTrade = int32(0x00000005)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateLookingToPlay = int32(0x00000006)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateInvisible = int32(0x00000007)
+  .field public static literal valuetype Steamworks.EPersonaState k_EPersonaStateMax = int32(0x00000008)
+} // end of class Steamworks.EPersonaState
+.class public auto ansi sealed Steamworks.EFriendFlags
+       extends [mscorlib]System.Enum
+{
+  .custom instance void [mscorlib]System.FlagsAttribute::.ctor() = {}
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagNone = int32(0x00000000)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagBlocked = int32(0x00000001)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagFriendshipRequested = int32(0x00000002)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagImmediate = int32(0x00000004)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagClanMember = int32(0x00000008)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagOnGameServer = int32(0x00000010)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagRequestingFriendship = int32(0x00000080)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagRequestingInfo = int32(0x00000100)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagIgnored = int32(0x00000200)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagIgnoredFriend = int32(0x00000400)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagChatMember = int32(0x00001000)
+  .field public static literal valuetype Steamworks.EFriendFlags k_EFriendFlagAll = int32(0x0000FFFF)
+} // end of class Steamworks.EFriendFlags
+.class public auto ansi sealed Steamworks.EPersonaChange
+       extends [mscorlib]System.Enum
+{
+  .custom instance void [mscorlib]System.FlagsAttribute::.ctor() = {}
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeName = int32(0x00000001)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeStatus = int32(0x00000002)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeComeOnline = int32(0x00000004)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeGoneOffline = int32(0x00000008)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeGamePlayed = int32(0x00000010)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeGameServer = int32(0x00000020)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeAvatar = int32(0x00000040)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeJoinedSource = int32(0x00000080)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeLeftSource = int32(0x00000100)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeRelationshipChanged = int32(0x00000200)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeNameFirstSet = int32(0x00000400)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeBroadcast = int32(0x00000800)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeNickname = int32(0x00001000)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeSteamLevel = int32(0x00002000)
+  .field public static literal valuetype Steamworks.EPersonaChange k_EPersonaChangeRichPresence = int32(0x00004000)
+} // end of class Steamworks.EPersonaChange
 .class public auto ansi sealed Steamworks.ELobbyType
        extends [mscorlib]System.Enum
 {
@@ -264,15 +391,6 @@
   .field public static literal valuetype Steamworks.ELobbyType k_ELobbyTypeInvisible = int32(0x00000003)
   .field public static literal valuetype Steamworks.ELobbyType k_ELobbyTypePrivateUnique = int32(0x00000004)
 } // end of class Steamworks.ELobbyType
-.class public auto ansi sealed Steamworks.EP2PSend
-       extends [mscorlib]System.Enum
-{
-  .field public specialname rtspecialname int32 value__
-  .field public static literal valuetype Steamworks.EP2PSend k_EP2PSendUnreliable = int32(0x00000000)
-  .field public static literal valuetype Steamworks.EP2PSend k_EP2PSendUnreliableNoDelay = int32(0x00000001)
-  .field public static literal valuetype Steamworks.EP2PSend k_EP2PSendReliable = int32(0x00000002)
-  .field public static literal valuetype Steamworks.EP2PSend k_EP2PSendReliableWithBuffering = int32(0x00000003)
-} // end of class Steamworks.EP2PSend
 .class public auto ansi sealed Steamworks.EResult
        extends [mscorlib]System.Enum
 {
@@ -405,6 +523,23 @@
   .field public static literal valuetype Steamworks.EResult k_EResultCachedCredentialInvalid = int32(0x0000007E)
   .field public static literal valuetype Steamworks.EResult K_EResultPhoneNumberIsVOIP = int32(0x0000007F)
 } // end of class Steamworks.EResult
+.class public auto ansi sealed Steamworks.EChatEntryType
+       extends [mscorlib]System.Enum
+{
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeInvalid = int32(0x00000000)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeChatMsg = int32(0x00000001)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeTyping = int32(0x00000002)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeInviteGame = int32(0x00000003)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeEmote = int32(0x00000004)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeLeftConversation = int32(0x00000006)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeEntered = int32(0x00000007)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeWasKicked = int32(0x00000008)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeWasBanned = int32(0x00000009)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeDisconnected = int32(0x0000000A)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeHistoricalChat = int32(0x0000000B)
+  .field public static literal valuetype Steamworks.EChatEntryType k_EChatEntryTypeLinkBlocked = int32(0x0000000E)
+} // end of class Steamworks.EChatEntryType
 .class public auto ansi sealed Steamworks.EChatRoomEnterResponse
        extends [mscorlib]System.Enum
 {
@@ -422,6 +557,53 @@
   .field public static literal valuetype Steamworks.EChatRoomEnterResponse k_EChatRoomEnterResponseYouBlockedMember = int32(0x0000000B)
   .field public static literal valuetype Steamworks.EChatRoomEnterResponse k_EChatRoomEnterResponseRatelimitExceeded = int32(0x0000000F)
 } // end of class Steamworks.EChatRoomEnterResponse
+.class public auto ansi sealed Steamworks.ESteamNetworkingIdentityType
+       extends [mscorlib]System.Enum
+{
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_Invalid = int32(0x00000000)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_SteamID = int32(0x00000010)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_XboxPairwiseID = int32(0x00000011)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_SonyPSN = int32(0x00000012)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_GoogleStadia = int32(0x00000013)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_IPAddress = int32(0x00000001)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_GenericString = int32(0x00000002)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_GenericBytes = int32(0x00000003)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType_UnknownType = int32(0x00000004)
+  .field public static literal valuetype Steamworks.ESteamNetworkingIdentityType k_ESteamNetworkingIdentityType__Force32bit = int32(0x7FFFFFFF)
+} // end of class Steamworks.ESteamNetworkingIdentityType
+.class public auto ansi sealed Steamworks.ESteamNetworkingConnectionState
+       extends [mscorlib]System.Enum
+{
+  .field public specialname rtspecialname int32 value__
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_None = int32(0x00000000)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_Connecting = int32(0x00000001)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_FindingRoute = int32(0x00000002)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_Connected = int32(0x00000003)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_ClosedByPeer = int32(0x00000004)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_ProblemDetectedLocally = int32(0x00000005)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_FinWait = int32(0xFFFFFFFF)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_Linger = int32(0xFFFFFFFE)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState_Dead = int32(0xFFFFFFFD)
+  .field public static literal valuetype Steamworks.ESteamNetworkingConnectionState k_ESteamNetworkingConnectionState__Force32Bit = int32(0x7FFFFFFF)
+} // end of class Steamworks.ESteamNetworkingConnectionState
+.class public sequential ansi sealed beforefieldinit Steamworks.SteamNetConnectionInfo_t
+       extends [mscorlib]System.ValueType
+{
+  .pack 8
+  .size 0
+  .field public valuetype Steamworks.SteamNetworkingIdentity m_identityRemote
+  .field public int64 m_nUserData
+  .field public valuetype Steamworks.HSteamListenSocket m_hListenSocket
+  .field public valuetype Steamworks.SteamNetworkingIPAddr m_addrRemote
+  .field public uint16 m__pad1
+  .field public valuetype Steamworks.SteamNetworkingPOPID m_idPOPRemote
+  .field public valuetype Steamworks.SteamNetworkingPOPID m_idPOPRelay
+  .field public valuetype Steamworks.ESteamNetworkingConnectionState m_eState
+  .field public int32 m_eEndReason
+  .field public int32 m_nFlags
+  .field public  marshal( fixed array [63]) uint32[] reserved
+} // end of class Steamworks.SteamNetConnectionInfo_t
 .class public abstract auto ansi beforefieldinit Steamworks.Callback
        extends [mscorlib]System.Object
 {
@@ -469,7 +651,6 @@
 {
   .pack 4
   .size 0
-  .field public static initonly valuetype Steamworks.CSteamID Nil
   .field public uint64 m_SteamID
   .method public hidebysig specialname rtspecialname
           instance void  .ctor(uint64 ulSteamID) cil managed
@@ -478,23 +659,101 @@
     IL_0000:  ldnull
     IL_0001:  throw
   } // end of method CSteamID::.ctor
-  .method public hidebysig specialname static
-          bool  op_Equality(valuetype Steamworks.CSteamID x,
-                            valuetype Steamworks.CSteamID y) cil managed
-  {
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method CSteamID::op_Equality
-  .method public hidebysig specialname static
-          bool  op_Inequality(valuetype Steamworks.CSteamID x,
-                              valuetype Steamworks.CSteamID y) cil managed
-  {
-    .maxstack  8
-    IL_0000:  ldnull
-    IL_0001:  throw
-  } // end of method CSteamID::op_Inequality
 } // end of class Steamworks.CSteamID
+.class public sequential ansi serializable sealed beforefieldinit Steamworks.HSteamListenSocket
+       extends [mscorlib]System.ValueType
+       implements class [mscorlib]System.IEquatable`1<valuetype Steamworks.HSteamListenSocket>,
+                  class [mscorlib]System.IComparable`1<valuetype Steamworks.HSteamListenSocket>
+{
+  .field public uint32 m_HSteamListenSocket
+} // end of class Steamworks.HSteamListenSocket
+.class public sequential ansi serializable sealed beforefieldinit Steamworks.HSteamNetConnection
+       extends [mscorlib]System.ValueType
+       implements class [mscorlib]System.IEquatable`1<valuetype Steamworks.HSteamNetConnection>,
+                  class [mscorlib]System.IComparable`1<valuetype Steamworks.HSteamNetConnection>
+{
+  .field public uint32 m_HSteamNetConnection
+} // end of class Steamworks.HSteamNetConnection
+.class public sequential ansi serializable sealed beforefieldinit Steamworks.SteamNetworkingIdentity
+       extends [mscorlib]System.ValueType
+       implements class [mscorlib]System.IEquatable`1<valuetype Steamworks.SteamNetworkingIdentity>
+{
+  .pack 1
+  .size 0
+  .field public valuetype Steamworks.ESteamNetworkingIdentityType m_eType
+  .field public static literal int32 k_cchMaxString = int32(0x00000080)
+  .field public static literal int32 k_cchMaxGenericString = int32(0x00000020)
+  .field public static literal int32 k_cchMaxXboxPairwiseID = int32(0x00000021)
+  .field public static literal int32 k_cbMaxGenericBytes = int32(0x00000020)
+  .method public hidebysig instance void
+          SetSteamID64(uint64 steamID) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamNetworkingIdentity::SetSteamID64
+  .method public hidebysig instance uint64
+          GetSteamID64() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamNetworkingIdentity::GetSteamID64
+} // end of class Steamworks.SteamNetworkingIdentity
+.class public sequential ansi serializable sealed beforefieldinit Steamworks.SteamNetworkingIPAddr
+       extends [mscorlib]System.ValueType
+       implements class [mscorlib]System.IEquatable`1<valuetype Steamworks.SteamNetworkingIPAddr>
+{
+  .pack 1
+  .size 0
+  .field public  marshal( fixed array [16]) uint8[] m_ipv6
+  .field public uint16 m_port
+  .field public static literal int32 k_cchMaxString = int32(0x00000030)
+} // end of class Steamworks.SteamNetworkingIPAddr
+.class public sequential ansi serializable sealed beforefieldinit Steamworks.SteamNetworkingMessage_t
+       extends [mscorlib]System.ValueType
+{
+  .field public native int m_pData
+  .field public int32 m_cbSize
+  .field public valuetype Steamworks.HSteamNetConnection m_conn
+  .field public valuetype Steamworks.SteamNetworkingIdentity m_identityPeer
+  .field public int64 m_nConnUserData
+  .field public valuetype Steamworks.SteamNetworkingMicroseconds m_usecTimeReceived
+  .field public int64 m_nMessageNumber
+  .field public native int m_pfnFreeData
+  .field public int32 m_nChannel
+  .field public int32 m_nFlags
+  .field public int64 m_nUserData
+  .field public uint16 m_idxLane
+  .field public uint16 _pad1__
+  .method public hidebysig static void  Release(native int pointer) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamNetworkingMessage_t::Release
+  .method public hidebysig static valuetype Steamworks.SteamNetworkingMessage_t
+          FromIntPtr(native int pointer) cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method SteamNetworkingMessage_t::FromIntPtr
+} // end of class Steamworks.SteamNetworkingMessage_t
+.class public sequential ansi serializable sealed beforefieldinit Steamworks.SteamNetworkingMicroseconds
+       extends [mscorlib]System.ValueType
+       implements class [mscorlib]System.IEquatable`1<valuetype Steamworks.SteamNetworkingMicroseconds>,
+                  class [mscorlib]System.IComparable`1<valuetype Steamworks.SteamNetworkingMicroseconds>
+{
+  .field public int64 m_SteamNetworkingMicroseconds
+} // end of class Steamworks.SteamNetworkingMicroseconds
+.class public sequential ansi serializable sealed beforefieldinit Steamworks.SteamNetworkingPOPID
+       extends [mscorlib]System.ValueType
+       implements class [mscorlib]System.IEquatable`1<valuetype Steamworks.SteamNetworkingPOPID>,
+                  class [mscorlib]System.IComparable`1<valuetype Steamworks.SteamNetworkingPOPID>
+{
+  .field public uint32 m_SteamNetworkingPOPID
+} // end of class Steamworks.SteamNetworkingPOPID
 .class public sequential ansi serializable sealed beforefieldinit Steamworks.SteamAPICall_t
        extends [mscorlib]System.ValueType
        implements class [mscorlib]System.IEquatable`1<valuetype Steamworks.SteamAPICall_t>,

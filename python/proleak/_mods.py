@@ -210,7 +210,7 @@ def _page_keeping(first, shown, total, size):
 
 def _friends():
     """Friends who play a local game together, each at their own computer, over Steam."""
-    lobby = json.loads(str(_runtime.bridge().FriendsJson()))
+    lobby = json.loads(str(_runtime.bridge().LobbyJson()))
     if not lobby.get("available"):
         return [ui.text("Playing with friends needs Steam.")]
     role = lobby.get("role", "none")
@@ -220,11 +220,11 @@ def _friends():
                          "Open a lobby and invite friends through Steam. Then play a mode from Solo & Co-op: "
                          "your friends take the mode's other player lanes, then your team's bot lanes.",
                          "Each friend needs the same ProLeak version and the mode's plugin.",
-                         buttons=[("Open a lobby", lambda: _friends_act("host"), "primary")], badge="Closed", tone="neutral")]
-    lines = [f"{m['name']}: " + ("ready" if m.get("ready") else f"ProLeak {m.get('version') or 'unknown'}, cannot play")
-             for m in members] or ["Nobody has joined yet."]
-    if role == "host":
-        buttons = [("Invite", lambda: _friends_act("invite"), "primary"), ("Close the lobby", lambda: _friends_act("leave"), "quiet")]
+                         buttons=[("Open a lobby", lambda: _friends_act("open"), "primary")], badge="Closed", tone="neutral")]
+    lines = [f"{m['name']}: " + ("ready" if m.get("same_version") else f"ProLeak {m.get('version') or 'unknown'}, cannot play")
+             for m in members if not m.get("me")] or ["Nobody has joined yet."]
+    if role == "leader":
+        buttons = [("Close the lobby", lambda: _friends_act("leave"), "quiet")]
         return [ui.entry("Your lobby", *lines, buttons=buttons, badge=f"{len(members)} joined", tone="good")]
     buttons = [("Leave the lobby", lambda: _friends_act("leave"), "quiet")]
     if lobby.get("rejoin"):
@@ -234,7 +234,7 @@ def _friends():
 
 
 def _friends_act(action):
-    problem = _runtime.bridge().FriendsAct(action)
+    problem = _runtime.bridge().LobbyAct(action, "")
     if problem:
         ui.toast(ui._sentence(problem), header="Multiplayer")
     ui.refresh("mods")

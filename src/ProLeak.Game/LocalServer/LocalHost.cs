@@ -120,8 +120,8 @@ internal sealed partial class LocalHost
     /// <summary>A plugin's mode is played on this computer.</summary>
     internal static bool PluginMode => Active is { _watching: null, _match: not null, Mode: not null };
 
-    /// <summary>Friends who play at their own clients, over Steam; null where Steam is not running.</summary>
-    public Net.Friends? Friends { get; set; }
+    /// <summary>The ProLeak lobby, whose members play at their own clients over Steam; null where Steam is not running.</summary>
+    public Net.LobbyHub? Lobby { get; set; }
 
     /// <summary>Sends this client to a game server (a friend's game, through its proxy).</summary>
     public static Action<string, ushort>? ConnectClient => Client.Connect;
@@ -394,14 +394,14 @@ internal sealed partial class LocalHost
             (map, o) = (fits.Map!, fits.Options!);
             if (prepare?.Invoke(o) is { } again) { return again; }
         }
-        // The host's friends in the lobby take seats at their own clients.
-        var friends = Friends?.Is == Net.Friends.Role.Host ? Friends.Ready() : Array.Empty<(ulong Steam, string Name, string PlayFabId)>();
-        if (friends.Count > 0)
+        // The leader's lobby takes the mode's seats: each member at their own client, by the team they picked.
+        var lobby = Lobby?.Session.View is { Role: ProLeak.Core.Lobby.LobbyRole.Leader } led ? led : null;
+        if (lobby != null)
         {
-            var players = new[] { new LobbyPlayer(playFabId, ConfigApi.SavedUsername ?? "Player", SeatTeam.None) }
-                .Concat(friends.Select(f => new LobbyPlayer(f.PlayFabId, f.Name, SeatTeam.None))).ToList();
+            var (players, host, unseated) = LobbySeats.Players(lobby, playFabId);
+            if (unseated != null) { return unseated; }
             var seatSeed = MatchSeed.Of(mode, players.Select(p => p.Name).ToList(), DateTimeOffset.UtcNow.ToUnixTimeSeconds());
-            if (o.Seat(players, 0, seatSeed) is { } seated) { return seated; }
+            if (o.Seat(players, host, seatSeed) is { } seated) { return seated; }
         }
         if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
         if (!_nativeChecked)
@@ -438,10 +438,12 @@ internal sealed partial class LocalHost
         _server = server;
         Active = this;
         Info($"LOCAL listening on 127.0.0.1:{Port} game {gameId}");
-        if (friends.Count > 0)
+        if (lobby != null)
         {
-            var seats = friends.Select(f => (f.Steam, o.Guests.First(g => g.Value.PlayFabId == f.PlayFabId).Key, f.PlayFabId)).ToList();
-            Friends!.Started(Port, seats, mode, RecordsMode?.Invoke(Mode) == true);
+            var seats = lobby.Members.Where(m => m.Steam != lobby.Me)
+                .Select(m => (m.Steam, o.Guests.First(g => g.Value.PlayFabId == m.PlayFabId).Key, m.PlayFabId)).ToList();
+            Lobby!.Relay.Started(Port, seats);
+            Lobby.Session.Start(mode, RecordsMode?.Invoke(Mode) == true);
         }
         var first = o.Waves.Count > 0 ? $"{o.Waves[0].UnitType} x{o.Waves[0].Amount} after {o.Waves[0].BuildSeconds} s" : "none";
         Info($"LOCAL {o.Waves.Count} waves, wave 1: {first}; lane {o.LaneX:0.0},{o.LaneZ:0.0} spawn z {o.SpawnZ:0.0} end z {o.EndZ:0.0}; hold {o.HoldX:0.0},{o.HoldZ:0.0}");
@@ -541,7 +543,8 @@ internal sealed partial class LocalHost
         HideBand();
         if (_server == null) { return; }
         InspectorView.Close();
-        Friends?.Ended();
+        Lobby?.Relay.Ended();
+        Lobby?.Session.Ended();
         var server = _server;
         _server = null;
         _match = null;
@@ -1244,7 +1247,7 @@ internal sealed partial class LocalHost
                     break;
                 case ModeToldOut t:
                     // A friend's client hears it over Steam; this computer's, as an event.
-                    if (Friends?.TellFriend(t.Connection, t.Message, t.Data) != true) { ModeTold?.Invoke(t.Message, t.Data); }
+                    if (Lobby?.Relay.TellMember(t.Connection, t.Message, t.Data) != true) { ModeTold?.Invoke(t.Message, t.Data); }
                     break;
                 case BootOut b:
                     Info($"LOCAL turning away client {b.Connection}");

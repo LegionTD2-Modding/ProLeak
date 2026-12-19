@@ -355,6 +355,21 @@ public class DistributorTests : IDisposable
     }
 
     [Fact]
+    public void TheLobbyReadsEachPluginsApprovedVersionAndWhetherItIsADeveloperCopy()
+    {
+        InstallByHand("kidev.names", "1.0.0", "kidev/names", C("kidev/names", "1.0.0"));
+        InstallByHand("mine", "0.1.0");
+        var d = Make();
+        Assert.Null(d.ApprovedVersion("kidev.names"));
+        d.Start();
+        Assert.Equal("1.2.0", d.ApprovedVersion("kidev.names"));
+        Assert.Null(d.ApprovedVersion("mine"));
+        Assert.False(d.DevCopy("kidev.names"));
+        Assert.False(d.Installing("kidev.names"));
+        Assert.Null(d.InstallError("kidev.names"));
+    }
+
+    [Fact]
     public void BrowseShowsWhatCanBeInstalled()
     {
         PublishPlugin("someone/mine", "mine", "2.0.0", range: ">=0.9");

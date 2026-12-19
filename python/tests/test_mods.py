@@ -1386,15 +1386,15 @@ def test_the_friends_tab_shows_greyed_out_for_everyone_and_invites_in_developer_
     assert "Multiplayer" in [n["props"]["label"] for n in walk(pg["tree"]) if n["type"] == "tab"]
     assert tab(pg, "Multiplayer")["props"]["unavailable"] == "Coming soon"
     click(pg, "Open a lobby")
-    assert bridge.friends_actions == ["host"]
-    bridge.friends = {"available": True, "role": "host",
-                      "members": [{"name": "Ann", "ready": True, "version": "0.1.0"}, {"name": "Bob", "ready": False, "version": "0.0.9"}]}
+    assert bridge.friends_actions == ["open"]
+    bridge.friends = {"available": True, "role": "leader",
+                      "members": [{"name": "Ann", "same_version": True, "version": "0.1.0"}, {"name": "Bob", "same_version": False, "version": "0.0.9"}]}
     pg = open_mods(bridge)
     friends = tab(pg, "Multiplayer")
     assert "Ann: ready" in texts_in(friends)
     assert any("Bob: ProLeak 0.0.9" in t for t in texts_in(friends))
-    click(pg, "Invite")
-    assert bridge.friends_actions == ["host", "invite"]
+    click(pg, "Close the lobby")
+    assert bridge.friends_actions == ["open", "leave"]
 
 
 def test_without_steam_the_friends_tab_says_so(bridge):
@@ -1404,7 +1404,7 @@ def test_without_steam_the_friends_tab_says_so(bridge):
 
 def test_a_friend_out_of_a_running_game_can_rejoin_it(bridge):
     bridge.dev = True
-    bridge.friends = {"available": True, "role": "guest", "rejoin": True, "members": [{"name": "Host", "ready": True, "version": "0.1.0"}]}
+    bridge.friends = {"available": True, "role": "member", "rejoin": True, "members": [{"name": "Host", "same_version": True, "version": "0.1.0"}]}
     pg = open_mods(bridge)
     click(pg, "Rejoin the game")
     assert bridge.friends_actions == ["rejoin"]
@@ -1417,7 +1417,7 @@ def test_a_friends_lobby_joined_before_the_menu_is_there_opens_it_on_multiplayer
     # An invite accepted while the game was closed: the lobby is joined as the game starts.
     bridge.dev = True
     monkeypatch.setattr(_mods, "installed", False)
-    bridge.friends = {"available": True, "role": "guest", "rejoin": False, "members": [{"name": "Host", "ready": True, "version": "0.1.0"}]}
+    bridge.friends = {"available": True, "role": "member", "rejoin": False, "members": [{"name": "Host", "same_version": True, "version": "0.1.0"}]}
     _runtime.friends_joined()
     assert not sent(bridge, "page.open")
     _runtime.invoke("core", 2000, _mods.install)
@@ -1428,7 +1428,7 @@ def test_a_friends_lobby_joined_before_the_menu_is_there_opens_it_on_multiplayer
 def test_joining_a_friends_lobby_opens_the_mods_menu_on_multiplayer(bridge):
     bridge.dev = True
     _runtime.invoke("core", 2000, _mods.install)
-    bridge.friends = {"available": True, "role": "guest", "rejoin": False, "members": [{"name": "Host", "ready": True, "version": "0.1.0"}]}
+    bridge.friends = {"available": True, "role": "member", "rejoin": False, "members": [{"name": "Host", "same_version": True, "version": "0.1.0"}]}
     _runtime.friends_joined()
     opened = sent(bridge, "page.open")[-1]
     assert (opened["id"], opened["tab"]) == ("core/mods", "Multiplayer")

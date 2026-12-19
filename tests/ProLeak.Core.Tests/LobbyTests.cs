@@ -125,6 +125,25 @@ public sealed class LobbyTests : IDisposable
     }
 
     [Fact]
+    public void AnAccountSignedInLaterIsToldThen()
+    {
+        var lea = Add("Lea");
+        var ann = Add("Ann");
+        var account = ann.Account;
+        ann.Account = "";
+        Assert.Null(lea.Lobby.Open());
+        Settle();
+        lea.Lobby.Invite(ann.Id);
+        Settle();
+        ann.Steam.AcceptInvite(lea.View.Lobby);
+        Settle();
+        Assert.Equal("", lea.View.Members.Single(m => m.Steam == ann.Id).PlayFabId);
+        ann.Account = account;
+        Settle();
+        Assert.Equal(account, lea.View.Members.Single(m => m.Steam == ann.Id).PlayFabId);
+    }
+
+    [Fact]
     public void UnderEveryoneAMembersInviteReachesTheLeadersList()
     {
         var (lea, ann) = Pair();

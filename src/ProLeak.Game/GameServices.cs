@@ -826,35 +826,17 @@ internal sealed class GameServices : IGameServices
     }
 
     public string? TellHost(string owner, string message, string data) =>
-        Local?.Friends?.TellHost(owner, message, data) ?? "only the running mode's own plugin can tell its server";
+        Local?.Lobby?.Relay.TellLeader(owner, message, data) ?? "only the running mode's own plugin can tell its server";
 
-    public string FriendsJson()
-    {
-        if (Local?.Friends is not { } f) { return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?> { ["available"] = false }); }
-        return ProLeak.Core.Text.Json.Write(new Dictionary<string, object?>
-        {
-            ["available"] = true, ["role"] = f.Is.ToString().ToLowerInvariant(), ["rejoin"] = f.CanRejoin,
-            ["members"] = f.Members().Select<(ulong Steam, string Name, string PlayFabId, string Version), object?>(m => new Dictionary<string, object?>
-            {
-                ["name"] = m.Name, ["ready"] = m.PlayFabId.Length == 16 && m.Version == f.Version, ["version"] = m.Version,
-            }).ToList(),
-        });
-    }
+    private const string NoSteam = "{\"available\": false}";
 
-    public string? Friends(string action)
-    {
-        if (Local?.Friends is not { } f) { return "Steam is not available"; }
-        switch (action)
-        {
-            case "host": return f.Host();
-            case "invite": return f.Invite();
-            case "rejoin": return f.Rejoin();
-            case "leave":
-                f.Leave();
-                return null;
-            default: return "no such action " + action;
-        }
-    }
+    public string LobbyJson() => Local?.Lobby?.ViewJson() ?? NoSteam;
+
+    public string? LobbyAct(string action, string arg) => Local?.Lobby is { } lobby ? lobby.Act(action, arg) : "Steam is not available";
+
+    public string FriendsPickerJson() => Local?.Lobby?.PickerJson() ?? "[]";
+
+    public string LobbyInstallJson() => Local?.Lobby?.PendingJson() ?? "null";
 
     public bool? KeyHeld(string key) =>
         System.Enum.TryParse<UnityEngine.KeyCode>(key, out var code) && System.Enum.IsDefined(typeof(UnityEngine.KeyCode), code)
