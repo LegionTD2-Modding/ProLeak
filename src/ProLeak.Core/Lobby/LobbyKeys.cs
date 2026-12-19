@@ -1,0 +1,57 @@
+namespace ProLeak.Core.Lobby;
+
+/// <summary>
+/// The keys of a ProLeak lobby's Steam data. The leader writes the lobby's own; each member writes
+/// their own member data. The key <c>proleak</c> is never written: older ProLeak versions read it,
+/// and a lobby without it makes them leave at once.
+/// </summary>
+public static class LobbyKeys
+{
+    /// <summary>The lobby format, in both lobby and member data.</summary>
+    public const string Protocol = "proleak-lobby";
+
+    /// <summary>The lobby format this ProLeak speaks.</summary>
+    public const string ProtocolValue = "1";
+
+    /// <summary>A ProLeak version: the leader's in lobby data, the member's in member data.</summary>
+    public const string Version = "version";
+
+    /// <summary>Who may invite: <c>leader</c> or <c>all</c>.</summary>
+    public const string Invite = "invite";
+
+    /// <summary>The Steam ids invited to the lobby.</summary>
+    public const string Invited = "invited";
+
+    /// <summary>The Steam ids the leader removed.</summary>
+    public const string Removed = "removed";
+
+    /// <summary>The mode being started or played (<c>plugin:name</c>).</summary>
+    public const string Mode = "mode";
+
+    /// <summary>A token per game start; empty between games.</summary>
+    public const string Start = "start";
+
+    /// <summary><c>1</c> when the game records.</summary>
+    public const string Record = "record";
+
+    /// <summary>A member's PlayFab account.</summary>
+    public const string PlayFab = "playfab";
+
+    /// <summary>A member's picked team: <c>red</c>, <c>blue</c> or empty.</summary>
+    public const string Team = "team";
+
+    /// <summary>A member's installed and enabled plugins.</summary>
+    public const string Plugins = "plugins";
+
+    /// <summary>What a member is doing: <c>menu</c>, <c>busy</c>, <c>installing</c> or <c>game</c>.</summary>
+    public const string State = "state";
+
+    /// <summary>Every counted member and the leader count up to this many players.</summary>
+    public const int MostPlayers = 8;
+
+    /// <summary>Steam's own member limit, above <see cref="MostPlayers"/> so members that do not count cannot fill it.</summary>
+    public const int SteamMemberLimit = 16;
+
+    /// <summary>A joiner who shows no lobby format within this many milliseconds is sent away.</summary>
+    public const long ProtocolGraceMs = 15_000;
+}

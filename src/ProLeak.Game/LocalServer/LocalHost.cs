@@ -396,7 +396,13 @@ internal sealed partial class LocalHost
         }
         // The host's friends in the lobby take seats at their own clients.
         var friends = Friends?.Is == Net.Friends.Role.Host ? Friends.Ready() : Array.Empty<(ulong Steam, string Name, string PlayFabId)>();
-        if (o.SeatGuests(friends.Select(f => new Guest(f.PlayFabId, f.Name)).ToList()) is { } seated) { return seated; }
+        if (friends.Count > 0)
+        {
+            var players = new[] { new LobbyPlayer(playFabId, ConfigApi.SavedUsername ?? "Player", SeatTeam.None) }
+                .Concat(friends.Select(f => new LobbyPlayer(f.PlayFabId, f.Name, SeatTeam.None))).ToList();
+            var seatSeed = MatchSeed.Of(mode, players.Select(p => p.Name).ToList(), DateTimeOffset.UtcNow.ToUnixTimeSeconds());
+            if (o.Seat(players, 0, seatSeed) is { } seated) { return seated; }
+        }
         if (o.Slots.Count > 0 && o.CheckTable() is { } seating) { return seating; }
         if (!_nativeChecked)
         {
