@@ -14,9 +14,10 @@
 #                   (it must hold one)
 #   --print         prints what it would build and install, and builds nothing
 # Relative paths start from the folder it runs in. The build's version is the release it leads to,
-# with -dev: one patch past the newest v* tag (v0.1.0 gives 0.1.1-dev), or the <Version> of
-# Directory.Build.props when that is higher (0.5.0 gives 0.5.0-dev). ProLeak's update at start
-# replaces it only once a newer release is out.
+# with -dev: one patch past the newest v* tag (v0.1.0 gives 0.1.1-dev, no tag gives 0.0.1-dev),
+# raised to the lowest version each plugin's proleak: range accepts (>=0.8.0 gives 0.8.0-dev), so
+# that the plugins installed with it, and those the game already holds, run on it. ProLeak's update at start replaces it only once a
+# newer release is out.
 # Git is only read, never written.
 set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -86,14 +87,29 @@ fi
 
 latest=$(git -C "${tags:-$root}" tag --list 'v[0-9]*' --sort=-version:refname 2>/dev/null | head -n1 || true)
 [ -n "$latest" ] || [ -z "$tags" ] || { echo "deploy: no v* tag in $tags" >&2; exit 1; }
-planned=$(sed -n 's|.*<Version>\([0-9]*\.[0-9]*\.[0-9]*\)</Version>.*|\1|p' "$root/Directory.Build.props" 2>/dev/null | head -n1 || true)
-next=""
-if [ -n "$latest" ]; then
-  core=$(printf '%s\n' "${latest#v}" | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' || true)
-  [ -z "$core" ] || next="${core%.*}.$(( ${core##*.} + 1 ))"
-fi
-[ -n "$next$planned" ] || { echo "deploy: no v* tag and no <Version> in Directory.Build.props to start the version from" >&2; exit 1; }
-version="$(printf '%s\n' $next $planned | sort -V | tail -n1)-dev"
+core=$(printf '%s\n' "${latest#v}" | grep -Eo '^[0-9]+\.[0-9]+\.[0-9]+' || true)
+core=${core:-0.0.0}
+next="${core%.*}.$(( ${core##*.} + 1 ))"
+# The lowest release each plugin's proleak: range takes: >=X and ==X give X, >X one patch past it.
+floors=$(python3 - "$game/ProLeak/plugins" "${plugin_dirs[@]+"${plugin_dirs[@]}"}" <<'PY'
+import glob
+import os
+import re
+import sys
+
+installed = [os.path.dirname(p) for p in glob.glob(os.path.join(glob.escape(sys.argv[1]), "*", "plugin.yml"))]
+for folder in installed + sys.argv[2:]:
+    with open(folder + "/plugin.yml", encoding="utf-8") as f:
+        found = re.search(r"^proleak:[ \t]*[\"']?([^\"'#\n]*)", f.read(), re.M)
+    for op, text in re.findall(r"(>=|<=|==|>|<|=)?\s*(\d+(?:\.\d+){0,2})", found.group(1) if found else ""):
+        major, minor, patch = ([int(n) for n in text.split(".")] + [0, 0])[:3]
+        if op in ("", ">=", "==", "="):
+            print(f"{major}.{minor}.{patch}")
+        elif op == ">":
+            print(f"{major}.{minor}.{patch + 1}")
+PY
+)
+version="$(printf '%s\n' "$next" $floors | sort -V | tail -n1)-dev"
 
 # The rsync rules that copy only the files git tracks in a plugin folder (each file and the folders
 # above it), as an install lays them out: the bundle folder's sources stay out and the bundle built

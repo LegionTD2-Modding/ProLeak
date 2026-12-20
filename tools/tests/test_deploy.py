@@ -1,3 +1,4 @@
+import json
 import os
 import pathlib
 import re
@@ -18,15 +19,12 @@ def test_the_game_is_found_in_steams_libraries_as_install_sh_finds_it():
     assert len(libraries("install.sh")) == 3
 
 
-def checkout(tmp_path, tags, version="0.1.0"):
-    """A checkout holding tools/deploy.sh and a Directory.Build.props at a version, tagged as given."""
+def checkout(tmp_path, tags):
+    """A checkout holding tools/deploy.sh, tagged as given."""
     repo = tmp_path / "repo"
     (repo / "tools").mkdir(parents=True)
     for tool in ("deploy.sh", "find-game.sh"):
         shutil.copy(ROOT / "tools" / tool, repo / "tools" / tool)
-    if version:
-        (repo / "Directory.Build.props").write_text(
-            f"<Project>\n  <PropertyGroup>\n    <Version>{version}</Version>\n  </PropertyGroup>\n</Project>\n")
     git = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
     subprocess.run(git[:3] + ["init", "-q"], check=True)
     subprocess.run(git + ["commit", "-q", "--allow-empty", "-m", "start"], check=True)
@@ -61,16 +59,11 @@ def test_print_finds_the_game_in_steams_libraries_and_versions_past_the_newest_t
     run = deploy(repo, home)
     assert run.returncode == 0, run.stderr
     assert run.stdout == f"game: {found}\nassemblies: {found}/Legion TD 2_Data/Managed\nversion: 0.2.11-dev\n"
-    # A folder given wins over the libraries; without tags the version is the project's, so a
-    # plugin asking for that version takes the build.
+    # A folder given wins over the libraries. Without tags the version starts from 0.0.0.
     other = game(tmp_path / "elsewhere")
     run = deploy(checkout(tmp_path / "untagged", []), home, str(other))
     assert run.returncode == 0, run.stderr
-    assert run.stdout.splitlines()[::2] == [f"game: {other}", "version: 0.1.0-dev"]
-    # Without either, it refuses to guess one.
-    run = deploy(checkout(tmp_path / "bare", [], version=None), home, str(other))
-    assert run.returncode != 0
-    assert "no v* tag and no <Version>" in run.stderr
+    assert run.stdout.splitlines()[::2] == [f"game: {other}", "version: 0.0.1-dev"]
 
 
 def test_a_copy_without_git_takes_its_version_from_the_tags_it_is_given(tmp_path):
@@ -82,23 +75,35 @@ def test_a_copy_without_git_takes_its_version_from_the_tags_it_is_given(tmp_path
     folder = str(game(tmp_path / "g"))
     run = deploy(copy, home, folder)
     assert run.returncode == 0, run.stderr
-    assert "version: 0.1.0-dev" in run.stdout.splitlines()
+    assert "version: 0.0.1-dev" in run.stdout.splitlines()
     run = deploy(copy, home, "--tags", str(tagged), folder)
     assert run.returncode == 0, run.stderr
     assert "version: 0.3.5-dev" in run.stdout.splitlines()
 
 
-def test_the_projects_version_wins_when_it_is_past_the_newest_tag(tmp_path):
+def test_the_plugins_proleak_floor_raises_the_version_past_the_tags(tmp_path):
+    repo = checkout(tmp_path, ["v0.7.1"])
     home = tmp_path / "home"
     home.mkdir()
     folder = str(game(tmp_path / "g"))
-    run = deploy(checkout(tmp_path / "planned", ["v0.4.0"], version="0.5.0"), home, folder)
-    assert run.returncode == 0, run.stderr
-    assert "version: 0.5.0-dev" in run.stdout.splitlines()
-    # Once that release is tagged, the next build is past it.
-    run = deploy(checkout(tmp_path / "released", ["v0.4.0", "v0.5.0"], version="0.5.0"), home, folder)
-    assert run.returncode == 0, run.stderr
-    assert "version: 0.5.1-dev" in run.stdout.splitlines()
+
+    def version(*manifests):
+        dirs = [str(plugin(tmp_path / f"p{len(list(tmp_path.glob('p*')))}", m)) for m in manifests]
+        run = deploy(repo, home, "--plugins", json.dumps(dirs), folder)
+        assert run.returncode == 0, run.stderr
+        return run.stdout.splitlines()[2]
+
+    assert version() == "version: 0.7.2-dev"
+    assert version('id: me.old\nproleak: ">=0.3"\n') == "version: 0.7.2-dev"
+    assert version('id: me.new\nproleak: ">=0.8.0"\n', 'id: me.old\nproleak: ">=0.6.0, <0.9"\n') == "version: 0.8.0-dev"
+    assert version("id: me.past\nproleak: '>0.8.0'  # past it\n") == "version: 0.8.1-dev"
+    assert version("id: me.exact\nproleak: ==0.9.2\n") == "version: 0.9.2-dev"
+    assert version("id: me.none\n") == "version: 0.7.2-dev"
+    # A plugin already in the game stays there, so its floor counts too.
+    installed = pathlib.Path(folder) / "ProLeak" / "plugins" / "me.kept"
+    installed.mkdir(parents=True)
+    (installed / "plugin.yml").write_text('id: me.kept\nproleak: ">=0.9.0"\n')
+    assert version() == "version: 0.9.0-dev"
 
 
 def test_tags_from_a_folder_that_has_none_are_refused(tmp_path):

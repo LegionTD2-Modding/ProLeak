@@ -6,7 +6,6 @@
     <MSBuildTreatWarningsAsErrors>true</MSBuildTreatWarningsAsErrors>
     <ImplicitUsings>disable</ImplicitUsings>
     <Deterministic>true</Deterministic>
-    <Version>0.5.0</Version>
     <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <RefsDir>$(MSBuildThisFileDirectory)refs/</RefsDir>
     <!-- The game assemblies ProLeak.Game compiles against: the stripped ones, or the stubs built from refs/stubs. -->

@@ -3,7 +3,10 @@ using System.Reflection;
 
 namespace ProLeak.Core.Versioning;
 
-/// <summary>The version an assembly was built as (<c>-p:Version=...</c>, else Directory.Build.props).</summary>
+/// <summary>
+/// The version an assembly was built as: the <c>-p:Version=...</c> a release or a deploy passes,
+/// else the SDK's default 1.0.0.
+/// </summary>
 public static class BuildVersion
 {
     public static SemVer Of(Assembly assembly)

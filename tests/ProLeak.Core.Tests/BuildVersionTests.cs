@@ -1,7 +1,6 @@
 using System;
 using System.IO;
 using System.Reflection;
-using System.Text.RegularExpressions;
 using ProLeak.Core.Versioning;
 using Xunit;
 
@@ -18,11 +17,12 @@ public class BuildVersionTests
         return File.ReadAllText(Path.Combine(dir, relative));
     }
 
+    // Releases and deploys pass the version on the command line. A plain build has the SDK's default.
     [Fact]
-    public void TheBuildVersionComesFromTheBuildProps()
+    public void ABuildWithoutAVersionHasTheSdkDefault()
     {
-        var props = Regex.Match(RepoFile("Directory.Build.props"), "<Version>([^<]+)</Version>").Groups[1].Value;
-        Assert.Equal(SemVer.Parse(props), BuildVersion.Of(typeof(SemVer).Assembly));
+        Assert.DoesNotMatch("<Version>", RepoFile("Directory.Build.props"));
+        Assert.Equal(SemVer.Parse("1.0.0"), BuildVersion.Of(typeof(SemVer).Assembly));
     }
 
     [Fact]
