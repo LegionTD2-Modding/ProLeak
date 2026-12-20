@@ -1486,6 +1486,14 @@ def labels_in(node):
     return [n["props"]["label"] for n in walk(node) if n["type"] == "button"]
 
 
+def member_of(node, name):
+    return next(n for n in walk(node) if n["type"] == "member" and n["props"]["name"] == name)
+
+
+def names_in(node):
+    return [n["props"]["name"] for n in walk(node) if n["type"] == "member"]
+
+
 def entry_of(node, title):
     return next(g for g in walk(node) if g["type"] == "group" and any(n["type"] == "heading" and n["props"]["text"] == title for n in walk(g)))
 
@@ -1502,44 +1510,46 @@ def test_without_steam_the_friends_tab_says_so(bridge):
     assert "Playing with friends needs Steam." in texts_in(multiplayer(bridge))
 
 
-def test_the_members_show_in_red_blue_and_no_team_columns_with_avatar_leader_and_state(bridge):
+def test_the_members_show_in_red_blue_and_no_team_columns_with_avatar_tags_and_state(bridge):
     bridge.friends = lobby("leader", member(LEA, "Lea", team="red", leader=True, me=True),
                            member(ANN, "Ann", team="blue", state="game"), member(BOB, "Bob", state="installing", avatar=""))
     mp = multiplayer(bridge)
-    columns = [c for c in walk(mp) if c["type"] == "column"]
-    heads = [[n["props"]["text"] for n in walk(c) if n["type"] == "heading"] for c in columns]
-    assert heads == [["Red", "Lea"], ["Blue", "Ann"], ["No team", "Bob"]]
-    lea, ann, bob = entry_of(mp, "Lea"), entry_of(mp, "Ann"), entry_of(mp, "Bob")
-    head = lambda e: next(n for n in walk(e) if n["type"] == "heading")["props"]
-    assert (head(lea)["badge"], head(ann)["badge"], head(bob)["badge"]) == ("In menu", "In a game", "Installing")
-    assert lea["props"]["corner"] == "Leader" and "corner" not in ann["props"]
-    assert (lea["props"]["icon"], bob["props"]["icon"]) == ("hud/img/icons/Ann.png", "hud/img/icons/DefaultAvatar.png")
+    teams = [t for t in walk(mp) if t["type"] == "team"]
+    assert [(t["props"]["title"], t["props"]["side"], t["props"]["note"], t["props"]["count"], names_in(t)) for t in teams] == [
+        ("Red team", "red", "West", 1, ["Lea"]), ("Blue team", "blue", "East", 1, ["Ann"]), ("No team", "none", "Random seat", 1, ["Bob"])]
+    lea, ann, bob = (member_of(mp, n)["props"] for n in ("Lea", "Ann", "Bob"))
+    assert [(m["state"], m["tone"]) for m in (lea, ann, bob)] == [("In menu", "neutral"), ("In a game", "busy"), ("Installing", "busy")]
+    assert (lea["tags"], ann["tags"]) == (["Leader", "You"], [])
+    assert (lea["icon"], bob["icon"]) == ("hud/img/icons/Ann.png", "hud/img/icons/DefaultAvatar.png")
 
 
 def test_a_member_on_another_version_shows_the_version_they_need(bridge):
     bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann", same_version=False, version="0.0.9"))
-    head = next(n for n in walk(entry_of(multiplayer(bridge), "Ann")) if n["type"] == "heading")["props"]
-    assert (head["badge"], head["tone"]) == ("Needs ProLeak 0.1.0", "bad")
+    ann = member_of(multiplayer(bridge), "Ann")["props"]
+    assert (ann["state"], ann["tone"]) == ("Needs ProLeak 0.1.0", "bad")
 
 
-def test_the_players_own_row_picks_a_team(bridge):
+def test_each_other_team_has_a_button_that_joins_it(bridge):
     bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", team="red", me=True))
     pg = open_mods(bridge)
-    mine = entry_of(tab(pg, "Multiplayer"), "Ann")
-    assert labels_in(mine) == ["Blue", "No team"]
-    assert labels_in(entry_of(tab(pg, "Multiplayer"), "Lea")) == []
-    click_in(pg, mine, "Blue")
-    click_in(pg, entry_of(tab(sent(bridge, "page.set")[-1], "Multiplayer"), "Ann"), "No team")
+    teams = [t for t in walk(tab(pg, "Multiplayer")) if t["type"] == "team"]
+    assert [labels_in(t) for t in teams] == [[], ["Join Blue"], ["Leave your team"]]
+    assert labels_in(member_of(tab(pg, "Multiplayer"), "Ann")) == []
+    pg = click(pg, "Join Blue")
+    click(pg, "Leave your team")
     assert bridge.friends_actions == ["team blue", "team none"]
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
+    assert labels_in(multiplayer(bridge)) == ["Join Red", "Join Blue", "Leave the lobby"]
 
 
 def test_the_leader_invites_sets_who_invites_hands_over_the_lead_removes_and_closes(bridge):
     bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann"))
     pg = open_mods(bridge)
     mp = tab(pg, "Multiplayer")
-    assert labels_in(entry_of(mp, "Ann")) == ["Make leader", "Remove"]
-    pg = click_in(pg, entry_of(mp, "Ann"), "Make leader")
-    pg = click_in(pg, entry_of(tab(pg, "Multiplayer"), "Ann"), "Remove")
+    assert labels_in(member_of(mp, "Ann")) == ["Make leader", "Remove"]
+    assert labels_in(member_of(mp, "Lea")) == []
+    pg = click_in(pg, member_of(mp, "Ann"), "Make leader")
+    pg = click_in(pg, member_of(tab(pg, "Multiplayer"), "Ann"), "Remove")
     pg = click(pg, "Everyone can invite")
     click(pg, "Leave the lobby")
     assert bridge.friends_actions == [f"leader {ANN}", f"remove {ANN}", "policy all", "leave"]
@@ -1563,9 +1573,9 @@ def test_a_member_out_of_the_leaders_running_game_can_rejoin_it(bridge):
 def test_a_member_sees_no_leader_controls_and_invites_only_when_everyone_may(bridge):
     bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
     mp = multiplayer(bridge)
-    assert labels_in(mp) == ["Red", "Blue", "Leave the lobby"]
+    assert labels_in(mp) == ["Join Red", "Join Blue", "Leave the lobby"]
     bridge.friends["policy"] = "all"
-    assert labels_in(multiplayer(bridge)) == ["Invite", "Red", "Blue", "Leave the lobby"]
+    assert labels_in(multiplayer(bridge)) == ["Invite", "Join Red", "Join Blue", "Leave the lobby"]
 
 
 def test_invite_opens_the_picker_with_proleak_friends_first(bridge):
@@ -1610,7 +1620,7 @@ def test_joining_a_friends_lobby_opens_the_mods_menu_on_multiplayer(bridge):
     _runtime.friends_joined()
     opened = sent(bridge, "page.open")[-1]
     assert (opened["id"], opened["tab"]) == ("core/mods", "Multiplayer")
-    assert "Host" in texts_in(tab(sent(bridge, "page.set")[-1], "Multiplayer"))
+    assert "Host" in names_in(tab(sent(bridge, "page.set")[-1], "Multiplayer"))
 
 
 def mod_titles(pg):
@@ -1776,7 +1786,7 @@ def test_lobby_change_redraws_open_tab(bridge):
     _runtime.mods_changed()
     shown = sent(bridge, "page.set")
     assert len(shown) == before + 1
-    assert any("Bob" in t for t in texts_in(tab(shown[-1], "Multiplayer")))
+    assert "Bob" in names_in(tab(shown[-1], "Multiplayer"))
 
 
 def test_the_party_bar_shows_the_lobby_leader_first_and_locks_official_play_with_another_player(bridge):

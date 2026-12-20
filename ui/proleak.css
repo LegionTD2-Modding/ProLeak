@@ -13,8 +13,38 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
 .proleak-party-mark { display: inline-block; vertical-align: middle; margin-left: 6px; color: #ffcc00; }
 .proleak-party-helmet { position: relative; display: inline-block; width: 18px; height: 18px; vertical-align: middle; margin-right: 4px; }
 .proleak-party-helmet img { position: absolute; left: 0; top: 0; width: 100%; height: 100%; }
-/* Columns side by side (the lobby's teams) start level at their tops. */
+/* Columns side by side start level at their tops. */
 .proleak-row > .proleak-column { vertical-align: top; }
+/* The lobby's teams: three columns of the same width, each under a band in its team's color. */
+.proleak-teams { display: flex; align-items: stretch; margin-top: 0.5rem; line-height: normal; }
+.proleak-team { flex: 1 1 0; min-width: 0; margin-left: 0.5rem; padding: 0.6rem 0.8rem 0.8rem; background: rgba(19, 18, 21, 0.9);
+  border-top: 3px solid #8a8a8a; }
+.proleak-team:first-child { margin-left: 0; }
+.proleak-team-red { border-top-color: #e04646; }
+.proleak-team-blue { border-top-color: #3d81ff; }
+.proleak-team-head { display: flex; align-items: baseline; padding-bottom: 0.4rem; color: white; }
+.proleak-team-title { font-size: 1.3rem; font-weight: bold; }
+.proleak-team-red .proleak-team-title { color: #ff6b6b; }
+.proleak-team-blue .proleak-team-title { color: #6fa4ff; }
+.proleak-team-note { margin-left: 0.6rem; font-size: 0.85rem; color: rgba(255, 255, 255, 0.5); }
+.proleak-team-count { margin-left: auto; font-size: 1.1rem; color: #c8c8c8; }
+.proleak-member { display: flex; align-items: center; padding: 0.4rem 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.proleak-member-avatar { flex: none; width: 2.6rem; height: 2.6rem; margin-right: 0.6rem; border: 1px solid rgba(255, 255, 255, 0.4); }
+.proleak-member-body { flex: 1 1 auto; min-width: 0; }
+.proleak-member-line { display: flex; align-items: center; }
+.proleak-member-name { min-width: 0; line-height: 1.4rem; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 1.1rem; color: white; }
+.proleak-member-tag { flex: none; margin-left: 0.4rem; padding: 0 0.3rem; font-size: 0.75rem; line-height: 1.1rem;
+  border: 1px solid currentColor; border-radius: 0.2rem; }
+.proleak-member-tag-leader { color: #ffcc00; }
+.proleak-member-tag-you { color: #b5f6f1; }
+.proleak-member-state { font-size: 0.85rem; line-height: 1.2rem; }
+.proleak-member-actions { flex: none; display: flex; flex-direction: column; margin-left: 0.4rem; }
+.proleak-member-actions .proleak-small, .proleak-member-actions .proleak-small:hover { margin: 0.1rem 0; padding: 0.1rem 0.5rem; font-size: 0.8rem;
+  text-align: center; border-width: 1px; }
+.proleak-teams + .proleak-row { margin-top: 0.4rem; }
+/* The button that joins a team stands across its column, under its players. */
+.proleak-team > .proleak-small, .proleak-team > .proleak-small:hover { display: block; margin: 0.6rem 0 0; padding: 0.3rem 0; text-align: center;
+  border-width: 1px; border-style: dashed; }
 .proleak-input { color: white; background: rgba(0, 0, 0, 0.4); border: 1px solid rgba(255, 255, 255, 0.3); padding: 0.2vh 0.4vw; }
 .proleak-button { display: inline-block; padding: 0.6vh 1vw; margin: 0.4vh 0; cursor: pointer; color: white;
   background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.25); }
@@ -395,58 +425,59 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
 .proleak-board-strip[data-proleak-link] { cursor: pointer; }
 .proleak-board-arrow { font-size: 18px; font-weight: bold; margin: 0 2px; }
 .proleak-board-strip-name { font-weight: bold; margin: 0 2px; }
+/* Sizes of the top bar's waves are in rem: the game scales its HUD through the root font size. */
 /* The top bar's waves, all of them. */
 .proleak-waves-open #Masthead .waves-bar { width: auto; left: 50%; transform: translateX(-50%); white-space: nowrap; }
 .proleak-waves-icons { position: fixed; left: -10000px; top: 0; visibility: hidden; pointer-events: none; }
-.proleak-waves-icons img { height: 32px; }
+.proleak-waves-icons img { height: 2rem; }
 .proleak-waves-badges { position: fixed; left: 0; top: 0; width: 0; height: 0; pointer-events: none; z-index: 45; }
 .proleak-waves-badge { position: fixed; text-align: center; }
 /* Over the wave's icon itself (waves.js lays each badge on it): the mythium sent with its top on
    the icon's top, in the game's colour for it; the green tick or the percent leaked in red,
    raised clear of its foot. */
-.proleak-waves-cleared { position: absolute; left: 50%; bottom: 5px; width: 16px; height: 16px; margin-left: -8px; }
+.proleak-waves-cleared { position: absolute; left: 50%; bottom: 0.3125rem; width: 1rem; height: 1rem; margin-left: -0.5rem; }
 /* The game's padlock on the locked wave, in its corner. */
-.proleak-waves-lock { position: absolute; right: 1px; bottom: 1px; width: 14px; height: 14px; }
-.proleak-waves-leak { position: absolute; left: 0; right: 0; bottom: 6px; font-size: 12px; line-height: 12px; font-weight: bold; color: #ff3333;
-  text-align: center; text-shadow: 1px 1px 2px black, -1px -1px 2px black, 0 0 4px black; }
-.proleak-waves-mythium { position: absolute; left: 0; right: 0; top: 0; font-size: 11px; line-height: 11px; color: #33ffff; text-align: center;
-  text-shadow: 1px 1px 3px #000, 0 0 12px #00265a, 1px 1px 3px #000; }
+.proleak-waves-lock { position: absolute; right: 1px; bottom: 1px; width: 0.875rem; height: 0.875rem; }
+.proleak-waves-leak { position: absolute; left: 0; right: 0; bottom: 0.375rem; font-size: 0.75rem; line-height: 0.75rem; font-weight: bold; color: #ff3333;
+  text-align: center; text-shadow: 1px 1px 0.125rem black, -1px -1px 0.125rem black, 0 0 0.25rem black; }
+.proleak-waves-mythium { position: absolute; left: 0; right: 0; top: 0; font-size: 0.6875rem; line-height: 0.6875rem; color: #33ffff; text-align: center;
+  text-shadow: 1px 1px 0.1875rem #000, 0 0 0.75rem #00265a, 1px 1px 0.1875rem #000; }
 /* The waves the team's signals lead to, when they come after the five the game shows: three more
    places at most, none of them taking room in the bar, which leaves the five where they are. */
 .proleak-waves-far #Masthead .waves-bar { white-space: nowrap; }
-.proleak-waves-far #Masthead .waves-bar .waves-bar-icon-container:nth-child(6) { margin-left: 8px; margin-right: -40px; }
-.proleak-waves-far #Masthead .waves-bar .waves-bar-icon-container:nth-child(7) { margin-left: 42px; margin-right: -74px; }
-.proleak-waves-far #Masthead .waves-bar .waves-bar-icon-container:nth-child(8) { margin-left: 76px; margin-right: -108px; }
+.proleak-waves-far #Masthead .waves-bar .waves-bar-icon-container:nth-child(6) { margin-left: 0.5rem; margin-right: -2.5rem; }
+.proleak-waves-far #Masthead .waves-bar .waves-bar-icon-container:nth-child(7) { margin-left: 2.625rem; margin-right: -4.625rem; }
+.proleak-waves-far #Masthead .waves-bar .waves-bar-icon-container:nth-child(8) { margin-left: 4.75rem; margin-right: -6.75rem; }
 /* A wave the team's signals lead to (wavevotes.js): its outline and the signal's icon over the
    wave, in the signal's color. The outline keeps inside the icon, so waves side by side each show
    theirs. Both come in with a bounce and a flash, then keep a soft glow. */
 .proleak-wave-vote { position: fixed; pointer-events: none; z-index: 46; }
-.proleak-wave-vote-outline { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: 3px solid #fff; border-radius: 3px;
+.proleak-wave-vote-outline { position: absolute; left: 0; top: 0; right: 0; bottom: 0; border: 0.1875rem solid #fff; border-radius: 0.1875rem;
   animation: proleak-wave-outline 1.6s ease-out; }
-.proleak-wave-vote-flash { position: absolute; left: 50%; top: 50%; width: 110px; height: 110px; margin: -55px 0 0 -55px; border-radius: 50%; opacity: 0;
+.proleak-wave-vote-flash { position: absolute; left: 50%; top: 50%; width: 6.875rem; height: 6.875rem; margin: -3.4375rem 0 0 -3.4375rem; border-radius: 50%; opacity: 0;
   animation: proleak-wave-flash 1.1s ease-out; }
 .proleak-wave-signal { position: absolute; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.9); box-sizing: border-box; }
 .proleak-wave-signal-icon { position: absolute; left: 12%; top: 12%; width: 76%; height: 76%;
   background-size: contain; background-repeat: no-repeat; background-position: center; }
-.proleak-wave-vote .proleak-wave-signal { left: 50%; bottom: -9px; width: 22px; height: 22px; margin-left: -11px;
+.proleak-wave-vote .proleak-wave-signal { left: 50%; bottom: -0.5625rem; width: 1.375rem; height: 1.375rem; margin-left: -0.6875rem;
   animation: proleak-wave-bounce 1.4s ease-out; }
-.proleak-wave-vote-count { position: absolute; left: 17px; top: 5px; font-size: 14px; line-height: 14px; font-weight: bold; color: #fff;
+.proleak-wave-vote-count { position: absolute; left: 1.0625rem; top: 0.3125rem; font-size: 0.875rem; line-height: 0.875rem; font-weight: bold; color: #fff;
   text-shadow: 1px 1px 1px #000, -1px -1px 1px #000, 1px -1px 1px #000, -1px 1px 1px #000; }
 /* Signals that meet on one wave: their icons one above the other, clear of the waves beside it, the
    first at the foot, in its outline. */
 .proleak-wave-vote-1of2 .proleak-wave-vote-outline, .proleak-wave-vote-1of3 .proleak-wave-vote-outline,
 .proleak-wave-vote-2of3 .proleak-wave-vote-outline { display: none; }
 .proleak-wave-vote-1of2, .proleak-wave-vote-1of3, .proleak-wave-vote-2of3 { z-index: 47; }
-.proleak-wave-vote-1of2 .proleak-wave-signal { bottom: 19px; }
+.proleak-wave-vote-1of2 .proleak-wave-signal { bottom: 1.1875rem; }
 .proleak-wave-vote-0of3 .proleak-wave-signal, .proleak-wave-vote-1of3 .proleak-wave-signal,
-.proleak-wave-vote-2of3 .proleak-wave-signal { width: 17px; height: 17px; margin-left: -8px; }
-.proleak-wave-vote-1of3 .proleak-wave-signal { bottom: 8px; }
-.proleak-wave-vote-2of3 .proleak-wave-signal { bottom: 25px; }
+.proleak-wave-vote-2of3 .proleak-wave-signal { width: 1.0625rem; height: 1.0625rem; margin-left: -0.5rem; }
+.proleak-wave-vote-1of3 .proleak-wave-signal { bottom: 0.5rem; }
+.proleak-wave-vote-2of3 .proleak-wave-signal { bottom: 1.5625rem; }
 .proleak-wave-vote-0of3 .proleak-wave-vote-count, .proleak-wave-vote-1of3 .proleak-wave-vote-count,
-.proleak-wave-vote-2of3 .proleak-wave-vote-count { left: 13px; top: 3px; font-size: 12px; line-height: 12px; }
-.proleak-wave-vote-send .proleak-wave-vote-outline { border-color: #35e04c; box-shadow: 0 0 8px 2px rgba(53, 224, 76, 0.75); }
-.proleak-wave-vote-expect .proleak-wave-vote-outline { border-color: #ff3b30; box-shadow: 0 0 8px 2px rgba(255, 59, 48, 0.75); }
-.proleak-wave-vote-save .proleak-wave-vote-outline { border-color: #3fa2ff; box-shadow: 0 0 8px 2px rgba(63, 162, 255, 0.75); }
+.proleak-wave-vote-2of3 .proleak-wave-vote-count { left: 0.8125rem; top: 0.1875rem; font-size: 0.75rem; line-height: 0.75rem; }
+.proleak-wave-vote-send .proleak-wave-vote-outline { border-color: #35e04c; box-shadow: 0 0 0.5rem 0.125rem rgba(53, 224, 76, 0.75); }
+.proleak-wave-vote-expect .proleak-wave-vote-outline { border-color: #ff3b30; box-shadow: 0 0 0.5rem 0.125rem rgba(255, 59, 48, 0.75); }
+.proleak-wave-vote-save .proleak-wave-vote-outline { border-color: #3fa2ff; box-shadow: 0 0 0.5rem 0.125rem rgba(63, 162, 255, 0.75); }
 .proleak-wave-vote-send .proleak-wave-vote-flash { background: radial-gradient(circle, rgba(53, 224, 76, 0.95), rgba(53, 224, 76, 0) 70%); }
 .proleak-wave-vote-expect .proleak-wave-vote-flash { background: radial-gradient(circle, rgba(255, 59, 48, 0.95), rgba(255, 59, 48, 0) 70%); }
 .proleak-wave-vote-save .proleak-wave-vote-flash { background: radial-gradient(circle, rgba(63, 162, 255, 0.95), rgba(63, 162, 255, 0) 70%); }
@@ -463,35 +494,35 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
   0% { transform: scale(0.2); opacity: 0; } 20% { transform: scale(1.2); opacity: 1; } 100% { transform: scale(0.8); opacity: 0; } }
 /* The signal in full, when its wave is the one being built for, under the game's own announcement
    and the income it shows. */
-.proleak-wave-notices { position: fixed; left: 0; right: 0; top: 340px; z-index: 46; pointer-events: none; }
-.proleak-wave-notice { margin-bottom: 8px; text-align: center; opacity: 0;
+.proleak-wave-notices { position: fixed; left: 0; right: 0; top: 21.25rem; z-index: 46; pointer-events: none; }
+.proleak-wave-notice { margin-bottom: 0.5rem; text-align: center; opacity: 0;
   animation: proleak-wave-notice 4.5s ease-out; }
-.proleak-wave-notice .proleak-wave-signal { position: relative; display: inline-block; width: 56px; height: 56px; vertical-align: middle; border-width: 2px; }
-.proleak-wave-notice-text { display: inline-block; vertical-align: middle; margin-left: 16px; font-size: 32px; line-height: 40px; color: #fff; }
-.proleak-wave-notice.proleak-wave-vote-send .proleak-wave-notice-text { text-shadow: 0 0 4px #000, 0 0 18px #35e04c, 0 0 18px #35e04c; }
-.proleak-wave-notice.proleak-wave-vote-expect .proleak-wave-notice-text { text-shadow: 0 0 4px #000, 0 0 18px #ff3b30, 0 0 18px #ff3b30; }
-.proleak-wave-notice.proleak-wave-vote-save .proleak-wave-notice-text { text-shadow: 0 0 4px #000, 0 0 18px #3fa2ff, 0 0 18px #3fa2ff; }
+.proleak-wave-notice .proleak-wave-signal { position: relative; display: inline-block; width: 3.5rem; height: 3.5rem; vertical-align: middle; border-width: 0.125rem; }
+.proleak-wave-notice-text { display: inline-block; vertical-align: middle; margin-left: 1rem; font-size: 2rem; line-height: 2.5rem; color: #fff; }
+.proleak-wave-notice.proleak-wave-vote-send .proleak-wave-notice-text { text-shadow: 0 0 0.25rem #000, 0 0 1.125rem #35e04c, 0 0 1.125rem #35e04c; }
+.proleak-wave-notice.proleak-wave-vote-expect .proleak-wave-notice-text { text-shadow: 0 0 0.25rem #000, 0 0 1.125rem #ff3b30, 0 0 1.125rem #ff3b30; }
+.proleak-wave-notice.proleak-wave-vote-save .proleak-wave-notice-text { text-shadow: 0 0 0.25rem #000, 0 0 1.125rem #3fa2ff, 0 0 1.125rem #3fa2ff; }
 @keyframes proleak-wave-notice {
   0% { opacity: 0; transform: scale(0.4); } 6% { opacity: 1; transform: scale(1.25); } 11% { transform: scale(0.95); } 15% { transform: scale(1); }
   88% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(1); } }
 /* The coming wave's types in the timer panel (wavetypes.js), on each side of the timer. */
 .proleak-wave-timer-types { pointer-events: none; }
-.proleak-wave-timer-types img { position: absolute; top: 14px; width: 24px; height: 24px; }
-.proleak-wave-timer-types .proleak-wave-timer-attack { left: 14px; }
-.proleak-wave-timer-types .proleak-wave-timer-armor { right: 14px; }
+.proleak-wave-timer-types img { position: absolute; top: 0.875rem; width: 1.5rem; height: 1.5rem; }
+.proleak-wave-timer-types .proleak-wave-timer-attack { left: 0.875rem; }
+.proleak-wave-timer-types .proleak-wave-timer-armor { right: 0.875rem; }
 /* A wave tooltip's chart of types (wavetypes.js), in the two lines' place, wider than the
    text and centered on it: an icon, its arrow and five types. */
-.proleak-wave-types { position: relative; left: 50%; width: 188px; margin: 2px 0 2px -94px; line-height: 0; white-space: nowrap; }
+.proleak-wave-types { position: relative; left: 50%; width: 11.75rem; margin: 0.125rem 0 0.125rem -5.875rem; line-height: 0; white-space: nowrap; }
 .proleak-wave-types-row { display: flex; justify-content: flex-start; }
-.proleak-wave-types-against { align-items: flex-end; margin-bottom: 2px; }
+.proleak-wave-types-against { align-items: flex-end; margin-bottom: 0.125rem; }
 .proleak-wave-types-under { align-items: flex-start; }
-.proleak-wave-types img.proleak-wave-types-own { width: 24px; height: 24px; margin: 2px 0; }
-.proleak-wave-types-arrow { position: relative; width: 12px; height: 6px; margin: 11px 4px 11px 8px; background: #7cc0f5; }
-.proleak-wave-types-arrow::before { content: ""; position: absolute; left: -7px; top: -5px; border: 8px solid transparent; border-left-width: 0;
+.proleak-wave-types img.proleak-wave-types-own { width: 1.5rem; height: 1.5rem; margin: 0.125rem 0; }
+.proleak-wave-types-arrow { position: relative; width: 0.75rem; height: 0.375rem; margin: 0.6875rem 0.25rem 0.6875rem 0.5rem; background: #7cc0f5; }
+.proleak-wave-types-arrow::before { content: ""; position: absolute; left: -0.4375rem; top: -0.3125rem; border: 0.5rem solid transparent; border-left-width: 0;
   border-right-color: #7cc0f5; }
-.proleak-wave-type { display: inline-block; width: 28px; text-align: center; }
-.proleak-wave-type-percent { display: block; font-size: 14px; line-height: 16px; font-weight: bold; }
-.proleak-wave-types img.proleak-wave-type-icon { display: block; width: 28px; height: 28px; box-sizing: border-box; border: 2px solid #fff; }
+.proleak-wave-type { display: inline-block; width: 1.75rem; text-align: center; }
+.proleak-wave-type-percent { display: block; font-size: 0.875rem; line-height: 1rem; font-weight: bold; }
+.proleak-wave-types img.proleak-wave-type-icon { display: block; width: 1.75rem; height: 1.75rem; box-sizing: border-box; border: 0.125rem solid #fff; }
 .proleak-wave-type-good .proleak-wave-type-percent { color: #3fd158; }
 .proleak-wave-type-even .proleak-wave-type-percent { color: #fff; }
 .proleak-wave-type-bad .proleak-wave-type-percent { color: #ff4d42; }
@@ -505,7 +536,7 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
 .proleak-plugin-board { position: fixed; z-index: 34; pointer-events: none; }
 .proleak-plugin-board-table { margin: 0; }
 .proleak-waves-labels { position: absolute; left: 0; right: 0; top: 1px; text-align: center; }
-.proleak-waves-label { font-size: 11px; font-weight: bold; line-height: 12px; color: white; white-space: nowrap;
+.proleak-waves-label { font-size: 0.6875rem; font-weight: bold; line-height: 0.75rem; color: white; white-space: nowrap;
   text-shadow: 1px 1px 1px black, -1px -1px 1px black, 1px -1px 1px black, -1px 1px 1px black; }
 /* The line over a paged list: the search on the left, the page links in the middle, the filter and
    buttons on the right, in one of the game's option rows. */

@@ -73,7 +73,7 @@ A lobby holds up to 8 players. The leader chooses who can invite: **Everyone can
 **Only I can invite**.
 
 The Multiplayer tab shows each player's avatar, name and state (In menu, In a game, In another
-game, Installing), and marks the leader. A player on another ProLeak version is marked **Needs
+game, Installing), and marks the leader and your own row. A player on another ProLeak version is marked **Needs
 ProLeak** with the lobby's version, and sees **Update ProLeak to play in this lobby** with the
 update button. The tab updates as the lobby changes.
 
@@ -83,9 +83,10 @@ becomes the leader. A leader alone in the lobby closes it with **Close the lobby
 
 ### Teams
 
-Each player picks **Red**, **Blue** or **No team** on their own row. Red plays the west lanes and
-Blue the east lanes. Players who picked a team play on it, and players without a team take the
-remaining player seats at random.
+The Multiplayer tab lists the players in three columns: **Red team**, **Blue team** and **No team**.
+To change team, click **Join Red** or **Join Blue** under that team's column, or **Leave your team**
+under **No team**. Red plays the west lanes and Blue the east lanes. Players who picked a team play
+on it, and players without a team take the remaining player seats at random.
 
 ### The party bar
 

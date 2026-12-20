@@ -1007,3 +1007,26 @@ test('a sub-heading shows as a heading of its own class, a heading without the c
   assert.strictEqual(find(el, (e) => e.children && e.children.includes('Plugins')).props.className, 'proleak-heading proleak-subheading');
   assert.strictEqual(find(el, (e) => e.children && e.children.includes('Developer mode')).props.className, 'proleak-heading');
 });
+
+test('the lobby\'s teams stand side by side, each with its title, side, note, count and players', () => {
+  const sent = [];
+  const tree = { type: 'teams', wid: 'c/1', props: {}, children: [
+    { type: 'team', wid: 'c/2', props: { title: 'Red team', side: 'red', note: 'West', count: 1 }, children: [
+      { type: 'member', wid: 'c/3', props: { name: 'Lea', icon: 'hud/img/icons/Lea.png', state: 'In a game', tone: 'busy', tags: ['Leader', 'You'] }, children: [] }] },
+    { type: 'team', wid: 'c/4', props: { title: 'Blue team', side: 'blue', note: 'East', count: 0 }, children: [
+      { type: 'button', wid: 'c/5', props: { label: 'Join Blue', style: 'small' } }] }] };
+  const el = page({ id: 'core/mods', title: 'Mods', tree }, (m) => sent.push(m), React, {});
+  const teams = find(el, field('proleak-teams'));
+  assert.strictEqual(teams.children.length, 2);
+  assert.ok(field('proleak-team-red')(teams.children[0]) && field('proleak-team-blue')(teams.children[1]));
+  const head = find(teams.children[0], field('proleak-team-head'));
+  assert.deepStrictEqual(head.children.map((c) => c.children[0]), ['Red team', 'West', '1']);
+  const lea = find(el, field('proleak-member'));
+  assert.strictEqual(find(lea, field('proleak-member-avatar')).props.src, 'hud/img/icons/Lea.png');
+  assert.strictEqual(find(lea, field('proleak-member-name')).children[0], 'Lea');
+  assert.ok(find(lea, field('proleak-member-tag-leader')) && find(lea, field('proleak-member-tag-you')));
+  assert.ok(field('proleak-badge-busy')(find(lea, field('proleak-member-state'))));
+  assert.strictEqual(find(lea, field('proleak-member-actions')), null);
+  press(find(teams.children[1], field('proleak-small')));
+  assert.deepStrictEqual(sent, [{ op: 'event', page: 'core/mods', wid: 'c/5', kind: 'click' }]);
+});

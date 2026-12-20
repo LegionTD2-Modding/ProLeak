@@ -666,6 +666,28 @@ var ProLeakRender = (function () {
         case 'fit':
           return h('div', { key: node.wid, className: 'proleak-fit proleak-fit-' + String(p.name),
             ref: function (el) { if (el) { fitted(el, p); } else { delete pg.fitted[p.name]; } } }, kids());
+        // The lobby's teams, side by side and as wide as each other.
+        case 'teams': return h('div', { key: node.wid, className: 'proleak-teams' }, kids());
+        // A team: its title in its color, where it plays, how many players, then its players.
+        case 'team':
+          return h('div', { key: node.wid, className: 'proleak-team proleak-team-' + String(p.side || 'none') },
+            h('div', { className: 'proleak-team-head' },
+              h('span', { className: 'proleak-team-title' }, String(p.title)),
+              h('span', { className: 'proleak-team-note' }, String(p.note || '')),
+              h('span', { className: 'proleak-team-count' }, String(p.count || 0))),
+            kids());
+        // A lobby player on one line: avatar, name and tags over their state, buttons on the right.
+        case 'member':
+          return h('div', { key: node.wid, className: 'proleak-member' },
+            h('img', { className: 'proleak-member-avatar', src: String(p.icon), alt: '' }),
+            h('div', { className: 'proleak-member-body' },
+              h('div', { className: 'proleak-member-line' },
+                h('span', { className: 'proleak-member-name' }, String(p.name)),
+                (p.tags || []).map(function (t) {
+                  return h('span', { key: t, className: 'proleak-member-tag proleak-member-tag-' + String(t).toLowerCase() }, String(t));
+                })),
+              h('div', { className: 'proleak-member-state proleak-badge-' + String(p.tone || 'neutral') }, String(p.state))),
+            (node.children || []).length ? h('div', { className: 'proleak-member-actions' }, kids()) : null);
         // The line over a list: its search, page links, filter and buttons.
         case 'bar': return h('li', { key: node.wid, className: 'proleak-bar' }, kids());
         // The game's "?" alone, beside a button, its text the tooltip.

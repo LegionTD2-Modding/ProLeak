@@ -388,8 +388,17 @@ test('a wave\'s badges stand inside its icon: the mythium with its top on the ic
   const rule = (cls) => css.match(new RegExp('\\.' + cls + ' \\{[^}]*\\}'))[0];
   assert.match(rule('proleak-waves-mythium'), /top: 0;/);
   assert.doesNotMatch(rule('proleak-waves-mythium'), /bottom: 100%/);
-  assert.match(rule('proleak-waves-cleared'), /bottom: 5px;/);
-  assert.match(rule('proleak-waves-leak'), /bottom: 6px;/);
+  assert.match(rule('proleak-waves-cleared'), /bottom: 0.3125rem;/);
+  assert.match(rule('proleak-waves-leak'), /bottom: 0.375rem;/);
+});
+
+test('the waves\' badges, signals, timer types and tooltip chart scale with the game\'s HUD: their sizes are in rem', () => {
+  const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'proleak.css'), 'utf8');
+  const rules = css.split('\n').filter((l) => /^\.proleak-(waves?|wave-vote|wave-signal|wave-notice|wave-timer|wave-type)/.test(l));
+  assert.ok(rules.length > 30);
+  // Hairlines and the icon row kept off screen stay in px.
+  const fixed = rules.join('\n').match(/-?\d+(\.\d+)?px/g).filter((v) => !['1px', '-1px', '-10000px'].includes(v));
+  assert.deepStrictEqual(fixed, []);
 });
 
 test('a wave\'s badges lie on its icon, where its container holds more than the icon', () => {

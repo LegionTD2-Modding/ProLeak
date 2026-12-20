@@ -1773,21 +1773,31 @@ internal sealed partial class LocalHost
         var ids = new List<string>(w.SlotIds).ToArray();
         var names = new string[ids.Length];
         var avatars = new string[ids.Length];
+        var totalXps = new int[ids.Length];
         for (var i = 0; i < ids.Length; i++)
         {
             names[i] = "";
             avatars[i] = "";
         }
-        names[w.Slot] = w.DisplayName;
-        // The player's own avatar and experience, as the game shows them: a recording of the game keeps them.
-        avatars[w.Slot] = PlayFabApi.StringCache.GetLastValue(w.PlayFabId, "Avatar") ?? "";
-        var totalXps = new int[ids.Length];
-        totalXps[w.Slot] = PlayFabApi.TotalXpCache.TryGetValue(w.PlayFabId, out var xp) ? xp : 0;
-        var me = MatchedPlayer.Create(w.PlayFabId, w.DisplayName);
+        // Each player's name, avatar and experience, as the game shows them: a recording of the game keeps them.
+        foreach (var seat in w.Seats.Where(s => s.Slot >= 0 && s.Slot < ids.Length))
+        {
+            names[seat.Slot] = seat.Name;
+            avatars[seat.Slot] = PlayFabApi.StringCache.GetLastValue(seat.PlayFabId, "Avatar") ?? "";
+            totalXps[seat.Slot] = PlayFabApi.TotalXpCache.TryGetValue(seat.PlayFabId, out var xp) ? xp : 0;
+        }
+        // The client refuses a match whose players leave out its own account: each team lists its
+        // human seats, and a team without one lists a closed slot.
+        Team TeamOf(bool west)
+        {
+            var players = w.Seats.Where(s => s.Slot <= SlotOption.LastWestSlot == west).OrderBy(s => s.Slot)
+                .Select(s => MatchedPlayer.Create(s.PlayFabId, s.Name)).ToList();
+            return new Team(new Party(players.Count == 0 ? new List<MatchedPlayer> { MatchedPlayer.Create(WelcomeOut.Closed) } : players));
+        }
         return new GameServerWelcomeMessage
         {
             connectionId = w.Connection,
-            matchInfo = new Match(new Team(new Party(me)), new Team(new Party(MatchedPlayer.Create(WelcomeOut.Closed))), QueueType.Custom),
+            matchInfo = new Match(TeamOf(true), TeamOf(false), QueueType.Custom),
             GameStartTime = w.StartedUtc.Ticks,
             GameVersionString = "ProLeak local server",
             hostname = "127.0.0.1",

@@ -241,7 +241,9 @@ def _page_keeping(first, shown, total, size):
     return max(candidates, key=lambda p: (min(last, (p + 1) * size) - max(first, p * size), -p))
 
 
-_TEAMS = (("red", "Red"), ("blue", "Blue"), ("none", "No team"))
+# Each team: its title, where its players sit, and the button that joins it.
+_TEAMS = (("red", "Red team", "West", "Join Red"), ("blue", "Blue team", "East", "Join Blue"),
+          ("none", "No team", "Random seat", "Leave your team"))
 _MEMBER_STATES = {"menu": ("In menu", "neutral"), "game": ("In a game", "busy"), "installing": ("Installing", "busy"),
            "busy": ("In another game", "busy")}
 
@@ -277,34 +279,34 @@ def _friends(dist):
     invites = "Everyone can invite friends." if lobby.get("policy") == "all" else "Only the leader can invite friends."
     title = "Your lobby" if leading else f"{leader.get('name') or 'Your friend'}'s lobby"
     parts.append(ui.entry(title, about, invites, buttons=buttons, badge=f"{len(members)} of 8", tone="good"))
-    columns = []
-    for team, label in _TEAMS:
+    mine = me.get("team") or "none"
+    teams = []
+    for team, name, note, join in _TEAMS:
         rows = [_lobby_member(m, me, leading, leader.get("version")) for m in members if (m.get("team") or "none") == team]
-        columns.append(ui.column(ui.heading(label), *(rows or [ui.text("Nobody")])))
-    parts.append(ui.row(*columns))
+        if mine != team and me:
+            rows.append(ui.button(join, on_click=lambda t=team: _lobby_act("team", t), style="small"))
+        teams.append(ui._team(name, team, note, *rows))
+    parts.append(ui._teams(*teams))
     # A leader who leaves others behind hands the lobby to one of them.
     leave = [ui.button("Close the lobby" if leading and len(members) == 1 else "Leave the lobby", on_click=lambda: _lobby_act("leave"), style="small", tone="quiet")]
     if lobby.get("rejoin"):
         leave.insert(0, ui.button("Rejoin the game", on_click=lambda: _lobby_act("rejoin"), style="small", tone="primary"))
-    parts.append(ui.row(*leave))
+    parts.append(ui.row(*leave, align="end"))
     return parts
 
 
 def _lobby_member(m, me, leading, version):
-    """A lobby member: their avatar, name and state, a Leader label, and what this player can do with them."""
+    """A lobby player's line: their avatar, name, Leader and You tags, state, and the leader's
+    buttons for the others."""
     if m.get("same_version", True):
-        badge, tone = _MEMBER_STATES.get(m.get("state"), _MEMBER_STATES["menu"])
+        state, tone = _MEMBER_STATES.get(m.get("state"), _MEMBER_STATES["menu"])
     else:
-        badge, tone = f"Needs ProLeak {version}", "bad"
+        state, tone = f"Needs ProLeak {version}", "bad"
     steam = m.get("steam", "")
-    if m is me:
-        buttons = [(label, lambda t=team: _lobby_act("team", t)) for team, label in _TEAMS if team != (m.get("team") or "none")]
-    elif leading:
-        buttons = [("Make leader", lambda: _lobby_act("leader", steam)), ("Remove", lambda: _lobby_act("remove", steam), "quiet")]
-    else:
-        buttons = []
-    return ui.entry(m.get("name") or steam, buttons=buttons, badge=badge, tone=tone, icon=_avatar(m.get("avatar")),
-                    corner="Leader" if m.get("leader") else None)
+    tags = [t for t, on in (("Leader", m.get("leader")), ("You", m is me)) if on]
+    buttons = [("Make leader", lambda: _lobby_act("leader", steam)), ("Remove", lambda: _lobby_act("remove", steam), "quiet")] \
+        if leading and m is not me else []
+    return ui._member(m.get("name") or steam, _avatar(m.get("avatar")), state, tone, tags=tags, buttons=buttons)
 
 
 def _avatar(avatar):

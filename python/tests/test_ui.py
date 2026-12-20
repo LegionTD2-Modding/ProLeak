@@ -503,3 +503,11 @@ def test_extend_tooltip_asks_the_page_for_the_extended_text(bridge):
     for bad in (0, True, "7"):
         with pytest.raises(ValueError, match="an action"):
             as_plugin("p.tip", lambda bad=bad: ui.extend_tooltip(bad))
+
+
+def test_a_lobby_member_takes_an_entry_tone_and_counts_in_its_team():
+    lea = ui._member("Lea", "hud/img/icons/Lea.png", "In a game", "busy", tags=["Leader"], buttons=[("Remove", lambda: None, "quiet")])
+    team = ui._team("Red team", "red", "West", lea, ui.button("Join Red", style="small"))
+    assert (team.props["count"], lea.props["tone"], lea.children[0].props["tone"]) == (1, "busy", "quiet")
+    with pytest.raises(ValueError, match="tone must be one of"):
+        ui._member("Lea", "", "In a game", "amber")

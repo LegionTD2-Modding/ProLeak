@@ -470,6 +470,28 @@ def _bar(*widgets):
     return Widget("bar", children=widgets)
 
 
+def _teams(*teams):
+    """The lobby's teams side by side, each column as wide as the others."""
+    return Widget("teams", children=teams)
+
+
+def _team(title, side, note, *widgets):
+    """One team of the lobby: its title in the team's color (`side` is `red`, `blue` or `none`),
+    where it plays (`note`), how many players it has, then its players and any button."""
+    count = sum(1 for w in widgets if w.type == "member")
+    return Widget("team", {"title": str(title), "side": side, "note": str(note), "count": count}, children=widgets)
+
+
+def _member(name, icon, state, tone="neutral", tags=(), buttons=()):
+    """A lobby player on one line: their avatar, their name with its tags (`Leader`, `You`), their
+    state in a tone (as an entry's badge), and small buttons as `(label, on_click, tone)`."""
+    if tone not in _TONES:
+        raise ValueError(f"tone must be one of {', '.join(_TONES)}, got {tone!r}")
+    props = {"name": str(name), "icon": str(icon), "state": str(state), "tone": tone, "tags": [str(t) for t in tags]}
+    return Widget("member", props, children=[button(b[0], on_click=b[1], style="small", tone=b[2] if len(b) > 2 else None)
+                                             for b in buttons])
+
+
 def _search(bind, on_change):
     """The search box of a Mods page list: no label, the game's "Search" written in it while empty."""
     return Widget("input", {"label": "", "value": "", "placeholder": "Search"}, on_change=on_change, bind=bind)

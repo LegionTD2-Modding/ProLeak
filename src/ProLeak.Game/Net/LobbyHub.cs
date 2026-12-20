@@ -86,6 +86,8 @@ internal sealed class LobbyHub : IDisposable
     {
         Session.Tick();
         Relay.Tick();
+        // Members who joined before the game's views loaded get their picture once they have.
+        if (_avatarsWaiting) { AskAvatars(Session.View); }
     }
 
     public string ViewJson() => LobbyJson.Write(Session.View, Avatar);
@@ -170,9 +172,12 @@ internal sealed class LobbyHub : IDisposable
         _tell("You left your party to join the ProLeak lobby.");
     }
 
-    // A member's picture is the game's own, read once per account from the game's player cache.
+    // A member's picture is the game's own, read once per account from the game's player cache. The
+    // cache's refresh reads the game's current view, which is unset until its views load.
     private void AskAvatars(LobbyView view)
     {
+        _avatarsWaiting = Assets.Api.HudApi.CurrentView == null;
+        if (_avatarsWaiting) { return; }
         foreach (var account in view.Members.Select(m => m.PlayFabId).Where(a => a.Length == LobbyLaunch.AccountLength && _avatarAsked.Add(a)))
         {
             try
@@ -190,6 +195,8 @@ internal sealed class LobbyHub : IDisposable
             }
         }
     }
+
+    private bool _avatarsWaiting;
 
     private string Avatar(ulong steam) =>
         Session.View.Members.FirstOrDefault(m => m.Steam == steam) is { } m && _avatars.TryGetValue(m.PlayFabId, out var avatar) ? avatar : "";

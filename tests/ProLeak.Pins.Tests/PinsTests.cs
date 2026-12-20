@@ -133,7 +133,7 @@ public class PinsTests
         Assert.Contains($"repo_url: https://github.com/{Pins()["repo"]}\n", mkdocs);
         var pyproject = File.ReadAllText(Path.Combine(Root, "python", "pyproject.toml"));
         Assert.Contains($"Homepage = \"{Pins()["site"]}\"", pyproject);
-        Assert.Contains($"Documentation = \"{Pins()["site"]}\"", pyproject);
+        Assert.Contains($"Documentation = \"{Pins()["site"]}api/\"", pyproject);
         Assert.Contains($"Repository = \"https://github.com/{Pins()["repo"]}\"", pyproject);
         Assert.Contains($"Issues = \"https://github.com/{Pins()["repo"]}/issues\"", pyproject);
         Assert.Contains($"Changelog = \"https://github.com/{Pins()["repo"]}/releases\"", pyproject);

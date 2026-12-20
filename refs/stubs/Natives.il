@@ -4881,7 +4881,7 @@
        implements aag.Natives.Lib.Matchmaking.Common.IPlayerGroup
 {
   .method public hidebysig specialname rtspecialname
-          instance void  .ctor(class aag.Natives.Lib.Matchmaking.Common.MatchedPlayer player) cil managed
+          instance void  .ctor(class [mscorlib]System.Collections.Generic.List`1<class aag.Natives.Lib.Matchmaking.Common.MatchedPlayer> players) cil managed
   {
     .maxstack  8
     IL_0000:  ldnull
