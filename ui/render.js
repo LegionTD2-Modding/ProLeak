@@ -761,9 +761,9 @@ var ProLeakRender = (function () {
         }
         // The players with no team: a head with its title, note and buttons, then the players in rows of four.
         case 'pool': {
-          const all = node.children || [];
-          const heads = all.filter(function (c) { return c.type === 'button'; });
-          const members = all.filter(function (c) { return c.type !== 'button'; });
+          var all = node.children || [];
+          var heads = all.filter(function (c) { return c.type === 'button'; });
+          var members = all.filter(function (c) { return c.type !== 'button'; });
           var poolProps = { key: node.wid, className: 'proleak-pool' + dropClasses(p) };
           dropZone(node, poolProps);
           return h('div', poolProps,
