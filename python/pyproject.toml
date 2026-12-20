@@ -10,11 +10,29 @@ description = "The plugin API of ProLeak, the mod loader for Legion TD 2, and a 
 readme = "README.md"
 license = "AGPL-3.0-only"
 requires-python = ">=3.12"
+authors = [{ name = "Alexandre 'kidev' Poumaroux" }]
+maintainers = [{ name = "Alexandre 'kidev' Poumaroux" }]
+keywords = ["legion td 2", "ltd2", "mod", "modding", "mod loader", "plugin", "game"]
 dependencies = ["websockets==15.0.1"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Plugins",
+    "Intended Audience :: Developers",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Games/Entertainment :: Real Time Strategy",
+    "Topic :: Software Development :: Libraries :: Python Modules",
+    "Typing :: Typed",
+]
 
 [project.urls]
-Documentation = "https://proleak.org/"
-Source = "https://github.com/LegionTD2-Modding/ProLeak"
+Homepage = "https://proleak.org/"
+Documentation = "https://proleak.org/api/"
+Repository = "https://github.com/LegionTD2-Modding/ProLeak"
+Issues = "https://github.com/LegionTD2-Modding/ProLeak/issues"
+Changelog = "https://github.com/LegionTD2-Modding/ProLeak/releases"
 
 [tool.hatch.build.targets.wheel]
 packages = ["proleak"]
