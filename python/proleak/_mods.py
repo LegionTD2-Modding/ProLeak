@@ -244,7 +244,7 @@ def _page_keeping(first, shown, total, size):
 # Each team: its side, title and slots.
 _TEAMS = (("west", "West team", range(1, 5)), ("east", "East team", range(5, 9)))
 _CHAT_MOST = 200
-_BOT = ("ProLeak BOT", "hud/img/icons/Bot.png")
+_BOT = ("ProLeak BOT", "proleak/bot-base.svg")
 _MEMBER_STATES = {"menu": ("In menu", "neutral"), "game": ("In a game", "busy"), "installing": ("Installing", "busy"),
            "busy": ("In another game", "busy")}
 
@@ -275,9 +275,16 @@ def _friends(dist):
         everyone = lobby.get("policy") == "all"
         buttons.append(("Only I can invite", lambda: _lobby_act("policy", "leader"), "quiet") if everyone
                        else ("Everyone can invite", lambda: _lobby_act("policy", "all"), "quiet"))
+        buttons.append(("Only I can pause", lambda: _lobby_act("pause", "leader"), "quiet") if lobby.get("everyone_pauses", True)
+                       else ("Everyone can pause", lambda: _lobby_act("pause", "all"), "quiet"))
+    if lobby.get("rejoin"):
+        buttons.append(("Rejoin the game", lambda: _lobby_act("rejoin"), "primary"))
+    # A leader who leaves others behind hands the lobby to one of them.
+    buttons.append(("Close the lobby" if leading and len(members) == 1 else "Leave the lobby", lambda: _lobby_act("leave"), "danger"))
     about = ("Play a mode from Solo & Co-op to start a game for the whole lobby." if leading
              else "The game starts when the leader plays a mode.")
     invites = "Everyone can invite friends." if lobby.get("policy") == "all" else "Only the leader can invite friends."
+    invites += " Everyone can pause the game." if lobby.get("everyone_pauses", True) else " Only the leader can pause the game."
     title = "Your lobby" if leading else f"{leader.get('name') or 'Your friend'}'s lobby"
     parts.append(ui.entry(title, about, invites, buttons=buttons, badge=f"{len(members)} of 8", tone="good"))
     mine = me.get("slot") or 0
@@ -311,12 +318,6 @@ def _friends(dist):
     move = [("Move here", lambda: _lobby_act("slot", "0"))] if between and mine else []
     parts.append(ui._pool("No team", "Each player here joins a team when the game starts.", *waiting, buttons=move, on_drop=drop(0)))
     parts.append(ui._chat(lobby.get("chat") or [], lambda text: _lobby_act("chat", text), "Say something to the lobby", _CHAT_MOST))
-    # A leader who leaves others behind hands the lobby to one of them.
-    leave = [ui.button("Close the lobby" if leading and len(members) == 1 else "Leave the lobby", on_click=lambda: _lobby_act("leave"),
-                       style="small", tone="danger")]
-    if lobby.get("rejoin"):
-        leave.insert(0, ui.button("Rejoin the game", on_click=lambda: _lobby_act("rejoin"), style="small", tone="primary"))
-    parts.append(ui.row(*leave, align="end"))
     return parts
 
 
@@ -365,7 +366,13 @@ def _send_party():
     bar = [{"key": m["steam"], "steam": m["steam"], "playFabId": m.get("playfab") or "", "name": m.get("name") or m["steam"],
             "image": _avatar(m.get("avatar"))[len("hud/img/"):], "avatarStacks": 0, "guildAbbreviation": "", "tagline": "",
             "playingAs": "custom" if m.get("state") in ("game", "busy") else ""} for m in members]
-    ui._send("core", {"op": "lobby.party", "id": "core/party", "active": active, "lock": active and len(members) > 1, "members": bar})
+    # In the leader's game: whether a friend's pause button is hidden, and whether the leader hosts friends.
+    me = next((m for m in members if m.get("me")), {})
+    running = active and bool(lobby.get("running"))
+    leader_pauses = running and lobby.get("role") == "member" and me.get("state") == "game" and not lobby.get("everyone_pauses", True)
+    hosting = running and lobby.get("role") == "leader" and len(members) > 1
+    ui._send("core", {"op": "lobby.party", "id": "core/party", "active": active, "lock": active and len(members) > 1, "members": bar,
+                      "leader_pauses": leader_pauses, "hosting": hosting})
 
 
 def _party_act(action, steam):

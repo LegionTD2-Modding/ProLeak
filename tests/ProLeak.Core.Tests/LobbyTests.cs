@@ -196,6 +196,29 @@ public sealed class LobbyTests : IDisposable
     }
 
     [Fact]
+    public void EveryoneCanPauseUntilTheLeaderKeepsItAndEveryMemberSeesTheRule()
+    {
+        var (lea, ann) = Pair();
+        Assert.True(ann.View.EveryonePauses);
+        Assert.Null(lea.Lobby.SetPause(everyone: false));
+        Settle();
+        Assert.False(ann.View.EveryonePauses);
+        Assert.False(lea.View.EveryonePauses);
+        Assert.Null(lea.Lobby.SetPause(everyone: true));
+        Settle();
+        Assert.True(ann.View.EveryonePauses);
+    }
+
+    [Fact]
+    public void AMemberCannotChangeWhoPauses()
+    {
+        var (lea, ann) = Pair();
+        Assert.Equal("only the leader can change who pauses", ann.Lobby.SetPause(everyone: false));
+        Settle();
+        Assert.True(lea.View.EveryonePauses);
+    }
+
+    [Fact]
     public void UnderLeaderOnlyAMemberCannotInvite()
     {
         var (_, ann) = Pair();

@@ -3725,6 +3725,13 @@
        extends aag.Natives.Lib.Networking.Common.GenericMessage
 {
   .field public int16 unit
+  .method public hidebysig specialname rtspecialname
+          instance void  .ctor() cil managed
+  {
+    .maxstack  8
+    IL_0000:  ldnull
+    IL_0001:  throw
+  } // end of method RequestSyncUnitMessage::.ctor
 } // end of class aag.Natives.Lib.Networking.Messages.RequestSyncUnitMessage
 .class public auto ansi beforefieldinit aag.Natives.Lib.Networking.Messages.ResearchMessage
        extends aag.Natives.Lib.Networking.Common.GenericMessage

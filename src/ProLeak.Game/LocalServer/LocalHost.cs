@@ -432,6 +432,7 @@ internal sealed partial class LocalHost
         _map = map;
         _goldRush.Apply(o.GoldRush);
         RushTooltips(o.Map, o.GoldRush);
+        o.EveryoneCanPause = lobby?.EveryonePauses ?? true;
         _match = new LocalMatch(o);
         _match.WaveSettled += (wave, state) => WaveSettled?.Invoke(wave, state);
         _clock = Stopwatch.StartNew();
@@ -730,6 +731,13 @@ internal sealed partial class LocalHost
             var (unit, type, id, cancel) = (m.sourceUnit, m.queueActionType.ToString(), m.id ?? "", m.isCancel);
             _main.Enqueue(() => Apply(_match?.Queue(sender, unit, type, id, cancel)));
         }
+        else if (Is(tag, subject, SyncRequest))
+        {
+            var m = new RequestSyncUnitMessage();
+            m.DeserializePayload(ref reader);
+            var unit = m.unit;
+            _main.Enqueue(() => Apply(_match?.SyncUnit(sender, unit)));
+        }
         else if (Is(tag, subject, PauseRequest))
         {
             _main.Enqueue(() => Apply(_match?.TogglePause(sender)));
@@ -790,6 +798,7 @@ internal sealed partial class LocalHost
     private static readonly GenericMessage ExtraGoldChoice = new ChooseExtraGoldVariantMessage();
     private static readonly GenericMessage LendRequest = new LendMoneyMessage();
     private static readonly GenericMessage PauseRequest = new TryPauseGameMessage();
+    private static readonly GenericMessage SyncRequest = new RequestSyncUnitMessage();
     private static readonly GenericMessage QueueRequest = new QueueActionMessage();
     private static readonly GenericMessage EmoteRequest = new SendEmoteMessage();
     private static readonly GenericMessage SelectRequest = new SelectMessage();
@@ -815,22 +824,22 @@ internal sealed partial class LocalHost
     {
         if (outputs == null || _server == null) { return; }
         // Keyframes in a row go out together, in batches the size the game's own server sends.
-        var keyframes = new List<UnitKeyframeMessage>();
-        ushort keyframesTo = 0;
+        var keyframes = new List<(UnitKeyframeMessage Keyframe, IReadOnlyList<ushort> To)>();
         foreach (var o in outputs)
         {
             var keyframe = Keyframe(o);
             if (keyframe != null)
             {
-                keyframes.Add(keyframe.Value.Keyframe);
-                keyframesTo = keyframe.Value.Connection;
-                if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted)); }
+                var to = RecipientsOf(o, keyframe.Value.Connection);
+                keyframes.Add((keyframe.Value.Keyframe, to));
+                if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted).Select(k => (k, to))); }
                 if (o is UnitValueOut { Value: UnitValue.Scale } scaled) { _syncedScales.Keyframed(scaled.Unit); }
                 continue;
             }
-            SendKeyframes(keyframes, keyframesTo);
-            // With friends at their own clients, the output goes to everyone, a team or its player.
-            _routedTo = _match == null ? null : OutputAudience.Recipients(o, ConnectionOfOutput(o), _match.ClientSeats);
+            SendKeyframes(keyframes);
+            // With friends at their own clients, the output goes to everyone, a team or its player,
+            // and a unit's to the clients whose side sees it.
+            _routedTo = _match?.Recipients(o);
             switch (o)
             {
                 case AuthenticatedOut a:
@@ -880,8 +889,7 @@ internal sealed partial class LocalHost
                     // The client reads no scale from a sync: the unit's follows as a keyframe.
                     if (_syncedScales.After(u.Unit, u.IsNew, u.ModelScale) is { } scale)
                     {
-                        keyframes.Add(new UnitKeyframeMessage(u.Unit, ModelScaleKeyframe, u.Tick, scale));
-                        keyframesTo = u.Connection;
+                        keyframes.Add((new UnitKeyframeMessage(u.Unit, ModelScaleKeyframe, u.Tick, scale), _routedTo ?? new[] { u.Connection }));
                     }
                     break;
                 case DefenderOut df:
@@ -1257,7 +1265,7 @@ internal sealed partial class LocalHost
             }
         }
         _routedTo = null;
-        SendKeyframes(keyframes, keyframesTo);
+        SendKeyframes(keyframes);
         if (_match?.State == MatchState.Closed) { Stop(); }
     }
 
@@ -1337,26 +1345,31 @@ internal sealed partial class LocalHost
     // An output's own connection, which every output of the match names.
     private static ushort ConnectionOfOutput(object o) => o is IOutput output ? output.Connection : Convert.ToUInt16(0);
 
-    private void SendKeyframes(List<UnitKeyframeMessage> keyframes, ushort connection)
+    // The clients an output of the match reaches; outside a match (a recording played), its own connection.
+    private IReadOnlyList<ushort> RecipientsOf(object o, ushort connection) => _match?.Recipients(o) ?? new[] { connection };
+
+    // Each client's keyframes, in batches the size the game's own server sends.
+    private void SendKeyframes(List<(UnitKeyframeMessage Keyframe, IReadOnlyList<ushort> To)> keyframes)
     {
         if (_server == null || keyframes.Count == 0) { return; }
-        // Units are everyone's.
-        var to = _match?.ClientSeats is { Count: > 1 } seats ? seats.Select(s => s.Connection).ToList() : new List<ushort> { connection };
-        for (var from = 0; from < keyframes.Count; from += KeyframesPerBatch)
+        foreach (var (connection, mine) in KeyframeRoutes.PerClient(keyframes))
         {
-            var batch = new UnitKeyframesBatchMessage();
-            try
+            for (var from = 0; from < mine.Count; from += KeyframesPerBatch)
             {
-                var w = _server.CreateWriter(batch);
-                var part = keyframes.Skip(from).Take(KeyframesPerBatch).ToList();
-                w.Write(part.Count);
-                foreach (var k in part) { w.Write(k); }
-                w.Write(++_batchNumber);
-                foreach (var c in to) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
-            }
-            catch (Exception e)
-            {
-                _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send keyframes: {e.Message}");
+                var batch = new UnitKeyframesBatchMessage();
+                try
+                {
+                    var w = _server.CreateWriter(batch);
+                    var part = mine.Skip(from).Take(KeyframesPerBatch).ToList();
+                    w.Write(part.Count);
+                    foreach (var k in part) { w.Write(k); }
+                    w.Write(++_batchNumber);
+                    _server.SendMessage(batch.Tag, batch.Subject, w, connection);
+                }
+                catch (Exception e)
+                {
+                    _log.Log(LogHub.CoreSource, LogLevel.Warning, $"LOCAL could not send keyframes: {e.Message}");
+                }
             }
         }
         keyframes.Clear();
@@ -1516,7 +1529,7 @@ internal sealed partial class LocalHost
             var w = _server.CreateWriter(batch);
             w.Write(1);
             w.Write(new AutoAttackMissileMessage(m.Tick, m.Arrival, m.Caster, m.Target));
-            _server.SendMessage(batch.Tag, batch.Subject, w, m.Connection);
+            foreach (var c in _routedTo ?? new[] { m.Connection }) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
         }
         catch (Exception ex)
         {
@@ -1537,7 +1550,7 @@ internal sealed partial class LocalHost
             // A slot names its attachment point after "slot" (MapApi.GetAttachmentPoint); none is the origin.
             var point = e.Slot.StartsWith("slot", StringComparison.Ordinal) && Enum.TryParse<AttachmentPoint>(e.Slot.Substring(4), true, out var p) ? p : AttachmentPoint.Origin;
             w.Write(new aag.Natives.Lib.Primitives.UnitSpecialEffectMessage(MapApi.SerializeEffectType(e.Effect), e.Unit, point));
-            _server.SendMessage(batch.Tag, batch.Subject, w, e.Connection);
+            foreach (var c in _routedTo ?? new[] { e.Connection }) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
         }
         catch (Exception ex)
         {
@@ -1556,7 +1569,7 @@ internal sealed partial class LocalHost
             var launch = m.FromChest ? new UnityEngine.Vector3(2f, 2f, 2f) : m.FromUnit >= 0 ? new UnityEngine.Vector3(3f, m.FromUnit, 0f)
                 : m.Launch is { } p ? new UnityEngine.Vector3(p.X, 0f, p.Z) : UnityEngine.Vector3.zero;
             w.Write(new aag.Natives.Lib.Primitives.AbilityMissileMessage(m.Tick, m.Arrival, m.Caster, m.Target, launch, m.Ability, m.Projectile));
-            _server.SendMessage(batch.Tag, batch.Subject, w, m.Connection);
+            foreach (var c in _routedTo ?? new[] { m.Connection }) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
         }
         catch (Exception ex)
         {
@@ -1574,7 +1587,7 @@ internal sealed partial class LocalHost
             w.Write(1);
             var launch = h.First ? UnityEngine.Vector3.zero : new UnityEngine.Vector3(3f, h.From, 0f);
             w.Write(new aag.Natives.Lib.Primitives.AbilityMissileMessage(h.Tick, h.Tick, h.Caster, h.Target, launch, h.Ability, h.Projectile));
-            _server.SendMessage(batch.Tag, batch.Subject, w, h.Connection);
+            foreach (var c in _routedTo ?? new[] { h.Connection }) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
         }
         catch (Exception ex)
         {
@@ -1591,7 +1604,7 @@ internal sealed partial class LocalHost
             var w = _server.CreateWriter(batch);
             w.Write(1);
             w.Write(new SpecialEffectMessage(MapApi.SerializeEffectType(e.Effect), new aag.Natives.Lib.Primitives.Point(e.X, e.Z)));
-            _server.SendMessage(batch.Tag, batch.Subject, w, e.Connection);
+            foreach (var c in _routedTo ?? new[] { e.Connection }) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
         }
         catch (Exception ex)
         {
@@ -1693,7 +1706,7 @@ internal sealed partial class LocalHost
             w.Write(new aag.Natives.Lib.Primitives.Point(u.CreationX, u.CreationZ));   // creation position
             w.Write(u.Value);                             // total unit value
             w.Write(0);
-            _server.SendMessage(batch.Tag, batch.Subject, w, u.Connection);
+            foreach (var c in _routedTo ?? new[] { u.Connection }) { _server.SendMessage(batch.Tag, batch.Subject, w, c); }
         }
         catch (Exception e)
         {

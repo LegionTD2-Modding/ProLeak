@@ -277,6 +277,13 @@ public sealed class LobbySession : IDisposable
         return null;
     }
 
+    public string? SetPause(bool everyone)
+    {
+        if (!IsLeader) { return "only the leader can change who pauses"; }
+        _steam.SetLobbyData(_lobby, LobbyKeys.Pause, everyone ? "" : Leader);
+        return null;
+    }
+
     public string? MakeLeader(ulong member)
     {
         if (!IsLeader) { return "only the leader can hand over the lead"; }
@@ -660,6 +667,7 @@ public sealed class LobbySession : IDisposable
         _steam.SetLobbyData(_lobby, LobbyKeys.Protocol, LobbyKeys.ProtocolValue);
         _steam.SetLobbyData(_lobby, LobbyKeys.Version, _version);
         _steam.SetLobbyData(_lobby, LobbyKeys.Invite, Policy == InvitePolicy.All ? All : Leader);
+        _steam.SetLobbyData(_lobby, LobbyKeys.Pause, Data(LobbyKeys.Pause));
         _steam.SetLobbyData(_lobby, LobbyKeys.Invited, Data(LobbyKeys.Invited));
         _steam.SetLobbyData(_lobby, LobbyKeys.Removed, Data(LobbyKeys.Removed));
         _steam.SetLobbyData(_lobby, LobbyKeys.Bots, Data(LobbyKeys.Bots));
@@ -732,7 +740,7 @@ public sealed class LobbySession : IDisposable
         var canRejoin = role == LobbyRole.Member && MemberData.ReadIds(start.Substring(start.IndexOf(SeatsFrom) + 1)).Contains(me)
             && _state() == MemberState.Menu;
         return new LobbyView(_lobby, me, role, Policy, members, Data(LobbyKeys.Mode), start, Data(LobbyKeys.Record) == Yes, canRejoin,
-            lobbyVersion.Length > 0 && lobbyVersion != _version ? lobbyVersion : null, bots, locked, _chat.ToList());
+            lobbyVersion.Length > 0 && lobbyVersion != _version ? lobbyVersion : null, bots, locked, _chat.ToList(), Data(LobbyKeys.Pause) != Leader);
     }
 
     private sealed class NoInstaller : ILobbyInstaller

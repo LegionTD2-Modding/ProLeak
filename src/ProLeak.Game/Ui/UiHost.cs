@@ -25,7 +25,7 @@ internal sealed class UiHost
         "bootstrap.js", "menu.js", "render.js", "panels.js", "logo.js", "playbar.js", "loading.js", "history.js", "overview.js", "waves.js", "hudchat.js",
         "stickers.js", "cards.js", "proleak.css", "boards.js", "logo-base.svg", "logo-a.svg", "logo-b.svg", "logo-c.svg",
         "bot-base.svg", "bot-a.svg", "bot-b.svg", "bot-c.svg", "mode-card.gif", "classic-card.gif", "caveicons.js", "cameras.js", "optionsback.js", "gamemenu.js", "sliders.js",
-        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "speed.js", "wavevotes.js", "wavetypes.js", "party.js",
+        "hud.js", "redraw.js", "navigate.js", "tooltips.js", "speed.js", "wavevotes.js", "wavetypes.js", "party.js", "lobbygame.js",
         "debug/sandbox-start.png", "debug/sandbox-start-hover.png", "debug/sandbox-clear.png", "debug/sandbox-clear-hover.png",
         "debug/sandbox-pause.png", "debug/sandbox-pause-hover.png", "debug/sandbox-pause-on.png", "debug/sandbox-pause-on-hover.png",
         "debug/sandbox-unlock.png", "debug/sandbox-unlock-hover.png", "debug/sandbox-lock.png", "debug/sandbox-lock-hover.png",
@@ -134,6 +134,7 @@ internal sealed class UiHost
                    + "<script src=\"proleak/stickers.js\"></script>"
                    + "<script src=\"proleak/cards.js\"></script>"
                    + "<script src=\"proleak/party.js\"></script>"
+                   + "<script src=\"proleak/lobbygame.js\"></script>"
                    + "<script src=\"proleak/optionsback.js\"></script>"
                    + "<script src=\"proleak/gamemenu.js\"></script>"
                    + "<script src=\"proleak/sliders.js\"></script>"

@@ -9,13 +9,19 @@ namespace ProLeak.Game.LocalServer;
 /// local game ProLeak's bots go by their own name, in their slot's colour where the game colours
 /// it, and wear ProLeak's helmet, which the HUD script animates on the loading screen (in a local
 /// game and when its recording plays). A ping on a lane no one plays reads as an open lane rather
-/// than as a player's. Anywhere else the game is left as it is.
+/// than as a player's. A friend's client in the leader's game shows that game's bots the same way.
+/// Anywhere else the game is left as it is.
 /// </summary>
 internal static class BotLookPatch
 {
     // Relative to the HUD's image folder: the helmet the UI assets ship.
     private const string Helmet = "../../proleak/bot-base.svg";
     private static bool _installed;
+
+    /// <summary>At a friend in the leader's game: the bot's name for a slot, or null for a slot with no bot.</summary>
+    public static Func<int, string?> Guest { get; set; } = _ => null;
+
+    private static string? BotNameOf(int slot) => LocalHost.BotNameOf(slot) ?? Guest(slot);
 
     /// <summary>Once per process; a game version without either method keeps the game's look.</summary>
     public static void Install(Harmony harmony)
@@ -53,7 +59,7 @@ internal static class BotLookPatch
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
-            if (LocalHost.BotNameOf(player) is { } name)
+            if (BotNameOf(player) is { } name)
             {
                 __result = wrapWithHexColor ? ProLeak.Server.MatchOptions.InColour(name, aag.Natives.Snapshot.PlayerProperties[player].Color.Hex) : name;
             }
@@ -67,7 +73,7 @@ internal static class BotLookPatch
         if (!PatchGuard.Active(__originalMethod)) { return; }
         try
         {
-            if (LocalHost.BotNameOf(player) != null) { __result = Helmet; }
+            if (BotNameOf(player) != null) { __result = Helmet; }
         }
         catch (Exception e) { PatchGuard.Fail(__originalMethod, e); }
     }

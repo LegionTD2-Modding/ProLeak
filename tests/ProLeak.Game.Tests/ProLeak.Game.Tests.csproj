@@ -37,6 +37,8 @@
     <Compile Include="../../src/ProLeak.Game/World/UnitPoints.cs" Link="UnitPoints.cs" />
     <Compile Include="../../src/ProLeak.Game/Distribution/HttpFetch.cs" Link="HttpFetch.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/LobbySeats.cs" Link="LobbySeats.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/KeyframeRoutes.cs" Link="KeyframeRoutes.cs" />
+    <Compile Include="../../src/ProLeak.Game/LocalServer/GuestBots.cs" Link="GuestBots.cs" />
     <Compile Include="../../src/ProLeak.Game/LocalServer/FriendsGameGuard.cs" Link="FriendsGameGuard.cs" />
   </ItemGroup>
   <ItemGroup>

@@ -1549,7 +1549,7 @@ def test_eight_slots_show_even_when_empty(bridge):
     assert [[s["props"]["number"] for s in slots_of(t)] for t in teams] == [[1, 2, 3, 4], [5, 6, 7, 8]]
     assert [s["props"]["state"] for s in slots_of(mp)] == ["player", "empty", "bot", "empty", "empty", "player", "empty", "locked"]
     assert names_in(slot_of(mp, 3)) == ["ProLeak BOT"]
-    assert member_of(slot_of(mp, 3), "ProLeak BOT")["props"]["icon"] == "hud/img/icons/Bot.png"
+    assert member_of(slot_of(mp, 3), "ProLeak BOT")["props"]["icon"] == "proleak/bot-base.svg"
     assert names_in(pool_of(mp)) == ["Bob"]
     lea, ann, bob = (member_of(mp, n)["props"] for n in ("Lea", "Ann", "Bob"))
     assert [(m["state"], m["tone"]) for m in (lea, ann, bob)] == [("In menu", "neutral"), ("In a game", "busy"), ("Installing", "busy")]
@@ -1605,6 +1605,16 @@ def test_leave_and_kick_are_red(bridge):
     assert tone_of(member_of(mp, "Ann"), "Kick") == "danger"
     bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
     assert tone_of(multiplayer(bridge), "Close the lobby") == "danger"
+
+
+def test_leave_close_and_rejoin_stand_in_the_lobby_box_at_the_top(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
+    head = multiplayer(bridge)["children"][0]
+    assert "Close the lobby" in labels_in(head)
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
+    bridge.friends["rejoin"] = True
+    head = multiplayer(bridge)["children"][0]
+    assert labels_in(head)[-2:] == ["Rejoin the game", "Leave the lobby"]
 
 
 def test_a_player_drags_their_own_card_and_the_leader_any_card(bridge):
@@ -1666,6 +1676,22 @@ def test_the_leader_invites_sets_who_invites_hands_over_the_lead_kicks_and_close
     bridge.friends["policy"] = "all"
     click(open_mods(bridge), "Only I can invite")
     assert bridge.friends_actions[-1] == "policy leader"
+
+
+def test_the_leader_sets_who_pauses_and_a_member_reads_the_rule(bridge):
+    bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True), member(ANN, "Ann"))
+    pg = open_mods(bridge)
+    assert "Everyone can pause the game." in str(tab(pg, "Multiplayer"))
+    click(pg, "Only I can pause")
+    assert bridge.friends_actions[-1] == "pause leader"
+    bridge.friends["everyone_pauses"] = False
+    click(open_mods(bridge), "Everyone can pause")
+    assert bridge.friends_actions[-1] == "pause all"
+    bridge.friends = lobby("member", member(LEA, "Lea", leader=True), member(ANN, "Ann", me=True))
+    bridge.friends["everyone_pauses"] = False
+    mp = tab(open_mods(bridge), "Multiplayer")
+    assert "Only the leader can pause the game." in str(mp)
+    assert "Everyone can pause" not in str(mp)
 
 
 def test_a_leader_alone_closes_the_lobby(bridge):
@@ -1902,7 +1928,8 @@ def test_lobby_change_redraws_open_tab(bridge):
 def test_the_party_bar_shows_the_lobby_leader_first_and_locks_official_play_with_another_player(bridge):
     bridge.friends = lobby("none")
     _runtime.invoke("core", 2000, _mods.install)
-    assert sent(bridge, "lobby.party")[-1] == {"op": "lobby.party", "id": "core/party", "active": False, "lock": False, "members": []}
+    assert sent(bridge, "lobby.party")[-1] == {"op": "lobby.party", "id": "core/party", "active": False, "lock": False, "members": [],
+                                                 "leader_pauses": False, "hosting": False}
     bridge.friends = lobby("member", member(ANN, "Ann", me=True, avatar="hud/img/icons/Ann.png"), member(LEA, "Lea", leader=True, state="game", avatar=""))
     _runtime.lobby_changed()
     bar = sent(bridge, "lobby.party")[-1]
@@ -1915,6 +1942,24 @@ def test_the_party_bar_shows_the_lobby_leader_first_and_locks_official_play_with
     bridge.friends = lobby("leader", member(LEA, "Lea", leader=True, me=True))
     _runtime.lobby_changed()
     assert (sent(bridge, "lobby.party")[-1]["active"], sent(bridge, "lobby.party")[-1]["lock"]) == (True, False)
+
+
+def test_in_the_leaders_game_the_party_message_hides_a_friends_pause_and_warns_the_host(bridge):
+    _runtime.invoke("core", 2000, _mods.install)
+    friend = lobby("member", member(ANN, "Ann", me=True, state="game"), member(LEA, "Lea", leader=True, state="game"))
+    friend["running"] = True
+    bridge.friends = friend
+    _runtime.lobby_changed()
+    assert (sent(bridge, "lobby.party")[-1]["leader_pauses"], sent(bridge, "lobby.party")[-1]["hosting"]) == (False, False)
+    friend["everyone_pauses"] = False
+    _runtime.lobby_changed()
+    assert (sent(bridge, "lobby.party")[-1]["leader_pauses"], sent(bridge, "lobby.party")[-1]["hosting"]) == (True, False)
+    host = lobby("leader", member(LEA, "Lea", leader=True, me=True, state="game"), member(ANN, "Ann", state="game"))
+    host["running"] = True
+    host["everyone_pauses"] = False
+    bridge.friends = host
+    _runtime.lobby_changed()
+    assert (sent(bridge, "lobby.party")[-1]["leader_pauses"], sent(bridge, "lobby.party")[-1]["hosting"]) == (False, True)
 
 
 def party_act(**msg):

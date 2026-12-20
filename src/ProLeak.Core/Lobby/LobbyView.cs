@@ -59,8 +59,9 @@ public sealed class LobbyView
 {
     public LobbyView(ulong lobby, ulong me, LobbyRole role, InvitePolicy policy, IReadOnlyList<LobbyMember> members, string mode, string startToken,
         bool records, bool canRejoin, string? updateTo, IReadOnlyList<int>? bots = null, IReadOnlyList<int>? locked = null,
-        IReadOnlyList<LobbyChat>? chat = null)
+        IReadOnlyList<LobbyChat>? chat = null, bool everyonePauses = true)
     {
+        EveryonePauses = everyonePauses;
         Bots = bots ?? Array.Empty<int>();
         Locked = locked ?? Array.Empty<int>();
         Chat = chat ?? Array.Empty<LobbyChat>();
@@ -83,6 +84,9 @@ public sealed class LobbyView
     public ulong Me { get; }
     public LobbyRole Role { get; }
     public InvitePolicy Policy { get; }
+
+    /// <summary>Every player may pause the leader's game; when false, only the leader may.</summary>
+    public bool EveryonePauses { get; }
 
     /// <summary>The counted members, in the order they joined.</summary>
     public IReadOnlyList<LobbyMember> Members { get; }
@@ -115,7 +119,7 @@ public sealed class LobbyView
     public LobbyMember? Mine => Members.FirstOrDefault(m => m.Steam == Me);
 
     /// <summary>Equal for views that draw the same.</summary>
-    public string Key() => string.Join("|", new object?[] { Lobby, Me, Role, Policy, Mode, StartToken, Records, CanRejoin, UpdateTo, MemberData.WriteSlots(Bots),
+    public string Key() => string.Join("|", new object?[] { Lobby, Me, Role, Policy, EveryonePauses, Mode, StartToken, Records, CanRejoin, UpdateTo, MemberData.WriteSlots(Bots),
             MemberData.WriteSlots(Locked), Chat.Count == 0 ? 0 : Chat[Chat.Count - 1].Seq }
         .Concat(Members.Select(m => string.Join(";", m.Steam, m.Name, m.PlayFabId, m.Slot, m.State, m.Leader, m.Version, m.SameVersion,
             MemberData.WritePlugins(m.Plugins)))));

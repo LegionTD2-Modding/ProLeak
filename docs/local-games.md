@@ -70,7 +70,9 @@ only players running ProLeak join the lobby. A friend who accepts an invite whil
 closed joins the lobby when the game starts, and the Mods menu opens on the Multiplayer tab.
 
 A lobby holds up to 8 players. The leader chooses who can invite: **Everyone can invite** or
-**Only I can invite**.
+**Only I can invite**. The leader also chooses who can pause the game: **Everyone can pause**
+(the default) or **Only I can pause**. When only the leader can pause, the other players' top bar
+has no pause button.
 
 The Multiplayer tab shows each player's avatar, name and state (In menu, In a game, In another
 game, Installing), and marks the leader and you. A player on another ProLeak version is marked **Needs
@@ -151,6 +153,12 @@ join the game afterwards with **Rejoin the game**.
 - During the leader's game, your game connects only to the leader's server. When the game ends,
   it signs in to Legion TD 2 again as usual.
 - Each player sees their own team's resources and their own messages, as on the official servers.
+- During the build phase, each team sees only its own towers, builders and summons, and the
+  effects in its own lanes. When a wave starts, each team sees the other team's towers until night
+  falls. The kings, waves, flags and sent mercenaries are always visible to everyone. The
+  `-maphack` command shows every unit to every player.
+- The game runs on the leader's computer, so when the leader quits, the game ends for everyone.
+  The leader's quit confirmation says so.
 - Each player records the game on their own computer if recording is enabled and the game is the
   standard mode or a plugin mode that enables recording (see
   [Recording your games](replay-your-games.md#recording-your-games)).

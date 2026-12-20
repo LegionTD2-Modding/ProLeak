@@ -50,7 +50,8 @@ body.proleak-party #PartyTools .simple-tooltip { display: none; }
   border: 1px solid currentColor; border-radius: 0.2rem; }
 .proleak-member-tag-leader { color: #ffcc00; }
 .proleak-member-tag-you { color: #b5f6f1; }
-.proleak-member-state { font-size: 0.85rem; line-height: 1.2rem; }
+.proleak-member-meta { display: flex; align-items: center; min-width: 0; }
+.proleak-member-state { flex: 0 1 auto; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 0.85rem; line-height: 1.2rem; }
 /* The buttons of a card or slot: one column of fixed width at its top right, kept with no button,
    so that Kick stands at the same place on every card. */
 .proleak-member-actions { flex: none; align-self: stretch; display: flex; flex-direction: column; justify-content: flex-start;

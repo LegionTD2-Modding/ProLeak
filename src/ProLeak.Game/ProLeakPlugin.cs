@@ -1034,7 +1034,14 @@ public sealed class ProLeakPlugin : BaseUnityPlugin
             lobby.Relay.Heard = local.TellFromFriend;
             lobby.Relay.Told = Told;
             lobby.Relay.Connect = (host, port) => LocalServer.LocalHost.ConnectClient?.Invoke(host, port);
-            lobby.Relay.Guarded = () => LocalServer.FriendsGameGuard.Install(_harmony);
+            lobby.Relay.Guarded = () =>
+            {
+                LocalServer.BotLookPatch.Install(_harmony);
+                return LocalServer.FriendsGameGuard.Install(_harmony);
+            };
+            LocalServer.BotLookPatch.Guest = slot => lobby.Relay.InLeadersGame
+                ? LocalServer.GuestBots.NameOf(aag.Natives.Snapshot.PlayerProperties[slot].Controller.Get(), aag.Natives.Snapshot.PlayerProperties[slot].Name.Get())
+                : null;
             LocalServer.FriendsGameGuard.Refused = host => _log.Log(LogHub.CoreSource, CoreLevel.Warning, "lobby: kept the game from leaving for " + host);
             local.Lobby = lobby;
             _lobby = lobby;

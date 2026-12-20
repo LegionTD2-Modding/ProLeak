@@ -19,6 +19,9 @@ public static class LobbyKeys
     /// <summary>Who may invite: <c>leader</c> or <c>all</c>.</summary>
     public const string Invite = "invite";
 
+    /// <summary>Who may pause the game: <c>leader</c>, or everyone when empty.</summary>
+    public const string Pause = "pause";
+
     /// <summary>The Steam ids invited to the lobby.</summary>
     public const string Invited = "invited";
 

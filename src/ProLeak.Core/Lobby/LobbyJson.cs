@@ -16,6 +16,7 @@ public static class LobbyJson
         ["lobby"] = Id(view.Lobby),
         ["role"] = view.Role.ToString().ToLowerInvariant(),
         ["policy"] = view.Policy.ToString().ToLowerInvariant(),
+        ["everyone_pauses"] = view.EveryonePauses,
         ["mode"] = view.Mode,
         ["running"] = view.GameRunning,
         ["rejoin"] = view.CanRejoin,

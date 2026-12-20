@@ -113,6 +113,7 @@
   var call = engine.call;
   // The ProLeak lobby in the game's party bar, and official play locked while others are in it.
   var Party = window.ProLeakParty ? ProLeakParty.create(window, engine, function (m) { send(m); }) : null;
+  var LobbyGame = window.ProLeakLobbyGame ? ProLeakLobbyGame.create(window, engine) : null;
   // The views whose menus hold official play, drawn again when the lock changes.
   var LockedViews = { play: true, training: true, bots: true, campaign: true };
 
@@ -536,6 +537,7 @@
   // Only the core speaks for the lobby: a plugin's message of the same name is ignored.
   ops['lobby.party'] = function (m) {
     if (m.id !== 'core/party') { return; }
+    if (LobbyGame) { LobbyGame.set(m); }
     if (Party && Party.set(m) && LockedViews[P.view]) { engine.trigger('loadView', P.view); }
   };
   // React draws the party bar again on its own: the lobby's label follows every redraw.

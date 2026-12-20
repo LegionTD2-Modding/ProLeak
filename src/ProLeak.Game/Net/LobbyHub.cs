@@ -136,6 +136,13 @@ internal sealed class LobbyHub : IDisposable
                     "all" => Session.SetPolicy(InvitePolicy.All),
                     _ => "who invites is leader or all",
                 };
+            case "pause":
+                return arg switch
+                {
+                    "leader" => Session.SetPause(everyone: false),
+                    "all" => Session.SetPause(everyone: true),
+                    _ => "who pauses is leader or all",
+                };
             case "leader": return Id(arg) is { } next ? Session.MakeLeader(next) : "no such player";
             case "kick": return Id(arg) is { } member ? Session.Kick(member) : "no such player";
             case "ask_install": return AskInstall(arg);

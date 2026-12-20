@@ -585,7 +585,7 @@ public class PinsTests
     {
         var host = File.ReadAllText(Path.Combine(Root, "src", "ProLeak.Game", "LocalServer", "LocalHost.cs"));
         Assert.Contains("CountedStacks.Listed(bu.Buffs)", host);
-        Assert.Contains("if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted)); }", host);
+        Assert.Contains("if (o is UnitBuffsOut counted) { keyframes.AddRange(StackCounts(counted).Select(k => (k, to))); }", host);
         Assert.Contains("_counted.Next(bu.Unit, bu.Buffs)", host);
         Assert.Contains("CountedStacks.Synced(u.Buffs)", host);
     }

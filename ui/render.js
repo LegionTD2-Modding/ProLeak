@@ -785,11 +785,12 @@ var ProLeakRender = (function () {
             h('img', { className: 'proleak-member-avatar', src: String(p.icon), alt: '' }),
             h('div', { className: 'proleak-member-body' },
               h('div', { className: 'proleak-member-line' },
-                h('span', { className: 'proleak-member-name' }, String(p.name)),
+                h('span', { className: 'proleak-member-name' }, String(p.name))),
+              h('div', { className: 'proleak-member-meta' },
+                h('span', { className: 'proleak-member-state proleak-badge-' + String(p.tone || 'neutral') }, String(p.state)),
                 (p.tags || []).map(function (t) {
                   return h('span', { key: t, className: 'proleak-member-tag proleak-member-tag-' + String(t).toLowerCase() }, String(t));
-                })),
-              h('div', { className: 'proleak-member-state proleak-badge-' + String(p.tone || 'neutral') }, String(p.state))),
+                }))),
             h('div', { className: 'proleak-member-actions' }, kids()));
         // The lobby chat: its last lines, kept scrolled to the newest, and a field that sends its
         // text on Enter and empties itself.

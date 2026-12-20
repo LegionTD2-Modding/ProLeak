@@ -1028,8 +1028,11 @@ test('the lobby\'s teams stand side by side, each with its banner, count and slo
   const lead = find(el, field('proleak-member'));
   assert.strictEqual(find(lead, field('proleak-member-avatar')).props.src, 'hud/img/icons/Lea.png');
   assert.strictEqual(find(lead, field('proleak-member-name')).children[0], 'Lea');
-  assert.ok(find(lead, field('proleak-member-tag-leader')) && find(lead, field('proleak-member-tag-you')));
-  assert.ok(field('proleak-badge-busy')(find(lead, field('proleak-member-state'))));
+  // The name has its line to itself: the tags stand on the state's line, so a long name keeps its width.
+  assert.deepStrictEqual(find(lead, field('proleak-member-line')).children.map((c) => c.props.className), ['proleak-member-name']);
+  const meta = find(lead, field('proleak-member-meta'));
+  assert.ok(find(meta, field('proleak-member-tag-leader')) && find(meta, field('proleak-member-tag-you')));
+  assert.ok(field('proleak-badge-busy')(find(meta, field('proleak-member-state'))));
   // The button column stands on every card, empty or not.
   assert.deepStrictEqual(find(lead, field('proleak-member-actions')).children, []);
   const locked = find(teams.children[0], field('proleak-slot-locked'));

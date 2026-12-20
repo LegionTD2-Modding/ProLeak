@@ -586,7 +586,7 @@ def entry(title: str, *lines: str, buttons: list[tuple] = (), badge: str | None 
         title: The entry's heading.
         lines: Lines of text under the heading, empty lines left out.
         buttons: Small buttons, as `(label, on_click)` or `(label, on_click, tone)` with `tone`
-            `primary` or `quiet`, as for [button][proleak.ui.button].
+            `primary`, `quiet` or `danger`, as for [button][proleak.ui.button].
         badge: A short status shown small beside the title. None: no badge.
         tone: The badge's colour: `neutral`, `good` (green), `bad` (red) or `busy` (amber).
         author: Closes the entry as "By author". None leaves it out.
